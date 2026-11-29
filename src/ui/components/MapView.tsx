@@ -38,7 +38,7 @@ import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '..
 import { photoSoon } from '../../terrain/photo-cache.ts';
 import { seaLevelAt } from '../../terrain/sea-level.ts';
 import { ageOf, glacialSeaAt, paleoLabelAt } from '../../terrain/paleo.ts';
-import { reliefDetailSoon, reliefKey, RELIEF_CLOSE_M } from '../planet-relief.ts';
+import { reliefDetailSoon, reliefKey, coverPicture, RELIEF_CLOSE_M } from '../planet-relief.ts';
 import { recordTransition } from '../record-length.ts';
 import { loadBasemapDetail, pixelsPerDegree, visibleBounds, DETAIL_PIXELS_PER_DEGREE, type Basemap } from '../../render-engine/basemap.ts';
 import { prepareSmart, smartLine, type SmartPrepared, type SmartWeights } from '../../render-engine/smart-brush.ts';
@@ -513,11 +513,12 @@ export function MapView() {
     // made once the map rests (meanwhile the last region's, where it reaches). (Whenever its relief is made: the
     // look's "finer heights" is the Earth's downloading.)
     if (terrain && carved && simDef && ageOf(time) < 0.5 && !strokes.length) {
-      const relief = s.reliefOf(simDef);
+      // (With its ground's colours once made, D279: started here if not.)
+      const relief = s.groundOf(simDef) ?? s.reliefOf(simDef), coarse = relief?.ground ? coverPicture(s.simCoverAt(simDef, 0)) : null;
       const mpp = metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000);
       if (relief && mpp < RELIEF_CLOSE_M) {
         const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
-        if (shows && around) { terrain.detail = reliefDetailSoon(relief, reliefKey(simDef), shows, around, () => store.notify(), !moving); if (moving) waitsForRest = true; }
+        if (shows && around) { terrain.detail = reliefDetailSoon(relief, reliefKey(simDef), shows, around, () => store.notify(), !moving, 2048, coarse); if (moving) waitsForRest = true; }
       }
     }
     // Close in on the Earth as photographed (D138): the photographs of the region in view and around it,
@@ -2001,7 +2002,7 @@ function MapHud({ view }: { view: View }) {
       {paleoNote && <div className="scalebar space-note" data-testid="paleo-note">{paleoNote}</div>}
       {simNote && <div className="scalebar space-note" data-testid="sim-note">{simNote}</div>}
       {relief !== 'unavailable' && relief !== 'loading' && <div className="scalebar space-note relief-note" data-testid="relief-note">
-        {relief === 'ready' && <span title="Today's land is drawn from the planet's relief at about 5 km: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes (kept with the project). Earlier moments are drawn from its history.">Today's land in detail (about 5 km)</span>}
+        {relief === 'ready' && <span title="Today's land is drawn from the planet's relief at about 5 km: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes (kept with the project), coloured by its ground there: its climate brought down to the relief, snow lines, tree lines and mountain belts following it. Earlier moments are drawn from its history.">Today's land in detail (about 5 km){s.groundMaking(sim) ? ` · colouring it… ${Math.round((s.groundProgress ?? 0) * 100)}%` : ''}</span>}
         {relief === 'making' && <>Making the land in detail… {Math.round((s.reliefProgress ?? 0) * 100)}% <button className="link" onClick={() => s.stopRelief()} data-testid="relief-stop">Stop</button></>}
         {relief === 'none' && <button className="link" onClick={() => s.makeReliefFor(sim!)} title="Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. A few minutes; kept with the project." data-testid="relief-make">Make the land in detail (about 5 km, a few minutes)</button>}
       </div>}

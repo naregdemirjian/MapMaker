@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D279. The planet's map in its ground's colours at 5 km (the Planet Studio's overhaul, step 13, second part)
+
+- **Why**: the ground (D278) gives each cell of the relief its colour; the map has to draw it.
+- **Made by itself**: once a planet's relief is made or read back from the project, its ground is made in the
+  background workers (`ui/planet-relief.ts` makeGround: the foundation's climate read once, then the relief's 384
+  tiles, then the whole picture in a worker): 18 s here with three workers for the test planet, a few seconds
+  estimated on the user's computer. The map's note says "Today's land in detail (about 5 km) · colouring it… N%"
+  meanwhile. Not kept with the project: made again when the relief is read back (keeping it would add some 30 MB a
+  planet for seconds saved; to be weighed when the ground has more to it).
+- **On the map**: today's land in the ground's colours: the whole picture at 4,096 × 2,048 (each cell the mean of the
+  ground at four places within it, its land's alone; elsewhere the foundation's cover), and close in the close-ups
+  carry the ground's colours for their own cells (`DetailGrid.colour`), drawn by the renderer in place of the whole
+  picture's inside their region (a second texture over the same region as their heights). The ground is read at a
+  place from its land cells alone, so the sea's empty cells darken no coast. Where water lies frozen, as the
+  foundation's cover says (D271). Earlier moments keep the foundation's colours; exports draw today's frames in the
+  ground's colours too (made first if need be).
+- **Seen on the test planet** (Aster, the same planet and places as step 12's pictures): snow now lies on the peaks
+  along their ridges where the foundation's colours laid soft white blotches; forests and open ground part along the
+  relief; dry interiors stay orange. Still flat within each kind of land, with sharp edges where the climate crosses a
+  kind's limit; bare ground has its kind's colour, not its rock's (next).
+- **Memory**: about 100 MB more for a planet whose land in detail is shown (its colours at 5 km and their picture).
+- **Tests**: `test/planet-relief-map.test.ts` (1 more): at coasts the land's colours alone; the whole picture's land
+  in the ground's colours and elsewhere the cover's, the alpha the cover's; close-ups with the ground's colours given
+  the cover, without as before. `e2e/workflows.e2e.ts` (the step of D277): the ground made by itself, today's colours
+  its 4,096 × 2,048 picture, close-ups in its colours, the earlier moment the foundation's.
+
 ### D278. The planet's ground at 5 km: the climate brought down to the relief, each cell's kind of land and colour by the engine's own rules; rain over mountains tried and left off (the Planet Studio's overhaul, step 13, first part)
 
 - **Why**: the map's colours are the foundation's, worked out on cells about 223 km apart and blurred between them
@@ -93,7 +119,11 @@ Follows from D2. The test drives the real interface exactly as a person would.
   it (about 100 km), so rain is moved, not made. On a ridge in a steady west wind it gives the windward slope twice
   the rain and the lee a fifth. On the Earth, with the climate's monthly mean winds (not the winds that bring the
   rain) it made the colours worse in nine of the fourteen places at every strength tried (the Alps' surroundings and
-  the Po plain dried to steppe). Kept, with its test, for when the climate says which winds bring its rain.
+  the Po plain dried to steppe). Kept, with its test, for when the climate says which winds bring its rain. Also
+  tried (D279's commit, `RAIN.height`): rain rising with height above the ground round about, whatever the wind (as
+  the climate maps of the American West are made). It helped where forests climb ranges (western North America 40 to
+  39, Patagonia 52 to 51, the East African Rift 39 to 38) and harmed dry mountains (Iran 40 to 41, Armenia 57 to 61,
+  the central Andes 63 to 67), the whole Earth unchanged at 59 %: left off as well.
 - **Not done yet**: the map does not use the ground yet (the second part); bare ground's colours by its rock, sand
   and salt; rivers, lakes and wetlands at 5 km; shallow seas.
 - **Tests**: `test/planet-ground.test.ts` (5): the Fourier transform; the ground at the foundation's own heights (the

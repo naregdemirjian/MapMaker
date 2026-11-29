@@ -23,6 +23,73 @@ export interface ReliefMap {
   noSea?: boolean;
   /** The whole planet's picture for its map (made once). */
   base?: ElevationGrid;
+  /**
+   * (D279) Its ground at 5 km (detail/ground.ts): each cell's land colour (RGB, the cells as `data`; none on the sea),
+   * and the whole planet's picture of it for the map (RGBA, `BASE_WIDTH` × `BASE_HEIGHT`; the alpha whether water
+   * standing there lies frozen).
+   */
+  ground?: Uint8Array;
+  groundBase?: { width: number; height: number; pixels: Uint8Array };
+}
+
+/** A picture of a planet's land colours, laid in longitude and latitude (RGBA): the foundation's cover (D271). */
+export interface CoverPicture { width: number; height: number; pixels: Uint8Array }
+
+/** A cover picture's colour at a longitude and latitude (bilinear; RGBA into `out`). */
+export function coverAt(c: CoverPicture, lon: number, lat: number, out: number[]): number[] {
+  const W = c.width, H = c.height, x = ((((lon + 180) / 360) * W - 0.5) % W + W) % W, y = Math.max(0, Math.min(H - 1, ((90 - lat) / 180) * H - 0.5));
+  const x0 = Math.floor(x), x1 = (x0 + 1) % W, y0 = Math.min(H - 2, Math.floor(y)), tx = x - x0, ty = y - y0, px = c.pixels;
+  for (let k = 0; k < 4; k++) {
+    const a = px[4 * (y0 * W + x0) + k], b = px[4 * (y0 * W + x1) + k], cc = px[4 * ((y0 + 1) * W + x0) + k], d = px[4 * ((y0 + 1) * W + x1) + k];
+    out[k] = (a * (1 - tx) + b * tx) * (1 - ty) + (cc * (1 - tx) + d * tx) * ty;
+  }
+  return out;
+}
+
+const gab: [number, number] = [0, 0];
+/**
+ * The ground's land colour at a direction (RGB into `out`): bilinear between the four cells round it, of those that
+ * are land only (so the sea's empty cells darken no coast); false where none is.
+ */
+export function groundAt(m: ReliefMap, p: ArrayLike<number>, out: number[]): boolean {
+  const g = m.ground;
+  if (!g) return false;
+  const f = faceOf(p);
+  faceAB(f, p, gab);
+  const N = m.N, x = colOf(gab[0], N), y = rowOf(gab[1], N), x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0;
+  let w = 0, r = 0, gg = 0, b = 0;
+  for (let k = 0; k < 4; k++) {
+    const i = Math.max(0, Math.min(N - 1, x0 + (k & 1))), j = Math.max(0, Math.min(N - 1, y0 + (k >> 1))), c = (f * N + j) * N + i;
+    if (!m.noSea && m.data[c] < 0) continue;
+    const wk = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? ty : 1 - ty) + 1e-9;
+    w += wk; r += wk * g[3 * c]; gg += wk * g[3 * c + 1]; b += wk * g[3 * c + 2];
+  }
+  if (!(w > 0)) return false;
+  out[0] = r / w; out[1] = gg / w; out[2] = b / w;
+  return true;
+}
+
+/**
+ * The whole planet's picture of its ground for the map (D279): longitude-latitude cells, each the mean of the ground
+ * at four places within it (its land's); where none is land, and the alpha everywhere, the foundation's cover there.
+ */
+export function groundBase(m: ReliefMap, cover: CoverPicture, width = BASE_WIDTH, height = BASE_HEIGHT): { width: number; height: number; pixels: Uint8Array } {
+  const pixels = new Uint8Array(4 * width * height), p: V3 = [0, 0, 0], c = [0, 0, 0], cv = [0, 0, 0, 0];
+  for (let j = 0; j < height; j++) {
+    const lat = 90 - ((j + 0.5) * 180) / height;
+    for (let i = 0; i < width; i++) {
+      const lon = -180 + ((i + 0.5) * 360) / width, o = 4 * (j * width + i);
+      let n = 0, r = 0, g = 0, b = 0;
+      for (let q = 0; q < 4; q++) {
+        dirOf(-180 + ((i + 0.25 + 0.5 * (q & 1)) * 360) / width, 90 - ((j + 0.25 + 0.5 * (q >> 1)) * 180) / height, p);
+        if (groundAt(m, p, c)) { n++; r += c[0]; g += c[1]; b += c[2]; }
+      }
+      coverAt(cover, lon, lat, cv);
+      if (n) { pixels[o] = Math.round(r / n); pixels[o + 1] = Math.round(g / n); pixels[o + 2] = Math.round(b / n); } else { pixels[o] = Math.round(cv[0]); pixels[o + 1] = Math.round(cv[1]); pixels[o + 2] = Math.round(cv[2]); }
+      pixels[o + 3] = Math.round(cv[3]);
+    }
+  }
+  return { width, height, pixels };
 }
 
 /** The map's picture of a planet's relief: as the Earth's bundled heights (about 10 km a cell on an Earth). */
@@ -91,21 +158,30 @@ export const reliefCellMetres = (m: ReliefMap) => ((Math.PI / 2) * m.radiusKm * 
  * north-west corner): cells as fine as the relief's, square on the ground at the region's middle, at most `maxCells`
  * a side (coarser for a large region). `west` may be less than −180 or the region run past 180: it goes on round.
  */
-export function reliefDetail(m: ReliefMap, r: { west: number; south: number; east: number; north: number }, key: string, maxCells = 2048): DetailGrid {
+export function reliefDetail(m: ReliefMap, r: { west: number; south: number; east: number; north: number }, key: string, maxCells = 2048, cover: CoverPicture | null = null): DetailGrid {
   const R = m.radiusKm * 1000, midLat = (r.south + r.north) / 2, cos = Math.max(0.05, Math.cos((midLat * Math.PI) / 180));
   let dLat = (reliefCellMetres(m) / R) * (180 / Math.PI);
   dLat = Math.max(dLat, (r.north - r.south) / maxCells, ((r.east - r.west) * cos) / maxCells);
   const dLon = dLat / cos;
   const width = Math.max(1, Math.ceil((r.east - r.west) / dLon)), height = Math.max(1, Math.ceil((r.north - r.south) / dLat));
   const data = new Int16Array(width * height), p: V3 = [0, 0, 0];
+  // (D279) And the ground's colours for the same cells, where it has been made: the land's, else the foundation's cover.
+  const colour = m.ground && cover ? new Uint8Array(4 * width * height) : null, c = [0, 0, 0], cv = [0, 0, 0, 0];
   for (let j = 0; j < height; j++) {
     const lat = Math.max(-90, Math.min(90, r.north - (j + 0.5) * dLat));
     for (let i = 0; i < width; i++) {
-      dirOf(r.west + (i + 0.5) * dLon, lat, p);
+      const lon = r.west + (i + 0.5) * dLon;
+      dirOf(lon, lat, p);
       data[j * width + i] = Math.round(reliefAt(m, p));
+      if (colour) {
+        const o = 4 * (j * width + i), land = groundAt(m, p, c);
+        coverAt(cover!, lon, lat, cv);
+        for (let k = 0; k < 3; k++) colour[o + k] = Math.round(land ? c[k] : cv[k]);
+        colour[o + 3] = Math.round(cv[3]);
+      }
     }
   }
-  return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: RELIEF, key: `relief:${key}:${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}) };
+  return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: RELIEF, key: `relief:${key}:${colour ? 'ground:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
 }
 
 type Zip = (bytes: Uint8Array) => Uint8Array | Promise<Uint8Array>;

@@ -1,10 +1,10 @@
 // A planet's relief as its map has it (the Planet Studio's overhaul, Stage 2 step 12, second part, D277): read at any
 // place, with no step where tiles or the cube's faces meet; the map's picture of the whole planet and its close-ups;
-// the file it is kept in.
+// the file it is kept in. And its ground's colours on the map (step 13, second part, D279).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { reliefMapOf, reliefAt, reliefBase, reliefDetail, encodeRelief, decodeRelief, reliefCellMetres, RELIEF_FILE_VERSION } from '../src/planet/detail/relief-map.ts';
+import { reliefMapOf, reliefAt, reliefBase, reliefDetail, encodeRelief, decodeRelief, reliefCellMetres, groundAt, groundBase, RELIEF_FILE_VERSION } from '../src/planet/detail/relief-map.ts';
 import { T, faceCells, faceDir, cellA, cellB, dirOf } from '../src/planet/detail/cube.ts';
 import { RELIEF } from '../src/planet/detail/relief.ts';
 
@@ -59,6 +59,46 @@ test('the map\'s picture of the whole planet and its close-ups: the relief\'s he
   // A large region: no more cells than asked for.
   const wide = reliefDetail(m, { west: -170, east: 170, south: -80, north: 80 }, 'wide', 512);
   assert.ok(wide.width <= 513 && wide.height <= 513);
+});
+
+test('the ground on the map (D279): read from its land alone at coasts; the whole picture and close-ups in its colours, the frozen sea\'s share from the cover', () => {
+  const m = smoothRelief(), n = m.data.length, LAND = [100, 150, 50], COVER = [10, 20, 30, 200];
+  m.ground = new Uint8Array(3 * n);
+  let land = 0;
+  for (let c = 0; c < n; c++) if (m.data[c] >= 0) { land++; m.ground.set(LAND, 3 * c); }
+  assert.ok(land > n * 0.2 && land < n * 0.8, 'land and sea both');
+  // At coasts, the land's colour only (the sea's empty cells darken nothing); none out at sea.
+  const out = [0, 0, 0];
+  let coasts = 0, offshore = 0;
+  for (let lat = -80; lat <= 80; lat += 0.37) for (let lon = -180; lon < 180; lon += 0.53) {
+    const p = dirOf(lon, lat), got = groundAt(m, p, out), h = reliefAt(m, p);
+    if (got) { if (Math.abs(h) < 40) coasts++; assert.deepEqual(out.map(Math.round), LAND, `at ${lon}, ${lat}`); } else if (h > 50) assert.fail(`land with no colour at ${lon}, ${lat}`); else offshore++;
+  }
+  assert.ok(coasts > 50 && offshore > 1000, `${coasts} coastal places, ${offshore} offshore`);
+  // The whole picture: the land's colour where it is land, the cover's elsewhere, the cover's alpha everywhere.
+  const cover = { width: 64, height: 32, pixels: new Uint8Array(4 * 64 * 32).map((_, k) => COVER[k % 4]) };
+  const base = groundBase(m, cover, 256, 128);
+  let landPx = 0, seaPx = 0;
+  for (let j = 0; j < 128; j++) for (let i = 0; i < 256; i++) {
+    const o = 4 * (j * 256 + i), px = [base.pixels[o], base.pixels[o + 1], base.pixels[o + 2]], lon = -180 + ((i + 0.5) * 360) / 256, lat = 90 - ((j + 0.5) * 180) / 128;
+    assert.equal(base.pixels[o + 3], COVER[3]);
+    const h = reliefAt(m, dirOf(lon, lat));
+    if (h > 200) { landPx++; assert.deepEqual(px, LAND); } else if (h < -200) { seaPx++; assert.deepEqual(px, COVER.slice(0, 3)); }
+  }
+  assert.ok(landPx > 1000 && seaPx > 1000);
+  // Close-ups: the same colours for their own cells, given the cover; none without it (heights alone, as before).
+  const g = reliefDetail(m, { west: -30, east: 30, south: -20, north: 20 }, 'test', 512, cover);
+  assert.ok(g.colour && g.colour.length === 4 * g.width * g.height && g.key.includes(':ground:'));
+  let checked = 0;
+  for (let k = 0; k < g.width * g.height; k += 7) {
+    const h = g.data[k];
+    if (h > 200) { checked++; assert.deepEqual([g.colour[4 * k], g.colour[4 * k + 1], g.colour[4 * k + 2]], LAND); }
+    if (h < -200) assert.deepEqual([g.colour[4 * k], g.colour[4 * k + 1], g.colour[4 * k + 2]], COVER.slice(0, 3));
+    assert.equal(g.colour[4 * k + 3], COVER[3]);
+  }
+  assert.ok(checked > 100);
+  const plain = reliefDetail(m, { west: -30, east: 30, south: -20, north: 20 }, 'test', 512);
+  assert.ok(!plain.colour && !plain.key.includes(':ground:'));
 });
 
 test('the relief\'s file: read back as it was kept; another layout read as none kept', async () => {

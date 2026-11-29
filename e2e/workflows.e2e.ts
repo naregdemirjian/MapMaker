@@ -6216,7 +6216,7 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
-  await h.step('Today\'s land in detail (D277): a planet map\'s relief at about 5 km made from its button (quickly, for the test) with its progress; today\'s map drawn from it (4,096 × 2,048, as the Earth\'s), close up its own close-ups; an earlier moment from the history; kept with the project; undone', async () => {
+  await h.step('Today\'s land in detail (D277, D279): a planet map\'s relief at about 5 km made from its button (quickly, for the test) with its progress; today\'s map drawn from it (4,096 × 2,048, as the Earth\'s) and coloured by its ground at 5 km once that is made, close up its own close-ups in the ground\'s colours; an earlier moment from the history; kept with the project; undone', async () => {
     const id = await page.evaluate(() => {
       const m = (window as any).__mapmaker, s = m.store;
       const def = m.bench.planet.newDefinition('earthlike', 4);
@@ -6237,6 +6237,11 @@ try {
     await page.waitForFunction(() => /^Making the land in detail… \d+%/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 60_000 });
     await page.waitForFunction(() => (document.querySelector('[data-testid=relief-note]')?.textContent ?? '').startsWith('Today\'s land in detail'), undefined, { timeout: 900_000 });
     assert.deepEqual(await grid(), { w: 4096, h: 2048, relief: true });
+    // (D279) Its ground made by itself a moment later: today's colours its ground's at 4,096 × 2,048.
+    const colours = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return c ? { w: c.width, h: c.height, ground: String(c.key).startsWith('ground:') } : null; });
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:'); }, undefined, { timeout: 600_000 });
+    assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true });
+    assert.equal(await page.getByTestId('relief-note').textContent(), 'Today\'s land in detail (about 5 km)');
     await h.screenshot('planet-relief-whole');
     // Close up over its highest ground: the relief's own close-ups, cells of about 5 km.
     await page.evaluate(() => {
@@ -6246,9 +6251,9 @@ try {
       const lon = -180 + ((best % g.width) + 0.5) * (360 / g.width), lat = 90 - (Math.floor(best / g.width) + 0.5) * (180 / g.height);
       s.setCamera({ ...s.camera, lon, lat, zoom: 3.6 });
     });
-    await page.waitForFunction(() => ((window as any).__mapmaker.bench.relief.lastDetail()?.key ?? '').startsWith('relief:'), undefined, { timeout: 60_000 });
+    await page.waitForFunction(() => { const d = (window as any).__mapmaker.bench.relief.lastDetail(); return !!d && d.key.startsWith('relief:') && d.coloured; }, undefined, { timeout: 60_000 });
     const close = await page.evaluate(() => (window as any).__mapmaker.bench.relief.lastDetail());
-    assert.ok(close.dLat < 0.06 && close.width > 50 && close.height > 30, JSON.stringify(close));
+    assert.ok(close.dLat < 0.06 && close.width > 50 && close.height > 30 && close.coloured, JSON.stringify(close));
     await h.screenshot('planet-relief-close');
     // Kept with the project (written a moment after it is made).
     const kept = await page.evaluate(async (id) => {
@@ -6260,8 +6265,10 @@ try {
     // At an earlier moment of its history: that moment's own heights, as before.
     const was = await page.evaluate(() => { const s = (window as any).__mapmaker.store, t = s.time; s.setTime({ day: t.day - Math.round(50e6 * 365.2425), ms: 0 }); return t; });
     assert.deepEqual(await grid(), { w: 1024, h: 512, relief: false });
+    assert.equal((await colours())?.ground ?? false, false);
     await page.evaluate((t) => (window as any).__mapmaker.store.setTime(t), was);
     assert.deepEqual(await grid(), { w: 4096, h: 2048, relief: true });
+    assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true });
     await page.evaluate(() => { const m = (window as any).__mapmaker; m.bench.relief.quick(null); m.store.setCamera({ ...m.store.camera, lon: 0, lat: 0, zoom: 0 }); });
     await page.getByTestId('undo').click();
     await h.saved();

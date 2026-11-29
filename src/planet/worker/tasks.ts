@@ -4,7 +4,8 @@ import { STAGES, type ProductData } from '../pipeline/stages.ts';
 import { galaxyPainter, type GalaxyPictureSpec } from '../../space/galaxy-picture.ts';
 import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/levels.ts';
 import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../detail/relief.ts';
-import { reliefBase } from '../detail/relief-map.ts';
+import { reliefBase, groundBase, type CoverPicture } from '../detail/relief-map.ts';
+import { groundTile, type GroundJob } from '../detail/ground.ts';
 
 export type Progress = (done: number, total: number) => void;
 
@@ -27,6 +28,11 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   reliefTop: (args: { src: ReliefSource; steps?: number }) => { const t0 = performance.now(); const r = reliefTop(args.src, args.steps); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
   /** The whole planet's picture of its relief for its map (D277). */
   reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }),
+  /** A relief tile's ground (D278): its land colours (D279: for the map). */
+  groundTile: (job: GroundJob) => groundTile(job),
+  /** The whole planet's picture of its ground for its map (D279). */
+  groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover: CoverPicture }) =>
+    groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}) }, args.cover),
   /** Paints rows of a galaxy's picture (D193): the same pool of workers, nothing of the planetary engine. */
   galaxyRows: (args: { spec: GalaxyPictureSpec; y0: number; y1: number }) => galaxyPainter(args.spec).rows(args.y0, args.y1),
 };

@@ -145,6 +145,9 @@ uniform sampler2D u_detail;
 uniform int u_useDetail;
 uniform vec4 u_detailBox;
 uniform vec2 u_detailTex;
+// (D279) The finer grid's own land colours (a simulated planet's ground at 5 km): RGBA, the alpha the frozen sea's share.
+uniform sampler2D u_detailColour;
+uniform int u_useDetailColour;
 uniform sampler2D u_world;
 uniform int u_useWorld;
 uniform sampler2D u_photo;
@@ -384,6 +387,12 @@ void main() {
     if (u_mode != 0) land = cv.rgb;
     if (u_coverIce == 1) seaIce = smoothstep(0.35, 0.65, cv.a);
   }
+  // (Inside the finer grid's region, its own colours where it has them, D279.)
+  if (inD && u_useDetailColour == 1) {
+    vec4 dv = textureGrad(u_detailColour, uvD, gxD, gyD);
+    if (u_mode != 0) land = dv.rgb;
+    if (u_coverIce == 1) seaIce = smoothstep(0.35, 0.65, dv.a);
+  }
   vec3 water = rampSea(min(rel, 0.0));
   // (Sea ice seen from space: near white, a little blue; its relief is the sea's, next to none.)
   if (seaIce > 0.0) water = mix(water, vec3(0.878, 0.914, 0.941), seaIce);
@@ -413,7 +422,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -426,6 +435,8 @@ class TerrainGL {
   private coverSizes = new WeakMap<object, [number, number]>();
   /** The finer grids' textures (D101), the last few: let go explicitly as the view moves on. */
   private details: Array<{ grid: DetailGrid; tex: WebGLTexture }> = [];
+  /** (D279) The finer grids' colours' textures, the last few. */
+  private detailColours: Array<{ grid: DetailGrid; tex: WebGLTexture }> = [];
   /** The Earth as photographed (D138): the whole planet's picture, and the last few regions' (let go as the view moves on). */
   private worlds = new WeakMap<object, WebGLTexture>();
   private photos: Array<{ key: string; tex: WebGLTexture }> = [];
@@ -480,6 +491,36 @@ class TerrainGL {
     const tex = this.texture(grid, false);
     this.details.push({ grid, tex });
     while (this.details.length > 3) this.gl.deleteTexture(this.details.shift()!.tex);
+    return tex;
+  }
+
+  /** A finer grid's colours as a texture (D279), made once; older ones are deleted. */
+  private detailColourTexture(grid: DetailGrid): WebGLTexture {
+    const have = this.detailColours.find((d) => d.grid === grid);
+    if (have) return have.tex;
+    const gl = this.gl, tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    let w = grid.width, h = grid.height, px = grid.colour!;
+    // (Larger than the graphics card takes: halved, as the heights are.)
+    while (w > this.max || h > this.max) {
+      const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), next = new Uint8Array(4 * nw * nh);
+      for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) for (let k = 0; k < 4; k++) {
+        const x0 = Math.min(w - 1, 2 * x), x1 = Math.min(w - 1, 2 * x + 1), y0 = Math.min(h - 1, 2 * y), y1 = Math.min(h - 1, 2 * y + 1);
+        next[4 * (y * nw + x) + k] = (px[4 * (y0 * w + x0) + k] + px[4 * (y0 * w + x1) + k] + px[4 * (y1 * w + x0) + k] + px[4 * (y1 * w + x1) + k] + 2) >> 2;
+      }
+      px = next; w = nw; h = nh;
+    }
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.detailColours.push({ grid, tex });
+    while (this.detailColours.length > 3) gl.deleteTexture(this.detailColours.shift()!.tex);
     return tex;
   }
 
@@ -659,6 +700,12 @@ class TerrainGL {
       gl.bindTexture(gl.TEXTURE_2D, this.detailTexture(detail));
       gl.activeTexture(gl.TEXTURE0);
     }
+    const detailColour = detail?.colour && (kind === 'sea' || kind === 'land' || kind === 'both') ? detail : null;
+    if (detailColour) {
+      gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(gl.TEXTURE_2D, this.detailColourTexture(detailColour));
+      gl.activeTexture(gl.TEXTURE0);
+    }
     // The Earth as photographed (D138): where the look asks for it, in the pictures that show colours.
     const colours = kind === 'sea' || kind === 'land' || kind === 'both';
     const world = colours && look.photo && cover?.photo ? cover.photo.pixels : null;
@@ -706,6 +753,8 @@ class TerrainGL {
     gl.uniform1i(u.u_useDetail, detail ? 1 : 0);
     gl.uniform4f(u.u_detailBox, detail ? detail.west * rad : 0, detail ? detail.north * rad : 0, detail ? detail.width * detail.dLon * rad : 1, detail ? detail.height * detail.dLat * rad : 1);
     gl.uniform2f(u.u_detailTex, detail ? Math.min(detail.width, this.max) : 1, detail ? Math.min(detail.height, this.max) : 1);
+    gl.uniform1i(u.u_detailColour, 7);
+    gl.uniform1i(u.u_useDetailColour, detailColour ? 1 : 0);
     gl.uniform1i(u.u_world, 5);
     gl.uniform1i(u.u_useWorld, world ? 1 : 0);
     gl.uniform1i(u.u_photo, 6);

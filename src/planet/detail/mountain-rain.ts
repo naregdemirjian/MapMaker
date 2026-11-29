@@ -23,7 +23,7 @@ import { readerOf, readAt, read, type GroundSource } from './ground.ts';
  * wind at the ground, the least share of a rain event's rain that still falls on a lee slope, the reach of the mean
  * the rain is held to (m, a Gaussian's spread), and the most and least a place's rain may be of the rain round it.
  */
-export const RAIN = { N: 0.006, Hw: 2500, tauC: 1000, tauF: 1000, cw: 0.6, wet: 0.1, wind: 1.5, floor: 0.2, spread: 100_000, most: 8, least: 0.05 };
+export const RAIN = { N: 0.006, Hw: 2500, tauC: 1000, tauF: 1000, cw: 0.6, wet: 0.1, wind: 1.5, floor: 0.2, spread: 100_000, most: 8, least: 0.05, height: 0 };
 
 /** The density of water vapour at saturation (kg/m³) at a temperature (°C; Bolton 1980 over water). */
 const vapourDensity = (t: number) => (611.2 * Math.exp((17.67 * t) / (t + 243.5))) / (461.5 * (t + 273.15));
@@ -68,7 +68,7 @@ export function mountainRain(src: GroundSource, coarse: CoarseRelief, face: numb
   const acc = [new Float64Array(N * N), new Float64Array(N * N)], wsum = new Float64Array(N * N);
   const reader = readerOf(src.meshLevel), n = reader.mesh.n;
   const hRe = new Float64Array(W * W), hIm = new Float64Array(W * W), re = new Float64Array(W * W), im = new Float64Array(W * W);
-  const F = new Float64Array(W * W), ratio = new Float32Array(W * W);
+  const F = new Float64Array(W * W), ratio = new Float32Array(W * W), h0 = new Float64Array(W * W);
   // Each cell's direction, once.
   const dir = new Float32Array(3 * N * N), p: V3 = [0, 0, 0], c: V3 = [0, 0, 0];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { faceDir(face, cellA(i, N), cellB(j, N), p); dir.set(p, 3 * (j * N + i)); }
@@ -95,8 +95,37 @@ export function mountainRain(src: GroundSource, coarse: CoarseRelief, face: numb
         hRe[j * W + i] = coarseAt(coarse, p); hIm[j * W + i] = 0;
       }
     }
+    h0.set(hRe);
     fft2(hRe, hIm, W);
     readAt(reader, c);
+    const spread = (s: number) => {
+      // Into the face's cells round this grid's centre, weighted down to nothing at the centres beside it.
+      const j0 = Math.max(0, Math.ceil(cy - B)), j1 = Math.min(N - 1, Math.floor(cy + B)), i0 = Math.max(0, Math.ceil(cx - B)), i1 = Math.min(N - 1, Math.floor(cx + B));
+      for (let gj = j0; gj <= j1; gj++) for (let gi = i0; gi <= i1; gi++) {
+        const wt = (1 - Math.abs(gi - cx) / B) * (1 - Math.abs(gj - cy) / B);
+        if (!(wt > 0)) continue;
+        const o = 3 * (gj * N + gi), px = dir[o], py = dir[o + 1], pz = dir[o + 2];
+        const dot = px * c[0] + py * c[1] + pz * c[2];
+        const fi = (((px * ex + py * ey + pz * ez) / dot) * R) / d + W / 2 - 0.5, fj = (((px * nx + py * ny + pz * nz) / dot) * R) / d + W / 2 - 0.5;
+        const a0 = Math.max(0, Math.min(W - 2, Math.floor(fi))), b0 = Math.max(0, Math.min(W - 2, Math.floor(fj)));
+        const ta = Math.max(0, Math.min(1, fi - a0)), tb = Math.max(0, Math.min(1, fj - b0)), q = b0 * W + a0;
+        const r = (ratio[q] * (1 - ta) + ratio[q + 1] * ta) * (1 - tb) + (ratio[q + W] * (1 - ta) + ratio[q + W + 1] * ta) * tb;
+        acc[s][gj * N + gi] += wt * r;
+        if (s === 0) wsum[gj * N + gi] += wt;
+      }
+    };
+    if (RAIN.height > 0) {
+      // (Tried: rain rising with height above the ground round about, whatever the wind: exp(γ (h − mean h)), held to its mean.)
+      for (let q = 0; q < W * W; q++) { re[q] = hRe[q] * gauss[q]; im[q] = hIm[q] * gauss[q]; }
+      fft2(re, im, W, true);
+      for (let q = 0; q < W * W; q++) { F[q] = Math.exp((RAIN.height * (h0[q] - re[q])) / 1000); re[q] = F[q]; im[q] = 0; }
+      fft2(re, im, W);
+      for (let q = 0; q < W * W; q++) { re[q] *= gauss[q]; im[q] *= gauss[q]; }
+      fft2(re, im, W, true);
+      for (let q = 0; q < W * W; q++) ratio[q] = Math.max(RAIN.least, Math.min(RAIN.most, F[q] / Math.max(1e-6, re[q])));
+      for (let s = 0; s < 2; s++) spread(s);
+      continue;
+    }
     for (let s = 0; s < 2; s++) {
       const wind = s ? src.windJul : src.windJan, month = s ? 6 : 0;
       let u = 0, v = 0;
@@ -131,20 +160,7 @@ export function mountainRain(src: GroundSource, coarse: CoarseRelief, face: numb
       for (let q = 0; q < W * W; q++) { re[q] *= gauss[q]; im[q] *= gauss[q]; }
       fft2(re, im, W, true);
       for (let q = 0; q < W * W; q++) ratio[q] = Math.max(RAIN.least, Math.min(RAIN.most, F[q] / Math.max(1e-6, re[q])));
-      // Into the face's cells round this grid's centre, weighted down to nothing at the centres beside it.
-      const j0 = Math.max(0, Math.ceil(cy - B)), j1 = Math.min(N - 1, Math.floor(cy + B)), i0 = Math.max(0, Math.ceil(cx - B)), i1 = Math.min(N - 1, Math.floor(cx + B));
-      for (let gj = j0; gj <= j1; gj++) for (let gi = i0; gi <= i1; gi++) {
-        const wt = (1 - Math.abs(gi - cx) / B) * (1 - Math.abs(gj - cy) / B);
-        if (!(wt > 0)) continue;
-        const o = 3 * (gj * N + gi), px = dir[o], py = dir[o + 1], pz = dir[o + 2];
-        const dot = px * c[0] + py * c[1] + pz * c[2];
-        const fi = (((px * ex + py * ey + pz * ez) / dot) * R) / d + W / 2 - 0.5, fj = (((px * nx + py * ny + pz * nz) / dot) * R) / d + W / 2 - 0.5;
-        const a0 = Math.max(0, Math.min(W - 2, Math.floor(fi))), b0 = Math.max(0, Math.min(W - 2, Math.floor(fj)));
-        const ta = Math.max(0, Math.min(1, fi - a0)), tb = Math.max(0, Math.min(1, fj - b0)), q = b0 * W + a0;
-        const r = (ratio[q] * (1 - ta) + ratio[q + 1] * ta) * (1 - tb) + (ratio[q + W] * (1 - ta) + ratio[q + W + 1] * ta) * tb;
-        acc[s][gj * N + gi] += wt * r;
-        if (s === 0) wsum[gj * N + gi] += wt;
-      }
+      spread(s);
     }
   }
   const jan = new Float32Array(N * N), jul = new Float32Array(N * N);

@@ -72,6 +72,11 @@ export interface DetailGrid extends ElevationGrid {
   west: number; north: number; dLon: number; dLat: number; z: number; key: string;
   /** Every height from the tiles (none kept from the bundled grid: no tile missing, no ice sheet, nothing sculpted): fine enough to draw the coast close in (D176). */
   whole?: boolean;
+  /**
+   * (D279) The land's colours for the same cells (RGBA, row by row): a simulated planet's ground at 5 km, drawn in
+   * place of its whole picture's colours inside the region; the alpha whether water standing there lies frozen.
+   */
+  colour?: Uint8Array;
 }
 
 /** The height a grid has at a place (longitudes taken round to the grid's side of the planet); null outside it. */

@@ -3,13 +3,15 @@
 // planet at the coarsest level, then the relief's 384 tiles, blended where they join; D276) and kept with the project.
 // Only for planets of the second calculation (D257), whose foundation it is made from.
 import { Api } from './api.ts';
-import { planetPipeline, simParams, simFoundation, foundationProjectNow } from './planet-engine.ts';
+import { planetPipeline, simParams, simFoundation, simCover, foundationProjectNow } from './planet-engine.ts';
 import { foundationKey } from '../planet/foundation.ts';
 import { keyOf } from '../planet/state/hash.ts';
 import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
-import { reliefSourceOf } from '../planet/detail/source.ts';
+import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
 import { RELIEF, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefTop } from '../planet/detail/relief.ts';
-import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, type ReliefMap } from '../planet/detail/relief-map.ts';
+import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
+import type { GroundJob, GroundTile } from '../planet/detail/ground.ts';
+import { T } from '../planet/detail/cube.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import { faceCells } from '../planet/detail/cube.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
@@ -111,6 +113,45 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   return map;
 }
 
+/** The ground's own version (D279): a change to how it is made gives the planets' reliefs a new ground. */
+export const GROUND_VERSION = 1;
+
+/**
+ * Makes a planet's ground on its relief (D279) in the background workers: its land's colours at about 5 km
+ * (detail/ground.ts: its foundation's climate brought down to the relief, each place's kind of land and colour), and
+ * the whole planet's picture of them for its map. The relief carries them; they are not kept (made again in seconds
+ * when the relief is read back). `onProgress` is told how far along it is (0 to 1); `signal` stops it.
+ */
+export async function makeGround(def: PlanetDefinition, relief: ReliefMap, opts: { onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<ReliefMap> {
+  const p = planetPipeline(), params = simParams(def), exec = p.executor, signal = opts.signal;
+  await simFoundation(def, { signal });
+  const src = await groundSourceOf(p, def, params, { signal });
+  opts.onProgress?.(0.03);
+  const N = relief.N, k = 2 ** RELIEF, ground = new Uint8Array(3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
+  for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
+  let done = 0;
+  await Promise.all(all.map(async (t) => {
+    const h = new Int16Array(T * T);
+    for (let j = 0; j < T; j++) { const row = (t.face * N + t.y * T + j) * N + t.x * T; h.set(relief.data.subarray(row, row + T), j * T); }
+    const job: GroundJob = { ...t, level: RELIEF, src, h, rain: null };
+    const r = (await exec.run('groundTile', job, { signal })) as GroundTile;
+    if (r.rgb.length !== 3 * T * T) throw new Error('A tile of the ground came back damaged');
+    for (let j = 0; j < T; j++) ground.set(r.rgb.subarray(3 * j * T, 3 * (j + 1) * T), 3 * ((t.face * N + t.y * T + j) * N + t.x * T));
+    opts.onProgress?.(0.03 + (0.87 * ++done) / all.length);
+  }));
+  // The whole planet's picture, in a worker; where the sea lies frozen, as the foundation's cover says (D271).
+  const c = await simCover(def, { signal }), cover: CoverPicture = { width: c.width, height: c.height, pixels: c.pixels };
+  const base = (await exec.run('groundBase', { radiusKm: relief.radiusKm, N, data: relief.data, ground, noSea: !!relief.noSea, cover }, { signal })) as ReliefMap['groundBase'];
+  relief.ground = ground;
+  relief.groundBase = base;
+  opts.onProgress?.(1);
+  return relief;
+}
+
+/** A planet's cover as the ground's pictures read it (its pixels; none for a picture that is not pixels). */
+export const coverPicture = (c: { width: number; height: number; pixels: unknown } | null | undefined): CoverPicture | null =>
+  c && c.pixels instanceof Uint8Array ? { width: c.width, height: c.height, pixels: c.pixels } : null;
+
 /** Cells along a face's side at the relief's level (for the tests). */
 export const reliefFaceCells = () => faceCells(RELIEF);
 
@@ -134,15 +175,17 @@ const cellOf = (m: ReliefMap, r: Bounds, maxCells: number) => Math.max((reliefCe
  * made if it still covers the view as finely, else this region's if made; otherwise the last one (or null) while
  * this one is made (`start`: not while the map moves), and `onReady` is called once it is.
  */
-export function reliefDetailSoon(m: ReliefMap, key: string, view: Bounds, around: Bounds, onReady: () => void, start = true, maxCells = 2048): DetailGrid | null {
-  const want = cellOf(m, around, maxCells);
-  if (lastGrid && lastGrid.key.startsWith(`relief:${key}:`) && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
-  const k = `${key}:${around.west.toFixed(2)},${around.north.toFixed(2)},${around.east.toFixed(2)},${around.south.toFixed(2)}`, have = grids.get(k);
+export function reliefDetailSoon(m: ReliefMap, key: string, view: Bounds, around: Bounds, onReady: () => void, start = true, maxCells = 2048, cover: CoverPicture | null = null): DetailGrid | null {
+  const want = cellOf(m, around, maxCells), coloured = !!(m.ground && cover);
+  // (One made before the ground's colours came is made again with them, D279.)
+  const usable = (g: DetailGrid) => g.key.startsWith(`relief:${key}:`) && !!g.colour === coloured;
+  if (lastGrid && usable(lastGrid) && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
+  const k = `${key}:${coloured ? 'ground:' : ''}${around.west.toFixed(2)},${around.north.toFixed(2)},${around.east.toFixed(2)},${around.south.toFixed(2)}`, have = grids.get(k);
   if (have && have !== 'working') { lastGrid = have; return have; }
   if (!have && start) {
     grids.set(k, 'working');
     setTimeout(() => {
-      const g = reliefDetail(m, around, key, maxCells);
+      const g = reliefDetail(m, around, key, maxCells, coloured ? cover : null);
       grids.delete(k); grids.set(k, g);
       while (grids.size > 3) grids.delete(grids.keys().next().value!);
       lastGrid = g;
@@ -153,11 +196,11 @@ export function reliefDetailSoon(m: ReliefMap, key: string, view: Bounds, around
 }
 
 /** The close-up heights last made from a relief (for the tests): its key and size. */
-export const lastReliefDetail = (): { key: string; width: number; height: number; dLat: number } | null => (lastGrid ? { key: lastGrid.key, width: lastGrid.width, height: lastGrid.height, dLat: lastGrid.dLat } : null);
+export const lastReliefDetail = (): { key: string; width: number; height: number; dLat: number; coloured: boolean } | null => (lastGrid ? { key: lastGrid.key, width: lastGrid.width, height: lastGrid.height, dLat: lastGrid.dLat, coloured: !!lastGrid.colour } : null);
 
 /** The relief's close-up heights for a view, made now (for exports; one that still covers it is used again). */
-export function reliefDetailNow(m: ReliefMap, key: string, view: Bounds, around: Bounds, maxCells = 2048): DetailGrid {
-  const want = cellOf(m, around, maxCells);
-  if (lastGrid && lastGrid.key.startsWith(`relief:${key}:`) && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
-  return (lastGrid = reliefDetail(m, around, key, maxCells));
+export function reliefDetailNow(m: ReliefMap, key: string, view: Bounds, around: Bounds, maxCells = 2048, cover: CoverPicture | null = null): DetailGrid {
+  const want = cellOf(m, around, maxCells), coloured = !!(m.ground && cover);
+  if (lastGrid && lastGrid.key.startsWith(`relief:${key}:`) && !!lastGrid.colour === coloured && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
+  return (lastGrid = reliefDetail(m, around, key, maxCells, coloured ? cover : null));
 }

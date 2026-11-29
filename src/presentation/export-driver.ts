@@ -32,7 +32,7 @@ import { spaceScene } from '../space/scene.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
 import { loadPaleo, paleoGridAt, ageOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
-import { loadRelief, reliefKey, reliefDetailNow, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
+import { loadRelief, reliefKey, reliefDetailNow, makeGround, coverPicture, GROUND_VERSION, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import { stampsAt } from '../terrain/sculpt.ts';
 import { sculpted } from '../terrain/sculpt-cache.ts';
@@ -234,8 +234,9 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     const covers = shownLook && PALETTES[look.palette].cover ? await simCovers(sim, r.set.ages) : null;
     // (And, for the second calculation, the water running off its land at each of them, for its rivers: D271.)
     const runoffs = sim.engine === 2 && shown(space, 'export', 'rivers') ? await Promise.all(r.set.ages.map((_, i) => simRunoff(sim, { frame: simCoverFrame(i, r.set.ages.length) }))) : null;
-    // (Its relief at about 5 km, where made: D277.)
+    // (Its relief at about 5 km, where made: D277; with its ground's colours where the look colours the land, D279.)
     const relief = sim.engine === 2 ? await loadRelief(sim).catch(() => null) : null;
+    if (relief && covers && !relief.groundBase) await makeGround(sim, relief).catch(() => null);
     return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(relief ? { relief, reliefKey: reliefKey(sim) } : {}) };
   }
   // (Conditions spreading over the terrain need its heights too, D103.)
@@ -261,7 +262,7 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
     const radius = (space?.radius_m ?? 6371008.8) / 1000, view = makeView(cameraAt(shot, frame), width, height);
     const shows = viewBounds(view), around = shows && viewBounds(view, 0.25);
     if (!shows || !around || metresPerPixel(view, radius) >= RELIEF_CLOSE_M) return null;
-    return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around), photo: null };
+    return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coverPicture(ground.covers?.covers[0])), photo: null };
   }
   if (!ground || !look || terrainSourceOf(space) !== 'earth') return null;
   const radius = (space?.radius_m ?? 6371008.8) / 1000;
@@ -337,6 +338,8 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   const rain = runoffs ? runoffs[nearest] ?? null : null;
   // (A simulated planet today, where its relief is made: D277.)
   const relief = ground?.relief?.base && ageOf(t) < 0.5 ? ground.relief : null;
+  // (And its ground's colours, where made: D279.)
+  const groundCover = relief?.groundBase && ground ? { ...relief.groundBase, key: `ground:${ground.reliefKey}:${GROUND_VERSION}`, ice: true } : null;
   if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}` };
   else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
   // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)
@@ -354,7 +357,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   // The land's colours in the satellite look (D100): Earth's land cover, or the planet's biomes.
   const planet = planetOf(space);
   const bare = carved && terrainShown && PALETTES[look.palette].cover
-    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(planet)) : coverSet ? coverAt(coverSet, ageOf(t)) : ground?.cover ?? null)
+    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(planet)) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) : ground?.cover ?? null))
     : null;
   // (With the biomes painted over it, D169.)
   const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;

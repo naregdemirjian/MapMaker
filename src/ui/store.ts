@@ -31,7 +31,7 @@ import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
 import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook } from '../world-model/world-settings.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject } from './planet-engine.ts';
-import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief } from './planet-relief.ts';
+import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, GROUND_VERSION } from './planet-relief.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { keyOf as contentKey } from '../planet/state/hash.ts';
@@ -702,6 +702,11 @@ export class AppStore {
     // its moment's own, blended between pictures (D167).
     if (source === 'sim') {
       const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
+      // (Today's land in detail, D279: its ground's colours at 5 km once made, the foundation's meanwhile.)
+      if (def && ground.key.includes(':relief:')) {
+        const r = this.groundOf(def);
+        if (r?.groundBase) return { ...r.groundBase, key: `ground:${reliefKey(def)}:${GROUND_VERSION}`, ice: true };
+      }
       return def && age ? this.simCoverAt(def, Number(age[1])) : null;
     }
     const params = source === 'planet' ? planetOf(space) : null;
@@ -833,6 +838,31 @@ export class AppStore {
   }
   /** Stops a relief being made. */
   stopRelief(): void { this.reliefStop?.abort(); }
+  /** (D279) Simulated planets' ground at 5 km on their reliefs: being made, or failed (not tried again this session). */
+  private groundStates = new Map<string, 'making' | 'failed'>();
+  /** A planet's ground being made: how far along (0 to 1), for the interface. */
+  groundProgress: number | null = null;
+  /**
+   * A simulated planet's relief with its ground made (its land's colours at about 5 km), if it is; otherwise, once its
+   * relief is there, the ground is started (seconds, in the background workers) and everything drawn again when it is.
+   */
+  groundOf(def: PlanetDefinition): ReliefMap | null {
+    const relief = this.reliefOf(def);
+    if (!relief) return null;
+    if (relief.groundBase) return relief;
+    const k = reliefKey(def);
+    if (!this.groundStates.has(k)) {
+      this.groundStates.set(k, 'making');
+      this.groundProgress = 0;
+      makeGround(def, relief, { onProgress: (f) => { this.groundProgress = f; this.notifyLive(); } }).then(
+        () => { this.groundStates.delete(k); this.groundProgress = null; this.notify(); },
+        (e: Error) => { this.groundStates.set(k, 'failed'); this.groundProgress = null; if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.notify(); },
+      );
+    }
+    return null;
+  }
+  /** Whether a planet's ground is being made. */
+  groundMaking(def: PlanetDefinition | null): boolean { return !!def && this.groundStates.get(reliefKey(def)) === 'making'; }
   /** A simulated planet's history, if it is ready (otherwise it is started, and everything drawn again when it is). */
   simFor(def: PlanetDefinition): { set: PaleoSet; key: string } | null {
     const k = contentKey({ def, params: simParams(def) });
@@ -1017,8 +1047,9 @@ export class AppStore {
       this.useBranch(MAIN_BRANCH);
       this.projectId = id;
       setFoundationProject(id);
-      // (A planet's relief is looked for in this project afresh, D277.)
+      // (A planet's relief is looked for in this project afresh, D277; its ground made afresh, D279.)
       this.reliefStates.clear();
+      this.groundStates.clear();
       setAssetBase(`/api/projects/${encodeURIComponent(id)}/assets/`, () => this.notify());
       this.projectDir = data.dir;
       this.journal = data.journal;
@@ -1162,6 +1193,7 @@ export class AppStore {
     this.projectId = null;
     setFoundationProject(null);
     this.reliefStates.clear();
+    this.groundStates.clear();
     this.world = null;
     this.engine = null;
     this.engines = new Map();
