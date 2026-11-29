@@ -31,7 +31,7 @@ import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
 import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook } from '../world-model/world-settings.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject } from './planet-engine.ts';
-import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, GROUND_VERSION } from './planet-relief.ts';
+import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, bestLoaded, QUALITIES, GROUND_VERSION, type ReliefQuality } from './planet-relief.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { keyOf as contentKey } from '../planet/state/hash.ts';
@@ -660,7 +660,7 @@ export class AppStore {
       if (!sim) return null;
       // (Today, D277: the planet's relief at about 5 km, where it has been made.)
       const relief = def && ageOf(t) < 0.5 ? this.reliefOf(def) : null;
-      if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${reliefKey(def!)}${relief.lakes ? ':lakes' : ''}` };
+      if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${this.reliefKeyOf(def!)}${relief.lakes ? ':lakes' : ''}` };
       const at = paleoGridAt(sim.set, ageOf(t));
       return { grid: at.grid, key: `sim:${sim.key}:${at.key}` };
     }
@@ -705,7 +705,7 @@ export class AppStore {
       // (Today's land in detail, D279: its ground's colours at 5 km once made, the foundation's meanwhile.)
       if (def && ground.key.includes(':relief:')) {
         const r = this.groundOf(def);
-        if (r?.groundBase) return { ...r.groundBase, key: `ground:${reliefKey(def)}:${GROUND_VERSION}`, ice: true };
+        if (r?.groundBase) return { ...r.groundBase, key: `ground:${this.reliefKeyOf(def)}:${GROUND_VERSION}`, ice: true };
       }
       return def && age ? this.simCoverAt(def, Number(age[1])) : null;
     }
@@ -799,58 +799,90 @@ export class AppStore {
   /** A simulated history being made: how far along (0 to 1), for the interface. */
   simProgress: number | null = null;
 
-  /** (D277) Simulated planets' reliefs at about 5 km: being looked for in the project, being made, or none kept. */
+  /**
+   * (D277) Simulated planets' reliefs, by key (each quality its own, D285): being looked for in the project, being made,
+   * or none kept.
+   */
   private reliefStates = new Map<string, 'loading' | 'making' | 'none'>();
-  /** A relief being made: how far along (0 to 1), for the interface. */
+  /** A relief being made: how far along (0 to 1), of which quality, since when (for the time left), for the interface. */
   reliefProgress: number | null = null;
+  reliefMaking: ReliefQuality | null = null;
+  private reliefSince = 0;
   private reliefStop: AbortController | null = null;
-  /** A simulated planet's relief at about 5 km if it is made (otherwise it is looked for, once, in the project). */
+  /**
+   * A simulated planet's relief if it is made: its finest (D285: High's looked for in the project first, then
+   * Standard's; while a finer one is made, the coarser one meanwhile).
+   */
   reliefOf(def: PlanetDefinition): ReliefMap | null {
     if (!reliefFor(def)) return null;
-    const have = reliefLoaded(def);
-    if (have) return have;
-    const k = reliefKey(def);
-    if (!this.reliefStates.has(k)) {
-      this.reliefStates.set(k, 'loading');
-      loadRelief(def).then((m) => { if (this.reliefStates.get(k) === 'loading') this.reliefStates.set(k, 'none'); if (m) this.reliefStates.delete(k); this.notify(); }, () => { this.reliefStates.set(k, 'none'); this.notify(); });
+    for (const quality of QUALITIES) {
+      const have = reliefLoaded(def, quality);
+      if (have) return have;
+      const k = reliefKey(def, quality), state = this.reliefStates.get(k);
+      if (state === 'none' || state === 'making') continue;
+      if (!state) {
+        this.reliefStates.set(k, 'loading');
+        loadRelief(def, quality).then((m) => { if (this.reliefStates.get(k) === 'loading') this.reliefStates.set(k, 'none'); if (m) this.reliefStates.delete(k); this.notify(); }, () => { this.reliefStates.set(k, 'none'); this.notify(); });
+      }
+      return null;
     }
     return null;
   }
+  /** The quality of the relief a planet's map uses (null: none yet). */
+  reliefQualityOf(def: PlanetDefinition | null): ReliefQuality | null {
+    if (!def || !this.reliefOf(def)) return null;
+    return bestLoaded(def)?.quality ?? null;
+  }
+  /** The key of the relief a planet's map uses (its quality's). */
+  reliefKeyOf(def: PlanetDefinition): string { return reliefKey(def, this.reliefQualityOf(def) ?? 'standard'); }
   /** What there is of a planet's relief: made (or read), being made, being looked for, none, or none possible. */
   reliefState(def: PlanetDefinition | null): 'ready' | 'making' | 'loading' | 'none' | 'unavailable' {
     if (!def || !reliefFor(def)) return 'unavailable';
-    if (reliefLoaded(def)) return 'ready';
-    return this.reliefStates.get(reliefKey(def)) ?? 'loading';
+    if (this.reliefOf(def)) return 'ready';
+    if (QUALITIES.some((q) => this.reliefStates.get(reliefKey(def, q)) === 'making')) return 'making';
+    return QUALITIES.every((q) => this.reliefStates.get(reliefKey(def, q)) === 'none') ? 'none' : 'loading';
   }
-  /** Makes a planet's relief (minutes), and keeps it with the project; the map uses it once made. */
-  makeReliefFor(def: PlanetDefinition): void {
-    if (!reliefFor(def) || reliefLoaded(def)) return;
-    const k = reliefKey(def);
-    if (this.reliefStates.get(k) === 'making') return;
+  /** The quality of a planet's relief being made, if one is. */
+  reliefMakingOf(def: PlanetDefinition | null): ReliefQuality | null {
+    if (!def) return null;
+    return QUALITIES.find((q) => this.reliefStates.get(reliefKey(def, q)) === 'making') ?? null;
+  }
+  /** About how long is left of a relief being made (s), once enough of it is done to tell. */
+  reliefSecondsLeft(): number | null {
+    const p = this.reliefProgress;
+    if (p === null || p < 0.05) return null;
+    return ((performance.now() - this.reliefSince) / 1000) * ((1 - p) / p);
+  }
+  /** Makes a planet's relief of a quality (minutes), and keeps it with the project; the map uses it once made. */
+  makeReliefFor(def: PlanetDefinition, quality: ReliefQuality = 'standard'): void {
+    if (!reliefFor(def) || reliefLoaded(def, quality) || this.reliefStop) return;
+    const k = reliefKey(def, quality);
     this.reliefStates.set(k, 'making');
-    this.reliefProgress = 0;
+    this.reliefProgress = 0; this.reliefMaking = quality; this.reliefSince = performance.now();
     this.reliefStop = new AbortController();
     this.notify();
-    makeRelief(def, { signal: this.reliefStop.signal, onProgress: (f) => { this.reliefProgress = f; this.notifyLive(); } }).then(
-      () => { this.reliefStates.delete(k); this.reliefProgress = null; this.reliefStop = null; this.notify(); },
-      (e: Error) => { this.reliefStates.set(k, 'none'); this.reliefProgress = null; this.reliefStop = null; if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.notify(); },
+    const done = () => { this.reliefProgress = null; this.reliefMaking = null; this.reliefStop = null; };
+    makeRelief(def, { quality, signal: this.reliefStop.signal, onProgress: (f) => { this.reliefProgress = f; this.notifyLive(); } }).then(
+      () => { this.reliefStates.delete(k); done(); this.notify(); },
+      (e: Error) => { this.reliefStates.set(k, 'none'); done(); if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.notify(); },
     );
   }
   /** Stops a relief being made. */
   stopRelief(): void { this.reliefStop?.abort(); }
-  /** (D279) Simulated planets' ground at 5 km on their reliefs: being made, or failed (not tried again this session). */
+  /** (D279) Simulated planets' ground on their reliefs: being made, or failed (not tried again this session), by the relief's key. */
   private groundStates = new Map<string, 'making' | 'failed'>();
   /** A planet's ground being made: how far along (0 to 1), for the interface. */
   groundProgress: number | null = null;
   /**
-   * A simulated planet's relief with its ground made (its land's colours at about 5 km), if it is; otherwise, once its
-   * relief is there, the ground is started (seconds, in the background workers) and everything drawn again when it is.
+   * A simulated planet's relief with its ground made (its land's colours at the relief's own level), if it is;
+   * otherwise, once its relief is there, the ground is started (in the background workers) and everything drawn again
+   * when it is.
    */
   groundOf(def: PlanetDefinition): ReliefMap | null {
     const relief = this.reliefOf(def);
     if (!relief) return null;
     if (relief.groundBase) return relief;
-    const k = reliefKey(def);
+    const k = this.reliefKeyOf(def);
     if (!this.groundStates.has(k)) {
       this.groundStates.set(k, 'making');
       this.groundProgress = 0;
@@ -862,7 +894,7 @@ export class AppStore {
     return null;
   }
   /** Whether a planet's ground is being made. */
-  groundMaking(def: PlanetDefinition | null): boolean { return !!def && this.groundStates.get(reliefKey(def)) === 'making'; }
+  groundMaking(def: PlanetDefinition | null): boolean { return !!def && this.groundStates.get(this.reliefKeyOf(def)) === 'making'; }
   /** A simulated planet's history, if it is ready (otherwise it is started, and everything drawn again when it is). */
   simFor(def: PlanetDefinition): { set: PaleoSet; key: string } | null {
     const k = contentKey({ def, params: simParams(def) });

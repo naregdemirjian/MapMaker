@@ -6216,7 +6216,7 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
-  await h.step('Today\'s land in detail (D277, D279, D282): a planet map\'s relief at about 5 km made from its button (quickly, for the test) with its progress; today\'s map drawn from it (4,096 × 2,048, as the Earth\'s) and coloured by its ground at 5 km once that is made, its lakes flat in today\'s heights, close up its own close-ups in the ground\'s colours; an earlier moment from the history; kept with the project; undone', async () => {
+  await h.step('Today\'s land in detail (D277, D279, D282, D285): a planet map\'s relief at about 5 km made from its button (quickly, for the test) with its progress; today\'s map drawn from it (4,096 × 2,048, as the Earth\'s) and coloured by its ground at 5 km once that is made, its lakes flat in today\'s heights, close up its own close-ups in the ground\'s colours; kept with the project; made finer (High, about 2.5 km) with the time left, the map then drawn from it and its ground at 2.5 km, its close-ups finer, kept apart; an earlier moment from the history; undone', async () => {
     const id = await page.evaluate(() => {
       const m = (window as any).__mapmaker, s = m.store;
       const def = m.bench.planet.newDefinition('earthlike', 4);
@@ -6241,7 +6241,9 @@ try {
     const colours = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return c ? { w: c.width, h: c.height, ground: String(c.key).startsWith('ground:') } : null; });
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:'); }, undefined, { timeout: 600_000 });
     assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true });
-    assert.equal(await page.getByTestId('relief-note').textContent(), 'Today\'s land in detail (about 5 km)');
+    assert.equal(await page.getByTestId('relief-ready').textContent(), 'Today\'s land in detail (about 5 km)');
+    // (D285) High offered from the first: Standard or High; and, once Standard's is there, to make it finer.
+    assert.match(await page.getByTestId('relief-finer').textContent() ?? '', /^Make it finer \(High, about 2\.5 km, about (a minute|\d+ minutes)\)$/);
     // (D282) Its lakes laid into today's heights by its ground: the map's ground at their water's flat surface.
     assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId); return String(s.terrainOf(sp, s.time).key).endsWith(':lakes'); }), true);
     await h.screenshot('planet-relief-whole');
@@ -6264,6 +6266,29 @@ try {
       return null;
     }, id);
     assert.deepEqual(kept, { N: 2048, base: 4096 });
+    // (D285) Made finer: High's relief at about 2.5 km of the same planet, how far along and the time left, the coarser
+    // drawn meanwhile; then today's map drawn from it, coloured by its ground at 2.5 km (its own key), its close-ups
+    // finer; kept apart from Standard's, with the heights its water is worked out from.
+    const coverKey = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return c ? String(c.key) : null; });
+    const standardGround = await coverKey();
+    await page.getByTestId('relief-finer').click();
+    await page.waitForFunction(() => /Making it finer \(High\)… \d+%/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 60_000 });
+    assert.equal(await page.getByTestId('relief-ready').getAttribute('data-quality'), 'standard');
+    await page.waitForFunction(() => /\d+%, (less than a minute|about (a minute|\d+ minutes)) left/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 600_000 });
+    await page.waitForFunction(() => document.querySelector('[data-testid=relief-ready]')?.getAttribute('data-quality') === 'high', undefined, { timeout: 1_500_000 });
+    assert.deepEqual(await grid(), { w: 4096, h: 2048, relief: true });
+    await page.waitForFunction((was) => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:') && String(c.key) !== was; }, standardGround, { timeout: 900_000 });
+    assert.equal(await page.getByTestId('relief-ready').textContent(), 'Today\'s land in detail (High, about 2.5 km)');
+    assert.equal(await page.getByTestId('relief-finer').count(), 0);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.6 }); });
+    await page.waitForFunction(() => { const d = (window as any).__mapmaker.bench.relief.lastDetail(); return !!d && d.key.startsWith('relief:') && d.coloured && d.dLat < 0.03; }, undefined, { timeout: 120_000 });
+    await h.screenshot('planet-relief-high-close');
+    const keptHigh = await page.evaluate(async (id) => {
+      const m = (window as any).__mapmaker, def = JSON.parse(m.store.world.get('map_space', id).settings).sim.definition;
+      for (let i = 0; i < 480; i++) { const r = await m.bench.relief.kept(def, 'high'); if (r) return { N: r.N, base: r.base?.width, water: r.waterBase?.length }; await new Promise((ok) => setTimeout(ok, 500)); }
+      return null;
+    }, id);
+    assert.deepEqual(keptHigh, { N: 4096, base: 4096, water: 6 * 512 * 512 });
     // At an earlier moment of its history: that moment's own heights, as before.
     const was = await page.evaluate(() => { const s = (window as any).__mapmaker.store, t = s.time; s.setTime({ day: t.day - Math.round(50e6 * 365.2425), ms: 0 }); return t; });
     assert.deepEqual(await grid(), { w: 1024, h: 512, relief: false });

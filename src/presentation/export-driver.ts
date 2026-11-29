@@ -32,7 +32,7 @@ import { spaceScene } from '../space/scene.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
 import { loadPaleo, paleoGridAt, ageOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
-import { loadRelief, reliefKey, reliefDetailNow, makeGround, coverPicture, GROUND_VERSION, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
+import { loadBestRelief, reliefKey, reliefDetailNow, makeGround, coverPicture, GROUND_VERSION, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import { stampsAt } from '../terrain/sculpt.ts';
 import { sculpted } from '../terrain/sculpt-cache.ts';
@@ -234,10 +234,11 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     const covers = shownLook && PALETTES[look.palette].cover ? await simCovers(sim, r.set.ages) : null;
     // (And, for the second calculation, the water running off its land at each of them, for its rivers: D271.)
     const runoffs = sim.engine === 2 && shown(space, 'export', 'rivers') ? await Promise.all(r.set.ages.map((_, i) => simRunoff(sim, { frame: simCoverFrame(i, r.set.ages.length) }))) : null;
-    // (Its relief at about 5 km, where made: D277; with its ground's colours where the look colours the land, D279.)
-    const relief = sim.engine === 2 ? await loadRelief(sim).catch(() => null) : null;
+    // (Its relief at about 5 km, where made: D277, the finest made, D285; with its ground's colours where the look
+    // colours the land, D279.)
+    const best = sim.engine === 2 ? await loadBestRelief(sim).catch(() => null) : null, relief = best?.relief ?? null;
     if (relief && covers && !relief.groundBase) await makeGround(sim, relief).catch(() => null);
-    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(relief ? { relief, reliefKey: reliefKey(sim) } : {}) };
+    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality) } : {}) };
   }
   // (Conditions spreading over the terrain need its heights too, D103.)
   const fields = world.all('layer').some((l) => l.kind === 'field' && l.space_id === spaceId);

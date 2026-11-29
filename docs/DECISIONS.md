@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D285. The choice of quality on the map: Standard or High, or made finer later; the finest made is used (the Planet Studio's overhaul, step 14, third part)
+
+- **Why**: High's relief and ground (D283, D284) are ready to be offered; step 14 asks for quality levels with their
+  time and size shown.
+- **On the map** (a planet of the second calculation, `ui/components/MapView.tsx`): in place of "Make the land in
+  detail (about 5 km, a few minutes)", "Make the land in detail: Standard (about 5 km, about 2 minutes) · High (about
+  2.5 km, about 6 minutes)", the times worked out for this computer from its workers (each tile's measured time on
+  one core, D276 and D283, the user's cores as fast), each one's tip saying what it is and its file's size (about 20
+  and 45 MB). Once Standard's is made: "Today's land in detail (about 5 km) · Make it finer (High, about 2.5 km, about
+  6 minutes)"; once High's: "Today's land in detail (High, about 2.5 km)". While one is made: how far along and, once
+  a twentieth is done, about how long is left (from how fast it has gone so far); Stop as before; the coarser relief
+  drawn meanwhile.
+- **Which is used** (`ui/store.ts`, `ui/planet-relief.ts`): the finest made: High's looked for in the project first,
+  then Standard's; once High's is made the Standard one is let go from memory. Exports the same (`loadBestRelief`).
+  Each quality's relief is kept under its own key (both may be kept; a project keeps its last four reliefs, as before).
+  The Windows build's time limit 60 minutes (45): its interface tests now make a High relief too.
+- **Not done**: a finer whole picture: the map draws its close-ups from the relief itself from 6 km a pixel, so the
+  whole picture at 4,096 × 2,048 is only seen coarser than that; a finer one belongs with posters (step 17). Making
+  it finer makes the relief at 5 km again for the ways its water takes (about 1.5 of the 6 minutes). Extreme (about
+  1.2 km) comes with the close-ups (step 15): the whole planet at once would need over 2 GB.
+- **Tests**: `e2e/workflows.e2e.ts` (the relief step): High offered beside Standard; made finer from Standard's, with
+  how far along and the time left, the coarser drawn meanwhile; the map then drawn from High's and coloured by its
+  ground at 2.5 km, its close-ups finer; kept apart, with its water's heights.
+
 ### D284. The High quality's ground at 2.5 km: the ground's rules at the map's own level, the lakes of the relief at 5 km (the Planet Studio's overhaul, step 14, second part)
 
 - **Why**: High's relief (D283) needs its ground (the map's colours, its lakes, its whole picture) at 2.5 km before

@@ -38,7 +38,8 @@ import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '..
 import { photoSoon } from '../../terrain/photo-cache.ts';
 import { seaLevelAt } from '../../terrain/sea-level.ts';
 import { ageOf, glacialSeaAt, paleoLabelAt } from '../../terrain/paleo.ts';
-import { reliefDetailSoon, reliefKey, coverPicture, RELIEF_CLOSE_M } from '../planet-relief.ts';
+import { reliefDetailSoon, coverPicture, reliefSeconds, sayMinutes, RELIEF_CLOSE_M } from '../planet-relief.ts';
+import { defaultWorkers } from '../planet-engine.ts';
 import { recordTransition } from '../record-length.ts';
 import { loadBasemapDetail, pixelsPerDegree, visibleBounds, DETAIL_PIXELS_PER_DEGREE, type Basemap } from '../../render-engine/basemap.ts';
 import { prepareSmart, smartLine, type SmartPrepared, type SmartWeights } from '../../render-engine/smart-brush.ts';
@@ -518,7 +519,7 @@ export function MapView() {
       const mpp = metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000);
       if (relief && mpp < RELIEF_CLOSE_M) {
         const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
-        if (shows && around) { terrain.detail = reliefDetailSoon(relief, reliefKey(simDef), shows, around, () => store.notify(), !moving, 2048, coarse); if (moving) waitsForRest = true; }
+        if (shows && around) { terrain.detail = reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse); if (moving) waitsForRest = true; }
       }
     }
     // Close in on the Earth as photographed (D138): the photographs of the region in view and around it,
@@ -1991,8 +1992,11 @@ function MapHud({ view }: { view: View }) {
   // A simulated planet (D156): how long ago, and that it is simulated (or how far its history has got).
   const sim = simOf(space), simSet = sim ? s.simFor(sim) : null;
   const simNote = sim ? (simSet ? `${ageOf(s.time) < 0.5 ? 'Today' : `${Math.round(ageOf(s.time)).toLocaleString('en')} million years ago`} · ${sim.name}, simulated with simplified models` : `Simulating ${sim.name}'s history… ${Math.round((s.simProgress ?? 0) * 100)}%`) : null;
-  // (D277) Its land in detail: made (and today's map drawn from it), being made, or to be made on request.
-  const relief = sim && simSet ? s.reliefState(sim) : 'unavailable';
+  // (D277) Its land in detail: made (and today's map drawn from it), being made, or to be made on request; (D285) at
+  // the quality chosen, Standard (about 5 km) or High (about 2.5 km), the finest made used.
+  const relief = sim && simSet ? s.reliefState(sim) : 'unavailable', quality = sim ? s.reliefQualityOf(sim) : null, making = sim ? s.reliefMakingOf(sim) : null;
+  const workers = defaultWorkers(), left = s.reliefSecondsLeft();
+  const highTip = `Works out the planet's relief at about 2.5 km: first at about 5 km, then each place refined from it (the same land, valleys, coasts and lakes, with the finer valleys and ridges the finer cells can hold). ${sayMinutes(reliefSeconds('high', workers))} here, a file of about 45 MB kept with the project; drawn closer in before it gets smooth.`;
   // The Earth as photographed (D138): whose photographs they are.
   const hudLook = terrainLook(space);
   const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && shown(space, s.mode === 'present' ? 'export' : 'working', 'terrain');
@@ -2002,9 +2006,10 @@ function MapHud({ view }: { view: View }) {
       {paleoNote && <div className="scalebar space-note" data-testid="paleo-note">{paleoNote}</div>}
       {simNote && <div className="scalebar space-note" data-testid="sim-note">{simNote}</div>}
       {relief !== 'unavailable' && relief !== 'loading' && <div className="scalebar space-note relief-note" data-testid="relief-note">
-        {relief === 'ready' && <span title="Today's land is drawn from the planet's relief at about 5 km: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes (kept with the project), coloured by its ground there: its climate brought down to the relief, snow lines, tree lines and mountain belts following it. Earlier moments are drawn from its history.">Today's land in detail (about 5 km){s.groundMaking(sim) ? ` · colouring it… ${Math.round((s.groundProgress ?? 0) * 100)}%` : ''}</span>}
-        {relief === 'making' && <>Making the land in detail… {Math.round((s.reliefProgress ?? 0) * 100)}% <button className="link" onClick={() => s.stopRelief()} data-testid="relief-stop">Stop</button></>}
-        {relief === 'none' && <button className="link" onClick={() => s.makeReliefFor(sim!)} title="Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. A few minutes; kept with the project." data-testid="relief-make">Make the land in detail (about 5 km, a few minutes)</button>}
+        {relief === 'ready' && <span title={`Today's land is drawn from the planet's relief at about ${quality === 'high' ? '2.5' : '5'} km: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes (kept with the project), coloured by its ground there: its climate brought down to the relief, snow lines, tree lines and mountain belts following it. Earlier moments are drawn from its history.`} data-testid="relief-ready" data-quality={quality ?? ''}>Today's land in detail ({quality === 'high' ? 'High, about 2.5 km' : 'about 5 km'}){s.groundMaking(sim) ? ` · colouring it… ${Math.round((s.groundProgress ?? 0) * 100)}%` : ''}</span>}
+        {making && <>{relief === 'ready' ? ' · ' : ''}{making === 'high' && relief === 'ready' ? 'Making it finer (High)' : `Making the land in detail${making === 'high' ? ' (High)' : ''}`}… {Math.round((s.reliefProgress ?? 0) * 100)}%{left !== null ? `, ${left < 60 ? 'less than a minute' : sayMinutes(left)} left` : ''} <button className="link" onClick={() => s.stopRelief()} data-testid="relief-stop">Stop</button></>}
+        {relief === 'ready' && quality === 'standard' && !making && <> · <button className="link" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-finer">Make it finer (High, about 2.5 km, {sayMinutes(reliefSeconds('high', workers))})</button></>}
+        {relief === 'none' && !making && <>Make the land in detail: <button className="link" onClick={() => s.makeReliefFor(sim!, 'standard')} title={`Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. ${sayMinutes(reliefSeconds('standard', workers))} here, a file of about 20 MB kept with the project.`} data-testid="relief-make">Standard (about 5 km, {sayMinutes(reliefSeconds('standard', workers))})</button> · <button className="link" onClick={() => s.makeReliefFor(sim!, 'high')} title={highTip} data-testid="relief-make-high">High (about 2.5 km, {sayMinutes(reliefSeconds('high', workers))})</button></>}
       </div>}
       {photographed && <div className="scalebar space-note photo-credit" data-testid="photo-credit" title="The satellite look's photographs (Creative Commons Attribution 4.0): credit them where you publish pictures of them. See Data sources and credits.">{PHOTO_CREDIT}</div>}
       <div className="hud-buttons">

@@ -60,6 +60,31 @@ export async function loadRelief(def: PlanetDefinition, quality: ReliefQuality =
 /** Whether a planet can have a relief: one of the second calculation. */
 export const reliefFor = (def: PlanetDefinition | null | undefined): boolean => !!def && def.engine === 2;
 
+/** The qualities a planet's relief can be made at, the finest first (D285: the map uses the finest it has). */
+export const QUALITIES: readonly ReliefQuality[] = ['high', 'standard'];
+/** A planet's finest relief read or made this session, and its quality. */
+export function bestLoaded(def: PlanetDefinition): { relief: ReliefMap; quality: ReliefQuality } | null {
+  for (const quality of QUALITIES) { const relief = reliefLoaded(def, quality); if (relief) return { relief, quality }; }
+  return null;
+}
+/** A planet's finest relief: as read or made this session, else the finest kept with the project (null if none). */
+export async function loadBestRelief(def: PlanetDefinition): Promise<{ relief: ReliefMap; quality: ReliefQuality } | null> {
+  const have = bestLoaded(def);
+  if (have) return have;
+  for (const quality of QUALITIES) { const relief = await loadRelief(def, quality); if (relief) return { relief, quality }; }
+  return null;
+}
+/**
+ * About how long making a relief of a quality takes (s) with `workers` workers (D285): its tiles' measured times on
+ * one core (D276, D283: 1.9 s a tile at 5 km, 1.2 s at 2.5 km, here and on the user's computer alike) and the rest.
+ */
+export function reliefSeconds(quality: ReliefQuality, workers: number): number {
+  const w = Math.max(1, workers), standard = 20 + (384 * 1.9) / w;
+  return quality === 'high' ? standard + 45 + (1536 * 1.2) / w : standard;
+}
+/** About how long, in words. */
+export const sayMinutes = (s: number): string => (s < 75 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`);
+
 /** For the interface's own tests: fewer steps of erosion, so a relief is made in seconds (D277). */
 let quickSteps: number | null = null;
 export const setReliefQuick = (steps: number | null): void => { quickSteps = steps; };
@@ -126,6 +151,8 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   map.base = base;
   opts.onProgress?.(0.98);
   remember(reliefKey(def, quality), map);
+  // (D285) A finer one made: the coarser no longer held (the map uses the finest).
+  if (high) memo.delete(reliefKey(def, 'standard'));
   // Kept with the project for next time.
   const project = foundationProjectNow();
   if (project) void encodeRelief(map, deflateInBrowser).then((bytes) => Api.saveRelief(project, reliefKey(def, quality), bytes)).catch(() => undefined);
