@@ -11,14 +11,15 @@
 //   tree lines and the belts of mountains follow the relief.
 // - Rain may be moved by the mountains (a tile's share of mountain-rain.ts's factors). Tried on the Earth with the
 //   climate's monthly winds, it made the colours worse (D278), so the map does not use it yet.
-import { T, faceCells, faceDir, cellA, cellB, type V3 } from './cube.ts';
+import { T, faceCells, faceDir, cellA, cellB, cellMetres, type V3 } from './cube.ts';
 import { meshAt, type Mesh } from '../mesh/icosphere.ts';
 import { walkNearest } from '../tectonics/plates.ts';
 import { ringsOf, SPREAD } from './relief.ts';
 import type { RainPatch } from './mountain-rain.ts';
-import { BIOME_IDS, type Place } from '../life/biomes.ts';
+import { BIOME, BIOME_IDS, type Place } from '../life/biomes.ts';
 import { colourInputs, COLOUR_INPUT_COUNT, MEASURED_KINDS } from '../life/earth-colours.ts';
 import { kindOf, measuredLandColour, type KindPlace, type KindWorld } from '../life/kind.ts';
+import { slopeFactor } from '../life/rock-colours.ts';
 import { WATER } from '../water/hydrology.ts';
 
 /** What the ground reads of a planet: its foundation's climate and the rules for its land, cell by cell. */
@@ -49,6 +50,13 @@ export interface GroundSource {
   monthDays: number;
   /** A world with no sea (its heights against its lowest ground). */
   noSea: boolean;
+  /**
+   * (D280) Bare ground's colour by the rock at the surface, per foundation cell (RGB at [3c], 0 to 255), and the mean
+   * colour of the Earth's bare ground the measured colours already hold: where plants leave the ground bare, a place's
+   * colour moves by its rock's difference from that mean.
+   */
+  bare?: Float32Array;
+  bareMean?: readonly number[];
 }
 
 // ---------------------------------------------------------------- the foundation read smoothly
@@ -91,10 +99,28 @@ export interface GroundTile { rgb: Uint8Array; kind?: Uint8Array; warmest?: Floa
 
 /** Cells between the places the foundation is read at for a tile (linear between). */
 const SUB = 8;
-/** Values read at each of those places: temperature, rain and sunlight of each month, height, frozen share, ice sheet, days' high. */
-const READ = 40;
+/** Values read at each of those places: temperature, rain and sunlight of each month, height, frozen share, ice sheet, days' high, bare ground's colour. */
+const READ = 43;
 const MEASURED = new Set<string>(MEASURED_KINDS);
 const LATENT = 2.45e6;
+
+/**
+ * A place's steepness (rise over run): its mean slope to its eight neighbours `reach` cells away, `step` metres off
+ * (diagonals √2 times that), within a square of `size` × `size` heights; with a sea, the sea counted at its level.
+ * A ridge's crest and a valley's floor are as steep as their sides by it, where a plane's slope through them would
+ * call them flat (and draw pale lines along them). Bare ground's colours were measured by it (D280).
+ */
+export function steepnessAt(h: ArrayLike<number>, size: number, i: number, j: number, reach: number, step: number, sea: boolean): number {
+  const at = (k: number) => (sea ? Math.max(0, h[k]) : h[k]), h0 = at(j * size + i);
+  let sum = 0, n = 0;
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    const ii = i + di * reach, jj = j + dj * reach;
+    if ((!di && !dj) || ii < 0 || jj < 0 || ii >= size || jj >= size) continue;
+    sum += Math.abs(at(jj * size + ii) - h0) / (step * (di && dj ? Math.SQRT2 : 1));
+    n++;
+  }
+  return n ? sum / n : 0;
+}
 
 /** What covers each cell of a relief tile and its colour (see the file's head). */
 export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: boolean } = {}): GroundTile {
@@ -108,16 +134,20 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
     for (let m = 0; m < 12; m++) { at[o + m] = read(reader, src.temp, m, n); at[o + 12 + m] = read(reader, src.precip, m, n); at[o + 24 + m] = read(reader, src.sun, m, n); }
     at[o + 36] = read(reader, src.height); at[o + 37] = read(reader, src.frozen); at[o + 38] = read(reader, src.iceM);
     at[o + 39] = src.dayHigh ? read(reader, src.dayHigh) : 0;
+    if (src.bare) for (let ch = 0; ch < 3; ch++) { let b = 0; for (let k = 0; k < reader.count; k++) b += reader.w[k] * src.bare[3 * reader.idx[k] + ch]; at[o + 40 + ch] = b; }
     nearest[sj * S + si] = reader.hint;
   }
   const rgb = new Uint8Array(3 * T * T), kinds = opts.kinds ? new Uint8Array(T * T) : null;
   const warmest = opts.climate ? new Float32Array(T * T) : null, yearRain = opts.climate ? new Float32Array(T * T) : null;
   const temp = new Float64Array(12), precip = new Float64Array(12), v = new Float64Array(READ), x7 = new Float64Array(COLOUR_INPUT_COUNT);
-  const frozenA = new Float64Array(1), petA = new Float64Array(1), iceA = new Float64Array(1);
+  const frozenA = new Float64Array(1), petA = new Float64Array(1), iceA = new Float64Array(1), shifted = [0, 0, 0];
   const place: Place = { temp, precip, pet: 0, height: 0, water: 0, ice: 0 };
   const kp: KindPlace = { frozenYear: 0, caps: false, dayHigh: -Infinity, crust: -1 };
   const lapse = src.lapse / 1000, root12 = Math.sqrt(12), rain = job.rain, factor = rain ? N / rain.N : 1;
   const seasonOf = Float64Array.from({ length: 12 }, (_, m) => (1 - Math.cos((2 * Math.PI * m) / 12)) / 2);
+  // (D280) Each cell's steepness as bare ground's colours were measured: to its neighbours about 10 km away.
+  const reach = Math.max(1, Math.round(2 ** (level - 2))), step = reach * cellMetres(level, src.radiusKm), sf = [1, 1, 1];
+  const slopeAt = (i: number, j: number) => steepnessAt(job.h, T, i, j, reach, step, !src.noSea);
   for (let j = 0; j < T; j++) {
     const fy = j / SUB, j0 = Math.min(S - 2, Math.floor(fy)), ty = fy - j0;
     // (This row's share of the rain: its place among the coarse cells.)
@@ -166,8 +196,25 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
       if (src.measured && k.custom < 0 && MEASURED.has(k.biome)) {
         frozenA[0] = frozen; petA[0] = pet; iceA[0] = ice;
         col = measuredLandColour(k.biome, colourInputs(0, 1, temp, precip, frozenA, petA, iceA, x7), src.world.life.vegetation) ?? k.rgb;
+        // (D280) Where plants leave the ground bare, its own colour shows, as much as it is bare: paler where it is flat
+        // (sand and gravel), darker where it is steep (bare rock); and by the rock itself.
+        const open = k.biome === 'ice' ? 0 : 1 - BIOME[k.biome].plants;
+        if (open > 0) {
+          slopeFactor(slopeAt(i, j), sf);
+          // (Flat ground is pale where it is sand, in the driest lands only: rain under about a tenth of what could
+          // evaporate. Elsewhere it is soil, whose colour the kind of land's measured colour already holds.)
+          let year = 0;
+          for (let m = 0; m < 12; m++) year += precip[m];
+          const sandy = Math.max(0, Math.min(1, (0.12 - year / Math.max(1, pet)) / 0.08));
+          for (let ch = 0; ch < 3; ch++) if (sf[ch] > 1) sf[ch] = 1 + (sf[ch] - 1) * sandy;
+          for (let ch = 0; ch < 3; ch++) {
+            const rock = src.bare && src.bareMean ? v[40 + ch] / src.bareMean[ch] : 1;
+            shifted[ch] = Math.max(0, Math.min(255, col[ch] * (1 + open * (sf[ch] - 1)) * (1 + open * (rock - 1))));
+          }
+          col = shifted;
+        }
       }
-      rgb[3 * cell] = col[0]; rgb[3 * cell + 1] = col[1]; rgb[3 * cell + 2] = col[2];
+      rgb[3 * cell] = Math.round(col[0]); rgb[3 * cell + 1] = Math.round(col[1]); rgb[3 * cell + 2] = Math.round(col[2]);
     }
   }
   return { rgb, ...(kinds ? { kind: kinds } : {}), ...(warmest && yearRain ? { warmest, rain: yearRain } : {}) };

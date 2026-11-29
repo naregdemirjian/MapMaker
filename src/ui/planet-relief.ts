@@ -113,8 +113,8 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   return map;
 }
 
-/** The ground's own version (D279): a change to how it is made gives the planets' reliefs a new ground. */
-export const GROUND_VERSION = 1;
+/** The ground's own version (D279; 2, D280: bare ground by its slope and rock): a change to how it is made gives the planets' reliefs a new ground. */
+export const GROUND_VERSION = 2;
 
 /**
  * Makes a planet's ground on its relief (D279) in the background workers: its land's colours at about 5 km

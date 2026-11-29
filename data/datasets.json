@@ -137,6 +137,23 @@
     "converted": "Each pixel's colour read back as its class by the colour table; summed over the engine's cells of about 55 km (scripts/fit-planet-colours.ts)."
   },
   {
+    "id": "glim",
+    "name": "Global Lithological Map database GLiM v1.0, gridded to 0.5° (Hartmann and Moosdorf)",
+    "version": "1.0, the grid of 0.5° (720 × 360 cells; glim_wgs84_0point5deg.txt.asc with Classnames.txt)",
+    "source": "PANGAEA, https://doi.org/10.1594/PANGAEA.788537 (the file from https://hdl.handle.net/10013/epic.39939.d001)",
+    "licence": "Creative Commons Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0/)",
+    "credit": "Hartmann, J. and Moosdorf, N. (2012): The new global lithological map database GLiM: A representation of rock properties at the Earth surface. Geochemistry, Geophysics, Geosystems 13, Q12004, doi:10.1029/2012GC004370. Gridded: Global Lithological Map Database v1.0 (gridded to 0.5° spatial resolution), PANGAEA, doi:10.1594/PANGAEA.788537",
+    "usedFor": "Measuring the colours of simulated planets' bare ground by its rock (D280): the kind of rock at the surface where the Earth's land is bare. Used only by scripts/fit-rock-colours.ts (and the Earth test scripts/measure-ground.ts), which download it once; nothing of it ships with the app but the colours measured (src/planet/life/rock-colours.data.ts)",
+    "retrieved": "2026-11-29",
+    "converted": "Each cell's class read as its rock; the photograph's bare pixels averaged by the class of the cell they fall in (scripts/fit-rock-colours.ts).",
+    "sources": [
+      {
+        "file": "glim-0point5deg.zip",
+        "sha256": "43b4ce3276b155d804db8ff9fb227d620b4c35015a4cf564eac4d06d2b69d88e"
+      }
+    ]
+  },
+  {
     "id": "copernicus-dem",
     "name": "Copernicus DEM GLO-90",
     "version": "GLO-90 (2021 release), smallest overview of each tile",

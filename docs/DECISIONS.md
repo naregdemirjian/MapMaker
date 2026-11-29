@@ -61,6 +61,55 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D280. Bare ground by its slope and its rock, measured from the real Earth (the Planet Studio's overhaul, step 13, third part)
+
+- **Why**: where plants leave the ground bare, the ground (D278, D279) gave it its kind of land's one colour: a desert's
+  mountains as pale as its plains, the central Andes' high dry plateau grey-olive. On the Earth's photograph bare ground
+  is dark where it is steep (rock) and pale where it is flat (the sand and gravel spread over it), and darker or paler
+  by its rock.
+- **Measured from the Earth** (`scripts/fit-rock-colours.ts`): where NASA's land cover says the land is bare (MODIS
+  class 16), the photograph's colour (Sentinel-2 cloudless, as in D273). By steepness, each place's mean slope to its
+  eight neighbours about 10 km away: from 249, 237, 161 on the flattest ground (half of bare ground) to 170, 151, 119
+  where it is steeper than 4 % (2 %); the height above the ground round about matters much less at any steepness (the
+  table the script prints). (Steepness first as a plane's slope through the place and its four neighbours: a ridge's
+  crest and a valley's floor came out flat by it, with pale lines along them that the photograph does not have; by the
+  eight neighbours the Earth's figures are the same and the lines gone.) By its rock, from the Global Lithological Map
+  (GLiM: Hartmann and Moosdorf 2012, gridded to 0.5°, CC BY 3.0, credited in `data/datasets.json`). Measured plainly,
+  granite and lava came out as dark as basalt; but they lie mostly on steep ground, darker whatever its rock, so each
+  rock's colour is kept as its own part beyond its slope's (its colour against what its slope alone gives where it
+  lies): basalt 201, 175, 125, granite 214, 195, 142, intermediate volcanic rock 219, 192, 137, limestone 240, 226, 158,
+  against bare ground's mean 233, 215, 149. Only these numbers are in the app (`life/rock-colours.data.ts`, used by
+  `life/rock-colours.ts`).
+- **How the ground uses them** (`detail/ground.ts`): a place's colour, its kind of land's measured colour (D273), moves
+  by as much as its ground is bare (one less its kind's plant cover; not under ice): times its steepness's colour over
+  the mean (steepness as measured, `steepnessAt`), and times its rock's colour over the mean. Flat ground's paleness
+  only where the land is very dry (fully where the year's rain is under 4 % of the evaporation that could happen, not at
+  all above 12 %): the flat ground of steppes and dry shrubland is not the desert's sand. The rock is the planet's own,
+  step 11's rock map (D275) read smoothly between the foundation's cells, each of its kinds as the Earth's classes it is
+  most like (`ROCK_LIKE`: flood basalt and ocean floor as basalt, an arc's volcanoes as intermediate and acid volcanic
+  rock, a shield as granite and gneiss, a platform half mixed sediment and half loose); loose sediment counts as the
+  mean, its colour being its climate's, not a rock's. The rock map is made from the plate history the foundation keeps:
+  about 0.3 s more for the ground.
+- **Measured on the real Earth** (`scripts/measure-ground.ts --variant rocks`, with the Earth's own rock from GLiM):
+  over the whole Earth the colours' variety explained goes from 59 % (D279's ground) to 60 %, the error (of 255) from 43
+  to 42. By place, D279's ground, then with bare ground by its slope, then by its rock too: Armenia 57, 49, 47; the
+  Himalaya and Tibet 69, 62, 62; the central Andes 63, 61, 61; Norway 24, 23, 22; the Alps 21, 20, 20; Patagonia 52, 53,
+  53; the Sahara 67, 67, 66; western North America 40, 41, 42; Siberia 12, 13, 13; Iran, Australia, the Amazon, the
+  Canadian Shield and the East African Rift unchanged. The slope's part is most of the gain. The rock's part is small on
+  the Earth's land at this scale (the whole Earth unchanged; Armenia, Norway and the Sahara a point or two better,
+  western North America a point worse); it is kept because it harms nothing measured and puts the planet's own geology
+  in its colours (a flood basalt's bare ground about a sixth darker than the mean, limestone a little paler). With the
+  rocks' colours measured plainly, slope and all, Iran, the central Andes and Patagonia came out a point worse: hence
+  the slope's part taken out.
+- **Seen** (the Earth test's pictures): the ranges of Iran and Tibet in dark bands with pale basins between them, as on
+  the photograph, where the ground had one colour. Not yet: sand seas and salt pans (the Sahara's ergs are still the
+  desert's mean colour), and rivers, lakes, wetlands and shallow seas: the next part.
+- **Tests**: `test/planet-ground.test.ts` (2 more): bare ground's colours (flat paler than the mean, steep darker, step
+  by step; basalt much darker than limestone, a shield darker than sandstone, no rock the mean); a desert's ground over
+  ridges (steep cells much darker than flat ones, flat ones paler than the desert's own colour; crests and valley floors
+  as steep as the slopes between them; the same place darker on a slope than on level ground, and a forest's colour the
+  same either way).
+
 ### D279. The planet's map in its ground's colours at 5 km (the Planet Studio's overhaul, step 13, second part)
 
 - **Why**: the ground (D278) gives each cell of the relief its colour; the map has to draw it.

@@ -1,6 +1,7 @@
 // A planet's ground at 5 km (the Planet Studio's overhaul, Stage 2 step 13, first part, D278): its foundation's climate
 // brought down to the relief (temperatures by height), each cell's kind of land by the engine's own rules and its
-// colour measured from the Earth; and the rain over mountains tried with it (Smith and Barstad 2004).
+// colour measured from the Earth; bare ground by its slope and rock (D280); and the rain over mountains tried with it
+// (Smith and Barstad 2004).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newDefinition } from '../src/planet/model/definition.ts';
@@ -8,11 +9,15 @@ import { Pipeline } from '../src/planet/pipeline/scheduler.ts';
 import { LocalExecutor } from '../src/planet/worker/pool.ts';
 import { T, faceCells, faceDir, cellA, cellB, type V3 } from '../src/planet/detail/cube.ts';
 import { groundSourceOf } from '../src/planet/detail/source.ts';
-import { groundTile, readerOf, readAt, read, type GroundSource } from '../src/planet/detail/ground.ts';
+import { groundTile, steepnessAt, readerOf, readAt, read, type GroundSource } from '../src/planet/detail/ground.ts';
 import { coarseRelief, mountainRain } from '../src/planet/detail/mountain-rain.ts';
 import { fft2 } from '../src/planet/detail/fft.ts';
 import { BIOME_IDS } from '../src/planet/life/biomes.ts';
 import { meshAt } from '../src/planet/mesh/icosphere.ts';
+import { slopeFactor, rockGroundColour } from '../src/planet/life/rock-colours.ts';
+import { measuredLandColour } from '../src/planet/life/kind.ts';
+import { colourInputs } from '../src/planet/life/earth-colours.ts';
+import { BARE_GROUND } from '../src/planet/life/rock-colours.data.ts';
 
 /** An Earth-like planet's foundation (small: level 4), its ground's source and its heights against the sea. */
 async function planet(vegetation: 'earth' | 'none' = 'earth') {
@@ -132,4 +137,68 @@ test('rain over mountains (tried): wetter on the slope facing the wind, drier in
   let sum = 0, k = 0;
   for (let km = -600; km <= 600; km += cell / 1000) { sum += at(km); k++; }
   assert.ok(Math.abs(sum / k - 1) < 0.1, `mean ${(sum / k).toFixed(2)}`);
+});
+
+/** A planet of even climate everywhere (level-3 mesh): `temp` °C and `rain` mm in every month. */
+function evenSource(temp: number, rain: number): GroundSource {
+  const meshLevel = 3, n = meshAt(meshLevel).n, fill = (v: number, k = 1) => new Float32Array(k * n).fill(v);
+  return {
+    radiusKm: 6371, meshLevel, height: fill(300), frozen: fill(0), iceM: fill(0), temp: fill(temp, 12), precip: fill(rain, 12), sun: fill(400, 12),
+    windJan: fill(0, 2), windJul: fill(0, 2), world: { second: true, dry: false, thin: false, life: { vegetation: 'earth' }, bareRock: [118, 106, 96], rules: [] },
+    measured: true, lapse: 6.5, monthDays: 30.4, noSea: false,
+  };
+}
+/** A tile half flat (left) and half ridges as steep as `slope` (right: a zigzag rising and falling 8 cells at a time). */
+function halfSteep(slope: number, cellM: number) {
+  const h = new Float32Array(T * T);
+  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const t = (i - T / 2) % 16; h[j * T + i] = i < T / 2 ? 300 : 300 + (t < 8 ? t : 16 - t) * cellM * slope; }
+  return h;
+}
+const brightness = (rgb: Uint8Array, k: number) => rgb[3 * k] + rgb[3 * k + 1] + rgb[3 * k + 2];
+
+test('bare ground as measured on the Earth (D280): flat ground paler than the mean, steep rock darker; basalt darker than limestone', () => {
+  const flat = slopeFactor(0.0005, [0, 0, 0]), steep = slopeFactor(0.08, [0, 0, 0]);
+  assert.ok(flat.every((f) => f > 1.03) && steep.every((f) => f < 0.85), `${flat.map((f) => f.toFixed(2))} ${steep.map((f) => f.toFixed(2))}`);
+  // (Between the measured slopes it changes steadily.)
+  let last = Infinity;
+  for (let s = 0.0005; s < 0.1; s *= 1.5) { const f = slopeFactor(s, [0, 0, 0])[1]; assert.ok(f <= last + 1e-9); last = f; }
+  const sum = (c: number[]) => c[0] + c[1] + c[2];
+  assert.ok(sum(rockGroundColour('floodBasalt')) < sum(rockGroundColour('limestone')) - 60);
+  assert.ok(sum(rockGroundColour('shield')) < sum(rockGroundColour('sandstone')));
+  // (Loose cover counts as the mean: a platform's is between its parts.)
+  assert.deepEqual(rockGroundColour('none').map(Math.round), [...BARE_GROUND.mean]);
+});
+
+test('the ground in a desert: its steep ground darker than its flat ground, which is paler than the mean, crests and valley floors as dark as their slopes; a forest the same whatever its slope', () => {
+  const level = 3, cellM = (Math.PI / 2) * 6371e3 / faceCells(level), h = halfSteep(0.08, cellM);
+  const desert = evenSource(30, 1), forest = evenSource(24, 200);
+  const g = groundTile({ face: 0, x: 0, y: 5, level, src: desert, h, rain: null }, { kinds: true });
+  // The flat half, the ridges' slopes, and their crests and troughs.
+  const flat: number[] = [], steep: number[] = [], crests: number[] = [];
+  for (let j = 8; j < T - 8; j += 4) for (let i = 8; i < T - 8; i++) {
+    const k = j * T + i, t = (i - T / 2) % 16;
+    if (i < T / 2 - 8) flat.push(k);
+    else if (i >= T / 2 + 2 && (t === 3 || t === 4 || t === 11 || t === 12)) steep.push(k);
+    else if (i >= T / 2 + 2 && (t === 0 || t === 8)) crests.push(k);
+  }
+  for (const k of [...flat, ...steep]) assert.equal(BIOME_IDS[g.kind![k]], 'desert');
+  const mean = (ks: number[], rgb: Uint8Array) => ks.reduce((a, k) => a + brightness(rgb, k), 0) / ks.length;
+  assert.ok(mean(steep, g.rgb) < mean(flat, g.rgb) - 60, `${mean(steep, g.rgb).toFixed(0)} against ${mean(flat, g.rgb).toFixed(0)}`);
+  // Steepness as the ground reads it: a ridge's crest and a valley's floor as steep as the slopes between them (so no
+  // pale line along them), level ground not at all.
+  const steepness = (k: number) => steepnessAt(h, T, k % T, Math.floor(k / T), 2, 2 * cellM, true);
+  for (const k of crests) assert.ok(Math.abs(steepness(k) - steepness(steep[0])) < 1e-9, `${steepness(k)} against ${steepness(steep[0])}`);
+  assert.ok(steepness(steep[0]) > 0.04 && steepness(flat[0]) === 0);
+  // Flat ground in so dry a land is sand, paler than the kind of land's measured colour (the mean bare ground's).
+  const measured = measuredLandColour('desert', colourInputs(0, 1, new Float64Array(12).fill(30), new Float64Array(12).fill(1), [0], [2000], [0]), 'earth')!;
+  assert.ok(mean(flat, g.rgb) > measured[0] + measured[1] + measured[2], `${mean(flat, g.rgb).toFixed(0)} against ${measured.reduce((a, b) => a + b, 0)}`);
+  // The same place on a slope and on level ground at its height: a desert darker on the slope; a forest, whose plants
+  // cover the ground, the same.
+  const k = steep[Math.floor(steep.length / 2)], level0 = new Float32Array(T * T).fill(h[k]);
+  const onSlope = (src: GroundSource) => groundTile({ face: 0, x: 0, y: 5, level, src, h, rain: null }, { kinds: true });
+  const onLevel = (src: GroundSource) => groundTile({ face: 0, x: 0, y: 5, level, src, h: level0, rain: null }, { kinds: true });
+  assert.ok(brightness(onSlope(desert).rgb, k) < brightness(onLevel(desert).rgb, k) - 40);
+  const fs = onSlope(forest), fl = onLevel(forest);
+  assert.ok(/forest|Forest|rainforest/.test(BIOME_IDS[fs.kind![k]]), BIOME_IDS[fs.kind![k]]);
+  assert.deepEqual([...fs.rgb.subarray(3 * k, 3 * k + 3)], [...fl.rgb.subarray(3 * k, 3 * k + 3)]);
 });

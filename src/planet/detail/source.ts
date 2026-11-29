@@ -1,4 +1,4 @@
-// What a planet's relief reads of it (D276), and its ground (D278), from its pipeline's products: its foundation's heights against the sea,
+// What a planet's relief reads of it (D276), and its ground (D278, D280), from its pipeline's products: its foundation's heights against the sea,
 // the rock at its surface, which of its crust is continental, today's plate boundaries and volcanoes, the water
 // running off it and its ice sheets.
 import type { Pipeline } from '../pipeline/scheduler.ts';
@@ -9,6 +9,9 @@ import type { ReliefSource } from './relief.ts';
 import type { GroundSource } from './ground.ts';
 import { derive } from '../model/physics.ts';
 import { bareRockColour } from '../life/biomes.ts';
+import { rockGroundColour } from '../life/rock-colours.ts';
+import { BARE_GROUND } from '../life/rock-colours.data.ts';
+import { ROCK_IDS } from '../tectonics/rocks.ts';
 
 /** The size of the pictures of the planet's run-off and ice the relief reads. */
 export const SOURCE_WIDTH = 1024, SOURCE_HEIGHT = 512;
@@ -38,10 +41,19 @@ export async function reliefSourceOf(p: Pipeline, def: PlanetDefinition, params:
  * the share of the year water lies frozen), its ice sheets, its land's heights, and the rules its land follows (the
  * biomes and palette stages': life/kind.ts).
  */
-export async function groundSourceOf(p: Pipeline, def: PlanetDefinition, params: StageParams, opts: { signal?: AbortSignal } = {}): Promise<GroundSource> {
+export async function groundSourceOf(p: Pipeline, def: PlanetDefinition, params: StageParams, opts: { signal?: AbortSignal; rocks?: boolean } = {}): Promise<GroundSource> {
   const o = { signal: opts.signal };
   const sea = (await p.product('sea', def, params, o)).data, climate = (await p.product('climate', def, params, o)).data;
   const water = (await p.product('water', def, params, o)).data, ins = (await p.product('insolation', def, params, o)).data;
+  // (D280) Bare ground's colour by the rock at the surface (step 11's rock map, made from the plate history the
+  // foundation keeps: about 0.3 s). `rocks: false` for land given without its history (the Earth test, which gives
+  // the Earth's own rock); bare ground then by its slope alone.
+  let bare: Float32Array | undefined;
+  if (opts.rocks !== false) {
+    const rocks = (await p.product('rocks', def, params, o)).data.rock as Uint8Array, byRock = ROCK_IDS.map((id) => rockGroundColour(id));
+    bare = new Float32Array(3 * rocks.length);
+    for (let c = 0; c < rocks.length; c++) bare.set(byRock[rocks[c]] ?? BARE_GROUND.mean, 3 * c);
+  }
   const heights = sea.heights as Int16Array, x = derive(def), life = def.life;
   const dry = !!sea.dry, thin = sea.fate === 'frozen';
   const rules = life.biomeSet === 'custom' ? [...life.customBiomes].sort((a, b) => a.priority - b.priority) : [];
@@ -59,5 +71,6 @@ export async function groundSourceOf(p: Pipeline, def: PlanetDefinition, params:
     // (The palette stage's word on when the colours measured from the Earth colour the land, D273.)
     measured: !dry && !thin && life.vegetation !== 'none',
     lapse: x.air.lapse, monthDays: x.yearDays / 12,
+    ...(bare ? { bare, bareMean: BARE_GROUND.mean } : {}),
   };
 }
