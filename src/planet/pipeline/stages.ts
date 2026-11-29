@@ -11,8 +11,9 @@ import { seasonalClimate, type ClimateOptions } from '../climate/ebm.ts';
 import { joinRain, rainMonths, type RainMonths } from '../climate/hydroclimate.ts';
 import { hydrology, notchOutlets, oceanMask, straits, WATER } from '../water/hydrology.ts';
 import { iceSheets } from '../water/ice.ts';
-import { BIOME, BIOME_IDS, KOPPEN, SEA_ICE_FROM, bareRockColour, biomeColour, biomeOf, customBiomeOf, hotSurface, koppen, rockColour, vegetationColour, withoutPlants, type BiomeId, type Place } from '../life/biomes.ts';
-import { COLOUR_INPUT_COUNT, MEASURED_KINDS, colourInputs, measuredColour } from '../life/earth-colours.ts';
+import { BIOME, BIOME_IDS, KOPPEN, SEA_ICE_FROM, bareRockColour, koppen, type Place } from '../life/biomes.ts';
+import { COLOUR_INPUT_COUNT, MEASURED_KINDS, colourInputs } from '../life/earth-colours.ts';
+import { kindOf, measuredLandColour, type KindPlace, type KindWorld } from '../life/kind.ts';
 import { featuresOf, noFeatures, type FeatureHistory, type Features } from '../tectonics/features.ts';
 import { rockMap, ROCK_IDS, type RockHistory } from '../tectonics/rocks.ts';
 import { toLevel } from '../mesh/transfer.ts';
@@ -25,7 +26,6 @@ import { cycleAt, dayCycles, dayShare, groundInertia } from '../climate/diurnal.
 import { rasterizeNearest } from '../mesh/transfer.ts';
 import { runHistory, type TectonicHistory } from '../tectonics/history.ts';
 import type { TectonicParams } from '../tectonics/state.ts';
-import { CRUST } from '../tectonics/plates.ts';
 import type { FieldArray } from '../state/codec.ts';
 import { momentColours, type Moment } from '../life/past.ts';
 import { momentPicture } from '../climate/paleo.ts';
@@ -295,10 +295,6 @@ function joinClimate(parts: ProductData[], deps: Record<string, ProductData>, n:
 /** The most water the Studio's slider gives (km, spread evenly) and how many amounts up to it the sea stage tries (D267). */
 export const WATER_MOST_KM = 12;
 const WATER_STEPS = 48;
-/** The water stage's kind for an ice sheet (hydrology.ts WATER.ice). */
-const WATER_ICE = 9;
-/** The least snow in a year (mm of water) for frozen ground to lie under it (D261): with less it sublimes away, as in Antarctica's dry valleys. */
-const DRY_SNOW_MM = 5;
 
 const concat = (parts: Float32Array[]): Float32Array => {
   const out = new Float32Array(parts.reduce((s, p) => s + p.length, 0));
@@ -636,55 +632,25 @@ export const STAGES: Record<string, StageDef> = {
       const koppenOut = new Uint8Array(n), biome = new Uint8Array(n), custom = new Uint8Array(n), colour = new Uint8Array(3 * n);
       const rules = life.biomeSet === 'custom' ? [...life.customBiomes].sort((a, b) => a.priority - b.priority) : [];
       const second = !!deps.sea, dry = !!deps.sea?.dry, crust = deps.sea?.crust as Uint8Array | undefined;
-      const frozenYear = deps.climate.ice as Float32Array, lifeless = life.vegetation === 'none';
+      const frozenYear = deps.climate.ice as Float32Array;
       const bareRock = second ? bareRockColour(deps.sea.pressureBar as number) : null;
       // (D261) Under too little air for liquid water: seas frozen where they stand, or ice caps where the vapour froze out.
       const thin = deps.sea?.fate === 'frozen', caps = deps.climate.caps as Uint8Array | undefined, dayHigh = deps.climate.dayHigh as Float32Array | undefined;
       const T = new Float64Array(12), P = new Float64Array(12);
       const place: Place = { temp: T, precip: P, pet: 0, height: 0, water: 0, ice: 0 };
+      // (The rules for each place: life/kind.ts, which the ground at 5 km applies too, D278.)
+      const world: KindWorld = { second, dry, thin, life, bareRock, rules };
+      const at: KindPlace = { frozenYear: 0, caps: false, dayHigh: -Infinity, crust: -1 };
       for (let c = 0; c < n; c++) {
         let most = 0;
         for (let m = 0; m < 12; m++) { T[m] = temp[m * n + c]; P[m] = precip[m * n + c]; if (sun[m * n + c] > sun[most * n + c]) most = m; }
         place.pet = pet[c]; place.height = heights[c]; place.water = kind[c]; place.ice = ice[c];
-        // (A world with no water, D258: bare rock everywhere. Where the sea follows from the water, D259, heat alone
-        // decides first: molten rock, rock scorched dry, bare ground too hot for anything to grow.)
-        let hot = -Infinity;
-        for (let m = 0; m < 12; m++) if (T[m] > hot) hot = T[m];
-        // (With little or no air the ground is as hot as its days make it, D262: its days' high decides with it.)
-        const warmest = hot;
-        if (dayHigh && dayHigh[c] > hot) hot = dayHigh[c];
-        // (Too little air for liquid water, D261: nothing rains or snows, so the land is bare rock; the seas, ice.
-        // A cap of ice where the planet's vapour froze out. And on a planet with air, D261: ground whose warmest
-        // month is below freezing is under ice only where some snow falls; where next to none does, it is bare.)
-        let wet = 0;
-        for (let m = 0; m < 12; m++) wet += P[m];
-        const told: BiomeId = dry ? (caps?.[c] ? 'ice' : 'barren') : biomeOf(place, second);
-        const first: BiomeId = !second || dry ? told
-          : thin ? (told === 'sea' ? 'seaIce' : 'barren')
-            : told === 'ice' && ice[c] <= 50 && kind[c] !== WATER_ICE && wet < DRY_SNOW_MM ? 'barren' : told;
-        const heat = second && first !== 'sea' && first !== 'lake' ? hotSurface(warmest, dayHigh ? dayHigh[c] : -Infinity) : null;
-        // (The sea frozen over for most of the year, D260: still sea, drawn as ice.)
-        // (And a lake frozen for most of the year: ice.)
-        const iced: BiomeId = heat ?? (second && frozenYear[c] >= SEA_ICE_FROM ? (first === 'sea' ? 'seaIce' : first === 'lake' ? 'ice' : first) : first);
-        // (D267) A planet with no plants has none of the kinds of land plants make: its dry land is desert, the rest
-        // bare ground, coloured by what the climate would have grown there (the wetter, the more weathered).
-        const b: BiomeId = second && lifeless ? withoutPlants(iced) : iced;
-        biome[c] = BIOME_IDS.indexOf(b);
-        if (kind[c] !== 1 && !dry) koppenOut[c] = 1 + KOPPEN.findIndex(([k]) => k === koppen(T, P, (most - 2 + 12) % 12));
-        const own = rules.length && b !== 'sea' && b !== 'seaIce' && b !== 'lake' && !heat ? customBiomeOf(place, rules) : null;
-        // (Bare rock by the air over it, D268: dark grey under none.)
-        let rgb = own ? own.color : b === 'scorched' || b === 'lava' ? rockColour(hot) : second && iced === 'barren' ? bareRock! : biomeColour(iced, life);
-        if (crust && !own && b === iced && (b === 'barren' || b === 'scorched' || b === 'lava')) {
-          // Bare rock by its crust (D259): the dark basalt of an ocean's floor, the paler rock of continents, as the
-          // Moon's dark plains lie among its bright highlands; lost in the rock's own glow as it nears melting.
-          const tone = crust[c] === CRUST.oceanic ? 0.76 : crust[c] === CRUST.arc ? 0.9 : 1.08, glow = Math.max(0, Math.min(1, (hot - 650) / 450));
-          const f = tone + (1 - tone) * glow;
-          // (Scorched rock under no air is as dark as its bare rock, D268, until its own glow shows.)
-          const dark = b === 'barren' || !bareRock ? [1, 1, 1] : [0, 1, 2].map((k) => { const d = bareRock[k] / BIOME.barren.colour[k]; return d + (1 - d) * glow; });
-          rgb = [Math.min(255, Math.round(rgb[0] * f * dark[0])), Math.min(255, Math.round(rgb[1] * f * dark[1])), Math.min(255, Math.round(rgb[2] * f * dark[2]))];
-        }
-        if (own) custom[c] = 1 + rules.indexOf(own);
-        colour[3 * c] = rgb[0]; colour[3 * c + 1] = rgb[1]; colour[3 * c + 2] = rgb[2];
+        at.frozenYear = frozenYear[c]; at.caps = !!caps?.[c]; at.dayHigh = dayHigh ? dayHigh[c] : -Infinity; at.crust = crust ? crust[c] : -1;
+        const k = kindOf(place, world, at);
+        biome[c] = BIOME_IDS.indexOf(k.biome);
+        if (kind[c] !== 1 && !dry) koppenOut[c] = 1 + KOPPEN.findIndex(([kk]) => kk === koppen(T, P, (most - 2 + 12) % 12));
+        if (k.custom >= 0) custom[c] = 1 + k.custom;
+        colour[3 * c] = k.rgb[0]; colour[3 * c + 1] = k.rgb[1]; colour[3 * c + 2] = k.rgb[2];
       }
       ctx.progress(1, 1);
       // (D263) Each kind of surface's share of the planet, for saying what it is like and what a change did.
@@ -718,11 +684,10 @@ export const STAGES: Record<string, StageDef> = {
       const x = new Float64Array(COLOUR_INPUT_COUNT);
       for (let c = 0; c < n; c++) {
         if (custom[c] || !MEASURED[biome[c]]) continue;
-        const id = BIOME_IDS[biome[c]], rgb = measuredColour(id, colourInputs(c, n, temp, precip, frozen, pet, ice, x));
-        if (!rgb) continue;
         // (Plants under another star's light, D160: recoloured as much as plants cover this kind of land.)
-        const t = life.vegetation === 'earth' ? 0 : BIOME[id].plants, v = t ? vegetationColour(rgb, life.vegetation) : rgb;
-        for (let k = 0; k < 3; k++) colour[3 * c + k] = Math.round(rgb[k] + (v[k] - rgb[k]) * t);
+        const rgb = measuredLandColour(BIOME_IDS[biome[c]], colourInputs(c, n, temp, precip, frozen, pet, ice, x), life.vegetation);
+        if (!rgb) continue;
+        colour[3 * c] = rgb[0]; colour[3 * c + 1] = rgb[1]; colour[3 * c + 2] = rgb[2];
       }
       return { colour };
     },

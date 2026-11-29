@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D278. The planet's ground at 5 km: the climate brought down to the relief, each cell's kind of land and colour by the engine's own rules; rain over mountains tried and left off (the Planet Studio's overhaul, step 13, first part)
+
+- **Why**: the map's colours are the foundation's, worked out on cells about 223 km apart and blurred between them
+  (step 12's close-ups show soft orange and white blotches over sharp valleys). Step 13 gives the relief its ground:
+  what covers each cell and its colour. This first part is the engine; the map uses it in the second part.
+- **How** (`detail/ground.ts`): the foundation's climate read smoothly between its cells (as the relief reads its
+  heights, D276); each month's temperature lowered with height above the foundation's ground at the planet's lapse
+  rate, as its climate lowers the relief above a cell's ground (`climate/ebm.ts`); the share of the year water lies
+  frozen and the evaporation that could happen worked out again with the climate's and the water stage's own
+  formulas; then the kind of land by the engine's own rules and its colour measured from the Earth (D273). The rules
+  are one function, `life/kind.ts`, used by the biomes and palette stages too (moved there unchanged: the same kinds
+  and colours, bit for bit, on fourteen planets of every kind, the first calculation's included). So at the
+  foundation's own heights the ground is the foundation's (83 % of the land the kind of its nearest cell, the rest
+  along kinds' edges), and high ground is cooler: snow lines, tree lines and alpine belts follow the relief. A tile
+  of 256 × 256 cells takes about 0.1 s; worlds with no plants, no water, no air or their own biomes follow their own
+  rules as the foundation does.
+- **Measured on the real Earth** (`scripts/measure-ground.ts`): the engine run over the Earth's land on the planets'
+  own mesh, its ground worked out on the Earth's heights (about 10 km), compared with the Earth's photograph on wild
+  land (fields and towns left out by NASA's land cover). Over the whole Earth the colours' variety explained goes
+  from 58 % (the map's colours today) to 59 %. By place, the error (of 255): Siberia 18 to 12, Armenia 62 to 57,
+  western North America 42 to 40, Iran 41 to 40, the Canadian Shield 20 to 19, Patagonia 53 to 52; the central Andes
+  57 to 63 (the high dry plateau comes out as alpine ground, measured grey-olive on wetter mountains, where it is
+  pale bare ground: bare ground's colours are the next part); the Himalaya 67 to 69 and the Sahara 65 to 67 (the
+  engine's own climate: the Ganges plain too dry; the Sahara's sand); the rest within a point. Side by side the
+  ground follows the mountains as the photograph does, where today's colours are one smooth wash.
+- **Tried, left off: rain moved by mountains** (`detail/mountain-rain.ts`). The linear model of Smith and Barstad
+  (2004): air carried by the wind rises over slopes facing it and rains, sinks down the lee and dries; worked out with
+  the terrain's Fourier transform (`detail/fft.ts`) at about 20 km on flat grids centred on patches of the planet,
+  with the climate's January and July winds there, blended between patches, each place's rain over the rain round
+  it (about 100 km), so rain is moved, not made. On a ridge in a steady west wind it gives the windward slope twice
+  the rain and the lee a fifth. On the Earth, with the climate's monthly mean winds (not the winds that bring the
+  rain) it made the colours worse in nine of the fourteen places at every strength tried (the Alps' surroundings and
+  the Po plain dried to steppe). Kept, with its test, for when the climate says which winds bring its rain.
+- **Not done yet**: the map does not use the ground yet (the second part); bare ground's colours by its rock, sand
+  and salt; rivers, lakes and wetlands at 5 km; shallow seas.
+- **Tests**: `test/planet-ground.test.ts` (5): the Fourier transform; the ground at the foundation's own heights (the
+  foundation's kinds, colour on land, none on the sea); 3 km higher, 3 lapse rates colder and land above the trees;
+  no plants, none of the kinds plants make; the rain over a ridge (wetter facing the wind, drier in its lee, the rain
+  round about kept).
+
 ### D277. The planet's relief on its map: made on request, kept with the project, today's land drawn from it (the Planet Studio's overhaul, step 12, second part)
 
 - **Why**: step 12's relief (D276) is the planet's map: the map has to be drawn from it. Making it takes minutes (about

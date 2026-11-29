@@ -1,4 +1,4 @@
-// What a planet's relief reads of it (D276), from its pipeline's products: its foundation's heights against the sea,
+// What a planet's relief reads of it (D276), and its ground (D278), from its pipeline's products: its foundation's heights against the sea,
 // the rock at its surface, which of its crust is continental, today's plate boundaries and volcanoes, the water
 // running off it and its ice sheets.
 import type { Pipeline } from '../pipeline/scheduler.ts';
@@ -6,6 +6,9 @@ import type { StageParams } from '../pipeline/stages.ts';
 import type { PlanetDefinition } from '../model/definition.ts';
 import { CRUST } from '../tectonics/plates.ts';
 import type { ReliefSource } from './relief.ts';
+import type { GroundSource } from './ground.ts';
+import { derive } from '../model/physics.ts';
+import { bareRockColour } from '../life/biomes.ts';
 
 /** The size of the pictures of the planet's run-off and ice the relief reads. */
 export const SOURCE_WIDTH = 1024, SOURCE_HEIGHT = 512;
@@ -27,5 +30,34 @@ export async function reliefSourceOf(p: Pipeline, def: PlanetDefinition, params:
     ice: { width: SOURCE_WIDTH, height: SOURCE_HEIGHT, data: ice },
     lines: { start: feat.lineStart as Int32Array, xyz: feat.lineXyz as Float32Array, kind: feat.lineKind as Uint8Array, side: feat.lineSide as Int8Array, slabAge: feat.lineSlabAge as Float32Array },
     points: { xyz: feat.pointXyz as Float32Array, kind: feat.pointKind as Uint8Array, age: feat.pointAge as Float32Array },
+  };
+}
+
+/**
+ * What a planet's ground reads of it (D278): its foundation's climate (temperatures, rain, sunlight and winds by month,
+ * the share of the year water lies frozen), its ice sheets, its land's heights, and the rules its land follows (the
+ * biomes and palette stages': life/kind.ts).
+ */
+export async function groundSourceOf(p: Pipeline, def: PlanetDefinition, params: StageParams, opts: { signal?: AbortSignal } = {}): Promise<GroundSource> {
+  const o = { signal: opts.signal };
+  const sea = (await p.product('sea', def, params, o)).data, climate = (await p.product('climate', def, params, o)).data;
+  const water = (await p.product('water', def, params, o)).data, ins = (await p.product('insolation', def, params, o)).data;
+  const heights = sea.heights as Int16Array, x = derive(def), life = def.life;
+  const dry = !!sea.dry, thin = sea.fate === 'frozen';
+  const rules = life.biomeSet === 'custom' ? [...life.customBiomes].sort((a, b) => a.priority - b.priority) : [];
+  return {
+    radiusKm: def.body.radiusKm, meshLevel: params.level, noSea: dry,
+    height: Float32Array.from(heights, (h) => Math.max(0, h)),
+    frozen: Float32Array.from(climate.ice as Float32Array), iceM: Float32Array.from(water.ice as Float32Array),
+    ...(climate.dayHigh ? { dayHigh: Float32Array.from(climate.dayHigh as Float32Array) } : {}),
+    ...(climate.caps ? { caps: Uint8Array.from(climate.caps as Uint8Array) } : {}),
+    ...(sea.crust ? { crust: Uint8Array.from(sea.crust as Uint8Array) } : {}),
+    temp: Float32Array.from(climate.monthly as Float32Array), precip: Float32Array.from(climate.precipMonthly as Float32Array),
+    sun: Float32Array.from(ins.monthly as Float32Array),
+    windJan: Float32Array.from(climate.windJan as Float32Array), windJul: Float32Array.from(climate.windJul as Float32Array),
+    world: { second: true, dry, thin, life: { vegetation: life.vegetation }, bareRock: bareRockColour(sea.pressureBar as number), rules },
+    // (The palette stage's word on when the colours measured from the Earth colour the land, D273.)
+    measured: !dry && !thin && life.vegetation !== 'none',
+    lapse: x.air.lapse, monthDays: x.yearDays / 12,
   };
 }

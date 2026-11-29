@@ -131,10 +131,10 @@ export interface Fields {
 }
 
 /** Groups and weights a cell (the foundation cell nearest it and the two rings round it: at most 19). */
-const SPREAD = 19;
+export const SPREAD = 19;
 /** Each foundation cell with the two rings round it, by mesh level. */
 const rings = new Map<number, { start: Int32Array; list: Int32Array }>();
-function ringsOf(mesh: Mesh) {
+export function ringsOf(mesh: Mesh) {
   let r = rings.get(mesh.level);
   if (r) return r;
   const start = new Int32Array(mesh.n + 1), list: number[] = [], seen = new Set<number>();
