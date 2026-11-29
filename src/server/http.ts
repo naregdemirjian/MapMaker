@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
-import { FOUNDATION_LIMIT, readFoundation, saveFoundation } from './foundations.ts';
+import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import type { RowDiff } from '../world-model/schema.ts';
 
@@ -255,6 +255,17 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         return;
       }
       if (method === 'PUT') return send(res, 200, saveFoundation(db.dir, parts[4], await readBody(req, FOUNDATION_LIMIT)));
+    }
+    // A simulated planet's relief at about 5 km (D277), by its key.
+    if (action === 'reliefs' && parts.length === 5) {
+      if (method === 'GET') {
+        const bytes = readRelief(db.dir, parts[4]);
+        if (!bytes) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length, 'cache-control': 'no-store' });
+        res.end(bytes);
+        return;
+      }
+      if (method === 'PUT') return send(res, 200, saveRelief(db.dir, parts[4], await readBody(req, RELIEF_LIMIT)));
     }
     if (action === 'undo' && method === 'POST') return send(res, 200, db.undo() ?? { diffs: [], journal: db.journalState() });
     if (action === 'redo' && method === 'POST') return send(res, 200, db.redo() ?? { diffs: [], journal: db.journalState() });

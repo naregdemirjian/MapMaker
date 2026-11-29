@@ -38,6 +38,7 @@ import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '..
 import { photoSoon } from '../../terrain/photo-cache.ts';
 import { seaLevelAt } from '../../terrain/sea-level.ts';
 import { ageOf, glacialSeaAt, paleoLabelAt } from '../../terrain/paleo.ts';
+import { reliefDetailSoon, reliefKey, RELIEF_CLOSE_M } from '../planet-relief.ts';
 import { recordTransition } from '../record-length.ts';
 import { loadBasemapDetail, pixelsPerDegree, visibleBounds, DETAIL_PIXELS_PER_DEGREE, type Basemap } from '../../render-engine/basemap.ts';
 import { prepareSmart, smartLine, type SmartPrepared, type SmartWeights } from '../../render-engine/smart-brush.ts';
@@ -314,8 +315,9 @@ function withoutDetail(b: Basemap): Basemap {
 }
 
 /** The compared date's terrain on the Earth through geological time (D134): its own heights and sea. */
-function compareTerrain<T extends { grid: unknown; key: string; seaLevel?: number }>(now: T, other: { grid: T['grid']; key: string } | null, seaLevel: number): T {
-  return other ? { ...now, grid: other.grid, key: other.key, seaLevel } : { ...now, seaLevel };
+function compareTerrain<T extends { grid: unknown; key: string; seaLevel?: number; detail?: unknown }>(now: T, other: { grid: T['grid']; key: string } | null, seaLevel: number): T {
+  // (The other date's own heights: not today's close-ups over them, D277.)
+  return other ? { ...now, grid: other.grid, key: other.key, seaLevel, ...(other.key !== now.key && 'detail' in now ? { detail: null } : {}) } : { ...now, seaLevel };
 }
 
 export function MapView() {
@@ -506,6 +508,17 @@ export function MapView() {
       const need = around ? detailNeed(around, metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000)) : null;
       terrain.detail = need && shows ? detailSoon(shows, need, carved, () => store.notify(), !moving) : null;
       if (need && moving) waitsForRest = true;
+    }
+    // Close in on a simulated planet today (D277): its relief at about 5 km for the region in view and around it,
+    // made once the map rests (meanwhile the last region's, where it reaches). (Whenever its relief is made: the
+    // look's "finer heights" is the Earth's downloading.)
+    if (terrain && carved && simDef && ageOf(time) < 0.5 && !strokes.length) {
+      const relief = s.reliefOf(simDef);
+      const mpp = metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000);
+      if (relief && mpp < RELIEF_CLOSE_M) {
+        const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
+        if (shows && around) { terrain.detail = reliefDetailSoon(relief, reliefKey(simDef), shows, around, () => store.notify(), !moving); if (moving) waitsForRest = true; }
+      }
     }
     // Close in on the Earth as photographed (D138): the photographs of the region in view and around it,
     // downloaded when the map rests (meanwhile the last region's, where it reaches, over the bundled picture).
@@ -1977,6 +1990,8 @@ function MapHud({ view }: { view: View }) {
   // A simulated planet (D156): how long ago, and that it is simulated (or how far its history has got).
   const sim = simOf(space), simSet = sim ? s.simFor(sim) : null;
   const simNote = sim ? (simSet ? `${ageOf(s.time) < 0.5 ? 'Today' : `${Math.round(ageOf(s.time)).toLocaleString('en')} million years ago`} · ${sim.name}, simulated with simplified models` : `Simulating ${sim.name}'s history… ${Math.round((s.simProgress ?? 0) * 100)}%`) : null;
+  // (D277) Its land in detail: made (and today's map drawn from it), being made, or to be made on request.
+  const relief = sim && simSet ? s.reliefState(sim) : 'unavailable';
   // The Earth as photographed (D138): whose photographs they are.
   const hudLook = terrainLook(space);
   const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && shown(space, s.mode === 'present' ? 'export' : 'working', 'terrain');
@@ -1985,6 +2000,11 @@ function MapHud({ view }: { view: View }) {
       <div className="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
       {paleoNote && <div className="scalebar space-note" data-testid="paleo-note">{paleoNote}</div>}
       {simNote && <div className="scalebar space-note" data-testid="sim-note">{simNote}</div>}
+      {relief !== 'unavailable' && relief !== 'loading' && <div className="scalebar space-note relief-note" data-testid="relief-note">
+        {relief === 'ready' && <span title="Today's land is drawn from the planet's relief at about 5 km: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes (kept with the project). Earlier moments are drawn from its history.">Today's land in detail (about 5 km)</span>}
+        {relief === 'making' && <>Making the land in detail… {Math.round((s.reliefProgress ?? 0) * 100)}% <button className="link" onClick={() => s.stopRelief()} data-testid="relief-stop">Stop</button></>}
+        {relief === 'none' && <button className="link" onClick={() => s.makeReliefFor(sim!)} title="Works out the planet's relief at about 5 km in the background: its rivers cutting valleys and filling plains over the uplift its plates make today, its coasts, shelves and volcanoes. A few minutes; kept with the project." data-testid="relief-make">Make the land in detail (about 5 km, a few minutes)</button>}
+      </div>}
       {photographed && <div className="scalebar space-note photo-credit" data-testid="photo-credit" title="The satellite look's photographs (Creative Commons Attribution 4.0): credit them where you publish pictures of them. See Data sources and credits.">{PHOTO_CREDIT}</div>}
       <div className="hud-buttons">
         <button title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>

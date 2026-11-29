@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D277. The planet's relief on its map: made on request, kept with the project, today's land drawn from it (the Planet Studio's overhaul, step 12, second part)
+
+- **Why**: step 12's relief (D276) is the planet's map: the map has to be drawn from it. Making it takes minutes (about
+  1.5 estimated on the user's computer, 4 here), so it is made when asked for and then kept, as a planet's
+  foundation is (D269).
+- **On the map** (a planet of the second calculation): under the note "Today · …, simulated" a button, "Make the land
+  in detail (about 5 km, a few minutes)". While it is made, how far along, and Stop; then "Today's land in detail
+  (about 5 km)". From then on today's map is drawn from the relief: its whole picture at 4,096 × 2,048 cells (as the
+  Earth's bundled heights; each the mean of the relief at four places within it, so its valleys draw no moiré), and
+  closer than about 6 km a pixel from the relief itself, as the Earth's close-ups are drawn from its Terrain Tiles: a
+  grid of the region in view and round it, made once the map rests, at most 2,048 cells a side, the last three kept.
+  Earlier moments of its history are drawn from the history's own pictures as before (the plan: the present gets the
+  full map). Two dates compared side by side: the other date's own heights, not today's close-ups. A map with
+  sculpted heights at the moment shown draws no close-ups (the sculpting is on the whole picture).
+- **How it is made** (`ui/planet-relief.ts`): its foundation first (read from the project where kept), then what the
+  relief reads of the planet (`detail/source.ts`), level 0 in a worker, the 384 tiles in the app's workers as many at
+  once as there are (their heights alone: the map needs nothing else), their joins blended a few at a time (the window
+  stays responsive), the whole picture in a worker; kept with the project in the background.
+- **Kept** (`server/foundations.ts`, `detail/relief-map.ts`): a file in the project folder's `reliefs` directory under a
+  key of the planet as defined and the relief's own version (a planet changed in what makes its land, or a new
+  version of the relief, has none until it is made again); the relief's heights in whole metres over the cube's six
+  faces and its whole picture, each as a terrain file (D94's format: residuals compressed); about 30 MB for an Earth.
+  The last four a project used are kept. Opening the project again reads it back at once.
+- **Exports**: frames of today are drawn from the relief too, close up from its close-ups (made for each frame's view
+  as the working view's are), earlier frames from the history's pictures.
+- **Not done**: the map's rivers are still found by the map from its heights (now the relief's 4,096 × 2,048
+  picture: about 2.5 s here once, when it is first drawn) rather than from the relief's own rivers; the colours are
+  still the foundation's (ground cover is step 13); closer than about 5 km the relief is read smoothly between its
+  cells (close-ups below it: step 15).
+- **Tests**: `test/planet-relief-map.test.ts` (4): the relief read anywhere with no step where tiles or the cube's
+  faces meet; the whole picture and close-ups (the relief's heights in the map's layout, no more cells than asked
+  for); the file read back as kept, another version read as none kept, a damaged one refused; the project's store
+  (by key, only relief files, the last four used). `e2e/workflows.e2e.ts` (1 more step): a new planet map's button,
+  its progress, the map drawn from the relief at 4,096 × 2,048, its close-ups at about 5 km, kept with the project, an
+  earlier moment from the history, undone.
+
 ### D276. The planet's relief at 5 km: rivers that cut and settle over today's plates' uplift, held to the foundation (the Planet Studio's overhaul, step 12, first part)
 
 - **Why**: step 9's detail was rough everywhere (the user's verdict, 29 November). The research found why (D272,

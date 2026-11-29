@@ -47,6 +47,8 @@ export function planetPipeline(): Pipeline {
 /** The project whose planets' foundations are read and kept (D269): set by the store as a project opens and closes. */
 let foundationProject: string | null = null;
 export const setFoundationProject = (id: string | null): void => { foundationProject = id; };
+/** The project planets' foundations and reliefs are read from and kept with (D269, D277), if one is open. */
+export const foundationProjectNow = (): string | null => foundationProject;
 /** What became of a planet's foundation when it was last asked for, by its key: read from the project, or made (and kept). */
 const foundationFrom = new Map<string, 'kept' | 'made'>();
 

@@ -31,6 +31,8 @@ import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
 import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook } from '../world-model/world-settings.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject } from './planet-engine.ts';
+import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief } from './planet-relief.ts';
+import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { keyOf as contentKey } from '../planet/state/hash.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
@@ -656,6 +658,9 @@ export class AppStore {
     if (source === 'sim') {
       const def = simOf(space), sim = def ? this.simFor(def) : null;
       if (!sim) return null;
+      // (Today, D277: the planet's relief at about 5 km, where it has been made.)
+      const relief = def && ageOf(t) < 0.5 ? this.reliefOf(def) : null;
+      if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${reliefKey(def!)}` };
       const at = paleoGridAt(sim.set, ageOf(t));
       return { grid: at.grid, key: `sim:${sim.key}:${at.key}` };
     }
@@ -788,6 +793,46 @@ export class AppStore {
   private sims = new Map<string, { set: PaleoSet; key: string } | 'making'>();
   /** A simulated history being made: how far along (0 to 1), for the interface. */
   simProgress: number | null = null;
+
+  /** (D277) Simulated planets' reliefs at about 5 km: being looked for in the project, being made, or none kept. */
+  private reliefStates = new Map<string, 'loading' | 'making' | 'none'>();
+  /** A relief being made: how far along (0 to 1), for the interface. */
+  reliefProgress: number | null = null;
+  private reliefStop: AbortController | null = null;
+  /** A simulated planet's relief at about 5 km if it is made (otherwise it is looked for, once, in the project). */
+  reliefOf(def: PlanetDefinition): ReliefMap | null {
+    if (!reliefFor(def)) return null;
+    const have = reliefLoaded(def);
+    if (have) return have;
+    const k = reliefKey(def);
+    if (!this.reliefStates.has(k)) {
+      this.reliefStates.set(k, 'loading');
+      loadRelief(def).then((m) => { if (this.reliefStates.get(k) === 'loading') this.reliefStates.set(k, 'none'); if (m) this.reliefStates.delete(k); this.notify(); }, () => { this.reliefStates.set(k, 'none'); this.notify(); });
+    }
+    return null;
+  }
+  /** What there is of a planet's relief: made (or read), being made, being looked for, none, or none possible. */
+  reliefState(def: PlanetDefinition | null): 'ready' | 'making' | 'loading' | 'none' | 'unavailable' {
+    if (!def || !reliefFor(def)) return 'unavailable';
+    if (reliefLoaded(def)) return 'ready';
+    return this.reliefStates.get(reliefKey(def)) ?? 'loading';
+  }
+  /** Makes a planet's relief (minutes), and keeps it with the project; the map uses it once made. */
+  makeReliefFor(def: PlanetDefinition): void {
+    if (!reliefFor(def) || reliefLoaded(def)) return;
+    const k = reliefKey(def);
+    if (this.reliefStates.get(k) === 'making') return;
+    this.reliefStates.set(k, 'making');
+    this.reliefProgress = 0;
+    this.reliefStop = new AbortController();
+    this.notify();
+    makeRelief(def, { signal: this.reliefStop.signal, onProgress: (f) => { this.reliefProgress = f; this.notifyLive(); } }).then(
+      () => { this.reliefStates.delete(k); this.reliefProgress = null; this.reliefStop = null; this.notify(); },
+      (e: Error) => { this.reliefStates.set(k, 'none'); this.reliefProgress = null; this.reliefStop = null; if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.notify(); },
+    );
+  }
+  /** Stops a relief being made. */
+  stopRelief(): void { this.reliefStop?.abort(); }
   /** A simulated planet's history, if it is ready (otherwise it is started, and everything drawn again when it is). */
   simFor(def: PlanetDefinition): { set: PaleoSet; key: string } | null {
     const k = contentKey({ def, params: simParams(def) });
@@ -972,6 +1017,8 @@ export class AppStore {
       this.useBranch(MAIN_BRANCH);
       this.projectId = id;
       setFoundationProject(id);
+      // (A planet's relief is looked for in this project afresh, D277.)
+      this.reliefStates.clear();
       setAssetBase(`/api/projects/${encodeURIComponent(id)}/assets/`, () => this.notify());
       this.projectDir = data.dir;
       this.journal = data.journal;
@@ -1114,6 +1161,7 @@ export class AppStore {
   closeProject() {
     this.projectId = null;
     setFoundationProject(null);
+    this.reliefStates.clear();
     this.world = null;
     this.engine = null;
     this.engines = new Map();

@@ -4,6 +4,7 @@ import { STAGES, type ProductData } from '../pipeline/stages.ts';
 import { galaxyPainter, type GalaxyPictureSpec } from '../../space/galaxy-picture.ts';
 import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/levels.ts';
 import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../detail/relief.ts';
+import { reliefBase } from '../detail/relief-map.ts';
 
 export type Progress = (done: number, total: number) => void;
 
@@ -24,6 +25,8 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   reliefTile: (job: ReliefJob) => { const t0 = performance.now(); const r = reliefTile(job); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
   /** The whole planet's relief at the detailed map's coarsest level (D276), and how long it took here. */
   reliefTop: (args: { src: ReliefSource; steps?: number }) => { const t0 = performance.now(); const r = reliefTop(args.src, args.steps); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
+  /** The whole planet's picture of its relief for its map (D277). */
+  reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }),
   /** Paints rows of a galaxy's picture (D193): the same pool of workers, nothing of the planetary engine. */
   galaxyRows: (args: { spec: GalaxyPictureSpec; y0: number; y1: number }) => galaxyPainter(args.spec).rows(args.y0, args.y1),
 };

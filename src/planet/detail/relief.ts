@@ -485,8 +485,8 @@ export interface TopWindow {
   f: Int8Array; gi: Int32Array; gj: Int32Array;
 }
 
-/** A relief tile to make. */
-export interface ReliefJob { face: number; x: number; y: number; src: ReliefSource; window: TopWindow; steps?: number }
+/** A relief tile to make (`heightsOnly`: its heights alone are wanted, not its water and ways). */
+export interface ReliefJob { face: number; x: number; y: number; src: ReliefSource; window: TopWindow; steps?: number; heightsOnly?: boolean }
 
 /** A relief tile: its heights over the tile and a band beyond each edge (KEPT × KEPT), its water and ways over the tile (T × T). */
 export interface ReliefTile { h: Float32Array; Q: Float32Array; dir: Int8Array }
@@ -612,10 +612,10 @@ export function reliefTile(job: ReliefJob): ReliefTile {
   const s = { ...SETTINGS[RELIEF], ...(job.steps !== undefined ? { steps: job.steps } : {}) };
   const lem = runRelief(graph, fields, h, area, held, inject, picks(cells, 97 + RELIEF), cellM, s, src.noSea);
   // Kept: the tile and the band beyond each edge; the water and its ways over the tile.
-  const out: ReliefTile = { h: new Float32Array(KEPT * KEPT), Q: new Float32Array(T * T), dir: new Int8Array(T * T) };
+  const only = !!job.heightsOnly, out: ReliefTile = { h: new Float32Array(KEPT * KEPT), Q: new Float32Array(only ? 0 : T * T), dir: new Int8Array(only ? 0 : T * T) };
   const off = RMARGIN - BAND;
   for (let j = 0; j < KEPT; j++) for (let i = 0; i < KEPT; i++) out.h[j * KEPT + i] = h[(j + off) * W + i + off];
-  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+  if (!only) for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
     const c = (j + RMARGIN) * W + i + RMARGIN, o = lem.receiver[c], k = j * T + i;
     out.Q[k] = lem.Q[c];
     out.dir[k] = o === c ? 4 : ((o % W) - (c % W) + 1) * 3 + (Math.floor(o / W) - Math.floor(c / W) + 1);
@@ -642,6 +642,49 @@ export function keptHeight(t: ReliefTile, face: number, x: number, y: number, p:
   if (!(fx >= 0 && fy >= 0 && fx <= KEPT - 1 && fy <= KEPT - 1)) return null;
   const x0 = Math.min(KEPT - 2, Math.floor(fx)), y0 = Math.min(KEPT - 2, Math.floor(fy)), ax = fx - x0, ay = fy - y0, k = y0 * KEPT + x0;
   return (1 - ay) * ((1 - ax) * t.h[k] + ax * t.h[k + 1]) + ay * ((1 - ax) * t.h[k + KEPT] + ax * t.h[k + KEPT + 1]);
+}
+
+/** A relief tile's place: its face and where among the face's tiles. */
+export interface ReliefTileId { face: number; x: number; y: number }
+
+/** The relief tiles that meet a relief tile (those its band reaches into), itself first. */
+export function reliefNeighbours(face: number, x: number, y: number): ReliefTileId[] {
+  const out = new Map<string, ReliefTileId>(), N = faceCells(RELIEF), p: V3 = [0, 0, 0], k = 2 ** RELIEF;
+  out.set(`${face}/${x}/${y}`, { face, x, y });
+  for (const v of [-BAND / 2, T / 2, T + BAND / 2]) for (const u of [-BAND / 2, T / 2, T + BAND / 2]) {
+    faceDir(face, cellA(x * T + u, N), cellB(y * T + v, N), p);
+    const f = faceOf(p), [a, b] = faceAB(f, p);
+    const gi = Math.max(0, Math.min(N - 1, Math.floor(colOf(a, N) + 0.5))), gj = Math.max(0, Math.min(N - 1, Math.floor(rowOf(b, N) + 0.5)));
+    const t = { face: f, x: Math.min(k - 1, Math.floor(gi / T)), y: Math.min(k - 1, Math.floor(gj / T)) };
+    out.set(`${t.face}/${t.x}/${t.y}`, t);
+  }
+  return [...out.values()];
+}
+
+/**
+ * A relief tile's heights (T × T) with its joins blended with the tiles round it: away from its edges as it was
+ * made, within a band of a join the tiles there weighted by how far inside each the place is. `heightsOf` gives a
+ * made tile's kept heights (KEPT × KEPT), undefined for one not made (then left out).
+ */
+export function bakeTile(face: number, x: number, y: number, heightsOf: (t: ReliefTileId) => Float32Array | undefined): Float32Array {
+  const own = heightsOf({ face, x, y })!, near = reliefNeighbours(face, x, y).slice(1);
+  const N = faceCells(RELIEF), h = new Float32Array(T * T), p: V3 = [0, 0, 0];
+  const other = near.map((t) => ({ t, h: heightsOf(t) })).filter((o) => o.h);
+  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+    const v = own[(j + BAND) * KEPT + i + BAND];
+    if (i >= BAND && j >= BAND && i < T - BAND && j < T - BAND) { h[j * T + i] = v; continue; }
+    faceDir(face, cellA(x * T + i, N), cellB(y * T + j, N), p);
+    let w = bandWeight(face, x, y, p), s = w * v;
+    for (const o of other) {
+      const tw = bandWeight(o.t.face, o.t.x, o.t.y, p);
+      if (!(tw > 0)) continue;
+      const tv = keptHeight({ h: o.h!, Q: new Float32Array(0), dir: new Int8Array(0) }, o.t.face, o.t.x, o.t.y, p);
+      if (tv === null) continue;
+      s += tw * tv; w += tw;
+    }
+    h[j * T + i] = w > 0 ? s / w : v;
+  }
+  return h;
 }
 
 /** Re-exported for the tests: a mesh's nearest cell. */

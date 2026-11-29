@@ -32,6 +32,8 @@ import { spaceScene } from '../space/scene.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
 import { loadPaleo, paleoGridAt, ageOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
+import { loadRelief, reliefKey, reliefDetailNow, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
+import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import { stampsAt } from '../terrain/sculpt.ts';
 import { sculpted } from '../terrain/sculpt-cache.ts';
 import { riversNow } from '../terrain/river-cache.ts';
@@ -199,6 +201,8 @@ export interface Ground {
   sim?: string; covers?: CoverSet | null;
   /** (D271) The water running off its land at each of its history's pictures, youngest first: its rivers follow it. */
   runoffs?: RiverRain[];
+  /** (D277) Its relief at about 5 km, where made: today's frames are drawn from it, and close in from its close-ups. */
+  relief?: ReliefMap | null; reliefKey?: string;
 }
 
 /**
@@ -230,7 +234,9 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     const covers = shownLook && PALETTES[look.palette].cover ? await simCovers(sim, r.set.ages) : null;
     // (And, for the second calculation, the water running off its land at each of them, for its rivers: D271.)
     const runoffs = sim.engine === 2 && shown(space, 'export', 'rivers') ? await Promise.all(r.set.ages.map((_, i) => simRunoff(sim, { frame: simCoverFrame(i, r.set.ages.length) }))) : null;
-    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}) };
+    // (Its relief at about 5 km, where made: D277.)
+    const relief = sim.engine === 2 ? await loadRelief(sim).catch(() => null) : null;
+    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(relief ? { relief, reliefKey: reliefKey(sim) } : {}) };
   }
   // (Conditions spreading over the terrain need its heights too, D103.)
   const fields = world.all('layer').some((l) => l.kind === 'field' && l.space_id === spaceId);
@@ -250,6 +256,13 @@ export interface CloseUp { heights: DetailGrid | null; photo: PhotoRegion | null
  */
 export async function detailForFrame(world: World, shot: ShotSettings, frame: number, width: number, height: number, ground: Ground | null): Promise<CloseUp | null> {
   const space = world.get('map_space', shot.spaceId), look = terrainLook(space);
+  // A simulated planet today (D277): close in, its relief's close-ups (none where the frame's heights are sculpted).
+  if (ground?.relief && look && ageOf(timeAt(shot, frame)) < 0.5 && !stampsAt(sculptOf(space), timeAt(shot, frame)).length) {
+    const radius = (space?.radius_m ?? 6371008.8) / 1000, view = makeView(cameraAt(shot, frame), width, height);
+    const shows = viewBounds(view), around = shows && viewBounds(view, 0.25);
+    if (!shows || !around || metresPerPixel(view, radius) >= RELIEF_CLOSE_M) return null;
+    return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around), photo: null };
+  }
   if (!ground || !look || terrainSourceOf(space) !== 'earth') return null;
   const radius = (space?.radius_m ?? 6371008.8) / 1000;
   const view = makeView(cameraAt(shot, frame), width, height);
@@ -322,7 +335,10 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   let nearest = 0;
   for (let k = 1; k < ages.length; k++) if (Math.abs(ages[k] - ageOf(t)) < Math.abs(ages[nearest] - ageOf(t))) nearest = k;
   const rain = runoffs ? runoffs[nearest] ?? null : null;
-  if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
+  // (A simulated planet today, where its relief is made: D277.)
+  const relief = ground?.relief?.base && ageOf(t) < 0.5 ? ground.relief : null;
+  if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}` };
+  else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
   // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)
   const glacial = paleo && !simKey ? glacialSeaAt(ageOf(t)) : 0;
   // What the map shows in exports (D84), on top of the shot's own choices.

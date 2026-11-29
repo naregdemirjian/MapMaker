@@ -8,7 +8,7 @@
 // worker or not, so tiles made apart meet where they join.
 import { T, faceCells, faceDir, faceOf, faceAB, cellA, cellB, colOf, rowOf, cellMetres, type V3 } from './cube.ts';
 import { erode, type ErodeGraph, type ErodeInput, type ErodeParams } from './erode.ts';
-import { reliefTop, reliefTile as reliefTileOf, topWindowOf, bandWeight, keptHeight, BAND, RELIEF, type ReliefSource, type ReliefJob, type ReliefTile, type ReliefTop } from './relief.ts';
+import { reliefTop, reliefTile as reliefTileOf, topWindowOf, bakeTile, reliefNeighbours, RELIEF, type ReliefSource, type ReliefJob, type ReliefTile, type ReliefTop } from './relief.ts';
 import { locate, meshAt } from '../mesh/icosphere.ts';
 import type { Executor } from '../worker/pool.ts';
 
@@ -413,38 +413,13 @@ export class DetailPlanet {
 
   /** The relief tiles that meet a relief tile (those its band reaches into), itself first. */
   reliefNeighbours(face: number, x: number, y: number): TileId[] {
-    const out = new Map<string, TileId>(), N = faceCells(RELIEF), p: V3 = [0, 0, 0];
-    out.set(`${RELIEF}/${face}/${x}/${y}`, { level: RELIEF, face, x, y });
-    for (const v of [-BAND / 2, T / 2, T + BAND / 2]) for (const u of [-BAND / 2, T / 2, T + BAND / 2]) {
-      faceDir(face, cellA(x * T + u, N), cellB(y * T + v, N), p);
-      const f = faceOf(p), [a, b] = faceAB(f, p), k = 2 ** RELIEF;
-      const gi = Math.max(0, Math.min(N - 1, Math.floor(colOf(a, N) + 0.5))), gj = Math.max(0, Math.min(N - 1, Math.floor(rowOf(b, N) + 0.5)));
-      const t = { level: RELIEF, face: f, x: Math.min(k - 1, Math.floor(gi / T)), y: Math.min(k - 1, Math.floor(gj / T)) };
-      out.set(tileKeyOf(t), t);
-    }
-    return [...out.values()];
+    return reliefNeighbours(face, x, y).map((t) => ({ level: RELIEF, ...t }));
   }
 
   /** A relief tile's heights with its joins blended with the tiles round it (all made), and its water and ways. */
   private bakeRelief(face: number, x: number, y: number): TileData {
-    const own = this.reliefTiles.get(`${RELIEF}/${face}/${x}/${y}`)!, near = this.reliefNeighbours(face, x, y).slice(1);
-    const N = faceCells(RELIEF), K = T + 2 * BAND, h = new Float32Array(T * T), p: V3 = [0, 0, 0];
-    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
-      const v = own.h[(j + BAND) * K + i + BAND];
-      if (i >= BAND && j >= BAND && i < T - BAND && j < T - BAND) { h[j * T + i] = v; continue; }
-      faceDir(face, cellA(x * T + i, N), cellB(y * T + j, N), p);
-      let w = bandWeight(face, x, y, p), s = w * v;
-      for (const t of near) {
-        const r = this.reliefTiles.get(tileKeyOf(t));
-        const tw = r ? bandWeight(t.face, t.x, t.y, p) : 0;
-        if (!(tw > 0)) continue;
-        const tv = keptHeight(r!, t.face, t.x, t.y, p);
-        if (tv === null) continue;
-        s += tw * tv; w += tw;
-      }
-      h[j * T + i] = w > 0 ? s / w : v;
-    }
-    return { h, Q: own.Q, dir: own.dir };
+    const own = this.reliefTiles.get(`${RELIEF}/${face}/${x}/${y}`)!;
+    return { h: bakeTile(face, x, y, (t) => this.reliefTiles.get(`${RELIEF}/${t.face}/${t.x}/${t.y}`)?.h), Q: own.Q, dir: own.dir };
   }
 
   /** The job for a relief tile (D276). */

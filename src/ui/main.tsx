@@ -23,6 +23,7 @@ import { chooseScale } from '../render-engine/basemap.ts';
 import { heightAt } from '../terrain/grid.ts';
 import { sculpted } from '../terrain/sculpt-cache.ts';
 import { planetBench } from './planet-engine.ts';
+import { setReliefQuick, keptRelief, lastReliefDetail } from './planet-relief.ts';
 import * as dock from './shell/dock.ts';
 import { defaultDock, type Page } from './shell/studios.ts';
 
@@ -72,7 +73,7 @@ function shown(width: number, height: number) {
   allLists() {
     for (const page of ['map', 'history', 'timeline', 'looks'] as Page[]) store.setDock({ root: withAllLists(defaultDock(page).root), floats: [] }, page);
   },
-  bench: { commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench },
+  bench: { commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, lastDetail: lastReliefDetail } },
   /** A view of the map for a camera and size (for off-screen comparisons in tests). */
   viewOf(camera: Parameters<typeof makeView>[0], width: number, height: number) { return makeView(camera, width, height); },
   /** Who owns the place at (lon, lat) on the date written in `date`, on the layer being drawn on. */

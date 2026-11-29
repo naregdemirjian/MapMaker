@@ -78,6 +78,14 @@ export const Api = {
     return new Uint8Array(await res.arrayBuffer());
   },
   saveFoundation: (id: string, key: string, bytes: Uint8Array) => call<{ bytes: number; kept: number }>('PUT', `${p(id)}/foundations/${key}`, undefined, new Blob([bytes as BlobPart])),
+  /** A simulated planet's relief at about 5 km as kept with the project (D277), by its key; null if none is. */
+  relief: async (id: string, key: string): Promise<Uint8Array | null> => {
+    const res = await fetch(`${p(id)}/reliefs/${key}`);
+    if (res.status === 204 || res.status === 404) return null;
+    if (!res.ok) throw new Error(`The planet's relief could not be read (${res.status})`);
+    return new Uint8Array(await res.arrayBuffer());
+  },
+  saveRelief: (id: string, key: string, bytes: Uint8Array) => call<{ bytes: number; kept: number }>('PUT', `${p(id)}/reliefs/${key}`, undefined, new Blob([bytes as BlobPart])),
   drafts: (id: string) => call<BorderDraft[]>('GET', `${p(id)}/drafts`),
   saveDrafts: (id: string, drafts: BorderDraft[]) => call<{ ok: boolean }>('PUT', `${p(id)}/drafts`, drafts),
   /** Write data files (GeoJSON, CSV) into a new folder of the project's exports. */
