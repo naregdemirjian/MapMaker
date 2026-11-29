@@ -44,6 +44,8 @@ const p = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
 
 export const Api = {
   app: () => call<{ version: string; projectsDir: string; platform: string }>('GET', '/api/app'),
+  /** This computer's processor and memory (D272). */
+  system: () => call<{ cpu: string; threads: number; memoryGb: number; platform: string; arch: string }>('GET', '/api/system'),
   projects: () => call<ProjectInfo[]>('GET', '/api/projects'),
   examples: () => call<Array<{ id: string; name: string; about: string }>>('GET', '/api/examples'),
   buildExample: (id: string) => call<ProjectInfo>('POST', `/api/examples/${encodeURIComponent(id)}`),

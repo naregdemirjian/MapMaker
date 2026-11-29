@@ -140,8 +140,10 @@ export function step(state: TectonicState, dt: number): StepReport {
         subducting[c] = lower.id;
         slabAge[c] = lower.age[rl];
         closing[c] = Math.max(closing[c], rate);
-        // An accretionary wedge: some of the sediment is scraped onto the plate above.
-        upper.sediment[ru] += 0.3 * lower.sediment[rl];
+        // An accretionary wedge: some of the sediment is scraped onto the plate above (D272: into its crust, held to
+        // what gravity allows).
+        if (state.params.sedimentHeld) upper.thickness[ru] = Math.min(vmax, upper.thickness[ru] + 0.3 * lower.sediment[rl]);
+        else upper.sediment[ru] += 0.3 * lower.sediment[rl];
       } else {
         // Continents (or arcs) meet: too buoyant to go down; the crust above thickens, up to what gravity allows.
         report.collided += area[c];
@@ -151,10 +153,12 @@ export function step(state: TectonicState, dt: number): StepReport {
         // lets it hold, the rest spreads into the crust behind (an orogen widens, as Tibet's plateau grew outward;
         // D170: before, it was thrown away, 2.5 km³ a year, and continents thinned through a history). Its
         // sediment is scraped off onto the crust above (the Himalaya's Tethyan sediments).
-        const total = upper.thickness[ru] + lower.thickness[rl];
+        // (D272: the sediment is shortened into the crust above with it, and held as the crust is.)
+        const held = !!state.params.sedimentHeld;
+        const total = upper.thickness[ru] + lower.thickness[rl] + (held ? lower.sediment[rl] : 0);
         upper.thickness[ru] = Math.min(vmax, total);
         if (total > vmax) spreadExcess(upper, ru, (total - vmax) * mesh.area[ru], vmax, mesh);
-        upper.sediment[ru] += lower.sediment[rl];
+        if (!held) upper.sediment[ru] += lower.sediment[rl];
         if (upper.kind[ru] !== CRUST.continental && upper.thickness[ru] > 25) upper.kind[ru] = CRUST.continental;
         upper.orogeny[ru] = 0;
         upper.tags[ru] |= lower.kind[rl] === CRUST.continental && upper.kind[ru] === CRUST.continental ? TAG.suture : TAG.accreted;
@@ -474,13 +478,14 @@ function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32
 export function heights(state: TectonicState) {
   const { mesh, plates, owner, ref, params } = state;
   const { n, nbrStart, nbr, area } = mesh;
-  const raw = new Float32Array(n);
+  const raw = new Float32Array(n), vmax = params.sedimentHeld ? maxThickness(params.gravity) : Infinity;
   for (let c = 0; c < n; c++) {
     const p = plates[owner[c]], r = ref[c];
     if (!p) { raw[c] = -3; continue; }
     let h = crustHeight(p.kind[r], p.thickness[r], p.age[r]);
     // Sediment adds what it weighs less than the mantle it displaces; young mountains and arcs stand higher while hot.
-    h += 0.3 * p.sediment[r] + 0.4 * Math.exp(-p.orogeny[r] / 40);
+    // (D272: no column of crust and sediment higher than the thickest crust gravity allows would stand.)
+    h += 0.3 * Math.min(p.sediment[r], Math.max(0, vmax - p.thickness[r])) + 0.4 * Math.exp(-p.orogeny[r] / 40);
     if (state.trench[c]) h -= 2.5;
     raw[c] = h;
   }

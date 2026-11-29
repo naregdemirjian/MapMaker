@@ -238,6 +238,8 @@ function geologyParams(live: PlanetDefinition, level: number, durationMyr: numbe
     oceanFraction: referenceSea(def.tectonics.continentalFraction), regime: x.regime, hotspots: def.tectonics.hotspots, events,
     // (A world with no water wears down far more slowly: wind and frost only.)
     erodibility: wet ? 1 : 0.03, hadleyDeg: 30,
+    // (D272: sediment held to what gravity allows, as the crust is.)
+    sedimentHeld: true,
   };
 }
 

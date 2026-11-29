@@ -56,6 +56,7 @@ export type DialogName =
   | 'calendar'
   | 'data-export'
   | 'data-sources'
+  | 'detail-test'
   | 'event-types'
   | 'getting-started'
   | 'give-regions'

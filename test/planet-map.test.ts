@@ -52,7 +52,11 @@ test('the map\'s cover of a planet: the land\'s colours alone, and in its alpha 
   const d = newDefinition('ice-age', 4);
   const biome = (await p.product('biomes', d, P)).data.biome as Uint8Array;
   const map = (await p.product('cover', d, { ...P, width: W, height: H, ice: true })).data.pixels as Uint8Array;
-  const open = inside(biome, 'sea', (c) => Math.abs(mesh.lat[c]) < 0.5), frozen = inside(biome, 'seaIce'), land = [...biome].findIndex((b, c) => BIOME[BIOME_IDS[b]].plants > 0.5 && Math.abs(mesh.lat[c]) < 0.6);
+  const open = inside(biome, 'sea', (c) => Math.abs(mesh.lat[c]) < 0.5), frozen = inside(biome, 'seaIce');
+  // (Land with plants, two rings of land round it: no sea's ice reaches it.)
+  const ashore = (b: number) => b !== BIOME_IDS.indexOf('sea') && b !== BIOME_IDS.indexOf('seaIce');
+  const inland = (c: number) => { for (let k = mesh.nbrStart[c]; k < mesh.nbrStart[c + 1]; k++) { const j = mesh.nbr[k]; if (!ashore(biome[j])) return false; for (let q = mesh.nbrStart[j]; q < mesh.nbrStart[j + 1]; q++) if (!ashore(biome[mesh.nbr[q]])) return false; } return true; };
+  const land = [...biome].findIndex((b, c) => BIOME[BIOME_IDS[b]].plants > 0.5 && Math.abs(mesh.lat[c]) < 0.6 && inland(c));
   assert.ok(open >= 0 && frozen >= 0 && land >= 0);
   assert.equal(map[at(open) + 3], 0, 'open sea: no ice');
   assert.ok(map[at(frozen) + 3] > 230, `frozen sea: ice (${map[at(frozen) + 3]})`);
@@ -160,7 +164,14 @@ test('a planet\'s run-off for its rivers: none on a world with no rain, none off
   assert.ok(sum(earth) > 0);
   assert.equal(sum(await runoff('scorched')), 0, 'its seas boiled away: nothing rains');
   assert.equal(sum(await runoff('airless')), 0);
-  assert.ok(sum(await runoff('desert')) < sum(earth), 'a desert world: less runs off');
+  // (A desert world has far more land: less runs off each square kilometre of it.)
+  const perLand = async (id: 'earthlike' | 'desert', r: Float32Array) => {
+    const e = (await p.product('raster', newDefinition(id, 4), { ...P, width: 128, height: 64, layer: 'elevation', shore: true })).data.raster as Float32Array;
+    let s = 0, land = 0;
+    for (let k = 0; k < r.length; k++) { const w = Math.cos(((90 - (Math.floor(k / 128) + 0.5) * (180 / 64)) * Math.PI) / 180); s += Math.max(0, r[k]) * w; if (e[k] >= 0) land += w; }
+    return s / land;
+  };
+  assert.ok(await perLand('desert', await runoff('desert')) < 0.6 * await perLand('earthlike', earth), 'a desert world: less runs off its land');
   // A planet frozen over: snow falls on it (the picture of all that runs off has some), and none of it runs.
   assert.ok(sum(await runoff('frozen', false)) > 0);
   assert.equal(sum(await runoff('frozen')), 0, 'no month thaws its ground: no rivers');

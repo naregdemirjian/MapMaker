@@ -5568,8 +5568,11 @@ try {
     await page.getByTestId('studio-why-surface').waitFor({ timeout: 120_000 });
     assert.match(await text('studio-why-water'), /Seas on \d+ % of the surface, all of them frozen over$/);
     assert.match(await text('studio-why-warmth'), /it sends back [56]\d % of its light: ice and cloud/);
+    // No open sea drawn; the land under ice but where too little snow falls to lie (bare rock, D272: 5 % of this
+    // planet's surface), and the ice shaded on its slopes.
+    assert.match(await text('studio-why-surface'), /Ice (9\d|100) %/);
     const frozen = await seen();
-    assert.ok(frozen.sea < 0.01 && frozen.ice > 0.9, `ice from pole to pole (${frozen.sea.toFixed(3)} sea, ${frozen.ice.toFixed(2)} ice)`);
+    assert.ok(frozen.sea < 0.01 && frozen.ice > 0.85, `ice from pole to pole (${frozen.sea.toFixed(3)} sea, ${frozen.ice.toFixed(2)} ice)`);
     assert.ok(await modelled() < -35, `${await modelled()} °C`);
     await h.screenshot('planet-frozen-over');
     // Back where it was: open seas again.
@@ -6077,6 +6080,44 @@ try {
     await h.screenshot('planet-map-airless');
     for (let i = 0; i < 4; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => /^(Map|Ice|Dry|Bare Map) Prime$/.test(m.name))), false);
+  });
+
+  await h.step('The test of this computer for detailed planet maps (D272): from the Help menu, in its quick form; what it timed, the pictures of a region at two zooms, the results to copy; nothing kept', async () => {
+    const maps = await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').length);
+    await page.evaluate(() => { (window as any).__mapmakerDetailQuick = true; });
+    await page.getByTestId('menu-help').click();
+    await page.getByTestId('command-detail-test').click();
+    await page.getByTestId('detail-test-dialog').waitFor();
+    await page.getByTestId('detail-test-start').click();
+    await page.getByTestId('detail-test-running').waitFor();
+    await page.getByTestId('detail-test-results').waitFor({ timeout: 300_000 });
+    // What it timed, with this computer's processor and workers.
+    const text = await page.getByTestId('detail-test-text').inputValue();
+    assert.match(text, /^Map Maker: test of this computer for detailed planet maps/);
+    assert.match(text, /\d+ threads/);
+    assert.match(text, /A new planet's land, climate and surface: [\d.]+ s/);
+    assert.match(text, /Estimated, the whole planet at about 4\.9 km: /);
+    assert.match(await page.getByTestId('detail-test-whole').textContent() ?? '', /estimated from the tiles/);
+    // The pictures: a region at two zooms, drawn (not blank: the land's colours and its relief differ across them).
+    const pics = page.getByTestId('detail-test-picture');
+    assert.equal(await pics.count(), 2);
+    const spread = await page.evaluate(async () => Promise.all([...document.querySelectorAll('[data-testid=detail-test-picture]')].map(async (el) => {
+      const img = el as HTMLImageElement;
+      await img.decode();
+      const c = document.createElement('canvas'); c.width = 80; c.height = 50;
+      const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0, 80, 50);
+      const d = ctx.getImageData(0, 0, 80, 50).data;
+      let lo = 255, hi = 0;
+      for (let k = 0; k < d.length; k += 4) { const v = (d[k] + d[k + 1] + d[k + 2]) / 3; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      return hi - lo;
+    })));
+    for (const s of spread) assert.ok(s > 40, `a picture with something in it (${s})`);
+    await h.screenshot('detail-test');
+    // Nothing kept: the project has the maps it had.
+    await page.getByTestId('detail-test-dialog').getByRole('button', { name: 'Close' }).click();
+    await page.getByTestId('detail-test-dialog').waitFor({ state: 'detached' });
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').length), maps);
+    await page.evaluate(() => { delete (window as any).__mapmakerDetailQuick; });
   });
 
   await h.step('The studios: each page its own panels; panels dock, float, close and open again, resize; Save and Reset workspace (D196, D234)', async () => {

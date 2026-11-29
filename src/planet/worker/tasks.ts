@@ -2,6 +2,7 @@
 // interface's thread when no workers are wanted (LocalExecutor) and in Node for tests.
 import { STAGES, type ProductData } from '../pipeline/stages.ts';
 import { galaxyPainter, type GalaxyPictureSpec } from '../../space/galaxy-picture.ts';
+import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/levels.ts';
 
 export type Progress = (done: number, total: number) => void;
 
@@ -14,6 +15,10 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
     if (!s) throw new Error(`No stage called ${args.stage}`);
     return s.run(args.inputs, args.deps, { progress, ...(args.hints ? { hints: args.hints } : {}) }, args.range);
   },
+  /** A tile of a planet's detailed map (D272), and how long it took here. */
+  detailTile: (job: TileJob) => { const t0 = performance.now(); const r = makeTile(job); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
+  /** The whole planet at the detailed map's coarsest level (D272), and how long it took here. */
+  detailTop: (args: { src: DetailSource; steps?: number }) => { const t0 = performance.now(); const r = makeTop(args.src, args.steps); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
   /** Paints rows of a galaxy's picture (D193): the same pool of workers, nothing of the planetary engine. */
   galaxyRows: (args: { spec: GalaxyPictureSpec; y0: number; y1: number }) => galaxyPainter(args.spec).rows(args.y0, args.y1),
 };

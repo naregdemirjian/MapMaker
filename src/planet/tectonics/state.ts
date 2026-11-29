@@ -54,6 +54,13 @@ export interface TectonicParams {
   erodibility?: number;
   hadleyDeg?: number;
   /**
+   * (D272, the second calculation) Sediment scraped off a plate where it meets another joins the crust above, held to
+   * the thickest crust gravity allows as the crust itself is; and no column of crust and sediment stands higher than
+   * that crust would. Without it (the first calculation, as its maps were made) sediment piled up without limit
+   * where continents met, tens of kilometres of it, and with it heights of 15 km and more.
+   */
+  sedimentHeld?: boolean;
+  /**
    * The planet's climate settings (star, orbit, body, air, water; D159): every PALEO_MYR the climate of the moment is
    * worked out on the land and sea of that moment, setting erosion's rain and the ice on land (and so the sea's level).
    * Without them, rain belts by latitude stand in (D155) and no ice is held.

@@ -1,6 +1,7 @@
 // The local data service's HTTP interface. It listens on this computer only (127.0.0.1) and is the
 // only thing that writes to project databases. In the later Electron build, the same handlers move
 // behind Electron's internal messaging; nothing else changes.
+import { cpus as cpus_, totalmem } from 'node:os';
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join, extname, dirname } from 'node:path';
@@ -163,6 +164,11 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     }
 
     if (parts[1] === 'app' && method === 'GET') return send(res, 200, { version: opts.appVersion, projectsDir: registry.root, platform: process.platform });
+    // The computer's processor and memory, for the test of what it can do (D272); shown to the user only.
+    if (parts[1] === 'system' && method === 'GET') {
+      const cpus = cpus_();
+      return send(res, 200, { cpu: cpus[0]?.model?.trim() ?? '', threads: cpus.length, memoryGb: Math.round((totalmem() / 2 ** 30) * 10) / 10, platform: process.platform, arch: process.arch });
+    }
     if (parts[1] === 'terrain-tile' && method === 'GET') {
       const [z, x, y] = parts.slice(2, 5).map((p) => (/^\d+$/.test(p ?? '') ? Number(p) : NaN));
       if (!Number.isInteger(z) || !Number.isInteger(x) || !Number.isInteger(y) || z > 15 || x >= 2 ** z || y >= 2 ** z) throw new HttpError(400, 'No such terrain tile.');

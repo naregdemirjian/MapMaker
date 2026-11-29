@@ -61,6 +61,97 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D272. The detailed map's first build: erosion from the foundation, level by level; a test of the user's computer and of the look (the Planet Studio's overhaul, step 9)
+
+- **What step 9 is for**: Stage 2 makes a map with real detail from a planet's foundation (whose cells are about
+  220 km across). Before more is built on it, the user's computer is measured and the user judges the look. This
+  step builds the core of the detailed map (not yet shown on the map itself: steps 10 to 13), a test that runs it on
+  the user's computer, and pictures of three regions of a test planet at four zooms.
+- **The layout** (`src/planet/detail/cube.ts`): the planet as the six faces of a cube blown up onto the sphere, each
+  face split into tiles of 256 × 256 cells, four for every tile of the level above (equal-angle mapping: cells near
+  square everywhere, none squeezed at the poles as a latitude-longitude grid's are). Level 0 is the whole planet at
+  once (about 39 km a cell on an Earth); level 3 about 5 km (the whole planet's final picture, 504 tiles); level 8
+  about 150 m (close-ups).
+- **How detail is made** (`src/planet/detail/erode.ts`, `levels.ts`): each level starts from the level above,
+  interpolated smoothly (nothing of its own yet), and the water works on it:
+  - water runs to the lowest way out (depressions filled on the way: Priority-Flood, Barnes and others 2014),
+    carrying what runs off each cell (the foundation's own run-off, snow included: on ground that never thaws
+    glaciers and frost wear the land as rivers do elsewhere) and what flows in from beyond the tile (the level
+    above's rivers, where they cross into it); on open slopes it spreads over every lower neighbour, once gathered
+    it keeps to one course, chosen among the steep ways down as often as each is steep (fixed for each place), so
+    that courses are not drawn along the grid's eight directions;
+  - rivers cut down by the stream-power law (E = K Q^½ S, solved implicitly from the outlets up: Braun and Willett
+    2013), but only water gathered from several cells cuts a valley of its own at a level (a cell is itself a patch
+    of smaller valleys); ground creeps; no slope stands steeper than the ground can;
+  - **the level above is kept**: every group of four cells is brought back to the height of the one cell above it,
+    exactly (smoothly, then any remainder evenly), so a level averaged back is the level above, and rock the water
+    carries away is made up as uplift would. Every level is thus the foundation, worn by its water.
+  - **How rugged, measured on the Earth**: the Earth's relief at every scale was measured from the Terrain Tiles
+    (the source of the Earth map's close-ups) in the Himalaya, the Alps, the Andes, the Great Plains and the
+    Appalachians, at cells of 130 m to 8 km. Two rules come from it: the steepest slope at a scale is the one only
+    one place in a hundred exceeds in the most rugged mountains (1.0 at 130 m, 0.6 at 1 km, 0.27 at 4 km, 0.15 at
+    8 km); and a place is at most about six times as steep as the land round it (on the Earth the steepest one in a
+    hundred slopes at a detail are 4 to 7 times the usual slope at twice the size, in the mountains as on the
+    plains). Steep land becomes rugged, gentle land stays smooth.
+  - The water starts from a small unevenness (no real ground is a perfect plane): a few metres where the land
+    slopes and water runs, none on a world where nothing runs off; every valley and ridge is what the water cuts
+    from it. Under an ice sheet nothing is worn (its surface is the ice's, smooth), by degrees at its edge.
+  - A tile is made with a margin of 32 cells round it, of which only the tile is kept; it is a pure function of the
+    level above, the foundation and the place: the same whoever makes it, in a worker or not, in any order.
+- **Measured against the Earth** (the test planet's highest rainy mountains, level by level; the slope between
+  neighbouring cells that half of places are under, and that one in a hundred exceed; the Himalaya, the Alps and the
+  Andes at about the same cell size in brackets): at 1.2 km 0.16 and 0.49 (0.13 to 0.18; 0.55 to 0.68), at 600 m
+  0.22 and 0.63 (0.17 to 0.22; 0.69 to 0.85), at 300 m 0.29 and 0.85 (0.20 to 0.25; 0.81 to 1.02), at 150 m 0.36
+  and 1.08 (0.22 to 0.26; 0.89 to 1.13). The steepest places are as steep as the Earth's at 300 m and 150 m, a
+  little less at 600 m and 1.2 km; the usual slope is about the Earth's at 1.2 km and 600 m and steeper at 300 m and
+  150 m (the fine levels are rough all over, where real mountains have smoother slopes between their ridges and
+  gullies); at 2.4 km and 5 km the planet's mountains are smoother than the Earth's (usual slopes 0.06 and 0.035
+  against about 0.10 and 0.06: the foundation's ranges are broad). The highest place on
+  the test planet stands at 8.8 km (its highest foundation cell is 6.1 km on average over 220 km; the Earth's highest
+  place 8.85 km).
+- **Seams**: tiles made apart meet without a visible join (the height step across a join is no larger than the
+  steps between columns inside a tile, at every level tried; a picture centred where four tiles meet shows none).
+- **The test** (Help menu, "Test this computer for detailed planet maps…", `src/ui/detail-test.ts`): on a test
+  planet the same on every computer (the Earth-like preset, seed 4), with the app's own background workers, made
+  apart from every project: how long a new planet's land, climate and surface take, a fast setting, the whole planet
+  at level 0, and tiles of every level; the whole planet at about 5 km and a close-up filling a 1920 × 1080 screen
+  at about 150 m, estimated from them; memory and disk; and pictures of rainy mountains, a coast where a great river
+  reaches the sea and a warm desert, at about 5 km, 1.2 km, 300 m and 150 m a pixel, drawn by the map's own
+  renderer. The results can be copied and sent. (The computer's processor and memory come from the app's own
+  service, `/api/system`, and are only shown.)
+- **Measured here** (a 4-thread 2.1 GHz server processor, 3 workers; two runs): a new planet 7.8 s, a fast setting
+  1.2 to 1.3 s, level 0 about 10 s, a tile about 1 s on one worker at every level; estimated, the whole planet at
+  about 4.9 km 2 min 43 s to 2 min 49 s (504 tiles; 284 MB of memory while kept, about 35 MB on disk), a close-up
+  filling the screen 30 to 34 s the first time (91 tiles, about 6 MB). The plan's targets: the whole planet in 2 to
+  5 minutes is met here; a close-up in "a few seconds" is not (a computer with more and faster cores divides it).
+- **A fault of the foundation the detail found** (`tectonics/step.ts`, `state.ts`): where continents met, the
+  sediment scraped off one plate was piled onto the other without limit, while the crust itself is held to the
+  thickest gravity allows. Over a history some cells gathered 56 km of sediment: the Earth-like preset's highest
+  cells stood 14 to 18 km high on average over 220 km (Tibet's mean is 5 km), and the detail made peaks of 27 km on
+  them. For planets of the second calculation (`sedimentHeld`) that sediment now joins the crust above, held as the
+  crust is, and no column of crust and sediment stands higher than the thickest crust would: the highest cell is 6.1
+  km. With it the test planet's seas cover 68 % (before, 70 to 79 %). Planets of the first calculation are as their
+  maps were made; a planet whose foundation is kept in its project (D269) stays as it was made.
+- **What the look test shows, honestly**: at 5 km and 1.2 km the land reads as real land (branching valleys, ranges,
+  ragged coasts with bays). At 300 m and 150 m rainy hill country holds up; high mountains read as rugged but more
+  crumpled than real ones, whose ridges and valleys are more ordered. Close in, the colours are still the
+  foundation's (one colour over a whole view: no snow line, no bare rock on steep slopes) and no rivers or lakes are
+  drawn: steps 12 and 14. A dry hollow below the sea's level is drawn as water.
+- **Not done here**: the whole planet at 5 km is estimated, not made (step 10); the detail is not yet on the map or
+  in exports (steps 10 to 13); a world with no water stays as smooth as its foundation (craters, dunes: step 14).
+- **Tests**: `test/planet-detail.test.ts` (7): the cube (every place on one face and back, cells near square);
+  erosion on a slope (all water to an outlet, groups kept, the edge held, the same every time); the steepest slopes
+  against the Earth's at seven scales; a planet's detail (averaged back is the level above to under a metre; the
+  same tile whoever makes it and in any order, through a worker's way too; tiles meet); an airless world (nothing
+  cut or made up); a view's tiles and close-up grid; the foundation's fault (no new planet's land above the thickest
+  crust's height; the first calculation unchanged). `e2e/workflows.e2e.ts` (1 more step): the test from the Help
+  menu in its quick form (what it timed, two pictures not blank, the results to copy, the project untouched).
+  Changed by the foundation's fix: `test/planet-why.test.ts` (the Earth's open sea 65 to 79 %),
+  `test/planet-map.test.ts` (land inland for the cover; a desert world's run-off compared per area of land), and the
+  cold worlds' step of `e2e/workflows.e2e.ts` (a planet frozen over: its surface is ice on 90 % or more by the model
+  and its picture white on 85 % or more, no longer 90 %: on the test planet's new land 5 % is bare rock, high ground
+  where too little snow falls to lie, 8 mm a year).
+
 ### D271. The map uses the foundation: seen as from space, ice over frozen seas, rivers where water runs (the Planet Studio's overhaul, step 8)
 
 - **What was wrong**: the Studio showed a planet as its foundation has it, and the map made from it did not. The map

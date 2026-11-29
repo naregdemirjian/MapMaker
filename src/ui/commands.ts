@@ -95,6 +95,8 @@ export const COMMANDS: Command[] = [
   // Help
   { id: 'getting-started', name: 'Getting started', run: dialog('getting-started') },
   { id: 'shortcuts', name: 'Keyboard shortcuts', run: dialog('shortcuts') },
+  // (D272) The Planet Studio's overhaul, step 9: what this computer can do for a planet's detailed map.
+  { id: 'detail-test', name: 'Test this computer for detailed planet maps…', run: dialog('detail-test') },
 ];
 
 const BY_ID = new Map(COMMANDS.map((c) => [c.id, c]));
@@ -108,7 +110,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
   { id: 'map', name: 'Map', items: ['new-map', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'event-types', 'branches', '-', 'play', 'previous-change', 'next-change', '-', 'health'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
-  { id: 'help', name: 'Help', items: ['getting-started', 'shortcuts'] },
+  { id: 'help', name: 'Help', items: ['getting-started', 'shortcuts', 'detail-test'] },
 ];
 
 export const canRun = (c: Command, s: AppStore = store): boolean => !c.enabled || c.enabled(s);

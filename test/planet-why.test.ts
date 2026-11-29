@@ -57,7 +57,7 @@ test('the chain of causes: an Earth; its seas boiled away; frozen over; with no 
   assert.match(link(earth.why, 'warmth').effect, /^1\d °C on average$/);
   assert.match(link(earth.why, 'rain').effect, /^1,\d\d\d mm of rain and snow a year on average$/);
   assert.equal(link(earth.why, 'rain').cause, 'Warm seas give the air its vapour');
-  assert.match(link(earth.why, 'surface').effect, /^Open sea 7\d %, .*forest \d+ %/);
+  assert.match(link(earth.why, 'surface').effect, /^Open sea (6[5-9]|7\d) %, .*forest \d+ %/);
   assert.equal(link(earth.why, 'surface').cause, 'Plants where it is warm and wet enough, ice where it is cold, desert where it is dry');
   // Before its climate is worked out: the links it does not decide.
   assert.deepEqual(whyItLooksSo(d, earth.x, earth.sea, null).map((w) => w.key), ['light', 'air', 'water']);
@@ -103,7 +103,7 @@ test('what a change did: each figure that moved, before and after', async () => 
   assert.ok(a.sea > 0.6 && a.forest > 0.03 && a.rainMm > 500 && b.sea === 0 && b.rock > 0.99 && b.rainMm === 0);
   const said = whatChanged(a, b);
   assert.match(said[0], /^Temperature 1\d °C → -?\d+ °C$/);
-  assert.ok(said.some((l) => /^Open sea 7\d % → none$/.test(l)), said.join(' | '));
+  assert.ok(said.some((l) => /^Open sea (6[5-9]|7\d) % → none$/.test(l)), said.join(' | '));
   assert.ok(said.some((l) => /^Forest \d+ % → none$/.test(l)));
   assert.ok(said.some((l) => /^Bare rock none → 100 %$/.test(l)));
   assert.ok(said.some((l) => /^Rain and snow 1,\d\d\d → 0 mm a year$/.test(l)));
