@@ -69,7 +69,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   user's computer** (Help menu): the heavy calculations timed with the app's workers, the whole planet at 5 km and a
   screen of close-up estimated, and three regions of a test planet drawn at four zooms to judge the look. **A fault
   of the foundation it found, mended** for new planets: sediment piled up without limit where continents met (cells
-  18 km high on average). **Next: the user's PC numbers and judgment of the look**, before step 10.
+  18 km high on average). **The user judged the look (29 November): not realistic** (rough everywhere, where real land is rough only where it
+  rises steeply; colours in blobs; the foundation too coarse to say what a place is). Measured afterwards: at 2 km
+  detail 25 % of its land is smooth where the Earth's is 76 %; at 300 m, 9 % against 52 %. **Stage 2 is being planned
+  again** from research (`docs/PLANET_DETAIL_RESEARCH.md`: how smooth real land is; real detail borrowed for
+  close-ups, tried; a simulation with sediment settling, tried; what is published; which data may be used). Step 9's
+  pieces stay (the cube's layout, tiles, workers, the test's window); how detail is made will be replaced. **Next:
+  the new plan for Stage 2, agreed with the user, before anything is built.**
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and
