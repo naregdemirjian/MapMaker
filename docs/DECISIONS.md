@@ -61,6 +61,86 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D276. The planet's relief at 5 km: rivers that cut and settle over today's plates' uplift, held to the foundation (the Planet Studio's overhaul, step 12, first part)
+
+- **Why**: step 9's detail was rough everywhere (the user's verdict, 29 November). The research found why (D272,
+  `PLANET_DETAIL_RESEARCH.md` sections 2 and 4): nothing settled, every level was held to the level above in groups of
+  four cells (so a valley floor could not widen or fill, and every place that wore down was lifted back), and nothing
+  said what a place is. Step 12 makes the planet's relief at about 5 km from what each place is (steps 10 and 11),
+  worn by a landscape model in which what the rivers carry settles again, held only to the foundation's mean heights.
+  This first part is the relief itself; the second puts it on the planet's map.
+- **The landscape model** (`src/planet/detail/lem.ts`, on any cells joined to their neighbours): water runs to the
+  lowest way out, hollows filled on the way (Priority-Flood), each cell's way down chosen among the lower neighbours as
+  often as each is steep, fixed for the place; rivers cut by stream power and what they carry settles where the flow is
+  weak for its load (Yuan and others 2019, `dh/dt = U − K Q^½ S + G Qs/A`, G = 1), solved implicitly from the outlets
+  up (Braun and Willett 2013) and twice over for the load; a hollow on the way is a lake that takes what comes in until
+  it brims; only water gathered from about 800 km² cuts a valley of its own (a 5 km cell is itself a patch of smaller
+  valleys); no slope steeper than the Earth's steepest at the cells' size (D272's rule); creep; isostasy (of what is
+  worn away the crust gives back 80 %, spread over the foundation's cells); the sea is the base level, so land is
+  never cut below it.
+- **What each place gives it** (`src/planet/detail/relief.ts`, read from the planet by `source.ts`):
+  - its height at the start: the foundation's, read smoothly (Gaussian weights over each foundation cell and the two
+    rings round it, so no cell's edge shows); where the sea lies over continental crust, a shelf (the foundation's
+    smooth slope to the deep sea made shallow, to 130 m, near the coast and steep beyond); the crust's grain, blocks
+    standing a little higher or lower at 50 to 400 km, as much as the rock says (old mountain roots 260 m, shields
+    200 m, platforms 80 m, shelves 120 m more, the deep ocean floor none); and its volcanoes' cones (arcs' 2.5 km
+    high, 15 km round; hotspots' up to 8 km above the sea floor, 60 km round, each as large as its place says, worn
+    to low domes at the sea's surface after 3 million years and sinking with their plate);
+  - uplift where the plates make mountains today: along collision belts, in ridges some 30 km apart along the belt
+    (fold and thrust sheets), stronger and weaker along its length; behind trenches where the slab's dip puts the arc;
+    rifts' floors sink between raised shoulders;
+  - how readily its rock wears (from the rock map, D275: shale twice as readily as limestone, a shield's granite and
+    gneiss at 0.4 of it; nothing under an ice sheet) and the water running off it (the foundation's).
+- **Held to the foundation**: the foundation's heights are the planet's; the relief is only what lies within its
+  cells. Each step, the uplift on each foundation cell's belts is what keeps its land at its mean height (a fifth of
+  what it lacks made up each step); where it has no belt, isostasy alone. At the end what remains of each cell's
+  difference is spread smoothly (eight passes) and the cells' land means are the foundation's to a few metres.
+- **Coasts and islands**: besides the shelves, the grain and the volcanoes, the sea stands 120 m lower for the last
+  quarter of the span (the glacial times): rivers cut across the shelf, and their valleys are drowned when it rises,
+  making bays; then the coast's smallest teeth are worn by waves (cells near the sea's level touching both land and sea
+  take half their neighbours' mean, twice). Hotspot chains: of the older volcanoes of a chain most are small, as a
+  plume's output comes and goes (one in a row of equal cones every million years looked drawn, not natural).
+- **Levels and tiles** (`levels.ts`, the detail's cube of D272): level 0 (39 km) is the whole planet at once, 40 steps
+  over 15 million years: its great rivers and basins, the same everywhere. Level 3 (4.9 km), the relief's level, is
+  made in 384 tiles of 256 × 256 cells, each worked out with a margin of 32 cells, from level 0's relief and what level
+  0 cannot hold of the place, 40 steps over 8 million years; its edge held to level 0's relief, level 0's great rivers
+  flowing in where they cross into it. Tiles made apart differ a little where they meet, so each keeps a band of 12
+  cells beyond its edges and the heights within a band of each join are blended between the tiles there. A tile is a
+  pure function of its job: the same whoever makes it, in a worker or not. Levels 1 and 2 are made as before (from
+  level 0), and the close-up levels 4 to 8 as before from level 3, until step 15.
+- **Measured** (the test planet, Earth-like preset, seed 4, whole at 5 km):
+  - how much of its ice-free land is smooth (the slope between neighbouring cells): under 1, 2, 5 and 10 %: 67, 86,
+    98 and 99.6 % (the Earth's at 4.4 km: 71, 83 and 95 %; step 9's at 2 km: 25 % under 2 %). It has fewer of the
+    steepest slopes than the Earth (2 % of its land over 5 % against 5 %). Regions against reference places at the
+    same scale (2,000 km across): its largest collision belt 46, 67, 88, 96 % (the Himalaya with Tibet and the Ganges
+    50, 67, 87, 97); a quiet continental interior 73, 92, 100 % (the Siberian plateau 74, 92, 100);
+  - its highest place 8.1 km (its highest foundation cell 6.1 km on average over 220 km; the Earth's highest 8.85 km);
+  - coasts at 20 km, measured as the Earth's were (research, section 10.3): 2.79 thousand km for each million km² of
+    land (the foundation alone 2.58; the Earth 3.85); land masses over 1,000 km² 82 (the foundation 54; the Earth 223),
+    over 10,000 km² 42 (41; 63);
+  - time (here, one 2.1 GHz core each): level 0 about 10 s; a tile 1 s over the sea to 3 s over mountains; the whole
+    planet about 4 minutes with three processes (about 1.5 minutes estimated on the user's computer with 8 workers).
+    Routing was the most of it at first: outlets with only outlets round them (the open sea) are no longer put through
+    the Priority-Flood's heap (the same ways and heights, the open ocean being seven cells in ten at level 0).
+- **Tried and changed while prototyping** (scratch, on regions of 2,000 km at 5 km, against the reference places):
+  uplift proportional to the land's height everywhere wore every plain into gullies (step 9's fault again); without
+  isostasy the cells' means drifted by up to 860 m; a hollow filled to its brim at once made height from nothing and
+  ran away; coasts cut by every small stream in the glacial times were combed into teeth, until the waves wore them;
+  the controller holding the means, not a ratio applied in rounds, kept the belts from rising kilometres too high.
+- **What remains**: the Earth has three times the islands and a third more coast for its land: its archipelagos (the
+  shelves' drowned land, island arcs broken into many islands, glacially scoured shelves) need causes the relief does
+  not have yet. The deep sea floor is the foundation's, smooth (no fracture zones or abyssal hills). High plateaus
+  where the foundation's climate gives too little rain stay smooth to their edges (rain where winds climb a range's
+  side is step 13's). Belts' valleys are more regular than real ones. Not yet on the map (the second part of this
+  step); the computer's test (Help menu) draws its 5 km pictures from it.
+- **Tests**: `test/planet-relief.test.ts` (7): the landscape model (an uplifted block cut into ridges and valleys, its
+  rock carried to the sea, never below it, the same every time; a lowland below it smoother with settling than
+  without; a hollow a lake filled from what comes in, no higher than its brim); the planet at level 0 (each foundation
+  cell's land at its mean height to under 60 m, the land's share kept, great rivers); a tile (the same whoever makes
+  it, here or through a worker's way; as made away from its edges, blended within a band of a join; neighbours meet);
+  an airless world (nothing worn or lifted); the rocks' erodibility and grain. `test/planet-detail.test.ts` unchanged
+  and passing (the routing's change gives the same results).
+
 ### D275. The rock at the surface, from what each place's crust has been through (the Planet Studio's overhaul, step 11, second part)
 
 - **Why**: what the ground is made of is much of how land looks from space (the research's section 10.1: red old

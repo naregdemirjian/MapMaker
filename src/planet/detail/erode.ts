@@ -123,15 +123,21 @@ export function route(g: ErodeGraph, h: Float32Array, fixed: Uint8Array, seaLeve
   const heap = out?.heap ?? new Heap(n), done = out?.done ?? new Uint8Array(n);
   receiver.fill(-1); done.fill(0); heap.size = 0;
   let any = false;
+  const { nbrStart, nbr } = g;
+  const outlet = (c: number) => fixed[c] || (!noSea && h[c] < seaLevel);
   for (let c = 0; c < n; c++) {
-    if (fixed[c] || (!noSea && h[c] < seaLevel)) { receiver[c] = c; filled[c] = h[c]; heap.push(h[c], c); any = true; }
+    if (!outlet(c)) continue;
+    receiver[c] = c; filled[c] = h[c]; any = true;
+    // (Only outlets with a neighbour to drain into them go round: one among outlets alone gives nothing.)
+    let inner = true;
+    for (let e = nbrStart[c]; e < nbrStart[c + 1] && inner; e++) if (!outlet(nbr[e])) inner = false;
+    if (inner) done[c] = 1; else heap.push(h[c], c);
   }
   if (!any) {
     let low = 0;
     for (let c = 1; c < n; c++) if (h[c] < h[low]) low = c;
     receiver[low] = low; filled[low] = h[low]; heap.push(h[low], low);
   }
-  const { nbrStart, nbr } = g;
   let k = 0;
   while (heap.size) {
     const c = heap.pop();

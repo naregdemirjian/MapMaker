@@ -1,0 +1,648 @@
+// A planet's relief at about 5 km (the Planet Studio's overhaul, Stage 2 step 12, D276): what each place is, from the
+// planet's own history (its foundation's heights, today's plate boundaries and volcanoes, the rock at its surface),
+// worn by the landscape model (lem.ts).
+//
+// What a place gives the model:
+//  - its height at the start: the foundation's, read smoothly between its cells; where the sea lies over continental
+//    crust, a shelf (the foundation's smooth slope to the deep sea made shallow near the coast and steep beyond); the
+//    crust's grain (blocks standing a little higher or lower, at 50 to 400 km, as much as the rock says: old mountain
+//    roots most, platforms and shelves least, the deep ocean floor none); and its volcanoes' cones;
+//  - uplift where the plates make mountains today: along collision belts (in ridges along the belt, some tens of
+//    kilometres apart, stronger and weaker along it) and behind trenches where the arcs stand; rifts sink between
+//    raised shoulders. How much is held to what keeps each foundation cell's land at its mean height: the
+//    foundation's heights are the planet's, the relief only what lies within its cells;
+//  - how readily its rock wears (shale and sandstone most, shields least; nothing under an ice sheet), and the water
+//    running off it (the foundation's).
+//
+// The whole planet is worked out first at the coarsest level (about 39 km a cell on an Earth, the cube's six faces at
+// once): its great rivers and basins, the same everywhere. The relief at about 5 km is then worked out a tile at a
+// time (256 × 256 cells, with a margin round it), from that level's relief and what it cannot hold; the tile's edge
+// held to it and its great rivers flowing in. Tiles made apart differ a little where they meet, so a band either side
+// of each join is blended between them.
+import { T, faceCells, faceDir, faceOf, faceAB, cellA, cellB, colOf, rowOf, cellMetres, type V3 } from './cube.ts';
+import type { ErodeGraph } from './erode.ts';
+import { Lem, type LemInput, type LemParams } from './lem.ts';
+import { rasterAt, underIce, seedNoise, placeHash, steepest, type Raster, type TileData } from './levels.ts';
+import { meshAt, type Mesh } from '../mesh/icosphere.ts';
+import { walkNearest } from '../tectonics/plates.ts';
+import { LINE, POINT } from '../tectonics/features.ts';
+import { ROCK } from '../tectonics/rocks.ts';
+
+/** The relief's level (about 5 km a cell on an Earth): the planet's map. */
+export const RELIEF = 3;
+/** Cells of margin round a relief tile while it is worked out, and of the band either side of a join that is blended. */
+export const RMARGIN = 32, BAND = 12;
+/** The domain a relief tile is worked out on. */
+export const RDOMAIN = T + 2 * RMARGIN;
+/** What a relief tile keeps: the tile and the band beyond each edge. */
+export const KEPT = T + 2 * BAND;
+
+/** What the relief reads of a planet. */
+export interface ReliefSource {
+  radiusKm: number;
+  /** A world with no sea. */
+  noSea: boolean;
+  /** The foundation: its mesh level, heights against the sea (m), rock at the surface, continental crust (1) or not. */
+  meshLevel: number;
+  heights: ArrayLike<number>;
+  rock: ArrayLike<number>;
+  continental: ArrayLike<number>;
+  /** Water running off (m a year) and ice sheets' thickness (m), as pictures of the whole planet. */
+  runoff: Raster;
+  ice: Raster;
+  /** Today's plate boundaries (lines) and volcanoes (points), as the features stage has them. */
+  lines: { start: ArrayLike<number>; xyz: ArrayLike<number>; kind: ArrayLike<number>; side: ArrayLike<number>; slabAge: ArrayLike<number> };
+  points: { xyz: ArrayLike<number>; kind: ArrayLike<number>; age: ArrayLike<number> };
+}
+
+/** The model's settings at a level, from the cells' size there. */
+export interface ReliefSettings { steps: number; dt: number; lowstand: number }
+export const SETTINGS: Record<number, ReliefSettings> = {
+  // (The coarsest level: the longest span, the great rivers and basins. The relief's level: from it, shorter.)
+  0: { steps: 40, dt: 3.75e5, lowstand: 0 },
+  [RELIEF]: { steps: 40, dt: 2e5, lowstand: 0.25 },
+};
+/** Erodibility at the base (for water in m³ a year), the water's power, how readily what is carried settles. */
+const KBASE = 3e-6, M = 0.5, G = 1;
+/** Drainage below which water cuts no valley of its own (m²: about 800 km², a valley a few cells long at 5 km). */
+const CHANNEL_AREA = 8e8;
+/** Creep: how much of a cell's slope wears in a step (D dt / dx²). */
+const CREEP = 0.032;
+/** The share of what is worn away the crust gives back. */
+const ISO = 0.8;
+/** How much the grain stands up or down on a shelf beyond the rock's own (m): drowned land, hills and hollows. */
+const SHELF_GRAIN = 120;
+/** The sea's level in the glacial times (m), and how much of the span they last. */
+const LOW_SEA = -120;
+
+/** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
+export const ERODIBLE: Record<number, number> = {
+  [ROCK.shale]: 2, [ROCK.sandstone]: 1.5, [ROCK.platform]: 1.3, [ROCK.limestone]: 1, [ROCK.youngMountains]: 0.9, [ROCK.arcVolcanic]: 0.8,
+  [ROCK.hotspotVolcanic]: 0.7, [ROCK.floodBasalt]: 0.6, [ROCK.metamorphic]: 0.5, [ROCK.shield]: 0.4, [ROCK.impact]: 1, [ROCK.oceanFloor]: 1, [ROCK.none]: 1,
+};
+/** How much the crust's grain stands up or down (m), by rock. */
+export const GRAIN: Record<number, number> = {
+  [ROCK.youngMountains]: 300, [ROCK.metamorphic]: 260, [ROCK.shield]: 200, [ROCK.arcVolcanic]: 220, [ROCK.hotspotVolcanic]: 150, [ROCK.floodBasalt]: 120,
+  [ROCK.impact]: 150, [ROCK.sandstone]: 110, [ROCK.limestone]: 90, [ROCK.shale]: 80, [ROCK.platform]: 80, [ROCK.oceanFloor]: 0, [ROCK.none]: 0,
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// What each place is.
+
+/** Value noise in a plane, from −1 to 1. */
+const hash2 = (i: number, j: number, salt: number) => {
+  let x = Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(salt, 83492791);
+  x = Math.imul(x ^ (x >>> 15), 2246822519); x = Math.imul(x ^ (x >>> 13), 3266489917);
+  return ((x ^ (x >>> 16)) >>> 0) / 2147483648 - 1;
+};
+function noise2(x: number, y: number, salt: number): number {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(i, j, salt), b = hash2(i + 1, j, salt), c = hash2(i, j + 1, salt), d = hash2(i + 1, j + 1, salt);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+const fbm2 = (x: number, y: number, salt: number) => 0.65 * noise2(x, y, salt) + 0.35 * noise2(2.1 * x + 5.3, 2.1 * y + 1.7, salt + 1);
+
+/** The cells' places and how to find the cells near a place (for the volcanoes' cones). */
+export interface Cells {
+  n: number;
+  /** Unit vectors, x y z per cell. */
+  pos: Float32Array;
+  /** Metres across a cell (about). */
+  cellM: number;
+  /** The cells within `radius` metres of `p`, given to `visit` with their distance (m). */
+  near(p: ArrayLike<number>, radius: number, visit: (c: number, d: number) => void): void;
+}
+
+/** What the model needs of each cell. */
+export interface Fields {
+  /** Height to start from (m): the foundation's with its shelf, grain and volcanoes; and the foundation's alone. */
+  start: Float32Array;
+  base: Float32Array;
+  runoff: Float32Array;
+  K: Float32Array;
+  /** Where the plates make mountains (0 none; about 1 on a belt's crest). */
+  belt: Float32Array;
+  /** The foundation cells (groups) near each cell: its nearest (local index), and spreading weights. */
+  group: Int32Array;
+  groups: number;
+  groupCell: Int32Array;
+  spreadIdx: Int32Array;
+  spreadW: Float32Array;
+}
+
+/** Groups and weights a cell (the foundation cell nearest it and the two rings round it: at most 19). */
+const SPREAD = 19;
+/** Each foundation cell with the two rings round it, by mesh level. */
+const rings = new Map<number, { start: Int32Array; list: Int32Array }>();
+function ringsOf(mesh: Mesh) {
+  let r = rings.get(mesh.level);
+  if (r) return r;
+  const start = new Int32Array(mesh.n + 1), list: number[] = [], seen = new Set<number>();
+  for (let c = 0; c < mesh.n; c++) {
+    start[c] = list.length; seen.clear(); seen.add(c); list.push(c);
+    for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) {
+      const a = mesh.nbr[e];
+      if (!seen.has(a)) { seen.add(a); list.push(a); }
+      for (let e2 = mesh.nbrStart[a]; e2 < mesh.nbrStart[a + 1]; e2++) { const b = mesh.nbr[e2]; if (!seen.has(b)) { seen.add(b); list.push(b); } }
+    }
+  }
+  start[mesh.n] = list.length;
+  r = { start, list: Int32Array.from(list) };
+  rings.set(mesh.level, r);
+  return r;
+}
+
+/** A line's segments near some cells: for each, its ends (unit vectors), how far along its line it starts (m), and the line's index. */
+interface Seg { ax: number; ay: number; az: number; bx: number; by: number; bz: number; run: number; len: number; line: number }
+
+function segmentsOf(src: ReliefSource, kind: number): Seg[] {
+  const { start, xyz, kind: kinds } = src.lines, R = src.radiusKm * 1000, out: Seg[] = [];
+  for (let l = 0; l + 1 < start.length; l++) {
+    if (kinds[l] !== kind) continue;
+    let run = 0;
+    for (let k = start[l]; k + 1 < start[l + 1]; k++) {
+      const ax = xyz[3 * k], ay = xyz[3 * k + 1], az = xyz[3 * k + 2], bx = xyz[3 * k + 3], by = xyz[3 * k + 4], bz = xyz[3 * k + 5];
+      const len = Math.hypot(bx - ax, by - ay, bz - az) * R;
+      out.push({ ax, ay, az, bx, by, bz, run, len, line: l });
+      run += len;
+    }
+  }
+  return out;
+}
+
+/**
+ * For each cell, the nearest point of the segments: its distance (m), how far along its line (m, each line its own
+ * start, far apart), on which side (1 left of the way along, −1 right) and the line's index. Cells are taken in
+ * blocks of `blocks[b]` cell indices with a centre and an angular radius, and only segments that can be within
+ * `reach` metres of a block are looked at.
+ */
+function nearestSegments(segs: Seg[], cells: Cells, blocks: Array<{ ids: Int32Array; c: V3; rad: number }>, reach: number, R: number) {
+  const n = cells.n, dist = new Float32Array(n).fill(1e12), along = new Float32Array(n), side = new Int8Array(n), line = new Int32Array(n).fill(-1);
+  if (!segs.length) return { dist, along, side, line };
+  const pos = cells.pos;
+  for (const b of blocks) {
+    const lim = Math.cos(Math.min(Math.PI, b.rad + reach / R + 0.02));
+    const near = segs.filter((s) => s.ax * b.c[0] + s.ay * b.c[1] + s.az * b.c[2] > lim || s.bx * b.c[0] + s.by * b.c[1] + s.bz * b.c[2] > lim);
+    if (!near.length) continue;
+    for (let q = 0; q < b.ids.length; q++) {
+      const c = b.ids[q], px = pos[3 * c], py = pos[3 * c + 1], pz = pos[3 * c + 2];
+      let best = Infinity, bs: Seg | null = null, bt = 0;
+      for (const s of near) {
+        const dx = s.bx - s.ax, dy = s.by - s.ay, dz = s.bz - s.az, l2 = dx * dx + dy * dy + dz * dz;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - s.ax) * dx + (py - s.ay) * dy + (pz - s.az) * dz) / l2)) : 0;
+        const ex = px - (s.ax + t * dx), ey = py - (s.ay + t * dy), ez = pz - (s.az + t * dz), d2 = ex * ex + ey * ey + ez * ez;
+        if (d2 < best) { best = d2; bs = s; bt = t; }
+      }
+      if (!bs) continue;
+      dist[c] = Math.sqrt(best) * R;
+      along[c] = bs.line * 1e8 + bs.run + bt * bs.len;
+      // (Left of the way along: on the side of the plane through the segment that its normal a × b points to.)
+      const nx = bs.ay * bs.bz - bs.az * bs.by, ny = bs.az * bs.bx - bs.ax * bs.bz, nz = bs.ax * bs.by - bs.ay * bs.bx;
+      side[c] = px * nx + py * ny + pz * nz >= 0 ? 1 : -1;
+      line[c] = bs.line;
+    }
+  }
+  return { dist, along, side, line };
+}
+
+/** What each of `cells` is (see the file's head). */
+export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: Int32Array; c: V3; rad: number }>): Fields {
+  const mesh = meshAt(src.meshLevel), n = cells.n, R = src.radiusKm * 1000, pos = cells.pos;
+  const spacing = Math.sqrt((4 * Math.PI) / mesh.n), sigma = 0.6 * spacing;
+  const base = new Float32Array(n), start = new Float32Array(n), runoff = new Float32Array(n), K = new Float32Array(n), belt = new Float32Array(n);
+  const cont = new Float32Array(n), grainAmp = new Float32Array(n), group = new Int32Array(n);
+  const spreadIdx = new Int32Array(SPREAD * n), spreadW = new Float32Array(SPREAD * n);
+  const local = new Map<number, number>(), groupCell: number[] = [];
+  const localOf = (m: number) => { let g = local.get(m); if (g === undefined) { g = groupCell.length; local.set(m, g); groupCell.push(m); } return g; };
+  // The foundation read smoothly: each cell's nearest foundation cell and the two rings round it, by Gaussian weights
+  // (also how a foundation cell's value is spread to the cells round it).
+  const { start: rs, list: rl } = ringsOf(mesh), inv = 1 / (sigma * sigma);
+  let hint = 0;
+  for (let c = 0; c < n; c++) {
+    const x = pos[3 * c], y = pos[3 * c + 1], z = pos[3 * c + 2];
+    hint = walkNearest(mesh, x, y, z, hint);
+    group[c] = localOf(hint);
+    let sw = 0, sh = 0, sc = 0, sk = 0, sg = 0, q = 0;
+    for (let e = rs[hint]; e < rs[hint + 1]; e++, q++) {
+      const m = rl[e], d = Math.acos(Math.max(-1, Math.min(1, x * mesh.xyz[3 * m] + y * mesh.xyz[3 * m + 1] + z * mesh.xyz[3 * m + 2])));
+      const w = Math.exp(-d * d * inv);
+      sw += w; sh += w * src.heights[m]; sc += w * (src.continental[m] ? 1 : 0);
+      sk += w * (ERODIBLE[src.rock[m]] ?? 1); sg += w * (GRAIN[src.rock[m]] ?? 80);
+      spreadIdx[c * SPREAD + q] = localOf(m); spreadW[c * SPREAD + q] = w;
+    }
+    for (let k = c * SPREAD; k < c * SPREAD + q; k++) spreadW[k] /= sw;
+    base[c] = sh / sw; cont[c] = sc / sw; K[c] = KBASE * (sk / sw); grainAmp[c] = sg / sw;
+    const p = [x, y, z];
+    runoff[c] = Math.max(0, rasterAt(src.runoff, p));
+    K[c] *= underIce(rasterAt(src.ice, p));
+  }
+  // Today's plate boundaries: collision belts, trenches with their arcs, rifts.
+  const col = nearestSegments(segmentsOf(src, LINE.collision), cells, blocks, 300e3, R);
+  const tre = nearestSegments(segmentsOf(src, LINE.trench), cells, blocks, 450e3, R);
+  const rif = nearestSegments(segmentsOf(src, LINE.rift), cells, blocks, 150e3, R);
+  const lineSide = src.lines.side, slabAge = src.lines.slabAge;
+  for (let c = 0; c < n; c++) {
+    // A collision belt's uplift in ridges along it (fold and thrust sheets some tens of kilometres apart), stronger
+    // and weaker along its length.
+    let b = 0;
+    if (col.line[c] >= 0 && col.dist[c] < 300e3) {
+      const across = col.side[c] * col.dist[c];
+      b += Math.exp(-((col.dist[c] / 90e3) ** 2)) * Math.max(0.1, 1 + 0.9 * fbm2(col.along[c] / 250e3, across / 32e3, 11)) * (0.65 + 0.35 * noise2(col.along[c] / 600e3, 0.5, 12));
+    }
+    // An arc: on the plate above a trench, as far behind it as the slab's dip puts it.
+    const tl = tre.line[c];
+    if (tl >= 0 && lineSide[tl] && tre.side[c] === lineSide[tl] && tre.dist[c] < 450e3) {
+      const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
+      b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * Math.max(0.1, 1 + 0.9 * fbm2(tre.along[c] / 200e3, across / 30e3, 21)) * (0.65 + 0.35 * noise2(tre.along[c] / 500e3, 0.5, 22));
+    }
+    // A rift: its floor sinks, its shoulders rise.
+    if (rif.line[c] >= 0 && rif.dist[c] < 150e3) b += -0.6 * Math.exp(-((rif.dist[c] / 25e3) ** 2)) + 0.4 * Math.exp(-(((rif.dist[c] - 60e3) / 30e3) ** 2));
+    belt[c] = b;
+  }
+  // The start: the foundation, a shelf where the sea lies over continental crust, the grain, the volcanoes.
+  for (let c = 0; c < n; c++) {
+    const d = base[c];
+    let h = d;
+    if (!src.noSea && d < 0) {
+      const t = Math.max(0, Math.min(1, (cont[c] - 0.3) / 0.4)), w = t * t * (3 - 2 * t);
+      const shelf = d > -1500 ? (d / 1500) * 130 : d > -3500 ? -130 - ((-1500 - d) / 2000) * 3370 : d;
+      h = (1 - w) * d + w * shelf;
+    }
+    // (The grain: on continental crust and arcs as the rock says; on a shelf a little; none on the deep floor.)
+    const c01 = Math.max(0, Math.min(1, (cont[c] - 0.3) / 0.4)), amp = grainAmp[c] * c01 + (d < 0 ? SHELF_GRAIN * c01 : 0);
+    if (amp > 0) {
+      const p = [pos[3 * c], pos[3 * c + 1], pos[3 * c + 2]];
+      let g = 0, a = 1, tot = 0, scale = 400e3 / R;
+      for (let o = 0; o < 4; o++) { g += a * seedNoise(p, scale, 40 + o); tot += a; a *= 0.6; scale /= 2; }
+      h += 2 * amp * (g / tot);
+    }
+    start[c] = h;
+  }
+  // Volcanoes: arc volcanoes 2.5 km high and 15 km round; hotspot volcanoes 8 km above the sea floor and 60 km round
+  // when young, sinking and worn with age (worn flat at the sea's surface after 3 million years, then sinking with
+  // their plate), small on continents.
+  // (Each as large as its place says, from half to one and a half times; of a hotspot's older volcanoes some are
+  // only the small ones between larger, as a plume's output comes and goes.)
+  const { xyz: vx, kind: vk, age: va } = src.points, vol = new Float32Array(n);
+  for (let v = 0; v < vk.length; v++) {
+    const hot = vk[v] === POINT.hotspot, age = va[v], p = [vx[3 * v], vx[3 * v + 1], vx[3 * v + 2]];
+    const size = 0.5 + placeHash(p, 1e-6, 71), big = placeHash(p, 1e-6, 72) < 0.45 || age < 1.5;
+    const H = hot ? 8000 * Math.exp(-age / 40) * size * (big ? 1 : 0.35) : 2500 * (0.6 + 0.6 * size / 1.5), Rr = hot ? 60e3 * (0.6 + 0.4 * size / 1.5) * (0.7 + 0.3 * Math.exp(-age / 20)) * (big ? 1 : 0.6) : 15e3;
+    if (H < 50) continue;
+    const top = -Math.min(2000, 40 * (age - 3));
+    cells.near(p, Rr, (c, d) => {
+      let add = H * (1 - d / Rr) ** 2 * (hot && start[c] > 0 ? 0.15 : 1);
+      // (Worn to the sea's surface and sinking: a low dome, not a flat disc.)
+      if (hot && age > 3 && start[c] < 0 && start[c] + add > top) add = Math.max(0, top - start[c] + 0.15 * (start[c] + add - top));
+      if (add > vol[c]) vol[c] = add;
+    });
+  }
+  for (let c = 0; c < n; c++) start[c] += vol[c];
+  return { start, base, runoff, K, belt, group, groups: groupCell.length, groupCell: Int32Array.from(groupCell), spreadIdx, spreadW };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The model run: uplift held to the foundation's means, the sea's level, the waves.
+
+/**
+ * Runs the landscape model on `cells` from `h` (worked in place): `steps` of `dt` years, the uplift on the belts held
+ * each step to what keeps each group's land at its mean height at the start, the sea low for the last `lowstand` of
+ * the span, then each group's land brought to that mean exactly (smoothly), and the coast's smallest teeth worn.
+ */
+export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: Float32Array, held: Uint8Array, inject: Float32Array | null, pick: Float32Array, cellM: number, s: ReliefSettings, noSea: boolean): Lem {
+  const n = graph.n, G0 = f.groups;
+  const U = new Float32Array(n);
+  const inp: LemInput = { graph, h, area, runoff: f.runoff, inject, U, K: f.K, held, pick, group: f.group, groups: G0, spreadK: SPREAD, spreadIdx: f.spreadIdx, spreadW: f.spreadW };
+  const lem = new Lem(inp);
+  const sea = (c: number) => !noSea && h[c] < 0;
+  // The targets: each group's land's mean height at the start; and how much of each group's land is belt.
+  const start = Float32Array.from(h), target = new Float64Array(G0), cnt = new Float64Array(G0), wsum = new Float64Array(G0), mean = new Float64Array(G0);
+  const land = new Uint8Array(n);
+  for (let c = 0; c < n; c++) if ((noSea || start[c] > 0) && !held[c]) { land[c] = 1; const g = f.group[c]; target[g] += start[c] * area[c]; cnt[g] += area[c]; wsum[g] += Math.max(0, f.belt[c]) * area[c]; }
+  for (let g = 0; g < G0; g++) if (cnt[g] > 0) { target[g] /= cnt[g]; wsum[g] /= cnt[g]; }
+  const meanOf = () => { mean.fill(0); for (let c = 0; c < n; c++) if (land[c]) mean[f.group[c]] += h[c] * area[c]; for (let g = 0; g < G0; g++) if (cnt[g] > 0) mean[g] /= cnt[g]; };
+  const aC = new Float64Array(G0);
+  const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: CHANNEL_AREA / (cellM * cellM), D: (CREEP * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea };
+  const water = f.runoff.some((v) => v > 0);
+  for (let step = 0; step < s.steps && water; step++) {
+    // Uplift on the belts: what each group's controller says, spread smoothly between groups.
+    for (let c = 0; c < n; c++) {
+      if (!land[c] || f.belt[c] <= 0) { U[c] = 0; continue; }
+      let a = 0;
+      for (let q = 0; q < SPREAD; q++) { const w = f.spreadW[c * SPREAD + q]; if (w) a += w * aC[f.spreadIdx[c * SPREAD + q]]; }
+      U[c] = Math.min(1e-2, a * f.belt[c]);
+    }
+    p.seaLevel = !noSea && step >= s.steps * (1 - s.lowstand) ? LOW_SEA : 0;
+    lem.step(p);
+    // Each group's controller: a fifth of what its land lacks made up each step, on its belts.
+    meanOf();
+    for (let g = 0; g < G0; g++) {
+      if (!(cnt[g] > 0) || !(wsum[g] > 0.05)) continue;
+      aC[g] = Math.max(0, aC[g] + (0.5 * (target[g] - mean[g])) / 5 / (s.dt * wsum[g]));
+    }
+  }
+  // Each group's land made its mean at the start, smoothly (the difference spread as the foundation is read, again
+  // and again: each time closer).
+  const diff = new Float64Array(G0);
+  for (let pass = 0; pass < 8; pass++) {
+    meanOf();
+    for (let g = 0; g < G0; g++) diff[g] = cnt[g] > 0 ? mean[g] - target[g] : 0;
+    for (let c = 0; c < n; c++) {
+      if (!land[c] || sea(c)) continue;
+      let d = 0;
+      for (let q = 0; q < SPREAD; q++) { const w = f.spreadW[c * SPREAD + q]; if (w) d += w * diff[f.spreadIdx[c * SPREAD + q]]; }
+      h[c] = noSea ? h[c] - d : Math.max(0.5, h[c] - d);
+    }
+  }
+  // Waves: the coast's smallest teeth worn and filled (cells near the sea's level touching both land and sea take
+  // half their neighbours' mean, twice).
+  if (!noSea && water) {
+    const { nbrStart, nbr } = graph;
+    for (let w = 0; w < 2; w++) {
+      const prev = Float32Array.from(h);
+      for (let c = 0; c < n; c++) {
+        if (held[c] || Math.abs(prev[c]) > 150) continue;
+        let sum = 0, k = 0, landN = 0;
+        for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) { const v = prev[nbr[e]]; sum += v; k++; if (v > 0) landN++; }
+        if (!k || landN === 0 || landN === k) continue;
+        h[c] = 0.5 * prev[c] + (0.5 * sum) / k;
+      }
+    }
+  }
+  lem.flow({ ...p, seaLevel: 0 });
+  return lem;
+}
+
+/** The place-fixed choice of way down for each cell. */
+function picks(cells: Cells, salt: number): Float32Array {
+  const out = new Float32Array(cells.n), p = [0, 0, 0], scale = (cells.cellM * 0.5) / 6.4e6;
+  for (let c = 0; c < cells.n; c++) { p[0] = cells.pos[3 * c]; p[1] = cells.pos[3 * c + 1]; p[2] = cells.pos[3 * c + 2]; out[c] = placeHash(p, scale, salt); }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The whole planet at the coarsest level.
+
+/** The whole planet at level 0: its relief (h), the start it was worn from (start), its water (Q) and its ways (dir). */
+export interface ReliefTop extends TileData { start: Float32Array }
+
+/** The six faces' cells at level 0 as a graph (neighbours across a face's edge: the cell of the next face where the next one along would be). */
+export function topGraph(radiusKm: number): { graph: ErodeGraph; pos: Float32Array; area: Float32Array } {
+  const N = faceCells(0), n = 6 * N * N, R = radiusKm * 1000, pos = new Float32Array(3 * n), p: V3 = [0, 0, 0];
+  for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    faceDir(f, cellA(i, N), cellB(j, N), p);
+    const c = (f * N + j) * N + i;
+    pos[3 * c] = p[0]; pos[3 * c + 1] = p[1]; pos[3 * c + 2] = p[2];
+  }
+  const cellOf = (f: number, gi: number, gj: number) => {
+    if (gi >= 0 && gj >= 0 && gi < N && gj < N) return (f * N + gj) * N + gi;
+    faceDir(f, cellA(gi, N), cellB(gj, N), p);
+    const g = faceOf(p), [a, b] = faceAB(g, p);
+    return (g * N + Math.max(0, Math.min(N - 1, Math.round(rowOf(b, N))))) * N + Math.max(0, Math.min(N - 1, Math.round(colOf(a, N))));
+  };
+  const nbrStart = new Int32Array(n + 1), nbr: number[] = [], dist: number[] = [];
+  for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const c = (f * N + j) * N + i;
+    nbrStart[c] = nbr.length;
+    const seen = new Set<number>([c]);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue;
+      const o = cellOf(f, i + di, j + dj);
+      if (seen.has(o)) continue;
+      seen.add(o); nbr.push(o);
+      dist.push(Math.hypot(pos[3 * c] - pos[3 * o], pos[3 * c + 1] - pos[3 * o + 1], pos[3 * c + 2] - pos[3 * o + 2]) * R);
+    }
+  }
+  nbrStart[n] = nbr.length;
+  const area = new Float32Array(n), e1: V3 = [0, 0, 0], e2: V3 = [0, 0, 0], n1: V3 = [0, 0, 0], n2: V3 = [0, 0, 0];
+  for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const a = cellA(i, N), b = cellB(j, N), d = 1 / N;
+    faceDir(f, a + d, b, e1); faceDir(f, a - d, b, e2); faceDir(f, a, b + d, n1); faceDir(f, a, b - d, n2);
+    const ux = e1[0] - e2[0], uy = e1[1] - e2[1], uz = e1[2] - e2[2], vx = n1[0] - n2[0], vy = n1[1] - n2[1], vz = n1[2] - n2[2];
+    area[(f * N + j) * N + i] = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * R * R;
+  }
+  return { graph: { n, nbrStart, nbr: Int32Array.from(nbr), dist: Float32Array.from(dist) }, pos, area };
+}
+
+/** Square blocks of a face's cells (B × B), for finding the lines near them. */
+function faceBlocks(pos: Float32Array, idOf: (i: number, j: number) => number, W: number, B: number) {
+  const out: Array<{ ids: Int32Array; c: V3; rad: number }> = [];
+  for (let bj = 0; bj < W; bj += B) for (let bi = 0; bi < W; bi += B) {
+    const ids: number[] = [];
+    for (let j = bj; j < Math.min(W, bj + B); j++) for (let i = bi; i < Math.min(W, bi + B); i++) ids.push(idOf(i, j));
+    let cx = 0, cy = 0, cz = 0;
+    for (const c of ids) { cx += pos[3 * c]; cy += pos[3 * c + 1]; cz += pos[3 * c + 2]; }
+    const l = Math.hypot(cx, cy, cz) || 1, c: V3 = [cx / l, cy / l, cz / l];
+    let rad = 0;
+    for (const k of ids) rad = Math.max(rad, Math.acos(Math.max(-1, Math.min(1, c[0] * pos[3 * k] + c[1] * pos[3 * k + 1] + c[2] * pos[3 * k + 2]))));
+    out.push({ ids: Int32Array.from(ids), c, rad });
+  }
+  return out;
+}
+
+/** The whole planet's relief at level 0 (D276). `steps` fewer for the tests. */
+export function reliefTop(src: ReliefSource, steps?: number): ReliefTop {
+  const N = faceCells(0), R = src.radiusKm * 1000, cellM = cellMetres(0, src.radiusKm);
+  const { graph, pos, area } = topGraph(src.radiusKm), n = graph.n;
+  const cells: Cells = {
+    n, pos, cellM,
+    near(p, radius, visit) {
+      const f = faceOf(p), [a, b] = faceAB(f, p), ci = colOf(a, N), cj = rowOf(b, N), reach = Math.ceil(radius / cellM) + 1;
+      for (let j = Math.max(0, Math.floor(cj - reach)); j <= Math.min(N - 1, Math.ceil(cj + reach)); j++) for (let i = Math.max(0, Math.floor(ci - reach)); i <= Math.min(N - 1, Math.ceil(ci + reach)); i++) {
+        const c = (f * N + j) * N + i, d = Math.acos(Math.max(-1, Math.min(1, p[0] * pos[3 * c] + p[1] * pos[3 * c + 1] + p[2] * pos[3 * c + 2]))) * R;
+        if (d < radius) visit(c, d);
+      }
+    },
+  };
+  const blocks = [];
+  for (let f = 0; f < 6; f++) blocks.push(...faceBlocks(pos, (i, j) => (f * N + j) * N + i, N, 16));
+  const fields = fieldsOf(src, cells, blocks);
+  const h = Float32Array.from(fields.start);
+  const s = { ...SETTINGS[0], ...(steps !== undefined ? { steps } : {}) };
+  const lem = runRelief(graph, fields, h, area, new Uint8Array(n), null, picks(cells, 97), cellM, s, src.noSea);
+  // Which way each cell's water goes, in its face's columns and rows (across a face's edge, as near as they say).
+  const dir = new Int8Array(n), ab: [number, number] = [0, 0];
+  for (let c = 0; c < n; c++) {
+    const o = lem.receiver[c];
+    if (o === c) { dir[c] = 4; continue; }
+    const f = Math.floor(c / (N * N)), i = c % N, j = Math.floor(c / N) % N;
+    faceAB(f, [pos[3 * o], pos[3 * o + 1], pos[3 * o + 2]], ab);
+    const di = Math.max(-1, Math.min(1, Math.round(colOf(ab[0], N) - i))), dj = Math.max(-1, Math.min(1, Math.round(rowOf(ab[1], N) - j)));
+    dir[c] = (di + 1) * 3 + (dj + 1);
+  }
+  return { h, start: fields.start, Q: Float32Array.from(lem.Q), dir };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A tile at the relief's level.
+
+/** What a relief tile is made from of level 0: its cells over the tile's domain and round it (in the tile's face's columns and rows). */
+export interface TopWindow {
+  /** Cells across (square), and level 0's column and row of the first (on the tile's face; beyond its edge, the face round it). */
+  pw: number; pi0: number; pj0: number;
+  h: Float32Array; start: Float32Array; Q: Float32Array; dir: Int8Array;
+  /** Where each cell of the window is kept: its face, column and row. */
+  f: Int8Array; gi: Int32Array; gj: Int32Array;
+}
+
+/** A relief tile to make. */
+export interface ReliefJob { face: number; x: number; y: number; src: ReliefSource; window: TopWindow; steps?: number }
+
+/** A relief tile: its heights over the tile and a band beyond each edge (KEPT × KEPT), its water and ways over the tile (T × T). */
+export interface ReliefTile { h: Float32Array; Q: Float32Array; dir: Int8Array }
+
+/** The level-0 window a relief tile needs (cells of level 0 over its domain, and three more round it for smooth reading). */
+export function topWindowOf(top: ReliefTop, face: number, x: number, y: number): TopWindow {
+  const F = 2 ** RELIEF, N0 = faceCells(0);
+  const gi0 = x * T - RMARGIN, gj0 = y * T - RMARGIN;
+  const pi0 = Math.floor(gi0 / F) - 3, pj0 = Math.floor(gj0 / F) - 3, pw = Math.ceil(RDOMAIN / F) + 7;
+  const win: TopWindow = { pw, pi0, pj0, h: new Float32Array(pw * pw), start: new Float32Array(pw * pw), Q: new Float32Array(pw * pw), dir: new Int8Array(pw * pw), f: new Int8Array(pw * pw), gi: new Int32Array(pw * pw), gj: new Int32Array(pw * pw) };
+  const p: V3 = [0, 0, 0];
+  for (let j = 0; j < pw; j++) for (let i = 0; i < pw; i++) {
+    let f = face, gi = pi0 + i, gj = pj0 + j;
+    if (gi < 0 || gj < 0 || gi >= N0 || gj >= N0) {
+      faceDir(face, cellA(gi, N0), cellB(gj, N0), p);
+      f = faceOf(p); const [a, b] = faceAB(f, p);
+      gi = Math.max(0, Math.min(N0 - 1, Math.round(colOf(a, N0)))); gj = Math.max(0, Math.min(N0 - 1, Math.round(rowOf(b, N0))));
+    }
+    const k = j * pw + i, c = (f * N0 + gj) * N0 + gi;
+    win.h[k] = top.h[c]; win.start[k] = top.start[c]; win.Q[k] = top.Q[c]; win.dir[k] = top.dir[c]; win.f[k] = f; win.gi[k] = gi; win.gj[k] = gj;
+  }
+  return win;
+}
+
+/** Catmull-Rom weights at t. */
+function cr(t: number, w: Float64Array): void { const t2 = t * t, t3 = t2 * t; w[0] = -0.5 * t3 + t2 - 0.5 * t; w[1] = 1.5 * t3 - 2.5 * t2 + 1; w[2] = -1.5 * t3 + 2 * t2 + 0.5 * t; w[3] = 0.5 * t3 - 0.5 * t2; }
+
+/** Makes a relief tile (D276). A pure function of the job: the same tile whoever makes it. */
+export function reliefTile(job: ReliefJob): ReliefTile {
+  const { face, x, y, src, window: win } = job;
+  const W = RDOMAIN, n = W * W, N = faceCells(RELIEF), N0 = faceCells(0), F = N / N0, R = src.radiusKm * 1000, cellM = cellMetres(RELIEF, src.radiusKm);
+  const gi0 = x * T - RMARGIN, gj0 = y * T - RMARGIN;
+  // Cells: their places; level 0's relief and start read smoothly at them.
+  const pos = new Float32Array(3 * n), top = new Float32Array(n), topStart = new Float32Array(n), p: V3 = [0, 0, 0];
+  const wx = new Float64Array(4), wy = new Float64Array(4);
+  for (let j = 0; j < W; j++) {
+    const fy = (gj0 + j + 0.5) / F - 0.5 - win.pj0, y0 = Math.floor(fy);
+    cr(fy - y0, wy);
+    for (let i = 0; i < W; i++) {
+      const c = j * W + i;
+      faceDir(face, cellA(gi0 + i, N), cellB(gj0 + j, N), p);
+      pos[3 * c] = p[0]; pos[3 * c + 1] = p[1]; pos[3 * c + 2] = p[2];
+      const fx = (gi0 + i + 0.5) / F - 0.5 - win.pi0, x0 = Math.floor(fx);
+      cr(fx - x0, wx);
+      let s = 0, s2 = 0;
+      for (let b = 0; b < 4; b++) {
+        const row = (y0 - 1 + b) * win.pw;
+        let r = 0, r2 = 0;
+        for (let a = 0; a < 4; a++) { const k = row + x0 - 1 + a; r += wx[a] * win.h[k]; r2 += wx[a] * win.start[k]; }
+        s += wy[b] * r; s2 += wy[b] * r2;
+      }
+      top[c] = s; topStart[c] = s2;
+    }
+  }
+  // The graph: eight neighbours, at their distances; areas.
+  const nbrStart = new Int32Array(n + 1), nbrL: number[] = [], distL: number[] = [];
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const c = j * W + i;
+    nbrStart[c] = nbrL.length;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue;
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= W || b >= W) continue;
+      const o = b * W + a;
+      nbrL.push(o); distL.push(Math.hypot(pos[3 * c] - pos[3 * o], pos[3 * c + 1] - pos[3 * o + 1], pos[3 * c + 2] - pos[3 * o + 2]) * R);
+    }
+  }
+  nbrStart[n] = nbrL.length;
+  const graph: ErodeGraph = { n, nbrStart, nbr: Int32Array.from(nbrL), dist: Float32Array.from(distL) };
+  const area = new Float32Array(n), held = new Uint8Array(n);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const c = j * W + i, e = c + (i < W - 1 ? 1 : -1), s = c + (j < W - 1 ? W : -W);
+    area[c] = Math.hypot(pos[3 * c] - pos[3 * e], pos[3 * c + 1] - pos[3 * e + 1], pos[3 * c + 2] - pos[3 * e + 2]) * Math.hypot(pos[3 * c] - pos[3 * s], pos[3 * c + 1] - pos[3 * s + 1], pos[3 * c + 2] - pos[3 * s + 2]) * R * R;
+    if (i === 0 || j === 0 || i === W - 1 || j === W - 1) held[c] = 1;
+  }
+  const cells: Cells = {
+    n, pos, cellM,
+    near(q, radius, visit) {
+      const [a, b] = faceAB(face, q), ci = colOf(a, N) - gi0, cj = rowOf(b, N) - gj0, reach = Math.ceil(radius / cellM) + 1;
+      if (ci < -reach || cj < -reach || ci > W + reach || cj > W + reach) return;
+      for (let j = Math.max(0, Math.floor(cj - reach)); j <= Math.min(W - 1, Math.ceil(cj + reach)); j++) for (let i = Math.max(0, Math.floor(ci - reach)); i <= Math.min(W - 1, Math.ceil(ci + reach)); i++) {
+        const c = j * W + i, d = Math.acos(Math.max(-1, Math.min(1, q[0] * pos[3 * c] + q[1] * pos[3 * c + 1] + q[2] * pos[3 * c + 2]))) * R;
+        if (d < radius) visit(c, d);
+      }
+    },
+  };
+  const fields = fieldsOf(src, cells, faceBlocks(pos, (i, j) => j * W + i, W, 32));
+  // The start: level 0's relief, and what level 0 could not hold of the place (the start here less level 0's start).
+  const h = new Float32Array(n);
+  for (let c = 0; c < n; c++) h[c] = top[c] + (fields.start[c] - topStart[c]);
+  // (The edge held at level 0's relief.)
+  for (let c = 0; c < n; c++) if (held[c]) h[c] = top[c];
+  // Water from beyond: where level 0's water crosses into the domain, all it carries enters there.
+  const inject = new Float32Array(n), ab: [number, number] = [0, 0], q3: V3 = [0, 0, 0], centre = faceDir(face, 0, 0);
+  const inside = (ci: number, cj: number) => ci > 0 && cj > 0 && ci < W - 1 && cj < W - 1;
+  for (let j = 0; j < win.pw; j++) for (let i = 0; i < win.pw; i++) {
+    const k = j * win.pw + i, d = win.dir[k];
+    if (d === 4 || !(win.Q[k] > 0)) continue;
+    // (The cell's centre and its receiver's, in this tile's columns and rows.)
+    const own = [(win.pi0 + i + 0.5) * F - 0.5 - gi0, (win.pj0 + j + 0.5) * F - 0.5 - gj0];
+    let rc: [number, number];
+    if (win.f[k] === face) rc = [own[0] + F * (Math.floor(d / 3) - 1), own[1] + F * ((d % 3) - 1)];
+    else {
+      faceDir(win.f[k], cellA(win.gi[k] + Math.floor(d / 3) - 1, N0), cellB(win.gj[k] + (d % 3) - 1, N0), q3);
+      if (q3[0] * centre[0] + q3[1] * centre[1] + q3[2] * centre[2] <= 0) continue;
+      faceAB(face, q3, ab);
+      rc = [colOf(ab[0], N) - gi0, rowOf(ab[1], N) - gj0];
+    }
+    const oi = Math.round(own[0]), oj = Math.round(own[1]);
+    if (inside(oi, oj)) continue;
+    // (Into the lowest cell inside the domain near where it crosses the domain's edge.)
+    let best = -1;
+    const ri = Math.max(1, Math.min(W - 2, Math.round(rc[0]))), rj = Math.max(1, Math.min(W - 2, Math.round(rc[1])));
+    if (!inside(Math.round(rc[0]), Math.round(rc[1])) && Math.hypot(rc[0] - ri, rc[1] - rj) > F) continue;
+    for (let b = -F / 2; b <= F / 2; b++) for (let a = -F / 2; a <= F / 2; a++) {
+      const X = ri + a, Y = rj + b;
+      if (!inside(X, Y)) continue;
+      const c = Y * W + X;
+      if (best < 0 || h[c] < h[best]) best = c;
+    }
+    if (best >= 0) inject[best] += win.Q[k];
+  }
+  const s = { ...SETTINGS[RELIEF], ...(job.steps !== undefined ? { steps: job.steps } : {}) };
+  const lem = runRelief(graph, fields, h, area, held, inject, picks(cells, 97 + RELIEF), cellM, s, src.noSea);
+  // Kept: the tile and the band beyond each edge; the water and its ways over the tile.
+  const out: ReliefTile = { h: new Float32Array(KEPT * KEPT), Q: new Float32Array(T * T), dir: new Int8Array(T * T) };
+  const off = RMARGIN - BAND;
+  for (let j = 0; j < KEPT; j++) for (let i = 0; i < KEPT; i++) out.h[j * KEPT + i] = h[(j + off) * W + i + off];
+  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+    const c = (j + RMARGIN) * W + i + RMARGIN, o = lem.receiver[c], k = j * T + i;
+    out.Q[k] = lem.Q[c];
+    out.dir[k] = o === c ? 4 : ((o % W) - (c % W) + 1) * 3 + (Math.floor(o / W) - Math.floor(c / W) + 1);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Joins.
+
+/** A relief tile's weight at a place, from how far inside its tile the place is (in its face's cells): ½ on the tile's edge, 1 a band inside, 0 a band outside. */
+export function bandWeight(face: number, x: number, y: number, p: ArrayLike<number>): number {
+  const N = faceCells(RELIEF), [a, b] = faceAB(face, p);
+  const gi = colOf(a, N) + 0.5, gj = rowOf(b, N) + 0.5;
+  const ux = Math.min(gi - x * T, (x + 1) * T - gi), uy = Math.min(gj - y * T, (y + 1) * T - gj);
+  const s = (u: number) => Math.max(0, Math.min(1, 0.5 + u / (2 * BAND)));
+  return s(ux) * s(uy);
+}
+
+/** A relief tile's height at a place (bilinear over what it keeps), or null outside what it keeps. */
+export function keptHeight(t: ReliefTile, face: number, x: number, y: number, p: ArrayLike<number>): number | null {
+  const N = faceCells(RELIEF), [a, b] = faceAB(face, p);
+  const fx = colOf(a, N) - (x * T - BAND), fy = rowOf(b, N) - (y * T - BAND);
+  if (!(fx >= 0 && fy >= 0 && fx <= KEPT - 1 && fy <= KEPT - 1)) return null;
+  const x0 = Math.min(KEPT - 2, Math.floor(fx)), y0 = Math.min(KEPT - 2, Math.floor(fy)), ax = fx - x0, ay = fy - y0, k = y0 * KEPT + x0;
+  return (1 - ay) * ((1 - ax) * t.h[k] + ax * t.h[k + 1]) + ay * ((1 - ax) * t.h[k + KEPT] + ax * t.h[k + KEPT + 1]);
+}
+
+/** Re-exported for the tests: a mesh's nearest cell. */
+export function nearestCell(mesh: Mesh, p: ArrayLike<number>): number { return walkNearest(mesh, p[0], p[1], p[2], 0); }

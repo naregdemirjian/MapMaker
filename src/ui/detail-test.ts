@@ -11,7 +11,8 @@ import { WorkerPool } from '../planet/worker/pool.ts';
 import { Pipeline } from '../planet/pipeline/scheduler.ts';
 import { newDefinition, type PlanetDefinition } from '../planet/model/definition.ts';
 import { meshAt } from '../planet/mesh/icosphere.ts';
-import { DetailPlanet, FINEST, WHOLE, type DetailSource, type TileData } from '../planet/detail/levels.ts';
+import { DetailPlanet, FINEST, WHOLE, type TileData } from '../planet/detail/levels.ts';
+import { reliefSourceOf } from '../planet/detail/source.ts';
 import { levelFor, tilesFor, detailGridOf } from '../planet/detail/views.ts';
 import { T, cellMetres } from '../planet/detail/cube.ts';
 import { World } from '../world-model/world.ts';
@@ -112,21 +113,14 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
     t0 = performance.now();
     await p.product('cover', tilted, { ...params, width: SIM_WIDTH, height: SIM_HEIGHT, ice: true }, { signal: opts.signal });
     const fastSetting = since(t0);
-    // What the detailed map reads of the foundation.
+    // What the relief reads of the planet (D276: its foundation, rock, crust, today's plates and volcanoes, water, ice).
     const sea = (await p.product('sea', def, params)).data, water = (await p.product('water', def, params)).data;
-    // (All the water that falls and does not evaporate: on ground that never thaws, as snow, which wears the land as
-    // glaciers and frost do; under a thick ice sheet nothing is worn, see levels.ts underIce.)
-    const runoff = (await p.product('raster', def, { ...params, width: 1024, height: 512, layer: 'runoff' })).data.raster as Float32Array;
-    const iceR = (await p.product('raster', def, { ...params, width: 1024, height: 512, layer: 'iceThickness' })).data.raster as Float32Array;
-    const src: DetailSource = {
-      radiusKm: def.body.radiusKm, noSea: !!sea.dry, meshLevel: params.level, heights: sea.heights as Int16Array,
-      runoff: { width: 1024, height: 512, data: Float32Array.from(runoff, (v) => Math.max(0, v) / 1000) }, ice: { width: 1024, height: 512, data: iceR },
-    };
+    const src = await reliefSourceOf(p, def, params, { signal: opts.signal });
     const dp = new DetailPlanet(src, opts.quick ? { topSteps: 4, steps: 3 } : {});
     step('The whole planet at about 39 km (level 0)', 0.16);
     t0 = performance.now();
-    const top = (await pool.run('detailTop', { src, ...(opts.quick ? { steps: 4 } : {}) }, { signal: opts.signal })) as TileData & { seconds: number };
-    dp.top = { h: top.h, Q: top.Q, dir: top.dir };
+    const top = (await pool.run('reliefTop', { src, ...(opts.quick ? { steps: 4 } : {}) }, { signal: opts.signal })) as TileData & { start: Float32Array; seconds: number };
+    dp.top = { h: top.h, Q: top.Q, dir: top.dir, start: top.start } as TileData;
     const level0 = since(t0);
     // The pictures: each region at each zoom, its tiles made first.
     const mesh = meshAt(params.level);
@@ -170,8 +164,8 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
     for (const [lv, ts] of Object.entries(dp.timing)) if (Number(lv) > 0 && ts.length) perTile[Number(lv)] = ts.reduce((a, b) => a + b, 0) / ts.length;
     const known = Object.values(perTile), anyTile = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
     const tileTime = (lv: number) => perTile[lv] ?? anyTile;
-    let wholeTiles = 0, wholeSeconds = level0;
-    for (let lv = 1; lv <= WHOLE; lv++) { const k = 6 * 4 ** lv; wholeTiles += k; wholeSeconds += (k * tileTime(lv)) / workers; }
+    // (The whole planet's relief at level WHOLE, D276: its tiles, from level 0 alone.)
+    const wholeTiles = 6 * 4 ** WHOLE, wholeSeconds = level0 + (wholeTiles * tileTime(WHOLE)) / workers;
     // (A screen of 1920 × 1080 at the finest level, and the levels above it under it.)
     let closeTiles = 0, closeSeconds = 0;
     for (let lv = FINEST, w = 1920, h = 1080; lv > WHOLE; lv--, w /= 2, h /= 2) {
@@ -198,7 +192,7 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
 /** The results as plain text, to copy and send. */
 export function reportText(r: DetailTestResult, radiusKm = 6371): string {
   const lines = [
-    'Map Maker: test of this computer for detailed planet maps (step 9)',
+    'Map Maker: test of this computer for detailed planet maps (step 12)',
     `Computer: ${r.machine.cpu || 'unknown processor'}, ${r.machine.threads} threads, ${r.machine.memoryGb || '?'} GB, ${r.machine.platform}; ${r.machine.workers} background workers`,
     `A new planet's land, climate and surface: ${say(r.foundation)}`,
     `A fast setting changed (the tilt): ${say(r.fastSetting)}`,

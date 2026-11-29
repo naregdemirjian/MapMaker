@@ -8,6 +8,7 @@
 // worker or not, so tiles made apart meet where they join.
 import { T, faceCells, faceDir, faceOf, faceAB, cellA, cellB, colOf, rowOf, cellMetres, type V3 } from './cube.ts';
 import { erode, type ErodeGraph, type ErodeInput, type ErodeParams } from './erode.ts';
+import { reliefTop, reliefTile as reliefTileOf, topWindowOf, bandWeight, keptHeight, BAND, RELIEF, type ReliefSource, type ReliefJob, type ReliefTile, type ReliefTop } from './relief.ts';
 import { locate, meshAt } from '../mesh/icosphere.ts';
 import type { Executor } from '../worker/pool.ts';
 
@@ -374,26 +375,81 @@ export const tileKeyOf = (t: TileId) => `${t.level}/${t.face}/${t.x}/${t.y}`;
 /** Settings for making a planet's detail: fewer steps of erosion (for the tests), and how tiles are made. */
 export interface DetailOptions { topSteps?: number; steps?: number }
 
-/** The detailed map's levels of one planet (D272): level 0 made at once, tiles below as asked for. */
+/**
+ * The detailed map's levels of one planet (D272): level 0 made at once, tiles below as asked for. Given what the
+ * relief reads of the planet (D276: its rock, crust and today's plate boundaries and volcanoes), level 0 and the
+ * relief's level (3, about 5 km) are its relief, the levels between and below made from them as before.
+ */
 export class DetailPlanet {
   readonly src: DetailSource;
   readonly opts: DetailOptions;
+  /** What the relief reads of the planet (D276), if it is made by it. */
+  readonly relief: ReliefSource | null;
   /** Level 0: the six faces. */
   top: TileData | null = null;
   readonly tiles = new Map<string, TileData>();
+  /** The relief's tiles as made, each with its band beyond its edges, before the joins are blended (D276). */
+  readonly reliefTiles = new Map<string, ReliefTile>();
   /** Seconds spent making level 0 and each tile, by level (each tile's own time, wherever it was made). */
   readonly timing: Record<number, number[]> = {};
 
-  constructor(src: DetailSource, opts: DetailOptions = {}) { this.src = src; this.opts = opts; }
+  constructor(src: DetailSource | ReliefSource, opts: DetailOptions = {}) {
+    this.src = src; this.opts = opts;
+    this.relief = 'lines' in src ? src : null;
+  }
 
   /** Level 0, made once (the whole planet at about 39 km). */
   ensureTop(): TileData {
     if (!this.top) {
       const t0 = performance.now();
-      this.top = makeTop(this.src, this.opts.topSteps);
+      this.top = this.relief ? reliefTop(this.relief, this.opts.topSteps) : makeTop(this.src, this.opts.topSteps);
       (this.timing[0] ??= []).push((performance.now() - t0) / 1000);
     }
     return this.top;
+  }
+
+  /** Whether a level's tiles are the relief's (D276). */
+  private isRelief(level: number): boolean { return !!this.relief && level === RELIEF; }
+
+  /** The relief tiles that meet a relief tile (those its band reaches into), itself first. */
+  reliefNeighbours(face: number, x: number, y: number): TileId[] {
+    const out = new Map<string, TileId>(), N = faceCells(RELIEF), p: V3 = [0, 0, 0];
+    out.set(`${RELIEF}/${face}/${x}/${y}`, { level: RELIEF, face, x, y });
+    for (const v of [-BAND / 2, T / 2, T + BAND / 2]) for (const u of [-BAND / 2, T / 2, T + BAND / 2]) {
+      faceDir(face, cellA(x * T + u, N), cellB(y * T + v, N), p);
+      const f = faceOf(p), [a, b] = faceAB(f, p), k = 2 ** RELIEF;
+      const gi = Math.max(0, Math.min(N - 1, Math.floor(colOf(a, N) + 0.5))), gj = Math.max(0, Math.min(N - 1, Math.floor(rowOf(b, N) + 0.5)));
+      const t = { level: RELIEF, face: f, x: Math.min(k - 1, Math.floor(gi / T)), y: Math.min(k - 1, Math.floor(gj / T)) };
+      out.set(tileKeyOf(t), t);
+    }
+    return [...out.values()];
+  }
+
+  /** A relief tile's heights with its joins blended with the tiles round it (all made), and its water and ways. */
+  private bakeRelief(face: number, x: number, y: number): TileData {
+    const own = this.reliefTiles.get(`${RELIEF}/${face}/${x}/${y}`)!, near = this.reliefNeighbours(face, x, y).slice(1);
+    const N = faceCells(RELIEF), K = T + 2 * BAND, h = new Float32Array(T * T), p: V3 = [0, 0, 0];
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+      const v = own.h[(j + BAND) * K + i + BAND];
+      if (i >= BAND && j >= BAND && i < T - BAND && j < T - BAND) { h[j * T + i] = v; continue; }
+      faceDir(face, cellA(x * T + i, N), cellB(y * T + j, N), p);
+      let w = bandWeight(face, x, y, p), s = w * v;
+      for (const t of near) {
+        const r = this.reliefTiles.get(tileKeyOf(t));
+        const tw = r ? bandWeight(t.face, t.x, t.y, p) : 0;
+        if (!(tw > 0)) continue;
+        const tv = keptHeight(r!, t.face, t.x, t.y, p);
+        if (tv === null) continue;
+        s += tw * tv; w += tw;
+      }
+      h[j * T + i] = w > 0 ? s / w : v;
+    }
+    return { h, Q: own.Q, dir: own.dir };
+  }
+
+  /** The job for a relief tile (D276). */
+  reliefJobOf(t: TileId): ReliefJob {
+    return { face: t.face, x: t.x, y: t.y, src: this.relief!, window: topWindowOf(this.ensureTop() as ReliefTop, t.face, t.x, t.y), ...(this.opts.steps ? { steps: this.opts.steps } : {}) };
   }
 
   /** A level's cell (column and row across face `f`, past its edges onto the faces around), as kept: null when not made. */
@@ -411,7 +467,7 @@ export class DetailPlanet {
 
   /** The tiles of the level above a tile is made from (those under it, its margin and round it). */
   parentsOf(level: number, face: number, x: number, y: number): TileId[] {
-    if (level <= 1) return [];
+    if (level <= 1 || this.isRelief(level)) return [];
     const out = new Map<string, TileId>();
     const N = faceCells(level), Np = faceCells(level - 1), kp = 2 ** (level - 1), p: V3 = [0, 0, 0];
     const lo = x * T - MARGIN - 8, hi = x * T + T + MARGIN + 8, lo2 = y * T - MARGIN - 8, hi2 = y * T + T + MARGIN + 8;
@@ -448,6 +504,18 @@ export class DetailPlanet {
     const key = `${level}/${face}/${x}/${y}`, have = this.tiles.get(key);
     if (have) return have;
     this.ensureTop();
+    if (this.isRelief(level)) {
+      for (const t of this.reliefNeighbours(face, x, y)) {
+        const k = tileKeyOf(t);
+        if (this.reliefTiles.has(k)) continue;
+        const t0 = performance.now();
+        this.reliefTiles.set(k, reliefTileOf(this.reliefJobOf(t)));
+        (this.timing[level] ??= []).push((performance.now() - t0) / 1000);
+      }
+      const baked = this.bakeRelief(face, x, y);
+      this.tiles.set(key, baked);
+      return baked;
+    }
     for (const q of this.parentsOf(level, face, x, y)) this.ensure(q.level, q.face, q.x, q.y);
     const t0 = performance.now();
     const t = makeTile(this.jobOf({ level, face, x, y }));
@@ -475,6 +543,19 @@ export class DetailPlanet {
     };
     for (const t of want) add(t);
     for (const level of [...byLevel.keys()].sort((a, b) => a - b)) {
+      if (this.isRelief(level)) {
+        // The relief's tiles and those round them (for their joins), then each asked for blended at its joins.
+        const want = [...byLevel.get(level)!.values()], raw = new Map<string, TileId>();
+        for (const t of want) for (const q of this.reliefNeighbours(t.face, t.x, t.y)) if (!this.reliefTiles.has(tileKeyOf(q))) raw.set(tileKeyOf(q), q);
+        await Promise.all([...raw.values()].map(async (t) => {
+          const r = (await exec.run('reliefTile', this.reliefJobOf(t), { signal: opts.signal })) as ReliefTile & { seconds: number };
+          this.reliefTiles.set(tileKeyOf(t), { h: r.h, Q: r.Q, dir: r.dir });
+          (this.timing[t.level] ??= []).push(r.seconds);
+          opts.onTile?.(t, r.seconds);
+        }));
+        for (const t of want) if (!this.tiles.has(tileKeyOf(t))) this.tiles.set(tileKeyOf(t), this.bakeRelief(t.face, t.x, t.y));
+        continue;
+      }
       await Promise.all([...byLevel.get(level)!.values()].map(async (t) => {
         if (this.tiles.has(tileKeyOf(t))) return;
         const r = (await exec.run('detailTile', this.jobOf(t), { signal: opts.signal })) as TileData & { seconds: number };
