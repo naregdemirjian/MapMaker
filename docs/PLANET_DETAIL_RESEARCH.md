@@ -271,9 +271,9 @@ neither yet.
 |---|---|---|
 | Colours measured from the real Earth, as a smooth function of what the engine knows (how much plant, which plant, what ground, snow), taught from wild land only (crops and towns left out with a land-cover map), with the calculation the planets use | The palette of a real planet, whole-planet and continent | Tried: 86 to 87 % against 61 % today |
 | A rock map: the layers each region laid down through the planet's own history (limestone where a shallow sea stood, sandstone below mountains, salt in closed dry basins, lava where it erupted), bent by the structure and cut by erosion | Curving colour bands, dark massifs, black lava fields, pale plateaus; and hard layers as ridges and cliffs | Idea (layered rock with erosion is known: Cordonnier 2018) |
-| Loose ground: sand where wind and basins gather it, with dunes by the wind's directions; salt pans at the low points of closed dry basins; river plains and fans from the erosion's own deposits; old undisturbed dry ground reddened | Sand seas, salt lakes, pale washes, red deserts | Idea; its rules' numbers are being checked against sources |
+| Loose ground: sand where wind and basins gather it, with dunes by the wind's directions; salt pans at the low points of closed dry basins; river plains and fans from the erosion's own deposits; old undisturbed dry ground reddened | Sand seas, salt lakes, pale washes, red deserts | Idea; rules and numbers in 10.6 |
 | Rain and temperature laid down to the land's own detail: more rain where the engine's winds climb, less behind; colder with height; the engine's totals for each of its cells kept | Green on the rainy side of ranges, belts by height, dry lee sides | Known physics, a new piece: the engine's rain is on 480 km cells (10.2) |
-| Water: rivers as wide as their flow, winding or braided by slope and load, brown, black or clear by what they carry; flood plains; lakes by the water's balance, thaw lakes by the thousand in frozen lowlands, long lakes in ice-cut valleys; wetlands; deltas | What the Amazon and Siberia are made of | Known rules, their numbers being checked against sources; the app already winds drawn rivers |
+| Water: rivers as wide as their flow, winding or braided by slope and load, brown, black or clear by what they carry; flood plains; lakes by the water's balance, thaw lakes by the thousand in frozen lowlands, long lakes in ice-cut valleys; wetlands; deltas | What the Amazon and Siberia are made of | Known rules (10.6); the app already winds drawn rivers |
 | The sea: pale over shelves and shallows, plumes at river mouths, ice | Coasts that read as real from afar | Known |
 | Snow and ice: glaciers from high wet mountains; by month if wanted (monthly colours can be measured from NASA's monthly pictures) | Snow lines, ice tongues, seasons | Known |
 | The photograph's finish: light baked as in real mosaics, its tone curve, no hard edges between kinds of land | Reads as a photograph, not a painting | Known |
@@ -301,6 +301,41 @@ neither yet.
 (hours, and another planet); a learned model on a graphics card (cannot follow the planet below about 8 km, data
 licences in doubt for a product).
 
+### 10.6 Rules for the ground's cover, with their numbers
+
+Gathered by a research assistant on 29 November 2026 from sources it opened (listed under Sources, "The ground's
+cover"), read through a summariser: to be spot-checked before a number is built in. "(memory)" marks what no source
+was found for. Stated in what a planet's simulation has: relief, water and how much, climate by month, winds, the
+kind of crust and its history, where sediment lies.
+
+| Feature | Where it is, with numbers | How it looks |
+|---|---|---|
+| Sand seas | About a fifth of desert is sand; the rest is rock and gravel. Active sand where under about 150 mm of rain falls a year, mostly at 20 to 40° latitude, downwind of dry river beds, deltas, dry lakes and beaches; none over limestone, clay plains, hard-crusted shield or ranges (they yield no sand). Sand gathers where the wind's carrying of it converges or dies | Smooth pale yellow to orange-red sheets with sharp edges against darker rock |
+| Dune kind and direction | By how steady the wind's direction is (the share of sand moved that is net movement): over 0.8, crescents on a bare floor or ridges across the wind on a sand-covered one; 0.3 to 0.8, long dunes; under 0.3, star dunes. On deep sand, crests lie so as to catch the most sand across them; where sand is scarce over a hard floor, dunes reach out along the net movement | Crescents, scalloped ridges, long parallel ridges, pyramids in a net (memory) |
+| Dune size | From tens of metres to giant dunes 0.3 to 3.5 km apart; the Great Sand Sea 1.5 to 2.5 km, the Lut over 2 km and over 100 m high. What caps it is disputed (the depth of the lower air, or the sand supply and time) | At 1 km a pixel only giant dunes show, as striping |
+| Australia's long dunes | Fixed by plants, over about a third of the continent, in a whorl about 26° S; up to 200 km long, 3 to 40 m high, five or six to a km where 15 m high, one or two where 35 m; within 15° of today's net wind in the east, up to 75° off elsewhere (they keep an older wind) | Fine parallel pink to brick-red stripes, grey near pans and rivers |
+| Sand's colour | Quartz is colourless; red is an iron coating that deepens with time and with distance from the river, coast or pan that supplied the sand | Pale near fresh sources, red far and old |
+| Rock and gravel desert | The usual desert surface where there is no sand. Gravel pavement on old plains and the tops of fans. A varnish darkens stable surfaces with age, black to orange; limestone takes none, basalt and quartzite a dense black one. Ramps of bare rock at 0.5 to 7° below scarps of 15° or more, with islands of granite on old shields | Dark grey-brown to near black, with pale threads of dry rivers; younger fan lobes lighter (memory) |
+| Wind-cut ridges (the Lut) | Need strong wind from one direction, sand to scour with, and weak rock (old lake beds). The Lut's field is 70 by 130 km; ridges over 40 km long and 60 to 80 m high, three to ten times as long as wide, a sand sea downwind of them. Their spacing: not found (about 1 km, memory) | Tightly combed parallel streaks, bright sand and darker floor between |
+| Salt pans | The lowest ground of basins with no outlet, where evaporation far exceeds inflow; ringed by fans, dry rivers running to the pan. Most are small; the largest about 10,000 km². Inward: carbonate, gypsum, salt. Lake Eyre (9,500 km²): a 1.5 m flood about one year in three, 4 m one in ten, full a few times a century; 100 to 150 mm of rain against 2,500 to 3,500 mm of evaporation | White core, grey-brown mud ring, tan margin (memory for the rings) |
+| Fans | Area = c × (catchment's area)^0.9, c from 0.1 to 2.2, in dry lands (the power 0.58 in wet ones); gentler the larger the catchment | Radial; young lobes pale, old ones varnished dark (memory) |
+| Dry rivers and rivers crossing deserts | Networks cut in wetter times stay, even under sand (one of 520 km under the sand of Mauritania, last flowing 11,700 to 5,000 years ago). Rivers crossing deserts shrink: the White Nile loses half its water in the Sudd; the Okavango loses 96 to 98 % of 11 km³ a year over 6,000 to 15,000 km². The Nile is about 500 m wide, its green strip up to 20 km. A rule for the strip's width: not found (the river's flood plain within its valley, memory) | Pale braided ribbons with thin dark lines of plants; a dark green ribbon with sharp edges |
+| Great rivers' shape | Width grows as about the square root of the flow; bends 10 to 14 widths long, 2 to 3 widths in radius, in a belt 15 to 18 widths wide; braided where the slope exceeds 0.0125 × flow^-0.44 (flow in m³/s; converted here); the largest (over about 17,000 m³/s) split round islands. Bends move 0.002 to 0.1 widths a year, faster with more mud; cut-off lakes in proportion: rivers from young mountains have many scroll bars and lakes, shield rivers few. The Amazon's flood plain is 80 to 200 km wide | One winding thread, or many threads with lens-shaped islands |
+| Rivers' colour | Muddy pale brown from young mountains; dark, acid and clear of mud from sandy forested lowlands; clear and greenish from old shields. Two unlike rivers run side by side unmixed for kilometres below their meeting (the Negro and the Solimões: 6 km, mixed after about 60 more) | Milky brown, black, green |
+| Forest or savanna | Tree cover gathers near 80 % (forest) or 20 % (savanna). Forest is rare under 1,000 mm of rain; both are found at 1,000 to 2,500 mm with fewer than seven dry months, and fire decides which; under about 650 mm the most tree cover possible rises with the rain | Even dark green; pale green-tan patches with sharp edges |
+| Thaw lakes | In frozen lowlands that are flat, thickly covered with loose ground and rich in ground ice: about a fifth of the frozen north. West Siberia: 8.7 million lakes and ponds, about 6 % of the ground water; the Yana-Indigirka lowland about one lake to 2 km²; sizes spread evenly on a scale of ratios; long axes across the summer wind, 1.3 to 2 times the width; shores advance 0.1 to 2 m a year | A speckle of dark lakes and paler drained basins, aligned |
+| Mires | Flat ground between rivers, cool, more rain than evaporation: West Siberia's cover about 590,000 km²; the Vasyugan is a branching strip 10 to 50 km wide and over 600 km long | Round and long bogs, darker tracks of seeping water, black lakes |
+| Forest's northern edge, larch | Trees where the growing season averages about 6 °C over at least 94 days: near 68° N in West Siberia, 72.5° N in Taimyr; by height 3,500 to 4,000 m between 30° N and 20° S, 130 m lower for each degree to 50° N. Slopes facing the pole are moister and more wooded. East Siberia's forest is larch, which drops its needles. Larch's colour from space: not found (lighter and yellower than evergreen forest, memory) | Very dark green; lighter; olive-brown tundra |
+| A plateau of old lava (Putorana) | Lava kilometres thick, lifted and cut by rivers and ice: 800 by 500 km, over 25,000 lakes, long lakes 180 to 420 m deep | Bare flat tops, forested canyon floors, long narrow dark lakes |
+| Cinder cones and lava flows | A fresh cone is 0.18 as high as it is wide, its crater 0.4 of its width; worn to 0.125 after 0.2 to 0.7 million years and 0.04 after 0.8 to 3; neighbours 1 to 2 km apart. Flows 2 to 50 m thick, basalt reaching 20 to 30 km. The youngest lava is the darkest | Black lobed flows, small round cones |
+| Shield volcanoes, calderas, lakes | Shields slope 2 to 10°, about a twentieth as high as wide; calderas 1.6 to 80 km across (Tibesti's 8 to 20 km, 300 to 1,000 m deep). Lakes where lava or a fault dams a valley (Van, Sevan). A law for tall cones' height against width: not found | Radial valleys, snow on the summits, dark plateaus |
+| Old flat continents | Low because long undisturbed and slowly worn (Australia: 330 m on average, four fifths under old weathered ground of clay, iron and quartz, 45 million years in the making). Ridges of hard folded rock from mountains 300 million years gone (the MacDonnell Ranges, 644 km, cut by water gaps). Salt lakes in strings along the flat floors of ancient valleys | Curving dark red ridges; strings of white lakes; red ground |
+| Fire scars, banded plants | In dry grassland after wet years: from 25 km² to several thousand, edges drawn out along the wind and the dunes. Bands of plants 60 to 120 m apart on slopes of about 1 % (too fine for a map) | Light orange against darker unburnt ground, fading as it regrows |
+
+**No published way of making** salt pans, mires or whole fields of cones and lava was found: those would be ours.
+For dunes (cellular models; Paris 2019), meanders (Howard and Knutson 1984; Paris 2023; meanderpy), fans (Martin
+and Edmonds 2022), thaw lakes (Reinken 2026; Kessler 2012) and lava flows (MOLASSES) there are published models.
+
 ## Sources
 
 Shape of the land: Cordonnier 2016 doi:10.1111/cgf.12820; Braun and Willett 2013 (Geomorphology 180–181), timed
@@ -325,3 +360,20 @@ DEM licence (dataspace.copernicus.eu, COP-DEM); registry.opendata.aws/terrain-ti
 github.com/tilezen/joerd/blob/master/docs/attribution.md; ncei.noaa.gov/products/etopo-global-relief-model;
 gebco.net; chelsa-climate.org; worldclim.org/about.html; global-hydrodynamics.github.io/MERIT_DEM;
 isric.org/explore/soilgrids; doi.pangaea.de/10.1594/PANGAEA.788537 (GLiM); hydrosheds.org.
+
+The ground's cover (10.6): Courrech du Pont, Narteau, Gao 2014 (Geology) and Courrech du Pont 2024 (Earth-Science
+Reviews); Rubin and Hunter 1987 doi:10.1126/science.237.4812.276; Andreotti 2009 (PMID 19242473) against Gunn 2022
+pmc.ncbi.nlm.nih.gov/articles/PMC9065025; Fryberger's classes as tabled in Abbasi and others (Sistan); Chanteloube
+2022 (GRL, the Lut); Pelletier 2018 (yardangs); Skonieczny 2015 pmc.ncbi.nlm.nih.gov/articles/PMC4659928; Miller
+2014 hess.copernicus.org/articles/18/4883/2014; Métivier 2016 quoting Leopold and Wolman 1957; Constantine 2014
+(meander migration); Flores 2024 pmc.ncbi.nlm.nih.gov/articles/PMC10866695; Sankaran 2005, Hirota 2011, Staver 2011;
+Olefeldt 2016 pmc.ncbi.nlm.nih.gov/articles/PMC5062615; Polishchuk 2018 doi:10.1088/1748-9326/aab046; Ohara 2022
+tc.copernicus.org/articles/16/1247/2022; Reinken 2026 tc.copernicus.org/articles/20/1967/2026; the Great Vasyugan
+Mire (Ambio 2021) pmc.ncbi.nlm.nih.gov/articles/PMC8497674; Wood 1980 (cinder cones); Cudahy 2016
+pmc.ncbi.nlm.nih.gov/articles/PMC4812253; NASA Earth Observatory (Namib sand, Haruj, Iran's salt desert, fire scars
+of the Simpson Desert); Wikipedia's pages on ergs, dunes, the Simpson Desert, yardangs, the Dasht-e Lut, hamada,
+desert pavement and varnish, pediments, inselbergs, dry lakes, sabkhas, Lake Eyre, alluvial fans, wadis, the
+Okavango and Inner Niger deltas, meanders, the Amazon and its kinds of river, thermokarst, the West Siberian Plain,
+the Putorana Plateau, cinder cones, shield volcanoes, calderas, the Tibesti, Lake Van, Lake Sevan, the MacDonnell
+Ranges, the tree line, tiger bush. Models: github.com/zsylvester/meanderpy; Paris 2023 (meanders); WDUNE and ReSCAL
+(dunes); MOLASSES (lava flows); Martin and Edmonds 2022 doi:10.5194/esurf-10-555-2022.
