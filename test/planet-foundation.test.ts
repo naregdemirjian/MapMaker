@@ -109,11 +109,12 @@ test('a foundation given to a pipeline: its products asked for are those read, n
     assert.equal(r.data, read.products[stage], `${stage}: the very product read`);
   }
   assert.equal(runs.size, 0, 'nothing run');
-  // A map's pictures: today's land seen from space and its heights, from what was read (the history is not run).
+  // A map's pictures: today's land seen from space and its heights, from what was read (the history is not run; the
+  // land's colours, D273, are worked out from what was read too).
   const cover = await p.product('cover', d, { ...P, width: 256, height: 128 }), relief = await p.product('raster', d, { ...P, width: 256, height: 128, layer: 'elevation' });
   assert.equal((cover.data.pixels as Uint8Array).length, 4 * 256 * 128);
   assert.equal((relief.data.raster as Float32Array).length, 256 * 128);
-  assert.deepEqual([...runs.keys()].sort(), ['cover', 'raster']);
+  assert.deepEqual([...runs.keys()].sort(), ['cover', 'palette', 'raster']);
   // (The same pictures as a pipeline that made everything itself.)
   const fresh = new Pipeline(new LocalExecutor());
   const cover2 = await fresh.product('cover', d, { ...P, width: 256, height: 128 });

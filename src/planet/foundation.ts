@@ -126,7 +126,10 @@ export interface PointData {
   water: number;
   dischargeM3s: number;
   lakeDepthM: number;
-  /** The kind of surface (life/biomes.ts BIOME_IDS), its Köppen class (0: none) and its colour seen from space. */
+  /**
+   * The kind of surface (life/biomes.ts BIOME_IDS), its Köppen class (0: none) and its kind's colour as kept. (The
+   * picture's colours of the land are worked out from what is kept, D273: the pipeline's palette.)
+   */
   biome: number;
   koppen: number;
   colour: [number, number, number];

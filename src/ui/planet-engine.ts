@@ -129,10 +129,10 @@ export const planetBench = {
     const t = await simTerrain(def), rain = def.engine === 2 ? await simRunoff(def) : null;
     return { rivers: riversNow(t.set.grids[0], `bench:${t.key}`, rain).lines.coordinates.length, runoff: rain ? rain.data.reduce((sum, v) => sum + Math.max(0, v), 0) / rain.data.length : NaN };
   },
-  /** The planet as the pipeline has it, in three checksums: its heights against its sea, its colours seen from space, its temperatures by month. */
+  /** The planet as the pipeline has it, in three checksums: its heights against its sea, its land's colours seen from space (D273), its temperatures by month. */
   digest: async (def: PlanetDefinition): Promise<{ heights: string; colour: string; temperature: string }> => {
     const p = planetPipeline(), params = simParams(def), sum = (a: unknown) => { const v = a as Uint8Array; return sha256(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); };
-    return { heights: sum((await p.product('sea', def, params)).data.heights), colour: sum((await p.product('biomes', def, params)).data.colour), temperature: sum((await p.product('climate', def, params)).data.monthly) };
+    return { heights: sum((await p.product('sea', def, params)).data.heights), colour: sum((await p.product('palette', def, params)).data.colour), temperature: sum((await p.product('climate', def, params)).data.monthly) };
   },
 };
 

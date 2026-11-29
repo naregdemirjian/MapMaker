@@ -61,6 +61,77 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D273. Colours measured from the real Earth (the Planet Studio's overhaul, step 10)
+
+- **Why**: the user judged step 9's look not realistic, and approved a new order for Stage 2 (29 November) that
+  starts with the land's colours. Each kind of land had one colour picked by hand (a rainforest 32, 64, 30, a desert
+  214, 182, 128), brighter and greener than the Earth seen from space and the same over all of it. The research and
+  the ways tried first are in `docs/PLANET_DETAIL_RESEARCH.md`, section 10.
+- **What**: for each kind of land plants, snow and ice make or leave (ice, polar desert, tundra, alpine tundra and
+  rock, boreal forest, temperate rainforest, temperate forest, grassland, steppe, desert, savanna, tropical seasonal
+  forest, rainforest, wetland, swamp), the colour the real Earth has seen from space where the engine's own climate
+  makes that kind of land and the land truly is of that kind; and how that colour changes with the climate among such
+  places (drier savanna and steppe paler, a hotter desert brighter, a colder one browner), kept within the colours
+  such places have on the Earth (from the 5th to the 95th percentile of each). The kinds of land stay the engine's,
+  with their sharp edges; within each, the colour follows the climate as on the Earth.
+- **How it was measured** (`scripts/fit-planet-colours.ts`; `src/planet/life/earth-colours.ts`):
+  - the Earth's land on the engine's mesh (cells of about 55 km), its colour from the photograph the Earth map
+    already uses (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0), averaged in linear light;
+  - NASA's MODIS land cover of 2016 (from NASA's GIBS; open data) says which land is fields and towns (cells with a
+    third or more are left out) and what kind of land each place truly is;
+  - the engine's second calculation over the Earth's land: a history of one picture, today's heights, is given to
+    the pipeline, which works out the sea (at −5 m over 70 % of the Earth), the climate (13.8 °C on average), the
+    water and the kinds of land as it does for any planet;
+  - for each kind of land, from the cells where NASA's land cover agrees with the engine (forests for a forest,
+    snow and ice for ice, bare ground or open shrubs for a desert...): its mean colour, and a straight-line fit of its
+    colour on seven figures of the climate (the warmest and coldest months, the year's rain against what could
+    evaporate, the wettest and driest months' rain, the share of the year frozen, the ice sheet), held back towards
+    the mean the fewer the cells (ridge regression). What is kept in the app is a few hundred numbers
+    (`earth-colours.data.ts`), written by the script.
+- **Why only where the land cover agrees**: the engine's climate is coarse (its rain falls on cells of about 480 km).
+  It puts rainforest where north-east Brazil and the Horn of Africa are dry, and its ice where some of Antarctica's
+  coasts are photographed as sea. Measured over all the land, "rainforest" came out olive brown (66, 75, 61) and ice
+  grey, colours no real rainforest or ice sheet has. Measured where the land is what the engine says (27,501 of
+  39,412 wild cells), rainforest is the Amazon's dark green (37, 60, 52) and ice white (246, 247, 247). Planets get
+  the colours of the kind of land their climate makes; the Earth's own places where the engine is wrong get them
+  too.
+- **Measured** (on blocks of 12° left out of the fit, one in five): where NASA's land cover agrees with the engine,
+  the colours explain 93 % of the photographed colours' variety (error 22 of 255), the biomes' colours before them
+  78 % (error 38.6); on all the wild land, with the engine's climate's own errors, 76 % (error 38) against 62 %
+  (error 47.7). Mean colours, photographed → given (the biomes' colours before): the Amazon 33, 55, 49 → 51, 68, 57
+  (79, 99, 51); Siberia 44, 59, 53 → 47, 63, 57 (58, 78, 58); Canada 45, 56, 54 → 46, 59, 54 (57, 79, 51); the Sahara
+  250, 235, 154 → 219, 204, 137 (201, 173, 119); Australia 158, 103, 73 → 152, 121, 87 (184, 161, 109); Iran 219,
+  183, 131 → 218, 182, 127 (213, 182, 128); Tibet 160, 143, 107 → 177, 155, 115 (197, 170, 120). Each of six places
+  left out of the fit in turn: better than the biomes' colours in Australia, Iran, Siberia, the Amazon and Armenia
+  with the Caucasus; worse in the Sahara (error 80 against 63): the Earth has no other desert so bright, so a fit
+  without it cannot know one (the colours kept are fitted with it).
+- **What is still wrong, and why**: where the engine's climate is wrong the colours follow it. The Caucasus and
+  Armenia come out steppe brown (152, 123, 91 against 88, 88, 66 photographed: the engine makes them too dry) and the
+  Congo pale (74, 76, 59 against 43, 64, 58). The finer relief and climate of steps 12 and 13 are what can mend it.
+  One colour still covers a cell of the foundation; the ground's own patterns come with steps 13 to 15.
+- **On a planet** (`src/planet/pipeline/stages.ts`, the new `palette` stage): a planet of the second calculation with
+  life gets the measured colours; plants under another star's light are recoloured as before (D160), as much as
+  plants cover that kind of land (a forest fully, a desert's sparse plants barely). The biomes' colours stay where
+  nothing was measured: on a world with no life, no water left, or seas frozen where they stand for want of air; where
+  the planet's own biomes decide; the sea, lakes, sea ice, bare and scorched rock, lava and salt flats; Mediterranean
+  woodland (21 cells on the Earth, too few to measure); and every planet of the first calculation (their maps stay as
+  they were made). The Studio's picture and the map are drawn in the palette's colours (the `cover` stage).
+- **Kept planets** (D269): a planet's foundation keeps its land, climate, water and kinds of land, not its colours;
+  the colours are worked out from what is kept, so planets kept before this step get the measured colours too, on the
+  same land. The data at a point (`pointData`) keeps its kind's colour as kept.
+- **Licences**: the photograph is already credited (CC BY 4.0); its new use is added to `data/datasets.json`, with
+  NASA's land cover, which only the script reads (it downloads it once; nothing of it ships but the colours).
+- **Tests**: `test/planet-colours.test.ts` (7): on 1,500 of the Earth's places the fit never saw, the colours given
+  by the app's own code explain at least 90 % where the land cover agrees and 70 % on all the wild land, ten and eight
+  points more than the biomes' colours; each kind of land in its colours (forests dark green, ice white, the desert
+  sand, the drier paler), the kinds not measured left alone; any climate kept within each kind's colours; what is
+  read of a place; the palette on an Earth-like planet, under a red dwarf and with the planet's own biomes; the
+  biomes' colours with no life, no water, seas frozen in place and on the first calculation; the land drawn in the
+  palette's colours. Changed: `test/planet-foundation.test.ts` (a kept planet's pictures also work out its colours),
+  `test/planet-every-slider.test.ts` (colours as the picture has them), and `e2e/workflows.e2e.ts`: plants' green is
+  counted as the Earth's land is photographed (green above red, blue not above green; before, green 12 above blue,
+  which no measured forest is).
+
 ### D272. The detailed map's first build: erosion from the foundation, level by level; a test of the user's computer and of the look (the Planet Studio's overhaul, step 9)
 
 - **What step 9 is for**: Stage 2 makes a map with real detail from a planet's foundation (whose cells are about

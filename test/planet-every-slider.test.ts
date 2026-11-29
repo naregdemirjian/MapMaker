@@ -16,8 +16,10 @@ const mesh = meshAt(4), n = mesh.n, A = mesh.area;
 interface Made { biome: Uint8Array; colour: Uint8Array; heights: Int16Array; level: number; figures: Figures }
 async function made(p: Pipeline, d: PlanetDefinition): Promise<Made> {
   const sea = (await p.product('sea', d, P)).data, T = (await p.product('temperature', d, P)).data, C = (await p.product('climate', d, P)).data, B = (await p.product('biomes', d, P)).data;
+  // (The land's colours as the picture has them, D273.)
+  const colour = (await p.product('palette', d, P)).data.colour as Uint8Array;
   const facts: ModelFacts = { surfaceC: T.surfaceC as number, absorbed: T.absorbed as number, seaFrozen: T.seaFrozen as number, capShare: (T.capShare as number | undefined) ?? 0, rainMm: C.meanPrecip as number, shares: B.shares as Float32Array };
-  return { biome: B.biome as Uint8Array, colour: B.colour as Uint8Array, heights: sea.heights as Int16Array, level: sea.level as number, figures: figuresOf(sea as unknown as SeaFacts, facts) };
+  return { biome: B.biome as Uint8Array, colour, heights: sea.heights as Int16Array, level: sea.level as number, figures: figuresOf(sea as unknown as SeaFacts, facts) };
 }
 /** Between two planets: the shares of the surface of another kind (family), of another colour, and swapped between land and sea; and whether the land itself is the same. */
 function apart(x: Made, y: Made) {

@@ -243,6 +243,13 @@ against evaporation, ice, run-off, slope).
   and its shadow on the other (the forest on the Caspian side of Iran's northern range, bare ground behind it) is
   not in it. That needs a new piece: rain laid down to the land's own detail by the winds and the slopes they
   climb, the engine's totals kept.
+- **What step 10 built (D273)**: not one model over all the land, which drifted to muddy olive forests and greyed
+  every colour towards the mean where the engine's climate cannot tell places apart (tried with mixtures of plant,
+  ground and snow fitted to the photograph: 83 to 85 % of the variety, but forests brown and deserts grey), but each
+  of the engine's own kinds of land in the colours it has on the Earth, varied with the climate within it and held to
+  its range, measured only where NASA's land cover agrees that the land is of that kind (the engine's coarse climate
+  puts rainforest where north-east Brazil and the Horn of Africa are dry). On land left out: 93 % where the kind is
+  right, 76 % on all wild land, against 78 % and 62 % for the colours before.
 
 ### 10.3 Measured: coasts
 

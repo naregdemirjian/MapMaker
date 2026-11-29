@@ -5741,7 +5741,8 @@ try {
         n++;
         if (d[k + 2] > d[k] + 30 && d[k + 2] > d[k + 1] + 15) blue++;
         else if (d[k] > 190 && d[k + 1] > 200 && d[k + 2] > 200) white++;
-        else if (d[k + 1] > d[k] + 6 && d[k + 1] > d[k + 2] + 12) green++;
+        // (Plants' green as the Earth's land is photographed from space, D273: above the red, the blue not above it.)
+        else if (d[k + 1] > d[k] + 6 && d[k + 1] >= d[k + 2]) green++;
       }
       return { sea: blue / n, ice: white / n, green: green / n };
     });
@@ -5987,7 +5988,8 @@ try {
         n++;
         if (d[k + 2] > d[k] + 25 && d[k + 2] > d[k + 1] + 10) blue++;
         else if (d[k] > 185 && d[k + 1] > 195 && d[k + 2] > 200) white++;
-        else if (d[k + 1] > d[k] + 5 && d[k + 1] > d[k + 2] + 12) green++;
+        // (Plants' green as the Earth's land is photographed from space, D273: above the red, the blue not above it.)
+        else if (d[k + 1] > d[k] + 5 && d[k + 1] >= d[k + 2]) green++;
       }
       return { sea: blue / n, ice: white / n, green: green / n };
     });
@@ -6016,7 +6018,8 @@ try {
         // (Open sea is dark: the pale line round the map's edge is not it.)
         if (d[k + 2] > d[k] + 25 && d[k + 2] > d[k + 1] + 10 && d[k] < 110) blue++;
         else if (d[k] > 185 && d[k + 1] > 195 && d[k + 2] > 200) white++;
-        else if (d[k + 1] > d[k] + 5 && d[k + 1] > d[k + 2] + 12) green++;
+        // (Plants' green as the Earth's land is photographed from space, D273: above the red, the blue not above it.)
+        else if (d[k + 1] > d[k] + 5 && d[k + 1] >= d[k + 2]) green++;
       }
       return { sea: blue / n, ice: white / n, green: green / n };
     });

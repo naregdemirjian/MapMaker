@@ -11,7 +11,8 @@ import { seasonalClimate, type ClimateOptions } from '../climate/ebm.ts';
 import { joinRain, rainMonths, type RainMonths } from '../climate/hydroclimate.ts';
 import { hydrology, notchOutlets, oceanMask, straits, WATER } from '../water/hydrology.ts';
 import { iceSheets } from '../water/ice.ts';
-import { BIOME, BIOME_IDS, KOPPEN, SEA_ICE_FROM, bareRockColour, biomeColour, biomeOf, customBiomeOf, hotSurface, koppen, rockColour, withoutPlants, type BiomeId, type Place } from '../life/biomes.ts';
+import { BIOME, BIOME_IDS, KOPPEN, SEA_ICE_FROM, bareRockColour, biomeColour, biomeOf, customBiomeOf, hotSurface, koppen, rockColour, vegetationColour, withoutPlants, type BiomeId, type Place } from '../life/biomes.ts';
+import { COLOUR_INPUT_COUNT, MEASURED_KINDS, colourInputs, measuredColour } from '../life/earth-colours.ts';
 import { toLevel } from '../mesh/transfer.ts';
 import { airState, derive, groundAlbedo, opticalDepth, waterState, withAirAsItIs } from '../model/physics.ts';
 import { cellsAt, meshAt, type Mesh } from '../mesh/icosphere.ts';
@@ -266,6 +267,8 @@ const asItIs = (def: PlanetDefinition, share: unknown, pressureBar: unknown): Pl
   (typeof pressureBar === 'number' ? { ...withSea(def, share), engine: 2, atmosphere: { ...def.atmosphere, pressureBar } } : withSea(def, share));
 /** The heights given, as an input. */
 const givenHeights = (p: StageParams): ProductData => (p.heights ? { heights: p.heights } : {});
+/** The kinds of land coloured as the real Earth's under the same climate (D273), by biome. */
+const MEASURED = Uint8Array.from(BIOME_IDS, (b) => ((MEASURED_KINDS as readonly string[]).includes(b) ? 1 : 0));
 
 /**
  * What the climate reads from a definition (and the water and life stages after it). (Where the sea follows from the
@@ -689,6 +692,40 @@ export const STAGES: Record<string, StageDef> = {
   },
 
   /**
+   * The colour of a planet's land seen from space (D273), for a planet of the second calculation with life: on the
+   * kinds of land plants, snow and ice make or leave (forest, grass, scrub, desert, tundra, ice), the colour the real
+   * Earth has where its climate makes that kind of land and the land is of that kind, as the climate there goes
+   * (life/earth-colours.ts), its plants recoloured after its star's light as much as plants cover that kind of land.
+   * Elsewhere, and on every planet of the first calculation, on a world with no life, no seas or seas frozen where
+   * they stand for want of air, and where a biome of the user's own decides, the biomes' colours as they were.
+   */
+  palette: {
+    id: 'palette',
+    version: 1,
+    deps: (p) => (p.sea && !p.heights ? ['sea', 'climate', 'water', 'biomes'] : ['climate', 'water', 'biomes']),
+    inputs: (def, p) => ({ level: p.level, life: def.life as unknown as ProductData, ...givenHeights(p) }),
+    run: (inputs, deps, ctx) => {
+      const n = cellsAt(inputs.level as number), life = inputs.life as unknown as PlanetDefinition['life'];
+      const B = deps.biomes, colour = Uint8Array.from(B.colour as Uint8Array);
+      ctx.progress(1, 1);
+      if (!deps.sea || deps.sea.dry || deps.sea.fate === 'frozen' || life.vegetation === 'none') return { colour };
+      const biome = B.biome as Uint8Array, custom = B.custom as Uint8Array;
+      const temp = deps.climate.monthly as Float32Array, precip = deps.climate.precipMonthly as Float32Array, frozen = deps.climate.ice as Float32Array;
+      const pet = deps.water.pet as Float32Array, ice = deps.water.ice as Float32Array;
+      const x = new Float64Array(COLOUR_INPUT_COUNT);
+      for (let c = 0; c < n; c++) {
+        if (custom[c] || !MEASURED[biome[c]]) continue;
+        const id = BIOME_IDS[biome[c]], rgb = measuredColour(id, colourInputs(c, n, temp, precip, frozen, pet, ice, x));
+        if (!rgb) continue;
+        // (Plants under another star's light, D160: recoloured as much as plants cover this kind of land.)
+        const t = life.vegetation === 'earth' ? 0 : BIOME[id].plants, v = t ? vegetationColour(rgb, life.vegetation) : rgb;
+        for (let k = 0; k < 3; k++) colour[3 * c + k] = Math.round(rgb[k] + (v[k] - rgb[k]) * t);
+      }
+      return { colour };
+    },
+  },
+
+  /**
    * What one of the history's pictures (`frame`; −1 or none: the last) shows of its moment's climate and life
    * (D167): worked out from the picture's heights and the climate the history had then (paleo.ts, momentPicture).
    */
@@ -715,9 +752,10 @@ export const STAGES: Record<string, StageDef> = {
    */
   cover: {
     id: 'cover',
-    version: 2,
-    // (Where the sea follows from the water, D258, the biomes are worked out at any moment: no stand-in for the past.)
-    deps: (p) => ((p.frame ?? -1) >= 0 && !p.sea ? ['moment'] : ['biomes']),
+    version: 3,
+    // (Where the sea follows from the water, D258, the biomes are worked out at any moment: no stand-in for the past.
+    // There the land's colours are the palette's, D273.)
+    deps: (p) => ((p.frame ?? -1) >= 0 && !p.sea ? ['moment'] : p.sea && !p.heights ? ['biomes', 'palette'] : ['biomes']),
     inputs: (def, p) => ({
       level: p.level, width: p.width ?? 1024, height: p.height ?? 512,
       ...((p.frame ?? -1) >= 0 && !p.sea ? { frame: p.frame!, life: def.life as unknown as ProductData } : {}),
@@ -727,7 +765,7 @@ export const STAGES: Record<string, StageDef> = {
       const mesh = meshAt(inputs.level as number), n = mesh.n, w = inputs.width as number, h = inputs.height as number;
       const colour = inputs.frame !== undefined
         ? momentColours(deps.moment as unknown as Moment, inputs.life as unknown as PlanetDefinition['life'])
-        : deps.biomes.colour as Uint8Array;
+        : (deps.palette ?? deps.biomes).colour as Uint8Array;
       const out = new Uint8Array(4 * w * h);
       // The land alone (D257): each pixel's colour from the land cells round it only, weighted as they are near, and
       // in its alpha how much of them is land; the sea's dark colour never reaches a shore.

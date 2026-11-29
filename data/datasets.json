@@ -115,7 +115,7 @@
     "source": "https://s2maps.eu (tiles from https://tiles.maps.eox.at)",
     "licence": "Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)",
     "credit": "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
-    "usedFor": "The satellite look of maps of the Earth: the planet as photographed. A picture of the whole Earth ships with the app (data/terrain/earth-photo-4096.webp, about 10 km a pixel); close in, the photographs of the region in view (to about 10 m a pixel) are downloaded when needed through the local data service and kept on this computer; can be turned off per map",
+    "usedFor": "The satellite look of maps of the Earth: the planet as photographed. A picture of the whole Earth ships with the app (data/terrain/earth-photo-4096.webp, about 10 km a pixel); close in, the photographs of the region in view (to about 10 m a pixel) are downloaded when needed through the local data service and kept on this computer; can be turned off per map. And the colours of simulated planets' land (D273): measured from the bundled picture by scripts/fit-planet-colours.ts and kept in the app as a few hundred numbers (src/planet/life/earth-colours.data.ts)",
     "retrieved": "2026-11-19",
     "converted": "The bundled picture: the 128 tiles of level 3 laid side by side and saved as WebP (scripts/fetch-earth-photo.mjs). Close in: tiles laid side by side into a picture of the region in view (src/terrain/photo-cache.ts). Colours unchanged; relief shading and the coast of the moment are drawn over them.",
     "sources": [
@@ -124,6 +124,17 @@
         "sha256": "3883584d075693a185f5b25c0df0927a925b00412c4e1302e022b0979a12e339"
       }
     ]
+  },
+  {
+    "id": "modis-land-cover",
+    "name": "MODIS land cover type, IGBP classes, 2016 (NASA)",
+    "version": "The picture MODIS_Combined_L3_IGBP_Land_Cover_Type_Annual of 2016, 2048 × 1024 (0.176° a pixel), with its colour table MODIS_IGBP_Land_Cover_Type (colormaps v1.3)",
+    "source": "NASA Global Imagery Browse Services (GIBS), https://gibs.earthdata.nasa.gov (by its WMS service)",
+    "licence": "Open: NASA's Earth science data are free to use with no restrictions (https://www.earthdata.nasa.gov/engage/open-data-services-software-policies)",
+    "credit": "MODIS land cover type (MCD12Q1), NASA Land Processes Distributed Active Archive Center; imagery from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)",
+    "usedFor": "Measuring the colours of simulated planets' land (D273): which of the Earth's land is fields and towns (left out of the measure) and what kind of land each place truly is. Used only by scripts/fit-planet-colours.ts, which downloads it once; nothing of it ships with the app but the colours measured",
+    "retrieved": "2026-11-29",
+    "converted": "Each pixel's colour read back as its class by the colour table; summed over the engine's cells of about 55 km (scripts/fit-planet-colours.ts)."
   },
   {
     "id": "copernicus-dem",
