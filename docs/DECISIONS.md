@@ -61,6 +61,62 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D274. Features from the plate history: plate boundaries as lines, the arcs' and the hotspots' volcanoes (the Planet Studio's overhaul, step 11, first part)
+
+- **Why**: step 11 of the agreed order is "features (lines, points, areas) from the plate history, and a rock map".
+  What each place is (a ridge, a trench, a volcano) held as lines and points with their causes, so that the detail
+  of the later steps (step 12's relief at 5 km, its coasts and islands; step 13's ground) is built along them, sharp
+  at any zoom, and not from the foundation's cells of 220 km. This first part: lines and points. The rock map (areas)
+  is the second part.
+- **The lines** (`src/planet/tectonics/features.ts`, the pipeline's `features` stage): today's plate boundaries,
+  along the edges where the cells of two plates meet, smoothed (each corner moved towards its neighbours' middle
+  three times, then the corners cut twice). Each stretch is named by how the two plates move across it, by the
+  engine's own rules: a spreading ridge where they part and either side is oceanic crust, a rift where both sides
+  are continent; a trench where they close and the side that floats less is oceanic crust (it goes down), a
+  collision belt where neither can go down; a transform fault where they slide past more than twice as fast as they
+  part or close. Each with its rate (mm a year).
+- **The plates as the lines see them**: the history's plates are cells, ragged at their edges. On the test planet a
+  tenth of the cells have more neighbours of other plates than of their own, and strips of plate one cell wide drew
+  a ridge and a trench side by side, a cell apart, along most trenches. So, for the lines only (the history is as it
+  was): plates moving together (within 2 mm a year anywhere: welded, or turned alike; a third of the test planet's
+  pairs of plates) are one; each cell twice joins the plate most of its neighbourhood is of; each stretch is named
+  against the line's own direction smoothed over a few edges (not each ragged edge's), and a stretch shorter than
+  two edges takes its neighbours' kind. Lines on the test planet: 283, from 2,412 before.
+- **Arc volcanoes**: on the plate above each trench, where its slab reaches about 110 km depth, 110 km / tan(dip)
+  from the trench (the slab at 30° when young, 60° at 100 Myr: the engine's own arcs): 64 to 190 km (measured: 64 to
+  167 km, 10 % to 90 %; the Earth's: 166 ± 60 km by Gill 1981, 100 to 300 km by later counts). Along the arc some 50
+  km apart, unevenly (the gaps of a gamma distribution, about ±50 %; the Earth's arcs: Kermadec 30 to 58 km, Alaska
+  50 to 70 km, with no fixed spacing: de Bremond d'Arcs and others 1995). Only where the arc stays on the plate above.
+- **Hotspot volcanoes**: the plumes are those the history began with (drawn again from its seed, exactly as it drew
+  them) and those its events placed. Over each, one volcano a million years while it is active (the Hawaiian chain
+  has about 1.6), carried with the plate it was built on to where that crust is now, picture by picture by the
+  plates' own rotations; dropped where the crust there now is younger than the volcano (its own crust has gone down
+  since); over plates that do not move, one volcano for each plume (they build one ever larger). Planets kept with
+  their projects (D269) get them too: nothing new is kept, and the history held what was needed.
+- **Measured** (the test planet, Earth-like seed 4, at the Studio's detail): 76,600 km of spreading ridges (the
+  Earth's: about 65,000 km), 68,300 km of trenches (the Earth's subduction zones: 61,900 km, Bird 2003), 67,100 km
+  of transform faults, 8,000 km of collision belts; rates 21 to 54 mm a year (10 % to 90 %); 958 arc volcanoes; 10
+  plumes and 2,695 volcanoes along their chains. On the tests' coarser mesh, over four planets: the crust beside the
+  ridges young (median 9 to 22 Myr), the plate above a trench floating better in 77 to 82 % of places, the lines
+  smooth (95 % of their turns under 7°), every active plume with its youngest volcano within a cell of it, the chains
+  older away from their plume (correlation 0.9 to 1.0 over their first 40 Myr), no volcano on crust younger than it.
+- **In the Studio**: "Plates and volcanoes" over the picture, today's alone (not offered at an earlier moment), in
+  the usual colours of plate maps: spreading ridges red, rifts orange and dashed, trenches blue with teeth on the
+  plate above, collision belts yellow, transform faults white, arc volcanoes red triangles (at least 8 pixels apart
+  at the Studio's size), hotspot volcanoes orange, fainter the older; and in words, how long each kind of line is and
+  how many volcanoes there are (`src/ui/planet-features.ts`).
+- **What remains**: the history's plates are many and small for an Earth (51 at present, the largest 10.5 % of the
+  surface; the Earth's Pacific plate about 20 %), so its boundaries are longer than the Earth's; the lines show the
+  history as it is, cleaned only of what is smaller than its cells. Old features (sutures, old arcs, old rifts) are
+  not lines: the rock map holds them as areas. Nothing is on the map yet: step 12 builds the map's relief along them.
+- **Tests**: `test/planet-features.test.ts` (5): an Earth-like planet's lines (on the sphere, smooth, young crust by
+  the ridges, the plate above a trench floating better, ridges' and trenches' lengths within a factor of the
+  Earth's, rates as plates move, the same worked out again); the arcs' volcanoes (64 to 190 km from their trench,
+  about 50 km apart); the hotspots' (one over each active plume now, older away from it, none on younger crust);
+  plates that do not move (no lines, one volcano for each plume) and heights given with no history (no features);
+  a line made smooth. `e2e/workflows.e2e.ts` (1 more step): "Plates and volcanoes" in the Studio, drawn in their
+  colours with most of the picture clear, said in words, not offered at an earlier moment, back at today's.
+
 ### D273. Colours measured from the real Earth (the Planet Studio's overhaul, step 10)
 
 - **Why**: the user judged step 9's look not realistic, and approved a new order for Stage 2 (29 November) that

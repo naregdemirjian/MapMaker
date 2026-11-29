@@ -13,6 +13,7 @@ import { hydrology, notchOutlets, oceanMask, straits, WATER } from '../water/hyd
 import { iceSheets } from '../water/ice.ts';
 import { BIOME, BIOME_IDS, KOPPEN, SEA_ICE_FROM, bareRockColour, biomeColour, biomeOf, customBiomeOf, hotSurface, koppen, rockColour, vegetationColour, withoutPlants, type BiomeId, type Place } from '../life/biomes.ts';
 import { COLOUR_INPUT_COUNT, MEASURED_KINDS, colourInputs, measuredColour } from '../life/earth-colours.ts';
+import { featuresOf, noFeatures, type FeatureHistory } from '../tectonics/features.ts';
 import { toLevel } from '../mesh/transfer.ts';
 import { airState, derive, groundAlbedo, opticalDepth, waterState, withAirAsItIs } from '../model/physics.ts';
 import { cellsAt, meshAt, type Mesh } from '../mesh/icosphere.ts';
@@ -722,6 +723,25 @@ export const STAGES: Record<string, StageDef> = {
         for (let k = 0; k < 3; k++) colour[3 * c + k] = Math.round(rgb[k] + (v[k] - rgb[k]) * t);
       }
       return { colour };
+    },
+  },
+
+  /**
+   * What each place is, as lines and points (D274): the plate boundaries of the present, each stretch named by how
+   * the two plates move across it (a spreading ridge, a rift, a trench, a collision belt, a transform fault) with its
+   * rate; the volcanoes of the arcs above the trenches; and those the mantle's plumes built, carried with their
+   * plates, with their ages (tectonics/features.ts). Worked out from the history alone (a kept planet's too); none for
+   * heights given without a history.
+   */
+  features: {
+    id: 'features',
+    version: 1,
+    deps: (p) => (p.heights ? [] : ['tectonics']),
+    inputs: (_def, p) => ({ level: p.level }),
+    run: (inputs, deps, ctx) => {
+      ctx.progress(1, 1);
+      const f = deps.tectonics ? featuresOf(deps.tectonics as unknown as FeatureHistory, meshAt(inputs.level as number)) : noFeatures();
+      return f as unknown as ProductData;
     },
   },
 

@@ -6123,6 +6123,61 @@ try {
     await page.evaluate(() => { delete (window as any).__mapmakerDetailQuick; });
   });
 
+  await h.step('Plates and volcanoes in the Planet Studio (D274): today\'s plate boundaries and volcanoes drawn over the picture from the planet\'s history, said in words; not offered at an earlier moment; undone', async () => {
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store;
+      const def = m.bench.planet.newDefinition('earthlike', 4);
+      def.simulation.spanMyr = 100;
+      const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, 'Plate Prime', def));
+      s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null });
+    });
+    await h.saved();
+    await page.getByTestId('studio-map').click();
+    await page.locator('[data-testid^="map-row-"].sel').click();
+    await page.getByTestId('open-planet-studio').click();
+    await page.getByTestId('planet-studio').waitFor();
+    // Offered once the planet's history is made (by itself), and off at first.
+    await page.waitForFunction(() => (document.querySelector('[data-testid=studio-plates]') as HTMLInputElement | null)?.disabled === false, undefined, { timeout: 240_000 });
+    const overlay = page.getByTestId('studio-plates-canvas');
+    assert.equal(await overlay.isVisible(), false);
+    await page.getByTestId('studio-plates').check();
+    await page.waitForFunction(() => Number((document.querySelector('[data-testid=studio-plates-canvas]') as HTMLCanvasElement | null)?.dataset.lines ?? 0) > 0, undefined, { timeout: 120_000 });
+    // Drawn over the picture: the ridges' red, the trenches' blue, the hotspots' orange; most of the picture left clear.
+    const drawn = await page.evaluate(() => {
+      const c = document.querySelector('[data-testid=studio-plates-canvas]') as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let red = 0, blue = 0, orange = 0, clear = 0;
+      for (let k = 0; k < d.length; k += 4) {
+        if (d[k + 3] < 20) { clear++; continue; }
+        if (d[k] > 200 && d[k + 1] < 110 && d[k + 2] < 90) red++;
+        else if (d[k + 2] > 200 && d[k] < 160 && d[k + 1] > 170) blue++;
+        else if (d[k] > 220 && d[k + 1] > 120 && d[k + 1] < 190 && d[k + 2] < 110) orange++;
+      }
+      return { lines: Number(c.dataset.lines), points: Number(c.dataset.points), red, blue, orange, clear: clear / (d.length / 4) };
+    });
+    assert.ok(drawn.lines > 10 && drawn.points > 50 && drawn.red > 150 && drawn.blue > 150 && drawn.orange > 10 && drawn.clear > 0.8, JSON.stringify(drawn));
+    assert.match(await text('studio-plates-legend'), /^Today's plates: [\d,]+ km of spreading ridges, [\d,]+ km of trenches, [\d,]+ km of transform faults.*; [\d,]+ volcanoes along the arcs; \d+ hotspots? \(\d+ active\) and the [\d,]+ volcanoes they built, carried with their plates\. Spreading ridges red/);
+    await page.waitForFunction(() => ((document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn ?? '').startsWith('satellite:'), undefined, { timeout: 240_000 });
+    await h.screenshot('studio-plates');
+    // At an earlier moment of the history: today's plates alone, so not offered, and not drawn.
+    await page.getByTestId('studio-frame').fill('0');
+    await page.waitForFunction(() => (document.querySelector('[data-testid=studio-plates]') as HTMLInputElement).disabled);
+    assert.equal(await overlay.isVisible(), false);
+    assert.equal(await page.getByTestId('studio-plates-legend').count(), 0);
+    const last = await page.evaluate(() => (document.querySelector('[data-testid=studio-frame]') as HTMLInputElement).max);
+    await page.getByTestId('studio-frame').fill(last);
+    await page.waitForFunction(() => Number((document.querySelector('[data-testid=studio-plates-canvas]') as HTMLCanvasElement | null)?.dataset.lines ?? 0) > 0, undefined, { timeout: 120_000 });
+    assert.equal(await overlay.isVisible(), true);
+    await page.getByTestId('studio-plates').uncheck();
+    assert.equal(await overlay.isVisible(), false);
+    await page.getByTestId('studio-close').click();
+    await page.getByTestId('planet-studio').waitFor({ state: 'detached' });
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.name === 'Plate Prime')), false);
+    await page.getByTestId('studio-history').click();
+  });
+
   await h.step('The studios: each page its own panels; panels dock, float, close and open again, resize; Save and Reset workspace (D196, D234)', async () => {
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);

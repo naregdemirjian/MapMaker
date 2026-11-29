@@ -15,6 +15,7 @@ import { familyOf, figuresOf, settingsChanged, whatChanged, whyItLooksSo, type F
 import { RANGES, boundaryAsync, freezeGuess, settingInWords, tippingPoints, waterMarks, withSetting, type Mark, type MarkedSetting, type WaterTable } from '../../planet/tipping.ts';
 import { foundationState, planetPipeline, simParams } from '../planet-engine.ts';
 import { colourLayer, seenFromSpace } from '../planet-colors.ts';
+import { drawFeatures, featuresInWords, type FeaturesData } from '../planet-features.ts';
 import { simOf } from '../../world-model/world-settings.ts';
 import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
 import type { LayerId as EngineLayer, ProductData } from '../../planet/pipeline/stages.ts';
@@ -499,6 +500,30 @@ export function PlanetStudio() {
     return () => { live = false; };
   }, [where, changed]);
 
+  // (D274) Today's plate boundaries and volcanoes over the picture, from the history (none at an earlier moment).
+  const [plates, setPlates] = useState(false);
+  const [platesText, setPlatesText] = useState('');
+  const platesCanvas = useRef<HTMLCanvasElement | null>(null);
+  const today = !run || !(frame >= 0 && frame < run.times.length - 1);
+  useEffect(() => {
+    const c = platesCanvas.current;
+    if (!c) return;
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, c.width, c.height);
+    delete c.dataset.lines;
+    setPlatesText('');
+    if (!plates || !run || !today) return;
+    let live = true;
+    planetPipeline().product('features', shown, simParams(shown)).then((r) => {
+      if (!live) return;
+      const f = r.data as unknown as FeaturesData, drawn = drawFeatures(g, f, c.width, c.height);
+      c.dataset.lines = String(drawn.lines);
+      c.dataset.points = String(drawn.points);
+      setPlatesText(featuresInWords(f, (v) => fmt(v)));
+    }, () => {});
+    return () => { live = false; };
+  }, [plates, run, shown, today]);
+
   // The history made by itself (D257): at once on opening, and half a second after the last change to what the land
   // is made from (a run under way for other settings is dropped for it).
   const simulateNow = useRef(simulate);
@@ -850,6 +875,7 @@ export function PlanetStudio() {
             <select value={layer} onChange={(e) => { setLayer(e.target.value as LayerId); setCard(null); }} data-testid="studio-layer">{LAYER_NAMES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           {(layer === 'temperatureMonth' || layer === 'precipitationMonth') && <label>Month
             <select value={month} onChange={(e) => setMonth(Number(e.target.value))} data-testid="studio-month">{MONTHS.map((l, i) => <option key={l} value={i}>{l}{i === 0 ? ' (January on an Earth-like orbit)' : i === 6 ? ' (July)' : ''}</option>)}</select></label>}
+          <label className="check" title={today ? "Today's plate boundaries and volcanoes, from the planet's history" : "Today's alone: not at an earlier moment"}><input type="checkbox" checked={plates} disabled={!run || !today} onChange={(e) => setPlates(e.target.checked)} data-testid="studio-plates" /> Plates and volcanoes</label>
         </div>
         {/* (Its line is always there, so the picture does not move as it comes and goes.) */}
         <div className="studio-statusline">{status && <span className={`studio-status ${working ? 'working' : ''}`} data-testid="studio-status">{status}</span>}</div>
@@ -858,6 +884,7 @@ export function PlanetStudio() {
             <canvas ref={canvas} width={720} height={360} className="studio-canvas" data-testid="studio-canvas" onClick={explainAt} title={run ? (step === 'edit' ? 'Click to choose the place for an edit' : 'Click a place: why is it as it is?') : ''} />
             {/* (D264) Where the surface is of another kind than before the last change: marked over the picture. */}
             <canvas ref={over} width={720} height={360} className="studio-canvas studio-where" data-testid="studio-where-canvas" style={{ display: where && changed ? 'block' : 'none' }} />
+            <canvas ref={platesCanvas} width={720} height={360} className="studio-canvas studio-where" data-testid="studio-plates-canvas" style={{ display: plates && today ? 'block' : 'none' }} />
             {card && (
               <div className="studio-card" style={{ left: Math.min(card.left, 420), top: Math.min(card.top, 160) }} data-testid="studio-card">
                 <button className="close small" onClick={() => setCard(null)} aria-label="Close">×</button>
@@ -878,6 +905,7 @@ export function PlanetStudio() {
           </div>
         ))}
         <div className="studio-legend muted" data-testid="studio-legend">{legend}</div>
+        {plates && platesText && <div className="studio-legend muted" data-testid="studio-plates-legend">{platesText} Spreading ridges red, rifts orange, trenches blue with teeth on the plate above, collision belts yellow, transform faults white; arc volcanoes red triangles, hotspot volcanoes orange (fainter the older).</div>}
         <div className="studio-time">
           <button className="small" disabled={!run} onClick={() => setPlaying(!playing)} data-testid="studio-play">{playing ? 'Pause' : 'Play'}</button>
           <input type="range" min={0} max={Math.max(0, frames - 1)} value={frame < 0 ? Math.max(0, frames - 1) : frame} disabled={!run} onChange={(e) => { setPlaying(false); setFrame(Number(e.target.value)); }} data-testid="studio-frame" />
