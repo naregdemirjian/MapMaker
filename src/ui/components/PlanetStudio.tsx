@@ -34,7 +34,7 @@ type StepId = 'star' | 'planet' | 'interior' | 'air' | 'life' | 'history' | 'exp
 const STEPS: Array<[StepId, string]> = [['star', '1 Star and orbit'], ['planet', '2 Planet'], ['interior', '3 Interior and plates'], ['air', '4 Air and water'], ['life', '5 Life and biomes'], ['history', '6 History'], ['explore', '7 Explore and use'], ['edit', '8 Edit']];
 const LAYER_NAMES: Array<[LayerId, string]> = [
   ['elevation', 'Relief'], ['plates', 'Plates'], ['boundaries', 'Plate boundaries'], ['crust', 'Kind of crust'], ['crustAge', 'Age of the crust'],
-  ['crustThickness', 'Thickness of the crust'], ['history', 'What made the crust'], ['sediment', 'Sediment'], ['drainage', 'Rivers (water draining)'],
+  ['crustThickness', 'Thickness of the crust'], ['history', 'What made the crust'], ['sediment', 'Sediment'], ['rock', 'Rock at the surface'], ['drainage', 'Rivers (water draining)'],
   ['temperature', 'Temperature (yearly mean)'], ['temperatureMonth', 'Temperature by month'], ['precipitation', 'Rain and snow (a year)'], ['precipitationMonth', 'Rain and snow by month'],
   ['currents', 'The sea\'s currents'], ['ice', 'Ice and snow'], ['water', 'Lakes, rivers, wetlands and ice sheets'], ['rivers', 'Rivers (discharge)'],
   ['runoff', 'Water running off'], ['iceThickness', 'Ice sheets (thickness)'], ['koppen', 'Köppen-Geiger climates'], ['biome', 'Biomes'],
@@ -566,7 +566,7 @@ export function PlanetStudio() {
     }
     if (want.engine === 2) {
       // (D258) Every layer is the moment's own, but the crust's that are kept for the present alone (and the sunlight).
-      const L = LAYERS[layer as EngineLayer], presentOnly = (L.stage === 'tectonics' && !L.frames) || layer === 'insolation';
+      const L = LAYERS[layer as EngineLayer], presentOnly = ((L.stage === 'tectonics' || L.stage === 'rocks') && !L.frames) || layer === 'insolation';
       draw(() => planetPipeline().product('raster', want, { ...base, layer, frame: presentOnly ? -1 : earlier, month }).then((r) => {
         if (!live) return;
         const { pixels, legend: text } = colourLayer(layer, r.data.raster as Float32Array, c.width, c.height, { min: r.data.min as number, max: r.data.max as number });

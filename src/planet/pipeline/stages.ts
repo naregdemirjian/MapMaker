@@ -13,7 +13,8 @@ import { hydrology, notchOutlets, oceanMask, straits, WATER } from '../water/hyd
 import { iceSheets } from '../water/ice.ts';
 import { BIOME, BIOME_IDS, KOPPEN, SEA_ICE_FROM, bareRockColour, biomeColour, biomeOf, customBiomeOf, hotSurface, koppen, rockColour, vegetationColour, withoutPlants, type BiomeId, type Place } from '../life/biomes.ts';
 import { COLOUR_INPUT_COUNT, MEASURED_KINDS, colourInputs, measuredColour } from '../life/earth-colours.ts';
-import { featuresOf, noFeatures, type FeatureHistory } from '../tectonics/features.ts';
+import { featuresOf, noFeatures, type FeatureHistory, type Features } from '../tectonics/features.ts';
+import { rockMap, ROCK_IDS, type RockHistory } from '../tectonics/rocks.ts';
 import { toLevel } from '../mesh/transfer.ts';
 import { airState, derive, groundAlbedo, opticalDepth, waterState, withAirAsItIs } from '../model/physics.ts';
 import { cellsAt, meshAt, type Mesh } from '../mesh/icosphere.ts';
@@ -131,6 +132,7 @@ export const LAYERS = {
   koppen: { stage: 'biomes', field: 'koppen', unit: '', label: 'Köppen-Geiger climates', frames: false, categories: true },
   biome: { stage: 'biomes', field: 'biome', unit: '', label: 'Biomes', frames: false, categories: true },
   boundaries: { stage: 'tectonics', field: 'boundary', unit: '', label: 'Plate boundaries', frames: false, categories: true },
+  rock: { stage: 'rocks', field: 'rock', unit: '', label: 'Rock at the surface', frames: false, categories: true },
 } as const;
 export type LayerId = keyof typeof LAYERS;
 
@@ -742,6 +744,25 @@ export const STAGES: Record<string, StageDef> = {
       ctx.progress(1, 1);
       const f = deps.tectonics ? featuresOf(deps.tectonics as unknown as FeatureHistory, meshAt(inputs.level as number)) : noFeatures();
       return f as unknown as ProductData;
+    },
+  },
+
+  /**
+   * The rock at the surface (D275): each place's kind of rock from what its own crust has been through, followed back
+   * with its plate through the history's pictures (tectonics/rocks.ts), with each kind's share of the land; none for
+   * heights given without a history.
+   */
+  rocks: {
+    id: 'rocks',
+    version: 1,
+    deps: (p) => (p.heights ? [] : ['tectonics', 'features']),
+    inputs: (_def, p) => ({ level: p.level }),
+    run: (inputs, deps, ctx) => {
+      ctx.progress(1, 1);
+      const mesh = meshAt(inputs.level as number);
+      if (!deps.tectonics) return { rock: new Uint8Array(mesh.n), landShare: new Float64Array(ROCK_IDS.length) };
+      const r = rockMap(deps.tectonics as unknown as RockHistory, mesh, deps.features as unknown as Features);
+      return { rock: r.rock, landShare: r.landShare };
     },
   },
 

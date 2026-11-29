@@ -1,5 +1,6 @@
 // How the Planet Studio colours its layers (Stage 14.5, D156): a picture of a layer's values on an
 // equirectangular grid turned into pixels, with a short legend.
+import { ROCK_IDS, ROCK_INFO } from '../planet/tectonics/rocks.ts';
 import type { LayerId } from '../planet/pipeline/stages.ts';
 import { BIOME, BIOME_IDS, KOPPEN } from '../planet/life/biomes.ts';
 
@@ -164,6 +165,15 @@ export function colourLayer(layer: LayerId, values: Float32Array, width: number,
     const counts = new Map<number, number>();
     for (let k = 0; k < values.length; k++) { const i = values[k] | 0, id = BIOME_IDS[i] ?? 'sea'; put(k, BIOME[id].colour as unknown as RGB); if (id !== 'sea') counts.set(i, (counts.get(i) ?? 0) + 1); }
     legend = `Biomes: ${[...counts].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([i]) => BIOME[BIOME_IDS[i]].name.toLowerCase()).join(', ')}…`;
+  } else if (layer === 'rock') {
+    // (D275) The rock at the surface, in the colours of a geological map; the sea floor dark.
+    const counts = new Map<number, number>();
+    for (let k = 0; k < values.length; k++) {
+      const id = ROCK_IDS[values[k] | 0] ?? 'none';
+      put(k, ROCK_INFO[id].map as unknown as RGB);
+      if (id !== 'none' && id !== 'oceanFloor') counts.set(values[k] | 0, (counts.get(values[k] | 0) ?? 0) + 1);
+    }
+    legend = `Rock at the surface: ${[...counts].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([i]) => ROCK_INFO[ROCK_IDS[i]].name.toLowerCase()).join(', ')}… (from what each place's crust has been through)`;
   } else if (layer === 'ice') {
     for (let k = 0; k < values.length; k++) put(k, ramp([[0, [40, 60, 50]], [0.3, [120, 150, 170]], [0.7, [200, 220, 235]], [1, [250, 252, 255]]], values[k]));
     legend = 'Ice and snow: the share of the year a place lies under them';

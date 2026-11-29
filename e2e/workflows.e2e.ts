@@ -6178,6 +6178,44 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
+  await h.step('The rock at the surface in the Planet Studio (D275): a layer of its own, in a geological map\'s colours, said in words; today\'s alone at an earlier moment; undone', async () => {
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store;
+      const def = m.bench.planet.newDefinition('earthlike', 4);
+      def.simulation.spanMyr = 100;
+      const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, 'Rock Prime', def));
+      s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null });
+    });
+    await h.saved();
+    await page.getByTestId('studio-map').click();
+    await page.locator('[data-testid^="map-row-"].sel').click();
+    await page.getByTestId('open-planet-studio').click();
+    await page.getByTestId('planet-studio').waitFor();
+    await page.waitForFunction(() => (document.querySelector('[data-testid=studio-plates]') as HTMLInputElement | null)?.disabled === false, undefined, { timeout: 240_000 });
+    await page.getByTestId('studio-layer').selectOption('rock');
+    await page.waitForFunction(() => ((document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn ?? '').startsWith('rock:'), undefined, { timeout: 240_000 });
+    assert.match(await text('studio-legend'), /^Rock at the surface: [a-z ,()]+… \(from what each place's crust has been through\)$/);
+    // In a geological map's colours: the shields' pink, the limestone's blue, the sea floor's dark blue among them.
+    const colours = await page.evaluate(() => {
+      const c = document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      const seen = new Set<string>();
+      for (let k = 0; k < d.length; k += 4 * 3) seen.add(`${d[k]},${d[k + 1]},${d[k + 2]}`);
+      return [...seen];
+    });
+    for (const want of ['70,96,130', '120,176,222', '214,210,160']) assert.ok(colours.includes(want), `${want} among ${colours.length} colours`);
+    await h.screenshot('studio-rock');
+    // At an earlier moment: today's rock, and said so.
+    await page.getByTestId('studio-frame').fill('0');
+    await page.waitForFunction(() => /^Today's \(this layer is worked out for the present alone\): Rock at the surface/.test(document.querySelector('[data-testid=studio-legend]')?.textContent ?? ''), undefined, { timeout: 120_000 });
+    await page.getByTestId('studio-close').click();
+    await page.getByTestId('planet-studio').waitFor({ state: 'detached' });
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.name === 'Rock Prime')), false);
+    await page.getByTestId('studio-history').click();
+  });
+
   await h.step('The studios: each page its own panels; panels dock, float, close and open again, resize; Save and Reset workspace (D196, D234)', async () => {
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);

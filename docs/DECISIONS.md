@@ -61,6 +61,50 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D275. The rock at the surface, from what each place's crust has been through (the Planet Studio's overhaul, step 11, second part)
+
+- **Why**: what the ground is made of is much of how land looks from space (the research's section 10.1: red old
+  ground, dark lava, pale limestone, folded bands), and how it wears (step 12). The second part of step 11 is a map of
+  the rock at the surface, worked out from the planet's own history: the areas, where the first part (D274) gave the
+  lines and points.
+- **How** (`src/planet/tectonics/rocks.ts`, the pipeline's `rocks` stage): today's crust at each place is followed
+  back with the plate that carried it, picture by picture (by the plates' own rotations), over the last 200 million
+  years, reading what it was at each: under a shallow sea (warm, within 35° of the equator, or not), under the deep
+  sea, lowland, mountains. Its rock, in order: an arc's volcanic rock within 200 km of today's arc volcanoes (on
+  oceanic crust too: island arcs); basalt within 120 km of hotspot volcanoes up to 80 million years old (the lava
+  fields along their tracks); the ocean's floor on oceanic crust; flood basalt where a large igneous province was
+  laid down; an impact basin's broken and melted rock; young mountains' folded rock where the crust is thick and
+  stands over 2,000 m; limestone where a warm shallow sea lay over it within those 200 million years (carbonate is
+  made in warm, clear, shallow water: today's reefs and banks lie within about 30° of the equator), marine shale
+  where the sea was cold; sandstone where 2 km or more of sediment came from the land; an old mountain belt's roots
+  (metamorphic rock) where continents were welded and the cover is thin; a shield's granite and gneiss where the
+  continent is older than 1,500 million years, its cover under 100 m, standing over 300 m (above the lowlands, where
+  the land's waste settles), with no sea over it; elsewhere a platform's thin cover of mixed sedimentary rock. Then
+  once, each cell of the rocks laid down or worn into takes its neighbourhood's kind where more than half is of one
+  (provinces, not a speckle of cells; volcanic belts and impact basins stay as they are).
+- **Measured against the Earth** (the Earth's lithological map, GLiM, Hartmann and Moosdorf 2012: of its ice-free
+  land about 71 % sedimentary rock, a third of it carbonate, 14 % metamorphic, 8 % plutonic, 7 % volcanic; a shield
+  counted half plutonic, half metamorphic): three Earth-like planets at the Studio's detail, 66 to 76 % sedimentary
+  (limestone 6 to 23 % of the land), 9 to 13 % metamorphic, 5 to 11 % plutonic, 3 to 5 % volcanic; an ocean world's
+  little land 27 % volcanic (its islands are arcs and hotspots). Tried first and changed: shields wherever old
+  continent was bare and dry covered 21 to 43 % of the land (the Earth's crystalline rock: about 22 %); most of the
+  engine's old continental land has next to no sediment and was never under the sea in the last 200 million years,
+  where the Earth's was flooded more. Limiting shields to bare, raised old continent brought them to the Earth's.
+- **What remains**: the Earth's volcanic rock is half flood basalt (the Deccan, Siberia, Paraná); the engine lays
+  flood basalts down only where a timeline event asks for one, so these planets have less volcanic rock than the
+  Earth (3 to 5 % against 7 %). Loose ground (river sand, glacial drift, dunes: a quarter of the Earth's land) is the
+  ground cover's (step 13). The map is on the foundation's cells: step 12 draws its provinces finer along the
+  features.
+- **In the Studio**: a layer, "Rock at the surface", in the colours of a geological map (limestone blue, sandstone
+  yellow, shale grey-green, shields pink, metamorphic purple, volcanic red, the sea floor dark blue), with the kinds
+  most of the land is made of in words; today's alone (at an earlier moment, it says so).
+- **Tests**: `test/planet-rocks.test.ts` (4): an Earth-like planet at the Studio's detail made of what the Earth's
+  land is; the crust followed back with its plate (old crust through the whole look back, young crust only as far as
+  it is old); each kind where its rule puts it (the arc's rock under every arc volcano, oceanic crust as ocean floor
+  or volcanic, limestone once under a warm shallow sea, shields on bare old continent); the stage, its layer and none
+  for heights given with no history. `e2e/workflows.e2e.ts` (1 more step): the layer in the Studio, its colours and
+  words, and today's alone at an earlier moment.
+
 ### D274. Features from the plate history: plate boundaries as lines, the arcs' and the hotspots' volcanoes (the Planet Studio's overhaul, step 11, first part)
 
 - **Why**: step 11 of the agreed order is "features (lines, points, areas) from the plate history, and a rock map".
