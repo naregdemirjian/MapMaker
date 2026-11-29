@@ -1,6 +1,7 @@
 // A planet's relief as its map has it (the Planet Studio's overhaul, Stage 2 step 12, second part, D277): read at any
 // place, with no step where tiles or the cube's faces meet; the map's picture of the whole planet and its close-ups;
-// the file it is kept in. And its ground's colours on the map (step 13, second part, D279).
+// the file it is kept in. And its ground's colours on the map (step 13, second part, D279); High's relief's water
+// heights kept in its file (step 14, D284).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -101,7 +102,7 @@ test('the ground on the map (D279): read from its land alone at coasts; the whol
   assert.ok(!plain.colour && !plain.key.includes(':ground:'));
 });
 
-test('the relief\'s file: read back as it was kept; another layout read as none kept', async () => {
+test('the relief\'s file: read back as it was kept; another layout read as none kept; High\'s with the heights its water is worked out from (D284)', async () => {
   const m = smoothRelief();
   const bytes = await encodeRelief(m, (b) => deflateSync(b));
   assert.equal(String.fromCharCode(...bytes.subarray(0, 4)), 'MMR1');
@@ -121,6 +122,14 @@ test('the relief\'s file: read back as it was kept; another layout read as none 
   changed.set(other.subarray(8 + new DataView(other.buffer).getUint32(4, true)), 8 + text.length);
   assert.equal(await decodeRelief(changed, (b) => inflateSync(b)), null);
   await assert.rejects(decodeRelief(new Uint8Array(16), (b) => inflateSync(b)));
+  // (D284) A relief carrying the heights its water is worked out from (High's): kept and read back with them; one
+  // without none.
+  assert.equal(back.waterBase, undefined);
+  const W = faceCells(1), waterBase = Int16Array.from({ length: 6 * W * W }, (_, k) => Math.round(800 * Math.sin(k * 0.011)));
+  const withWater = await encodeRelief({ ...m, waterBase }, (b) => deflateSync(b));
+  const back2 = (await decodeRelief(withWater, (b) => inflateSync(b)))!;
+  assert.ok(back2.data.every((v, i) => v === m.data[i]) && back2.base!.data.every((v, i) => v === m.base!.data[i]), 'the same heights and picture');
+  assert.ok(back2.waterBase && back2.waterBase.length === waterBase.length && back2.waterBase.every((v, i) => v === waterBase[i]), 'the same heights for its water');
 });
 
 test('reliefs kept with a project: by their key; only relief files; the last four used', async () => {

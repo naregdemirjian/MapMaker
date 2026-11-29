@@ -10,9 +10,9 @@ import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
 import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
 import { RELIEF, HIGH, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefTile, type ReliefTop } from '../planet/detail/relief.ts';
 import { refineRelief } from '../planet/detail/refine.ts';
-import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
+import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, reliefLevel, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
 import type { GroundJob, GroundTile } from '../planet/detail/ground.ts';
-import { waterPatch, type ReliefWater } from '../planet/detail/water.ts';
+import { waterPatch, waterHeights, type ReliefWater } from '../planet/detail/water.ts';
 import { T } from '../planet/detail/cube.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import { faceCells } from '../planet/detail/cube.ts';
@@ -115,8 +115,12 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   raw.clear();
   let map = reliefMapOf((f, x, y) => ({ h: baked.get(`${f}/${x}/${y}`)!, Q: new Float32Array(0), dir: new Int8Array(0) }), def.body.radiusKm, src.noSea);
   baked.clear();
-  // (D283) High: refined from it to about 2.5 km.
-  if (Q && ways) map = (await refineRelief(map, src, { Q, dir: ways }, exec, { onProgress: (s) => opts.onProgress?.(b + c + (0.93 - b - c) * s), signal, ...(steps !== undefined ? { steps } : {}) })).map;
+  // (D283) High: refined from it to about 2.5 km; (D284) its water to be worked out from the relief at 5 km's heights.
+  if (Q && ways) {
+    const waterBase = Int16Array.from(waterHeights(map.data, RELIEF), (v) => Math.max(-32768, Math.min(32767, Math.round(v))));
+    map = (await refineRelief(map, src, { Q, dir: ways }, exec, { onProgress: (s) => opts.onProgress?.(b + c + (0.93 - b - c) * s), signal, ...(steps !== undefined ? { steps } : {}) })).map;
+    map.waterBase = waterBase;
+  }
   // The whole planet's picture, in a worker (some seconds of reading the relief).
   const base = (await exec.run('reliefBase', { radiusKm: map.radiusKm, N: map.N, data: map.data, noSea: !!map.noSea }, { signal })) as ElevationGrid;
   map.base = base;
@@ -148,21 +152,33 @@ export function makeGround(def: PlanetDefinition, relief: ReliefMap, opts: { onP
   return run;
 }
 const groundRuns = new WeakMap<ReliefMap, Promise<ReliefMap>>();
+
+/** Runs `work` on each item, at most `limit` at once, in order of the items; the first failure stops the rest. */
+async function inTurn<I>(items: I[], limit: number, work: (item: I) => Promise<void>): Promise<void> {
+  let next = 0, failed = false;
+  const run = async () => {
+    try { while (next < items.length && !failed) await work(items[next++]); } catch (e) { failed = true; throw e; }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, run));
+}
 async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onProgress?: (share: number) => void; signal?: AbortSignal }): Promise<ReliefMap> {
   const p = planetPipeline(), params = simParams(def), exec = p.executor, signal = opts.signal;
   await simFoundation(def, { signal });
   const src = await groundSourceOf(p, def, params, { signal });
   opts.onProgress?.(0.03);
-  // (D282) The relief's water first: its lakes at about 20 km (D281), laid by each tile at 5 km.
-  const water = (await exec.run('reliefWater', { src, data: relief.data, level: RELIEF }, { signal })) as ReliefWater;
+  // (D282) The relief's water first: its lakes at about 20 km (D281), laid by each tile at the relief's own level (5 km;
+  // High's 2.5 km from the relief at 5 km's water, D284).
+  const L = reliefLevel(relief);
+  const water = (await exec.run('reliefWater', relief.waterBase ? { src, heights: relief.waterBase } : { src, data: relief.data, level: L }, { signal })) as ReliefWater;
   opts.onProgress?.(0.1);
-  const N = relief.N, k = 2 ** RELIEF, ground = new Uint8Array(3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
+  const N = relief.N, k = 2 ** L, ground = new Uint8Array(3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
   let done = 0, raised = 0;
-  await Promise.all(all.map(async (t) => {
+  // (Each tile's heights sliced only as it is sent: twice as many sent as there are workers.)
+  await inTurn(all, 2 * exec.size, async (t) => {
     const h = new Int16Array(T * T);
     for (let j = 0; j < T; j++) { const row = (t.face * N + t.y * T + j) * N + t.x * T; h.set(relief.data.subarray(row, row + T), j * T); }
-    const job: GroundJob = { ...t, level: RELIEF, src, h, rain: null, water: waterPatch(water, t.face, RELIEF, t.x, t.y) };
+    const job: GroundJob = { ...t, level: L, src, h, rain: null, water: waterPatch(water, t.face, L, t.x, t.y) };
     const r = (await exec.run('groundTile', job, { signal })) as GroundTile;
     if (r.rgb.length !== 3 * T * T) throw new Error('A tile of the ground came back damaged');
     for (let j = 0; j < T; j++) ground.set(r.rgb.subarray(3 * j * T, 3 * (j + 1) * T), 3 * ((t.face * N + t.y * T + j) * N + t.x * T));
@@ -172,7 +188,7 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
       if (v === v && Math.round(v) > relief.data[at]) { relief.data[at] = Math.round(v); raised++; }
     }
     opts.onProgress?.(0.1 + (0.8 * ++done) / all.length);
-  }));
+  });
   // (D282) With its lakes laid, the whole planet's picture of the heights made again (its key marks them).
   if (raised && !relief.lakes) {
     relief.base = (await exec.run('reliefBase', { radiusKm: relief.radiusKm, N, data: relief.data, noSea: !!relief.noSea }, { signal })) as ElevationGrid;

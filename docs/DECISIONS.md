@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D284. The High quality's ground at 2.5 km: the ground's rules at the map's own level, the lakes of the relief at 5 km (the Planet Studio's overhaul, step 14, second part)
+
+- **Why**: High's relief (D283) needs its ground (the map's colours, its lakes, its whole picture) at 2.5 km before
+  High can be offered.
+- **How** (`ui/planet-relief.ts` makeGround): the ground is made at the relief's own level, 1,536 tiles for High
+  (twice as many sent as there are workers, each one's heights sliced only as it is sent), by the same rules as at
+  5 km (D278 to D282): the foundation's climate brought down to the relief, each cell's kind of land and colour, bare
+  ground by its slope over about 10 km (four cells at 2.5 km, two at 5 km) and its rock, lakes laid where a cell lies
+  under the water's surface and the map's heights raised to it. The whole pictures of the ground and of the heights
+  read each pixel (about 10 km) at 16 places (4 at 5 km).
+- **The water**: High's lakes are the relief at 5 km's. The heights the water is worked out from at about 20 km (each
+  the lowest of the 5 km cells within it, D281) are taken from the relief at 5 km when High's is made, kept with it
+  and in its file (a third part, 1.4 MB for the test planet); the lakes are then laid at 2.5 km. Tried first:
+  - from the 2.5 km heights' lowest cells: half the lakes and three quarters of the salt lakes gone (valleys narrower
+    than a 5 km cell cut through basins' rims, and the lowest cell drains them);
+  - from the 2.5 km heights read as 5 km means first: still a quarter of the lakes and two thirds of the salt lakes gone
+    (the finer erosion breaches rims and fills basins with what its rivers carry). Kept as the way for a relief that
+    carries no heights for its water (`waterHeights`: finer heights read by 2 × 2 means first).
+- **Measured** (the test planet, whole at both levels):
+  - against the ground at 5 km cell for cell (each 2 × 2 of cells' mean colour against its 5 km cell, land at both):
+    0.93 apart on average (of 255), more than 10 apart on 1.4 % of the land;
+  - lakes: the eight largest keep 49 to 100 % of their area at 2.5 km (six of them 90 % or more); all together 0.17 % of
+    the land under lakes against 0.31 % at 5 km, the shallow basins partly filled by what the finer relief's rivers
+    carry (flat plains at the lakes' level);
+  - time here: the water 10 s (one worker); the tiles 45 ms each (1,536: about 9 s with eight workers); the whole
+    picture of the ground 19 s and of the heights again with the lakes 17 s (each in a worker): about a minute each
+    time a High relief is read back (its ground is not kept, as at 5 km);
+  - memory: the ground's colours 300 MB besides the heights' 200 MB.
+- **Not yet**: High is offered in the interface in the next part (with the choice of quality and its time and size);
+  the whole picture is still 4,096 × 2,048 (a finer one after).
+- **Tests**: `test/planet-ground.test.ts` (1 more): on the same smooth heights the ground at 2.5 km is the ground at
+  5 km made finer (the same kind of land on all of 34,415 land cells compared, colours 0.14 apart);
+  `test/planet-relief-water.test.ts` (in the first): finer heights read by their 2 × 2 means first, then the lowest of
+  those; `test/planet-relief-map.test.ts` (in the file's): High's relief kept and read back with its water's heights,
+  a relief without them read back without.
+
 ### D283. The High quality's relief at 2.5 km, refined from the relief at 5 km (the Planet Studio's overhaul, step 14, first part)
 
 - **Why**: step 14 (the approved order): quality levels (High about 5 minutes, Extreme 10 minutes or more) and finer

@@ -10,9 +10,10 @@
 //   until its surface evaporates all that comes in (a closed lake, salty); one that gets almost no water is a salt flat.
 //   The relief's rivers have cut their own ways out of its hollows, so their outlets are not notched (D166 notches
 //   those of the foundation's 223 km cells).
-// - The ground then lays the water at 5 km: a cell lies under a lake where its own height is under the lake's surface.
+// - The ground then lays the water at 5 km (High's 2.5 km, D284): a cell lies under a lake where its own height is under
+//   the lake's surface.
 import { T, faceCells, faceDir, cellA, cellB } from './cube.ts';
-import { cubeGraph } from './relief.ts';
+import { cubeGraph, RELIEF } from './relief.ts';
 import { readerOf, readAt, read, type GroundSource } from './ground.ts';
 import { meshAt, type MeshGraph } from '../mesh/icosphere.ts';
 import { hydrology, budyko, WATER } from '../water/hydrology.ts';
@@ -35,9 +36,22 @@ export interface ReliefWater {
 /**
  * The relief's heights at the water's level (`fine`: 6 faces at `fineLevel`, face by face, row by row): each cell the
  * lowest of the finer level's cells within it, so a valley narrower than a cell still runs through (a mean would dam
- * it, and fill every valley behind with a lake), or (`how` 'mean') their mean.
+ * it, and fill every valley behind with a lake), or (`how` 'mean') their mean. Heights finer than the relief's level
+ * (High's at 2.5 km, D284) are first read as the relief at 5 km has them, each 2 × 2 by its mean: the water is the same
+ * planet's at either quality (the lowest of 2.5 km cells drains through basins' rims cut by valleys too narrow for the
+ * relief at 5 km, and loses half the lakes). (`meanTo`: the level read by means first; another than the relief's for
+ * the tests.)
  */
-export function waterHeights(fine: ArrayLike<number>, fineLevel: number, level = WATER_LEVEL, how: 'lowest' | 'mean' = 'lowest'): Float32Array {
+export function waterHeights(fine: ArrayLike<number>, fineLevel: number, level = WATER_LEVEL, how: 'lowest' | 'mean' = 'lowest', meanTo = RELIEF): Float32Array {
+  if (fineLevel > meanTo) {
+    const M = faceCells(fineLevel), Mr = faceCells(meanTo), r = M / Mr, coarse = new Float32Array(6 * Mr * Mr), inv = 1 / (r * r);
+    for (let f = 0; f < 6; f++) for (let j = 0; j < Mr; j++) for (let i = 0; i < Mr; i++) {
+      let s = 0;
+      for (let b = 0; b < r; b++) { const row = (f * M + j * r + b) * M + i * r; for (let a = 0; a < r; a++) s += fine[row + a]; }
+      coarse[(f * Mr + j) * Mr + i] = s * inv;
+    }
+    return waterHeights(coarse, meanTo, level, how, meanTo);
+  }
   const N = faceCells(level), M = faceCells(fineLevel), k = M / N, out = new Float32Array(6 * N * N);
   if (!Number.isInteger(k) || k < 1) throw new Error('The water is worked out on a coarser level than the relief\'s.');
   for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {

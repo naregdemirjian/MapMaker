@@ -45,7 +45,7 @@ const bowl: number[] = [];
 for (let c = 0; c < level0.length; c++) if (level0[c] > 0 && level0[c] < 499) bowl.push(c);
 const bottom = bowl.reduce((b, c) => (level0[c] < level0[b] ? c : b), bowl[0]);
 
-test('the cube at any level as a graph: level 0 as the relief has it, level 1 four times the cells with up to eight neighbours each', () => {
+test('the cube at any level as a graph: level 0 as the relief has it, level 1 four times the cells with up to eight neighbours each; the water\'s heights from finer heights (D284: read as the relief has them first)', () => {
   const g0 = cubeGraph(0, 6371), top = topGraph(6371);
   assert.deepEqual([g0.graph.n, g0.graph.nbr.length], [top.graph.n, top.graph.nbr.length]);
   const g1 = cubeGraph(1, 6371);
@@ -61,6 +61,24 @@ test('the cube at any level as a graph: level 0 as the relief has it, level 1 fo
   assert.equal(coarse.length, level0.length);
   const N0 = faceCells(0), N1 = faceCells(1), at = (f: number, i: number, j: number) => fine[(f * N1 + j) * N1 + i];
   assert.equal(coarse[(2 * N0 + 7) * N0 + 9], (at(2, 18, 14) + at(2, 19, 14) + at(2, 18, 15) + at(2, 19, 15)) / 4);
+  // (D284) Heights finer than the relief's read first as the relief has them, each 2 × 2 by its mean, then each cell
+  // the lowest of those (here with level 1 as the relief's level, level 2 as the finer one).
+  const N2 = faceCells(2), finer = new Float32Array(6 * N2 * N2);
+  for (let c = 0; c < finer.length; c++) finer[c] = Math.round(500 * Math.sin(c * 0.37) + 300 * Math.cos(c * 1.13));
+  const lowest = waterHeights(finer, 2, 0, 'lowest', 1), means = new Float32Array(6 * N1 * N1);
+  for (let f = 0; f < 6; f++) for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++) {
+    const a = (f * N2 + 2 * j) * N2 + 2 * i;
+    means[(f * N1 + j) * N1 + i] = (finer[a] + finer[a + 1] + finer[a + N2] + finer[a + N2 + 1]) / 4;
+  }
+  assert.deepEqual([...lowest], [...waterHeights(means, 1, 0, 'lowest', 1)], 'the lowest of the means');
+  let below = 0;
+  for (let c = 0; c < lowest.length; c++) {
+    const f = Math.floor(c / (N0 * N0)), j = Math.floor((c % (N0 * N0)) / N0), i = c % N0;
+    let low = Infinity;
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) low = Math.min(low, finer[(f * N2 + 4 * j + b) * N2 + 4 * i + a]);
+    if (lowest[c] > low) below++;
+  }
+  assert.ok(below > lowest.length / 2, 'higher than the lowest finer cell itself: a narrow cut does not drain the cell');
 });
 
 test('a hollow by its climate: an open lake to its brim where it is wet, a closed salt lake below it where it is drier, a salt flat where it hardly rains', () => {

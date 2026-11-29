@@ -32,8 +32,8 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }),
   /** A relief tile's ground (D278): its land colours (D279: for the map). */
   groundTile: (job: GroundJob) => groundTile(job),
-  /** The relief's water (D281): its lakes at about 20 km, from the relief's heights (its faces at `level`). */
-  reliefWater: (args: { src: GroundSource; data: Int16Array; level: number }) => reliefWater(args.src, waterHeights(args.data, args.level)),
+  /** The relief's water (D281): its lakes at about 20 km, from the relief's heights (its faces at `level`), or from the heights at the water's level given (High's, D284). */
+  reliefWater: (args: { src: GroundSource; data?: Int16Array; level?: number; heights?: ArrayLike<number> }) => reliefWater(args.src, args.heights ?? waterHeights(args.data!, args.level!)),
   /** The whole planet's picture of its ground for its map (D279). */
   groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover: CoverPicture }) =>
     groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}) }, args.cover),

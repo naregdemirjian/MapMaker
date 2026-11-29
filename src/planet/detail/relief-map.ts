@@ -5,8 +5,9 @@
 // and the file it is kept in with the project.
 //
 // File "MMR1" (little-endian): "MMR1", a uint32 length and that many bytes of JSON ({ radiusKm, N, noSea, version,
-// base: [width, height] }), then the relief's faces as a terrain file ("MMT1", terrain/grid.ts: the six faces one
-// under another, N wide and 6 N high), then the whole planet's picture as another.
+// base: [width, height], faces: its part's bytes; and for High's relief, D284, baseBytes and water: the parts' bytes}),
+// then the relief's faces as a terrain file ("MMT1", terrain/grid.ts: the six faces one under another, N wide and 6 N
+// high), then the whole planet's picture as another, then (High's) the heights its water is worked out from as a third.
 import { T, faceCells, faceOf, faceAB, colOf, rowOf, dirOf, type V3 } from './cube.ts';
 import { RELIEF } from './relief.ts';
 import { terrainHeader, terrainPlanes, gridFromPlanes, readTerrainHeader, type ElevationGrid } from '../../terrain/grid.ts';
@@ -32,6 +33,11 @@ export interface ReliefMap {
   groundBase?: { width: number; height: number; pixels: Uint8Array };
   /** (D282) Whether its ground has laid the water's flat surface over its lakes' beds in `data` and `base`. */
   lakes?: boolean;
+  /**
+   * (D284) The heights its water is worked out from, at the water's level (whole metres, the cube's six faces): for
+   * High's relief, the relief at 5 km's, so its lakes are those of the relief at 5 km, their shores at 2.5 km.
+   */
+  waterBase?: Int16Array;
 }
 
 /** A picture of a planet's land colours, laid in longitude and latitude (RGBA): the foundation's cover (D271). */
@@ -73,17 +79,18 @@ export function groundAt(m: ReliefMap, p: ArrayLike<number>, out: number[]): boo
 
 /**
  * The whole planet's picture of its ground for the map (D279): longitude-latitude cells, each the mean of the ground
- * at four places within it (its land's); where none is land, and the alpha everywhere, the foundation's cover there.
+ * at places within it (its land's: two by two for the ground at 5 km, four by four at 2.5 km, D284); where none is
+ * land, and the alpha everywhere, the foundation's cover there.
  */
 export function groundBase(m: ReliefMap, cover: CoverPicture, width = BASE_WIDTH, height = BASE_HEIGHT): { width: number; height: number; pixels: Uint8Array } {
-  const pixels = new Uint8Array(4 * width * height), p: V3 = [0, 0, 0], c = [0, 0, 0], cv = [0, 0, 0, 0];
+  const pixels = new Uint8Array(4 * width * height), p: V3 = [0, 0, 0], c = [0, 0, 0], cv = [0, 0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2));
   for (let j = 0; j < height; j++) {
     const lat = 90 - ((j + 0.5) * 180) / height;
     for (let i = 0; i < width; i++) {
       const lon = -180 + ((i + 0.5) * 360) / width, o = 4 * (j * width + i);
       let n = 0, r = 0, g = 0, b = 0;
-      for (let q = 0; q < 4; q++) {
-        dirOf(-180 + ((i + 0.25 + 0.5 * (q & 1)) * 360) / width, 90 - ((j + 0.25 + 0.5 * (q >> 1)) * 180) / height, p);
+      for (let q = 0; q < S * S; q++) {
+        dirOf(-180 + ((i + ((q % S) + 0.5) / S) * 360) / width, 90 - ((j + (Math.floor(q / S) + 0.5) / S) * 180) / height, p);
         if (groundAt(m, p, c)) { n++; r += c[0]; g += c[1]; b += c[2]; }
       }
       coverAt(cover, lon, lat, cv);
@@ -197,11 +204,14 @@ export async function encodeRelief(m: ReliefMap, deflate: Zip): Promise<Uint8Arr
   const faces: ElevationGrid = { width: m.N, height: 6 * m.N, step: 1, data: m.data };
   const part = async (g: ElevationGrid) => { const head = terrainHeader(g), z = await deflate(terrainPlanes(g)), out = new Uint8Array(head.length + z.length); out.set(head); out.set(z, head.length); return out; };
   const a = await part(faces), b = await part(base);
-  const meta = new TextEncoder().encode(JSON.stringify({ radiusKm: m.radiusKm, N: m.N, noSea: !!m.noSea, version: RELIEF_FILE_VERSION, base: [base.width, base.height], faces: a.length }));
-  const out = new Uint8Array(8 + meta.length + a.length + b.length), view = new DataView(out.buffer);
+  // (D284) The heights its water is worked out from, where kept apart (High's).
+  const W = m.waterBase ? Math.round(Math.sqrt(m.waterBase.length / 6)) : 0;
+  const w = m.waterBase ? await part({ width: W, height: 6 * W, step: 1, data: m.waterBase }) : new Uint8Array(0);
+  const meta = new TextEncoder().encode(JSON.stringify({ radiusKm: m.radiusKm, N: m.N, noSea: !!m.noSea, version: RELIEF_FILE_VERSION, base: [base.width, base.height], faces: a.length, ...(w.length ? { baseBytes: b.length, water: w.length } : {}) }));
+  const out = new Uint8Array(8 + meta.length + a.length + b.length + w.length), view = new DataView(out.buffer);
   out.set([77, 77, 82, 49]);
   view.setUint32(4, meta.length, true);
-  out.set(meta, 8); out.set(a, 8 + meta.length); out.set(b, 8 + meta.length + a.length);
+  out.set(meta, 8); out.set(a, 8 + meta.length); out.set(b, 8 + meta.length + a.length); out.set(w, 8 + meta.length + a.length + b.length);
   return out;
 }
 
@@ -209,11 +219,14 @@ export async function encodeRelief(m: ReliefMap, deflate: Zip): Promise<Uint8Arr
 export async function decodeRelief(bytes: Uint8Array, inflate: Zip): Promise<ReliefMap | null> {
   if (bytes.length < 8 || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'MMR1') throw new Error('Not a planet\'s relief');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), len = view.getUint32(4, true);
-  const meta = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + len))) as { radiusKm: number; N: number; noSea: boolean; version: number; faces: number };
+  const meta = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + len))) as { radiusKm: number; N: number; noSea: boolean; version: number; faces: number; baseBytes?: number; water?: number };
   if (meta.version !== RELIEF_FILE_VERSION) return null;
   const read = async (part: Uint8Array) => { const { width, height, step } = readTerrainHeader(part); return gridFromPlanes(width, height, step, await inflate(part.subarray(16))); };
-  const a = bytes.subarray(8 + len, 8 + len + meta.faces), b = bytes.subarray(8 + len + meta.faces);
+  const o = 8 + len + meta.faces, a = bytes.subarray(8 + len, o), b = meta.water ? bytes.subarray(o, o + meta.baseBytes!) : bytes.subarray(o);
   const faces = await read(a), base = await read(b);
   if (faces.width !== meta.N || faces.height !== 6 * meta.N) throw new Error('Damaged relief file');
-  return { radiusKm: meta.radiusKm, N: meta.N, data: faces.data, ...(meta.noSea ? { noSea: true, base: { ...base, noSea: true } } : { base }) };
+  // (D284) The heights its water is worked out from, where kept apart.
+  const water = meta.water ? await read(bytes.subarray(o + meta.baseBytes!, o + meta.baseBytes! + meta.water)) : null;
+  if (water && water.height !== 6 * water.width) throw new Error('Damaged relief file');
+  return { radiusKm: meta.radiusKm, N: meta.N, data: faces.data, ...(meta.noSea ? { noSea: true, base: { ...base, noSea: true } } : { base }), ...(water ? { waterBase: water.data } : {}) };
 }

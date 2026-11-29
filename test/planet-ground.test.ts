@@ -1,7 +1,7 @@
 // A planet's ground at 5 km (the Planet Studio's overhaul, Stage 2 step 13, first part, D278): its foundation's climate
 // brought down to the relief (temperatures by height), each cell's kind of land by the engine's own rules and its
 // colour measured from the Earth; bare ground by its slope and rock (D280); and the rain over mountains tried with it
-// (Smith and Barstad 2004).
+// (Smith and Barstad 2004); the ground at 2.5 km for the High quality (D284).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newDefinition } from '../src/planet/model/definition.ts';
@@ -201,4 +201,38 @@ test('the ground in a desert: its steep ground darker than its flat ground, whic
   const fs = onSlope(forest), fl = onLevel(forest);
   assert.ok(/forest|Forest|rainforest/.test(BIOME_IDS[fs.kind![k]]), BIOME_IDS[fs.kind![k]]);
   assert.deepEqual([...fs.rgb.subarray(3 * k, 3 * k + 3)], [...fl.rgb.subarray(3 * k, 3 * k + 3)]);
+});
+
+test('the ground at 2.5 km (D284): the ground at 5 km made finer: on the same heights each 2 × 2 of its cells the 5 km cell\'s kind and colour', async (ctx) => {
+  const { src, heights } = await planet();
+  // A tile at 5 km with land and sea (in the block the first test's tile at level 1 covers), its land lifted 300 m.
+  let face = 0, x3 = 0, y3 = 4, best = -1;
+  for (let y = 4; y < 8; y++) for (let x = 0; x < 4; x++) {
+    const { h } = smoothTile(src, heights, 3, 0, x, y);
+    let land = 0; for (const v of h) if (v >= 0) land++;
+    const score = Math.min(land, T * T - land);
+    if (score > best) { best = score; x3 = x; y3 = y; }
+  }
+  assert.ok(best > 3000, `a tile with land and sea (${best})`);
+  const coarse = smoothTile(src, heights, 3, face, x3, y3, 300).h;
+  const g3 = groundTile({ face, x: x3, y: y3, level: 3, src, h: coarse, rain: null }, { kinds: true });
+  let cells = 0, kindSame = 0, diff = 0;
+  for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const x4 = 2 * x3 + a, y4 = 2 * y3 + b, fine = smoothTile(src, heights, 4, face, x4, y4, 300).h;
+    const g4 = groundTile({ face, x: x4, y: y4, level: 4, src, h: fine, rain: null }, { kinds: true });
+    for (let j = 0; j < T; j += 2) for (let i = 0; i < T; i += 2) {
+      // (The 5 km cell these four lie in.)
+      const c = ((b * T + j) / 2) * T + (a * T + i) / 2;
+      if (coarse[c] < 0) continue;
+      const ks = [j * T + i, j * T + i + 1, (j + 1) * T + i, (j + 1) * T + i + 1];
+      if (ks.some((k) => fine[k] < 0)) continue;
+      cells++;
+      if (ks.filter((k) => g4.kind![k] === g3.kind![c]).length >= 2) kindSame++;
+      for (let ch = 0; ch < 3; ch++) diff += Math.abs(ks.reduce((s, k) => s + g4.rgb[3 * k + ch], 0) / 4 - g3.rgb[3 * c + ch]);
+    }
+  }
+  ctx.diagnostic(`${cells} land cells: the same kind on ${((100 * kindSame) / cells).toFixed(1)} %, colours ${(diff / (3 * cells)).toFixed(2)} apart on average`);
+  assert.ok(cells > 2000, `${cells} land cells compared`);
+  assert.ok(kindSame / cells > 0.95, `the same kind of land on ${((100 * kindSame) / cells).toFixed(1)} %`);
+  assert.ok(diff / (3 * cells) < 4, `colours ${(diff / (3 * cells)).toFixed(2)} apart on average`);
 });
