@@ -178,6 +178,129 @@ the data.
 6. A graphics-card model trained on the Earth is not the main way: it cannot follow the planet below about 8 km,
    needs a strong card, and its data's licences are in doubt for a product. Possibly an optional mode later.
 
+## 10. Second round (29 November 2026, after the user's answers)
+
+**The user's answers.** Close-up detail borrowed from real land: accepted. Colours measured from real satellite
+photographs: accepted. The app may be shared or sold, so only data that allows it (section 8). A detail library of
+50 to 150 MB to download: accepted. **Whole planets and continents come first, Earth-like worlds first.** Places
+whose look is to be matched: Armenia, Australia, Iran, Siberia, the Amazon, the Sahara, and others of our choosing.
+
+**The user's computer** (step 9's test): AMD Ryzen 7 3700X, 16 threads, 32 GB, Windows, 8 workers. A new planet
+5.7 s; a fast setting 0.7 s; level 0 in 7 s; a tile about 1.0 s on one worker at every level; estimated, the whole
+planet at 4.9 km in 71 s (504 tiles) and a screen of close-up at 150 m in 12 s. So a method four times as heavy
+as step 9's still makes the whole planet at 5 km in about five minutes there.
+
+### 10.1 What makes the reference places look real
+
+Real pictures (Sentinel-2 cloudless 2016, about 1.2 km a pixel; Armenia at 300 m) were looked at one by one.
+
+| Place | What the eye reads | What must exist on a planet to give it |
+|---|---|---|
+| Sahara | Hardly any relief. Dark old massifs and black lava fields, orange sandstone plateaus in curving bands, pale yellow sand seas, bright pans, pale dry river traces | A rock map (kinds of rock, in the pattern the land's structure gives them); where sand gathers; pans; dry drainage |
+| Central Australia | Red old ground, dark ridges of folded rock, white salt lakes, pale braided channels, fields of long dunes, greener towards the wet north | Old, long-undisturbed ground reddening; folded layers as ridges; salt lakes at the low points of closed basins; dunes by the wind; a fine gradient of vegetation |
+| Iran | Folded belts as curving colour bands; forest only on the rainy side of a range, bare on the other; salt deserts with swirls; pale shallows in the seas; a salt lake | Folded layers; rain and its shadow at the scale of a range; salt; the sea's colour by depth |
+| Siberia | Dark forest; great rivers with wide flood plains; countless lakes; a plateau cut by long narrow lakes | Rivers with their width, winding and flood plains; lakes in thousands; lakes in ice-cut valleys |
+| Amazon | One green, and rivers: brown from the mountains, black from the forest, winding, with islands and drowned side valleys | Rivers' shapes and the colour of their water by what they carry |
+| Armenia | Green where it is high and wet, brown in dry valleys, a great lake, volcanoes, snow on the highest; the light on the slopes | Vegetation by height and moisture; lakes; volcanoes as points; snow lines; relief |
+
+**At these zooms the look is mostly colour with causes (rock, sand, salt, plants, water), not relief.** Relief
+shading is faint at 1 km a pixel except in high mountains. The plan needs, beside relief, a layer for what the
+ground is made of and covered with.
+
+### 10.2 Tried: colours measured from the real Earth
+
+The engine's own climate, water and ice were worked out on the real Earth's land (its heights averaged into the
+foundation's 220 km cells: what a simulated planet has), and a model was fitted from what the engine knows of a
+place to the colour of the real satellite picture there, at about 20 km (temperatures of the warmest and coldest
+months lowered by the real height above the cell's mean, rain of the year and of the wettest and driest months, rain
+against evaporation, ice, run-off, slope).
+
+| On land the model had not seen (one block of about 1,300 km in five) | Share of the colour's variety explained | Error (of 255) |
+|---|---|---|
+| What the engine draws today (its biomes' colours) | 61 % | 56 |
+| Colours measured from the photograph, from climate alone | 86 % | 33 |
+| The same with slope and height above the cell | 87 % | 32 |
+| A simple smooth model of seven things | 86 % | 33 |
+
+- The warmest month's temperature carries most, then rain against evaporation, the wettest month's rain, run-off.
+- **What climate cannot say.** With a whole region left out, its colour is guessed from places of like climate:
+  Australia comes out olive (real mean 135, 95, 70; guessed 113, 110, 78), the Sahara far too dark (245, 228, 151
+  against 160, 145, 108), the Amazon too pale. Iran and Siberia come out near. Australia's red and the Sahara's
+  brightness are the ground's own (old iron-stained ground; sand), not the climate's.
+- **Inside one kind of climate, climate explains little**: of the colour's variety within deserts 35 %, dry lands
+  27 %, moist lands 19 %, wet lands 27 %. The rest is rock, sand, water, relief and (on the Earth) people.
+  Climate gives the palette; the patterns need their own causes.
+- **Given to the simulated planet**, the palette is far nearer a real planet's than today's flat colours. A model
+  free to bend (boosted trees over thirteen things) drew swirls where the planet's climates are unlike any on the
+  Earth (27 % of its land lies outside what the Earth has, in these measures; the Earth run and the planet were
+  also made by the engine's two calculations). The simple smooth model gave a clean picture with a few dark
+  blotches in such places. So: few inputs, a smooth and physically ordered model (how much is plant, what plant,
+  what ground, snow), measured with the same calculation the planets use, and held to the Earth's range.
+
+- **A finer mesh does not give a finer climate.** Asked for cells of 110 km and of 55 km on the real Earth, the
+  engine's climate took 4 s and 7 s on one core and explained no more of the colours (87 % at all three). Its rain
+  is worked out on cells of about 480 km whatever the mesh, and laid smoothly onto it: rain on one side of a range
+  and its shadow on the other (the forest on the Caspian side of Iran's northern range, bare ground behind it) is
+  not in it. That needs a new piece: rain laid down to the land's own detail by the winds and the slopes they
+  climb, the engine's totals kept.
+
+### 10.3 Measured: coasts
+
+Both at about 20 km. The Earth: 574,000 km of coast, 3.85 thousand km for each million km² of land; land masses
+over 1,000 km²: 223; over 10,000 km²: 63; over 100,000 km²: 22; over a million: 5. The simulated planet (its
+foundation read smoothly): 387,000 km, 2.58 for each million km²; 54, 41, 21 and 10. The planet has the Earth's
+count of large lands and a quarter of its islands, and a third less coast for its land.
+
+### 10.4 Tried: borrowing at the scale of continents, told where the land is rugged
+
+The trial of section 3 from 38 km to 2.4 km, with the search also given how rough the land truly is in each
+coarse cell (which a planet's features would say). Western Europe: half of slopes under 0.009 (truth 0.012; without
+the knowledge 0.006), nine in ten under 0.036 (truth 0.068; without 0.026). Still blurred, no real ridges and
+valleys in the Alps, coasts still broken into specks. **Patches of real land cannot make the shapes of regions**,
+even told where they should be rough: those have to be simulated or built from features. Borrowing is for the last
+kilometre.
+
+### 10.5 Everything that can be done, as it stands after both rounds
+
+"Tried" means a trial in this research; "known" means published or standard practice, not tried here; "idea" means
+neither yet.
+
+**What the ground is made of and covered with** (most of the look at the zooms that come first)
+
+| Lever | What it gives | State |
+|---|---|---|
+| Colours measured from the real Earth, as a smooth function of what the engine knows (how much plant, which plant, what ground, snow), taught from wild land only (crops and towns left out with a land-cover map), with the calculation the planets use | The palette of a real planet, whole-planet and continent | Tried: 86 to 87 % against 61 % today |
+| A rock map: the layers each region laid down through the planet's own history (limestone where a shallow sea stood, sandstone below mountains, salt in closed dry basins, lava where it erupted), bent by the structure and cut by erosion | Curving colour bands, dark massifs, black lava fields, pale plateaus; and hard layers as ridges and cliffs | Idea (layered rock with erosion is known: Cordonnier 2018) |
+| Loose ground: sand where wind and basins gather it, with dunes by the wind's directions; salt pans at the low points of closed dry basins; river plains and fans from the erosion's own deposits; old undisturbed dry ground reddened | Sand seas, salt lakes, pale washes, red deserts | Idea; its rules' numbers are being checked against sources |
+| Rain and temperature laid down to the land's own detail: more rain where the engine's winds climb, less behind; colder with height; the engine's totals for each of its cells kept | Green on the rainy side of ranges, belts by height, dry lee sides | Known physics, a new piece: the engine's rain is on 480 km cells (10.2) |
+| Water: rivers as wide as their flow, winding or braided by slope and load, brown, black or clear by what they carry; flood plains; lakes by the water's balance, thaw lakes by the thousand in frozen lowlands, long lakes in ice-cut valleys; wetlands; deltas | What the Amazon and Siberia are made of | Known rules, their numbers being checked against sources; the app already winds drawn rivers |
+| The sea: pale over shelves and shallows, plumes at river mouths, ice | Coasts that read as real from afar | Known |
+| Snow and ice: glaciers from high wet mountains; by month if wanted (monthly colours can be measured from NASA's monthly pictures) | Snow lines, ice tongues, seasons | Known |
+| The photograph's finish: light baked as in real mosaics, its tone curve, no hard edges between kinds of land | Reads as a photograph, not a painting | Known |
+
+**Shape**
+
+| Lever | What it gives | State |
+|---|---|---|
+| What each place is, as lines, points and areas with their causes, from the plate history | Sharp ranges, faults, volcano chains, basins, at any zoom | Idea (the user's); the history holds what is needed |
+| Erosion with settling, level by level, with the rock map's hardness | Rough ranges, smooth basins and plains, fans, ridges of hard rock | Tried (crude); known to work at this scale |
+| Coasts and islands: valleys drowned by the sea's rise, deltas, island arcs and hotspot chains from the features | The Earth's four times as many islands and half as much coast again | Measured gap; known causes |
+| The sea floor: ridges broken by faults, trenches, seamount chains, shelves and slopes | Real-looking oceans in the relief | Known rules |
+| Close-ups: real detail borrowed below about 1 km; height and photograph borrowed from the same real place, so texture, shadows and valleys agree | The last kilometre, photographic | Height tried; height with photograph is an idea |
+| Shapes of single landforms taken from real ones (volcano cones, dune fields) | Sure realism for things hard to simulate | Idea (practice in games) |
+
+**Making sure it is real**
+
+| Lever | What it gives | State |
+|---|---|---|
+| The Earth as the test planet for every part: given the real Earth's input, does the part give back the real Earth? | A number for every part, and what to mend next | Used here for colour and for borrowed detail |
+| Every rule's numbers measured on the Earth | No guessed constants | Used here (smooth shares, slopes, coasts) |
+| The reference places side by side at the same zoom; a blind test (which is real?) | The user's eye as the judge | Planned |
+
+**Not the main way**: patches of real land for the shapes of regions (tried twice, fails); a finer plate history
+(hours, and another planet); a learned model on a graphics card (cannot follow the planet below about 8 km, data
+licences in doubt for a product).
+
 ## Sources
 
 Shape of the land: Cordonnier 2016 doi:10.1111/cgf.12820; Braun and Willett 2013 (Geomorphology 180–181), timed

@@ -73,7 +73,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   rises steeply; colours in blobs; the foundation too coarse to say what a place is). Measured afterwards: at 2 km
   detail 25 % of its land is smooth where the Earth's is 76 %; at 300 m, 9 % against 52 %. **Stage 2 is being planned
   again** from research (`docs/PLANET_DETAIL_RESEARCH.md`: how smooth real land is; real detail borrowed for
-  close-ups, tried; a simulation with sediment settling, tried; what is published; which data may be used). Step 9's
+  close-ups, tried; a simulation with sediment settling, tried; what is published; which data may be used; and a
+  second round after the user's answers: what makes the reference places look real, colours measured from the real
+  Earth tried, coasts measured, the full list of what can be done). Step 9's
   pieces stay (the cube's layout, tiles, workers, the test's window); how detail is made will be replaced. **Next:
   the new plan for Stage 2, agreed with the user, before anything is built.**
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
