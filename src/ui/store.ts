@@ -660,7 +660,7 @@ export class AppStore {
       if (!sim) return null;
       // (Today, D277: the planet's relief at about 5 km, where it has been made.)
       const relief = def && ageOf(t) < 0.5 ? this.reliefOf(def) : null;
-      if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${reliefKey(def!)}` };
+      if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${reliefKey(def!)}${relief.lakes ? ':lakes' : ''}` };
       const at = paleoGridAt(sim.set, ageOf(t));
       return { grid: at.grid, key: `sim:${sim.key}:${at.key}` };
     }

@@ -6,6 +6,8 @@ import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/le
 import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../detail/relief.ts';
 import { reliefBase, groundBase, type CoverPicture } from '../detail/relief-map.ts';
 import { groundTile, type GroundJob } from '../detail/ground.ts';
+import { reliefWater, waterHeights } from '../detail/water.ts';
+import type { GroundSource } from '../detail/ground.ts';
 
 export type Progress = (done: number, total: number) => void;
 
@@ -30,6 +32,8 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }),
   /** A relief tile's ground (D278): its land colours (D279: for the map). */
   groundTile: (job: GroundJob) => groundTile(job),
+  /** The relief's water (D281): its lakes at about 20 km, from the relief's heights (its faces at `level`). */
+  reliefWater: (args: { src: GroundSource; data: Int16Array; level: number }) => reliefWater(args.src, waterHeights(args.data, args.level)),
   /** The whole planet's picture of its ground for its map (D279). */
   groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover: CoverPicture }) =>
     groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}) }, args.cover),

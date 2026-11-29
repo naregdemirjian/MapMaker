@@ -61,6 +61,26 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D282. Lakes on the planet's map, flat at their water's level (the Planet Studio's overhaul, step 13, fifth part)
+
+- **Why**: D281's lakes, laid by the ground in the colour of the Earth's inland water, still took the relief's shading
+  from their beds: in the app they did not read as water.
+- **How**: the planet's ground is made with the relief's water (`ui/planet-relief.ts` makeGround: the water worked out
+  first, in a worker, each tile then given its part of it). Where a tile lays a lake (or a marsh in a shallow hollow) it
+  gives the water's surface there (`GroundTile.surface`), and the map's heights take that surface in place of the lake's
+  bed: the relief's cells raised to it, its whole picture made again, its key marked `:lakes` so that the map, its
+  rivers and exports take the new heights (`ui/store.ts`, `presentation/export-driver.ts`). The relief kept with the
+  project keeps the beds (it is written before the ground is made), and its lakes are laid again whenever it is read
+  back. A relief's ground is made once at a time (a second asking, as an export's while the map makes it, waits for the
+  first), as its lakes are laid into its heights once. The ground's version 3.
+- **Seen in the app** (the test planet Aster): its lakes flat and dark in their basins, their shores following the
+  relief at 5 km; none under its ice cap. Its ground now takes 31 s here (18 s before: the water about 6 s, the whole
+  picture made again about 7 s).
+- **Not yet**: hollows below the sea's level are drawn as sea whatever water they hold (as before; two of Aster's salt
+  lakes lie in such hollows); rivers are drawn across lakes and ice caps (as before); salt flats; wetlands.
+- **Tests**: `test/planet-relief-water.test.ts` (the ground's tile gives the water's surface where it lays a lake, and
+  only there); `e2e/workflows.e2e.ts` (the relief step: the test planet's lakes laid into today's heights).
+
 ### D281. Lakes at 5 km in the relief's own hollows by the engine's own water, as an engine (the Planet Studio's overhaul, step 13, fourth part)
 
 - **Why**: the relief's rivers cut and settle and fill its hollows as they go (D276), and the hollows left hold water

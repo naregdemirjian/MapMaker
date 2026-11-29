@@ -340,7 +340,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   const relief = ground?.relief?.base && ageOf(t) < 0.5 ? ground.relief : null;
   // (And its ground's colours, where made: D279.)
   const groundCover = relief?.groundBase && ground ? { ...relief.groundBase, key: `ground:${ground.reliefKey}:${GROUND_VERSION}`, ice: true } : null;
-  if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}` };
+  if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}${relief.lakes ? ':lakes' : ''}` };
   else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
   // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)
   const glacial = paleo && !simKey ? glacialSeaAt(ageOf(t)) : 0;

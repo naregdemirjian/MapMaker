@@ -11,6 +11,7 @@ import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
 import { RELIEF, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefTop } from '../planet/detail/relief.ts';
 import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
 import type { GroundJob, GroundTile } from '../planet/detail/ground.ts';
+import { waterPatch, type ReliefWater } from '../planet/detail/water.ts';
 import { T } from '../planet/detail/cube.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import { faceCells } from '../planet/detail/cube.ts';
@@ -113,8 +114,8 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   return map;
 }
 
-/** The ground's own version (D279; 2, D280: bare ground by its slope and rock): a change to how it is made gives the planets' reliefs a new ground. */
-export const GROUND_VERSION = 2;
+/** The ground's own version (D279; 2, D280: bare ground by its slope and rock; 3, D282: lakes): a change to how it is made gives the planets' reliefs a new ground. */
+export const GROUND_VERSION = 3;
 
 /**
  * Makes a planet's ground on its relief (D279) in the background workers: its land's colours at about 5 km
@@ -122,23 +123,46 @@ export const GROUND_VERSION = 2;
  * the whole planet's picture of them for its map. The relief carries them; they are not kept (made again in seconds
  * when the relief is read back). `onProgress` is told how far along it is (0 to 1); `signal` stops it.
  */
-export async function makeGround(def: PlanetDefinition, relief: ReliefMap, opts: { onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<ReliefMap> {
+export function makeGround(def: PlanetDefinition, relief: ReliefMap, opts: { onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<ReliefMap> {
+  // (One at a time for a relief: its lakes are laid into its heights once, D282; a second asking waits for the first.)
+  if (relief.groundBase) return Promise.resolve(relief);
+  const running = groundRuns.get(relief);
+  if (running) return running;
+  const run = groundNow(def, relief, opts).finally(() => groundRuns.delete(relief));
+  groundRuns.set(relief, run);
+  return run;
+}
+const groundRuns = new WeakMap<ReliefMap, Promise<ReliefMap>>();
+async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onProgress?: (share: number) => void; signal?: AbortSignal }): Promise<ReliefMap> {
   const p = planetPipeline(), params = simParams(def), exec = p.executor, signal = opts.signal;
   await simFoundation(def, { signal });
   const src = await groundSourceOf(p, def, params, { signal });
   opts.onProgress?.(0.03);
+  // (D282) The relief's water first: its lakes at about 20 km (D281), laid by each tile at 5 km.
+  const water = (await exec.run('reliefWater', { src, data: relief.data, level: RELIEF }, { signal })) as ReliefWater;
+  opts.onProgress?.(0.1);
   const N = relief.N, k = 2 ** RELIEF, ground = new Uint8Array(3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
-  let done = 0;
+  let done = 0, raised = 0;
   await Promise.all(all.map(async (t) => {
     const h = new Int16Array(T * T);
     for (let j = 0; j < T; j++) { const row = (t.face * N + t.y * T + j) * N + t.x * T; h.set(relief.data.subarray(row, row + T), j * T); }
-    const job: GroundJob = { ...t, level: RELIEF, src, h, rain: null };
+    const job: GroundJob = { ...t, level: RELIEF, src, h, rain: null, water: waterPatch(water, t.face, RELIEF, t.x, t.y) };
     const r = (await exec.run('groundTile', job, { signal })) as GroundTile;
     if (r.rgb.length !== 3 * T * T) throw new Error('A tile of the ground came back damaged');
     for (let j = 0; j < T; j++) ground.set(r.rgb.subarray(3 * j * T, 3 * (j + 1) * T), 3 * ((t.face * N + t.y * T + j) * N + t.x * T));
-    opts.onProgress?.(0.03 + (0.87 * ++done) / all.length);
+    // (D282) Where it lays a lake, the map's ground is the water's flat surface, not the lake's bed.
+    if (r.surface) for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+      const v = r.surface[j * T + i], at = (t.face * N + t.y * T + j) * N + t.x * T + i;
+      if (v === v && Math.round(v) > relief.data[at]) { relief.data[at] = Math.round(v); raised++; }
+    }
+    opts.onProgress?.(0.1 + (0.8 * ++done) / all.length);
   }));
+  // (D282) With its lakes laid, the whole planet's picture of the heights made again (its key marks them).
+  if (raised && !relief.lakes) {
+    relief.base = (await exec.run('reliefBase', { radiusKm: relief.radiusKm, N, data: relief.data, noSea: !!relief.noSea }, { signal })) as ElevationGrid;
+    relief.lakes = true;
+  }
   // The whole planet's picture, in a worker; where the sea lies frozen, as the foundation's cover says (D271).
   const c = await simCover(def, { signal }), cover: CoverPicture = { width: c.width, height: c.height, pixels: c.pixels };
   const base = (await exec.run('groundBase', { radiusKm: relief.radiusKm, N, data: relief.data, ground, noSea: !!relief.noSea, cover }, { signal })) as ReliefMap['groundBase'];

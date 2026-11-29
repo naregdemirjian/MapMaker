@@ -88,7 +88,7 @@ test('a hollow by its climate: an open lake to its brim where it is wet, a close
   assert.ok(plain === WATER.land || plain === WATER.river, `the plain ${plain}`);
 });
 
-test('the ground lays the water at 5 km: under the lake where a cell lies below its surface, the land round it as before', () => {
+test('the ground lays the water at 5 km: under the lake where a cell lies below its surface, the land round it as before; the water\'s surface for the map where it lies', () => {
   const src = evenSource(15, 40), water = reliefWater(src, level0, 0);
   const N = faceCells(3), h = new Float32Array(T * T), p: V3 = [0, 0, 0];
   for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { faceDir(0, cellA(4 * T + i, N), cellB(4 * T + j, N), p); h[j * T + i] = heightAt(0, p); }
@@ -104,6 +104,12 @@ test('the ground lays the water at 5 km: under the lake where a cell lies below 
   }
   assert.ok(laid > 0.9 * under && wrong === 0, `${laid} cells of lake, ${under} well under its surface, ${wrong} above it`);
   assert.ok(!plain.kind!.includes(lake));
+  // (D282) The water's surface where it lies, for the map's ground (its flat top, not the lake's bed); none elsewhere.
+  for (let k = 0; k < T * T; k++) {
+    if (g.kind![k] === lake) assert.equal(g.surface![k], s);
+    else assert.ok(Number.isNaN(g.surface![k]));
+  }
+  assert.equal(plain.surface, undefined);
 });
 
 test('a lake as it lies in summer, as the Earth is photographed: open water though frozen half the year, ice only where it never thaws; its colour the Earth\'s inland water', () => {

@@ -98,9 +98,10 @@ export function read(r: Reader, f: ArrayLike<number>, m = 0, n = 0): number {
 export interface GroundJob { face: number; x: number; y: number; level: number; src: GroundSource; h: ArrayLike<number>; rain: RainPatch | null; water?: WaterPatch | null }
 /**
  * A tile's ground: per cell its colour (RGB; the sea's none) and, if asked for, its kind of land (BIOME_IDS index) and
- * its warmest month's temperature (°C) and year's rain (mm).
+ * its warmest month's temperature (°C) and year's rain (mm). Where it lays water (D281), the water's surface there (m;
+ * NaN elsewhere), the map's ground in place of the lake's bed.
  */
-export interface GroundTile { rgb: Uint8Array; kind?: Uint8Array; warmest?: Float32Array; rain?: Float32Array }
+export interface GroundTile { rgb: Uint8Array; kind?: Uint8Array; warmest?: Float32Array; rain?: Float32Array; surface?: Float32Array }
 
 /** Cells between the places the foundation is read at for a tile (linear between). */
 const SUB = 8;
@@ -145,6 +146,7 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
     nearest[sj * S + si] = reader.hint;
   }
   const rgb = new Uint8Array(3 * T * T), kinds = opts.kinds ? new Uint8Array(T * T) : null;
+  let surface: Float32Array | null = null;
   const warmest = opts.climate ? new Float32Array(T * T) : null, yearRain = opts.climate ? new Float32Array(T * T) : null;
   const temp = new Float64Array(12), precip = new Float64Array(12), v = new Float64Array(READ), x7 = new Float64Array(COLOUR_INPUT_COUNT);
   const frozenA = new Float64Array(1), petA = new Float64Array(1), iceA = new Float64Array(1), shifted = [0, 0, 0];
@@ -196,7 +198,10 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
       // water finds on the Earth are mostly not its salt flats (D281).
       if (water && place.water === WATER.land) {
         const q = (j >> water.shift) * water.size + (i >> water.shift), wk = water.kind[q];
-        if ((wk === WATER.lake || wk === WATER.saltLake || wk === WATER.wetland) && h < water.surface[q] - 1) place.water = wk;
+        if ((wk === WATER.lake || wk === WATER.saltLake || wk === WATER.wetland) && h < water.surface[q] - 1) {
+          place.water = wk;
+          (surface ??= new Float32Array(T * T).fill(NaN))[cell] = water.surface[q];
+        }
       }
       const near = nearest[Math.round(fy) * S + Math.round(fx)];
       // (D281) A lake is drawn as it lies in summer, as the Earth's photograph shows lakes: open water, unless it lies
@@ -236,5 +241,5 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
       rgb[3 * cell] = Math.round(col[0]); rgb[3 * cell + 1] = Math.round(col[1]); rgb[3 * cell + 2] = Math.round(col[2]);
     }
   }
-  return { rgb, ...(kinds ? { kind: kinds } : {}), ...(warmest && yearRain ? { warmest, rain: yearRain } : {}) };
+  return { rgb, ...(kinds ? { kind: kinds } : {}), ...(warmest && yearRain ? { warmest, rain: yearRain } : {}), ...(surface ? { surface } : {}) };
 }

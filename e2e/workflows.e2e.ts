@@ -6216,7 +6216,7 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
-  await h.step('Today\'s land in detail (D277, D279): a planet map\'s relief at about 5 km made from its button (quickly, for the test) with its progress; today\'s map drawn from it (4,096 × 2,048, as the Earth\'s) and coloured by its ground at 5 km once that is made, close up its own close-ups in the ground\'s colours; an earlier moment from the history; kept with the project; undone', async () => {
+  await h.step('Today\'s land in detail (D277, D279, D282): a planet map\'s relief at about 5 km made from its button (quickly, for the test) with its progress; today\'s map drawn from it (4,096 × 2,048, as the Earth\'s) and coloured by its ground at 5 km once that is made, its lakes flat in today\'s heights, close up its own close-ups in the ground\'s colours; an earlier moment from the history; kept with the project; undone', async () => {
     const id = await page.evaluate(() => {
       const m = (window as any).__mapmaker, s = m.store;
       const def = m.bench.planet.newDefinition('earthlike', 4);
@@ -6242,6 +6242,8 @@ try {
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:'); }, undefined, { timeout: 600_000 });
     assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true });
     assert.equal(await page.getByTestId('relief-note').textContent(), 'Today\'s land in detail (about 5 km)');
+    // (D282) Its lakes laid into today's heights by its ground: the map's ground at their water's flat surface.
+    assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId); return String(s.terrainOf(sp, s.time).key).endsWith(':lakes'); }), true);
     await h.screenshot('planet-relief-whole');
     // Close up over its highest ground: the relief's own close-ups, cells of about 5 km.
     await page.evaluate(() => {

@@ -30,6 +30,8 @@ export interface ReliefMap {
    */
   ground?: Uint8Array;
   groundBase?: { width: number; height: number; pixels: Uint8Array };
+  /** (D282) Whether its ground has laid the water's flat surface over its lakes' beds in `data` and `base`. */
+  lakes?: boolean;
 }
 
 /** A picture of a planet's land colours, laid in longitude and latitude (RGBA): the foundation's cover (D271). */
