@@ -61,6 +61,59 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D283. The High quality's relief at 2.5 km, refined from the relief at 5 km (the Planet Studio's overhaul, step 14, first part)
+
+- **Why**: step 14 (the approved order): quality levels (High about 5 minutes, Extreme 10 minutes or more) and finer
+  whole-planet maps. The plan's rule (section 3): each finer level only adds what the level above cannot hold; nothing
+  is made again from the start. So High refines the relief at 5 km (D276) rather than making a relief at 2.5 km anew.
+- **How** (`detail/relief.ts`, `detail/refine.ts`): the relief at about 2.5 km (level 4: 1,536 tiles of 256 × 256
+  cells, about 100 million cells) is worked out from the relief at 5 km as that is from the coarsest level: its heights
+  (blended at its joins) read smoothly at the finer cells, and what it could not hold of each place added (the start's
+  finer part: the volcanoes' cones as sharp as 2.5 km lets them be; the start at the coarser cells is worked out by the
+  tile, what each place is being a matter of its place alone); its water entering where it crosses into a tile's
+  domain; the tile's edge held to it; each foundation cell's land held to its mean height; the sea low for the last
+  quarter of the span; the joins blended within a band, as at 5 km. The model's settings at 2.5 km: 20 steps of
+  200,000 years (4 million years, half the span at 5 km), valleys of their own from 400 km² of drainage (800 at 5 km).
+- **Chosen by measuring** how much steeper the ground gets from 5 to 2.5 km, on four regions of the test planet (a
+  high plateau, a coast, a quiet interior, an island ridge; 36 tiles, 1,880 km across, each), against the Earth's
+  ground from its Terrain Tiles (random places on its land, 200 tiles at each of two zooms: at 4.4 km 70.8, 83.4, 94.6
+  and 98.8 % under 1, 2, 5 and 10 % slope; at 2.1 km 60.7, 75.7, 89.6 and 96.2; from 4.9 to 2.45 km, read between
+  them, about 10, 7.5, 4.8 and 2.5 points fewer):
+  - 40 steps of 100,000 years with valleys from 200 km² (as many cells as at 5 km): 12.8, 11.7, 5.2 and 2.0 points
+    fewer: the plains gullied (the whole planet: 53, 75, 95 and 99 %); 40 steps of 200,000 years: rougher everywhere
+    (17, 17.5, 9.5, 4.4); of 50,000 years: the mountains too smooth (8, 5.6, 1.8, 0.4);
+  - valleys from 400 km² or from 800 km²: plains as the Earth's, mountains smoother (6.8, 6.8, 3.2, 1.2; 4.1, 4.1,
+    1.9, 0.7); 20 steps of 200,000 years (the same span): as 40 steps of 100,000, in a third less time;
+  - both (kept): 6.2, 7.6, 4.6 and 2.3 points fewer, and 38 % less time than 40 steps of 100,000 years.
+- **Measured** (the test planet, Earth-like, seed 4, the whole at 2.5 km):
+  - its ice-free land 60, 79, 95 and 99 % under 1, 2, 5 and 10 % slope (at 5 km 67, 86, 98 and 99.6; the Earth's about
+    63, 77, 91 and 97 at 2.45 km): steeper ground as fine as the Earth's, still short of its steepest (the relief at
+    5 km is too: D276);
+  - against the relief at 5 km (each 2 × 2 cells' mean against its cell): land and sea the same on 99.91 % of the
+    cells, the land's heights 16 m apart on average and 0.1 m on the whole; 1.9 % of them over 100 m apart;
+  - coasts at 20 km (as D276): 2.96 thousand km for each million km² of land (2.79 at 5 km; the Earth's 3.85); land
+    masses over 1,000 km² 88 (82; the Earth's 223); its highest place 8,331 m (8,086 m);
+  - time (here, one 2.1 GHz core each): a tile 1.2 s on average (one at 5 km 1.9 s); the whole planet at 2.5 km 7.8
+    minutes with four processes, after the relief at 5 km (3 minutes); about 6 minutes in all estimated on the user's
+    computer with eight workers (step 9's measure: its cores as fast as these);
+  - size: 100 million heights, 200 MB while in use; its file 43 MB (the relief at 5 km's 17 MB), read back in 2.4 s;
+    its whole picture (16 places a cell, 4,096 × 2,048) 17 s in a worker.
+- **In the app** (`ui/planet-relief.ts` makeRelief, quality "high"; not offered yet): the relief at 5 km as for
+  Standard, its tiles also giving their water and ways (125 MB while it is made); then the 1,536 finer tiles in the
+  workers, twice as many sent as there are workers, each one's window made only as it is sent, each tile blended at
+  its joins as soon as the tiles round it are made and let go once no tile waiting needs it (at most 310 tiles, 97 MB,
+  with eight workers); the whole picture made with 16 places a cell. Kept with the project under a key of its own
+  (Standard's keys and files as before), read back as the relief at 5 km is.
+- **Not yet**: the ground at 2.5 km (until then High is not offered); the choice of quality in the interface, with its
+  time and file size; a finer whole picture. Extreme (1.2 km) for the whole planet would need 400 million cells at
+  once (over 2 GB with its ground): it is to come with the close-ups (step 15), as tiles kept on disk and made where
+  they are viewed.
+- **Tests**: `test/planet-relief.test.ts` (1 more): a High tile made from four of the relief's tiles at a place with
+  coast and hills: the same through a worker's way; each 2 × 2 of its cells the relief's cell on average (land and sea
+  the same on 99.8 %, 20 m apart, 0.1 m on the whole); its land steeper from cell to cell than the relief read smoothly
+  there; two side by side made through an executor, each blended at its joins once both are made and none left in
+  hand, as made and blended one by one, no step at their join beyond what each has there by itself.
+
 ### D282. Lakes on the planet's map, flat at their water's level (the Planet Studio's overhaul, step 13, fifth part)
 
 - **Why**: D281's lakes, laid by the ground in the colour of the Earth's inland water, still took the relief's shading
@@ -80,6 +133,16 @@ Follows from D2. The test drives the real interface exactly as a person would.
   lakes lie in such hollows); rivers are drawn across lakes and ice caps (as before); salt flats; wetlands.
 - **Tests**: `test/planet-relief-water.test.ts` (the ground's tile gives the water's surface where it lays a lake, and
   only there); `e2e/workflows.e2e.ts` (the relief step: the test planet's lakes laid into today's heights).
+- **Step 13 closed** (29 November 2026): salt flats and wetlands measured on the real Earth
+  (`scripts/measure-ground.ts --variant water`, at 10 km) and left off the map:
+  - salt flats: Natural Earth's playas (1:10m; the dry lake beds from Uyuni and the Great Salt Lake Desert to Etosha,
+    the Kavir and Lop Nur) cover 1,883 of the test's pixels, photographed pale beige (225, 202, 152), not white. The
+    relief's water's salt flats (the floors of its dry closed basins) cover 9,468 pixels, 2 % of them on playas, and
+    8 % of the playas lie under them: the places are wrong, not only the colour;
+  - wetlands: NASA's permanent wetlands (its land cover's class 11) cover 25,258 pixels; the relief's (the wetness
+    rule of D159 at 20 km, and its shallow full hollows) 10,866, 6 % of them wetland there, 2 % of NASA's found;
+  - both are held back by the test's own heights (means over 10 km dam valleys; carving the known rivers mends the
+    lakes but not these) and by the engine's climate (too wet in some dry basins, as Chad's). Sand seas were not done.
 
 ### D281. Lakes at 5 km in the relief's own hollows by the engine's own water, as an engine (the Planet Studio's overhaul, step 13, fourth part)
 

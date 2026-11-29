@@ -1,5 +1,5 @@
 // A planet's relief as its map has it (the Planet Studio's overhaul, Stage 2 step 12, second part, D277): the
-// relief's level (about 5 km a cell on an Earth) over the six faces of the cube in one array of whole metres, read at
+// relief's level (about 5 km a cell on an Earth; High's 2.5 km, D283) over the six faces of the cube in one array of whole metres, read at
 // any place; the map's picture of the whole planet made from it (as the Earth's bundled heights are, 4096 × 2048
 // cells) and its close-ups (a grid of the region in view, read in place of the picture there, as the Earth's are);
 // and the file it is kept in with the project.
@@ -96,6 +96,8 @@ export function groundBase(m: ReliefMap, cover: CoverPicture, width = BASE_WIDTH
 
 /** The map's picture of a planet's relief: as the Earth's bundled heights (about 10 km a cell on an Earth). */
 export const BASE_WIDTH = 4096, BASE_HEIGHT = 2048;
+/** A relief's level (the relief's, 3; High's, 4, D283), from its cells along a face's side. */
+export const reliefLevel = (m: { N: number }): number => Math.round(Math.log2(m.N / T));
 /** How the relief's file is laid out (a change to it is read as no relief kept). */
 export const RELIEF_FILE_VERSION = 1;
 
@@ -135,18 +137,19 @@ export function reliefAt(m: ReliefMap, p: ArrayLike<number>): number {
 
 /**
  * The whole planet's picture for its map: longitude-latitude cells (`width` × `height`), each the mean of the relief
- * at four places within it (so the relief's valleys, finer than the picture, are not drawn as a moiré).
+ * at places within it, two by two for the relief at 5 km and four by four at 2.5 km (D283), about one to a relief's
+ * cell at the equator (so the relief's valleys, finer than the picture, are not drawn as a moiré).
  */
 export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGHT): ElevationGrid {
-  const data = new Int16Array(width * height), p: V3 = [0, 0, 0];
+  const data = new Int16Array(width * height), p: V3 = [0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2)), inv = 1 / (S * S);
   for (let j = 0; j < height; j++) {
     for (let i = 0; i < width; i++) {
       let s = 0;
-      for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
-        dirOf(-180 + ((i + 0.25 + 0.5 * a) * 360) / width, 90 - ((j + 0.25 + 0.5 * b) * 180) / height, p);
+      for (let b = 0; b < S; b++) for (let a = 0; a < S; a++) {
+        dirOf(-180 + ((i + (a + 0.5) / S) * 360) / width, 90 - ((j + (b + 0.5) / S) * 180) / height, p);
         s += reliefAt(m, p);
       }
-      data[j * width + i] = Math.round(s / 4);
+      data[j * width + i] = Math.round(s * inv);
     }
   }
   return { width, height, step: 1, data, ...(m.noSea ? { noSea: true } : {}) };
@@ -183,7 +186,7 @@ export function reliefDetail(m: ReliefMap, r: { west: number; south: number; eas
       }
     }
   }
-  return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: RELIEF, key: `relief:${key}:${colour ? 'ground:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
+  return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: reliefLevel(m), key: `relief:${key}:${colour ? 'ground:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
 }
 
 type Zip = (bytes: Uint8Array) => Uint8Array | Promise<Uint8Array>;

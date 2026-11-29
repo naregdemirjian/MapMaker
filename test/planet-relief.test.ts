@@ -1,12 +1,14 @@
 // A planet's relief at about 5 km (the Planet Studio's overhaul, Stage 2 step 12, D276): the landscape model (rivers
 // that cut and settle over uplift, held to the foundation's mean heights), the planet's relief at the coarsest level
-// and in tiles at the relief's level, tiles the same whoever makes them and blended where they join.
+// and in tiles at the relief's level, tiles the same whoever makes them and blended where they join; and High's relief
+// at about 2.5 km made from it (step 14, D283).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Lem, type LemInput, type LemParams } from '../src/planet/detail/lem.ts';
 import { route, type ErodeGraph } from '../src/planet/detail/erode.ts';
 import { DetailPlanet } from '../src/planet/detail/levels.ts';
-import { reliefTile, reliefTop, bandWeight, RELIEF, BAND, KEPT, ERODIBLE, GRAIN, type ReliefSource } from '../src/planet/detail/relief.ts';
+import { reliefTile, reliefTop, topWindowOf, parentWindowOf, bakeTile, bandWeight, RELIEF, HIGH, BAND, KEPT, ERODIBLE, GRAIN, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefJob } from '../src/planet/detail/relief.ts';
+import { refineRelief } from '../src/planet/detail/refine.ts';
 import { reliefSourceOf } from '../src/planet/detail/source.ts';
 import { T, faceCells, faceDir, cellA, cellB, tileAt, dirOf } from '../src/planet/detail/cube.ts';
 import { newDefinition } from '../src/planet/model/definition.ts';
@@ -179,4 +181,82 @@ test('each kind of rock wears as readily as it is weak and has a grain as rugged
   for (const id of ROCK_IDS.keys()) { assert.ok(ERODIBLE[id] > 0, `${ROCK_IDS[id]} wears`); assert.ok(GRAIN[id] >= 0); }
   assert.ok(ERODIBLE[ROCK.shale] > ERODIBLE[ROCK.limestone] && ERODIBLE[ROCK.limestone] > ERODIBLE[ROCK.shield]);
   assert.ok(GRAIN[ROCK.metamorphic] > GRAIN[ROCK.platform] && GRAIN[ROCK.oceanFloor] === 0);
+});
+
+test('High (D283): a tile at 2.5 km made from the relief at 5 km, the same whoever makes it, as the relief on average and finer; tiles made through workers and blended at their joins as they come, none left in hand', async (ctx) => {
+  const src = await source(), top = reliefTop(src, 6), N3 = faceCells(RELIEF), N4 = faceCells(HIGH);
+  // A place with coast and hills (by the coarsest level: under the first High tile, land on near half, the highest
+  // over 500 m); four of the relief's tiles (2 × 2) round it, blended where they join: the relief at 5 km there, its
+  // water and its ways.
+  const N0 = faceCells(0);
+  let f = 0, x3 = 0, y3 = 0, best = Infinity;
+  for (let ff = 0; ff < 6; ff++) for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+    let landN = 0, hi = -Infinity;
+    for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const v = top.h[(ff * N0 + y * 32 + 16 + j) * N0 + x * 32 + 16 + i]; if (v > 0) landN++; hi = Math.max(hi, v); }
+    const score = Math.abs(landN / 256 - 0.5);
+    if (hi > 500 && score < best) { best = score; f = ff; x3 = x; y3 = y; }
+  }
+  const raw = new Map<string, ReliefTile>();
+  for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) raw.set(`${f}/${x3 + dx}/${y3 + dy}`, reliefTile({ face: f, x: x3 + dx, y: y3 + dy, src, window: topWindowOf(top, f, x3 + dx, y3 + dy), steps: 6 }));
+  const coarse = { radiusKm: src.radiusKm, N: N3, data: new Int16Array(6 * N3 * N3) }, flow = { Q: new Float32Array(6 * N3 * N3), dir: new Int8Array(6 * N3 * N3) };
+  for (const [key, r] of raw) {
+    const [ff, x, y] = key.split('/').map(Number), h = bakeTile(ff, x, y, (q) => raw.get(`${q.face}/${q.x}/${q.y}`)?.h);
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const c = (ff * N3 + y * T + j) * N3 + x * T + i, k = j * T + i; coarse.data[c] = Math.round(h[k]); flow.Q[c] = r.Q[k]; flow.dir[c] = r.dir[k]; }
+  }
+  // Two High tiles side by side, their windows within those four.
+  const A: ReliefTileId = { face: f, x: 2 * x3 + 1, y: 2 * y3 + 1 }, B: ReliefTileId = { face: f, x: 2 * x3 + 2, y: 2 * y3 + 1 };
+  const jobOf = (q: ReliefTileId): ReliefJob => ({
+    ...q, src, level: HIGH, steps: 6, heightsOnly: true,
+    window: parentWindowOf(HIGH, q.face, q.x, q.y, (w, k) => {
+      const c = (w.f[k] * N3 + w.gj[k]) * N3 + w.gi[k];
+      assert.ok(w.f[k] === f && w.gi[k] >= x3 * T && w.gi[k] < (x3 + 2) * T && w.gj[k] >= y3 * T && w.gj[k] < (y3 + 2) * T, 'the window within the four tiles');
+      w.h[k] = coarse.data[c]; w.Q[k] = flow.Q[c]; w.dir[k] = flow.dir[c];
+    }),
+  });
+  const a = reliefTile(jobOf(A)), b = reliefTile(jobOf(B));
+  assert.equal(a.h.length, KEPT * KEPT);
+  // A pure function of its job: through a worker's way, the same.
+  const other = (await new LocalExecutor().run('reliefTile', jobOf(A))) as ReliefTile;
+  assert.ok(other.h.every((v, k) => v === a.h[k]), 'the same heights');
+  // Each 2 × 2 of its cells, on average, the relief's cell: land and sea the same, heights within some tens of metres.
+  let cells = 0, agree = 0, land = 0, diff = 0, bias = 0;
+  for (let j = 0; j < T; j += 2) for (let i = 0; i < T; i += 2) {
+    const k = (j + BAND) * KEPT + i + BAND, m = (a.h[k] + a.h[k + 1] + a.h[k + KEPT] + a.h[k + KEPT + 1]) / 4;
+    const v = coarse.data[(f * N3 + (A.y * T + j) / 2) * N3 + (A.x * T + i) / 2];
+    cells++; if ((m > 0) === (v > 0)) agree++;
+    if (v > 0) { land++; diff += Math.abs(m - v); bias += m - v; }
+  }
+  ctx.diagnostic(`land and sea the same on ${(100 * agree / cells).toFixed(1)} %; ${land} land cells within ${(diff / land).toFixed(1)} m (on average ${(bias / land).toFixed(1)} m)`);
+  assert.ok(agree / cells > 0.97, `land and sea the same on ${(100 * agree / cells).toFixed(1)} %`);
+  assert.ok(land > 2000 && land < 14000 && diff / land < 60 && Math.abs(bias / land) < 15, `${land} land cells within ${(diff / land).toFixed(1)} m (on average ${(bias / land).toFixed(1)} m)`);
+  // Finer: its land steeper from cell to cell than the relief at 5 km read smoothly at the same cells.
+  const steep = (h: (i: number, j: number) => number) => { let s = 0, n = 0; for (let j = 1; j < T - 1; j++) for (let i = 1; i < T - 1; i++) { if (!(h(i, j) > 0)) continue; s += Math.hypot(h(i + 1, j) - h(i - 1, j), h(i, j + 1) - h(i, j - 1)); n++; } return s / Math.max(1, n); };
+  const fineSteep = steep((i, j) => a.h[(j + BAND) * KEPT + i + BAND]);
+  const coarseSteep = steep((i, j) => {
+    const x = (A.x * T + i + 0.5) / 2 - 0.5, y = (A.y * T + j + 0.5) / 2 - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, c = (f * N3 + y0) * N3 + x0, d = coarse.data;
+    return (d[c] * (1 - tx) + d[c + 1] * tx) * (1 - ty) + (d[c + N3] * (1 - tx) + d[c + N3 + 1] * tx) * ty;
+  });
+  ctx.diagnostic(`${fineSteep.toFixed(1)} m between neighbours at 2.5 km, ${coarseSteep.toFixed(1)} m read smoothly from 5 km`);
+  assert.ok(fineSteep > 1.05 * coarseSteep, `${fineSteep.toFixed(1)} m between neighbours at 2.5 km, ${coarseSteep.toFixed(1)} m read smoothly from 5 km`);
+  // Through an executor (one tile at a time): each blended at its joins once both are made, none left in hand; the
+  // heights as made and blended one by one; the two meeting at their join.
+  const { map: fine, held } = await refineRelief(coarse, src, flow, new LocalExecutor(), { tiles: [A, B], steps: 6, inFlight: 1 });
+  assert.equal(fine.N, N4);
+  assert.ok(held <= 2, `${held} tiles in hand at most`);
+  const of = (q: ReliefTileId) => (q.face === f && q.y === A.y ? (q.x === A.x ? a.h : q.x === B.x ? b.h : undefined) : undefined);
+  for (const q of [A, B]) {
+    const h = bakeTile(q.face, q.x, q.y, of, HIGH);
+    let same = 0, n = 0;
+    for (let j = 0; j < T; j += 7) for (let i = 0; i < T; i += 3) { n++; if (fine.data[(f * N4 + q.y * T + j) * N4 + q.x * T + i] === Math.round(h[j * T + i])) same++; }
+    assert.equal(same, n, 'as made and blended one by one');
+  }
+  // (The step across the join no larger than each tile, made by itself, has there: no seam.)
+  let join = 0, own = 0;
+  for (let j = 0; j < T; j++) {
+    const row = (f * N4 + A.y * T + j) * N4, k = (j + BAND) * KEPT;
+    join += Math.abs(fine.data[row + B.x * T] - fine.data[row + B.x * T - 1]);
+    own += (Math.abs(a.h[k + BAND + T] - a.h[k + BAND + T - 1]) + Math.abs(b.h[k + BAND] - b.h[k + BAND - 1])) / 2;
+  }
+  ctx.diagnostic(`${held} tiles in hand at most; ${(join / T).toFixed(1)} m across the join, each tile by itself ${(own / T).toFixed(1)} m there`);
+  assert.ok(join < 1.25 * own + 2 * T, `${(join / T).toFixed(1)} m across the join, each tile by itself ${(own / T).toFixed(1)} m there`);
 });

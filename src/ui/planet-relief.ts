@@ -8,7 +8,8 @@ import { foundationKey } from '../planet/foundation.ts';
 import { keyOf } from '../planet/state/hash.ts';
 import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
 import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
-import { RELIEF, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefTop } from '../planet/detail/relief.ts';
+import { RELIEF, HIGH, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefTile, type ReliefTop } from '../planet/detail/relief.ts';
+import { refineRelief } from '../planet/detail/refine.ts';
 import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
 import type { GroundJob, GroundTile } from '../planet/detail/ground.ts';
 import { waterPatch, type ReliefWater } from '../planet/detail/water.ts';
@@ -21,13 +22,18 @@ import type { ElevationGrid } from '../terrain/grid.ts';
 /** The relief's own version: a change to how it is made gives it a new key (and planets a new relief). */
 export const RELIEF_VERSION = 1;
 
-/** The key a planet's relief is kept under: the planet as defined (its foundation's key) and the relief's version. */
+/** How fine a relief is made (D283): Standard at about 5 km (the relief's level), High refined to about 2.5 km. */
+export type ReliefQuality = 'standard' | 'high';
+/** The level a quality's relief is made at. */
+export const qualityLevel = (q: ReliefQuality): number => (q === 'high' ? HIGH : RELIEF);
+
+/** The key a planet's relief is kept under: the planet as defined (its foundation's key), the relief's version and its quality (High's apart, D283). */
 const keys = new Map<string, string>();
-export function reliefKey(def: PlanetDefinition): string {
-  const text = JSON.stringify(def);
+export function reliefKey(def: PlanetDefinition, quality: ReliefQuality = 'standard'): string {
+  const text = `${quality}:${JSON.stringify(def)}`;
   let k = keys.get(text);
   if (!k) {
-    k = keyOf({ relief: RELIEF_VERSION, foundation: foundationKey(def, simParams(def)) });
+    k = keyOf({ relief: RELIEF_VERSION, foundation: foundationKey(def, simParams(def)), ...(quality === 'standard' ? {} : { quality }) });
     keys.set(text, k);
     while (keys.size > 16) keys.delete(keys.keys().next().value!);
   }
@@ -41,14 +47,14 @@ function remember(key: string, m: ReliefMap): ReliefMap {
   while (memo.size > 2) memo.delete(memo.keys().next().value!);
   return m;
 }
-/** A planet's relief if it has been read or made this session. */
-export const reliefLoaded = (def: PlanetDefinition): ReliefMap | null => (reliefFor(def) ? memo.get(reliefKey(def)) ?? null : null);
-/** A planet's relief: as read or made this session, else as kept with the project (null if neither). */
-export async function loadRelief(def: PlanetDefinition): Promise<ReliefMap | null> {
-  const have = reliefLoaded(def);
+/** A planet's relief (of a quality, D283) if it has been read or made this session. */
+export const reliefLoaded = (def: PlanetDefinition, quality: ReliefQuality = 'standard'): ReliefMap | null => (reliefFor(def) ? memo.get(reliefKey(def, quality)) ?? null : null);
+/** A planet's relief (of a quality): as read or made this session, else as kept with the project (null if neither). */
+export async function loadRelief(def: PlanetDefinition, quality: ReliefQuality = 'standard'): Promise<ReliefMap | null> {
+  const have = reliefLoaded(def, quality);
   if (have) return have;
-  const kept = await keptRelief(def);
-  return kept ? remember(reliefKey(def), kept) : null;
+  const kept = await keptRelief(def, quality);
+  return kept ? remember(reliefKey(def, quality), kept) : null;
 }
 
 /** Whether a planet can have a relief: one of the second calculation. */
@@ -58,21 +64,23 @@ export const reliefFor = (def: PlanetDefinition | null | undefined): boolean => 
 let quickSteps: number | null = null;
 export const setReliefQuick = (steps: number | null): void => { quickSteps = steps; };
 
-/** The relief kept with the project, if it is (null: none kept, or kept in another layout). */
-export async function keptRelief(def: PlanetDefinition): Promise<ReliefMap | null> {
+/** The relief (of a quality) kept with the project, if it is (null: none kept, or kept in another layout). */
+export async function keptRelief(def: PlanetDefinition, quality: ReliefQuality = 'standard'): Promise<ReliefMap | null> {
   const project = foundationProjectNow();
   if (!project || !reliefFor(def)) return null;
-  const bytes = await Api.relief(project, reliefKey(def)).catch(() => null);
+  const bytes = await Api.relief(project, reliefKey(def, quality)).catch(() => null);
   if (!bytes) return null;
   try { return await decodeRelief(bytes, inflateInBrowser); } catch { return null; }
 }
 
 /**
  * Makes a planet's relief in the background workers, and keeps it with the project. `onProgress` is told how far
- * along it is (0 to 1); `signal` stops it.
+ * along it is (0 to 1); `signal` stops it. Of `quality` High (D283): the relief at about 5 km, then refined from it to
+ * about 2.5 km.
  */
-export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<ReliefMap> {
+export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (share: number) => void; signal?: AbortSignal; quality?: ReliefQuality } = {}): Promise<ReliefMap> {
   if (!reliefFor(def)) throw new Error('Only a planet of the second calculation has a detailed relief.');
+  const quality = opts.quality ?? 'standard', high = quality === 'high';
   const p = planetPipeline(), params = simParams(def), exec = p.executor, signal = opts.signal;
   // Its foundation first (read from the project where kept, D269), then what the relief reads of it.
   await simFoundation(def, { signal });
@@ -80,36 +88,43 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   opts.onProgress?.(0.02);
   const steps = quickSteps ?? undefined;
   const top = (await exec.run('reliefTop', { src, ...(steps !== undefined ? { steps } : {}) }, { signal })) as ReliefTop & { seconds: number };
-  opts.onProgress?.(0.08);
-  // The 384 tiles, as many at once as there are workers, their heights alone.
-  const k = 2 ** RELIEF, raw = new Map<string, Float32Array>(), all: Array<{ face: number; x: number; y: number }> = [];
+  // (How far along: Standard's tiles to 0.9; High's at 5 km to 0.26, then at 2.5 km to 0.93.)
+  const a = 0.08, b = high ? 0.26 : 0.9;
+  opts.onProgress?.(a);
+  // The 384 tiles, as many at once as there are workers: their heights alone; for High their water and ways too (the
+  // finer tiles take in what flows to them, D283).
+  const k = 2 ** RELIEF, N = faceCells(RELIEF), raw = new Map<string, Float32Array>(), all: Array<{ face: number; x: number; y: number }> = [];
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
+  const Q = high ? new Float32Array(6 * N * N) : null, ways = high ? new Int8Array(6 * N * N) : null;
   let done = 0;
   await Promise.all(all.map(async (t) => {
-    const job: ReliefJob = { ...t, src, window: topWindowOf(top, t.face, t.x, t.y), heightsOnly: true, ...(steps !== undefined ? { steps } : {}) };
-    const r = (await exec.run('reliefTile', job, { signal })) as { h: Float32Array };
-    if (r.h.length !== KEPT * KEPT) throw new Error('A tile of the relief came back damaged');
+    const job: ReliefJob = { ...t, src, window: topWindowOf(top, t.face, t.x, t.y), heightsOnly: !high, ...(steps !== undefined ? { steps } : {}) };
+    const r = (await exec.run('reliefTile', job, { signal })) as ReliefTile;
+    if (r.h.length !== KEPT * KEPT || (Q && r.Q.length !== T * T)) throw new Error('A tile of the relief came back damaged');
     raw.set(`${t.face}/${t.x}/${t.y}`, r.h);
-    opts.onProgress?.(0.08 + (0.82 * ++done) / all.length);
+    if (Q && ways) for (let j = 0; j < T; j++) { const row = (t.face * N + t.y * T + j) * N + t.x * T; Q.set(r.Q.subarray(j * T, (j + 1) * T), row); ways.set(r.dir.subarray(j * T, (j + 1) * T), row); }
+    opts.onProgress?.(a + ((b - a) * ++done) / all.length);
   }));
   // Their joins blended, into the map's relief (a little at a time, so the window stays responsive).
-  const baked = new Map<string, Float32Array>();
+  const baked = new Map<string, Float32Array>(), c = high ? 0.01 : 0.06;
   for (let i = 0; i < all.length; i++) {
     const t = all[i];
     baked.set(`${t.face}/${t.x}/${t.y}`, bakeTile(t.face, t.x, t.y, (q) => raw.get(`${q.face}/${q.x}/${q.y}`)));
-    if (i % 16 === 15) { opts.onProgress?.(0.9 + (0.06 * i) / all.length); await new Promise((ok) => setTimeout(ok, 0)); if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError'); }
+    if (i % 16 === 15) { opts.onProgress?.(b + (c * i) / all.length); await new Promise((ok) => setTimeout(ok, 0)); if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError'); }
   }
   raw.clear();
-  const map = reliefMapOf((f, x, y) => ({ h: baked.get(`${f}/${x}/${y}`)!, Q: new Float32Array(0), dir: new Int8Array(0) }), def.body.radiusKm, src.noSea);
+  let map = reliefMapOf((f, x, y) => ({ h: baked.get(`${f}/${x}/${y}`)!, Q: new Float32Array(0), dir: new Int8Array(0) }), def.body.radiusKm, src.noSea);
   baked.clear();
+  // (D283) High: refined from it to about 2.5 km.
+  if (Q && ways) map = (await refineRelief(map, src, { Q, dir: ways }, exec, { onProgress: (s) => opts.onProgress?.(b + c + (0.93 - b - c) * s), signal, ...(steps !== undefined ? { steps } : {}) })).map;
   // The whole planet's picture, in a worker (some seconds of reading the relief).
   const base = (await exec.run('reliefBase', { radiusKm: map.radiusKm, N: map.N, data: map.data, noSea: !!map.noSea }, { signal })) as ElevationGrid;
   map.base = base;
   opts.onProgress?.(0.98);
-  remember(reliefKey(def), map);
+  remember(reliefKey(def, quality), map);
   // Kept with the project for next time.
   const project = foundationProjectNow();
-  if (project) void encodeRelief(map, deflateInBrowser).then((bytes) => Api.saveRelief(project, reliefKey(def), bytes)).catch(() => undefined);
+  if (project) void encodeRelief(map, deflateInBrowser).then((bytes) => Api.saveRelief(project, reliefKey(def, quality), bytes)).catch(() => undefined);
   opts.onProgress?.(1);
   return map;
 }

@@ -19,6 +19,9 @@
 // time (256 × 256 cells, with a margin round it), from that level's relief and what it cannot hold; the tile's edge
 // held to it and its great rivers flowing in. Tiles made apart differ a little where they meet, so a band either side
 // of each join is blended between them.
+//
+// For the High quality (D283) the relief at about 2.5 km is worked out the same way from the relief at 5 km (its
+// heights blended at its joins, its rivers): each finer level adds only what the level above cannot hold.
 import { T, faceCells, faceDir, faceOf, faceAB, cellA, cellB, colOf, rowOf, cellMetres, type V3 } from './cube.ts';
 import type { ErodeGraph } from './erode.ts';
 import { Lem, type LemInput, type LemParams } from './lem.ts';
@@ -30,6 +33,8 @@ import { ROCK } from '../tectonics/rocks.ts';
 
 /** The relief's level (about 5 km a cell on an Earth): the planet's map. */
 export const RELIEF = 3;
+/** The High quality's level (about 2.5 km a cell on an Earth, D283): the relief refined. */
+export const HIGH = 4;
 /** Cells of margin round a relief tile while it is worked out, and of the band either side of a join that is blended. */
 export const RMARGIN = 32, BAND = 12;
 /** The domain a relief tile is worked out on. */
@@ -55,12 +60,18 @@ export interface ReliefSource {
   points: { xyz: ArrayLike<number>; kind: ArrayLike<number>; age: ArrayLike<number> };
 }
 
-/** The model's settings at a level, from the cells' size there. */
-export interface ReliefSettings { steps: number; dt: number; lowstand: number }
+/**
+ * The model's settings at a level, from the cells' size there: steps, years a step, the share of the span the sea
+ * stands low, and the drainage below which water cuts no valley of its own (m²; CHANNEL_AREA if not given).
+ */
+export interface ReliefSettings { steps: number; dt: number; lowstand: number; channelArea?: number }
 export const SETTINGS: Record<number, ReliefSettings> = {
-  // (The coarsest level: the longest span, the great rivers and basins. The relief's level: from it, shorter.)
+  // (The coarsest level: the longest span, the great rivers and basins. The relief's level: from it, shorter. High's,
+  // D283: from the relief's, half its span in half its steps, valleys of their own from half the drainage: as the
+  // Earth's ground gets steeper from 5 to 2.5 km, measured.)
   0: { steps: 40, dt: 3.75e5, lowstand: 0 },
   [RELIEF]: { steps: 40, dt: 2e5, lowstand: 0.25 },
+  [HIGH]: { steps: 20, dt: 2e5, lowstand: 0.25, channelArea: 4e8 },
 };
 /** Erodibility at the base (for water in m³ a year), the water's power, how readily what is carried settles. */
 const KBASE = 3e-6, M = 0.5, G = 1;
@@ -322,7 +333,7 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
   for (let g = 0; g < G0; g++) if (cnt[g] > 0) { target[g] /= cnt[g]; wsum[g] /= cnt[g]; }
   const meanOf = () => { mean.fill(0); for (let c = 0; c < n; c++) if (land[c]) mean[f.group[c]] += h[c] * area[c]; for (let g = 0; g < G0; g++) if (cnt[g] > 0) mean[g] /= cnt[g]; };
   const aC = new Float64Array(G0);
-  const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: CHANNEL_AREA / (cellM * cellM), D: (CREEP * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea };
+  const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: (s.channelArea ?? CHANNEL_AREA) / (cellM * cellM), D: (CREEP * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea };
   const water = f.runoff.some((v) => v > 0);
   for (let step = 0; step < s.steps && water; step++) {
     // Uplift on the belts: what each group's controller says, spread smoothly between groups.
@@ -487,50 +498,101 @@ export function reliefTop(src: ReliefSource, steps?: number): ReliefTop {
 // ---------------------------------------------------------------------------------------------------------------
 // A tile at the relief's level.
 
-/** What a relief tile is made from of level 0: its cells over the tile's domain and round it (in the tile's face's columns and rows). */
+/**
+ * What a relief tile is made from of the level above (level 0 for the relief's level; the relief's for High's, D283):
+ * its cells over the tile's domain and round it (in the tile's face's columns and rows).
+ */
 export interface TopWindow {
-  /** Cells across (square), and level 0's column and row of the first (on the tile's face; beyond its edge, the face round it). */
+  /** Cells across (square), and the level above's column and row of the first (on the tile's face; beyond its edge, the face round it). */
   pw: number; pi0: number; pj0: number;
-  h: Float32Array; start: Float32Array; Q: Float32Array; dir: Int8Array;
+  /** Its relief, water and ways; and the start its relief was worn from (level 0's; for a finer level's window worked out by the tile, D283). */
+  h: Float32Array; start?: Float32Array; Q: Float32Array; dir: Int8Array;
   /** Where each cell of the window is kept: its face, column and row. */
   f: Int8Array; gi: Int32Array; gj: Int32Array;
 }
 
-/** A relief tile to make (`heightsOnly`: its heights alone are wanted, not its water and ways). */
-export interface ReliefJob { face: number; x: number; y: number; src: ReliefSource; window: TopWindow; steps?: number; heightsOnly?: boolean }
+/** A relief tile to make (`level`: the relief's, or High's, D283; `heightsOnly`: its heights alone are wanted, not its water and ways). */
+export interface ReliefJob { face: number; x: number; y: number; src: ReliefSource; window: TopWindow; level?: number; steps?: number; heightsOnly?: boolean }
 
 /** A relief tile: its heights over the tile and a band beyond each edge (KEPT × KEPT), its water and ways over the tile (T × T). */
 export interface ReliefTile { h: Float32Array; Q: Float32Array; dir: Int8Array }
 
-/** The level-0 window a relief tile needs (cells of level 0 over its domain, and three more round it for smooth reading). */
-export function topWindowOf(top: ReliefTop, face: number, x: number, y: number): TopWindow {
-  const F = 2 ** RELIEF, N0 = faceCells(0);
+/** The level above a level's tiles are made from: level 0 for the relief's, the level just above for finer ones (D283). */
+export const reliefParent = (level: number): number => (level === RELIEF ? 0 : level - 1);
+
+/** A window's cells (`F` cells of the tile's level to each of the level above, `Np` along a face's side there): where each is kept. */
+function windowFrame(face: number, x: number, y: number, F: number, Np: number): TopWindow {
   const gi0 = x * T - RMARGIN, gj0 = y * T - RMARGIN;
   const pi0 = Math.floor(gi0 / F) - 3, pj0 = Math.floor(gj0 / F) - 3, pw = Math.ceil(RDOMAIN / F) + 7;
-  const win: TopWindow = { pw, pi0, pj0, h: new Float32Array(pw * pw), start: new Float32Array(pw * pw), Q: new Float32Array(pw * pw), dir: new Int8Array(pw * pw), f: new Int8Array(pw * pw), gi: new Int32Array(pw * pw), gj: new Int32Array(pw * pw) };
+  const win: TopWindow = { pw, pi0, pj0, h: new Float32Array(pw * pw), Q: new Float32Array(pw * pw), dir: new Int8Array(pw * pw), f: new Int8Array(pw * pw), gi: new Int32Array(pw * pw), gj: new Int32Array(pw * pw) };
   const p: V3 = [0, 0, 0];
   for (let j = 0; j < pw; j++) for (let i = 0; i < pw; i++) {
     let f = face, gi = pi0 + i, gj = pj0 + j;
-    if (gi < 0 || gj < 0 || gi >= N0 || gj >= N0) {
-      faceDir(face, cellA(gi, N0), cellB(gj, N0), p);
+    if (gi < 0 || gj < 0 || gi >= Np || gj >= Np) {
+      faceDir(face, cellA(gi, Np), cellB(gj, Np), p);
       f = faceOf(p); const [a, b] = faceAB(f, p);
-      gi = Math.max(0, Math.min(N0 - 1, Math.round(colOf(a, N0)))); gj = Math.max(0, Math.min(N0 - 1, Math.round(rowOf(b, N0))));
+      gi = Math.max(0, Math.min(Np - 1, Math.round(colOf(a, Np)))); gj = Math.max(0, Math.min(Np - 1, Math.round(rowOf(b, Np))));
     }
-    const k = j * pw + i, c = (f * N0 + gj) * N0 + gi;
-    win.h[k] = top.h[c]; win.start[k] = top.start[c]; win.Q[k] = top.Q[c]; win.dir[k] = top.dir[c]; win.f[k] = f; win.gi[k] = gi; win.gj[k] = gj;
+    const k = j * pw + i;
+    win.f[k] = f; win.gi[k] = gi; win.gj[k] = gj;
   }
   return win;
+}
+
+/** The level-0 window a relief tile needs (cells of level 0 over its domain, and three more round it for smooth reading). */
+export function topWindowOf(top: ReliefTop, face: number, x: number, y: number): TopWindow {
+  const N0 = faceCells(0), win = windowFrame(face, x, y, 2 ** RELIEF, N0), start = new Float32Array(win.pw * win.pw);
+  for (let k = 0; k < start.length; k++) {
+    const c = (win.f[k] * N0 + win.gj[k]) * N0 + win.gi[k];
+    win.h[k] = top.h[c]; start[k] = top.start[c]; win.Q[k] = top.Q[c]; win.dir[k] = top.dir[c];
+  }
+  win.start = start;
+  return win;
+}
+
+/**
+ * The window of the level above a finer level's tile needs (D283: the relief's for High's). `read` gives each of its
+ * cells (`win.f`, `win.gi`, `win.gj` at k: kept where) its relief (blended at its joins), water and way (`win.h`,
+ * `win.Q`, `win.dir` at k). The start is worked out by the tile.
+ */
+export function parentWindowOf(level: number, face: number, x: number, y: number, read: (win: TopWindow, k: number) => void): TopWindow {
+  const P = reliefParent(level), win = windowFrame(face, x, y, 2 ** (level - P), faceCells(P));
+  for (let k = 0; k < win.pw * win.pw; k++) read(win, k);
+  return win;
+}
+
+/**
+ * A window's start at its cells (D283), as the tiles of its level had it there: what each place is (`fieldsOf`) is
+ * a matter of its place alone, and only the start is needed (no plate boundaries).
+ */
+function windowStart(src: ReliefSource, win: TopWindow, face: number, level: number): Float32Array {
+  const Np = faceCells(level), W = win.pw, n = W * W, R = src.radiusKm * 1000, cellM = cellMetres(level, src.radiusKm), pos = new Float32Array(3 * n), p: V3 = [0, 0, 0];
+  for (let k = 0; k < n; k++) { faceDir(win.f[k], cellA(win.gi[k], Np), cellB(win.gj[k], Np), p); pos[3 * k] = p[0]; pos[3 * k + 1] = p[1]; pos[3 * k + 2] = p[2]; }
+  const cells: Cells = {
+    n, pos, cellM,
+    near(q, radius, visit) {
+      const [a, b] = faceAB(face, q), ci = colOf(a, Np) - win.pi0, cj = rowOf(b, Np) - win.pj0, reach = Math.ceil(radius / cellM) + 1;
+      if (ci < -reach || cj < -reach || ci > W + reach || cj > W + reach) return;
+      for (let j = Math.max(0, Math.floor(cj - reach)); j <= Math.min(W - 1, Math.ceil(cj + reach)); j++) for (let i = Math.max(0, Math.floor(ci - reach)); i <= Math.min(W - 1, Math.ceil(ci + reach)); i++) {
+        const c = j * W + i, d = Math.acos(Math.max(-1, Math.min(1, q[0] * pos[3 * c] + q[1] * pos[3 * c + 1] + q[2] * pos[3 * c + 2]))) * R;
+        if (d < radius) visit(c, d);
+      }
+    },
+  };
+  return fieldsOf(src, cells, []).start;
 }
 
 /** Catmull-Rom weights at t. */
 function cr(t: number, w: Float64Array): void { const t2 = t * t, t3 = t2 * t; w[0] = -0.5 * t3 + t2 - 0.5 * t; w[1] = 1.5 * t3 - 2.5 * t2 + 1; w[2] = -1.5 * t3 + 2 * t2 + 0.5 * t; w[3] = 0.5 * t3 - 0.5 * t2; }
 
-/** Makes a relief tile (D276). A pure function of the job: the same tile whoever makes it. */
+/** Makes a relief tile (D276; at High's level from the relief's, D283). A pure function of the job: the same tile whoever makes it. */
 export function reliefTile(job: ReliefJob): ReliefTile {
-  const { face, x, y, src, window: win } = job;
-  const W = RDOMAIN, n = W * W, N = faceCells(RELIEF), N0 = faceCells(0), F = N / N0, R = src.radiusKm * 1000, cellM = cellMetres(RELIEF, src.radiusKm);
+  const { face, x, y, src, window: win } = job, L = job.level ?? RELIEF, P = reliefParent(L);
+  const W = RDOMAIN, n = W * W, N = faceCells(L), Np = faceCells(P), F = N / Np, R = src.radiusKm * 1000, cellM = cellMetres(L, src.radiusKm);
   const gi0 = x * T - RMARGIN, gj0 = y * T - RMARGIN;
-  // Cells: their places; level 0's relief and start read smoothly at them.
+  // (The level above's start: level 0's as given; a finer level's worked out here, D283.)
+  const winStart = win.start ?? windowStart(src, win, face, P);
+  // Cells: their places; the level above's relief and start read smoothly at them.
   const pos = new Float32Array(3 * n), top = new Float32Array(n), topStart = new Float32Array(n), p: V3 = [0, 0, 0];
   const wx = new Float64Array(4), wy = new Float64Array(4);
   for (let j = 0; j < W; j++) {
@@ -546,7 +608,7 @@ export function reliefTile(job: ReliefJob): ReliefTile {
       for (let b = 0; b < 4; b++) {
         const row = (y0 - 1 + b) * win.pw;
         let r = 0, r2 = 0;
-        for (let a = 0; a < 4; a++) { const k = row + x0 - 1 + a; r += wx[a] * win.h[k]; r2 += wx[a] * win.start[k]; }
+        for (let a = 0; a < 4; a++) { const k = row + x0 - 1 + a; r += wx[a] * win.h[k]; r2 += wx[a] * winStart[k]; }
         s += wy[b] * r; s2 += wy[b] * r2;
       }
       top[c] = s; topStart[c] = s2;
@@ -585,12 +647,12 @@ export function reliefTile(job: ReliefJob): ReliefTile {
     },
   };
   const fields = fieldsOf(src, cells, faceBlocks(pos, (i, j) => j * W + i, W, 32));
-  // The start: level 0's relief, and what level 0 could not hold of the place (the start here less level 0's start).
+  // The start: the level above's relief, and what it could not hold of the place (the start here less its start).
   const h = new Float32Array(n);
   for (let c = 0; c < n; c++) h[c] = top[c] + (fields.start[c] - topStart[c]);
-  // (The edge held at level 0's relief.)
+  // (The edge held at the level above's relief.)
   for (let c = 0; c < n; c++) if (held[c]) h[c] = top[c];
-  // Water from beyond: where level 0's water crosses into the domain, all it carries enters there.
+  // Water from beyond: where the level above's water crosses into the domain, all it carries enters there.
   const inject = new Float32Array(n), ab: [number, number] = [0, 0], q3: V3 = [0, 0, 0], centre = faceDir(face, 0, 0);
   const inside = (ci: number, cj: number) => ci > 0 && cj > 0 && ci < W - 1 && cj < W - 1;
   for (let j = 0; j < win.pw; j++) for (let i = 0; i < win.pw; i++) {
@@ -601,7 +663,7 @@ export function reliefTile(job: ReliefJob): ReliefTile {
     let rc: [number, number];
     if (win.f[k] === face) rc = [own[0] + F * (Math.floor(d / 3) - 1), own[1] + F * ((d % 3) - 1)];
     else {
-      faceDir(win.f[k], cellA(win.gi[k] + Math.floor(d / 3) - 1, N0), cellB(win.gj[k] + (d % 3) - 1, N0), q3);
+      faceDir(win.f[k], cellA(win.gi[k] + Math.floor(d / 3) - 1, Np), cellB(win.gj[k] + (d % 3) - 1, Np), q3);
       if (q3[0] * centre[0] + q3[1] * centre[1] + q3[2] * centre[2] <= 0) continue;
       faceAB(face, q3, ab);
       rc = [colOf(ab[0], N) - gi0, rowOf(ab[1], N) - gj0];
@@ -620,8 +682,8 @@ export function reliefTile(job: ReliefJob): ReliefTile {
     }
     if (best >= 0) inject[best] += win.Q[k];
   }
-  const s = { ...SETTINGS[RELIEF], ...(job.steps !== undefined ? { steps: job.steps } : {}) };
-  const lem = runRelief(graph, fields, h, area, held, inject, picks(cells, 97 + RELIEF), cellM, s, src.noSea);
+  const s = { ...SETTINGS[L], ...(job.steps !== undefined ? { steps: job.steps } : {}) };
+  const lem = runRelief(graph, fields, h, area, held, inject, picks(cells, 97 + L), cellM, s, src.noSea);
   // Kept: the tile and the band beyond each edge; the water and its ways over the tile.
   const only = !!job.heightsOnly, out: ReliefTile = { h: new Float32Array(KEPT * KEPT), Q: new Float32Array(only ? 0 : T * T), dir: new Int8Array(only ? 0 : T * T) };
   const off = RMARGIN - BAND;
@@ -637,18 +699,18 @@ export function reliefTile(job: ReliefJob): ReliefTile {
 // ---------------------------------------------------------------------------------------------------------------
 // Joins.
 
-/** A relief tile's weight at a place, from how far inside its tile the place is (in its face's cells): ½ on the tile's edge, 1 a band inside, 0 a band outside. */
-export function bandWeight(face: number, x: number, y: number, p: ArrayLike<number>): number {
-  const N = faceCells(RELIEF), [a, b] = faceAB(face, p);
+/** A relief tile's weight at a place, from how far inside its tile the place is (in its face's cells at `level`): ½ on the tile's edge, 1 a band inside, 0 a band outside. */
+export function bandWeight(face: number, x: number, y: number, p: ArrayLike<number>, level = RELIEF): number {
+  const N = faceCells(level), [a, b] = faceAB(face, p);
   const gi = colOf(a, N) + 0.5, gj = rowOf(b, N) + 0.5;
   const ux = Math.min(gi - x * T, (x + 1) * T - gi), uy = Math.min(gj - y * T, (y + 1) * T - gj);
   const s = (u: number) => Math.max(0, Math.min(1, 0.5 + u / (2 * BAND)));
   return s(ux) * s(uy);
 }
 
-/** A relief tile's height at a place (bilinear over what it keeps), or null outside what it keeps. */
-export function keptHeight(t: ReliefTile, face: number, x: number, y: number, p: ArrayLike<number>): number | null {
-  const N = faceCells(RELIEF), [a, b] = faceAB(face, p);
+/** A relief tile's height at a place (bilinear over what it keeps, `t.h`), or null outside what it keeps. */
+export function keptHeight(t: { h: ArrayLike<number> }, face: number, x: number, y: number, p: ArrayLike<number>, level = RELIEF): number | null {
+  const N = faceCells(level), [a, b] = faceAB(face, p);
   const fx = colOf(a, N) - (x * T - BAND), fy = rowOf(b, N) - (y * T - BAND);
   if (!(fx >= 0 && fy >= 0 && fx <= KEPT - 1 && fy <= KEPT - 1)) return null;
   const x0 = Math.min(KEPT - 2, Math.floor(fx)), y0 = Math.min(KEPT - 2, Math.floor(fy)), ax = fx - x0, ay = fy - y0, k = y0 * KEPT + x0;
@@ -658,9 +720,9 @@ export function keptHeight(t: ReliefTile, face: number, x: number, y: number, p:
 /** A relief tile's place: its face and where among the face's tiles. */
 export interface ReliefTileId { face: number; x: number; y: number }
 
-/** The relief tiles that meet a relief tile (those its band reaches into), itself first. */
-export function reliefNeighbours(face: number, x: number, y: number): ReliefTileId[] {
-  const out = new Map<string, ReliefTileId>(), N = faceCells(RELIEF), p: V3 = [0, 0, 0], k = 2 ** RELIEF;
+/** The relief tiles that meet a relief tile at `level` (those its band reaches into), itself first. */
+export function reliefNeighbours(face: number, x: number, y: number, level = RELIEF): ReliefTileId[] {
+  const out = new Map<string, ReliefTileId>(), N = faceCells(level), p: V3 = [0, 0, 0], k = 2 ** level;
   out.set(`${face}/${x}/${y}`, { face, x, y });
   for (const v of [-BAND / 2, T / 2, T + BAND / 2]) for (const u of [-BAND / 2, T / 2, T + BAND / 2]) {
     faceDir(face, cellA(x * T + u, N), cellB(y * T + v, N), p);
@@ -675,21 +737,21 @@ export function reliefNeighbours(face: number, x: number, y: number): ReliefTile
 /**
  * A relief tile's heights (T × T) with its joins blended with the tiles round it: away from its edges as it was
  * made, within a band of a join the tiles there weighted by how far inside each the place is. `heightsOf` gives a
- * made tile's kept heights (KEPT × KEPT), undefined for one not made (then left out).
+ * made tile's kept heights (KEPT × KEPT), undefined for one not made (then left out). Tiles at `level`.
  */
-export function bakeTile(face: number, x: number, y: number, heightsOf: (t: ReliefTileId) => Float32Array | undefined): Float32Array {
-  const own = heightsOf({ face, x, y })!, near = reliefNeighbours(face, x, y).slice(1);
-  const N = faceCells(RELIEF), h = new Float32Array(T * T), p: V3 = [0, 0, 0];
+export function bakeTile(face: number, x: number, y: number, heightsOf: (t: ReliefTileId) => ArrayLike<number> | undefined, level = RELIEF): Float32Array {
+  const own = heightsOf({ face, x, y })!, near = reliefNeighbours(face, x, y, level).slice(1);
+  const N = faceCells(level), h = new Float32Array(T * T), p: V3 = [0, 0, 0];
   const other = near.map((t) => ({ t, h: heightsOf(t) })).filter((o) => o.h);
   for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
     const v = own[(j + BAND) * KEPT + i + BAND];
     if (i >= BAND && j >= BAND && i < T - BAND && j < T - BAND) { h[j * T + i] = v; continue; }
     faceDir(face, cellA(x * T + i, N), cellB(y * T + j, N), p);
-    let w = bandWeight(face, x, y, p), s = w * v;
+    let w = bandWeight(face, x, y, p, level), s = w * v;
     for (const o of other) {
-      const tw = bandWeight(o.t.face, o.t.x, o.t.y, p);
+      const tw = bandWeight(o.t.face, o.t.x, o.t.y, p, level);
       if (!(tw > 0)) continue;
-      const tv = keptHeight({ h: o.h!, Q: new Float32Array(0), dir: new Int8Array(0) }, o.t.face, o.t.x, o.t.y, p);
+      const tv = keptHeight({ h: o.h! }, o.t.face, o.t.x, o.t.y, p, level);
       if (tv === null) continue;
       s += tw * tv; w += tw;
     }

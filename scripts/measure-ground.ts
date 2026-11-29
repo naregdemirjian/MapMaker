@@ -359,4 +359,60 @@ if (water) {
   console.log(`\nInland water (NASA's land cover): ${modis} pixels, ${modis ? ((100 * found) / modis).toFixed(0) : '-'} % of them under the ground's lakes; the ground's lakes: ${laidLake} pixels, ${laidLake ? ((100 * right) / laidLake).toFixed(0) : '-'} % of them water there`);
   console.log(`Inland water as photographed: ${inland.map((v) => Math.round(v / Math.max(1, modis))).join(', ')}`);
   console.log(`Salt flats laid: ${laidSalt} pixels, the photograph there ${laidSalt ? salt.map((v) => Math.round(v / laidSalt)).join(', ') : '-'} (wild land's mean ${all.map((v) => Math.round(v / Math.max(1, allN))).join(', ')})`);
+  // The Earth's salt flats and dry lake beds (Natural Earth's playas, 1:10m, public domain): the photograph over them, and
+  // the relief's water's salt flats (its dry closed basins' floors) against them.
+  const pl = JSON.parse(readFileSync(await fetchOnce('ne_10m_playas.geojson', 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_playas.geojson'), 'utf8')) as { features: Array<{ geometry: { type: string; coordinates: number[][][] | number[][][][] } }> };
+  const playa = new Uint8Array(W * H);
+  const inside = (rings: number[][][], x: number, y: number) => {
+    let c = false;
+    for (const r of rings) for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
+      if ((r[a][1] > y) !== (r[b][1] > y) && x < ((r[b][0] - r[a][0]) * (y - r[a][1])) / (r[b][1] - r[a][1]) + r[a][0]) c = !c;
+    }
+    return c;
+  };
+  for (const f of pl.features) {
+    const polys = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) as number[][][][];
+    for (const rings of polys) {
+      let w0 = 180, e0 = -180, s0 = 90, n0 = -90;
+      for (const [lon, lat] of rings[0]) { w0 = Math.min(w0, lon); e0 = Math.max(e0, lon); s0 = Math.min(s0, lat); n0 = Math.max(n0, lat); }
+      for (let j = Math.max(0, Math.floor(((90 - n0) / 180) * H)); j <= Math.min(H - 1, Math.ceil(((90 - s0) / 180) * H)); j++) {
+        for (let i = Math.max(0, Math.floor(((w0 + 180) / 360) * W)); i <= Math.min(W - 1, Math.ceil(((e0 + 180) / 360) * W)); i++) {
+          if (inside(rings, -180 + ((i + 0.5) * 360) / W, 90 - ((j + 0.5) * 180) / H)) playa[j * W + i] = 1;
+        }
+      }
+    }
+  }
+  const N1 = faceCells(water.level), flatAt = (i: number, j: number) => {
+    const c2 = cellOfPixel(i, j), fc = Math.floor(c2 / (N * N)), y = Math.floor((c2 % (N * N)) / N), x = c2 % N, k = N / N1;
+    return water!.kind[(fc * N1 + Math.floor(y / k)) * N1 + Math.floor(x / k)] === 4;
+  };
+  let playas = 0, flats = 0, both = 0;
+  const onPlaya = [0, 0, 0];
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const kk = j * W + i;
+    if (grid.data[kk] * grid.step <= 0) continue;
+    const isFlat = flatAt(i, j);
+    if (playa[kk]) { playas++; for (let ch = 0; ch < 3; ch++) onPlaya[ch] += photo.rgba[4 * kk + ch]; if (isFlat) both++; }
+    if (isFlat) flats++;
+  }
+  console.log(`Natural Earth's playas: ${playas} pixels, photographed ${onPlaya.map((v) => Math.round(v / Math.max(1, playas))).join(', ')}, ${playas ? ((100 * both) / playas).toFixed(0) : '-'} % of them under the relief's salt flats; its salt flats: ${flats} pixels, ${flats ? ((100 * both) / flats).toFixed(0) : '-'} % of them on playas`);
+  // Wetlands: NASA's permanent wetlands (class 11) against the relief's water's (its wetness rule, D159, and its
+  // shallow full hollows), north of 60° S.
+  const kindAt = (i: number, j: number) => {
+    const c2 = cellOfPixel(i, j), fc = Math.floor(c2 / (N * N)), y = Math.floor((c2 % (N * N)) / N), x = c2 % N, k = N / N1;
+    return water!.kind[(fc * N1 + Math.floor(y / k)) * N1 + Math.floor(x / k)];
+  };
+  let wet11 = 0, wetLaid = 0, wetBoth = 0;
+  for (let j = 0; j < H; j++) {
+    if (90 - ((j + 0.5) * 180) / H < -60) continue;
+    for (let i = 0; i < W; i++) {
+      const kk = j * W + i;
+      if (grid.data[kk] * grid.step <= 0) continue;
+      const qq = (j >> 1) * cover.w + (i >> 1), cls = IGBP.get((cover.rgba[4 * qq] << 16) | (cover.rgba[4 * qq + 1] << 8) | cover.rgba[4 * qq + 2]);
+      const w = kindAt(i, j) === 7;
+      if (cls === 11) { wet11++; if (w) wetBoth++; }
+      if (w) wetLaid++;
+    }
+  }
+  console.log(`Wetlands (NASA's land cover): ${wet11} pixels, ${wet11 ? ((100 * wetBoth) / wet11).toFixed(0) : '-'} % of them the relief's wetlands; its wetlands: ${wetLaid} pixels, ${wetLaid ? ((100 * wetBoth) / wetLaid).toFixed(0) : '-'} % of them wetland there`);
 }
