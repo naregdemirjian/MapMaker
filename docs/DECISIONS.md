@@ -61,6 +61,57 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D281. Lakes at 5 km in the relief's own hollows by the engine's own water, as an engine (the Planet Studio's overhaul, step 13, fourth part)
+
+- **Why**: the relief's rivers cut and settle and fill its hollows as they go (D276), and the hollows left hold water
+  where the climate gives enough: lakes, which the ground drew as land.
+- **How** (`detail/water.ts`): the engine's own water (`water/hydrology.ts`, D159: Fill-Spill-Merge) on the relief's
+  cells at about 20 km (the cube's level 1; `relief.ts` cubeGraph gives the cube at any level as the graph the relief's
+  level 0 had, the same graph there bit for bit; the water's routines now read any graph of cells, `MeshGraph`, and take
+  a year's water balance worked out beforehand). Each cell's height the lowest of the relief's within it, so a valley
+  narrower than a cell still runs through; each cell's year the foundation's climate read smoothly and cooled with
+  height as the ground reads it (D278), its water balance by the water stage's formulas (Hargreaves, Budyko-Fu). Each
+  hollow then fills from its catchment until it spills (a lake) or until its surface evaporates all that comes in (a
+  closed salt lake); one that gets almost none is a salt flat. The outlets are not notched (D166 notches those of the
+  223 km cells, whose mean heights hide gorges; the relief's rivers cut their own). About 9 s for the test planet here.
+  The ground lays the water at 5 km: a cell lies under a lake where its own height is more than a metre under the lake's
+  surface (shores follow the relief at 5 km; ground at a full lake's brim is its shore). Its colour the Earth's open
+  inland water as photographed (53, 65, 71: where NASA's land cover says water on land, away from its shores;
+  `scripts/fit-rock-colours.ts`, `INLAND_WATER`); drawn as it lies in summer, as the photograph shows lakes: open water
+  unless frozen all year (eleven months of twelve, `LAKE_ICE_FROM`; the sea keeps the foundation's half of the year,
+  D260). Without the water given the ground is the same, bit for bit.
+- **Measured on the real Earth** (`scripts/measure-ground.ts --variant water`). The Earth's heights here are means over
+  about 10 km, which dam every valley narrower than that: first run, the Hungarian plain came out a lake (the Danube's
+  gorge at the Iron Gates hidden), valleys along rivers chains of lakes, Siberia's error 13 to 51. A planet's relief is
+  drained by its own rivers; for a fair test the Earth's own rivers (Natural Earth 1:10m) are carved into a copy of its
+  heights (along each, from its higher end, no cell higher than the one before): the false lakes fall to a third. Then
+  the lakes lie on 25,521 of the photograph's pixels, 16 % of them water in NASA's land cover, and find 6 % of its
+  inland water (the deepest, Baikal and the Great Lakes, lie below the sea's level in these heights and are drawn as
+  sea; most of the rest are smaller than 20 km; the carving drains Victoria through its outlet). The colours: unchanged
+  in 11 of the 14 places (Siberia 13, the Alps 20, Norway 22, the Canadian Shield 19, the Amazon 30, the East African
+  Rift 39, …); the Sahara 66 to 69, Iran 40 to 41, Patagonia 53 to 54; the whole Earth 60 % to 59 % (error 42 to 43).
+  The Sahara's loss is the Chad basin, filled to a lake by the engine's climate, as wet as it was 6,000 years ago: the
+  foundation's own water already lays a lake there. Where the water is known: Lake Eyre a salt flat, the Aral and Chad
+  basins lakes; Uyuni and the Great Salt Lake missed.
+- **On the test planet** (Aster, its relief kept): lakes on 1.2 % of its land and salt lakes on 0.2 % (the Earth's lakes
+  cover about 1 to 2 % of its land), in its hollows, the salt lakes in its dry interiors, none along the joins of the
+  relief's tiles. Its two largest salt lakes lie below the sea's level, which the map draws as sea already, as it does
+  any ground below it (to be looked at).
+- **Tried, left out**: the heights averaged over each cell (lakes along every valley); outlets notched as D166 does (a
+  third of the lakes, still 15 % of them where water is); salt flats on the map: those the water finds on the Earth are
+  mostly not its salt flats (the photograph there 154, 144, 108, not salt's white), so no colour can be measured for
+  them yet (the water still finds them); frozen lakes drawn as ice from half the year, as the sea (Siberia's error 13 to
+  26).
+- **Not on the map yet**: drawn over the relief's shading a lake does not read as water (seen in the app, D277's
+  close-ups): the map's heights are to take the water's flat surface first (the next part). Wetlands by the wetness
+  index and floodplains are calibrated on 223 km cells, not drawn.
+- **Tests**: `test/planet-relief-water.test.ts` (4): the cube at any level as a graph (level 0 as the relief's, up to
+  eight neighbours a cell, areas summing to the sphere's; the water's heights as the means of the finer cells); a hollow
+  by its climate (an open lake to its brim where it is wet, a closed salt lake below it where it is drier, a salt flat
+  where it hardly rains; the sea and the plain as they are); the ground lays the lake at 5 km only where a cell lies
+  under its surface, the land round it as before; a lake as it lies in summer (open water though frozen half the year,
+  ice only where it never thaws; in the Earth's inland water's colour).
+
 ### D280. Bare ground by its slope and its rock, measured from the real Earth (the Planet Studio's overhaul, step 13, third part)
 
 - **Why**: where plants leave the ground bare, the ground (D278, D279) gave it its kind of land's one colour: a desert's

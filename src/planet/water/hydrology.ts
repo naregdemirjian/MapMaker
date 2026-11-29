@@ -21,7 +21,7 @@
 //   floodplains where large rivers run on gentle slopes; wetlands where water gathers on flat ground (a topographic
 //   wetness index, Beven and Kirkby 1979) in a wet climate, or on cold, flat, poorly drained lowlands; deltas where
 //   large rivers carrying sediment from high ground reach a shallow sea.
-import type { Mesh } from '../mesh/icosphere.ts';
+import type { MeshGraph } from '../mesh/icosphere.ts';
 import { accumulate, drainage } from '../surface/drainage.ts';
 
 /** Kinds of water per cell (the `water` layer). */
@@ -80,7 +80,7 @@ export const STRAIT = { floor: -1000, sill: 150, near: 100 };
  * hollows, lakes and rivers on that ground. Calibrated on the Earth's fresh lakes at the preview level.
  */
 export const BREACH = { share: 0.25, max: 1000, depth: 0.85 };
-export function notchOutlets(mesh: Mesh, height: ArrayLike<number>): Float64Array {
+export function notchOutlets(mesh: MeshGraph, height: ArrayLike<number>): Float64Array {
   const z = Float64Array.from(height);
   if (!(BREACH.share > 0)) return z;
   const ocean = straits(mesh, height, oceanMask(mesh, height)), dh = depressions(mesh, height, ocean);
@@ -122,7 +122,7 @@ export function notchOutlets(mesh: Mesh, height: ArrayLike<number>): Float64Arra
   }
   return z;
 }
-export function straits(mesh: Mesh, z: ArrayLike<number>, ocean: Uint8Array): Uint8Array {
+export function straits(mesh: MeshGraph, z: ArrayLike<number>, ocean: Uint8Array): Uint8Array {
   const n = mesh.n, pass = new Float64Array(n).fill(Infinity), heap = new Heap();
   // The lowest pass on the way from the sea to each cell (flooding from the sea by level).
   for (let c = 0; c < n; c++) if (ocean[c]) { pass[c] = z[c]; heap.push(z[c], c); }
@@ -156,7 +156,7 @@ export function straits(mesh: Mesh, z: ArrayLike<number>, ocean: Uint8Array): Ui
 }
 
 /** The sea: cells below sea level joined to large bodies (a hollow below sea level far inland is land, as the Caspian's basin). */
-export function oceanMask(mesh: Mesh, z: ArrayLike<number>, minShare = 0.005): Uint8Array {
+export function oceanMask(mesh: MeshGraph, z: ArrayLike<number>, minShare = 0.005): Uint8Array {
   const n = mesh.n, comp = new Int32Array(n).fill(-1), out = new Uint8Array(n);
   const stack: number[] = [];
   for (let s = 0; s < n; s++) {
@@ -238,7 +238,7 @@ class Heap {
   }
 }
 
-export function depressions(mesh: Mesh, z: ArrayLike<number>, ocean: ArrayLike<number>): Depressions {
+export function depressions(mesh: MeshGraph, z: ArrayLike<number>, ocean: ArrayLike<number>): Depressions {
   const { n, nbrStart, nbr } = mesh;
   const label = new Int32Array(n).fill(-1), level = new Float64Array(n);
   const heap = new Heap();
@@ -532,14 +532,25 @@ export interface Hydrology {
 }
 
 export interface HydrologyInput {
-  mesh: Mesh;
+  mesh: MeshGraph;
   radiusKm: number;
   /** Heights, m above the sea. */
   height: ArrayLike<number>;
-  /** Monthly temperature (°C), rain and snow (mm), and sunlight at the top of the air (W/m²), [m·n + c]. */
-  temp: ArrayLike<number>;
-  precip: ArrayLike<number>;
-  sun: ArrayLike<number>;
+  /**
+   * Monthly temperature (°C), rain and snow (mm), and sunlight at the top of the air (W/m²), [m·n + c]; or the year's
+   * water balance itself (D280: the relief's water, worked out cell by cell with each one's own climate).
+   */
+  temp?: ArrayLike<number>;
+  precip?: ArrayLike<number>;
+  sun?: ArrayLike<number>;
+  balance?: WaterBalance;
+  /** With a balance given and no climate by month: each cell's mean temperature over the year (°C, for cold bogs). */
+  meanTemp?: ArrayLike<number>;
+  /**
+   * Whether each hollow's outlet is notched by the gorge a cell's mean height hides (D166; calibrated on cells of about
+   * 223 km). Not on the relief (D280), whose rivers have cut their own ways.
+   */
+  notch?: boolean;
   /** Earth days in the planet's year. */
   yearDays: number;
   /** Ice thickness per cell (m): ice-covered land sheds only its meltwater, `iceRunoff` (mm a year). */
@@ -553,14 +564,17 @@ export function hydrology(input: HydrologyInput): Hydrology {
   const { mesh } = input;
   const n = mesh.n, R = input.radiusKm * 1000;
   // The ground as the water finds it: each hollow's outlet notched by the gorge a cell's mean height hides (D166).
-  const z = notchOutlets(mesh, input.height);
+  const z = input.notch === false ? Float64Array.from(input.height) : notchOutlets(mesh, input.height);
   const area = new Float64Array(n);
   for (let c = 0; c < n; c++) area[c] = mesh.area[c] * R * R;
   const iced = (c: number) => !!input.ice && input.ice[c] > 50;
   let ocean = input.dry ? new Uint8Array(n) : straits(mesh, z, oceanMask(mesh, z));
   let land = new Uint8Array(n);
   for (let c = 0; c < n; c++) land[c] = ocean[c] ? 0 : 1;
-  const balance = waterBalance(n, input.temp, input.precip, input.sun, land, input.yearDays / 12);
+  const balance = input.balance ?? (() => {
+    if (!input.temp || !input.precip || !input.sun) throw new Error('The water needs the climate by month or its balance.');
+    return waterBalance(n, input.temp, input.precip, input.sun, land, input.yearDays / 12);
+  })();
   const supply = new Float64Array(n), take = new Float64Array(n);
   const prepare = () => {
     // Per cell (m³ a year): water running off the land, and what a lake there would evaporate beyond the land's own.
@@ -711,7 +725,7 @@ export function hydrology(input: HydrologyInput): Hydrology {
       if (!ocean[j]) steepest = Math.max(steepest, Math.abs(z[c] - z[j]) / (mesh.edgeDist[e] * R));
     }
     const twi = Math.log(accArea[c] / width / Math.max(1e-5, steepest));
-    if ((twi > WETLAND.index && balance.runoff[c] > WETLAND.runoff) || (meanOf(input.temp, n, c) < -1 && steepest < WETLAND.coldSlope && balance.runoff[c] > 80 && z[c] < 500)) kind[c] = WATER.wetland;
+    if ((twi > WETLAND.index && balance.runoff[c] > WETLAND.runoff) || ((input.meanTemp ? input.meanTemp[c] : input.temp ? meanOf(input.temp, n, c) : 0) < -1 && steepest < WETLAND.coldSlope && balance.runoff[c] > 80 && z[c] < 500)) kind[c] = WATER.wetland;
   }
   return {
     balance, kind, discharge, order, lakeDepth, receiver: dr.receiver, filled: dr.filled, ocean, riverMin,

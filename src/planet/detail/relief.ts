@@ -388,7 +388,12 @@ export interface ReliefTop extends TileData { start: Float32Array }
 
 /** The six faces' cells at level 0 as a graph (neighbours across a face's edge: the cell of the next face where the next one along would be). */
 export function topGraph(radiusKm: number): { graph: ErodeGraph; pos: Float32Array; area: Float32Array } {
-  const N = faceCells(0), n = 6 * N * N, R = radiusKm * 1000, pos = new Float32Array(3 * n), p: V3 = [0, 0, 0];
+  return cubeGraph(0, radiusKm);
+}
+
+/** The six faces' cells at any level as a graph, as `topGraph` at level 0 (D280: level 1 for the relief's water). */
+export function cubeGraph(level: number, radiusKm: number): { graph: ErodeGraph; pos: Float32Array; area: Float32Array } {
+  const N = faceCells(level), n = 6 * N * N, R = radiusKm * 1000, pos = new Float32Array(3 * n), p: V3 = [0, 0, 0];
   for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     faceDir(f, cellA(i, N), cellB(j, N), p);
     const c = (f * N + j) * N + i;
@@ -400,20 +405,26 @@ export function topGraph(radiusKm: number): { graph: ErodeGraph; pos: Float32Arr
     const g = faceOf(p), [a, b] = faceAB(g, p);
     return (g * N + Math.max(0, Math.min(N - 1, Math.round(rowOf(b, N))))) * N + Math.max(0, Math.min(N - 1, Math.round(colOf(a, N))));
   };
-  const nbrStart = new Int32Array(n + 1), nbr: number[] = [], dist: number[] = [];
+  // (Up to eight neighbours each; at a cube's corners two of them can be one cell, kept once.)
+  const nbrStart = new Int32Array(n + 1), nbrAll = new Int32Array(8 * n), distAll = new Float32Array(8 * n), seen = new Int32Array(9);
+  let k = 0;
   for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const c = (f * N + j) * N + i;
-    nbrStart[c] = nbr.length;
-    const seen = new Set<number>([c]);
+    nbrStart[c] = k;
+    let m = 0;
+    seen[m++] = c;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue;
       const o = cellOf(f, i + di, j + dj);
-      if (seen.has(o)) continue;
-      seen.add(o); nbr.push(o);
-      dist.push(Math.hypot(pos[3 * c] - pos[3 * o], pos[3 * c + 1] - pos[3 * o + 1], pos[3 * c + 2] - pos[3 * o + 2]) * R);
+      let again = false;
+      for (let s = 0; s < m; s++) if (seen[s] === o) { again = true; break; }
+      if (again) continue;
+      seen[m++] = o; nbrAll[k] = o;
+      distAll[k++] = Math.hypot(pos[3 * c] - pos[3 * o], pos[3 * c + 1] - pos[3 * o + 1], pos[3 * c + 2] - pos[3 * o + 2]) * R;
     }
   }
-  nbrStart[n] = nbr.length;
+  nbrStart[n] = k;
+  const nbr = nbrAll.slice(0, k), dist = distAll.slice(0, k);
   const area = new Float32Array(n), e1: V3 = [0, 0, 0], e2: V3 = [0, 0, 0], n1: V3 = [0, 0, 0], n2: V3 = [0, 0, 0];
   for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const a = cellA(i, N), b = cellB(j, N), d = 1 / N;
@@ -421,7 +432,7 @@ export function topGraph(radiusKm: number): { graph: ErodeGraph; pos: Float32Arr
     const ux = e1[0] - e2[0], uy = e1[1] - e2[1], uz = e1[2] - e2[2], vx = n1[0] - n2[0], vy = n1[1] - n2[1], vz = n1[2] - n2[2];
     area[(f * N + j) * N + i] = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * R * R;
   }
-  return { graph: { n, nbrStart, nbr: Int32Array.from(nbr), dist: Float32Array.from(dist) }, pos, area };
+  return { graph: { n, nbrStart, nbr, dist }, pos, area };
 }
 
 /** Square blocks of a face's cells (B × B), for finding the lines near them. */

@@ -36,8 +36,9 @@ const coverFile = await fetchOnce('igbp-2016.png', 'https://gibs.earthdata.nasa.
 const coverTable = readFileSync(await fetchOnce('igbp.xml', 'https://gibs.earthdata.nasa.gov/colormaps/v1.3/MODIS_IGBP_Land_Cover_Type.xml'), 'utf8');
 const IGBP = new Map<number, number>();
 for (const m of coverTable.matchAll(/<ColorMapEntry([^>]*)\/>/g)) {
-  const rgb = /rgb="(\d+),(\d+),(\d+)"/.exec(m[1]), v = /sourceValue="(\d+)"/.exec(m[1]);
-  if (rgb && v && !/nodata="true"/.test(m[1])) IGBP.set((+rgb[1] << 16) | (+rgb[2] << 8) | +rgb[3], +v[1]);
+  const rgb = /rgb="(\d+),(\d+),(\d+)"/.exec(m[1]), v = /sourceValue="(\d+)(?:,(\d+))?"/.exec(m[1]);
+  // (Water is listed as "0,17": class 17.)
+  if (rgb && v && !/nodata="true"/.test(m[1])) IGBP.set((+rgb[1] << 16) | (+rgb[2] << 8) | +rgb[3], +(v[2] ?? v[1]));
 }
 async function decode(files: string[]): Promise<Array<{ w: number; h: number; rgba: Uint8Array }>> {
   const { chromium } = await import('playwright');
@@ -199,6 +200,29 @@ for (let j = 1; j < H - 1; j++) {
     for (let ch = 0; ch < 3; ch++) { obs[3 * g + ch] += LIN[photo.rgba[k + ch]] * cl; exp[3 * g + ch] += fromSrgb(Math.min(1, (mean[ch] * sf[ch]) / 255)) * cl; }
   }
 }
+// (D281) Inland water as photographed: where NASA's land cover says water, on land in the Earth's heights (lakes and
+// rivers wide enough to show at 500 m, not the sea), away from its shores (the cover's cells round about water too),
+// north of 60° S.
+const water = [0, 0, 0], classAt = (i: number, j: number) => {
+  const q = Math.max(0, Math.min(cover.h - 1, Math.floor((j * cover.h) / H))) * cover.w + ((Math.floor((i * cover.w) / W) % cover.w) + cover.w) % cover.w;
+  return IGBP.get((cover.rgba[4 * q] << 16) | (cover.rgba[4 * q + 1] << 8) | cover.rgba[4 * q + 2]);
+};
+let waterW = 0;
+for (let j = 2; j < H - 2; j++) {
+  const lat = 90 - ((j + 0.5) * 180) / H, cl = Math.cos((lat * Math.PI) / 180);
+  if (lat < -60) continue;
+  for (let i = 0; i < W; i++) {
+    if (classAt(i, j) !== 17 || hAt(i, j) <= 0) continue;
+    let shore = false;
+    for (let dj = -2; dj <= 2 && !shore; dj += 2) for (let di = -2; di <= 2; di += 2) if (classAt(i + di, j + dj) !== 17) { shore = true; break; }
+    if (shore) continue;
+    const k = 4 * (j * W + i);
+    for (let ch = 0; ch < 3; ch++) water[ch] += LIN[photo.rgba[k + ch]] * cl;
+    waterW += cl;
+  }
+}
+const inland = colourOf(water, waterW);
+say(`\nInland water as photographed: ${inland.join(', ')}`);
 const rockTable: Record<string, number[]> = {}, beyond: string[] = [];
 for (let g = 1; g <= 16; g++) {
   if (!table[GLIM[g]] || !(exp[3 * g] > 0)) continue;
@@ -209,7 +233,8 @@ say(`\nEach rock's colour as measured, and its own part beyond its slope's (as t
 writeFileSync(join(cache, 'rock-colours.json'), JSON.stringify({ mean, table: Object.fromEntries(Object.entries(rockTable).map(([k, c]) => [k, { colour: c, share: table[k].share, measured: table[k].colour }])) }, null, 1));
 writeFileSync(join(root, 'src/planet/life/rock-colours.data.ts'), `// Bare ground's colours, measured from the real Earth (D280): written by scripts/fit-rock-colours.ts from the Earth's
 // photograph (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0) where NASA's MODIS land cover of 2016 says the land is bare,
-// with the Global Lithological Map (Hartmann and Moosdorf 2012, CC BY 3.0) for its rock. Picture colours (sRGB, 0-255).
+// with the Global Lithological Map (Hartmann and Moosdorf 2012, CC BY 3.0) for its rock; and inland water where it says
+// water (D281). Picture colours (sRGB, 0-255).
 import type { BareGroundColours } from './rock-colours.ts';
 
 export const BARE_GROUND: BareGroundColours = {
@@ -221,5 +246,8 @@ ${bySlope.map((r) => `    { slope: ${Number(r.slope.toPrecision(3))}, colour: [$
 ${Object.entries(rockTable).map(([k, c]) => `    ${k}: [${c.join(', ')}],`).join('\n')}
   },
 };
+
+/** (D281) Open inland water as photographed: where NASA's land cover says water on land (lakes, wide rivers), away from its shores. */
+export const INLAND_WATER: readonly number[] = [${inland.join(', ')}];
 `);
 say(`\nWritten: src/planet/life/rock-colours.data.ts (${bySlope.map((r) => `${r.slope.toPrecision(2)}: ${r.colour.join(',')}`).join('; ')})`);

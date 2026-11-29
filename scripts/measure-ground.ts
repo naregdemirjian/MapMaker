@@ -27,6 +27,7 @@ import { encodePNG } from '../src/export/png.ts';
 import { T, faceCells, faceDir, cellA, cellB, faceOf, faceAB, colOf, rowOf, lonLatOf, dirOf, type V3 } from '../src/planet/detail/cube.ts';
 import { groundSourceOf } from '../src/planet/detail/source.ts';
 import { groundTile } from '../src/planet/detail/ground.ts';
+import { BIOME_IDS } from '../src/planet/life/biomes.ts';
 import { coarseRelief, mountainRain, rainPatch, RAIN, type MountainRain } from '../src/planet/detail/mountain-rain.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,8 +35,9 @@ const arg = (name: string) => { const i = process.argv.indexOf(name); return i >
 const cache = arg('--cache') ?? join(tmpdir(), 'mapmaker-earth-colours');
 const pictures = arg('--pictures');
 const LEVEL = Number(arg('--level') ?? 2), MESH = 5;
-// (`--variant`: what the second ground tried adds: `rain` moved by mountains (D278, tried), or bare ground's colour by
-// its `rocks` (D280: the Earth's own, from the Global Lithological Map, with the colours of scripts/fit-rock-colours.ts).)
+// (`--variant`: what the second ground tried adds: `rain` moved by mountains (D278, tried), bare ground's colour by its
+// `rocks` (D280: the Earth's own, from the Global Lithological Map, with the colours of scripts/fit-rock-colours.ts), or
+// the relief's `water` (D281: lakes, salt lakes and salt flats; both grounds then with the Earth's rock).)
 const VARIANT = arg('--variant') ?? 'rain';
 // (`--rain key=value,...`: the rain model's settings tried other than as set, RAIN in ground.ts.)
 for (const kv of (arg('--rain') ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (!(k in RAIN)) throw new Error(`No rain setting ${k}`); (RAIN as Record<string, number>)[k] = Number(v); }
@@ -58,8 +60,9 @@ const coverFile = await fetchOnce('igbp-2016.png', 'https://gibs.earthdata.nasa.
 const coverTable = readFileSync(await fetchOnce('igbp.xml', 'https://gibs.earthdata.nasa.gov/colormaps/v1.3/MODIS_IGBP_Land_Cover_Type.xml'), 'utf8');
 const IGBP = new Map<number, number>();
 for (const m of coverTable.matchAll(/<ColorMapEntry([^>]*)\/>/g)) {
-  const rgb = /rgb="(\d+),(\d+),(\d+)"/.exec(m[1]), v = /sourceValue="(\d+)"/.exec(m[1]);
-  if (rgb && v && !/nodata="true"/.test(m[1])) IGBP.set((+rgb[1] << 16) | (+rgb[2] << 8) | +rgb[3], +v[1]);
+  const rgb = /rgb="(\d+),(\d+),(\d+)"/.exec(m[1]), v = /sourceValue="(\d+)(?:,(\d+))?"/.exec(m[1]);
+  // (Water is listed as "0,17": class 17.)
+  if (rgb && v && !/nodata="true"/.test(m[1])) IGBP.set((+rgb[1] << 16) | (+rgb[2] << 8) | +rgb[3], +(v[2] ?? v[1]));
 }
 async function decode(files: string[]): Promise<Array<{ w: number; h: number; rgba: Uint8Array }>> {
   const { chromium } = await import('playwright');
@@ -138,7 +141,7 @@ const pipe = new Pipeline(new LocalExecutor());
 pipe.adopt('the Earth', [{ key: pipe.keyOf('tectonics', def, params), data: { times: Float64Array.of(0), heights, frameSea: Float64Array.of(0), kinds } }]);
 // (No plate history behind the Earth's land, so no rock map of the planets' own: the Earth's own rock below, for `rocks`.)
 const src = await groundSourceOf(pipe, def, params, { rocks: false });
-if (VARIANT === 'rocks') {
+if (VARIANT === 'rocks' || VARIANT === 'water') {
   // The Earth's rock (GLiM, 0.5°) under each of the planets' mesh cells, and the colour of bare ground on each kind of it.
   const measured = JSON.parse(readFileSync(join(cache, 'rock-colours.json'), 'utf8')) as { mean: number[]; table: Record<string, { colour: number[] }> };
   const zip = readFileSync(join(cache, 'glim-0point5deg.zip'));
@@ -179,14 +182,82 @@ const coarse = coarseRelief({ N, data: relief }, Math.max(1, N / 512));
 const rain: MountainRain[] = [];
 if (VARIANT === 'rain') for (let f = 0; f < 6; f++) rain.push(mountainRain(src, coarse, f));
 say(`the rain over the mountains (${coarse.N} cells a face's side)`);
+// (`water`, D281) The relief's water on the Earth's heights: lakes, salt lakes and salt flats by the engine's own water.
+const { reliefWater, waterHeights, waterPatch, WATER_LEVEL } = await import('../src/planet/detail/water.ts');
+let water: ReturnType<typeof reliefWater> | null = null;
+if (VARIANT === 'water') {
+  const t = performance.now();
+  // (`--water how,notch,carve`: the heights' aggregation, lowest or mean; whether outlets are notched as D166; whether
+  // the Earth's rivers are carved in.)
+  const [how, notch, carve] = (arg('--water') ?? 'lowest,0,1').split(',');
+  // The Earth's heights here are means over about 10 km, which dam every valley narrower than that, where a planet's
+  // relief is drained by its own rivers (D276). So for the water the Earth's own rivers (Natural Earth 1:10m) are
+  // carved into a copy of them: along each, from its higher end, no cell higher than the one before it.
+  const forWater = Int16Array.from(relief);
+  if (carve !== '0') {
+    const { decodeRivers } = await import('../src/render-engine/basemap.ts');
+    const rivers = decodeRivers(JSON.parse(readFileSync(join(root, 'data/natural-earth/rivers-10m.json'), 'utf8')));
+    const p3: V3 = [0, 0, 0], ab2: [number, number] = [0, 0], step = 90 / N / 4;
+    const cellOf = (lon: number, lat: number) => {
+      dirOf(lon, lat, p3);
+      const fc = faceOf(p3);
+      faceAB(fc, p3, ab2);
+      return (fc * N + Math.max(0, Math.min(N - 1, Math.round(rowOf(ab2[1], N))))) * N + Math.max(0, Math.min(N - 1, Math.round(colOf(ab2[0], N))));
+    };
+    let carved = 0, lowered = 0;
+    for (const line of rivers.lines.coordinates) {
+      const cells: number[] = [];
+      for (let k = 0; k + 1 < line.length; k++) {
+        const [lon0, lat0] = line[k], [lon1, lat1] = line[k + 1];
+        if (Math.abs(lon1 - lon0) > 180) continue;
+        const n = Math.max(1, Math.ceil(Math.hypot((lon1 - lon0) * Math.cos((lat0 * Math.PI) / 180), lat1 - lat0) / step));
+        for (let t = 0; t <= n; t++) {
+          const c = cellOf(lon0 + ((lon1 - lon0) * t) / n, lat0 + ((lat1 - lat0) * t) / n);
+          if (c !== cells[cells.length - 1]) cells.push(c);
+        }
+      }
+      if (cells.length < 2) continue;
+      if (forWater[cells[0]] < forWater[cells[cells.length - 1]]) cells.reverse();
+      let low = Infinity;
+      for (const c of cells) { if (forWater[c] > low) { forWater[c] = low; lowered++; } else low = forWater[c]; }
+      carved++;
+    }
+    say(`the Earth's rivers carved in for the water: ${carved} rivers, ${lowered} cells lowered`);
+  }
+  water = reliefWater(src, waterHeights(forWater, LEVEL, undefined, how as 'lowest' | 'mean'), undefined, { notch: notch === '1' });
+  // (What the foundation's own water, at its 223 km cells, has at a few places: its kind of water there.)
+  {
+    const fw = (await pipe.product('water', def, params)).data.kind as Uint8Array, p4: V3 = [0, 0, 0];
+    let hint4 = 0;
+    const at4 = (name: string, lon: number, lat: number) => { dirOf(lon, lat, p4); hint4 = walkNearest(mesh, p4[0], p4[1], p4[2], hint4); return `${name} ${fw[hint4]}`; };
+    say(`the foundation's water (2 lake, 3 salt lake, 4 salt flat, 7 wetland): ${[at4('Lake Chad', 14.5, 13.5), at4('Bodele', 17.5, 17), at4('Victoria', 33, -1), at4('Aral', 60, 45), at4('Balkhash', 75, 46.5), at4('Eyre', 137.5, -28.5), at4('Uyuni', -67.5, -20.3), at4('Great Salt Lake', -112.5, 41.2), at4('Caspian', 51, 42)].join(', ')}`);
+  }
+  {
+    const p5: V3 = [0, 0, 0], ab5: [number, number] = [0, 0], N1 = faceCells(WATER_LEVEL);
+    const at5 = (name: string, lon: number, lat: number) => { dirOf(lon, lat, p5); const fc = faceOf(p5); faceAB(fc, p5, ab5); const c = (fc * N1 + Math.max(0, Math.min(N1 - 1, Math.round(rowOf(ab5[1], N1))))) * N1 + Math.max(0, Math.min(N1 - 1, Math.round(colOf(ab5[0], N1)))); return `${name} ${water!.kind[c]}`; };
+    say(`the relief's water there: ${[at5('Lake Chad', 14.5, 13.5), at5('Bodele', 17.5, 17), at5('Victoria', 33, -1), at5('Aral', 60, 45), at5('Balkhash', 75, 46.5), at5('Eyre', 137.5, -28.5), at5('Uyuni', -67.5, -20.3), at5('Great Salt Lake', -112.5, 41.2), at5('Caspian', 51, 42)].join(', ')}`);
+  }
+  const counts = new Map<number, number>();
+  for (const kd of water.kind) counts.set(kd, (counts.get(kd) ?? 0) + 1);
+  say(`the water at level ${WATER_LEVEL} in ${((performance.now() - t) / 1000).toFixed(1)} s: cells by kind ${[...counts].sort((a, b) => a[0] - b[0]).map(([kd, c]) => `${kd}: ${c}`).join(', ')}`);
+}
 const k = 2 ** LEVEL, dry = new Uint8Array(6 * N * N * 3), wet = new Uint8Array(6 * N * N * 3);
+// (`water`) Where the ground lays water: 1 a lake (fresh or salt), 2 a salt flat.
+const laid = new Uint8Array(water ? 6 * N * N : 0), LAKE_KIND = BIOME_IDS.indexOf('lake'), SALT_KIND = BIOME_IDS.indexOf('saltFlat');
 let tiles = 0, slowest = 0;
 for (let f = 0; f < 6; f++) for (let ty = 0; ty < k; ty++) for (let tx = 0; tx < k; tx++) {
   const h = new Int16Array(T * T);
   for (let j = 0; j < T; j++) h.set(relief.subarray((f * N + ty * T + j) * N + tx * T, (f * N + ty * T + j) * N + tx * T + T), j * T);
   for (const [out, withRain] of [[dry, false], [wet, true]] as Array<[Uint8Array, boolean]>) {
     const s0 = performance.now();
-    const g = groundTile({ face: f, x: tx, y: ty, level: LEVEL, src: withRain && VARIANT === 'rocks' ? src : { ...src, bare: undefined }, h, rain: withRain && VARIANT === 'rain' ? rainPatch(rain[f], LEVEL, tx, ty) : null });
+    const g = groundTile({
+      face: f, x: tx, y: ty, level: LEVEL, src: (withRain && VARIANT === 'rocks') || VARIANT === 'water' ? src : { ...src, bare: undefined }, h,
+      rain: withRain && VARIANT === 'rain' ? rainPatch(rain[f], LEVEL, tx, ty) : null, water: withRain && water ? waterPatch(water, f, LEVEL, tx, ty) : null,
+    }, { kinds: withRain && !!water });
+    if (g.kind) for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+      const kd = g.kind[j * T + i];
+      laid[(f * N + ty * T + j) * N + tx * T + i] = kd === LAKE_KIND ? 1 : kd === SALT_KIND ? 2 : 0;
+    }
     slowest = Math.max(slowest, performance.now() - s0);
     for (let j = 0; j < T; j++) out.set(g.rgb.subarray(3 * j * T, 3 * (j + 1) * T), 3 * ((f * N + ty * T + j) * N + tx * T));
   }
@@ -197,12 +268,16 @@ say(`the ground of ${tiles} tiles, each twice (the slowest ${slowest.toFixed(0)}
 // ------------------------------------------------------------------ against the photograph
 
 const ab: [number, number] = [0, 0], q: V3 = [0, 0, 0];
-/** The ground's colour at the photograph's pixel (its nearest cell). */
-function at(g: Uint8Array, i: number, j: number, out: number[]) {
+/** The cube's cell nearest the photograph's pixel. */
+function cellOfPixel(i: number, j: number): number {
   dirOf(-180 + ((i + 0.5) * 360) / W, 90 - ((j + 0.5) * 180) / H, q);
   const f = faceOf(q);
   faceAB(f, q, ab);
-  const x = Math.max(0, Math.min(N - 1, Math.round(colOf(ab[0], N)))), y = Math.max(0, Math.min(N - 1, Math.round(rowOf(ab[1], N)))), o = 3 * ((f * N + y) * N + x);
+  return (f * N + Math.max(0, Math.min(N - 1, Math.round(rowOf(ab[1], N))))) * N + Math.max(0, Math.min(N - 1, Math.round(colOf(ab[0], N))));
+}
+/** The ground's colour at the photograph's pixel (its nearest cell). */
+function at(g: Uint8Array, i: number, j: number, out: number[]) {
+  const o = 3 * cellOfPixel(i, j);
   out[0] = g[o]; out[1] = g[o + 1]; out[2] = g[o + 2];
 }
 const PLACES: Array<[string, number, number, number, number]> = [
@@ -251,4 +326,37 @@ for (const [name, w0, s0, e0, n0] of PLACES) {
     writeFileSync(join(pictures, `${name.toLowerCase().replace(/[^a-z]+/g, '-')}.png`), encodePNG(WW, h, out));
   }
 }
-console.log(`\nShare of the photograph's colours explained on wild land, and the error (of 255):\n${'place'.padEnd(24)} ${'pixels'.padStart(8)}   today's map    the ground         ${VARIANT === 'rocks' ? 'with bare ground by its rock' : 'with rain moved by mountains'}\n${rows.join('\n')}`);
+console.log(`\nShare of the photograph's colours explained on wild land, and the error (of 255):\n${'place'.padEnd(24)} ${'pixels'.padStart(8)}   today's map    the ground         ${VARIANT === 'rocks' ? 'with bare ground by its rock' : VARIANT === 'water' ? 'with the relief\'s water' : 'with rain moved by mountains'}\n${rows.join('\n')}`);
+if (water) {
+  // Inland water as NASA's land cover has it (class 17 on land in the heights, north of 60° S), against the lakes the
+  // ground lays; and the photograph where it lays salt flats.
+  let modis = 0, found = 0, laidLake = 0, right = 0, laidSalt = 0;
+  const salt = [0, 0, 0], all = [0, 0, 0], inland = [0, 0, 0];
+  let allN = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const kk = j * W + i, lat = 90 - ((j + 0.5) * 180) / H;
+    if (grid.data[kk] * grid.step <= 0 || lat < -60) continue;
+    const qq = (j >> 1) * cover.w + (i >> 1), cls = IGBP.get((cover.rgba[4 * qq] << 16) | (cover.rgba[4 * qq + 1] << 8) | cover.rgba[4 * qq + 2]);
+    const here = laid[cellOfPixel(i, j)];
+    if (cls === 17) { modis++; if (here === 1) found++; for (let ch = 0; ch < 3; ch++) inland[ch] += photo.rgba[4 * kk + ch]; }
+    if (here === 1) { laidLake++; if (cls === 17) right++; }
+    if (here === 2) { laidSalt++; for (let ch = 0; ch < 3; ch++) salt[ch] += photo.rgba[4 * kk + ch]; }
+    if (wild[kk]) { allN++; for (let ch = 0; ch < 3; ch++) all[ch] += photo.rgba[4 * kk + ch]; }
+  }
+  if (pictures) {
+    // A map of the water at half the photograph's size: land grey, the sea dark, NASA's inland water blue, the ground's
+    // lakes red, both green, the ground's salt flats white.
+    const w2 = W >> 1, h2 = H >> 1, out = new Uint8Array(4 * w2 * h2);
+    for (let j = 0; j < h2; j++) for (let i = 0; i < w2; i++) {
+      const kk = (2 * j) * W + 2 * i, o = 4 * (j * w2 + i), qq = j * cover.w + i;
+      const cls = IGBP.get((cover.rgba[4 * qq] << 16) | (cover.rgba[4 * qq + 1] << 8) | cover.rgba[4 * qq + 2]);
+      const here = laid[cellOfPixel(2 * i, 2 * j)], land = grid.data[kk] * grid.step > 0;
+      const rgb = !land ? [20, 30, 50] : here === 2 ? [255, 255, 255] : here === 1 && cls === 17 ? [40, 200, 60] : here === 1 ? [230, 40, 40] : cls === 17 ? [60, 120, 255] : [120, 120, 120];
+      out[o] = rgb[0]; out[o + 1] = rgb[1]; out[o + 2] = rgb[2]; out[o + 3] = 255;
+    }
+    writeFileSync(join(pictures, 'water-check.png'), encodePNG(w2, h2, out));
+  }
+  console.log(`\nInland water (NASA's land cover): ${modis} pixels, ${modis ? ((100 * found) / modis).toFixed(0) : '-'} % of them under the ground's lakes; the ground's lakes: ${laidLake} pixels, ${laidLake ? ((100 * right) / laidLake).toFixed(0) : '-'} % of them water there`);
+  console.log(`Inland water as photographed: ${inland.map((v) => Math.round(v / Math.max(1, modis))).join(', ')}`);
+  console.log(`Salt flats laid: ${laidSalt} pixels, the photograph there ${laidSalt ? salt.map((v) => Math.round(v / laidSalt)).join(', ') : '-'} (wild land's mean ${all.map((v) => Math.round(v / Math.max(1, allN))).join(', ')})`);
+}

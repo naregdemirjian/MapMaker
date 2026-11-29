@@ -4,7 +4,7 @@
 // water always finds a way to an outlet (the sea, or the lowest point of a closed basin on a world without one),
 // crossing depressions at their sills, and the order cells are reached in puts every cell after the one it drains
 // to (an order for solving downstream first; reversed, for summing what flows from upstream).
-import type { Mesh } from '../mesh/icosphere.ts';
+import type { MeshGraph } from '../mesh/icosphere.ts';
 
 export interface Drainage {
   /** Per cell: the cell it drains to (itself for an outlet), and the distance to it (km). */
@@ -22,7 +22,7 @@ export interface Drainage {
  * Drainage of a surface (heights in km). `sea` marks the cells that are outlets (under the sea); when there are
  * none, the lowest cell is the outlet of all the world's water.
  */
-export function drainage(mesh: Mesh, z: ArrayLike<number>, sea: ArrayLike<number> | null, radiusKm: number): Drainage {
+export function drainage(mesh: MeshGraph, z: ArrayLike<number>, sea: ArrayLike<number> | null, radiusKm: number): Drainage {
   const { n, nbrStart, nbr, edgeDist } = mesh;
   const receiver = new Int32Array(n).fill(-1), length = new Float64Array(n), order = new Int32Array(n);
   const filled = new Float64Array(n), outlet = new Uint8Array(n), done = new Uint8Array(n);

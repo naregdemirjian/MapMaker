@@ -16,10 +16,12 @@ import { meshAt, type Mesh } from '../mesh/icosphere.ts';
 import { walkNearest } from '../tectonics/plates.ts';
 import { ringsOf, SPREAD } from './relief.ts';
 import type { RainPatch } from './mountain-rain.ts';
+import type { WaterPatch } from './water.ts';
 import { BIOME, BIOME_IDS, type Place } from '../life/biomes.ts';
 import { colourInputs, COLOUR_INPUT_COUNT, MEASURED_KINDS } from '../life/earth-colours.ts';
 import { kindOf, measuredLandColour, type KindPlace, type KindWorld } from '../life/kind.ts';
 import { slopeFactor } from '../life/rock-colours.ts';
+import { INLAND_WATER } from '../life/rock-colours.data.ts';
 import { WATER } from '../water/hydrology.ts';
 
 /** What the ground reads of a planet: its foundation's climate and the rules for its land, cell by cell. */
@@ -89,8 +91,11 @@ export function read(r: Reader, f: ArrayLike<number>, m = 0, n = 0): number {
 
 // ---------------------------------------------------------------- the ground of a tile
 
-/** A relief tile to give its ground: its place (at the relief's `level`), its heights (T × T), its share of the rain. */
-export interface GroundJob { face: number; x: number; y: number; level: number; src: GroundSource; h: ArrayLike<number>; rain: RainPatch | null }
+/**
+ * A relief tile to give its ground: its place (at the relief's `level`), its heights (T × T), its share of the rain, and
+ * (D281) the relief's water over it.
+ */
+export interface GroundJob { face: number; x: number; y: number; level: number; src: GroundSource; h: ArrayLike<number>; rain: RainPatch | null; water?: WaterPatch | null }
 /**
  * A tile's ground: per cell its colour (RGB; the sea's none) and, if asked for, its kind of land (BIOME_IDS index) and
  * its warmest month's temperature (°C) and year's rain (mm).
@@ -103,6 +108,8 @@ const SUB = 8;
 const READ = 43;
 const MEASURED = new Set<string>(MEASURED_KINDS);
 const LATENT = 2.45e6;
+/** (D281) The share of the year a lake lies frozen from which it is drawn as ice (eleven months of twelve: all year round). */
+export const LAKE_ICE_FROM = 11 / 12;
 
 /**
  * A place's steepness (rise over run): its mean slope to its eight neighbours `reach` cells away, `step` metres off
@@ -124,7 +131,7 @@ export function steepnessAt(h: ArrayLike<number>, size: number, i: number, j: nu
 
 /** What covers each cell of a relief tile and its colour (see the file's head). */
 export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: boolean } = {}): GroundTile {
-  const { face, x, y, level, src } = job, N = faceCells(level), S = T / SUB + 1, n = meshAt(src.meshLevel).n;
+  const { face, x, y, level, src } = job, N = faceCells(level), S = T / SUB + 1, n = meshAt(src.meshLevel).n, water = job.water ?? null;
   const reader = readerOf(src.meshLevel), at = new Float64Array(S * S * READ), p: V3 = [0, 0, 0];
   const nearest = new Int32Array(S * S);
   for (let sj = 0; sj < S; sj++) for (let si = 0; si < S; si++) {
@@ -184,8 +191,18 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
       const ice = Math.max(0, v[38]);
       place.pet = pet; place.height = h; place.ice = ice;
       place.water = wet ? WATER.sea : ice > 50 ? WATER.ice : WATER.land;
+      // (D281) The relief's water: a lake (fresh or salt) or a marsh where the cell lies more than a metre under its
+      // surface (ground at a full lake's brim is its shore, not under it). Not yet the dry basins' salt flats: those the
+      // water finds on the Earth are mostly not its salt flats (D281).
+      if (water && place.water === WATER.land) {
+        const q = (j >> water.shift) * water.size + (i >> water.shift), wk = water.kind[q];
+        if ((wk === WATER.lake || wk === WATER.saltLake || wk === WATER.wetland) && h < water.surface[q] - 1) place.water = wk;
+      }
       const near = nearest[Math.round(fy) * S + Math.round(fx)];
-      kp.frozenYear = wet ? v[37] : frozen;
+      // (D281) A lake is drawn as it lies in summer, as the Earth's photograph shows lakes: open water, unless it lies
+      // frozen all year round.
+      const lake = place.water === WATER.lake || place.water === WATER.saltLake;
+      kp.frozenYear = wet ? v[37] : lake && frozen < LAKE_ICE_FROM ? 0 : frozen;
       kp.caps = !!src.caps?.[near];
       kp.dayHigh = src.dayHigh ? v[39] - drop : -Infinity;
       kp.crust = src.crust ? src.crust[near] : -1;
@@ -193,6 +210,8 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
       if (kinds) kinds[cell] = BIOME_IDS.indexOf(k.biome);
       if (wet || k.biome === 'sea' || k.biome === 'seaIce') continue;
       let col: readonly number[] = k.rgb;
+      // (D281) A lake (fresh or salt) as the Earth's inland water is photographed.
+      if (src.measured && k.biome === 'lake') col = INLAND_WATER;
       if (src.measured && k.custom < 0 && MEASURED.has(k.biome)) {
         frozenA[0] = frozen; petA[0] = pet; iceA[0] = ice;
         col = measuredLandColour(k.biome, colourInputs(0, 1, temp, precip, frozenA, petA, iceA, x7), src.world.life.vegetation) ?? k.rgb;

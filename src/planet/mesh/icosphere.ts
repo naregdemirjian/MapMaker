@@ -35,6 +35,19 @@ export interface Mesh {
   parents: Int32Array[];
 }
 
+/**
+ * What routines that only walk between neighbours read of a mesh: its cells, their neighbours, areas and the distances
+ * between neighbours. The icosahedral mesh is one; the relief's cube of cells is another (D280).
+ */
+export interface MeshGraph {
+  n: number;
+  nbrStart: Int32Array;
+  nbr: Int32Array;
+  /** Each cell's area (steradians) and, per neighbour entry, the distance between the centres (radians). */
+  area: ArrayLike<number>;
+  edgeDist: ArrayLike<number>;
+}
+
 /** Cells at a level. */
 export const cellsAt = (level: number) => 10 * 4 ** level + 2;
 

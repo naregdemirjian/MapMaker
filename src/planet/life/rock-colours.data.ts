@@ -1,6 +1,7 @@
 // Bare ground's colours, measured from the real Earth (D280): written by scripts/fit-rock-colours.ts from the Earth's
 // photograph (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0) where NASA's MODIS land cover of 2016 says the land is bare,
-// with the Global Lithological Map (Hartmann and Moosdorf 2012, CC BY 3.0) for its rock. Picture colours (sRGB, 0-255).
+// with the Global Lithological Map (Hartmann and Moosdorf 2012, CC BY 3.0) for its rock; and inland water where it says
+// water (D281). Picture colours (sRGB, 0-255).
 import type { BareGroundColours } from './rock-colours.ts';
 
 export const BARE_GROUND: BareGroundColours = {
@@ -29,3 +30,6 @@ export const BARE_GROUND: BareGroundColours = {
     ev: [235, 221, 168],
   },
 };
+
+/** (D281) Open inland water as photographed: where NASA's land cover says water on land (lakes, wide rivers), away from its shores. */
+export const INLAND_WATER: readonly number[] = [53, 65, 71];
