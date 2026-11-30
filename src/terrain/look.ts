@@ -168,6 +168,26 @@ export const LIGHT: [number, number, number] = (() => {
   return [Math.sin(az) * Math.cos(alt), Math.cos(az) * Math.cos(alt), Math.sin(alt)];
 })();
 
+/** The sun for ground seen as from space (D290): from the north-west like the map's light, 45° up (east, north, up). */
+export const SUN: [number, number, number] = (() => {
+  const az = (315 * Math.PI) / 180, alt = (45 * Math.PI) / 180;
+  return [Math.sin(az) * Math.cos(alt), Math.cos(az) * Math.cos(alt), Math.sin(alt)];
+})();
+/** The share of the light that comes from the sky, and its colour (a little blue), for ground seen as from space (D290). */
+export const SKY_SHARE = 0.25, SKY: [number, number, number] = [0.86, 0.97, 1.17];
+
+/**
+ * The light on ground seen as from space (D290), as the terrain shader has it: what each of red, green and blue is
+ * multiplied by on a slope (`dzEast`, `dzNorth`: its true rises, metres per metre; `strength` multiplies them, the
+ * look's). Level ground: 1. The sun's light by how the slope faces it, none on a slope turned wholly away; the sky's on
+ * every slope alike, so shadows go a little blue, never black.
+ */
+export function trueLight(dzEast: number, dzNorth: number, strength = 1): [number, number, number] {
+  const nx = -dzEast * strength, ny = -dzNorth * strength, len = Math.hypot(nx, ny, 1);
+  const direct = Math.max(0, (nx * SUN[0] + ny * SUN[1] + SUN[2]) / len) / SUN[2];
+  return [0, 1, 2].map((k) => ((1 - SKY_SHARE) * direct + SKY_SHARE * SKY[k]) / (1 - SKY_SHARE + SKY_SHARE * SKY[k])) as [number, number, number];
+}
+
 /** The relief's exaggeration at strength 1 where slopes are measured across twenty kilometres. */
 export const EXAGGERATION = 6;
 

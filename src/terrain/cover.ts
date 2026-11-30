@@ -19,6 +19,8 @@ export interface TerrainCover {
   width: number; height: number; pixels: Uint8Array | ImageBitmap; key: string; photo?: { pixels: ImageBitmap; key: string } | null;
   /** (D271) Its alpha says whether water standing at each place would lie frozen (a simulated planet's): ice is drawn over the sea there. */
   ice?: boolean;
+  /** (D290) Its colours are the ground's own as seen from space: the relief on them is lit by the land's true slopes, not exaggerated. */
+  trueLight?: boolean;
 }
 
 export const EARTH_COVER_KEY = 'earth-cover-4096';

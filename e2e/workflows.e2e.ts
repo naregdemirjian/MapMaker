@@ -6238,9 +6238,10 @@ try {
     await page.waitForFunction(() => (document.querySelector('[data-testid=relief-note]')?.textContent ?? '').startsWith('Today\'s land in detail'), undefined, { timeout: 900_000 });
     assert.deepEqual(await grid(), { w: 4096, h: 2048, relief: true });
     // (D279) Its ground made by itself a moment later: today's colours its ground's at 4,096 × 2,048.
-    const colours = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return c ? { w: c.width, h: c.height, ground: String(c.key).startsWith('ground:') } : null; });
+    const colours = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return c ? { w: c.width, h: c.height, ground: String(c.key).startsWith('ground:'), lit: !!c.trueLight } : null; });
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:'); }, undefined, { timeout: 600_000 });
-    assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true });
+    // (D290) And lit by its true slopes, as ground seen from space.
+    assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true, lit: true });
     assert.equal(await page.getByTestId('relief-ready').textContent(), 'Today\'s land in detail (about 5 km)');
     // (D285) High offered from the first: Standard or High; and, once Standard's is there, to make it finer.
     assert.match(await page.getByTestId('relief-finer').textContent() ?? '', /^Make it finer \(High, about 2\.5 km, about (a minute|\d+ minutes)\)$/);
@@ -6319,7 +6320,8 @@ try {
     assert.equal((await colours())?.ground ?? false, false);
     await page.evaluate((t) => (window as any).__mapmaker.store.setTime(t), was);
     assert.deepEqual(await grid(), { w: 4096, h: 2048, relief: true });
-    assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true });
+    // (D290) And lit by its true slopes, as ground seen from space.
+    assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true, lit: true });
     await page.evaluate(() => { const m = (window as any).__mapmaker; m.bench.relief.quick(null); m.store.setCamera({ ...m.store.camera, lon: 0, lat: 0, zoom: 0 }); });
     await page.getByTestId('undo').click();
     await h.saved();

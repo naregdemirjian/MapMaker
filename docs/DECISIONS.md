@@ -61,6 +61,31 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D290. The planet's ground lit by its true slopes: no wrinkles (the blueprint's stage 1, "draw it true", first part)
+
+- **Why**: D289 measured that the map drew a planet's slopes 6 to 12 times steeper than they are, so relief shading
+  made 36 to 63 % of the picture's fine contrast (0.3 % in the Earth's photograph), and the land looked wrinkled
+  everywhere. The user chose to start the blueprint's stage 1.
+- **What**: where a planet's map shows its relief in its ground's colours (D279: the colours of ground seen from
+  space), the land is lit as it would be: by the sun on its true slopes, with a share of light from the sky, so level
+  ground keeps its colour exactly (`terrain/look.ts` `trueLight`, and the same arithmetic in the map's shader). The
+  sun stands 45° up (as the Earth's cloudless photograph is corrected to); a quarter of the light on level ground is
+  the sky's, a little blue, so shadows are a little blue and never black. The look's relief strength multiplies the
+  slopes (1 by default: true).
+- **Different from the blueprint's section 7.2**: the sun is kept in the north-west, as the map's own light, not in
+  the south-east of a satellite's morning pass: with the light from below, people see valleys as ridges, and the
+  app's other maps are lit from the north-west.
+- **Not changed**: the Earth's maps, the quick planets, a planet before its ground is made, relief over territories,
+  and for now the sea floor (it keeps the map's shading until the sea is coloured by its depth, a later part of this
+  stage).
+- **Measured** (the test planet, Earth-like preset, seed 4, Standard relief, at 10 km a pixel): shading makes 0.7 % of
+  the fine contrast (pass mark under 3 %). Seen in the app at five zooms: the wrinkles are gone; the land is now
+  as flat in colour as its ground's colours are (a third of it one flat colour, D289), which the stage "colour from
+  causes" is for.
+- **Tests**: `test/terrain-look.test.ts` (level ground unchanged, the sun's place, slopes toward and away, blue
+  shadows, a cliff keeps the sky's light, 1 % slopes within 2 %); the interface test of today's land in detail checks
+  the ground's picture is lit so.
+
 ### D289. Research before more building: why the planets do not yet look like a real satellite map, and a blueprint for getting there (30 November 2026)
 
 - **Why**: the user judged the planets on 30 November, after step 15: still far from a real satellite map. Coasts and

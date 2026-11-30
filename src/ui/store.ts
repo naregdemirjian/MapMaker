@@ -705,7 +705,7 @@ export class AppStore {
       // (Today's land in detail, D279: its ground's colours at 5 km once made, the foundation's meanwhile.)
       if (def && ground.key.includes(':relief:')) {
         const r = this.groundOf(def);
-        if (r?.groundBase) return { ...r.groundBase, key: `ground:${this.reliefKeyOf(def)}:${GROUND_VERSION}`, ice: true };
+        if (r?.groundBase) return { ...r.groundBase, key: `ground:${this.reliefKeyOf(def)}:${GROUND_VERSION}`, ice: true, trueLight: true };
       }
       return def && age ? this.simCoverAt(def, Number(age[1])) : null;
     }

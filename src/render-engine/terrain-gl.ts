@@ -10,7 +10,7 @@
 // view or a picture for an export are all made the same way. One WebGL context serves every renderer;
 // each renderer keeps its last pictures (TerrainPictures).
 import { noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
-import { PALETTES, rampUniform, LIGHT, EXAGGERATION, type TerrainLook } from '../terrain/look.ts';
+import { PALETTES, rampUniform, LIGHT, SUN, EXAGGERATION, type TerrainLook } from '../terrain/look.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
@@ -121,6 +121,9 @@ uniform int u_proj;
 uniform int u_mode;
 uniform float u_shadeTint;
 uniform float u_exag;
+uniform int u_trueLight;
+uniform float u_strength;
+uniform vec3 u_sun;
 uniform float u_seaRelief;
 uniform vec3 u_light;
 uniform vec4 u_sea[8];
@@ -367,7 +370,8 @@ void main() {
   float shade = dot(n, u_light) - u_light.z;
   // Closer than the heights have anything to say (D194), where one cell of them is many pixels wide, the relief
   // fades away: from 32 pixels to a cell, to none at 160.
-  shade *= 1.0 - smoothstep(32.0, 160.0, 1.0 / max(cellsPerPx.y, 1e-6));
+  float reliefFade = 1.0 - smoothstep(32.0, 160.0, 1.0 / max(cellsPerPx.y, 1e-6));
+  shade *= reliefFade;
   if (rel < 0.0) shade *= u_seaRelief;
   if (u_mode == 3) {
     float d = shade * 1.5;
@@ -396,6 +400,18 @@ void main() {
   vec3 water = rampSea(min(rel, 0.0));
   // (Sea ice seen from space: near white, a little blue; its relief is the sea's, next to none.)
   if (seaIce > 0.0) water = mix(water, vec3(0.878, 0.914, 0.941), seaIce);
+  // The ground as seen from space (D290): its land lit as the ground itself is, by its true slopes (times the look's
+  // strength), the sun 45 degrees up and the sky's light, a little blue, on the slopes turned away; level ground is its
+  // own colour. (The sea's floor keeps the map's relief: water shows none of its own.)
+  bool trueLit = u_trueLight == 1 && u_shadeTint > 0.0;
+  if (trueLit) {
+    vec3 nt = normalize(vec3(-slopeE * u_strength, -slopeN * u_strength, 1.0));
+    float direct = mix(1.0, max(dot(nt, u_sun), 0.0) / u_sun.z, reliefFade);
+    const vec3 sky = vec3(0.86, 0.97, 1.17);
+    land = min(land * (0.75 * direct + 0.25 * sky) / (0.75 + 0.25 * sky), vec3(1.0));
+    float sw = shade * u_shadeTint;
+    water = sw < 0.0 ? water * (1.0 + max(sw, -0.85)) : water + (vec3(1.0) - water) * min(sw * 0.6, 0.6);
+  }
   vec3 col = u_mode == 1 ? land : u_mode == 0 ? water : mix(water, land, landA);
   // The Earth as photographed (D138): the picture of the whole planet, and over it the photographs of the
   // region in view where they are in (fading in over their picture's edge). Land and sea alike are the
@@ -415,14 +431,14 @@ void main() {
     // (A photograph has its own light and shadow: the relief over it is gentler, and none close in.)
     shade *= mix(1.0, 0.5 * smoothstep(60.0, 2500.0, mpp), w);
   }
-  if (u_shadeTint > 0.0) {
+  if (u_shadeTint > 0.0 && !trueLit) {
     float s = shade * u_shadeTint;
     col = s < 0.0 ? col * (1.0 + max(s, -0.85)) : col + (vec3(1.0) - col) * min(s * 0.6, 0.6);
   }
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -729,6 +745,9 @@ class TerrainGL {
     gl.uniform1i(u.u_mode, MODES[kind]);
     gl.uniform1f(u.u_shadeTint, look.relief ? 1.4 : 0);
     gl.uniform1f(u.u_exag, EXAGGERATION * look.strength);
+    gl.uniform1i(u.u_trueLight, cover?.trueLight ? 1 : 0);
+    gl.uniform1f(u.u_strength, look.strength);
+    gl.uniform3f(u.u_sun, SUN[0], SUN[1], SUN[2]);
     gl.uniform1f(u.u_seaRelief, look.seaFloor ? 0.7 : 0);
     gl.uniform3f(u.u_light, LIGHT[0], LIGHT[1], LIGHT[2]);
     gl.uniform4fv(u.u_sea, rampUniform(pal.sea));

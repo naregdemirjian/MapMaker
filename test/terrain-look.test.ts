@@ -7,7 +7,7 @@ import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import { terrainLook, terrainSourceOf, worldSettings } from '../src/world-model/world-settings.ts';
-import { terrainLookOf, rampAt, rampUniform, invertPlane, slopeShade, reliefExaggeration, reliefFade, PALETTES, DEFAULT_TERRAIN_LOOK, LIGHT } from '../src/terrain/look.ts';
+import { terrainLookOf, rampAt, rampUniform, invertPlane, slopeShade, reliefExaggeration, reliefFade, trueLight, SUN, PALETTES, DEFAULT_TERRAIN_LOOK, LIGHT } from '../src/terrain/look.ts';
 import { smoothHeightAt, heightAt, type ElevationGrid } from '../src/terrain/grid.ts';
 import { PASS_DEFS } from '../src/presentation/export-driver.ts';
 import { ALL_PASSES } from '../src/render-engine/map-renderer.ts';
@@ -167,4 +167,21 @@ test('relief as it is drawn (D194): the ground\'s own slopes close in, more from
   assert.ok(Math.abs(slopeShade(0.001, 0, reliefExaggeration(1, 100))) < 0.002);
   // The option to make ground up is gone: a look kept with it reads as any other.
   assert.equal('fine' in terrainLookOf({ ...DEFAULT_TERRAIN_LOOK, fine: true } as never)!, false);
+});
+
+test('ground seen as from space is lit by its true slopes (D290): level ground its own colour, slopes facing the sun a little lighter, slopes turned away darker and a little blue, never black; a gentle slope hardly at all', () => {
+  assert.deepEqual(trueLight(0, 0), [1, 1, 1]);
+  assert.ok(SUN[0] < 0 && SUN[1] > 0 && Math.abs(SUN[2] - Math.SQRT1_2) < 1e-9, 'the sun from the north-west, 45 degrees up');
+  // A slope of 30 % rising to the south-east faces the light; one rising to the north-west is turned from it.
+  const toward = trueLight(0.21, -0.21), away = trueLight(-0.21, 0.21);
+  assert.ok(toward[1] > 1.1 && toward[1] < 1.3, `${toward}`);
+  assert.ok(away[1] < 0.85 && away[1] > 0.5, `${away}`);
+  assert.ok(away[2] > away[0], 'shadows a little blue');
+  // A cliff turned wholly from the sun keeps the sky's light.
+  const cliff = trueLight(-5, 5);
+  assert.ok(cliff[0] > 0.2 && cliff[0] < 0.3 && cliff[2] > cliff[0]);
+  // A slope of 1 % (most of any land): within one part in fifty of its own colour, where the map's relief drew it 6 to 12 times steeper.
+  assert.ok(trueLight(0.007, -0.007).every((v) => Math.abs(v - 1) < 0.02));
+  // The look's strength multiplies the slopes.
+  assert.ok(trueLight(-0.05, 0.05, 4)[1] < trueLight(-0.05, 0.05, 1)[1]);
 });

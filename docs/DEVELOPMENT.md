@@ -183,6 +183,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   12 times steeper than they are), what is published, and the work in five stages, each with pass marks measured on
   the Earth: draw it true, right levels, colour from causes, learned parts behind proofs of concept, closer in.
   Nothing in the app was changed by it. **Read it before continuing the planets.**
+- **The blueprint's stage 1, "draw it true"** (in progress). First part (D290): **the planet's ground is lit by its
+  true slopes**. Where a planet's map shows its relief in its ground's colours, the land is lit by a sun 45° up in
+  the north-west with a share of blue sky light, on its slopes as they are (they were drawn 6 to 12 times steeper);
+  level ground keeps its colour. Shading is now 0.7 % of the picture's fine contrast (it was 36 to 63 %; the Earth's
+  photograph 0.3 %). The sea floor keeps the map's shading for now. Still to do in this stage: no six-sided patches,
+  the sea by its depth, rivers as coloured corridors.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and
