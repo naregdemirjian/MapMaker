@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { reliefMapOf, reliefAt, reliefBase, reliefDetail, encodeRelief, decodeRelief, reliefCellMetres, groundAt, groundBase, RELIEF_FILE_VERSION } from '../src/planet/detail/relief-map.ts';
+import { reliefMapOf, reliefAt, reliefBase, reliefDetail, encodeRelief, decodeRelief, reliefCellMetres, groundAt, groundBase, spreadColours, rasterAt, RELIEF_FILE_VERSION } from '../src/planet/detail/relief-map.ts';
 import { T, faceCells, faceDir, cellA, cellB, dirOf } from '../src/planet/detail/cube.ts';
 import { RELIEF } from '../src/planet/detail/relief.ts';
 
@@ -76,7 +76,8 @@ test('the ground on the map (D279): read from its land alone at coasts; the whol
     if (got) { if (Math.abs(h) < 40) coasts++; assert.deepEqual(out.map(Math.round), LAND, `at ${lon}, ${lat}`); } else if (h > 50) assert.fail(`land with no colour at ${lon}, ${lat}`); else offshore++;
   }
   assert.ok(coasts > 50 && offshore > 1000, `${coasts} coastal places, ${offshore} offshore`);
-  // The whole picture: the land's colour where it is land, the cover's elsewhere, the cover's alpha everywhere.
+  // The whole picture: the land's colour where it is land and (D291) carried out over the sea, nothing of the cover's
+  // colours; its alpha the cover's for a relief that does not know where its sea lies frozen.
   const cover = { width: 64, height: 32, pixels: new Uint8Array(4 * 64 * 32).map((_, k) => COVER[k % 4]) };
   const base = groundBase(m, cover, 256, 128);
   let landPx = 0, seaPx = 0;
@@ -84,9 +85,16 @@ test('the ground on the map (D279): read from its land alone at coasts; the whol
     const o = 4 * (j * 256 + i), px = [base.pixels[o], base.pixels[o + 1], base.pixels[o + 2]], lon = -180 + ((i + 0.5) * 360) / 256, lat = 90 - ((j + 0.5) * 180) / 128;
     assert.equal(base.pixels[o + 3], COVER[3]);
     const h = reliefAt(m, dirOf(lon, lat));
-    if (h > 200) { landPx++; assert.deepEqual(px, LAND); } else if (h < -200) { seaPx++; assert.deepEqual(px, COVER.slice(0, 3)); }
+    if (h > 200) { landPx++; assert.deepEqual(px, LAND); } else if (h < -200) { seaPx++; assert.deepEqual(px, LAND); }
   }
   assert.ok(landPx > 1000 && seaPx > 1000);
+  // (D291) With the relief's own frozen sea: the alpha is that, read smoothly, whatever the cover says (or with none).
+  const icy = { ...m, frozenSea: { width: 8, height: 4, data: new Uint8Array(32).map((_, k) => (k < 16 ? 255 : 0)) } };
+  const iced = groundBase(icy, null, 256, 128);
+  assert.equal(iced.pixels[4 * (10 * 256 + 40) + 3], 255, 'frozen in the north');
+  assert.equal(iced.pixels[4 * (118 * 256 + 40) + 3], 0, 'open in the south');
+  const mid = iced.pixels[4 * (63 * 256 + 40) + 3];
+  assert.ok(mid > 100 && mid < 160, `the edge between them: ${mid}`);
   // Close-ups: the same colours for their own cells, given the cover; none without it (heights alone, as before).
   const g = reliefDetail(m, { west: -30, east: 30, south: -20, north: 20 }, 'test', 512, cover);
   assert.ok(g.colour && g.colour.length === 4 * g.width * g.height && g.key.includes(':ground:'));
@@ -94,7 +102,7 @@ test('the ground on the map (D279): read from its land alone at coasts; the whol
   for (let k = 0; k < g.width * g.height; k += 7) {
     const h = g.data[k];
     if (h > 200) { checked++; assert.deepEqual([g.colour[4 * k], g.colour[4 * k + 1], g.colour[4 * k + 2]], LAND); }
-    if (h < -200) assert.deepEqual([g.colour[4 * k], g.colour[4 * k + 1], g.colour[4 * k + 2]], COVER.slice(0, 3));
+    if (h < -200) assert.deepEqual([g.colour[4 * k], g.colour[4 * k + 1], g.colour[4 * k + 2]], LAND, 'the nearest land\'s colour on the sea');
     assert.equal(g.colour[4 * k + 3], COVER[3]);
   }
   assert.ok(checked > 100);
@@ -162,4 +170,31 @@ test('reliefs kept with a project: by their key; only relief files; the last fou
     assert.equal(kept.length, RELIEFS_KEPT);
     assert.ok(kept.includes(`${key(1)}.mmr`) && kept.includes(`${key(99)}.mmr`) && !kept.includes(`${key(2)}.mmr`), kept.join(' '));
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('colours carried out over the sea (D291): each pixel without one takes its nearest coloured pixel\'s, round the planet where the picture goes round; a picture of one value read smoothly', () => {
+  const W = 16, H = 8, px = new Uint8Array(4 * W * H), has = new Uint8Array(W * H);
+  const set = (i: number, j: number, c: number[]) => { px.set(c, 4 * (j * W + i)); has[j * W + i] = 1; };
+  set(1, 3, [200, 0, 0]); set(12, 5, [0, 0, 200]);
+  for (let k = 0; k < W * H; k++) px[4 * k + 3] = 77;
+  const round = px.slice(), flat = px.slice();
+  spreadColours(round, has, W, H, true);
+  spreadColours(flat, has, W, H, false);
+  const at = (p: Uint8Array, i: number, j: number) => [p[4 * (j * W + i)], p[4 * (j * W + i) + 1], p[4 * (j * W + i) + 2]];
+  assert.deepEqual(at(round, 1, 3), [200, 0, 0]);
+  assert.deepEqual(at(round, 3, 1), [200, 0, 0]);
+  assert.deepEqual(at(round, 10, 6), [0, 0, 200]);
+  // Column 15 is two columns from the red pixel round the planet, three from the blue one.
+  assert.deepEqual(at(round, 15, 3), [200, 0, 0], 'across the seam');
+  assert.deepEqual(at(flat, 15, 3), [0, 0, 200], 'not across it where the picture does not go round');
+  for (let k = 0; k < W * H; k++) { assert.equal(round[4 * k + 3], 77, 'alpha left alone'); assert.ok(round[4 * k] + round[4 * k + 2] === 200, 'every pixel coloured'); }
+  // Nothing coloured: nothing done.
+  const none = new Uint8Array(4 * W * H);
+  spreadColours(none, new Uint8Array(W * H), W, H, true);
+  assert.ok(none.every((v) => v === 0));
+  // A picture of one value: bilinear between its pixels, round the planet.
+  const r = { width: 4, height: 2, data: Uint8Array.from([0, 100, 200, 100, 0, 100, 200, 100]) };
+  assert.equal(rasterAt(r, -135, 45), 0);
+  assert.equal(rasterAt(r, -90, 45), 50);
+  assert.equal(rasterAt(r, 180, 0), 50, 'between the last and the first');
 });

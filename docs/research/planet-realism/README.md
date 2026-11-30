@@ -24,6 +24,15 @@ To run one again, change `S` to a folder of your own and make the inputs below.
 | `amp_model.py`, `amp_train.py`, `amp_train2.py` | A small diffusion model (2.9 million parameters) that learns the land's finer shapes from the Earth, given smoothed heights (first form) and also plate boundaries (second form). Trained on a processor only. |
 | `amp_sample.py`, `amp_evalreg2.py`, `amp_planet.py` | Asking the trained model for the finer shapes of regions of the Earth kept out of its training, and of the test planet; measured as in `diag1.py`. |
 
+## Stage 1 ("draw it true"): `scripts/stage1/`
+
+| Script | What it does |
+|---|---|
+| `app-src.ts` | The app's test planet outside the app: reads the foundation and relief files the app kept (a planet made afresh in Node is a different planet, D291) and gives the ground's source. |
+| `ground.ts` | Makes that planet's ground and its whole pictures as the app does, in about half a minute, for trying changes. |
+| `shading-share.py` | How much of the picture's fine contrast is relief shading, lit as the app lights it (D290). |
+| `cells.ts`, `cell-edges.py` | Each pixel's foundation cell, and whether the picture steps more across cells' edges than inside cells (D291). |
+
 ## Inputs
 
 - The app's bundled Earth: heights (`data/terrain/earth-4096.bin`) and the Sentinel-2 cloudless picture of 2016

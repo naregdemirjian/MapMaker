@@ -187,8 +187,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   true slopes**. Where a planet's map shows its relief in its ground's colours, the land is lit by a sun 45° up in
   the north-west with a share of blue sky light, on its slopes as they are (they were drawn 6 to 12 times steeper);
   level ground keeps its colour. Shading is now 0.7 % of the picture's fine contrast (it was 36 to 63 %; the Earth's
-  photograph 0.3 %). The sea floor keeps the map's shading for now. Still to do in this stage: no six-sided patches,
-  the sea by its depth, rivers as coloured corridors.
+  photograph 0.3 %). The sea floor keeps the map's shading for now. Second part (D291): **nothing drawn in the
+  foundation's six-sided cells**: the frozen sea ends along a smooth line (it followed the cells' sides), coasts take
+  the land's own colours (they took in the foundation's picture), and caps of ice and kinds of crust end along smooth
+  lines. The coast's own shape still leans on the cells (it crosses their edges 1.28 times more often): that is the
+  relief, which stage 2 changes. Found on the way: the same definition makes a different planet in Node than in the
+  app; scripts that measure the app's planet read its kept foundation (`docs/research/planet-realism/scripts/stage1/`).
+  Still to do in this stage: the sea by its depth, rivers as coloured corridors.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and

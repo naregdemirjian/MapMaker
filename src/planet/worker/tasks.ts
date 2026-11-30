@@ -5,7 +5,7 @@ import { galaxyPainter, type GalaxyPictureSpec } from '../../space/galaxy-pictur
 import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/levels.ts';
 import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../detail/relief.ts';
 import { reliefBase, groundBase, type CoverPicture } from '../detail/relief-map.ts';
-import { groundTile, type GroundJob } from '../detail/ground.ts';
+import { groundTile, frozenSea, type GroundJob, type FrozenSea } from '../detail/ground.ts';
 import { reliefWater, waterHeights } from '../detail/water.ts';
 import type { GroundSource } from '../detail/ground.ts';
 
@@ -35,8 +35,10 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   /** The relief's water (D281): its lakes at about 20 km, from the relief's heights (its faces at `level`), or from the heights at the water's level given (High's, D284). */
   reliefWater: (args: { src: GroundSource; data?: Int16Array; level?: number; heights?: ArrayLike<number> }) => reliefWater(args.src, args.heights ?? waterHeights(args.data!, args.level!)),
   /** The whole planet's picture of its ground for its map (D279). */
-  groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover: CoverPicture }) =>
-    groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}) }, args.cover),
+  groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover?: CoverPicture | null; frozenSea?: FrozenSea }) =>
+    groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}), ...(args.frozenSea ? { frozenSea: args.frozenSea } : {}) }, args.cover ?? null),
+  /** (D291) Where a planet's sea lies frozen, read smoothly of its foundation's climate: the alpha of its ground's pictures. */
+  frozenSea: (args: { meshLevel: number; frozen: Float32Array; height: Float32Array; noSea: boolean; thin: boolean }) => frozenSea({ meshLevel: args.meshLevel, frozen: args.frozen, height: args.height, noSea: args.noSea, world: { thin: args.thin } }),
   /** Paints rows of a galaxy's picture (D193): the same pool of workers, nothing of the planetary engine. */
   galaxyRows: (args: { spec: GalaxyPictureSpec; y0: number; y1: number }) => galaxyPainter(args.spec).rows(args.y0, args.y1),
 };

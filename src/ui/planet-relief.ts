@@ -3,7 +3,7 @@
 // planet at the coarsest level, then the relief's 384 tiles, blended where they join; D276) and kept with the project.
 // Only for planets of the second calculation (D257), whose foundation it is made from.
 import { Api } from './api.ts';
-import { planetPipeline, simParams, simFoundation, simCover, foundationProjectNow } from './planet-engine.ts';
+import { planetPipeline, simParams, simFoundation, foundationProjectNow } from './planet-engine.ts';
 import { foundationKey } from '../planet/foundation.ts';
 import { keyOf } from '../planet/state/hash.ts';
 import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
@@ -11,7 +11,7 @@ import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
 import { RELIEF, HIGH, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefTile, type ReliefTop } from '../planet/detail/relief.ts';
 import { refineRelief } from '../planet/detail/refine.ts';
 import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, reliefLevel, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
-import type { GroundJob, GroundTile } from '../planet/detail/ground.ts';
+import type { GroundJob, GroundTile, FrozenSea } from '../planet/detail/ground.ts';
 import { waterPatch, waterHeights, type ReliefWater } from '../planet/detail/water.ts';
 import { T } from '../planet/detail/cube.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
@@ -162,8 +162,11 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   return map;
 }
 
-/** The ground's own version (D279; 2, D280: bare ground by its slope and rock; 3, D282: lakes): a change to how it is made gives the planets' reliefs a new ground. */
-export const GROUND_VERSION = 3;
+/**
+ * The ground's own version (D279; 2, D280: bare ground by its slope and rock; 3, D282: lakes; 4, D291: nothing read of
+ * whole foundation cells): a change to how it is made gives the planets' reliefs a new ground.
+ */
+export const GROUND_VERSION = 4;
 
 /**
  * Makes a planet's ground on its relief (D279) in the background workers: its land's colours at about 5 km
@@ -224,9 +227,11 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
     relief.base = (await exec.run('reliefBase', { radiusKm: relief.radiusKm, N, data: relief.data, noSea: !!relief.noSea }, { signal })) as ElevationGrid;
     relief.lakes = true;
   }
-  // The whole planet's picture, in a worker; where the sea lies frozen, as the foundation's cover says (D271).
-  const c = await simCover(def, { signal }), cover: CoverPicture = { width: c.width, height: c.height, pixels: c.pixels };
-  const base = (await exec.run('groundBase', { radiusKm: relief.radiusKm, N, data: relief.data, ground, noSea: !!relief.noSea, cover }, { signal })) as ReliefMap['groundBase'];
+  // (D291) Where the sea lies frozen, read smoothly of the foundation's climate; then the whole planet's picture, both
+  // in a worker.
+  const frozen = (await exec.run('frozenSea', { meshLevel: src.meshLevel, frozen: src.frozen, height: src.height, noSea: src.noSea, thin: src.world.thin }, { signal })) as FrozenSea;
+  const base = (await exec.run('groundBase', { radiusKm: relief.radiusKm, N, data: relief.data, ground, noSea: !!relief.noSea, frozenSea: frozen }, { signal })) as ReliefMap['groundBase'];
+  relief.frozenSea = frozen;
   relief.ground = ground;
   relief.groundBase = base;
   opts.onProgress?.(1);

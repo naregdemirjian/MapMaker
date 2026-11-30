@@ -2,7 +2,7 @@
 // the map's close-up heights (D101's layout: longitude and latitude cells from a region's north-west corner), with
 // their ground's colours and lakes where made, and the planet's relief (D277) wherever the close-up has no tile.
 import { T, faceCells, faceOf, faceAB, colOf, rowOf, dirOf, cellMetres, tileAt } from './cube.ts';
-import { reliefAt, groundAt, coverAt, reliefLevel, type ReliefMap, type CoverPicture } from './relief-map.ts';
+import { reliefAt, groundAt, coverAt, rasterAt, spreadColours, reliefLevel, type ReliefMap, type CoverPicture } from './relief-map.ts';
 import { CLOSEST, type ReliefTileId } from './relief.ts';
 import type { DetailGrid } from '../../terrain/detail.ts';
 
@@ -52,7 +52,7 @@ export function closeGroundAt(c: CloseTiles, p: ArrayLike<number>, out: number[]
 /**
  * A close-up over a region as the map's close-up heights: cells as fine as the close-up's level, square on the ground
  * at the region's middle, at most `maxCells` a side (coarser for a large region); the relief `m` where the close-up has
- * no tile; with the ground's colours (the close-up's where made, else the relief's; the sea's from the planet's cover)
+ * no tile; with the ground's colours (the close-up's where made, else the relief's; on the sea the nearest land's, D291)
  * when the relief has its ground and `cover` is given.
  */
 export function closeUpDetail(c: CloseTiles, m: ReliefMap, r: { west: number; south: number; east: number; north: number }, key: string, maxCells = 2048, cover: CoverPicture | null = null): DetailGrid {
@@ -63,6 +63,8 @@ export function closeUpDetail(c: CloseTiles, m: ReliefMap, r: { west: number; so
   const width = Math.max(1, Math.ceil((r.east - r.west) / dLon)), height = Math.max(1, Math.ceil((r.north - r.south) / dLat));
   const data = new Int16Array(width * height), p: [number, number, number] = [0, 0, 0];
   const colour = m.ground && cover ? new Uint8Array(4 * width * height) : null, rgb = [0, 0, 0], cv = [0, 0, 0, 0];
+  // (D291) On the sea the nearest land's colour, and in the alpha where the sea lies frozen (as relief-map.ts groundBase).
+  const has = colour ? new Uint8Array(width * height) : null, ice = m.frozenSea;
   for (let j = 0; j < height; j++) {
     const lat = Math.max(-90, Math.min(90, r.north - (j + 0.5) * dLat));
     for (let i = 0; i < width; i++) {
@@ -72,12 +74,12 @@ export function closeUpDetail(c: CloseTiles, m: ReliefMap, r: { west: number; so
       data[j * width + i] = Math.max(-32768, Math.min(32767, Math.round(own ? v : reliefAt(m, p))));
       if (colour) {
         const g = own ? closeGroundAt(c, p, rgb, !!m.noSea) : -1, o = 4 * (j * width + i), land = g === 1 || (g === -1 && groundAt(m, p, rgb));
-        coverAt(cover!, lon, lat, cv);
-        for (let k = 0; k < 3; k++) colour[o + k] = Math.round(land ? rgb[k] : cv[k]);
-        colour[o + 3] = Math.round(cv[3]);
+        if (land) { for (let k = 0; k < 3; k++) colour[o + k] = Math.round(rgb[k]); has![j * width + i] = 1; }
+        colour[o + 3] = Math.round(ice ? rasterAt(ice, lon, lat) : coverAt(cover!, lon, lat, cv)[3]);
       }
     }
   }
+  if (colour) spreadColours(colour, has!, width, height, false);
   return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: Math.max(c.level, reliefLevel(m)), key: `closeup:${key}:${c.level}:${colour ? 'ground:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
 }
 

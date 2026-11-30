@@ -13,11 +13,11 @@
 //   climate's monthly winds, it made the colours worse (D278), so the map does not use it yet.
 import { T, faceCells, faceDir, cellA, cellB, cellMetres, type V3 } from './cube.ts';
 import { meshAt, type Mesh } from '../mesh/icosphere.ts';
-import { walkNearest } from '../tectonics/plates.ts';
+import { walkNearest, CRUST } from '../tectonics/plates.ts';
 import { ringsOf, SPREAD } from './relief.ts';
 import type { RainPatch } from './mountain-rain.ts';
 import type { WaterPatch } from './water.ts';
-import { BIOME, BIOME_IDS, type Place } from '../life/biomes.ts';
+import { BIOME, BIOME_IDS, SEA_ICE_FROM, type Place } from '../life/biomes.ts';
 import { colourInputs, COLOUR_INPUT_COUNT, MEASURED_KINDS } from '../life/earth-colours.ts';
 import { kindOf, measuredLandColour, type KindPlace, type KindWorld } from '../life/kind.ts';
 import { slopeFactor } from '../life/rock-colours.ts';
@@ -65,8 +65,13 @@ export interface GroundSource {
 
 /** How the foundation is read at a place: its nearest cell and the two rings round it, by Gaussian weights (as relief.ts). */
 export interface Reader { mesh: Mesh; rs: Int32Array; rl: Int32Array; inv: number; hint: number; idx: Int32Array; w: Float64Array; count: number }
-export function readerOf(meshLevel: number): Reader {
-  const mesh = meshAt(meshLevel), { start, list } = ringsOf(mesh), sigma = 0.6 * Math.sqrt((4 * Math.PI) / mesh.n);
+/**
+ * (`spread`: how widely, in cells; 0.6 holds each cell's own value over its middle. D291: `WIDE` where a value decided
+ * cell by cell is read, so its edge on the map is a smooth line and not the cells' six sides.)
+ */
+export const WIDE = 1;
+export function readerOf(meshLevel: number, spread = 0.6): Reader {
+  const mesh = meshAt(meshLevel), { start, list } = ringsOf(mesh), sigma = spread * Math.sqrt((4 * Math.PI) / mesh.n);
   return { mesh, rs: start, rl: list, inv: 1 / (sigma * sigma), hint: 0, idx: new Int32Array(SPREAD), w: new Float64Array(SPREAD), count: 0 };
 }
 export function readAt(r: Reader, p: ArrayLike<number>): void {
@@ -89,6 +94,40 @@ export function read(r: Reader, f: ArrayLike<number>, m = 0, n = 0): number {
   return s;
 }
 
+// ---------------------------------------------------------------- the frozen sea
+
+/** (D291) How much of the sea lies frozen, as a picture in longitude and latitude (0 to 255; the ice's edge at 128). */
+export interface FrozenSea { width: number; height: number; data: Uint8Array }
+/** How sharply the ice ends: the picture goes from open water to ice over this much of the share of the year frozen. */
+const ICE_EDGE = 0.1;
+/**
+ * (D291) Where the sea lies frozen, for the map's pictures of the ground: the share of the year water lies frozen read
+ * widely between the foundation's cells, so the ice's edge is a smooth line where that share crosses the one from
+ * which a sea is drawn as ice (life/kind.ts), not the outline of the foundation's cells. Under too little air for
+ * liquid water every sea is ice (D261).
+ */
+export function frozenSea(src: Pick<GroundSource, 'meshLevel' | 'frozen' | 'height' | 'noSea'> & { world: Pick<KindWorld, 'thin'> }, width = 1024, height = 512): FrozenSea {
+  const data = new Uint8Array(width * height);
+  if (src.noSea) return { width, height, data };
+  if (src.world.thin) return { width, height, data: data.fill(255) };
+  const reader = readerOf(src.meshLevel, WIDE), p: V3 = [0, 0, 0];
+  for (let j = 0; j < height; j++) {
+    const lat = ((90 - ((j + 0.5) * 180) / height) * Math.PI) / 180, c = Math.cos(lat);
+    p[2] = Math.sin(lat);
+    for (let i = 0; i < width; i++) {
+      const lon = ((-180 + ((i + 0.5) * 360) / width) * Math.PI) / 180;
+      p[0] = c * Math.cos(lon); p[1] = c * Math.sin(lon);
+      readAt(reader, p);
+      // (Of the foundation's sea alone where any is in reach: land freezes for more of the year than the sea beside it.)
+      let sw = 0, sf = 0;
+      for (let k = 0; k < reader.count; k++) { const m = reader.idx[k]; if (src.height[m] <= 0) { sw += reader.w[k]; sf += reader.w[k] * src.frozen[m]; } }
+      const share = sw > 1e-3 ? sf / sw : read(reader, src.frozen);
+      data[j * width + i] = Math.round(255 * Math.max(0, Math.min(1, 0.5 + (share - SEA_ICE_FROM) / ICE_EDGE)));
+    }
+  }
+  return { width, height, data };
+}
+
 // ---------------------------------------------------------------- the ground of a tile
 
 /**
@@ -105,8 +144,11 @@ export interface GroundTile { rgb: Uint8Array; kind?: Uint8Array; warmest?: Floa
 
 /** Cells between the places the foundation is read at for a tile (linear between). */
 const SUB = 8;
-/** Values read at each of those places: temperature, rain and sunlight of each month, height, frozen share, ice sheet, days' high, bare ground's colour. */
-const READ = 43;
+/**
+ * Values read at each of those places: temperature, rain and sunlight of each month, height, frozen share, ice sheet,
+ * days' high, bare ground's colour; and (D291, read widely) the shares of caps of ice, ocean floor and arcs' crust.
+ */
+const READ = 46;
 const MEASURED = new Set<string>(MEASURED_KINDS);
 const LATENT = 2.45e6;
 /** (D281) The share of the year a lake lies frozen from which it is drawn as ice (eleven months of twelve: all year round). */
@@ -134,7 +176,9 @@ export function steepnessAt(h: ArrayLike<number>, size: number, i: number, j: nu
 export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: boolean } = {}): GroundTile {
   const { face, x, y, level, src } = job, N = faceCells(level), S = T / SUB + 1, n = meshAt(src.meshLevel).n, water = job.water ?? null;
   const reader = readerOf(src.meshLevel), at = new Float64Array(S * S * READ), p: V3 = [0, 0, 0];
-  const nearest = new Int32Array(S * S);
+  // (D291) What the foundation decides cell by cell (a cap of ice, the kind of crust) is read widely as shares, and
+  // each place takes the larger share: their edges are smooth lines, not the cells' six sides.
+  const wide = src.caps || src.crust ? readerOf(src.meshLevel, WIDE) : null;
   for (let sj = 0; sj < S; sj++) for (let si = 0; si < S; si++) {
     faceDir(face, cellA(x * T + si * SUB, N), cellB(y * T + sj * SUB, N), p);
     readAt(reader, p);
@@ -143,7 +187,16 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
     at[o + 36] = read(reader, src.height); at[o + 37] = read(reader, src.frozen); at[o + 38] = read(reader, src.iceM);
     at[o + 39] = src.dayHigh ? read(reader, src.dayHigh) : 0;
     if (src.bare) for (let ch = 0; ch < 3; ch++) { let b = 0; for (let k = 0; k < reader.count; k++) b += reader.w[k] * src.bare[3 * reader.idx[k] + ch]; at[o + 40 + ch] = b; }
-    nearest[sj * S + si] = reader.hint;
+    if (wide) {
+      readAt(wide, p);
+      let cap = 0, ocean = 0, arc = 0;
+      for (let k = 0; k < wide.count; k++) {
+        const m = wide.idx[k], w = wide.w[k], cr = src.crust ? src.crust[m] : CRUST.continental;
+        if (src.caps?.[m]) cap += w;
+        if (cr === CRUST.oceanic) ocean += w; else if (cr === CRUST.arc) arc += w;
+      }
+      at[o + 43] = cap; at[o + 44] = ocean; at[o + 45] = arc;
+    }
   }
   const rgb = new Uint8Array(3 * T * T), kinds = opts.kinds ? new Uint8Array(T * T) : null;
   let surface: Float32Array | null = null;
@@ -203,14 +256,13 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
           (surface ??= new Float32Array(T * T).fill(NaN))[cell] = water.surface[q];
         }
       }
-      const near = nearest[Math.round(fy) * S + Math.round(fx)];
       // (D281) A lake is drawn as it lies in summer, as the Earth's photograph shows lakes: open water, unless it lies
       // frozen all year round.
       const lake = place.water === WATER.lake || place.water === WATER.saltLake;
       kp.frozenYear = wet ? v[37] : lake && frozen < LAKE_ICE_FROM ? 0 : frozen;
-      kp.caps = !!src.caps?.[near];
+      kp.caps = v[43] >= 0.5;
       kp.dayHigh = src.dayHigh ? v[39] - drop : -Infinity;
-      kp.crust = src.crust ? src.crust[near] : -1;
+      kp.crust = !src.crust ? -1 : v[44] >= v[45] && v[44] >= 1 - v[44] - v[45] ? CRUST.oceanic : v[45] > 1 - v[44] - v[45] ? CRUST.arc : CRUST.continental;
       const k = kindOf(place, src.world, kp);
       if (kinds) kinds[cell] = BIOME_IDS.indexOf(k.biome);
       if (wet || k.biome === 'sea' || k.biome === 'seaIce') continue;

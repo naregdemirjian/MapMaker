@@ -9,7 +9,8 @@ import { Pipeline } from '../src/planet/pipeline/scheduler.ts';
 import { LocalExecutor } from '../src/planet/worker/pool.ts';
 import { T, faceCells, faceDir, cellA, cellB, type V3 } from '../src/planet/detail/cube.ts';
 import { groundSourceOf } from '../src/planet/detail/source.ts';
-import { groundTile, steepnessAt, readerOf, readAt, read, type GroundSource } from '../src/planet/detail/ground.ts';
+import { groundTile, frozenSea, steepnessAt, readerOf, readAt, read, type GroundSource } from '../src/planet/detail/ground.ts';
+import { CRUST } from '../src/planet/tectonics/plates.ts';
 import { coarseRelief, mountainRain } from '../src/planet/detail/mountain-rain.ts';
 import { fft2 } from '../src/planet/detail/fft.ts';
 import { BIOME_IDS } from '../src/planet/life/biomes.ts';
@@ -235,4 +236,59 @@ test('the ground at 2.5 km (D284): the ground at 5 km made finer: on the same he
   assert.ok(cells > 2000, `${cells} land cells compared`);
   assert.ok(kindSame / cells > 0.95, `the same kind of land on ${((100 * kindSame) / cells).toFixed(1)} %`);
   assert.ok(diff / (3 * cells) < 4, `colours ${(diff / (3 * cells)).toFixed(2)} apart on average`);
+});
+
+test('nothing drawn in the foundation\'s six-sided cells (D291): the frozen sea\'s edge and bare rock\'s kinds of crust, decided cell by cell, are read widely and end along smooth lines', async () => {
+  const { src } = await planet(), mesh = meshAt(src.meshLevel), n = mesh.n;
+  // A sea frozen north of 40 degrees, cell by cell: the cells' own outline wanders by a cell (about 4 degrees here).
+  const frozen = Float32Array.from({ length: n }, (_, c) => (mesh.xyz[3 * c + 2] > Math.sin((40 * Math.PI) / 180) ? 1 : 0));
+  const sea = { meshLevel: src.meshLevel, frozen, height: new Float32Array(n), noSea: false, world: { thin: false } };
+  const W = 720, H = 360, ice = frozenSea(sea, W, H);
+  assert.equal(ice.data[5 * W + 100], 255, 'frozen by the pole');
+  assert.equal(ice.data[(H / 2) * W + 100], 0, 'open at the equator');
+  const edge: number[] = [];
+  for (let i = 0; i < W; i++) {
+    let j = 0;
+    while (j < H / 2 && ice.data[j * W + i] >= 128) j++;
+    edge.push(90 - (j * 180) / H);
+  }
+  const mean = edge.reduce((a, b) => a + b, 0) / W, spread = Math.sqrt(edge.reduce((a, b) => a + (b - mean) ** 2, 0) / W);
+  let turn = 0;
+  for (let i = 0; i < W; i++) turn = Math.max(turn, Math.abs(edge[(i + 1) % W] - edge[i]));
+  assert.ok(Math.abs(mean - 40) < 2.5, `the edge lies about where the cells' does: ${mean.toFixed(1)}`);
+  assert.ok(spread < 1.2 && turn <= 1.01, `a smooth line: it wanders ${spread.toFixed(2)} degrees, ${turn.toFixed(2)} at most from one half degree of longitude to the next`);
+  // (Read of the sea's own cells: land frozen all year beside an open sea does not freeze it.)
+  const height = Float32Array.from({ length: n }, (_, c) => (mesh.xyz[3 * c] > 0 ? 500 : 0));
+  const beside = frozenSea({ ...sea, frozen: Float32Array.from(height, (h) => (h > 0 ? 1 : 0)), height }, W, H);
+  const lonAt = (lon: number) => Math.floor(((lon + 180) / 360) * W);
+  assert.equal(beside.data[(H / 2) * W + lonAt(-93)], 0, 'open sea up to the frozen land');
+  // No sea: none frozen. Too little air for liquid water: all of it.
+  assert.ok(frozenSea({ ...sea, noSea: true }, 64, 32).data.every((v) => v === 0));
+  assert.ok(frozenSea({ ...sea, world: { thin: true } }, 64, 32).data.every((v) => v === 255));
+
+  // Bare rock on a world with no water, its crust ocean floor west of a meridian and continent east of it: the two
+  // tones meet along a line that moves a cell or two from one row to the next, not in steps of the places read.
+  // (The line a little off the meridian: the meridian itself runs along the tiles' sides.)
+  const OFF = 0.13, crust = Uint8Array.from({ length: n }, (_, c) => (mesh.xyz[3 * c + 1] > OFF ? CRUST.oceanic : CRUST.continental));
+  const dry: GroundSource = { ...src, crust, noSea: true, measured: false, world: { ...src.world, dry: true }, bare: undefined };
+  const level = 3, N = faceCells(level), p: V3 = [0, 0, 0];
+  let found = false;
+  for (let face = 0; face < 6 && !found; face++) for (let y = 0; y < 2 ** level && !found; y++) for (let x = 0; x < 2 ** level && !found; x++) {
+    const ys = [0, T - 1].flatMap((j) => [0, T - 1].map((i) => faceDir(face, cellA(x * T + i, N), cellB(y * T + j, N), p)[1] - OFF));
+    if (!(ys.every((v) => Math.abs(v) > 0.02) && ys[0] * ys[2] > 0 && ys[1] * ys[3] > 0 && ys[0] * ys[1] < 0)) continue;
+    found = true;
+    const g = groundTile({ face, x, y, level, src: dry, h: new Float32Array(T * T).fill(100), rain: null });
+    const tones = new Set<number>(), at: number[] = [];
+    for (let j = 0; j < T; j++) {
+      let i = 1;
+      while (i < T && g.rgb[3 * (j * T + i)] === g.rgb[3 * (j * T)]) i++;
+      at.push(i);
+      for (let q = 0; q < T; q += 16) tones.add(g.rgb[3 * (j * T + q)]);
+    }
+    assert.equal(tones.size, 2, 'the two crusts\' tones');
+    let jump = 0;
+    for (let j = 1; j < T; j++) jump = Math.max(jump, Math.abs(at[j] - at[j - 1]));
+    assert.ok(at.every((i) => i > 8 && i < T - 8) && jump <= 2, `a smooth line across the tile (it moves ${jump} cells at most from row to row)`);
+  }
+  assert.ok(found, 'a tile across the line');
 });

@@ -14,6 +14,7 @@ import { terrainHeader, terrainPlanes, gridFromPlanes, readTerrainHeader, type E
 import type { DetailGrid } from '../../terrain/detail.ts';
 import type { TileData } from './levels.ts';
 import type { ReliefWater } from './water.ts';
+import type { FrozenSea } from './ground.ts';
 
 /** The relief as its map has it. */
 export interface ReliefMap {
@@ -41,10 +42,70 @@ export interface ReliefMap {
   waterBase?: Int16Array;
   /** (D288) Its water (D281: kinds and surfaces at about 20 km) once its ground is made: the close-ups' lakes. Not kept in its file. */
   water?: ReliefWater;
+  /** (D291) Where its sea lies frozen (detail/ground.ts frozenSea), once its ground is made: its pictures' alpha. Not kept in its file. */
+  frozenSea?: FrozenSea;
 }
 
-/** A picture of a planet's land colours, laid in longitude and latitude (RGBA): the foundation's cover (D271). */
+/**
+ * A picture of a planet's land colours, laid in longitude and latitude (RGBA): the foundation's cover (D271). (D291)
+ * The ground's pictures take nothing of it where the relief knows where its sea lies frozen (`frozenSea`): only, for a
+ * relief without that, its alpha.
+ */
 export interface CoverPicture { width: number; height: number; pixels: Uint8Array }
+
+/** A picture of one value in longitude and latitude (0 to 255) read at a place (bilinear, round the planet). */
+export function rasterAt(c: { width: number; height: number; data: Uint8Array }, lon: number, lat: number): number {
+  const W = c.width, H = c.height, x = ((((lon + 180) / 360) * W - 0.5) % W + W) % W, y = Math.max(0, Math.min(H - 1, ((90 - lat) / 180) * H - 0.5));
+  const x0 = Math.floor(x), x1 = (x0 + 1) % W, y0 = Math.min(H - 2, Math.floor(y)), tx = x - x0, ty = y - y0, d = c.data;
+  return (d[y0 * W + x0] * (1 - tx) + d[y0 * W + x1] * tx) * (1 - ty) + (d[(y0 + 1) * W + x0] * (1 - tx) + d[(y0 + 1) * W + x1] * tx) * ty;
+}
+
+/**
+ * (D291) Gives each pixel of a picture (RGBA, `width` × `height`) that has no colour (`has` 0) the colour of the
+ * nearest pixel that has one (its alpha left as it is): the land's own colours carried out over the sea, so that the
+ * map, which smooths the picture and mixes land and water along a coast, finds the land's colour there and no other.
+ * (`wrap`: the picture goes round the planet in longitude.) Nothing is done where no pixel has a colour.
+ */
+export function spreadColours(px: Uint8Array, has: Uint8Array, width: number, height: number, wrap: boolean): void {
+  const n = width * height, d = new Float32Array(n), from = new Int32Array(n);
+  let any = false;
+  for (let k = 0; k < n; k++) { if (has[k]) { from[k] = k; any = true; } else { d[k] = Infinity; from[k] = -1; } }
+  if (!any) return;
+  const D = Math.SQRT2;
+  // (Distances swept down and back up, a pixel at a time from its neighbours already passed; twice round where the
+  // picture goes round the planet, so that colours cross its seam.)
+  for (let sweep = 0; sweep < (wrap ? 2 : 1); sweep++) {
+    for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+      const k = j * width + i;
+      if (!d[k]) continue;
+      const l = i > 0 ? i - 1 : wrap ? width - 1 : -1, r = i < width - 1 ? i + 1 : wrap ? 0 : -1;
+      let best = d[k], f = from[k];
+      if (l >= 0 && d[j * width + l] + 1 < best) { best = d[j * width + l] + 1; f = from[j * width + l]; }
+      if (j > 0) {
+        const up = (j - 1) * width;
+        if (d[up + i] + 1 < best) { best = d[up + i] + 1; f = from[up + i]; }
+        if (l >= 0 && d[up + l] + D < best) { best = d[up + l] + D; f = from[up + l]; }
+        if (r >= 0 && d[up + r] + D < best) { best = d[up + r] + D; f = from[up + r]; }
+      }
+      d[k] = best; from[k] = f;
+    }
+    for (let j = height - 1; j >= 0; j--) for (let i = width - 1; i >= 0; i--) {
+      const k = j * width + i;
+      if (!d[k]) continue;
+      const l = i > 0 ? i - 1 : wrap ? width - 1 : -1, r = i < width - 1 ? i + 1 : wrap ? 0 : -1;
+      let best = d[k], f = from[k];
+      if (r >= 0 && d[j * width + r] + 1 < best) { best = d[j * width + r] + 1; f = from[j * width + r]; }
+      if (j < height - 1) {
+        const dn = (j + 1) * width;
+        if (d[dn + i] + 1 < best) { best = d[dn + i] + 1; f = from[dn + i]; }
+        if (l >= 0 && d[dn + l] + D < best) { best = d[dn + l] + D; f = from[dn + l]; }
+        if (r >= 0 && d[dn + r] + D < best) { best = d[dn + r] + D; f = from[dn + r]; }
+      }
+      d[k] = best; from[k] = f;
+    }
+  }
+  for (let k = 0; k < n; k++) { const f = from[k]; if (f >= 0 && f !== k) { px[4 * k] = px[4 * f]; px[4 * k + 1] = px[4 * f + 1]; px[4 * k + 2] = px[4 * f + 2]; } }
+}
 
 /** A cover picture's colour at a longitude and latitude (bilinear; RGBA into `out`). */
 export function coverAt(c: CoverPicture, lon: number, lat: number, out: number[]): number[] {
@@ -82,11 +143,14 @@ export function groundAt(m: ReliefMap, p: ArrayLike<number>, out: number[]): boo
 
 /**
  * The whole planet's picture of its ground for the map (D279): longitude-latitude cells, each the mean of the ground
- * at places within it (its land's: two by two for the ground at 5 km, four by four at 2.5 km, D284); where none is
- * land, and the alpha everywhere, the foundation's cover there.
+ * at places within it (its land's: two by two for the ground at 5 km, four by four at 2.5 km, D284). (D291) Where none
+ * is land, the nearest land's colour (the map draws its water there; along a coast it mixes in the land's colour, the
+ * land's own and not the foundation's cells'); the alpha, where the relief's sea lies frozen (`m.frozenSea`; for a
+ * relief without it, the foundation's cover's alpha).
  */
-export function groundBase(m: ReliefMap, cover: CoverPicture, width = BASE_WIDTH, height = BASE_HEIGHT): { width: number; height: number; pixels: Uint8Array } {
+export function groundBase(m: ReliefMap, cover: CoverPicture | null, width = BASE_WIDTH, height = BASE_HEIGHT): { width: number; height: number; pixels: Uint8Array } {
   const pixels = new Uint8Array(4 * width * height), p: V3 = [0, 0, 0], c = [0, 0, 0], cv = [0, 0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2));
+  const has = new Uint8Array(width * height), ice = m.frozenSea;
   for (let j = 0; j < height; j++) {
     const lat = 90 - ((j + 0.5) * 180) / height;
     for (let i = 0; i < width; i++) {
@@ -96,11 +160,11 @@ export function groundBase(m: ReliefMap, cover: CoverPicture, width = BASE_WIDTH
         dirOf(-180 + ((i + ((q % S) + 0.5) / S) * 360) / width, 90 - ((j + (Math.floor(q / S) + 0.5) / S) * 180) / height, p);
         if (groundAt(m, p, c)) { n++; r += c[0]; g += c[1]; b += c[2]; }
       }
-      coverAt(cover, lon, lat, cv);
-      if (n) { pixels[o] = Math.round(r / n); pixels[o + 1] = Math.round(g / n); pixels[o + 2] = Math.round(b / n); } else { pixels[o] = Math.round(cv[0]); pixels[o + 1] = Math.round(cv[1]); pixels[o + 2] = Math.round(cv[2]); }
-      pixels[o + 3] = Math.round(cv[3]);
+      if (n) { pixels[o] = Math.round(r / n); pixels[o + 1] = Math.round(g / n); pixels[o + 2] = Math.round(b / n); has[j * width + i] = 1; }
+      pixels[o + 3] = Math.round(ice ? rasterAt(ice, lon, lat) : cover ? coverAt(cover, lon, lat, cv)[3] : 0);
     }
   }
+  spreadColours(pixels, has, width, height, true);
   return { width, height, pixels };
 }
 
@@ -180,8 +244,10 @@ export function reliefDetail(m: ReliefMap, r: { west: number; south: number; eas
   const dLon = dLat / cos;
   const width = Math.max(1, Math.ceil((r.east - r.west) / dLon)), height = Math.max(1, Math.ceil((r.north - r.south) / dLat));
   const data = new Int16Array(width * height), p: V3 = [0, 0, 0];
-  // (D279) And the ground's colours for the same cells, where it has been made: the land's, else the foundation's cover.
+  // (D279) And the ground's colours for the same cells, where it has been made: the land's; (D291) on the sea the nearest
+  // land's, and in the alpha where the sea lies frozen (as the whole picture, groundBase).
   const colour = m.ground && cover ? new Uint8Array(4 * width * height) : null, c = [0, 0, 0], cv = [0, 0, 0, 0];
+  const has = colour ? new Uint8Array(width * height) : null, ice = m.frozenSea;
   for (let j = 0; j < height; j++) {
     const lat = Math.max(-90, Math.min(90, r.north - (j + 0.5) * dLat));
     for (let i = 0; i < width; i++) {
@@ -189,13 +255,13 @@ export function reliefDetail(m: ReliefMap, r: { west: number; south: number; eas
       dirOf(lon, lat, p);
       data[j * width + i] = Math.round(reliefAt(m, p));
       if (colour) {
-        const o = 4 * (j * width + i), land = groundAt(m, p, c);
-        coverAt(cover!, lon, lat, cv);
-        for (let k = 0; k < 3; k++) colour[o + k] = Math.round(land ? c[k] : cv[k]);
-        colour[o + 3] = Math.round(cv[3]);
+        const o = 4 * (j * width + i);
+        if (groundAt(m, p, c)) { for (let k = 0; k < 3; k++) colour[o + k] = Math.round(c[k]); has![j * width + i] = 1; }
+        colour[o + 3] = Math.round(ice ? rasterAt(ice, lon, lat) : coverAt(cover!, lon, lat, cv)[3]);
       }
     }
   }
+  if (colour) spreadColours(colour, has!, width, height, false);
   return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: reliefLevel(m), key: `relief:${key}:${colour ? 'ground:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
 }
 

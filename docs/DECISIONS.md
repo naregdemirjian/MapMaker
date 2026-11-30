@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D291. Nothing on the map drawn in the foundation's six-sided cells: the frozen sea's edge, the coasts' colours, caps of ice and kinds of crust (the blueprint's stage 1, second part)
+
+- **Why**: D289 found the foundation's cells (about 240 km) showing in the map of a planet's relief. Looked for with a
+  measure (the picture's steps across pixel pairs that straddle two cells, against pairs inside a cell), they were:
+  - **the frozen sea's edge**: the map took where the sea lies frozen from the foundation's own picture, cell by cell,
+    so the ice ended in a zigzag of cells' sides (the drawn ice's steps were 2.6 times more often on cells' edges);
+  - **the coasts' colours**: wherever the relief has sea, the ground's picture held the foundation's picture, whole
+    cells of its land colours and its dark sea. The map smooths that picture and mixes land and water along a coast,
+    so coasts took those colours in;
+  - **caps of ice and the kind of crust** (bare rock's tone on worlds without water), read of the nearest cell.
+  - Not found: the land's colours themselves (steps across cells' edges 1.01 to 1.03 times those inside: none).
+- **What**:
+  - Where the sea lies frozen is read of the foundation's climate widely between its cells (`detail/ground.ts`
+    `frozenSea`: the share of the year frozen, of the sea's own cells, a Gaussian one cell wide where the ground's
+    other readings use 0.6), as a picture the relief carries (`ReliefMap.frozenSea`, not kept in its file). The ice
+    ends where that share crosses the one from which a sea is drawn as ice, along a smooth line.
+  - The ground's pictures (the whole planet's, the close-up grids, the close-ups') take nothing of the foundation's
+    picture: on the sea each pixel has its nearest land's colour (`relief-map.ts` `spreadColours`), and the alpha is
+    the frozen sea above.
+  - Caps of ice and the kind of crust are read widely as shares, each place taking the larger.
+  - The ground's version is 4 (planets' grounds are made again; seconds).
+- **Measured** (the test planet): the drawn ice's steps on cells' edges 2.6 → 1.3 times those inside (an edge between
+  frozen and open cells lies between cells however smooth it is); the same share of the sea frozen (24.4 %, was
+  24.4 %); land colours unchanged but at 0.1 % of pixels. Seen in the app: the ice ends along a smooth line at both
+  poles.
+- **Not changed, and why**: the coast itself. The relief's coast crosses cells' edges 1.28 times more often than it
+  crosses elsewhere, and its heights step there as much more: the relief reads the foundation's heights narrowly and
+  is held to its cells' means (D276). That is the land's shape, not its drawing; the blueprint's stage 2 changes it.
+  A planet before its relief is made is still drawn from the foundation's own picture, cell by cell.
+- **Found on the way**: the same definition makes a different planet in Node than in the app (Chromium): other
+  continents, from the plate history on, with the same key. A project keeps its planet because its foundation is
+  kept with it (D269). This is why D289's first measurements were of another planet. Not looked into further; the
+  scripts here read the app's own kept foundation and relief.
+- **Tests**: `test/planet-ground.test.ts` (an ice edge decided cell by cell is drawn as a smooth line near where the
+  cells' lies; frozen land does not freeze the open sea beside it; no sea, and too little air; two crusts meet along a
+  smooth line), `test/planet-relief-map.test.ts` and `test/planet-closeup-map.test.ts` (the nearest land's colour on
+  the sea; the relief's own frozen sea in the alpha; colours carried across the picture's seam). Scripts:
+  `docs/research/planet-realism/scripts/stage1/`.
+
 ### D290. The planet's ground lit by its true slopes: no wrinkles (the blueprint's stage 1, "draw it true", first part)
 
 - **Why**: D289 measured that the map drew a planet's slopes 6 to 12 times steeper than they are, so relief shading
