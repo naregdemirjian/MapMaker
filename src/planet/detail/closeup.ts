@@ -13,10 +13,14 @@ import { T, faceCells, faceDir, cellA, cellB, type V3 } from './cube.ts';
 import { RELIEF, KEPT, BAND, bakeTile, bandWeight, parentWindowOf, topWindowOf, reliefNeighbours, type ReliefJob, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefTop, type TopWindow } from './relief.ts';
 import type { Executor } from '../worker/pool.ts';
 
-/** Where a close-up's tiles are kept (D286: in memory; on disk, D287), each level's by its tile's face, column and row. */
+/**
+ * Where a close-up's tiles are kept (D286: in memory; D287: on disk too), each level's by its tile's face, column and
+ * row. `load` brings those of `tiles` kept elsewhere (on disk) into hand before any is made.
+ */
 export interface CloseStore {
   get(level: number, t: ReliefTileId): ReliefTile | undefined;
   put(level: number, t: ReliefTileId, tile: ReliefTile): void;
+  load?(level: number, tiles: ReliefTileId[], signal?: AbortSignal): Promise<void>;
 }
 
 const keyOf = (t: ReliefTileId) => `${t.face}/${t.x}/${t.y}`;
@@ -96,10 +100,12 @@ export interface CloseUp { level: number; heights: Map<string, Float32Array>; ma
  */
 export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { src: ReliefSource; top: ReliefTop; exec: Executor; store: CloseStore }, opts: CloseUpOptions = {}): Promise<CloseUp> {
   const { src, top, exec, store } = ctx, signal = opts.signal, plan = closeUpPlan(level, want);
-  // (From the close-up's level up, the tiles not in hand; where a level has them all, the levels above are not needed.)
+  // (From the close-up's level up, the tiles not in hand (those kept on disk read first); where a level has them all,
+  // the levels above are not needed.)
   const missing = new Map<number, ReliefTileId[]>();
   let from = level;
   for (; from >= RELIEF; from--) {
+    if (store.load) await store.load(from, plan.make.get(from)!, signal);
     const m = plan.make.get(from)!.filter((t) => !store.get(from, t));
     missing.set(from, m);
     if (!m.length) break;
@@ -121,6 +127,8 @@ export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { sr
       const job: ReliefJob = { ...t, src, window, level: L, ...(opts.steps !== undefined ? { steps: opts.steps } : {}) };
       const r = (await exec.run('reliefTile', job, { signal })) as ReliefTile;
       if (r.h.length !== KEPT * KEPT || r.Q.length !== T * T) throw new Error('A close-up\'s tile came back damaged');
+      // (Its heights in whole metres, as kept on disk: the same tile in hand as read back, D287.)
+      for (let k = 0; k < r.h.length; k++) r.h[k] = Math.max(-32768, Math.min(32767, Math.round(r.h[k])));
       store.put(L, t, r); made++;
       opts.onProgress?.(++done / Math.max(1, total));
     });
@@ -140,4 +148,46 @@ async function inTurn<I>(items: I[], limit: number, work: (item: I) => Promise<v
     try { while (next < items.length && !failed) await work(items[next++]); } catch (e) { failed = true; throw e; }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, run));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A tile's file (D287).
+
+/** The layout of a close-up tile's file: a change makes tiles kept before unreadable (made again). */
+export const CLOSE_FILE_VERSION = 1;
+type Zip = (bytes: Uint8Array) => Uint8Array | Promise<Uint8Array>;
+const HEAD = 16;
+
+/**
+ * A close-up tile's file: "MMC1", its layout's version, level, face, column and row (16 bytes), then its heights (whole
+ * metres, KEPT × KEPT), water (m³ a year) and ways (T × T each), byte by byte in planes (the low bytes of all, then the
+ * next...), deflated.
+ */
+export async function encodeCloseTile(level: number, t: ReliefTileId, tile: ReliefTile, deflate: Zip): Promise<Uint8Array> {
+  const nh = KEPT * KEPT, nq = T * T, raw = new Uint8Array(2 * nh + 4 * nq + nq);
+  const h = new Uint8Array(Int16Array.from(tile.h).buffer), q = new Uint8Array(Float32Array.from(tile.Q).buffer);
+  for (let k = 0; k < nh; k++) { raw[k] = h[2 * k]; raw[nh + k] = h[2 * k + 1]; }
+  for (let b = 0; b < 4; b++) for (let k = 0; k < nq; k++) raw[2 * nh + b * nq + k] = q[4 * k + b];
+  raw.set(new Uint8Array(tile.dir.buffer, tile.dir.byteOffset, nq), 2 * nh + 4 * nq);
+  const z = await deflate(raw), out = new Uint8Array(HEAD + z.length), view = new DataView(out.buffer);
+  out.set([77, 77, 67, 49]);
+  view.setUint16(4, CLOSE_FILE_VERSION, true); out[6] = level; out[7] = t.face; view.setUint16(8, t.x, true); view.setUint16(10, t.y, true);
+  out.set(z, HEAD);
+  return out;
+}
+
+/** Reads a close-up tile's file: its level, place and tile (null for a file of another layout, or not of this tile). */
+export async function decodeCloseTile(bytes: Uint8Array, inflate: Zip, want?: { level: number } & ReliefTileId): Promise<{ level: number; t: ReliefTileId; tile: ReliefTile } | null> {
+  if (bytes.length < HEAD || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'MMC1') return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint16(4, true) !== CLOSE_FILE_VERSION) return null;
+  const level = bytes[6], t = { face: bytes[7], x: view.getUint16(8, true), y: view.getUint16(10, true) };
+  if (want && (want.level !== level || want.face !== t.face || want.x !== t.x || want.y !== t.y)) return null;
+  const raw = await inflate(bytes.subarray(HEAD)), nh = KEPT * KEPT, nq = T * T;
+  if (raw.length !== 2 * nh + 5 * nq) return null;
+  const hb = new Uint8Array(2 * nh), qb = new Uint8Array(4 * nq);
+  for (let k = 0; k < nh; k++) { hb[2 * k] = raw[k]; hb[2 * k + 1] = raw[nh + k]; }
+  for (let b = 0; b < 4; b++) for (let k = 0; k < nq; k++) qb[4 * k + b] = raw[2 * nh + b * nq + k];
+  const tile: ReliefTile = { h: Float32Array.from(new Int16Array(hb.buffer)), Q: new Float32Array(qb.buffer), dir: new Int8Array(raw.subarray(2 * nh + 4 * nq, 2 * nh + 5 * nq)) };
+  return { level, t, tile };
 }

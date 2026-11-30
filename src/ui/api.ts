@@ -86,6 +86,17 @@ export const Api = {
     return new Uint8Array(await res.arrayBuffer());
   },
   saveRelief: (id: string, key: string, bytes: Uint8Array) => call<{ bytes: number; kept: number }>('PUT', `${p(id)}/reliefs/${key}`, undefined, new Blob([bytes as BlobPart])),
+  /** A planet's close-up tile kept on this computer for every project (D287), by the planet's key; null if none is. */
+  closeTile: async (key: string, level: number, t: { face: number; x: number; y: number }): Promise<Uint8Array | null> => {
+    const res = await fetch(`/api/closeups/${key}/${level}/${t.face}/${t.x}/${t.y}`);
+    if (res.status === 204 || res.status === 404) return null;
+    if (!res.ok) throw new Error(`A close-up's tile could not be read (${res.status})`);
+    return new Uint8Array(await res.arrayBuffer());
+  },
+  saveCloseTile: (key: string, level: number, t: { face: number; x: number; y: number }, bytes: Uint8Array) => call<{ bytes: number; total: number }>('PUT', `/api/closeups/${key}/${level}/${t.face}/${t.x}/${t.y}`, undefined, new Blob([bytes as BlobPart])),
+  /** How much the close-ups kept take on this computer (bytes, tiles, the cap); and every one let go. */
+  closeupUsage: () => call<{ bytes: number; tiles: number; cap: number }>('GET', '/api/closeups'),
+  clearCloseups: () => call<{ bytes: number; tiles: number; cap: number }>('DELETE', '/api/closeups'),
   drafts: (id: string) => call<BorderDraft[]>('GET', `${p(id)}/drafts`),
   saveDrafts: (id: string, drafts: BorderDraft[]) => call<{ ok: boolean }>('PUT', `${p(id)}/drafts`, drafts),
   /** Write data files (GeoJSON, CSV) into a new folder of the project's exports. */

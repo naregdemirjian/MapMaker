@@ -5,7 +5,8 @@
 // are not read as rows of pits.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeUpPlan, makeCloseUp, memoryStore } from '../src/planet/detail/closeup.ts';
+import { deflateSync, inflateSync } from 'node:zlib';
+import { closeUpPlan, makeCloseUp, memoryStore, encodeCloseTile, decodeCloseTile, type CloseStore } from '../src/planet/detail/closeup.ts';
 import { reliefTop, parentWindowOf, reliefNeighbours, bakeTile, smoothedOnce, RELIEF, CLOSE, CLOSEST, KEPT, SETTINGS, type ReliefSource, type ReliefTileId } from '../src/planet/detail/relief.ts';
 import { reliefSourceOf } from '../src/planet/detail/source.ts';
 import { T, faceCells, cellMetres } from '../src/planet/detail/cube.ts';
@@ -15,6 +16,24 @@ import { LocalExecutor } from '../src/planet/worker/pool.ts';
 
 const P = { level: 4, durationMyr: 200, frameEveryMyr: 25, sea: true } as const;
 const key = (t: ReliefTileId) => `${t.face}/${t.x}/${t.y}`;
+
+/** A store in memory, writing each tile's file to `disk` as it is made and reading from it (D287's, without the service). */
+function diskStore(disk: Map<string, Uint8Array>): CloseStore {
+  const mem = memoryStore(), writing: Array<Promise<unknown>> = [];
+  return {
+    get: (L, t) => mem.get(L, t),
+    put(L, t, tile) { mem.put(L, t, tile); writing.push(encodeCloseTile(L, t, tile, deflateSync).then((b) => disk.set(`${L}/${key(t)}`, b))); },
+    async load(L, ts) {
+      await Promise.all(writing);
+      for (const t of ts) {
+        const b = disk.get(`${L}/${key(t)}`);
+        if (!b || mem.get(L, t)) continue;
+        const got = await decodeCloseTile(b, inflateSync, { level: L, ...t });
+        if (got) mem.put(L, t, got.tile);
+      }
+    },
+  };
+}
 
 test('the level above smoothed once: a valley one cell wide running diagonally reads as a valley, not as a row of pits', () => {
   const pw = 12, h = new Float32Array(pw * pw);
@@ -65,7 +84,7 @@ test('a close-up\'s plan: its own tiles blended with every tile round them; abov
   }
 });
 
-test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept and not made again, the same whoever makes it; as the level above on average, and finer', async (ctx) => {
+test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept and not made again (in hand or read back from disk), the same whoever makes it; as the level above on average, and finer', async (ctx) => {
   const src: ReliefSource = await reliefSourceOf(new Pipeline(new LocalExecutor()), newDefinition('earthlike', 4), P), top = reliefTop(src, 6), N0 = faceCells(0);
   // A place with coast and hills (by the coarsest level: land on near half of a tile at 1.2 km, the highest over 500 m).
   let f = 0, tx = 0, ty = 0, best = Infinity;
@@ -75,7 +94,7 @@ test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept a
     const score = Math.abs(landN / 64 - 0.5);
     if (hi > 500 && score < best) { best = score; f = ff; tx = x; ty = y; }
   }
-  const want: ReliefTileId = { face: f, x: tx, y: ty }, store = memoryStore(), exec = new LocalExecutor(), t0 = performance.now();
+  const want: ReliefTileId = { face: f, x: tx, y: ty }, disk = new Map<string, Uint8Array>(), store = diskStore(disk), exec = new LocalExecutor(), t0 = performance.now();
   const a = await makeCloseUp(CLOSE, [want], { src, top, exec, store }, { steps: 3 });
   const seconds = (performance.now() - t0) / 1000;
   const plan = closeUpPlan(CLOSE, [want]), planned = [...plan.make.values()].reduce((s, m) => s + m.length, 0);
@@ -89,6 +108,10 @@ test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept a
   assert.ok(again.heights.get(key(want))!.every((v, k) => v === h[k]), 'the same heights from the kept tiles');
   const fresh = await makeCloseUp(CLOSE, [want], { src, top, exec, store: memoryStore() }, { steps: 3 });
   assert.ok(fresh.heights.get(key(want))!.every((v, k) => v === h[k]), 'the same heights made again');
+  // Read back from disk into a store of its own (D287): nothing made, the same heights (kept in whole metres).
+  const fromDisk = await makeCloseUp(CLOSE, [want], { src, top, exec, store: diskStore(disk) }, { steps: 3 });
+  assert.equal(fromDisk.made, 0, 'every tile read back');
+  assert.ok(fromDisk.heights.get(key(want))!.every((v, k) => v === h[k]), 'the same heights read back');
   // As the level above on average: each 2 × 2 of its cells against the cell above (blended), land and sea the same, heights within some tens of metres.
   const upper = await makeCloseUp(CLOSE - 1, [{ face: f, x: want.x >> 1, y: want.y >> 1 }], { src, top, exec, store }, { steps: 3 });
   assert.equal(upper.made, 0, 'the level above already in hand');

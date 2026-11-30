@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D287. Close-ups kept on this computer, capped at 2 GB, for every project (the Planet Studio's overhaul, step 15, second part)
+
+- **Why**: the plan (section 3, the user's answer): a close-up takes seconds the first time and is instant after; its
+  tiles kept on disk in a cache capped at 2 GB by default, safe to delete, made again where they are viewed.
+- **How**: the local service keeps each tile (`server/closeups.ts`) in a hidden folder of the projects folder
+  (`.planet-closeups/<the planet's key>/<level>/<face>-<column>-<row>.mmc`), the same for every project that shows the
+  planet (a tile is a pure function of the planet and its place, D286). Reading a tile marks it as used; once the tiles
+  kept take more than 2 GB, those used longest ago are let go until they take nine tenths of it. `GET /api/closeups`
+  says how much is kept, `DELETE /api/closeups` lets every tile go; a tile that does not exist is refused.
+- **A tile's file** (`encodeCloseTile`, `decodeCloseTile`): "MMC1", its layout's version, level, face, column and row,
+  then its heights in whole metres (the tile and the band beyond each edge), the water through each cell and its way,
+  byte by byte in planes and deflated: 40 to 330 KB, about 200 to 290 KB on average at levels 3 to 6 (480 KB as
+  numbers; measured on the test planet), so about 8,000 tiles in 2 GB. A close-up's tiles
+  are kept in whole metres as soon as they are made (`makeCloseUp`), so that a tile in hand is the tile read back:
+  tiles made in one session and read back in another meet without a step.
+- **In the interface** (`ui/planet-closeups.ts`): a planet's tiles held in memory (the last 600), written to the service
+  as they are made (four at a time, in the background), and read back (six at a time) before any is made again:
+  `makeCloseUp` asks for the tiles of each level from the close-up's up, and makes only those found nowhere.
+- **Tests**: `test/closeups-server.test.ts` (2): a tile's file read back as the tile it was (heights, water and ways
+  exactly), a file of another tile or layout not read; kept by the service and read back by the planet's key, the one
+  used longest ago let go beyond the cap (one read again since is kept), how much is kept, all let go, a tile that does
+  not exist or a file that is not a tile refused. `test/planet-closeup.test.ts` (in the close-up's): its tiles written
+  as made and read back into a store of their own: nothing made again, the same heights.
+- **Not yet**: the planet's key for its close-ups and their use on the map (next part); a way to let them go from the
+  interface (the folder may simply be deleted meanwhile).
+
 ### D286. Close-ups at 1.2 km to 150 m: the relief made finer where it is viewed, level by level, each level matched to the Earth's ground (the Planet Studio's overhaul, step 15, first part)
 
 - **Why**: step 15 (the approved order): close-ups, made where they are viewed, 150 m first (the user's answer); each

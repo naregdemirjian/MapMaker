@@ -10,6 +10,7 @@ import { ProjectRegistry } from './projects.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
+import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import type { RowDiff } from '../world-model/schema.ts';
 
@@ -25,6 +26,8 @@ export interface ServerOptions {
    * the projects folder), and where they come from ('none': only those kept are served, for the tests).
    */
   photoCacheDir?: string; photoSource?: string;
+  /** Planets' close-ups (D287): where their tiles are kept (default: a hidden folder in the projects folder), and the most they may take (bytes). */
+  closeupDir?: string; closeupCap?: number;
   /** Show the system's folder picker (the desktop app provides Electron's); returns the chosen path or null. */
   chooseFolder?: (start?: string) => Promise<string | null>;
 }
@@ -145,6 +148,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     } catch { return null; }
   };
 
+  const closeups = new CloseupStore(opts.closeupDir ?? join(opts.projectsDir, '.planet-closeups'), opts.closeupCap);
+
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     // Only this computer may talk to the service (guards against DNS-rebinding web pages).
     const host = (req.headers.host ?? '').split(':')[0];
@@ -177,6 +182,23 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=604800' });
       res.end(png);
       return;
+    }
+    // Planets' close-ups (D287): kept on this computer for every project, by the planet's key; how much, and let go.
+    if (parts[1] === 'closeups') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, closeups.usage());
+      if (parts.length === 2 && method === 'DELETE') return send(res, 200, closeups.clear());
+      if (parts.length === 7) {
+        const [level, face, x, y] = parts.slice(3, 7).map((v) => (/^\d+$/.test(v) ? Number(v) : NaN));
+        if (method === 'GET') {
+          const bytes = closeups.read(parts[2], level, face, x, y);
+          if (!bytes) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length, 'cache-control': 'no-store' });
+          res.end(bytes);
+          return;
+        }
+        if (method === 'PUT') return send(res, 200, closeups.save(parts[2], level, face, x, y, await readBody(req, CLOSE_TILE_LIMIT)));
+      }
+      throw new HttpError(404, 'Not found');
     }
     if (parts[1] === 'photo-tile' && method === 'GET') {
       const [level, row, col] = parts.slice(2, 5).map((p) => (/^\d+$/.test(p ?? '') ? Number(p) : NaN));

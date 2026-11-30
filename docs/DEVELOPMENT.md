@@ -162,8 +162,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   regions (mountains as the Andes and the Zagros, a high plateau as Ethiopia's and the Colorado Plateau, a coast range
   as the Andes; a plain a little rougher than the Great Plains); no seam at the joins. `closeUpPlan` / `makeCloseUp`
   (`detail/closeup.ts`): the tiles a close-up needs at each level, made in the workers unless in hand (a view from
-  nothing 100 tiles at 1.2 km, 148 at 150 m, about 1 to 2.8 s each here). Not yet on disk, on the map or in exports
-  (the next parts). Known limit: great rivers laid along the coarsest level's grid stay straight for over 100 km.
+  nothing 100 tiles at 1.2 km, 148 at 150 m, about 1 to 2.8 s each here). Known limit: great rivers laid along the
+  coarsest level's grid stay straight for over 100 km. **Step 15, second part** (D287): **close-ups kept on this
+  computer**: the local service keeps their tiles for every project in `.planet-closeups` in the projects folder, by
+  the planet's key, at most 2 GB (those used longest ago let go first; `GET`/`DELETE /api/closeups`); a tile's file
+  about 200 to 300 KB (heights in whole metres, water and ways, deflated); the interface's store
+  (`ui/planet-closeups.ts`) writes tiles as they are made and reads them back before any is made again. Not yet on
+  the map or in exports (the next parts).
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and
