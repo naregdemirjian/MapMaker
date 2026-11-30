@@ -20,10 +20,11 @@ import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
 import { terrainSlowness } from './front-terrain.ts';
-import { screenToLonLat, meridianOf, makeView, FLAT_EXTENT_DEG, type View, type Camera } from './camera.ts';
+import { screenToLonLat, meridianOf, makeView, metresPerPixel, FLAT_EXTENT_DEG, type View, type Camera } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
-import { BasemapPainter, chooseScale, landMaskOf, visibleBounds, boxIntersects, drawRiverLines, drawDrawnRivers, DEFAULT_BASEMAP_STYLE, LandMask, type Basemap, type BasemapStyle, type RiverSet } from './basemap.ts';
+import { BasemapPainter, chooseScale, landMaskOf, visibleBounds, boxIntersects, drawRiverLines, drawDrawnRivers, drawRiverWater, DEFAULT_BASEMAP_STYLE, LandMask, type Basemap, type BasemapStyle, type RiverSet } from './basemap.ts';
 import type { RiverShape } from '../terrain/river-course.ts';
+import { INLAND_WATER } from '../planet/life/rock-colours.data.ts';
 import { planeShape, placeLabel, lineChoices, textWidthEm, blockHeightEm, LINE_HEIGHT, type PlaneShape } from './label-place.ts';
 import { resolveLabelStyle, resolvePointStyle, labelSize, labelFont, labelText, type LabelStyle, type CountryLabel, resolveCityStyle, cityImportance, cityThreshold, citiesShown, cityNameSize, cityClass, DEFAULT_CITY_STYLE, UNRATED_CITY, type CityStyle } from './label-style.ts';
 import { imageNow, videoNow, drawImageFit, assetEpoch, type MediaChannel } from './assets.ts';
@@ -121,6 +122,8 @@ export const closeCoastOf = (terrain: TerrainShown | null, basemap: unknown, sea
 /** Whether territories' pictures depend on the finer grid close in (D101): relief over them, or their coast of the moment. */
 const reliefKeyNeedsDetail = (look: TerrainLook | null, fills: boolean, terrainLand: boolean) => (!!look?.overTerritories && fills) || terrainLand;
 /** Rivers in a blue that suits the terrain's palette (D99). */
+/** (D293) Rivers' water seen from space: the colour of the Earth's inland water as photographed (D281). */
+const RIVER_WATER = `rgb(${INLAND_WATER.join(', ')})`;
 const riverColour = (look: TerrainLook | null) => (look?.palette === 'atlas' ? '#4f8cc4' : look?.palette === 'satellite' ? '#2f5d86' : '#4f86ad');
 
 export interface MapStyle {
@@ -2170,7 +2173,9 @@ export class MapRenderer {
           afterFills: reliefOnLand ? () => this.layTerrain(c, view, sheet, terrain!, 'relief', undefined, shifted || closeCoast ? this.seaOf(c, view, sheet, opts.basemap!, seaLevel, undefined, closeCoast) : undefined) : undefined,
         });
         else if (reliefOnLand) this.layTerrain(c, view, sheet, terrain!, 'relief', undefined, this.seaOf(c, view, sheet, null, seaLevel));
-        if (planetRivers) drawRiverLines(c, view, sheet, terrain!.rivers!, riverColour(tLook));
+        // (D293) Ground seen as from space: its rivers as their water is, by the water they carry.
+        if (planetRivers && terrain!.cover?.trueLight && terrain!.rivers!.flows && terrainColours) drawRiverWater(c, view, sheet, terrain!.rivers!, RIVER_WATER, metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000));
+        else if (planetRivers) drawRiverLines(c, view, sheet, terrain!.rivers!, riverColour(tLook));
         if (drawnRivers) drawDrawnRivers(c, view, sheet, terrain!.drawnRivers!, riverColour(tLook));
         // Sculpted Earth at today's sea level (D98): Natural Earth's coastline, except where sculpting changed the terrain.
         if (wantsLand && terrain?.override && !shifted && opts.show?.coastline !== false && !photographed) {

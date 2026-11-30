@@ -6,6 +6,7 @@ import { screenToLonLat, lonLatToScreen, type View } from './camera.ts';
 import { makeRing, rankRing, addLine, type Ring, type Sheet } from './plane.ts';
 import type { BlockPath } from './blocks.ts';
 import type { RiverShape } from '../terrain/river-course.ts';
+import { riverWidth } from '../terrain/rivers.ts';
 
 export interface BasemapFile {
   format: string; dataset: string; version: string; scale: string; quantum: number;
@@ -225,8 +226,8 @@ export function chooseScale(basemap: Basemap, view: View): BasemapScale {
  */
 interface ScaleRings { land: Ring[]; lakes: Ring[]; lakePoly: Int32Array; coastline: Ring[]; borders: Ring[] }
 
-/** Rivers as lines with their ranks (0 the greatest): Natural Earth's, or a planet's (D99). */
-export interface RiverSet { lines: GeoJSON.MultiLineString; ranks: number[] }
+/** Rivers as lines with their ranks (0 the greatest): Natural Earth's, or a planet's (D99); (D293) where known, the water each carries at each point (m³/s). */
+export interface RiverSet { lines: GeoJSON.MultiLineString; ranks: number[]; flows?: number[][] }
 const riverRings = new WeakMap<RiverSet, Ring[]>();
 const riverPathsKey = new WeakMap<RiverSet, string>();
 let riverSets = 0;
@@ -262,6 +263,77 @@ export function drawRiverLines(ctx: CanvasRenderingContext2D, view: View, sheet:
   ctx.lineCap = 'round';
   ctx.strokeStyle = color;
   [1.6, 1.05, 0.65].forEach((w, c) => { ctx.lineWidth = w * px; paths![c].paint(ctx, (w * px) / 2 + 1, (p) => ctx.stroke(p)); });
+  ctx.restore();
+}
+
+/** (D293) The widths rivers' water is drawn in (m): each half as wide again as the one before, from a river of about 150 m³/s. */
+export const WATER_WIDTHS = Array.from({ length: 11 }, (_, c) => 88 * 1.5 ** c);
+/** The class of a flow (m³/s): the widest of `WATER_WIDTHS` no wider than its water (the first for less). */
+export function waterClass(flow: number): number {
+  const w = riverWidth(flow);
+  let c = 0;
+  while (c + 1 < WATER_WIDTHS.length && WATER_WIDTHS[c + 1] <= w) c++;
+  return c;
+}
+/**
+ * (D293) How a stretch of river of a width (m) is drawn on a map of `mpp` metres a pixel, as its water is seen from
+ * space: as wide as it is; narrower than a pixel, a pixel wide and as faint as the share of the pixel its water covers
+ * (`width` in pixels, `alpha` 0 to 1).
+ */
+export function waterStroke(widthM: number, mpp: number): { width: number; alpha: number } {
+  const px = widthM / Math.max(mpp, 1e-9);
+  return { width: Math.max(1, px), alpha: Math.max(0, Math.min(1, px)) };
+}
+const waterRings = new WeakMap<RiverSet, { key: string; rings: Array<{ ring: Ring; cls: number }> }>();
+/**
+ * (D293) Strokes a planet's rivers as their water is seen from space (`waterStroke`), each stretch by the water it
+ * carries there. A great river is a faint thread on a map of the whole planet and a band of water close in; what shows
+ * from afar is the land it waters (the ground's colours). Their paths are kept with the sheet.
+ */
+export function drawRiverWater(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, rivers: RiverSet, color: string, mpp: number): void {
+  const flows = rivers.flows;
+  if (!flows) return;
+  let w = waterRings.get(rivers);
+  if (!w) {
+    const rings: Array<{ ring: Ring; cls: number }> = [];
+    rivers.lines.coordinates.forEach((line, n) => {
+      const f = flows[n];
+      if (!f || line.length < 2) return;
+      // (Cut where its class changes; each piece shares its last point with the next.)
+      let from = 0, cls = waterClass(f[0]);
+      for (let k = 1; k < line.length; k++) {
+        const c = k + 1 < line.length ? waterClass(f[k]) : -1;
+        if (c === cls) continue;
+        rings.push({ ring: makeRing(Float64Array.from(line.slice(from, k + 1), (q) => q[0]), Float64Array.from(line.slice(from, k + 1), (q) => q[1]), false, false), cls });
+        from = k; cls = c;
+      }
+    });
+    w = { key: `river-water:${++riverSets}`, rings };
+    waterRings.set(rivers, w);
+  }
+  let paths = sheet.cache.get(w.key) as BlockPath[] | undefined;
+  if (!paths) {
+    paths = WATER_WIDTHS.map(() => sheet.blocks());
+    for (const { ring, cls } of w.rings) {
+      if (!sheet.copies(ring.box).length) continue;
+      rankRing(ring);
+      for (const l of sheet.lines(ring)) paths[cls].addLine(l);
+    }
+    sheet.cache.set(w.key, paths);
+  }
+  const [k, e, f] = sheet.placement(view);
+  ctx.save();
+  ctx.transform(k, 0, 0, k, e, f);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = color;
+  WATER_WIDTHS.forEach((widthM, c) => {
+    const s = waterStroke(widthM, mpp);
+    if (s.alpha < 0.02) return;
+    ctx.globalAlpha = s.alpha;
+    ctx.lineWidth = s.width / k;
+    paths![c].paint(ctx, s.width / k / 2 + 1, (p) => ctx.stroke(p));
+  });
   ctx.restore();
 }
 

@@ -196,7 +196,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Third part (D292): **the sea by its depth as the Earth's photograph has it**, and no shading of its floor: the
   bright halo round the coasts was the palette's ramp (three times the contrast of the photograph's sea), the lumps
   the floor's relief drawn too steep. The rim is still of one width (the sea floor falls away alike off every coast:
-  stage 2's shelves). Still to do in this stage: rivers as coloured corridors.
+  stage 2's shelves). Fourth part (D293): **rivers as they are seen from space**: their water as wide as it is by
+  the water they carry (a faint thread on a map of the whole planet, a band close in), and the land they water green
+  where the land is dry (measured on the Earth: the ground's error in deserts' river belts 74 → 56, in steppes'
+  56 → 48). **Stage 1 is done.** What it did not change, by design: the land's and the sea floor's shapes (blobby
+  coasts, too much high ground, one width of shallows), which are stage 2, and the land's flat patches of colour,
+  stage 3.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and

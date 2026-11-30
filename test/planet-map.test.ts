@@ -17,7 +17,8 @@ import { paleoGridAt } from '../src/terrain/paleo.ts';
 import { LocalExecutor } from '../src/planet/worker/pool.ts';
 import { meshAt } from '../src/planet/mesh/icosphere.ts';
 import { BIOME, BIOME_IDS } from '../src/planet/life/biomes.ts';
-import { RIVER_MIN_FLOW, riversOf, type RiverRain } from '../src/terrain/rivers.ts';
+import { RIVER_MIN_FLOW, RIVER_BELT, riversOf, riverCorridor, riverWidth, riverDepth, type RiverRain } from '../src/terrain/rivers.ts';
+import { waterClass, waterStroke, WATER_WIDTHS } from '../src/render-engine/basemap.ts';
 import { riversNow } from '../src/terrain/river-cache.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
 
@@ -240,4 +241,45 @@ test('a world with no sea: land everywhere while the map has raised no sea over 
   const between = paleoGridAt({ ages: [0, 25], labels: ['Today', '25'], grids: [grid, older] }, 10).grid;
   assert.ok(between !== grid && between.data[5] === 40);
   assert.equal(between.noSea, true);
+});
+
+test('rivers by the water they carry (D293): each point\'s flow, growing downstream; their water\'s width; the land they water; how their water is drawn from space', () => {
+  const grid = slope(), wet = riversOf(grid, undefined, rainOf(() => 800, 'wet'));
+  assert.ok(wet.flows && wet.flows.length === wet.lines.coordinates.length);
+  assert.equal(riversOf(grid).flows, undefined, 'none where the rain is not known');
+  wet.lines.coordinates.forEach((line, n) => {
+    const f = wet.flows![n];
+    assert.equal(f.length, line.length);
+    for (let k = 0; k < f.length; k++) assert.ok(f[k] >= RIVER_MIN_FLOW && (k === 0 || f[k] >= f[k - 1] * 0.999), `flow ${f[k]} after ${f[k - 1]}`);
+  });
+  // Width and depth as the world's rivers are measured: the Amazon's about 3 km, the Nile's some hundreds of metres.
+  assert.ok(Math.abs(riverWidth(200_000) - 3220) < 10 && Math.abs(riverWidth(2800) - 381) < 2);
+  assert.ok(riverDepth(200_000) > 25 && riverDepth(200_000) < 40 && riverDepth(150) < 2.5);
+
+  // The land a river waters, on cells of about 10 km: a small river's belt takes a share of its own cells only.
+  const W = 360, H = 180, flat: ElevationGrid = { width: W, height: H, step: 1, data: new Int16Array(W * H).fill(100) };
+  for (let i = 0; i < W; i++) flat.data[100 * W + i] = 400;
+  const small = 300, line = [[10, 0.5], [20, 0.5]], cellM = (Math.PI * 637_000) / H, at = (c: Uint8Array, lon: number, lat: number) => c[Math.floor(90 - lat) * W + Math.floor(lon + 180)];
+  const narrow = riverCorridor(flat, { lines: { type: 'MultiLineString', coordinates: [line] }, flows: [[small, small]] }, 637);
+  const share = (RIVER_BELT * riverWidth(small)) / cellM;
+  assert.ok(share < 1 && Math.abs(at(narrow, 15, 0.5) / 255 - share) < 0.01, `a share of ${share.toFixed(2)} of its cell`);
+  assert.equal(at(narrow, 15, 1.5), 0, 'none beside it');
+  assert.equal(at(narrow, 25, 0.5), 0, 'none beyond its end');
+  // A great river's belt reaches the land round about, as far as half its width, not ground higher than its floods.
+  const great = 150_000, wide = riverCorridor(flat, { lines: { type: 'MultiLineString', coordinates: [[[10, -8.5], [20, -8.5]]] }, flows: [[great, great]] }, 637);
+  const reach = (RIVER_BELT * riverWidth(great)) / 2 / cellM;
+  assert.ok(reach > 2 && reach < 3, `${reach.toFixed(1)} cells`);
+  assert.equal(at(wide, 15, -8.5), 255);
+  assert.equal(at(wide, 15, -7.5), 255, 'a cell away');
+  assert.equal(at(wide, 15, -9.5), 255);
+  assert.equal(at(wide, 15, -10.5), 0, 'not the high ground two cells away');
+  assert.equal(at(wide, 15, -4.5), 0, 'nor four cells away');
+  assert.ok(riverCorridor(flat, { lines: { type: 'MultiLineString', coordinates: [line] } }, 637).every((v) => v === 0), 'none without the rivers\' flows');
+
+  // Drawn from space: as wide as its water; narrower than a pixel, a pixel wide and as faint as its share of the pixel.
+  assert.deepEqual(waterStroke(3000, 300), { width: 10, alpha: 1 });
+  assert.deepEqual(waterStroke(300, 3000), { width: 1, alpha: 0.1 });
+  assert.equal(waterClass(1), 0);
+  assert.ok(WATER_WIDTHS[waterClass(200_000)] <= riverWidth(200_000) && WATER_WIDTHS[waterClass(200_000)] > riverWidth(200_000) / 1.5);
+  assert.equal(waterClass(1e12), WATER_WIDTHS.length - 1);
 });

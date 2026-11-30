@@ -3,7 +3,7 @@
 // planet at the coarsest level, then the relief's 384 tiles, blended where they join; D276) and kept with the project.
 // Only for planets of the second calculation (D257), whose foundation it is made from.
 import { Api } from './api.ts';
-import { planetPipeline, simParams, simFoundation, foundationProjectNow } from './planet-engine.ts';
+import { planetPipeline, simParams, simFoundation, simRunoff, foundationProjectNow } from './planet-engine.ts';
 import { foundationKey } from '../planet/foundation.ts';
 import { keyOf } from '../planet/state/hash.ts';
 import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
@@ -11,7 +11,7 @@ import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
 import { RELIEF, HIGH, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefTile, type ReliefTop } from '../planet/detail/relief.ts';
 import { refineRelief } from '../planet/detail/refine.ts';
 import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, reliefLevel, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
-import type { GroundJob, GroundTile, FrozenSea } from '../planet/detail/ground.ts';
+import { corridorPatch, type GroundJob, type GroundTile, type FrozenSea } from '../planet/detail/ground.ts';
 import { waterPatch, waterHeights, type ReliefWater } from '../planet/detail/water.ts';
 import { T } from '../planet/detail/cube.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
@@ -164,9 +164,10 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
 
 /**
  * The ground's own version (D279; 2, D280: bare ground by its slope and rock; 3, D282: lakes; 4, D291: nothing read of
- * whole foundation cells): a change to how it is made gives the planets' reliefs a new ground.
+ * whole foundation cells; 5, D293: green beside rivers): a change to how it is made gives the planets' reliefs a new
+ * ground.
  */
-export const GROUND_VERSION = 4;
+export const GROUND_VERSION = 5;
 
 /**
  * Makes a planet's ground on its relief (D279) in the background workers: its land's colours at about 5 km
@@ -203,6 +204,11 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   const L = reliefLevel(relief);
   const water = (await exec.run('reliefWater', relief.waterBase ? { src, heights: relief.waterBase } : { src, data: relief.data, level: L }, { signal })) as ReliefWater;
   relief.water = water;
+  // (D293) The land its rivers water: the rivers its map draws (down the relief's whole picture, by the water that runs
+  // off its land), each with a belt as wide as the water it carries makes it. Only where plants colour the land.
+  const corridor = src.measured && relief.base && !relief.noSea
+    ? ((await exec.run('riverCorridor', { grid: relief.base, rain: await simRunoff(def, { signal }), radiusKm: relief.radiusKm }, { signal })) as NonNullable<ReliefMap['corridor']>) : null;
+  if (corridor) relief.corridor = corridor;
   opts.onProgress?.(0.1);
   const N = relief.N, k = 2 ** L, ground = new Uint8Array(3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
@@ -211,7 +217,7 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   await inTurn(all, 2 * exec.size, async (t) => {
     const h = new Int16Array(T * T);
     for (let j = 0; j < T; j++) { const row = (t.face * N + t.y * T + j) * N + t.x * T; h.set(relief.data.subarray(row, row + T), j * T); }
-    const job: GroundJob = { ...t, level: L, src, h, rain: null, water: waterPatch(water, t.face, L, t.x, t.y) };
+    const job: GroundJob = { ...t, level: L, src, h, rain: null, water: waterPatch(water, t.face, L, t.x, t.y), corridor: corridor ? corridorPatch(corridor, t.face, L, t.x, t.y) : null };
     const r = (await exec.run('groundTile', job, { signal })) as GroundTile;
     if (r.rgb.length !== 3 * T * T) throw new Error('A tile of the ground came back damaged');
     for (let j = 0; j < T; j++) ground.set(r.rgb.subarray(3 * j * T, 3 * (j + 1) * T), 3 * ((t.face * N + t.y * T + j) * N + t.x * T));

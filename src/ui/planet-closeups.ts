@@ -8,7 +8,7 @@ import { closeUpDetail, closeLevelFor, tilesOver, type CloseTiles } from '../pla
 import type { ReliefSource, ReliefTop } from '../planet/detail/relief.ts';
 import type { ReliefMap, CoverPicture } from '../planet/detail/relief-map.ts';
 import { waterPatch } from '../planet/detail/water.ts';
-import type { GroundJob, GroundTile, GroundSource } from '../planet/detail/ground.ts';
+import { corridorPatch, type GroundJob, type GroundTile, type GroundSource } from '../planet/detail/ground.ts';
 import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
 import { cellMetres } from '../planet/detail/cube.ts';
 import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
@@ -95,7 +95,7 @@ async function closeGrid(def: PlanetDefinition, m: ReliefMap, key: string, regio
     const rgb = new Map<string, Uint8Array>(), surface = new Map<string, Float32Array>(), water = m.water;
     let done = 0;
     await Promise.all(want.map(async (t) => {
-      const k = `${t.face}/${t.x}/${t.y}`, job: GroundJob = { ...t, level, src: ctx.ground, h: cu.heights.get(k)!, rain: null, water: waterPatch(water, t.face, level, t.x, t.y) };
+      const k = `${t.face}/${t.x}/${t.y}`, job: GroundJob = { ...t, level, src: ctx.ground, h: cu.heights.get(k)!, rain: null, water: waterPatch(water, t.face, level, t.x, t.y), corridor: m.corridor ? corridorPatch(m.corridor, t.face, level, t.x, t.y) : null };
       const r = (await exec.run('groundTile', job, { signal })) as GroundTile;
       rgb.set(k, r.rgb);
       if (r.surface) surface.set(k, r.surface);

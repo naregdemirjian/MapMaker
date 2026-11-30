@@ -9,7 +9,7 @@ import { Pipeline } from '../src/planet/pipeline/scheduler.ts';
 import { LocalExecutor } from '../src/planet/worker/pool.ts';
 import { T, faceCells, faceDir, cellA, cellB, type V3 } from '../src/planet/detail/cube.ts';
 import { groundSourceOf } from '../src/planet/detail/source.ts';
-import { groundTile, frozenSea, steepnessAt, readerOf, readAt, read, type GroundSource } from '../src/planet/detail/ground.ts';
+import { groundTile, frozenSea, corridorPatch, steepnessAt, readerOf, readAt, read, type GroundSource } from '../src/planet/detail/ground.ts';
 import { CRUST } from '../src/planet/tectonics/plates.ts';
 import { coarseRelief, mountainRain } from '../src/planet/detail/mountain-rain.ts';
 import { fft2 } from '../src/planet/detail/fft.ts';
@@ -291,4 +291,38 @@ test('nothing drawn in the foundation\'s six-sided cells (D291): the frozen sea\
     assert.ok(at.every((i) => i > 8 && i < T - 8) && jump <= 2, `a smooth line across the tile (it moves ${jump} cells at most from row to row)`);
   }
   assert.ok(found, 'a tile across the line');
+});
+
+test('green beside rivers (D293): within a river\'s belt dry land takes the colour of land with as much water as could evaporate; wet land is as it was; the belt\'s part over a tile', async () => {
+  const { src, heights } = await planet();
+  const level = 1, face = 0, x = 0, y = 1, { h } = smoothTile(src, heights, level, face, x, y);
+  const W = 360, H = 180, all = { width: W, height: H, data: new Uint8Array(W * H).fill(255) };
+  const patch = corridorPatch(all, face, level, x, y)!;
+  assert.ok(patch && patch.w <= W && patch.h < H && patch.data.every((v) => v === 255));
+  assert.equal(corridorPatch({ width: W, height: H, data: new Uint8Array(W * H) }, face, level, x, y), null, 'none where no river waters the tile');
+  // A dry world (a twentieth of its rain): beside a river its ground is greener and darker than away from one.
+  const dry: GroundSource = { ...src, precip: src.precip.map((v) => v * 0.05) };
+  const bare = groundTile({ face, x, y, level, src: dry, h, rain: null }, { kinds: true }), watered = groundTile({ face, x, y, level, src: dry, h, rain: null, corridor: patch });
+  const DESERT = BIOME_IDS.indexOf('desert');
+  let n = 0, greener = 0, sumBare = 0, sumWet = 0;
+  for (let k = 0; k < T * T; k++) {
+    if (bare.kind![k] !== DESERT) continue;
+    n++;
+    const g0 = bare.rgb[3 * k + 1] - bare.rgb[3 * k], g1 = watered.rgb[3 * k + 1] - watered.rgb[3 * k];
+    if (g1 > g0) greener++;
+    sumBare += bare.rgb[3 * k] + bare.rgb[3 * k + 1] + bare.rgb[3 * k + 2]; sumWet += watered.rgb[3 * k] + watered.rgb[3 * k + 1] + watered.rgb[3 * k + 2];
+  }
+  assert.ok(n > 500, `${n} cells of desert`);
+  assert.ok(greener > 0.95 * n && sumWet < 0.8 * sumBare, `${greener} of ${n} greener, ${(sumWet / sumBare).toFixed(2)} as bright`);
+  // Half the belt: half the change.
+  const half = groundTile({ face, x, y, level, src: dry, h, rain: null, corridor: { ...patch, data: patch.data.map(() => 128) } });
+  let between = 0;
+  for (let k = 0; k < T * T; k++) if (bare.kind![k] === DESERT) { const a = bare.rgb[3 * k], b = watered.rgb[3 * k], c = half.rgb[3 * k]; if (Math.abs(c - (a + b) / 2) <= 2) between++; }
+  assert.ok(between > 0.95 * n);
+  // A wet world (rain everywhere, more than could evaporate): nothing changes.
+  const wet: GroundSource = { ...src, precip: src.precip.map((v) => v * 5 + 400) };
+  const w1 = groundTile({ face, x, y, level, src: wet, h, rain: null, corridor: patch }).rgb, w0 = groundTile({ face, x, y, level, src: wet, h, rain: null }).rgb;
+  let changed = 0;
+  for (let k = 0; k < w0.length; k++) if (w0[k] !== w1[k]) changed++;
+  assert.equal(changed, 0);
 });

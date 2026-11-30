@@ -31,6 +31,8 @@ export interface ReliefWater {
   kind: Uint8Array;
   /** The water's surface where a lake (fresh or salt), a marsh or a salt flat lies (m); NaN elsewhere. */
   surface: Float32Array;
+  /** (D293) The water running through each cell (m³/s). */
+  flow: Float32Array;
 }
 
 /**
@@ -130,7 +132,7 @@ export function reliefWater(src: GroundSource, height: ArrayLike<number>, level 
     if (k === WATER.saltFlat) surface[c] = height[c] + Math.max(2, w.lakeDepth[c]);
     else if ((k === WATER.lake || k === WATER.saltLake || k === WATER.wetland) && w.lakeDepth[c] > 0) surface[c] = height[c] + w.lakeDepth[c];
   }
-  return { level, kind: w.kind, surface };
+  return { level, kind: w.kind, surface, flow: w.discharge };
 }
 
 /** The relief's water over one tile of the relief's (`level`, at `x`, `y` on `face`): its cells, `shift` levels coarser. */

@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D293. Rivers as they are seen from space: their water as wide as it is, and the land they water green (the blueprint's stage 1, fourth part)
+
+- **Why**: the map drew a planet's rivers as lines of one colour, as wide on the screen at any zoom: on a map of the
+  whole planet a line 40 to 60 km wide, where the Amazon's water is 3 km wide. From space a river's water shows only
+  close in; what shows from afar is the land it waters (the Nile's valley through the Sahara).
+- **What**, where a planet's map shows its ground as seen from space (D290):
+  - **Their water** (`render-engine/basemap.ts` `drawRiverWater`): each stretch as wide as its water is by the water
+    it carries there (`terrain/rivers.ts`: the rivers the map already traces now keep each point's flow, m³/s, where
+    the rain is known; width 7.2 Q^0.5 m as the world's rivers are measured, Moody and Troutman 2002), in the colour
+    of the Earth's inland water as photographed (D281). Narrower than a pixel, it is a pixel wide and as faint as the
+    share of the pixel its water covers: next to nothing on a map of the whole planet, a band of water close in.
+  - **The land they water** (`riverCorridor`, in the ground's colours, `detail/ground.ts`): each river has a belt 20
+    times as wide as its water (its bends and wet banks); a great river's belt reaches the land round about that
+    lies no higher over it than its floods rise. Within the belt, and as much as the land is dry (none where the
+    rain is two thirds of what could evaporate or more), the ground is the kind of land, and has the colour, of a
+    place where as much rain falls each month as could evaporate. Made with the ground (about 2 s more, in a
+    worker), from the same rivers the map draws; the close-ups read it too. The ground's version is 5.
+- **Measured on the Earth** (`scripts/measure-ground.ts --variant rivers`: the Earth's own rivers, each with the water
+  the engine's water has running there, over the engine's climate on the Earth's land; all land within the belts,
+  farmed or not, against the photograph): in deserts the ground's error 74 → 56 (of 255), in steppes 56 → 48, in
+  savannas and grasslands 42 → 43, in forests 22 → 22. Without the limit to dry land the savannas and grasslands
+  came out darker than they are photographed (42 → 47): so the limit. The Nile shows as a green line through the
+  desert. Cautions: the engine's flows on the Earth are rough (the Nile at Luxor 13,000 m³/s, really 2,800; none at
+  all along the Indus, the Niger's bend and the Tigris), so few rivers were measured, and the deserts' belts are
+  somewhat too dark.
+- **On the test planet**: 1.5 % of the land lies within a belt, 0.2 % of it changes colour to see: green lines
+  through its deserts.
+- **Not done**: flood plains and wetlands by the height over the river at the relief's own cells, deltas, the
+  rivers' load in the sea: the blueprint's stage 3 (wetness). Rivers drawn by hand, the Earth's, and maps not seen
+  from space are drawn as before.
+- **Tests**: `test/planet-map.test.ts` (flows growing downstream; widths; a small river's share of its cell, a great
+  river's reach and its floods' rise; how water is drawn by the map's scale), `test/planet-ground.test.ts` (dry
+  land greener and darker within a belt, half a belt half the change, wet land unchanged).
+
 ### D292. The planet's sea coloured by its depth as the Earth's photograph has it, with no relief of its floor (the blueprint's stage 1, third part)
 
 - **Why**: D289 saw a pale halo of one width round every coast, and the sea's floor lumpy. Looked into, the map

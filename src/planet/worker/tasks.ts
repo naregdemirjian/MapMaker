@@ -8,6 +8,8 @@ import { reliefBase, groundBase, type CoverPicture } from '../detail/relief-map.
 import { groundTile, frozenSea, type GroundJob, type FrozenSea } from '../detail/ground.ts';
 import { reliefWater, waterHeights } from '../detail/water.ts';
 import type { GroundSource } from '../detail/ground.ts';
+import { riversOf, riverCorridor, type RiverRain } from '../../terrain/rivers.ts';
+import type { ElevationGrid } from '../../terrain/grid.ts';
 
 export type Progress = (done: number, total: number) => void;
 
@@ -37,6 +39,8 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   /** The whole planet's picture of its ground for its map (D279). */
   groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover?: CoverPicture | null; frozenSea?: FrozenSea }) =>
     groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}), ...(args.frozenSea ? { frozenSea: args.frozenSea } : {}) }, args.cover ?? null),
+  /** (D293) The land a planet's rivers water: its rivers as its map draws them (down its relief's whole picture, by the water that runs off its land), and their belts. */
+  riverCorridor: (args: { grid: ElevationGrid; rain: RiverRain; radiusKm: number }) => ({ width: args.grid.width, height: args.grid.height, data: riverCorridor(args.grid, riversOf(args.grid, undefined, args.rain), args.radiusKm) }),
   /** (D291) Where a planet's sea lies frozen, read smoothly of its foundation's climate: the alpha of its ground's pictures. */
   frozenSea: (args: { meshLevel: number; frozen: Float32Array; height: Float32Array; noSea: boolean; thin: boolean }) => frozenSea({ meshLevel: args.meshLevel, frozen: args.frozen, height: args.height, noSea: args.noSea, world: { thin: args.thin } }),
   /** Paints rows of a galaxy's picture (D193): the same pool of workers, nothing of the planetary engine. */

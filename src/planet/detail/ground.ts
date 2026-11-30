@@ -134,7 +134,48 @@ export function frozenSea(src: Pick<GroundSource, 'meshLevel' | 'frozen' | 'heig
  * A relief tile to give its ground: its place (at the relief's `level`), its heights (T × T), its share of the rain, and
  * (D281) the relief's water over it.
  */
-export interface GroundJob { face: number; x: number; y: number; level: number; src: GroundSource; h: ArrayLike<number>; rain: RainPatch | null; water?: WaterPatch | null }
+export interface GroundJob { face: number; x: number; y: number; level: number; src: GroundSource; h: ArrayLike<number>; rain: RainPatch | null; water?: WaterPatch | null; corridor?: CorridorPatch | null }
+
+/**
+ * (D293) The land rivers water over a tile: a part (`w` × `h` from column `x0`, row `y0`; columns go on round the
+ * planet) of a picture in longitude and latitude (`width` × `height`) of the share of each place within a river's belt
+ * (0 to 255; terrain/rivers.ts riverCorridor).
+ */
+export interface CorridorPatch { width: number; height: number; x0: number; y0: number; w: number; h: number; data: Uint8Array }
+/** (D293) The rain, as a share of what could evaporate, from which a river's water changes nothing to see. */
+const CORRIDOR_DRY = 0.65;
+/** The part of such a picture over a tile (null where no river waters any of it). */
+export function corridorPatch(c: { width: number; height: number; data: Uint8Array }, face: number, level: number, x: number, y: number): CorridorPatch | null {
+  const N = faceCells(level), W = c.width, H = c.height, p: V3 = [0, 0, 0];
+  let j0 = H, j1 = -1, lo = Infinity, hi = -Infinity, ref = NaN;
+  for (let b = 0; b <= 8; b++) for (let a = 0; a <= 8; a++) {
+    faceDir(face, cellA(x * T + (a * (T - 1)) / 8, N), cellB(y * T + (b * (T - 1)) / 8, N), p);
+    const lat = (Math.asin(Math.max(-1, Math.min(1, p[2]))) * 180) / Math.PI;
+    let lon = (Math.atan2(p[1], p[0]) * 180) / Math.PI;
+    if (ref !== ref) ref = lon;
+    while (lon - ref > 180) lon -= 360;
+    while (lon - ref < -180) lon += 360;
+    const j = ((90 - lat) / 180) * H - 0.5;
+    j0 = Math.min(j0, Math.floor(j)); j1 = Math.max(j1, Math.ceil(j)); lo = Math.min(lo, lon); hi = Math.max(hi, lon);
+  }
+  j0 = Math.max(0, j0 - 1); j1 = Math.min(H - 1, j1 + 1);
+  // (A tile over a pole, or reaching round more than a third of the planet near one: every column.)
+  const all = hi - lo > 120 || j0 <= 1 || j1 >= H - 2;
+  const i0 = all ? 0 : Math.floor(((lo + 180) / 360) * W - 0.5) - 1, w = all ? W : Math.min(W, Math.ceil(((hi + 180) / 360) * W - 0.5) + 1 - i0 + 1), h = j1 - j0 + 1;
+  const data = new Uint8Array(w * h);
+  let any = false;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const v = c.data[(j0 + j) * W + (((i0 + i) % W) + W) % W]; data[j * w + i] = v; if (v) any = true; }
+  return any ? { width: W, height: H, x0: i0, y0: j0, w, h, data } : null;
+}
+/** The share (0 to 1) at a direction (bilinear between the picture's cells; none beyond the part). */
+function corridorAt(c: CorridorPatch, p: ArrayLike<number>): number {
+  const fy = ((90 - (Math.asin(Math.max(-1, Math.min(1, p[2]))) * 180) / Math.PI) / 180) * c.height - 0.5 - c.y0;
+  let fx = (((Math.atan2(p[1], p[0]) * 180) / Math.PI + 180) / 360) * c.width - 0.5 - c.x0;
+  fx = ((fx % c.width) + c.width) % c.width;
+  const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j;
+  const at = (a: number, b: number) => (a < 0 || b < 0 || a >= c.w || b >= c.h ? 0 : c.data[b * c.w + a]);
+  return ((at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - ty) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * ty) / 255;
+}
 /**
  * A tile's ground: per cell its colour (RGB; the sea's none) and, if asked for, its kind of land (BIOME_IDS index) and
  * its warmest month's temperature (°C) and year's rain (mm). Where it lays water (D281), the water's surface there (m;
@@ -202,8 +243,11 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
   let surface: Float32Array | null = null;
   const warmest = opts.climate ? new Float32Array(T * T) : null, yearRain = opts.climate ? new Float32Array(T * T) : null;
   const temp = new Float64Array(12), precip = new Float64Array(12), v = new Float64Array(READ), x7 = new Float64Array(COLOUR_INPUT_COUNT);
-  const frozenA = new Float64Array(1), petA = new Float64Array(1), iceA = new Float64Array(1), shifted = [0, 0, 0];
+  const frozenA = new Float64Array(1), petA = new Float64Array(1), iceA = new Float64Array(1), shifted = [0, 0, 0], wetted = [0, 0, 0];
   const place: Place = { temp, precip, pet: 0, height: 0, water: 0, ice: 0 };
+  // (D293) Beside a river: the year as it is for ground that has the river's water.
+  const corridor = job.corridor ?? null, petM = new Float64Array(12), watered = new Float64Array(12), dir: V3 = [0, 0, 0];
+  const place2: Place = { temp, precip: watered, pet: 0, height: 0, water: WATER.land, ice: 0 };
   const kp: KindPlace = { frozenYear: 0, caps: false, dayHigh: -Infinity, crust: -1 };
   const lapse = src.lapse / 1000, root12 = Math.sqrt(12), rain = job.rain, factor = rain ? N / rain.N : 1;
   const seasonOf = Float64Array.from({ length: 12 }, (_, m) => (1 - Math.cos((2 * Math.PI * m) / 12)) / 2);
@@ -240,7 +284,8 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
         precip[m] = Math.max(0, v[12 + m]) * (rj + (rl - rj) * seasonOf[m]);
         frozen += Math.max(0, Math.min(1, -t / 10)) / 12;
         // (Hargreaves and Samani 1985, as the water stage: water/hydrology.ts waterBalance.)
-        pet += 0.0023 * ((Math.max(0, v[24 + m]) * 86_400) / LATENT) * Math.max(0, t + 17.8) * root12 * src.monthDays;
+        petM[m] = 0.0023 * ((Math.max(0, v[24 + m]) * 86_400) / LATENT) * Math.max(0, t + 17.8) * root12 * src.monthDays;
+        pet += petM[m];
       }
       if (warmest && yearRain) { let hot = -Infinity, year = 0; for (let m = 0; m < 12; m++) { hot = Math.max(hot, temp[m]); year += precip[m]; } warmest[cell] = hot; yearRain[cell] = year; }
       const ice = Math.max(0, v[38]);
@@ -288,6 +333,28 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
             shifted[ch] = Math.max(0, Math.min(255, col[ch] * (1 + open * (sf[ch] - 1)) * (1 + open * (rock - 1))));
           }
           col = shifted;
+        }
+        // (D293) Within a river's belt the ground has the river's water: as much of it as lies in the belt is the kind
+        // of land, and has the colour, of a place where as much rain falls each month as could evaporate. In wet lands
+        // that changes nothing; through dry ones it is a green corridor.
+        let share = corridor && place.water === WATER.land && k.biome !== 'ice' ? corridorAt(corridor, faceDir(face, cellA(x * T + i, N), cellB(y * T + j, N), dir)) : 0;
+        if (share > 0.01) {
+          // (As much as the land is dry: where the rain is two thirds of what could evaporate or more, the river's water
+          // adds nothing to see. Measured on the Earth: in its savannas and grasslands the full change made the belts
+          // darker than they are photographed.)
+          let rainYear = 0;
+          for (let m = 0; m < 12; m++) rainYear += precip[m];
+          share *= Math.max(0, Math.min(1, (CORRIDOR_DRY - rainYear / Math.max(1, pet)) / 0.45));
+        }
+        if (share > 0.01) {
+          for (let m = 0; m < 12; m++) watered[m] = Math.max(precip[m], petM[m]);
+          place2.pet = pet; place2.height = h; place2.ice = ice;
+          const k2 = kindOf(place2, src.world, kp);
+          const col2 = k2.custom < 0 && MEASURED.has(k2.biome) ? measuredLandColour(k2.biome, colourInputs(0, 1, temp, watered, frozenA, petA, iceA, x7), src.world.life.vegetation) : null;
+          if (col2) {
+            for (let ch = 0; ch < 3; ch++) wetted[ch] = col[ch] + (col2[ch] - col[ch]) * share;
+            col = wetted;
+          }
         }
       }
       rgb[3 * cell] = Math.round(col[0]); rgb[3 * cell + 1] = Math.round(col[1]); rgb[3 * cell + 2] = Math.round(col[2]);

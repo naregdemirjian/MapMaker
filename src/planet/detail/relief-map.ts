@@ -44,6 +44,8 @@ export interface ReliefMap {
   water?: ReliefWater;
   /** (D291) Where its sea lies frozen (detail/ground.ts frozenSea), once its ground is made: its pictures' alpha. Not kept in its file. */
   frozenSea?: FrozenSea;
+  /** (D293) The land its rivers water (terrain/rivers.ts riverCorridor, laid as its whole picture), once its ground is made: the close-ups' too. Not kept in its file. */
+  corridor?: { width: number; height: number; data: Uint8Array };
 }
 
 /**

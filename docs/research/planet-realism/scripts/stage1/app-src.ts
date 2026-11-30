@@ -13,7 +13,7 @@ const { decodeRelief } = await import(`${R}/planet/detail/relief-map.ts`);
 export const DIR = '/tmp/claude-0/-home-user-MapMaker/5695c9bb-98d8-5b17-aa65-aa681d1083e8/scratchpad/s1b/kept';
 export function appDef() { return canonicalDefinition({ ...definitionOf(newDefinition('earthlike', 4)), name: 'Aster' }); }
 export const paramsOf = (def: any) => ({ level: 5, durationMyr: Math.min(def.simulation.spanMyr ?? 500, def.history.ageGyr * 1000), frameEveryMyr: 25, sea: true });
-export async function appSource(): Promise<{ src: any; cover: { width: number; height: number; pixels: Uint8Array } }> {
+export async function appSource(): Promise<{ src: any; rain: any; cover: { width: number; height: number; pixels: Uint8Array } }> {
   const file = `${DIR}/source.bin`;
   if (existsSync(file)) return deserialize(readFileSync(file));
   const def = appDef(), P = paramsOf(def), p = new Pipeline(new LocalExecutor());
@@ -28,7 +28,10 @@ export async function appSource(): Promise<{ src: any; cover: { width: number; h
   adoptFoundation(p, def, P, kept);
   const src = await groundSourceOf(p, def, P);
   const r = await p.product('cover', def, { ...P, width: 1024, height: 512, ice: true });
-  const out = { src, cover: { width: r.data.width as number, height: r.data.height as number, pixels: r.data.pixels as Uint8Array } };
+  const { derive } = await import(`${R}/planet/model/physics.ts`);
+  const ro = await p.product('raster', def, { ...P, width: 512, height: 256, layer: 'runoff', liquid: true });
+  const rain = { width: 512, height: 256, data: ro.data.raster as Float32Array, radiusKm: def.body.radiusKm, yearSeconds: derive(def).yearDays * 86_400, key: ro.key };
+  const out = { src, rain, cover: { width: r.data.width as number, height: r.data.height as number, pixels: r.data.pixels as Uint8Array } };
   writeFileSync(file, serialize(out));
   return out;
 }

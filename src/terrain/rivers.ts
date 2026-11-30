@@ -12,6 +12,58 @@ export interface RiverLines {
   lines: GeoJSON.MultiLineString;
   /** How great each river is: 0 the greatest to 9 the least (as Natural Earth's ranks). */
   ranks: number[];
+  /** (D293) Where the rain is known: the water each river carries at each of its points (m³/s). */
+  flows?: number[][];
+}
+
+/**
+ * (D293) How wide a river's water is (m) by the water it carries (m³/s), and how deep at its banks: the world's rivers
+ * measured (Moody and Troutman 2002: width 7.2 Q^0.50, depth 0.27 Q^0.39; the Amazon's 200,000 m³/s give 3.2 km, the
+ * Nile's 2,800 give 380 m).
+ */
+export const riverWidth = (flow: number): number => 7.2 * Math.sqrt(Math.max(0, flow));
+export const riverDepth = (flow: number): number => 0.27 * Math.max(0, flow) ** 0.39;
+/** (D293) How wide the land a river waters is, in widths of its water: its belt of bends and wet banks. */
+export const RIVER_BELT = 20;
+
+/**
+ * (D293) The land rivers water, on a grid laid like the heights: the share of each cell (0 to 255) within a river's
+ * belt, `RIVER_BELT` times as wide as its water. A belt narrower than a cell takes that share of the river's cells; a
+ * wider one reaches the cells round about that lie no higher over the river than its floods rise (three times its
+ * depth at its banks, five metres at least). `rivers`: lines with the water they carry at each point, as `riversOf`
+ * gives where the rain is known.
+ */
+export function riverCorridor(grid: ElevationGrid, rivers: { lines: GeoJSON.MultiLineString; flows?: number[][] }, radiusKm: number): Uint8Array {
+  const { width: W, height: H, data, step } = grid, out = new Uint8Array(W * H), flows = rivers.flows;
+  if (!flows) return out;
+  const dy = (Math.PI * radiusKm * 1000) / H;
+  const stamp = (lon: number, lat: number, flow: number) => {
+    const j = Math.max(0, Math.min(H - 1, Math.floor(((90 - lat) / 180) * H))), i = ((Math.floor(((lon + 180) / 360) * W) % W) + W) % W, k = j * W + i;
+    const belt = RIVER_BELT * riverWidth(flow);
+    if (belt <= dy) { out[k] = Math.max(out[k], Math.round((255 * belt) / dy)); return; }
+    const r = belt / 2, rise = Math.max(5, 3 * riverDepth(flow)), level = Math.max(0, data[k] * step) + rise, rj = Math.ceil(r / dy);
+    for (let b = Math.max(0, j - rj); b <= Math.min(H - 1, j + rj); b++) {
+      const dx = dy * Math.max(0.05, Math.cos(Math.PI / 2 - ((b + 0.5) / H) * Math.PI)), ri = Math.min(W >> 1, Math.ceil(r / dx));
+      for (let a = -ri; a <= ri; a++) {
+        const q = b * W + ((i + a + W) % W), h = data[q] * step;
+        if (h <= 0 || h > level) continue;
+        const v = Math.round(255 * Math.max(0, Math.min(1, (r - Math.hypot(a * dx, (b - j) * dy)) / dy + 0.5)));
+        if (v > out[q]) out[q] = v;
+      }
+    }
+  };
+  rivers.lines.coordinates.forEach((line, n) => {
+    const f = flows[n];
+    if (!f) return;
+    for (let k = 0; k < line.length; k++) {
+      stamp(line[k][0], line[k][1], f[k]);
+      if (k + 1 === line.length) break;
+      // (Between its points too, a cell at a time.)
+      const [x0, y0] = line[k], [x1, y1] = line[k + 1], steps = Math.ceil(Math.max(Math.abs(x1 - x0) / (360 / W), Math.abs(y1 - y0) / (180 / H)));
+      for (let t = 1; t < steps; t++) stamp(x0 + ((x1 - x0) * t) / steps, y0 + ((y1 - y0) * t) / steps, f[k] + ((f[k + 1] - f[k]) * t) / steps);
+    }
+  });
+  return out;
 }
 
 /** A binary heap of cells by height (a float32 key each), smallest first. */
@@ -128,13 +180,13 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
   for (let c = 0; c < count; c++) { const a = order[c]; if (isRiver(a) && receiver[a] >= 0) fed[receiver[a]] = 1; }
   const traced = new Uint8Array(n);
   const lonOf = (k: number) => -180 + ((k % W) + 0.5) * (360 / W), latOf = (k: number) => 90 - (((k / W) | 0) + 0.5) * (180 / H);
-  const lines: GeoJSON.Position[][] = [], ranks: number[] = [];
+  const lines: GeoJSON.Position[][] = [], ranks: number[] = [], flows: number[][] = [];
   const most = sorted[sorted.length - 1];
   for (let c = count - 1; c >= 0; c--) {
     const s = order[c];
     if (!isRiver(s) || fed[s] || traced[s]) continue;
     // Down from the source, until the sea or a river already traced (which it joins).
-    const pts: GeoJSON.Position[] = [];
+    const pts: GeoJSON.Position[] = [], flow: number[] = [];
     // (`mouth`: its last cell of its own, before the sea or the river it joins.)
     let k = s, mouth = s, prevLon = lonOf(s);
     while (k >= 0) {
@@ -143,6 +195,8 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
       while (lon - prevLon > 180) lon -= 360;
       while (lon - prevLon < -180) lon += 360;
       pts.push([lon, latOf(k)]);
+      // (Its last point lies on the sea or on the river it joins: there it still carries its own water.)
+      flow.push(traced[k] || receiver[k] < 0 ? water[mouth] : water[k]);
       prevLon = lon;
       if (traced[k] || receiver[k] < 0) break;
       traced[k] = 1;
@@ -151,8 +205,9 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
     }
     if (pts.length < 3) continue;
     lines.push(pts);
+    flows.push(flow);
     // Ranked by the water it carries at its mouth: the greatest 0, a tenth of that 3, a hundredth 6.
     ranks.push(Math.max(0, Math.min(9, Math.round(-3 * Math.log10(Math.max(1e-9, water[mouth] / most))))));
   }
-  return { lines: { type: 'MultiLineString', coordinates: lines }, ranks };
+  return { lines: { type: 'MultiLineString', coordinates: lines }, ranks, ...(rain ? { flows } : {}) };
 }
