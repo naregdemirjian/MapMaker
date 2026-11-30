@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D294. Stage 2 begins with the Earth as the test planet: what today's relief makes of the real Earth's large shapes (the blueprint's proof 1, first run)
+
+- **Why**: the user asked for the blueprint's stage 2 ("right levels"). Its first job is proof 1: how far the engine
+  gets when its inputs are right, measured against a planet whose answer is known.
+- **The bench** (`docs/research/planet-realism/scripts/stage2/`; nothing in the app): the real Earth as a planet's
+  foundation would hold it: its heights as the means of the foundation's cells (about 240 km), its rock (GLiM), the
+  water running off it and its ice by the engine's own climate, and its real plate boundaries (Bird 2003: 594 ridges,
+  104 rifts, 73 trenches with their upper plate's side, 85 collision belts, 742 transforms as lines; no volcanoes).
+  The relief engine is run on it as the app runs it (level 0, the 384 tiles at 5 km, joins blended; 3.4 minutes on
+  four cores), and its whole picture measured as the blueprint's section 10.1 measures, against the true Earth.
+- **Measured** (the true Earth; the Earth smoothed to the foundation's scale with nothing added; today's engine on
+  it; and today's test planet):
+  - coast with a 20 km ruler: 574, 209, **406**, 400 thousand km; fractal dimension 1.27, 1.01, **1.18**, 1.12;
+  - land masses over 1,000 km²: 223, 9, **49**, 56; number-area exponent 0.50, 0.03, **0.37**, 0.35;
+  - land under 200 m: 27.7, 23.0, **30.1**, 7.9 %; median land height 400, 410, **366**, 952 m; rise at the coast at
+    the foundation's scale 0.59, 0.66, **0.50**, 3.86 m/km;
+  - fine bumps on lowlands and uplands: 165 and 465 m, 79 and 142, **90 and 268**, 338 and 291 (uplands 2.8, 1.8,
+    **3.0**, 0.9 times lowlands);
+  - land relief by octave from 20 to 320 km: 120, 167, 241, 367 m; 23, 45, 91, 183; **59, 86, 129, 227**; 118, 166,
+    243, 389.
+- **What it says**:
+  - With the Earth's levels given, the engine keeps them (lowland share, median height, rise at the coast all near
+    the Earth's). So the planet's wrong levels are the foundation's, as D289 said: the grading law comes first.
+  - With the Earth's levels given, the engine makes about seven tenths of the Earth's coast and a fifth of its
+    islands, and its relief below the foundation's scale is only 55 to 60 % of the Earth's, everywhere alike
+    (`where.py`: collision belts 347 of 569 m, trenches 491 of 880, rifts 274 of 357, interiors by height 75 of 144,
+    127 of 223 and 265 of 465, shelf seas 199 of 430). What it adds itself is about 0.45 of what is needed in every
+    octave from 20 to 640 km.
+  - The roughness sits in the right places: uplands 3.0 times lowlands (the Earth 2.8). The test planet's 0.9 came
+    from its own foundation (high land, steep coasts), not from the engine's grain.
+  - **So D289's reading was wrong in one point.** The grain is not too strong: on right levels the engine is too
+    smooth by nearly half. The test planet seemed to have the Earth's relief only because its land stands 2.4 times
+    too high. Once its levels are right its relief will be half the Earth's unless the engine's detail is made as
+    strong as the Earth's. Stage 2's work on the relief is therefore to bring its detail to the Earth's strength,
+    measured on this bench, not to remove it.
+- **Limits**: one run. The engine's climate over the Earth is rough. No volcanoes, so no island arcs' cones or ocean
+  islands. The plate boundaries are today's only.
+
 ### D293. Rivers as they are seen from space: their water as wide as it is, and the land they water green (the blueprint's stage 1, fourth part)
 
 - **Why**: the map drew a planet's rivers as lines of one colour, as wide on the screen at any zoom: on a map of the

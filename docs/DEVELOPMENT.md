@@ -202,6 +202,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   56 → 48). **Stage 1 is done.** What it did not change, by design: the land's and the sea floor's shapes (blobby
   coasts, too much high ground, one width of shallows), which are stage 2, and the land's flat patches of colour,
   stage 3.
+- **The blueprint's stage 2, "right levels"** (in progress). First (D294): **the Earth as the test planet**. The real
+  Earth is given to the relief engine as a planet's foundation would hold it (cell means of about 240 km, its real
+  rock and plate boundaries), and what the engine makes is measured against the true Earth
+  (`docs/research/planet-realism/scripts/stage2/`: `earth-src.ts`, `run.sh`, `shape.py`, `where.py`). Today's engine:
+  levels kept, seven tenths of the Earth's coast, a fifth of its islands, and 55 to 60 % of its relief below the
+  foundation's scale, everywhere alike. So the relief's detail has to be brought to the Earth's strength, and the
+  planet's levels come from the foundation (the grading law, next).
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and

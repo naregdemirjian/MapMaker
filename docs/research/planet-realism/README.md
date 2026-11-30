@@ -34,6 +34,18 @@ To run one again, change `S` to a folder of your own and make the inputs below.
 | `sea-by-depth.py` | The colour of the sea in the Earth's photograph by its depth: the planets' sea takes these (D292). |
 | `cells.ts`, `cell-edges.py` | Each pixel's foundation cell, and whether the picture steps more across cells' edges than inside cells (D291). |
 
+## Stage 2 ("right levels"): `scripts/stage2/`
+
+| Script | What it does |
+|---|---|
+| `earth-src.ts` | The real Earth as a planet's foundation would hold it, for the relief engine (D294): cell means, rock (GLiM), the engine's own run-off and ice, Bird's plate boundaries as lines. |
+| `bench.ts`, `run.sh` | Runs the relief engine on such a source as the app does (level 0, 384 tiles, joins blended), four parts at once, and writes the whole picture of its heights. |
+| `shape.py` | The blueprint's measures of shape (section 10.1) for whole pictures of heights; against a true picture, how much lies in the right place. |
+| `where.py` | Where the Earth's relief below the foundation's scale sits (by plate boundary near, by height in the interiors) and how much of it a picture has there. |
+
+Inputs: the bundled Earth heights written out by `dump-earth.ts`; PB2002's steps as GeoJSON (see below); GLiM at 0.5°
+as `scripts/measure-ground.ts` caches it.
+
 ## Inputs
 
 - The app's bundled Earth: heights (`data/terrain/earth-4096.bin`) and the Sentinel-2 cloudless picture of 2016
