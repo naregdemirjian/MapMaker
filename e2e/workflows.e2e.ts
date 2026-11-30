@@ -6283,6 +6283,30 @@ try {
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.6 }); });
     await page.waitForFunction(() => { const d = (window as any).__mapmaker.bench.relief.lastDetail(); return !!d && d.key.startsWith('relief:') && d.coloured && d.dLat < 0.03; }, undefined, { timeout: 120_000 });
     await h.screenshot('planet-relief-high-close');
+    // (D288) Closer in than its relief: a close-up of the region in view, made once the map rests, with how far along;
+    // in its ground's colours, the map drawn from it; its tiles kept on this computer (D287).
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: s.camera.zoom + 2 }); });
+    await page.waitForFunction(() => /Making a close-up \(about [\d.]+ (km|m)(, Extreme)?\)… \d+%/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 120_000 });
+    await page.waitForFunction(() => { const c = (window as any).__mapmaker.bench.relief.lastCloseUp(); return !!c && c.level >= 5 && c.coloured; }, undefined, { timeout: 900_000 });
+    const cu = await page.evaluate(() => (window as any).__mapmaker.bench.relief.lastCloseUp());
+    assert.ok(cu.width > 100 && cu.height > 50, JSON.stringify(cu));
+    await page.waitForFunction((k) => (window as any).__mapmaker.store.renderer.lastTerrain.detail === k, cu.key, { timeout: 30_000 });
+    assert.equal(await page.getByTestId('closeup-making').count(), 0);
+    await h.screenshot('planet-closeup');
+    const keptTiles = await page.evaluate(async () => { for (let i = 0; i < 120; i++) { const u = await (await fetch('/api/closeups')).json(); if (u.tiles > 10) return u.tiles; await new Promise((ok) => setTimeout(ok, 500)); } return 0; });
+    assert.ok(keptTiles > 10, `${keptTiles} close-up tiles kept`);
+    // (D288) An export close in waits for its own frame's close-up: moved on (the map not yet at rest) and exported at
+    // once, the frame's close-up is made for it.
+    const exported = await page.evaluate(async () => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench;
+      s.setCamera({ ...s.camera, lon: s.camera.lon + 1.5 });
+      const shot = { ...B.defaultShot(s.spaceId, { ...s.camera }, s.time, s.time, 24, 1 / 24), width: 640, height: 360, transparent: false };
+      const r = await B.runExport({ projectId: s.projectId, world: s.world, engine: s.engine, shot, shotName: 'Close-up still', passNames: ['all'], scale: 1 });
+      return { frames: r.frames ?? null, closeUp: B.relief.lastCloseUp(), lon: s.camera.lon };
+    });
+    const west = Number(exported.closeUp.key.split(':')[4].split(',')[0]);
+    assert.ok(exported.closeUp.level >= 5 && exported.closeUp.coloured && exported.closeUp.key !== cu.key && west < exported.lon, JSON.stringify(exported));
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: s.camera.zoom - 2 }); });
     const keptHigh = await page.evaluate(async (id) => {
       const m = (window as any).__mapmaker, def = JSON.parse(m.store.world.get('map_space', id).settings).sim.definition;
       for (let i = 0; i < 480; i++) { const r = await m.bench.relief.kept(def, 'high'); if (r) return { N: r.N, base: r.base?.width, water: r.waterBase?.length }; await new Promise((ok) => setTimeout(ok, 500)); }

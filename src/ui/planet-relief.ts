@@ -88,6 +88,8 @@ export const sayMinutes = (s: number): string => (s < 75 ? 'about a minute' : `a
 /** For the interface's own tests: fewer steps of erosion, so a relief is made in seconds (D277). */
 let quickSteps: number | null = null;
 export const setReliefQuick = (steps: number | null): void => { quickSteps = steps; };
+/** The steps set for the interface's tests (null: the levels' own). */
+export const reliefQuickSteps = (): number | null => quickSteps;
 
 /** The relief (of a quality) kept with the project, if it is (null: none kept, or kept in another layout). */
 export async function keptRelief(def: PlanetDefinition, quality: ReliefQuality = 'standard'): Promise<ReliefMap | null> {
@@ -197,6 +199,7 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   // High's 2.5 km from the relief at 5 km's water, D284).
   const L = reliefLevel(relief);
   const water = (await exec.run('reliefWater', relief.waterBase ? { src, heights: relief.waterBase } : { src, data: relief.data, level: L }, { signal })) as ReliefWater;
+  relief.water = water;
   opts.onProgress?.(0.1);
   const N = relief.N, k = 2 ** L, ground = new Uint8Array(3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });

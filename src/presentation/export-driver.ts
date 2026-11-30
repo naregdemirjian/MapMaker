@@ -33,6 +33,8 @@ import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
 import { loadPaleo, paleoGridAt, ageOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
 import { loadBestRelief, reliefKey, reliefDetailNow, makeGround, coverPicture, GROUND_VERSION, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
+import { closeUpNow, closeLevelFor } from '../ui/planet-closeups.ts';
+import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import { stampsAt } from '../terrain/sculpt.ts';
 import { sculpted } from '../terrain/sculpt-cache.ts';
@@ -203,6 +205,8 @@ export interface Ground {
   runoffs?: RiverRain[];
   /** (D277) Its relief at about 5 km, where made: today's frames are drawn from it, and close in from its close-ups. */
   relief?: ReliefMap | null; reliefKey?: string;
+  /** (D288) The planet whose relief it is: its close-ups. */
+  simDef?: PlanetDefinition;
 }
 
 /**
@@ -238,7 +242,7 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     // colours the land, D279.)
     const best = sim.engine === 2 ? await loadBestRelief(sim).catch(() => null) : null, relief = best?.relief ?? null;
     if (relief && covers && !relief.groundBase) await makeGround(sim, relief).catch(() => null);
-    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality) } : {}) };
+    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality), simDef: sim } : {}) };
   }
   // (Conditions spreading over the terrain need its heights too, D103.)
   const fields = world.all('layer').some((l) => l.kind === 'field' && l.space_id === spaceId);
@@ -262,7 +266,11 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
   if (ground?.relief && look && ageOf(timeAt(shot, frame)) < 0.5 && !stampsAt(sculptOf(space), timeAt(shot, frame)).length) {
     const radius = (space?.radius_m ?? 6371008.8) / 1000, view = makeView(cameraAt(shot, frame), width, height);
     const shows = viewBounds(view), around = shows && viewBounds(view, 0.25);
-    if (!shows || !around || metresPerPixel(view, radius) >= RELIEF_CLOSE_M) return null;
+    const mpp = metresPerPixel(view, radius);
+    if (!shows || !around || mpp >= RELIEF_CLOSE_M) return null;
+    // (D288) Closer in than the relief's cells: the frame's own close-up (made where it is not kept, then kept).
+    const level = closeLevelFor(ground.relief, mpp), region = level !== null ? viewBounds(view, 0.1) : null;
+    if (level !== null && region && ground.simDef) return { heights: await closeUpNow(ground.simDef, ground.relief, shows, region, level, coverPicture(ground.covers?.covers[0])), photo: null };
     return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coverPicture(ground.covers?.covers[0])), photo: null };
   }
   if (!ground || !look || terrainSourceOf(space) !== 'earth') return null;

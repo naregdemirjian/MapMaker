@@ -13,6 +13,7 @@ import { RELIEF } from './relief.ts';
 import { terrainHeader, terrainPlanes, gridFromPlanes, readTerrainHeader, type ElevationGrid } from '../../terrain/grid.ts';
 import type { DetailGrid } from '../../terrain/detail.ts';
 import type { TileData } from './levels.ts';
+import type { ReliefWater } from './water.ts';
 
 /** The relief as its map has it. */
 export interface ReliefMap {
@@ -38,6 +39,8 @@ export interface ReliefMap {
    * High's relief, the relief at 5 km's, so its lakes are those of the relief at 5 km, their shores at 2.5 km.
    */
   waterBase?: Int16Array;
+  /** (D288) Its water (D281: kinds and surfaces at about 20 km) once its ground is made: the close-ups' lakes. Not kept in its file. */
+  water?: ReliefWater;
 }
 
 /** A picture of a planet's land colours, laid in longitude and latitude (RGBA): the foundation's cover (D271). */

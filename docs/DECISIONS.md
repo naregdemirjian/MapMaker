@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D288. Close-ups on the map and in exports: closer in than the planet's relief, the land in view made finer where it is looked at, in its own ground's colours (the Planet Studio's overhaul, step 15, third part)
+
+- **Why**: the plan (section 3) and step 15's parts: close-ups drawn from the finest tiles made for the view, made when
+  the map rests, with progress; the ground's colours at each level; Extreme named; exports waiting for them as for the
+  Earth's close-ups (D277's path).
+- **The level** (`closeLevelFor`): the coarsest no more than twice as coarse as a screen pixel, at most about 150 m
+  (level 8); none where the planet's relief (5 or 2.5 km) is that fine. With High, close-ups start below about 1.2 km a
+  pixel (1.2 km, "Extreme", then 600, 300 and 150 m); with Standard, below about 2.5 km (High's level, made where
+  viewed).
+- **On the map** (`ui/planet-closeups.ts`, `components/MapView.tsx`): once the map rests, the tiles over the region in
+  view and a tenth round it (`tilesOver`) are made in the workers (D286; read back from the computer where kept, D287),
+  one close-up at a time; meanwhile the relief's own close-up is drawn (or a coarser close-up that covers the view), and
+  the note under the map says "Making a close-up (about 600 m)… 40%" (", Extreme" at 1.2 km). What the close-ups need
+  of the planet (what the relief reads of it, its coarsest level, its ground's source) is made once a session.
+- **Their ground** (`detail/closeup-map.ts`): each close-up tile's colours and lakes are worked out at its own level by
+  the ground's rules (D279 to D282: its climate, slope and rock; the relief's water at about 20 km, kept with the relief
+  once its ground is made, laid over the finer heights, so a lake fills the close-up's valleys to its level); the
+  map's close-up heights (`closeUpDetail`) are the close-up's where it has tiles (a lake's flat surface over its bed),
+  the relief's elsewhere, in the close-up's colours (the relief's ground's where a tile's colours are not made; the
+  planet's cover over the sea).
+- **In exports** (`presentation/export-driver.ts`): a frame closer in than the relief's cells waits for its own close-up
+  (`closeUpNow`: one being made for the map is let finish first; then the frame's own made unless one covers it).
+- **Measured** (the app, the test planet with few steps of erosion, as the interface test makes it): a close-up at
+  about 600 m of a view 980 × 620 pixels made in 27 s from nothing (levels 3 to 6, 87 tiles kept), the next zoom (about
+  300 m) in 16 s; with the levels' own steps about 1 to 2.8 s a tile here (D286).
+- **Not yet**: the note does not say which close-up is drawn once made; a way to let the kept close-ups go from the
+  interface (the folder may be deleted meanwhile); posters of whole regions at close-up detail (step 17).
+- **Tests**: `test/planet-closeup-map.test.ts` (3): the level for a view (none where the relief is as fine; at most
+  about 150 m); the tiles over a region hold every place in it; a close-up read as the map's heights (its own heights,
+  colours and lakes where it has tiles, its sea in the cover's colours, the relief and its ground beyond).
+  `e2e/workflows.e2e.ts` (in the relief's step): zoomed in past High's relief, a close-up made with how far along,
+  coloured, the map drawn from it, its tiles kept on this computer; moved and exported at once, the frame's own
+  close-up made for the export.
+
 ### D287. Close-ups kept on this computer, capped at 2 GB, for every project (the Planet Studio's overhaul, step 15, second part)
 
 - **Why**: the plan (section 3, the user's answer): a close-up takes seconds the first time and is instant after; its

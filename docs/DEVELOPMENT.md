@@ -167,8 +167,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   computer**: the local service keeps their tiles for every project in `.planet-closeups` in the projects folder, by
   the planet's key, at most 2 GB (those used longest ago let go first; `GET`/`DELETE /api/closeups`); a tile's file
   about 200 to 300 KB (heights in whole metres, water and ways, deflated); the interface's store
-  (`ui/planet-closeups.ts`) writes tiles as they are made and reads them back before any is made again. Not yet on
-  the map or in exports (the next parts).
+  (`ui/planet-closeups.ts`) writes tiles as they are made and reads them back before any is made again. **Step 15,
+  third part** (D288): **close-ups on the map and in exports**: closer in than the planet's relief (below about 1.2 km
+  a pixel with High, 2.5 km with Standard), the map makes a close-up of the region in view once it rests, at the
+  coarsest level no more than twice as coarse as a pixel (to about 150 m), coloured by its own ground (its climate,
+  slope and rock; lakes filling its valleys to their level), the relief meanwhile, with "Making a close-up (about 600
+  m)… 40%" under the map (", Extreme" at 1.2 km); an export's frame close in waits for its own. A close-up at 600 m of
+  a 980 × 620 view in 27 s from nothing in the interface test (few steps), the next zoom in 16 s.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and
