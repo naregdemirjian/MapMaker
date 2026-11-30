@@ -164,6 +164,8 @@ export class Harness {
       this.results.push({ name, ok: false, ms: Date.now() - t0 });
       console.log('FAILED');
       await this.page?.screenshot({ path: join(this.out, 'FAILED.png') }).catch(() => undefined);
+      // (MAPMAKER_E2E_KEEP_GOING: for looking at every step a change breaks in one run; the run still fails.)
+      if (process.env.MAPMAKER_E2E_KEEP_GOING) { console.log(String((e as Error)?.message ?? e).slice(0, 700)); process.exitCode = 1; return; }
       throw e;
     }
   }

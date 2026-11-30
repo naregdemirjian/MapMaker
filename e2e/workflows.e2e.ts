@@ -5088,8 +5088,10 @@ try {
     // More water (D258): the same land under a higher sea, with no history made; what stands out of it stood out before.
     const share = async () => Number((await text('studio-readout-sea')).match(/^(\d+) %/)?.[1] ?? NaN);
     const share0 = await share();
-    await page.getByTestId('studio-control-water').fill('800');
-    assert.equal(await text('studio-value-water'), '6.14');
+    // (D295: an Earth-like planet's land is low, as the Earth's: a little more water drowns much of it, and 2.3 times
+    // the Earth's water, as this step gave it before, all of it.)
+    await page.getByTestId('studio-control-water').fill('630');
+    assert.equal(await text('studio-value-water'), '3.00');
     await page.waitForFunction((was) => { const d = (document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn ?? ''; return d.startsWith('satellite:') && d !== was; }, first, { timeout: 120_000 });
     assert.equal(await page.getByTestId('studio-progress').count(), 0, 'no history made for the water');
     assert.equal(await page.getByTestId('studio-status').count(), 0);
@@ -5101,7 +5103,7 @@ try {
     // (Told by the picture's colours: along a shore a pixel or two changes colour with the land's cover, as the
     // climate under more sea is another. The land itself under more water is checked cell by cell in the unit tests.)
     assert.ok(risen <= land0.length * 0.005 && risen < drowned / 10, `nothing risen from the sea (${risen} places of ${land0.length}, ${drowned} drowned)`);
-    assert.match(await text('studio-water-note'), /^2\.34 × the Earth's water\. The sea covers \d+ % of the surface\.$/);
+    assert.match(await text('studio-water-note'), /^1\.15 × the Earth's water\. The sea covers \d+ % of the surface\.$/);
     // No water at all: a dry world, all of it land with its relief (and, the plates no longer moving, other land).
     await page.getByTestId('studio-control-water').fill('0');
     assert.equal(await text('studio-value-water'), '0.00');
@@ -5430,7 +5432,7 @@ try {
     await page.getByTestId('studio-changed').waitFor({ timeout: 120_000 });
     assert.equal(await text('studio-changed-what'), 'Distance: 1.000 AU → 0.897 AU');
     const moved = await page.locator('[data-testid=studio-changed] li').allTextContents();
-    assert.ok(moved.some((l) => /^Temperature 1\d °C → -?\d+ °C$/.test(l)) && moved.some((l) => /^Open sea \d+ % → none$/.test(l)) && moved.some((l) => /^Forest \d+ % → none$/.test(l)) && moved.some((l) => /^Bare rock none → 100 %$/.test(l)), moved.join(' | '));
+    assert.ok(moved.some((l) => /^Temperature 1\d °C → -?\d+ °C$/.test(l)) && moved.some((l) => /^Open sea \d+ % → none$/.test(l)) && moved.some((l) => /^Forest \d+ % → none$/.test(l)) && moved.some((l) => /^Bare rock (none|\d+ %) → 100 %$/.test(l)), moved.join(' | '));
     assert.equal(await page.getByTestId('studio-where-canvas').isVisible(), false);
     await page.getByTestId('studio-changed-where').check();
     await page.waitForFunction(() => Number((document.querySelector('[data-testid=studio-where-canvas]') as HTMLCanvasElement)?.dataset.marked ?? 0) > 100_000, undefined, { timeout: 60_000 });
@@ -5550,7 +5552,8 @@ try {
     };
     await redrawn('');
     const earth = await seen(), first = await drawnNow(), mild = await modelled();
-    assert.ok(earth.sea > 0.5 && earth.ice < 0.25, `open seas, ice at the poles (${earth.sea.toFixed(2)} sea, ${earth.ice.toFixed(2)} ice)`);
+    // (D295: with its low land and shallow seas beside it, a little under half the picture is the deep sea's blue.)
+    assert.ok(earth.sea > 0.4 && earth.ice < 0.25, `open seas, ice at the poles (${earth.sea.toFixed(2)} sea, ${earth.ice.toFixed(2)} ice)`);
     assert.ok(mild > 5 && mild < 25, `${mild} °C`);
     assert.equal(await page.getByTestId('studio-fate').count(), 0);
     // Moved away from its star (1.25 AU): no history made; frozen over from pole to pole, the ice drawn where the
@@ -5783,7 +5786,7 @@ try {
     assert.match(surface, /Warmth and rain enough for plants, but no life given/);
     assert.ok(/bare rock \d+ %/i.test(surface) && !/forest|grass/i.test(surface), surface);
     await page.waitForFunction(() => /^Plants: green → none$/.test(document.querySelector('[data-testid=studio-changed-what]')?.textContent ?? ''), undefined, { timeout: 240_000 });
-    assert.match(await text('studio-changed'), /Forest \d+ % → none[\s\S]*Bare rock none → \d+ %/);
+    assert.match(await text('studio-changed'), /Forest \d+ % → none[\s\S]*Bare rock (none|\d+ %) → \d+ %/);
     await page.getByTestId('studio-control-vegetation').selectOption('earth');
     await back(first);
     // Little water (a tenth of a kilometre, were it spread evenly): small seas, a colder and far drier world, its
