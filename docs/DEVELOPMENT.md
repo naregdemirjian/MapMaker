@@ -213,8 +213,16 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   1 m a km. Now the land is worn towards the sea the Earth's amount of water makes over it (still whatever the
   water's slider says afterwards), rivers cut where steeper than 0.55 m a km, and what rivers bring builds shelves.
   Sixteen planets against the Earth: land under 200 m 22 to 23 % (the Earth 25 %; before 3.5 %), median height 437
-  to 448 m (415; 932). Planets already in a project keep their kept foundation; new ones get the new levels. Still
-  short after it: the coast's length and the islands, because the relief's detail is half the Earth's (next).
+  to 448 m (415; 932). Planets already in a project keep their kept foundation; new ones get the new levels. Third
+  (D296): **coasts and islands**. The relief was half as rough as the Earth's because a grain given once is worn
+  flat. Now the crust's blocks rise and sink slowly all through the run (rivers cut the rising ones into hills; the
+  sinking ones become plains of what is laid down in them, never pits or seas far from the sea), and where plates
+  make mountains under the sea a ridge stands whose crests are islands. On the Earth as the test planet: coast 592
+  thousand km (the Earth 574; before 406), its dimension 1.26 (1.27; 1.18), land masses over 1,000 km² 158 (223;
+  49), the land's relief below the foundation's scale 352 m (347; 203); nine of the blueprint's ten marks of shape
+  pass. The relief's version is 2: every planet's relief is made anew. Still failing on the engine's own planets:
+  the rise at the coast and uplands against lowlands, because their land rises steadily inland where the Earth's
+  interiors are flat (next).
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and

@@ -25,7 +25,11 @@ def dist_km(classes):
         if s['properties']['STEPCLASS'] in classes:
             c=np.radians(np.array(s['geometry']['coordinates'])); pts.append(xyz(c[:,0],c[:,1]))
     d,_=cKDTree(np.concatenate(pts)).query(G); return (2*np.arcsin(np.minimum(1,d/2))*6371).reshape(H,W)
-dc,dt,dr,dx=dist_km({'CCB'}),dist_km({'SUB'}),dist_km({'CRB'}),dist_km({'CTF','OCB'})
+import os as _os
+_cache=sys.argv[2]+'.dist.npz'   # (The distances kept beside the boundaries' file: they take a minute to work out.)
+if _os.path.exists(_cache): _d=np.load(_cache); dc,dt,dr,dx=_d['dc'],_d['dt'],_d['dr'],_d['dx']
+else:
+    dc,dt,dr,dx=dist_km({'CCB'}),dist_km({'SUB'}),dist_km({'CRB'}),dist_km({'CTF','OCB'}); np.savez(_cache,dc=dc,dt=dt,dr=dr,dx=dx)
 truth=load(sys.argv[1]); tlo=sphere_gauss(truth,147.0); land=mid&(tlo>0)
 near=np.zeros((H,W),bool)
 regions=[('collision belts (within 300 km)',dc<300),('trenches (within 450 km)',dt<450),('rifts (within 150 km)',dr<150),('transforms and other margins (within 200 km)',dx<200)]

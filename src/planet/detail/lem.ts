@@ -60,6 +60,12 @@ export interface LemParams {
   /** The sea's level (m); none on a world without a sea. */
   seaLevel: number;
   noSea?: boolean;
+  /**
+   * (D296) Hollows fill as they sink: where the crust sinks under a hollow, what rivers and still water lay down
+   * keeps its floor where it was (a basin on sinking crust is a plain of what was laid down in it), so that no
+   * hollow deepens without end.
+   */
+  basinsFill?: boolean;
 }
 
 export class Lem {
@@ -68,14 +74,14 @@ export class Lem {
   /** Water through each cell (m³ a year) and where it goes (the cell itself for an outlet), as of the last step. */
   readonly Q: Float64Array;
   receiver: Int32Array;
-  private A: Float64Array; private qin: Float64Array; private old: Float32Array; private tmp: Float32Array;
+  private A: Float64Array; private qin: Float64Array; private old: Float32Array; private tmp: Float32Array; private stay: Uint8Array;
   private gsum: Float64Array; private garea: Float64Array;
   private routed: ReturnType<typeof route> | null = null;
 
   constructor(inp: LemInput) {
     this.inp = inp; const n = (this.n = inp.graph.n);
     this.Q = new Float64Array(n); this.A = new Float64Array(n); this.qin = new Float64Array(n);
-    this.old = new Float32Array(n); this.tmp = new Float32Array(n);
+    this.old = new Float32Array(n); this.tmp = new Float32Array(n); this.stay = new Uint8Array(n);
     this.gsum = new Float64Array(inp.groups); this.garea = new Float64Array(inp.groups);
     this.receiver = new Int32Array(n);
   }
@@ -95,8 +101,9 @@ export class Lem {
   step(p: LemParams): void {
     const inp = this.inp, { graph, h, held, area, U, K } = inp, n = this.n, sea = p.seaLevel, dry = !!p.noSea;
     const { receiver, order, filled, rdist, count } = this.flow(p);
-    const A = this.A, Q = this.Q, qin = this.qin, old = this.old;
+    const A = this.A, Q = this.Q, qin = this.qin, old = this.old, fill = !!p.basinsFill, stay = this.stay;
     old.set(h);
+    if (fill) stay.fill(0);
     qin.fill(0);
     const isSea = (c: number) => !dry && old[c] < sea;
     for (let it = 0; it < p.iters; it++) {
@@ -107,7 +114,7 @@ export class Lem {
         const h0 = old[c], hr = !dry && h[r] < sea ? sea : h[r];
         if (filled[c] > h0 + 1e-6) {
           // A lake (or a hollow on the way to one): no cutting; what comes in settles, up to the brim.
-          h[c] = Math.min(filled[c], h0 + (p.dt * qin[c]) / area[c] + p.dt * U[c]);
+          if (fill && U[c] < 0) { stay[c] = 1; h[c] = Math.min(filled[c], h0 + (p.dt * qin[c]) / area[c]); } else h[c] = Math.min(filled[c], h0 + (p.dt * qin[c]) / area[c] + p.dt * U[c]);
           continue;
         }
         const F = A[c] < p.channelCells * area[c] ? 0 : (K[c] * p.dt * (p.m === 0.5 ? Math.sqrt(Q[c]) : Math.pow(Q[c], p.m))) / rdist[c];
@@ -122,7 +129,7 @@ export class Lem {
       for (let i = count - 1; i >= 0; i--) {
         const c = order[i], r = receiver[c];
         if (r === c) continue;
-        const out = qin[c] + (U[c] - (h[c] - old[c]) / p.dt) * area[c];
+        const out = qin[c] + ((stay[c] ? 0 : U[c]) - (h[c] - old[c]) / p.dt) * area[c];
         if (out > 0) qin[r] += out;
       }
     }
@@ -166,7 +173,7 @@ export class Lem {
       for (let c = 0; c < n; c++) {
         const g = group[c];
         if (g < 0 || held[c] || isSea(c)) continue;
-        gs[g] += (old[c] + p.dt * U[c] - h[c]) * area[c]; ga[g] += area[c];
+        gs[g] += (old[c] + (stay[c] ? 0 : p.dt * U[c]) - h[c]) * area[c]; ga[g] += area[c];
       }
       for (let g = 0; g < gs.length; g++) gs[g] = ga[g] > 0 ? gs[g] / ga[g] : 0;
       for (let c = 0; c < n; c++) {

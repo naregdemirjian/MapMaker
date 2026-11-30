@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Lem, type LemInput, type LemParams } from '../src/planet/detail/lem.ts';
 import { route, type ErodeGraph } from '../src/planet/detail/erode.ts';
 import { DetailPlanet } from '../src/planet/detail/levels.ts';
-import { reliefTile, reliefTop, topWindowOf, parentWindowOf, bakeTile, bandWeight, RELIEF, HIGH, BAND, KEPT, ERODIBLE, GRAIN, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefJob } from '../src/planet/detail/relief.ts';
+import { reliefTile, reliefTop, topGraph, topWindowOf, parentWindowOf, bakeTile, bandWeight, RELIEF, HIGH, BAND, KEPT, ERODIBLE, GRAIN, TRIAL, SETTINGS, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefJob } from '../src/planet/detail/relief.ts';
 import { refineRelief } from '../src/planet/detail/refine.ts';
 import { reliefSourceOf } from '../src/planet/detail/source.ts';
 import { T, faceCells, faceDir, cellA, cellB, tileAt, dirOf } from '../src/planet/detail/cube.ts';
@@ -102,6 +102,30 @@ test('a hollow is a lake that takes what comes in until it brims, then lets the 
   assert.ok(h[15 * W + 15] <= routed.filled[15 * W + 15] + 1e-3);
 });
 
+test('(D296) sinking crust becomes a plain, not a pit: it sinks no lower than its river\'s way out, and where it would be a hollow it fills as it sinks; without the rule it sinks under the sea\'s level far from the sea; rising crust beside it is cut into hills', () => {
+  const run = (basinsFill: boolean) => {
+    // A plain 30 × 30 cells of 5 km sloping gently to the sea on its west; its middle sinks, a band east of that rises.
+    const W = 30, graph = grid(W, 5000), n = W * W, h = new Float32Array(n), U = new Float32Array(n);
+    const mid = (i: number, j: number) => Math.hypot(i - 12, j - 15) < 5;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+      const c = j * W + i;
+      h[c] = i === 0 ? -50 : 200 + 2 * i + Math.sin(i * 1.7 + j * 2.3);
+      if (mid(i, j)) U[c] = -3e-4; else if (i >= 20 && i < 27) U[c] = 3e-4;
+    }
+    const inp: LemInput = { graph, h, area: new Float32Array(n).fill(25e6), runoff: new Float32Array(n).fill(0.4), U, K: new Float32Array(n).fill(3e-6), held: new Uint8Array(n), pick: null, group: new Int32Array(n), groups: 1, spreadK: 1, spreadIdx: new Int32Array(n), spreadW: new Float32Array(n).fill(1) };
+    const p: LemParams = { dt: 2e5, m: 0.5, G: 1, Sc: 0.25, channelCells: 4, D: 0, iso: 0, iters: 2, seaLevel: 0, ...(basinsFill ? { basinsFill } : {}) };
+    const lem = new Lem(inp);
+    for (let s = 0; s < 30; s++) lem.step(p);
+    let low = Infinity, hi = -Infinity, lo = Infinity;
+    for (let j = 0; j < W; j++) for (let i = 1; i < W; i++) { const v = h[j * W + i]; if (mid(i, j)) low = Math.min(low, v); else if (i >= 21 && i < 26 && j > 3 && j < W - 3) { hi = Math.max(hi, v); lo = Math.min(lo, v); } }
+    return { low, hi, lo };
+  };
+  const kept = run(true), sunk = run(false);
+  assert.ok(kept.low >= 0, `the sinking plain's lowest ground at ${kept.low.toFixed(0)} m with the rule: over the sea`);
+  assert.ok(sunk.low < 0, `and at ${sunk.low.toFixed(0)} m without it: a sea far from the sea`);
+  assert.ok(kept.hi > 600 && kept.hi - kept.lo > 200, `the rising band from ${kept.lo.toFixed(0)} to ${kept.hi.toFixed(0)} m`);
+});
+
 /** The test planet's relief source (at the tests' mesh level). */
 async function source(id: 'earthlike' | 'airless' = 'earthlike'): Promise<ReliefSource> {
   const p = new Pipeline(new LocalExecutor());
@@ -134,6 +158,48 @@ test('the planet at the coarsest level: each foundation cell\'s land keeps its m
   assert.ok(top.dir.every((d) => d >= 0 && d <= 8));
   let qmax = 0; for (const v of top.Q) qmax = Math.max(qmax, v);
   assert.ok(qmax > 1e10, `the largest river carries ${qmax.toExponential(1)} m³ a year`);
+});
+
+test('(D296) the crust\'s blocks move: with their slow rising and sinking the land keeps more relief than with a grain given at the start alone; where the plates make mountains under the sea a ridge stands, with troughs beside it that hold as much', async () => {
+  const src = await source(), { graph } = topGraph(src.radiusKm), n = graph.n;
+  const rate = TRIAL.blockRate, ridge = TRIAL.seaRidge;
+  assert.ok(rate > 0 && ridge > 0, 'both are part of the relief');
+  // (The blocks move at the two levels that make the land's shapes; finer levels refine those.)
+  assert.ok(SETTINGS[0].blocks && SETTINGS[RELIEF].blocks && !SETTINGS[HIGH].blocks);
+  try {
+    const moved = reliefTop(src, 16);
+    TRIAL.blockRate = 0;
+    const still = reliefTop(src, 16);
+    // The land's roughness: the mean step between neighbours, where both are land in both.
+    const rough = (h: Float32Array) => {
+      let sum = 0, k = 0;
+      for (let c = 0; c < n; c++) {
+        if (!(moved.start[c] > 0)) continue;
+        for (let e = graph.nbrStart[c]; e < graph.nbrStart[c + 1]; e++) { const o = graph.nbr[e]; if (moved.start[o] > 0) { sum += Math.abs(h[o] - h[c]); k++; } }
+      }
+      return sum / k;
+    };
+    const a = rough(moved.h), b = rough(still.h);
+    assert.ok(a > 1.08 * b, `the land's mean step between cells ${a.toFixed(0)} m with the blocks moving, ${b.toFixed(0)} m without`);
+    // No land sunk under the sea by it: the land's share as it was, within a point.
+    let la = 0, lb = 0;
+    for (let c = 0; c < n; c++) { if (moved.h[c] > 0) la++; if (still.h[c] > 0) lb++; }
+    assert.ok(Math.abs(la - lb) < 0.01 * n, `land on ${la} cells with, ${lb} without`);
+    // The ridges under the sea: only the sea's start differs, some of it raised by hundreds of metres, and what is
+    // raised and what is lowered nearly even.
+    TRIAL.seaRidge = 0;
+    const flat = reliefTop(src, 1);
+    let up = 0, down = 0, high = 0, changed = 0;
+    for (let c = 0; c < n; c++) {
+      const d = still.start[c] - flat.start[c];
+      if (d === 0) continue;
+      changed++;
+      if (d > 0) { up += d; if (d > 500) high++; } else down -= d;
+    }
+    assert.ok(changed < 0.2 * n, `the start differs on ${changed} of ${n} cells: near the plates' edges under the sea only`);
+    assert.ok(high > 10, `${high} cells of ridge over 500 m above the sea floor round them`);
+    assert.ok(Math.abs(up - down) < 0.5 * Math.max(up, down), `raised ${(up / 1e3).toFixed(0)} km of cells, lowered ${(down / 1e3).toFixed(0)}`);
+  } finally { TRIAL.blockRate = rate; TRIAL.seaRidge = ridge; }
 });
 
 test('a tile at the relief\'s level: the same whoever makes it, here or through a worker\'s way; as made away from its edges, blended with the tile beyond within a band of each join', async () => {

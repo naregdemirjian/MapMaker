@@ -125,13 +125,14 @@ test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept a
   ctx.diagnostic(`land and sea the same on ${(100 * agree / cells).toFixed(1)} %; ${land} land cells within ${(diff / Math.max(1, land)).toFixed(1)} m`);
   assert.ok(agree / cells > 0.95, `land and sea the same on ${(100 * agree / cells).toFixed(1)} %`);
   assert.ok(land > 1000 && diff / land < 80, `${land} land cells within ${(diff / Math.max(1, land)).toFixed(1)} m`);
-  // Finer: its land steeper from cell to cell than the level above read smoothly at its cells.
-  const steep = (at: (i: number, j: number) => number) => { let s = 0, n = 0; for (let j = 2; j < T - 2; j++) for (let i = 2; i < T - 2; i++) { if (!(at(i, j) > 0)) continue; s += Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)); n++; } return s / Math.max(1, n); };
+  // Finer: its land rougher from cell to cell (each cell against the four beside it) than the level above read smoothly
+  // at its cells. (Not steeper everywhere: D296's ridges rise from the sea as steeply at either level.)
+  const steep = (at: (i: number, j: number) => number) => { let s = 0, n = 0; for (let j = 2; j < T - 2; j++) for (let i = 2; i < T - 2; i++) { if (!(at(i, j) > 0)) continue; s += Math.abs(at(i + 1, j) + at(i - 1, j) + at(i, j + 1) + at(i, j - 1) - 4 * at(i, j)); n++; } return s / Math.max(1, n); };
   const fine = steep((i, j) => h[j * T + i]);
   const coarse = steep((i, j) => {
     const x = Math.min(T - 2, Math.max(0, ox + (i + 0.5) / 2 - 0.5)), y = Math.min(T - 2, Math.max(0, oy + (j + 0.5) / 2 - 0.5)), x0 = Math.floor(x), y0 = Math.floor(y), u = x - x0, v = y - y0;
     return (hu[y0 * T + x0] * (1 - u) + hu[y0 * T + x0 + 1] * u) * (1 - v) + (hu[(y0 + 1) * T + x0] * (1 - u) + hu[(y0 + 1) * T + x0 + 1] * u) * v;
   });
-  ctx.diagnostic(`${fine.toFixed(1)} m between neighbours at 1.2 km, ${coarse.toFixed(1)} m read smoothly from 2.5 km`);
-  assert.ok(fine > 1.05 * coarse, `${fine.toFixed(1)} m between neighbours at 1.2 km, ${coarse.toFixed(1)} m read smoothly from 2.5 km`);
+  ctx.diagnostic(`a cell ${fine.toFixed(1)} m off the four beside it at 1.2 km, ${coarse.toFixed(1)} m read smoothly from 2.5 km`);
+  assert.ok(fine > 1.05 * coarse, `a cell ${fine.toFixed(1)} m off the four beside it at 1.2 km, ${coarse.toFixed(1)} m read smoothly from 2.5 km`);
 });

@@ -20,7 +20,7 @@ import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { ElevationGrid } from '../terrain/grid.ts';
 
 /** The relief's own version: a change to how it is made gives it a new key (and planets a new relief). */
-export const RELIEF_VERSION = 1;
+export const RELIEF_VERSION = 2;
 
 /** How fine a relief is made (D283): Standard at about 5 km (the relief's level), High refined to about 2.5 km. */
 export type ReliefQuality = 'standard' | 'high';

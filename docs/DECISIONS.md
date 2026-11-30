@@ -61,6 +61,68 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D296. The crust's blocks move, sinking ground becomes plains, and plates build ridges under the sea (the blueprint's stage 2: coasts and islands)
+
+- **Why**: D294 and D295: on right levels the relief below the foundation's scale was half the Earth's everywhere
+  (land 203 m against 347), the coast seven tenths of the Earth's and the islands a fifth. The blueprint blamed the
+  grain; measured on the Earth as the test planet, the grain is not the cause.
+- **What did not help** (the Earth bench, D294; the land's relief below the foundation's scale, m, the Earth's 347):
+  - the grain the land starts with, none / as set / twice: 201 / 203 / 209. Rivers wear a grain given once flat
+    within a few million years; it only moves the coast (323 / 406 / 459 thousand km);
+  - rock that wears less readily, 0.3 and 0.1 times: 178 and 163 (smoother, not rougher);
+  - a rule that a sea must be joined to a sea of the level above (pits made by the finer grain): 392 seas cut off
+    from the ocean before, 369 after; taken out again;
+  - keeping sinking land at the sea's level (two forms): no change; taken out again.
+- **What** (`src/planet/detail/relief.ts`, `lem.ts`; planets with water; the relief's version is 2, so a planet's
+  relief is made anew when it is next wanted):
+  - **The crust's blocks move.** The grain's own pattern (blocks from 400 km down) rises and sinks slowly all
+    through the run at the planet's level and at the relief's (`TRIAL.blockRate`, 0.125 mm a year where the pattern
+    is strongest on the most rugged rock): faster on high ground (1 + (height / 1,050 m)³ times, at most 4), over an
+    arc (5 times) and in a collision belt (1.8 times). Rivers cut the rising blocks into hills. Finer levels (High,
+    close-ups) refine what those two made and do not move the blocks again.
+  - **Sinking ground becomes plains** (`LemParams.basinsFill`). Left alone, sinking blocks had nothing to stop
+    them: high basins sank thousands of metres, went under the sea's level far from the sea and counted as "seas"
+    (a third of the coast first measured, 235 of 590 thousand km, lay on such seas, and their depth passed for
+    relief). Now a block sinks no lower than its river's way out, and where it would be a hollow what rivers and
+    still water lay down keeps its floor where it was: a basin on sinking crust is a plain.
+  - **Ridges under the sea.** Where the plates make mountains under the sea (an arc over a trench, a collision
+    belt), the land's start has the ridge too (`TRIAL.seaRidge`, 2,000 m at its mean crest; higher and lower along
+    it every 60 km on an arc, 90 km in a collision belt), with a trough on each side that holds as much, so the
+    foundation's cell keeps its mean. Where its crest stands out of the sea it is land that the belt's uplift then
+    holds up: island arcs. (First tried 3,000 m and smoother along its length: bars of land 10 to 100 thousand km²
+    where the Earth has chains of islands of 1 to 10 thousand.) A finer level's tile reads the level above's start
+    with its ridges (`windowStart`; without, each finer level added them again).
+- **Set against the Earth** (the Earth as the test planet; the true Earth, the engine before, now):
+  - coast with a 20 km ruler 574, 406, **592** thousand km (per million km² of land 3.85, 2.59, **4.0**); its
+    dimension 1.27, 1.18, **1.26**; of it on seas cut off from the ocean 39, 102, **123** (the bench closes the
+    straits of the Mediterranean, the Black Sea and the like, which accounts for most), on islands 203, 49, **118**;
+  - land masses over 1,000 km² 223, 49, **158**; the exponent of their number by size 0.50, 0.37, **0.54**;
+  - land under 200 m 27.7, 30.1, **27.9 %**; median height 400, 366, **396 m**; rise at the coast 0.59, 0.50,
+    **0.51 m a km**;
+  - fine bumps on lowlands and uplands 165 and 465, 90 and 268, **153 and 531 m** (2.8, 3.0, **3.5** times);
+  - the land's relief from 20 to 40, 40 to 80 and 80 to 160 km: 120/167/241, 59/86/129, **106/164/221 m**;
+  - the relief below the foundation's scale by place: collision belts 569, 347, **580**; near trenches 880, 491,
+    **774**; rifts 357, 274, **544**; interiors under 300 m 144, 75, **133**; 300 to 1,000 m 223, 127, **222**; over
+    1,000 m 465, 265, **490**; all land 347, 203, **352**; shelf seas 430, 199, 237;
+  - land and sea where the true Earth has them: 96.2 % before, **94.9 %** now (the coast moves as it gains detail).
+  - Nine of the blueprint's ten marks of shape pass on the bench. The tenth, the relief within 300 m of the sea's
+    level from 160 to 320 km (435; 340 before, 344 now; the mark is within a fifth), is the bench's own smoothing,
+    which the relief does not give back.
+- **On a planet of the engine's own** (seed 4 of D295, its relief made on the bench; the Earth, before, now): coast
+  per million km² of land 3.85, 2.83, **4.06**; dimension 1.27, 1.18, **1.24**; land masses over 1,000 km² 223, 78,
+  **147**; exponent 0.50, 0.25, **0.38**; land's relief 20 to 160 km 120/167/241, 56/80/126, **98/148/206**; land
+  under 200 m 25.1 %, median 452 m. **Not passing there**: the rise at the coast (1.49 m a km; the mark is 0.4 to
+  1.0) and uplands against lowlands (1.6 times; the mark is at least 2). One cause, in the foundation: the planet's
+  land rises steadily inland from every coast, where the Earth's interiors are flat far from the sea (of the Earth's
+  land, 12 % lies under 300 m more than 300 km from the sea; of the planet's 4.5 %). That is the next part.
+- **Still short**: islands of coasts that ice cut (beyond 60° the Earth has 48 land masses, the bench 20: the
+  blueprint's stage 5) and of the deep ocean (36 against 9: the bench has no volcanoes; planets have their hotspots');
+  rifts too rough (544 against 357); shelf seas half as rough as the Earth's.
+- **Tests**: `test/planet-relief.test.ts` (sinking crust ends as a plain over the sea, and under it without the
+  rule; with the blocks moving the land keeps more relief and no less land; ridges under the sea raise and lower
+  nearly as much; the blocks move at the two shaping levels only), `test/planet-closeup.test.ts` (a close-up is as
+  the level above on average on a coast with a ridge; "finer" is now measured as a cell against the four beside it).
+
 ### D295. Right levels: the land worn towards the sea the planet's water makes, and shelves built by what rivers bring (the blueprint's stage 2, the grading law)
 
 - **Why**: D289 and D294: the planets' land stood more than twice too high (median 950 m, the Earth's 400; 8 % of it

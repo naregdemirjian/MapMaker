@@ -44,6 +44,9 @@ To run one again, change `S` to a folder of your own and make the inputs below.
 | `found-stats.ts`, `grade.ts` | A foundation's levels (its cells' heights, the coast's cells) and, for several seeds with the history's settings tried other than as set, against the Earth's (D295). |
 | `planet-src.ts`, `picture.ts`, `draw.py` | A planet's sources as Node makes them; a bench relief's ground and whole pictures as the app makes them; and those drawn roughly as the map draws them seen from space. |
 | `where.py` | Where the Earth's relief below the foundation's scale sits (by plate boundary near, by height in the interiors) and how much of it a picture has there. |
+| `islands.py`, `seazones.py` | Where the Earth's land masses over 1,000 km² lie (by plate boundary near, by latitude, by size) and where a picture's do; and the sea near trenches and collision belts: how rough, how much land (D296). |
+| `inland.py` | How much of a picture's coast lies on seas cut off from the ocean, on islands and on the great lands (D296: the first count of the coast was a third fake seas). |
+| `lowlands.py`, `coastrise.py` | The fine bumps of low land near the coast and far from it; and the rise at the coast looked into (D296: the planets' land rises steadily inland). |
 
 Inputs: the bundled Earth heights written out by `dump-earth.ts`; PB2002's steps as GeoJSON (see below); GLiM at 0.5°
 as `scripts/measure-ground.ts` caches it.

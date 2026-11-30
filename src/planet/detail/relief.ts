@@ -67,15 +67,17 @@ export interface ReliefSource {
 /**
  * The model's settings at a level, from the cells' size there: steps, years a step, the share of the span the sea
  * stands low, the drainage below which water cuts no valley of its own (m²; CHANNEL_AREA if not given), and how much
- * of a cell's slope creep wears in a step (CREEP if not given).
+ * of a cell's slope creep wears in a step (CREEP if not given); and whether the crust's blocks move during the run
+ * (D296: at the two levels whose long spans make the land's shapes; finer levels refine what those made in spans too
+ * short for wear to keep pace with the fastest blocks, and would raise them a second time).
  */
-export interface ReliefSettings { steps: number; dt: number; lowstand: number; channelArea?: number; creep?: number }
+export interface ReliefSettings { steps: number; dt: number; lowstand: number; channelArea?: number; creep?: number; blocks?: boolean }
 export const SETTINGS: Record<number, ReliefSettings> = {
   // (The coarsest level: the longest span, the great rivers and basins. The relief's level: from it, shorter. High's,
   // D283: from the relief's, half its span in half its steps, valleys of their own from half the drainage: as the
   // Earth's ground gets steeper from 5 to 2.5 km, measured.)
-  0: { steps: 40, dt: 3.75e5, lowstand: 0 },
-  [RELIEF]: { steps: 40, dt: 2e5, lowstand: 0.25 },
+  0: { steps: 40, dt: 3.75e5, lowstand: 0, blocks: true },
+  [RELIEF]: { steps: 40, dt: 2e5, lowstand: 0.25, blocks: true },
   [HIGH]: { steps: 20, dt: 2e5, lowstand: 0.25, channelArea: 4e8 },
   // (Close-ups, D286, each level against the Earth's Terrain Tiles at its cells' size, in rugged highlands, mountains,
   // coasts and plains: valleys of their own from about ten cells' drainage; at 600 m and finer twice the steps, and
@@ -98,6 +100,19 @@ const ISO = 0.8;
 const SHELF_GRAIN = 120;
 /** The sea's level in the glacial times (m), and how much of the span they last. */
 const LOW_SEA = -120;
+
+/**
+ * (D296) The crust's own shapes, set against the Earth as the test planet (docs/research/planet-realism/scripts/stage2,
+ * whose bench tries others: `TRIAL='name=value,…'`).
+ *  - The grain the land starts with: how much it stands (`grain`, times the rock's own), from what size of block
+ *    down (`grainTop`, m), each size half the one before and `grainFall` times as strong, in `grainOctaves` sizes;
+ *    the shelves' (`shelfGrain`, times); and how readily rock wears (`k`, times).
+ *  - The blocks' movement: the same pattern rising and sinking all through the run, `blockRate` metres a year where
+ *    the pattern is strongest on the most rugged rock; faster on high ground (1 + (height / `blockHigh`)^`blockPow`
+ *    times, at most 1 + `blockCap`), over an arc (1 + `blockArc` times) and in a collision belt (1 + `blockCol`).
+ *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
+ */
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -146,6 +161,8 @@ export interface Fields {
   K: Float32Array;
   /** Where the plates make mountains (0 none; about 1 on a belt's crest). */
   belt: Float32Array;
+  /** (D296) How the crust's blocks move, in `TRIAL.blockRate`s (under 0 sinking, over 0 rising): the grain's own pattern, as much as its rock's grain stands, more on high ground and where plates meet. */
+  block: Float32Array;
   /** The foundation cells (groups) near each cell: its nearest (local index), and spreading weights. */
   group: Int32Array;
   groups: number;
@@ -234,7 +251,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
   const mesh = meshAt(src.meshLevel), n = cells.n, R = src.radiusKm * 1000, pos = cells.pos;
   const spacing = Math.sqrt((4 * Math.PI) / mesh.n), sigma = 0.6 * spacing;
   const base = new Float32Array(n), start = new Float32Array(n), runoff = new Float32Array(n), K = new Float32Array(n), belt = new Float32Array(n);
-  const cont = new Float32Array(n), grainAmp = new Float32Array(n), group = new Int32Array(n);
+  const cont = new Float32Array(n), grainAmp = new Float32Array(n), group = new Int32Array(n), block = new Float32Array(n);
   const spreadIdx = new Int32Array(SPREAD * n), spreadW = new Float32Array(SPREAD * n);
   const local = new Map<number, number>(), groupCell: number[] = [];
   const localOf = (m: number) => { let g = local.get(m); if (g === undefined) { g = groupCell.length; local.set(m, g); groupCell.push(m); } return g; };
@@ -255,7 +272,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
       spreadIdx[c * SPREAD + q] = localOf(m); spreadW[c * SPREAD + q] = w;
     }
     for (let k = c * SPREAD; k < c * SPREAD + q; k++) spreadW[k] /= sw;
-    base[c] = sh / sw; cont[c] = sc / sw; K[c] = KBASE * (sk / sw); grainAmp[c] = sg / sw;
+    base[c] = sh / sw; cont[c] = sc / sw; K[c] = KBASE * TRIAL.k * (sk / sw); grainAmp[c] = sg / sw;
     const p = [x, y, z];
     runoff[c] = Math.max(0, rasterAt(src.runoff, p));
     K[c] *= underIce(rasterAt(src.ice, p));
@@ -264,20 +281,31 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
   const col = nearestSegments(segmentsOf(src, LINE.collision), cells, blocks, 300e3, R);
   const tre = nearestSegments(segmentsOf(src, LINE.trench), cells, blocks, 450e3, R);
   const rif = nearestSegments(segmentsOf(src, LINE.rift), cells, blocks, 150e3, R);
-  const lineSide = src.lines.side, slabAge = src.lines.slabAge;
+  const lineSide = src.lines.side, slabAge = src.lines.slabAge, active = new Float32Array(n), ridge = new Float32Array(n);
+  // (How much more the blocks move where the plates meet: over an arc, in a collision belt.)
   for (let c = 0; c < n; c++) {
     // A collision belt's uplift in ridges along it (fold and thrust sheets some tens of kilometres apart), stronger
     // and weaker along its length.
     let b = 0;
     if (col.line[c] >= 0 && col.dist[c] < 300e3) {
       const across = col.side[c] * col.dist[c];
-      b += Math.exp(-((col.dist[c] / 90e3) ** 2)) * Math.max(0.1, 1 + 0.9 * fbm2(col.along[c] / 250e3, across / 32e3, 11)) * (0.65 + 0.35 * noise2(col.along[c] / 600e3, 0.5, 12));
+      const fine = Math.max(0.1, 1 + 0.9 * fbm2(col.along[c] / 250e3, across / 32e3, 11)), along = 0.65 + 0.35 * noise2(col.along[c] / 600e3, 0.5, 12);
+      b += Math.exp(-((col.dist[c] / 90e3) ** 2)) * fine * along;
+      active[c] = TRIAL.blockCol * Math.exp(-((col.dist[c] / 150e3) ** 2));
+      // (Under the sea the belt stands as a ridge, higher and lower along it, with a trough each side that holds as
+      // much: see the start.)
+      const peaks = Math.max(0, 1 + 1.2 * fbm2(col.along[c] / 90e3, across / 40e3, 13));
+      ridge[c] = along * (Math.exp(-((col.dist[c] / 90e3) ** 2)) * peaks - 0.5 * Math.exp(-((col.dist[c] / 180e3) ** 2)));
     }
     // An arc: on the plate above a trench, as far behind it as the slab's dip puts it.
     const tl = tre.line[c];
     if (tl >= 0 && lineSide[tl] && tre.side[c] === lineSide[tl] && tre.dist[c] < 450e3) {
       const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
-      b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * Math.max(0.1, 1 + 0.9 * fbm2(tre.along[c] / 200e3, across / 30e3, 21)) * (0.65 + 0.35 * noise2(tre.along[c] / 500e3, 0.5, 22));
+      const fine = Math.max(0.1, 1 + 0.9 * fbm2(tre.along[c] / 200e3, across / 30e3, 21)), along = 0.65 + 0.35 * noise2(tre.along[c] / 500e3, 0.5, 22);
+      b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * fine * along;
+      active[c] = Math.max(active[c], TRIAL.blockArc * Math.exp(-((across / 150e3) ** 2)));
+      const peaks = Math.max(0, 1 + 1.6 * fbm2(tre.along[c] / 60e3, across / 40e3, 23));
+      ridge[c] += along * (Math.exp(-((across / 50e3) ** 2)) * peaks - 0.5 * Math.exp(-((across / 100e3) ** 2)));
     }
     // A rift: its floor sinks, its shoulders rise.
     if (rif.line[c] >= 0 && rif.dist[c] < 150e3) b += -0.6 * Math.exp(-((rif.dist[c] / 25e3) ** 2)) + 0.4 * Math.exp(-(((rif.dist[c] - 60e3) / 30e3) ** 2));
@@ -291,14 +319,20 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
       const t = Math.max(0, Math.min(1, (cont[c] - 0.3) / 0.4)), w = t * t * (3 - 2 * t);
       const shelf = d > -1500 ? (d / 1500) * 130 : d > -3500 ? -130 - ((-1500 - d) / 2000) * 3370 : d;
       h = (1 - w) * d + w * shelf;
+      // (D296) Where the plates make mountains under the sea (an arc over a trench, a collision belt), the ridge stands
+      // as on land, with a trough on each side that holds as much as the ridge: the foundation's cell keeps its mean.
+      if (TRIAL.seaRidge > 0 && ridge[c] !== 0) { const u = Math.min(1, -d / 400); h += TRIAL.seaRidge * ridge[c] * u * u * (3 - 2 * u); }
     }
     // (The grain: on continental crust and arcs as the rock says; on a shelf a little; none on the deep floor.)
-    const c01 = Math.max(0, Math.min(1, (cont[c] - 0.3) / 0.4)), amp = grainAmp[c] * c01 + (d < 0 ? SHELF_GRAIN * c01 : 0);
+    const c01 = Math.max(0, Math.min(1, (cont[c] - 0.3) / 0.4)), amp = TRIAL.grain * grainAmp[c] * c01 + (d < 0 ? TRIAL.shelfGrain * SHELF_GRAIN * c01 : 0);
     if (amp > 0) {
       const p = [pos[3 * c], pos[3 * c + 1], pos[3 * c + 2]];
-      let g = 0, a = 1, tot = 0, scale = 400e3 / R;
-      for (let o = 0; o < 4; o++) { g += a * seedNoise(p, scale, 40 + o); tot += a; a *= 0.6; scale /= 2; }
+      let g = 0, a = 1, tot = 0, scale = TRIAL.grainTop / R;
+      for (let o = 0; o < TRIAL.grainOctaves; o++) { g += a * seedNoise(p, scale, 40 + o); tot += a; a *= TRIAL.grainFall; scale /= 2; }
       h += 2 * amp * (g / tot);
+      // (The blocks' movement: on the land's crust, by the rock's grain against the strongest rock's; more on high
+      // ground and where the plates meet: there the crust is moving most.)
+      block[c] = (g / tot) * (grainAmp[c] / 300) * c01 * 2 * (1 + Math.min(TRIAL.blockCap, (Math.max(0, d) / TRIAL.blockHigh) ** TRIAL.blockPow)) * (1 + active[c]);
     }
     start[c] = h;
   }
@@ -322,7 +356,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
     });
   }
   for (let c = 0; c < n; c++) start[c] += vol[c];
-  return { start, base, runoff, K, belt, group, groups: groupCell.length, groupCell: Int32Array.from(groupCell), spreadIdx, spreadW };
+  return { start, base, runoff, K, belt, block, group, groups: groupCell.length, groupCell: Int32Array.from(groupCell), spreadIdx, spreadW };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -346,15 +380,20 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
   for (let g = 0; g < G0; g++) if (cnt[g] > 0) { target[g] /= cnt[g]; wsum[g] /= cnt[g]; }
   const meanOf = () => { mean.fill(0); for (let c = 0; c < n; c++) if (land[c]) mean[f.group[c]] += h[c] * area[c]; for (let g = 0; g < G0; g++) if (cnt[g] > 0) mean[g] /= cnt[g]; };
   const aC = new Float64Array(G0);
-  const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: (s.channelArea ?? CHANNEL_AREA) / (cellM * cellM), D: ((s.creep ?? CREEP) * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea };
+  const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: (s.channelArea ?? CHANNEL_AREA) / (cellM * cellM), D: ((s.creep ?? CREEP) * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea, basinsFill: true };
   const water = f.runoff.some((v) => v > 0);
   for (let step = 0; step < s.steps && water; step++) {
     // Uplift on the belts: what each group's controller says, spread smoothly between groups.
     for (let c = 0; c < n; c++) {
-      if (!land[c] || f.belt[c] <= 0) { U[c] = 0; continue; }
+      // (D296) The crust's blocks rising and sinking slowly, all through the span: rivers cut the rising ones into
+      // hills and the sinking ones become plains of what is laid down in them (`basinsFill`), so the land keeps
+      // hills and basins that water runs through, where a grain given at the start alone is worn flat within a few
+      // million years.
+      const ub = s.blocks && land[c] ? TRIAL.blockRate * f.block[c] : 0;
+      if (!land[c] || f.belt[c] <= 0) { U[c] = ub; continue; }
       let a = 0;
       for (let q = 0; q < SPREAD; q++) { const w = f.spreadW[c * SPREAD + q]; if (w) a += w * aC[f.spreadIdx[c * SPREAD + q]]; }
-      U[c] = Math.min(1e-2, a * f.belt[c]);
+      U[c] = Math.min(1e-2, a * f.belt[c]) + ub;
     }
     p.seaLevel = !noSea && step >= s.steps * (1 - s.lowstand) ? LOW_SEA : 0;
     lem.step(p);
@@ -576,7 +615,8 @@ export function parentWindowOf(level: number, face: number, x: number, y: number
 
 /**
  * A window's start at its cells (D283), as the tiles of its level had it there: what each place is (`fieldsOf`) is
- * a matter of its place alone, and only the start is needed (no plate boundaries).
+ * a matter of its place alone, and only the start is needed (with the plate boundaries near: the ridges they make
+ * under the sea are part of it, D296).
  */
 function windowStart(src: ReliefSource, win: TopWindow, face: number, level: number): Float32Array {
   const Np = faceCells(level), W = win.pw, n = W * W, R = src.radiusKm * 1000, cellM = cellMetres(level, src.radiusKm), pos = new Float32Array(3 * n), p: V3 = [0, 0, 0];
@@ -592,7 +632,7 @@ function windowStart(src: ReliefSource, win: TopWindow, face: number, level: num
       }
     },
   };
-  return fieldsOf(src, cells, []).start;
+  return fieldsOf(src, cells, faceBlocks(pos, (i, j) => j * W + i, W, 16)).start;
 }
 
 /** Catmull-Rom weights at t. */
