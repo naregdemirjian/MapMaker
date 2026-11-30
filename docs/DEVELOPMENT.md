@@ -173,7 +173,16 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   coarsest level no more than twice as coarse as a pixel (to about 150 m), coloured by its own ground (its climate,
   slope and rock; lakes filling its valleys to their level), the relief meanwhile, with "Making a close-up (about 600
   m)… 40%" under the map (", Extreme" at 1.2 km); an export's frame close in waits for its own. A close-up at 600 m of
-  a 980 × 620 view in 27 s from nothing in the interface test (few steps), the next zoom in 16 s.
+  a 980 × 620 view in 27 s from nothing in the interface test (few steps), the next zoom in 16 s. **The user judged
+  the planets again (30 November): still far from a real satellite map** (coasts blobby, the foundation's six-sided
+  cells showing, wrinkled and too mountainous everywhere); no new kind of world until Earth-like worlds reach that
+  quality, the whole-world view first. **A research blueprint was written before anything more is built**
+  (`docs/PLANET_REALISM_BLUEPRINT.md`, D289; its scripts and pictures in `docs/research/planet-realism/`): the
+  planet as the app makes it measured against the real Earth (its land stands more than twice as high and meets the
+  sea six times more steeply, so coasts cannot wander; a third of its land is flat colour; the map draws slopes 6 to
+  12 times steeper than they are), what is published, and the work in five stages, each with pass marks measured on
+  the Earth: draw it true, right levels, colour from causes, learned parts behind proofs of concept, closer in.
+  Nothing in the app was changed by it. **Read it before continuing the planets.**
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and

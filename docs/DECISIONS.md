@@ -61,6 +61,64 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D289. Research before more building: why the planets do not yet look like a real satellite map, and a blueprint for getting there (30 November 2026)
+
+- **Why**: the user judged the planets on 30 November, after step 15: still far from a real satellite map. Coasts and
+  continents blobby; the foundation's six-sided cells showing, most of all in lakes; no detail finer than those blobs;
+  wrinkled everywhere; too many mountains everywhere. No new kind of world (step 16) until Earth-like worlds reach
+  that quality, the whole-world view first. The user asked for a research and engineering document before anything
+  more is built. Nothing in the app was changed.
+- **The document**: `docs/PLANET_REALISM_BLUEPRINT.md` (also a shared document, linked in it). Its scripts and
+  pictures: `docs/research/planet-realism/`.
+- **Measured** (the planet as the app makes it today, Earth-like preset, seed 4, Standard relief, against the real
+  Earth, the same way for both):
+  - shape, on grids of 20 km: coast length with a 20 km ruler 400,000 km (the Earth 574,000), with a 160 km ruler
+    307,000 (324,000); the coast's fractal dimension 1.12 (1.27); land masses over 1,000 km² 56 (223), over a million
+    5 (5); land below 200 m 7.9 % (27.7 %); median land height 952 m (400 m); the rise of the land where it meets the
+    sea, at the foundation's scale, 3.86 m a km (0.59); bumps finer than the foundation 359 m on lowlands (175 m) and
+    291 m on uplands (465 m); relief in each octave from 20 to 160 km within 2 % of the Earth's;
+  - colour, on pictures of 10 km a pixel: variety of lightness finer than 80 km 4.1 L* units (7.3); land pixels equal
+    to their neighbours 31.9 % (3.1 %); change packed into the sharpest 1 % of pixels 19.5 % (6.5 %); distinct colours
+    in 320 km 20 (102); the colour picture's land kinds and, where relief and foundation disagree, its land itself
+    drawn in whole foundation cells;
+  - drawing: relief shading is 36 % of the map's fine contrast at 10 km a pixel and 63 % at whole-world zoom (slopes
+    drawn 6 and 12 times steeper than they are); on the Earth as photographed it is 0.3 %.
+- **Found from them**: the blobby outline is mostly the land's levels (the foundation floats a normal continent 500 m
+  above the sea and drops to the ocean floor within one or two cells; nothing wears continents towards sea level or
+  builds plains and shelves; and the relief is held to each foundation cell's mean height, so it cannot move a coast).
+  The real Earth smoothed to the foundation's scale keeps 36 % of its coast and 9 of its 223 islands (Japan
+  disappears): two thirds of an outline has to be made below the foundation's cells. The wrinkled look is the
+  exaggerated shading and bumps laid on all land alike.
+- **Tried** (scratch, nothing built):
+  - the planet's heights re-levelled rank for rank to the Earth's at the foundation's scale, its own detail put back:
+    coast 400,000 to 1,050,000 km, land masses 56 to 89 (199 with the detail as strong as the Earth's at each height);
+  - colour from causes on the real Earth, a model looking at one place at a time, on unseen land: from the engine's
+    climate 62 % of the colour and 7 % of the pattern finer than 80 km; with the real land's shape 67 % and 14 %. A
+    better formula of climate and terrain will not give the fine variety: it needs more causes (rock, age, sand, salt,
+    wetness) and a learned part;
+  - a small model that learns the land's finer shapes from the Earth (2.9 million parameters, two hours on four
+    processor cores), given smoothed heights and plate boundaries, tried on two regions kept out of its training: in
+    East Asia 52 % of the true coast length (81 % with the boundaries strengthened), the coast's fractal dimension
+    1.31 (truth 1.26), 8 islands of 14; from heights alone 40 % and 6. It cannot bring back land the smoothing erased
+    and its relief is half the truth. **Given the test planet it failed**: a tenth more coast than the smoothed heights
+    it was given (254,000 km from 237,000; the planet as erosion makes it has 374,000), where with the same settings
+    an unseen part of the Earth tripled. The planet's coarse shapes are unlike the Earth's (steep, featureless
+    margins), and the model falls back on a smooth coast. So a learned model needs a foundation whose coarse shapes
+    look like the Earth's, and training on the Earth as the foundation would see it: the main risk of that route.
+- **Recommended in the document, for the user to confirm**: five stages, each with pass marks measured on the Earth.
+  (1) Draw it true: true slopes, colour and sea from the relief only, the sea by depth, rivers by area. (2) Right
+  levels: old crust worn towards sea level in the foundation, the relief held to the foundation's forces and not its
+  cells' means, the uniform grain removed, shelves. (3) Colour from causes: cover as shares, and rock, age, sand, salt
+  and wetness. (4) Learned parts, each behind a proof of concept: shapes between the foundation and the valleys, and
+  the last share of colour variety. (5) Closer in. The planet's identity would move from the foundation's 220 km to the
+  relief's 39 km.
+- **Found on the way**: the app's planet for seed 4 is not the build measured in D276 (56 land masses, not 82; 8 % of
+  land below 200 m, not 11 %). The test script of step 12 and the app use different settings for the plate history;
+  which, and since when, was not looked into.
+- **Limits of this research**: one planet, one seed, one run of each measurement. Six background reading tasks were
+  stopped part-way; the papers they had fetched were used, and every source in the document is marked by how far it
+  was checked. The learned model is a first trial on a processor, not a result to build on.
+
 ### D288. Close-ups on the map and in exports: closer in than the planet's relief, the land in view made finer where it is looked at, in its own ground's colours (the Planet Studio's overhaul, step 15, third part)
 
 - **Why**: the plan (section 3) and step 15's parts: close-ups drawn from the finest tiles made for the view, made when
