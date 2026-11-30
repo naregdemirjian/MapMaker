@@ -31,6 +31,7 @@ To run one again, change `S` to a folder of your own and make the inputs below.
 | `app-src.ts` | The app's test planet outside the app: reads the foundation and relief files the app kept (a planet made afresh in Node is a different planet, D291) and gives the ground's source. |
 | `ground.ts` | Makes that planet's ground and its whole pictures as the app does, in about half a minute, for trying changes. |
 | `shading-share.py` | How much of the picture's fine contrast is relief shading, lit as the app lights it (D290). |
+| `sea-by-depth.py` | The colour of the sea in the Earth's photograph by its depth: the planets' sea takes these (D292). |
 | `cells.ts`, `cell-edges.py` | Each pixel's foundation cell, and whether the picture steps more across cells' edges than inside cells (D291). |
 
 ## Inputs

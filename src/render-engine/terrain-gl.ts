@@ -10,7 +10,7 @@
 // view or a picture for an export are all made the same way. One WebGL context serves every renderer;
 // each renderer keeps its last pictures (TerrainPictures).
 import { noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
-import { PALETTES, rampUniform, LIGHT, SUN, EXAGGERATION, type TerrainLook } from '../terrain/look.ts';
+import { PALETTES, SEA_FROM_SPACE, rampUniform, LIGHT, SUN, EXAGGERATION, type TerrainLook } from '../terrain/look.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
@@ -402,15 +402,13 @@ void main() {
   if (seaIce > 0.0) water = mix(water, vec3(0.878, 0.914, 0.941), seaIce);
   // The ground as seen from space (D290): its land lit as the ground itself is, by its true slopes (times the look's
   // strength), the sun 45 degrees up and the sky's light, a little blue, on the slopes turned away; level ground is its
-  // own colour. (The sea's floor keeps the map's relief: water shows none of its own.)
+  // own colour. (D292) Its sea is coloured by its depth alone: water seen from space shows no relief of its floor.
   bool trueLit = u_trueLight == 1 && u_shadeTint > 0.0;
   if (trueLit) {
     vec3 nt = normalize(vec3(-slopeE * u_strength, -slopeN * u_strength, 1.0));
     float direct = mix(1.0, max(dot(nt, u_sun), 0.0) / u_sun.z, reliefFade);
     const vec3 sky = vec3(0.86, 0.97, 1.17);
     land = min(land * (0.75 * direct + 0.25 * sky) / (0.75 + 0.25 * sky), vec3(1.0));
-    float sw = shade * u_shadeTint;
-    water = sw < 0.0 ? water * (1.0 + max(sw, -0.85)) : water + (vec3(1.0) - water) * min(sw * 0.6, 0.6);
   }
   vec3 col = u_mode == 1 ? land : u_mode == 0 ? water : mix(water, land, landA);
   // The Earth as photographed (D138): the picture of the whole planet, and over it the photographs of the
@@ -750,8 +748,10 @@ class TerrainGL {
     gl.uniform3f(u.u_sun, SUN[0], SUN[1], SUN[2]);
     gl.uniform1f(u.u_seaRelief, look.seaFloor ? 0.7 : 0);
     gl.uniform3f(u.u_light, LIGHT[0], LIGHT[1], LIGHT[2]);
-    gl.uniform4fv(u.u_sea, rampUniform(pal.sea));
-    gl.uniform1i(u.u_seaN, Math.min(8, pal.sea.length));
+    // (D292) Ground seen as from space: its sea by its depth as the Earth's photograph has it.
+    const seaRamp = cover?.trueLight ? SEA_FROM_SPACE : pal.sea;
+    gl.uniform4fv(u.u_sea, rampUniform(seaRamp));
+    gl.uniform1i(u.u_seaN, Math.min(8, seaRamp.length));
     gl.uniform4fv(u.u_land, rampUniform(pal.land));
     gl.uniform1i(u.u_landN, Math.min(8, pal.land.length));
     gl.uniform1f(u.u_seaLevel, sea.level);

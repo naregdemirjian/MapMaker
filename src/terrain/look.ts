@@ -168,6 +168,14 @@ export const LIGHT: [number, number, number] = (() => {
   return [Math.sin(az) * Math.cos(alt), Math.cos(az) * Math.cos(alt), Math.sin(alt)];
 })();
 
+/**
+ * (D292) The sea seen as from space: its colour by its depth as the Earth's photograph has it (Sentinel-2 cloudless,
+ * the app's Earth map: the median colour of its sea in each band of depth, measured between 55° north and south at
+ * 10 km a pixel). Far less contrast than the palettes' ramps: the shallowest water (30, 58, 73) against the deep sea's
+ * (16, 28, 49), so a coast has no bright rim. Deepest first; eight stops, the most the map's shader takes.
+ */
+export const SEA_FROM_SPACE: Stop[] = [[-8000, '#0d172a'], [-4500, '#101c31'], [-2000, '#12213c'], [-750, '#152641'], [-350, '#162846'], [-75, '#172b4b'], [-10, '#1b324a'], [0, '#1e3a49']];
+
 /** The sun for ground seen as from space (D290): from the north-west like the map's light, 45° up (east, north, up). */
 export const SUN: [number, number, number] = (() => {
   const az = (315 * Math.PI) / 180, alt = (45 * Math.PI) / 180;

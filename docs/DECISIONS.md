@@ -61,6 +61,26 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D292. The planet's sea coloured by its depth as the Earth's photograph has it, with no relief of its floor (the blueprint's stage 1, third part)
+
+- **Why**: D289 saw a pale halo of one width round every coast, and the sea's floor lumpy. Looked into, the map
+  already coloured the sea by its depth; the halo had two causes. (1) The satellite palette's own ramp is far brighter
+  in the shallows than the Earth's photograph: the coast's water more than three times as bright as the deep sea's,
+  where the photograph's is under twice. (2) The planet's sea floor falls away alike off every coast (50 to 100 km
+  out, its depth is 83 to 2,277 m in eight places of ten; the Earth's 48 to 4,371 m): no wide shelves here and
+  abysses there. The lumps were the floor's relief drawn 6 to 12 times steeper than it is.
+- **What**: where a planet's map shows its ground as seen from space (D290), its sea takes its colour from its depth
+  as the Earth's photograph (the app's Earth map, Sentinel-2 cloudless) has it: the median colour of the photograph's
+  sea in each band of depth (`terrain/look.ts` `SEA_FROM_SPACE`; from (30, 58, 73) in the shallowest water through
+  (23, 43, 75) over the shelves to (16, 28, 49) in the deep sea and (13, 23, 42) in the trenches), and no shading of
+  its floor: water seen from space shows none, and the floor's shapes show in the colour. The option "Relief of the
+  sea floor" has nothing to draw on these maps.
+- **Not changed, and why**: the second cause. The rim is now as faint as the Earth's, but still of one width: that is
+  the sea floor's shape, which the blueprint's stage 2 changes (shelves). Other maps and palettes are as they were.
+- **Seen in the app**: a calm dark sea; the coasts' rim faint; the floor's large shapes as a slight tint.
+- **Tests**: `test/terrain-look.test.ts` (deepest first, lighter towards the shore, the measured colours, the coast's
+  water under twice the deep sea's brightness). Script: `docs/research/planet-realism/scripts/stage1/sea-by-depth.py`.
+
 ### D291. Nothing on the map drawn in the foundation's six-sided cells: the frozen sea's edge, the coasts' colours, caps of ice and kinds of crust (the blueprint's stage 1, second part)
 
 - **Why**: D289 found the foundation's cells (about 240 km) showing in the map of a planet's relief. Looked for with a

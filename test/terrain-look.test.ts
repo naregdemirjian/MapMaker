@@ -7,7 +7,7 @@ import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import { terrainLook, terrainSourceOf, worldSettings } from '../src/world-model/world-settings.ts';
-import { terrainLookOf, rampAt, rampUniform, invertPlane, slopeShade, reliefExaggeration, reliefFade, trueLight, SUN, PALETTES, DEFAULT_TERRAIN_LOOK, LIGHT } from '../src/terrain/look.ts';
+import { terrainLookOf, rampAt, rampUniform, invertPlane, slopeShade, reliefExaggeration, reliefFade, trueLight, SUN, PALETTES, DEFAULT_TERRAIN_LOOK, LIGHT, SEA_FROM_SPACE } from '../src/terrain/look.ts';
 import { smoothHeightAt, heightAt, type ElevationGrid } from '../src/terrain/grid.ts';
 import { PASS_DEFS } from '../src/presentation/export-driver.ts';
 import { ALL_PASSES } from '../src/render-engine/map-renderer.ts';
@@ -184,4 +184,21 @@ test('ground seen as from space is lit by its true slopes (D290): level ground i
   assert.ok(trueLight(0.007, -0.007).every((v) => Math.abs(v - 1) < 0.02));
   // The look's strength multiplies the slopes.
   assert.ok(trueLight(-0.05, 0.05, 4)[1] < trueLight(-0.05, 0.05, 1)[1]);
+});
+
+test('the sea seen as from space (D292): coloured by its depth as the Earth\'s photograph has it, deepest first, darker with depth, with no bright rim at the coast', () => {
+  const hex = (c: string) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), lum = (c: string) => { const [r, g, b] = hex(c); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  assert.ok(SEA_FROM_SPACE.length <= 8, 'no more stops than the shader takes');
+  for (let i = 1; i < SEA_FROM_SPACE.length; i++) {
+    assert.ok(SEA_FROM_SPACE[i][0] > SEA_FROM_SPACE[i - 1][0], 'deepest first');
+    assert.ok(lum(SEA_FROM_SPACE[i][1]) >= lum(SEA_FROM_SPACE[i - 1][1]), 'lighter towards the shore');
+  }
+  assert.equal(SEA_FROM_SPACE[SEA_FROM_SPACE.length - 1][0], 0);
+  // As measured: the shallowest water (30, 58, 73), the deep sea (16, 28, 49); the coast's water under twice as bright
+  // as the deep sea's (the satellite palette's own ramp: more than three times).
+  assert.deepEqual(hex(SEA_FROM_SPACE[SEA_FROM_SPACE.length - 1][1]), [30, 58, 73]);
+  assert.deepEqual(hex(SEA_FROM_SPACE.find((s) => s[0] === -4500)![1]), [16, 28, 49]);
+  const rim = (stops: Array<[number, string]>) => lum(stops[stops.length - 1][1]) / lum(stops.find((s) => s[0] >= -4500 && s[0] <= -3000)![1]);
+  assert.ok(rim(SEA_FROM_SPACE) < 2 && rim(PALETTES.satellite.sea) > 2.5, `${rim(SEA_FROM_SPACE).toFixed(2)} against ${rim(PALETTES.satellite.sea).toFixed(2)}`);
+  assert.equal(rampUniform(SEA_FROM_SPACE)[28], 0, 'its last stop at the sea\'s level');
 });

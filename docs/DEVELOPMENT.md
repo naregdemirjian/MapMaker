@@ -193,7 +193,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   lines. The coast's own shape still leans on the cells (it crosses their edges 1.28 times more often): that is the
   relief, which stage 2 changes. Found on the way: the same definition makes a different planet in Node than in the
   app; scripts that measure the app's planet read its kept foundation (`docs/research/planet-realism/scripts/stage1/`).
-  Still to do in this stage: the sea by its depth, rivers as coloured corridors.
+  Third part (D292): **the sea by its depth as the Earth's photograph has it**, and no shading of its floor: the
+  bright halo round the coasts was the palette's ramp (three times the contrast of the photograph's sea), the lumps
+  the floor's relief drawn too steep. The rim is still of one width (the sea floor falls away alike off every coast:
+  stage 2's shelves). Still to do in this stage: rivers as coloured corridors.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and
