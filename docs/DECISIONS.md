@@ -79,6 +79,11 @@ Follows from D2. The test drives the real interface exactly as a person would.
     case (at best 173 / 288 / 376 / 588 m, with too much low land: 32 % under 200 m);
   - through the whole chain (one planet, limit 0.00065, fall 0.45): the rise at the coast 1.49 → 1.36 m a km.
   - **Not kept**: it does not bring the mark, and the law is as D295 left it.
+- **Tried: the drowned edges fill.** The continents' crust under the sea given what the sea itself lays down (15,
+  30 and 60 m in a million years, up to the shelf's depth; four planets each). The filled edges rise into land or
+  are taken into the continents where plates meet (the land's share 27 to 36 % of the surface, the Earth's 26), the
+  coast moves out to where the ocean's crust begins, and the sea beside land is deeper than before, not shallower
+  (1,019 to 2,117 m at the median; before 1,050; the Earth's 616). **Not kept.**
 - **Where it comes from** (not yet changed):
   - the planets' high ground stands in the middle of continents, so their rivers run outwards and stay small; the
     Earth's stands along its edges and its great rivers cross flat interiors;
