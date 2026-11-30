@@ -8,6 +8,7 @@
 import { quatRotate, velocityAt, walkNearest, advancePlate, CRUST, TAG, type Plate } from './plates.ts';
 import { BOUNDARY, maxThickness, groupOf, type TectonicState } from './state.ts';
 import { crustHeight, seaLevelFor } from './isostasy.ts';
+import { seaLevelForVolume } from '../water/sealevel.ts';
 import { reorganise } from './reorganise.ts';
 import { applyEvents } from './events.ts';
 import type { Mesh } from '../mesh/icosphere.ts';
@@ -495,7 +496,8 @@ export function heights(state: TectonicState) {
     for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) { s += raw[nbr[e]]; k++; }
     out[c] = 0.75 * raw[c] + 0.25 * (s / k);
   }
-  state.seaLevel = seaLevelFor(out, area, params.oceanFraction);
+  // (D295: where an amount of water is given, the sea stands where the hollows hold it.)
+  state.seaLevel = (params.seaDepthKm ?? 0) > 0 ? seaLevelForVolume(out, area, params.seaDepthKm! * 4 * Math.PI) : seaLevelFor(out, area, params.oceanFraction);
 }
 
 /**

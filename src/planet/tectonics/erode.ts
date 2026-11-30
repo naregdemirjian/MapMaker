@@ -11,6 +11,20 @@ import type { TectonicState } from './state.ts';
 export let SLOPE_THRESHOLD = 0.001;
 export const setSlopeThreshold = (v: number) => { SLOPE_THRESHOLD = v; };
 
+/**
+ * (D295) Where the land is worn towards the sea an amount of water makes over it (`seaDepthKm`: the second
+ * calculation's worlds with water), set against the Earth's levels as a foundation would hold them (sixteen planets;
+ * docs/research/planet-realism/scripts/stage2/grade.ts):
+ *  - `threshold`: rivers cut bedrock where steeper than this. At 0.001 the land stood a quarter too high in its
+ *    upper half (its 75th centile 949 m, the Earth's 886; 16 % of it under 200 m, the Earth's 25 %); at 0.00025 too
+ *    low (608 m; 34 %); at 0.00055 as the Earth's within what planets differ by (790 to 810 m; 22 to 23 %);
+ *  - `shelfKm`, `lift`: what rivers bring fills the sea's floor to this depth where it arrives and goes on from there
+ *    (surface/erosion.ts), the floor rising 0.3 km for each km laid (as heights take sediment, step.ts). Without it
+ *    the sea beside land was 1,500 m deep at the median (the Earth's 616 m) and the land rose from it twice as steeply
+ *    as the Earth's; with it 1,080 m, and the rise 4.1 m a km between coast cells (the Earth's 3.35).
+ */
+export const GRADE = { threshold: 0.00055, shelfKm: 0.1, lift: 0.3 };
+
 export function erodeCrust(state: TectonicState, dt: number) {
   const { mesh, plates, owner, ref, params } = state;
   const n = mesh.n, R = params.radiusKm;
@@ -29,9 +43,11 @@ export function erodeCrust(state: TectonicState, dt: number) {
   }
   // Creep at the scale of a cell: relief a cell across relaxes in a few hundred million years by creep alone.
   const spacing = Math.sqrt((4 * Math.PI) / n) * R;
+  const graded = (params.seaDepthKm ?? 0) > 0;
   const res = landscapeStep(mesh, state.height, {
-    dt, K: EARTH_K * (params.erodibility ?? 1), m: 0.5, kappa: (spacing * spacing) / 400, beta: 0.15, radiusKm: R, threshold: SLOPE_THRESHOLD,
+    dt, K: EARTH_K * (params.erodibility ?? 1), m: 0.5, kappa: (spacing * spacing) / 400, beta: 0.15, radiusKm: R, threshold: graded ? GRADE.threshold : SLOPE_THRESHOLD,
     seaLevel: state.seaLevel, rain,
+    ...(graded && GRADE.shelfKm > 0 ? { shelf: { depth: GRADE.shelfKm, lift: GRADE.lift } } : {}),
   });
   for (let c = 0; c < n; c++) {
     const p = plates[owner[c]], r = ref[c];

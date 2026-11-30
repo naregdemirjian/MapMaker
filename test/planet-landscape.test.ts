@@ -9,7 +9,7 @@ import { drainage, accumulate } from '../src/planet/surface/drainage.ts';
 import { landscapeStep, zonalRain, EARTH_K } from '../src/planet/surface/erosion.ts';
 import { runHistory } from '../src/planet/tectonics/history.ts';
 import { tectonicParams } from '../src/planet/pipeline/stages.ts';
-import { definitionFromPreset } from '../src/planet/model/definition.ts';
+import { definitionFromPreset, newDefinition, EARTH_WATER_KM } from '../src/planet/model/definition.ts';
 import { random } from '../src/terrain/planet.ts';
 
 const R = 6371;
@@ -142,4 +142,55 @@ test('a planet\'s history with erosion: mountains worn lower, sediment on the ma
   // Rivers: the largest drainage reaches across a good part of a continent.
   const biggest = Math.max(...worn.discharge);
   assert.ok(biggest > 1e6, `a great river (${biggest.toExponential(1)} km²)`);
+});
+
+test('shelves (D295): what rivers bring fills the sea\'s floor to the shelf\'s depth where it arrives and goes on to the cells beside; nothing lost', () => {
+  const m = meshAt(4), n = m.n, rnd = random(3);
+  // Mountains over a shallow sea (its floor a little below the shelf's depth): far more arrives than the first cells hold.
+  const z = Float64Array.from({ length: n }, (_, c) => (m.lat[c] > 0 ? 3 * Math.sin(m.lat[c]) + 0.4 * rnd() : -0.13));
+  // (A short step: more than the first cells hold arrives, not more than the sea cells within reach hold.)
+  const p = { dt: 0.3, K: EARTH_K, m: 0.5, kappa: 200, beta: 0.15, radiusKm: R, seaLevel: 0 };
+  const spread = landscapeStep(m, z, p), shelf = landscapeStep(m, z, { ...p, shelf: { depth: 0.1, lift: 0.3 } });
+  assert.ok(Math.abs(shelf.eroded - shelf.deposited) < 1e-9 * shelf.eroded, 'nothing lost');
+  assert.ok(Math.abs(shelf.eroded - spread.eroded) < 1e-9 * spread.eroded, 'the land worn as without');
+  // Cells that took sediment: their floor at the shelf's depth, not above it (but where every sea cell beside is full too).
+  const room = (0 - 0.1 + 0.13) / 0.3;
+  let took = 0, over = 0, full = 0, reach = 0, reach0 = 0;
+  for (let c = 0; c < n; c++) {
+    if (z[c] >= 0) continue;
+    if (shelf.deposit[c] > 1e-6) { took++; if (shelf.deposit[c] > room * 1.001) over++; if (shelf.deposit[c] > room * 0.999) full++; reach = Math.max(reach, -m.lat[c]); }
+    if (spread.deposit[c] > 1e-6) reach0 = Math.max(reach0, -m.lat[c]);
+  }
+  assert.ok(took > 50 && full > 20, `${took} sea cells took sediment, ${full} of them filled to the shelf's depth`);
+  assert.ok(over < 0.1 * took, `${over} over it (where none beside has room)`);
+  // With a deep sea beside the land the first cells hold all of it: none goes further.
+  const deep = Float64Array.from(z, (v) => (v < 0 ? -3 : v)), held = landscapeStep(m, deep, { ...p, shelf: { depth: 0.1, lift: 0.3 } });
+  let beyond = 0;
+  for (let c = 0; c < n; c++) {
+    if (deep[c] >= 0 || !(held.deposit[c] > 0)) continue;
+    let coast = false;
+    for (let e = m.nbrStart[c]; e < m.nbrStart[c + 1]; e++) if (deep[m.nbr[e]] >= 0) coast = true;
+    if (!coast) beyond++;
+  }
+  assert.equal(beyond, 0, 'a deep sea\'s first cells hold what arrives');
+  void reach; void reach0;
+});
+
+test('the land worn towards the sea the Earth\'s water makes over it (D295): that much water held at every picture; more low land and a lower middle than against the sea of a set share', () => {
+  const def = newDefinition('earthlike', 3), P = tectonicParams(def, 4, 300), m = meshAt(4), n = m.n;
+  assert.equal(P.seaDepthKm, EARTH_WATER_KM, 'a world with water: the Earth\'s amount');
+  assert.equal(tectonicParams({ ...def, water: { ...def.water, depthKm: 0 } }, 4, 300).seaDepthKm, undefined, 'none for a world without');
+  assert.equal(tectonicParams(definitionFromPreset('earthlike', 3), 4, 300).seaDepthKm, undefined, 'nor for the first calculation');
+  const levels = (r: ReturnType<typeof runHistory>, f: number) => {
+    const h = r.heights.subarray(f * n, (f + 1) * n), land: number[] = [];
+    let vol = 0, la = 0, low = 0;
+    for (let c = 0; c < n; c++) { if (h[c] < 0) vol += (-h[c] / 1000) * m.area[c]; else { land.push(h[c]); la += m.area[c]; if (h[c] < 200) low += m.area[c]; } }
+    land.sort((a, b) => a - b);
+    return { water: vol / (4 * Math.PI), low: low / la, median: land[land.length >> 1] };
+  };
+  const worn = runHistory(P, { durationMyr: 300, frameEveryMyr: 100 }), F = worn.times.length;
+  for (let f = 0; f < F; f++) assert.ok(Math.abs(levels(worn, f).water - EARTH_WATER_KM) < 0.02, `picture ${f}: ${levels(worn, f).water.toFixed(3)} km of water`);
+  const now = levels(worn, F - 1), before = levels(runHistory({ ...P, seaDepthKm: undefined }, { durationMyr: 300, frameEveryMyr: 100 }), F - 1);
+  assert.ok(now.low > 0.2 && now.median < 450, `${(100 * now.low).toFixed(0)} % of the land under 200 m, its middle at ${now.median} m`);
+  assert.ok(now.low > 1.5 * before.low && now.median < 0.8 * before.median, `against ${(100 * before.low).toFixed(0)} % and ${before.median} m`);
 });

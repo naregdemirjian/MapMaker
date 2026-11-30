@@ -61,6 +61,49 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D295. Right levels: the land worn towards the sea the planet's water makes, and shelves built by what rivers bring (the blueprint's stage 2, the grading law)
+
+- **Why**: D289 and D294: the planets' land stood more than twice too high (median 950 m, the Earth's 400; 8 % of it
+  under 200 m, the Earth's 28 %) and rose from the sea three times too steeply. The blueprint expected to need a new
+  law of wear. Looked into, the history already wears the land (D155); two things held it up.
+  - **Two seas.** The history wore the land towards the sea that covers a set share of the surface (71 %), and the
+    planet was then given the Earth's amount of water (D258), which over the engine's ocean basins stands 270 to
+    640 m lower (four planets). So every continent ended a few hundred metres above the sea it got. Measured against
+    the history's own sea the same planets had 15 to 18 % of their land under 200 m.
+  - **A limit set too steep.** Rivers cut bedrock only where steeper than 1 m a km (D155: "about the regional slope
+    of old cratons"); the Earth's old land is gentler than that.
+- **What** (planets of the second calculation with water; the first calculation and dry worlds as they were):
+  - The history's sea stands where the Earth's amount of water (`EARTH_WATER_KM`) lies in the land's hollows at each
+    moment (`TectonicParams.seaDepthKm`, `step.ts`), whatever amount the planet is given afterwards: the land still
+    does not change with the water's slider (D258), and an Earth-like planet's sea stands where its land was worn to.
+  - Rivers cut where steeper than 0.55 m a km (`erode.ts` `GRADE.threshold`).
+  - Shelves (`surface/erosion.ts`, `shelf`): what rivers bring fills the sea's floor to 100 m under the sea where it
+    arrives and goes on to the cells beside it that have room. The sea beside land that rivers have long fed is
+    shallow and wide; where they bring little it is deep.
+  - The tectonics stage is version 8. Kept foundations are not touched (D269): **a planet already in a project stays
+    as it was; a new planet, or one whose geology is changed, gets the new levels.**
+- **Set against the Earth's levels as a foundation would hold them** (cell means; sixteen planets in two sets of
+  eight, `docs/research/planet-realism/scripts/stage2/grade.ts`), the Earth, before, and after:
+  - land under 200 m: 24.7 %, 3.5 %, **22 to 23 %**; under 500 m: 57.6 %, 16 %, **56 to 57 %**;
+  - heights' centiles 10/25/50/75/90: 93/203/415/886/1,445 m; 469/679/932/1,319/1,846; **107 to 119 / 217 to 225 /
+    437 to 448 / 791 to 812 / 1,228 to 1,366**;
+  - rise between a coast's land cell and the sea cell beside it (median): 3.35, 10.6, **4.0 to 4.2 m a km**; the sea
+    cell beside land (median depth): 616 m, 1,500 m, **1,070 to 1,090 m**.
+  - Tried: the limit at 0.001 with the new sea (the upper half of the land a quarter too high), 0.0005 to 0.0007
+    (the Earth's levels lie between 0.0005 and 0.0006), 0.00025 and 0.0001 (too low: a third of the land under
+    200 m); without shelves the sea beside land 1,500 m deep and the coast twice too steep.
+- **Through the whole chain** (one planet, its relief at 5 km made on the bench, measured as the blueprint's section
+  10.1; the Earth; the test planet before; this planet): land under 200 m 27.7, 7.9, **26.5 %**; median land height
+  400, 952, **424 m**; the rise at the coast at the foundation's scale 0.59, 3.86, **1.55 m a km**; relief within
+  300 m of the sea's level (160 to 320 km) 435, 634, **442 m**; coast with a 20 km ruler 574, 400, **450** thousand
+  km; land masses over 1,000 km² 223, 56, **78**; fine bumps on uplands against lowlands 2.8, 0.9, **1.6** times.
+  The levels pass the blueprint's marks. The coast's length, its dimension (1.18; pass from 1.22) and the islands do
+  not: as D294 foresaw, the relief's detail is half the Earth's (land relief from 20 to 160 km: 56, 80, 126 m; the
+  Earth's 120, 167, 241). That is the next part.
+- **Tests**: `test/planet-landscape.test.ts` (the Earth's amount of water held at every picture of a history; more low
+  land and a lower middle than against the sea of a set share; shelves fill to their depth and pass the rest on;
+  nothing lost).
+
 ### D294. Stage 2 begins with the Earth as the test planet: what today's relief makes of the real Earth's large shapes (the blueprint's proof 1, first run)
 
 - **Why**: the user asked for the blueprint's stage 2 ("right levels"). Its first job is proof 1: how far the engine

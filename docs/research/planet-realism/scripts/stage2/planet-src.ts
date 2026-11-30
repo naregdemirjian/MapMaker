@@ -1,0 +1,20 @@
+// Stage 2: a planet's relief source (Earth-like preset, a seed) as the pipeline makes it in Node, kept on disk; with
+// its ground's source and the water running off it (for its ground's picture).
+//   node planet-src.ts <seed> <out.bin>
+import { writeFileSync } from 'node:fs';
+import { serialize } from 'node:v8';
+const R0 = '/home/user/MapMaker';
+const { newDefinition } = await import(`${R0}/src/planet/model/definition.ts`);
+const { derive } = await import(`${R0}/src/planet/model/physics.ts`);
+const { Pipeline } = await import(`${R0}/src/planet/pipeline/scheduler.ts`);
+const { LocalExecutor } = await import(`${R0}/src/planet/worker/pool.ts`);
+const { reliefSourceOf, groundSourceOf } = await import(`${R0}/src/planet/detail/source.ts`);
+const seed = Number(process.argv[2]), def = newDefinition('earthlike', seed);
+const P = { level: 5, durationMyr: Math.min(def.simulation.spanMyr ?? 500, def.history.ageGyr * 1000), frameEveryMyr: 25, sea: true };
+const p = new Pipeline(new LocalExecutor()), t0 = performance.now();
+const src = await reliefSourceOf(p, def, P), ground = await groundSourceOf(p, def, P);
+const ro = await p.product('raster', def, { ...P, width: 512, height: 256, layer: 'runoff', liquid: true });
+const rain = { width: 512, height: 256, data: ro.data.raster as Float32Array, radiusKm: def.body.radiusKm, yearSeconds: derive(def).yearDays * 86_400, key: ro.key };
+writeFileSync(process.argv[3], serialize(src));
+writeFileSync(process.argv[3].replace(/\.bin$/, '-ground.bin'), serialize({ src: ground, rain }));
+console.log(`seed ${seed}: source in ${((performance.now() - t0) / 1000).toFixed(0)} s`);

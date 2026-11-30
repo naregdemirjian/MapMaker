@@ -32,6 +32,12 @@ export interface LandscapeParams {
   seaLevel: number;
   /** Relative rain per cell (mean 1), or none for even rain. */
   rain?: ArrayLike<number> | null;
+  /**
+   * (D295) Shelves: the depth below the sea's level (km) up to which what rivers bring fills the sea's floor where it
+   * arrives, the rest going on to the sea cells beside it that have room (and `lift`: how far the floor rises for each
+   * km laid). Not given: what reaches the sea spreads thinly over the cells round about, as before.
+   */
+  shelf?: { depth: number; lift: number };
 }
 
 export interface LandscapeResult {
@@ -116,7 +122,33 @@ export function landscapeStep(mesh: Mesh, z: ArrayLike<number>, p: LandscapePara
     if (here > 0 && r !== c) load[r] += here;
   }
   // In the sea, sediment spreads along the shelf from where rivers bring it.
-  if (anySea) {
+  if (anySea && p.shelf) {
+    // (D295) Fill and spill: each sea cell holds what brings its floor up to the shelf's depth; what is over goes to
+    // the sea cells beside it by the room they have (to all of them alike where none has room: carried on outwards).
+    // So the sea beside land that rivers have long fed is shallow and wide, and deep where they bring little.
+    const room = (c: number) => Math.max(0, (p.seaLevel - p.shelf!.depth - z[c]) / p.shelf!.lift);
+    for (let it = 0; it < 8; it++) {
+      const moved = new Float64Array(n);
+      let any = false;
+      for (let c = 0; c < n; c++) {
+        if (!sea[c]) continue;
+        const over = deposit[c] - room(c);
+        if (!(over > 1e-9)) continue;
+        let k = 0, total = 0;
+        for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) { const j = nbr[e]; if (!sea[j]) continue; k++; total += Math.max(0, room(j) - deposit[j]) * cellKm2[j]; }
+        if (!k) continue;
+        const out = over * cellKm2[c];
+        moved[c] -= over; any = true;
+        for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) {
+          const j = nbr[e];
+          if (!sea[j]) continue;
+          moved[j] += (total > 0 ? (out * Math.max(0, room(j) - deposit[j]) * cellKm2[j]) / total : out / k) / cellKm2[j];
+        }
+      }
+      if (!any) break;
+      for (let c = 0; c < n; c++) deposit[c] += moved[c];
+    }
+  } else if (anySea) {
     for (let it = 0; it < 4; it++) {
       const moved = new Float64Array(n);
       for (let c = 0; c < n; c++) {

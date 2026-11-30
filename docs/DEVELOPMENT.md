@@ -208,7 +208,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   (`docs/research/planet-realism/scripts/stage2/`: `earth-src.ts`, `run.sh`, `shape.py`, `where.py`). Today's engine:
   levels kept, seven tenths of the Earth's coast, a fifth of its islands, and 55 to 60 % of its relief below the
   foundation's scale, everywhere alike. So the relief's detail has to be brought to the Earth's strength, and the
-  planet's levels come from the foundation (the grading law, next).
+  planet's levels come from the foundation. Second (D295): **right levels**. The history wore the land towards one
+  sea and the planet was then given water that stands 270 to 640 m lower; and its rivers cut nothing gentler than
+  1 m a km. Now the land is worn towards the sea the Earth's amount of water makes over it (still whatever the
+  water's slider says afterwards), rivers cut where steeper than 0.55 m a km, and what rivers bring builds shelves.
+  Sixteen planets against the Earth: land under 200 m 22 to 23 % (the Earth 25 %; before 3.5 %), median height 437
+  to 448 m (415; 932). Planets already in a project keep their kept foundation; new ones get the new levels. Still
+  short after it: the coast's length and the islands, because the relief's detail is half the Earth's (next).
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and

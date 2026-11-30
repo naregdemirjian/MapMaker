@@ -6,7 +6,7 @@
 // The same registry runs in the interface (to work out inputs and keys, and to join parts) and in the workers (to
 // run stages). A stage that works cell by cell can be run in parts: fixed ranges of cells, whatever the number of
 // workers, joined in order, so the result is the same bytes on one worker or on many.
-import { definitionOf, historyView, referenceSea, withWaterGuess, type PlanetDefinition } from '../model/definition.ts';
+import { definitionOf, historyView, referenceSea, withWaterGuess, EARTH_WATER_KM, type PlanetDefinition } from '../model/definition.ts';
 import { seasonalClimate, type ClimateOptions } from '../climate/ebm.ts';
 import { joinRain, rainMonths, type RainMonths } from '../climate/hydroclimate.ts';
 import { hydrology, notchOutlets, oceanMask, straits, WATER } from '../water/hydrology.ts';
@@ -240,6 +240,9 @@ function geologyParams(live: PlanetDefinition, level: number, durationMyr: numbe
     level, seed: def.seed, radiusKm: def.body.radiusKm, gravity: x.gravity, plates: def.tectonics.plates,
     vigor: def.tectonics.activity * Math.sqrt(Math.max(0, x.heatFlowEarth)), continentalFraction: def.tectonics.continentalFraction,
     oceanFraction: referenceSea(def.tectonics.continentalFraction), regime: x.regime, hotspots: def.tectonics.hotspots, events,
+    // (D295: on a world with water the land is worn towards the sea the Earth's amount of water makes over it, whatever
+    // amount the planet is given afterwards: an Earth-like planet's sea then stands where its land was worn to.)
+    ...(wet ? { seaDepthKm: EARTH_WATER_KM } : {}),
     // (A world with no water wears down far more slowly: wind and frost only.)
     erodibility: wet ? 1 : 0.03, hadleyDeg: 30,
     // (D272: sediment held to what gravity allows, as the crust is.)
@@ -346,7 +349,7 @@ export const STAGES: Record<string, StageDef> = {
   /** The planet's tectonic history: plates, crust and heights through time (a preview at coarse levels). */
   tectonics: {
     id: 'tectonics',
-    version: 7,
+    version: 8,
     deps: () => [],
     inputs: (def, p) => ({
       ...(tectonicParams(def, p.level, p.durationMyr ?? 500) as unknown as ProductData),

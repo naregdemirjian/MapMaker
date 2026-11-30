@@ -38,6 +38,8 @@ if (mode === 'top') {
   const map = reliefMapOf((f: number, x: number, y: number) => ({ h: baked.get(`${f}/${x}/${y}`)!, Q: new Float32Array(0), dir: new Int8Array(0) }), src.radiusKm, src.noSea);
   const base = reliefBase(map);
   writeFileSync(`${out}/heights.i16`, Buffer.from(base.data.buffer, base.data.byteOffset, base.data.byteLength));
+  // (The relief itself, the cube's six faces, for making its ground: picture.ts.)
+  writeFileSync(`${out}/relief.i16`, Buffer.from(map.data.buffer, map.data.byteOffset, map.data.byteLength));
   console.log(`baked in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
   void T; void existsSync;
 }

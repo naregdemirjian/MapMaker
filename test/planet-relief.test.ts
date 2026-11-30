@@ -128,7 +128,8 @@ test('the planet at the coarsest level: each foundation cell\'s land keeps its m
   }
   let worst = 0, cells = 0;
   for (let m = 0; m < mesh.n; m++) if (k[m] > 20) { cells++; worst = Math.max(worst, Math.abs(sum[m] - sum0[m]) / k[m]); }
-  assert.ok(cells > 50 && worst < 60, `${cells} foundation cells' land within ${worst.toFixed(1)} m of their means`);
+  // (D295: land at the sea's level cannot be lowered into it, so a cell of low coast can stand a little over its mean.)
+  assert.ok(cells > 50 && worst < 80, `${cells} foundation cells' land within ${worst.toFixed(1)} m of their means`);
   // Water flows: every cell's way given, the great rivers carrying the most.
   assert.ok(top.dir.every((d) => d >= 0 && d <= 8));
   let qmax = 0; for (const v of top.Q) qmax = Math.max(qmax, v);

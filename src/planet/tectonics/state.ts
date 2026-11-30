@@ -44,6 +44,12 @@ export interface TectonicParams {
   vigor: number;
   continentalFraction: number;
   oceanFraction: number;
+  /**
+   * (D295) The sea the land is made against, as an amount of water (km over the whole planet): it stands where the
+   * land's hollows hold that much, at every moment of the history, and the land is worn towards it. Not given: the
+   * sea that covers `oceanFraction` of the surface (the first calculation's, and the second's before D295).
+   */
+  seaDepthKm?: number;
   regime: 'mobile-lid' | 'stagnant-lid' | 'episodic';
   /** How many mantle plumes there are (and events that add or change things, D154). */
   hotspots?: number;
