@@ -61,6 +61,74 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D286. Close-ups at 1.2 km to 150 m: the relief made finer where it is viewed, level by level, each level matched to the Earth's ground (the Planet Studio's overhaul, step 15, first part)
+
+- **Why**: step 15 (the approved order): close-ups, made where they are viewed, 150 m first (the user's answer); each
+  zoom step works the erosion again at twice the detail for the area in view, the rivers keeping their course; nothing
+  random added to fake detail (D194); seams must not show. Extreme (1.2 km) for the whole planet would need over 2 GB at
+  once (D283), so it is the first close-up level.
+- **How** (`detail/relief.ts`, `detail/closeup.ts`): levels 5 to 8 (about 1.2 km, 610 m, 305 m and 153 m a cell on an
+  Earth) are made as High is from the relief at 5 km (D283): each tile from the level above's heights (blended at its
+  joins) read smoothly, its water entering where it crosses in, its own water and ways kept for the level below; the
+  tiles a close-up needs at every level from the relief's (level 3, from the coarsest level) down are planned
+  (`closeUpPlan`): its own tiles and the tiles round them (for its joins); above, the tiles under their windows, and of
+  the tiles round those only the ones whose bands reach a cell the windows read (a cell far inside its tile needs
+  none: every cell read is as blended as with every tile made; two tiles at 600 m need 39 tiles in all, not 115). Tiles
+  in hand are not made again (`makeCloseUp`, a store: in memory here; on disk next). A tile is a pure function of its
+  place and the levels above: the same whoever makes it, whenever.
+- **Two changes at the close-up levels, from measuring**: in the first try (the relief's own settings, scaled) the
+  close-ups showed valleys as **rows of dots**, **straight 45° faces and blocks**, and below 1 km **too little new
+  relief** (on a dissected high plateau of the test planet, 61.6, 55.7, 52.8 and 51.9 % of the land under 5 % slope
+  at 1.2 km, 610 m, 305 m and 153 m, where the Earth's rugged highlands have 49.6, 40.5, 33.1 and 29.4 (Ethiopia) and
+  58.8, 42.8, 32.2 and 26.4 (the Colorado Plateau), from the Terrain Tiles at the same cell sizes):
+  - **the level above smoothed once before it is read** (`smoothedOnce`: a quarter of the cell, an eighth of each side,
+    a sixteenth of each corner): a valley one cell wide running diagonally touches its next cell only at a corner, and
+    read smoothly it became a row of pits, then dotted valleys and straight steps at every finer level. Measured at a
+    corner where tiles of every level meet: hollows per 10,000 land cells 5.2, 5.0, 3.6 and 1.5 at levels 5 to 8
+    (10.4, 5.0, 5.4 and 2.0 without); the step across a join 3 to 11 % above the steps inside the tiles (2 to 18 %
+    without);
+  - **the model's settings per level**: valleys of their own from about ten cells' drainage (15 km² at 1.2 km to
+    0.23 km² at 150 m; 67 cells before); at 610 m and finer 20 steps, the span 2 million years (1 million at 150 m);
+    soil creep twice the relief's (0.064 of a cell's slope a step). Tried and measured (under 5 / 40 % slope, the
+    plateau at 153 m; the Earth about 28 / 94): ten cells 45.6; with 20 steps 35.0; with five cells no different;
+    with the longer spans 26.1 but too much very steep ground (84.5 under 40 %; on the test mountains 39.7 against
+    the Andes' 58.4 and the Zagros' 63.6: slopes crowd against the steepest the ground stands); the steepest lowered
+    by a quarter (the ground crowds against the new limit); creep three times (too gentle at 610 m: 96.3 % under 40
+    % against 81 to 86); twice (kept).
+  - Tried and not kept: D272's small unevenness at each level's cells (the slopes no different; more hollows at 1.2 km
+    and 610 m: 13.0 and 7.6 against 5.2 and 5.0); the sea's low stand left out at the finest levels (kept as at every
+    other level).
+- **Measured** (the app's own engine, four regions of the test planet, each 78 km across at 153 m, against the Earth's
+  Terrain Tiles at the same cell sizes; % of the land under 5, 10, 20, 40 and 60 % slope at 153 m):
+  - mountains: 2.7, 7.3, 23.3, 52.9 and 75.9 (the Andes in Peru 1.4, 5.9, 21.3, 58.4, 84.7; the Zagros 3.6, 10.4,
+    28.3, 63.6, 86.5); at 1.2 km 18.0, 32.3, 63.6 under 5, 10, 20 % (Andes 5.4, 21.6, 57.6; Zagros 9.9, 27.1, 65.1);
+  - a dissected high plateau: 32.2, 50.9, 72.5, 91.1 and 97.4 (Ethiopia's highlands 29.4, 50.1, 73.9, 93.7, 99.0;
+    the Colorado Plateau 26.4, 51.2, 77.4, 94.4, 98.7); at 1.2 km 59.2, 76.7, 92.5 under 5, 10, 20 % (49.6, 70.7,
+    93.0; 58.8, 88.0, 98.1);
+  - a steep coast range: 2.0, 7.8, 25.6, 59.7, 82.7 (as the Andes);
+  - a lowland plain by a great river: 16.1, 40.8 and 79.6 under 1, 2 and 5 % (the Great Plains 22.4, 48.0, 86.5):
+    still a little rougher than the Earth's plains;
+  - joins: no seam to be seen at a corner of four tiles at 150 m; the mean step across a join within 0.9 to 1.2 times
+    the steps inside the tiles;
+  - against the level above (each 2 × 2 cells' mean against its cell, the median at 610, 305 and 153 m): the plain 7,
+    6 and 3 m apart, the plateau 48, 36 and 11 m, the coast range 57, 61 and 26 m, the mountains 106, 90 and 34 m:
+    valleys cut into the level above's slopes, no land held to its cell's height as D272's levels were (the
+    foundation's cells' means are kept, as at 5 and 2.5 km);
+  - time (here, one 2.1 GHz core each): a tile 1.0 s at 1.2 km, 2.4 to 2.8 s at 610 to 153 m; a view of 2,000 × 1,000
+    pixels from nothing 100 tiles at 1.2 km (levels 3 to 5), 148 at 150 m (levels 3 to 8), most of them shared with
+    the next view.
+- **Not changed**: Standard and High (their tiles, settings and files as before; the close-ups' tiles at levels 3 and
+  4 are theirs, with their water).
+- **Known limit**: a great river laid along the coarsest level's grid (39 km cells) runs straight along it for over a
+  hundred kilometres (one on the test planet's plateau, at 5 km two rows of cells for 120 km); every finer level
+  keeps its straight valley, and close-ups make it plain. Bending it would need either a change at the coarsest
+  levels (all maps) or courses bent by noise (as D146, withdrawn by D194): to be decided with the user.
+- **Tests**: `test/planet-closeup.test.ts` (4): the level above smoothed once (a diagonal valley's rim between its
+  cells a third as high or less, a plane unchanged); every close-up level's channels from about ten cells; a plan's
+  own tiles blended with every tile round them, and every cell a window reads as blended as with every tile made;
+  a close-up at 1.2 km made from the relief's tiles (27 tiles), asked again nothing made, made again elsewhere the
+  same, as the level above on average (land and sea the same on 99.8 %, 10 m apart) and steeper from cell to cell.
+
 ### D285. The choice of quality on the map: Standard or High, or made finer later; the finest made is used (the Planet Studio's overhaul, step 14, third part)
 
 - **Why**: High's relief and ground (D283, D284) are ready to be offered; step 14 asks for quality levels with their

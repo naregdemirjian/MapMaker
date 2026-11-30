@@ -21,7 +21,9 @@
 // of each join is blended between them.
 //
 // For the High quality (D283) the relief at about 2.5 km is worked out the same way from the relief at 5 km (its
-// heights blended at its joins, its rivers): each finer level adds only what the level above cannot hold.
+// heights blended at its joins, its rivers): each finer level adds only what the level above cannot hold. Close-ups
+// (D286) go on the same way, a level at a time, to about 150 m (level 8) where they are viewed; from 1.2 km (level 5)
+// the level above is first smoothed a little, so that its one-cell valleys are read as valleys, not as rows of pits.
 import { T, faceCells, faceDir, faceOf, faceAB, cellA, cellB, colOf, rowOf, cellMetres, type V3 } from './cube.ts';
 import type { ErodeGraph } from './erode.ts';
 import { Lem, type LemInput, type LemParams } from './lem.ts';
@@ -35,6 +37,8 @@ import { ROCK } from '../tectonics/rocks.ts';
 export const RELIEF = 3;
 /** The High quality's level (about 2.5 km a cell on an Earth, D283): the relief refined. */
 export const HIGH = 4;
+/** Close-ups (D286): the first level made only where it is viewed (about 1.2 km a cell on an Earth), and the finest (about 150 m). */
+export const CLOSE = 5, CLOSEST = 8;
 /** Cells of margin round a relief tile while it is worked out, and of the band either side of a join that is blended. */
 export const RMARGIN = 32, BAND = 12;
 /** The domain a relief tile is worked out on. */
@@ -62,9 +66,10 @@ export interface ReliefSource {
 
 /**
  * The model's settings at a level, from the cells' size there: steps, years a step, the share of the span the sea
- * stands low, and the drainage below which water cuts no valley of its own (m²; CHANNEL_AREA if not given).
+ * stands low, the drainage below which water cuts no valley of its own (m²; CHANNEL_AREA if not given), and how much
+ * of a cell's slope creep wears in a step (CREEP if not given).
  */
-export interface ReliefSettings { steps: number; dt: number; lowstand: number; channelArea?: number }
+export interface ReliefSettings { steps: number; dt: number; lowstand: number; channelArea?: number; creep?: number }
 export const SETTINGS: Record<number, ReliefSettings> = {
   // (The coarsest level: the longest span, the great rivers and basins. The relief's level: from it, shorter. High's,
   // D283: from the relief's, half its span in half its steps, valleys of their own from half the drainage: as the
@@ -72,6 +77,14 @@ export const SETTINGS: Record<number, ReliefSettings> = {
   0: { steps: 40, dt: 3.75e5, lowstand: 0 },
   [RELIEF]: { steps: 40, dt: 2e5, lowstand: 0.25 },
   [HIGH]: { steps: 20, dt: 2e5, lowstand: 0.25, channelArea: 4e8 },
+  // (Close-ups, D286, each level against the Earth's Terrain Tiles at its cells' size, in rugged highlands, mountains,
+  // coasts and plains: valleys of their own from about ten cells' drainage; at 600 m and finer twice the steps, and
+  // the span 2 million years (1 million at 150 m), or the land stays smoother than the Earth's; soil creep twice as
+  // strong, or slopes crowd against the steepest the ground stands where the Earth's spread below it.)
+  [CLOSE]: { steps: 10, dt: 2e5, lowstand: 0.25, channelArea: 1.5e7, creep: 0.064 },
+  6: { steps: 20, dt: 1e5, lowstand: 0.25, channelArea: 3.7e6, creep: 0.064 },
+  7: { steps: 20, dt: 1e5, lowstand: 0.25, channelArea: 9.3e5, creep: 0.064 },
+  [CLOSEST]: { steps: 20, dt: 5e4, lowstand: 0.25, channelArea: 2.3e5, creep: 0.064 },
 };
 /** Erodibility at the base (for water in m³ a year), the water's power, how readily what is carried settles. */
 const KBASE = 3e-6, M = 0.5, G = 1;
@@ -333,7 +346,7 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
   for (let g = 0; g < G0; g++) if (cnt[g] > 0) { target[g] /= cnt[g]; wsum[g] /= cnt[g]; }
   const meanOf = () => { mean.fill(0); for (let c = 0; c < n; c++) if (land[c]) mean[f.group[c]] += h[c] * area[c]; for (let g = 0; g < G0; g++) if (cnt[g] > 0) mean[g] /= cnt[g]; };
   const aC = new Float64Array(G0);
-  const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: (s.channelArea ?? CHANNEL_AREA) / (cellM * cellM), D: (CREEP * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea };
+  const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: (s.channelArea ?? CHANNEL_AREA) / (cellM * cellM), D: ((s.creep ?? CREEP) * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea };
   const water = f.runoff.some((v) => v > 0);
   for (let step = 0; step < s.steps && water; step++) {
     // Uplift on the belts: what each group's controller says, spread smoothly between groups.
@@ -585,13 +598,27 @@ function windowStart(src: ReliefSource, win: TopWindow, face: number, level: num
 /** Catmull-Rom weights at t. */
 function cr(t: number, w: Float64Array): void { const t2 = t * t, t3 = t2 * t; w[0] = -0.5 * t3 + t2 - 0.5 * t; w[1] = 1.5 * t3 - 2.5 * t2 + 1; w[2] = -1.5 * t3 + 2 * t2 + 0.5 * t; w[3] = 0.5 * t3 - 0.5 * t2; }
 
+/**
+ * A window's heights smoothed once (D286: each cell a quarter of its own, an eighth of each of the four beside it and
+ * a sixteenth of each corner's; the window's edge read as its nearest cells). A valley one cell wide running
+ * diagonally touches its next cell only at a corner, and read smoothly it would become a row of pits.
+ */
+export function smoothedOnce(h: Float32Array, pw: number): Float32Array {
+  const out = new Float32Array(h.length), at = (i: number, j: number) => h[Math.max(0, Math.min(pw - 1, j)) * pw + Math.max(0, Math.min(pw - 1, i))];
+  for (let j = 0; j < pw; j++) for (let i = 0; i < pw; i++) {
+    out[j * pw + i] = (4 * at(i, j) + 2 * (at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1)) + at(i - 1, j - 1) + at(i + 1, j - 1) + at(i - 1, j + 1) + at(i + 1, j + 1)) / 16;
+  }
+  return out;
+}
+
 /** Makes a relief tile (D276; at High's level from the relief's, D283). A pure function of the job: the same tile whoever makes it. */
 export function reliefTile(job: ReliefJob): ReliefTile {
   const { face, x, y, src, window: win } = job, L = job.level ?? RELIEF, P = reliefParent(L);
   const W = RDOMAIN, n = W * W, N = faceCells(L), Np = faceCells(P), F = N / Np, R = src.radiusKm * 1000, cellM = cellMetres(L, src.radiusKm);
   const gi0 = x * T - RMARGIN, gj0 = y * T - RMARGIN;
-  // (The level above's start: level 0's as given; a finer level's worked out here, D283.)
-  const winStart = win.start ?? windowStart(src, win, face, P);
+  // (The level above's start: level 0's as given; a finer level's worked out here, D283. Its relief smoothed once for a
+  // close-up, D286.)
+  const winStart = win.start ?? windowStart(src, win, face, P), winH = L >= CLOSE ? smoothedOnce(win.h, win.pw) : win.h;
   // Cells: their places; the level above's relief and start read smoothly at them.
   const pos = new Float32Array(3 * n), top = new Float32Array(n), topStart = new Float32Array(n), p: V3 = [0, 0, 0];
   const wx = new Float64Array(4), wy = new Float64Array(4);
@@ -608,7 +635,7 @@ export function reliefTile(job: ReliefJob): ReliefTile {
       for (let b = 0; b < 4; b++) {
         const row = (y0 - 1 + b) * win.pw;
         let r = 0, r2 = 0;
-        for (let a = 0; a < 4; a++) { const k = row + x0 - 1 + a; r += wx[a] * win.h[k]; r2 += wx[a] * winStart[k]; }
+        for (let a = 0; a < 4; a++) { const k = row + x0 - 1 + a; r += wx[a] * winH[k]; r2 += wx[a] * winStart[k]; }
         s += wy[b] * r; s2 += wy[b] * r2;
       }
       top[c] = s; topStart[c] = s2;

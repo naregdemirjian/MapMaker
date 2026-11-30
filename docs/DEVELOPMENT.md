@@ -154,7 +154,16 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   km, about 2 minutes) · High (about 2.5 km, about 6 minutes)", the times worked out for the computer's workers;
   "Make it finer (High…)" once Standard's is made; while one is made, how far along and about how long is left. The
   map and exports use the finest made (High's looked for first). A finer whole picture is left for posters (step 17):
-  closer than 6 km a pixel the map draws from the relief itself.
+  closer than 6 km a pixel the map draws from the relief itself. **Step 15, first part** (D286): **the close-ups'
+  engine**: the relief made finer where it is viewed, a level at a time from the relief at 5 km to about 1.2 km, 610 m,
+  305 m and 153 m (levels 5 to 8), each tile from the level above's as High's are, the level above smoothed once first
+  (no dotted valleys, no straight steps), valleys of their own from about ten cells, at 610 m and finer twice the steps
+  and soil creep twice as strong; each level's slopes against the Earth's Terrain Tiles at the same cell sizes on four
+  regions (mountains as the Andes and the Zagros, a high plateau as Ethiopia's and the Colorado Plateau, a coast range
+  as the Andes; a plain a little rougher than the Great Plains); no seam at the joins. `closeUpPlan` / `makeCloseUp`
+  (`detail/closeup.ts`): the tiles a close-up needs at each level, made in the workers unless in hand (a view from
+  nothing 100 tiles at 1.2 km, 148 at 150 m, about 1 to 2.8 s each here). Not yet on disk, on the map or in exports
+  (the next parts). Known limit: great rivers laid along the coarsest level's grid stay straight for over 100 km.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and
