@@ -221,8 +221,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   thousand km (the Earth 574; before 406), its dimension 1.26 (1.27; 1.18), land masses over 1,000 km² 158 (223;
   49), the land's relief below the foundation's scale 352 m (347; 203); nine of the blueprint's ten marks of shape
   pass. The relief's version is 2: every planet's relief is made anew. Still failing on the engine's own planets:
-  the rise at the coast and uplands against lowlands, because their land rises steadily inland where the Earth's
-  interiors are flat (next).
+  the rise at the coast (1.5 m a km; the mark is 0.4 to 1.0), because their land climbs steadily inland where the
+  Earth's interiors are flat, and their continents have little shallow, flooded edge (D297: making great rivers
+  run gentler was tried and did not bring it; the cause is in the plate history: where mountains stand and what a
+  continent's edge is).
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and

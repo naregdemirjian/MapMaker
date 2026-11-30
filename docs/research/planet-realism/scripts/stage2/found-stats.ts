@@ -28,12 +28,28 @@ export function levels(heights: ArrayLike<number>, level: number) {
     }
     if (heights[c] > 0) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const o = mesh.nbr[e]; if (heights[o] <= 0) rise.push((heights[c] - heights[o]) / (Math.sqrt((4 * Math.PI) / n) * 6371 * 1.07)); }
   }
+  // (D297) The land by how many cells it lies from the sea (1: on the coast): its share of the land and its middle
+  // height there; and how much of the land lies low (under 300 m) three cells or more from the sea.
+  const hops = new Int32Array(n);
+  let front: number[] = [];
+  for (let c = 0; c < n; c++) if (heights[c] > 0) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) if (heights[mesh.nbr[e]] <= 0) { hops[c] = 1; front.push(c); break; }
+  for (let k = 2; front.length; k++) { const next: number[] = []; for (const c of front) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const o = mesh.nbr[e]; if (heights[o] > 0 && !hops[o]) { hops[o] = k; next.push(o); } } front = next; }
+  const byHop: number[][] = [[], [], [], []], hopArea = [0, 0, 0, 0];
+  let lowFar = 0;
+  for (let c = 0; c < n; c++) {
+    if (Math.abs(mesh.lat[c]) > Math.PI / 3 || !(heights[c] > 0) || !hops[c]) continue;
+    const k = Math.min(4, hops[c]) - 1;
+    byHop[k].push(heights[c]); hopArea[k] += mesh.area[c];
+    if (hops[c] >= 3 && heights[c] < 300) lowFar += mesh.area[c];
+  }
+  const med = (v: number[]) => { v.sort((a, b) => a - b); return v.length ? Math.round(v[v.length >> 1]) : NaN; };
   land.sort((a, b) => a[0] - b[0]);
   const q = (f: number) => { let acc = 0; for (const [h, a] of land) { acc += a; if (acc >= f * la) return Math.round(h); } return NaN; };
   const under = (t: number) => { let acc = 0; for (const [h, a] of land) if (h < t) acc += a; return Math.round((1000 * acc) / la) / 10; };
   rise.sort((a, b) => a - b);
   const qs = (v: number[]) => { v.sort((a, b) => a - b); return [0.25, 0.5, 0.75].map((f) => Math.round(v[Math.floor(f * v.length)])); };
   return { 'land % (under 60 deg)': Math.round((1000 * la) / all) / 10, 'under 200 m %': under(200), 'under 500 m %': under(500), 'under 1000 m %': under(1000), 'height centiles 10/25/50/75/90/99': [q(0.1), q(0.25), q(0.5), q(0.75), q(0.9), q(0.99)], 'rise between coast cells m/km (25/50/75)': [0.25, 0.5, 0.75].map((f) => Math.round(100 * rise[Math.floor(f * rise.length)]) / 100),
+    'land by cells from the sea 1/2/3/4+: % of land': hopArea.map((v) => Math.round((1000 * v) / la) / 10), 'its middle height m': byHop.map(med), 'low land (under 300 m) 3+ cells from the sea, % of land': Math.round((1000 * lowFar) / la) / 10,
     'coast land cells m (25/50/75)': qs(shore), 'sea cells beside land m': qs(beside), 'sea cells one further out m': qs(second) };
 }
 if (process.argv[1]?.endsWith('found-stats.ts')) for (const f of process.argv.slice(2)) {

@@ -61,6 +61,34 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D297. Tried and not kept: great rivers running gentler; and where the planets' steep coasts come from (the blueprint's stage 2)
+
+- **Why**: after D296 two of the blueprint's marks still fail on the engine's own planets: the rise at the coast at
+  the foundation's scale (1.49 m a km; the Earth's 0.59; the mark 0.4 to 1.0) and, less surely, uplands against
+  lowlands. Both come from the foundation's large shapes, looked into here
+  (`docs/research/planet-realism/scripts/stage2/found-stats.ts`, `margins.ts`, `coastrise.py`, `lowlands.py`).
+- **What the planets' land does**: it climbs steadily inland. The land's middle height by cells of 240 km from the
+  sea (on the coast, 2, 3, 4 or more): the Earth 231 / 449 / 433 / 523 m; a planet 183 / 286 / 414 / 812 m. Of the
+  Earth's land 15 % lies under 300 m three cells or more from the sea; of the planet's 2.5 %. The surface within
+  100 m of the sea's level covers as much of the globe on both (4 %), but the Earth's is flat over great stretches
+  (a quarter of it gentler than 0.27 m a km) and the planet's slopes everywhere (a quarter gentler than 0.84).
+- **Tried: great rivers run gentler.** The history's rivers all stop cutting at one slope (0.55 m a km, D295), which
+  leaves a dome. Made to fall with the river's water as the Earth's do (slope as water^−0.45; also −0.3, −0.6, −0.7,
+  −0.9, each with the limit raised to keep the land's levels: 0.00055 to 0.003; four planets each):
+  - low land far from the sea 2.5 % → 1.8 to 7.9 % (the Earth 15 %); the middle height still climbs inland in every
+    case (at best 173 / 288 / 376 / 588 m, with too much low land: 32 % under 200 m);
+  - through the whole chain (one planet, limit 0.00065, fall 0.45): the rise at the coast 1.49 → 1.36 m a km.
+  - **Not kept**: it does not bring the mark, and the law is as D295 left it.
+- **Where it comes from** (not yet changed):
+  - the planets' high ground stands in the middle of continents, so their rivers run outwards and stay small; the
+    Earth's stands along its edges and its great rivers cross flat interiors;
+  - the sea beside land: on the Earth 79 % of such cells lie on the continents' crust, at 350 m at the median (its
+    shelves), and 21 % on the ocean's; on the planet 61 % and 39 %, and the continents' crust under the sea lies
+    deep (1,321 m at the median, a quarter of it below 2,660 m; the Earth's 654 m). The planets' continents have
+    little shallow, flooded edge: no crust stretched thin where continents parted.
+  - Both are matters of the plate history itself (where mountains stand, what a continent's edge is), a job beyond
+    this stage's list.
+
 ### D296. The crust's blocks move, sinking ground becomes plains, and plates build ridges under the sea (the blueprint's stage 2: coasts and islands)
 
 - **Why**: D294 and D295: on right levels the relief below the foundation's scale was half the Earth's everywhere
