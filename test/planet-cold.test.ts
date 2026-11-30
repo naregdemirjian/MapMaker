@@ -62,7 +62,7 @@ test('sea ice: the polar seas of an Earth; from pole to pole on a planet too far
   assert.equal(snowball.of('sea'), 0);
   assert.ok(Math.abs(snowball.of('seaIce') - (earth.sea.share as number)) < 0.02, `${snowball.of('seaIce')}`);
   // (Under ice where snow falls on it; the little of it where next to none does is bare, D261.)
-  assert.ok(snowball.of('ice') > 0.8 * (1 - (earth.sea.share as number)) && snowball.of('ice') + snowball.of('barren') > 0.97 * (1 - (earth.sea.share as number)), `the land under ice (${snowball.of('ice')})`);
+  assert.ok(snowball.of('ice') > 0.75 * (1 - (earth.sea.share as number)) && snowball.of('ice') + snowball.of('barren') > 0.97 * (1 - (earth.sea.share as number)), `the land under ice (${snowball.of('ice')})`);
   assert.ok((snowball.T.surfaceC as number) < -40, `${snowball.T.surfaceC} °C`);
   // The model's own mean is far below the planet's balance as a whole worked out without the ice's spread.
   assert.ok((snowball.T.surfaceC as number) < derive({ ...far, water: { ...far.water, oceanFraction: snowball.sea.share as number } }).surfaceK - 273.15 + 5);

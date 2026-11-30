@@ -105,7 +105,7 @@ test('what a change did: each figure that moved, before and after', async () => 
   assert.match(said[0], /^Temperature 1\d °C → -?\d+ °C$/);
   assert.ok(said.some((l) => /^Open sea (6[5-9]|7\d) % → none$/.test(l)), said.join(' | '));
   assert.ok(said.some((l) => /^Forest \d+ % → none$/.test(l)));
-  assert.ok(said.some((l) => /^Bare rock none → 100 %$/.test(l)));
+  assert.ok(said.some((l) => /^Bare rock (none|\d+ %) → 100 %$/.test(l)));
   assert.ok(said.some((l) => /^Rain and snow 1,\d\d\d → 0 mm a year$/.test(l)));
   // Nothing moved: nothing said. A small change: little said.
   assert.deepEqual(whatChanged(a, a), []);

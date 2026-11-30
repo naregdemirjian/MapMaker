@@ -3,7 +3,7 @@
 //   node planet-src.ts <seed> <out.bin>
 import { writeFileSync } from 'node:fs';
 import { serialize } from 'node:v8';
-const R0 = '/home/user/MapMaker';
+const R0 = process.env.MM_ROOT ?? '/home/user/MapMaker';
 const { newDefinition } = await import(`${R0}/src/planet/model/definition.ts`);
 const { derive } = await import(`${R0}/src/planet/model/physics.ts`);
 const { Pipeline } = await import(`${R0}/src/planet/pipeline/scheduler.ts`);
@@ -12,6 +12,7 @@ const { reliefSourceOf, groundSourceOf } = await import(`${R0}/src/planet/detail
 // (The history's erosion tried other than as set: GRADE='key=value,...', as grade.ts.)
 const er = await import(`${R0}/src/planet/tectonics/erode.ts`);
 for (const kv of (process.env.GRADE ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (er.GRADE && k in er.GRADE) er.GRADE[k] = Number(v); else throw new Error(`No setting ${k}`); }
+{ const sh = await import(`${R0}/src/planet/tectonics/shape.ts`); for (const kv of (process.env.SHAPE ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (k in sh.SHAPE) sh.SHAPE[k] = Number(v); else throw new Error(`No SHAPE setting ${k}`); } }
 const seed = Number(process.argv[2]), def = newDefinition('earthlike', seed);
 const P = { level: 5, durationMyr: Math.min(def.simulation.spanMyr ?? 500, def.history.ageGyr * 1000), frameEveryMyr: 25, sea: true };
 const p = new Pipeline(new LocalExecutor()), t0 = performance.now();

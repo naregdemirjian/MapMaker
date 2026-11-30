@@ -54,10 +54,12 @@ test('the map\'s cover of a planet: the land\'s colours alone, and in its alpha 
   const biome = (await p.product('biomes', d, P)).data.biome as Uint8Array;
   const map = (await p.product('cover', d, { ...P, width: W, height: H, ice: true })).data.pixels as Uint8Array;
   const open = inside(biome, 'sea', (c) => Math.abs(mesh.lat[c]) < 0.5), frozen = inside(biome, 'seaIce');
-  // (Land with plants, two rings of land round it: no sea's ice reaches it.)
+  // (Land with plants, two rings of land round it, or one where the planet has none so far from the sea: no sea's ice reaches it.)
   const ashore = (b: number) => b !== BIOME_IDS.indexOf('sea') && b !== BIOME_IDS.indexOf('seaIce');
   const inland = (c: number) => { for (let k = mesh.nbrStart[c]; k < mesh.nbrStart[c + 1]; k++) { const j = mesh.nbr[k]; if (!ashore(biome[j])) return false; for (let q = mesh.nbrStart[j]; q < mesh.nbrStart[j + 1]; q++) if (!ashore(biome[mesh.nbr[q]])) return false; } return true; };
-  const land = [...biome].findIndex((b, c) => BIOME[BIOME_IDS[b]].plants > 0.5 && Math.abs(mesh.lat[c]) < 0.6 && inland(c));
+  const inland1 = (c: number) => { for (let k = mesh.nbrStart[c]; k < mesh.nbrStart[c + 1]; k++) if (!ashore(biome[mesh.nbr[k]])) return false; return true; };
+  const planted = (b: number, c: number) => BIOME[BIOME_IDS[b]].plants > 0.5 && Math.abs(mesh.lat[c]) < 0.6;
+  const deep = [...biome].findIndex((b, c) => planted(b, c) && inland(c)), land = deep >= 0 ? deep : [...biome].findIndex((b, c) => planted(b, c) && inland1(c));
   assert.ok(open >= 0 && frozen >= 0 && land >= 0);
   assert.equal(map[at(open) + 3], 0, 'open sea: no ice');
   assert.ok(map[at(frozen) + 3] > 230, `frozen sea: ice (${map[at(frozen) + 3]})`);

@@ -6,24 +6,39 @@
 import { landscapeStep, zonalRain, EARTH_K } from '../surface/erosion.ts';
 import { heights } from './step.ts';
 import type { TectonicState } from './state.ts';
+import { SHAPE } from './shape.ts';
 
 /** Rivers cut bedrock only where steeper than this (about the regional slope of old cratons). */
 export let SLOPE_THRESHOLD = 0.001;
 export const setSlopeThreshold = (v: number) => { SLOPE_THRESHOLD = v; };
 
 /**
- * (D295) Where the land is worn towards the sea an amount of water makes over it (`seaDepthKm`: the second
- * calculation's worlds with water), set against the Earth's levels as a foundation would hold them (sixteen planets;
- * docs/research/planet-realism/scripts/stage2/grade.ts):
- *  - `threshold`: rivers cut bedrock where steeper than this. At 0.001 the land stood a quarter too high in its
- *    upper half (its 75th centile 949 m, the Earth's 886; 16 % of it under 200 m, the Earth's 25 %); at 0.00025 too
- *    low (608 m; 34 %); at 0.00055 as the Earth's within what planets differ by (790 to 810 m; 22 to 23 %);
+ * (D295, D298) Where the land is worn towards the sea an amount of water makes over it (`seaDepthKm`: the second
+ * calculation's worlds with water), set against the Earth's levels as a foundation would hold them (planets by
+ * the eight; docs/research/planet-realism/scripts/stage2/continents.ts):
+ *  - `threshold`: the grade of a river that drains 50,000 km² or less (0.9 m a km; greater rivers gentler,
+ *    `SHAPE.fall`): rivers cut down to their grade and build plains up to it (surface/erosion.ts). Before D298 one
+ *    limit for every river (0.55 m a km, D295), with plains built up towards 1.5 m a km wherever gentler.
  *  - `shelfKm`, `lift`: what rivers bring fills the sea's floor to this depth where it arrives and goes on from there
- *    (surface/erosion.ts), the floor rising 0.3 km for each km laid (as heights take sediment, step.ts). Without it
- *    the sea beside land was 1,500 m deep at the median (the Earth's 616 m) and the land rose from it twice as steeply
- *    as the Earth's; with it 1,080 m, and the rise 4.1 m a km between coast cells (the Earth's 3.35).
+ *    (surface/erosion.ts), the floor rising 0.3 km for each km laid (as heights take sediment, step.ts). A cell of
+ *    the foundation at a continent's edge holds shelf and slope together, so its floor is filled to 500 m under the
+ *    sea, not to a shelf's 100 m (D295): filled to 100 m, the edges stood dry whenever the sea fell (it swings by
+ *    100 m and more through a history), the coast lay at the ocean's crust and the sea beside land was 1,080 m deep
+ *    at the median (the Earth's 616 m); filled to 500 m, 560 to 610 m.
  */
-export const GRADE = { threshold: 0.00055, shelfKm: 0.1, lift: 0.3 };
+export const GRADE = { threshold: 0.0009, shelfKm: 0.5, lift: 0.3 };
+
+/**
+ * (D298) How much of the water that would run off at the coast runs off a place `km` from the sea (over land) and
+ * `heightKm` above it: less the further the air has come over land, never under `SHAPE.inlandLeast`; high ground
+ * wrings out what the air still holds (mountains far inland are wetter than the plains round them), all of it by
+ * `SHAPE.highKm`.
+ */
+export function inlandWater(km: number, heightKm: number): number {
+  const far = Math.max(SHAPE.inlandLeast, Math.exp(-Math.max(0, km) / SHAPE.inlandKm));
+  const up = SHAPE.highKm > 0 ? Math.min(1, Math.max(0, heightKm) / SHAPE.highKm) : 0;
+  return far + (1 - far) * up;
+}
 
 export function erodeCrust(state: TectonicState, dt: number) {
   const { mesh, plates, owner, ref, params } = state;
@@ -41,11 +56,26 @@ export function erodeCrust(state: TectonicState, dt: number) {
     mean /= 4 * Math.PI;
     for (let c = 0; c < n; c++) rain[c] /= mean;
   }
+  const graded = (params.seaDepthKm ?? 0) > 0;
+  if (graded && SHAPE.inlandKm > 0) {
+    // (D298) Drier inland: less water runs off the further the air has come over land, so the rivers of a
+    // continent's middle are small, run steeper and wear it slowly, and those of its edges are great and gentle.
+    const cellKm = Math.sqrt((4 * Math.PI) / n) * R, hop = new Int32Array(n).fill(-1);
+    let front: number[] = [];
+    for (let c = 0; c < n; c++) if (state.height[c] < state.seaLevel) { hop[c] = 0; front.push(c); }
+    for (let k = 1; front.length; k++) {
+      const next: number[] = [];
+      for (const c of front) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const o = mesh.nbr[e]; if (hop[o] < 0) { hop[o] = k; next.push(o); } }
+      front = next;
+    }
+    const dry = new Float64Array(n);
+    for (let c = 0; c < n; c++) dry[c] = rain[c] * inlandWater(Math.max(0, hop[c] - 1) * cellKm, state.height[c] - state.seaLevel);
+    rain = dry;
+  }
   // Creep at the scale of a cell: relief a cell across relaxes in a few hundred million years by creep alone.
   const spacing = Math.sqrt((4 * Math.PI) / n) * R;
-  const graded = (params.seaDepthKm ?? 0) > 0;
   const res = landscapeStep(mesh, state.height, {
-    dt, K: EARTH_K * (params.erodibility ?? 1), m: 0.5, kappa: (spacing * spacing) / 400, beta: 0.15, radiusKm: R, threshold: graded ? GRADE.threshold : SLOPE_THRESHOLD,
+    dt, K: EARTH_K * (params.erodibility ?? 1), m: 0.5, kappa: (spacing * spacing) / 400, beta: 0.15, radiusKm: R, threshold: graded ? GRADE.threshold : SLOPE_THRESHOLD, ...(graded && SHAPE.fall > 0 ? { grade: SHAPE.fall } : {}),
     seaLevel: state.seaLevel, rain,
     ...(graded && GRADE.shelfKm > 0 ? { shelf: { depth: GRADE.shelfKm, lift: GRADE.lift } } : {}),
   });

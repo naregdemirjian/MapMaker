@@ -8,6 +8,7 @@ import { meshAt } from '../src/planet/mesh/icosphere.ts';
 import { drainage, accumulate } from '../src/planet/surface/drainage.ts';
 import { landscapeStep, zonalRain, EARTH_K } from '../src/planet/surface/erosion.ts';
 import { runHistory } from '../src/planet/tectonics/history.ts';
+import { inlandWater } from '../src/planet/tectonics/erode.ts';
 import { tectonicParams } from '../src/planet/pipeline/stages.ts';
 import { definitionFromPreset, newDefinition, EARTH_WATER_KM } from '../src/planet/model/definition.ts';
 import { random } from '../src/terrain/planet.ts';
@@ -117,6 +118,39 @@ test('nothing is lost: rock removed equals sediment laid down; creep only moves 
   assert.equal(landscapeStep(m, flat, { ...p, kappa: 0, threshold: 0.001 }).eroded, 0);
   // Rain belts: wet near the equator, dry at the Hadley cells' edges, wetter beyond.
   assert.ok(zonalRain(0, 30) > zonalRain(25, 30) && zonalRain(50, 30) > zonalRain(25, 30) && zonalRain(85, 30) < zonalRain(50, 30));
+});
+
+test('a river\'s grade (D298): plains are built up to their rivers\' grade and no steeper; great rivers run gentler and cut lower; nothing lost', () => {
+  const m = meshAt(4), n = m.n;
+  // Land north of the equator rising evenly from the sea (`slope`, km a km), a mountain band far inland to feed it.
+  const world = (slope: number) => Float64Array.from({ length: n }, (_, c) => (m.lat[c] > 0 ? 0.001 + slope * m.lat[c] * R + (m.lat[c] > 1.0 ? 3 : 0) : -2));
+  const p = { dt: 5, K: EARTH_K, m: 0.5, kappa: 0, beta: 0.15, radiusKm: R, seaLevel: 0 };
+  const onPlain = (dep: Float64Array) => { let s = 0; for (let c = 0; c < n; c++) if (m.lat[c] > 0.15 && m.lat[c] < 0.85) s += dep[c] * m.area[c]; return s; };
+  // A plain of 1 m a km: steeper than any river's grade (0.6 m a km at most), so nothing settles on it; under the
+  // law before, three tenths of the load settled in every cell of it, building it up.
+  const steep = world(0.001), graded = landscapeStep(m, steep, { ...p, threshold: 0.0006, grade: 0.45 }), before = landscapeStep(m, steep, { ...p, threshold: 0.0006 });
+  assert.equal(onPlain(graded.deposit), 0, 'nothing laid on a plain steeper than its rivers\' grade');
+  assert.ok(onPlain(before.deposit) > 0, 'where the law before built it up');
+  assert.ok(Math.abs(graded.eroded - graded.deposited) < 1e-9 * graded.eroded, `conserved (${graded.eroded} against ${graded.deposited})`);
+  // A plain of 0.2 m a km: gentler than a small river's grade, so what the mountains shed is laid on it.
+  const gentle = world(0.0002), built = landscapeStep(m, gentle, { ...p, threshold: 0.0006, grade: 0.45 });
+  assert.ok(onPlain(built.deposit) > 0, 'laid on a plain gentler than its rivers\' grade');
+  // Great rivers cut lower: a plain of 0.5 m a km is under the one limit of the law before (nothing cut), and over
+  // the grade of every river that carries more than a cell and a half's water.
+  const mid = world(0.0005), byWater = landscapeStep(m, mid, { ...p, threshold: 0.0006, grade: 0.45 }), oneLimit = landscapeStep(m, mid, { ...p, threshold: 0.0006 });
+  const cutOnPlain = (r: typeof byWater) => { let s = 0; for (let c = 0; c < n; c++) if (m.lat[c] > 0.15 && m.lat[c] < 0.85) s += r.incision[c] * m.area[c]; return s; };
+  assert.equal(cutOnPlain(oneLimit), 0);
+  assert.ok(cutOnPlain(byWater) > 0, 'the plain\'s greater rivers cut it');
+  let small = 0, great = 0;
+  for (let c = 0; c < n; c++) if (m.lat[c] > 0.15 && m.lat[c] < 0.85 && byWater.incision[c] > 0) { if (byWater.discharge[c] > 3 * m.area[c] * R * R) great++; else small++; }
+  assert.ok(great > 0, `${great} cells of great rivers cut, ${small} of small`);
+});
+
+test('drier inland (D298): less water runs off the further from the sea, never none; high ground far inland as wet as the coast', () => {
+  assert.equal(inlandWater(0, 0.1), inlandWater(0, 0), 'the coast\'s lowland as the coast');
+  assert.ok(inlandWater(0, 0) > 0.99 && inlandWater(400, 0) < 0.4 && inlandWater(400, 0) > inlandWater(1200, 0) && inlandWater(1200, 0) > inlandWater(5000, 0));
+  assert.ok(inlandWater(5000, 0) > 0.01, 'never none');
+  assert.ok(inlandWater(2000, 1) > 5 * inlandWater(2000, 0) && inlandWater(2000, 3) === 1, 'mountains make their own rain');
 });
 
 test('a planet\'s history with erosion: mountains worn lower, sediment on the margins and in basins, nothing lost', () => {

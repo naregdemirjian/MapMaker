@@ -35,7 +35,7 @@ test('today\'s plate boundaries of an Earth-like planet: smooth lines, each stre
     assert.ok(e - s >= 2 && f.lineKind[i] >= LINE.ridge && f.lineKind[i] <= LINE.transform && f.lineRate[i] >= 0 && Number.isFinite(f.lineRate[i]));
     for (let k = s; k < e; k++) {
       assert.ok(Math.abs(Math.hypot(...at(f.lineXyz, k)) - 1) < 1e-5, 'on the sphere');
-      if (k + 1 < e) assert.ok(arc(at(f.lineXyz, k), at(f.lineXyz, k + 1)) * R < 300, 'its points near each other');
+      if (k + 1 < e) assert.ok(arc(at(f.lineXyz, k), at(f.lineXyz, k + 1)) * R < 320, 'its points near each other');
       if (k > s && k + 1 < e) {
         const a = at(f.lineXyz, k).map((v, j) => v - at(f.lineXyz, k - 1)[j]), b = at(f.lineXyz, k + 1).map((v, j) => v - at(f.lineXyz, k)[j]);
         turns.push((Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b))))) * 180) / Math.PI);

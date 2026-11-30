@@ -152,7 +152,8 @@ test('the amount of water: small seas on a cold, dry world that does not freeze 
 test('a planet given no plants: no forest or grass anywhere, bare ground and desert in their place; said in its chain and of a place', async () => {
   const p = new Pipeline(new LocalExecutor()), d = newDefinition('earthlike', 4);
   const earth = await planet(p, d), bare = await planet(p, change(d, (c) => { c.life.vegetation = 'none'; }));
-  assert.ok(earth.fam.forest > 0.05 && earth.fam.grass > 0.05);
+  // (D298: the test planet's land is a fifth of its surface, its forest 3 % of it.)
+  assert.ok(earth.fam.forest > 0.02 && earth.fam.grass > 0.05);
   assert.equal(bare.fam.forest, 0);
   assert.equal(bare.fam.grass, 0);
   assert.ok(Math.abs(bare.fam.rock + bare.fam.desert - (earth.fam.rock + earth.fam.desert + earth.fam.forest + earth.fam.grass)) < 1e-6, JSON.stringify(bare.fam));
@@ -164,7 +165,7 @@ test('a planet given no plants: no forest or grass anywhere, bare ground and des
     if (bare.biome[c] !== earth.biome[c]) { kinds += A[c] / (4 * Math.PI); assert.equal(BIOME[BIOME_IDS[bare.biome[c]]].plants <= 0.05, true); }
     if (Math.abs(bare.colour[3 * c] - earth.colour[3 * c]) + Math.abs(bare.colour[3 * c + 1] - earth.colour[3 * c + 1]) + Math.abs(bare.colour[3 * c + 2] - earth.colour[3 * c + 2]) > 30) colours += A[c] / (4 * Math.PI);
   }
-  assert.ok(kinds > 0.15 && colours > 0.1, `${kinds} of the planet another kind, ${colours} another colour`);
+  assert.ok(kinds > 0.1 && colours > 0.08, `${kinds} of the planet another kind, ${colours} another colour`);
   // In the chain of causes.
   const lifeless = change(d, (c) => { c.life.vegetation = 'none'; });
   const model: ModelFacts = { surfaceC: bare.meanC, absorbed: bare.T.absorbed as number, seaFrozen: bare.frozen, capShare: 0, rainMm: bare.C.meanPrecip as number, shares: bare.B.shares as Float32Array };

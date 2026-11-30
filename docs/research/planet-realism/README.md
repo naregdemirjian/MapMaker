@@ -46,6 +46,8 @@ To run one again, change `S` to a folder of your own and make the inputs below.
 | `where.py` | Where the Earth's relief below the foundation's scale sits (by plate boundary near, by height in the interiors) and how much of it a picture has there. |
 | `islands.py`, `seazones.py` | Where the Earth's land masses over 1,000 km² lie (by plate boundary near, by latitude, by size) and where a picture's do; and the sea near trenches and collision belts: how rough, how much land (D296). |
 | `inland.py` | How much of a picture's coast lies on seas cut off from the ocean, on islands and on the great lands (D296: the first count of the coast was a third fake seas). |
+| `continents.ts` | The continents' large shapes (D298): for planets by the eight, with the plate history's settings tried other than as set (`SHAPE=`, `GRADE=`), every mark against the Earth as a foundation would hold it, and one score. |
+| `coastcells.ts`, `belts.ts`, `byheight.py` | The sea cells beside land by what their crust is; how much of a source's land lies near its plate boundaries; the land's fine relief by the height of the smoothed surface (D298). |
 | `margins.ts` | A foundation's margins (D297): the continents' crust under the sea, how much and how deep, and the sea cells beside land by their crust. |
 | `lowlands.py`, `coastrise.py` | The fine bumps of low land near the coast and far from it; and the rise at the coast looked into (D296: the planets' land rises steadily inland). |
 

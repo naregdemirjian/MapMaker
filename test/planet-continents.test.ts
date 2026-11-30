@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { stateFrom, groupOf, maxThickness, type TectonicParams, type TectonicState } from '../src/planet/tectonics/state.ts';
-import { step, heights } from '../src/planet/tectonics/step.ts';
+import { step, heights, flowCrust } from '../src/planet/tectonics/step.ts';
+import { SHAPE } from '../src/planet/tectonics/shape.ts';
 import { runHistory, stepLength, reconstructAt } from '../src/planet/tectonics/history.ts';
 import { riftPlate } from '../src/planet/tectonics/reorganise.ts';
 import { crustUnder } from '../src/planet/tectonics/events.ts';
@@ -236,3 +237,28 @@ test('any moment rebuilt from the checkpoint before it is the moment the history
   const st = reconstructAt(he.checkpoints!, 125);
   assert.equal(hash(frameAt(st, he.frameSea[5])), hash(he.heights.subarray(5 * n, 6 * n)), 'through an event');
 });
+
+test('thick crust spreads (D298): a continent\'s crust over the limit flows into the thinner crust beside it, its volume kept; crust under the limit stays; a plateau, not a spike', () => {
+  // A continent of 35 km with a patch 68 km thick (as a collision leaves it) and one of 42 km (under the limit).
+  const thick = unit(20, 10), mild = unit(-60, -20);
+  const near = (x: number, y: number, z: number, p: [number, number, number], rad: number) => Math.acos(Math.max(-1, Math.min(1, x * p[0] + y * p[1] + z * p[2]))) < rad;
+  const st = stateFrom(params({ plates: 1 }), (c, x, y, z) => ({ plate: 0, kind: CRUST.continental, thickness: near(x, y, z, thick, 0.06) ? 68 : near(x, y, z, mild, 0.06) ? 42 : 35, age: 1000 }), [[0, 0, 0]]);
+  const p = st.plates[0], n = st.mesh.n, before = Float32Array.from(p.thickness);
+  const volume = () => { let v = 0; for (let r = 0; r < n; r++) v += p.thickness[r] * st.mesh.area[r]; return v; };
+  const v0 = volume();
+  let peak0 = 0, patch = 0;
+  for (let r = 0; r < n; r++) { peak0 = Math.max(peak0, before[r]); if (before[r] > 60) patch++; }
+  for (let t = 0; t < 30; t += 5) flowCrust(st, 5);
+  assert.ok(Math.abs(volume() - v0) < 1e-6 * v0, 'the crust\'s volume kept');
+  let peak = 0, raised = 0, high = 0;
+  for (let r = 0; r < n; r++) {
+    peak = Math.max(peak, p.thickness[r]);
+    if (before[r] === 35 && p.thickness[r] > 36) raised++;
+    if (p.thickness[r] > SHAPE.flowKm - 3) high++;
+    if (before[r] === 42) assert.equal(p.thickness[r], 42, 'crust under the limit stays as it was');
+  }
+  assert.ok(patch >= 3 && peak0 === 68 && peak < 56, `the thickest crust from ${peak0} to ${peak.toFixed(1)} km in 30 million years`);
+  assert.ok(raised > patch && high > 2 * patch, `${raised} cells round the patch thickened; ${high} cells of plateau where ${patch} stood high`);
+  assert.ok(peak >= SHAPE.flowKm - 1e-3, 'no further than the limit');
+});
+

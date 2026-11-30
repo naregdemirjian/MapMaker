@@ -61,6 +61,84 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D298. The continents' large shapes: rivers' grade, drier interiors, shelves that stay under the sea, crust that spreads
+
+- **Why**: D297: on the engine's own planets the land climbed steadily inland, the continents had little shallow
+  edge and the rise at the coast failed the blueprint's mark (1.49 m a km; 0.4 to 1.0). Looked into in the plate
+  history itself (`docs/research/planet-realism/scripts/stage2/continents.ts`: planets by the eight against the Earth
+  as a foundation would hold it, one score of every mark). Four causes, none of them D297's two guesses alone:
+  - **Plains were built up everywhere.** Three tenths of what a river carried settled in every cell gentler than
+    1.5 m a km (D155), so every plain grew until it sloped about that much, however far from the sea: the "dome".
+    (D297's gentler rivers did nothing because of it.)
+  - **Shelves stood dry.** The sea's level swings by 100 m and more through a history and happened to stand lowest
+    today on the planet looked at; edges filled to 100 m under the sea (D295) were land whenever it fell, the coast
+    then lay where the ocean's crust begins, and the sea beside land was deep. (That is also why D297's filled
+    edges "rose into land".) The rivers bring enough: 3.6 to 5 million km³ a million years, as the Earth's.
+  - **Interiors as wet as coasts.** With one rain for a latitude, rivers far inland were as great as those at the
+    coast and wore the interior to their grade.
+  - **Mountains were spikes.** A collision doubles the crust of single cells; a land cell over 2,500 m stood
+    1,800 to 2,100 m above the cells round it (the Earth's 830), 5 % of the land lay over 2,500 m (3.8 %) and
+    7 to 10 % between 1,000 and 1,500 m (12 %).
+- **What** (the second calculation's worlds with water; `surface/erosion.ts`, `tectonics/erode.ts`, `step.ts`,
+  `shape.ts`; the tectonics stage is version 9, so **new planets and planets whose geology is changed get the new
+  continents; planets kept in a project stay as they were**, D269):
+  - **A river's grade.** A river neither cuts nor fills at its grade: 0.9 m a km for one that drains 50,000 km² or
+    less, gentler for greater rivers as their water^−0.45 (the Earth's rivers: Leopold and Maddock 1953 and after).
+    Rivers cut down to their grade, and what they carry settles only where they run gentler than it, up to it.
+  - **Drier inland.** The water that runs off falls away from the sea (to about a third in 400 km, never under a
+    fiftieth); high ground gets the coast's again by 2 km up (mountains make their own rain). A continent's middle
+    has small steep rivers and wears slowly; its edges have great gentle ones.
+  - **Shelves at a cell's depth.** A cell of the foundation at a continent's edge holds shelf and slope together:
+    the sea's floor is filled to 500 m under the sea, not 100 m, and stays under water when the sea swings.
+  - **Thick crust spreads** (`flowCrust`): a continent's crust thicker than 45 km (2 km high) flows into the
+    thinner crust of its plate beside it, most of what it can in 5 million years, its volume kept (as Tibet's
+    plateau grew outwards: Royden and others 1997; Clark and Royden 2000).
+- **Set against the Earth** (sixteen planets in two sets of eight; the Earth, before, after):
+  - the ground within 150 m of the sea's level, its mean step to the cells beside it (quartiles, m a km): 0.26 /
+    0.54 / 1.74; 0.8 to 0.9 / 2.1 to 2.3 / 4.1 to 4.2; **0.7 / 1.4 to 1.5 / 3.2 to 3.5**;
+  - the sea beside land (median): 616 m; 1,030 to 1,090 m; **670 to 685 m**;
+  - the land's middle height by cells of 240 km from the sea (1, 2, 3, 4 or more): 231 / 449 / 433 / 523 m; 183 to
+    201 / 319 to 347 / 445 to 476 / 750 to 834; **218 to 223 / 363 / 471 / 648**;
+  - low land far from the sea: 15 % of the land; 2.5 to 3 %; **5 %**;
+  - land under 200 m 24.7 %, 24 %, **22 to 24 %**; its middle height 415, 420 to 438, **388 to 417 m**; its upper
+    quarter from 886, 771 to 835, **725 m** (the planets still have too little ground between 500 and 1,500 m: no
+    wide plateaus but those collisions make);
+  - a land cell over 2,500 m above the cells round it: 827 m; 1,840 to 2,060; **1,470 to 1,560**.
+  - With rivers' grade at 0.6 to 0.75 m a km the ground near the sea was gentler still (0.6 / 1.1 / 2.8) and low
+    land far inland 6 to 7 %, but the land too low once its relief was made (35 to 41 % under 200 m on two planets
+    of three); at 0.9 the levels are the Earth's.
+- **Through the whole chain** (three planets, their relief made on the bench; the Earth; one planet before; these):
+  - the rise at the coast at the foundation's scale 0.59; 1.49; **1.13, 1.27, 0.92** m a km (the mark: 0.4 to
+    1.0; one of three within it. With rivers' grade at 0.75 m a km: 0.97, 0.80, 0.53, all within it, but the land
+    too low and its coast half as long again as the Earth's for its area);
+  - land under 200 m 27.7 %; 25 %; **21.6, 24.5, 25.4 %**; median height 400; 452; **420, 413, 404 m**;
+  - coast's dimension 1.27; 1.24; **1.24, 1.25, 1.26**; land masses over 1,000 km² 223; 147; **172, 115, 211**;
+  - the land's relief from 20 to 160 km 120/167/241 m; 98/148/206; **82/121/167, 97/147/198, 145/220/296**
+    (their mean 108/163/220);
+  - coast per million km² of land 3.85; 4.06; **4.5, 3.9, 4.7** (the mark: 3.4 to 4.3): the planets have 9 or 10
+    land masses over a million km² where the Earth has 5, and so more shore for their land;
+  - uplands against lowlands 2.8 times as rough; 1.6; **3.3, 3.6, 3.8** (the mark 2.0 to 3.5);
+  - the sea shallower than 200 m: 5.8 % of the sea; **10.5 to 11.7 %** (the relief draws shelves wide, D276).
+  - Planets differ from one another by more than the marks are wide (the same seed with a setting a twentieth
+    different is another planet): the family's middle is at or near every mark, no single planet on all.
+- **Tried and not kept** (each scored on eight planets):
+  - continents that start flat (33 to 35 km thick, not 30 km at the edge to 40 km inland), alone: the interior
+    still climbed (617 to 705 m four cells in), built up by what settled; with the rest, no better than without;
+  - rivers that cut as the square of their slope (slow on low ground): interiors kept, but the coast twice as
+    steep and 10 % of the land under 200 m;
+  - what rivers bring carried along the shore before going out to sea, and no shelf over a trench: no change
+    (score 16.3 against 16.8);
+  - broad swells and sags fixed under the plates: worn away as fast as the plates crossed them;
+  - a river's grade falling as its water^−0.3 or ^−0.6; shelves filled to 100, 300, 350 m; the water inland
+    falling to a third in 600 or 800 km, or never under a tenth: none better;
+  - in the relief (D276), the shelf drawn over the continents' crust down to 500 m only, not 1,500 m: on the Earth
+    as the test planet the sea shallower than 200 m came right (6.2 % of the sea; the Earth's 5.8; 8.5 as it is)
+    but the islands fell from 158 to 118 and the relief near the sea's level by a fifth; left as it is.
+- **Tests**: `test/planet-landscape.test.ts` (nothing settles on a plain steeper than its rivers' grade, where the
+  law before built it up; great rivers cut what small ones leave; nothing lost; less water inland, never none, high
+  ground as wet as the coast), `test/planet-continents.test.ts` (thick crust spreads into a plateau, its volume
+  kept, crust under the limit untouched). Five tests that named the test planet's figures follow the new planet.
+
 ### D297. Tried and not kept: great rivers running gentler; and where the planets' steep coasts come from (the blueprint's stage 2)
 
 - **Why**: after D296 two of the blueprint's marks still fail on the engine's own planets: the rise at the coast at

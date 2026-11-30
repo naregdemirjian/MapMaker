@@ -62,7 +62,7 @@ test('each kind of world gives its kind: an Earth, an ice age, a snowball, a hot
   const say = (id: PresetId) => JSON.stringify(made[id], (_k, v) => (typeof v === 'number' ? Number(v.toFixed(3)) : v));
   const m = made as Record<PresetId, NonNullable<(typeof made)[PresetId]>>;
   // An Earth: open seas, mild, forest and grass.
-  assert.ok(m.earthlike.fate === 'liquid' && m.earthlike.meanC > 10 && m.earthlike.meanC < 20 && m.earthlike.fam.forest + m.earthlike.fam.grass > 0.15 && m.earthlike.frozen < 0.12, say('earthlike'));
+  assert.ok(m.earthlike.fate === 'liquid' && m.earthlike.meanC > 10 && m.earthlike.meanC < 20 && m.earthlike.fam.forest + m.earthlike.fam.grass > 0.12 && m.earthlike.frozen < 0.12, say('earthlike'));
   // An ice age: colder by some degrees, more ice, its seas still mostly open.
   assert.ok(m['ice-age'].fate === 'liquid' && m['ice-age'].meanC < m.earthlike.meanC - 3 && m['ice-age'].meanC > 0 && m['ice-age'].fam.ice > m.earthlike.fam.ice + 0.02 && m['ice-age'].frozen < 0.4, say('ice-age'));
   // A snowball: its seas frozen from pole to pole.

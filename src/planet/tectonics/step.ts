@@ -12,6 +12,7 @@ import { seaLevelForVolume } from '../water/sealevel.ts';
 import { reorganise } from './reorganise.ts';
 import { applyEvents } from './events.ts';
 import type { Mesh } from '../mesh/icosphere.ts';
+import { SHAPE } from './shape.ts';
 
 /** What one step did (areas in steradians). */
 export interface StepReport {
@@ -317,6 +318,8 @@ export function step(state: TectonicState, dt: number): StepReport {
   growArcs(state, subducting, slabAge, closing, dt, vmax);
   // Hotspots.
   plumes(state, dt, vmax);
+  // (D298) Thick crust spreads.
+  if ((params.seaDepthKm ?? 0) > 0 && SHAPE.flowKm > 0) flowCrust(state, dt);
   // 7. Heights and the sea.
   heights(state);
   // 8. Motions reconsidered now and then.
@@ -382,6 +385,37 @@ function spreadExcess(p: Plate, r: number, volume: number, vmax: number, mesh: M
       if (p.kind[j] !== CRUST.continental && p.thickness[j] > 25) p.kind[j] = CRUST.continental;
     }
     ring = next;
+  }
+}
+
+/**
+ * (D298) Thick crust spreads: where a continent's crust is thicker than `SHAPE.flowKm` its deep part is hot and weak
+ * and flows sideways under its own weight, into the thinner crust of its plate beside it (as Tibet's plateau grew
+ * outwards; Royden and others 1997, Clark and Royden 2000). In `SHAPE.flowMyr` million years a cell gives up about
+ * two thirds of what it holds over the limit above its neighbours. The crust's volume is kept. So a collision makes
+ * a wide high plateau and a range's cells of some hundred km stand 2 to 3 km high, not one cell 5 km high beside
+ * lowland.
+ */
+export function flowCrust(state: TectonicState, dt: number) {
+  const { mesh, plates } = state, { n, nbrStart, nbr, area } = mesh;
+  const share = 1 - Math.exp(-dt / SHAPE.flowMyr), T0 = SHAPE.flowKm;
+  for (const p of plates) {
+    const give = new Float32Array(n);
+    let any = false;
+    for (let r = 0; r < n; r++) {
+      if (!p.member[r] || p.kind[r] !== CRUST.continental || !(p.thickness[r] > T0)) continue;
+      // To the continental cells of its plate beside it that are thinner, by how much thinner; no cell left thinner
+      // than those it gives to.
+      let lower = 0, k = 0;
+      for (let e = nbrStart[r]; e < nbrStart[r + 1]; e++) { const j = nbr[e]; if (p.member[j] && p.kind[j] === CRUST.continental && p.thickness[j] < p.thickness[r]) { lower += p.thickness[r] - p.thickness[j]; k++; } }
+      if (!k) continue;
+      const out = share * Math.min(p.thickness[r] - T0, lower / (k + 1));
+      if (!(out > 0)) continue;
+      any = true;
+      give[r] -= out;
+      for (let e = nbrStart[r]; e < nbrStart[r + 1]; e++) { const j = nbr[e]; if (p.member[j] && p.kind[j] === CRUST.continental && p.thickness[j] < p.thickness[r]) give[j] += (out * area[r] * ((p.thickness[r] - p.thickness[j]) / lower)) / area[j]; }
+    }
+    if (any) for (let r = 0; r < n; r++) if (give[r]) { p.thickness[r] += give[r]; if (give[r] > 0.05) p.orogeny[r] = Math.min(p.orogeny[r], 20); }
   }
 }
 

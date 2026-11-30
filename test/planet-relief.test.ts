@@ -296,15 +296,16 @@ test('High (D283): a tile at 2.5 km made from the relief at 5 km, the same whoev
   ctx.diagnostic(`land and sea the same on ${(100 * agree / cells).toFixed(1)} %; ${land} land cells within ${(diff / land).toFixed(1)} m (on average ${(bias / land).toFixed(1)} m)`);
   assert.ok(agree / cells > 0.97, `land and sea the same on ${(100 * agree / cells).toFixed(1)} %`);
   assert.ok(land > 2000 && land < 14000 && diff / land < 60 && Math.abs(bias / land) < 15, `${land} land cells within ${(diff / land).toFixed(1)} m (on average ${(bias / land).toFixed(1)} m)`);
-  // Finer: its land steeper from cell to cell than the relief at 5 km read smoothly at the same cells.
-  const steep = (h: (i: number, j: number) => number) => { let s = 0, n = 0; for (let j = 1; j < T - 1; j++) for (let i = 1; i < T - 1; i++) { if (!(h(i, j) > 0)) continue; s += Math.hypot(h(i + 1, j) - h(i - 1, j), h(i, j + 1) - h(i, j - 1)); n++; } return s / Math.max(1, n); };
+  // Finer: its land rougher from cell to cell (each cell against the four beside it) than the relief at 5 km read
+  // smoothly at the same cells. (Not steeper everywhere: on a plain the finer level has nothing to steepen, D298.)
+  const steep = (h: (i: number, j: number) => number) => { let s = 0, n = 0; for (let j = 1; j < T - 1; j++) for (let i = 1; i < T - 1; i++) { if (!(h(i, j) > 0)) continue; s += Math.abs(h(i + 1, j) + h(i - 1, j) + h(i, j + 1) + h(i, j - 1) - 4 * h(i, j)); n++; } return s / Math.max(1, n); };
   const fineSteep = steep((i, j) => a.h[(j + BAND) * KEPT + i + BAND]);
   const coarseSteep = steep((i, j) => {
     const x = (A.x * T + i + 0.5) / 2 - 0.5, y = (A.y * T + j + 0.5) / 2 - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, c = (f * N3 + y0) * N3 + x0, d = coarse.data;
     return (d[c] * (1 - tx) + d[c + 1] * tx) * (1 - ty) + (d[c + N3] * (1 - tx) + d[c + N3 + 1] * tx) * ty;
   });
-  ctx.diagnostic(`${fineSteep.toFixed(1)} m between neighbours at 2.5 km, ${coarseSteep.toFixed(1)} m read smoothly from 5 km`);
-  assert.ok(fineSteep > 1.05 * coarseSteep, `${fineSteep.toFixed(1)} m between neighbours at 2.5 km, ${coarseSteep.toFixed(1)} m read smoothly from 5 km`);
+  ctx.diagnostic(`a cell ${fineSteep.toFixed(1)} m off the four beside it at 2.5 km, ${coarseSteep.toFixed(1)} m read smoothly from 5 km`);
+  assert.ok(fineSteep > 1.05 * coarseSteep, `a cell ${fineSteep.toFixed(1)} m off the four beside it at 2.5 km, ${coarseSteep.toFixed(1)} m read smoothly from 5 km`);
   // Through an executor (one tile at a time): each blended at its joins once both are made, none left in hand; the
   // heights as made and blended one by one; the two meeting at their join.
   const { map: fine, held } = await refineRelief(coarse, src, flow, new LocalExecutor(), { tiles: [A, B], steps: 6, inFlight: 1 });

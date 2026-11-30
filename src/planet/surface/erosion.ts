@@ -25,6 +25,16 @@ export interface LandscapeParams {
   kappa: number;
   /** Below this slope rivers carry sediment but cut no bedrock (lowland rivers, transport-limited); 0 for none. */
   threshold?: number;
+  /**
+   * (D298) A river's grade: the slope it neither cuts nor fills at. Given, `threshold` is the grade of a river that
+   * drains `GRADE_BASIN` (or less), and a greater river's is gentler, as (its water against that basin's)^−this (the
+   * Earth's rivers: slope as about discharge^−0.4 to −0.5, Leopold and Maddock 1953 and after); rivers cut down to
+   * their grade, and what they carry settles only where they run gentler than it, up to it: a plain is built to its
+   * river's grade and no steeper. Not given: one limit for every river, and three tenths of the load settling in
+   * every cell gentler than 1.5 m a km (which builds every plain up towards that slope, however far from the sea:
+   * the land then climbs steadily inland).
+   */
+  grade?: number;
   /** How far the surface falls per km of rock removed (isostasy; 1 for a surface that does not rebound). */
   beta: number | ArrayLike<number>;
   radiusKm: number;
@@ -54,6 +64,9 @@ export interface LandscapeResult {
   deposited: number;
 }
 
+/** (D298) The basin a river's grade is given for (km² of land with the mean rain): about a cell of the foundation's. */
+export const GRADE_BASIN = 50_000;
+
 /** Erodibility of an Earth-like climate: a 5 km range drained by a large river loses about half a km of rock a Myr. */
 export const EARTH_K = 0.15;
 
@@ -68,6 +81,8 @@ export function landscapeStep(mesh: Mesh, z: ArrayLike<number>, p: LandscapePara
   for (let c = 0; c < n; c++) area[c] = mesh.area[c] * km2 * (p.rain ? Math.max(0, p.rain[c]) : 1);
   const Q = accumulate(d, area);
   const beta = (c: number) => (typeof p.beta === 'number' ? p.beta : p.beta[c]);
+  const fall = p.grade ?? 0, own = GRADE_BASIN, thr = p.threshold ?? 0;
+  const limit = (c: number) => (fall > 0 && Q[c] > own ? thr * (Q[c] / own) ** -fall : thr);
   // Rivers: implicit stream power from the outlets upwards.
   const zNew = new Float64Array(n), incision = new Float64Array(n);
   for (let k = 0; k < n; k++) {
@@ -75,7 +90,7 @@ export function landscapeStep(mesh: Mesh, z: ArrayLike<number>, p: LandscapePara
     if (r === c || sea[c]) { zNew[c] = z[c]; continue; }
     // A river reaching the sea cuts down to the sea's level, not to the sea floor; and only where it is steeper
     // than the threshold (R = K Q^m (S − Sc)).
-    const base = (sea[r] ? Math.max(zNew[r], p.seaLevel) : zNew[r]) + (p.threshold ?? 0) * d.length[c];
+    const base = (sea[r] ? Math.max(zNew[r], p.seaLevel) : zNew[r]) + limit(c) * d.length[c];
     if (z[c] <= base) { zNew[c] = z[c]; continue; }
     const F = (p.K * p.dt * Q[c] ** p.m) / d.length[c], b = beta(c);
     zNew[c] = (z[c] + b * F * base) / (1 + b * F);
@@ -113,7 +128,11 @@ export function landscapeStep(mesh: Mesh, z: ArrayLike<number>, p: LandscapePara
     let settle = 0;
     if (r === c || sea[c]) settle = here;
     else if (d.filled[c] > z[c] + 1e-6) settle = Math.min(here, ((d.filled[c] - z[c]) / 0.3) * cellKm2[c]);
-    else {
+    else if (p.grade !== undefined) {
+      // (D298: built up to the river's grade, no further.)
+      const lack = (sea[r] ? Math.max(z[r], p.seaLevel) : z[r]) + limit(c) * d.length[c] - z[c];
+      if (lack > 0) settle = Math.min(here, (lack / 0.3) * cellKm2[c]);
+    } else {
       const slope = (z[c] - z[r]) / d.length[c];
       settle = here * 0.3 * Math.max(0, Math.min(1, 1 - slope / 0.0015));
     }

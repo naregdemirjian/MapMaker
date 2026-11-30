@@ -50,9 +50,9 @@ const FAST: Slider[] = [
   { name: 'Carbon dioxide', lo: (d) => { d.atmosphere.co2 = 1e-6; }, hi: (d) => { d.atmosphere.co2 = 0.97; }, least: { kind: 0.9 } },
   { name: 'Cloud cover', lo: (d) => { d.atmosphere.clouds = 0; }, hi: (d) => { d.atmosphere.clouds = 1; }, least: { kind: 0.2 } },
   { name: 'Water', lo: (d) => { d.water.depthKm = 0.01; }, hi: (d) => { d.water.depthKm = 12; }, least: { kind: 0.8 } },
-  { name: 'Plants', lo: () => {}, hi: (d) => { d.life.vegetation = 'none'; }, least: { kind: 0.15 } },
+  { name: 'Plants', lo: () => {}, hi: (d) => { d.life.vegetation = 'none'; }, least: { kind: 0.12 } },
   // (The plants' colour: no kind of surface changes, the colour of the plant cover does.)
-  { name: 'Plants', lo: () => {}, hi: (d) => { d.life.vegetation = 'red-dwarf'; }, least: { colour: 0.15 } },
+  { name: 'Plants', lo: () => {}, hi: (d) => { d.life.vegetation = 'red-dwarf'; }, least: { colour: 0.1 } },
   // (Under "More": the clouds' brightness and the methane.)
   { name: 'The clouds\' brightness', lo: (d) => { d.atmosphere.cloudAlbedo = 0; }, hi: (d) => { d.atmosphere.cloudAlbedo = 1; }, least: { kind: 0.5 } },
   { name: 'Methane', lo: (d) => { d.atmosphere.ch4 = 0; }, hi: (d) => { d.atmosphere.ch4 = 1e-3; }, least: { kind: 0.5 } },

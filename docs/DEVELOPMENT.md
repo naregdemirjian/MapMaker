@@ -224,7 +224,18 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the rise at the coast (1.5 m a km; the mark is 0.4 to 1.0), because their land climbs steadily inland where the
   Earth's interiors are flat, and their continents have little shallow, flooded edge (D297: making great rivers
   run gentler was tried and did not bring it; the cause is in the plate history: where mountains stand and what a
-  continent's edge is).
+  continent's edge is). Fourth (D298): **the continents' large shapes**, in the plate history itself. Its rivers
+  built every plain up until it sloped 1.5 m a km (the land climbed inland like a dome), its shelves stood dry
+  whenever the sea fell, its interiors were as wet as its coasts and its mountains were single spikes. Now rivers
+  cut and fill to their own grade (gentler the greater the river), less water runs off inland (mountains make
+  their own), the continents' edges are filled to 500 m under the sea, and thick crust spreads into plateaus. On
+  sixteen planets: the sea beside land 670 to 685 m deep (the Earth 616; before 1,030 to 1,090), the ground near
+  the sea's level a third less steep, low land far inland doubled, the levels the Earth's. Through the whole chain
+  (three planets) the rise at the coast is 0.9 to 1.3 m a km (before 1.5; the mark up to 1.0), the land's levels,
+  relief and islands about the Earth's on average; planets differ from one another by more than the marks are
+  wide. Still unlike the Earth: too little ground between 500 and 1,500 m (no wide plateaus but those collisions
+  make) and nine or ten continents where the Earth has five. The tectonics stage is version 9: new planets get the
+  new continents, kept ones stay.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and
