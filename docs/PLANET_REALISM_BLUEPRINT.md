@@ -207,7 +207,7 @@ Three points decide the order of work.
 
 ## 4. Solutions, problem by problem
 
-Each solution gives the problem, the science, the model in equations, the method, the data, the output, how it fits the rest, its limits, the alternatives and a recommendation, and ends with how strong the evidence is. They are numbered 4.1 to 4.6 for problems A to F.
+Each solution gives the problem, the science, the model in equations, the method, the data, the output, how it fits the rest, its limits, the alternatives and a recommendation, and ends with how strong the evidence is. They are numbered 4.1 to 4.6 in the order in which each feeds the next: problems A, B, D, E, C and F.
 
 ## 4.1 Solution A: the planet's structure, from 220 km down to 10 km
 
