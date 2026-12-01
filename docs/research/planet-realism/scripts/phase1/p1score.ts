@@ -14,6 +14,9 @@ const { meshAt } = await import(`${R0}/src/planet/mesh/icosphere.ts`);
 const set = (env: string | undefined, obj: any, name: string) => { for (const kv of (env ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (obj && k in obj) obj[k] = Number(v); else throw new Error(`No ${name} setting ${k}`); } };
 set(process.env.WELD, (await import(`${R0}/src/planet/tectonics/shape.ts`)).WELD, 'WELD');
 set(process.env.SHAPE, (await import(`${R0}/src/planet/tectonics/shape.ts`)).SHAPE, 'SHAPE');
+// (SUBD: where and when old sea floor begins to go down, tectonics/reorganise.ts SUBDUCTION.)
+set(process.env.SUBD, (await import(`${R0}/src/planet/tectonics/reorganise.ts`)).SUBDUCTION, 'SUBD');
+const { walkNearest } = await import(`${R0}/src/planet/tectonics/plates.ts`);
 set(process.env.GRADE, (await import(`${R0}/src/planet/tectonics/erode.ts`)).GRADE, 'GRADE');
 const mesh = meshAt(5), n = mesh.n; let tot = 0; for (let c = 0; c < n; c++) tot += mesh.area[c];
 const km2 = (a: number) => (a / tot) * 510.1e6;
@@ -64,6 +67,18 @@ if ((process.argv[3] ?? 'earth') === 'earth') {
   const t = fr[F - 1];
   // Today's plate boundaries by kind, thousand km (the features stage's lines).
   const ft = (await pipe.product('features', def, P)).data as any, km = (k: number) => Math.round(ft.lengthKm[k] / 100) / 10;
+  // (Trenches with a continent above: the crust 150 km behind the trench on the plate above.)
+  let trenchCont = 0, hint = 0;
+  for (let l = 0; l + 1 < ft.lineStart.length; l++) {
+    if (ft.lineKind[l] !== 3 || !ft.lineSide[l]) continue;
+    for (let k = ft.lineStart[l]; k + 1 < ft.lineStart[l + 1]; k++) {
+      const a = [ft.lineXyz[3 * k], ft.lineXyz[3 * k + 1], ft.lineXyz[3 * k + 2]], b = [ft.lineXyz[3 * k + 3], ft.lineXyz[3 * k + 4], ft.lineXyz[3 * k + 5]];
+      const nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0], nl = Math.hypot(nx, ny, nz) || 1, off = (ft.lineSide[l] * 150) / 6371;
+      const q = [(a[0] + b[0]) / 2 + (off * nx) / nl, (a[1] + b[1]) / 2 + (off * ny) / nl, (a[2] + b[2]) / 2 + (off * nz) / nl], ql = Math.hypot(q[0], q[1], q[2]);
+      hint = walkNearest(mesh, q[0] / ql, q[1] / ql, q[2] / ql, hint);
+      if (tec.kinds[o + hint] === 2) trenchCont += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 6371;
+    }
+  }
   console.log(JSON.stringify({ seed, ...land(sea.heights), blocks1M: t.blocks1M, plates1M: t.plates1M, top7: r1(t.top7), floorAge: r1(os / oa), floorOld: r1((100 * old) / oa), crust: r1((100 * ca) / tot), drowned: r1((100 * sub) / ca), collided: r1((100 * tec.stats.collided) / (4 * Math.PI)), greatest: r1(t.greatest),
-    histBlocks: mean('blocks1M'), histMasses: mean('masses1M'), histPlates: mean('plates1M'), histTop7: mean('top7'), histGreatest: mean('greatest'), ridges: km(1), rifts: km(2), trenches: km(3), collisions: km(4), slides: km(5) }));
+    histBlocks: mean('blocks1M'), histMasses: mean('masses1M'), histPlates: mean('plates1M'), histTop7: mean('top7'), histGreatest: mean('greatest'), ridges: km(1), rifts: km(2), trenches: km(3), trenchCont: Math.round(trenchCont / 100) / 10, collisions: km(4), slides: km(5) }));
 }

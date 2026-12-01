@@ -119,6 +119,13 @@ Follows from D2. The test drives the real interface exactly as a person would.
   oldest, in mid-ocean (D154, D166), at every reconsideration; on the Earth the oldest floor lies against the
   continents and goes down there. **The next step of phase 3**: old floor to go down where it borders a
   continent, not in mid-ocean, the sea floor's age kept; then ranges along those coasts.
+  - A first look on the bench (64 planets at the cells, the laws' own settings, nothing changed in the code):
+    trenches with a continent above 13 thousand km (the Earth 34), all trenches 91. Old floor foundering in
+    mid-ocean a third as often: 14 and 83. Never, with subduction beginning at every margin from 80 million
+    years: **23** along continents (within the mark of 20 to 45) but 107 in all, the sea floor 45 million years
+    old (too young) and the land over 1,500 m 1.7 %. So the trenches out at sea are not chiefly the foundering's:
+    they lie between the many small plates of the ocean floor, however those are made. To be looked into next
+    (`p1.sh` takes `SUBD='name=value'` for these settings and counts the trenches along continents).
 - **Tried besides and not kept** (64 planets at the cells): the crust above a slab simply thickened faster (6 and
   15 times): the mountains come (9 % of the land over 1,500 m) but out of nothing: the continents' crust grows
   from 40 to 53 % of the surface. Thick crust spreading from 55 or 65 km alone: nothing. Old continental interiors
