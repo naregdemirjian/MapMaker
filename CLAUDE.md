@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D309). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D310). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -23,6 +23,10 @@ the user never has to repeat them. Keep it short and true; change it when the us
   step (making each cell's mean height right shut river valleys); mended, lakes cover 1.7 % of the land (4.5 %
   before; the Earth 1.2 %) and 26.5 % drains to no sea (41 %; 22 %). Left in phase 4: great rivers half the
   Earth's length, rivers on plains in stripes close up, lakes in the wrong latitudes (no ice-cut hollows).
+  **The user reported wrinkled, lobed coasts (D309)**: the relief's long low sea drowns every small stream's mouth;
+  a shorter one does not mend it. Under it: rivers do not gather (11 % of the land in basins over 1 million km²;
+  the Earth 38.5 %) because the continents are domes (2 % of the land far inland is low; the Earth 22 %). Next:
+  low interiors from a cause in the plate history, then how streams gather, then the low sea.
 - No pull requests unless the user asks.
 
 ## The user

@@ -61,6 +61,61 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D309. The wrinkled, lobed coasts (the user's report, 1 December 2026): their cause; a shorter low sea does not mend them; rivers do not gather because the continents are domes
+
+**Reported by the user**, with two pictures: islands' coasts look shrivelled and lumpy, not like the Earth's;
+perhaps the same thing as the far too many rivers. (Known since D299 as "a comb of small even teeth on some
+coasts", not worked on.)
+
+**The cause, tested** (planet 2; figures `phase4/03`, `04`; a bench switch `TRIAL.lowstand`, 1 as set): the relief
+lowers the sea by 120 m for the last quarter of its run, 2 million years (D276: "the glacial times"). Every small
+stream cuts its mouth down to the low sea, and the sea's return drowns each one: a row of streams side by side
+makes a row of small bays with lobes of land between. With the low sea left out the lobes are gone.
+
+**A shorter low sea is not the mend** (planet 2; the Earth; as set; 0.4 as long; 0.2; none):
+
+| | the Earth | as set | 0.4 | 0.2 | none |
+|---|---|---|---|---|---|
+| Stretches of coast nearly smooth, % | 22.2 | 18.8 | 23.7 | 30.1 | 37.1 |
+| Stretches very ragged, % | 22.8 | 13.5 | 6.5 | 4.4 | 11.9 |
+| Highest tenth over lowest tenth | 2.56 | 2.04 | 1.86 | 1.81 | 2.19 |
+| Narrow land, pieces | 404 | 521 | 439 | 367 | 278 |
+| Islands in rows of four or more, % | 56.9 | 17.5 | 21.9 | 21.9 | 38.3 |
+
+The lobes are still there at 0.4 and at 0.2 (one or two steps of the run are enough to cut them), and the very
+ragged stretches go first. The Earth has more smooth coast *and* more very ragged coast than any of these: its
+ragged coasts are in particular places, ours roughened evenly everywhere. Nothing changed in the app.
+
+**What lies under it: rivers that do not gather** (`scripts/phase4/mouths.py`; of the land that drains to the
+sea, the share by the size of the basin it is in; the Earth, and the middle of 4 planets):
+
+| Basins | the Earth | planets |
+|---|---|---|
+| under 1,000 km² | 7.0 % | 14.1 % |
+| 1,000 to 10,000 | 9.7 % | 13.6 % |
+| 10,000 to 100,000 | 19.1 % | 19.8 % |
+| 100,000 to 1 million | 25.7 % | 40.7 % |
+| over 1 million km² | 38.5 % | 11.2 % |
+
+Twice the Earth's share of land is drained by small streams straight to the sea (each one a tooth of the coast,
+and the stripes of rivers side by side), and under a third of its share by giant rivers. So the user's reading
+was right: the lobes and the too many rivers are one fault.
+
+**Why they do not gather: the continents are domes** (`scripts/phase4/inland.ts`, at the foundation's cells; the
+Earth, and the middle of 16 planets). The land's middle height by distance from the sea: to 360 km 286 and 250 m;
+360 to 840 km 393 and 466 m; 840 to 1,560 km 504 and 725 m; beyond, 917 and 1,045 m. **Of the land beyond 840 km
+from the sea, 22 % of the Earth's lies under 300 m** (the lowlands of the Amazon, the Mississippi, West Siberia)
+**and 2 % of the planets'.** A continent that rises steadily inland sheds its water outward on every side in many
+middle-sized rivers; the Earth's low interiors gather it into few. This is phase 3's "interiors" (the mark "low
+land far inland", 8 to 22 %; the planets 5 at the cells of 64), now with its consequence for rivers and coasts
+measured. A guess, not checked: the foundation's rule that land dries and wears less with distance from the sea
+(`inlandWater`), and rivers' grade rising inland from the coast, keep the interiors high.
+
+**Next** (not begun): low interiors from a cause in the plate history (basins that sink: old rifts, the forelands
+of ranges, crust that cools and sinks), judged at the cells of 64 planets on the land's height by distance from
+the sea and through the chain on the table above; then how streams gather on a slope in the relief; then the low
+sea again (only greater rivers' mouths drowned).
+
 ### D308. The foundation, phase 4: where the lakes came from; making the cells' means right no longer shuts valleys; lakes a third of what they were, rivers longer
 
 **Why.** The plain view's most visible fault after D306: land dotted with lakes (five or six times the Earth's),

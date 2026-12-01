@@ -283,7 +283,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   planets: lakes on 1.7 % of the land (4.5 before; the Earth 1.2), 26.5 % of the land draining to no sea (40.6;
   22), great rivers a sixth longer (still half the Earth's). A relief kept with a project by the version before
   stays in use as it was made. Left: the rivers' length and their stripes on plains close up, lakes in the wrong
-  latitudes. The user's standing wishes and
+  latitudes. The user reported wrinkled, lobed coasts (D309; nothing in the app changed): the relief's long
+  low sea drowns every small stream's mouth, and a shorter one does not mend it; under it, rivers do not gather
+  (a third of the Earth's share of land in giant basins) because the continents rise steadily inland (2 % of the
+  land far inland is low; the Earth 22 %). Next: low interiors from a cause in the plate history. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

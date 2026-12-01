@@ -113,7 +113,7 @@ const LOW_SEA = -120;
  *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
  *  - `mend` (D308): making the cells' means right shuts no hollows (0: as before D308, when it did).
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, lowstand: 1 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -396,7 +396,7 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
       for (let q = 0; q < SPREAD; q++) { const w = f.spreadW[c * SPREAD + q]; if (w) a += w * aC[f.spreadIdx[c * SPREAD + q]]; }
       U[c] = Math.min(1e-2, a * f.belt[c]) + ub;
     }
-    p.seaLevel = !noSea && step >= s.steps * (1 - s.lowstand) ? LOW_SEA : 0;
+    p.seaLevel = !noSea && step >= s.steps * (1 - s.lowstand * TRIAL.lowstand) ? LOW_SEA : 0;
     lem.step(p);
     // Each group's controller: a fifth of what its land lacks made up each step, on its belts.
     meanOf();

@@ -260,6 +260,13 @@ stays as it was made. **Left in phase 4**: great rivers half the Earth's length 
 on plains side by side in stripes close up (D286); lakes in the wrong latitudes (the relief has no ice-cut
 hollows); the plain look in the app for planets (not checked).
 
+**Found on the user's report of wrinkled, lobed coasts (D309).** The lobes are the mouths of small streams drowned
+by the relief's long low sea; shortening it does not mend them. Under them: the planets' rivers do not gather
+(11 % of the land that drains to the sea lies in basins over 1 million km², the Earth's 38.5 %; twice the Earth's
+share in basins under 1,000 km²), because the continents are domes: of the land beyond 840 km from the sea 2 % is
+under 300 m, the Earth's 22 %. **So phase 3's interiors come next, before more of phase 4**: low land far inland
+from a cause in the plate history; then how streams gather on a slope; then the low sea.
+
 ### Phase 5. The whole chain again
 
 Blueprint section 10.1's marks, the app, the long suites; then stage 3 (colour).
