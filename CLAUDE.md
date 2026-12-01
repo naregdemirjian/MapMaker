@@ -15,7 +15,8 @@ the user never has to repeat them. Keep it short and true; change it when the us
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
   phase 3 (boundaries and mountains) before the rest of phase 2.** Phase 3's first part (ranges squeezed up along
   trenches, D305) was tried through the whole chain and not kept: it made the plain view worse. Next in phase 3:
-  why the planets have twice the Earth's trenches.
+  old sea floor to go down where it borders a continent, not in mid-ocean (the planets have four times the
+  Earth's trenches out at sea and a third of its trenches along continents).
 - No pull requests unless the user asks.
 
 ## The user

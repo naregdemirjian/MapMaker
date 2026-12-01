@@ -110,6 +110,15 @@ Follows from D2. The test drives the real interface exactly as a person would.
     every old margin (D301 needed that to keep the sea floor young). Halving how often it begins left as many
     trenches; what makes them has to be looked into before anything is built on them;
   - a rule of the plate history has to be judged through the chain on the plain view, not at the cells alone.
+- **Where the planets' trenches are** (`scripts/phase3/trenches.ts`; measured after the trial, and it corrects the
+  line above about coasts): on the Earth two thirds of the trenches have a continent above them (34 of 51
+  thousand km: the ring round the Pacific); on five planets **8 to 19 thousand km** do, and **68 to 88 thousand
+  km lie out at sea with ocean floor above** (the Earth 17). So the planets have four or five times the Earth's
+  trenches between plates of the ocean floor (the mazy small plates of D301) and a quarter to a half of its
+  trenches along continents. The law that makes them: old sea floor far from any trench founders where it is
+  oldest, in mid-ocean (D154, D166), at every reconsideration; on the Earth the oldest floor lies against the
+  continents and goes down there. **The next step of phase 3**: old floor to go down where it borders a
+  continent, not in mid-ocean, the sea floor's age kept; then ranges along those coasts.
 - **Tried besides and not kept** (64 planets at the cells): the crust above a slab simply thickened faster (6 and
   15 times): the mountains come (9 % of the land over 1,500 m) but out of nothing: the continents' crust grows
   from 40 to 53 % of the surface. Thick crust spreading from 55 or 65 km alone: nothing. Old continental interiors

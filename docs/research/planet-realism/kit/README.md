@@ -73,8 +73,8 @@ A world's name is its folder in `$S/s2/` as `chain.sh` or `run.sh` made it (`p01
 
 Phase 2's and phase 3's tools (D302 to D305) are in `../scripts/phase2/` and `phase3/`: `causes.py` (what the Earth's
 regional shapes sit beside), `near.py` (land by distance from each kind of boundary: the Earth and worlds through
-the relief), `lines.ts` (a world's boundaries by kind), `arcs.ts` (the crust above the slabs), `bands.py` (land by
-height from the chain's heights); and three trials kept as patches (`git apply` them to try again):
+the relief), `lines.ts` (a world's boundaries by kind), `arcs.ts` (the crust above the slabs), `trenches.ts` (trenches under continents and out at sea),
+`bands.py` (land by height from the chain's heights); and three trials kept as patches (`git apply` them to try again):
 `fabric-trial.patch`, `arc-gap.patch`, `squeeze.patch`.
 
 The laws before D301 on today's code: `WELD='fresh=0,chance=0.5,margins=0,front=0.003,stretch=24' SHAPE='highKm=2,inlandKm=400'`.

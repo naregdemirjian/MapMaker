@@ -266,9 +266,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   phase 2.** Its first part was tried and **not kept** (D305; nothing in the app changed): a continent squeezed
   into a range along a trench, built of its own edge, gives the Earth's levels and nearly twice the highest
   ground at the cells, but through the whole chain it breaks the continents up again (great land masses 7.5 to
-  9.5): the edge it draws on is drowned, and the planets have twice the Earth's trenches. **Next**: why they have
-  so many trenches (91 thousand km against 51); then the squeeze again, leaving the edge a shelf; rifts on land
-  that last; young sutures counted as mountain belts. The user's standing wishes and
+  9.5): the edge it draws on is drowned. Found with it: the planets' trenches lie out at sea (68 to 88 thousand km
+  between plates of the ocean floor, the Earth 17; 8 to 19 along continents, the Earth 34), because old sea floor
+  founders in mid-ocean. **Next**: old floor going down where it borders a continent, the sea floor's age kept;
+  then the squeeze again along those coasts, leaving the edge a shelf; rifts on land that last; young sutures
+  counted as mountain belts. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

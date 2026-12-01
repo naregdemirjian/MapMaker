@@ -223,8 +223,12 @@ as mountains; then the interiors (low land far inland).
 own edge (no crust made). At the cells it gave the Earth's levels and nearly twice the highest ground; through the
 whole chain it gave back most of phase 1's gain in the plain view (great land masses 7.5 to 9.5), because the edge
 drawn into the range is drowned and the planets have twice the Earth's trenches. So **the trenches come first**
-(91 thousand km against the Earth's 51): what makes so many has to be found before ranges are built on them;
-then the squeeze again, taking from further in and leaving the edge a shelf. What was first written:
+(91 thousand km against the Earth's 51). **Found (D305)**: the surplus is out at sea: 68 to 88 thousand km of
+trench between plates of the ocean floor (the Earth 17) and only 8 to 19 along continents (the Earth 34), because
+old sea floor founders in mid-ocean where it should go down against a continent. **Next: old floor going down
+where it borders a continent** (the sea floor's age kept), then the squeeze again along those coasts, leaving
+the edge a shelf; then rifts on land that last, and young sutures counted as mountain belts. What was first
+written:
 
 After phases 1 and 2, measured again: ground between 500 and 1,500 m, low land far inland, peaks. Then what is
 still wrong: broad swells and basins that move with the plates (D298's fixed ones were worn away), crust that
