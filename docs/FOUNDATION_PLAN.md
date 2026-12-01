@@ -5,7 +5,8 @@ wants invented planets to be as good in the **plain view** (the Earth's plain ma
 rivers, lakes) as in the satellite view. The plain view has nothing to hide behind: the shapes of the land are all
 there is. So the foundation is judged there.
 
-Nothing in this document is built yet. It replaces the short list in `PLANET_STUDIO_PLAN.md` (step 16's row) as the
+**Agreed by the user on 1 December 2026** (the order of the phases, and that making new land may take up to about
+a minute): start at phase 0. Nothing in this document is built yet. It replaces the short list in `PLANET_STUDIO_PLAN.md` (step 16's row) as the
 order of work. Stage 3 (colour) and stage 4 (a trained model) of `PLANET_REALISM_BLUEPRINT.md` come after it.
 
 What is **measured** below was measured this day on planets made by the current engine (after D298); what is
@@ -191,9 +192,15 @@ Blueprint section 10.1's marks, the app, the long suites; then stage 3 (colour).
 - Rivers and lakes as lines: not measured at all yet.
 - How much of C is left once A is mended.
 
-## 7. Questions for the user
+## 7. Asked of the user, and answered
 
-1. Is this order right: the yardstick, then continents, then the regional shapes, then interiors, then rivers and
-   lakes?
-2. Making new land takes a few seconds today. For real peninsulas and island arcs it may take longer (perhaps half
-   a minute to a minute; measured in phase 0). Acceptable?
+1. The order (the yardstick, then continents, then the regional shapes, then interiors, then rivers and lakes):
+   agreed.
+2. Making new land may take longer than today's few seconds, perhaps half a minute to a minute (to be measured in
+   phase 0): agreed.
+
+## 8. Starting in a new session
+
+`CLAUDE.md` at the repository's root holds the user's standing wishes and the routine.
+`research/planet-realism/kit/setup.sh <scratch folder>` rebuilds the measuring bench (its README lists the tools).
+The pictures and numbers of section 2 are made again with `plain.py`, `shape2.py` and `hist.ts` from the kit.

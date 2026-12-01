@@ -59,7 +59,7 @@ as `scripts/measure-ground.ts` caches it.
 - The app's bundled Earth: heights (`data/terrain/earth-4096.bin`) and the Sentinel-2 cloudless picture of 2016
   (`data/terrain/earth-photo-4096.webp`).
 - The test planet as the app makes it (Earth-like preset, seed 4, Standard relief): its base heights and colours,
-  written out by a scratch interface test (`e2e/_look.e2e.ts`, not kept in the repository).
+  written out by a scratch interface test (`e2e/_look.e2e.ts`: kept as `kit/look.e2e.ts`, never committed under `e2e/`).
 - An earlier build of the same seed baked at 20 km (step 12), used where the planet's plate boundaries were needed.
 - Step 10's rasters of the engine's climate worked out on the real Earth (20 km).
 - Bird's plate boundary model PB2002 as GeoJSON, from `github.com/fraxen/tectonicplates` (Open Data Commons
@@ -71,6 +71,12 @@ as `scripts/measure-ground.ts` caches it.
 5,000 km; the Earth, the Earth blurred to the foundation's cells and put through the relief, invented planets),
 `shape2.py` (land masses by size; the share of land and of sea in places narrower than 100 to 800 km, on the
 sphere), `hist.ts` (plates, blocks of continental crust and land masses through a history, every 50 million years).
+
+## The bench rebuilt in a new session
+
+`kit/setup.sh <scratch folder>` (see `kit/README.md`): the scripts, the Earth as a foundation holds it, the Earth's
+true heights and a Python with what the scripts need, in half a minute; `kit/look.e2e.ts` and `kit/make-quick.py`
+for the scratch interface tests (never committed under `e2e/`).
 
 ## Cautions
 

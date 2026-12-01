@@ -1,0 +1,74 @@
+# Map Maker: how to work here
+
+This file is read at the start of every session. It holds the user's standing wishes and the working routine, so
+the user never has to repeat them. Keep it short and true; change it when the user changes a wish.
+
+## Where things stand
+
+- **The work is on the branch `claude/youthful-ride-mvbzzt`, about 300 commits ahead of `main`** (`main` is old).
+  Base your work on that branch. If the session was given another branch to push to, start that branch from it.
+- Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
+  `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
+  the newest entries of `docs/DECISIONS.md` (the next number is D299).
+- No pull requests unless the user asks.
+
+## The user
+
+- Not a programmer, and reads little. **Short answers in plain words.** The result first; a list or a small table;
+  no jargon, no file names or function names unless asked. A status update is one sentence.
+- For anything that is seen, **send pictures** (before and after, beside the real Earth), not descriptions.
+- Say plainly what was checked and what is a guess. Promise nothing that is not checked. Report faults found, also
+  ones not asked about.
+- Never remove or break a feature. Planets and maps kept in a project never change by themselves.
+- Ask only for decisions that are truly the user's; otherwise recommend and carry on. Do not stop early.
+- When asked a side question, answer it shortly and carry on with the work.
+- Private: the user's name, email and project are never sent to outside services. No secrets in commits.
+
+## What the user wants from planets
+
+- Invented planets that pass for real ones, in the satellite view **and in the plain view** (land, sea, coast,
+  rivers, lakes), from physical causes: plates, erosion, climate. The foundation matters most.
+- No made-up texture to fake detail (D194). No shape without a cause in the planet's history.
+- Only what helps on the test against the real Earth is kept; what was tried and not kept is written down.
+- Planning before building when the work is large or uncertain: measure first, say what is known and what is not.
+
+## The routine
+
+- **Small steps; commit and push after each one.** Every step: tests, a decision entry in `docs/DECISIONS.md`
+  (why, what, what was measured, what was tried and not kept), `docs/DEVELOPMENT.md` brought up to date.
+- **Fast checks on every part**: type check, `npm test`, build. **The long suites** (`sh scripts/check-all.sh`, about
+  an hour) only when a part changes the interface, and at the end of each step.
+- **One Windows build per step**, on its last part, and it must end green. Earlier parts are pushed with
+  `[skip ci]` in the commit's title. The build starts by itself on a push that touches code, or by hand:
+  `gh api -X POST repos/naregdemirjian/MapMaker/actions/workflows/windows.yml/dispatches -f ref=<branch>`.
+  A new push cancels a build that is running: **do not push code while one runs** (documents alone start none).
+  Watch it with `gh api "repos/naregdemirjian/MapMaker/actions/runs?branch=<branch>&per_page=3"`.
+- Only `gh api` works here (no `gh pr`, `gh run` and the like).
+- Never commit `e2e/_*.e2e.ts` (scratch interface tests; ignored by git). Never use git commands that throw away
+  work that is not committed.
+- When the working tree is in flux, run checks on a snapshot (`git archive HEAD | tar -x` into a scratch folder,
+  the changed files copied over, `node_modules` linked, `data/` copied) and commit exactly what was checked.
+
+## Working fast
+
+- Long runs (suites, benches, Windows builds) go in the background; carry on with other work meanwhile and wait
+  with an `until ...; do sleep 60; done` loop, not by polling by hand.
+- Measure before changing, and set the pass marks from the Earth before trying anything. Then one change at a
+  time. No long rounds of tuning: if a few tries do not move the mark, stop, record it, and think again.
+- Do not work out again what `docs/DECISIONS.md` already records.
+- The scratch folder fills the disk's allowance (it stopped a suite once): delete old snapshots and bench outputs
+  that are done with. Give `rm -rf` plain paths, not shell variables.
+- Heavy test files one at a time (`--test-concurrency=1`) if memory runs short.
+
+## Planet work
+
+- **One planet says nothing.** The plate history is chaotic: the same seed with a setting a twentieth different is
+  another planet, and Node and the app make different planets from the same settings. Judge every change on 16
+  planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
+- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 9,
+  the relief's version 2; D269).
+- Do not edit `src/` while bench runs are queued (each run reads the sources when it starts).
+- **The measuring bench** is rebuilt in a scratch folder with
+  `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` (about half a minute; see the kit's README for
+  what each tool does). The quick interface run of the planet steps: `python3
+  docs/research/planet-realism/kit/make-quick.py`, then run `e2e/_quick.e2e.ts`.
