@@ -6,7 +6,9 @@ rivers, lakes) as in the satellite view. The plain view has nothing to hide behi
 there is. So the foundation is judged there.
 
 **Agreed by the user on 1 December 2026** (the order of the phases, and that making new land may take up to about
-a minute): start at phase 0. Nothing in this document is built yet. It replaces the short list in `PLANET_STUDIO_PLAN.md` (step 16's row) as the
+a minute). **Phase 0 is done** (1 December 2026, D299 and D300; section 9 holds its numbers, its pass marks and
+what it changed in this plan): one cause was found to be measured wrongly (cause A: the planets do not have too
+many plates) and the way of phase 2 is chosen. Nothing in the app is changed yet: **next is phase 1.** It replaces the short list in `PLANET_STUDIO_PLAN.md` (step 16's row) as the
 order of work. Stage 3 (colour) and stage 4 (a trained model) of `PLANET_REALISM_BLUEPRINT.md` come after it.
 
 What is **measured** below was measured this day on planets made by the current engine (after D298); what is
@@ -65,9 +67,25 @@ between long smooth coasts round great solid continents. The planets' are round 
 The plates double in number through a history and the continents break into more and more pieces; they seldom
 come together again.
 
+**Corrected in phase 0 (D299):** the rows of plates above count each plate the history numbers, also those welded
+to another and moving with it. By what moves as one, a planet has 15 plates today (10 to 31 over sixteen planets;
+17 on average through a history), the seven greatest covering 94 % of the surface, and its greatest land mass
+lies on one plate on most planets (five at most): no more plates than the Earth (Bird's 52, of them 20 over 1 million km², the seven greatest
+81 %). The rows of continental blocks and land masses stand.
+
 ## 3. The causes
 
-**A. Too many plates, so too many pieces of continent** (the world's size). Measured above. Read in
+**A, as phase 0 found it (D299): the continents are in too many pieces, but not from too many plates.** A planet's
+continents weld where they collide and move as one; then, about every 125 million years, a welded group grown large
+or old breaks **every one of its welds at once**, each of its old parts moving away from the group's middle
+(`reorganise.ts`, `breakWelds`). A supercontinent so becomes ten or more pieces in one moment, most of them small
+(1 to 10 million km²), and too few have come together again by today. (On one planet followed every 5 million
+years: breaks 290 and 165 million years ago took the plates from 16 to 25 and from 11 to 24; blocks of continental
+crust went from 2 at the start to 10 today, eight of them between 1 and 8 million km².) What follows from it below
+still holds, but for "plate boundaries inside every continent": a land mass lies on one or two plates that move.
+The first writing of this cause is kept below as it was.
+
+**A (first writing; its count of plates was wrong). Too many plates, so too many pieces of continent** (the world's size). Measured above. Read in
 `tectonics/reorganise.ts`: a plate splits when it has grown large or has carried a large continent for long; old
 sea floor that begins to go down becomes a plate of its own; plates fuse only beyond twice the planet's set number
 moving on their own. Splitting outruns fusing. What follows from it:
@@ -126,24 +144,35 @@ build.
 
 ### Phase 1. Plates and continents (the world's size)
 
-In the plate history's rules for splitting and fusing (`reorganise.ts`), nothing else:
+In the plate history's rules for welding and breaking (`reorganise.ts`, `state.ts`), nothing else. After phase 0
+the aim is the same and the means are other (the plates' number is already the Earth's):
 
-- the number and sizes of plates as the Earth's (a few great, many small: Bird 2003), through the whole history
-  and not only at its end;
-- continents that come together as often as they part (the supercontinent cycle), so that today's planet has
-  some four to seven great land masses, the two greatest holding most of the land;
+- a welded continent breaks **along one line at a time** into two parts (as Pangaea did over 100 million years),
+  not into all its old parts at once; welds that have held long heal for good (cratons);
+- small pieces of continent come to rest against great ones (they weld too seldom today: a weld needs a wide
+  front);
+- so that today's planet has some four to seven great land masses, the two greatest holding most of the land;
 - the sea floor's age kept where D166 and D170 set it (mean about 64 million years): fewer plates make older floor,
   so both are tuned together.
 
-Marks (16 planets, their middle and spread): land masses over 1 million km² 4 to 7; the two greatest 65 to 85 % of
-the land; blocks of continental crust 2 to 5; plates over 1 million km² 10 to 20; the 7 greatest over 75 % of the
-surface; land with nothing wider than 800 km under 20 %; D298's levels kept (land under 200 m, median height, sea
-beside land). Expected besides, to be measured: fewer mountain belts, lower peaks, wider interiors, longer smooth
+Marks: section 9's table, the world's size (16 planets, their middle). First written here as: land masses over
+1 million km² 4 to 7; the two greatest 65 to 85 % of the land; blocks of continental crust 2 to 5; plates over
+1 million km² 10 to 20; the 7 greatest over 75 % of the surface; land with nothing wider than 800 km under 20 %;
+D298's levels kept (land under 200 m, median height, sea beside land). Expected besides, to be measured: fewer mountain belts, lower peaks, wider interiors, longer smooth
 coasts.
 
 ### Phase 2. The regional size (50 to 1,000 km)
 
-Which way is decided by phase 0's experiments. In order of preference:
+**Decided by phase 0's experiments (D300): way 2a, with the relief changed to match.** A foundation of 120 km
+cells holds the Earth's peninsulas, arcs and rift seas (Italy, Japan, the Red Sea, Sumatra, Central America); one
+of 60 km holds islands of Sardinia's and Java's size besides. But the relief engine, as it is, destroys them at
+any cell size: the shapes it makes of its own (blocks from 400 km down, ridges under the sea) are for a foundation
+of 240 km. So phase 2 is two things: the recent past made finer (120 km first: about 12 s more; 60 km about 90 s
+more, beyond the agreed minute unless made faster), and the relief adding only what is finer than the
+foundation's cells. Not known: whether the plate rules make arcs and peninsulas at 120 km at all (run as they are
+at 120 km they make a planet's continents more broken, not less: some rules count cells).
+
+The ways as first written, in order of preference:
 
 - **2a. The recent past made finer.** The last 100 to 150 million years of crust worked again on cells of 60 to
   120 km, following the same plate motions (the history already keeps its states every 50 million years). Arcs,
@@ -204,3 +233,71 @@ Blueprint section 10.1's marks, the app, the long suites; then stage 3 (colour).
 `CLAUDE.md` at the repository's root holds the user's standing wishes and the routine.
 `research/planet-realism/kit/setup.sh <scratch folder>` rebuilds the measuring bench (its README lists the tools).
 The pictures and numbers of section 2 are made again with `plain.py`, `shape2.py` and `hist.ts` from the kit.
+
+## 9. Phase 0: the yardstick, its numbers and the pass marks (D299, D300)
+
+Tools: `research/planet-realism/scripts/phase0/` (the kit's README says how each is run). Pictures:
+`research/planet-realism/figures/phase0/`; the whole table: `figures/phase0/table.md`. Sixteen planets (the
+Earth-like preset, seeds 1 to 16) made in Node through the whole chain (foundation, relief at 5 km, the engine's
+own water on the relief), the Earth as mapped (Natural Earth 1:10m, HydroRIVERS, HydroLAKES, Bird's plates), all
+laid on the same grid (10 km) and measured by the same code; south of 60° S left out of every world.
+
+**The marks** are for the middle of 16 planets, set from the Earth's numbers before any change. "Now" is the
+middle of the 16 (least to most).
+
+| | The Earth | Now | Mark | Phase |
+|---|---|---|---|---|
+| **The world's size** | | | | |
+| Land masses over 1 million km² | 5 (7 were Suez and Panama cut) | 10.5 (6 to 15) | 4 to 7 | 1 |
+| of them from 1 to 10 million km² | 2 | 7.5 (3 to 11) | 4 or fewer | 1 |
+| The two greatest land masses, % of the land | 81 | 62 (40 to 86) | 65 to 85 | 1 |
+| Solid lands over 1 million km² (necks under 200 km cut) | 8 | 11.5 (6 to 21) | 6 to 9 | 1 |
+| Land with nothing wider than 800 km, % | 14.5 | 22.6 (15 to 34) | under 18 | 1 |
+| Blocks of continental crust over 1 million km² (at the cells) | 3 | 10 (4 to 14) | 2 to 5 | 1 |
+| Plates that move as one, over 1 million km² | 20 | 14 (9 to 31) | 10 to 20 (kept) | 1 |
+| The 7 greatest plates, % of the surface | 81 | 94 today, 85 through the history | 70 to 90 | 1 |
+| Land under 200 m, %; the land's middle height, m (D298) | 27.7; 400 | 27.4; 395 | 22 to 32; 330 to 470 (kept) | 1 |
+| **The regional size** | | | | |
+| Long narrow land (under 200 km wide, length² over area 4 or more): pieces over 500 km long | 20 | 5.5 (1 to 11) | 12 or more | 2 |
+| Narrow land: length² over area, middle by area | 4.5 | 3.3 (3.2 to 3.5) | 4 or more | 2 |
+| Long narrow sea: pieces over 500 km long | 42 | 11 (4 to 19) | 25 or more | 2 |
+| Narrow sea: length² over area | 5.9 | 4.2 (3.9 to 4.4) | 5 or more | 2 |
+| Islands (300 km² to 1 million km²) for each 100 million km² of land | 334 | 205 (136 to 308) | 230 to 450 | 2 |
+| Islands over 5,000 km²: length² over area | 4.1 | 2.9 (2.5 to 3.3) | 3.5 or more | 2 |
+| Islands in rows of four or more, % | 57 | 11 (0 to 24) | 35 or more | 2 |
+| Seas nearly shut in (straits under 100 km), % of the sea | 3.0 | 0.5 (0.2 to 1.4) | 1.5 to 5 | 2 |
+| Coast raggedness by stretch of 640 km: highest tenth over lowest tenth | 2.56 | 2.04 (1.98 to 2.18) | 2.3 or more | 2 |
+| stretches very ragged, %; nearly smooth, % | 23; 22 | 16; 17 | 17 to 28 each | 2 |
+| The Earth as test planet, six places (Italy, Japan, the Red Sea, the Aegean, South-East Asia, the Caribbean): land and sea as the map | | 81 to 91 % | 90 % or more each | 2 |
+| **Rivers and lakes** (the relief's own, at 5 km) | | | | |
+| Lakes over 1,000 km² for each 100 million km² of land | 96 | 564 (451 to 705) | 50 to 200 | 4 |
+| Land under lakes over 50 km², % | 1.2 | 4.4 (3.3 to 6.9); 6.2 as the app lays them today | 0.6 to 2.5 | 4 |
+| Rivers of 1,000 m³/s or more, km for each million km² of land | 1,274 | 626 (371 to 1,034) | 800 to 1,800 | 1, 4 |
+| The greatest river basin, % of the land | 4.4 | 1.9 (1.0 to 5.5) | 2.5 to 7 | 1, 4 |
+| Land draining to no sea, % | 22 | 30 (26 to 46) | 12 to 28 | 4 |
+| Basins over 50,000 km²: the main river's length over the root of the area | 2.51 | 2.14 (2.05 to 2.19) | 2.3 to 2.8 | 4 |
+| Rivers of 100 m³/s or more: path over straight line across 100 km | 1.25 | 1.18 (1.18 to 1.19) | 1.2 to 1.35 | 4 |
+
+Not given a mark: where lakes lie (two thirds of the Earth's are beyond 45° of latitude, where ice sheets lay;
+a quarter of the planets'); it is recorded each time.
+
+**The Earth through our relief** (its true cells of 240 km handed down, D294's test) loses much of the regional
+size by itself: islands 334 to 124, islands in rows 57 to 20 %, seas nearly shut in 3.0 to 0.9 % of the sea, long
+narrow seas 42 to 16, very ragged stretches 23 to 11 %. So the regional marks need the relief changed as well as
+the foundation.
+
+**Faults found on the way, not asked for** (for phases 3 and 4, recorded so they are not lost):
+
+- **Too many lakes, in the wrong places**: five or six times the Earth's great lakes, a planet's wet lands dotted
+  with them (every hollow the relief leaves fills; real land worn by rivers has few hollows but where ice or
+  faults made them).
+- **Rivers on plains run side by side like a comb** and do not gather; many run dead straight along the grid for
+  100 km and more (a known limit, D286); great rivers are half as long as the Earth's for the land (smaller
+  continents, smaller basins).
+- **A comb of small even teeth on some coasts** (cause E of this plan): the relief's drowned valleys, evenly
+  spaced; seen also on the Earth through our relief.
+- The plate history is not the same at finer cells: at 120 km a planet's continents break into more pieces (14 to
+  19 blocks against 10): some of its rules count cells.
+
+**How long the plate history takes here** (500 million years, one planet): 7 s at 240 km, 40 s at 120 km, 294 s at
+60 km. The relief from a finer foundation takes no longer (about 3 minutes on the bench either way).

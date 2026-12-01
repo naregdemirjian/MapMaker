@@ -240,7 +240,14 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   lakes, before stage 3 (colour, not started) and before any rented graphics card. **Read `FOUNDATION_PLAN.md`
   first**: the diagnosis (measured: the plates double to about 50 through a history and the continents break into
   ten or twelve blocks where the Earth has three; and nothing makes shapes between 50 and 1,000 km, where Italy,
-  Japan and the Red Sea are) and the plan in phases. The user agreed to it on 1 December 2026; nothing of it is built: start at its phase 0. The user's standing wishes and
+  Japan and the Red Sea are) and the plan in phases. The user agreed to it on 1 December 2026. **Its phase 0, the yardstick, is done** (D299, D300; nothing in the
+  app changed): the plain-view sheet (a planet beside the Earth at three sizes with rivers and lakes), the numbers of
+  shapes, rivers, lakes and plates on 16 planets against the Earth, and the pass marks (the plan's section 9).
+  Found: the planets do **not** have too many plates (welded ones had been counted apart: 15 that move, as the
+  Earth); their continents are in too many pieces because a welded continent breaks all its welds at once; a
+  foundation of 120 km cells would hold shapes like Italy, Japan and the Red Sea, but the relief as it is destroys
+  them at any cell size; far too many lakes, and rivers that run like combs. **Next: phase 1** (welds that break
+  along one line, in the plate history). The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

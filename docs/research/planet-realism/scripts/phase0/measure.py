@@ -58,6 +58,15 @@ def narrow(mask, rkm):
     res = np.zeros(m.size, bool); res[rest[~np.isfinite(d2)]] = True
     return res.reshape(mask.shape), deep.reshape(mask.shape)
 
+def basins(mask, rkm):
+    """A mask's parts once what is narrower than 2 r is cut: each part's area (with the rim nearest it) and latitude."""
+    _, deep = narrow(mask, rkm); lb, a = components(deep, diag=False)
+    if not a.size: return a, a
+    idx = np.flatnonzero(mask.ravel()); di = np.flatnonzero(deep.ravel())
+    _, near = cKDTree(XYZ[di]).query(XYZ[idx], workers=-1); own = lb[di][near]
+    ar = np.bincount(own, weights=AREA[idx], minlength=a.size+1)[1:]
+    return ar, np.bincount(own, weights=AREA[idx]*LAT[idx], minlength=a.size+1)[1:]/np.maximum(1, ar)
+
 def pieces(lab, ar, least):
     """For each piece of at least `least` km2: its area, its length (the farthest two of its cells apart, found by
     two sweeps), its middle (unit vector)."""
@@ -122,6 +131,7 @@ def shapes(land):
     lab, ar = components(land); srt = np.sort(ar)[::-1]; tot = ar.sum()
     out['land masses over 1 million km2'] = int((ar > 1e6).sum())
     out['the two greatest land masses, % of the land'] = round(100*srt[:2].sum()/tot, 1)
+    out['land masses of 1 to 10 million km2'] = int(((ar > 1e6) & (ar < 1e7)).sum())
     out['land masses over 1,000 km2'] = int((ar > 1e3).sum())
     # Narrow places, by width.
     for r in (400, 100):
@@ -147,16 +157,17 @@ def shapes(land):
         out['islands in rows of four or more (each within 400 km of the next, the row bending under 30 degrees a step), %'] = round(100*float((ch >= 4).mean()), 1)
         out['islands in rows of four or more, per 100 million km2 of land'] = round((ch >= 4).sum()/L*1e8)
     # Seas nearly shut in: the sea's basins once straits narrower than 100 km are closed, but the greatest (the ocean).
-    _, deep = narrow(~land, 50); lb, a = components(deep, diag=False)
-    if a.size:
-        main = np.argmax(a)+1; idx = np.flatnonzero(~m); di = np.flatnonzero(deep.ravel())
-        _, near = cKDTree(XYZ[di]).query(XYZ[idx], workers=-1); own = lb[di][near]
-        basin = np.bincount(own, weights=AREA[idx], minlength=a.size+1)[1:]
-        latb = np.bincount(own, weights=AREA[idx]*LAT[idx], minlength=a.size+1)[1:]/np.maximum(1, basin)
-        sel = (np.arange(a.size)+1 != main) & (basin >= 50000) & (latb > -60)
+    basin, latb = basins(~land, 50)
+    if basin.size:
+        sel = (np.arange(basin.size) != np.argmax(basin)) & (basin >= 50000) & (latb > -60)
         out['seas nearly shut in (straits under 100 km; over 50,000 km2): number'] = int(sel.sum())
         out['seas nearly shut in, % of the sea'] = round(100*basin[sel].sum()/Sea, 2)
         out['seas nearly shut in: the greatest, million km2'] = round(float(basin[sel].max())/1e6, 2) if sel.any() else 0.0
+    # The solid lands: the land's parts once necks narrower than 200 km are cut (Suez and Panama on the Earth).
+    solid, _ = basins(land, 100); ss = np.sort(solid)[::-1]
+    out['solid lands over 1 million km2 (necks under 200 km cut)'] = int((solid > 1e6).sum())
+    out['solid lands of 1 to 10 million km2'] = int(((solid > 1e6) & (solid < 1e7)).sum())
+    out['the two greatest solid lands, % of the land'] = round(100*ss[:2].sum()/tot, 1)
     # The coast's raggedness, stretch by stretch: in each block of 640 km, the coast's length measured with 10 km
     # cells over its length with 80 km cells.
     def edges(mk): return (mk[:, :, 1:] != mk[:, :, :-1]), (mk[:, 1:] != mk[:, :-1])

@@ -1,6 +1,8 @@
 // Phase 0 of the foundation plan: the yardstick's numbers at the world's size, from the plate history itself (the
 // foundation's cells of 240 km): plates, blocks of continental crust and land masses, today and through the history.
-// As ../foundation/hist.ts, with one line of JSON for each planet.
+// As ../foundation/hist.ts, with one line of JSON for each planet. A plate here is what moves as one: the history's
+// own plates welded or captured to another move with it and are counted with it (hist.ts counted each apart; `pieces`
+// here).
 //   node world.ts <out.json> <seeds, e.g. 1,2,...,16> [mesh level, 5]
 import { writeFileSync } from 'node:fs';
 const R0 = process.env.MM_ROOT ?? '/home/user/MapMaker';
@@ -30,16 +32,19 @@ for (const seed of (process.argv[3] ?? '1').split(',').map(Number)) {
   const F = tec.times.length, frames: any[] = [];
   for (let f = 0; f < F; f++) {
     const o = f * n, land = blocks((c) => tec.heights[o + c] > 0), cont = blocks((c) => tec.kinds[o + c] === 2);
-    const pl = new Map<number, number>(); for (let c = 0; c < n; c++) pl.set(tec.plates[o + c], (pl.get(tec.plates[o + c]) ?? 0) + km2(mesh.area[c]));
+    // (Plates that turn about the same pole at the same rate are one.)
+    const rot = tec.frameRotations[f], unit = (p: number) => `${rot[8 * p + 4].toPrecision(9)},${rot[8 * p + 5].toPrecision(9)},${rot[8 * p + 6].toPrecision(9)}`;
+    const pl = new Map<string, number>(), pieces = new Set<number>();
+    for (let c = 0; c < n; c++) { const k = unit(tec.plates[o + c]); pieces.add(tec.plates[o + c]); pl.set(k, (pl.get(k) ?? 0) + km2(mesh.area[c])); }
     const ps = [...pl.values()];
     // Plates under the greatest land mass (those holding a twentieth of it or more).
-    const g = land.area.indexOf(Math.max(...land.area)), under = new Map<number, number>();
-    for (let c = 0; c < n; c++) if (land.id[c] === g) under.set(tec.plates[o + c], (under.get(tec.plates[o + c]) ?? 0) + km2(mesh.area[c]));
-    frames.push({ myr: Math.round(tec.times[f]), plates: ps.length, plates1M: big(ps), top7: share(ps, 7), blocks1M: big(cont.area), masses1M: big(land.area), top2land: share(land.area, 2),
+    const g = land.area.indexOf(Math.max(...land.area)), under = new Map<string, number>();
+    for (let c = 0; c < n; c++) if (land.id[c] === g) { const k = unit(tec.plates[o + c]); under.set(k, (under.get(k) ?? 0) + km2(mesh.area[c])); }
+    frames.push({ myr: Math.round(tec.times[f]), pieces: pieces.size, plates: ps.length, plates1M: big(ps), top7: share(ps, 7), blocks1M: big(cont.area), masses1M: big(land.area), top2land: share(land.area, 2),
       platesUnderGreatest: [...under.values()].filter((a) => a > 0.05 * land.area[g]).length });
   }
   const today = frames[F - 1], mean = (k: string) => Math.round((10 * frames.reduce((s, x) => s + x[k], 0)) / F) / 10;
-  const row = { seed, seconds: Math.round(secs), today, mean: { plates: mean('plates'), plates1M: mean('plates1M'), top7: mean('top7'), blocks1M: mean('blocks1M'), masses1M: mean('masses1M') }, start: frames[0] };
+  const row = { seed, seconds: Math.round(secs), today, mean: { pieces: mean('pieces'), plates: mean('plates'), plates1M: mean('plates1M'), top7: mean('top7'), blocks1M: mean('blocks1M'), masses1M: mean('masses1M') }, start: frames[0] };
   out.push(row); console.log(JSON.stringify(row));
 }
 writeFileSync(process.argv[2], JSON.stringify(out));

@@ -61,6 +61,90 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D300. The foundation, phase 0: the two experiments that decide phase 2
+
+- **Why**: the plan's phase 2 (shapes between 50 and 1,000 km: peninsulas, island arcs, narrow seas) could go three
+  ways; which one depended on two things not known: how fine a foundation has to be to hold such shapes, and what a
+  finer plate history costs.
+- **The first experiment** (`scripts/phase0/earth-fine.ts`, `survive.py`; the bench's `run.sh`): the real Earth
+  handed to the relief engine as a foundation of 240 km cells (as today), of 120 km and of 60 km (the cells' mean
+  heights; rock; the same run-off, ice and plate boundaries), and six places looked at beside the map (Italy,
+  Japan, the Red Sea, the Aegean, South-East Asia, the Caribbean): the share of each place where land and sea are
+  as on the map, and the pictures (`figures/phase0/05`, `06`).
+  - **The relief as it is**: 81 to 91 % from 240 km, 83 to 91 % from 120 km, 85 to 92 % from 60 km. No Italy, no
+    Adriatic, Japan run into the mainland, the Red Sea two lakes, at any cell size. Finer cells alone mend nothing.
+  - **The relief adding nothing of its own** (no grain, no moving blocks, no ridges raised under the sea; wear,
+    shelves and the low sea only): 87 to 95 % from 240 km, 89 to 96 % from 120 km, 89 to 97 % from 60 km. From
+    120 km: Italy as a peninsula, Japan as one arc, the Red Sea whole, Sumatra, Malaya, Borneo and Java, Central
+    America joined, Florida. From 60 km besides: Sardinia, Sicily, the boot's heel, Sulawesi, the Philippines, Cuba,
+    Hispaniola. The Aegean's islands at neither (they are smaller than the cells).
+  - **The relief's own shapes scaled to the cells** (blocks from 100 km down in place of 400 km, in two sizes; and
+    the same with no ridges under the sea): 86 to 92 %: still broken. Its grain and blocks are as strong as a
+    foundation of 240 km needs; under a finer one they must be weaker as well as smaller.
+  - So: **the foundation must be 120 km or finer, and the relief must add only what is finer than the foundation's
+    cells.** The second half is new: the plan had the relief as "about right" under 50 km.
+- **The second experiment** (`world.ts` with a mesh level): one planet's history of 500 million years takes 7 s at
+  240 km, 40 s at 120 km and 294 s at 60 km here (finer cells, and shorter steps with them). The last 150 million
+  years alone would be about 12 s at 120 km and about 90 s at 60 km. The relief takes no longer from a finer
+  foundation.
+- **Found besides**: run as it is at 120 km, the history makes other planets, their continents in more pieces (14
+  to 19 blocks over 1 million km² on two planets, against about 10): some of its rules count cells, and will have
+  to be written in kilometres before the recent past is made finer.
+- **Decided** (within what the user agreed: the order, and about a minute for new land): phase 2 goes by way 2a,
+  the recent past made finer, at 120 km first; with it the relief's own shapes handed over to the foundation at
+  every size the foundation holds. 60 km is tried only if 120 km falls short of the marks, and then needs the
+  history made faster or the user's word on the time. Whether the plate rules make arcs and peninsulas at 120 km
+  is **not known**; the trained model stays the last resort the plan names.
+- **Nothing in the app is changed.**
+
+### D299. The foundation, phase 0: the yardstick (the plain-view sheet, numbers on 16 planets, pass marks); the plates were counted wrongly
+
+- **Why**: the agreed plan (`FOUNDATION_PLAN.md`) starts with a yardstick: the plain view (land, sea, coast, rivers,
+  lakes) drawn for any planet beside the Earth's, and numbers at each size of shape on 16 planets against the
+  Earth, with the pass marks written down before anything is changed.
+- **What** (research tools only, `docs/research/planet-realism/scripts/phase0/`; the kit rebuilds them and
+  `kit/fetch-earth.sh` fetches the Earth's mapped rivers, lakes and plates; **nothing in the app is changed**):
+  - `water-lines.ts`: a planet's rivers and lakes from its relief at 5 km by the engine's own water model;
+  - `sheet.py`: the sheet, a planet at three sizes (whole, 5,000 km, 1,000 km) beside the Earth, both drawn alike
+    (the Earth's coast smoothed to the planet's 5 km; rivers from the same mean flow, lakes from the same area);
+    `worlds.py`: many planets' whole views on one sheet;
+  - `measure.py`: one world's numbers (land masses and "solid lands" with necks cut; how long narrow lands and
+    seas are; islands, their shape and whether they stand in rows; seas nearly shut in; the coast's raggedness
+    stretch by stretch; rivers' lengths by flow, basins, how rivers wander; lakes by size and latitude);
+    `world.ts`, `blocks.ts`: plates, continental blocks and land masses through a history; `earth-plates.py`: the
+    Earth's plates' sizes (Bird 2003); `table.py`: the table.
+  - Checked: the Earth's own numbers come out as known (the Amazon 4.4 % of the land; 52 plates summing to the
+    sphere, the seven greatest 81 %; lakes 1.2 % of the land); the sheet's Earth against real places.
+- **Measured** (16 planets, seeds 1 to 16, through the whole chain; the whole table in
+  `figures/phase0/table.md`, the marks in `FOUNDATION_PLAN.md` section 9). The planets' middle against the Earth:
+  - the world's size: land masses over 1 million km² 10.5 (the Earth 5), of them between 1 and 10 million 7.5 (2);
+    the two greatest 62 % of the land (81 %); land with nothing wider than 800 km 22.6 % (14.5 %);
+  - the regional size: long narrow lands over 500 km long 5.5 (20); long narrow seas 11 (42); islands in rows of
+    four or more 11 % (57 %); islands' length² over area 2.9 (4.1); seas nearly shut in 0.5 % of the sea (3.0 %);
+    the coast as ragged in one stretch as another (highest tenth over lowest 2.04; 2.56);
+  - rivers and lakes: lakes over 1,000 km² 564 for each 100 million km² of land (96), lakes on 4.4 % of the land
+    (1.2 %; 6.2 % as the app lays them today, at 20 km), a quarter of them beyond 45° of latitude (two thirds);
+    great rivers half the Earth's length for the land; the greatest basin 1.9 % of the land (4.4 %); 30 % of the
+    land drains to no sea (22 %).
+- **The plan's cause A was measured wrongly, and is corrected.** It said a planet's plates double to about 50 and
+  that a land mass lies on up to 13 plates. That count took each plate the history numbers, also those welded or
+  captured to another, which move with it. By what moves as one: 15 plates today (10 to 31), 17 on average through
+  a history, the seven greatest 94 % of the surface; the greatest land mass on one plate on most planets. That is
+  no more than the Earth (20 over 1 million km²; 81 %). The continents are in too many pieces all the same (10
+  blocks over 1 million km² against the Earth's 3): followed every 5 million years (`blocks.ts`), a welded group
+  breaks **all its welds at once** about every 125 million years, each old part moving away from the middle, and
+  small parts seldom weld again. Phase 1's aim stands; its means change (break along one line at a time; old welds
+  heal; small pieces come to rest). Its marks for plates are already met and are kept as marks not to lose.
+- **Faults found, not asked for** (kept for phases 3 and 4): far too many lakes; rivers on plains running side by
+  side like a comb and dead straight along the grid; the comb of even teeth on some coasts is the relief's drowned
+  valleys; the Earth through our relief loses most of its islands in rows and seas nearly shut in (so the relief
+  has a part in the regional size, D300).
+- **Not kept**: a first measure of islands in rows (each island's two nearest neighbours on opposite sides) told
+  the Earth from scattered islands too weakly (19 % against 17 % by chance); rows of four or more replaced it.
+- **Known limits of the yardstick**: planets made in Node, not in the app (they differ, D291); lakes and rivers
+  are the relief's own at 5 km, where the app lays lakes from 20 km; the Earth's rivers are compared at 5 km
+  steps (their mapped length is 1.14 times that); islands in rows count more where islands are many.
+
 ### D298. The continents' large shapes: rivers' grade, drier interiors, shelves that stay under the sea, crust that spreads
 
 - **Why**: D297: on the engine's own planets the land climbed steadily inland, the continents had little shallow

@@ -56,7 +56,11 @@ A world's name is its folder in `$S/s2/` as `chain.sh` or `run.sh` made it (`p01
 | `$S/venv/bin/python $S/p0/measure.py $S <name> ...` | The numbers of one world at the regional size and of its rivers and lakes, into `$S/out/measure-<name>.json` | 20 s |
 | `node ... $S/p0/world.ts $S/out/world.json 1,2,...,16` | Plates, blocks of continental crust and land masses of each planet through its history | 7 s a planet |
 | `$S/venv/bin/python $S/p0/table.py $S p01,p02,... [<name>=<title> ...]` | The table: the Earth, other worlds, the planets' middle and range | |
-| `node ... $S/p0/earth-fine.ts $S/s2/earth-src.bin $S/s2/earth-m6.bin 6 $S/cache`, then `run.sh` | The Earth as a foundation of finer cells (6: 120 km, 7: 60 km) through the relief | |
+| `node ... $S/p0/earth-fine.ts $S/s2/earth-src.bin $S/s2/earth-m6.bin 6 $S/cache`, then `sh $S/s2/run.sh $S/s2/earth-m6.bin $S/s2/e-m6 ""` | The Earth as a foundation of finer cells (6: 120 km, 7: 60 km) through the relief (the last word: the relief's settings tried, as `grain=0,shelfGrain=0,blockRate=0,seaRidge=0`) | 3 min |
+| `$S/venv/bin/python $S/p0/survive.py $S <out.png> "earth=The Earth" "e-m6=120 km" ...` | Six of the Earth's places in each world beside the map, and the share of each where land and sea are as on the map | |
+| `$S/venv/bin/python $S/p0/worlds.py $S <out.png> 3 earth p01 p02 ...` | Many worlds' whole views on one sheet | |
+| `node ... $S/p0/blocks.ts <seed>` | One planet's plates and continental blocks every 5 million years, with what happened (plates made, welds broken, plates joined) | 10 s |
+| `node ... $S/p0/world.ts <out.json> <seed> 6` | The same history at finer cells (6: 120 km, 40 s; 7: 60 km, 5 min) | |
 
 ## Things to know
 

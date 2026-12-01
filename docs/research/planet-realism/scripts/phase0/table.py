@@ -30,7 +30,7 @@ if os.path.exists(wf):
     def sp(f):
         a = np.array([f(w) for w in W], float); return '%s (%s to %s)' % (fmt(float(np.median(a))), fmt(float(a.min())), fmt(float(a.max())))
     print('\n| The plate history (cells of 240 km) | The Earth | %d planets today | through the history (mean) | at its start |' % len(W)); print('|---|---|---|---|---|')
-    for k, title, e in (('plates', 'Plates', E.get('plates')), ('plates1M', 'Plates over 1 million km2', E.get('plates1M')), ('top7', 'The 7 greatest plates, % of the surface', E.get('top7')),
+    for k, title, e in (('pieces', 'Plates as the history numbers them (those welded to another counted apart)', None), ('plates', 'Plates (what moves as one)', E.get('plates')), ('plates1M', 'Plates over 1 million km2', E.get('plates1M')), ('top7', 'The 7 greatest plates, % of the surface', E.get('top7')),
                         ('blocks1M', 'Blocks of continental crust over 1 million km2', None), ('masses1M', 'Land masses over 1 million km2 (at the cells)', None)):
         print('| %s | %s | %s | %s | %s |' % (title, fmt(e) if e is not None else '', sp(lambda w: w['today'][k]), sp(lambda w: w['mean'][k]), sp(lambda w: w['start'][k])))
     print('| Plates under the greatest land mass (each a twentieth of it or more) | | %s | | %s |' % (sp(lambda w: w['today']['platesUnderGreatest']), sp(lambda w: w['start']['platesUnderGreatest'])))

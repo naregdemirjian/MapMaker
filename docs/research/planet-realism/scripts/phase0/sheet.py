@@ -63,7 +63,7 @@ def compose(land, lake, lines, w, h):
 def river_width(q, thr): return 0.55+0.5*np.log10(np.maximum(q, thr)/thr)
 
 # A planet --------------------------------------------------------------------------------------------------------
-def planet_view(pl, proj, key):
+def planet_view(pl, proj, key, water=True):
     thr = THR[key]
     w, h = proj.w*SS, proj.h*SS; P = type(proj)(w, h) if isinstance(proj, World) else Region(0, 0, proj.km, w, h)
     if not isinstance(proj, World): P.c, P.e, P.n = proj.c, proj.e, proj.n
@@ -74,7 +74,8 @@ def planet_view(pl, proj, key):
         lake &= land
     else: land = hh > 0; lake = np.zeros_like(land)
     lines = []
-    if pl.kind is not None:
+    if not water: lake = np.zeros_like(land)
+    if pl.kind is not None and water:
         sel = np.flatnonzero((pl.flow.ravel() >= thr) & (pl.kind.ravel() != 1))
         a = pl.smooth[sel]; b = pl.smooth[pl.recv[sel]]; q = pl.flow.ravel()[sel]
         xa, ya, oka = P.pix(a); xb, yb, okb = P.pix(b)
@@ -126,7 +127,7 @@ def busiest(pl, km, inside=None, n=2):
 def ring_area(r):
     lo, si = np.radians(r[:, 0]), np.sin(np.radians(r[:, 1])); return abs(((np.roll(lo, -1)-lo)*(si+np.roll(si, -1))/2).sum())*R*R
 
-def earth_view(proj, key):
+def earth_view(proj, key, water=True):
     thr = THR[key]
     w, h = proj.w*SS, proj.h*SS; world = isinstance(proj, World)
     P = World(w, h) if world else Region(0, 0, proj.km, w, h)
@@ -157,6 +158,7 @@ def earth_view(proj, key):
     def smooth(im): return np.asarray(im.filter(ImageFilter.GaussianBlur(sig)) if sig > 0.6 else im) > 127
     lakes = natural_earth('50m' if world or proj.km > 3000 else '10m')['lakes']
     land = smooth(mask(ne['land'])); lake = smooth(mask([p for p in lakes if ring_area(p[0]) >= LAKE[key]])) & land
+    if not water: return compose(land, np.zeros_like(land), [], proj.w, proj.h)
     hr = hydro_rivers(REF); q = hr['DIS_AV_CMS']; sel = np.flatnonzero(q >= thr); off = hr['off']; co = hr['coords']
     lines = []; wd = river_width(q, thr)
     if not world:

@@ -9,7 +9,8 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D299).
+  the newest entries of `docs/DECISIONS.md` (the next number is D301). Phase 0 of the plan is done (D299, D300): its
+  numbers and pass marks are the plan's section 9; next is phase 1.
 - No pull requests unless the user asks.
 
 ## The user
@@ -68,7 +69,11 @@ the user never has to repeat them. Keep it short and true; change it when the us
 - A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 9,
   the relief's version 2; D269).
 - Do not edit `src/` while bench runs are queued (each run reads the sources when it starts).
+- A plate is what moves as one: the history numbers welded plates apart (D299). Count them by their motion
+  (`scripts/phase0/world.ts`).
+- The water of a planet at 5 km takes 6 GB of memory: one at a time, and nothing else heavy beside it.
 - **The measuring bench** is rebuilt in a scratch folder with
   `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` (about half a minute; see the kit's README for
-  what each tool does). The quick interface run of the planet steps: `python3
+  what each tool does), and the Earth's mapped rivers, lakes and plates for the yardstick with
+  `kit/fetch-earth.sh <scratch folder>`. The quick interface run of the planet steps: `python3
   docs/research/planet-realism/kit/make-quick.py`, then run `e2e/_quick.e2e.ts`.
