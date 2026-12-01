@@ -258,8 +258,7 @@ before; the Earth 1.2), 26.5 % of the land draining to no sea (40.6; 22), rivers
 million km² (524; 1,274), the greatest basin 2.65 % of the land (1.95; 4.4). A planet's detailed land already kept
 stays as it was made. **Left in phase 4**: great rivers half the Earth's length and their basins' shape; rivers
 on plains side by side in stripes close up (D286); lakes in the wrong latitudes (the relief has no ice-cut
-hollows); the rivers' ends get a fifth less water than the cells' run-off (cause not found); the plain look in
-the app for planets (not checked).
+hollows); the plain look in the app for planets (not checked).
 
 ### Phase 5. The whole chain again
 

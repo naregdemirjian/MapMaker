@@ -80,7 +80,8 @@ the relief), `lines.ts` (a world's boundaries by kind), `arcs.ts` (the crust abo
 Phase 4's tools (D308) are in `../scripts/phase4/`: `sinks.py` (the land by how wet its basin is, and whether it
 drains to the sea), `rain.ts` (rain and run-off on the real Earth and on planets by distance from the sea, at the
 foundation's cells), `pits.ts` (hollows in a foundation's cells), `hollows.py` (lakes by size and depth),
-`earth-ground.ts` (the Earth's ground source, for `water-lines.ts` on the Earth as test planet). A relief with a
+`earth-ground.ts` (the Earth's ground source, for `water-lines.ts` on the Earth as test planet), `divide.ts` (how far a
+continent's high ground lies from its middle). A relief with a
 setting tried from a foundation already made: `sh $S/s2/run.sh $S/s2/<name>.bin $S/s2/<out> "mend=0"`.
 
 The laws before D306 on today's code: `WELD='replate=0,chance=0.12' GRADE='threshold=0.0009'`. The laws before D301:

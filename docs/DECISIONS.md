@@ -71,9 +71,10 @@ rivers short and ending inland (41 % of the land draining to no sea; the Earth 2
 - *Is the land too dry?* (`sinks.py`, `rain.ts`) Through the chain the planets' rivers deliver 208 mm a year for
   the land (the Earth 316, HydroRIVERS), and half as much of the land lies in wet basins. But the same climate and
   water at the foundation's cells give the real Earth's land 285 mm and the planets' 264, alike by distance from
-  the sea: the climate at the cells is not the fault. (Why the rivers' ends get a fifth less than the cells'
-  run-off is not found: with the lakes mended they get 216 mm, so it is not the lakes' evaporation, as first
-  supposed.)
+  the sea: the climate at the cells is not the fault. (The fifth between 277 mm at the cells and what reaches the
+  rivers' ends, 208 mm before the mend and 216 after, is the measures': `rain.ts` leaves out the land south of 60°,
+  dry polar land that these planets have, and `sinks.py` counts it. The water's own budget closes: on planet 2 the
+  land sheds 149 mm, lakes evaporated 25 of it before the mend and 9 after, the rest reaches the sea.)
 - *Whose fault are the lakes?* The real Earth's land (its cells' true means) through our relief and water has the
   planets' faults in full: lakes on 7.6 % of its land (truly 1.2 %), 40 % draining to no sea, great rivers under
   half as long (figure 01). So it is the relief and the water, not the planets' continents. (The Earth test
@@ -129,7 +130,12 @@ masses 82.4 to 85.3 % of the land (80.6).
   the planets' lakes are beyond 45° of latitude, two thirds of the Earth's (where ice sheets lay; the relief has
   no ice-cut hollows).
 - Great rivers are still half the Earth's length for the land, their basins' shape and their winding unchanged
-  (2.12 and 1.18; the Earth 2.51 and 1.25). Close up, rivers on plains still run side by side in stripes (figure
+  (2.13 and 1.18; the Earth 2.51 and 1.25). The planets have more middle-sized basins and no giant ones (rivers to
+  the sea draining over 100,000 km²: 103 for each 100 million km², the Earth 79; the greatest basin 2.65 % of the
+  land, 4.4). A guess checked and not borne out (`divide.ts`): that the planets' high ground lies in the middle of
+  their continents where the Earth's lies towards an edge (the Amazon runs from the Andes). At the cells the
+  middle of a land mass's high ground lies 0.37 of the land's radius from the land's middle on 48 land masses of
+  the planets, 0.40 on the Earth's four. Why the planets lack giant basins is not found. Close up, rivers on plains still run side by side in stripes (figure
   02, bottom; a known limit, D286).
 - The Earth as test planet keeps its lakes with the mend (they come from its cells' means, above); it cannot
   judge lakes until its foundation holds its gorges.

@@ -22,8 +22,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   open: the squeeze again; rifts on land that last. **Phase 4 is begun (D308, kept)**: the lakes came from the relief's last
   step (making each cell's mean height right shut river valleys); mended, lakes cover 1.7 % of the land (4.5 %
   before; the Earth 1.2 %) and 26.5 % drains to no sea (41 %; 22 %). Left in phase 4: great rivers half the
-  Earth's length, rivers on plains in stripes close up, lakes in the wrong latitudes (no ice-cut hollows), rivers'
-  ends getting a fifth less water than the cells' run-off (cause not found).
+  Earth's length, rivers on plains in stripes close up, lakes in the wrong latitudes (no ice-cut hollows).
 - No pull requests unless the user asks.
 
 ## The user
