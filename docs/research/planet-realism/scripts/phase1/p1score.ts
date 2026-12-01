@@ -16,6 +16,8 @@ set(process.env.WELD, (await import(`${R0}/src/planet/tectonics/shape.ts`)).WELD
 set(process.env.SHAPE, (await import(`${R0}/src/planet/tectonics/shape.ts`)).SHAPE, 'SHAPE');
 // (SUBD: where and when old sea floor begins to go down, tectonics/reorganise.ts SUBDUCTION.)
 set(process.env.SUBD, (await import(`${R0}/src/planet/tectonics/reorganise.ts`)).SUBDUCTION, 'SUBD');
+// (CAPT: how many plates may move on their own before the smallest is captured, tectonics/reorganise.ts CAPTURE.)
+set(process.env.CAPT, (await import(`${R0}/src/planet/tectonics/reorganise.ts`)).CAPTURE, 'CAPT');
 const { walkNearest } = await import(`${R0}/src/planet/tectonics/plates.ts`);
 set(process.env.GRADE, (await import(`${R0}/src/planet/tectonics/erode.ts`)).GRADE, 'GRADE');
 const mesh = meshAt(5), n = mesh.n; let tot = 0; for (let c = 0; c < n; c++) tot += mesh.area[c];

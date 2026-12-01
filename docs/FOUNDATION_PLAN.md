@@ -233,8 +233,10 @@ planets at the cells: land masses 8 to 6, blocks 6 to 4, land over 1,500 m 4.7 t
 collision belts doubled, the greatest plate 76 to 56 % of the planet (the Earth 20). Through the whole chain on
 the 16: land masses 7.5 to 6.5, solid lands 9 to 6.5, the two greatest 78 to 82 %. **Not mended: the trenches
 out at sea** (107 thousand km of trench; the small ocean plates are still there, each ringed by its trench), and
-rivers are a seventh shorter (phase 4's). **Still open in phase 3**: the small plates of ocean floor and their
-trenches (why they form and last); the squeeze again along coasts, leaving the edge a shelf; rifts on land that
+rivers are a seventh shorter (phase 4's). **Still open in phase 3**: the trenches out at sea (**D307, parked**: they lie between middle-sized
+plates of sea floor, not round small ones; a planet makes 4.8 million km² of floor in a million years where the
+Earth makes 3, because floor goes down without regard to its age; nine settings and one rule tried, none kept; it
+needs trenches that hold at continents' edges); the squeeze again along coasts, leaving the edge a shelf; rifts on land that
 last; young sutures counted as mountain belts. What was first written:
 
 After phases 1 and 2, measured again: ground between 500 and 1,500 m, low land far inland, peaks. Then what is

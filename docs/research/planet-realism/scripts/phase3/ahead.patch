@@ -1,0 +1,103 @@
+diff --git a/src/planet/tectonics/reorganise.ts b/src/planet/tectonics/reorganise.ts
+index 0b74c46..3118f81 100644
+--- a/src/planet/tectonics/reorganise.ts
++++ b/src/planet/tectonics/reorganise.ts
+@@ -183,14 +183,15 @@ export function partByContinents(state: TectonicState, members: Plate[]): boolea
+   areas.forEach((a, k) => { if (a >= WELD.blockLeast * 4 * Math.PI) share[k] = shares++; });
+   if (shares < 2) return false;
+   // Every cell of the group with the continent nearest it.
+-  const label = new Int32Array(n).fill(-1);
++  const label = new Int32Array(n).fill(-1), from = new Int32Array(n).fill(-1);
+   let front: number[] = [];
+-  for (let c = 0; c < n; c++) if (block[c] >= 0 && share[block[c]] >= 0) { label[c] = share[block[c]]; front.push(c); }
++  for (let c = 0; c < n; c++) if (block[c] >= 0 && share[block[c]] >= 0) { label[c] = share[block[c]]; from[c] = c; front.push(c); }
+   while (front.length) {
+     const next: number[] = [];
+-    for (const c of front) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const j = mesh.nbr[e]; if (label[j] < 0 && mine(j)) { label[j] = label[c]; next.push(j); } }
++    for (const c of front) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const j = mesh.nbr[e]; if (label[j] < 0 && mine(j)) { label[j] = label[c]; from[j] = from[c]; next.push(j); } }
+     front = next;
+   }
++  const old = [members[0].omega[0], members[0].omega[1], members[0].omega[2]];
+   // Each plate to the share most of it lies in; what lies in another is cut off to that one.
+   const parts: Plate[][] = Array.from({ length: shares }, () => []);
+   const lab = new Int32Array(n), count = new Float64Array(shares);
+@@ -207,9 +208,9 @@ export function partByContinents(state: TectonicState, members: Plate[]): boolea
+     }
+     parts[main].push(p);
+   }
+-  const counts = memberCounts(state);
+-  for (const part of parts) {
+-    if (!part.length) continue;
++  // The plates of a part welded as one group (its root the largest that was not captured for good).
++  const weldAs = (part: Plate[]) => {
++    const counts = memberCounts(state);
+     const free = part.filter((p) => state.weldTime[p.id] !== CAPTURED);
+     const root = (free.length ? free : part).reduce((a, b) => (counts[b.id] > counts[a.id] ? b : a));
+     for (const p of part) state.group[p.id] = root.id;
+@@ -217,8 +218,49 @@ export function partByContinents(state: TectonicState, members: Plate[]): boolea
+       if (part.length === 1 || (p === root && state.weldTime[p.id] === CAPTURED)) state.weldTime[p.id] = Infinity;
+       else if (state.weldTime[p.id] !== CAPTURED) state.weldTime[p.id] = state.time;
+     }
++  };
++  for (const part of parts) {
++    if (!part.length) continue;
++    weldAs(part);
+     setMotion(state, part, randomPole(() => rand(state)), 0.7 + 0.3 * rand(state), 0.3);
+   }
++  // (A trial, `ahead`) A continent carries the sea floor behind it, not the floor ahead: the floor of its share that
++  // lies ahead of its coast, the way it now moves against the motion all had before, stays behind as the old plate
++  // (all such floor still one plate, moving as before), and the continent rides over it: a trench along its coast.
++  if (WELD.ahead > 0) {
++    const xyz = mesh.xyz, remnant: Plate[] = [], aheadCell = new Uint8Array(n);
++    for (let i = 0; i < shares; i++) {
++      const part = parts[i];
++      if (!part.length) continue;
++      const w = part[0].omega, rx = w[0] - old[0], ry = w[1] - old[1], rz = w[2] - old[2];
++      let any = false;
++      for (let c = 0; c < n; c++) {
++        if (label[c] !== i || from[c] === c || from[c] < 0 || plates[owner[c]].kind[ref[c]] !== CRUST.oceanic) continue;
++        const f = from[c], fx = xyz[3 * f], fy = xyz[3 * f + 1], fz = xyz[3 * f + 2];
++        // The coast's motion against the old plate there, and the way from the coast to this cell.
++        const vx = ry * fz - rz * fy, vy = rz * fx - rx * fz, vz = rx * fy - ry * fx;
++        if ((xyz[3 * c] - fx) * vx + (xyz[3 * c + 1] - fy) * vy + (xyz[3 * c + 2] - fz) * vz > 0) { aheadCell[c] = 1; any = true; }
++      }
++      if (!any) continue;
++      const stay: Plate[] = [];
++      for (const p of part) {
++        lab.fill(-1);
++        let a = 0, b = 0;
++        for (let c = 0; c < n; c++) if (owner[c] === p.id) { if (aheadCell[c]) { lab[ref[c]] = 1; a++; } else b++; }
++        if (!a) { stay.push(p); continue; }
++        if (!b) { remnant.push(p); continue; }
++        const captured = state.weldTime[p.id] === CAPTURED;
++        const q = splitPlate(state, p, (r) => lab[r] === 1);
++        stay.push(p);
++        if (q) { remnant.push(q); if (captured) state.weldTime[q.id] = CAPTURED; }
++      }
++      if (stay.length) weldAs(stay);
++    }
++    if (remnant.length) {
++      weldAs(remnant);
++      for (const p of remnant) { p.omega[0] = old[0]; p.omega[1] = old[1]; p.omega[2] = old[2]; }
++    }
++  }
+   return true;
+ }
+ 
+diff --git a/src/planet/tectonics/shape.ts b/src/planet/tectonics/shape.ts
+index 97d10af..de089b7 100644
+--- a/src/planet/tectonics/shape.ts
++++ b/src/planet/tectonics/shape.ts
+@@ -43,9 +43,9 @@ export const SHAPE = {
+  *    ocean floor nearest it (reorganise.ts partByContinents). Before, all the continents and most of the ocean floor
+  *    came to move as one plate, three quarters of the planet (the Earth's greatest is a fifth). 0: never.
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.3, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; ahead: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.3, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, ahead: 0 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, ahead: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);

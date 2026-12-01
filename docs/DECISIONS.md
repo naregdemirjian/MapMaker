@@ -61,6 +61,54 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D307. The foundation, phase 3: what the trenches out at sea lie between, measured; nine settings and one rule tried, none kept; parked
+
+**Why.** D306 left the planets with twice the Earth's trenches (107 thousand km; the Earth 51), most out at sea.
+
+**Measured** (new tools in `scripts/phase3/`: `trench-kinds.ts`, `speeds.ts`; 8 planets, the laws of D306):
+
+- **The trenches at sea do not lie round small plates** (D306 supposed so): plates under 1 million km² part 1 of
+  104 thousand km of trench. They lie **between middle-sized plates of sea floor**: 64 thousand km where the
+  smaller plate is of 5 to 20 million km². A planet has 3 plates over 20 million km², 8 of 5 to 20 and 5 of 1 to 5;
+  the Earth 7, about 3 and about 10. Within 500 km of a continent: 39 thousand km of trench; at sea 65.
+- **The plates move about as fast as the Earth's** (30 km a million years root mean square; ridges opening at 41
+  on average, the Earth's about 45), but the boundaries are longer: 111 thousand km opening (the Earth's ridges 67),
+  115 closing, 89 sliding. So **a planet makes 4.8 million km² of sea floor in a million years, the Earth about
+  3**, and still its floor is only a little younger (57 million years; 64). The reason: **the planets take their
+  floor in without regard to its age**. On the Earth ridges lie in mid-ocean and trenches at the oceans' edges, so
+  floor crosses an ocean before it goes down and the oldest goes first; on the planets a trench lies wherever two
+  plates of sea floor happen to close, as often beside a ridge as far from one.
+
+**Tried at the cells, 16 planets each, none kept** (today: trenches 111 thousand km, along continents 17, the sea
+floor's mean age 57 million years, the greatest plate 58 % of the planet):
+
+| | trenches | along continents | floor's age | greatest plate |
+|---|---|---|---|---|
+| Old floor foundering at half, a quarter of the chance | 102, 99 | 15, 14 | 55, 57 | 64, 57 |
+| Foundering only over 0.03 of the sphere | 100 | 14 | 58 | 64 |
+| No foundering | 90 | 13 | 59 | 52 |
+| No foundering, margins always | 100 | 16 | 51 | 71 |
+| Half as many plates allowed (`CAPTURE.excess` 1) | 63 | 9 | **87** | 69 |
+| The same with no foundering | 64 | 10 | **94** | 74 |
+| No foundering, margins always, plates allowed 1.5, 1.25, 1 times | 95, 73, 58 | 15, 12, 8 | 54, **88**, **98** | 65, 75, 76 |
+| No foundering, margins at a quarter | 67 | 10 | **92** | 63 |
+
+With fewer plates the boundaries come to the Earth's lengths (trenches 63, ridges 66, sliding 60 thousand km; the
+Earth 51, 67, 91), but the floor grows half as old again, and one plate holds most of the planet again. No
+setting of the rules there are gives both.
+
+**A rule tried, not kept** (`scripts/phase3/ahead.patch`): when a welded group parts into a plate for each
+continent (D306), a continent takes only the sea floor behind it; the floor ahead of its coast stays behind as the
+old plate and the continent rides over it (as South America over the Pacific's floor). Nothing moved: trenches
+101 thousand km, 37 within 500 km of a continent and 64 at sea (104, 39, 65 without it). A guess, not checked: the
+motions given at the parting do not last (they are reckoned afresh from the pull of trenches and the push of
+ridges at every reconsideration), and the sea floor is cut into middle-sized plates again within a few of them.
+
+**What it would take** (not begun): trenches that hold at the edge of a continent or an arc for a hundred million
+years, and sea floor that is one plate from its ridge to its trench, so the oldest floor goes down first. That is
+a change to how the plates of the sea floor are cut and moved, not a setting. **Parked**: the plain view's most
+visible fault is now the rivers and lakes (phase 4), which do not wait on this.
+
 ### D306. The foundation, phase 3: each continent on its own plate (one plate held three quarters of the planet); larger, more solid continents and more high ground; the trenches out at sea not mended
 
 **Why.** D305 left a question: why do the planets' trenches lie out at sea (68 to 88 thousand km between plates of

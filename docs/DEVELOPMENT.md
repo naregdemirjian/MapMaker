@@ -275,8 +275,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   7.4 % (9.3), collision belts doubled, the greatest plate 76 to 56 % of the planet (20). Through the whole chain
   on the 16 planets: land masses 7.5 to 6.5, solid lands 9 to 6.5; the continents larger and more solid in the
   plain view. Costs: the trenches out at sea are not mended (107 thousand km; the Earth 51), rivers a seventh
-  shorter, 41 % of the land draining to no sea (the Earth 22 %), the sea floor a little young (54.6 Myr). **Next**:
-  the small plates of ocean floor and their trenches; the squeeze again along coasts, leaving the edge a shelf;
+  shorter, 41 % of the land draining to no sea (the Earth 22 %), the sea floor a little young (54.6 Myr). The trenches out at sea were then measured and
+  parked (D307: between middle-sized plates of sea floor; no setting mends them). **Next**: the squeeze again along coasts, leaving the edge a shelf;
   rifts on land that last; young sutures counted as mountain belts; and phase 4 (too many lakes, short rivers),
   the most visible fault in the plain view. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.

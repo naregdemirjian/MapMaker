@@ -2,7 +2,7 @@
 
 Figures: 01 and 02, the same 16 planets in pairs in the plain view (left the laws of D301, right D306); 03 and 04,
 the plates of planet 6 before and after (each plate that moves as one its own shade, land lighter; trenches red,
-collisions yellow, rifts orange, ridges white, sliding faults grey).
+collisions yellow, rifts orange, ridges white, sliding faults grey); 05, a new planet beside the Earth at three sizes.
 
 The tables are in `docs/DECISIONS.md`, D306: 64 planets at the cells, and the same 16 planets through the whole chain.
 Made with `scripts/phase1/p1.sh` (the cells), the bench's `chain.sh` with `scripts/phase0/water-lines.ts` and
