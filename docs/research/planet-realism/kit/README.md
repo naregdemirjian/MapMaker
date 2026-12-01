@@ -9,12 +9,22 @@ sh docs/research/planet-realism/kit/setup.sh <scratch folder>
 
 About half a minute. Below, `$S` is that scratch folder. Call the shell scripts by their full path.
 
+For the yardstick of the foundation plan's phase 0 (the plain-view sheet, the numbers of shapes, rivers and lakes),
+the Earth's mapped rivers, lakes and plates are fetched besides (620 MB downloaded, 31 MB kept, about two minutes):
+
+```
+sh docs/research/planet-realism/kit/fetch-earth.sh <scratch folder>
+```
+
 ## What it makes
 
 | Where | What |
 |---|---|
 | `$S/s2/` | The bench's scripts (copies of `../scripts/stage2/`) and `earth-src.bin`: the real Earth as a foundation would hold it (heights as means of the 240 km cells, rock, crust, run-off, ice, plate boundaries) |
 | `$S/f1/` | The plain view's scripts (copies of `../scripts/foundation/`) |
+| `$S/p0/` | The yardstick's scripts (copies of `../scripts/phase0/`; they may as well be run from the repository) |
+| `$S/ref/` | (`fetch-earth.sh`) The Earth's rivers of 10 m³/s or more and every river's end (HydroRIVERS), its lakes of 10 km² or more (HydroLAKES), Bird's plates |
+| `$S/out/` | What the yardstick writes: `measure-<name>.json`, `world.json`, `earth-plates.json`, sheets |
 | `$S/bp/earth-4096.f32` | The Earth's true heights at 10 km (from the app's own data) |
 | `$S/venv/` | Python with numpy, scipy, Pillow: run the `.py` scripts with `$S/venv/bin/python` |
 | `e2e/_look.e2e.ts` | Pictures of a new planet in the app (ignored by git) |
@@ -34,6 +44,19 @@ About half a minute. Below, `$S` is that scratch folder. Call the shell scripts 
 | `python3 docs/research/planet-realism/kit/make-quick.py`, then `MAPMAKER_E2E_KEEP_GOING=1 node ... e2e/_quick.e2e.ts` | The interface suite's planet steps only | 15 min |
 
 (`node ...` is `node --disable-warning=ExperimentalWarning`.)
+
+## The yardstick (the foundation plan's phase 0, D299)
+
+A world's name is its folder in `$S/s2/` as `chain.sh` or `run.sh` made it (`p01`…), or `earth`.
+
+| Command | What it does | Time |
+|---|---|---|
+| `node ... $S/p0/water-lines.ts $S/s2/<name>-ground.bin $S/s2/<name> 3` | A planet's rivers and lakes from its relief at 5 km, by the engine's own water (`water-L3.bin`; 6 GB of memory: one at a time). With `1`: at 20 km, as the app lays lakes today | 2 min |
+| `$S/venv/bin/python $S/p0/sheet.py $S <out.png> <name> ... earth` | The plain-view sheet: each world at three sizes (whole, 5,000 km, 1,000 km) with its rivers and lakes, drawn alike. `REGIONS='lon,lat;lon,lat;lon,lat;lon,lat'` gives a planet's two regions of 5,000 km and two of 1,000 km by hand | 20 s a world |
+| `$S/venv/bin/python $S/p0/measure.py $S <name> ...` | The numbers of one world at the regional size and of its rivers and lakes, into `$S/out/measure-<name>.json` | 20 s |
+| `node ... $S/p0/world.ts $S/out/world.json 1,2,...,16` | Plates, blocks of continental crust and land masses of each planet through its history | 7 s a planet |
+| `$S/venv/bin/python $S/p0/table.py $S p01,p02,... [<name>=<title> ...]` | The table: the Earth, other worlds, the planets' middle and range | |
+| `node ... $S/p0/earth-fine.ts $S/s2/earth-src.bin $S/s2/earth-m6.bin 6 $S/cache`, then `run.sh` | The Earth as a foundation of finer cells (6: 120 km, 7: 60 km) through the relief | |
 
 ## Things to know
 
