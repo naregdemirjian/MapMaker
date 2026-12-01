@@ -71,13 +71,14 @@ A world's name is its folder in `$S/s2/` as `chain.sh` or `run.sh` made it (`p01
 | `[WELD=...] node ... $S/p0/blocks.ts <seed>` | The same history in numbers every 5 million years | 10 s |
 | `WELD=... sh $S/s2/chain.sh <name> <seed> "<SHAPE>" "<GRADE>"` | The whole chain with a setting tried (the bench's `planet-src.ts` and `continents.ts` read `WELD` too) | |
 
-Phase 2's and phase 3's tools (D302 to D305) are in `../scripts/phase2/` and `phase3/`: `causes.py` (what the Earth's
+Phase 2's and phase 3's tools (D302 to D306) are in `../scripts/phase2/` and `phase3/`: `causes.py` (what the Earth's
 regional shapes sit beside), `near.py` (land by distance from each kind of boundary: the Earth and worlds through
 the relief), `lines.ts` (a world's boundaries by kind), `arcs.ts` (the crust above the slabs), `trenches.ts` (trenches under continents and out at sea),
-`bands.py` (land by height from the chain's heights); and three trials kept as patches (`git apply` them to try again):
+`bands.py` (land by height from the chain's heights), `plates.ts` and `plates.py` (a planet's plates by how they move, drawn with their boundaries: D306); and three trials kept as patches (`git apply` them to try again):
 `fabric-trial.patch`, `arc-gap.patch`, `squeeze.patch`.
 
-The laws before D301 on today's code: `WELD='fresh=0,chance=0.5,margins=0,front=0.003,stretch=24' SHAPE='highKm=2,inlandKm=400'`.
+The laws before D306 on today's code: `WELD='replate=0,chance=0.12' GRADE='threshold=0.0009'`. The laws before D301:
+`WELD='replate=0,fresh=0,chance=0.5,margins=0,front=0.003,stretch=24' SHAPE='highKm=2,inlandKm=400' GRADE='threshold=0.0009'`.
 
 ## Things to know
 

@@ -61,6 +61,115 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D306. The foundation, phase 3: each continent on its own plate (one plate held three quarters of the planet); larger, more solid continents and more high ground; the trenches out at sea not mended
+
+**Why.** D305 left a question: why do the planets' trenches lie out at sea (68 to 88 thousand km between plates of
+the ocean floor; the Earth 17) and not along continents (8 to 19; the Earth 34)? Drawing the plates by how they
+move (`scripts/phase3/plates.ts`, `plates.py`; figure 03) gave the cause: **one welded group covers three quarters
+of the planet** (the middle of 64 planets: 76 %; the Earth's greatest plate, the Pacific, is a fifth). Every
+continent and most of the ocean floor move as one; some twenty small plates of ocean floor swim in it, each ringed
+by a trench. Continents that never move against each other cannot have the Earth's boundaries: no trench along a
+coast (the coast and the floor beside it are one plate), few collisions, no continent parting from another.
+Phase 1's parting in two (D301) parts such a group seldom (a chance of 0.12 at a reconsideration), and its two
+halves are still welded within.
+
+**What.** For new planets of the second calculation with water (`weldOf`; the tectonics stage is version 11, so
+kept planets stay as they were; every other world keeps the laws before, the pinned history proves it):
+
+- **A welded group that covers more than 0.3 of the sphere and holds two or more separate continents parts into
+  one plate for each continent** (`WELD.replate`, `reorganise.ts partByContinents`): each continent (a connected
+  piece of continental crust over 0.002 of the sphere) takes the cells of the group nearest it, counted through
+  the group; a plate lying across two shares is cut; each share stays welded within and is given a motion of its
+  own. Nothing is made or lost (a test counts the crust).
+- A group that is over-large or old parts in two with a chance of 0.3 at a reconsideration (0.12 before).
+- The grade of a small river is 0.75 m a km (0.9 before): the larger continents stood about 60 m too high with
+  the old grade (the land under 200 m 18 to 19 %, the median 456 to 460 m at the cells of 64 planets).
+
+**Measured at the cells, 64 planets** (`scripts/phase1/p1.sh`, the middle of each; the Earth as a foundation
+would hold it):
+
+| | the Earth | before | now |
+|---|---|---|---|
+| Land masses over 1 million km² | 5 | 8 | 6 (39 of 64 planets within 4 to 7) |
+| Of 1 to 10 million km² | 2 | 5 | 3 |
+| The two greatest, % of the land | 81 | 72.6 | 86.3 |
+| Blocks of continental crust | 3 | 6 | 4 |
+| Land under 200 m, % | 24.5 | 22.9 | 22.1 |
+| Median land height, m | 411 | 400 | 394.5 |
+| Land over 1,500 m, % | 9.3 | 4.7 | 7.4 |
+| Land over 2,500 m, % | 3.9 | 1.5 | 3.35 |
+| Low land far inland, % | 15 | 3.9 | 5.4 |
+| Collision belts, thousand km | 23 | 2.35 | 4.85 |
+| Trenches, thousand km | 51 | 90.6 | 107 |
+| Trenches along continents, thousand km | 34 | 13.4 | 16.5 |
+| Plates over 1 million km² | 20 | 17.5 | 18 |
+| The 7 greatest plates, % of the planet | 81 | 92.8 | 91.5 |
+| The greatest plate, % of the planet | 20.5 | 76 | 56.5 |
+| The sea floor's mean age, Myr | 64 | 58.9 | 54.6 |
+
+**Measured through the whole chain, the same 16 planets** (relief at 10 km, water, `measure.py`; the middles):
+
+| | the Earth | before phase 1 | D301 | now |
+|---|---|---|---|---|
+| Land masses over 1 million km² | 5 | 10.5 | 7.5 | 6.5 (10 of 16 within 4 to 7; 7 before) |
+| Of 1 to 10 million km² | 2 | 7.5 | 4.5 | 3.5 |
+| The two greatest, % of the land | 80.6 | 62 | 77.8 | 82.4 |
+| Solid lands (necks under 200 km cut) | 8 | 11.5 | 9 | 6.5 |
+| The two greatest solid lands, % | 67.9 | 60 | 68 | 82 |
+| Land with nothing wider than 800 km, % | 14.5 | 22.7 | 20.6 | 19.8 |
+| Coast for each million km² of land, thousand km | 3.85 | 4.98 | 4.48 | 4.17 |
+| Land under 200 m, % | 27.7 | 27.4 | 25.4 | 22.6 |
+| Median land height, m | 400 | 395 | 418 | 464 |
+| Land over 1,500 m, % | 10.6 | 7.1 | 6.3 | 7.2 |
+| Land over 2,500 m, % | 4.4 | 3.2 | 1.6 | 2.5 |
+| Rivers of 100 m³/s, km for each million km² | 5,456 | 3,730 | 3,066 | 2,666 |
+| Land draining to no sea, % | 21.9 | 29.7 | 37.9 | 40.6 |
+| Coast stretches very ragged, % | 22.8 | 16 | 17.6 | 14.8 |
+| Lakes over 1,000 km², for each 100 million km² | 96 | 564 | 543 | 548 |
+
+In the plain view (figures 01 and 02, the 16 planets in pairs) the continents are larger and more solid, with
+definite shapes and fewer holes.
+
+**Costs and what it did not do, said plainly.**
+
+- **The trenches out at sea are not mended**: 107 thousand km of trench (90.6 before; the Earth 51), and 16.5
+  along continents (13.4; the Earth 34). The small plates of ocean floor are still there, each ringed by its
+  trench; now they swim in several great plates, not in one. The question D305 left stays open.
+- On these 16 planets the land stands higher (the median 464 m, at the edge of the mark; the land under 200 m
+  22.6 %). The 64 planets at the cells do not show it (400 to 394.5 m): the 16 are a high sample (at the cells
+  theirs go 419 to 446 m). A guess, not checked: the middle over many planets is right and these sit high.
+- Rivers are a seventh shorter and a little more land drains to no sea (38 to 41 %; the Earth 22 %): larger
+  continents have larger interiors. Rivers and lakes are phase 4's.
+- Fewer very ragged stretches of coast (17.6 to 14.8 %; the Earth 22.8 %).
+- The sea floor is a little younger: its mean age 54.6 million years at the cells of 64 planets (58.9 before), just
+  under the mark's lower edge of 55 (the Earth 64): more plates moving apart make more new floor.
+- The two greatest solid lands hold more of the land than the Earth's (82 %; 68 %): the continents have fewer
+  necks than the Earth's.
+- One planet of the 16 has 99 % of its land in two masses, and one a sea of 32 million km² nearly shut in by
+  land. Both have a cause in the planet's history (a supercontinent; an ocean closing), so they are left.
+
+**Tried and not kept.**
+
+- A group parting at 0.2 of the sphere: the same as 0.3 (the two greatest 87 %).
+- Only continent meeting continent counting towards a weld (not an island arc run into a continent): no gain (the
+  two greatest 89.9 %); taken out.
+- The rule without the gentler grade: the land too high (above).
+- A chance of 0.5 for parting in two: at the cells the two greatest 83.4 % (inside the mark, where 0.3 gives
+  86.3), the greatest plate 47.5 %, the median 382 m. Not run through the whole chain, so not chosen; the first
+  thing to try if planets come out with too much of their land in two masses.
+
+**Tests.** `test/planet-parting.test.ts`: a welded group with two continents parts into a plate for each, each
+with about half of the world, plates between them cut, no crust lost, the two moving differently; one continent
+alone does not part; the laws by kind of world; the pinned history of the laws before unchanged. 817 unit tests.
+Four checks of the interface suite were bound to the old test planet, not to the app, and are fitted to any planet
+(`e2e/workflows.e2e.ts`): the new one has land round its poles, which a picture of the whole planet draws several
+times too wide. The map's share of land is now counted by area, not cell by cell (0.34 for 0.27 otherwise); the
+ice of a frozen planet in a picture's pixels is asked to be over 0.75 and over 0.5 (its bare polar rock is 5 % of
+the surface and 18 % of the picture; the Studio's own figure, ice 95 %, is still checked); and the close view of
+the land in detail is taken over the highest ground within 60° of the equator (at 77° north the same zoom shows
+the ground four times closer from east to west, and a close-up was made where the step expects the relief's own
+cells).
+
 ### D305. The foundation, phase 3, first part: ranges along the coasts where the sea floor goes down, tried through the whole chain and not kept; what it taught
 
 - **Why**: the user chose (1 December 2026) to do phase 3 before the rest of phase 2: the Earth's kinds of plate

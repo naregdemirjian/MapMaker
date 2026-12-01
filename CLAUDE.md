@@ -9,14 +9,17 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D306). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D307). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
   phase 3 (boundaries and mountains) before the rest of phase 2.** Phase 3's first part (ranges squeezed up along
-  trenches, D305) was tried through the whole chain and not kept: it made the plain view worse. Next in phase 3:
-  old sea floor to go down where it borders a continent, not in mid-ocean (the planets have four times the
-  Earth's trenches out at sea and a third of its trenches along continents).
+  trenches, D305) was tried through the whole chain and not kept: it made the plain view worse. Its second part
+  is kept (D306): each continent on its own plate (one welded plate held three quarters of the planet); larger,
+  more solid continents and more high ground. Still open in phase 3: the small plates of ocean floor, each ringed
+  by a trench (the planets have twice the Earth's trenches, most out at sea); the squeeze again; rifts on land
+  that last. Phase 4 (too many lakes, short rivers, 41 % of the land draining to no sea) is the most visible
+  fault left in the plain view.
 - No pull requests unless the user asks.
 
 ## The user
@@ -72,7 +75,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
 - **One planet says nothing.** The plate history is chaotic: the same seed with a setting a twentieth different is
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
-- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 10,
+- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 11,
   the relief's version 2; D269). New laws of the plate history are for the second calculation's worlds with water
   only (`weldOf`, `graded`): every other world keeps the laws before, and a pinned history proves it.
 - **A rule of the plate history is judged on the plain view through the whole chain** (16 planets, `chain.sh`,

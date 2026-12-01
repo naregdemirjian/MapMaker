@@ -38,10 +38,14 @@ export const SHAPE = {
  *    stay together grow twice as old as the Earth's.
  *  - `front`: the area a collision consumes before the continents weld (of the sphere).
  *  - `stretch`: a continent parting stretches into the gap while its edge is thicker than this (km; step.ts newCrust).
+ *  - `replate` (phase 3, D306): a welded group covering more than this share of the sphere that holds two or more
+ *    separate continents (each over `blockLeast` of the sphere) parts into one plate for each continent, with the
+ *    ocean floor nearest it (reorganise.ts partByContinents). Before, all the continents and most of the ocean floor
+ *    came to move as one plate, three quarters of the planet (the Earth's greatest is a fifth). 0: never.
  */
-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number }
-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.12, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30 };
+export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number }
+export const WELD: Weld = { area: 0.25, age: 200, chance: 0.3, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002 };
 /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24 };
+const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002 };
 /** The laws of welding and parting a history runs by. */
 export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);

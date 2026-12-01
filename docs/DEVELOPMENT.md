@@ -254,7 +254,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the two greatest 62 to 78 % of the land (81 %), blocks of continental crust 10 to 4.5 (3), the levels, the
   plates and the sea floor's age kept. At two costs, said plainly: half the Earth's high ground (4.7 % of the land
   over 1,500 m; it was 8 % by crushing a fifth of the planet in collisions), and more land whose rivers reach no
-  sea (38 %; the Earth 22 %). The tectonics stage is version 10: new planets get the new continents, kept ones
+  sea (38 %; the Earth 22 %). The tectonics stage was version 10 with it (11 since D306): new planets get the new continents, kept ones
   stay; every other kind of world keeps the laws before. **Its phase 2, the regional size, is begun and not built**
   (D302 to D304; nothing in the app changed): a probe showed that finer cells bring none of the Earth's regional
   shapes (they are narrower than any cell that can be afforded, and nine tenths of the Earth's long narrow lands
@@ -268,9 +268,17 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   ground at the cells, but through the whole chain it breaks the continents up again (great land masses 7.5 to
   9.5): the edge it draws on is drowned. Found with it: the planets' trenches lie out at sea (68 to 88 thousand km
   between plates of the ocean floor, the Earth 17; 8 to 19 along continents, the Earth 34), because old sea floor
-  founders in mid-ocean. **Next**: old floor going down where it borders a continent, the sea floor's age kept;
-  then the squeeze again along those coasts, leaving the edge a shelf; rifts on land that last; young sutures
-  counted as mountain belts. The user's standing wishes and
+  founders in mid-ocean. **Its second part is kept (D306; the tectonics stage is version 11, new planets only)**:
+  one welded plate held three quarters of the planet (every continent and most of the ocean floor moving as one);
+  now a welded group over 0.3 of the sphere that holds several continents parts into a plate for each, with the
+  ocean floor nearest it. On 64 planets at the cells: land masses 8 to 6 (the Earth 5), land over 1,500 m 4.7 to
+  7.4 % (9.3), collision belts doubled, the greatest plate 76 to 56 % of the planet (20). Through the whole chain
+  on the 16 planets: land masses 7.5 to 6.5, solid lands 9 to 6.5; the continents larger and more solid in the
+  plain view. Costs: the trenches out at sea are not mended (107 thousand km; the Earth 51), rivers a seventh
+  shorter, 41 % of the land draining to no sea (the Earth 22 %), the sea floor a little young (54.6 Myr). **Next**:
+  the small plates of ocean floor and their trenches; the squeeze again along coasts, leaving the edge a shelf;
+  rifts on land that last; young sutures counted as mountain belts; and phase 4 (too many lakes, short rivers),
+  the most visible fault in the plain view. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
@@ -799,7 +807,7 @@ For development (Linux or Windows, Node 22.18 or newer):
 | `xvfb-run -a node --disable-warning=ExperimentalWarning e2e/desktop.e2e.ts` | The 5-step desktop app test (build first) |
 | `node --disable-warning=ExperimentalWarning dist/server.mjs --port 4317 --projects <folder> [--open]` | Runs the app |
 | `sh scripts/check-all.sh` | Every check: type check, unit tests, build, the four interface tests |
-| `npm test` | 816 unit, randomised and scenario tests (about 6 minutes) |
+| `npm test` | 817 unit, randomised and scenario tests (about 6 minutes) |
 | `node --disable-warning=ExperimentalWarning e2e/render-compare.e2e.ts` | The renderer against the old one kept in `e2e/reference/` (35 scenes); carried, patched and animated pictures against fresh ones (build first; `VERBOSE=1` lists every case) |
 | `node --disable-warning=ExperimentalWarning bench/make-fixtures.ts <folder> [massive]` | Makes the benchmark projects: "Bench Earth 242", "Bench Heavy", "Bench Random 1000" (minutes); with `massive`, one with 3,000 border changes as well. The benchmarks and tools below work on throwaway copies of them |
 | `node --disable-warning=ExperimentalWarning bench/render.bench.ts <folder> ["<project>"...] [--only a,b] [--label x] [--out file]` | Frame times in Chrome for each scenario (idle, pans at five zooms, zoom, scrub, stroke, play, exports); build first |

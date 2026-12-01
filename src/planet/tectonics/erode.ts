@@ -16,8 +16,9 @@ export const setSlopeThreshold = (v: number) => { SLOPE_THRESHOLD = v; };
  * (D295, D298) Where the land is worn towards the sea an amount of water makes over it (`seaDepthKm`: the second
  * calculation's worlds with water), set against the Earth's levels as a foundation would hold them (planets by
  * the eight; docs/research/planet-realism/scripts/stage2/continents.ts):
- *  - `threshold`: the grade of a river that drains 50,000 km² or less (0.9 m a km; greater rivers gentler,
- *    `SHAPE.fall`): rivers cut down to their grade and build plains up to it (surface/erosion.ts). Before D298 one
+ *  - `threshold`: the grade of a river that drains 50,000 km² or less (0.75 m a km; greater rivers gentler,
+ *    `SHAPE.fall`; 0.9 m a km before D306, whose larger continents stood 60 m too high with it): rivers cut down to
+ *    their grade and build plains up to it (surface/erosion.ts). Before D298 one
  *    limit for every river (0.55 m a km, D295), with plains built up towards 1.5 m a km wherever gentler.
  *  - `shelfKm`, `lift`: what rivers bring fills the sea's floor to this depth where it arrives and goes on from there
  *    (surface/erosion.ts), the floor rising 0.3 km for each km laid (as heights take sediment, step.ts). A cell of
@@ -26,7 +27,7 @@ export const setSlopeThreshold = (v: number) => { SLOPE_THRESHOLD = v; };
  *    100 m and more through a history), the coast lay at the ocean's crust and the sea beside land was 1,080 m deep
  *    at the median (the Earth's 616 m); filled to 500 m, 560 to 610 m.
  */
-export const GRADE = { threshold: 0.0009, shelfKm: 0.5, lift: 0.3 };
+export const GRADE = { threshold: 0.00075, shelfKm: 0.5, lift: 0.3 };
 
 /**
  * (D298) How much of the water that would run off at the coast runs off a place `km` from the sea (over land) and

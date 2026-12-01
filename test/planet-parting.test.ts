@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { stateFrom, groupOf, type TectonicParams, type TectonicState } from '../src/planet/tectonics/state.ts';
-import { partInTwo, plateStats } from '../src/planet/tectonics/reorganise.ts';
+import { partInTwo, partByContinents, plateStats } from '../src/planet/tectonics/reorganise.ts';
 import { runHistory } from '../src/planet/tectonics/history.ts';
 import { weldOf, WELD } from '../src/planet/tectonics/shape.ts';
 import { inlandWater } from '../src/planet/tectonics/erode.ts';
@@ -28,6 +28,7 @@ test('the laws of welding and parting: the new ones for the second calculation\'
   assert.equal(now, WELD);
   assert.deepEqual({ fresh: before.fresh, chance: before.chance, front: before.front, stretch: before.stretch, margins: before.margins }, { fresh: 0, chance: 0.5, front: 0.003, stretch: 24, margins: 0 });
   assert.ok(now.fresh === 1 && now.chance < before.chance && now.front > before.front && now.stretch > before.stretch && now.margins > 0);
+  assert.ok(now.replate > 0 && before.replate === 0, 'each continent to its own plate: the new laws only (D306)');
   assert.equal(weldOf({ seaDepthKm: 0 }), before, 'a world with no water keeps the laws before');
 });
 
@@ -59,6 +60,45 @@ test('a welded continent parts in two along a fresh line: plates on the line are
   for (const p of parts) if (groupsNow.get(groupOf(st, p.id))!.length > 1) assert.equal(st.weldTime[p.id], st.time);
   assert.ok(groupOf(st, 4) === 4 && groupOf(st, 5) === 5 && st.weldTime[4] === Infinity);
   // Every cell of the world is still on one plate that holds it.
+  for (let c = 0; c < st.mesh.n; c++) assert.equal(st.plates[st.owner[c]].member[st.ref[c]], 1);
+});
+
+test('a welded group that holds two continents parts into a plate for each (D306): each with the ocean floor nearest it, plates between them cut, no crust lost, the two moving differently; one continent alone does not part', () => {
+  // Six plates in sectors of longitude, all welded into one; a continent on sectors 0 and 1, another on 3 and 4.
+  const sector = (x: number, y: number) => Math.min(5, Math.floor(((Math.atan2(y, x) + Math.PI) / (2 * Math.PI)) * 6));
+  const make = (two: boolean) => {
+    const st = stateFrom(params({ seaDepthKm: 2.7 }), (c, x, y, z) => {
+      const s = sector(x, y);
+      return { plate: s, ...((s < 2 || (two && (s === 3 || s === 4))) && Math.abs(z) < 0.5 ? { kind: CRUST.continental, thickness: 35, age: 1500 } : { kind: CRUST.oceanic, thickness: 7, age: 60 }) };
+    }, Array.from({ length: 6 }, () => [0, 0, W] as [number, number, number]));
+    st.time = 300;
+    for (const id of [1, 2, 3, 4, 5]) st.group[id] = 0;
+    for (const id of [0, 1, 2, 3, 4, 5]) st.weldTime[id] = 50;
+    return st;
+  };
+  const one = make(false);
+  assert.equal(partByContinents(one, one.plates.slice()), false, 'one continent: nothing to part');
+  assert.equal(one.plates.length, 6);
+  const st = make(true), all = () => st.plates.map((p) => p.id), before = continents(st, all());
+  assert.equal(partByContinents(st, st.plates.slice()), true);
+  const groupsNow = new Map<number, number[]>();
+  for (const p of st.plates) groupsNow.set(groupOf(st, p.id), [...(groupsNow.get(groupOf(st, p.id)) ?? []), p.id]);
+  assert.equal(groupsNow.size, 2, 'a plate for each continent');
+  assert.ok(st.plates.length > 6, `the plates between the continents are cut (${st.plates.length - 6} new)`);
+  const after = continents(st, all());
+  assert.ok(Math.abs(after.v - before.v) < 1e-9 * before.v && Math.abs(after.a - before.a) < 1e-9 * before.a, 'the continents\' crust is all there');
+  // Each part holds one whole continent (half of the continents' area), and ocean floor with it.
+  for (const ids of groupsNow.values()) {
+    assert.ok(Math.abs(continents(st, ids).a / before.a - 0.5) < 0.02, 'one whole continent each');
+    let area = 0;
+    for (const id of ids) for (let r = 0; r < st.mesh.n; r++) if (st.plates[id].member[r]) area += st.mesh.area[r];
+    assert.ok(area > 0.4 * 4 * Math.PI && area < 0.6 * 4 * Math.PI, 'about half of the world goes with each');
+  }
+  // Each part turns as one; the two turn differently.
+  const turns = [...groupsNow.values()].map((ids) => { for (const id of ids) assert.deepEqual(Array.from(st.plates[id].omega), Array.from(st.plates[ids[0]].omega)); return Array.from(st.plates[ids[0]].omega); });
+  assert.ok(Math.hypot(turns[0][0] - turns[1][0], turns[0][1] - turns[1][1], turns[0][2] - turns[1][2]) > 0);
+  // Their welds count as made anew; every cell of the world is still on one plate that holds it.
+  for (const p of st.plates) assert.equal(st.weldTime[p.id], st.time);
   for (let c = 0; c < st.mesh.n; c++) assert.equal(st.plates[st.owner[c]].member[st.ref[c]], 1);
 });
 

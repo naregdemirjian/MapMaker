@@ -5262,9 +5262,12 @@ try {
       const now = s.terrainOf(space, m.bench.gregorian.parse('2000').instant), then = s.terrainOf(space, m.bench.gregorian.parse('150 Ma').instant);
       let differ = 0;
       for (let k = 0; k < now.grid.data.length; k += 13) if (now.grid.data[k] !== then.grid.data[k]) differ++;
-      let land = 0;
-      for (let k = 0; k < now.grid.data.length; k++) if (now.grid.data[k] > 0) land++;
-      return { name: space.name, radius: space.radius_m, keys: [now.key, then.key], differ, land: land / now.grid.data.length, start: s.timeline.start };
+      // The land's share by area (each row of the grid by its latitude's width: counted cell by cell, land near the
+      // poles counts several times over, and a planet with a polar continent read 0.34 for 0.27; D306).
+      let land = 0, all = 0;
+      const gw = now.grid.width, gh = now.grid.height;
+      for (let j = 0; j < gh; j++) { const w = Math.cos((0.5 - (j + 0.5) / gh) * Math.PI); for (let i = 0; i < gw; i++) { all += w; if (now.grid.data[j * gw + i] > 0) land += w; } }
+      return { name: space.name, radius: space.radius_m, keys: [now.key, then.key], differ, land: land / all, start: s.timeline.start };
     });
     assert.equal(r.name, 'Testa Prime');
     assert.equal(r.radius, 6371000);
@@ -5575,7 +5578,9 @@ try {
     // planet's surface), and the ice shaded on its slopes.
     assert.match(await text('studio-why-surface'), /Ice (9\d|100) %/);
     const frozen = await seen();
-    assert.ok(frozen.sea < 0.01 && frozen.ice > 0.85, `ice from pole to pole (${frozen.sea.toFixed(3)} sea, ${frozen.ice.toFixed(2)} ice)`);
+    // (Counted in the picture's pixels, which draw the polar lands several times too wide: this planet's bare rock
+    // lies round its poles, 5 % of its surface and 18 % of the picture; D306.)
+    assert.ok(frozen.sea < 0.01 && frozen.ice > 0.75, `ice from pole to pole (${frozen.sea.toFixed(3)} sea, ${frozen.ice.toFixed(2)} ice)`);
     assert.ok(await modelled() < -35, `${await modelled()} °C`);
     await h.screenshot('planet-frozen-over');
     // Back where it was: open seas again.
@@ -6051,8 +6056,10 @@ try {
     // A frozen planet: its sea is still sea (blue under no territory would be the sea's colour), drawn as ice.
     const ballId = await make('Ice Prime', 'frozen');
     await h.saved();
-    const ball = await drawn(ballId, (p) => p.ice > 0.6);
-    assert.ok(ball.ice > 0.6 && ball.sea < 0.005, `a frozen planet's map: ice over its sea, no open water (${JSON.stringify(ball)})`);
+    // (Its ice in the picture's pixels: the rest is bare rock where too little snow falls to lie, which on this
+    // planet lies round the poles, where the picture draws land several times too wide; D306.)
+    const ball = await drawn(ballId, (p) => p.ice > 0.5);
+    assert.ok(ball.ice > 0.5 && ball.sea < 0.005, `a frozen planet's map: ice over its sea, no open water (${JSON.stringify(ball)})`);
     // (Snow falls on it, and no month thaws its ground: nothing runs, so no rivers.)
     const ballRivers = await page.evaluate(`window.__mapmaker.bench.planet.rivers(${defOf(ballId)}.sim.definition)`) as { rivers: number; runoff: number };
     assert.deepEqual(ballRivers, { rivers: 0, runoff: 0 });
@@ -6254,8 +6261,11 @@ try {
     // Close up over its highest ground: the relief's own close-ups, cells of about 5 km.
     await page.evaluate(() => {
       const s = (window as any).__mapmaker.store, g = s.terrainOf(s.world.get('map_space', s.spaceId), s.time).grid;
-      let best = 0;
-      for (let k = 0; k < g.data.length; k++) if (g.data[k] > g.data[best]) best = k;
+      // (Within 60° of the equator: nearer a pole the same zoom shows the ground several times closer from east to
+      // west, and a close-up is made where this step expects the relief's own cells. The planet of D306 has its
+      // highest ground at 77° north.)
+      let best = Math.floor(g.height / 2) * g.width;
+      for (let k = Math.floor(g.height / 6) * g.width; k < Math.floor((5 * g.height) / 6) * g.width; k++) if (g.data[k] > g.data[best]) best = k;
       const lon = -180 + ((best % g.width) + 0.5) * (360 / g.width), lat = 90 - (Math.floor(best / g.width) + 0.5) * (180 / g.height);
       s.setCamera({ ...s.camera, lon, lat, zoom: 3.6 });
     });

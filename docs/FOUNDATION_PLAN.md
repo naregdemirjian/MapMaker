@@ -225,10 +225,17 @@ whole chain it gave back most of phase 1's gain in the plain view (great land ma
 drawn into the range is drowned and the planets have twice the Earth's trenches. So **the trenches come first**
 (91 thousand km against the Earth's 51). **Found (D305)**: the surplus is out at sea: 68 to 88 thousand km of
 trench between plates of the ocean floor (the Earth 17) and only 8 to 19 along continents (the Earth 34), because
-old sea floor founders in mid-ocean where it should go down against a continent. **Next: old floor going down
-where it borders a continent** (the sea floor's age kept), then the squeeze again along those coasts, leaving
-the edge a shelf; then rifts on land that last, and young sutures counted as mountain belts. What was first
-written:
+old sea floor founders in mid-ocean where it should go down against a continent. The cause, found and mended in part
+(**D306, kept; the tectonics stage is version 11**): one welded plate held three quarters of the planet, every
+continent and most of the ocean floor moving as one, with some twenty small plates of ocean floor swimming in
+it. Now a welded group over 0.3 of the sphere that holds several continents parts into a plate for each. On 64
+planets at the cells: land masses 8 to 6, blocks 6 to 4, land over 1,500 m 4.7 to 7.4 % (the Earth 9.3),
+collision belts doubled, the greatest plate 76 to 56 % of the planet (the Earth 20). Through the whole chain on
+the 16: land masses 7.5 to 6.5, solid lands 9 to 6.5, the two greatest 78 to 82 %. **Not mended: the trenches
+out at sea** (107 thousand km of trench; the small ocean plates are still there, each ringed by its trench), and
+rivers are a seventh shorter (phase 4's). **Still open in phase 3**: the small plates of ocean floor and their
+trenches (why they form and last); the squeeze again along coasts, leaving the edge a shelf; rifts on land that
+last; young sutures counted as mountain belts. What was first written:
 
 After phases 1 and 2, measured again: ground between 500 and 1,500 m, low land far inland, peaks. Then what is
 still wrong: broad swells and basins that move with the plates (D298's fixed ones were worn away), crust that

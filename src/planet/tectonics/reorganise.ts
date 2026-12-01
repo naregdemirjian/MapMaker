@@ -152,6 +152,76 @@ export function partInTwo(state: TectonicState, members: Plate[], stats: ReturnT
   return true;
 }
 
+/**
+ * (Phase 3, D306) A welded group that holds several separate continents parts into one plate for each of them:
+ * every cell of the group goes with the continent nearest it (counted in cells through the group), plates that
+ * lie across two shares are cut, and each continent with its share of the ocean floor is given a motion of its own.
+ * False when the group holds fewer than two continents over `blockLeast` of the sphere.
+ */
+export function partByContinents(state: TectonicState, members: Plate[]): boolean {
+  const { mesh, owner, ref, plates } = state, n = mesh.n, WELD = weldOf(state.params);
+  const inGroup = new Uint8Array(plates.length);
+  for (const p of members) inGroup[p.id] = 1;
+  const mine = (c: number) => owner[c] >= 0 && inGroup[owner[c]] === 1;
+  const land = (c: number) => mine(c) && plates[owner[c]].kind[ref[c]] === CRUST.continental;
+  // The group's continents: its continental crust in connected pieces.
+  const block = new Int32Array(n).fill(-1), areas: number[] = [];
+  for (let s = 0; s < n; s++) {
+    if (block[s] >= 0 || !land(s)) continue;
+    const k = areas.length, st = [s];
+    let a = 0;
+    block[s] = k;
+    while (st.length) {
+      const c = st.pop()!;
+      a += mesh.area[c];
+      for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const j = mesh.nbr[e]; if (block[j] < 0 && land(j)) { block[j] = k; st.push(j); } }
+    }
+    areas.push(a);
+  }
+  const share = new Int32Array(areas.length).fill(-1);
+  let shares = 0;
+  areas.forEach((a, k) => { if (a >= WELD.blockLeast * 4 * Math.PI) share[k] = shares++; });
+  if (shares < 2) return false;
+  // Every cell of the group with the continent nearest it.
+  const label = new Int32Array(n).fill(-1);
+  let front: number[] = [];
+  for (let c = 0; c < n; c++) if (block[c] >= 0 && share[block[c]] >= 0) { label[c] = share[block[c]]; front.push(c); }
+  while (front.length) {
+    const next: number[] = [];
+    for (const c of front) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const j = mesh.nbr[e]; if (label[j] < 0 && mine(j)) { label[j] = label[c]; next.push(j); } }
+    front = next;
+  }
+  // Each plate to the share most of it lies in; what lies in another is cut off to that one.
+  const parts: Plate[][] = Array.from({ length: shares }, () => []);
+  const lab = new Int32Array(n), count = new Float64Array(shares);
+  for (const p of members) {
+    lab.fill(-1); count.fill(0);
+    for (let c = 0; c < n; c++) if (owner[c] === p.id && label[c] >= 0) { lab[ref[c]] = label[c]; count[label[c]]++; }
+    let main = 0;
+    for (let i = 1; i < shares; i++) if (count[i] > count[main]) main = i;
+    const captured = state.weldTime[p.id] === CAPTURED;
+    for (let i = 0; i < shares; i++) {
+      if (i === main || !(count[i] > 0)) continue;
+      const q = splitPlate(state, p, (r) => lab[r] === i);
+      if (q) { parts[i].push(q); if (captured) state.weldTime[q.id] = CAPTURED; }
+    }
+    parts[main].push(p);
+  }
+  const counts = memberCounts(state);
+  for (const part of parts) {
+    if (!part.length) continue;
+    const free = part.filter((p) => state.weldTime[p.id] !== CAPTURED);
+    const root = (free.length ? free : part).reduce((a, b) => (counts[b.id] > counts[a.id] ? b : a));
+    for (const p of part) state.group[p.id] = root.id;
+    for (const p of part) {
+      if (part.length === 1 || (p === root && state.weldTime[p.id] === CAPTURED)) state.weldTime[p.id] = Infinity;
+      else if (state.weldTime[p.id] !== CAPTURED) state.weldTime[p.id] = state.time;
+    }
+    setMotion(state, part, randomPole(() => rand(state)), 0.7 + 0.3 * rand(state), 0.3);
+  }
+  return true;
+}
+
 export function reorganise(state: TectonicState) {
   const { mesh, plates, owner } = state;
   const { n, xyz, nbrStart, nbr } = mesh;
@@ -162,6 +232,8 @@ export function reorganise(state: TectonicState) {
   for (const [g, members] of [...groups(state)]) {
     if (members.length < 2) continue;
     const a = members.reduce((s, p) => s + stats.area[p.id], 0);
+    // A group grown over-large that holds several continents parts into their plates (D306).
+    if (WELD.replate > 0 && a > WELD.replate * sphere && partByContinents(state, members)) { stats = plateStats(state); continue; }
     const since = state.time - Math.min(...members.map((p) => (p.id === g || state.weldTime[p.id] === CAPTURED ? Infinity : state.weldTime[p.id])));
     if (members.every((p) => p.id === g || state.weldTime[p.id] === CAPTURED)) continue;
     if ((a > WELD.area * sphere || since > WELD.age) && rand(state) < WELD.chance) {
