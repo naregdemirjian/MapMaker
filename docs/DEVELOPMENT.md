@@ -262,8 +262,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   (a grain along the boundaries: nothing; the arc at the Earth's distance behind its trench: long narrow lands 8
   to 16 on the Earth test, nothing on the planets; kept as patches, not put in). The planets' boundaries are not
   the Earth's (twice its trenches, almost no rifts on land, a quarter of its collision belts): that is what holds
-  back both the regional shapes and the mountains. **Next, the user's to choose**: phase 3's boundaries and
-  mountains before the rest of phase 2 (recommended), or phase 2 by rule or by a trained model first. The user's standing wishes and
+  back both the regional shapes and the mountains. **The user chose (1 December 2026) phase 3 before the rest of
+  phase 2.** Its first part was tried and **not kept** (D305; nothing in the app changed): a continent squeezed
+  into a range along a trench, built of its own edge, gives the Earth's levels and nearly twice the highest
+  ground at the cells, but through the whole chain it breaks the continents up again (great land masses 7.5 to
+  9.5): the edge it draws on is drowned, and the planets have twice the Earth's trenches. **Next**: why they have
+  so many trenches (91 thousand km against 51); then the squeeze again, leaving the edge a shelf; rifts on land
+  that last; young sutures counted as mountain belts. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

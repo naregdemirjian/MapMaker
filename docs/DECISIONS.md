@@ -61,6 +61,61 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D305. The foundation, phase 3, first part: ranges along the coasts where the sea floor goes down, tried through the whole chain and not kept; what it taught
+
+- **Why**: the user chose (1 December 2026) to do phase 3 before the rest of phase 2: the Earth's kinds of plate
+  boundary and mountains that rise without continents crushing each other. D301 left the planets with half the
+  Earth's high ground (land over 1,500 m: 4.7 %; the Earth 9.3 %; over 2,500 m: 1.5 %; 3.9 %).
+- **Measured first** (64 planets at the cells; D301's bench with boundaries by kind and low land far inland added;
+  `scripts/phase3/arcs.ts`):
+  - today's boundaries, thousand km (the Earth by Bird; the planets): trenches 51; **91**. Rifts on land 27;
+    **0.3**. Collision belts 23; **2.4**. Sliding faults 91; 78. Ridges 67; 88.
+  - **The crust above a slab is the lowest of a continent**: three quarters of all continental crust has stood
+    above a slab at some time, and it is thinner and lower than the rest (31 km and 200 m in the middle; 33 to
+    34 km and 600 m elsewhere). On the Earth it is the Andes and the Cordillera. The law feeds an arc from below
+    (4 m of crust for each km the plates close) and nothing more, and the wet coast wears that away as it comes.
+  - Of the little land over 1,500 m, 45 % stands on sutures (collisions), 15 to 40 % on arcs.
+- **What was tried** (kept as `scripts/phase3/squeeze.patch` with its tests; not in the code):
+  - **a continent above a slab squeezed**: its edge over the trench drawn into the range behind it, 80 times what
+    the arc is fed from below, until the edge is 8 km thick: no crust made, the continent a cell narrower and
+    higher (as the Andes were shortened by some 300 km);
+  - thick crust spreading from 60 km (4.3 km high), not from 45 km (2 km);
+  - a river's grade 0.6 m a km, not 0.9: with the ranges the land stood 80 m too high in the middle at 0.9.
+- **At the cells it looked right** (64 planets; the Earth, before, with it): land over 1,500 m 9.3; 4.7; 6.2 %.
+  Over 2,500 m 3.9; 1.5; 2.9 %. Land under 200 m 24.5; 22.9; 23.6 %. The middle height 411; 400; 400 m. Land
+  between 500 and 1,500 m 32.9; 34.5; 32.8 %. Low land far inland 15; 3.9; 5.4 %. Great land masses 8; 8.5, the
+  two greatest 73; 75 % of the land; the sea floor's age 59; 61 Myr; the continents' crust 39.5; 35.7 %.
+- **Through the whole chain it did not** (the same 16 planets, their relief and water made; after phase 1, with
+  it; `scripts/phase3/bands.py`):
+  - the levels are the Earth's: land under 200 m 27.8 % (the Earth 27.8; 25.3 after phase 1), between 500 and
+    1,500 m 31.8 % (31.3; 35.7), over 2,500 m 2.9 % (4.4; 1.6); seas nearly shut in 0.47 to 0.74 % of the sea;
+  - **but the plain view is worse**: land masses over 1 million km² 7.5 to **9.5** (10.5 before phase 1), the two
+    greatest 78 to **67 %** of the land (62), small continents 4.5 to 6.5, land with nothing wider than 800 km
+    20.6 to **26.4 %** (22.6), the coast 4.5 to 5.2 thousand km for a million km² of land (the Earth 3.85).
+  - Why: an edge drawn into a range is an edge drowned (8 km of crust lies deep under the sea), and the planets have
+    twice the Earth's trenches, most of their coasts among them: necks are cut and continents fall apart at
+    their edges. Sixteen planets at the cells had shown it (9 land masses against 7) where the 64 hid it (8.5
+    against 8).
+- **Decided**: not kept: the plain view comes first (the user's standing wish), and phase 1's gain there is not
+  given back for mountains. The code is as phase 1 left it. One interface step met the new planet too (a planet
+  moved to its star and back: its seas 1.2 % of the picture off at 1.003 AU, against 1 % allowed): noted in the
+  patch.
+- **What it taught, for the next try**:
+  - mountains can be had without crushing continents and without making crust, and with them the land's levels
+    come out exactly the Earth's: the squeeze is right in kind;
+  - it must not drown the edge it draws on: the edge can give far less (a continent's edge on the Earth stays a
+    shelf), so the range must take from further in (the plate above shortens over its whole width) or the
+    trenches at continents' edges must first be as few as the Earth's;
+  - **the trenches come first**: 91 thousand km against the Earth's 51, most of them from subduction beginning at
+    every old margin (D301 needed that to keep the sea floor young). Halving how often it begins left as many
+    trenches; what makes them has to be looked into before anything is built on them;
+  - a rule of the plate history has to be judged through the chain on the plain view, not at the cells alone.
+- **Tried besides and not kept** (64 planets at the cells): the crust above a slab simply thickened faster (6 and
+  15 times): the mountains come (9 % of the land over 1,500 m) but out of nothing: the continents' crust grows
+  from 40 to 53 % of the surface. Thick crust spreading from 55 or 65 km alone: nothing. Old continental interiors
+  riding 300 or 600 m lower (cold roots): nothing (the sea follows). Only above slabs under 80 million years
+  old: the same within what planets differ by.
+
 ### D304. The foundation, phase 2: arcs at the Earth's distance from their trenches: right on the Earth, nothing on the planets; held back. What the planets' boundaries lack
 
 - **Why**: D303: long narrow lands are structures, to be made as what they are; the arc first. Measured before
