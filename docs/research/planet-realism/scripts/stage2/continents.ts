@@ -13,7 +13,7 @@ const er = await import(`${R0}/src/planet/tectonics/erode.ts`);
 let sh: any = null;
 try { sh = await import(`${R0}/src/planet/tectonics/shape.ts`); } catch { /* not there yet */ }
 const set = (env: string | undefined, obj: any, name: string) => { for (const kv of (env ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (obj && k in obj) obj[k] = Number(v); else throw new Error(`No ${name} setting ${k}`); } };
-set(process.env.GRADE, er.GRADE, 'GRADE'); set(process.env.SHAPE, sh?.SHAPE, 'SHAPE');
+set(process.env.GRADE, er.GRADE, 'GRADE'); set(process.env.SHAPE, sh?.SHAPE, 'SHAPE'); set(process.env.WELD, sh?.WELD, 'WELD');
 const earth = deserialize(readFileSync(process.argv[2])), seeds = (process.argv[3] ?? '1,2,3,4,5,6,7,8').split(',').map(Number);
 const rows: Array<Record<string, unknown>> = [], t0 = performance.now(), mesh = meshAt(5), n = mesh.n;
 function shelfOf(d: number): number { return d > -1500 ? (d / 1500) * 130 : d > -3500 ? -130 - ((-1500 - d) / 2000) * 3370 : d; }

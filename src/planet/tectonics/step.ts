@@ -12,7 +12,7 @@ import { seaLevelForVolume } from '../water/sealevel.ts';
 import { reorganise } from './reorganise.ts';
 import { applyEvents } from './events.ts';
 import type { Mesh } from '../mesh/icosphere.ts';
-import { SHAPE } from './shape.ts';
+import { SHAPE, WELD } from './shape.ts';
 
 /** What one step did (areas in steradians). */
 export interface StepReport {
@@ -150,7 +150,7 @@ export function step(state: TectonicState, dt: number): StepReport {
         // Continents (or arcs) meet: too buoyant to go down; the crust above thickens, up to what gravity allows.
         report.collided += area[c];
         const ga = groupOf(state, upper.id), gb = groupOf(state, lower.id), key = Math.min(ga, gb) * 4096 + Math.max(ga, gb);
-        state.contact.set(key, (state.contact.get(key) ?? 0) + area[c]);
+        if (WELD.arcs || (lower.kind[rl] === CRUST.continental && upper.kind[ru] === CRUST.continental)) state.contact.set(key, (state.contact.get(key) ?? 0) + area[c]);
         // Shortening keeps the crust's volume: what is overridden thickens the crust above, and beyond what gravity
         // lets it hold, the rest spreads into the crust behind (an orogen widens, as Tibet's plateau grew outward;
         // D170: before, it was thrown away, 2.5 km³ a year, and continents thinned through a history). Its
@@ -349,7 +349,7 @@ function newCrust(state: TectonicState, p: Plate, r: number, c: number, oceanic:
   }
   p.member[r] = 1; p.orogeny[r] = 1e4; p.sediment[r] = 0; p.tags[r] = 0;
   const k = from.length, mean = k ? thick / k : 0;
-  if (k >= 2 && mean >= 24) {
+  if (k >= 2 && mean >= WELD.stretch) {
     const share = 0.5 * mean;
     for (const rj of from) { p.thickness[rj] -= share / k; p.orogeny[rj] = 0; p.tags[rj] |= TAG.rift; }
     p.kind[r] = CRUST.continental; p.thickness[r] = share; p.age[r] = age / k; p.orogeny[r] = 0; p.tags[r] = TAG.rift;
@@ -430,11 +430,17 @@ function copyCrust(p: Plate, from: number, to: number) {
  * slowly). The threshold is about the area India's front has consumed: 0.3 per cent of the planet's surface.
  */
 function weld(state: TectonicState) {
-  const limit = 0.003 * 4 * Math.PI;
+  const limit = WELD.front * 4 * Math.PI;
   for (const [key, a] of state.contact) {
     if (a < limit) continue;
-    state.contact.delete(key);
     const ga = groupOf(state, Math.floor(key / 4096)), gb = groupOf(state, key % 4096);
+    // (Phase 1) Two groups that would together be too great a plate go on colliding.
+    if (WELD.most < 1 && ga !== gb) {
+      let both = 0;
+      for (const p of state.plates) { const g = groupOf(state, p.id); if (g === ga || g === gb) for (let c = 0; c < state.mesh.n; c++) if (p.member[c]) both += state.mesh.area[c]; }
+      if (both > WELD.most * 4 * Math.PI) continue;
+    }
+    state.contact.delete(key);
     if (ga === gb) continue;
     state.group[gb] = ga;
     for (const p of state.plates) { const g = groupOf(state, p.id); if (g === ga && state.weldTime[p.id] === Infinity) state.weldTime[p.id] = state.time; }
@@ -500,7 +506,8 @@ function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32
     const g = Math.exp(-((dist[c] - axis) ** 2) / (2 * sigma * sigma));
     if (g < 0.02) continue;
     const p = plates[owner[c]], r = ref[c];
-    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism;
+    // (Phase 1) Under a continent the plate above is shortened as well as fed from below (the Andes): `andes` times.
+    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism * (plates[owner[c]].kind[ref[c]] === CRUST.continental ? WELD.andes : 1);
     p.thickness[r] = Math.min(vmax, p.thickness[r] + dh);
     if (dh > 0.01) p.orogeny[r] = 0;
     if (dh > 0.01) p.tags[r] |= TAG.arc;

@@ -2,12 +2,13 @@
 // 5 million years: plates as the history numbers them (pieces), plates by what moves as one, blocks of continental
 // crust (over 1 million km2; over 200,000), the continental crust's whole area, and what changed since the moment
 // before: plates made (a split), plates that began to move apart (a weld broken) or as one (welded, captured).
-//   node blocks.ts <seed> [every, Myr: 5]
+//   [WELD='key=value,...'] node blocks.ts <seed> [every, Myr: 5]
 const R0 = process.env.MM_ROOT ?? '/home/user/MapMaker';
 const { newDefinition } = await import(`${R0}/src/planet/model/definition.ts`);
 const { Pipeline } = await import(`${R0}/src/planet/pipeline/scheduler.ts`);
 const { LocalExecutor } = await import(`${R0}/src/planet/worker/pool.ts`);
 const { meshAt } = await import(`${R0}/src/planet/mesh/icosphere.ts`);
+for (const kv of (process.env.WELD ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); { const W = (await import(`${R0}/src/planet/tectonics/shape.ts`)).WELD; if (!(k in W)) throw new Error(`No WELD setting ${k}`); W[k] = Number(v); } }
 const mesh = meshAt(5), n = mesh.n; let tot = 0; for (let c = 0; c < n; c++) tot += mesh.area[c];
 const km2 = (a: number) => (a / tot) * 510.1e6;
 function blocks(inside: (c: number) => boolean): number[] {
