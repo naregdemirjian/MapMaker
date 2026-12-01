@@ -108,8 +108,12 @@ from the sea, 22 % of the Earth's lies under 300 m** (the lowlands of the Amazon
 **and 2 % of the planets'.** A continent that rises steadily inland sheds its water outward on every side in many
 middle-sized rivers; the Earth's low interiors gather it into few. This is phase 3's "interiors" (the mark "low
 land far inland", 8 to 22 %; the planets 5 at the cells of 64), now with its consequence for rivers and coasts
-measured. A guess, not checked: the foundation's rule that land dries and wears less with distance from the sea
-(`inlandWater`), and rivers' grade rising inland from the coast, keep the interiors high.
+measured. A guess with a first indication for it (16 planets at the cells, one run each; not yet the 64 a rule
+of the plate history needs): the foundation's rule that land dries and wears less with distance from the sea
+(`inlandWater`), and rivers' grade rising inland from the coast, keep the interiors high. With the land drying
+over 3,200 km (800 as set) the low land far inland goes from 5 to 9.3 % (the mark 8 to 22; the Earth 15), the
+land under 200 m from 20.2 to 26.3 %, the middle height from 446 to 341 m; with great rivers gentler
+(`SHAPE.fall` 0.7 for 0.45) to 7.9 %, 26 % and 375 m, the high ground kept. The land masses stay as they are.
 
 **Next** (not begun): low interiors from a cause in the plate history (basins that sink: old rifts, the forelands
 of ranges, crust that cools and sinks), judged at the cells of 64 planets on the land's height by distance from
