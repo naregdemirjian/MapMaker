@@ -8,7 +8,9 @@ there is. So the foundation is judged there.
 **Agreed by the user on 1 December 2026** (the order of the phases, and that making new land may take up to about
 a minute). **Phase 0 is done** (1 December 2026, D299 and D300; section 9 holds its numbers, its pass marks and
 what it changed in this plan): one cause was found to be measured wrongly (cause A: the planets do not have too
-many plates) and the way of phase 2 is chosen. Nothing in the app is changed yet: **next is phase 1.** It replaces the short list in `PLANET_STUDIO_PLAN.md` (step 16's row) as the
+many plates) and the way of phase 2 is chosen. **Phase 1 is done too** (1 December 2026, D301; section 10): new
+planets have larger, fewer continents (the two greatest hold 78 % of the land, 62 % before, the Earth 81 %), at
+two costs said there (half the Earth's high ground; rivers shut in on the larger continents). **Next is phase 2.** It replaces the short list in `PLANET_STUDIO_PLAN.md` (step 16's row) as the
 order of work. Stage 3 (colour) and stage 4 (a trained model) of `PLANET_REALISM_BLUEPRINT.md` come after it.
 
 What is **measured** below was measured this day on planets made by the current engine (after D298); what is
@@ -301,3 +303,46 @@ the foundation.
 
 **How long the plate history takes here** (500 million years, one planet): 7 s at 240 km, 40 s at 120 km, 294 s at
 60 km. The relief from a finer foundation takes no longer (about 3 minutes on the bench either way).
+
+## 10. Phase 1: what was done and what it reached (D301)
+
+**The laws** (new planets of the second calculation with water; kept planets and every other world as they were):
+a welded continent parts in two along one fresh line, as one plate would, seldom and unevenly; subduction may
+begin at the old margin of a welded plate too; a weld needs more collision; a parting continent stretches less;
+high ground far inland stays dry, and the land dries half as fast with distance from the sea.
+
+**The same 16 planets through the whole chain** (the table in full: `research/planet-realism/figures/phase1/table.md`;
+pictures beside it):
+
+| | The Earth | Before | After | Mark | |
+|---|---|---|---|---|---|
+| Land masses over 1 million km² | 5 | 10.5 | 7.5 | 4 to 7 | at the edge (8 on 64 planets at the cells) |
+| of them from 1 to 10 million km² | 2 | 7.5 | 4.5 | 4 or fewer | at the edge |
+| The two greatest, % of the land | 81 | 62 | 78 | 65 to 85 | reached |
+| Solid lands over 1 million km² | 8 | 11.5 | 9 | 6 to 9 | reached |
+| Blocks of continental crust (cells) | 3 | 10 | 4.5 | 2 to 5 | reached |
+| Plates that move as one, over 1 million km² | 20 | 14 | 17 | 10 to 20 | kept |
+| The sea floor's mean age, Myr (64 planets) | 64 | 75 | 59 | 55 to 75 | kept |
+| Land under 200 m, %; middle height, m | 27.7; 400 | 27.4; 395 | 25.4; 418 | 22 to 32; 330 to 470 | kept |
+| Land with nothing wider than 800 km, % | 14.5 | 22.6 | 20.6 | under 18 | not reached |
+| The 7 greatest plates, % of the surface | 81 | 93.5 | 94 | 70 to 90 | not reached |
+| Land over 1,500 m, % (64 planets, cells) | 9.3 | 8.2 | 4.7 | | **worse** |
+| Rivers of 10 m³/s or more, thousand km for each million km² | 17.6 | 14.0 | 11.6 | | **worse** |
+| Land draining to no sea, % | 22 | 30 | 38 | 12 to 28 | **worse** |
+| Land masses over 1,000 km² | 223 | 204 | 165 | | worse |
+
+**What it leaves to the later phases**, more sharply than before:
+
+- **Phase 2** (the regional size) is untouched by it, as expected: its marks stand where they were.
+- **Phase 3** (interiors and peaks) now has a named task: **mountains that do not come from crushing continents**.
+  In this engine high ground comes only from collisions; the laws before had the Earth's amount of it by crushing a
+  fifth of the planet's surface in every history, which is what broke the continents. Ranges along a coast where
+  the sea floor goes down (half of the Earth's high ground) hardly rise here; making the crust above a slab
+  thicken faster was tried and gave none.
+- **Phase 4** (rivers and lakes): larger continents shut more rivers in (38 % of the land drains to no sea), because
+  the relief leaves hollows everywhere (the lakes' fault) and land far from the sea is still dry.
+- Seen and not mended: the ocean floor's plates have mazy, ragged edges; one welded group still covers most of
+  the sphere on most planets; many planets show land at a pole in thin straight strips (cause E).
+- **Sixteen planets are too few to judge a rule of the plate history**: their middles wander by a land mass from
+  one set of planets to another. Rules were told apart on 64 planets at the cells, then checked on 16 through
+  the chain.

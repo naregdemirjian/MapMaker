@@ -66,7 +66,8 @@ test('the map\'s cover of a planet: the land\'s colours alone, and in its alpha 
   assert.ok(map[at(land) + 3] < 40, 'land by an open sea: water standing there would be open too');
   // (The colours are the land's alone: far out at sea the sea's own; over land not the ice's white.)
   assert.deepEqual([...map.subarray(at(open), at(open) + 3)], [...BIOME.sea.colour]);
-  assert.ok(map[at(land) + 1] > map[at(land) + 2] + 5, `green land (${[...map.subarray(at(land), at(land) + 3)]})`);
+  // (Green over blue, and nowhere near the ice's white: the land found is a dark northern forest on D301's planet.)
+  assert.ok(map[at(land) + 1] > map[at(land) + 2] + 3 && map[at(land)] < 120, `green land (${[...map.subarray(at(land), at(land) + 3)]})`);
   // The plain cover is as it was: opaque everywhere; and the land-alone cover keeps the land's share in its alpha
   // (sea ice counted with the land there, as the Studio's picture has it).
   const plain = (await p.product('cover', d, { ...P, width: W, height: H })).data.pixels as Uint8Array;

@@ -146,11 +146,11 @@ test('a river\'s grade (D298): plains are built up to their rivers\' grade and n
   assert.ok(great > 0, `${great} cells of great rivers cut, ${small} of small`);
 });
 
-test('drier inland (D298): less water runs off the further from the sea, never none; high ground far inland as wet as the coast', () => {
+test('drier inland (D298): less water runs off the further from the sea, never none; high ground far inland wetter than the plain beside it (D301: as wet as the coast only by 16 km up)', () => {
   assert.equal(inlandWater(0, 0.1), inlandWater(0, 0), 'the coast\'s lowland as the coast');
-  assert.ok(inlandWater(0, 0) > 0.99 && inlandWater(400, 0) < 0.4 && inlandWater(400, 0) > inlandWater(1200, 0) && inlandWater(1200, 0) > inlandWater(5000, 0));
+  assert.ok(inlandWater(0, 0) > 0.99 && inlandWater(800, 0) < 0.4 && inlandWater(400, 0) > inlandWater(1200, 0) && inlandWater(1200, 0) > inlandWater(5000, 0));
   assert.ok(inlandWater(5000, 0) > 0.01, 'never none');
-  assert.ok(inlandWater(2000, 1) > 5 * inlandWater(2000, 0) && inlandWater(2000, 3) === 1, 'mountains make their own rain');
+  assert.ok(inlandWater(5000, 1) > 3 * inlandWater(5000, 0) && inlandWater(5000, 3) > 9 * inlandWater(5000, 0) && inlandWater(5000, 16) === 1, 'mountains make their own rain');
 });
 
 test('a planet\'s history with erosion: mountains worn lower, sediment on the margins and in basins, nothing lost', () => {

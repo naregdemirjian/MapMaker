@@ -22,7 +22,7 @@ sh docs/research/planet-realism/kit/fetch-earth.sh <scratch folder>
 |---|---|
 | `$S/s2/` | The bench's scripts (copies of `../scripts/stage2/`) and `earth-src.bin`: the real Earth as a foundation would hold it (heights as means of the 240 km cells, rock, crust, run-off, ice, plate boundaries) |
 | `$S/f1/` | The plain view's scripts (copies of `../scripts/foundation/`) |
-| `$S/p0/` | The yardstick's scripts (copies of `../scripts/phase0/`; they may as well be run from the repository) |
+| `$S/p0/`, `$S/p1/` | The yardstick's scripts and phase 1's bench (copies of `../scripts/phase0/` and `phase1/`; they may as well be run from the repository) |
 | `$S/ref/` | (`fetch-earth.sh`) The Earth's rivers of 10 m³/s or more and every river's end (HydroRIVERS), its lakes of 10 km² or more (HydroLAKES), Bird's plates |
 | `$S/out/` | What the yardstick writes: `measure-<name>.json`, `world.json`, `earth-plates.json`, sheets |
 | `$S/bp/earth-4096.f32` | The Earth's true heights at 10 km (from the app's own data) |
@@ -61,6 +61,17 @@ A world's name is its folder in `$S/s2/` as `chain.sh` or `run.sh` made it (`p01
 | `$S/venv/bin/python $S/p0/worlds.py $S <out.png> 3 earth p01 p02 ...` | Many worlds' whole views on one sheet | |
 | `node ... $S/p0/blocks.ts <seed>` | One planet's plates and continental blocks every 5 million years, with what happened (plates made, welds broken, plates joined) | 10 s |
 | `node ... $S/p0/world.ts <out.json> <seed> 6` | The same history at finer cells (6: 120 km, 40 s; 7: 60 km, 5 min) | |
+
+## The plate history's rules (the foundation plan's phase 1, D301)
+
+| Command | What it does | Time |
+|---|---|---|
+| `sh $S/p1/p1.sh $S "" "chance=0.25" ...` | For each setting of `tectonics/shape.ts` WELD given (`""`: the laws as set), 16 planets at the foundation's cells: one line of their middles (least to most) beside the Earth's, each with its mark and how many planets are within it. `SEEDS="1,...,16;17,...;...;..."` (four lists) for more planets: **64 are needed to tell two rules apart**. `SHAPE='inlandKm=400'` in the environment tries the erosion's settings with it | 30 s for 16, 2 min for 64 |
+| `[WELD=...] node ... $S/p1/film.ts <seed> <film.bin>`, then `$S/venv/bin/python $S/p1/film.py <film.bin> <out.png> "<title>"` | A planet's history as a strip of small maps every 50 million years: land, drowned continental crust, the plates that move apart from one another | 10 s |
+| `[WELD=...] node ... $S/p0/blocks.ts <seed>` | The same history in numbers every 5 million years | 10 s |
+| `WELD=... sh $S/s2/chain.sh <name> <seed> "<SHAPE>" "<GRADE>"` | The whole chain with a setting tried (the bench's `planet-src.ts` and `continents.ts` read `WELD` too) | |
+
+The laws before D301 on today's code: `WELD='fresh=0,chance=0.5,margins=0,front=0.003,stretch=24' SHAPE='highKm=2,inlandKm=400'`.
 
 ## Things to know
 

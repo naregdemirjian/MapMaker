@@ -6,10 +6,10 @@
 # numpy, scipy, Pillow), and e2e/_look.e2e.ts in the repository (ignored by git). About two minutes.
 set -e
 K=$(cd "$(dirname "$0")" && pwd); R=$(cd "$K/../../../.." && pwd); S=${1:?usage: setup.sh <scratch folder>}
-mkdir -p "$S/s2" "$S/f1" "$S/p0" "$S/out" "$S/bp" "$S/pb2002" "$S/cache"; S=$(cd "$S" && pwd)
-cp "$K"/../scripts/stage2/* "$S/s2/"; cp "$K"/../scripts/foundation/* "$S/f1/"; cp "$K"/../scripts/phase0/* "$S/p0/"; cp "$K/../scripts/dump-earth.ts" "$S/bp/"
+mkdir -p "$S/s2" "$S/f1" "$S/p0" "$S/p1" "$S/out" "$S/bp" "$S/pb2002" "$S/cache"; S=$(cd "$S" && pwd)
+cp "$K"/../scripts/stage2/* "$S/s2/"; cp "$K"/../scripts/foundation/* "$S/f1/"; cp "$K"/../scripts/phase0/* "$S/p0/"; cp "$K"/../scripts/phase1/* "$S/p1/"; cp "$K/../scripts/dump-earth.ts" "$S/bp/"
 # (The scripts were written with the repository at /home/user/MapMaker.)
-[ "$R" = /home/user/MapMaker ] || sed -i "s#/home/user/MapMaker#$R#g" "$S"/s2/*.ts "$S"/s2/*.sh "$S"/f1/*.ts "$S"/p0/*.ts "$S"/p0/*.py "$S"/bp/dump-earth.ts
+[ "$R" = /home/user/MapMaker ] || sed -i "s#/home/user/MapMaker#$R#g" "$S"/s2/*.ts "$S"/s2/*.sh "$S"/f1/*.ts "$S"/p0/*.ts "$S"/p0/*.py "$S"/p1/*.ts "$S"/bp/dump-earth.ts
 cp "$K/data/glim-0point5deg.zip" "$S/cache/"; gunzip -c "$K/data/pb2002-steps-slim.json.gz" > "$S/pb2002/steps.json"
 [ -x "$S/venv/bin/python" ] || { python3 -m venv "$S/venv" && "$S/venv/bin/pip" -q install numpy scipy pillow; }
 N="node --disable-warning=ExperimentalWarning"

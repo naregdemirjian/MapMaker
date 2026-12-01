@@ -61,6 +61,110 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D301. The foundation, phase 1: a joined continent parts in two along one fresh line; what goes with it; the trade between pieces and mountains
+
+- **Why**: the plan's phase 1: planets have nine or ten great land masses where the Earth has five, the two greatest
+  holding 62 % of the land (the Earth 81 %). D299 found the plates' number to be the Earth's and the cause to be how
+  welded continents break. Looked into on a bench at the foundation's own cells
+  (`docs/research/planet-realism/scripts/phase1`: `p1.sh`, 16 to 64 planets in half a minute to two minutes, one
+  line of their middles against the Earth's and the marks; `film.ts`, `film.py`: a planet's history as a strip of
+  maps). 64 planets were needed to tell rules apart: the middles of 16 wander by one land mass from one set of
+  planets to the next.
+- **What was found** (the laws before, 64 planets):
+  - **A welded group opened every weld at once** and each old part moved off alone: a continent sewn from forty
+    plates became forty pieces along forty ragged seams.
+  - **Almost everything ends up welded**: on most planets one welded group covers 60 % of the surface, continents
+    and the oceans between them moving as one, so continents stand apart and never close; only the next break
+    moves them.
+  - **Half of all continental crust is crushed and made again in a history**: collisions consume 22 % of the
+    sphere's area in 500 million years (each weld needs 1.5 million km² consumed; the Earth's collisions perhaps a
+    third of that), and as much comes back as thin drowned crust where continents part: a parting stretches three
+    rows of cells, 700 km, on each side.
+  - **Mountains come only from that crushing, and are worn away in a few tens of million years**, because high
+    ground far inland was given the coast's rain (D298). So the high ground a planet shows needs the crushing that
+    breaks its continents: every rule that made fewer pieces alone also took the mountains (great land masses 11
+    with 8 % of the land over 1,500 m; 8 with 3 %).
+- **What** (the second calculation's worlds with water only, `weldOf`; `tectonics/shape.ts` WELD and SHAPE,
+  `reorganise.ts` `partInTwo`, `step.ts`; **the tectonics stage is version 10: new planets and planets whose geology
+  is changed get the new continents; planets kept in a project stay as they were**, D269; every other world keeps
+  the laws before, and a pinned history of the first calculation proves it):
+  - **A welded group parts in two as one plate would**: along one fresh line, a ragged circle that cuts through
+    whichever of its plates it crosses (the old welds have healed), the two parts still welded within. The line is
+    off the middle: the smaller part holds between 15 % and half of the continents. A group grown large or 200
+    million years old parts with a chance of 0.12 at each reconsideration (0.5 before).
+  - **Subduction may begin at the passive margin of a welded plate too** (at 0.8 of the chance of a plate that
+    leads its group; before, only there). Without it the oceans of a world whose continents hold together grew to
+    twice the Earth's age.
+  - **A weld needs 0.5 % of the sphere consumed** (0.3 % before): fewer collisions, each building more.
+  - **A parting continent stretches while its edge is thicker than 30 km** (24 before): narrower drowned margins.
+  - **High ground far inland gets the coast's water back only by 16 km up** (2 km before): dry plateaus last, as
+    Tibet and the Altiplano do. **The land dries to a third 800 km from the sea** (400 km before): set when
+    continents were small; on larger ones 400 km made the land far inland a desert no river left.
+- **Set against the Earth** (64 planets at the foundation's cells; the Earth, before, after):
+  - land masses over 1 million km²: 5; 10; **8** (planets within the mark of 4 to 7: 17 %; **45 %**);
+    of them between 1 and 10 million: 2; 6; **5**;
+  - the two greatest, % of the land: 81; 62; **72**;
+  - blocks of continental crust over 1 million km²: 3; 8; **6**;
+  - plates that move as one, over 1 million km²: 20; 13; **18**; the sea floor's mean age: 64; 75; **59 Myr**;
+  - continental crust under the sea: 28 %; 34 %; **28 %**; consumed in collisions: 22 %; **11 % of the sphere**;
+  - the land's middle height 411; 412; **400 m**; land under 200 m 24.5; 23; **23 %**; land between 500 and
+    1,500 m 33; 31; **35 %**; over 1,500 m 9.3; 8.2; **4.7 %**; over 2,500 m 3.9; 3.0; **1.5 %**.
+  - D298's score of the levels (16 planets in two sets of eight; the smaller the better): 25.2 and 24.8 before;
+    27.9 and 23.6 after: the same within what planets differ by.
+- **Each part checked by leaving it out** (64 planets): without the fresh line 10 land masses and 9 blocks; without
+  subduction at welded margins the sea floor 111 Myr old; with welds at 0.3 % the land over 1,500 m 2.8 %; with
+  even parts and a chance of 0.5 the two greatest hold 60 % of the land. The narrower stretching alone moves little
+  (drowned crust 37 to 30 %, the Earth 28 %) and is kept for that.
+- **Through the whole chain** (the same 16 planets as D299, their relief and water made; before, after, the mark):
+  - land masses over 1 million km²: 10.5; **7.5**; 4 to 7 (the Earth 5); of them between 1 and 10 million: 7.5;
+    **4.5**; 4 or fewer;
+  - the two greatest, % of the land: 62; **78**; 65 to 85 (the Earth 81);
+  - solid lands (necks under 200 km cut): 11.5; **9**; 6 to 9; the two greatest of them 60; **68 %** (the Earth 68);
+  - blocks of continental crust at the cells: 10; **4.5**; 2 to 5; plates that move as one over 1 million km²: 14;
+    **17**; 10 to 20;
+  - land with nothing wider than 800 km: 22.6; **20.6 %**; under 18 (not reached);
+  - the 7 greatest plates, % of the surface: 93.5; **94**; 70 to 90 (not reached);
+  - land under 200 m 27.4; **25.4 %**; 22 to 32; the land's middle height 395; **418 m**; 330 to 470 (the Earth 400);
+  - the coast's length for the land 4.98; **4.48** thousand km a million km² (the Earth 3.85); sea shallower than
+    200 m 12; **10.7 %** of the sea (5.8).
+  - **Worse**: land masses over 1,000 km² 204; **165** (the Earth 223); rivers of 10 m³/s or more 14.0; **11.6**
+    thousand km for each million km² of land (17.6); land draining to no sea 30; **38 %** (22). Larger continents
+    have more land far from any sea, and the relief leaves hollows that shut rivers in (the lakes' fault of D299):
+    phase 4's work.
+  - The regional size is as it was (long narrow lands 5.5; 5; seas nearly shut in 0.46; 0.46 % of the sea): it is
+    phase 2's. Islands in rows 11; 17 %.
+- **Not reached, and said plainly**: the number of great land masses is still above the mark on most planets
+  (the middle 8 at the cells on 64 planets, 7.5 through the chain on 16; the mark 4 to 7), and the planets have
+  **half the Earth's high ground** (it was the Earth's
+  before, for the wrong reason). In this engine mountains still come only from continents crushing each other;
+  ranges along a coast where the sea floor goes down (the Andes, the Cordillera: half of the Earth's high ground)
+  hardly rise: tried (`andes`, the plate above thickening three and six times faster over a slab) and no high
+  ground came of it. That is phase 3's work now, with the interiors.
+- **Tried and not kept** (each on 16 to 64 planets; the settings were in `WELD` in the commit before this one):
+  - welds broken two parts at a time but along the old seams (`inTwo=1`): 8.5 land masses, the sea floor 121 Myr;
+  - a group far too large parting at once again and again (`cascade`): the pieces back to 10 to 14;
+  - no weld between groups that together would be too great a plate (`most`): they go on colliding and a quarter
+    of the continents' crust is consumed (30 % of the sphere left of 41);
+  - collisions forgotten in part between reconsiderations (`forget`), island arcs not counted towards a weld
+    (`arcs=0`): no clear change;
+  - a weld at a third or a tenth of the area (`front` 0.001, 0.0003): few blocks but one plate over 76 to 90 % of
+    the sphere, the sea floor 96 to 132 Myr old, half the continents' crust drowned;
+  - continents that part without stretching at all: no drowned crust but the continents' crust shrinks to 25 to
+    33 % of the sphere and no low land is left (10 to 12 % under 200 m);
+  - welds at 0.8 and 1.5 % of the sphere for more mountains: the mountains come (land over 1,500 m 7.5 to 19 %)
+    and the pieces with them (blocks 9 to 10);
+  - even parts; a chance of 0.25 or 0.5; high ground wet again by 5, 9, 10, 13 or 50 km; the land drying over
+    600 or 1,500 km: within what planets differ by, or worse on the levels.
+- **Faults seen, not mended here**: plates of the ocean floor have mazy, ragged edges (they always had); one welded
+  group still covers most of the sphere on most planets (74 % in the middle), so the seven greatest plates hold
+  92 % (the mark 70 to 90); on flat sea floor the join between two tiles of the relief is a ramp of a few metres
+  a cell (under either law; a unit test met it when its place on the test planet became sea floor).
+- **Tests**: `test/planet-parting.test.ts` (the laws by the kind of world; a welded continent parting in two: plates
+  on the line cut, each part welded and holding its share, the parts moving apart, no crust lost; the water far
+  inland; a history of the first calculation pinned from the code as it was before this phase). Three tests follow
+  the new planets: the stage's version, the rule of rain inland, and two that looked at one place of the test
+  planet (the relief's join, the map's cover).
+
 ### D300. The foundation, phase 0: the two experiments that decide phase 2
 
 - **Why**: the plan's phase 2 (shapes between 50 and 1,000 km: peninsulas, island arcs, narrow seas) could go three

@@ -9,8 +9,8 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D301). Phase 0 of the plan is done (D299, D300): its
-  numbers and pass marks are the plan's section 9; next is phase 1.
+  the newest entries of `docs/DECISIONS.md` (the next number is D302). Phases 0 and 1 of the plan are done (D299 to
+  D301): the numbers and pass marks are the plan's sections 9 and 10; next is phase 2.
 - No pull requests unless the user asks.
 
 ## The user
@@ -66,8 +66,11 @@ the user never has to repeat them. Keep it short and true; change it when the us
 - **One planet says nothing.** The plate history is chaotic: the same seed with a setting a twentieth different is
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
-- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 9,
-  the relief's version 2; D269).
+- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 10,
+  the relief's version 2; D269). New laws of the plate history are for the second calculation's worlds with water
+  only (`weldOf`, `graded`): every other world keeps the laws before, and a pinned history proves it.
+- **Sixteen planets are too few to tell two rules of the plate history apart** (their middles wander by a land
+  mass): use 64 at the foundation's cells (`scripts/phase1/p1.sh`, 2 minutes), then 16 through the whole chain.
 - Do not edit `src/` while bench runs are queued (each run reads the sources when it starts).
 - A plate is what moves as one: the history numbers welded plates apart (D299). Count them by their motion
   (`scripts/phase0/world.ts`).

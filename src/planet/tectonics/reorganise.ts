@@ -2,7 +2,8 @@
 //  - slabs pull a plate towards the trenches where it goes down, ridges push it away from where it parts (Forsyth
 //    and Uyeda 1975), and a plate keeps half its old direction;
 //  - continents welded at a collision stay welded until the weld breaks where it was sewn (the Wilson cycle):
-//    welded groups that have grown large or old rift apart along their old sutures;
+//    welded groups that have grown large or old rift apart along their old sutures; or (D301, the second
+//    calculation's worlds with water) part in two along one fresh line, as one plate would;
 //  - a plate grown too large, or carrying a large continent for long (heat builds up beneath it), splits along a
 //    ragged line, its parts moving apart: rifts, and in time new oceans;
 //  - where old oceanic crust has long bordered a continent on the same plate, subduction may begin there: the ocean
@@ -15,7 +16,7 @@
 import { BOUNDARY, CAPTURED, groupOf, groups, rand, randomPole, setMotion, splitPlate, breakWelds, neighbourSharingMost, memberCounts, type TectonicState } from './state.ts';
 import { CRUST, TAG, quatRotate, type Plate } from './plates.ts';
 import { simplex3 } from '../../terrain/planet.ts';
-import { WELD } from './shape.ts';
+import { weldOf } from './shape.ts';
 
 type V3 = [number, number, number];
 
@@ -80,59 +81,14 @@ export function riftPlate(state: TectonicState, p: Plate, through: V3, normal: V
 }
 
 /**
- * A welded group parts in two along one line through its middle: each plate goes with the side its continents (or,
- * with none, its own middle) lie on; the two parts stay welded within and move apart. Plates captured for good stay
- * so, with the part they fall in.
+ * (D301) A welded group parts in two as one plate would: along one fresh line, a ragged circle on the sphere, cutting
+ * through whichever of its plates it crosses (the old welds are not opened: they have healed). The two parts stay
+ * welded within, their welds counted as made anew, and move apart. (Before, every weld of the group opened at once:
+ * a continent sewn from forty plates became forty pieces along forty ragged seams, and came together again only by
+ * crushing its own crust.) False when the group has no continents.
  */
-function breakInTwo(state: TectonicState, members: Plate[], stats: ReturnType<typeof plateStats>, centre: V3): boolean {
-  const mid = (p: Plate) => (stats.cont[p.id] > 0 ? stats.contCentroid[p.id] : stats.centroid[p.id]);
-  const total = members.reduce((s, p) => s + stats.cont[p.id], 0);
-  let best = -1, line: V3 = [0, 0, 1];
-  for (let k = 0; k < WELD.tries; k++) {
-    const m = norm(cross(centre, randomPole(() => rand(state))));
-    let one = 0;
-    for (const p of members) { const c = mid(p); if (c[0] * m[0] + c[1] * m[1] + c[2] * m[2] > 0) one += stats.cont[p.id]; }
-    const share = total > 0 ? Math.min(one, total - one) / total : 0;
-    if (share > best) { best = share; line = m; }
-  }
-  const jitter = [0.7 + 0.3 * rand(state), 0.7 + 0.3 * rand(state)];
-  if (!(best >= WELD.least)) {
-    // Its continents lie on one plate: that plate rifts across them, as a plate alone that has long carried a large
-    // continent does, and the part split off leaves the group.
-    const p = members.reduce((a, b) => (stats.cont[b.id] > stats.cont[a.id] ? b : a));
-    if (WELD.rift && stats.cont[p.id] > 0.12 * 4 * Math.PI) { const q = riftPlate(state, p, stats.contCentroid[p.id], norm(cross(stats.contCentroid[p.id], randomPole(() => rand(state)))), 20); if (q) markRift(state, p, q); }
-    return false;
-  }
-  // Each plate with its side of the line; a plate captured for good with the neighbour it shares the most edge with.
-  const sideOf = new Map<number, number>(), sides: Plate[][] = [[], []];
-  const own = (p: Plate) => { const c = mid(p); return c[0] * line[0] + c[1] * line[1] + c[2] * line[2] > 0 ? 0 : 1; };
-  for (const p of members) if (state.weldTime[p.id] !== CAPTURED) sideOf.set(p.id, own(p));
-  for (const p of members) if (state.weldTime[p.id] === CAPTURED) sideOf.set(p.id, sideOf.get(neighbourSharingMost(state, p.id)) ?? own(p));
-  for (const p of members) sides[sideOf.get(p.id)!].push(p);
-  if (!sides[0].length || !sides[1].length) return false;
-  sides.forEach((part, i) => {
-    // The part's own group: about its greatest plate that is not a captured one.
-    const free = part.filter((p) => state.weldTime[p.id] !== CAPTURED);
-    const root = (free.length ? free : part).reduce((a, b) => (stats.area[b.id] > stats.area[a.id] ? b : a));
-    for (const p of part) state.group[p.id] = root.id;
-    for (const p of part) {
-      if (part.length === 1 || (p === root && state.weldTime[p.id] === CAPTURED)) state.weldTime[p.id] = Infinity;
-      else if (state.weldTime[p.id] !== CAPTURED && (WELD.restart || state.weldTime[p.id] === Infinity)) state.weldTime[p.id] = state.time;
-    }
-    const c = norm(part.reduce((v, p) => [v[0] + stats.area[p.id] * stats.centroid[p.id][0], v[1] + stats.area[p.id] * stats.centroid[p.id][1], v[2] + stats.area[p.id] * stats.centroid[p.id][2]], [0, 0, 0]));
-    const axis = cross(centre, c);
-    setMotion(state, part, Math.hypot(axis[0], axis[1], axis[2]) > 1e-9 ? norm(axis) : randomPole(() => rand(state)), jitter[i], 0.3);
-  });
-  return true;
-}
-
-/**
- * A welded group parts in two as one plate would: along one fresh line through the middle of its continents, a
- * ragged great circle, cutting through whichever of its plates it crosses (the old welds are not opened: they have
- * healed). The two parts stay welded within and move apart. The line is the most even of `tries`.
- */
-function breakClean(state: TectonicState, members: Plate[], stats: ReturnType<typeof plateStats>): boolean {
-  const { mesh } = state, n = mesh.n, w = [0, 0, 0];
+export function partInTwo(state: TectonicState, members: Plate[], stats: ReturnType<typeof plateStats>): boolean {
+  const { mesh } = state, n = mesh.n, w = [0, 0, 0], WELD = weldOf(state.params);
   const total = members.reduce((s, p) => s + stats.cont[p.id], 0);
   if (!(total > 0)) return false;
   const through = norm(members.reduce((v, p) => [v[0] + stats.cont[p.id] * stats.contCentroid[p.id][0], v[1] + stats.cont[p.id] * stats.contCentroid[p.id][1], v[2] + stats.cont[p.id] * stats.contCentroid[p.id][2]], [0, 0, 0]));
@@ -152,7 +108,7 @@ function breakClean(state: TectonicState, members: Plate[], stats: ReturnType<ty
   // a half of the continents.)
   const u = rand(state), flip = rand(state) < 0.5;
   let off = 0;
-  if (!WELD.even) {
+  {
     const proj: Array<[number, number]> = [];
     let all = 0;
     for (let i = 0; i < at.length; i += 4) { proj.push([at[i] * m[0] + at[i + 1] * m[1] + at[i + 2] * m[2], at[i + 3]]); all += at[i + 3]; }
@@ -160,7 +116,7 @@ function breakClean(state: TectonicState, members: Plate[], stats: ReturnType<ty
     const want = (flip ? 1 - (WELD.least + (0.5 - WELD.least) * u) : WELD.least + (0.5 - WELD.least) * u) * all;
     let run = 0;
     for (const [d, a] of proj) { run += a; if (run >= want) { off = d; break; } }
-  } else if (!(best >= WELD.least)) return false;
+  }
   const side = (p: Plate, r: number) => {
     quatRotate(p.q, mesh.xyz[3 * r], mesh.xyz[3 * r + 1], mesh.xyz[3 * r + 2], w);
     return w[0] * m[0] + w[1] * m[1] + w[2] * m[2] - off + 0.12 * noise(w[0] * 4, w[1] * 4, w[2] * 4) > 0;
@@ -201,29 +157,16 @@ export function reorganise(state: TectonicState) {
   const { n, xyz, nbrStart, nbr } = mesh;
   const sphere = 4 * Math.PI;
   let stats = plateStats(state);
-  // (Phase 1) Collisions that never came to a weld are forgotten in part.
-  if (WELD.forget < 1) for (const [key, a] of state.contact) state.contact.set(key, a * WELD.forget);
-  // The Wilson cycle: large or old welds break where they were sewn.
-  const queue = [...groups(state)];
-  for (let turn = 0; turn < queue.length && turn < 64; turn++) {
-    const [g, members] = queue[turn];
+  const WELD = weldOf(state.params);
+  // The Wilson cycle: large or old welds break where they were sewn (D301: or the group parts in two along a fresh line).
+  for (const [g, members] of [...groups(state)]) {
     if (members.length < 2) continue;
     const a = members.reduce((s, p) => s + stats.area[p.id], 0);
-    // (Phase 1) A group far too large parts at once, and its parts again while they are too large.
-    if (WELD.inTwo && WELD.cascade > 0 && a > WELD.cascade * sphere && !members.every((p) => p.id === g || state.weldTime[p.id] === CAPTURED)) {
-      const centre = norm(members.reduce((v, p) => [v[0] + stats.area[p.id] * stats.centroid[p.id][0], v[1] + stats.area[p.id] * stats.centroid[p.id][1], v[2] + stats.area[p.id] * stats.centroid[p.id][2]], [0, 0, 0]));
-      if (WELD.inTwo === 2 ? breakClean(state, members, stats) : breakInTwo(state, members, stats, centre)) {
-        stats = plateStats(state);
-        for (const part of groups(state)) if (part[1].some((p) => members.includes(p))) queue.push(part);
-      }
-      continue;
-    }
     const since = state.time - Math.min(...members.map((p) => (p.id === g || state.weldTime[p.id] === CAPTURED ? Infinity : state.weldTime[p.id])));
     if (members.every((p) => p.id === g || state.weldTime[p.id] === CAPTURED)) continue;
     if ((a > WELD.area * sphere || since > WELD.age) && rand(state) < WELD.chance) {
+      if (WELD.fresh) { if (partInTwo(state, members, stats)) stats = plateStats(state); continue; }
       const centre = norm(members.reduce((v, p) => [v[0] + stats.area[p.id] * stats.centroid[p.id][0], v[1] + stats.area[p.id] * stats.centroid[p.id][1], v[2] + stats.area[p.id] * stats.centroid[p.id][2]], [0, 0, 0]));
-      if (WELD.inTwo === 2) { if (breakClean(state, members, stats)) stats = plateStats(state); continue; }
-      if (WELD.inTwo) { breakInTwo(state, members, stats, centre); continue; }
       breakWelds(state, members);
       // Each part moves away from the group's centre.
       for (const p of members) setMotion(state, p, norm(cross(centre, stats.centroid[p.id])), 0.7 + 0.3 * rand(state), 0.3);
@@ -258,6 +201,7 @@ export function reorganise(state: TectonicState) {
   const minMargin = Math.max(3, 0.0006 * n);
   for (const p of plates.slice()) {
     const leads = groupOf(state, p.id) === p.id;
+    // (D301: also where the plate is welded to others, less often; before, only a plate that led its group.)
     if (p.id >= now.area.length || margin[p.id] < minMargin || (!leads && !(WELD.margins > 0)) || rand(state) >= SUBDUCTION.marginChance * (leads ? 1 : WELD.margins)) continue;
     if (!(now.cont[p.id] > 0)) continue;
     const q = splitPlate(state, p, (r) => p.kind[r] === CRUST.oceanic);

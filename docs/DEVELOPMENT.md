@@ -246,8 +246,17 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Found: the planets do **not** have too many plates (welded ones had been counted apart: 15 that move, as the
   Earth); their continents are in too many pieces because a welded continent breaks all its welds at once; a
   foundation of 120 km cells would hold shapes like Italy, Japan and the Red Sea, but the relief as it is destroys
-  them at any cell size; far too many lakes, and rivers that run like combs. **Next: phase 1** (welds that break
-  along one line, in the plate history). The user's standing wishes and
+  them at any cell size; far too many lakes, and rivers that run like combs. **Its phase 1, plates and continents,
+  is done** (D301; the plan's section 10): on new planets a joined continent parts in two along one fresh line (it
+  opened every weld at once before), with four companions (subduction beginning at welded margins too, more
+  collision before a weld, narrower stretched margins, high ground far inland dry and the land drying half as
+  fast from the sea). On the same 16 planets through the whole chain: great land masses 10.5 to 7.5 (the Earth 5),
+  the two greatest 62 to 78 % of the land (81 %), blocks of continental crust 10 to 4.5 (3), the levels, the
+  plates and the sea floor's age kept. At two costs, said plainly: half the Earth's high ground (4.7 % of the land
+  over 1,500 m; it was 8 % by crushing a fifth of the planet in collisions), and more land whose rivers reach no
+  sea (38 %; the Earth 22 %). The tectonics stage is version 10: new planets get the new continents, kept ones
+  stay; every other kind of world keeps the laws before. **Next: phase 2** (the regional size: the recent past made
+  finer, and the relief adding only what is finer than the foundation's cells). The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
@@ -776,7 +785,7 @@ For development (Linux or Windows, Node 22.18 or newer):
 | `xvfb-run -a node --disable-warning=ExperimentalWarning e2e/desktop.e2e.ts` | The 5-step desktop app test (build first) |
 | `node --disable-warning=ExperimentalWarning dist/server.mjs --port 4317 --projects <folder> [--open]` | Runs the app |
 | `sh scripts/check-all.sh` | Every check: type check, unit tests, build, the four interface tests |
-| `npm test` | 235 unit, randomised and scenario tests |
+| `npm test` | 816 unit, randomised and scenario tests (about 6 minutes) |
 | `node --disable-warning=ExperimentalWarning e2e/render-compare.e2e.ts` | The renderer against the old one kept in `e2e/reference/` (35 scenes); carried, patched and animated pictures against fresh ones (build first; `VERBOSE=1` lists every case) |
 | `node --disable-warning=ExperimentalWarning bench/make-fixtures.ts <folder> [massive]` | Makes the benchmark projects: "Bench Earth 242", "Bench Heavy", "Bench Random 1000" (minutes); with `massive`, one with 3,000 border changes as well. The benchmarks and tools below work on throwaway copies of them |
 | `node --disable-warning=ExperimentalWarning bench/render.bench.ts <folder> ["<project>"...] [--only a,b] [--label x] [--out file]` | Frame times in Chrome for each scenario (idle, pans at five zooms, zoom, scrub, stroke, play, exports); build first |
