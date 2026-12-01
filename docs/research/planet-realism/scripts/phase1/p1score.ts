@@ -37,11 +37,11 @@ function land(h: ArrayLike<number>) {
   for (let k = 2; front.length; k++) { const next: number[] = []; for (const c of front) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const o = mesh.nbr[e]; if (h[o] > 0 && !hops[o]) { hops[o] = k; next.push(o); } } front = next; }
   const near = new Uint8Array(n); front = []; for (let c = 0; c < n; c++) if (hops[c] >= 3) { near[c] = 1; front.push(c); }
   for (let k = 0; k < 2; k++) { const next: number[] = []; for (const c of front) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const o = mesh.nbr[e]; if (h[o] > 0 && !near[o]) { near[o] = 1; next.push(o); } } front = next; }
-  let narrow = 0, la = 0, low = 0, mid = 0, high = 0, top = 0; const hs: number[] = [];
-  for (let c = 0; c < n; c++) if (h[c] > 0) { la += mesh.area[c]; if (!near[c]) narrow += mesh.area[c]; if (Math.abs(mesh.lat[c]) < Math.PI / 3) { hs.push(h[c]); if (h[c] < 200) low++; if (h[c] >= 500 && h[c] < 1500) mid++; if (h[c] >= 1500) high++; if (h[c] >= 2500) top++; } }
+  let narrow = 0, la = 0, low = 0, mid = 0, high = 0, top = 0, lowfar = 0; const hs: number[] = [];
+  for (let c = 0; c < n; c++) if (h[c] > 0) { la += mesh.area[c]; if (!near[c]) narrow += mesh.area[c]; if (Math.abs(mesh.lat[c]) < Math.PI / 3) { hs.push(h[c]); if (h[c] < 200) low++; if (h[c] >= 500 && h[c] < 1500) mid++; if (h[c] >= 1500) high++; if (h[c] >= 2500) top++; if (h[c] < 300 && hops[c] >= 3) lowfar++; } }
   hs.sort((a, b) => a - b);
   return { land: r1((100 * la) / tot), masses1M: m.filter((a) => a > 1e6).length, masses1to10: m.filter((a) => a > 1e6 && a < 1e7).length, top2: r1((100 * (m[0] + (m[1] ?? 0))) / all),
-    narrow: r1((100 * narrow) / la), under200: r1((100 * low) / Math.max(1, hs.length)), mid: r1((100 * mid) / Math.max(1, hs.length)), high: r1((100 * high) / Math.max(1, hs.length)), top: r1((100 * top) / Math.max(1, hs.length)), median: Math.round(hs[hs.length >> 1] ?? 0) };
+    narrow: r1((100 * narrow) / la), under200: r1((100 * low) / Math.max(1, hs.length)), mid: r1((100 * mid) / Math.max(1, hs.length)), high: r1((100 * high) / Math.max(1, hs.length)), top: r1((100 * top) / Math.max(1, hs.length)), lowfar: r1((100 * lowfar) / Math.max(1, hs.length)), median: Math.round(hs[hs.length >> 1] ?? 0) };
 }
 const earth = deserialize(readFileSync(process.argv[2]));
 if ((process.argv[3] ?? 'earth') === 'earth') {
@@ -62,6 +62,8 @@ if ((process.argv[3] ?? 'earth') === 'earth') {
   for (let c = 0; c < n; c++) if (tec.kinds[o + c] === 2) { ca += mesh.area[c]; if (!(sea.heights[c] > 0)) sub += mesh.area[c]; }
   for (let c = 0; c < n; c++) if (tec.kinds[o + c] === 1) { oa += mesh.area[c]; os += mesh.area[c] * tec.age[c]; if (tec.age[c] > 180) old += mesh.area[c]; }
   const t = fr[F - 1];
+  // Today's plate boundaries by kind, thousand km (the features stage's lines).
+  const ft = (await pipe.product('features', def, P)).data as any, km = (k: number) => Math.round(ft.lengthKm[k] / 100) / 10;
   console.log(JSON.stringify({ seed, ...land(sea.heights), blocks1M: t.blocks1M, plates1M: t.plates1M, top7: r1(t.top7), floorAge: r1(os / oa), floorOld: r1((100 * old) / oa), crust: r1((100 * ca) / tot), drowned: r1((100 * sub) / ca), collided: r1((100 * tec.stats.collided) / (4 * Math.PI)), greatest: r1(t.greatest),
-    histBlocks: mean('blocks1M'), histMasses: mean('masses1M'), histPlates: mean('plates1M'), histTop7: mean('top7'), histGreatest: mean('greatest') }));
+    histBlocks: mean('blocks1M'), histMasses: mean('masses1M'), histPlates: mean('plates1M'), histTop7: mean('top7'), histGreatest: mean('greatest'), ridges: km(1), rifts: km(2), trenches: km(3), collisions: km(4), slides: km(5) }));
 }

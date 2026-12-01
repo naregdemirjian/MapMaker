@@ -180,7 +180,8 @@ it stood 64 to 190) doubles the long narrow lands on the Earth test (8 to 16; th
 the planets, because **the planets' plate boundaries are not the Earth's**: twice its trenches, almost no rifts on
 land (the Earth has 27 thousand km), a quarter of its collision belts. A third of the Earth's long narrow lands
 and seas lie along rifts and collisions. That lack is upstream of the relief and is phase 3's too (mountains), so
-doing phase 3's boundaries first is recommended; the order is the user's. What D300 decided before the probe:
+doing phase 3's boundaries first was recommended, **and the user chose so on 1 December 2026: phase 3 comes before
+the rest of phase 2.** What D300 decided before the probe:
 
 **(D300, set aside) Decided by phase 0's experiments: way 2a, with the relief changed to match.** A foundation of 120 km
 cells holds the Earth's peninsulas, arcs and rift seas (Italy, Japan, the Red Sea, Sumatra, Central America); one
@@ -208,7 +209,15 @@ This is the hardest part and the least sure. If rules cannot make these shapes w
 the trained model of stage 4 would be used (trained on the Earth for this size of shape only), and it will be said
 so plainly, not covered with made-up detail (D194).
 
-### Phase 3. Interiors and peaks
+### Phase 3. Interiors and peaks (now before the rest of phase 2, by the user's choice of 1 December 2026)
+
+After phases 1 and 2's probe its task is sharper than first written: **the Earth's kinds of plate boundary, and
+mountains that rise without continents crushing each other.** The planets have twice the Earth's trenches, almost
+no rifts on land and a quarter of its collision belts (D304); half its high ground (D301). To look into, each
+measured first: ranges along a coast where the sea floor goes down (the Andes; the crust above a slab thickens
+too slowly and thick crust is spread flat at 2 km, D298); rifts on land that last (a parting continent moves
+apart at an ocean's speed from the first day); belts where continents have just welded still counted and standing
+as mountains; then the interiors (low land far inland). What was first written:
 
 After phases 1 and 2, measured again: ground between 500 and 1,500 m, low land far inland, peaks. Then what is
 still wrong: broad swells and basins that move with the plates (D298's fixed ones were worn away), crust that

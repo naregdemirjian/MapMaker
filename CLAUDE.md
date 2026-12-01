@@ -12,8 +12,8 @@ the user never has to repeat them. Keep it short and true; change it when the us
   the newest entries of `docs/DECISIONS.md` (the next number is D305). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
-  lack is boundaries like the Earth's: rifts on land, collision belts. Whether to do phase 3 before the rest of
-  phase 2 is with the user).
+  lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
+  phase 3 (boundaries and mountains) before the rest of phase 2.**
 - No pull requests unless the user asks.
 
 ## The user
