@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D302. The foundation, phase 2, before building: finer cells do not bring the regional shapes; they lie along plate boundaries and are the relief's to make
+
+- **Why**: D300 chose way 2a for phase 2 (the recent past made finer, at 120 km) with one thing not known: whether
+  the plate rules make arcs and peninsulas at 120 km at all. Probed before building anything.
+- **The probe** (the bench only; nothing in the app changed): four planets whose **whole** history ran at 120 km
+  cells (the pipeline runs at that size as it is: 63 s for a planet's foundation here, 40 s of it the history), put
+  through the relief as it is, with nothing of its own, and with its own shapes scaled to the cells; measured as
+  D299's 16 (`figures/phase2/01`).
+  - The regional numbers hardly move: long narrow lands 7 to 8 (5 on the 16 planets at 240 km; the Earth 20), long
+    narrow seas 12 to 14 (12; 42), islands in rows 13 to 18 % (17; 57), seas nearly shut in 0.6 to 0.8 % of the
+    sea (0.5; 3.0), narrow shapes no longer for their area (3.3; 4.5).
+  - The world's size is worse again at 120 km: 11.5 to 12.5 great land masses (7.5), the two greatest 63 % of the
+    land (78 %): D301's laws were set at 240 km and some count cells.
+- **The Earth itself says why** (the Earth's true cells handed to the relief with nothing of its own, D300's runs
+  measured): even from **60 km** cells there are 6 long narrow lands (the Earth 20), 4 long narrow seas (42), 71
+  islands for 100 million km² of land (334), 15 % of them in rows (57 %), 0.4 % of the sea nearly shut in (3.0 %).
+  Most of what the regional marks count is **narrower than any foundation cell that can be afforded**: straits,
+  channels, slivers of land 50 to 200 km wide, islands of a few hundred km². And the Earth through our relief as
+  it is, from its true 240 km cells, is about as far from the Earth as the invented planets are (long narrow lands
+  8, seas 16, islands in rows 20 %, seas nearly shut in 0.9 %): **most of the regional gap is the relief's**.
+- **What the Earth's regional shapes sit beside** (`scripts/phase2/causes.py`; Bird's boundaries;
+  `figures/phase2/earth-shapes-and-plate-boundaries.txt`): of its long narrow lands (Baja California, Java, Cuba,
+  Sulawesi, Hispaniola, Sakhalin, Panama, the Alaska Peninsula, Malaya, Sumatra, Italy, Luzon…) **88 % by length lie
+  within 600 km of a plate boundary, of every kind** (faults that slide 19 %, rifts 18 %, sea floor going down
+  17 %, collisions 17 %). Of the islands in rows 75 % (35 % where sea floor goes down; the rest of the quarter are
+  hotspots' chains and the Arctic). Of the long narrow seas 63 % (the rest lie where ice sheets were: the Arctic's
+  channels, Hudson Strait, the Baltic). The seas nearly shut in: behind arcs (the Caribbean, Okhotsk, Japan's) and
+  between colliding lands (the Mediterranean's basins, the Persian Gulf), and Hudson Bay under the old ice.
+- **Decided**: phase 2 is not a finer foundation (ways 2a and 2c are set aside: they cost up to a minute for each
+  new planet and bring nothing the marks count). It is **way 2b, in the relief**: the shapes the relief makes of
+  its own (today round blocks from 400 km down, the same everywhere) are to **run along the plate boundaries
+  near them** (long slivers and troughs along the boundary's strike, stronger near it), be quieter far from any
+  boundary (the long smooth coasts of old continents), and, where ice sheets lay, be cut by the ice's troughs
+  (later). Judged first on **the Earth as test planet** (its true foundation and Bird's boundaries through our
+  relief against the true Earth: 3 minutes a run), then on the 16 planets.
+- **Not known**: how much of the regional marks a fabric along boundaries reaches; whether the planets' own
+  boundaries (mazy at sea, D301) are good enough lines to run along.
+
 ### D301. The foundation, phase 1: a joined continent parts in two along one fresh line; what goes with it; the trade between pieces and mountains
 
 - **Why**: the plan's phase 1: planets have nine or ten great land masses where the Earth has five, the two greatest

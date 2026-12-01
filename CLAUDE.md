@@ -9,8 +9,9 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D302). Phases 0 and 1 of the plan are done (D299 to
-  D301): the numbers and pass marks are the plan's sections 9 and 10; next is phase 2.
+  the newest entries of `docs/DECISIONS.md` (the next number is D303). Phases 0 and 1 of the plan are done (D299 to
+  D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302: its way is in the
+  relief, judged on the Earth as test planet first).
 - No pull requests unless the user asks.
 
 ## The user

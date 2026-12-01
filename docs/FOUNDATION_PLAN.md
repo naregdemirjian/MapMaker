@@ -10,7 +10,8 @@ a minute). **Phase 0 is done** (1 December 2026, D299 and D300; section 9 holds 
 what it changed in this plan): one cause was found to be measured wrongly (cause A: the planets do not have too
 many plates) and the way of phase 2 is chosen. **Phase 1 is done too** (1 December 2026, D301; section 10): new
 planets have larger, fewer continents (the two greatest hold 78 % of the land, 62 % before, the Earth 81 %), at
-two costs said there (half the Earth's high ground; rivers shut in on the larger continents). **Next is phase 2.** It replaces the short list in `PLANET_STUDIO_PLAN.md` (step 16's row) as the
+two costs said there (half the Earth's high ground; rivers shut in on the larger continents). **Phase 2 is begun**
+(D302: a probe set its way: the regional shapes are the relief's to make, along the plate boundaries). It replaces the short list in `PLANET_STUDIO_PLAN.md` (step 16's row) as the
 order of work. Stage 3 (colour) and stage 4 (a trained model) of `PLANET_REALISM_BLUEPRINT.md` come after it.
 
 What is **measured** below was measured this day on planets made by the current engine (after D298); what is
@@ -165,7 +166,15 @@ coasts.
 
 ### Phase 2. The regional size (50 to 1,000 km)
 
-**Decided by phase 0's experiments (D300): way 2a, with the relief changed to match.** A foundation of 120 km
+**Decided again after a probe (D302): way 2b, in the relief.** Four planets whose whole history ran at 120 km
+cells have no more long narrow lands, long narrow seas, islands in rows or seas nearly shut in than planets from
+240 km; the Earth's own true cells of 60 km hold a quarter of such shapes at most: they are narrower than any cell
+that can be afforded. On the Earth nine tenths of the long narrow lands lie within 600 km of a plate boundary, of
+every kind. So the relief's own shapes (round blocks, the same everywhere) are to run along the plate boundaries
+near them, be quieter far from any, and be cut by ice where ice sheets lay; judged on the Earth as test planet
+first. Ways 2a and 2c are set aside. What D300 decided before the probe:
+
+**(D300, set aside) Decided by phase 0's experiments: way 2a, with the relief changed to match.** A foundation of 120 km
 cells holds the Earth's peninsulas, arcs and rift seas (Italy, Japan, the Red Sea, Sumatra, Central America); one
 of 60 km holds islands of Sardinia's and Java's size besides. But the relief engine, as it is, destroys them at
 any cell size: the shapes it makes of its own (blocks from 400 km down, ridges under the sea) are for a foundation

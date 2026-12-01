@@ -1,0 +1,115 @@
+
+Long narrow land (over 500 km long), by length (20)
+   sliding fault              19 %
+   rift on land               18 %
+   sea floor going down       17 %
+   continents colliding       17 %
+   none within 600 km         12 %
+   sea floor closing          12 %
+   spreading ridge             5 %
+       1198 km long, 129953 km2 at -113 E  27 N: sliding fault, 103 km
+       1177 km long, 146118 km2 at  110 E  -7 N: sea floor going down, 342 km
+       1146 km long, 120649 km2 at  -79 E  22 N: sliding fault, 246 km
+       1042 km long, 195492 km2 at  121 E  -2 N: rift on land, 19 km
+       1019 km long,  90870 km2 at  -71 E  18 N: continents colliding, 190 km
+        949 km long,  80934 km2 at  143 E  50 N: continents colliding, 16 km
+        881 km long, 113339 km2 at  -81 E   9 N: sea floor closing, 104 km
+        865 km long,  66030 km2 at -159 E  57 N: sea floor going down, 302 km
+        844 km long, 106856 km2 at   99 E  10 N: spreading ridge, 531 km
+        823 km long,  86297 km2 at   57 E  74 N: none within 600 km, 1365 km
+        728 km long, 110681 km2 at  133 E  -2 N: sea floor going down, 202 km
+        717 km long,  92730 km2 at   98 E   4 N: rift on land, 116 km
+        706 km long, 109235 km2 at   15 E  40 N: continents colliding, 144 km
+        632 km long,  62467 km2 at  122 E  15 N: sliding fault, 125 km
+
+Long narrow sea (over 500 km long), by length (42)
+   none within 600 km         37 %
+   sea floor going down       24 %
+   sliding fault              18 %
+   continents colliding        9 %
+   rift on land                7 %
+   spreading ridge             3 %
+   sea floor closing           2 %
+       2234 km long, 777758 km2 at -100 E  73 N: none within 600 km, 2078 km
+       1765 km long, 196722 km2 at   82 E  74 N: none within 600 km, 1179 km
+       1530 km long, 372153 km2 at  130 E  -4 N: sea floor going down, 142 km
+       1215 km long, 197260 km2 at  -75 E  23 N: sliding fault, 305 km
+       1132 km long, 273059 km2 at  -73 E  62 N: none within 600 km, 2246 km
+       1109 km long,  85707 km2 at  103 E   1 N: sea floor going down, 599 km
+       1068 km long, 117951 km2 at  -65 E  11 N: sliding fault, 59 km
+       1035 km long,  93883 km2 at   42 E  16 N: rift on land, 161 km
+       1034 km long, 132936 km2 at -112 E  28 N: sliding fault, 3 km
+       1014 km long, 112754 km2 at   99 E   0 N: sea floor going down, 170 km
+        944 km long, 128813 km2 at   16 E  43 N: sliding fault, 418 km
+        889 km long, 176982 km2 at  123 E  11 N: sea floor going down, 347 km
+        883 km long, 138637 km2 at   21 E  59 N: none within 600 km, 1723 km
+        845 km long,  91225 km2 at  159 E  -9 N: sea floor going down, 79 km
+
+Islands in rows of four or more, by number (263)
+   sea floor going down       35 %
+   none within 600 km         25 %
+   sliding fault              18 %
+   rift on land                7 %
+   continents colliding        6 %
+   spreading ridge             5 %
+   sea floor closing           5 %
+       36589 km2 at    9 E  41 N: sea floor going down, 239 km
+        1097 km2 at    4 E  40 N: continents colliding, 334 km
+         366 km2 at    5 E  40 N: sea floor closing, 324 km
+         878 km2 at    2 E  40 N: continents colliding, 368 km
+        4413 km2 at    3 E  40 N: continents colliding, 312 km
+         817 km2 at    1 E  39 N: continents colliding, 278 km
+        3219 km2 at  -14 E  29 N: none within 600 km, 833 km
+        2384 km2 at  -17 E  28 N: none within 600 km, 959 km
+         657 km2 at  -17 E  28 N: none within 600 km, 1009 km
+         411 km2 at  -18 E  28 N: none within 600 km, 1042 km
+         742 km2 at  131 E  31 N: sea floor going down, 134 km
+         595 km2 at  131 E  30 N: continents colliding, 146 km
+        1347 km2 at  129 E  28 N: rift on land, 84 km
+         450 km2 at  129 E  28 N: rift on land, 75 km
+
+Islands not in rows, by number (199)
+   none within 600 km         44 %
+   sliding fault              14 %
+   sea floor going down       13 %
+   rift on land               10 %
+   spreading ridge             9 %
+   continents colliding        7 %
+   sea floor closing           4 %
+         952 km2 at  -28 E  38 N: spreading ridge, 51 km
+         512 km2 at  -28 E  39 N: sliding fault, 37 km
+         731 km2 at  -27 E  39 N: spreading ridge, 2 km
+        1183 km2 at  -25 E  38 N: spreading ridge, 1 km
+         536 km2 at   14 E  36 N: sea floor going down, 180 km
+         468 km2 at   11 E  35 N: sea floor closing, 401 km
+         947 km2 at  -17 E  33 N: spreading ridge, 504 km
+         817 km2 at  -18 E  29 N: none within 600 km, 941 km
+        1818 km2 at  -16 E  28 N: none within 600 km, 954 km
+        1016 km2 at   42 E  17 N: rift on land, 178 km
+         926 km2 at  -25 E  17 N: none within 600 km, 1480 km
+         338 km2 at  -25 E  17 N: none within 600 km, 1475 km
+         594 km2 at  -24 E  17 N: none within 600 km, 1510 km
+         427 km2 at  -23 E  17 N: none within 600 km, 1617 km
+
+Seas nearly shut in, by area (23)
+   spreading ridge            36 %
+   continents colliding       19 %
+   none within 600 km         19 %
+   sea floor closing          15 %
+   sea floor going down        6 %
+   sliding fault               4 %
+   rift on land                1 %
+      3681799 km2 at  -83 E  20 N: spreading ridge, 239 km
+      1485152 km2 at  148 E  53 N: continents colliding, 361 km
+       964589 km2 at  135 E  41 N: sea floor closing, 274 km
+       743796 km2 at  -85 E  59 N: none within 600 km, 2902 km
+       590566 km2 at   16 E  35 N: sea floor going down, 243 km
+       577066 km2 at    7 E  39 N: sea floor closing, 145 km
+       327163 km2 at  120 E   9 N: none within 600 km, 682 km
+       221242 km2 at    6 E  42 N: continents colliding, 479 km
+       205899 km2 at   20 E  57 N: none within 600 km, 1834 km
+       204383 km2 at   52 E  27 N: continents colliding, 118 km
+       203831 km2 at  -79 E  67 N: none within 600 km, 2456 km
+       140528 km2 at   41 E  16 N: rift on land, 130 km
+       131906 km2 at -104 E  74 N: none within 600 km, 2006 km
+       124450 km2 at   16 E  43 N: sliding fault, 429 km
