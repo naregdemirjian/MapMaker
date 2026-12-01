@@ -4,3 +4,4 @@ dist/
 e2e/output/
 *.log
 release/
+e2e/_*.e2e.ts

@@ -1,0 +1,303 @@
+// A planet's relief as its map has it (the Planet Studio's overhaul, Stage 2 step 12, second part, D277): the
+// relief's level (about 5 km a cell on an Earth; High's 2.5 km, D283) over the six faces of the cube in one array of whole metres, read at
+// any place; the map's picture of the whole planet made from it (as the Earth's bundled heights are, 4096 × 2048
+// cells) and its close-ups (a grid of the region in view, read in place of the picture there, as the Earth's are);
+// and the file it is kept in with the project.
+//
+// File "MMR1" (little-endian): "MMR1", a uint32 length and that many bytes of JSON ({ radiusKm, N, noSea, version,
+// base: [width, height], faces: its part's bytes; and for High's relief, D284, baseBytes and water: the parts' bytes}),
+// then the relief's faces as a terrain file ("MMT1", terrain/grid.ts: the six faces one under another, N wide and 6 N
+// high), then the whole planet's picture as another, then (High's) the heights its water is worked out from as a third.
+import { T, faceCells, faceOf, faceAB, colOf, rowOf, dirOf, type V3 } from './cube.ts';
+import { RELIEF } from './relief.ts';
+import { terrainHeader, terrainPlanes, gridFromPlanes, readTerrainHeader, type ElevationGrid } from '../../terrain/grid.ts';
+import type { DetailGrid } from '../../terrain/detail.ts';
+import type { TileData } from './levels.ts';
+import type { ReliefWater } from './water.ts';
+import type { FrozenSea } from './ground.ts';
+
+/** The relief as its map has it. */
+export interface ReliefMap {
+  radiusKm: number;
+  /** Cells along a face's side (the relief's level), and the heights (whole metres), face by face, row by row. */
+  N: number;
+  data: Int16Array;
+  /** A world with no sea (its heights against its lowest ground). */
+  noSea?: boolean;
+  /** The whole planet's picture for its map (made once). */
+  base?: ElevationGrid;
+  /**
+   * (D279) Its ground at 5 km (detail/ground.ts): each cell's land colour (RGB, the cells as `data`; none on the sea),
+   * and the whole planet's picture of it for the map (RGBA, `BASE_WIDTH` × `BASE_HEIGHT`; the alpha whether water
+   * standing there lies frozen).
+   */
+  ground?: Uint8Array;
+  groundBase?: { width: number; height: number; pixels: Uint8Array };
+  /** (D282) Whether its ground has laid the water's flat surface over its lakes' beds in `data` and `base`. */
+  lakes?: boolean;
+  /**
+   * (D284) The heights its water is worked out from, at the water's level (whole metres, the cube's six faces): for
+   * High's relief, the relief at 5 km's, so its lakes are those of the relief at 5 km, their shores at 2.5 km.
+   */
+  waterBase?: Int16Array;
+  /** (D288) Its water (D281: kinds and surfaces at about 20 km) once its ground is made: the close-ups' lakes. Not kept in its file. */
+  water?: ReliefWater;
+  /** (D291) Where its sea lies frozen (detail/ground.ts frozenSea), once its ground is made: its pictures' alpha. Not kept in its file. */
+  frozenSea?: FrozenSea;
+  /** (D293) The land its rivers water (terrain/rivers.ts riverCorridor, laid as its whole picture), once its ground is made: the close-ups' too. Not kept in its file. */
+  corridor?: { width: number; height: number; data: Uint8Array };
+}
+
+/**
+ * A picture of a planet's land colours, laid in longitude and latitude (RGBA): the foundation's cover (D271). (D291)
+ * The ground's pictures take nothing of it where the relief knows where its sea lies frozen (`frozenSea`): only, for a
+ * relief without that, its alpha.
+ */
+export interface CoverPicture { width: number; height: number; pixels: Uint8Array }
+
+/** A picture of one value in longitude and latitude (0 to 255) read at a place (bilinear, round the planet). */
+export function rasterAt(c: { width: number; height: number; data: Uint8Array }, lon: number, lat: number): number {
+  const W = c.width, H = c.height, x = ((((lon + 180) / 360) * W - 0.5) % W + W) % W, y = Math.max(0, Math.min(H - 1, ((90 - lat) / 180) * H - 0.5));
+  const x0 = Math.floor(x), x1 = (x0 + 1) % W, y0 = Math.min(H - 2, Math.floor(y)), tx = x - x0, ty = y - y0, d = c.data;
+  return (d[y0 * W + x0] * (1 - tx) + d[y0 * W + x1] * tx) * (1 - ty) + (d[(y0 + 1) * W + x0] * (1 - tx) + d[(y0 + 1) * W + x1] * tx) * ty;
+}
+
+/**
+ * (D291) Gives each pixel of a picture (RGBA, `width` × `height`) that has no colour (`has` 0) the colour of the
+ * nearest pixel that has one (its alpha left as it is): the land's own colours carried out over the sea, so that the
+ * map, which smooths the picture and mixes land and water along a coast, finds the land's colour there and no other.
+ * (`wrap`: the picture goes round the planet in longitude.) Nothing is done where no pixel has a colour.
+ */
+export function spreadColours(px: Uint8Array, has: Uint8Array, width: number, height: number, wrap: boolean): void {
+  const n = width * height, d = new Float32Array(n), from = new Int32Array(n);
+  let any = false;
+  for (let k = 0; k < n; k++) { if (has[k]) { from[k] = k; any = true; } else { d[k] = Infinity; from[k] = -1; } }
+  if (!any) return;
+  const D = Math.SQRT2;
+  // (Distances swept down and back up, a pixel at a time from its neighbours already passed; twice round where the
+  // picture goes round the planet, so that colours cross its seam.)
+  for (let sweep = 0; sweep < (wrap ? 2 : 1); sweep++) {
+    for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+      const k = j * width + i;
+      if (!d[k]) continue;
+      const l = i > 0 ? i - 1 : wrap ? width - 1 : -1, r = i < width - 1 ? i + 1 : wrap ? 0 : -1;
+      let best = d[k], f = from[k];
+      if (l >= 0 && d[j * width + l] + 1 < best) { best = d[j * width + l] + 1; f = from[j * width + l]; }
+      if (j > 0) {
+        const up = (j - 1) * width;
+        if (d[up + i] + 1 < best) { best = d[up + i] + 1; f = from[up + i]; }
+        if (l >= 0 && d[up + l] + D < best) { best = d[up + l] + D; f = from[up + l]; }
+        if (r >= 0 && d[up + r] + D < best) { best = d[up + r] + D; f = from[up + r]; }
+      }
+      d[k] = best; from[k] = f;
+    }
+    for (let j = height - 1; j >= 0; j--) for (let i = width - 1; i >= 0; i--) {
+      const k = j * width + i;
+      if (!d[k]) continue;
+      const l = i > 0 ? i - 1 : wrap ? width - 1 : -1, r = i < width - 1 ? i + 1 : wrap ? 0 : -1;
+      let best = d[k], f = from[k];
+      if (r >= 0 && d[j * width + r] + 1 < best) { best = d[j * width + r] + 1; f = from[j * width + r]; }
+      if (j < height - 1) {
+        const dn = (j + 1) * width;
+        if (d[dn + i] + 1 < best) { best = d[dn + i] + 1; f = from[dn + i]; }
+        if (l >= 0 && d[dn + l] + D < best) { best = d[dn + l] + D; f = from[dn + l]; }
+        if (r >= 0 && d[dn + r] + D < best) { best = d[dn + r] + D; f = from[dn + r]; }
+      }
+      d[k] = best; from[k] = f;
+    }
+  }
+  for (let k = 0; k < n; k++) { const f = from[k]; if (f >= 0 && f !== k) { px[4 * k] = px[4 * f]; px[4 * k + 1] = px[4 * f + 1]; px[4 * k + 2] = px[4 * f + 2]; } }
+}
+
+/** A cover picture's colour at a longitude and latitude (bilinear; RGBA into `out`). */
+export function coverAt(c: CoverPicture, lon: number, lat: number, out: number[]): number[] {
+  const W = c.width, H = c.height, x = ((((lon + 180) / 360) * W - 0.5) % W + W) % W, y = Math.max(0, Math.min(H - 1, ((90 - lat) / 180) * H - 0.5));
+  const x0 = Math.floor(x), x1 = (x0 + 1) % W, y0 = Math.min(H - 2, Math.floor(y)), tx = x - x0, ty = y - y0, px = c.pixels;
+  for (let k = 0; k < 4; k++) {
+    const a = px[4 * (y0 * W + x0) + k], b = px[4 * (y0 * W + x1) + k], cc = px[4 * ((y0 + 1) * W + x0) + k], d = px[4 * ((y0 + 1) * W + x1) + k];
+    out[k] = (a * (1 - tx) + b * tx) * (1 - ty) + (cc * (1 - tx) + d * tx) * ty;
+  }
+  return out;
+}
+
+const gab: [number, number] = [0, 0];
+/**
+ * The ground's land colour at a direction (RGB into `out`): bilinear between the four cells round it, of those that
+ * are land only (so the sea's empty cells darken no coast); false where none is.
+ */
+export function groundAt(m: ReliefMap, p: ArrayLike<number>, out: number[]): boolean {
+  const g = m.ground;
+  if (!g) return false;
+  const f = faceOf(p);
+  faceAB(f, p, gab);
+  const N = m.N, x = colOf(gab[0], N), y = rowOf(gab[1], N), x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0;
+  let w = 0, r = 0, gg = 0, b = 0;
+  for (let k = 0; k < 4; k++) {
+    const i = Math.max(0, Math.min(N - 1, x0 + (k & 1))), j = Math.max(0, Math.min(N - 1, y0 + (k >> 1))), c = (f * N + j) * N + i;
+    if (!m.noSea && m.data[c] < 0) continue;
+    const wk = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? ty : 1 - ty) + 1e-9;
+    w += wk; r += wk * g[3 * c]; gg += wk * g[3 * c + 1]; b += wk * g[3 * c + 2];
+  }
+  if (!(w > 0)) return false;
+  out[0] = r / w; out[1] = gg / w; out[2] = b / w;
+  return true;
+}
+
+/**
+ * The whole planet's picture of its ground for the map (D279): longitude-latitude cells, each the mean of the ground
+ * at places within it (its land's: two by two for the ground at 5 km, four by four at 2.5 km, D284). (D291) Where none
+ * is land, the nearest land's colour (the map draws its water there; along a coast it mixes in the land's colour, the
+ * land's own and not the foundation's cells'); the alpha, where the relief's sea lies frozen (`m.frozenSea`; for a
+ * relief without it, the foundation's cover's alpha).
+ */
+export function groundBase(m: ReliefMap, cover: CoverPicture | null, width = BASE_WIDTH, height = BASE_HEIGHT): { width: number; height: number; pixels: Uint8Array } {
+  const pixels = new Uint8Array(4 * width * height), p: V3 = [0, 0, 0], c = [0, 0, 0], cv = [0, 0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2));
+  const has = new Uint8Array(width * height), ice = m.frozenSea;
+  for (let j = 0; j < height; j++) {
+    const lat = 90 - ((j + 0.5) * 180) / height;
+    for (let i = 0; i < width; i++) {
+      const lon = -180 + ((i + 0.5) * 360) / width, o = 4 * (j * width + i);
+      let n = 0, r = 0, g = 0, b = 0;
+      for (let q = 0; q < S * S; q++) {
+        dirOf(-180 + ((i + ((q % S) + 0.5) / S) * 360) / width, 90 - ((j + (Math.floor(q / S) + 0.5) / S) * 180) / height, p);
+        if (groundAt(m, p, c)) { n++; r += c[0]; g += c[1]; b += c[2]; }
+      }
+      if (n) { pixels[o] = Math.round(r / n); pixels[o + 1] = Math.round(g / n); pixels[o + 2] = Math.round(b / n); has[j * width + i] = 1; }
+      pixels[o + 3] = Math.round(ice ? rasterAt(ice, lon, lat) : cover ? coverAt(cover, lon, lat, cv)[3] : 0);
+    }
+  }
+  spreadColours(pixels, has, width, height, true);
+  return { width, height, pixels };
+}
+
+/** The map's picture of a planet's relief: as the Earth's bundled heights (about 10 km a cell on an Earth). */
+export const BASE_WIDTH = 4096, BASE_HEIGHT = 2048;
+/** A relief's level (the relief's, 3; High's, 4, D283), from its cells along a face's side. */
+export const reliefLevel = (m: { N: number }): number => Math.round(Math.log2(m.N / T));
+/** How the relief's file is laid out (a change to it is read as no relief kept). */
+export const RELIEF_FILE_VERSION = 1;
+
+/** The relief as its map has it, from the relief's tiles (each T × T heights of its face's columns and rows). */
+export function reliefMapOf(tile: (face: number, x: number, y: number) => TileData, radiusKm: number, noSea = false): ReliefMap {
+  const N = faceCells(RELIEF), k = 2 ** RELIEF, data = new Int16Array(6 * N * N);
+  for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) {
+    const h = tile(f, x, y).h;
+    for (let j = 0; j < T; j++) {
+      const row = (f * N + y * T + j) * N + x * T;
+      for (let i = 0; i < T; i++) data[row + i] = Math.max(-32768, Math.min(32767, Math.round(h[j * T + i])));
+    }
+  }
+  return { radiusKm, N, data, ...(noSea ? { noSea: true } : {}) };
+}
+
+/** A face's cell's height, its column and row past the face's edge held to the edge. */
+function cellOf(m: ReliefMap, f: number, gi: number, gj: number): number {
+  const N = m.N;
+  gi = gi < 0 ? 0 : gi > N - 1 ? N - 1 : gi;
+  gj = gj < 0 ? 0 : gj > N - 1 ? N - 1 : gj;
+  return m.data[(f * N + gj) * N + gi];
+}
+
+const ab: [number, number] = [0, 0];
+/** The relief's height at a direction (m: bilinear between the four cells round it). */
+export function reliefAt(m: ReliefMap, p: ArrayLike<number>): number {
+  const f = faceOf(p);
+  faceAB(f, p, ab);
+  const N = m.N, x = colOf(ab[0], N), y = rowOf(ab[1], N), x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0;
+  if (x0 >= 0 && y0 >= 0 && x0 < N - 1 && y0 < N - 1) {
+    const k = (f * N + y0) * N + x0, d = m.data;
+    return (d[k] * (1 - tx) + d[k + 1] * tx) * (1 - ty) + (d[k + N] * (1 - tx) + d[k + N + 1] * tx) * ty;
+  }
+  return (cellOf(m, f, x0, y0) * (1 - tx) + cellOf(m, f, x0 + 1, y0) * tx) * (1 - ty) + (cellOf(m, f, x0, y0 + 1) * (1 - tx) + cellOf(m, f, x0 + 1, y0 + 1) * tx) * ty;
+}
+
+/**
+ * The whole planet's picture for its map: longitude-latitude cells (`width` × `height`), each the mean of the relief
+ * at places within it, two by two for the relief at 5 km and four by four at 2.5 km (D283), about one to a relief's
+ * cell at the equator (so the relief's valleys, finer than the picture, are not drawn as a moiré).
+ */
+export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGHT): ElevationGrid {
+  const data = new Int16Array(width * height), p: V3 = [0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2)), inv = 1 / (S * S);
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      let s = 0;
+      for (let b = 0; b < S; b++) for (let a = 0; a < S; a++) {
+        dirOf(-180 + ((i + (a + 0.5) / S) * 360) / width, 90 - ((j + (b + 0.5) / S) * 180) / height, p);
+        s += reliefAt(m, p);
+      }
+      data[j * width + i] = Math.round(s * inv);
+    }
+  }
+  return { width, height, step: 1, data, ...(m.noSea ? { noSea: true } : {}) };
+}
+
+/** Metres across a relief cell at the middle of a face. */
+export const reliefCellMetres = (m: ReliefMap) => ((Math.PI / 2) * m.radiusKm * 1000) / m.N;
+
+/**
+ * The relief over a region as a close-up grid for the map (D101's layout: longitude and latitude from the region's
+ * north-west corner): cells as fine as the relief's, square on the ground at the region's middle, at most `maxCells`
+ * a side (coarser for a large region). `west` may be less than −180 or the region run past 180: it goes on round.
+ */
+export function reliefDetail(m: ReliefMap, r: { west: number; south: number; east: number; north: number }, key: string, maxCells = 2048, cover: CoverPicture | null = null): DetailGrid {
+  const R = m.radiusKm * 1000, midLat = (r.south + r.north) / 2, cos = Math.max(0.05, Math.cos((midLat * Math.PI) / 180));
+  let dLat = (reliefCellMetres(m) / R) * (180 / Math.PI);
+  dLat = Math.max(dLat, (r.north - r.south) / maxCells, ((r.east - r.west) * cos) / maxCells);
+  const dLon = dLat / cos;
+  const width = Math.max(1, Math.ceil((r.east - r.west) / dLon)), height = Math.max(1, Math.ceil((r.north - r.south) / dLat));
+  const data = new Int16Array(width * height), p: V3 = [0, 0, 0];
+  // (D279) And the ground's colours for the same cells, where it has been made: the land's; (D291) on the sea the nearest
+  // land's, and in the alpha where the sea lies frozen (as the whole picture, groundBase).
+  const colour = m.ground && cover ? new Uint8Array(4 * width * height) : null, c = [0, 0, 0], cv = [0, 0, 0, 0];
+  const has = colour ? new Uint8Array(width * height) : null, ice = m.frozenSea;
+  for (let j = 0; j < height; j++) {
+    const lat = Math.max(-90, Math.min(90, r.north - (j + 0.5) * dLat));
+    for (let i = 0; i < width; i++) {
+      const lon = r.west + (i + 0.5) * dLon;
+      dirOf(lon, lat, p);
+      data[j * width + i] = Math.round(reliefAt(m, p));
+      if (colour) {
+        const o = 4 * (j * width + i);
+        if (groundAt(m, p, c)) { for (let k = 0; k < 3; k++) colour[o + k] = Math.round(c[k]); has![j * width + i] = 1; }
+        colour[o + 3] = Math.round(ice ? rasterAt(ice, lon, lat) : coverAt(cover!, lon, lat, cv)[3]);
+      }
+    }
+  }
+  if (colour) spreadColours(colour, has!, width, height, false);
+  return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: reliefLevel(m), key: `relief:${key}:${colour ? 'ground:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
+}
+
+type Zip = (bytes: Uint8Array) => Uint8Array | Promise<Uint8Array>;
+
+/** The relief's file (see the head of this file); its picture made first if it is not. */
+export async function encodeRelief(m: ReliefMap, deflate: Zip): Promise<Uint8Array> {
+  const base = m.base ?? (m.base = reliefBase(m));
+  const faces: ElevationGrid = { width: m.N, height: 6 * m.N, step: 1, data: m.data };
+  const part = async (g: ElevationGrid) => { const head = terrainHeader(g), z = await deflate(terrainPlanes(g)), out = new Uint8Array(head.length + z.length); out.set(head); out.set(z, head.length); return out; };
+  const a = await part(faces), b = await part(base);
+  // (D284) The heights its water is worked out from, where kept apart (High's).
+  const W = m.waterBase ? Math.round(Math.sqrt(m.waterBase.length / 6)) : 0;
+  const w = m.waterBase ? await part({ width: W, height: 6 * W, step: 1, data: m.waterBase }) : new Uint8Array(0);
+  const meta = new TextEncoder().encode(JSON.stringify({ radiusKm: m.radiusKm, N: m.N, noSea: !!m.noSea, version: RELIEF_FILE_VERSION, base: [base.width, base.height], faces: a.length, ...(w.length ? { baseBytes: b.length, water: w.length } : {}) }));
+  const out = new Uint8Array(8 + meta.length + a.length + b.length + w.length), view = new DataView(out.buffer);
+  out.set([77, 77, 82, 49]);
+  view.setUint32(4, meta.length, true);
+  out.set(meta, 8); out.set(a, 8 + meta.length); out.set(b, 8 + meta.length + a.length); out.set(w, 8 + meta.length + a.length + b.length);
+  return out;
+}
+
+/** Reads a relief's file (null for one of another layout). */
+export async function decodeRelief(bytes: Uint8Array, inflate: Zip): Promise<ReliefMap | null> {
+  if (bytes.length < 8 || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'MMR1') throw new Error('Not a planet\'s relief');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), len = view.getUint32(4, true);
+  const meta = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + len))) as { radiusKm: number; N: number; noSea: boolean; version: number; faces: number; baseBytes?: number; water?: number };
+  if (meta.version !== RELIEF_FILE_VERSION) return null;
+  const read = async (part: Uint8Array) => { const { width, height, step } = readTerrainHeader(part); return gridFromPlanes(width, height, step, await inflate(part.subarray(16))); };
+  const o = 8 + len + meta.faces, a = bytes.subarray(8 + len, o), b = meta.water ? bytes.subarray(o, o + meta.baseBytes!) : bytes.subarray(o);
+  const faces = await read(a), base = await read(b);
+  if (faces.width !== meta.N || faces.height !== 6 * meta.N) throw new Error('Damaged relief file');
+  // (D284) The heights its water is worked out from, where kept apart.
+  const water = meta.water ? await read(bytes.subarray(o + meta.baseBytes!, o + meta.baseBytes! + meta.water)) : null;
+  if (water && water.height !== 6 * water.width) throw new Error('Damaged relief file');
+  return { radiusKm: meta.radiusKm, N: meta.N, data: faces.data, ...(meta.noSea ? { noSea: true, base: { ...base, noSea: true } } : { base }), ...(water ? { waterBase: water.data } : {}) };
+}

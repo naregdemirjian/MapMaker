@@ -3,7 +3,7 @@
 // transaction (a command being executed) or applied from storage (load, undo, redo).
 import { Arrangement, type IdSource, type KernelTable, type KernelRow } from '../geo-kernel/arrangement.ts';
 import {
-  TABLES, TABLE_NAMES, type RowDiff, type TableName, type Rows, type AnyRow, type MapSpaceRow, rowKey, invertDiffs,
+  TABLES, TABLE_NAMES, MAIN_BRANCH, type RowDiff, type TableName, type Rows, type AnyRow, type MapSpaceRow, type BranchRow, rowKey, invertDiffs, withDefaults,
 } from './schema.ts';
 
 export type Snapshot = { [K in TableName]?: Rows[K][] };
@@ -16,6 +16,11 @@ export function newId(prefix: string): string {
   return `${prefix}_${s.slice(0, 12)}`;
 }
 
+let worldSerial = 0;
+
+/** One change that can alter history as the temporal engine compiles it (see World.historySince). */
+export interface HistoryStep { rev: number; table: TableName; before: AnyRow | null; after: AnyRow | null }
+
 export class World {
   private readonly tables = new Map<TableName, Map<string | number, AnyRow>>();
   readonly arrangements = new Map<string, Arrangement>();
@@ -23,22 +28,63 @@ export class World {
   readonly ids: IdSource = { next: (t) => ++this.counters[t] };
   /** Bumped after every applied change; caches compare against it. */
   revision = 0;
+  /**
+   * Bumped only by changes that can alter history as the temporal engine compiles it: events and
+   * dated changes, the coming and going of layers, maps, countries and parcels, moved border points.
+   * Restyling, renaming, shots and settings leave it alone, so they never cost a recompile.
+   */
+  historyRevision = 0;
+
+  /**
+   * The branch being viewed and edited (D150; not stored): new events go into it, or, for a date before it split
+   * off, into the timeline it shares that date with (see temporal-engine/branches.ts branchAt).
+   */
+  branch: string = MAIN_BRANCH;
+
+  /**
+   * What lay behind each step of historyRevision (the last few thousand), so that the temporal
+   * engine can follow changes one by one instead of compiling all of history again.
+   */
+  private historyLog: HistoryStep[] = [];
+  private historyLogFrom = 0;
+
+  /** Count a change that can alter history, and remember what it was. */
+  noteHistory(table: TableName, before: AnyRow | null, after: AnyRow | null): void {
+    this.historyRevision++;
+    if (this.historyLog.length >= 40_000) { this.historyLog.splice(0, 20_000); this.historyLogFrom = this.historyLog[0].rev - 1; }
+    this.historyLog.push({ rev: this.historyRevision, table, before, after });
+  }
+
+  /** The changes that took history from `revision` to where it is now, in order; null when they are no longer all known. */
+  historySince(revision: number): HistoryStep[] | null {
+    if (revision < this.historyLogFrom) return null;
+    const log = this.historyLog;
+    // (Steps are in order of their revision: find the first one after `revision`.)
+    let lo = 0, hi = log.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (log[mid].rev <= revision) lo = mid + 1; else hi = mid; }
+    return log.slice(lo);
+  }
 
   constructor() {
     for (const t of TABLE_NAMES) if (!TABLES[t].kernel) this.tables.set(t, new Map());
   }
 
-  static fromSnapshot(s: Snapshot): World {
+  /**
+   * A world from a snapshot of its tables. `own`: the snapshot's rows of the parcel maps are the
+   * world's to keep (a snapshot just read and not used again): a quarter of a million rows of a
+   * large map are then not copied one by one.
+   */
+  static fromSnapshot(s: Snapshot, own = false): World {
     const w = new World();
     for (const t of TABLE_NAMES) {
       if (TABLES[t].kernel) continue;
-      for (const row of (s[t] ?? []) as AnyRow[]) w.tables.get(t)!.set(rowKey(t, row), { ...row });
+      for (const row of (s[t] ?? []) as AnyRow[]) w.tables.get(t)!.set(rowKey(t, row), { ...withDefaults(t, row) });
     }
     for (const t of ['vertex', 'segment', 'face'] as const) for (const r of s[t] ?? []) w.counters[t] = Math.max(w.counters[t], r.id);
+    // (Every map has its parcel map: round maps and flat maps alike.)
     for (const sp of w.all('map_space')) {
-      if (sp.kind !== 'sphere') continue;
       const by = <T extends { space_id: string }>(rows: T[] | undefined) => (rows ?? []).filter((r) => r.space_id === sp.id);
-      w.arrangements.set(sp.id, Arrangement.fromRows(sp.id, sp.root_face, by(s.vertex), by(s.segment), by(s.face), w.ids));
+      w.arrangements.set(sp.id, Arrangement.fromRows(sp.id, sp.root_face, by(s.vertex), by(s.segment), by(s.face), w.ids, own));
     }
     return w;
   }
@@ -50,6 +96,28 @@ export class World {
   all<K extends TableName>(table: K): Rows[K][] {
     return [...(this.tables.get(table)?.values() ?? [])] as Rows[K][];
   }
+
+  /** A number that changes whenever a row of the table is added, changed or deleted (not for the parcel maps' tables). */
+  tableRevision(table: TableName): number {
+    return this.tableRevisions.get(table) ?? 0;
+  }
+  private readonly tableRevisions = new Map<TableName, number>();
+  private readonly rowLists = new Map<TableName, { revision: number; rows: readonly AnyRow[] }>();
+
+  /**
+   * The rows of a table as a list that must not be changed (not sorted in place either): the same
+   * list is given until the table changes. For what is asked again and again (drawing, long lists);
+   * `all` gives a list of one's own.
+   */
+  rows<K extends TableName>(table: K): readonly Rows[K][] {
+    const revision = this.tableRevision(table);
+    let kept = this.rowLists.get(table);
+    if (!kept || kept.revision !== revision) this.rowLists.set(table, (kept = { revision, rows: Object.freeze(this.all(table)) as readonly AnyRow[] }));
+    return kept.rows as readonly Rows[K][];
+  }
+
+  /** Tells one loaded project from another (for what is kept per project). */
+  readonly serial = ++worldSerial;
 
   arrangement(spaceId: string): Arrangement {
     const a = this.arrangements.get(spaceId);
@@ -74,16 +142,24 @@ export class World {
         this.arrangements.set(row.space_id, arr);
       }
       arr.applyRowChange(d.table as KernelTable, d.before as KernelRow | null, d.after as KernelRow | null);
+      if (d.table !== 'segment') this.noteHistory(d.table, d.before, d.after);
       if (d.after) this.counters[d.table as KernelTable] = Math.max(this.counters[d.table as KernelTable], (d.after as KernelRow).id);
       return;
     }
     const map = this.tables.get(d.table)!;
     if (d.before) map.delete(rowKey(d.table, d.before));
-    if (d.after) map.set(rowKey(d.table, d.after), { ...d.after });
+    if (d.after) map.set(rowKey(d.table, d.after), { ...withDefaults(d.table, d.after) });
+    this.tableRevisions.set(d.table, (this.tableRevisions.get(d.table) ?? 0) + 1);
+    if (d.table === 'event' || d.table === 'effect' || ((d.table === 'layer' || d.table === 'map_space' || d.table === 'entity' || d.table === 'feature' || d.table === 'relation') && (!d.before || !d.after))) this.noteHistory(d.table, d.before, d.after);
+    // A branch that came or went, or split off elsewhere or at another moment: what each branch holds changes.
+    else if (d.table === 'branch') {
+      const a = d.before as BranchRow | null, b = d.after as BranchRow | null;
+      if (!a || !b || a.parent_id !== b.parent_id || a.from_day !== b.from_day || a.from_ms !== b.from_ms) this.noteHistory(d.table, d.before, d.after);
+    }
     if (d.table === 'map_space') {
       const sp = (d.after ?? d.before) as MapSpaceRow;
       if (!d.after) this.arrangements.delete(sp.id);
-      else if (sp.kind === 'sphere') {
+      else {
         const arr = this.arrangements.get(sp.id);
         if (arr) arr.rootFace = sp.root_face;
         else this.arrangements.set(sp.id, Arrangement.fromRows(sp.id, sp.root_face, [], [], [], this.ids));
@@ -101,17 +177,27 @@ export class World {
   /** Which parcels of a map any change (active or not, in any layer) refers to directly. */
   referencedFaces(spaceId: string): (faceId: number) => boolean {
     const set = new Set<number>();
-    for (const ef of this.all('effect')) {
+    for (const ef of this.tables.get('effect')!.values() as Iterable<Rows['effect']>) {
       if (ef.space_id !== spaceId) continue;
-      let res: { set?: Array<[number[], unknown]> };
-      try { res = JSON.parse(ef.resolution); } catch { return () => true; } // unreadable: assume everything is referenced
-      for (const entry of res.set ?? []) {
-        if (!Array.isArray(entry) || !Array.isArray(entry[0])) return () => true;
-        for (const f of entry[0]) set.add(f);
+      // Each change's parcels are read once (a changed row is a new object).
+      let faces = this.effectFaces.get(ef);
+      if (faces === undefined) {
+        faces = [];
+        try {
+          const res = JSON.parse(ef.resolution) as { set?: Array<[number[], unknown]> };
+          for (const entry of res.set ?? []) {
+            if (!Array.isArray(entry) || !Array.isArray(entry[0])) { faces = null; break; }
+            for (const f of entry[0]) faces.push(f);
+          }
+        } catch { faces = null; }
+        this.effectFaces.set(ef, faces);
       }
+      if (faces === null) return () => true; // unreadable: assume everything is referenced
+      for (const f of faces) set.add(f);
     }
     return (f) => set.has(f);
   }
+  private effectFaces = new WeakMap<object, number[] | null>();
 
   snapshot(): Snapshot {
     const s: Snapshot = {};
@@ -122,12 +208,15 @@ export class World {
     s.vertex = []; s.segment = []; s.face = [];
     for (const arr of this.arrangements.values()) {
       const r = arr.rows();
-      s.vertex.push(...r.vertices); s.segment.push(...r.segments); s.face.push(...r.faces);
+      // (Row by row: spreading half a million rows into one call overflows the stack.)
+      for (const v of r.vertices) s.vertex.push(v);
+      for (const g of r.segments) s.segment.push(g);
+      for (const f of r.faces) s.face.push(f);
     }
     return s;
   }
 
-  nextSeq(table: 'entity' | 'event' | 'sequence' | 'event_group'): number {
+  nextSeq(table: 'entity' | 'event' | 'sequence' | 'event_group' | 'entity_group' | 'feature' | 'relation' | 'branch'): number {
     let m = 0;
     for (const r of this.all(table)) m = Math.max(m, r.created_seq);
     return m + 1;
@@ -195,7 +284,10 @@ export class Tx {
       arr.isReferenced = null;
     }
     const kd = arr.commit();
-    for (const c of kd.changes) this.diffs.push({ table: c.table, before: c.before as AnyRow | null, after: c.after as AnyRow | null });
+    for (const c of kd.changes) {
+      this.diffs.push({ table: c.table, before: c.before as AnyRow | null, after: c.after as AnyRow | null });
+      if (c.table !== 'segment') this.world.noteHistory(c.table, c.before as AnyRow | null, c.after as AnyRow | null);
+    }
     if (kd.rootFace) {
       const sp = this.world.get('map_space', spaceId)!;
       this.push({ table: 'map_space', before: { ...sp }, after: { ...sp, root_face: kd.rootFace.after } });

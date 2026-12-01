@@ -7,13 +7,28 @@ export interface ProjectInfo { id: string; name: string; dir: string; modified: 
 export interface VersionInfo { id: number; label: string; kind: string; created_at: string; journal_seq: number }
 export interface BackupInfo { file: string; created_at: string; bytes: number }
 
+/** An unfinished border drawn with the border pen (map positions), kept between sessions. */
+export interface BorderDraft {
+  id: string; name: string; spaceId: string; owner: string | null;
+  points: Array<[number, number]>;
+  /** Index of the first point of each piece drawn (so the last piece can be taken back). */
+  pieces: number[];
+  updated: string;
+  /**
+   * Drawn in curves (D232): the anchors and handles of the path after the first `curveStart` points (those drawn
+   * freehand before); `points` holds the path laid out as points, so the draft is finished as any other.
+   */
+  curve?: Array<{ p: [number, number]; i?: [number, number] | null; o?: [number, number] | null }>;
+  curveStart?: number;
+}
+
 export class ApiError extends Error {
   status: number;
   code?: string;
   constructor(status: number, message: string, code?: string) { super(message); this.status = status; this.code = code; }
 }
 
-async function call<T>(method: string, path: string, body?: unknown, raw?: Uint8Array): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, raw?: Uint8Array | Blob): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: raw ? { 'content-type': 'application/octet-stream' } : body !== undefined ? { 'content-type': 'application/json' } : {},
@@ -29,8 +44,12 @@ const p = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
 
 export const Api = {
   app: () => call<{ version: string; projectsDir: string; platform: string }>('GET', '/api/app'),
+  /** This computer's processor and memory (D272). */
+  system: () => call<{ cpu: string; threads: number; memoryGb: number; platform: string; arch: string }>('GET', '/api/system'),
   projects: () => call<ProjectInfo[]>('GET', '/api/projects'),
-  createProject: (name: string, world?: { name: string; radiusKm: number }) => call<ProjectInfo>('POST', '/api/projects', { name, world }),
+  examples: () => call<Array<{ id: string; name: string; about: string }>>('GET', '/api/examples'),
+  buildExample: (id: string) => call<ProjectInfo>('POST', `/api/examples/${encodeURIComponent(id)}`),
+  createProject: (name: string, world?: { name: string; radiusKm: number } | null) => call<ProjectInfo>('POST', '/api/projects', { name, world }),
   open: (id: string) => call<{ id: string; snapshot: Snapshot; journal: JournalState; dir: string }>('GET', p(id)),
   recover: (id: string) => call<{ restoredFrom: string; damagedFolder: string }>('POST', `${p(id)}/recover`),
   commit: (id: string, label: string, diffs: RowDiff[], baseHead: number) => call<{ journal: JournalState }>('POST', `${p(id)}/commit`, { label, diffs, baseHead }),
@@ -43,9 +62,63 @@ export const Api = {
   backups: (id: string) => call<BackupInfo[]>('GET', `${p(id)}/backups`),
   backupNow: (id: string) => call<BackupInfo>('POST', `${p(id)}/backups`),
   restoreBackup: (id: string, name: string) => call<{ diffs: RowDiff[]; journal: JournalState }>('POST', `${p(id)}/backups/restore?name=${encodeURIComponent(name)}`),
-  showFolder: (id: string, which: 'project' | 'exports') => call<{ ok: boolean }>('POST', `${p(id)}/show-folder?which=${which}`),
+  showFolder: (id: string, which: 'project' | 'exports', dir?: string) => call<{ ok: boolean }>('POST', `${p(id)}/show-folder?which=${which}${dir ? `&dir=${encodeURIComponent(dir)}` : ''}`),
+  /** Add a file (picture or video) to the project; returns its asset name. */
+  uploadAsset: async (id: string, file: File): Promise<{ file: string; url: string; type: string }> => {
+    const res = await fetch(`${p(id)}/assets?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, body.error ?? `Upload failed (${res.status})`, body.code);
+    return body;
+  },
+  /** A simulated planet's foundation as kept with the project (D269), by the key of its definition; null if none is. */
+  foundation: async (id: string, key: string): Promise<Uint8Array | null> => {
+    const res = await fetch(`${p(id)}/foundations/${key}`);
+    if (res.status === 204) return null;
+    if (!res.ok) throw new ApiError(res.status, `The planet's kept data could not be read (${res.status})`);
+    return new Uint8Array(await res.arrayBuffer());
+  },
+  saveFoundation: (id: string, key: string, bytes: Uint8Array) => call<{ bytes: number; kept: number }>('PUT', `${p(id)}/foundations/${key}`, undefined, new Blob([bytes as BlobPart])),
+  /** A simulated planet's relief at about 5 km as kept with the project (D277), by its key; null if none is. */
+  relief: async (id: string, key: string): Promise<Uint8Array | null> => {
+    const res = await fetch(`${p(id)}/reliefs/${key}`);
+    if (res.status === 204 || res.status === 404) return null;
+    if (!res.ok) throw new Error(`The planet's relief could not be read (${res.status})`);
+    return new Uint8Array(await res.arrayBuffer());
+  },
+  saveRelief: (id: string, key: string, bytes: Uint8Array) => call<{ bytes: number; kept: number }>('PUT', `${p(id)}/reliefs/${key}`, undefined, new Blob([bytes as BlobPart])),
+  /** A planet's close-up tile kept on this computer for every project (D287), by the planet's key; null if none is. */
+  closeTile: async (key: string, level: number, t: { face: number; x: number; y: number }): Promise<Uint8Array | null> => {
+    const res = await fetch(`/api/closeups/${key}/${level}/${t.face}/${t.x}/${t.y}`);
+    if (res.status === 204 || res.status === 404) return null;
+    if (!res.ok) throw new Error(`A close-up's tile could not be read (${res.status})`);
+    return new Uint8Array(await res.arrayBuffer());
+  },
+  saveCloseTile: (key: string, level: number, t: { face: number; x: number; y: number }, bytes: Uint8Array) => call<{ bytes: number; total: number }>('PUT', `/api/closeups/${key}/${level}/${t.face}/${t.x}/${t.y}`, undefined, new Blob([bytes as BlobPart])),
+  /** How much the close-ups kept take on this computer (bytes, tiles, the cap); and every one let go. */
+  closeupUsage: () => call<{ bytes: number; tiles: number; cap: number }>('GET', '/api/closeups'),
+  clearCloseups: () => call<{ bytes: number; tiles: number; cap: number }>('DELETE', '/api/closeups'),
+  drafts: (id: string) => call<BorderDraft[]>('GET', `${p(id)}/drafts`),
+  saveDrafts: (id: string, drafts: BorderDraft[]) => call<{ ok: boolean }>('PUT', `${p(id)}/drafts`, drafts),
+  /** Write data files (GeoJSON, CSV) into a new folder of the project's exports. */
+  exportData: (id: string, name: string, files: Array<{ name: string; text: string }>) => call<{ dir: string; files: string[] }>('POST', `${p(id)}/data-export`, { name, files }),
+  chooseFolder: (start?: string) => call<{ path: string | null }>('POST', '/api/choose-folder', { start }),
   startExport: (id: string, settings: unknown) => call<{ jobId: string; dir: string }>('POST', `${p(id)}/exports`, settings),
   sendFrame: (id: string, job: string, pass: string, frame: number, w: number, h: number, rgba: Uint8Array) =>
     call<{ file: string; sha256: string }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/frames?pass=${encodeURIComponent(pass)}&frame=${frame}&w=${w}&h=${h}`, undefined, rgba),
-  finishExport: (id: string, job: string) => call<{ dir: string; manifest: string; guide: string; checksums: Record<string, Record<number, string>> }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/finish`),
+  /** A frame already encoded as a PNG. */
+  sendPngFrame: (id: string, job: string, pass: string, frame: number, png: Blob) =>
+    call<{ file: string; sha256: string }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/frames?pass=${encodeURIComponent(pass)}&frame=${frame}&format=png`, undefined, png),
+  /** A frame already encoded as a TIFF (D109). */
+  sendTiffFrame: (id: string, job: string, pass: string, frame: number, tiff: Blob) =>
+    call<{ file: string; sha256: string }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/frames?pass=${encodeURIComponent(pass)}&frame=${frame}&format=tiff`, undefined, tiff),
+  /** An SVG frame of a shot (D115), written into the export folder (`dir`: the shot's own, if it has one). */
+  saveSvgFrame: (id: string, shot: string, frame: number, dir: string | null, svg: string) =>
+    call<{ file: string }>('POST', `${p(id)}/svg-frame?shot=${encodeURIComponent(shot)}&frame=${frame}${dir ? `&dir=${encodeURIComponent(dir)}` : ''}`, undefined, new Blob([svg], { type: 'image/svg+xml' })),
+  /** A frame that is the same picture as an earlier frame of the pass. */
+  repeatFrame: (id: string, job: string, pass: string, frame: number, sameAs: number) =>
+    call<{ file: string; sha256: string }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/frames?pass=${encodeURIComponent(pass)}&frame=${frame}&same=${sameAs}`),
+  /** Bytes of a video export's file at their place in it (D121). */
+  sendVideoBytes: (id: string, job: string, at: number, bytes: Blob) =>
+    call<{ bytes: number }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/video?at=${at}`, undefined, bytes),
+  finishExport: (id: string, job: string) => call<{ dir: string; manifest: string; guide: string; video?: string; checksums: Record<string, Record<number, string>> }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/finish`),
 };

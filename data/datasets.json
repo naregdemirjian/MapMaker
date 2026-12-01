@@ -1,14 +1,24 @@
 [
   {
+    "id": "flag-icons",
+    "name": "flag-icons",
+    "version": "7.6.0",
+    "source": "https://github.com/lipis/flag-icons (npm package flag-icons); nation names from Natural Earth",
+    "licence": "MIT (the drawings); national flags themselves are generally not subject to copyright",
+    "credit": "Flag drawings: flag-icons by Panayiotis Lipiridis and contributors, MIT licence.",
+    "usedFor": "Flags of today's 197 nations and 40 territories, offered as country fills (optional)",
+    "retrieved": "2026-11-18"
+  },
+  {
     "id": "natural-earth",
     "name": "Natural Earth",
     "version": "v5.1.2",
-    "source": "https://www.naturalearthdata.com/ (files from https://github.com/nvkelso/natural-earth-vector)",
+    "source": "https://www.naturalearthdata.com/ (files from https://github.com/nvkelso/natural-earth-vector; raster files from https://naturalearth.s3.amazonaws.com)",
     "licence": "Public domain",
     "credit": "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.",
-    "usedFor": "Earth basemap: land, lakes, coastlines and present-day country borders (reference only) at 1:110m and 1:50m",
-    "retrieved": "2026-11-16",
-    "converted": "Coordinates rounded to 0.0001 degrees; nothing else changed.",
+    "usedFor": "Earth basemap: land, lakes, rivers (1:50m, 1:10m close up), coastlines and present-day country borders (reference only) at 1:110m, 1:50m and 1:10m; today's countries and territories (1:50m) to add to a map; today's states and provinces (admin-1, 1:10m) for the region picker; the land's colours in the satellite look (Natural Earth I land cover, recoloured: data/terrain/earth-cover-4096.webp)",
+    "retrieved": "2026-11-18",
+    "converted": "Coordinates rounded to 0.0001 degrees; at 1:10m, land and lakes cut into 10-degree tiles and lines into pieces (for drawing speed); nothing else changed. States and provinces: coordinates rounded to 0.001 degrees; coasts simplified to about 900 m, borders shared between regions kept point for point (scripts/fetch-regions.mjs). Natural Earth I (land cover, version 2.0.0, 16,200 × 8,100 pixels): averaged to 4096 × 2048 cells, recoloured to the colours land has from space and spread over the sea (scripts/fetch-land-cover.mjs).",
     "sources": [
       {
         "file": "ne_110m_land.geojson",
@@ -41,7 +51,201 @@
       {
         "file": "ne_50m_admin_0_boundary_lines_land.geojson",
         "sha256": "2faac4f6b34386f3d21b6e018cf151f241f00e5c936d44dd17d7d9bfb147fa48"
+      },
+      {
+        "file": "ne_10m_land.geojson",
+        "sha256": "1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416"
+      },
+      {
+        "file": "ne_10m_lakes.geojson",
+        "sha256": "2d036f53dedec578001c5c30c2959ee7d4eebc1306900fa4367c49929ec8f2d9"
+      },
+      {
+        "file": "ne_10m_coastline.geojson",
+        "sha256": "6f75ae0e0de157b14946e2255eb1f5486d9a13819032e26d4610852d296788f6"
+      },
+      {
+        "file": "ne_10m_admin_0_boundary_lines_land.geojson",
+        "sha256": "74d9c16229c095fde65943a9919e337682f044bcebccb120764f38edf3b70f4a"
+      },
+      {
+        "file": "ne_50m_rivers_lake_centerlines.geojson",
+        "sha256": "f286e0ce978fde999ca2d7a78c764be08542e19b63cded52b05c12d5173ccc51"
+      },
+      {
+        "file": "ne_10m_rivers_lake_centerlines.geojson",
+        "sha256": "bb854a900ecbd3b408df46d5e16e3e0f974ba55993f9d8b5c26e855273c0905a"
+      },
+      {
+        "file": "ne_50m_admin_0_countries.geojson",
+        "sha256": "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb"
+      },
+      {
+        "file": "NE1_LR_LC.zip",
+        "sha256": "dae6ad77c963976f44afb3a3916febf36f44c42da1690854b9fa1dac74694e54"
       }
     ]
+  },
+  {
+    "id": "terrain-tiles",
+    "name": "Terrain Tiles (Tilezen, formerly Mapzen)",
+    "version": "terrarium encoding, zoom 5",
+    "source": "https://registry.opendata.aws/terrain-tiles/ (made with https://github.com/tilezen/joerd)",
+    "licence": "Open data; each source keeps its own terms (https://github.com/tilezen/joerd/blob/master/docs/attribution.md). At this zoom: ETOPO1 (NOAA) and GMTED2010 (USGS), both public domain.",
+    "credit": "Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration; global GMTED2010 terrain data courtesy of the U.S. Geological Survey (via the Mapzen terrain tiles).",
+    "usedFor": "Earth's terrain and sea floor (data/terrain/earth-4096.bin), outside the ice sheets",
+    "retrieved": "2026-11-18",
+    "converted": "Resampled from Web Mercator onto a 4096 × 2048 longitude/latitude grid (0.0879° cells, about 9.8 km at the equator) by area-weighted means; rounded to 1 m. Beyond 85.05° the nearest row, smoothed towards the pole."
+  },
+  {
+    "id": "terrain-tiles-close",
+    "name": "Terrain Tiles, close up (Tilezen, formerly Mapzen)",
+    "version": "terrarium encoding, zooms 6 to 12, downloaded as needed",
+    "source": "https://registry.opendata.aws/terrain-tiles/ (made with https://github.com/tilezen/joerd)",
+    "licence": "Open data; each source keeps its own terms (https://github.com/tilezen/joerd/blob/master/docs/attribution.md): public domain (USGS, NOAA) and open licences with credit (Copernicus EU-DEM, Geoscience Australia, Land Information New Zealand, Kartverket, Natural Resources Canada, INEGI, the UK Environment Agency, Austria's open data, ArcticDEM).",
+    "credit": "ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736; Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017; Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich; Canada terrain data contains information licensed under the Open Government Licence – Canada; Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers; Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration; Mexico terrain data source: INEGI, Continental relief, 2016; New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved); Norway terrain data © Kartverket; United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved; United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.",
+    "usedFor": "Close in on maps of the Earth with terrain, finer heights (about 40 m to 2.4 km) for the region in view, downloaded when needed through the local data service and kept on this computer (not under the ice sheets, where the bundled grid's ice surface stays); can be turned off per map",
+    "retrieved": "as needed",
+    "converted": "Each tile's heights (red × 256 + green + blue / 256 − 32,768 m) laid onto a longitude/latitude grid of the region in view, about as fine as the tiles, by bilinear interpolation (src/terrain/detail.ts)."
+  },
+  {
+    "id": "s2cloudless",
+    "name": "Sentinel-2 cloudless 2016 (EOX)",
+    "version": "2016; tiles in longitude and latitude, level 3 bundled, levels 4 to 13 downloaded as needed",
+    "source": "https://s2maps.eu (tiles from https://tiles.maps.eox.at)",
+    "licence": "Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)",
+    "credit": "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
+    "usedFor": "The satellite look of maps of the Earth: the planet as photographed. A picture of the whole Earth ships with the app (data/terrain/earth-photo-4096.webp, about 10 km a pixel); close in, the photographs of the region in view (to about 10 m a pixel) are downloaded when needed through the local data service and kept on this computer; can be turned off per map. And the colours of simulated planets' land (D273): measured from the bundled picture by scripts/fit-planet-colours.ts and kept in the app as a few hundred numbers (src/planet/life/earth-colours.data.ts)",
+    "retrieved": "2026-11-19",
+    "converted": "The bundled picture: the 128 tiles of level 3 laid side by side and saved as WebP (scripts/fetch-earth-photo.mjs). Close in: tiles laid side by side into a picture of the region in view (src/terrain/photo-cache.ts). Colours unchanged; relief shading and the coast of the moment are drawn over them.",
+    "sources": [
+      {
+        "file": "level 3 tiles (128 JPEG files, in row and column order)",
+        "sha256": "3883584d075693a185f5b25c0df0927a925b00412c4e1302e022b0979a12e339"
+      }
+    ]
+  },
+  {
+    "id": "modis-land-cover",
+    "name": "MODIS land cover type, IGBP classes, 2016 (NASA)",
+    "version": "The picture MODIS_Combined_L3_IGBP_Land_Cover_Type_Annual of 2016, 2048 × 1024 (0.176° a pixel), with its colour table MODIS_IGBP_Land_Cover_Type (colormaps v1.3)",
+    "source": "NASA Global Imagery Browse Services (GIBS), https://gibs.earthdata.nasa.gov (by its WMS service)",
+    "licence": "Open: NASA's Earth science data are free to use with no restrictions (https://www.earthdata.nasa.gov/engage/open-data-services-software-policies)",
+    "credit": "MODIS land cover type (MCD12Q1), NASA Land Processes Distributed Active Archive Center; imagery from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)",
+    "usedFor": "Measuring the colours of simulated planets' land (D273): which of the Earth's land is fields and towns (left out of the measure) and what kind of land each place truly is. Used only by scripts/fit-planet-colours.ts, which downloads it once; nothing of it ships with the app but the colours measured",
+    "retrieved": "2026-11-29",
+    "converted": "Each pixel's colour read back as its class by the colour table; summed over the engine's cells of about 55 km (scripts/fit-planet-colours.ts)."
+  },
+  {
+    "id": "glim",
+    "name": "Global Lithological Map database GLiM v1.0, gridded to 0.5° (Hartmann and Moosdorf)",
+    "version": "1.0, the grid of 0.5° (720 × 360 cells; glim_wgs84_0point5deg.txt.asc with Classnames.txt)",
+    "source": "PANGAEA, https://doi.org/10.1594/PANGAEA.788537 (the file from https://hdl.handle.net/10013/epic.39939.d001)",
+    "licence": "Creative Commons Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0/)",
+    "credit": "Hartmann, J. and Moosdorf, N. (2012): The new global lithological map database GLiM: A representation of rock properties at the Earth surface. Geochemistry, Geophysics, Geosystems 13, Q12004, doi:10.1029/2012GC004370. Gridded: Global Lithological Map Database v1.0 (gridded to 0.5° spatial resolution), PANGAEA, doi:10.1594/PANGAEA.788537",
+    "usedFor": "Measuring the colours of simulated planets' bare ground by its rock (D280): the kind of rock at the surface where the Earth's land is bare. Used only by scripts/fit-rock-colours.ts (and the Earth test scripts/measure-ground.ts), which download it once; nothing of it ships with the app but the colours measured (src/planet/life/rock-colours.data.ts)",
+    "retrieved": "2026-11-29",
+    "converted": "Each cell's class read as its rock; the photograph's bare pixels averaged by the class of the cell they fall in (scripts/fit-rock-colours.ts).",
+    "sources": [
+      {
+        "file": "glim-0point5deg.zip",
+        "sha256": "43b4ce3276b155d804db8ff9fb227d620b4c35015a4cf564eac4d06d2b69d88e"
+      }
+    ]
+  },
+  {
+    "id": "copernicus-dem",
+    "name": "Copernicus DEM GLO-90",
+    "version": "GLO-90 (2021 release), smallest overview of each tile",
+    "source": "https://registry.opendata.aws/copernicus-dem/",
+    "licence": "Free of charge for any use, including commercial, with the credit below (Copernicus DEM licence for GLO-90)",
+    "credit": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+    "usedFor": "The ice surface of Greenland and Antarctica (and the land around Greenland) in data/terrain/earth-4096.bin",
+    "retrieved": "2026-11-18",
+    "converted": "Means of the overview pixels (3 to 10 km) in each 0.0879° cell, south of 60° S and within 59°-84° N, 74°-10° W; a cell partly at sea takes the sea floor of the terrain tiles for that part."
+  },
+  {
+    "id": "hyg",
+    "name": "HYG star database",
+    "version": "v4.1",
+    "source": "https://www.astronexus.com/hyg (files from https://github.com/astronexus/HYG-Database)",
+    "licence": "CC BY-SA 4.0",
+    "credit": "Star positions: HYG database v4.1 by David Nash (astronexus.com), CC BY-SA 4.0.",
+    "usedFor": "Space maps of the nearby stars: every star of the database within 50 light-years of the Sun (data/stars/nearby-50ly.json)",
+    "retrieved": "2026-11-18",
+    "converted": "Stars within 50 light-years kept; positions turned from parsecs on equatorial axes into light-years on galactic axes and rounded to 0.001 light-years; names made from the proper name, Bayer letter or Flamsteed number with the constellation, or the Gliese, HD or Hipparcos number, and a second name written out (\"Epsilon Eridani\"); nothing else changed. The converted file is under the same licence (CC BY-SA 4.0).",
+    "sources": [
+      {
+        "file": "hygdata_v41.csv",
+        "sha256": "d9f69fd86bbf90a4e4d52b4c5c53eacfa6dfc0bfdef85bfd94f095e0bebe4ebd"
+      }
+    ]
+  },
+  {
+    "id": "oec",
+    "name": "Open Exoplanet Catalogue",
+    "version": "systems.xml of 18 November 2026",
+    "source": "https://github.com/OpenExoplanetCatalogue/open_exoplanet_catalogue (file from https://github.com/OpenExoplanetCatalogue/oec_gzip)",
+    "licence": "MIT",
+    "credit": "Planets of other stars: the Open Exoplanet Catalogue, Hanno Rein and contributors, MIT licence.",
+    "usedFor": "Known planets of the stars on the nearby star map, in a star's panel and marked on the map (data/stars/exoplanets-50ly.json)",
+    "retrieved": "2026-11-18",
+    "converted": "Confirmed planets of systems within 50 light-years whose host star is on the nearby star map (by name, or by its place in the sky and distance); for each its name, period, distance from its star, mass and radius in Earth's, year and way of discovery; nothing else changed. The licence's notice is kept beside the file (data/stars/LICENSE-open-exoplanet-catalogue.txt).",
+    "sources": [
+      {
+        "file": "systems.xml.gz",
+        "sha256": "1d3a0ec64f00f269fffe6be43a080d45bddcd05ef156c3012780c29f38b3b701"
+      }
+    ]
+  },
+  {
+    "id": "paleomap",
+    "name": "PALEOMAP Paleodigital Elevation Models (PaleoDEMs)",
+    "version": "2018, 1 x 1 degree (v2 files)",
+    "source": "https://doi.org/10.5281/zenodo.5460860 (C. R. Scotese and N. Wright, PALEOMAP Project); resampled to one-degree cells, heights in whole metres (scripts/paleodem-extract.py, scripts/pack-paleodem.ts)",
+    "licence": "CC BY 4.0",
+    "credit": "Earth through geological time: PALEOMAP PaleoDEMs, C. R. Scotese and N. Wright (2018), PALEOMAP Project, CC BY 4.0; resampled.",
+    "usedFor": "The Earth's land and sea floor at 109 moments from today back 540 million years, on maps of the Earth through geological time",
+    "retrieved": "2026-11-19"
+  },
+  {
+    "id": "paleomap-plates",
+    "name": "PALEOMAP plate model (rotations and plate polygons v19o_r1c)",
+    "version": "v19o_r1c, in PaleoMAP PaleoCoastlines data v7.2 (2023)",
+    "source": "https://doi.org/10.5281/zenodo.7994000 (C. R. Scotese; A. T. Kocsis and C. R. Scotese); the crust's motion between the PaleoDEMs worked out from it (scripts/paleo-motion.py, with pygplates)",
+    "licence": "CC BY 4.0",
+    "credit": "Plate motions: PALEOMAP plate model v19o_r1c, C. R. Scotese, from A. T. Kocsis and C. R. Scotese's PaleoMAP PaleoCoastlines data (2023), CC BY 4.0.",
+    "usedFor": "How the continents move between the PaleoDEMs' moments on maps of the Earth through geological time",
+    "retrieved": "2026-11-19"
+  },
+  {
+    "id": "natural-earth-places",
+    "name": "Natural Earth populated places (1:10m) and countries' populations (1:50m)",
+    "version": "5.1.2",
+    "source": "https://www.naturalearthdata.com/ (files from https://github.com/nvkelso/natural-earth-vector)",
+    "licence": "Public domain",
+    "credit": "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.",
+    "usedFor": "Today's cities and capitals: their places, populations, capitals and world cities; each country's population for the cities' shares (D173)",
+    "retrieved": "2026-11-20"
+  },
+  {
+    "id": "natural-earth-urban",
+    "name": "Natural Earth urban areas (1:10m), the Middle East and the Caucasus",
+    "version": "5.1.2",
+    "source": "https://www.naturalearthdata.com/ (files from https://github.com/nvkelso/natural-earth-vector); built-up areas from MODIS (Schneider et al.)",
+    "licence": "Public domain",
+    "credit": "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.",
+    "usedFor": "The built-up areas of cities on the ready-made maps of the Middle East and of Armenia (D175)",
+    "retrieved": "2026-11-20"
+  },
+  {
+    "id": "solar-system-scope",
+    "name": "Solar System Scope planet textures (2k)",
+    "version": "2k set",
+    "source": "https://www.solarsystemscope.com/textures/",
+    "licence": "CC BY 4.0",
+    "credit": "Pictures of the Sun, the planets and the Moon: Solar System Scope (solarsystemscope.com), CC BY 4.0.",
+    "usedFor": "The Sun, the planets and the Moon as photographed on solar system maps (D191)",
+    "retrieved": "2026-11-21"
   }
 ]

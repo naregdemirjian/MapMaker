@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -55,6 +55,30 @@ test('a new project is created, saved and reopened with the same data', () => {
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('the snapshot written as text by the database is the snapshot (awkward names, a flat map\'s radius, empty tables)', () => {
+  const root = temp();
+  try {
+    const reg = new ProjectRegistry(root);
+    const info = reg.create('Text Snapshot');
+    const db = reg.get(info.id);
+    const s = session(db);
+    // Text that JSON must escape, and letters beyond the first plane.
+    const A = s.save(cmd.createEntity(s.world, { type_id: 'polity', name: 'Kingdom "of" Varn \\ back\\slash\n second line \t tab \u00e9\u4e2d\ud83d\ude00 \u2028' }));
+    s.save(cmd.paintTerritory(s.world, s.engine, { spaceId: s.space, layerId: s.layer, ring: ring(square(10, 45, 8)), value: A, snap: 1e-7, mode: { kind: 'correct', t: NEG_INF } }));
+    const ev = s.save(cmd.createEvent(s.world, { name: 'Conquest </script> \u0001', start: Y(1200) }));
+    s.save(cmd.paintTerritory(s.world, s.engine, { spaceId: s.space, layerId: s.layer, ring: ring(square(12, 47, 3)), value: A, snap: 1e-7, mode: { kind: 'new', eventId: ev } }));
+    // A map with a radius that is not a whole number (the only column of real numbers).
+    s.save(cmd.createWorld(s.world, 'A moon', 1737.400123456789));
+    const text = db.snapshotJson();
+    assert.deepEqual(JSON.parse(text), JSON.parse(JSON.stringify(db.snapshot())));
+    // Row for row in the same order (the order rows are read in decides the order of lists in the app).
+    const a = JSON.parse(text) as Record<string, Array<Record<string, unknown>>>, b = db.snapshot() as unknown as Record<string, Array<Record<string, unknown>>>;
+    for (const t of Object.keys(b)) assert.deepEqual(a[t].map((r) => Object.values(r)[0]), b[t].map((r) => Object.values(r)[0]), `the order of ${t}`);
+    assert.ok(a.vertex.length > 4 && a.entity.some((e) => String(e.name).includes('\ud83d\ude00')) && a.map_space.some((m) => typeof m.radius_m === 'number' && !Number.isInteger(m.radius_m)));
+    reg.closeAll();
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('undo and redo walk the journal exactly, across reopening', () => {
   const root = temp();
   try {
@@ -92,7 +116,7 @@ test('saving is atomic and refuses changes based on a different state', () => {
     const before = worldTables(db.snapshot());
     const head = db.journalState().head;
     assert.throws(() => db.commit('stale', [], head - 1), ConflictError);
-    const fakeEntity = { id: 'ent_x', type_id: 'polity', branch_id: 'main', name: 'X', color: '#fff', notes: '', created_seq: 1 };
+    const fakeEntity = { id: 'ent_x', type_id: 'polity', branch_id: 'main', name: 'X', color: '#fff', notes: '', created_seq: 1, style: '{}', group_id: '' };
     const wrongBefore = { ...fakeEntity, id: 'ent_missing' };
     assert.throws(() => db.commit('bad', [
       { table: 'entity', before: null, after: fakeEntity },
@@ -189,4 +213,46 @@ test('PNG encoder round-trips pixels exactly, including transparency', () => {
     }
   }
   assert.deepEqual(out, px);
+});
+
+test('a shot\'s audio reference track is copied beside its frames and named in the manifest and guide (D151)', async () => {
+  const { startJob, finishJob, writeFrame } = await import('../src/export/writer.ts');
+  const { saveAsset } = await import('../src/server/assets.ts');
+  const root = temp();
+  try {
+    const projectDir = join(root, 'P.mapmaker');
+    const sound = Buffer.from('RIFF....WAVEfmt fake sound bytes');
+    const asset = saveAsset(projectDir, 'Overture.wav', sound);
+    assert.equal(asset.type, 'audio/wav');
+    assert.throws(() => saveAsset(projectDir, 'notes.txt', Buffer.from('x')), /sound \(MP3, WAV/);
+    const base = { shotName: 'Scored', width: 2, height: 2, fps: 24, frameStart: 0, frameEnd: 0, passes: [{ name: 'all', label: 'All', blend: 'Normal' }], transparent: false, projectHead: 1, appVersion: 'test' };
+    const job = startJob(projectDir, { ...base, audio: { file: asset.file, name: 'Overture.wav', offset: 12.5 } });
+    writeFrame(job, 'all', 0, 2, 2, new Uint8Array(16));
+    const fin = finishJob(job);
+    assert.deepEqual(readFileSync(join(job.dir, 'audio-reference.wav')), sound);
+    const manifest = JSON.parse(readFileSync(fin.manifest, 'utf8'));
+    assert.deepEqual(manifest.audioReference, { file: 'audio-reference.wav', name: 'Overture.wav', secondAtFirstFrame: 12.5 });
+    assert.match(readFileSync(fin.guide, 'utf8'), /Its second 12\.50 is heard at the first frame/);
+    // Only the project's own assets are copied: any other name is ignored.
+    const other = startJob(projectDir, { ...base, audio: { file: '../../secret.wav', name: 'x', offset: 0 } });
+    assert.equal(other.audioFile, undefined);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('exports go to the chosen folder, or the project folder when none is chosen; relative paths are refused', async () => {
+  const { startJob, exportRoot } = await import('../src/export/writer.ts');
+  const root = temp();
+  try {
+    const projectDir = join(root, 'P.mapmaker');
+    const base = { shotName: 'Shot 1', width: 4, height: 4, fps: 24, frameStart: 0, frameEnd: 0, passes: [{ name: 'all', label: 'All', blend: 'Normal' }], transparent: false, projectHead: 1, appVersion: 'test' };
+    assert.equal(exportRoot(projectDir, null), join(projectDir, 'exports'));
+    assert.equal(exportRoot(projectDir, '   '), join(projectDir, 'exports'));
+    const chosen = join(root, 'My exports', 'Maps');
+    const job = startJob(projectDir, { ...base, exportDir: chosen });
+    assert.ok(job.dir.startsWith(chosen) && existsSync(join(job.dir, 'all')), 'the chosen folder is created and used');
+    assert.throws(() => startJob(projectDir, { ...base, exportDir: 'relative/folder' }), /full folder path/);
+    // A folder that cannot be made (a file stands where the folder should be) is reported plainly.
+    writeFileSync(join(root, 'a-file'), 'x');
+    assert.throws(() => startJob(projectDir, { ...base, exportDir: join(root, 'a-file', 'Maps') }), /cannot write to/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

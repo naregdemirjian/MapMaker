@@ -18,12 +18,25 @@ const staticDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'ui');
 // A stable address keeps the interface's remembered views (they are stored per address).
 const PREFERRED_PORT = Number(process.env.MAPMAKER_PORT || 4317);
 
+// The terrain, conditions and the globe are drawn with WebGL2. Where the graphics card cannot be used
+// (no driver, a blocked one, a machine without one), Chromium draws WebGL in software only when allowed
+// to: allowed here, as the window shows nothing but Map Maker's own pages.
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');
+
 if (!app.requestSingleInstanceLock()) {
   // Map Maker is already open: that window is brought forward instead (see 'second-instance').
   app.quit();
 } else {
-  const { server, registry } = createAppServer({ projectsDir, staticDir, appVersion: version });
   let window: BrowserWindow | null = null;
+  const chooseFolder = async (start?: string) => {
+    const r = window
+      ? await dialog.showOpenDialog(window, { title: 'Where should Map Maker export?', defaultPath: start, properties: ['openDirectory', 'createDirectory'] })
+      : await dialog.showOpenDialog({ title: 'Where should Map Maker export?', defaultPath: start, properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled ? null : r.filePaths[0] ?? null;
+  };
+  // Downloaded terrain tiles (D101) are kept with the app's own data, not among the projects.
+  // (And the satellite photographs' tiles, D138.)
+  const { server, registry } = createAppServer({ projectsDir, staticDir, appVersion: version, chooseFolder, tileCacheDir: join(app.getPath('userData'), 'terrain-tiles'), photoCacheDir: join(app.getPath('userData'), 'photo-tiles') });
 
   const listen = (port: number, attempts = 20): Promise<string> => new Promise((resolve, reject) => {
     const onError = (e: NodeJS.ErrnoException) => {
@@ -49,6 +62,11 @@ if (!app.requestSingleInstanceLock()) {
     console.log(`Map Maker ${version} is running at ${url} (projects: ${projectsDir})`);
     window = new BrowserWindow({
       width: 1600, height: 1000, minWidth: 1000, minHeight: 640, title: 'Map Maker', backgroundColor: '#0e141a', show: false,
+      // No title bar of the system's own (white on Windows) above Map Maker's top bar (D214): the top bar is the title
+      // bar, the window's minimise, maximise and close buttons drawn over its right end in its colours (on a Mac, the
+      // three buttons at its left), and the bar leaves room for them.
+      titleBarStyle: 'hidden',
+      titleBarOverlay: process.platform === 'darwin' ? true : { color: '#151d25', symbolColor: '#e3e9ef', height: 24 },
       webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
     });
     window.once('ready-to-show', () => { window?.maximize(); window?.show(); });

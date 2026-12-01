@@ -1,0 +1,54 @@
+// What the planetary engine's workers can be asked to do (Stage 14, D152). The same functions run in the
+// interface's thread when no workers are wanted (LocalExecutor) and in Node for tests.
+import { STAGES, type ProductData } from '../pipeline/stages.ts';
+import { galaxyPainter, type GalaxyPictureSpec } from '../../space/galaxy-picture.ts';
+import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/levels.ts';
+import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../detail/relief.ts';
+import { reliefBase, groundBase, type CoverPicture } from '../detail/relief-map.ts';
+import { groundTile, frozenSea, type GroundJob, type FrozenSea } from '../detail/ground.ts';
+import { reliefWater, waterHeights } from '../detail/water.ts';
+import type { GroundSource } from '../detail/ground.ts';
+import { riversOf, riverCorridor, type RiverRain } from '../../terrain/rivers.ts';
+import type { ElevationGrid } from '../../terrain/grid.ts';
+
+export type Progress = (done: number, total: number) => void;
+
+export const TASKS: Record<string, (args: never, progress: Progress) => unknown> = {
+  /** Answers at once (to check a worker is alive). */
+  ping: () => 'pong',
+  /** Runs a stage (or one part of it). */
+  stage: (args: { stage: string; inputs: ProductData; deps: Record<string, ProductData>; range?: [number, number]; hints?: Record<string, ProductData> }, progress: Progress) => {
+    const s = STAGES[args.stage];
+    if (!s) throw new Error(`No stage called ${args.stage}`);
+    return s.run(args.inputs, args.deps, { progress, ...(args.hints ? { hints: args.hints } : {}) }, args.range);
+  },
+  /** A tile of a planet's detailed map (D272), and how long it took here. */
+  detailTile: (job: TileJob) => { const t0 = performance.now(); const r = makeTile(job); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
+  /** The whole planet at the detailed map's coarsest level (D272), and how long it took here. */
+  detailTop: (args: { src: DetailSource; steps?: number }) => { const t0 = performance.now(); const r = makeTop(args.src, args.steps); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
+  /** A tile of a planet's relief (D276, before its joins are blended), and how long it took here. */
+  reliefTile: (job: ReliefJob) => { const t0 = performance.now(); const r = reliefTile(job); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
+  /** The whole planet's relief at the detailed map's coarsest level (D276), and how long it took here. */
+  reliefTop: (args: { src: ReliefSource; steps?: number }) => { const t0 = performance.now(); const r = reliefTop(args.src, args.steps); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
+  /** The whole planet's picture of its relief for its map (D277). */
+  reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }),
+  /** A relief tile's ground (D278): its land colours (D279: for the map). */
+  groundTile: (job: GroundJob) => groundTile(job),
+  /** The relief's water (D281): its lakes at about 20 km, from the relief's heights (its faces at `level`), or from the heights at the water's level given (High's, D284). */
+  reliefWater: (args: { src: GroundSource; data?: Int16Array; level?: number; heights?: ArrayLike<number> }) => reliefWater(args.src, args.heights ?? waterHeights(args.data!, args.level!)),
+  /** The whole planet's picture of its ground for its map (D279). */
+  groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover?: CoverPicture | null; frozenSea?: FrozenSea }) =>
+    groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}), ...(args.frozenSea ? { frozenSea: args.frozenSea } : {}) }, args.cover ?? null),
+  /** (D293) The land a planet's rivers water: its rivers as its map draws them (down its relief's whole picture, by the water that runs off its land), and their belts. */
+  riverCorridor: (args: { grid: ElevationGrid; rain: RiverRain; radiusKm: number }) => ({ width: args.grid.width, height: args.grid.height, data: riverCorridor(args.grid, riversOf(args.grid, undefined, args.rain), args.radiusKm) }),
+  /** (D291) Where a planet's sea lies frozen, read smoothly of its foundation's climate: the alpha of its ground's pictures. */
+  frozenSea: (args: { meshLevel: number; frozen: Float32Array; height: Float32Array; noSea: boolean; thin: boolean }) => frozenSea({ meshLevel: args.meshLevel, frozen: args.frozen, height: args.height, noSea: args.noSea, world: { thin: args.thin } }),
+  /** Paints rows of a galaxy's picture (D193): the same pool of workers, nothing of the planetary engine. */
+  galaxyRows: (args: { spec: GalaxyPictureSpec; y0: number; y1: number }) => galaxyPainter(args.spec).rows(args.y0, args.y1),
+};
+
+export async function runTask(task: string, args: unknown, progress: Progress): Promise<unknown> {
+  const f = TASKS[task] as ((args: unknown, progress: Progress) => unknown) | undefined;
+  if (!f) throw new Error(`No task called ${task}`);
+  return f(args, progress);
+}

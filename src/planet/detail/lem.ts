@@ -1,0 +1,187 @@
+// The landscape model of a planet's detailed map (D276): on any set of cells joined to their neighbours (a tile of a
+// face of the cube with its margin, or the whole planet at the coarsest level), rivers cut and what they carry
+// settles again, over uplift, for a span of time in steps:
+//
+//  - water runs to the lowest way out, hollows filled on the way (Priority-Flood: Barnes, Lehman and Mulla 2014), each
+//    cell's way down chosen among the lower neighbours as often as each is steep, fixed for the place;
+//  - rivers cut by the stream-power law and what they carry settles where the flow is weak for its load (Yuan and
+//    others 2019: dh/dt = U − K Q^m S + G Qs / A), solved implicitly from the outlets up (Braun and Willett 2013),
+//    a few times over for the load; a hollow on the way is a lake, which takes what comes in until it brims; and only
+//    water gathered from several cells cuts a valley of its own (a cell is itself a patch of smaller valleys);
+//  - no slope steeper than the ground stands; soil creep wears the slopes of a cell's size;
+//  - isostasy: of what is worn away (or laid down) the crust gives back (or sinks by) most, over the reach of its
+//    stiffness (here the foundation's cells, spread smoothly between them);
+//  - the sea's cells are the base level: their surface at the sea's level, so the land is never cut below it.
+import { route, type ErodeGraph } from './erode.ts';
+
+export interface LemInput {
+  graph: ErodeGraph;
+  /** Heights (m), worked on in place. */
+  h: Float32Array;
+  /** Each cell's area (m²), the water running off it (m a year) and what flows in from beyond (m³ a year). */
+  area: Float32Array;
+  runoff: Float32Array;
+  inject?: Float32Array | null;
+  /** Uplift (m a year: the caller may change it between steps) and erodibility (for Q in m³ a year; 0 under ice). */
+  U: Float32Array;
+  K: Float32Array;
+  /** Cells held where they are (a tile's edge): outlets for what reaches them. */
+  held: Uint8Array;
+  /** Per cell, a number from 0 to 1 fixed for its place: which way down where there is a choice. */
+  pick?: Float32Array | null;
+  /**
+   * Groups (the foundation's cells): each cell's own (−1 for none), and how a group's value spreads to its cells
+   * (`spreadK` groups and weights a cell, the weights adding up to 1).
+   */
+  group: Int32Array;
+  groups: number;
+  spreadK: number;
+  spreadIdx: Int32Array;
+  spreadW: Float32Array;
+}
+
+export interface LemParams {
+  /** Years a step. */
+  dt: number;
+  /** The water's power in the stream-power law (E = K Q^m S). */
+  m: number;
+  /** How readily what is carried settles (Yuan and others 2019: 1 is much, 0 none). */
+  G: number;
+  /** The steepest slope the ground stands (m/m). */
+  Sc: number;
+  /** Cells' worth of drainage below which water does not cut a valley of its own. */
+  channelCells: number;
+  /** Soil creep (m² a year). */
+  D: number;
+  /** The share of what is worn away that the crust gives back. */
+  iso: number;
+  /** Times the load is worked out again within a step. */
+  iters: number;
+  /** The sea's level (m); none on a world without a sea. */
+  seaLevel: number;
+  noSea?: boolean;
+  /**
+   * (D296) Hollows fill as they sink: where the crust sinks under a hollow, what rivers and still water lay down
+   * keeps its floor where it was (a basin on sinking crust is a plain of what was laid down in it), so that no
+   * hollow deepens without end.
+   */
+  basinsFill?: boolean;
+}
+
+export class Lem {
+  readonly inp: LemInput;
+  readonly n: number;
+  /** Water through each cell (m³ a year) and where it goes (the cell itself for an outlet), as of the last step. */
+  readonly Q: Float64Array;
+  receiver: Int32Array;
+  private A: Float64Array; private qin: Float64Array; private old: Float32Array; private tmp: Float32Array; private stay: Uint8Array;
+  private gsum: Float64Array; private garea: Float64Array;
+  private routed: ReturnType<typeof route> | null = null;
+
+  constructor(inp: LemInput) {
+    this.inp = inp; const n = (this.n = inp.graph.n);
+    this.Q = new Float64Array(n); this.A = new Float64Array(n); this.qin = new Float64Array(n);
+    this.old = new Float32Array(n); this.tmp = new Float32Array(n); this.stay = new Uint8Array(n);
+    this.gsum = new Float64Array(inp.groups); this.garea = new Float64Array(inp.groups);
+    this.receiver = new Int32Array(n);
+  }
+
+  /** Where water runs now: each cell's receiver, the cells from the outlets up, and how much flows through each. */
+  flow(p: LemParams): ReturnType<typeof route> {
+    const { graph, h, held, pick, area, runoff, inject } = this.inp, n = this.n;
+    this.routed = route(graph, h, held, p.seaLevel, !!p.noSea, this.routed, pick ?? null);
+    const { receiver, order, count } = this.routed, Q = this.Q, A = this.A;
+    for (let c = 0; c < n; c++) { A[c] = area[c]; Q[c] = Math.max(0, runoff[c]) * area[c] + (inject ? inject[c] : 0); }
+    for (let i = count - 1; i >= 0; i--) { const c = order[i], r = receiver[c]; if (r !== c) { A[r] += A[c]; Q[r] += Q[c]; } }
+    this.receiver = receiver;
+    return this.routed;
+  }
+
+  /** One step of `p.dt` years. */
+  step(p: LemParams): void {
+    const inp = this.inp, { graph, h, held, area, U, K } = inp, n = this.n, sea = p.seaLevel, dry = !!p.noSea;
+    const { receiver, order, filled, rdist, count } = this.flow(p);
+    const A = this.A, Q = this.Q, qin = this.qin, old = this.old, fill = !!p.basinsFill, stay = this.stay;
+    old.set(h);
+    if (fill) stay.fill(0);
+    qin.fill(0);
+    const isSea = (c: number) => !dry && old[c] < sea;
+    for (let it = 0; it < p.iters; it++) {
+      // From the outlets up, with the load coming in as the last time round left it.
+      for (let i = 0; i < count; i++) {
+        const c = order[i], r = receiver[c];
+        if (r === c) { h[c] = old[c]; continue; }
+        const h0 = old[c], hr = !dry && h[r] < sea ? sea : h[r];
+        if (filled[c] > h0 + 1e-6) {
+          // A lake (or a hollow on the way to one): no cutting; what comes in settles, up to the brim.
+          if (fill && U[c] < 0) { stay[c] = 1; h[c] = Math.min(filled[c], h0 + (p.dt * qin[c]) / area[c]); } else h[c] = Math.min(filled[c], h0 + (p.dt * qin[c]) / area[c] + p.dt * U[c]);
+          continue;
+        }
+        const F = A[c] < p.channelCells * area[c] ? 0 : (K[c] * p.dt * (p.m === 0.5 ? Math.sqrt(Q[c]) : Math.pow(Q[c], p.m))) / rdist[c];
+        const g = (p.G * area[c]) / A[c];
+        let d = (p.dt * U[c] * (1 + g) - F * (h0 - hr) + (p.dt * p.G * qin[c]) / A[c]) / (1 + F + g);
+        // (Never cut below its way out.)
+        if (h0 + d < hr) d = hr - h0;
+        h[c] = h0 + d;
+      }
+      // What each cell sends on: what came in, and what it lost (less what it kept).
+      qin.fill(0);
+      for (let i = count - 1; i >= 0; i--) {
+        const c = order[i], r = receiver[c];
+        if (r === c) continue;
+        const out = qin[c] + ((stay[c] ? 0 : U[c]) - (h[c] - old[c]) / p.dt) * area[c];
+        if (out > 0) qin[r] += out;
+      }
+    }
+    for (let c = 0; c < n; c++) if (held[c]) h[c] = old[c];
+    const { nbrStart, nbr, dist } = graph;
+    // Slopes no steeper than the ground stands: rock above the limit falls to the lower side (into the sea, if the
+    // lower side is sea: there it is gone), back and forth across the cells so that no direction is favoured.
+    for (let pass = 0; pass < 2; pass++) {
+      for (let q = 0; q < n; q++) {
+        const c = pass ? n - 1 - q : q;
+        if (held[c] || isSea(c)) continue;
+        for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) {
+          const j = nbr[e], sj = isSea(j), hj = sj ? sea : h[j], lim = p.Sc * dist[e];
+          if (h[c] - hj <= lim) continue;
+          const ex = (h[c] - hj - lim) / 2;
+          h[c] -= ex;
+          if (!sj && !held[j]) h[j] += ex;
+        }
+      }
+    }
+    // Creep: slopes of a cell's size worn by D (the sea's surface the land's edge), in steps short enough to be stable.
+    if (p.D > 0) {
+      let minD = Infinity;
+      for (let e = 0; e < dist.length; e++) if (dist[e] < minD) minD = dist[e];
+      const sub = Math.max(1, Math.ceil((p.D * p.dt) / ((minD * minD) / 6))), a = (p.D * p.dt) / sub, lap = this.tmp;
+      for (let s = 0; s < sub; s++) {
+        for (let c = 0; c < n; c++) {
+          lap[c] = 0;
+          if (held[c] || isSea(c)) continue;
+          let l = 0;
+          for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) { const j = nbr[e], hj = isSea(j) ? sea : h[j]; l += (0.5 * (hj - h[c])) / (dist[e] * dist[e]); }
+          lap[c] = a * l;
+        }
+        for (let c = 0; c < n; c++) h[c] += lap[c];
+      }
+    }
+    // Isostasy: the mean worn away (or laid down) over each group's land, spread smoothly and given back.
+    if (p.iso > 0) {
+      const { group, spreadK, spreadIdx, spreadW } = inp, gs = this.gsum, ga = this.garea;
+      gs.fill(0); ga.fill(0);
+      for (let c = 0; c < n; c++) {
+        const g = group[c];
+        if (g < 0 || held[c] || isSea(c)) continue;
+        gs[g] += (old[c] + (stay[c] ? 0 : p.dt * U[c]) - h[c]) * area[c]; ga[g] += area[c];
+      }
+      for (let g = 0; g < gs.length; g++) gs[g] = ga[g] > 0 ? gs[g] / ga[g] : 0;
+      for (let c = 0; c < n; c++) {
+        if (held[c] || isSea(c)) continue;
+        let e = 0;
+        for (let q = 0; q < spreadK; q++) { const w = spreadW[c * spreadK + q]; if (w) e += w * gs[spreadIdx[c * spreadK + q]]; }
+        h[c] += p.iso * e;
+      }
+    }
+  }
+}
