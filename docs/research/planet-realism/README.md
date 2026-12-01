@@ -65,6 +65,13 @@ as `scripts/measure-ground.ts` caches it.
 - Bird's plate boundary model PB2002 as GeoJSON, from `github.com/fraxen/tectonicplates` (Open Data Commons
   Attribution licence), fetched on the day.
 
+## The foundation in the plain view (1 December 2026, `../../FOUNDATION_PLAN.md`)
+
+`scripts/foundation/`: `plain.py` (the plain view drawn from heights at 10 km: the whole world and two regions of
+5,000 km; the Earth, the Earth blurred to the foundation's cells and put through the relief, invented planets),
+`shape2.py` (land masses by size; the share of land and of sea in places narrower than 100 to 800 km, on the
+sphere), `hist.ts` (plates, blocks of continental crust and land masses through a history, every 50 million years).
+
 ## Cautions
 
 - These are research scripts: one planet, one seed, one run each. The figures say where the faults are and how

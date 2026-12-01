@@ -237,8 +237,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   make) and nine or ten continents where the Earth has five. The tectonics stage is version 9: new planets get the
   new continents, kept ones stay.
   **Next (the user's choice, 1 December 2026): the foundation, judged in the plain view** of coast, rivers and
-  lakes, before stage 3 (colour, not started) and before any rented graphics card: the list is in
-  `PLANET_STUDIO_PLAN.md`, step 16's row. Start with its first job (look and measure) before changing anything.
+  lakes, before stage 3 (colour, not started) and before any rented graphics card. **Read `FOUNDATION_PLAN.md`
+  first**: the diagnosis (measured: the plates double to about 50 through a history and the continents break into
+  ten or twelve blocks where the Earth has three; and nothing makes shapes between 50 and 1,000 km, where Italy,
+  Japan and the Red Sea are) and the plan in phases. Nothing of it is built; the user is asked to agree to it first.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
   **small map that follows the date**, the timeline taking the middle of the studio; the ways to types, branches and
