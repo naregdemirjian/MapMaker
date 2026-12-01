@@ -255,8 +255,15 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   plates and the sea floor's age kept. At two costs, said plainly: half the Earth's high ground (4.7 % of the land
   over 1,500 m; it was 8 % by crushing a fifth of the planet in collisions), and more land whose rivers reach no
   sea (38 %; the Earth 22 %). The tectonics stage is version 10: new planets get the new continents, kept ones
-  stay; every other kind of world keeps the laws before. **Next: phase 2** (the regional size: the recent past made
-  finer, and the relief adding only what is finer than the foundation's cells). The user's standing wishes and
+  stay; every other kind of world keeps the laws before. **Its phase 2, the regional size, is begun and not built**
+  (D302 to D304; nothing in the app changed): a probe showed that finer cells bring none of the Earth's regional
+  shapes (they are narrower than any cell that can be afforded, and nine tenths of the Earth's long narrow lands
+  lie along plate boundaries), so they are the relief's to make; two rules were tried on the Earth as test planet
+  (a grain along the boundaries: nothing; the arc at the Earth's distance behind its trench: long narrow lands 8
+  to 16 on the Earth test, nothing on the planets; kept as patches, not put in). The planets' boundaries are not
+  the Earth's (twice its trenches, almost no rifts on land, a quarter of its collision belts): that is what holds
+  back both the regional shapes and the mountains. **Next, the user's to choose**: phase 3's boundaries and
+  mountains before the rest of phase 2 (recommended), or phase 2 by rule or by a trained model first. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

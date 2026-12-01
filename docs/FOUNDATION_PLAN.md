@@ -175,7 +175,12 @@ near them, be quieter far from any, and be cut by ice where ice sheets lay; judg
 first. Ways 2a and 2c are set aside. **First trial (D303), not kept**: turning the relief's grain to run along the
 boundaries moved nothing on the Earth test: a long narrow land is a structure kilometres high beside a trough as
 deep, not grain. What is left: such structures made by rule, kind by kind (the sea behind an arc first), or the
-trained model. What D300 decided before the probe:
+trained model. **Second trial (D304), held back**: the arc raised at the Earth's distance behind its trench (180 km;
+it stood 64 to 190) doubles the long narrow lands on the Earth test (8 to 16; the Earth 20) and does nothing on
+the planets, because **the planets' plate boundaries are not the Earth's**: twice its trenches, almost no rifts on
+land (the Earth has 27 thousand km), a quarter of its collision belts. A third of the Earth's long narrow lands
+and seas lie along rifts and collisions. That lack is upstream of the relief and is phase 3's too (mountains), so
+doing phase 3's boundaries first is recommended; the order is the user's. What D300 decided before the probe:
 
 **(D300, set aside) Decided by phase 0's experiments: way 2a, with the relief changed to match.** A foundation of 120 km
 cells holds the Earth's peninsulas, arcs and rift seas (Italy, Japan, the Red Sea, Sumatra, Central America); one

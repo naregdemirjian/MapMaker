@@ -61,6 +61,39 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D304. The foundation, phase 2: arcs at the Earth's distance from their trenches: right on the Earth, nothing on the planets; held back. What the planets' boundaries lack
+
+- **Why**: D303: long narrow lands are structures, to be made as what they are; the arc first. Measured before
+  building (`scripts/phase2/near.py`): on the true Earth the band 100 to 300 km behind a trench is a quarter land
+  (22 and 26 %), a third of that land long and narrow: the arcs. Through our relief (the Earth's true 240 km cells
+  and Bird's trenches) only 12 % of the band at 100 to 200 km is land, less than the foundation itself holds
+  (16 %), and 10 % of the band nearest the trench (the Earth 8 %; the foundation 6 %): **the relief raises its arc
+  too near the trench**. It put the arc 110 km / tan(dip) behind the trench with the slab 30° steep when young and
+  60° at 100 million years: 64 to 190 km. The Earth's arcs stand 170 km behind their trenches in the middle (100
+  to 300).
+- **Tried** (the relief's arc and the arcs' volcanoes 180 km behind the trench; the change with its two tests is
+  kept as `scripts/phase2/arc-gap.patch`):
+  - on the Earth as test planet: long narrow lands 8 to **16** (the Earth 20); land in the band at 100 to 200 km
+    12 to **19 %** (22 %), nearest the trench 10 to **3 %** (8 %); islands in rows 20 to 25 %; D296's marks of
+    shape as they were (coast 3.78 to 3.87 thousand km a million km², the Earth 3.85). 150 and 210 km do the
+    same; arcs made whole ranges (crests never under 0.6 of their mean, wider) give 22 to 27 long narrow lands but
+    take the islands in rows (10 to 16 %) and are not kept.
+  - **on the 16 planets (their relief made again): nothing.** Long narrow lands 5 to 6, islands in rows 17 to
+    14 %, seas nearly shut in 0.47 to 0.43 %: all within what planets differ by.
+- **Decided**: held back, not put in. A change to the relief makes every kept planet's relief be made anew (the
+  relief's version), minutes of the user's time for each, and this one shows nothing on a planet. It goes in with
+  the next change to the relief that does. 817 unit tests passed with it.
+- **Why the planets gain nothing: their boundaries are not the Earth's** (`scripts/phase2/lines.ts`; the Earth by
+  Bird, five planets): trenches 51 thousand km on the Earth, **76 to 107** on the planets; rifts on land 27;
+  **0 to 1**; collision belts 23; **2 to 7**; sliding faults 91; 65 to 83; ridges 67; 77 to 107. The planets have
+  twice the Earth's trenches (most of them out at sea, between the mazy small plates of the ocean floor, D301),
+  almost no rifts on land and a quarter of its collision belts. A third of the Earth's long narrow lands and
+  seas lie along rifts and collisions that the planets do not have; and the same lack is phase 3's (mountains).
+- **Where phase 2 stands**: its test (the Earth through the relief), its measures and two findings are in hand;
+  no rule tried has moved the planets' regional numbers. The next step that would is upstream of the relief:
+  boundaries like the Earth's (rifts on land, collision belts, fewer and simpler trenches at sea), which is also
+  what phase 3 needs. The order of the phases is the user's: put to the user.
+
 ### D303. The foundation, phase 2: a grain running along the plate boundaries, tried and not kept
 
 - **Why**: D302: the regional shapes are the relief's to make, and on the Earth they lie along plate boundaries.
