@@ -111,8 +111,9 @@ const LOW_SEA = -120;
  *    the pattern is strongest on the most rugged rock; faster on high ground (1 + (height / `blockHigh`)^`blockPow`
  *    times, at most 1 + `blockCap`), over an arc (1 + `blockArc` times) and in a collision belt (1 + `blockCol`).
  *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
+ *  - `mend` (D308): making the cells' means right shuts no hollows (0: as before D308, when it did).
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -407,14 +408,28 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
   // Each group's land made its mean at the start, smoothly (the difference spread as the foundation is read, again
   // and again: each time closer).
   const diff = new Float64Array(G0);
-  for (let pass = 0; pass < 8; pass++) {
-    meanOf();
-    for (let g = 0; g < G0; g++) diff[g] = cnt[g] > 0 ? mean[g] - target[g] : 0;
-    for (let c = 0; c < n; c++) {
-      if (!land[c] || sea(c)) continue;
-      let d = 0;
-      for (let q = 0; q < SPREAD; q++) { const w = f.spreadW[c * SPREAD + q]; if (w) d += w * diff[f.spreadIdx[c * SPREAD + q]]; }
-      h[c] = noSea ? h[c] - d : Math.max(0.5, h[c] - d);
+  // (D308) Making the means right tilts the land gently over the foundation's cells (the more, the more the crust's
+  // blocks have moved), and where it tilts a river's way up it shuts a hollow behind it: on a planet's land a
+  // fifth lay in such hollows, with three times the Earth's lakes in the wet ones and rivers ending in them. Such a
+  // hollow is a plain: its floor is put as far under its brim as it lay before (so hollows the rivers left stay as
+  // they were). What the plains add is taken off again by making the means right once more, and so on, the plains
+  // last. `hollow`: how deep each cell lies in a hollow before.
+  let hollow: Float32Array | null = null;
+  if (TRIAL.mend > 0 && water) { const r = lem.flow({ ...p, seaLevel: 0 }); hollow = new Float32Array(n); for (let c = 0; c < n; c++) hollow[c] = Math.max(0, r.filled[c] - h[c]); }
+  for (let round = 0; round < (hollow ? 3 : 1); round++) {
+    for (let pass = 0; pass < 8; pass++) {
+      meanOf();
+      for (let g = 0; g < G0; g++) diff[g] = cnt[g] > 0 ? mean[g] - target[g] : 0;
+      for (let c = 0; c < n; c++) {
+        if (!land[c] || sea(c)) continue;
+        let d = 0;
+        for (let q = 0; q < SPREAD; q++) { const w = f.spreadW[c * SPREAD + q]; if (w) d += w * diff[f.spreadIdx[c * SPREAD + q]]; }
+        h[c] = noSea ? h[c] - d : Math.max(0.5, h[c] - d);
+      }
+    }
+    if (hollow) {
+      const r = lem.flow({ ...p, seaLevel: 0 });
+      for (let c = 0; c < n; c++) if (land[c] && !held[c] && !sea(c) && r.filled[c] - h[c] > hollow[c] + 0.01) h[c] = r.filled[c] - hollow[c];
     }
   }
   // Waves: the coast's smallest teeth worn and filled (cells near the sea's level touching both land and sea take

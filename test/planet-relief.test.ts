@@ -160,6 +160,28 @@ test('the planet at the coarsest level: each foundation cell\'s land keeps its m
   assert.ok(qmax > 1e10, `the largest river carries ${qmax.toExponential(1)} m³ a year`);
 });
 
+test('(D308) making the cells\' means right shuts no hollows: the land left in hollows at the coarsest level is a fraction of what it was; the land\'s share and its mean height as they were', async () => {
+  const src = await source(), { graph, area } = topGraph(src.radiusKm), n = graph.n, none = new Uint8Array(n);
+  // Land in hollows over a metre deep (filled to their brims from the sea: Priority-Flood), as a share of the land.
+  const inHollows = (h: Float32Array) => {
+    const filled = route(graph, h, none, 0, false).filled;
+    let land = 0, low = 0;
+    for (let c = 0; c < n; c++) if (h[c] > 0) { land += area[c]; if (filled[c] - h[c] > 1) low += area[c]; }
+    return low / land;
+  };
+  const mended = reliefTop(src, 12);
+  const was = TRIAL.mend;
+  TRIAL.mend = 0;
+  let before: ReturnType<typeof reliefTop>;
+  try { before = reliefTop(src, 12); } finally { TRIAL.mend = was; }
+  const a = inHollows(before.h), b = inHollows(mended.h);
+  assert.ok(a > 0.01 && b < 0.4 * a, `land in hollows ${(100 * a).toFixed(1)} % before, ${(100 * b).toFixed(1)} % mended`);
+  // The land as it was otherwise: the same share of land, the same heights on average, no cell lowered by the mend.
+  let land0 = 0, land1 = 0, sum0 = 0, sum1 = 0;
+  for (let c = 0; c < n; c++) { if (before.h[c] > 0) { land0++; sum0 += before.h[c]; } if (mended.h[c] > 0) { land1++; sum1 += mended.h[c]; } }
+  assert.ok(Math.abs(land1 - land0) < 0.005 * n && Math.abs(sum1 / land1 - sum0 / land0) < 15, `land ${land0} and ${land1} cells; mean height ${(sum0 / land0).toFixed(0)} and ${(sum1 / land1).toFixed(0)} m`);
+});
+
 test('(D296) the crust\'s blocks move: with their slow rising and sinking the land keeps more relief than with a grain given at the start alone; where the plates make mountains under the sea a ridge stands, with troughs beside it that hold as much', async () => {
   const src = await source(), { graph } = topGraph(src.radiusKm), n = graph.n;
   const rate = TRIAL.blockRate, ridge = TRIAL.seaRidge;

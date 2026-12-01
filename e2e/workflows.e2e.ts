@@ -6280,6 +6280,20 @@ try {
       return null;
     }, id);
     assert.deepEqual(kept, { N: 2048, base: 4096 });
+    // (D308) A relief kept by the version before stays in use, as it was made: this planet's file, put under another
+    // planet's key of the version before (which has none of today's), is read back as that planet's relief.
+    const older = await page.evaluate(async (id) => {
+      const m = (window as any).__mapmaker, B = m.bench, def = JSON.parse(m.store.world.get('map_space', id).settings).sim.definition;
+      const other = B.planet.newDefinition('earthlike', 5);
+      other.simulation.spanMyr = 100;
+      const api = `/api/projects/${encodeURIComponent(m.store.projectId)}/reliefs/`, mine = B.relief.keysKept(def), theirs = B.relief.keysKept(other);
+      const none = await B.relief.kept(other);
+      const bytes = await (await fetch(api + mine[0])).arrayBuffer();
+      await fetch(api + theirs[1], { method: 'PUT', body: new Blob([bytes]) });
+      const r = await B.relief.kept(other);
+      return { keys: [mine.length, new Set([...mine, ...theirs]).size], none: !!none, N: r?.N ?? 0 };
+    }, id);
+    assert.deepEqual(older, { keys: [2, 4], none: false, N: 2048 });
     // (D285) Made finer: High's relief at about 2.5 km of the same planet, how far along and the time left, the coarser
     // drawn meanwhile; then today's map drawn from it, coloured by its ground at 2.5 km (its own key), its close-ups
     // finer; kept apart from Standard's, with the heights its water is worked out from.

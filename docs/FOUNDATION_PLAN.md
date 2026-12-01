@@ -249,6 +249,18 @@ The planet's rivers and lakes drawn as the Earth's are in the plain view (trunks
 measured against the Earth's; the plain look offered for planets as for the Earth (whether it is offered today has
 not been checked).
 
+**Begun (D308, kept; the relief's version is 3).** Measured first: the climate at the cells is not the fault (the
+real Earth's land and the planets' get alike); the real Earth's land through our relief and water has the
+planets' faults in full, so the fault is the relief's and the water's. The lakes were large hollows, a cell of the
+foundation wide, **shut by the relief's last step**, which makes each cell's land its mean height again and so
+tilts river valleys shut. Mended (a hollow so shut is a plain): on the 16 planets lakes on 1.7 % of the land (4.5
+before; the Earth 1.2), 26.5 % of the land draining to no sea (40.6; 22), rivers of 1,000 m³/s 606 km for each
+million km² (524; 1,274), the greatest basin 2.65 % of the land (1.95; 4.4). A planet's detailed land already kept
+stays as it was made. **Left in phase 4**: great rivers half the Earth's length and their basins' shape; rivers
+on plains side by side in stripes close up (D286); lakes in the wrong latitudes (the relief has no ice-cut
+hollows); the rivers' ends get a fifth less water than the cells' run-off (cause not found); the plain look in
+the app for planets (not checked).
+
 ### Phase 5. The whole chain again
 
 Blueprint section 10.1's marks, the app, the long suites; then stage 3 (colour).

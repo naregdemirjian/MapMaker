@@ -19,21 +19,33 @@ import { faceCells } from '../planet/detail/cube.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { ElevationGrid } from '../terrain/grid.ts';
 
-/** The relief's own version: a change to how it is made gives it a new key (and planets a new relief). */
-export const RELIEF_VERSION = 2;
+/**
+ * The relief's own version: a change to how it is made gives it a new key, and planets with no relief yet get the
+ * new one. (3, D308: making the cells' means right shuts no hollows; 2, D296: the crust's blocks move.)
+ */
+export const RELIEF_VERSION = 3;
+/**
+ * Versions before whose reliefs, kept with a project, stay in use as they are (D308): a planet's detailed land that
+ * is kept is not made again by itself because the way of making it changed. Newest first.
+ */
+export const RELIEF_VERSIONS_KEPT: readonly number[] = [2];
 
 /** How fine a relief is made (D283): Standard at about 5 km (the relief's level), High refined to about 2.5 km. */
 export type ReliefQuality = 'standard' | 'high';
 /** The level a quality's relief is made at. */
 export const qualityLevel = (q: ReliefQuality): number => (q === 'high' ? HIGH : RELIEF);
 
+/** The key of a planet's relief as a version of the relief kept it. */
+const reliefKeyAt = (def: PlanetDefinition, quality: ReliefQuality, version: number): string => keyOf({ relief: version, foundation: foundationKey(def, simParams(def)), ...(quality === 'standard' ? {} : { quality }) });
+/** The keys a planet's kept relief is looked for under: today's, then those of the versions before that stay in use. */
+export const reliefKeysKept = (def: PlanetDefinition, quality: ReliefQuality = 'standard'): string[] => [reliefKey(def, quality), ...RELIEF_VERSIONS_KEPT.map((v) => reliefKeyAt(def, quality, v))];
 /** The key a planet's relief is kept under: the planet as defined (its foundation's key), the relief's version and its quality (High's apart, D283). */
 const keys = new Map<string, string>();
 export function reliefKey(def: PlanetDefinition, quality: ReliefQuality = 'standard'): string {
   const text = `${quality}:${JSON.stringify(def)}`;
   let k = keys.get(text);
   if (!k) {
-    k = keyOf({ relief: RELIEF_VERSION, foundation: foundationKey(def, simParams(def)), ...(quality === 'standard' ? {} : { quality }) });
+    k = reliefKeyAt(def, quality, RELIEF_VERSION);
     keys.set(text, k);
     while (keys.size > 16) keys.delete(keys.keys().next().value!);
   }
@@ -95,9 +107,13 @@ export const reliefQuickSteps = (): number | null => quickSteps;
 export async function keptRelief(def: PlanetDefinition, quality: ReliefQuality = 'standard'): Promise<ReliefMap | null> {
   const project = foundationProjectNow();
   if (!project || !reliefFor(def)) return null;
-  const bytes = await Api.relief(project, reliefKey(def, quality)).catch(() => null);
-  if (!bytes) return null;
-  try { return await decodeRelief(bytes, inflateInBrowser); } catch { return null; }
+  // (Today's, else one kept by a version before: it stays as it was made, D308.)
+  for (const key of reliefKeysKept(def, quality)) {
+    const bytes = await Api.relief(project, key).catch(() => null);
+    if (!bytes) continue;
+    try { return await decodeRelief(bytes, inflateInBrowser); } catch { /* (kept in another layout: the next) */ }
+  }
+  return null;
 }
 
 /**

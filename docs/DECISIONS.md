@@ -61,6 +61,92 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D308. The foundation, phase 4: where the lakes came from; making the cells' means right no longer shuts valleys; lakes a third of what they were, rivers longer
+
+**Why.** The plain view's most visible fault after D306: land dotted with lakes (five or six times the Earth's),
+rivers short and ending inland (41 % of the land draining to no sea; the Earth 22 %).
+
+**Measured first** (new tools in `scripts/phase4/`):
+
+- *Is the land too dry?* (`sinks.py`, `rain.ts`) Through the chain the planets' rivers deliver 208 mm a year for
+  the land (the Earth 316, HydroRIVERS), and half as much of the land lies in wet basins. But the same climate and
+  water at the foundation's cells give the real Earth's land 285 mm and the planets' 264, alike by distance from
+  the sea: the climate at the cells is not the fault. (Why the rivers' ends get a fifth less than the cells'
+  run-off is not found: with the lakes mended they get 216 mm, so it is not the lakes' evaporation, as first
+  supposed.)
+- *Whose fault are the lakes?* The real Earth's land (its cells' true means) through our relief and water has the
+  planets' faults in full: lakes on 7.6 % of its land (truly 1.2 %), 40 % draining to no sea, great rivers under
+  half as long (figure 01). So it is the relief and the water, not the planets' continents. (The Earth test
+  overstates: 8.3 % of its land lies in hollows of the cells' means already, where true gorges narrower than a
+  cell are hidden; the planets' foundations have 1.8 %.)
+- *What are the lakes?* (`hollows.py`) Not puddles of the grain: nine tenths of their area is in lakes of over
+  1,000 km² and 10 m and more deep, as wide as the foundation's cells. (`pits.ts`: not in the foundation.)
+- *What makes them?* One planet's relief made again with parts left out: with the crust's blocks not moving (D296)
+  lakes fall from 2.2 to 0.7 % of its land; with the blocks moving but **the last step left out, which makes each
+  foundation cell's land its mean height again**, to 0.9 %. That step lowers or raises the land smoothly over each
+  cell by what the run made it drift (more where blocks moved); where it raises the ground a river runs out
+  through, or lowers the ground behind, it shuts the valley. A fifth of a planet's land lay in hollows so made;
+  the wet ones are the lakes.
+
+**What** (`src/planet/detail/relief.ts`; the relief's version is 3): after the means are made right, a hollow
+that the step shut is made a plain: its floor is put as far under its brim as it lay before the step (hollows the
+rivers themselves left stay as they were). What the plains add is taken off by making the means right once more,
+and so three times over, the plains last. This is what a river does to a basin a gentle swell shuts: it fills it
+(an alluvial plain), so the mend has a cause; the hollows had none.
+
+**Kept planets.** A planet's detailed land already kept with a project stays in use exactly as it was made: a
+relief kept by the version before is read back when there is none of today's (`reliefKeysKept`,
+`RELIEF_VERSIONS_KEPT`; before, a new version left the kept relief unread and the land was to be made again).
+Planets with no detailed land yet get the mended one. To give a kept planet the mend its detailed land must be
+made again; there is no button for that yet.
+
+**Measured on the same 16 planets** (their foundations of D306; relief, water, `measure.py`; the middles):
+
+| | the Earth | before | now | mark |
+|---|---|---|---|---|
+| Land under lakes over 50 km², % | 1.22 | 4.5 | 1.7 (15 of 16 planets within the mark; 1 before) | 0.6 to 2.5 |
+| Lakes over 1,000 km², for each 100 million km² of land | 96 | 548 | 207 | 50 to 200 |
+| Lakes over 10,000 km² | 13 | 78 | 22.5 | |
+| Land draining to no sea, % | 21.9 | 40.6 | 26.5 (9 of 16 within the mark; none before) | 12 to 28 |
+| Sinks with over 10,000 km² behind them, for each 100 million km² | 300 | 1,024 | 408 | |
+| Rivers of 100 m³/s or more, km for each million km² | 5,456 | 2,666 | 2,976 | |
+| Rivers of 1,000 m³/s or more | 1,274 | 524 | 606 | 800 to 1,800 |
+| The greatest river basin, % of the land | 4.4 | 1.95 | 2.65 | 2.5 to 7 |
+| Rivers to the sea draining over 100,000 km², for each 100 million km² | 79 | 80 | 103 | |
+| Land under 200 m, %; the land's middle height, m | 27.7; 400 | 22.55; 464 | 22.45; 472 | 22 to 32; 330 to 470 |
+| Land masses over 1 million km²; solid lands | 5; 8 | 6.5; 6.5 | 6.5; 6.5 | 4 to 7; 6 to 9 |
+
+The land's levels and the number of land masses are as they were. The coast's measures move a little, some each
+way (the last step moves land at the sea's level by parts of a metre): very ragged stretches 14.8 to 16.2 % (the
+Earth 22.8), nearly smooth ones 17.8 to 16.3 % (22.2), long narrow lands 6.5 to 7.5 (20), the two greatest land
+masses 82.4 to 85.3 % of the land (80.6).
+
+**Costs and what is left, said plainly.**
+
+- The land's middle height is 8 m up (the plains stand at their brims), just over the mark on these 16 planets,
+  which stand high (D306); the land under 200 m as it was.
+- Lakes over 1,000 km² are still twice the Earth's number, and **they lie in the wrong places**: a quarter of
+  the planets' lakes are beyond 45° of latitude, two thirds of the Earth's (where ice sheets lay; the relief has
+  no ice-cut hollows).
+- Great rivers are still half the Earth's length for the land, their basins' shape and their winding unchanged
+  (2.12 and 1.18; the Earth 2.51 and 1.25). Close up, rivers on plains still run side by side in stripes (figure
+  02, bottom; a known limit, D286).
+- The Earth as test planet keeps its lakes with the mend (they come from its cells' means, above); it cannot
+  judge lakes until its foundation holds its gorges.
+
+**Tried and not kept.**
+
+- The crust holding each cell's land at its mean all through the run (where no belt does), so that little is left
+  to make right at the end: lakes 2.2 to 1.4 % on the planet tried; the mend alone gives 0.9 %. Taken out.
+- The mend once, without making the means right again after it: the same lakes, but the land's middle height 14 m
+  up and the land under 200 m a point down (16 planets).
+- Not making the means right at all: lakes 0.9 % on the planet tried, but nothing then holds the relief to the
+  foundation's heights (how far it drifts was not measured).
+
+**Tests.** `test/planet-relief.test.ts`: at the coarsest level the land left in hollows is under four tenths of
+what it is without the mend, the land's share and mean height as they were. `e2e/workflows.e2e.ts`: a relief kept
+under the version before's key is read back as the planet's relief. 818 unit tests.
+
 ### D307. The foundation, phase 3: what the trenches out at sea lie between, measured; nine settings and one rule tried, none kept; parked
 
 **Why.** D306 left the planets with twice the Earth's trenches (107 thousand km; the Earth 51), most out at sea.

@@ -77,6 +77,12 @@ the relief), `lines.ts` (a world's boundaries by kind), `arcs.ts` (the crust abo
 `bands.py` (land by height from the chain's heights), `plates.ts` and `plates.py` (a planet's plates by how they move, drawn with their boundaries: D306); `trench-kinds.ts` (what the trenches lie between) and `speeds.ts` (the plates' speeds and the sea floor made: D307); and four trials kept as patches (`git apply` them to try again):
 `fabric-trial.patch`, `arc-gap.patch`, `squeeze.patch`, `ahead.patch`. The cells' bench reads `SUBD` and `CAPT` too (old floor going down; plates captured).
 
+Phase 4's tools (D308) are in `../scripts/phase4/`: `sinks.py` (the land by how wet its basin is, and whether it
+drains to the sea), `rain.ts` (rain and run-off on the real Earth and on planets by distance from the sea, at the
+foundation's cells), `pits.ts` (hollows in a foundation's cells), `hollows.py` (lakes by size and depth),
+`earth-ground.ts` (the Earth's ground source, for `water-lines.ts` on the Earth as test planet). A relief with a
+setting tried from a foundation already made: `sh $S/s2/run.sh $S/s2/<name>.bin $S/s2/<out> "mend=0"`.
+
 The laws before D306 on today's code: `WELD='replate=0,chance=0.12' GRADE='threshold=0.0009'`. The laws before D301:
 `WELD='replate=0,fresh=0,chance=0.5,margins=0,front=0.003,stretch=24' SHAPE='highKm=2,inlandKm=400' GRADE='threshold=0.0009'`.
 

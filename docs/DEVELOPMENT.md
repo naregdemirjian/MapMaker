@@ -277,8 +277,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   plain view. Costs: the trenches out at sea are not mended (107 thousand km; the Earth 51), rivers a seventh
   shorter, 41 % of the land draining to no sea (the Earth 22 %), the sea floor a little young (54.6 Myr). The trenches out at sea were then measured and
   parked (D307: between middle-sized plates of sea floor; no setting mends them). **Next**: the squeeze again along coasts, leaving the edge a shelf;
-  rifts on land that last; young sutures counted as mountain belts; and phase 4 (too many lakes, short rivers),
-  the most visible fault in the plain view. The user's standing wishes and
+  rifts on land that last; young sutures counted as mountain belts. **Phase 4 (rivers and lakes) is begun
+  (D308; the relief's version is 3)**: the lakes came from the relief's last step, which makes each foundation
+  cell's land its mean height again and so shut river valleys; a hollow so shut is now a plain. On the 16
+  planets: lakes on 1.7 % of the land (4.5 before; the Earth 1.2), 26.5 % of the land draining to no sea (40.6;
+  22), great rivers a sixth longer (still half the Earth's). A relief kept with a project by the version before
+  stays in use as it was made. Left: the rivers' length and their stripes on plains close up, lakes in the wrong
+  latitudes. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
@@ -807,7 +812,7 @@ For development (Linux or Windows, Node 22.18 or newer):
 | `xvfb-run -a node --disable-warning=ExperimentalWarning e2e/desktop.e2e.ts` | The 5-step desktop app test (build first) |
 | `node --disable-warning=ExperimentalWarning dist/server.mjs --port 4317 --projects <folder> [--open]` | Runs the app |
 | `sh scripts/check-all.sh` | Every check: type check, unit tests, build, the four interface tests |
-| `npm test` | 817 unit, randomised and scenario tests (about 6 minutes) |
+| `npm test` | 818 unit, randomised and scenario tests (about 6 minutes) |
 | `node --disable-warning=ExperimentalWarning e2e/render-compare.e2e.ts` | The renderer against the old one kept in `e2e/reference/` (35 scenes); carried, patched and animated pictures against fresh ones (build first; `VERBOSE=1` lists every case) |
 | `node --disable-warning=ExperimentalWarning bench/make-fixtures.ts <folder> [massive]` | Makes the benchmark projects: "Bench Earth 242", "Bench Heavy", "Bench Random 1000" (minutes); with `massive`, one with 3,000 border changes as well. The benchmarks and tools below work on throwaway copies of them |
 | `node --disable-warning=ExperimentalWarning bench/render.bench.ts <folder> ["<project>"...] [--only a,b] [--label x] [--out file]` | Frame times in Chrome for each scenario (idle, pans at five zooms, zoom, scrub, stroke, play, exports); build first |

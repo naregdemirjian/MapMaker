@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D308). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D309). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -19,8 +19,11 @@ the user never has to repeat them. Keep it short and true; change it when the us
   more solid continents and more high ground. Still open in phase 3, parked (D307): the planets have twice the Earth's
   trenches, most out at sea between middle-sized plates of sea floor; no setting mends it (fewer plates give the
   Earth's boundaries but sea floor half as old again); it needs trenches that hold at continents' edges. Also
-  open: the squeeze again; rifts on land that last. Phase 4 (too many lakes, short rivers, 41 % of the land draining to no sea) is the most visible
-  fault left in the plain view.
+  open: the squeeze again; rifts on land that last. **Phase 4 is begun (D308, kept)**: the lakes came from the relief's last
+  step (making each cell's mean height right shut river valleys); mended, lakes cover 1.7 % of the land (4.5 %
+  before; the Earth 1.2 %) and 26.5 % drains to no sea (41 %; 22 %). Left in phase 4: great rivers half the
+  Earth's length, rivers on plains in stripes close up, lakes in the wrong latitudes (no ice-cut hollows), rivers'
+  ends getting a fifth less water than the cells' run-off (cause not found).
 - No pull requests unless the user asks.
 
 ## The user
@@ -77,8 +80,9 @@ the user never has to repeat them. Keep it short and true; change it when the us
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
 - A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 11,
-  the relief's version 2; D269). New laws of the plate history are for the second calculation's worlds with water
-  only (`weldOf`, `graded`): every other world keeps the laws before, and a pinned history proves it.
+  the relief's version 3; D269). A relief kept by the version before stays in use (D308). New laws of the plate
+  history are for the second calculation's worlds with water only (`weldOf`, `graded`): every other world keeps
+  the laws before, and a pinned history proves it.
 - **A rule of the plate history is judged on the plain view through the whole chain** (16 planets, `chain.sh`,
   `measure.py`), not at the cells alone: D305 looked right at the cells and broke the continents up again.
 - **Sixteen planets are too few to tell two rules of the plate history apart** (their middles wander by a land
@@ -87,6 +91,8 @@ the user never has to repeat them. Keep it short and true; change it when the us
 - A plate is what moves as one: the history numbers welded plates apart (D299). Count them by their motion
   (`scripts/phase0/world.ts`).
 - The water of a planet at 5 km takes 6 GB of memory: one at a time, and nothing else heavy beside it.
+- **The Earth as test planet cannot judge lakes** (D308): its cells' means hide the true gorges, so a twelfth of
+  its land lies in hollows before the relief begins. Judge lakes and rivers on the 16 planets.
 - **The measuring bench** is rebuilt in a scratch folder with
   `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` (about half a minute; see the kit's README for
   what each tool does), and the Earth's mapped rivers, lakes and plates for the yardstick with
