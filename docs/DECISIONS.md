@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D303. The foundation, phase 2: a grain running along the plate boundaries, tried and not kept
+
+- **Why**: D302: the regional shapes are the relief's to make, and on the Earth they lie along plate boundaries.
+  The first, simplest form of that was tried: the grain the relief starts from (and the blocks that rise and sink
+  through its run) made to run along the nearest plate boundary.
+- **What was tried** (`relief.ts`, as a setting off by default; the change is kept as
+  `docs/research/planet-realism/scripts/phase2/fabric-trial.patch`, not in the code): within 400 km of a boundary
+  of any kind (collision, trench, rift, sliding fault) the grain's blocks 6 or 12 times longer along the boundary
+  than across it and 1.5 or 2 times as strong, fading with distance and where two boundaries are about as near;
+  far from any boundary the grain as it is or 0.6 times as strong.
+- **Measured** on the Earth as test planet (its true 240 km cells and Bird's boundaries through the relief; the
+  Earth, the relief as it is, the three trials): long narrow lands 20; 8; 10, 9, 7. Long narrow seas 42; 16; 14,
+  15, 21. Narrow lands' length² over area 4.5; 3.5; 3.6, 3.5, 3.4. Islands in rows 57 %; 20 %; 15, 16, 21 %. Seas
+  nearly shut in 3.0 %; 0.85 %; 0.85, 0.88, 0.77 %. Very ragged stretches of coast 23 %; 11 %; 11, 12, 15 %.
+  Nothing moved by more than planets differ by.
+- **Why it could not**: the grain is some hundreds of metres; a long narrow land is a structure one to four
+  kilometres high (Baja California, Java, Italy, Sumatra), standing beside a trough as deep. Turning the grain does
+  not make such structures; they have to be made as what they are: an arc and the sea behind it, a sliver along
+  a sliding fault, a rift's sea, a range running out to sea.
+- **Where phase 2 stands**: the yardstick and the test (the Earth through the relief) are ready, the way is
+  narrowed to two: structures made by rule for each kind of boundary (the sea behind an arc first: it holds the
+  largest seas nearly shut in and a third of the islands in rows), or the model trained on the Earth for this size
+  of shape that the plan names as the last resort. That choice is put to the user.
+
 ### D302. The foundation, phase 2, before building: finer cells do not bring the regional shapes; they lie along plate boundaries and are the relief's to make
 
 - **Why**: D300 chose way 2a for phase 2 (the recent past made finer, at 120 km) with one thing not known: whether

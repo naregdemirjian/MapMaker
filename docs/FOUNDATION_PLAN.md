@@ -172,7 +172,10 @@ cells have no more long narrow lands, long narrow seas, islands in rows or seas 
 that can be afforded. On the Earth nine tenths of the long narrow lands lie within 600 km of a plate boundary, of
 every kind. So the relief's own shapes (round blocks, the same everywhere) are to run along the plate boundaries
 near them, be quieter far from any, and be cut by ice where ice sheets lay; judged on the Earth as test planet
-first. Ways 2a and 2c are set aside. What D300 decided before the probe:
+first. Ways 2a and 2c are set aside. **First trial (D303), not kept**: turning the relief's grain to run along the
+boundaries moved nothing on the Earth test: a long narrow land is a structure kilometres high beside a trough as
+deep, not grain. What is left: such structures made by rule, kind by kind (the sea behind an arc first), or the
+trained model. What D300 decided before the probe:
 
 **(D300, set aside) Decided by phase 0's experiments: way 2a, with the relief changed to match.** A foundation of 120 km
 cells holds the Earth's peninsulas, arcs and rift seas (Italy, Japan, the Red Sea, Sumatra, Central America); one
