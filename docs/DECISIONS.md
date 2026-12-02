@@ -118,6 +118,25 @@ years before with chance under 15 %; the sea floor's mean age 55 to 75 million y
 thousand km, 20 to 45 of them under continents (D305's marks); then, through the relief: behind a trench at sea a
 ridge with land on a tenth to a quarter of it, and islands in rows.
 
+**Tried at once, none kept** (8 planets for how long boundaries stay, 16 at the cells for the marks; today: the
+planet within 300 km of a closing boundary 45 %, trenches 111 thousand km, 17 under continents, the sea floor's
+age 57 million years):
+
+| | planet near a closing boundary | closing there 100 Myr before | trenches; under continents | floor's age |
+|---|---|---|---|---|
+| Old floor breaking only on plates with no trench yet | 45 % | 57 % | 100; 16 | 53 |
+| That, and margins beginning subduction half; a fifth as often | 44; 37 % | 54; 48 % | 97; 83 and 12; 9 | 69; **98** |
+| **A rule** (`scripts/phase5/sector.patch`): only the sea floor facing the longest old stretch of a margin begins to go down, not all of the plate's ocean | 43 % | 52 % | 104; 11 | **81** |
+| That rule with no foundering | 25 % | 47 % | 53; 7 | **124** |
+| That rule, old floor breaking only on plates with no trench | 37 % | 51 % | 86; 10 | **92** |
+
+(The thought behind the rule: all of a plate's ocean floor set moving one way goes down on one side of its
+continent and runs into the next plate on the far side, a trench at sea for every one begun at a margin. It
+begins subduction less often, since it asks for one long old stretch, and the floor grows old; trenches under
+continents do not grow.) No setting and no small rule gives few trenches that stay **and** a young floor: with
+fewer trenches the floor ages, because what trenches there are do not take the oldest floor first. That is the
+knot, and it is the same as D307's.
+
 **The design question, not yet answered** (large and uncertain: to be planned before it is built): subduction
 that begins seldom, at an old margin or where old floor meets an arc, **along one stretch**, and then holds: the
 plate going down keeps going down there (its own pull), the trench stays with the plate above, and no new trench

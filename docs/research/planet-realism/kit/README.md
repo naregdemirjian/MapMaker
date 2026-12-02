@@ -79,7 +79,7 @@ the relief), `lines.ts` (a world's boundaries by kind), `arcs.ts` (the crust abo
 
 For islands and narrow seas (D314) in `../scripts/phase5/`: `behind-trench.ts <source.bin> <bench folder> [truth]`
 (the relief's height and land by distance across every trench; `truth` reads the Earth's true heights) and
-`trench-life.ts <seeds>` (how long closing boundaries stay in place, against chance; reads `WELD`, `SUBD`, `CAPT`).
+`trench-life.ts <seeds>` (how long closing boundaries stay in place, against chance; reads `WELD`, `SUBD`, `CAPT`). A trial kept as a patch: `sector.patch`.
 
 Phase 4's tools (D308) are in `../scripts/phase4/`: `sinks.py` (the land by how wet its basin is, and whether it
 drains to the sea), `rain.ts` (rain and run-off on the real Earth and on planets by distance from the sea, at the
