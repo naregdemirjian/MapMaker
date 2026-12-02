@@ -303,7 +303,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   planets' trenches, no arc and no coast range, because closing plate boundaries lie over nearly half of a planet
   and do not stay in place; the rule that begins subduction at old margins is what spreads them. Six single rules tried changed nothing, because the plates are in shreds (the
   greatest in 16 to 33 pieces). The plan is written (`FOUNDATION_PLAN.md`, section 11): measure which rule shreds
-  them, make plates whole, then the trenches, then arcs and coast ranges. The user's standing wishes and
+  them, make plates whole, then the trenches, then arcs and coast ranges. Its first step is done (D315): subduction begun
+  at a margin is what shreds them; one joined stretch mends that; the open question is why a trench begun at a
+  margin does not last. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

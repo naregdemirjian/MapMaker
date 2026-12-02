@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D315). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D316). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -40,9 +40,12 @@ the user never has to repeat them. Keep it short and true; change it when the us
   no coast range), because closing boundaries lie within 300 km of 45 % of the planet (the Earth about a tenth)
   and do not stay: the rule that begins subduction at old margins cuts a plate's whole ocean loose, again and
   again. One fault with D305's and D307's. Six single rules tried, none helps, because **the plates are in
-  shreds** (the greatest holds 57 to 69 % of the planet in 16 to 33 pieces). **The plan is the plan's section 11:
-  first measure through a history which rule shreds the plates, then make plates whole, then the trenches, then
-  arcs and coast ranges.** Start at its step 1 (tools: `scripts/phase3/plates.ts`, `scripts/phase5/`).
+  shreds** (the greatest holds 57 to 69 % of the planet in 16 to 33 pieces). **The plan is the plan's section 11.**
+  Its step 1 is done (D315): subduction begun at a margin shreds the plates (it cuts off all of a plate's ocean
+  floor); cutting off one joined stretch mends that (`sector.patch`), and with foundering off plates are mostly
+  whole, but too little floor then goes down. **Next: follow one trench begun at a margin through time and find
+  what ends it within 50 to 90 million years** (`scripts/phase5/`: `shreds.ts`, `trench-life.ts`,
+  `sector-with-trace.patch`), before writing any rule.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

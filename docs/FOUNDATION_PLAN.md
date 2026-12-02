@@ -464,5 +464,20 @@ chain and the plain view; a new version of the tectonics stage only for what is 
    `behind-trench.ts`), the range behind a trench under a continent (D305's squeeze, `squeeze.patch`), judged on
    the plain view with pictures: islands in rows, seas behind arcs, high ground along coasts.
 
+**Step 1 done (D315).** A counter in the plate history (kept as `scripts/phase5/sector-with-trace.patch`), six
+planets: of the crust put apart from its plate's main piece through a history, **subduction begun at a margin
+puts 150 million km²** (it cuts off all of a plate's ocean floor, which lies in several pieces round and between
+its continents), old floor foundering 44, the parting of welded groups 3; plates moving and welding between
+reconsiderations take 133 back. No one rule switched off makes plates whole (49 to 59 million km² apart in 85 to
+115 pieces either way). **With the margin's rule cutting off one joined stretch only (`sector.patch`) it puts 17
+apart, not 150**; foundering then puts 96; with foundering off as well the crust apart falls to 15 to 22 million
+km² in 45 pieces (59 to 65 in 115 today). But then too little floor goes down (its mean age 105 million years,
+the greatest plate 71 to 79 % of the planet), even with a margin beginning subduction at every reconsideration.
+**The next question (step 2's first)**: a trench begun at a margin does not last as a trench under the continent.
+Three to ten are begun at each reconsideration, and at the next one, 50 to 90 million years on, trench cells
+under continents are 7 to 38 (the Earth's 34 thousand km would be 140) against 43 to 130 at sea. To follow one
+such trench through time and see what ends it (the floor before it used up; the continent's edge turned to
+ocean floor; the plate's motion changed), before any rule is written.
+
 **What must not be lost on the way** (phase 1's and D306's gains): land masses over 1 million km² 4 to 7, the two
 greatest 65 to 85 % of the land, blocks of continental crust 2 to 5, the land's levels.

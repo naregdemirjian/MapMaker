@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D315. The sea floor's plates, the plan's step 1: the rule that shreds the plates is found (subduction begun at a margin); one joined stretch mends that; what is still not known
+
+**Why.** The plan's section 11, step 1: measure through a history which rule puts the plates in shreds, before
+mending anything. (Nothing in the app changed; the counter and the rule are kept as patches.)
+
+**Measured** (`scripts/phase5/shreds.ts`: 8 planets as the app makes them today; a plate is what moves as one):
+the greatest plate 69 % of the planet in 19 pieces; crust lying apart from its plate's main piece 59 million km²
+in 115 pieces (61 of one to three cells with 5.5 million km², 34 of 0.2 to 1 million km² with 16.5, 14 of 1 to
+5 with 27, one over 5 with 9); 16 plates over 1 million km²; the middle plate's edge 3.9 times a round plate's.
+(The Earth: each plate one piece, the greatest a fifth of the planet, an edge about twice a round plate's.)
+
+**No one rule switched off makes them whole**: no captures 55 million km² apart in 115 pieces; no foundering 51
+in 89; no subduction begun at margins 49 in 85.
+
+**Which event puts crust apart** (a counter after each kind of event in a reconsideration, six planets, million
+km² through a history): subduction begun at a margin **150**; old floor foundering 44; a welded group parting 3;
+an over-large plate splitting 0; captures −4; plates moving and welding between reconsiderations **−133**. The
+margin's rule cuts off all of a plate's ocean floor as one plate, and that floor lies in several pieces round and
+between the plate's continents: the new plate is born in shreds.
+
+**With one joined stretch only** (`sector.patch`, D314: the floor facing the longest old stretch of the margin):
+the margin's rule puts 17 apart; foundering then 96 (59 apart at the end, as before). **With foundering off as
+well: 15 to 22 million km² apart in 45 pieces**, the middle plate's edge 3.2. But the greatest plate is then 71
+to 79 % of the planet and the sea floor's mean age 105 million years (90 with margins beginning it from 90
+million years old and welded plates too): too little floor goes down, though three to ten trenches are begun at
+margins at every reconsideration.
+
+**Why so little goes down, as far as measured**: a trench begun at a margin does not last as a trench under the
+continent. At the next reconsideration, 50 to 90 million years on, there are 7 to 38 cells of trench under
+continents (the Earth's 34 thousand km would be about 140 cells) and 43 to 130 at sea, on two planets through
+their histories. What ends them is **not known**.
+
+**Where it stands.** Step 1 of the plan is done; step 2 (whole plates) has its first half (one joined stretch at
+a margin; foundering to be replaced, not only switched off). The next question is written into the plan: follow
+one margin trench through time and see what ends it.
+
 ### D314. Islands and narrow seas, measured first: nothing stands behind the planets' trenches; closing boundaries lie over half the planet and do not stay; the rule that does it is found
 
 **Why.** After D313 planets are clean and plain: islands 82 for each 100 million km² of land (the Earth 334), long
