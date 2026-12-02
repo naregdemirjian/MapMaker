@@ -137,11 +137,26 @@ continents do not grow.) No setting and no small rule gives few trenches that st
 fewer trenches the floor ages, because what trenches there are do not take the oldest floor first. That is the
 knot, and it is the same as D307's.
 
+**A sixth try, and what it showed** (`scripts/phase5/jump.patch`; not kept): a trench out at sea given to the
+edge of the continent above it (the floor between the trench and that coast handed to the plate going down), at
+every reconsideration. It fires (16 to 36 times in a history) and changes nothing that counts (trenches 113
+thousand km, 16 under continents, closing boundaries near 47 % of the planet). Looking at why (`plates.ts`,
+`figures/phase5/01`): **the plates are in shreds.** As the app makes them today, on planets 2, 6 and 11 the
+greatest plate holds 350, 350 and 288 million km² (69, 69 and 57 % of the planet) **in 33, 19 and 16 separate
+pieces**, nearly all the land among them; 54 to 82 million km² of crust lies apart from its plate's main piece,
+in 110 to 193 pieces; a plate's edge is 3 to 8 times a round plate's of its area. (D306's parting by continents
+does not help where the land is one joined mass.) The Earth's plates are each one piece, the greatest a fifth of
+the planet, their edges about twice a round plate's. With plates in shreds a boundary is everywhere, whatever
+rule begins or moves a trench.
+
 **The design question, not yet answered** (large and uncertain: to be planned before it is built): subduction
 that begins seldom, at an old margin or where old floor meets an arc, **along one stretch**, and then holds: the
 plate going down keeps going down there (its own pull), the trench stays with the plate above, and no new trench
 is begun for floor that an existing one will take. Fewer trenches then take the oldest floor first, which is
 what keeps the Earth's floor young with half the planets' boundaries (D307).
+
+**The plan for it is written** (`docs/FOUNDATION_PLAN.md`, section 11): whole plates first, then where the floor
+goes down.
 
 ### D313. The coast change goes in (the user's choice, 2 December 2026): the crust's blocks quiet on low ground; only great rivers' mouths flooded; the relief's version 4
 

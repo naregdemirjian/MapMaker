@@ -39,8 +39,10 @@ the user never has to repeat them. Keep it short and true; change it when the us
   **Measured for the islands (D314; nothing built yet)**: nothing stands behind the planets' trenches (no arc,
   no coast range), because closing boundaries lie within 300 km of 45 % of the planet (the Earth about a tenth)
   and do not stay: the rule that begins subduction at old margins cuts a plate's whole ocean loose, again and
-  again. One fault with D305's and D307's. Marks are set in D314. **Next: plan, then build, subduction that
-  begins seldom, along one stretch, and holds** (tools: `scripts/phase5/behind-trench.ts`, `trench-life.ts`).
+  again. One fault with D305's and D307's. Six single rules tried, none helps, because **the plates are in
+  shreds** (the greatest holds 57 to 69 % of the planet in 16 to 33 pieces). **The plan is the plan's section 11:
+  first measure through a history which rule shreds the plates, then make plates whole, then the trenches, then
+  arcs and coast ranges.** Start at its step 1 (tools: `scripts/phase3/plates.ts`, `scripts/phase5/`).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

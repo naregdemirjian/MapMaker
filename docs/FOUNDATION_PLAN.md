@@ -425,3 +425,44 @@ pictures beside it):
 - **Sixteen planets are too few to judge a rule of the plate history**: their middles wander by a land mass from
   one set of planets to another. Rules were told apart on 64 planets at the cells, then checked on 16 through
   the chain.
+
+## 11. The sea floor's plates: the plan (written 2 December 2026, after D314; not begun)
+
+**Why this, now.** Three things the planets lack are one fault: island chains (D314), ranges along coasts (D305)
+and the Earth's few long trenches (D307). An arc or a range is built over tens of millions of years above one
+trench. On the planets closing boundaries lie within 300 km of 45 % of the surface and do not stay; and **the
+plates are in shreds**: the greatest holds 57 to 69 % of the planet in 16 to 33 pieces, with 54 to 82 million
+km² of crust lying apart from its plate's main piece. Six tries at single rules changed nothing (D307, D314):
+with plates in shreds a boundary is everywhere.
+
+**What is known.**
+- The Earth: about 20 plates over 1 million km², each one piece; the greatest a fifth of the planet; an edge about
+  twice a round plate's; trenches 51 thousand km, 34 under continents; closing boundaries near a tenth of the
+  planet; the sea floor's mean age 64 million years with half the planets' boundaries, because floor crosses an
+  ocean from its ridge to its trench and the oldest goes down first.
+- The planets: old floor goes down without regard to its age; subduction begun at a margin cuts all of a plate's
+  ocean loose (a stray trench at sea on the far side); small plates are welded for good to a neighbour; old floor
+  founders in mid-ocean at every reconsideration. Each was added to mend the one before (D154, D166, D170, D301).
+
+**What is not known.** Which of those rules shreds the plates (it has not been measured through a history);
+whether whole plates alone bring the closing boundaries down; whether the floor then stays young.
+
+**The order of work** (each step measured before the next; 64 planets at the cells, then 16 through the whole
+chain and the plain view; a new version of the tectonics stage only for what is kept):
+1. **Measure the shredding through a history**: at every reconsideration, each plate's pieces and the crust
+   apart from its main piece, and which rule made each piece (a split, a capture, a parting, a weld). Tool to
+   write: beside `scripts/phase3/plates.ts`.
+2. **Whole plates**: mend the rule or rules found, so that a plate is one piece (a piece cut off becomes a plate
+   of its own or joins the plate round it). Marks: crust apart from its plate's main piece under 5 million km²;
+   the greatest plate under 35 % of the planet; a plate's edge under 3 times a round plate's.
+3. **Then the trenches**, with D314's marks: closing boundaries near 7 to 15 % of the planet; over 60 % of them
+   closing in the same place 100 million years before; trenches 35 to 70 thousand km, 20 to 45 under
+   continents; the sea floor's mean age 55 to 75 million years. The rules already tried and kept as patches
+   (`sector.patch`: only the floor facing an old margin begins to go down; `jump.patch`: a trench at sea goes to
+   the edge of the continent above; `ahead.patch`) are tried again on whole plates before anything new.
+4. **Then what is built on them**: arcs behind trenches at sea (a ridge with land on a tenth to a quarter of it:
+   `behind-trench.ts`), the range behind a trench under a continent (D305's squeeze, `squeeze.patch`), judged on
+   the plain view with pictures: islands in rows, seas behind arcs, high ground along coasts.
+
+**What must not be lost on the way** (phase 1's and D306's gains): land masses over 1 million km² 4 to 7, the two
+greatest 65 to 85 % of the land, blocks of continental crust 2 to 5, the land's levels.

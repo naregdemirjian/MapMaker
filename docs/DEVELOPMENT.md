@@ -301,8 +301,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   over 1,000 m³/s flooding their mouths. Known cost: coasts smoother than the Earth's and half the islands, until
   those are made from real causes (next). Measured for those (D314; nothing built): nothing stands behind the
   planets' trenches, no arc and no coast range, because closing plate boundaries lie over nearly half of a planet
-  and do not stay in place; the rule that begins subduction at old margins is what spreads them. Next: subduction
-  that begins seldom, along one stretch, and holds (to be planned before it is built). The user's standing wishes and
+  and do not stay in place; the rule that begins subduction at old margins is what spreads them. Six single rules tried changed nothing, because the plates are in shreds (the
+  greatest in 16 to 33 pieces). The plan is written (`FOUNDATION_PLAN.md`, section 11): measure which rule shreds
+  them, make plates whole, then the trenches, then arcs and coast ranges. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
