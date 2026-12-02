@@ -498,5 +498,11 @@ boundary's direction over 3 rings (its first measure counted sliding on jagged e
 planets tell, the foundation's marks better. Ready as `scripts/phase5/wide-final.patch`; it goes into the app
 with step 2b as one new version of the plate history.
 
+**Step 2b tried once through the chain, not kept (D318).** One plate going down at a trench, the Earth's speeds,
+welds parting at every reconsideration and arcs at half the law's rate: near the Earth's ridges and trenches at
+the cells, but in the plain view fewer, more gathered lands and no more islands. The order from here: `wide` and
+`polar` at today's speeds with the continents' parting set again until phase 1's land marks hold; then old floor
+first; then arcs with the relief's part.
+
 **What must not be lost on the way** (phase 1's and D306's gains): land masses over 1 million km² 4 to 7, the two
 greatest 65 to 85 % of the land, blocks of continental crust 2 to 5, the land's levels.

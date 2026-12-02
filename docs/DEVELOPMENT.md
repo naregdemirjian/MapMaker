@@ -310,7 +310,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   trench at sea, and trench cells marked an eighth of the time (so arcs get an eighth of their crust). Trials for
   each are kept as a patch (`scripts/phase5/trials-d316.patch`); nothing of them is in the app yet. The first mend
   alone went through the whole chain (D317): the plain view the same, the foundation better; it is ready
-  (`scripts/phase5/wide-final.patch`) and goes in with the second as one new version. The user's standing wishes and
+  (`scripts/phase5/wide-final.patch`) and goes in with the second as one new version. The second and third together
+  went through the chain once (D318) and are not kept in that form: the lands came out fewer and more gathered
+  and no more islands showed; the order of the next tries is in D318. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

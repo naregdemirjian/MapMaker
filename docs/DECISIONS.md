@@ -61,6 +61,59 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D318. The second and third mends together through the whole chain (one plate going down at a trench, the Earth's speeds, welds parting at every reconsideration, arcs at half the law's rate): the plain view is worse; not kept in this form
+
+**Why.** D316's faults 2 and 3, step 2b of the plan's section 11. After D317 the trials went on at the cells (16
+planets each, in a copy of the code with `trials-d316.patch`), then the best of them went through the whole chain.
+
+**At the cells** (middles of 16 planets; the Earth; today's laws with `wide=3` beside):
+
+| Trial (all with `wide=3,polar=30`) | trenches; under continents; ridges, thousand km | floor's age, Myr | greatest plate, % | continental crust, % |
+|---|---|---|---|---|
+| The Earth | 51; 34; 67 | 64 | 20 | 41 |
+| Today's laws with `wide=3` (no `polar`) | 113; 22; 107 | 62 | 40 | 35 |
+| `polar` alone | 76; 17.5; 80 | 94 | 45 | 34 |
+| Slabs' pull from every trench cell at 0.7 of its weight (`pull=0.7`) | 58; 11; 59 | 85 | 62 | 34 |
+| `pull=0.4,speed=1.25` | 65; 12; 69 | 84 | 57 | 33 |
+| `speed=1.5` (the Earth's speeds: 38 km/Myr; ridges opening at 44) | 67; 12; 68 | 85 | 62 | 34 |
+| That, welds parting at 0.6 of the reconsiderations (`chance=0.6`) | 58; 11; 58 | 90 | 65 | 33 |
+| That at every one (`chance=1`) | 59; 14; 67 | 87 | 41 | 31 |
+| That, and the margin's rule taking only the floor on the trench's side of the continent (`sector=5`) | 59; 10; 61 | 101 | 42 | 29 |
+| `speed=1.5,chance=1,arcs=0.5` (**the one sent through the chain**) | 61; 17; 64 | 85 | 54 | 34 |
+
+With the Earth's speeds the continents gather (they meet sooner than the rules part them: a welded group whose
+continents have joined into one land parts only by chance, 0.3 at each reconsideration); parting at every
+reconsideration holds them apart at the cells. Nothing makes the floor younger than 84 Myr: trenches take floor
+of any age, and older floor means deeper basins and land standing higher (median height 475 to 500 m; the Earth
+411). A trench at a continent's edge takes the continent's sediment down with it, and continental crust falls
+(to 29 % with `sector=5`) unless arcs give crust back: the two belong together.
+
+**Through the whole chain** (16 planets, relief and water, the middles; today's planets beside):
+
+| | the Earth | today | the trial |
+|---|---|---|---|
+| Land, % of the surface | 29.5 | 30.25 | 31.75 |
+| Land masses over 1 million km²; the two greatest, % of the land | 5; 81 | 5; 90 | 3.5; 94 |
+| Solid lands over 1 million km² | 8 | 5.5 | 4 |
+| Islands, per 100 million km² of land; in rows | 334; 190 | 81.5; 3.5 | 76; 6 |
+| Narrow land; narrow sea, pieces | 404; 331 | 201; 158 | 184; 127 |
+| Coast: stretches nearly smooth, % | 22 | 54 | 58 |
+| Rivers of 100 m³/s or more, km per million km² | 5,456 | 3,844 | 3,668 |
+| Land draining to no sea; under lakes, % | 21.9; 1.22 | 22.65; 1.09 | 20.4; 1.15 |
+
+**Decided: not kept in this form.** As with D305, what looked right at the cells is worse in the plain view: the
+lands are fewer and more gathered (3.5 land masses, the two greatest 94 % of the land), there are no more islands
+(arcs at half the law's rate stay under the sea through the relief, as shoals), and coasts are a little
+smoother. The three faults of D316 are real and stay to be mended, but the rules that make and part continents
+(D299 to D306) were set on the plate history as it is, with both plates going down at every trench, and they
+do not hold the continents apart on a history that moves like the Earth's. Nothing in the app is changed.
+
+**What the next try must do, in this order.** (1) With `wide` and `polar`, keep the plates' speeds as they are
+(26 km/Myr) and set the parting of continents again until the lands' marks of phase 1 hold on 64 planets (land
+masses 4 to 7, the two greatest 65 to 85 %), before any speed is raised; judge that through the chain. (2) Then
+the floor's age (old floor first: the rules that make new plates send them across their own ridges). (3) Arcs
+last, with the relief's part, judged on islands in the plain view.
+
 ### D317. The first of the three mends (a boundary's direction judged over three rings of cells) through the whole chain: no harm in the plain view, better at the foundation; ready, and to go in with the second as one new version
 
 **Why.** D316's fault 1 and its trial `wide=3`. A rule of the plate history is judged on the plain view through

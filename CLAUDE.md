@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D318). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D319). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -54,11 +54,14 @@ the user never has to repeat them. Keep it short and true; change it when the us
   the step were each set while both plates went down, and must be set again**; `arcs` mends 3 but at the law's
   rate the crust grows (35 to 42 % of the planet). **`wide` through the whole chain (D317)**: the plain view the
   same, the foundation better; ready as `scripts/phase5/wide-final.patch` (version 12, tests), **to go in with
-  `polar` as one version**. **Next: step 2b of the plan's section 11**: with one plate going down at a trench,
-  have old floor go down first (47 % of the young floor consumed goes under young floor: new plates sent across
-  their own ridges) and keep the continents parting at the Earth's speeds; 64 planets at the cells
-  (`MM_ROOT=<a copy with trials-d316.patch>`), then the chain; then arcs (about half the law's rate) and the
-  relief's part.
+  `polar` as one version**. **The whole candidate through the chain (D318: `polar`, the Earth's speeds, welds
+  parting every time, arcs at half rate): the plain view is worse (3.5 land masses, the two greatest 94 % of the
+  land, no more islands); not kept in this form.** The rules that make and part continents were set on the
+  history with both plates going down, and do not hold the continents apart on one that moves like the Earth's.
+  **Next, in this order** (64 planets at the cells with `MM_ROOT=<a copy with trials-d316.patch>`, then the
+  chain): (1) `wide` and `polar` at today's speeds, the parting of continents set again until phase 1's land
+  marks hold; (2) old floor going down first (new plates are sent across their own ridges); (3) arcs, with the
+  relief's part, judged on islands in the plain view.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
