@@ -1,6 +1,6 @@
 --- a/src/planet/tectonics/reorganise.ts
 +++ b/src/planet/tectonics/reorganise.ts
-@@ -222,12 +222,108 @@
+@@ -222,12 +222,128 @@
    return true;
  }
  
@@ -47,6 +47,26 @@
 +    if (label[c] !== 1) continue;
 +    take[ref[c]] = 1;
 +    for (let i = 0; i < 3; i++) { from[i] += area[c] * xyz[3 * c + i]; if (part[c] === best) to[i] += area[c] * xyz[3 * c + i]; }
++  }
++  if (weldOf(state.params).sector > 4) {
++    // (A trial) All of the plate's floor on the stretch's side of its continent: the floor between the continent's
++    // leading edge and the plate's outer edge there, which moves at the stretch and away from the outer edge (a
++    // ridge can go on feeding it); the floor behind the continent stays with it.
++    const C = [0, 0, 0];
++    for (let c = 0; c < n; c++) if (owner[c] === p.id && p.kind[ref[c]] === CRUST.continental) for (let i = 0; i < 3; i++) C[i] += area[c] * xyz[3 * c + i];
++    const cc = norm(C as V3), t = norm(to), dir = [t[0] - cc[0], t[1] - cc[1], t[2] - cc[2]];
++    const side = (c: number) => (xyz[3 * c] - cc[0]) * dir[0] + (xyz[3 * c + 1] - cc[1]) * dir[1] + (xyz[3 * c + 2] - cc[2]) * dir[2] > 0;
++    take.fill(0);
++    const seenCell = new Uint8Array(n), f2 = [0, 0, 0];
++    const st: number[] = [];
++    for (let c = 0; c < n; c++) if (part[c] === best) { seenCell[c] = 1; st.push(c); }
++    while (st.length) {
++      const c = st.pop()!;
++      take[ref[c]] = 1;
++      for (let i = 0; i < 3; i++) f2[i] += area[c] * xyz[3 * c + i];
++      for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) { const j = nbr[k]; if (!seenCell[j] && sea(j) && side(j)) { seenCell[j] = 1; st.push(j); } }
++    }
++    return { take, from: norm(f2 as V3), to: t };
 +  }
 +  if (weldOf(state.params).sector > 3) {
 +    // (A trial) A strip with sides along its motion: the floor moves about the pole that takes its middle to the
@@ -109,7 +129,7 @@
    // The Wilson cycle: large or old welds break where they were sewn (D301: or the group parts in two along a fresh line).
    for (const [g, members] of [...groups(state)]) {
      if (members.length < 2) continue;
-@@ -244,6 +340,7 @@
+@@ -244,6 +360,7 @@
        for (const p of members) setMotion(state, p, norm(cross(centre, stats.centroid[p.id])), 0.7 + 0.3 * rand(state), 0.3);
      }
    }
@@ -117,7 +137,7 @@
    // Plates too large, or carrying a large continent long enough for heat to build beneath it, split.
    const counts = memberCounts(state);
    for (const p of plates.slice()) {
-@@ -257,6 +354,7 @@
+@@ -257,6 +374,7 @@
      const q = riftPlate(state, p, through, normal, 20);
      if (q) markRift(state, p, q);
    }
@@ -125,7 +145,7 @@
    // Subduction begins where old ocean has long bordered a continent on the same plate.
    const now = plateStats(state);
    const margin = new Float64Array(plates.length);
-@@ -276,12 +374,32 @@
+@@ -276,12 +394,32 @@
      // (D301: also where the plate is welded to others, less often; before, only a plate that led its group.)
      if (p.id >= now.area.length || margin[p.id] < minMargin || (!leads && !(WELD.margins > 0)) || rand(state) >= SUBDUCTION.marginChance * (leads ? 1 : WELD.margins)) continue;
      if (!(now.cont[p.id] > 0)) continue;
@@ -158,7 +178,7 @@
    // Old sea floor far from any trench founders: subduction begins within the ocean (as at Izu-Bonin-Mariana, 52
    // million years ago): the plate splits across its oldest floor, the parts closing on each other.
    const oldArea = new Float64Array(plates.length), oldCen = plates.map(() => [0, 0, 0]);
-@@ -304,7 +422,9 @@
+@@ -304,7 +442,9 @@
      const t = randomPole(() => rand(state));
      riftPlate(state, p, through, norm(cross(through, t)), -25);
    }
@@ -168,7 +188,7 @@
    // Torques: slab pull towards trenches, ridge push away from ridges.
    const torque = plates.map(() => [0, 0, 0]);
    const edge = new Float64Array(plates.length), slab = new Float64Array(plates.length);
-@@ -328,6 +448,8 @@
+@@ -328,6 +468,8 @@
    }
    const after = plateStats(state);
    for (const [, members] of groups(state)) {
@@ -177,7 +197,7 @@
      const t = [0, 0, 0], o = [0, 0, 0];
      let e = 0, sl = 0, area = 0, cont = 0;
      const cen = [0, 0, 0];
-@@ -336,7 +458,8 @@
+@@ -336,7 +478,8 @@
        for (let i = 0; i < 3; i++) { t[i] += torque[p.id][i]; o[i] += p.omega[i]; cen[i] += after.cont[p.id] * after.contCentroid[p.id][i]; }
      }
      if (area <= 0) continue;
@@ -187,7 +207,7 @@
      // Continents gathering into a supercontinent, or scattering from one.
      if (cont > 0.15 * area && (state.gather || state.scatter)) {
        const c = norm(cen), target = (state.gather ?? state.scatter)!;
-@@ -350,6 +473,7 @@
+@@ -350,6 +493,7 @@
      const axis: V3 = [0.5 * old[0] + 0.45 * pull[0] + 0.15 * wobble[0], 0.5 * old[1] + 0.45 * pull[1] + 0.15 * wobble[1], 0.5 * old[2] + 0.45 * pull[2] + 0.15 * wobble[2]];
      setMotion(state, members, axis, 0.8 + 0.4 * rand(state), slabShare);
    }
