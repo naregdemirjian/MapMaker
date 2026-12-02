@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D310). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D311). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -23,10 +23,13 @@ the user never has to repeat them. Keep it short and true; change it when the us
   step (making each cell's mean height right shut river valleys); mended, lakes cover 1.7 % of the land (4.5 %
   before; the Earth 1.2 %) and 26.5 % drains to no sea (41 %; 22 %). Left in phase 4: great rivers half the
   Earth's length, rivers on plains in stripes close up, lakes in the wrong latitudes (no ice-cut hollows).
-  **The user reported wrinkled, lobed coasts (D309)**: the relief's long low sea drowns every small stream's mouth;
-  a shorter one does not mend it. Under it: rivers do not gather (11 % of the land in basins over 1 million km²;
-  the Earth 38.5 %) because the continents are domes (2 % of the land far inland is low; the Earth 22 %). Next:
-  low interiors from a cause in the plate history, then how streams gather, then the low sea.
+  **The user reported wrinkled, lobed coasts (D309) and asked that the next step be made sure of (D310).** Sure:
+  the lobes are stream mouths drowned by the relief's low sea; the coasts' faults are the relief's (the real
+  Earth's land through our relief has them all). Not the cause: the continents' shape (low interiors matter for
+  great rivers only). Not mends: no low sea (too smooth), every stream cutting its valley (speckles of lakes).
+  The greatest difference from the Earth is that shapes of a few hundred km are lost and rounded (phase 2).
+  **Next: measure where the Earth's shapes are lost between its map, its cells and each part of the relief,
+  before any mend.**
 - No pull requests unless the user asks.
 
 ## The user
@@ -94,8 +97,11 @@ the user never has to repeat them. Keep it short and true; change it when the us
 - A plate is what moves as one: the history numbers welded plates apart (D299). Count them by their motion
   (`scripts/phase0/world.ts`).
 - The water of a planet at 5 km takes 6 GB of memory: one at a time, and nothing else heavy beside it.
-- **The Earth as test planet cannot judge lakes** (D308): its cells' means hide the true gorges, so a twelfth of
-  its land lies in hollows before the relief begins. Judge lakes and rivers on the 16 planets.
+- **Coasts, lands and rivers are judged first on the real Earth's land through our relief, beside the real
+  Earth** (D310; the user's wish): numbers and a picture of the same places (`earth1.sh` in D310's notes,
+  `scripts/phase4/coastscales.py`, `mouths.py`, `sheet.py` with `REGIONS='110,5;15,42'`); then on the 16 planets.
+  Nothing reasoned from the planets' numbers alone is built: D309's plan was, and the Earth test showed it wrong.
+  (The Earth test overstates lakes: its cells' means hide the true gorges, D308.)
 - **The measuring bench** is rebuilt in a scratch folder with
   `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` (about half a minute; see the kit's README for
   what each tool does), and the Earth's mapped rivers, lakes and plates for the yardstick with

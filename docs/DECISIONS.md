@@ -61,6 +61,67 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D310. D309's plan checked against the real Earth's land through our relief (asked by the user, 2 December 2026): the continents' shape is not the cause of the coasts' faults; what is sure and what is not
+
+**Asked by the user**: to be sure that what is done next is the right thing; the first aim is that continents,
+lands and coasts look like the Earth's, the one real planet there is to compare with. D309 ended with a plan (low
+interiors first, then how streams gather, then the low sea) that rested on reasoning from the planets' numbers,
+not on a test. The test there is: the real Earth's land as our foundation holds it (its cells' true means, so its
+true low interiors) through today's relief and water, beside the real Earth (`earth1.sh` on the bench; figures
+`phase4/05`, `06`; new tool `scripts/phase4/coastscales.py`; bench switches `TRIAL.lowstand`, `TRIAL.channel`, 1
+as set).
+
+| | the real Earth | the Earth's land through our relief | the planets |
+|---|---|---|---|
+| Land that drains to the sea in basins under 1,000 km², % | 7.0 | 11.7 | 14.1 |
+| in basins over 1 million km², % | 38.5 | 24.0 | 11.2 |
+| Small wrinkles of the coast (its length at 5 km over at 20 km, by stretch of 320 km): the middle | 1.33 | 1.18 | 1.19 (planet 2) |
+| stretches nearly smooth; very wrinkled, % | 19; 27 | 35; 12 | 35; 15 |
+| Larger shapes (20 km over 80 km, by 640 km): the middle | 1.30 | 1.42 | 1.37 |
+| Land under lakes, %; land draining to no sea, % | 1.2; 21.9 | 3.3; 27.8 | 1.7; 26.5 |
+| Rivers of 1,000 m³/s, km for each million km² | 1,274 | 688 | 606 |
+
+**What it shows.**
+
+- **D309's first step was wrong for the coasts.** The Earth's land has its low interiors and comes out of our
+  relief with the planets' coasts: the same small streams side by side, the same lobes, the same numbers. The
+  coasts' faults are the relief's. Low interiors matter for the great rivers only: they account for about half
+  of what the planets lack in giant basins (11 % to 24 %; the Earth 38.5 %).
+- **The real Earth's coast is more wrinkled at the small size than ours, not less** (1.33 against 1.18), and
+  unevenly: a fifth of its stretches smooth, a quarter very wrinkled; ours a third smooth and an eighth very
+  wrinkled. So the fault the user sees is the kind of wrinkle (even, rounded lobes), not its amount, and leaving
+  the low sea out goes the wrong way (the Earth's land without it: the middle 1.10, half of the stretches smooth).
+- **The greatest difference in the picture is not the lobes**: the shapes of a few hundred km are gone (Italy,
+  Greece, the Malay peninsula, the Philippines, the Black Sea), and what is left is rounded. That is phase 2's
+  regional size (D300, D302), parked on 1 December; it is the larger part of the "lumpy" look.
+- D308's mend holds on the Earth too: lakes on 7.6 % of its land before, 3.3 % now (D308 said it would keep
+  them; wrong). What is left over the true 1.2 % is in part the hollows of its cells' means.
+
+**Tried on the Earth's land, not kept** (one world, the relief only):
+
+- No low sea at the end: lobes gone; the coast smoother than the Earth's at every size (above); islands 148 to
+  115 for each 100 million km² (the Earth 334).
+- Every stream cutting a valley of its own from 80 km² of drainage (800 as set; `channel=0.1`): most numbers
+  move towards the Earth (small wrinkles' middle 1.18 to 1.23, very wrinkled stretches 12 to 22 %, basins under
+  1,000 km² 11.7 to 10.1 %, rivers of 1,000 m³/s 688 to 764, their winding 1.17 to 1.21, narrow lands 486 to 403
+  with the Earth's 404), but hollows nearly double (57 to 89 thousand), small lakes speckle the wet lands (3.3 to
+  3.9 %), rivers run in steps along the grid close up, and the coasts do not look like the Earth's. From no
+  drainage at all (`channel=0`): no better. A lead for the streams, not a mend.
+
+**What is sure** (tested by leaving it out or putting it in, not reasoned): the lobes are stream mouths drowned
+by the low sea; the lakes came from the last step (D308); the coasts' faults are made by the relief whatever
+the continents' shape.
+**What is not known**: what makes a coast wrinkled the Earth's way from causes the planet has; which part of
+the relief rounds the shapes the foundation holds, and how the plate history is to give planets shapes of a few
+hundred km at all (D302: it does not).
+
+**The way of working from here** (the user's wish made a rule): a change to coasts, lands or rivers is judged
+first on the Earth's land through our relief beside the real Earth, in numbers and in a picture of the same
+places; then on the 16 planets; and nothing reasoned from the planets' numbers alone is built. **Next**: before
+any mend, measure step by step where the Earth's shapes are lost and rounded between its true map, its
+foundation's cells and each part of the relief (D300 began this), at the size of the lobes and at the size of
+Italy.
+
 ### D309. The wrinkled, lobed coasts (the user's report, 1 December 2026): their cause; a shorter low sea does not mend them; rivers do not gather because the continents are domes
 
 **Reported by the user**, with two pictures: islands' coasts look shrivelled and lumpy, not like the Earth's;
@@ -115,10 +176,9 @@ over 3,200 km (800 as set) the low land far inland goes from 5 to 9.3 % (the mar
 land under 200 m from 20.2 to 26.3 %, the middle height from 446 to 341 m; with great rivers gentler
 (`SHAPE.fall` 0.7 for 0.45) to 7.9 %, 26 % and 375 m, the high ground kept. The land masses stay as they are.
 
-**Next** (not begun): low interiors from a cause in the plate history (basins that sink: old rifts, the forelands
-of ranges, crust that cools and sinks), judged at the cells of 64 planets on the land's height by distance from
-the sea and through the chain on the table above; then how streams gather on a slope in the relief; then the low
-sea again (only greater rivers' mouths drowned).
+**Next** as first written, and **corrected by D310**: low interiors first, then how streams gather, then the low
+sea. Checked on the Earth's own land, the continents' shape is not the cause of the coasts' faults (D310); low
+interiors matter for the great rivers only.
 
 ### D308. The foundation, phase 4: where the lakes came from; making the cells' means right no longer shuts valleys; lakes a third of what they were, rivers longer
 
@@ -196,8 +256,8 @@ masses 82.4 to 85.3 % of the land (80.6).
   middle of a land mass's high ground lies 0.37 of the land's radius from the land's middle on 48 land masses of
   the planets, 0.40 on the Earth's four. Why the planets lack giant basins is not found. Close up, rivers on plains still run side by side in stripes (figure
   02, bottom; a known limit, D286).
-- The Earth as test planet keeps its lakes with the mend (they come from its cells' means, above); it cannot
-  judge lakes until its foundation holds its gorges.
+- (Corrected, D310: the mend halves the Earth test's lakes too, 7.6 to 3.3 % of its land; what is left over the
+  true 1.2 % comes in part from its cells' means, which hide its gorges.)
 
 **Tried and not kept.**
 

@@ -82,7 +82,12 @@ drains to the sea), `rain.ts` (rain and run-off on the real Earth and on planets
 foundation's cells), `pits.ts` (hollows in a foundation's cells), `hollows.py` (lakes by size and depth),
 `earth-ground.ts` (the Earth's ground source, for `water-lines.ts` on the Earth as test planet), `divide.ts` (how far a
 continent's high ground lies from its middle), `mouths.py` (the land by the size of the basin it drains through) and
-`inland.ts` (the land's height by distance from the sea: D309). The relief's low sea tried shorter: `"lowstand=0.4"`. A relief with a
+`inland.ts` (the land's height by distance from the sea: D309). The relief's low sea tried shorter: `"lowstand=0.4"`. `coastscales.py` (how wrinkled a coast is at the
+small and the larger size, stretch by stretch: D310). **The Earth's land through today's relief, beside the real
+Earth** (D310's test for every change to coasts and rivers): `node ... ../scripts/phase4/earth-ground.ts
+$S/s2/earth-ground.bin` once, then `sh $S/s2/run.sh $S/s2/earth-src.bin $S/s2/<name> "<TRIAL>"`,
+`water-lines.ts $S/s2/earth-ground.bin $S/s2/<name> 3` and `1`, `measure.py $S <name>`, and
+`REGIONS='110,5;15,42' python sheet.py $S <out.png> earth <name>`. A relief with a
 setting tried from a foundation already made: `sh $S/s2/run.sh $S/s2/<name>.bin $S/s2/<out> "mend=0"`.
 
 The laws before D306 on today's code: `WELD='replate=0,chance=0.12' GRADE='threshold=0.0009'`. The laws before D301:

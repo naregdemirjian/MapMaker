@@ -286,7 +286,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   latitudes. The user reported wrinkled, lobed coasts (D309; nothing in the app changed): the relief's long
   low sea drowns every small stream's mouth, and a shorter one does not mend it; under it, rivers do not gather
   (a third of the Earth's share of land in giant basins) because the continents rise steadily inland (2 % of the
-  land far inland is low; the Earth 22 %). Next: low interiors from a cause in the plate history. The user's standing wishes and
+  land far inland is low; the Earth 22 %). That plan was then checked on the real Earth's land through our relief (D310,
+  asked by the user) and found wrong for the coasts: the Earth's land, with its low interiors, comes out with the
+  same coasts, so their faults are the relief's; and the greatest difference from the real Earth is that shapes
+  of a few hundred km are lost and rounded (phase 2). Rule from here: every change to coasts, lands or rivers
+  is judged first on the Earth's land through our relief beside the real Earth. Next: measure where the Earth's
+  shapes are lost, before any mend. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
