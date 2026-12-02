@@ -42,10 +42,18 @@ export const SHAPE = {
  *    separate continents (each over `blockLeast` of the sphere) parts into one plate for each continent, with the
  *    ocean floor nearest it (reorganise.ts partByContinents). Before, all the continents and most of the ocean floor
  *    came to move as one plate, three quarters of the planet (the Earth's greatest is a fifth). 0: never.
+ *  - `wide` (D317): whether two plates close or part at a cell is judged by the boundary's direction over this many
+ *    rings of cells around it (0: from the cell's own neighbours, as before). On the mesh a plate's edge is jagged,
+ *    and its teeth point every way: plates sliding past each other seemed to close at one tooth and part at the
+ *    next, making and consuming floor all along every sliding boundary.
+ *  - `polar` (D319): a trench at sea is one-sided: of two plates of sea floor, the one already going down goes on
+ *    going down, until no floor has gone down between them for this many million years (0: the more buoyant floor
+ *    on top cell by cell, as before, both plates going down by turns). With it `chance` is 0.6 (0.3 since D301):
+ *    plates no longer eaten from both sides live longer and carry their continents together more often.
  */
-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number }
-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.3, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002 };
+export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number }
+export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30 };
 /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002 };
+const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0 };
 /** The laws of welding and parting a history runs by. */
 export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);

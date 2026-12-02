@@ -90,14 +90,36 @@ export function step(state: TectonicState, dt: number): StepReport {
   // A plate's edge sampled cell by cell is ragged, so as plates move a fraction of a cell, cells along every
   // boundary seem to open or overlap; only those where the plates really part (or close) make (or consume) crust.
   const va = [0, 0, 0], vb = [0, 0, 0];
+  const wide = weldOf(params).wide, seenAt = new Int32Array(wide > 1 ? n : 0);
+  let stamp = 0;
   const motion = (c: number, a: number, b: number): { opening: number; speed: number } | null => {
     const x = xyz[3 * c], y = xyz[3 * c + 1], z = xyz[3 * c + 2];
     let ax = prevOwner[c] === a ? x : 0, ay = prevOwner[c] === a ? y : 0, az = prevOwner[c] === a ? z : 0;
     let bx = prevOwner[c] === b ? x : 0, by = prevOwner[c] === b ? y : 0, bz = prevOwner[c] === b ? z : 0;
-    for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
-      const j = nbr[k], o = prevOwner[j];
-      if (o === a) { ax += xyz[3 * j]; ay += xyz[3 * j + 1]; az += xyz[3 * j + 2]; }
-      else if (o === b) { bx += xyz[3 * j]; by += xyz[3 * j + 1]; bz += xyz[3 * j + 2]; }
+    if (wide > 1) {
+      // (D317) The boundary's direction from the two plates' cells within `wide` rings of cells, not from the
+      // cell's own neighbours alone: a jagged edge's teeth point every way, and plates sliding past each other
+      // seemed to close at one tooth and part at the next (a quarter of the floor consumed went down there).
+      ax = ay = az = bx = by = bz = 0;
+      stamp++;
+      let front = [c];
+      seenAt[c] = stamp;
+      for (let ring = 0; ring <= wide; ring++) {
+        const next: number[] = [];
+        for (const j of front) {
+          const o = prevOwner[j];
+          if (o === a) { ax += xyz[3 * j]; ay += xyz[3 * j + 1]; az += xyz[3 * j + 2]; }
+          else if (o === b) { bx += xyz[3 * j]; by += xyz[3 * j + 1]; bz += xyz[3 * j + 2]; }
+          if (ring < wide) for (let k = nbrStart[j]; k < nbrStart[j + 1]; k++) { const i = nbr[k]; if (seenAt[i] !== stamp) { seenAt[i] = stamp; next.push(i); } }
+        }
+        front = next;
+      }
+    } else {
+      for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
+        const j = nbr[k], o = prevOwner[j];
+        if (o === a) { ax += xyz[3 * j]; ay += xyz[3 * j + 1]; az += xyz[3 * j + 2]; }
+        else if (o === b) { bx += xyz[3 * j]; by += xyz[3 * j + 1]; bz += xyz[3 * j + 2]; }
+      }
     }
     if ((!ax && !ay && !az) || (!bx && !by && !bz)) return null;
     const la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz);
@@ -118,6 +140,15 @@ export function step(state: TectonicState, dt: number): StepReport {
   const overlapCells = new Set<number>();
   const vmax = maxThickness(params.gravity);
   const order = [0, 1, 2, 3];
+  // (D319) A trench at sea is one-sided. Before, the more buoyant claim stayed on top cell by cell (of two sea
+  // floors, the younger): along one boundary the ages differ from cell to cell and change as floor is consumed,
+  // so both plates went down by turns (35 % of the floor the lesser way), both were eaten into shreds, twice the
+  // Earth's floor was consumed, and an arc fed on one plate went down itself. Now, of two plates of sea floor, the
+  // one already going down goes on going down: a pair's sides are set where floor first goes down between them (by
+  // the floor's age there, most cells deciding) and kept until no floor has gone down for `polar` Myr.
+  const polar = weldOf(params).polar, memory = state.polarity;
+  const topOf = (a: number, b: number) => { const e = memory.get(Math.min(a, b) * 4096 + Math.max(a, b)); return e && state.time - e[1] <= polar ? e[0] : -1; };
+  const votes = new Map<number, number>();
   for (let c = 0; c < n; c++) {
     const k = claims[c], base = MAXC * c;
     if (k === 1) { owner[c] = claimP[base]; ref[c] = claimR[base]; continue; }
@@ -125,6 +156,8 @@ export function step(state: TectonicState, dt: number): StepReport {
     // The most buoyant claim stays on top.
     const ord = order.slice(0, k).sort((i, j) => {
       const bi = buoyancy(plates[claimP[base + i]], claimR[base + i]), bj = buoyancy(plates[claimP[base + j]], claimR[base + j]);
+      // (D319) Sea floor against sea floor: the plate already going down under the other goes on going down.
+      if (polar > 0 && bi < 1e5 && bj < 1e5) { const top = topOf(claimP[base + i], claimP[base + j]); if (top >= 0) return top === claimP[base + i] ? -1 : 1; }
       return bj - bi || claimP[base + i] - claimP[base + j];
     });
     const ui = ord[0], upper = plates[claimP[base + ui]], ru = claimR[base + ui];
@@ -138,6 +171,11 @@ export function step(state: TectonicState, dt: number): StepReport {
       converged = true;
       const rate = -m.opening;
       if (lower.kind[rl] === CRUST.oceanic) {
+        if (polar > 0 && buoyancy(upper, ru) < 1e5) {
+          const key = Math.min(upper.id, lower.id) * 4096 + Math.max(upper.id, lower.id), e = memory.get(key);
+          if (e && state.time - e[1] <= polar) e[1] = state.time;
+          else votes.set(key, (votes.get(key) ?? 0) + (upper.id < lower.id ? 1 : -1));
+        }
         report.consumed += area[c];
         subducting[c] = lower.id;
         slabAge[c] = lower.age[rl];
@@ -176,6 +214,10 @@ export function step(state: TectonicState, dt: number): StepReport {
     owner[c] = claimP[base + pick]; ref[c] = claimR[base + pick];
   }
   report.overlaps = overlapCells.size;
+  if (polar > 0) {
+    for (const [key, v] of [...votes].sort((x, y) => x[0] - y[0])) memory.set(key, [v >= 0 ? Math.floor(key / 4096) : key % 4096, state.time]);
+    if (state.steps % 50 === 0) for (const [key, e] of [...memory]) if (state.time - e[1] > polar) memory.delete(key);
+  }
   weld(state);
   // A cell whose crust was just consumed through another cell sharing it (two cells can fall in one cell of a
   // plate's frame) is left to the gaps below.

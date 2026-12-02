@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { stateFrom, groupOf, type TectonicParams, type TectonicState } from '../src/planet/tectonics/state.ts';
 import { partInTwo, partByContinents, plateStats } from '../src/planet/tectonics/reorganise.ts';
 import { runHistory } from '../src/planet/tectonics/history.ts';
+import { step } from '../src/planet/tectonics/step.ts';
 import { weldOf, WELD } from '../src/planet/tectonics/shape.ts';
 import { inlandWater } from '../src/planet/tectonics/erode.ts';
 import { CRUST } from '../src/planet/tectonics/plates.ts';
@@ -27,7 +28,9 @@ test('the laws of welding and parting: the new ones for the second calculation\'
   const before = weldOf({}), now = weldOf({ seaDepthKm: 2.7 });
   assert.equal(now, WELD);
   assert.deepEqual({ fresh: before.fresh, chance: before.chance, front: before.front, stretch: before.stretch, margins: before.margins }, { fresh: 0, chance: 0.5, front: 0.003, stretch: 24, margins: 0 });
-  assert.ok(now.fresh === 1 && now.chance < before.chance && now.front > before.front && now.stretch > before.stretch && now.margins > 0);
+  assert.ok(now.fresh === 1 && now.front > before.front && now.stretch > before.stretch && now.margins > 0);
+  assert.equal(now.chance, 0.6, 'with one-sided trenches welds part at 0.6 of the reconsiderations (D319; 0.3 from D301)');
+  assert.ok(now.wide === 3 && before.wide === 0 && now.polar === 30 && before.polar === 0, 'the step\'s mends: the new laws only (D317, D319)');
   assert.ok(now.replate > 0 && before.replate === 0, 'each continent to its own plate: the new laws only (D306)');
   assert.equal(weldOf({ seaDepthKm: 0 }), before, 'a world with no water keeps the laws before');
 });
@@ -112,4 +115,60 @@ test('worlds of the laws before are what they were: a history of the first calcu
   const h = runHistory(params({ level: 3, seed: 11, plates: 8 }), { durationMyr: 250, frameEveryMyr: 50 });
   const hash = createHash('sha256').update(Buffer.from(h.heights.buffer, h.heights.byteOffset, h.heights.byteLength)).update(Buffer.from(h.plates)).update(Buffer.from(h.kinds)).digest('hex').slice(0, 16);
   assert.equal(hash, '2bbf4b578317a3b7');
+});
+
+test('plates sliding past each other neither make nor take sea floor (D317): a jagged edge is judged by its direction over three rings of cells; where plates close, floor goes down as before', () => {
+  // Two plates of sea floor, the boundary a great circle (jagged on the mesh), turning opposite ways about its pole
+  // (sliding at 80 km a million years), or about a pole between that and one in the boundary's plane (closing too).
+  const nn = [0.3, 0.2, 0.93], l = Math.hypot(...nn), N = nn.map((x) => x / l), w = 40 / R;
+  const t = [N[1], -N[0], 0], tl = Math.hypot(...t), T = t.map((x) => x / tl);
+  const run = (wide: number, closing: number) => {
+    const om = (s: number): [number, number, number] => [s * w * (N[0] + closing * T[0]), s * w * (N[1] + closing * T[1]), s * w * (N[2] + closing * T[2])];
+    const before = WELD.wide;
+    WELD.wide = wide;
+    try {
+      const st = stateFrom(params({ seaDepthKm: 2.7, plates: 2, continentalFraction: 0, oceanFraction: 1 }), (c, x, y, z) => {
+        const up = x * N[0] + y * N[1] + z * N[2] > 0;
+        return { plate: up ? 0 : 1, kind: CRUST.oceanic, thickness: 7, age: up ? 40 : 80 };
+      }, [om(1), om(-1)]);
+      st.nextReorganisation = Infinity;
+      let consumed = 0, created = 0;
+      for (let i = 0; i < 30; i++) { const r = step(st, 1); consumed += r.consumed; created += r.created; }
+      return { consumed: (consumed / (4 * Math.PI)) * 510, created: (created / (4 * Math.PI)) * 510 };   // million km2
+    } finally { WELD.wide = before; }
+  };
+  assert.equal(WELD.wide, 3);
+  const slideBefore = run(0, 0), slide = run(WELD.wide, 0), closeBefore = run(0, 1), close = run(WELD.wide, 1);
+  assert.ok(slideBefore.consumed > 4 && slideBefore.created > 4, `judged by a cell's own neighbours, sliding plates took in ${slideBefore.consumed.toFixed(1)} million km2 and made ${slideBefore.created.toFixed(1)}`);
+  assert.ok(slide.consumed < 0.2 * slideBefore.consumed && slide.created < 0.2 * slideBefore.created, `sliding: ${slide.consumed.toFixed(2)} taken in, ${slide.created.toFixed(2)} made`);
+  assert.ok(close.consumed > 0.85 * closeBefore.consumed && close.consumed < 1.1 * closeBefore.consumed, `closing: ${close.consumed.toFixed(1)} against ${closeBefore.consumed.toFixed(1)}`);
+});
+
+test('a trench at sea is one-sided (D319): of two plates of sea floor closing, one goes down along the whole boundary, whatever the floor\'s age cell by cell; before, both went down by turns', () => {
+  // Two plates of sea floor closing head on along a great circle; on each the floor is old and young in stripes
+  // across the boundary, turned about so that the younger floor is now on one side, now on the other.
+  const nn = [0.3, 0.2, 0.93], l = Math.hypot(...nn), N = nn.map((x) => x / l), w = 30 / R;
+  const t = [N[1], -N[0], 0], tl = Math.hypot(...t), T = t.map((x) => x / tl);
+  const run = (polar: number) => {
+    const before = WELD.polar;
+    WELD.polar = polar;
+    try {
+      const st = stateFrom(params({ seaDepthKm: 2.7, plates: 2, continentalFraction: 0, oceanFraction: 1 }), (c, x, y, z) => {
+        const up = x * N[0] + y * N[1] + z * N[2] > 0, stripe = Math.floor((Math.atan2(y, x) + Math.PI) / (Math.PI / 6)) % 2 === 0;
+        return { plate: up ? 0 : 1, kind: CRUST.oceanic, thickness: 7, age: up === stripe ? 40 : 90 };
+      }, [[w * T[0], w * T[1], w * T[2]], [-w * T[0], -w * T[1], -w * T[2]]]);
+      st.nextReorganisation = Infinity;
+      const cells = () => st.plates.slice(0, 2).map((p) => { let k = 0; for (let r = 0; r < st.mesh.n; r++) if (p.member[r] && p.age[r] > 35) k++; return k; });
+      const at0 = cells();
+      for (let i = 0; i < 30; i++) step(st, 1);
+      const at1 = cells(), lost = [at0[0] - at1[0], at0[1] - at1[1]];
+      return { lost, pairs: st.polarity.size };
+    } finally { WELD.polar = before; }
+  };
+  assert.equal(WELD.polar, 30);
+  const turns = run(0), one = run(WELD.polar);
+  assert.ok(Math.min(...turns.lost) > 0.25 * (turns.lost[0] + turns.lost[1]), `the more buoyant floor on top cell by cell: both plates lose floor (${turns.lost})`);
+  assert.equal(turns.pairs, 0);
+  assert.ok(one.lost[0] + one.lost[1] > 20 && Math.min(...one.lost) < 0.05 * (one.lost[0] + one.lost[1]), `one plate goes down (${one.lost})`);
+  assert.equal(one.pairs, 1);
 });

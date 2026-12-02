@@ -265,9 +265,9 @@ test('a tile at the relief\'s level: the same whoever makes it, here or through 
   const src = await source(), opts = { topSteps: 6, steps: 6 };
   const a = new DetailPlanet(src, opts);
   a.ensureTop();
-  // (A tile of land: the test planet's at 100° E, 10° N since its continents are D301's; at 20° E it is deep sea
-  // floor now, as flat as a metre a cell, where a join shows as a ramp of a few metres a cell under either law.)
-  const t = tileAt(RELIEF, dirOf(100, 10));
+  // (A tile of land: the test planet's at 20° W, 10° N since its plates are D319's (100° E with D301's); on deep
+  // sea floor, as flat as a metre a cell, a join shows as a ramp of a few metres a cell under either law.)
+  const t = tileAt(RELIEF, dirOf(-20, 10));
   const tile = a.ensure(RELIEF, t.face, t.x, t.y);
   assert.equal(tile.h.length, T * T);
   // The same tile made again in another order, through an executor (a worker's way).

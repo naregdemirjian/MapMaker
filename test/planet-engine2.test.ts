@@ -115,7 +115,9 @@ test('the sea from the water: the same land under more or less of it; a dry worl
   const amounts = [0.2, 1, EARTH_WATER_KM, 5, 9];
   const seas = await Promise.all(amounts.map((a) => sea(a)));
   for (let i = 1; i < seas.length; i++) {
-    assert.ok((seas[i].share as number) > (seas[i - 1].share as number), `${amounts[i]} km covers more than ${amounts[i - 1]} km`);
+    // (More, unless the lesser amount already covers all of it: on D317's planet 5 km of water leaves no land.)
+    const less = seas[i - 1].share as number, more = seas[i].share as number;
+    assert.ok(more > less || (less > 0.999 && more >= less), `${amounts[i]} km covers more than ${amounts[i - 1]} km (${more} against ${less})`);
     assert.ok((seas[i].level as number) > (seas[i - 1].level as number));
     const lo = seas[i - 1].heights as Int16Array, hi = seas[i].heights as Int16Array;
     for (let c = 0; c < n; c++) assert.ok(hi[c] <= lo[c], 'every place lower against the higher sea');

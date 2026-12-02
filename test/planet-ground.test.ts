@@ -59,7 +59,7 @@ test('the Fourier transform: forward then back gives what it was; a wave is its 
 
 test('the ground at the foundation\'s own heights: the foundation\'s kinds of land; colours on land, none on the sea', async () => {
   const { src, heights, biome } = await planet();
-  const level = 1, face = 0, x = 0, y = 1;
+  const level = 1, face = 1, x = 1, y = 1;   // (a tile half land, in low latitudes, on D319's planet)
   const { h, near } = smoothTile(src, heights, level, face, x, y);
   const g = groundTile({ face, x, y, level, src, h, rain: null }, { kinds: true });
   let land = 0, same = 0, coloured = 0, seaBare = 0, sea = 0;
@@ -81,7 +81,7 @@ test('the ground at the foundation\'s own heights: the foundation\'s kinds of la
 
 test('temperatures fall with height at the planet\'s lapse rate: high ground is alpine and under snow', async () => {
   const { src, heights } = await planet();
-  const level = 1, face = 0, x = 0, y = 1;
+  const level = 1, face = 1, x = 1, y = 1;   // (a tile half land, in low latitudes, on D319's planet)
   const low = smoothTile(src, heights, level, face, x, y), high = smoothTile(src, heights, level, face, x, y, 3000);
   const a = groundTile({ face, x, y, level, src, h: low.h, rain: null }, { kinds: true, climate: true });
   const b = groundTile({ face, x, y, level, src, h: high.h, rain: null }, { kinds: true, climate: true });
@@ -107,7 +107,7 @@ test('temperatures fall with height at the planet\'s lapse rate: high ground is 
 test('a planet with no plants: its ground is the kinds plants leave, not the measured green', async () => {
   const { src, heights } = await planet('none');
   assert.equal(src.measured, false);
-  const level = 1, face = 0, x = 0, y = 1;
+  const level = 1, face = 1, x = 1, y = 1;   // (a tile half land, in low latitudes, on D319's planet)
   const { h } = smoothTile(src, heights, level, face, x, y);
   const g = groundTile({ face, x, y, level, src, h, rain: null }, { kinds: true });
   const planted = new Set(['boreal', 'temperateRainforest', 'temperateForest', 'mediterranean', 'grassland', 'savanna', 'tropicalSeasonal', 'rainforest', 'wetland', 'swamp', 'tundra', 'steppe']);

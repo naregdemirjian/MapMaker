@@ -31,7 +31,7 @@ export function packState(s: TectonicState): Packed {
     owner: s.owner.slice(), ref: s.ref.slice(), boundary: s.boundary.slice(), boundaryRate: s.boundaryRate.slice(),
     subducting: s.subducting.slice(), trench: s.trench.slice(), height: s.height.slice(), seaLevel: s.seaLevel,
     nextReorganisation: s.nextReorganisation, totals: { ...s.totals }, discharge: s.discharge.slice(),
-    group: s.group.slice(), contact: [...s.contact.entries()].flat(), weldTime: s.weldTime.slice(), born: s.born.slice(),
+    group: s.group.slice(), contact: [...s.contact.entries()].flat(), polarity: [...s.polarity.entries()].flatMap(([k, e]) => [k, e[0], e[1]]), weldTime: s.weldTime.slice(), born: s.born.slice(),
     rngState: s.rngState, hotspots: s.hotspots.map((h) => ({ ...h })), events: s.events.map((e) => ({ ...e, ...(e.at ? { at: [...e.at] } : {}) })),
     begun: s.begun.map((b) => (b ? 1 : 0)), gather: s.gather ? [...s.gather] : null, scatter: s.scatter ? [...s.scatter] : null,
     volcanism: s.volcanism,
@@ -57,6 +57,10 @@ export function unpackState(d: Packed, params: TectonicParams): TectonicState {
   const contact = new Map<number, number>();
   const flat = d.contact as number[];
   for (let i = 0; i < flat.length; i += 2) contact.set(flat[i], flat[i + 1]);
+  // (A history kept before D319 has none.)
+  const polarity = new Map<number, [number, number]>();
+  const pol = (d.polarity as number[] | undefined) ?? [];
+  for (let i = 0; i < pol.length; i += 3) polarity.set(pol[i], [pol[i + 1], pol[i + 2]]);
   const paleo = d.paleo as TectonicState['paleo'];
   return {
     mesh, params, plates, time: d.time as number, steps: d.steps as number,
@@ -66,7 +70,7 @@ export function unpackState(d: Packed, params: TectonicParams): TectonicState {
     height: Float32Array.from(d.height as Float32Array), seaLevel: d.seaLevel as number,
     nextReorganisation: d.nextReorganisation as number, totals: { ...(d.totals as TectonicState['totals']) },
     discharge: Float32Array.from(d.discharge as Float32Array),
-    group: [...(d.group as number[])], contact, weldTime: [...(d.weldTime as number[])], born: [...(d.born as number[])],
+    group: [...(d.group as number[])], contact, polarity, weldTime: [...(d.weldTime as number[])], born: [...(d.born as number[])],
     rngState: d.rngState as number, hotspots: (d.hotspots as TectonicState['hotspots']).map((h) => ({ ...h })),
     events: (d.events as TectonicEvent[]).map((e) => ({ ...e, ...(e.at ? { at: [...e.at] as [number, number] } : {}) })),
     begun: (d.begun as number[]).map((b) => b === 1),

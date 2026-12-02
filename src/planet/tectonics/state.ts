@@ -106,6 +106,12 @@ export interface TectonicState {
    */
   group: number[];
   contact: Map<number, number>;
+  /**
+   * (D319) Where two plates' sea floors meet and one goes down: which is on top, and when floor last went down
+   * there. By pair (the lesser id · 4096 + the greater): [the plate on top, the time]. Only filled for worlds whose
+   * laws keep a trench one-sided (`weldOf(params).polar`).
+   */
+  polarity: Map<number, [number, number]>;
   /** When each plate was welded into its group (Infinity: not welded), and when it was made (split off). */
   weldTime: number[];
   born: number[];
@@ -234,7 +240,7 @@ function baseState(params: TectonicParams, plates: Plate[], owner: Int32Array, r
     boundary: new Uint8Array(n), boundaryRate: new Float32Array(n), subducting: new Int32Array(n).fill(-1), trench: new Uint8Array(n),
     height: new Float32Array(n), seaLevel: 0, nextReorganisation: Infinity, totals: { created: 0, consumed: 0, collided: 0, eroded: 0, deposited: 0 },
     discharge: new Float32Array(n),
-    group: plates.map((_, i) => i), contact: new Map(), weldTime: plates.map(() => Infinity), born: plates.map(() => 0),
+    group: plates.map((_, i) => i), contact: new Map(), polarity: new Map(), weldTime: plates.map(() => Infinity), born: plates.map(() => 0),
     rngState: rngState || 1, hotspots: [], events: (params.events ?? []).slice().sort((a, b) => a.start - b.start), begun: [],
     gather: null, scatter: null, volcanism: 1, paleo: null,
   };
@@ -284,6 +290,18 @@ export function splitPlate(state: TectonicState, p: Plate, take: (r: number) => 
   const q = freePlate(state);
   if (!q || q === p) return null;
   q.q.set(p.q); q.omega.set(p.omega);
+  // (D319) The new plate goes down, or stays on top, where the plate it was part of did. (Its number may have been
+  // another plate's before: what that one did is forgotten.)
+  const mem = state.polarity;
+  if (mem.size) {
+    for (const key of [...mem.keys()]) if (Math.floor(key / 4096) === q.id || key % 4096 === q.id) mem.delete(key);
+    for (const [key, e] of [...mem]) {
+      const a = Math.floor(key / 4096), b = key % 4096;
+      if (a !== p.id && b !== p.id) continue;
+      const o = a === p.id ? b : a;
+      mem.set(Math.min(o, q.id) * 4096 + Math.max(o, q.id), [e[0] === p.id ? q.id : e[0], e[1]]);
+    }
+  }
   for (let r = 0; r < n; r++) {
     if (!p.member[r] || !take(r)) continue;
     q.member[r] = 1; q.kind[r] = p.kind[r]; q.thickness[r] = p.thickness[r]; q.age[r] = p.age[r];
@@ -338,7 +356,7 @@ export function checkpoint(state: TectonicState): TectonicState {
     owner: state.owner.slice(), ref: state.ref.slice(), boundary: state.boundary.slice(), boundaryRate: state.boundaryRate.slice(),
     subducting: state.subducting.slice(), trench: state.trench.slice(), height: state.height.slice(), totals: { ...state.totals },
     discharge: state.discharge.slice(),
-    group: state.group.slice(), contact: new Map(state.contact), weldTime: state.weldTime.slice(), born: state.born.slice(),
+    group: state.group.slice(), contact: new Map(state.contact), polarity: new Map([...state.polarity].map(([k, e]) => [k, [e[0], e[1]] as [number, number]])), weldTime: state.weldTime.slice(), born: state.born.slice(),
     hotspots: state.hotspots.map((h) => ({ ...h })), events: state.events.map((e) => ({ ...e })), begun: state.begun.slice(),
     gather: state.gather ? [...state.gather] as [number, number, number] : null, scatter: state.scatter ? [...state.scatter] as [number, number, number] : null,
     paleo: state.paleo ? { ...state.paleo, rain: state.paleo.rain.slice(), coarseK: state.paleo.coarseK.slice() } : null,

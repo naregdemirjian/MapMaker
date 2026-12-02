@@ -32,7 +32,7 @@ test('what a foundation is made of: the stages and their versions as they are no
   // but if it comes to need something of its own or another's product that older foundations do not hold, bring
   // FOUNDATION_FORMAT up (older files are then made anew) or read the old shape too. This list is here so that a
   // version is not changed without that thought.
-  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 11], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
+  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 12], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
   assert.equal(ENGINE_VERSION, 1);
   assert.equal(FOUNDATION_FORMAT, 1);
 });
