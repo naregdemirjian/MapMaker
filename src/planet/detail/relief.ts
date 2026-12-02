@@ -113,7 +113,7 @@ const LOW_SEA = -120;
  *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
  *  - `mend` (D308): making the cells' means right shuts no hollows (0: as before D308, when it did).
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, lowstand: 1, channel: 1 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, lowstand: 1, channel: 1, blockUp: 1, blockDown: 1, blockLow: 0, blockBase: 1 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -333,7 +333,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
       h += 2 * amp * (g / tot);
       // (The blocks' movement: on the land's crust, by the rock's grain against the strongest rock's; more on high
       // ground and where the plates meet: there the crust is moving most.)
-      block[c] = (g / tot) * (grainAmp[c] / 300) * c01 * 2 * (1 + Math.min(TRIAL.blockCap, (Math.max(0, d) / TRIAL.blockHigh) ** TRIAL.blockPow)) * (1 + active[c]);
+      block[c] = (g / tot) * (grainAmp[c] / 300) * c01 * 2 * (1 + Math.min(TRIAL.blockCap, (Math.max(0, d) / TRIAL.blockHigh) ** TRIAL.blockPow)) * (TRIAL.blockBase + active[c]);
     }
     start[c] = h;
   }
@@ -390,7 +390,9 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
       // hills and the sinking ones become plains of what is laid down in them (`basinsFill`), so the land keeps
       // hills and basins that water runs through, where a grain given at the start alone is worn flat within a few
       // million years.
-      const ub = s.blocks && land[c] ? TRIAL.blockRate * f.block[c] : 0;
+      // (Trials, 1, 1 and 0 as set: the rising and the sinking blocks apart; low ground quiet, the blocks' full
+      // movement only from `blockLow` metres up.)
+      const ub = s.blocks && land[c] ? TRIAL.blockRate * f.block[c] * (f.block[c] > 0 ? TRIAL.blockUp : TRIAL.blockDown) * (TRIAL.blockLow > 0 ? Math.max(0, Math.min(1, h[c] / TRIAL.blockLow)) : 1) : 0;
       if (!land[c] || f.belt[c] <= 0) { U[c] = ub; continue; }
       let a = 0;
       for (let q = 0; q < SPREAD; q++) { const w = f.spreadW[c * SPREAD + q]; if (w) a += w * aC[f.spreadIdx[c * SPREAD + q]]; }

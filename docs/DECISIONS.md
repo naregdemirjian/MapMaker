@@ -61,6 +61,87 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D311. Where the Earth's coasts are spoiled in our relief, part by part: the moving blocks make the lumps, the low sea the lobes; a mend for both, judged on the Earth's land first
+
+**Why.** D310: before any mend, measure on the real Earth's land through our relief which part does what, at the
+size of the lobes and at the size of Italy. (D300 and D302 had measured the foundation's cells and "the relief
+adding nothing of its own"; not the relief's parts one by one, and not the coast's wrinkle by size.)
+
+**The measure** (`scripts/phase4/coastscales.py`): the coast's length counted with cells of one size over its
+length with cells four times as large, stretch by stretch, at three sizes: small wrinkles (5 km over 20 km),
+middle shapes (20 over 80 km), large shapes (80 over 320 km); for each the middle of the stretches and the share
+nearly smooth (under 1.1) and very wrinkled (over 1.6). With it the share of six places where land and sea are
+as on the map (Italy, Japan, the Red Sea, the Aegean, South-East Asia, the Caribbean: D300's `survive.py`), the
+regional counts of D299, and the land's relief by size against the true Earth's (`shape.py`).
+
+**The Earth's land from its true cells of 240 km through the relief, one part changed at a time** (each cell:
+middle / nearly smooth % / very wrinkled %):
+
+| | small | middle | large | six places, mean % | islands | hills at 20-40, 40-80, 80-160 km (m) |
+|---|---|---|---|---|---|---|
+| **The real Earth** | 1.33 / 19 / 27 | 1.30 / 23 / 27 | 1.38 / 28 / 38 | 100 | 334 | 120, 167, 241 |
+| The relief as set | 1.17 / 35 / 12 | 1.44 / 14 / 33 | 1.50 / 13 / 40 | 84.7 | 148 | 108, 167, 220 |
+| The crust's blocks not moving (D296's) | 1.33 / 23 / 31 | 1.34 / 20 / 26 | 1.31 / 24 / 28 | 86.6 | 85 | 66, 95, 141 |
+| Only rising blocks | 1.29 / 24 / 24 | 1.46 / 13 / 38 | 1.31 / 22 / 32 | 86.5 | 98 | 85, 128, 176 |
+| Only sinking blocks | 1.16 / 39 / 14 | 1.37 / 19 / 26 | 1.42 / 16 / 37 | 84.5 | 143 | 98, 150, 201 |
+| Blocks moving only where plates meet | 1.32 / 23 / 30 | 1.35 / 21 / 27 | 1.33 / 24 / 27 | 86.4 | 88 | 72, 107, 152 |
+| Blocks at half their rate | 1.22 / 30 / 18 | 1.42 / 16 / 37 | 1.42 / 22 / 32 | 86.0 | 105 | 82, 123, 173 |
+| No grain at the start (blocks moving) | 1.16 / 39 / 10 | 1.34 / 16 / 28 | 1.44 / 18 / 35 | 87.0 | 157 | |
+| No ridges raised under the sea | 1.17 / 36 / 14 | 1.36 / 17 / 28 | 1.36 / 16 / 33 | 85.4 | 91 | |
+| No low sea at the end | 1.07 / 63 / 1 | 1.27 / 26 / 22 | 1.52 / 17 / 47 | 85.7 | 115 | |
+| Nothing of its own (D300) | 1.50 / 14 / 42 | 1.25 / 29 / 23 | 1.12 / 46 / 6 | 89.9 | 17 | 60, 86, 127 |
+| Nothing of its own, no low sea | 1.01 / 89 / 0 | 1.02 / 75 / 2 | 1.12 / 46 / 8 | 90.2 | 9 | |
+| **Blocks quiet on low ground (full from 300 m up)** | 1.30 / 23 / 26 | 1.47 / 13 / 39 | 1.32 / 22 / 27 | 86.6 | 93 | 94, 146, 201 |
+| the same, the low sea 0.4 as long (**the candidate**) | 1.23 / 29 / 20 | 1.32 / 19 / 24 | 1.31 / 24 / 26 | 86.7 | 89 | 94, 146, 201 |
+| the same, 0.2; 0.1 as long | 1.18 / 34 / 12; 1.13 / 42 / 8 | 1.25 / 22 / 21; 1.23 / 25 / 20 | 1.31; 1.31 | 86.9; 86.9 | 87; 85 | |
+| Quiet up to 600 m | 1.32 / 24 / 29 | 1.42 / 16 / 34 | 1.31 / 20 / 28 | 86.7 | 86 | 93, 144, 200 |
+
+From cells of 120 km: as set 87.8 %, nothing of its own 92.9 %; of 60 km, nothing of its own 93.7 %.
+
+**What it shows.**
+
+- **The moving blocks make the lumps.** With them the coast has too much shape at 20 to 320 km and too few smooth
+  stretches (13 to 14 % where the Earth has 23 to 28 %), and too little small wrinkle. Their sinking side does the
+  most harm: a block sinking by the sea drowns into a smooth bay (the small wrinkles go, the large shapes come),
+  and the six places lose two points. Their rising side gives the capes of the middle size. But the blocks give
+  the land its hills (108, 167, 220 m at 20 to 160 km, the Earth's 120, 167, 241; half without them): they
+  cannot simply go. Where plates meet alone is too little (the Earth's old lands have hills too).
+- **The low sea makes the lobes and the small wrinkles both**: with nothing else, small wrinkles 1.50 and 42 % of
+  stretches very wrinkled (too many: every stream's mouth), and with no low sea none at all (1.01). Its length
+  trades the small wrinkles against the middle shapes (the long fingers).
+- The grain given at the start and the ridges under the sea matter little to the coast's wrinkle; the ridges
+  and the blocks make most of today's islands (148; 85 to 91 without either), few of them where the Earth's are.
+- **Nothing here makes the regional shapes** (long narrow lands 2 to 10, the Earth 20; seas nearly shut in under
+  1.6 % of the sea, 3.0): D302's finding stands. Today's lumps stand in for them in the counts (coast for the
+  land 4.06 thousand km for each million km², the Earth 3.85; 2.9 without the lumps) without looking like them.
+
+**The candidate** (bench switches, off as set: `TRIAL.blockLow=300`, `TRIAL.lowstand=0.4`): the crust's blocks
+move in full only from 300 m up and not at all at the sea's level (low ground by the sea is built of what rivers
+and the sea lay down and plane off: it does not founder or rise in blocks; the same thought as D296's sinking
+basins that become plains), and the sea stands low for 0.8 million years, not 2. On the Earth's land, with its
+water (`earth1.sh`; figures `phase4/07`, `08`):
+
+| | the real Earth | as set | the candidate |
+|---|---|---|---|
+| The coast's wrinkle: small; middle; large (the middles) | 1.33; 1.30; 1.38 | 1.17; 1.44; 1.50 | 1.23; 1.32; 1.31 |
+| Six places as the map, mean % | 100 | 84.7 | 86.7 |
+| Land that drains to the sea in basins over 1 million km², % | 38.5 | 24.0 | 31.3 |
+| in basins under 1,000 km², % | 7.0 | 11.7 | 8.7 |
+| The greatest river basin, % of the land | 4.4 | 3.0 | 4.1 |
+| Land draining to no sea, % | 21.9 | 27.8 | 19.7 |
+| Rivers of 1,000 m³/s, km for each million km² | 1,274 | 688 | 781 |
+| Lakes over 1,000 km² for each 100 million km² | 96 | 247 | 175 |
+| Islands for each 100 million km² of land | 334 | 148 | 93 |
+| Land masses over 1,000 km² | 250 | 152 | 107 |
+| Stretches very ragged by D299's measure (10 km over 80 km), % | 22.8 | 12.0 | 7.5 |
+
+So on the Earth's land the candidate brings the coast's wrinkle near the Earth's at all three sizes, the map's
+agreement up, and **the rivers together** (the blocks on low ground had been breaking the great basins up too:
+D309's question), and it costs what the lumps had been counted as: islands, land masses, ragged stretches by the
+older measure. Those are the regional shapes' to give back from real causes (phase 2).
+
+**On the 16 planets**: being run (the candidate is not in the app; the switches are off as set).
+
 ### D310. D309's plan checked against the real Earth's land through our relief (asked by the user, 2 December 2026): the continents' shape is not the cause of the coasts' faults; what is sure and what is not
 
 **Asked by the user**: to be sure that what is done next is the right thing; the first aim is that continents,
