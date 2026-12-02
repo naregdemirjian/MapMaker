@@ -22,14 +22,14 @@ type V3 = [number, number, number];
 
 /**
  * When old sea floor begins to go down (D154; D166): at a passive margin, crust older than `marginAge` Myr along a
- * continent on the same plate, with a `marginChance` at each reorganisation; anywhere (on a welded plate too, with
+ * continent on the same plate, with the laws' `marginChance` at each reorganisation (`shape.ts`); anywhere (on a welded plate too, with
  * trenches or not: `trenchShare`, `welded`), a plate's floor older than `founderAge` covering more than `founderArea`
  * of the sphere founders with a `founderChance`. Calibrated so the sea floor's mean age is about the Earth's (64 Myr)
  * and almost none outlives 180 Myr (D166: before, a tenth of it was older than 300 Myr and the deep sea too deep);
  * old floor founders at every reconsideration since plates also fuse (D170: at half of them, with fewer plates, the
  * floor's mean age reached 115 Myr).
  */
-export const SUBDUCTION = { marginAge: 120, marginChance: 0.5, founderAge: 130, founderArea: 0.01, founderChance: 1, trenchShare: 1, welded: true };
+export const SUBDUCTION = { marginAge: 120, founderAge: 130, founderArea: 0.01, founderChance: 1, trenchShare: 1, welded: true };
 const norm = (v: number[]): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a: number[], b: number[]): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -153,6 +153,64 @@ export function partInTwo(state: TectonicState, members: Plate[], stats: ReturnT
 }
 
 /**
+ * Subduction begins at a continent's old margin: the plate's ocean floor becomes a plate of its own moving at the
+ * continent, going down beneath it. With the laws' `slab` (D320) that floor is one great plate, as the Earth's
+ * are: it takes with it the plates of sea floor alone that were welded with the continent's plate and touch it
+ * (or one already taken), out to the group's own edge; it moves at the continent against the continent's own
+ * motion; and its number goes into `fresh`, the plates whose motion is not set again in this reconsideration
+ * (the rule that sets every plate's motion would turn a plate with no trench yet towards a pole drawn by lot).
+ * Before, the continent's own strip of floor went alone, turned aside at birth by 38° in the middle, closing on its
+ * continent at 5 to 9 km a million years, and two fifths of the sea floor over 150 Myr old lay on welded plates of
+ * sea floor where no rule could begin subduction. Returns the new plate (null: the plate has no floor, or is all floor).
+ */
+export function beginAtMargin(state: TectonicState, p: Plate, now: ReturnType<typeof plateStats>, fresh: Set<number>): Plate | null {
+  const { mesh, owner, plates } = state, { n, nbrStart, nbr } = mesh, WELD = weldOf(state.params);
+  const q = splitPlate(state, p, (r) => p.kind[r] === CRUST.oceanic);
+  if (!q) return null;
+  // The ocean moves towards the continent, going down beneath it.
+  const ocean = norm([0, 0, 0].map((_, i) => now.centroid[p.id][i] - 0.5 * now.contCentroid[p.id][i]));
+  setMotion(state, q, norm(cross(ocean, now.contCentroid[p.id])), 0.9 + 0.2 * rand(state), 0.8);
+  if (!(WELD.slab > 0)) return q;
+  fresh.add(q.id);
+  for (let i = 0; i < 3; i++) q.omega[i] += p.omega[i];
+  const g = groupOf(state, p.id), taken = new Set<number>([q.id]);
+  const beside = new Map<number, Set<number>>();
+  for (let c = 0; c < n; c++) {
+    const o = owner[c];
+    if (o < 0) continue;
+    for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
+      const oj = owner[nbr[k]];
+      if (oj >= 0 && oj !== o) { if (!beside.has(o)) beside.set(o, new Set()); beside.get(o)!.add(oj); }
+    }
+  }
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const r of plates) {
+      if (taken.has(r.id) || r.id === g || r.id >= now.area.length || !(now.area[r.id] > 0) || now.cont[r.id] > 0 || groupOf(state, r.id) !== g) continue;
+      if (plates.some((x) => x.id !== r.id && state.group[x.id] === r.id)) continue;
+      let touches = false;
+      for (const t of taken) if (beside.get(r.id)?.has(t)) touches = true;
+      if (!touches) continue;
+      taken.add(r.id); grew = true;
+    }
+  }
+  if (taken.size > 1) {
+    const cen = [0, 0, 0];
+    for (const id of taken) {
+      const a = id === q.id ? now.area[p.id] - now.cont[p.id] : now.area[id], ce = id === q.id ? ocean : now.centroid[id];
+      for (let i = 0; i < 3; i++) cen[i] += a * ce[i];
+    }
+    setMotion(state, q, norm(cross(norm(cen), now.contCentroid[p.id])), 0.9 + 0.2 * rand(state), 0.8);
+    for (let i = 0; i < 3; i++) q.omega[i] += p.omega[i];
+    for (const id of taken) {
+      if (id !== q.id) { state.group[id] = q.id; state.weldTime[id] = state.time; plates[id].omega.set(q.omega); }
+      fresh.add(id);
+    }
+  }
+  return q;
+}
+
+/**
  * (Phase 3, D306) A welded group that holds several separate continents parts into one plate for each of them:
  * every cell of the group goes with the continent nearest it (counted in cells through the group), plates that
  * lie across two shares are cut, and each continent with its share of the ocean floor is given a motion of its own.
@@ -228,6 +286,8 @@ export function reorganise(state: TectonicState) {
   const sphere = 4 * Math.PI;
   let stats = plateStats(state);
   const WELD = weldOf(state.params);
+  // (D320) The plates made to go down at a margin in this reconsideration: their motion is not set again below.
+  const fresh = new Set<number>();
   // The Wilson cycle: large or old welds break where they were sewn (D301: or the group parts in two along a fresh line).
   for (const [g, members] of [...groups(state)]) {
     if (members.length < 2) continue;
@@ -274,13 +334,9 @@ export function reorganise(state: TectonicState) {
   for (const p of plates.slice()) {
     const leads = groupOf(state, p.id) === p.id;
     // (D301: also where the plate is welded to others, less often; before, only a plate that led its group.)
-    if (p.id >= now.area.length || margin[p.id] < minMargin || (!leads && !(WELD.margins > 0)) || rand(state) >= SUBDUCTION.marginChance * (leads ? 1 : WELD.margins)) continue;
+    if (p.id >= now.area.length || margin[p.id] < minMargin || (!leads && !(WELD.margins > 0)) || rand(state) >= WELD.marginChance * (leads ? 1 : WELD.margins)) continue;
     if (!(now.cont[p.id] > 0)) continue;
-    const q = splitPlate(state, p, (r) => p.kind[r] === CRUST.oceanic);
-    if (!q) continue;
-    // The ocean moves towards the continent, going down beneath it.
-    const ocean = norm([0, 0, 0].map((_, i) => now.centroid[p.id][i] - 0.5 * now.contCentroid[p.id][i]));
-    setMotion(state, q, norm(cross(ocean, now.contCentroid[p.id])), 0.9 + 0.2 * rand(state), 0.8);
+    beginAtMargin(state, p, now, fresh);
   }
   // Old sea floor far from any trench founders: subduction begins within the ocean (as at Izu-Bonin-Mariana, 52
   // million years ago): the plate splits across its oldest floor, the parts closing on each other.
@@ -328,6 +384,7 @@ export function reorganise(state: TectonicState) {
   }
   const after = plateStats(state);
   for (const [, members] of groups(state)) {
+    if (members.every((m) => fresh.has(m.id))) continue;
     const t = [0, 0, 0], o = [0, 0, 0];
     let e = 0, sl = 0, area = 0, cont = 0;
     const cen = [0, 0, 0];

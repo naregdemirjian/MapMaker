@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { stateFrom, groupOf, type TectonicParams, type TectonicState } from '../src/planet/tectonics/state.ts';
-import { partInTwo, partByContinents, plateStats } from '../src/planet/tectonics/reorganise.ts';
+import { partInTwo, partByContinents, plateStats, beginAtMargin } from '../src/planet/tectonics/reorganise.ts';
 import { runHistory } from '../src/planet/tectonics/history.ts';
 import { step } from '../src/planet/tectonics/step.ts';
 import { weldOf, WELD } from '../src/planet/tectonics/shape.ts';
@@ -171,4 +171,40 @@ test('a trench at sea is one-sided (D319): of two plates of sea floor closing, o
   assert.equal(turns.pairs, 0);
   assert.ok(one.lost[0] + one.lost[1] > 20 && Math.min(...one.lost) < 0.05 * (one.lost[0] + one.lost[1]), `one plate goes down (${one.lost})`);
   assert.equal(one.pairs, 1);
+});
+
+test('subduction begun at a continent\'s margin (D320): the floor going down is one great plate with the sea-floor plates welded behind it, moving at the continent and marked to keep that motion; under the laws before, the continent\'s own floor alone', () => {
+  // A continent about the pole with its own old floor round it; a plate of old sea floor welded to it on one
+  // side, beyond; the rest of the planet a third plate of young floor, not welded.
+  const make = (seaDepthKm: number) => {
+    const st = stateFrom(params({ seaDepthKm, plates: 3 }), (c, x, y, z) => {
+      if (z > Math.cos(0.35)) return { plate: 0, kind: CRUST.continental, thickness: 35, age: 500 };
+      if (z > Math.cos(0.6)) return { plate: 0, kind: CRUST.oceanic, thickness: 7, age: 150 };
+      if (z > Math.cos(1.0) && x > 0) return { plate: 1, kind: CRUST.oceanic, thickness: 7, age: 140 };
+      return { plate: 2, kind: CRUST.oceanic, thickness: 7, age: 30 };
+    }, [[0, W, 0], [0, W, 0], [0, -W, 0]]);
+    st.group[1] = 0; st.weldTime[1] = 0;
+    return st;
+  };
+  const cells = (st: TectonicState) => st.plates.reduce((k, p) => k + p.member.reduce((a, m) => a + m, 0), 0);
+  for (const wet of [true, false]) {
+    const st = make(wet ? 2.7 : 0), before = cells(st), fresh = new Set<number>(), p = st.plates[0], was = [...p.omega];
+    const q = beginAtMargin(st, p, plateStats(st), fresh)!;
+    assert.ok(q && q.id !== 0, 'a new plate');
+    assert.equal(cells(st), before, 'no crust lost');
+    const kinds = (pl: typeof p) => { const k = new Set<number>(); for (let r = 0; r < st.mesh.n; r++) if (pl.member[r]) k.add(pl.kind[r]); return [...k]; };
+    assert.deepEqual(kinds(p), [CRUST.continental], 'the continent keeps no floor');
+    assert.deepEqual(kinds(q), [CRUST.oceanic], 'the new plate is floor alone');
+    assert.deepEqual([...p.omega], was, 'the continent moves as before');
+    assert.equal(groupOf(st, 2), 2, 'the plate not welded is left alone');
+    if (!wet) { assert.equal(groupOf(st, 1), 0, 'the laws before: the welded plate stays with the continent'); assert.equal(fresh.size, 0); continue; }
+    assert.equal(groupOf(st, 1), q.id, 'the plate of sea floor welded behind goes with the floor going down');
+    assert.deepEqual([...st.plates[1].omega], [...q.omega], 'moving as one');
+    assert.deepEqual([...fresh].sort(), [1, q.id].sort(), 'both keep the motion given at this reconsideration');
+    // The great plate moves at the continent: at its middle, its motion against the continent's points to the pole.
+    const mid = [Math.sin(0.7), 0, Math.cos(0.7)], w = [q.omega[0] - p.omega[0], q.omega[1] - p.omega[1], q.omega[2] - p.omega[2]];
+    const v = [w[1] * mid[2] - w[2] * mid[1], w[2] * mid[0] - w[0] * mid[2], w[0] * mid[1] - w[1] * mid[0]];
+    const toPole = [-Math.cos(0.7), 0, Math.sin(0.7)], speed = Math.hypot(...v) * R;
+    assert.ok(speed > 20 && (v[0] * toPole[0] + v[1] * toPole[1] + v[2] * toPole[2]) * R > 0.8 * speed, `towards the continent at ${speed.toFixed(0)} km/Myr`);
+  }
 });
