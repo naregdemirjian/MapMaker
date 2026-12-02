@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D311). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D312). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -28,8 +28,12 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Earth's land through our relief has them all). Not the cause: the continents' shape (low interiors matter for
   great rivers only). Not mends: no low sea (too smooth), every stream cutting its valley (speckles of lakes).
   The greatest difference from the Earth is that shapes of a few hundred km are lost and rounded (phase 2).
-  **Next: measure where the Earth's shapes are lost between its map, its cells and each part of the relief,
-  before any mend.**
+  **Measured (D311)**: the relief's moving blocks make the lumps (their sinking by the sea most), the low sea the
+  lobes. **A candidate on the bench, not in the app** (`TRIAL='blockLow=300,lowstand=0.4'`: blocks quiet on low
+  ground, a shorter low sea): the coast's wrinkle near the Earth's at three sizes, lakes and rivers better, on
+  the Earth's land and on the 16 planets; islands and narrow seas halved; the comb of inlets on steep coasts
+  still there. **Whether it goes in is the user's to say (asked 2 December).** Open either way: the regional
+  shapes (phase 2) and the small wrinkles of steep coasts (nothing tried makes them the Earth's way).
 - No pull requests unless the user asks.
 
 ## The user

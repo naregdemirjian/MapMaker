@@ -290,8 +290,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   asked by the user) and found wrong for the coasts: the Earth's land, with its low interiors, comes out with the
   same coasts, so their faults are the relief's; and the greatest difference from the real Earth is that shapes
   of a few hundred km are lost and rounded (phase 2). Rule from here: every change to coasts, lands or rivers
-  is judged first on the Earth's land through our relief beside the real Earth. Next: measure where the Earth's
-  shapes are lost, before any mend. The user's standing wishes and
+  is judged first on the Earth's land through our relief beside the real Earth. Measured part by part (D311): the relief's moving blocks make the coasts' lumps,
+  its low sea their lobes. A candidate mend is on the bench, not in the app (blocks quiet on low ground, a shorter
+  low sea): better coasts, lakes and rivers on the Earth's land and on the 16 planets, at the cost of half the
+  islands and narrow seas; put to the user. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

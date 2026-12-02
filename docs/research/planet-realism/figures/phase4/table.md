@@ -11,3 +11,8 @@ The tables are in `docs/DECISIONS.md`, D308. Made with the bench's `run.sh` on t
 `rain.ts`, `pits.ts`).
 
 The relief before D308 on today's code: `TRIAL='mend=0'`.
+
+D311: 07, the real Earth beside the Earth's land through the relief with the crust's blocks not moving; 08, the
+Earth's land through today's relief and through the candidate (blocks quiet on low ground, the low sea 0.4 as long),
+with rivers and lakes; 09 and 10, the 16 planets today and with the candidate; 11 and 12, planets 11 and 2 at three
+sizes, today and with the candidate. The candidate on today's code: `TRIAL='blockLow=300,lowstand=0.4'`.

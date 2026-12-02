@@ -66,6 +66,14 @@ export interface LemParams {
    * hollow deepens without end.
    */
   basinsFill?: boolean;
+  /**
+   * (A trial) While the sea stands low (`seaLevel` under `drownSea`), only a river great enough cuts its cell below
+   * `drownSea`, the sea's level afterwards: a cell is kilometres wide and a small stream's valley is not, so the
+   * stream's cut does not make the cell sea when the sea returns. No cutting below `drownSea` under `drownQ[0]`
+   * m³ a year of water, down to `seaLevel` from `drownQ[1]`, between them by the water's logarithm.
+   */
+  drownQ?: [number, number] | null;
+  drownSea?: number;
 }
 
 export class Lem {
@@ -102,6 +110,7 @@ export class Lem {
     const inp = this.inp, { graph, h, held, area, U, K } = inp, n = this.n, sea = p.seaLevel, dry = !!p.noSea;
     const { receiver, order, filled, rdist, count } = this.flow(p);
     const A = this.A, Q = this.Q, qin = this.qin, old = this.old, fill = !!p.basinsFill, stay = this.stay;
+    const top = p.drownSea ?? 0, drown = !dry && p.drownQ && sea < top ? p.drownQ : null;
     old.set(h);
     if (fill) stay.fill(0);
     qin.fill(0);
@@ -122,6 +131,12 @@ export class Lem {
         let d = (p.dt * U[c] * (1 + g) - F * (h0 - hr) + (p.dt * p.G * qin[c]) / A[c]) / (1 + F + g);
         // (Never cut below its way out.)
         if (h0 + d < hr) d = hr - h0;
+        if (drown && h0 + d < top) {
+          const t = Q[c] <= drown[0] ? 0 : Q[c] >= drown[1] ? 1 : Math.log(Q[c] / drown[0]) / Math.log(drown[1] / drown[0]);
+          const floor = top + t * (sea - top);
+          // (No lower than that; and where the cell already lies lower, no lower still.)
+          d = Math.max(d, Math.min(0, floor - h0));
+        }
         h[c] = h0 + d;
       }
       // What each cell sends on: what came in, and what it lost (less what it kept).

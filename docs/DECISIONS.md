@@ -140,7 +140,45 @@ agreement up, and **the rivers together** (the blocks on low ground had been bre
 D309's question), and it costs what the lumps had been counted as: islands, land masses, ragged stretches by the
 older measure. Those are the regional shapes' to give back from real causes (phase 2).
 
-**On the 16 planets**: being run (the candidate is not in the app; the switches are off as set).
+**The candidate on the 16 planets** (their foundations of D306 through relief, water and measures; the middles;
+figures `phase4/09` to `12`):
+
+| | the Earth | today (D308) | the candidate |
+|---|---|---|---|
+| The coast's wrinkle, small: middle / nearly smooth % / very wrinkled % | 1.33 / 19 / 27 | 1.20 / 34 / 15 | 1.28 / 26 / 26 |
+| middle shapes | 1.30 / 23 / 27 | 1.37 / 18 / 28 | 1.27 / 25 / 17 |
+| large shapes | 1.38 / 28 / 38 | 1.50 / 15 / 41 | 1.30 / 24 / 22 |
+| Land masses over 1 million km² | 5 | 6.5 | 5 |
+| Land with nothing wider than 800 km, % | 14.5 | 19.5 | 13.8 |
+| Land under lakes, %; lakes over 1,000 km²; over 10,000 km² | 1.22; 96; 13 | 1.7; 207; 22.5 | 1.3; 147; 13 |
+| Land draining to no sea, % | 21.9 | 26.5 | 23.7 |
+| Rivers of 100; of 1,000 m³/s, km for each million km² | 5,456; 1,274 | 2,976; 606 | 3,380; 634 |
+| The greatest river basin, % of the land | 4.4 | 2.65 | 2.25 |
+| Islands for each 100 million km² of land; in rows of four or more, % | 334; 57 | 188; 17 | 87; 4 |
+| Long narrow seas; seas nearly shut in, % of the sea | 42; 3.0 | 11.5; 0.64 | 3; 0.14 |
+| Long narrow lands | 20 | 7.5 | 4.5 |
+| Land masses over 1,000 km² | 250 | 170 | 86 |
+| Very ragged stretches by D299's measure, % | 22.8 | 16.2 | 6.8 |
+
+On the planets as on the Earth's land: the coast's wrinkle near the Earth's at all three sizes, land masses, lakes
+and rivers better; and **islands, narrow seas and small land masses halved or worse**, more than on the Earth's
+land, because the planets' foundations hold nothing of that size and the lumps were all there was of it. In the
+pictures the continents are cleaner and the rivers gather into trees; **close up, on steep coasts, the comb of
+small inlets is still there** (figure 11, bottom right): the fault the user pointed at is mended on plains'
+coasts and not on mountain coasts.
+
+**Tried against that comb, on the Earth's land** (a bench rule, `TRIAL.drown0`, `drown1`, off as set: while the
+sea stands low only a river of some size cuts its cell below today's sea, a cell being kilometres wide and a small
+stream's valley not): with rivers from 30 to 300 m³/s the small wrinkles' middle 1.17 and the middle shapes'
+1.35 (the candidate's 1.23 and 1.32; the Earth's 1.33 and 1.30); from 100 to 1,000 m³/s 1.11 and 1.28; from 5 to
+50 m³/s 1.25 and 1.43. It trades as the low sea's length does: fewer drowned mouths, a smoother coast, fewer and
+longer inlets. **Nothing tried gives the Earth's small wrinkles, uneven as they are**: in our relief the only
+maker of them is the drowned mouth of a stream, one for every stream.
+
+**Where it stands.** The candidate is not in the app. It is a clear gain by the coast's wrinkle, the map's
+agreement, lakes and rivers, and a clear loss by the counts of islands and narrow seas; whether planets look more
+like the Earth with it is put to the user with the pictures. What it leaves, either way: the regional shapes
+(phase 2: no part of the relief makes them), and the small wrinkles of steep coasts.
 
 ### D310. D309's plan checked against the real Earth's land through our relief (asked by the user, 2 December 2026): the continents' shape is not the cause of the coasts' faults; what is sure and what is not
 
