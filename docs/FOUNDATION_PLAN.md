@@ -504,5 +504,10 @@ the cells, but in the plain view fewer, more gathered lands and no more islands.
 `polar` at today's speeds with the continents' parting set again until phase 1's land marks hold; then old floor
 first; then arcs with the relief's part.
 
+**Steps 2a and 2b in the app (D319).** `wide` and `polar` at today's speeds, welds parting at 0.6 of the
+reconsiderations: the lands nearer the Earth's through the chain, plates far more whole, trenches 78 thousand km
+(107 before; the Earth 51). **The mark for the floor's age is missed (94 Myr).** Left of this section: old floor
+first (step 3's trenches that stay, with it), and step 4, the arcs.
+
 **What must not be lost on the way** (phase 1's and D306's gains): land masses over 1 million km² 4 to 7, the two
 greatest 65 to 85 % of the land, blocks of continental crust 2 to 5, the land's levels.

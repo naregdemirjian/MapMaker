@@ -312,7 +312,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   alone went through the whole chain (D317): the plain view the same, the foundation better; it is ready
   (`scripts/phase5/wide-final.patch`) and goes in with the second as one new version. The second and third together
   went through the chain once (D318) and are not kept in that form: the lands came out fewer and more gathered
-  and no more islands showed; the order of the next tries is in D318. The user's standing wishes and
+  and no more islands showed; the order of the next tries is in D318. **In the app since D319 (the tectonics
+  stage's version 12)**: the first two mends at today's plate speeds, with welded continents parting more often:
+  lands nearer the Earth's, a calm sea floor with clear ridges; the sea floor is older than the Earth's (94 Myr),
+  a known cost. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

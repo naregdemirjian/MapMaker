@@ -61,6 +61,68 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D319. One plate goes down at a trench at sea, and a boundary's direction is judged over three rings: kept, at today's speeds, with welds parting more often (the tectonics stage's version 12)
+
+**Why.** D316's faults 1 and 2, in the order D318 set: first `wide` and `polar` at the speeds the plates have,
+with the continents' parting set again until the lands' marks hold; judged at the cells on 64 planets, then
+through the whole chain.
+
+**What.** For the second calculation's worlds with water (`weldOf`; every other world keeps the laws before,
+and the pinned history proves it): (1) `WELD.wide = 3` (D317): whether plates close or part at a cell is judged
+by the boundary's direction over three rings of cells; (2) `WELD.polar = 30`: of two plates of sea floor, the
+one already going down goes on going down. A pair's sides are set where floor first goes down between them (the
+older floor below, most cells deciding), kept in the state (`polarity`, carried through a history kept and
+taken up again) until no floor has gone down between them for 30 Myr; a plate split off inherits its parent's
+sides; continents and arcs stay on top as before. (3) `WELD.chance` 0.3 → 0.6: a welded group grown large or
+old parts at 0.6 of the reconsiderations (plates no longer eaten from both sides live longer and carry their
+continents together more often). The speeds, the arcs' feed and the slab's pull are as they were. New planets
+are other planets than before; planets kept in a project stay as they are.
+
+**Measured at the cells** (64 planets, the middles; the Earth; D306's laws beside):
+
+| | the Earth | before | now |
+|---|---|---|---|
+| Land masses over 1 million km²; the two greatest, % of the land | 5; 81 | 6; 86 | 6; 84 |
+| Continental blocks over 1 million km² | 3 | 4 | 5 |
+| Median height of the land, m; land under 200 m, % | 411; 24.5 | 394; 22 | 423; 22 |
+| Trenches; of them under continents; ridges, thousand km | 51; 34; 67 | 107; 16.5; 107 | 78; 18.5; 80 |
+| The greatest plate; the seven greatest, % of the planet | 20; (80) | 56.5; 91.5 | 38; 86 |
+| The sea floor's mean age, Myr | 64 | 55 | **94** |
+
+Planet 2's plates: crust apart from its plate's main piece 63 → 15.5 million km², all edges 545 → 434 thousand
+km. Floor consumed under sea floor: 3.4 → 1.65 million km² a Myr (under continents 1.6 as before).
+
+**Through the whole chain** (16 planets with their relief and water, the middles; today's beside):
+
+| | the Earth | before | now |
+|---|---|---|---|
+| Land, % of the surface | 29.5 | 30.25 | 29.8 |
+| Land masses over 1 million km²; the two greatest, % of the land | 5; 81 | 5; 90 | 6; 86 |
+| Solid lands over 1 million km²; the two greatest, % | 8; 68 | 5.5; 88 | 7; 79 |
+| Islands, per 100 million km² of land | 334 | 81.5 | 89.5 |
+| Narrow land; narrow sea, pieces | 404; 331 | 201; 158 | 218; 154 |
+| Coast: stretches nearly smooth, % | 22 | 54 | 56 |
+| Rivers of 100; of 1,000 m³/s or more, km per million km² | 5,456; 1,274 | 3,844; 673 | 4,110; 647 |
+| Land draining to no sea; under lakes, % | 21.9; 1.22 | 22.65; 1.09 | 19.55; 1.07 |
+| The greatest river basin, % of the land | 4.4 | 2.3 | 2.65 |
+
+The lands are nearer the Earth's (more solid lands, the two greatest holding less of the land), the rest as it
+was within what 16 planets tell; and the sea floor, which the satellite view shows by its depth, is calm, with
+its ridges standing clear, where before it was pitted with trenches all over
+(`figures/phase5/04-planets-today-and-mended-plates.jpg`: four planets of each).
+
+**Known costs.** **The sea floor is old, 94 Myr in the middle (the Earth 64; the plan's mark 55 to 75 is
+missed)**: with one plate going down, half as much floor is consumed under sea floor, and trenches take floor
+of any age (D316). Trenches are still half again the Earth's length and too few of them lie under continents.
+Arcs are fed as before (an eighth of the law's rate, D316's fault 3), now on one side only. Coasts are as smooth
+as before. The checks bound to the test planet moved with it (a tile half land for the ground's tests, a land
+tile for the relief's join, 5 km of water leaving no land, a paler wood).
+
+**Tried and not kept on the way** (D318): the Earth's speeds, slab pull from every trench cell, the one-stretch
+and one-side forms of the margin's rule, welds parting at every reconsideration, arcs at half and at the whole
+of the law's rate. **Next** (the plan's section 11): old floor going down first; then arcs with the relief's
+part, judged on islands in the plain view.
+
 ### D318. The second and third mends together through the whole chain (one plate going down at a trench, the Earth's speeds, welds parting at every reconsideration, arcs at half the law's rate): the plain view is worse; not kept in this form
 
 **Why.** D316's faults 2 and 3, step 2b of the plan's section 11. After D317 the trials went on at the cells (16
