@@ -61,6 +61,58 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D312. The scalloped coasts (the user's second report, 2 December 2026): only the greatest rivers flood their mouths; tested on the Earth's land and the 16 planets; put to the user
+
+**Reported by the user**, with two pictures of D311's candidate: the coasts are still bumpy, a bay at every one of
+a row of evenly spaced rivers, "and you never see these on the Earth". D311 had left this comb standing because
+its measure of the coast's small wrinkle liked it (the measure counts wrinkle, not whether it is even). That was
+wrong: the user is right that real coasts do not look so.
+
+**The cause.** In the relief a stream's valley is a whole cell wide (5 km) and, while the sea stands low at the
+end of the run, is cut down below today's sea; the sea's return floods each one. A real small stream's valley is
+some hundreds of metres wide and does not notch a coast at this size; only great rivers have mouths kilometres
+wide. (Rivers at even distances down a long slope are real, as off linear ranges; the bay at each is not.)
+
+**The rule tried** (bench switches, off as set: `TRIAL.drown0`, `drown1`, `drownTop`; `lem.ts drownQ`): while the
+sea stands low a river cuts its cell below today's sea only from 1,000 m³/s of water (in full from 10,000, between
+them by the water's logarithm; by the cell's area at other cell sizes); smaller rivers no lower than 3 m over
+today's sea. D311's first try of it failed for two reasons found here: its rivers were set far too small (30 to
+300 m³/s), and valleys cut to the sea's level exactly were counted as sea. With D311's blocks quiet on low ground
+(`TRIAL='blockLow=300,drown0=1000,drown1=10000'`; the low sea its full length again):
+
+| | the Earth | today (D308) | D311's candidate | this |
+|---|---|---|---|---|
+| **The 16 planets** (the middles) | | | | |
+| Land under lakes, %; lakes over 1,000; over 10,000 km² | 1.22; 96; 13 | 1.7; 207; 22.5 | 1.3; 147; 13 | 1.1; 120; 13 |
+| Land draining to no sea, % | 21.9 | 26.5 | 23.7 | 22.7 |
+| Rivers of 100; 1,000 m³/s, km for each million km² | 5,456; 1,274 | 2,976; 606 | 3,380; 634 | 3,844; 673 |
+| Land that drains to the sea in basins under 1,000 km², % | 7.0 | 14.1 | | 7.0 |
+| Land under 200 m, % | 27.8 | 22.3 | | 25.9 |
+| Land masses over 1 million km² | 5 | 6.5 | 5 | 5 |
+| The coast's wrinkle, small: middle / nearly smooth % / very wrinkled % | 1.33 / 19 / 27 | 1.20 / 34 / 15 | 1.28 / 26 / 26 | 1.04 / 70 / 3 |
+| middle shapes | 1.30 / 23 / 27 | 1.37 / 18 / 28 | 1.27 / 25 / 17 | 1.11 / 47 / 7 |
+| large shapes | 1.38 / 28 / 38 | 1.50 / 15 / 41 | 1.30 / 24 / 22 | 1.28 / 29 / 20 |
+| Islands for each 100 million km² of land | 334 | 188 | 87 | 82 |
+| Long narrow seas; seas nearly shut in, % of the sea | 42; 3.0 | 11.5; 0.64 | 3; 0.14 | 2.5; 0.12 |
+| **The Earth's land through the relief** | | | | |
+| Six places as the map, mean % | 100 | 84.7 | 86.7 | 86.8 |
+| Land in basins over 1 million km²; under 1,000 km², % | 38.5; 7.0 | 24.0; 11.7 | 31.3; 8.7 | 31.5; 7.3 |
+| The coast's wrinkle, small; middle; large (the middles) | 1.33; 1.30; 1.38 | 1.17; 1.44; 1.50 | 1.23; 1.32; 1.31 | 1.06; 1.16; 1.29 |
+
+In the pictures (`figures/phase4/13` to `16`) the scallops are gone: rivers run to a smooth shore, the continents
+are clean, and the rivers gather into trees. Lakes, land draining to no sea, the small basins and the land
+masses stand at the Earth's figures.
+
+**What it costs, said plainly.** The coast is now smoother than the Earth's at the small and the middle size
+(seven stretches in ten nearly smooth at the small size; the Earth two in ten): the Earth's coast has small
+wrinkles, uneven ones, and the relief has nothing left that makes any. Islands and narrow seas stay as low as in
+D311's candidate. Close up on steep islands rivers still run side by side in stripes. A cluster of small lakes
+shows on one planet's polar land (planet 2; not looked into).
+
+**Where it stands.** Not in the app; the switches are off as set. Whether it goes in, with planets plainer
+than today's until islands, narrow seas and the coast's small wrinkles are made from real causes, is put to the
+user with the pictures.
+
 ### D311. Where the Earth's coasts are spoiled in our relief, part by part: the moving blocks make the lumps, the low sea the lobes; a mend for both, judged on the Earth's land first
 
 **Why.** D310: before any mend, measure on the real Earth's land through our relief which part does what, at the

@@ -16,3 +16,7 @@ D311: 07, the real Earth beside the Earth's land through the relief with the cru
 Earth's land through today's relief and through the candidate (blocks quiet on low ground, the low sea 0.4 as long),
 with rivers and lakes; 09 and 10, the 16 planets today and with the candidate; 11 and 12, planets 11 and 2 at three
 sizes, today and with the candidate. The candidate on today's code: `TRIAL='blockLow=300,lowstand=0.4'`.
+
+D312: 13 and 16, planets 11 and 2 at three sizes, today and with both mends (blocks quiet on low ground; only rivers
+over 1,000 m3/s flood their mouths); 14 and 15, the 16 planets today and with both. On today's code:
+`TRIAL='blockLow=300,drown0=1000,drown1=10000'`.

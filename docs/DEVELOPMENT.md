@@ -293,7 +293,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   is judged first on the Earth's land through our relief beside the real Earth. Measured part by part (D311): the relief's moving blocks make the coasts' lumps,
   its low sea their lobes. A candidate mend is on the bench, not in the app (blocks quiet on low ground, a shorter
   low sea): better coasts, lakes and rivers on the Earth's land and on the 16 planets, at the cost of half the
-  islands and narrow seas; put to the user. The user's standing wishes and
+  islands and narrow seas; put to the user. The user then pointed at the scalloped coasts that candidate still had
+  (D312): every small stream's mouth flooded by the low sea. With only rivers over 1,000 m³/s flooding theirs the
+  scallops are gone, and lakes, basins and land draining to no sea stand at the Earth's figures on the 16
+  planets; coasts are smoother than the Earth's. On the bench, not in the app; put to the user. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

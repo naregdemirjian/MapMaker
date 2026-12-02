@@ -113,7 +113,7 @@ const LOW_SEA = -120;
  *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
  *  - `mend` (D308): making the cells' means right shuts no hollows (0: as before D308, when it did).
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, lowstand: 1, channel: 1, blockUp: 1, blockDown: 1, blockLow: 0, blockBase: 1, drown0: 0, drown1: 0 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, lowstand: 1, channel: 1, blockUp: 1, blockDown: 1, blockLow: 0, blockBase: 1, drown0: 0, drown1: 0, drownTop: 3 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -383,7 +383,7 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
   const aC = new Float64Array(G0);
   const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: (TRIAL.channel * (s.channelArea ?? CHANNEL_AREA)) / (cellM * cellM), D: ((s.creep ?? CREEP) * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea, basinsFill: true,
     // (A trial, m³/s at 5 km cells, by the cell's area at other sizes: which rivers' mouths the low sea drowns.)
-    drownQ: TRIAL.drown1 > 0 ? [TRIAL.drown0 * 3.156e7 * (cellM / 5000) ** 2, TRIAL.drown1 * 3.156e7 * (cellM / 5000) ** 2] : null, drownSea: 0 };
+    drownQ: TRIAL.drown1 > 0 ? [TRIAL.drown0 * 3.156e7 * (cellM / 5000) ** 2, TRIAL.drown1 * 3.156e7 * (cellM / 5000) ** 2] : null, drownSea: TRIAL.drownTop };
   const water = f.runoff.some((v) => v > 0);
   for (let step = 0; step < s.steps && water; step++) {
     // Uplift on the belts: what each group's controller says, spread smoothly between groups.
