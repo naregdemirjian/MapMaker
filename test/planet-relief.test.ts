@@ -160,6 +160,43 @@ test('the planet at the coarsest level: each foundation cell\'s land keeps its m
   assert.ok(qmax > 1e10, `the largest river carries ${qmax.toExponential(1)} m³ a year`);
 });
 
+test('(D313) while the sea stands low only a great river cuts its cell below today\'s sea: small streams\' mouths are not flooded when it returns; a great river\'s is; without the rule every stream\'s', () => {
+  // The block's land by a sea that stands 120 m low for ten steps (each stream here carries some tens of m³/s).
+  const low = (drownQ: [number, number] | null) => {
+    const { inp, p } = block(1), lem = new Lem(inp);
+    for (let s = 0; s < 10; s++) lem.step({ ...p, seaLevel: -120, drownQ, drownSea: 3 });
+    let under = 0, least = Infinity;
+    for (let c = 0; c < inp.h.length; c++) if (c % 60 >= 3) { if (inp.h[c] < 0) under++; least = Math.min(least, inp.h[c]); }
+    return { h: inp.h, under, least };
+  };
+  const every = low(null), none = low([1e13, 1e14]), all = low([1, 10]);
+  assert.ok(every.under > 20 && every.least < -50, `without the rule ${every.under} cells of land are cut below today's sea (to ${every.least.toFixed(0)} m)`);
+  assert.ok(none.under === 0 && none.least >= 3 - 1e-3, `no river great enough: no cell under 3 m over today's sea (least ${none.least.toFixed(1)} m)`);
+  assert.deepEqual([...all.h], [...every.h], 'every river great enough: as without the rule');
+});
+
+test('(D313) the crust\'s blocks are quiet on low ground by the sea: the coast at the coarsest level is shorter with it, the high ground\'s relief as it was', async () => {
+  const src = await source(), { graph } = topGraph(src.radiusKm), n = graph.n;
+  // The coast's length in sides of cells (land beside sea), and the high ground's unevenness (m, over 800 m).
+  const of = (h: Float32Array) => {
+    let coast = 0, sum = 0, k = 0;
+    for (let c = 0; c < n; c++) {
+      if (!(h[c] > 0)) continue;
+      let m = 0, q = 0;
+      for (let e = graph.nbrStart[c]; e < graph.nbrStart[c + 1]; e++) { const j = graph.nbr[e]; if (!(h[j] > 0)) coast++; else { m += h[j]; q++; } }
+      if (h[c] > 800 && q) { sum += Math.abs(h[c] - m / q); k++; }
+    }
+    return { coast, rough: sum / Math.max(1, k) };
+  };
+  const quiet = of(reliefTop(src, 12).h);
+  const was = TRIAL.blockLow;
+  TRIAL.blockLow = 0;
+  let all: ReturnType<typeof of>;
+  try { all = of(reliefTop(src, 12).h); } finally { TRIAL.blockLow = was; }
+  assert.ok(quiet.coast < all.coast, `the coast ${all.coast} sides with blocks moving everywhere, ${quiet.coast} with low ground quiet`);
+  assert.ok(Math.abs(quiet.rough - all.rough) < 0.15 * all.rough, `high ground as uneven: ${all.rough.toFixed(0)} and ${quiet.rough.toFixed(0)} m`);
+});
+
 test('(D308) making the cells\' means right shuts no hollows: the land left in hollows at the coarsest level is a fraction of what it was; the land\'s share and its mean height as they were', async () => {
   const src = await source(), { graph, area } = topGraph(src.radiusKm), n = graph.n, none = new Uint8Array(n);
   // Land in hollows over a metre deep (filled to their brims from the sea: Priority-Flood), as a share of the land.

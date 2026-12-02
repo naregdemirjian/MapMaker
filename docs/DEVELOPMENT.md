@@ -296,7 +296,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   islands and narrow seas; put to the user. The user then pointed at the scalloped coasts that candidate still had
   (D312): every small stream's mouth flooded by the low sea. With only rivers over 1,000 m³/s flooding theirs the
   scallops are gone, and lakes, basins and land draining to no sea stand at the Earth's figures on the 16
-  planets; coasts are smoother than the Earth's. On the bench, not in the app; put to the user. The user's standing wishes and
+  planets; coasts are smoother than the Earth's. **Put in by the user's choice of 2 December (D313; the relief's
+  version is 4, kept reliefs staying as they were made)**: the crust's blocks quiet on low ground, and only rivers
+  over 1,000 m³/s flooding their mouths. Known cost: coasts smoother than the Earth's and half the islands, until
+  those are made from real causes (next). The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
@@ -825,7 +828,7 @@ For development (Linux or Windows, Node 22.18 or newer):
 | `xvfb-run -a node --disable-warning=ExperimentalWarning e2e/desktop.e2e.ts` | The 5-step desktop app test (build first) |
 | `node --disable-warning=ExperimentalWarning dist/server.mjs --port 4317 --projects <folder> [--open]` | Runs the app |
 | `sh scripts/check-all.sh` | Every check: type check, unit tests, build, the four interface tests |
-| `npm test` | 818 unit, randomised and scenario tests (about 6 minutes) |
+| `npm test` | 820 unit, randomised and scenario tests (about 6 minutes) |
 | `node --disable-warning=ExperimentalWarning e2e/render-compare.e2e.ts` | The renderer against the old one kept in `e2e/reference/` (35 scenes); carried, patched and animated pictures against fresh ones (build first; `VERBOSE=1` lists every case) |
 | `node --disable-warning=ExperimentalWarning bench/make-fixtures.ts <folder> [massive]` | Makes the benchmark projects: "Bench Earth 242", "Bench Heavy", "Bench Random 1000" (minutes); with `massive`, one with 3,000 border changes as well. The benchmarks and tools below work on throwaway copies of them |
 | `node --disable-warning=ExperimentalWarning bench/render.bench.ts <folder> ["<project>"...] [--only a,b] [--label x] [--out file]` | Frame times in Chrome for each scenario (idle, pans at five zooms, zoom, scrub, stroke, play, exports); build first |

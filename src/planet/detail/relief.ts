@@ -112,8 +112,19 @@ const LOW_SEA = -120;
  *    times, at most 1 + `blockCap`), over an arc (1 + `blockArc` times) and in a collision belt (1 + `blockCol`).
  *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
  *  - `mend` (D308): making the cells' means right shuts no hollows (0: as before D308, when it did).
+ *  - `blockLow` (D311, D313): the blocks move in full only from this height up (m) and not at all at the sea's
+ *    level: low ground by the sea is built of what rivers and the sea lay down and plane off, and does not founder
+ *    or rise in blocks. Moving there too they made the coasts lumpy (capes and bays that are on no map: the real
+ *    Earth's land through the relief showed it) and broke the great river basins up. 0: as before, everywhere.
+ *  - `drown0`, `drown1`, `drownTop` (D312, D313): while the sea stands low at the end of the run a river cuts its
+ *    cell below today's sea only from `drown0` m³/s of water (in full from `drown1`; at 5 km cells, by the cell's
+ *    area at others); a smaller one no lower than `drownTop` m over today's sea. A cell is kilometres wide and a
+ *    small stream's valley is not: before, every stream's mouth was flooded when the sea came back, a bay at each
+ *    of a row of streams (the scalloped coasts the user reported). `drown1` 0: as before, every stream.
+ *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times) and `channel`
+ *    (the drainage from which water cuts a valley of its own, times). Tried and not kept: D309 to D312.
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, lowstand: 1, channel: 1, blockUp: 1, blockDown: 1, blockLow: 0, blockBase: 1, drown0: 0, drown1: 0, drownTop: 3 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -333,7 +344,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
       h += 2 * amp * (g / tot);
       // (The blocks' movement: on the land's crust, by the rock's grain against the strongest rock's; more on high
       // ground and where the plates meet: there the crust is moving most.)
-      block[c] = (g / tot) * (grainAmp[c] / 300) * c01 * 2 * (1 + Math.min(TRIAL.blockCap, (Math.max(0, d) / TRIAL.blockHigh) ** TRIAL.blockPow)) * (TRIAL.blockBase + active[c]);
+      block[c] = (g / tot) * (grainAmp[c] / 300) * c01 * 2 * (1 + Math.min(TRIAL.blockCap, (Math.max(0, d) / TRIAL.blockHigh) ** TRIAL.blockPow)) * (1 + active[c]);
     }
     start[c] = h;
   }
@@ -382,7 +393,7 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
   const meanOf = () => { mean.fill(0); for (let c = 0; c < n; c++) if (land[c]) mean[f.group[c]] += h[c] * area[c]; for (let g = 0; g < G0; g++) if (cnt[g] > 0) mean[g] /= cnt[g]; };
   const aC = new Float64Array(G0);
   const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: (TRIAL.channel * (s.channelArea ?? CHANNEL_AREA)) / (cellM * cellM), D: ((s.creep ?? CREEP) * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea, basinsFill: true,
-    // (A trial, m³/s at 5 km cells, by the cell's area at other sizes: which rivers' mouths the low sea drowns.)
+    // (D313: which rivers' mouths the low sea floods: m³/s at 5 km cells, by the cell's area at other sizes.)
     drownQ: TRIAL.drown1 > 0 ? [TRIAL.drown0 * 3.156e7 * (cellM / 5000) ** 2, TRIAL.drown1 * 3.156e7 * (cellM / 5000) ** 2] : null, drownSea: TRIAL.drownTop };
   const water = f.runoff.some((v) => v > 0);
   for (let step = 0; step < s.steps && water; step++) {
@@ -392,9 +403,8 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
       // hills and the sinking ones become plains of what is laid down in them (`basinsFill`), so the land keeps
       // hills and basins that water runs through, where a grain given at the start alone is worn flat within a few
       // million years.
-      // (Trials, 1, 1 and 0 as set: the rising and the sinking blocks apart; low ground quiet, the blocks' full
-      // movement only from `blockLow` metres up.)
-      const ub = s.blocks && land[c] ? TRIAL.blockRate * f.block[c] * (f.block[c] > 0 ? TRIAL.blockUp : TRIAL.blockDown) * (TRIAL.blockLow > 0 ? Math.max(0, Math.min(1, h[c] / TRIAL.blockLow)) : 1) : 0;
+      // (D313: quiet on low ground by the sea, in full from `blockLow` metres up.)
+      const ub = s.blocks && land[c] ? TRIAL.blockRate * f.block[c] * (TRIAL.blockLow > 0 ? Math.max(0, Math.min(1, h[c] / TRIAL.blockLow)) : 1) : 0;
       if (!land[c] || f.belt[c] <= 0) { U[c] = ub; continue; }
       let a = 0;
       for (let q = 0; q < SPREAD; q++) { const w = f.spreadW[c * SPREAD + q]; if (w) a += w * aC[f.spreadIdx[c * SPREAD + q]]; }

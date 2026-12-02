@@ -21,14 +21,15 @@ import type { ElevationGrid } from '../terrain/grid.ts';
 
 /**
  * The relief's own version: a change to how it is made gives it a new key, and planets with no relief yet get the
- * new one. (3, D308: making the cells' means right shuts no hollows; 2, D296: the crust's blocks move.)
+ * new one. (4, D313: the blocks quiet on low ground, only great rivers' mouths flooded; 3, D308: making the cells'
+ * means right shuts no hollows; 2, D296: the crust's blocks move.)
  */
-export const RELIEF_VERSION = 3;
+export const RELIEF_VERSION = 4;
 /**
  * Versions before whose reliefs, kept with a project, stay in use as they are (D308): a planet's detailed land that
  * is kept is not made again by itself because the way of making it changed. Newest first.
  */
-export const RELIEF_VERSIONS_KEPT: readonly number[] = [2];
+export const RELIEF_VERSIONS_KEPT: readonly number[] = [3, 2];
 
 /** How fine a relief is made (D283): Standard at about 5 km (the relief's level), High refined to about 2.5 km. */
 export type ReliefQuality = 'standard' | 'high';

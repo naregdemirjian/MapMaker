@@ -67,7 +67,7 @@ export interface LemParams {
    */
   basinsFill?: boolean;
   /**
-   * (A trial) While the sea stands low (`seaLevel` under `drownSea`), only a river great enough cuts its cell below
+   * (D312, D313) While the sea stands low (`seaLevel` under `drownSea`), only a river great enough cuts its cell below
    * `drownSea`, the sea's level afterwards: a cell is kilometres wide and a small stream's valley is not, so the
    * stream's cut does not make the cell sea when the sea returns. No cutting below `drownSea` under `drownQ[0]`
    * m³ a year of water, down to `seaLevel` from `drownQ[1]`, between them by the water's logarithm.

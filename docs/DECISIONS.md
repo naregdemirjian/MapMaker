@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D313. The coast change goes in (the user's choice, 2 December 2026): the crust's blocks quiet on low ground; only great rivers' mouths flooded; the relief's version 4
+
+**Decided by the user**, with D312's pictures and table before them: put it in now, knowing that planets are
+plainer (smoother coasts than the Earth's, fewer than half the islands) until islands, narrow seas and the
+coast's small wrinkles are made from real causes.
+
+**What** (`src/planet/detail/relief.ts`, `lem.ts`; planets with water; the two rules of D311 and D312, now as
+set):
+
+- **The crust's moving blocks (D296) are quiet on low ground**: in full from 300 m up, not at all at the sea's
+  level (`TRIAL.blockLow`). Low ground by the sea is built of what rivers and the sea lay down and plane off; it
+  does not founder or rise in blocks. They still give the land its hills (at 20 to 160 km: 94, 146, 201 m on the
+  Earth's land; 108, 167, 220 before; the Earth's 120, 167, 241).
+- **While the sea stands low only a great river cuts its cell below today's sea** (`TRIAL.drown0`, `drown1`,
+  `drownTop`; `LemParams.drownQ`, `drownSea`): from 1,000 m³/s of water, in full from 10,000; a smaller one no
+  lower than 3 m over today's sea. So a small stream's mouth is not flooded when the sea returns.
+
+**The relief's version is 4.** A relief kept with a project by version 3 or 2 stays in use as it was made
+(`RELIEF_VERSIONS_KEPT`, D308): a planet's detailed land already made does not change. Close-ups of such a planet
+made anew are refined from its kept relief, with today's rules in what they add.
+
+**Measured**: D312's table (the 16 planets and the Earth's land with exactly these settings; the settings as
+set make the same planet bit for bit as the bench's trial did, planet 2 compared).
+
+**Left, said plainly** (D312): coasts smoother than the Earth's at the small and middle size; islands and narrow
+seas few; rivers side by side in stripes on steep islands close up; no shapes of the regional size. Next: what
+makes a coast wrinkled the Earth's way, and islands and narrow seas, from causes (phase 2's work: an arc and the
+sea behind it, a rift's sea, ranges running out to sea, ice-cut coasts).
+
+**Tests.** `test/planet-relief.test.ts`: while the sea stands low no cell is cut under 3 m over today's sea where
+no river is great enough, every river great enough gives the heights without the rule, and without the rule
+cells are cut far below; with low ground quiet the coast at the coarsest level is shorter and the high ground
+as uneven as before. `e2e/workflows.e2e.ts`: a relief kept under an earlier version's key is read back (three
+keys now). 820 unit tests and the four interface suites.
+
 ### D312. The scalloped coasts (the user's second report, 2 December 2026): only the greatest rivers flood their mouths; tested on the Earth's land and the 16 planets; put to the user
 
 **Reported by the user**, with two pictures of D311's candidate: the coasts are still bumpy, a bay at every one of

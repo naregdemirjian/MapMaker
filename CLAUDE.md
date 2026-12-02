@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D313). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D314). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -28,14 +28,14 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Earth's land through our relief has them all). Not the cause: the continents' shape (low interiors matter for
   great rivers only). Not mends: no low sea (too smooth), every stream cutting its valley (speckles of lakes).
   The greatest difference from the Earth is that shapes of a few hundred km are lost and rounded (phase 2).
-  **Measured (D311, D312)**: the relief's moving blocks make the coasts' lumps (their sinking by the sea most), and
-  the low sea floods every small stream's mouth (the scallops the user reported twice: "you never see these on
-  the Earth"). **A change on the bench, not in the app** (`TRIAL='blockLow=300,drown0=1000,drown1=10000'`: blocks
-  quiet on low ground; only rivers over 1,000 m³/s flood their mouths): on the 16 planets lakes, land draining to
-  no sea, small basins and land masses at the Earth's figures, rivers a third longer, the scallops gone; coasts
-  smoother than the Earth's and islands and narrow seas halved. **Whether it goes in is the user's to say (asked
-  2 December; if yes: the relief's version 4, kept reliefs staying).** Open either way: the regional shapes
-  (phase 2), the coast's small uneven wrinkles (nothing makes them), rivers in stripes on steep islands.
+  **Measured (D311, D312) and put in by the user's choice of 2 December (D313; the relief's version is 4)**: the
+  relief's moving blocks made the coasts' lumps and the low sea flooded every small stream's mouth (the scallops
+  the user reported twice: "you never see these on the Earth"). Now the blocks are quiet on low ground and only
+  rivers over 1,000 m³/s flood their mouths: on the 16 planets lakes, land draining to no sea, small basins and
+  land masses at the Earth's figures, rivers a third longer, no scallops. **Known cost, accepted by the user**:
+  coasts smoother than the Earth's, half the islands and narrow seas. **Next**: what makes a coast wrinkled the
+  Earth's way, and islands and narrow seas, from real causes (phase 2: an arc and the sea behind it, a rift's
+  sea, ranges running out to sea, ice-cut coasts); rivers in stripes on steep islands.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
@@ -93,7 +93,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
 - A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 11,
-  the relief's version 3; D269). A relief kept by the version before stays in use (D308). New laws of the plate
+  the relief's version 4; D269). A relief kept by a version before stays in use (D308). New laws of the plate
   history are for the second calculation's worlds with water only (`weldOf`, `graded`): every other world keeps
   the laws before, and a pinned history proves it.
 - **A rule of the plate history is judged on the plain view through the whole chain** (16 planets, `chain.sh`,

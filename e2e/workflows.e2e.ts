@@ -6293,7 +6293,7 @@ try {
       const r = await B.relief.kept(other);
       return { keys: [mine.length, new Set([...mine, ...theirs]).size], none: !!none, N: r?.N ?? 0 };
     }, id);
-    assert.deepEqual(older, { keys: [2, 4], none: false, N: 2048 });
+    assert.deepEqual(older, { keys: [3, 6], none: false, N: 2048 });
     // (D285) Made finer: High's relief at about 2.5 km of the same planet, how far along and the time left, the coarser
     // drawn meanwhile; then today's map drawn from it, coloured by its ground at 2.5 km (its own key), its close-ups
     // finer; kept apart from Standard's, with the heights its water is worked out from.

@@ -273,6 +273,15 @@ greatest difference is phase 2's: shapes of a few hundred km lost and rounded. *
 the Earth's shapes are lost between its map, its cells and each part of the relief; then mend what the measure
 names, each change judged on the Earth's land beside the real Earth first.**
 
+**Measured and mended in part (D311 to D313; the relief's version is 4).** The relief's moving blocks made the
+coasts' lumps, and its low sea flooded every small stream's mouth (scalloped coasts). Now the blocks are quiet on
+low ground and only rivers over 1,000 m³/s flood their mouths: on the 16 planets lakes on 1.1 % of the land (the
+Earth 1.2), 22.7 % draining to no sea (21.9), land in basins under 1,000 km² 7 % (7), rivers of 100 m³/s a third
+longer; on the Earth's land the six places 86.8 % as the map (84.7) and the giant basins 31.5 % of the land (24;
+the Earth 38.5). **The cost the user accepted**: coasts smoother than the Earth's at the small and middle size,
+islands 82 for each 100 million km² (188 before; the Earth 334). **Next, phase 2's work in earnest**: islands,
+narrow seas and the coast's wrinkles from causes.
+
 ### Phase 5. The whole chain again
 
 Blueprint section 10.1's marks, the app, the long suites; then stage 3 (colour).
