@@ -123,6 +123,18 @@ and one-side forms of the margin's rule, welds parting at every reconsideration,
 of the law's rate. **Next** (the plan's section 11): old floor going down first; then arcs with the relief's
 part, judged on islands in the plain view.
 
+**Measured for the next step, the same day** (the laws as now in; `floor-eaten.ts`, `old-floor.ts`,
+`follow-trench.ts` in a copy with the step's hook). The floor consumed is the Earth's amount (3.2 million km² a
+Myr) but as old as the floor there is (87 against 90 Myr); a fifth of the sea floor is over 150 Myr old (the
+Earth: a few per cent). Of that old floor 82 % lies on a plate that carries a continent, 55 % within 1,000 km of
+that continent's coast: **it is the floor at the continents' passive margins.** The rule that begins subduction
+there does cut it loose (146 times on 4 planets), but the floor cut off closes on its continent at only 5 to 9
+km a Myr (its motion is turned 38° at birth by the rule that sets every plate's motion), half of it is still
+there 100 Myr on, and 37 % of those plates are welded to a neighbour again by then. Keeping the motion given at
+birth (`keep`, 64 planets): floor 91 Myr against 94, continental blocks 6: no gain, not kept. So the question
+for the next step is why the floor cut off at a margin does not go down fast when it is aimed at its continent;
+not answered yet.
+
 ### D318. The second and third mends together through the whole chain (one plate going down at a trench, the Earth's speeds, welds parting at every reconsideration, arcs at half the law's rate): the plain view is worse; not kept in this form
 
 **Why.** D316's faults 2 and 3, step 2b of the plan's section 11. After D317 the trials went on at the cells (16
