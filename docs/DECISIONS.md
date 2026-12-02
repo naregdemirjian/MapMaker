@@ -61,6 +61,85 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D316. The sea floor's plates, measured at the root: three faults in the step itself (jagged edges read as closing, both plates going down at one trench, trench cells marked an eighth of the time)
+
+**Why.** The plan's section 11, next question: follow a trench begun at a margin and find what ends it, before
+writing any rule. Following it led below the rules, into the step that moves the plates. Nothing in the app is
+changed by this entry; the trials are kept as `scripts/phase5/trials-d316.patch` (switches in `WELD`: `sector`,
+`keep`, `wide`, `polar`, `arcs`, `pull`, `speed`; all off as committed) with the tools named below.
+
+**What ends a trench begun at a margin** (`follow-trench.ts`, `follow-coast.ts`, `floor-budget.ts`; 4 planets,
+about 160 trenches, the one-stretch rule of D315):
+
+1. The floor cut off is given a motion towards its stretch of coast, and **in the same reconsideration the rule
+   that sets every plate's motion turns it** (a new plate has no trench yet, so its "pull" is a random pole): by
+   49° in the middle, and slows it. It then closes on 61 % of its stretch at about 10 km/Myr. Kept from that
+   (`sector=3`): 77 % of the stretch at 31 to 40.
+2. Then it is **used up**: 65 % of them within 45 Myr. It is small (70 cells of 240 km; the continent's own floor
+   reaches only 4 to 5 cells out from an old margin). In 40 Myr 68 cells go down under its continent, it gains 53
+   behind, and loses 38 more at its sides and back under other floor. A strip with sides along its motion
+   (`sector=4`) changes nothing. After it, the continent's own new floor (40 % of the stretch) or other floor not
+   closing (16 %) lies at the coast: the trench was an event of 30 Myr.
+3. On 64 planets the one-stretch rule in any form is worse than the rule as set (floor 86 Myr old with
+   foundering, 166 without; a giant plate): **not kept.** A margin trench lasts only with a great plate behind it
+   fed by a ridge; the planets have no such plates, for the reasons below.
+
+**Fault 1: a jagged edge read as closing.** Whether two plates close at a cell is judged from the boundary's
+direction among the cell's own neighbours. On the mesh an edge's teeth point every way, so plates sliding past
+each other "close" at one tooth and "part" at the next (`slide.ts`: of the floor consumed, 12 % went down where
+the plates slide and 12 % where they part, judged over 3 rings of cells). **Trial `wide=3`** (the direction from
+the two plates' cells within 3 rings): 26 % less floor consumed; 64 planets at the cells, the laws as set beside
+it: floor's age 54.6 → 64.7 Myr (the Earth 64; 28 → 49 of 64 planets within the mark), the seven greatest plates
+91.5 → 86 % (26 → 48 within), trenches under continents 16.5 → 19 thousand km (11 → 26 within), greatest plate
+56 → 46 %, land masses and land levels as before. 2 and 5 rings do no better. Through the whole chain: below.
+
+**Fault 2: at a trench at sea both plates go down, by turns.** Where two plates overlap the more buoyant claim
+stays on top, cell by cell: for sea floor, the younger. Along one boundary the ages differ from cell to cell and
+change as the floor is consumed (`polarity.ts`, 4 planets, pairs of plates in spans of 20 Myr): **35 % of the
+floor consumed between two ocean plates went the lesser way, and in 79 % of the spans over a fifth went each
+way.** So both plates' edges are eaten (the plates' shreds, D315), an arc is fed on both sides and then goes down
+itself, and the planets consume 5.0 million km² of floor a Myr (the Earth 3.0 to 3.4). **Trial `polar=30`** (of
+two plates of sea floor, the one already going down goes on going down; a new boundary's sides by the age of the
+floor first consumed; forgotten after 30 Myr without closing; a plate split off inherits): 1 % the lesser way;
+floor consumed under sea floor halves (3.36 → 1.65 M km²/Myr; under continents as before, 1.6); **plates whole**
+(planet 2: crust apart from its plate's main piece 26 → 8 M km², all edges 464 → 249 thousand km; planet 6: 68
+→ 12, 547 → 268); trenches 113 → 76 thousand km, ridges 107 → 80 (the Earth 51, 67). Costs, not solved: the
+plates' speed falls to 26 km/Myr (the Earth about 40; half as many cells count as slab) and **the floor grows
+old, 94 Myr**, because the floor going down is as old as the floor there is (`floor-eaten.ts`: mean 80 against
+82; on the Earth trenches take old floor first). With speeds set to the Earth's (`speed=1.5`: 38 km/Myr; ridges
+69 thousand km opening at 44, 3.55 M km²/Myr: the Earth's) the floor is still 84 Myr old, and the continents
+gather into one welded group (`weld-log.ts`, `giant.ts`: 77 % of the continental crust in one group on average,
+46 % before; faster continents meet sooner than the rules part them). Other ages for old floor beginning to go
+down (100, 80 Myr) do not make the floor younger.
+
+**Fault 3: a trench cell is marked only in the step that consumes a cell there.** A plate closing at 37 km/Myr
+crosses a cell in six steps (`trench-marks.ts`: **the step marks 13 % of the cells where floor really goes
+down**). The marks feed the arcs (so arcs get an eighth of the 4 m of crust for each km closed that the law
+names), the slab's pull (direction and speed), and the trench's depth in the foundation. **Trial `arcs`** (fed
+at every cell where floor really goes down; `arcs=1` the law's rate): arc crust on 38 % of trench cells at sea
+(7 % as set), but half of today's trench cells have still fed under 16 Myr (thickness at the boundary, quartiles
+7.3, 9.1, 14.7, 19.5 km: `arc-rise.ts`), and at the full rate continental crust grows from 35 to 42 % of the
+planet in 500 Myr and land to 34 % (nothing takes crust back at a trench as the Earth's trenches do); the thick
+floor, too buoyant to go down, chokes subduction (floor 98 Myr, greatest plate 77 %). At half the rate: crust
+36 %, land 32 %. **Trial `pull`** (the same marks for the slab's pull): at full weight plates fall to 12 and one
+holds 74 %; at 0.4, as without.
+
+**A fault of D314's own measure.** `trench-life.ts` counts a boundary as closing by each pair of cells across
+it; on a jagged edge that counts sliding as closing. Its "45 % of the planet within 300 km of a closing
+boundary" is too high by an amount not measured, and the Earth's "about a tenth" was reckoned from trench
+length, not measured alike. D314's other findings stand (trench lengths from the drawn lines; nothing behind
+the trenches; arcs smeared, now explained by faults 2 and 3).
+
+**What is known and what is not.** Known: the shreds, the doubled trenches at sea, the doubled consumption and
+the missing arcs come from faults 1 to 3, in the step, below every rule of D154 to D315; with faults 1 and 2
+mended the plates are whole and the ridges and trenches near the Earth's. Not known: how to have the floor go
+down old first (the plates must move from ridge to trench for long; today each reconsideration re-rolls much
+of every motion), and how the rules above (welding and parting, foundering, margins, capture, the speeds),
+each set while both plates went down at every trench, must be set again. **Next:** `wide` alone through the
+chain (running); then `polar` with the smallest change of the other rules that holds the floor's age and the
+continents apart, on 64 planets, then the chain; then arcs (a rate that holds the crust, and the relief's part:
+an arc is narrower than a cell).
+
 ### D315. The sea floor's plates, the plan's step 1: the rule that shreds the plates is found (subduction begun at a margin); one joined stretch mends that; what is still not known
 
 **Why.** The plan's section 11, step 1: measure through a history which rule puts the plates in shreds, before

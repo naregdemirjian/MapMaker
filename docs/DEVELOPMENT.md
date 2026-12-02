@@ -304,8 +304,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   and do not stay in place; the rule that begins subduction at old margins is what spreads them. Six single rules tried changed nothing, because the plates are in shreds (the
   greatest in 16 to 33 pieces). The plan is written (`FOUNDATION_PLAN.md`, section 11): measure which rule shreds
   them, make plates whole, then the trenches, then arcs and coast ranges. Its first step is done (D315): subduction begun
-  at a margin is what shreds them; one joined stretch mends that; the open question is why a trench begun at a
-  margin does not last. The user's standing wishes and
+  at a margin is what shreds them; one joined stretch mends that. Why a trench begun at a margin does not last is
+  answered (D316: its floor is small and used up in 20 to 45 million years), and three faults were found in the step
+  that moves the plates, below all the rules: jagged edges read as closing, both plates going down by turns at a
+  trench at sea, and trench cells marked an eighth of the time (so arcs get an eighth of their crust). Trials for
+  each are kept as a patch (`scripts/phase5/trials-d316.patch`); nothing of them is in the app yet. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

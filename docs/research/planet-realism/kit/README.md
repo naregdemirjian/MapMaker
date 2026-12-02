@@ -81,6 +81,8 @@ For islands and narrow seas (D314) in `../scripts/phase5/`: `behind-trench.ts <s
 (the relief's height and land by distance across every trench; `truth` reads the Earth's true heights) and
 `trench-life.ts <seeds>` (how long closing boundaries stay in place, against chance; reads `WELD`, `SUBD`, `CAPT`). `shreds.ts <seeds>` (how far plates are in pieces: D315). Trials kept as patches: `sector.patch`, `jump.patch`, and
 `sector-with-trace.patch` (the one-stretch rule with a counter of what each kind of event puts apart; `SHREDS` in `reorganise.ts`).
+D316's tools need `trials-d316.patch` applied (it adds the hooks they listen at and the trial switches in `WELD`: `sector`, `keep`, `wide`, `polar`, `arcs`, `pull`, `speed`; `MM_ROOT=<a copy of the tree>` runs them in a copy):
+`follow-trench.ts` and `follow-coast.ts` (every trench begun at a margin followed through time: the plate cut off, and the stretch of coast), `floor-budget.ts` (where the cut-off floor goes), `slide.ts` (floor consumed where plates slide or part), `trench-marks.ts` (the share of real trench cells a step marks), `polarity.ts` (whether one plate of a pair stays on top), `floor-eaten.ts` (the age of the floor going down beside the floor there is), `arc-rise.ts` (what stands on the plate above a trench, at the cells), `giant.ts` and `weld-log.ts` (what the greatest plate is made of; continents welding and parting).
 
 Phase 4's tools (D308) are in `../scripts/phase4/`: `sinks.py` (the land by how wet its basin is, and whether it
 drains to the sea), `rain.ts` (rain and run-off on the real Earth and on planets by distance from the sea, at the

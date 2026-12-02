@@ -479,5 +479,20 @@ under continents are 7 to 38 (the Earth's 34 thousand km would be 140) against 4
 such trench through time and see what ends it (the floor before it used up; the continent's edge turned to
 ocean floor; the plate's motion changed), before any rule is written.
 
+**That question answered, and the plan turned (D316).** A trench begun at a margin ends because its floor is
+small and is used up in 20 to 45 million years (after the rule that sets the motions has turned it aside at
+birth); no form of the one-stretch rule is kept. Following it showed **three faults below the rules, in the step
+that moves the plates**: (1) a jagged edge is read as closing where plates only slide; (2) at a trench at sea
+both plates go down by turns, cell by cell, so both are eaten, no arc can grow, and twice the Earth's floor is
+consumed; (3) a trench cell is marked only in the step that consumes a cell there, an eighth of the time, so arcs
+get an eighth of their crust. With (1) and (2) mended in trial the plates are whole and the ridges and trenches
+near the Earth's lengths. So the steps are now: **2a** fault 1 mended (`wide`), through the chain; **2b** one
+plate going down at a trench (`polar`), with the rules above it set again so the floor's age and the continents'
+parting hold (the floor then grows old, 94 million years, because trenches take floor of any age: the open
+question of this step); **3** as before, few trenches that stay, now with whole plates; **4** arcs fed at every
+real trench cell at a rate that holds the planet's crust, and the relief's part (an arc is narrower than a cell).
+The marks of this section stand; D314's "within 300 km of a closing boundary" is to be measured again by the
+boundary's direction over 3 rings (its first measure counted sliding on jagged edges as closing).
+
 **What must not be lost on the way** (phase 1's and D306's gains): land masses over 1 million km² 4 to 7, the two
 greatest 65 to 85 % of the land, blocks of continental crust 2 to 5, the land's levels.
