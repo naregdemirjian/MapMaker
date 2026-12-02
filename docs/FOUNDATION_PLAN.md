@@ -494,5 +494,9 @@ real trench cell at a rate that holds the planet's crust, and the relief's part 
 The marks of this section stand; D314's "within 300 km of a closing boundary" is to be measured again by the
 boundary's direction over 3 rings (its first measure counted sliding on jagged edges as closing).
 
+**Step 2a done (D317).** `wide=3` through the whole chain on 16 planets: the plain view the same within what 16
+planets tell, the foundation's marks better. Ready as `scripts/phase5/wide-final.patch`; it goes into the app
+with step 2b as one new version of the plate history.
+
 **What must not be lost on the way** (phase 1's and D306's gains): land masses over 1 million km² 4 to 7, the two
 greatest 65 to 85 % of the land, blocks of continental crust 2 to 5, the land's levels.

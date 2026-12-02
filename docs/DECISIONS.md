@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D317. The first of the three mends (a boundary's direction judged over three rings of cells) through the whole chain: no harm in the plain view, better at the foundation; ready, and to go in with the second as one new version
+
+**Why.** D316's fault 1 and its trial `wide=3`. A rule of the plate history is judged on the plain view through
+the whole chain (16 planets, their relief and water, `measure.py`), not at the cells alone.
+
+**Measured** (the 16 planets as the app makes them today, set `z`, beside the same seeds with `wide=3`, set `x`;
+the middles; the Earth beside):
+
+| | the Earth | today | with the mend |
+|---|---|---|---|
+| Land, % of the surface | 29.5 | 30.25 | 30.25 |
+| Solid lands over 1 million km²; the two greatest, % of the land | 8; 68 | 5.5; 88 | 6; 84 |
+| Islands, per 100 million km² of land; in rows of four or more | 334; 190 | 81.5; 3.5 | 83; 6.5 |
+| Coast: stretches nearly smooth; very ragged, % | 22; 23 | 54; 2.2 | 54; 2.2 |
+| Rivers of 100 m³/s or more, km per million km² | 5,456 | 3,844 | 3,918 |
+| Land draining to no sea; under lakes, % | 21.9; 1.22 | 22.65; 1.09 | 22.55; 1.06 |
+| Lakes over 1,000; over 10,000 km², per 100 million km² | 96; 13 | 120; 13 | 134; 18 |
+| Land with nothing wider than 800 km, % | 14.5 | 12.65 | 10.75 |
+
+The plain view is the same within what 16 planets can tell: a little better in the solid lands, a little worse
+in the great lakes and the narrow lands. At the foundation (64 planets, D316) it brings the floor's age and the
+seven greatest plates to the Earth's and more trenches under continents. The test of it alone (two plates of sea
+floor laid along a great circle, 30 Myr): sliding at 80 km/Myr they consumed 6.9 million km² and made 8.7,
+judged by a cell's own neighbours; 0.6 and 0.6 judged over three rings; closing as much as sliding, 29.3 against
+28.5.
+
+**Decided.** Kept as a mend, and ready: `scripts/phase5/wide-final.patch` (the law `WELD.wide = 3` for the second
+calculation's worlds with water, 0 for every other; the tectonics stage's version 12; its test; two checks bound
+to the old test planet adapted: 5 km of water leaves no land on the new one, and the wooded land found is paler;
+821 unit tests green with it). **Not put in the app alone**: by itself it changes no look, and every new version
+of the plate history makes every new planet another planet and has its own round of checks bound to the test
+planet; it goes in with the second mend (one plate going down at a trench, D316) as one version, when that one
+holds the floor's age and the continents' parting. Two pictures of the trials:
+`figures/phase5/02-plates-today-and-one-sided.jpg` (planet 2's plates today, and with one-sided trenches at the
+Earth's speeds: whole plates, but the continents gathered on one), `03-planet-today-and-trial.jpg` (planet 2
+today, and with one-sided trenches and arcs fed at half the law's rate, through the relief: a calm sea floor,
+islands on shoals).
+
 ### D316. The sea floor's plates, measured at the root: three faults in the step itself (jagged edges read as closing, both plates going down at one trench, trench cells marked an eighth of the time)
 
 **Why.** The plan's section 11, next question: follow a trench begun at a margin and find what ends it, before
@@ -123,6 +161,21 @@ planet in 500 Myr and land to 34 % (nothing takes crust back at a trench as the 
 floor, too buoyant to go down, chokes subduction (floor 98 Myr, greatest plate 77 %). At half the rate: crust
 36 %, land 32 %. **Trial `pull`** (the same marks for the slab's pull): at full weight plates fall to 12 and one
 holds 74 %; at 0.4, as without.
+
+**Where the young floor goes down, and two more trials** (added the same day). Of the floor under 30 Myr old
+that goes down under sea floor, 47 % goes under floor also under 30 Myr old: ridges turned to trenches when the
+motions are set again, or by the margin's rule sending a plate's whole floor across its own ridge
+(`floor-eaten.ts`); a third of all floor going down under sea floor does so at a boundary where one plate was
+made or split in the last 30 Myr. The one-stretch rule with one-sided trenches (`polar=30,sector=4`, 16
+planets): worse (floor 114 Myr, continental crust 28 % of the planet from 34). One planet through the relief
+with `polar=30,arcs=0.5` (planet 2): the sea floor is calm where today's is pitted with trenches, and the arcs
+show as shoals with a few islands, round as the foundation's cells, not yet in rows. What each reconsideration does to the boundaries
+(`reroll.ts`): of the cells parting before one, 79 % part after it, 18 % slide, 3 % close (and of those closing,
+77 % go on closing): the motions set again are not what turns ridges into trenches; the new plates the rules
+make are. With one-sided trenches and no subduction begun at margins (16 planets): the greatest plate 34 % and
+the seven greatest 80 % (the best of any trial), but the continents in 10 blocks, continental crust 23 % of the
+planet, floor 110 Myr; with no foundering: floor 110 Myr, the greatest plate 65 %. Both rules carry the floor's
+consumption; neither can simply go.
 
 **A fault of D314's own measure.** `trench-life.ts` counts a boundary as closing by each pair of cells across
 it; on a jagged edge that counts sliding as closing. Its "45 % of the planet within 300 km of a closing
