@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D314). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D315). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -36,6 +36,11 @@ the user never has to repeat them. Keep it short and true; change it when the us
   coasts smoother than the Earth's, half the islands and narrow seas. **Next**: what makes a coast wrinkled the
   Earth's way, and islands and narrow seas, from real causes (phase 2: an arc and the sea behind it, a rift's
   sea, ranges running out to sea, ice-cut coasts); rivers in stripes on steep islands.
+  **Measured for the islands (D314; nothing built yet)**: nothing stands behind the planets' trenches (no arc,
+  no coast range), because closing boundaries lie within 300 km of 45 % of the planet (the Earth about a tenth)
+  and do not stay: the rule that begins subduction at old margins cuts a plate's whole ocean loose, again and
+  again. One fault with D305's and D307's. Marks are set in D314. **Next: plan, then build, subduction that
+  begins seldom, along one stretch, and holds** (tools: `scripts/phase5/behind-trench.ts`, `trench-life.ts`).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

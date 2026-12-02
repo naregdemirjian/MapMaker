@@ -61,6 +61,69 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D314. Islands and narrow seas, measured first: nothing stands behind the planets' trenches; closing boundaries lie over half the planet and do not stay; the rule that does it is found
+
+**Why.** After D313 planets are clean and plain: islands 82 for each 100 million km² of land (the Earth 334), long
+narrow seas 2.5 (42). A third of the Earth's islands in rows stand behind trenches (D302). Measured before
+building anything (new tools in `scripts/phase5/`; nothing in the app changed).
+
+**What stands beside a trench** (`behind-trench.ts`: lines run across every trench, the relief read every 25 km;
+the middle height in metres, and the share of land, by distance behind the trench on the plate above):
+
+| Trenches with sea floor above | km of trench | at the trench | 100 km | 150 km | 200 km | 300 km |
+|---|---|---|---|---|---|---|
+| The real Earth | 36 thousand | −5,500 | −1,300; 13 % land | −960; 15 % | −1,280; 17 % | −1,760; 21 % |
+| The Earth's land through our relief | 37 thousand | −3,660 | −2,280; 10 % | −1,860; 4 % | −900; 5 % | −770; 15 % |
+| Planet 2; 6; 11 | 89; 99; 94 thousand | −4,260; −3,820; −3,970 | −3,710; −3,340; −3,480; 3, 2, 3 % | 4, 2, 2 % | 2, 1, 1 % | 4, 3, 3 % |
+
+| Trenches under a continent | km of trench | 150 km | 250 km | 300 km |
+|---|---|---|---|---|
+| The real Earth | 18 thousand | 147 m | 945 m | 1,367 m (the Andes, the Cordillera) |
+| Planet 2; 6; 11 | 8; 11; 12 thousand | 34; 50; 16 m | 162; 149; 250 m | 233; 273; 288 m |
+
+On the Earth a ridge 3,000 m above the floor stands behind a trench at sea, with islands on a sixth of it, and a
+range behind a trench under a continent. **On the planets nothing stands behind either**: the floor behind a
+trench at sea is as deep as before it (and the trench itself is no deeper than the floor), and the land behind a
+trench under a continent is a low plain. The planets have two and a half times the Earth's trenches at sea and no
+arcs on them.
+
+**Why nothing is built there.** The plate history feeds an arc 4 m of crust for each km the plates close
+(`step.ts growArcs`), enough for an arc in some tens of millions of years above one trench. But (`arcs.ts`,
+planet 2) **ocean floor that an arc has fed lies over 31 % of the planet**, and crust thickened to an arc's
+(12 to 25 km) over 1.2 %: the feed is smeared, because the trenches do not stay (`trench-life.ts`, 8 planets,
+their histories kept every 25 million years; a closing boundary: two plates closing by over 10 km a million
+years):
+
+| | of today's closing boundary, closing within 300 km 25; 50; 100; 150 Myr before | by chance alone: the planet within 300 km of a closing boundary |
+|---|---|---|
+| The laws as set | 85; 67; 65; 55 % | **45 %** |
+| No old floor foundering in mid-ocean | 79; 65; 61; 53 % | 41 % |
+| That, and no subduction beginning at old margins | 51; 28; 23; 14 % | **7 %** |
+
+(The Earth's trenches and collision belts, 74 thousand km, have about a tenth of the planet within 300 km of them;
+most of its trenches are known to be older than 50 million years: from geology, not measured here.) **Closing
+boundaries lie over nearly half of a planet, and where they were 100 million years ago says little more than
+chance about where they are now.** The rule that spreads them is the one that begins subduction at an old margin
+(D154, D301): it cuts all of a plate's ocean floor loose as a plate of its own moving at the continent, at half
+of the reconsiderations for every plate with an old margin. Without it (and without foundering) closing
+boundaries are as few as the Earth's, but they stay no better, and the sea floor grows old (92 million years,
+D307).
+
+**So the planets' lack of arcs, of ranges along coasts (D305), of islands in rows, and their surplus of trenches
+and small ocean plates (D307) are one fault**: subduction that begins everywhere and stays nowhere.
+
+**The marks for mending it, set here from the Earth before trying anything**: the planet within 300 km of a
+closing boundary 7 to 15 % (45 today); of today's closing boundary, over 60 % closing within 300 km 100 million
+years before with chance under 15 %; the sea floor's mean age 55 to 75 million years (kept); trenches 35 to 70
+thousand km, 20 to 45 of them under continents (D305's marks); then, through the relief: behind a trench at sea a
+ridge with land on a tenth to a quarter of it, and islands in rows.
+
+**The design question, not yet answered** (large and uncertain: to be planned before it is built): subduction
+that begins seldom, at an old margin or where old floor meets an arc, **along one stretch**, and then holds: the
+plate going down keeps going down there (its own pull), the trench stays with the plate above, and no new trench
+is begun for floor that an existing one will take. Fewer trenches then take the oldest floor first, which is
+what keeps the Earth's floor young with half the planets' boundaries (D307).
+
 ### D313. The coast change goes in (the user's choice, 2 December 2026): the crust's blocks quiet on low ground; only great rivers' mouths flooded; the relief's version 4
 
 **Decided by the user**, with D312's pictures and table before them: put it in now, knowing that planets are

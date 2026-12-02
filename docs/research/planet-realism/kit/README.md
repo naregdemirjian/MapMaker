@@ -77,6 +77,10 @@ the relief), `lines.ts` (a world's boundaries by kind), `arcs.ts` (the crust abo
 `bands.py` (land by height from the chain's heights), `plates.ts` and `plates.py` (a planet's plates by how they move, drawn with their boundaries: D306); `trench-kinds.ts` (what the trenches lie between) and `speeds.ts` (the plates' speeds and the sea floor made: D307); and four trials kept as patches (`git apply` them to try again):
 `fabric-trial.patch`, `arc-gap.patch`, `squeeze.patch`, `ahead.patch`. The cells' bench reads `SUBD` and `CAPT` too (old floor going down; plates captured).
 
+For islands and narrow seas (D314) in `../scripts/phase5/`: `behind-trench.ts <source.bin> <bench folder> [truth]`
+(the relief's height and land by distance across every trench; `truth` reads the Earth's true heights) and
+`trench-life.ts <seeds>` (how long closing boundaries stay in place, against chance; reads `WELD`, `SUBD`, `CAPT`).
+
 Phase 4's tools (D308) are in `../scripts/phase4/`: `sinks.py` (the land by how wet its basin is, and whether it
 drains to the sea), `rain.ts` (rain and run-off on the real Earth and on planets by distance from the sea, at the
 foundation's cells), `pits.ts` (hollows in a foundation's cells), `hollows.py` (lakes by size and depth),
