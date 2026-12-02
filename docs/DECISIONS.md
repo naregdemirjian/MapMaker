@@ -61,6 +61,82 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D320. Old sea floor goes down at the continents' margins as great plates: the sea floor's age is the Earth's (the tectonics stage's version 13)
+
+**Why.** D319's known cost: with one plate going down at a trench the sea floor was 94 Myr old in the middle
+(the Earth 64), a fifth of it over 150 Myr.
+
+**Measured first** (the laws of D319; tools in `scripts/phase5/`, run in a copy with the step's hook). The floor
+consumed is the Earth's amount (3.2 million km² a Myr) but as old as the floor there is (87 against 90 Myr).
+Of the floor over 150 Myr old, 39 % lies on plates that carry a continent and 41 % on plates of sea floor alone
+welded to one (22 % captured for good): **the floor at the continents' passive margins, much of it on plates
+where no rule could begin subduction** (`old-floor.ts`). The floor that the margin's rule did cut loose closed
+on its continent at 5 to 9 km a Myr (turned 38° at birth by the rule that sets every plate's motion); kept
+aimed, it went down at 20 to 36 km a Myr and 60 % of those plates were used up in 45 Myr (`follow-trench.ts`),
+yet the floor's age hardly moved (91 Myr), because each was small: of all the floor going down, 67 % went down
+on plates (what moves as one) of under 500 cells of 240 km, and only 13 % on plates over 2,000 (`young.ts`; on
+the Earth the Pacific plate alone is 2,000 such cells). Small plates are short ways from ridge to trench: they
+take young floor (a quarter of the floor going down is under 30 Myr old) and leave the old.
+
+**What** (`reorganise.ts beginAtMargin`; the laws `WELD.slab = 1`, `WELD.marginChance = 1`, for the second
+calculation's worlds with water; every other world as before). Where subduction begins at a continent's old
+margin, (1) the floor going down takes with it the plates of sea floor alone that were welded with the
+continent's plate and touch it (or one already taken): one great plate from the coast out to the group's own
+edge; (2) it moves at the continent, against the continent's own motion, and that motion is not set again in
+the same reconsideration; (3) it begins at every reconsideration for a plate with an old margin (at half of
+them before).
+
+**Measured at the cells** (64 planets, the middles; D319 beside):
+
+| | the Earth | D319 | now |
+|---|---|---|---|
+| The sea floor's mean age, Myr (planets within the mark 55 to 75) | 64 | 94 (2) | **64** (41) |
+| Land masses over 1 million km²; the two greatest, % of the land | 5; 81 | 6; 84 | 7; 70 |
+| Continental blocks over 1 million km² | 3 | 5 | 5 |
+| Median height of the land, m; land under 200 m, % | 411; 24.5 | 423; 22 | 378; 25 |
+| Trenches; under continents; ridges, thousand km | 51; 34; 67 | 78; 18.5; 80 | 72; 20; 78 |
+| The greatest plate; the seven greatest, % of the planet | 20; (80) | 38; 86 | 38; 89 |
+| Continental crust, % of the planet; of it under the sea, % | 41; 29 | 35; 19 | 40; 28 |
+
+Plates as whole as with D319 (8 planets: crust apart from its plate's main piece 31 million km² in 31 pieces;
+33 in 44 with D319; 59 in 115 before it). The steps: aimed alone, floor 91 Myr; with the welded plates taken
+along, 80; beginning at every reconsideration besides, 64.
+
+**Through the whole chain** (16 planets, the middles):
+
+| | the Earth | D313 | D319 | now |
+|---|---|---|---|---|
+| Land, % of the surface | 29.5 | 30.25 | 29.8 | **32.5** |
+| Land masses over 1 million km²; the two greatest, % | 5; 81 | 5; 90 | 6; 86 | 5.5; 83 |
+| Solid lands over 1 million km²; the two greatest, % | 8; 68 | 5.5; 88 | 7; 79 | 6; 77 |
+| Narrow land; narrow sea, pieces | 404; 331 | 201; 158 | 218; 154 | **264; 194** |
+| Islands, per 100 million km² of land | 334 | 81.5 | 89.5 | 88 |
+| Coast: stretches nearly smooth, % | 22 | 54 | 56 | 56 |
+| Rivers of 100 m³/s or more, km per million km² | 5,456 | 3,844 | 4,110 | 3,730 |
+| Land draining to no sea; under lakes, % | 21.9; 1.22 | 22.65; 1.09 | 19.55; 1.07 | 18.35; 0.96 |
+
+**Kept.** The floor's age is the Earth's, the continents' crust and the share of it under the sea are the
+Earth's (broad shelf seas: `figures/phase5/05-planets-now-and-the-earth.jpg`), and narrow lands and narrow seas
+are a fifth to a quarter more. **Costs**: the land is 32.5 % of the surface on these 16 planets (30 % on the 64
+at the cells; the Earth 29.5), rivers a tenth fewer, a little less land drains to no sea. Islands and coasts as
+before.
+
+**Tried and not kept on the way** (64 planets at the cells each): the floor cut off keeping its aim alone;
+also against its continent's motion; old floor of a welded plate of sea floor at a continent's coast beginning
+to go down by itself (floor 91 Myr; with the aim, 86): the great plate does more than any of them.
+
+**Arcs, measured for the next step.** Fed at every real trench cell (D316's fault 3 mended in trial) at 0.3 of
+the law's rate, the crust holds (39 % of the planet, land 30 %; at 0.6, 43 % and 33 %), but nothing stands
+behind the trenches at sea still: at a rate the crust can bear, an arc needs 150 Myr under one trench, and half
+of today's trench cells have fed under 10 Myr. The relief already builds an arc along today's trenches (a
+ridge with a trough each side); it stands 600 m above the floor at 50 to 100 km behind the trench with land on
+3 to 5 % (the Earth 13 to 21 % land at 100 to 300 km). On the Earth's own trenches through our relief the land
+behind them is 8, 10, 4, 5, 8, 15 % at 50 to 300 km against the Earth's 5, 13, 15, 17, 15, 21: **the relief
+puts the arc too near the trench** (63 to 190 km by the slab's dip; the Earth's arcs stand 150 to 250 km behind)
+and too low. A higher ridge alone (3,500 m) gives 13, 14, 4, 4, 8, 13: more land where there is too much
+already, none where it is missing. Next: the arc's place and height in the relief, judged on the Earth's
+trenches first.
+
 ### D319. One plate goes down at a trench at sea, and a boundary's direction is judged over three rings: kept, at today's speeds, with welds parting more often (the tectonics stage's version 12)
 
 **Why.** D316's faults 1 and 2, in the order D318 set: first `wide` and `polar` at the speeds the plates have,

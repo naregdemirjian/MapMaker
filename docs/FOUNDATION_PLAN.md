@@ -509,5 +509,11 @@ reconsiderations: the lands nearer the Earth's through the chain, plates far mor
 (107 before; the Earth 51). **The mark for the floor's age is missed (94 Myr).** Left of this section: old floor
 first (step 3's trenches that stay, with it), and step 4, the arcs.
 
+**The floor's age mended (D320).** Old floor goes down at the continents' margins as great plates (the floor cut
+off takes the welded plates of sea floor behind it, aimed at its continent, at every reconsideration): 64 Myr in
+the middle of 64 planets, 41 of them within the mark. Trenches are 72 thousand km (the Earth 51), 20 of them
+under continents (34). Left: step 4, the arcs, now in the relief (its arc stands too near the trench and too
+low; judged on the Earth's trenches first).
+
 **What must not be lost on the way** (phase 1's and D306's gains): land masses over 1 million km² 4 to 7, the two
 greatest 65 to 85 % of the land, blocks of continental crust 2 to 5, the land's levels.

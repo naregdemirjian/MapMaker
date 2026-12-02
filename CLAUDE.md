@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D320). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D321). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -61,11 +61,13 @@ the user never has to repeat them. Keep it short and true; change it when the us
   **In the app since D319 (the tectonics stage's version 12)**: `wide=3`, `polar=30` at today's speeds, welds
   parting at 0.6 of the reconsiderations: through the chain the lands are nearer the Earth's (7 solid lands, the
   two greatest 79 % of the land) and the sea floor is calm with clear ridges. **Known cost: the sea floor is old
-  (94 Myr; the Earth 64).** **Next** (64 planets at the cells, then the chain; trial switches are in
-  `scripts/phase5/trials-d316.patch`, which no longer applies as it is: `wide` and `polar` are in): (1) old
-  floor going down first (new plates are sent across their own ridges; trenches take floor of any age); (2)
-  arcs (fed an eighth of the law's rate; at the whole rate the crust grows), with the relief's part, judged on
-  islands in the plain view.
+  (94 Myr; the Earth 64).** **Mended (D320, version 13)**: where subduction begins at an old margin the floor
+  going down is one great plate with the sea-floor plates welded behind it, aimed at its continent, at every
+  reconsideration: the floor's age is the Earth's (64 Myr), the continents' crust and shelves the Earth's,
+  narrow lands and seas a fifth more; land 32.5 % on the 16 planets (cost). **Next: arcs and islands in the
+  relief**: the relief builds its arc too near the trench (63 to 190 km; the Earth's stand 150 to 250 km behind)
+  and too low; judge its place and height on the Earth's own trenches first (`behind-trench.ts` on `e-z` and on
+  the truth), then the 16 planets. In the foundation an arc cannot grow at a rate the crust bears (D320's note).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
@@ -122,7 +124,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
 - **One planet says nothing.** The plate history is chaotic: the same seed with a setting a twentieth different is
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
-- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 12,
+- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 13,
   the relief's version 4; D269). A relief kept by a version before stays in use (D308). New laws of the plate
   history are for the second calculation's worlds with water only (`weldOf`, `graded`): every other world keeps
   the laws before, and a pinned history proves it.
