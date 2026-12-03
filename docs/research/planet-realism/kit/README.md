@@ -103,6 +103,14 @@ draws each world's map in the causes' colours). **The measure's map of the real 
 (`measure.py`, `earth_land3`: walls of land one dot wide along the app's data tiles are taken away): delete
 `<scratch>/ref/earth-land3.npy` in a bench made before it, and measure the Earth again.
 
+D330's: `inner-blocks.py <scratch> <PB2002_plates.json> <PB2002_poles.dat.txt> <steps.json> <PB2002_orogens.json>`
+(the Earth's plates by size, the speeds across their boundaries, and the shapes that stand on small, middle and
+great plates; the poles are `original/PB2002_poles.dat.txt` of the same public source as the plates);
+`small-plates.ts <out folder> <seeds>` (the same reading of a planet's plates today);
+`small-plate-motion.py <poles> <steps.json> <scratch>/out/earth-plate-areas.json` (how the Earth's small plates
+above trenches move against the plate behind); `strip-life.ts <seeds>` (with `backarc-trial.patch` applied in
+a copy: what becomes of each strip that comes away).
+
 Phase 4's tools (D308) are in `../scripts/phase4/`: `sinks.py` (the land by how wet its basin is, and whether it
 drains to the sea), `rain.ts` (rain and run-off on the real Earth and on planets by distance from the sea, at the
 foundation's cells), `pits.ts` (hollows in a foundation's cells), `hollows.py` (lakes by size and depth),

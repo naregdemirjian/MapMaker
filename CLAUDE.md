@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D330). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D331). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -155,9 +155,15 @@ the user never has to repeat them. Keep it short and true; change it when the us
   and 0.4). Away from boundaries the planets have twice the Earth's scraps of narrow land and sea (the frayed
   outline). **Tried after it, not kept** (4 planets, relief only): the sea behind an arc again on today's relief,
   as in D322 and as a bow held at its ends (`backarcBow`): both make every narrow shape fewer (islands 235 →
-  158, 191). **Next: the continents' inner blocks** (the Earth's two regions of such shapes, South-East Asia and
-  the Mediterranean, are many small plates between great ones), measured on the Earth first; the ice stays
-  parked (D327).
+  158, 191). **The Earth's small plates measured (D330)**: 32 plates under 1 million km² on 2 % of the surface
+  hold 18 % of its islands (the planets have 2 such plates); 76 thousand km of slow boundaries lie inside the
+  Earth's continents (the planets 19 or less, fast); small plates stand above 30 of the Earth's 51 thousand km
+  of trench, half of them moving to the trench with a sea opening behind (so the trial's motion was right). It
+  adds nothing on planets because **the strips above the planets' trenches are drowned thin crust (23 % above
+  the sea), not strips of old continent like Japan**. Three studies end at one root (D328, D329, D330): **too
+  many trenches out at sea, each short-lived, too few holding at a continent's edge (D307). Next: D307 again**
+  (what ends a trench at a continent's edge, what keeps beginning trenches at sea; 64 planets at the cells and
+  the Earth's own figures). The ice stays parked (D327).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

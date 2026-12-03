@@ -61,6 +61,60 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D330. The Earth's small plates and the slow boundaries inside its continents, what the planets have of them, and why a sea behind an arc adds nothing yet (measured; nothing in the app changed)
+
+**Why.** D329: where plates close, the Earth's islands and seas are gathered in regions of many small plates
+(South-East Asia, the Mediterranean), and two forms of a sea behind an arc lost shapes. Before any further
+rule: what are the Earth's small plates, how do they move, and what do the planets have of the kind.
+
+**The Earth's plates by size** (`inner-blocks.py`; Bird's 52 plates; great from 10 million km², middle from 1
+million; his wide zones, where no plate is rigid, apart):
+
+| | plates | share of the surface; of the land | islands (of 454) | narrow seas (of 326) | long narrow seas (of 35) | seas nearly shut in (of 16) |
+|---|---|---|---|---|---|---|
+| Small plates | 32 | 2.1 %; 2.1 % | **83** | 26 | 5 | 1 |
+| Middle plates | 10 | 7.8 %; 9.4 % | 73 | 80 | 2 | 3 |
+| Wide zones | (13) | 7.7 %; 16.7 % | 49 | 37 | 6 | 2 |
+| Great plates | 10 | 82.5 %; 71.8 % | 249 | 183 | 22 | 10 |
+
+A sixth of the surface (the small and middle plates and the wide zones) holds 45 % of the islands; the small
+plates alone hold nine times their share. **The 16 planets** (`small-plates.ts`; a plate is what moves as one):
+**2 small plates** in the middle (0 to 7; 0.2 % of the surface), 11.5 middle (10.6 %), 8.5 great.
+
+**Boundaries inside continents** (continental crust both sides; by the smaller plate's size; the Earth's from
+Bird's steps and poles, the planets' by touching cells, which overstates their length by about a half):
+
+| | the Earth: thousand km; speed across in the middle, km a Myr; slower than 10 | the planets |
+|---|---|---|
+| Small plates' | 27; 17; 19 % | 0 |
+| Middle plates' | 29; 12; 45 % | 7; 38; none |
+| Great plates' | 21; 7; 51 % | 12; 27; 5 % |
+| All | **76** | **19 or less, and fast** |
+
+**The small plates above the Earth's trenches** (`small-plate-motion.py`): 24 small and middle plates stand
+above 29.5 thousand km of the Earth's 51 thousand km of trench (plates under 1 million km² above 18 thousand).
+Against the greater plate behind them, by trench length: **46 % move towards the trench, a sea opening behind**
+(Tonga 94 km a Myr, the South Sandwich plate 54, Kermadec 28, the New Hebrides 25, the Marianas 24, Okinawa
+22); 23 % slide along the trench (Burma 50, the Molucca Sea 43); 27 % are pressed against the plate behind
+(Sunda 15, the Andes' slivers 7 to 11); 4 % hardly move. So D322's rule (the arc's strip moving to the trench at
+30 km a Myr) moves as the Earth's small plates do.
+
+**Why it adds nothing on the planets** (`strip-life.ts`: every strip that comes away followed through the
+history; 93 strips on 4 planets). The strips last: 92 of 93 are there 40 Myr on, with a third more cells (new
+floor). Half their cells are continental crust, but **only 23 % of a strip is above the sea when it comes away,
+and 17 to 19 % later**: the planets' margins above trenches are drowned thin crust fed by arcs (D322, D328), not
+strips of old continent like Japan, Sumatra or New Zealand. A sea behind such a strip is open sea with a few
+islands in it, and the rule's stir of the whole history costs more than those add (D329's addendum).
+
+**What follows.** Three studies now end at the same root. The arcs are thin (D328), the strips above trenches
+are drowned (here), and the belts where plates close cover half again the Earth's share of the surface (D329):
+**the planets have too many trenches out at sea, each living too short a time, and too few that hold at a
+continent's edge** (D307, parked since phase 3; the planets have 60 thousand km of trench and 11 of collision
+where the Earth has 51 and 23). Small plates, seas behind arcs and broken margins come after that, not before.
+Next: D307 again, with what has been learned since (the plates are whole since D319, the floor's age is right
+since D320): what ends a trench at a continent's edge and what keeps beginning trenches at sea, measured on
+64 planets at the cells, and the Earth's own figures for both.
+
 ### D329. What made the Earth's islands, narrow seas and seas nearly shut in (ice, plates closing, rifts), what the planets have of each; and the yardstick's map of the Earth mended (false walls of land across some seas)
 
 **Why.** What D328 left for the plate history: rifts on land (the planets have 1 thousand km, the Earth 27), and
