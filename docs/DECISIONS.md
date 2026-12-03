@@ -239,6 +239,19 @@ honeycomb, on today's foundations and on the gulf rule's alike (six planets each
 hold means that pass smoothly from land to sea; a planet's cell is all land or all sea. Not kept; a truer
 reading of the shore has to come with a shore that is not the cells' edge.
 
+*Two more looks, after D327.* **`shelfTrue` alone on the planets** (four planets of today's set and four of the
+gulf rule's, relief only; today → with it): at a whole planet's size nothing is seen; close up the coasts are a
+little cleaner. Land 27.2 → 23.9 % of the surface, narrow pieces of sea 326 → 222, narrow land 433 → 308, seas
+nearly shut in 8.5 → 3.5, islands 184 → 197, nearly smooth stretches of coast 45.7 → 52.2 %; on the gulf
+rule's planets land 33.0 → 31.0, islands 72 → 55, narrow seas 129 → 73. **About a tenth of today's land on
+planets is the grain standing on a shelf drawn a few metres deep.** No gain to the eye, a third of the narrow
+shapes lost: not kept alone. **The Red Sea**: the Earth test's foundation holds it, a row of sea cells (270 to
+740 m deep) between land cells 400 to 1,000 m high, with the rift's line from the mapped boundaries; the relief
+draws it as land, because the shelf rule draws a sea 600 m deep some 50 m deep and the grain closes it (with
+`shelfTrue`: two long lakes). The Gulf of California is not in the cells at all (their means are near 0 m).
+The rifts of East Africa and Baikal are drawn as stripes, not as long lakes. So a rift's sea made by the plate
+history would be lost in today's relief unless it is two cells wide or the relief is told of it.
+
 ### D325. Islands and coasts, the study's second part: the land by the sea is low and the lands' outline ragged at the foundation itself; a quarter of the continents' crust lies stretched and drowned (measured; nothing in the app changed)
 
 **Why.** D324 ended at the land by the sea: low and smooth almost everywhere. This entry measures that strip on
