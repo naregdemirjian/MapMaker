@@ -61,6 +61,123 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D328. Island arcs: why they make so few rows of islands (measured in the plate history and in the relief), and an arc's ridge under the sea twice as high (the relief's version 6)
+
+**Why.** Islands and coasts (the user's choice of 3 December). Rows of islands are the count farthest from the
+Earth's (190 for each 100 million km² of land; the planets 17), and island arcs are a real cause already in the
+engine (D321). Measured first what limits them, on the Earth and on the planets.
+
+**What stands behind a trench** (`arc-rows.py`, `trench-lines.mjs`: every 25 km of trench, the heights across
+it; a trench is "at sea" with no land over 1 million km² within 400 km behind):
+
+| | trenches, thousand km; at sea | crest 40 to 350 km behind, middle | land behind, % of the length at sea | islands behind for each 10,000 km (300 km² and more; smaller) |
+|---|---|---|---|---|
+| The real Earth | 51; 64 % | +90 m | 58 | 37; 26 |
+| The Earth through our relief | 51; 56 % | −334 | 37 | 19; 1 |
+| Eight planets | 43 to 89; 70 to 84 % | −2,600 to −1,770 | 7 to 28 | 6 to 17; 2 to 9 |
+
+**In the plate history the arcs are thin and short-lived** (the cells; `arc-rise.ts`, `arc-budget.ts`,
+`arc-life.ts`, `trench-ahead.ts`, `behind-cells-earth.py`; the counters are in `arc-trials.patch`):
+
+- The crust above a trench at sea is 9.2 km thick in the middle (sea floor 7; three quarters of the cells under
+  14 km, nine tenths under 19), and the cell stands at −3,600 m (the upper quarter above −3,100). The Earth's
+  mean heights at the same size behind its trenches at sea: −2,040 m (the upper quarter above −1,300).
+- **Three fifths of the arcs' crust goes down again.** In 500 Myr (six planets, million km³ above the floor's
+  own 7 km): fed at sea 2,410, on continents 370; gone down again 1,480; joined to a plate it met 130; grown
+  past 25 km (a continent from then) 490; standing at sea today 330, spread over 1,300 to 1,700 cells of
+  10,242. What goes down is thin (8.7 km in the middle) and three fifths of it (by volume) was fed less than
+  5 Myr before: 55 % of it under a continent, 15 % under an arc, 30 % under sea floor; under the very plate that
+  fed it 43 %, under a plate welded to that one 8 %, under a third plate 49 %.
+- **A piece of arc is fed for about 20 Myr** (16 in the middle for what went down, 22 to 26 for what is fed
+  today; three quarters under 60), gaining 0.11 km a Myr: the Earth's arcs out at sea have stood above one
+  trench for 40 to 55 Myr. Followed piece by piece (`arc-life.ts`): of the pieces above a trench, 63 % still
+  are 5 Myr later, 53 % after 10, 41 % after 20, 26 % after 40; after 40 Myr a quarter has gone down, a quarter
+  lies inside a plate, a tenth is at a boundary that no longer closes. (The first 5 Myr are partly the ragged
+  edge: one piece of a plate can hold two cells of the world.)
+- A planet has 68 thousand km of trench with sea floor or arc above (283 cells) and 63 thousand with a continent
+  above; the Earth's arcs out at sea are 16 thousand km. On 29 % of the cells at sea a continent lies within
+  five cells ahead on the plate going down (the trench ends when it arrives); on a fifth there is open sea both
+  ways. **The same crust as the Earth's arcs get is spread over four times the length, for half the time**:
+  D307's fault (twice the Earth's trenches, most at sea between middle-sized plates), seen from the arcs.
+
+**Two rules tried at the cells, neither kept** (`arc-trials.patch`, 16 planets at the cells and 8 for the arcs):
+the arc's crust all in the row of cells at the trench (`arcRow=1.4`, the same volume): the row gains 0.19 km a
+Myr but is fed half as long (the edge is ragged), 10.3 km thick in the middle against 9.2; of two sea floors
+with no side set yet, the one with its continent within three cells stays on top (`marginTop=3`): trenches 53
+thousand km (76 before; the Earth 51) but those under continents 17 (28; the Earth 34), collisions fewer, the
+arcs as thin (9.6 km). Both together: 10.3 km, the floor 71 Myr old, the greatest plate 62 % of the planet.
+Not followed further: steadier trenches at sea are D307's open work, not one rule.
+
+**But the planets' arcs already show as many islands as our relief can show of the Earth's own** (`arc-earth.py`:
+the Earth's trenches in three kinds; real, and through our relief):
+
+| | thousand km | crest behind, middle | land along | islands of 300 km² and more; smaller |
+|---|---|---|---|---|
+| A great land behind (the Andes, Alaska, Kamchatka) | 18 | 1,780 m; through our relief 1,000 | 99 %; 99 | 13; 13 → 19; 8 |
+| **Ten arcs out at sea** (the Marianas, Tonga, the Aleutians, the Kurils, the South Sandwich Islands, the Lesser Antilles, Vanuatu, the Solomons) | 16 | −310 m; **−1,950** | 33 %; **10** | 51; 39 → **14; 2** |
+| The rest (Japan, the Philippines, Sunda, New Zealand) | 17 | 590 m; 290 | 80 %; 66 | 75; 46 → 41; 1 |
+
+The Aleutians' 15 islands become none, the Kurils' 5 one. And the cause is plain in the Earth's own cells
+(`arc-cells-earth.py`): **the crest of every one of these arcs stands 1,600 to 2,900 m above the mean height of
+the 240 km round it** (the Marianas −1,300 m over a cell at −3,340; the Aleutians −70 and +60 over −2,680 and
+−1,960; the Kurils +20 over −1,930; the Lesser Antilles −50 over −2,980), while the relief's ridge (D296:
+2,000 m "at its mean crest", with a trough each side that holds as much) stands 800 m above what the relief
+reads there, and that is lower than the cell's mean because the arc's cell is read smoothly with the trench's.
+
+**Tried on the Earth's own trenches** (`relief-trials.patch`; the ten arcs out at sea; the rest; all the Earth):
+
+| | arcs out at sea: crest; land along; islands | the rest: crest; islands | a great land behind: crest | islands; in rows; narrow land; narrow sea (all the Earth through the relief) |
+|---|---|---|---|---|
+| The real Earth | −310 m; 33 %; 51 | 590 m; 75 | 1,780 m | 334; 190; 404; 331 |
+| Today (every ridge under the sea 2,000 m) | −1,950; 10; 14 | 290; 41 | 1,000 | 79; 19; 206; 172 |
+| 3,000 m | −1,430; 16; 21 | 580; 40 | 1,210 | 85; 25; 209; 180 |
+| **4,000 m** | −1,080; 21; 28 | 730; 48 | 1,430 | 95; 24; 219; 189 |
+| 5,000 m | −750; 28; 46 | 1,010; 52 | 1,700 | 113; 27; 240; 198 |
+| Heights not read across a trench (`trenchApart`), 2,000 m | −1,680; 15; 16 | 430; 40 | 1,040 | 81; 11; 211; 195 |
+| The same, 3,000 m | −1,180; 20; 25 | 640; 37 | 1,200 | 88; 18; 224; 189 |
+| The same, 4,000 m | −900; 27; 37 | 960; 40 | 1,400 | 98; 13; 229; 198 |
+
+At 5,000 m the lands that are already islands (Japan's kind) stand too high; reading the heights apart at a
+trench adds a little at the arcs and draws straight cuts in the sea floor where a trench ends (looked at):
+not kept. **Kept: 4,000 m for an island arc's ridge** (`TRIAL.arcRidge = 2`, times `seaRidge`; a collision
+belt's ridge under the sea as it was, since only arcs were measured).
+
+**As it went in, on the Earth** (arcs only): the ten arcs out at sea keep 27 islands and 9 smaller ones (14 and
+2 before; the Earth 51 and 39), land along 20 % of them (10; 33), the crest at −1,060 m in the middle (−1,950;
+−310); the rest 50 islands (41; 75). All the Earth through the relief: islands 79 → 99 for each 100 million km²
+of land, in rows 19 → 32, land masses over 1,000 km² 96 → 113, narrow land 206 → 216 pieces, narrow sea 172 →
+186; the land the same (32.2 %). The Aleutians and Tonga are rows of islands again, Vanuatu and the Solomons
+longer; the Marianas stay under the sea but for an islet or two, as on the Earth; the Kurils and the Lesser
+Antilles still show none (the Antilles' arc stands farther behind its mapped trench than the relief looks).
+
+**On the 16 planets** (the same foundations; relief and water made again; planet by planet, `pair.py`):
+
+| | the Earth | before | now | nearer the Earth on |
+|---|---|---|---|---|
+| Islands of 300 km² to 1 million, for each 100 million km² of land | 334 | 153.5 | **192.5** | 16 of 16 |
+| Islands in rows of four or more | 190 | 17 | **33** | 14 (farther on 1) |
+| Land masses over 1,000 km² | 250 | 141 | 180.5 | 16 |
+| Narrow land, pieces; long ones over 500 km | 404; 20 | 311; 6.5 | 339; 9.5 | 13; 13 |
+| Narrow sea, pieces; long ones over 500 km | 331; 42 | 239.5; 6 | 252.5; 8 | 14; 11 |
+| Coast: stretches nearly smooth; very ragged, % | 22.2; 22.8 | 48.5; 3.3 | 46.4; 3.9 | 16; 12 |
+| Land, % of the surface | 29.5 | 30.4 | 30.5 | 5 (farther on 4) |
+| Rivers of 100 m³/s or more, km for each million km² of land | 5,456 | 4,878 | 4,844 | 2 (farther on 14) |
+| Lakes over 1,000 km², for each 100 million km² | 96 | 143.6 | 144.8 | 5 (farther on 11) |
+| Land draining to no sea; under lakes, % | 21.9; 1.22 | 16.7; 1.10 | 17.1; 1.13 | 8; 9 |
+
+Behind the planets' trenches at sea (`arc-rows.py`): the crest at −1,080 m in the middle (−2,150 before), land
+along 28 % of the length (18; from 15 to 36 % now), 22.8 islands for each 10,000 km and 6.5 smaller (12.1 and
+3.6). The picture, sent to the user: `figures/phase5/14-island-arcs-the-earth-and-two-planets-before-and-now.jpg`
+(the Aleutians and Kurils, Vanuatu and Tonga: real, before, now; two planets before and now).
+
+**Kept** (the relief's version 6; reliefs kept by versions 5 to 2 stay in use; a test). **Costs**: rivers for
+each million km² of land a little less (0.7 %: the new islands are land with no great rivers) and large lakes
+a little more; both within what planets differ by. **What is left**: islands are at 58 % of the Earth's and
+rows of them a sixth; the relief still loses a third of the islands of the Earth's lands of Japan's kind and
+half of its arcs' (reading the arc's cell smoothly with its trench: `trenchApart` mends it and draws cuts);
+**in the plate history the arcs stay thin, because the trenches at sea are four times the Earth's length and
+last half as long** (above); no sea opens behind an arc (D322).
+
 ### D327. The ice age's ice as a cause of islands and wrinkled coasts: the engine's ice in a colder climate, and three proofs of its carving on the Earth test; not built
 
 **Why.** D326's count: three in ten of the Earth's islands and its most wrinkled coasts lie under the last ice

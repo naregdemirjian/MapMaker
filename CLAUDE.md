@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D328). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D329). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -127,6 +127,19 @@ the user never has to repeat them. Keep it short and true; change it when the us
   ice flow (the engine's own ice.ts at 60 km) hardly changes our coasts, because our land has no valleys and
   grain for the ice to follow. Parked. **Next: the plate history's part of islands and narrow seas (belts where
   plates close, rifts on land, the continents' inner blocks), measured on the Earth first.**
+  **Island arcs measured and the relief's part mended (D328, relief version 6)**: on the Earth land stands behind
+  58 % of the trenches at sea, on the planets behind 18 %. Two causes. (1) In the plate history the arcs are thin
+  (9 km of crust; three fifths of their crust goes down again; a piece is fed 20 Myr, the Earth's arcs 40 to 55):
+  trenches at sea are four times the Earth's length and last half as long (D307's fault; two single rules tried,
+  `arcRow`, `marginTop`, no gain; `arc-trials.patch`). (2) **The relief lost three quarters of the islands of the
+  Earth's own arcs** (51 → 14): an arc's crest stands some 2,000 m above the mean of the 240 km round it, the
+  relief's stood 800 m above. Mended: an island arc's ridge under the sea is twice as high (`TRIAL.arcRidge = 2`).
+  On the Earth test the arcs keep 27 islands; on the 16 planets islands 154 → 193 for each 100 million km² of
+  land (the Earth 334), in rows 17 → 33 (190), land masses 141 → 181 (250), land the same; rivers and lakes
+  within a hundredth. Not kept: heights not read across a trench (`trenchApart`: straight cuts in the sea floor).
+  **Left**: the relief still loses a third of the islands of lands of Japan's kind and half of the arcs';
+  steadier, fewer trenches at sea in the plate history (D307); no sea behind an arc; rifts on land (the relief
+  loses the Earth's Red Sea: a sea one cell wide over continental crust is drawn 50 m deep and the grain closes it).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
@@ -184,7 +197,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
 - A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 14,
-  the relief's version 5; D269). A relief kept by a version before stays in use (D308). New laws of the plate
+  the relief's version 6; D269). A relief kept by a version before stays in use (D308). New laws of the plate
   history are for the second calculation's worlds with water only (`weldOf`, `graded`): every other world keeps
   the laws before, and a pinned history proves it.
 - **A rule of the plate history is judged on the plain view through the whole chain** (16 planets, `chain.sh`,

@@ -319,7 +319,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the floor's age, the continents' crust and their shelf seas are the Earth's. **Island arcs (D321; the tectonics
   stage's version 14, the relief's 5)**: fed wherever sea floor goes down, thin arcs going down with their plate,
   and standing in the relief where the Earth's do: three quarters more islands, more narrow lands and seas, less
-  smooth coasts, a third more rivers. The user's standing wishes and
+  smooth coasts, a third more rivers. **An island arc's ridge under the sea stands twice as high (D328; the
+  relief's version 6)**: on the Earth an arc's crest stands some 2,000 m above the mean height of the 240 km
+  round it, and the relief's stood 800 m above; with it new detailed land has a quarter more islands (193 for
+  each 100 million km² of land; the Earth 334) and twice the islands in rows, the land's share the same. Studies
+  between that changed nothing in the app (D322 to D327: the sea behind an arc, shelf seas, the lands' frayed
+  outline and rivers filling gulfs, the ice age's carving) are in `docs/DECISIONS.md`. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
