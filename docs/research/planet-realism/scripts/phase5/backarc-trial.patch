@@ -1,8 +1,19 @@
 --- a/src/planet/tectonics/step.ts
 +++ b/src/planet/tectonics/step.ts
-@@ -59,6 +59,20 @@
+@@ -40,6 +40,8 @@
+   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+ }
+ 
++// (A trial, `landAt`) How thick an arc's crust must be to count as a continent's (25 km before).
++let LAND_AT = 25;
+ /** How buoyant crust is (who stays on top where two plates meet): continents, then arcs, then young ocean. */
+ function buoyancy(p: Plate, r: number, sink = 0): number {
+   const k = p.kind[r];
+@@ -58,7 +60,22 @@
+   const { n, xyz, area, nbrStart, nbr } = mesh;
    const R = params.radiusKm;
    const report: StepReport = { created: 0, consumed: 0, collided: 0, gaps: 0, overlaps: 0 };
++  LAND_AT = weldOf(params).landAt || 25;
    applyEvents(state, dt);
 +  // (A trial, `backarc`) The sea behind an arc stops opening after `backarcMyr`: the arc moves with its plate again.
 +  { const list = (state as any).backarcs as Array<[number, number, number]> | undefined, W = weldOf(params);
@@ -21,12 +32,39 @@
    const vigorNow = regimeVigor(state);
    // 1. Plates turn; crust ages.
    for (const p of plates) {
-@@ -400,6 +414,7 @@
+@@ -204,7 +221,7 @@
+         upper.thickness[ru] = Math.min(vmax, total);
+         if (total > vmax) spreadExcess(upper, ru, (total - vmax) * mesh.area[ru], vmax, mesh);
+         if (!held) upper.sediment[ru] += lower.sediment[rl];
+-        if (upper.kind[ru] !== CRUST.continental && upper.thickness[ru] > 25) upper.kind[ru] = CRUST.continental;
++        if (upper.kind[ru] !== CRUST.continental && upper.thickness[ru] > LAND_AT) upper.kind[ru] = CRUST.continental;
+         upper.orogeny[ru] = 0;
+         upper.tags[ru] |= lower.kind[rl] === CRUST.continental && upper.kind[ru] === CRUST.continental ? TAG.suture : TAG.accreted;
+         closing[c] = Math.max(closing[c], rate);
+@@ -400,6 +417,7 @@
    state.time += dt; state.steps++;
    if (state.time >= state.nextReorganisation) reorganise(state);
    state.totals.created += report.created; state.totals.consumed += report.consumed; state.totals.collided += report.collided;
 +  (globalThis as any).__mmStep?.(state);
    return report;
+ }
+ 
+@@ -457,7 +475,7 @@
+       const add = Math.min(Math.max(0, vmax - p.thickness[j]) * area[j], level);
+       if (add <= 0) continue;
+       p.thickness[j] += add / area[j]; volume -= add; p.orogeny[j] = 0;
+-      if (p.kind[j] !== CRUST.continental && p.thickness[j] > 25) p.kind[j] = CRUST.continental;
++      if (p.kind[j] !== CRUST.continental && p.thickness[j] > LAND_AT) p.kind[j] = CRUST.continental;
+     }
+     ring = next;
+   }
+@@ -581,7 +599,7 @@
+     if (dh > 0.01) p.orogeny[r] = 0;
+     if (dh > 0.01) p.tags[r] |= TAG.arc;
+     if (p.kind[r] === CRUST.oceanic && p.thickness[r] > 12) p.kind[r] = CRUST.arc;
+-    if (p.kind[r] === CRUST.arc && p.thickness[r] > 25) p.kind[r] = CRUST.continental;
++    if (p.kind[r] === CRUST.arc && p.thickness[r] > LAND_AT) p.kind[r] = CRUST.continental;
+   }
  }
  
 --- a/src/planet/tectonics/reorganise.ts
@@ -99,10 +137,10 @@
   */
 -export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number }
 -export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20 };
-+export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number; backarc: number; backarcLeast: number; backarcSpeed: number; backarcMyr: number }
-+export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20, backarc: 0, backarcLeast: 8, backarcSpeed: 30, backarcMyr: 18 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number; backarc: number; backarcLeast: number; backarcSpeed: number; backarcMyr: number; landAt: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20, backarc: 0, backarcLeast: 8, backarcSpeed: 30, backarcMyr: 18, landAt: 0 };
  /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
 -const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0 };
-+const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0, backarc: 0, backarcLeast: 8, backarcSpeed: 30, backarcMyr: 18 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0, backarc: 0, backarcLeast: 8, backarcSpeed: 30, backarcMyr: 18, landAt: 0 };
  /** The laws of welding and parting a history runs by. */
  export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);

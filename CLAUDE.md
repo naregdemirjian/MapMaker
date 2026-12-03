@@ -75,6 +75,14 @@ the user never has to repeat them. Keep it short and true; change it when the us
   the planets have as many islands as our relief can show of the Earth's own (138 of 515), so the rest of the
   islands' gap is the relief's and the 240 km cells'; large lakes too many (144; the Earth 96); coasts' small
   wrinkles; trenches half again the Earth's length and too shallow in the relief; no rifts on land.
+  **On hold since 3 December, mid-trial (nothing of it in the app; `scripts/phase5/backarc-trial.patch`, switches
+  in `WELD`)**: (1) `backarc=0.5`, the sea behind an arc: above a long trench the arc's strip comes away from its
+  plate for 18 Myr at 30 km/Myr and is welded back (59 on 4 planets, a sea 650 km wide behind each; the marks hold
+  on 64 planets at the cells); its 16 planets through the chain were running (set `c` on the bench, if the
+  scratch folder still holds it: compare with set `a`, D321's); not judged yet. (2) `landAt=30`, for the shelf
+  seas: the drowned "continent" is thin arc crust (26 km in the middle, 90 % arc-fed) that the relief draws as
+  shelf; trial: an arc counts as a continent's crust only from 30 km (25 now); not run yet (64 planets at the
+  cells, then the shelf's share through the chain: the Earth 7.2 % of the sea under 200 m, planets 9.6).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
