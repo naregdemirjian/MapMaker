@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Lem, type LemInput, type LemParams } from '../src/planet/detail/lem.ts';
 import { route, type ErodeGraph } from '../src/planet/detail/erode.ts';
 import { DetailPlanet } from '../src/planet/detail/levels.ts';
-import { reliefTile, reliefTop, topGraph, topWindowOf, parentWindowOf, bakeTile, bandWeight, RELIEF, HIGH, BAND, KEPT, ERODIBLE, GRAIN, TRIAL, SETTINGS, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefJob } from '../src/planet/detail/relief.ts';
+import { arcGapAt, reliefTile, reliefTop, topGraph, topWindowOf, parentWindowOf, bakeTile, bandWeight, RELIEF, HIGH, BAND, KEPT, ERODIBLE, GRAIN, TRIAL, SETTINGS, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefJob } from '../src/planet/detail/relief.ts';
 import { refineRelief } from '../src/planet/detail/refine.ts';
 import { reliefSourceOf } from '../src/planet/detail/source.ts';
 import { T, faceCells, faceDir, cellA, cellB, tileAt, dirOf } from '../src/planet/detail/cube.ts';
@@ -389,4 +389,16 @@ test('High (D283): a tile at 2.5 km made from the relief at 5 km, the same whoev
   }
   ctx.diagnostic(`${held} tiles in hand at most; ${(join / T).toFixed(1)} m across the join, each tile by itself ${(own / T).toFixed(1)} m there`);
   assert.ok(join < 1.25 * own + 2 * T, `${(join / T).toFixed(1)} m across the join, each tile by itself ${(own / T).toFixed(1)} m there`);
+});
+
+test('an arc stands behind its trench as the Earth\'s do (D321): 140 km in the middle, from 40 to 280 km along a trench, whatever the slab\'s dip', () => {
+  const gaps: number[] = [];
+  for (let along = 0; along < 40_000e3; along += 50e3) gaps.push(arcGapAt(along) / 1000);
+  const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length, least = Math.min(...gaps), most = Math.max(...gaps);
+  assert.ok(least >= 40 && most <= 280, `${least.toFixed(0)} to ${most.toFixed(0)} km`);
+  assert.ok(mean > 120 && mean < 160 && most - least > 100, `${mean.toFixed(0)} km in the mean, from ${least.toFixed(0)} to ${most.toFixed(0)}`);
+  // (Smoothly along the trench: no jumps from one 50 km to the next.)
+  let jump = 0;
+  for (let k = 1; k < gaps.length; k++) jump = Math.max(jump, Math.abs(gaps[k] - gaps[k - 1]));
+  assert.ok(jump < 40, `${jump.toFixed(0)} km at most between places 50 km apart`);
 });

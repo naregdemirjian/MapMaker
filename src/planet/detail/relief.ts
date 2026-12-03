@@ -110,6 +110,8 @@ const LOW_SEA = -120;
  *  - The blocks' movement: the same pattern rising and sinking all through the run, `blockRate` metres a year where
  *    the pattern is strongest on the most rugged rock; faster on high ground (1 + (height / `blockHigh`)^`blockPow`
  *    times, at most 1 + `blockCap`), over an arc (1 + `blockArc` times) and in a collision belt (1 + `blockCol`).
+ *  - `arcGap`, `arcVary` (D321): how far behind its trench an arc stands (m), and by what share of that it is nearer
+ *    and farther along the trench (0: by the slab's dip, as before).
  *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
  *  - `mend` (D308): making the cells' means right shuts no hollows (0: as before D308, when it did).
  *  - `blockLow` (D311, D313): the blocks move in full only from this height up (m) and not at all at the sea's
@@ -124,7 +126,7 @@ const LOW_SEA = -120;
  *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times) and `channel`
  *    (the drainage from which water cuts a valley of its own, times). Tried and not kept: D309 to D312.
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 140e3, arcVary: 1 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -139,6 +141,19 @@ export const GRAIN: Record<number, number> = {
 
 // ---------------------------------------------------------------------------------------------------------------
 // What each place is.
+
+/**
+ * (D321) How far behind its trench an arc stands (m), at `along` metres along the trench: `TRIAL.arcGap` in the
+ * middle, nearer and farther by up to `TRIAL.arcVary` of it over some hundreds of km (40 to 280 km). Before, the
+ * slab's dip put it 63 to 190 km behind, an old slab's arc nearest. Judged on the Earth's own trenches through our
+ * relief, the share of land at 50, 100, 150, 200, 250, 300 km behind a trench at sea: the Earth 5, 13, 15, 17, 15,
+ * 21 %; by the dip 8, 10, 4, 5, 8, 15; now 2, 10, 15, 13, 10, 12; and behind a trench under a continent: the Earth 7,
+ * 43, 78, 89, 95, 98 %; by the dip 31, 47, 50, 84, 98, 100; now 9, 36, 70, 86, 91, 98. (Farther on the whole, 180 or
+ * 200 km in the middle, fits worse: the land comes too late.)
+ */
+export function arcGapAt(along: number): number {
+  return Math.max(40e3, TRIAL.arcGap * (1 + TRIAL.arcVary * noise2(along / 900e3, 0.5, 24)));
+}
 
 /** Value noise in a plane, from −1 to 1. */
 const hash2 = (i: number, j: number, salt: number) => {
@@ -312,7 +327,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
     // An arc: on the plate above a trench, as far behind it as the slab's dip puts it.
     const tl = tre.line[c];
     if (tl >= 0 && lineSide[tl] && tre.side[c] === lineSide[tl] && tre.dist[c] < 450e3) {
-      const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
+      const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = TRIAL.arcGap > 0 ? arcGapAt(tre.along[c]) : (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
       const fine = Math.max(0.1, 1 + 0.9 * fbm2(tre.along[c] / 200e3, across / 30e3, 21)), along = 0.65 + 0.35 * noise2(tre.along[c] / 500e3, 0.5, 22);
       b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * fine * along;
       active[c] = Math.max(active[c], TRIAL.blockArc * Math.exp(-((across / 150e3) ** 2)));

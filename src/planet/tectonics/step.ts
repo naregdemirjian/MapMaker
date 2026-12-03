@@ -41,9 +41,12 @@ export function hash01(a: number, b: number, c: number): number {
 }
 
 /** How buoyant crust is (who stays on top where two plates meet): continents, then arcs, then young ocean. */
-function buoyancy(p: Plate, r: number): number {
+function buoyancy(p: Plate, r: number, sink = 0): number {
   const k = p.kind[r];
   if (k === CRUST.continental) return 1e6 + p.thickness[r];
+  // (D321) Crust thinner than `sink` (a young arc, a low plateau) goes down with its plate like the floor around
+  // it, the thicker of two floors of an age staying on top.
+  if (sink > 0 && p.thickness[r] < sink) return 1e4 - p.age[r] + 20 * (p.thickness[r] - 7);
   // Arcs and oceanic plateaus (thick oceanic crust) are too buoyant to go down: they are scraped onto margins.
   if (k === CRUST.arc || p.thickness[r] > 15) return 1e5 + p.thickness[r];
   return 1e4 - p.age[r];
@@ -147,6 +150,8 @@ export function step(state: TectonicState, dt: number): StepReport {
   // one already going down goes on going down: a pair's sides are set where floor first goes down between them (by
   // the floor's age there, most cells deciding) and kept until no floor has gone down for `polar` Myr.
   const polar = weldOf(params).polar, memory = state.polarity;
+  // (D321) Arc crust thinner than this goes down with its plate (0: any arc stays up, as before).
+  const sink = weldOf(params).arcSink;
   const topOf = (a: number, b: number) => { const e = memory.get(Math.min(a, b) * 4096 + Math.max(a, b)); return e && state.time - e[1] <= polar ? e[0] : -1; };
   const votes = new Map<number, number>();
   for (let c = 0; c < n; c++) {
@@ -155,7 +160,7 @@ export function step(state: TectonicState, dt: number): StepReport {
     if (k === 0) continue;
     // The most buoyant claim stays on top.
     const ord = order.slice(0, k).sort((i, j) => {
-      const bi = buoyancy(plates[claimP[base + i]], claimR[base + i]), bj = buoyancy(plates[claimP[base + j]], claimR[base + j]);
+      const bi = buoyancy(plates[claimP[base + i]], claimR[base + i], sink), bj = buoyancy(plates[claimP[base + j]], claimR[base + j], sink);
       // (D319) Sea floor against sea floor: the plate already going down under the other goes on going down.
       if (polar > 0 && bi < 1e5 && bj < 1e5) { const top = topOf(claimP[base + i], claimP[base + j]); if (top >= 0) return top === claimP[base + i] ? -1 : 1; }
       return bj - bi || claimP[base + i] - claimP[base + j];
@@ -170,8 +175,8 @@ export function step(state: TectonicState, dt: number): StepReport {
       if (!m || !(m.opening < 0 && -m.opening > 0.25 * m.speed)) continue;
       converged = true;
       const rate = -m.opening;
-      if (lower.kind[rl] === CRUST.oceanic) {
-        if (polar > 0 && buoyancy(upper, ru) < 1e5) {
+      if (lower.kind[rl] === CRUST.oceanic || (sink > 0 && lower.kind[rl] === CRUST.arc && lower.thickness[rl] < sink)) {
+        if (polar > 0 && buoyancy(upper, ru, sink) < 1e5) {
           const key = Math.min(upper.id, lower.id) * 4096 + Math.max(upper.id, lower.id), e = memory.get(key);
           if (e && state.time - e[1] <= polar) e[1] = state.time;
           else votes.set(key, (votes.get(key) ?? 0) + (upper.id < lower.id ? 1 : -1));
@@ -357,7 +362,34 @@ export function step(state: TectonicState, dt: number): StepReport {
   }
   state.subducting = subducting;
   // 6. Arcs above the slabs.
-  growArcs(state, subducting, slabAge, closing, dt, vmax);
+  // (D321) An arc is fed wherever sea floor really goes down under the cell's plate, in every step. Before, only in
+  // the steps when a cell of the floor was consumed there: a plate closing at 40 km a million years crosses a cell
+  // of 240 km in six steps, the step marked an eighth of a trench's cells, and arcs got an eighth of the crust the
+  // law names for each km closed. The feed's share of the law's rate: `arcSea` on sea floor and arcs, `arcLand` on
+  // continents.
+  const laws = weldOf(params);
+  if (laws.arcSea > 0) {
+    const seeds = new Int32Array(n).fill(-1), seedAge = new Float32Array(n), seedRate = new Float32Array(n);
+    for (let c = 0; c < n; c++) {
+      const a = owner[c];
+      if (a < 0) continue;
+      const ba = buoyancy(plates[a], ref[c], sink);
+      for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
+        const j = nbr[k], b = owner[j];
+        if (b < 0 || b === a || plates[b].kind[ref[j]] !== CRUST.oceanic) continue;
+        const bb = buoyancy(plates[b], ref[j], sink), top = polar > 0 && ba < 1e5 && bb < 1e5 ? topOf(a, b) : -1;
+        if (top >= 0 ? top !== a : bb > ba) continue;
+        const m = motion(c, a, b);
+        if (!m || !(m.opening < 0 && -m.opening > 0.25 * m.speed)) continue;
+        if (-m.opening > seedRate[c]) { seeds[c] = b; seedAge[c] = plates[b].age[ref[j]]; seedRate[c] = -m.opening; }
+      }
+    }
+    // (The law's crust for each km closed is for each km of trench: an arc at sea is drawn at least a cell wide, so
+    // on a coarser mesh than the foundation's own, of 10,242 cells, it is fed thinner by as much as it is wider. On
+    // continents the feed is as thick at any mesh, as it was.)
+    const wide5 = 0.6 * Math.sqrt((4 * Math.PI) / 10242) * R, wideNow = Math.max(45, 0.6 * Math.sqrt((4 * Math.PI) / n) * R), thin = Math.min(1, wide5 / wideNow) || 1;
+    growArcs(state, seeds, seedAge, seedRate, dt, vmax, laws.arcLand, laws.arcSea * thin);
+  } else growArcs(state, subducting, slabAge, closing, dt, vmax, 1, 1);
   // Hotspots.
   plumes(state, dt, vmax);
   // (D298) Thick crust spreads.
@@ -512,7 +544,7 @@ export function regimeVigor(state: TectonicState): number {
  * added around the arc's axis, where the slab reaches about 110 km depth: 110 km / tan(dip), the dip steeper for
  * older, colder slabs (30° when young, 60° when 100 million years old or more).
  */
-function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32Array, closing: Float32Array, dt: number, vmax: number) {
+function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32Array, closing: Float32Array, dt: number, vmax: number, onLand: number, atSea: number) {
   const { mesh, plates, params, owner, ref } = state;
   const { n, nbrStart, nbr, edgeDist } = mesh;
   const R = params.radiusKm;
@@ -544,7 +576,7 @@ function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32
     const g = Math.exp(-((dist[c] - axis) ** 2) / (2 * sigma * sigma));
     if (g < 0.02) continue;
     const p = plates[owner[c]], r = ref[c];
-    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism;
+    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism * (p.kind[r] === CRUST.continental ? onLand : atSea);
     p.thickness[r] = Math.min(vmax, p.thickness[r] + dh);
     if (dh > 0.01) p.orogeny[r] = 0;
     if (dh > 0.01) p.tags[r] |= TAG.arc;

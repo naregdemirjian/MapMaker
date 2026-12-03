@@ -208,3 +208,41 @@ test('subduction begun at a continent\'s margin (D320): the floor going down is 
     assert.ok(speed > 20 && (v[0] * toPole[0] + v[1] * toPole[1] + v[2] * toPole[2]) * R > 0.8 * speed, `towards the continent at ${speed.toFixed(0)} km/Myr`);
   }
 });
+
+test('arcs (D321): fed in every step where sea floor goes down, not an eighth of the time; a thin arc goes down with its plate, a thick one stays up', () => {
+  // Two plates of sea floor closing head on along a great circle (60 km a million years); the plate with the
+  // older floor goes down. On it, far from the boundary at first, a patch of arc crust.
+  const nn = [0.3, 0.2, 0.93], l = Math.hypot(...nn), N = nn.map((x) => x / l), w = 30 / R;
+  const t = [N[1], -N[0], 0], tl = Math.hypot(...t), T = t.map((x) => x / tl);
+  const run = (laws: Partial<typeof WELD>, patchKm: number) => {
+    const before = { ...WELD };
+    Object.assign(WELD, laws);
+    try {
+      const st = stateFrom(params({ seaDepthKm: 2.7, plates: 2, continentalFraction: 0, oceanFraction: 1 }), (c, x, y, z) => {
+        const d = x * N[0] + y * N[1] + z * N[2], up = d > 0;
+        // (The patch: a belt of the lower plate 700 to 1,400 km from the boundary, all round.)
+        const patch = !up && d < -0.11 && d > -0.22;
+        return { plate: up ? 0 : 1, kind: patch ? CRUST.arc : CRUST.oceanic, thickness: patch ? patchKm : 7, age: up ? 40 : 90 };
+      }, [[w * T[0], w * T[1], w * T[2]], [-w * T[0], -w * T[1], -w * T[2]]]);
+      st.nextReorganisation = Infinity;
+      // (The crust beyond the floor's 7 km, on both plates: km3.)
+      const more = () => { let v = 0; for (const p of st.plates) for (let r = 0; r < st.mesh.n; r++) if (p.member[r]) v += (p.thickness[r] - 7) * st.mesh.area[r]; return v * R * R; };
+      const at0 = more();
+      let fed = 0;
+      for (let i = 0; i < 40; i++) {
+        step(st, 1);
+        if (i === 9) for (let r = 0; r < st.mesh.n; r++) if (st.plates[0].member[r]) fed += (st.plates[0].thickness[r] - 7) * st.mesh.area[r];
+      }
+      return { fed: fed * R * R, patch: at0, more: more() };
+    } finally { Object.assign(WELD, before); }
+  };
+  assert.deepEqual([WELD.arcSea, WELD.arcLand, WELD.arcSink], [1, 0.15, 20]);
+  // The crust an arc gets in 10 Myr (km3): fed in every step against only when a cell is consumed.
+  const now = run({}, 15), was = run({ arcSea: 0, arcLand: 0 }, 15);
+  assert.ok(was.fed > 0 && now.fed > 3 * was.fed, `fed ${(now.fed / 1e6).toFixed(1)} million km3 in every step, ${(was.fed / 1e6).toFixed(1)} only when a cell is consumed`);
+  // A thin arc on the plate going down goes down with it: its crust is lost. Before, any arc stayed up, scraped onto
+  // the plate above (no crust lost); one over `arcSink` thick still does.
+  const never = run({ arcSink: 0 }, 15), thick = run({}, 24), thickNever = run({ arcSink: 0 }, 24);
+  assert.ok(never.more - now.more > 0.3 * now.patch, `a 15 km arc: ${((never.more - now.more) / 1e6).toFixed(1)} of its ${(now.patch / 1e6).toFixed(1)} million km3 gone down in 40 Myr`);
+  assert.ok(Math.abs(thick.more - thickNever.more) < 0.02 * thick.patch, `a 24 km arc stays up (${(thick.more / 1e6).toFixed(1)} against ${(thickNever.more / 1e6).toFixed(1)} million km3 left)`);
+});

@@ -55,10 +55,16 @@ export const SHAPE = {
  *    it, moving at its continent and keeping that motion; and it begins with this chance at each reconsideration for
  *    a plate with an old margin (1; 0.5 before). The sea floor is then as old as the Earth's (64 Myr; 94 with
  *    D319's one-sided trenches and the rule before).
+ *  - `arcSea`, `arcLand`, `arcSink` (D321): an arc is fed at every cell where sea floor really goes down under its
+ *    plate, every step (0: only in the steps that consume a cell there, as before: an eighth of the time), at this
+ *    share of the law's 4 m of crust for each km closed: the whole of it on sea floor and arcs, 0.15 on continents
+ *    (what they got before). Arc crust thinner than `arcSink` km goes down with its plate like the floor around it
+ *    (before, any arc stayed up and was scraped onto a margin: fed at the law's rate the crust then grew from 35 to
+ *    42 % of the planet and thick floor choked the trenches).
  */
-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number }
-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1 };
+export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number }
+export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20 };
 /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5 };
+const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0 };
 /** The laws of welding and parting a history runs by. */
 export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);
