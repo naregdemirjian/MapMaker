@@ -101,8 +101,13 @@ the user never has to repeat them. Keep it short and true; change it when the us
   hilly as the Earth's. Not mends (Earth test): more grain; smaller rivers flooding their mouths; the land worn
   to a low sea all along and drowned (best numbers yet, and a comb of finger inlets to the eye:
   `figures/phase5/09-...jpg`). The Earth's wrinkles are arms, gulfs and island groups 50 to 500 km long:
-  structures of the crust. **Next: count those on the Earth against the crust's own lines (old belts, sutures,
-  rifts, welded arcs) that the foundation knows, before any rule.**
+  structures of the crust. Also measured: the relief wears away the foundation's own lands of one cell (shown
+  over 12 to 43 % of their area) and half fills its gulfs; reading the two crusts apart, sharpening the cells,
+  true shelf depths and ice troughs each mend one thing and lose another (`coast-trials.patch`): **today's
+  wrinkles and shelf islands are the grain laid on a shelf drawn a few metres deep. The root is the land by the
+  sea: low and smooth almost everywhere (cells average a coast's mountains with its sea; the ground under 300 m
+  is kept quiet). Next: the Earth's last 100 km before the sea, coast by coast, against what the crust is there,
+  so the relief keeps a range to the shore where the crust says there is one.**
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

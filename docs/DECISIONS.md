@@ -99,6 +99,39 @@ give the relief such structures where the Earth has them. That is the study's se
 arms and island groups counted and set against the crust's own lines (old belts and sutures, rifts, terranes),
 before any rule.
 
+**More of the same day: what the relief does to the foundation's own shapes, and four more trials (none kept;
+`coast-trials.patch`, switches `apart`, `sharp`, `shelfTrue`, `iceRate` with `iceValley`).** On the planets
+themselves (`cell-islands.ts`, planets 2, 6, 10 of D321): a land of one foundation cell standing alone in the
+sea (15 to 22 on a planet, each 50,000 km²) is shown by the relief as land over 43, 12, 34 % of its area, and 4,
+11, 6 of them are gone; lands of 2 to 3 cells over 43 to 60 %; and a sea cell with land on three sides or more
+(300 to 350 on a planet) is sea over only 55 to 69 % of its area. **The relief wears away the foundation's own
+small lands and half fills its gulfs**, and the land's share grows (the Earth through our relief: 30.9 % of the
+surface against 29.5).
+
+- *The continents' heights and the sea floor's read apart and joined at the crust's edge* (`apart=0.3`): lands
+  of one cell shown over 56 and 36 % (planets 2, 6), islands 324 → 354 and 174 → 198; on the Earth test 138 →
+  152. A small gain.
+- *The foundation's heights sharpened so that read back at a cell they are the cell's own* (`sharp=3`, with
+  `apart`): lands of one cell shown over 87 and 76 %, of 2 to 3 cells over 89 and 85 %; the gulfs no better (50,
+  67 % sea); islands 342, 203. But on the Earth test the hilly coasts lose their wrinkle (1.62 → 1.35) and
+  islands fall (138 → 133): a steeper edge pins the shore.
+- *A shallow sea over a continent keeps its own depth* (`shelfTrue`; the relief draws a sea 90 m deep in the
+  foundation as 8 m deep): gulfs open (70, 82 % sea) and the Earth's land is 29.1 % of the surface (29.5 real),
+  but coasts are smoother everywhere (flat 1.20 → 1.11, hilly 1.62 → 1.42) and the planets' islands fewer (324
+  → 285, 174 → 144). **So our wrinkles and shelf islands today are the grain laid on a shelf drawn a few metres
+  deep**: a texture crossing the sea's level, in the right amount on hilly coasts and by no cause of the Earth's.
+- *Ice again, as troughs* (`iceRate=5e-4,iceValley=300`: only a valley already cut 300 m into the ground beside
+  it is deepened, and its sides follow): the plains' inlets of the first trial are gone, and the troughs come
+  inside the mountains, not at the shore (nothing changes in the counts): our ranges stand back from the sea
+  behind a low fringe, where Norway's and Chile's rise from it.
+
+**One root under all of these**: the land by the sea. The foundation's cells average a coast's mountains with
+its sea, the smooth reading lays a gentle ramp across the shore, and since D313 the ground under 300 m is kept
+quiet; so the shore runs through low, smooth ground almost everywhere, and what wrinkles it is the shelf's
+grain. The study's second part is therefore about that strip: how high and how rough the Earth's land is in
+its last 100 km before the sea, coast by coast, against what the crust is there (an old or young belt, a rifted
+edge, a plain of sediment), so that the relief can keep a range to the shore where the crust says there is one.
+
 ### D323. Where the Earth's islands are and what makes them, measured: half stand on a great land's shelf; cells of any affordable size hold almost none; two small trials not kept
 
 **Why.** After D321 and D322's trials: islands are 154 for each 100 million km² of land against the Earth's 334,
