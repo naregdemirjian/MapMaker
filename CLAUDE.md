@@ -77,11 +77,14 @@ the user never has to repeat them. Keep it short and true; change it when the us
   wrinkles; trenches half again the Earth's length and too shallow in the relief; no rifts on land.
   **Tried after it and not kept (D322)**: the sea behind an arc made in the plate history (the arc's strip coming
   away from its plate for 18 Myr: fine at the cells, worse through the chain: islands 154 to 120, narrow seas
-  fewer); arcs counted as continent only from 30 km (no change to the shelf seas). **Next, by the plan's phase 2
-  (way 2b, D302 to D304), now that the planets' trenches are nearer the Earth's**: the structures the relief
-  loses, kind by kind, judged on the Earth's own land first (the sea behind an arc, where the Earth test joins
-  Japan to Asia; rift seas; ice-cut coasts and lakes); and what is left of phase 3 (rifts on land: none;
-  collision belts: half the Earth's).
+  fewer); arcs counted as continent only from 30 km (no change to the shelf seas); the shelf drawn less deep (on
+  the Earth test the narrow shapes go); ice-cut valleys by the rivers' water under ice-age ice (on the Earth test
+  the sea ran up every river of the northern plains: `figures/phase5/08-...jpg`); the Earth's foundation at 120
+  km cells through today's relief (no gain, as D300 found). **Since D316 every mend of the plate history helped
+  and every rule in the relief did not. Next: the plate history again: rifts on land that last (none; the Earth
+  27 thousand km: rift seas, long lakes) and collision belts (half the Earth's).** Known and open besides: the
+  engine's ice age hardly grows its ice (3.4 % of the surface against 3.1 today); through our relief the
+  Earth's North Sea is land and Britain no island.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

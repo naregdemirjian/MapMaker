@@ -110,6 +110,18 @@ the Earth shows. Ice cuts fjords where it streams through high ground to the sea
 ground; a rule by the river's water alone does neither. The same picture shows the greater fault again: through
 our relief the Earth's North Sea is land and Britain no island (cells of 240 km and the shelf drawn as land).
 
+**The Earth's foundation at cells of 120 km through the relief as it is now, checked again** (D300 found the
+relief destroys what finer cells hold; the relief has changed since): islands 74 for each 100 million km² of
+land (79 from cells of 240 km; the Earth 334), long narrow seas 2 (11; 42), coast stretches nearly smooth 52.5 %
+(46.5; 22), land 33 % (32.2; 29.5). Still so: finer cells alone give nothing; what loses the Earth's shapes of
+100 to 300 km is in the relief itself.
+
+**Faults found on the way.** The engine's ice age hardly grows its ice sheets (above). **What these trials say
+together**: since D316 every mend of the plate history helped in the plain view (D319, D320, D321), and every
+rule tried in the relief or laid over the history by rule did not (D303, D304, the sea behind an arc, the shelf,
+ice-cut valleys). The next step is taken from the plate history again: the boundaries the planets still lack
+(rifts on land: none, the Earth 27 thousand km; collision belts: half the Earth's).
+
 ### D321. Island arcs: fed wherever sea floor goes down, thin arcs going down with their plate; in the relief an arc stands where the Earth's do (the tectonics stage's version 14, the relief's 5)
 
 **Why.** Islands and narrow seas from real causes (the user's wish; D313's known cost: half the Earth's
