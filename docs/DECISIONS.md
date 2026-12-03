@@ -61,6 +61,87 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D326. Rivers filling a sheltered gulf to land: the continents' outline comes to the Earth's, but the plain view loses a third of its islands and narrow seas; not kept in this form (tried through the whole chain; nothing in the app changed)
+
+**Why.** D325 found the lands' outline ragged at the foundation's cells where the Earth's is solid, and that
+what is missing is what mends it on the Earth: rivers fill a sheltered gulf to land.
+
+**The rule tried** (`gulf-final.patch`: the tectonics stage's version 15 with its test; worlds with water
+only). In the history's erosion a sea cell with land on three sides or more is filled by what the rivers bring
+to 20 m over the sea (a delta plain) and no more to 500 m under it (D295); the open sea's floor as before;
+nothing is made or lost.
+
+**At the cells** (`outline.ts`; the first 16 planets, and 48 others):
+
+| | the Earth | 16 today | 16 with the rule | 48 today | 48 with the rule |
+|---|---|---|---|---|---|
+| Coast edges for each land cell | 0.61 | 0.93 | 0.76 | 0.92 | 0.79 |
+| The great lands' own outline | 0.54 | 0.72 | 0.60 | 0.70 | 0.66 |
+| Gulf cells for each 100 land cells | 8.7 | 12.9 | 10.0 | 12.7 | 10.5 |
+| Holes | 0.3 | 1.1 | 0.8 | 1.16 | 0.79 |
+| Spits and specks | 3.0 | 7.3 | 4.5 | 7.0 | 4.8 |
+| Land with no sea beside | 73 % | 62 | 67 | 61.6 | 65.1 |
+| Lands of one cell for each 1,000 land cells | 3.0 | 7.2 | | 7.0 | 4.9 |
+| Land, % of the surface | 26.3 | | | 27.9 | 30.1 |
+
+Phase 1's pass marks on 64 planets (`p1.sh`) hold or gain: narrow land 23.2 → 16.9 (the Earth 10.9), land under
+200 m 27.1 → 24.7, drowned continental crust 29.5 → 25.3 %, the greatest plate 46 → 36 % of the planet; land
+28.2 → 31.4 %. **Through the relief, read back at the cells' size** (`outline-grid.ts`, 16 planets): coast
+edges 0.77 → 0.68 (the Earth 0.61), the great lands' outline 0.64 → 0.56 (0.54), holes 0.69 → 0.39, spits and
+specks 4.5 → 3.0 (3.0), shallow sea 7.4 → 5.5 % of the sea (3.9). At other cell sizes the rule acts the same
+way (level 4: edges 1.59 → 1.29; level 6: 0.65 → 0.41; land two to three points more).
+
+**Through the whole chain, the plain view at the fine scale is worse** (`chain.sh`, `measure.py`, `sets.py`;
+16 planets today and 16 with the rule; the last column: how many of the 16 with the rule are nearer the Earth
+than today's middle):
+
+| | the Earth | today | with the rule | nearer |
+|---|---|---|---|---|
+| Land, % of the surface | 29.5 | 30.4 | 32.3 | 1 |
+| Land masses over 1,000 km² | 250 | 141 | 106 | 1 |
+| Narrow land (under 200 km wide): pieces | 404 | 311 | 224 | 1 |
+| Narrow sea: pieces | 331 | 239.5 | 153 | 1 |
+| Long narrow seas over 500 km | 42 | 6 | 2.5 | 2 |
+| Islands for each 100 million km² of land | 334 | 153.5 | 95 | 1 |
+| Islands in rows, for each 100 million km² of land | 190 | 17 | 8 | 3 |
+| Seas nearly shut in | 23 | 5 | 3 | 4 |
+| Solid lands over 1 million km² | 8 | 9 | 7 | 3 |
+| Coast stretches nearly smooth, % | 22.2 | 48.5 | 55.5 | 2 |
+| Rivers of 100 m³/s and more, km for each million km² | 5,456 | 4,878 | 4,273 | 3 |
+| Lakes over 1,000 km² for each 100 million km² of land | 96 | 144 | 140 | 11 |
+
+Lakes, land draining to no sea and the rivers' shapes are the same.
+
+**The islands lost are of every size** (`island-sizes.py`; 16 reliefs each; for each 100 million km² of land):
+
+| | 300 to 5,000 km² | 5,000 to 50,000 | 50,000 to 1 million |
+|---|---|---|---|
+| The real Earth | 250 | 37 | 15.2 |
+| The Earth through our relief | 42 | 36 | 8.4 |
+| Planets before the arcs (D313) | 42 | 23 | 7.7 |
+| Planets today | 83 | 42 | 13.8 |
+| With the rule | 57 | 24 | 9.1 |
+
+**Narrower forms, at the cells on 48 planets, no better.** Land on four sides or more (`gulf=4`): half the
+gain. Only gulfs of one great land (three of the cell's sides the same land mass of 30, or of 100, cells and
+more): the same as the plain rule within the planets' wandering (coast edges 0.83 and 0.77, lands of one cell
+6.4 and 4.9), so nearly every gulf filled is a great land's own. With stretching at partings only (D325): no
+more.
+
+**What it shows.** A good part of the planets' islands, narrow lands and narrow seas of today is the
+foundation's frayed outline seen through the relief: scraps and lace at the cells' size standing where the
+Earth has islands of its own kinds (D323: drowned high ground on shelves, arcs, volcanoes). Mending the outline
+takes them away before anything stands in their place, and what a filled gulf becomes is flat low land with
+the smoothest coasts we draw. To the eye (`figures/phase5/11-...jpg`: the Earth, six planets today, six with
+the rule) the lands with the rule are more solid and nearer the Earth's in their great shapes, and plainer
+along their shores.
+
+**Decision.** Not put in now: by the plain view's measures through the chain it is worse on nearly every
+count the user's choice of 3 December is about (islands, narrow seas, coasts). The rule stays ready
+(`gulf-final.patch`) to go in once the relief makes islands and narrow seas from their own causes, or at the
+user's wish if the more solid look is liked better. Tools kept: `outline-grid.ts`, `island-sizes.py`,
+`worlds.py`, `sets.py`.
+
 ### D325. Islands and coasts, the study's second part: the land by the sea is low and the lands' outline ragged at the foundation itself; a quarter of the continents' crust lies stretched and drowned (measured; nothing in the app changed)
 
 **Why.** D324 ended at the land by the sea: low and smooth almost everywhere. This entry measures that strip on

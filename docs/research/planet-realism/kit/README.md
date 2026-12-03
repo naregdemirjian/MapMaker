@@ -94,7 +94,7 @@ foundation's cells: heights and the crust 1 to 4 cells in from the sea), `outlin
 All read `MM_ROOT`, `WELD` and `GRADE`; the last three and `ring-crust.ts` need the hook `__mmStep` (one line at the
 end of `step()`), `stretchings.ts` the hook `__mmStretch`: both, and the trial switches (`WELD` `stretchAt`,
 `stretchMin`, `stretchShare`, `shoulderKm`; `GRADE` `gulf`), are in `outline-trials.patch` (against the code of D321 to
-D325; apply it in a copy of the tree and point `MM_ROOT` at the copy).
+D325; apply it in a copy of the tree and point `MM_ROOT` at the copy). D326's (rivers filling a sheltered gulf to land, tried and not kept): `gulf-final.patch` (the rule as it would go in, with its test), `outline-grid.ts name=<heights> ...` (the outline at the cells' size of finished reliefs or the Earth's grid), `island-sizes.py name=<heights,heights,...> ...` (islands by three sizes), `worlds.py <out.jpg> <columns> "title=heights" ...` (plain pictures of several worlds on one sheet), `sets.py <bench folder> a g` (two measured sets of planets side by side, with how many of the second are nearer the Earth).
 
 Phase 4's tools (D308) are in `../scripts/phase4/`: `sinks.py` (the land by how wet its basin is, and whether it
 drains to the sea), `rain.ts` (rain and run-off on the real Earth and on planets by distance from the sea, at the
