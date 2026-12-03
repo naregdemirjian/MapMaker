@@ -81,8 +81,10 @@ the user never has to repeat them. Keep it short and true; change it when the us
   the Earth test the narrow shapes go); ice-cut valleys by the rivers' water under ice-age ice (on the Earth test
   the sea ran up every river of the northern plains: `figures/phase5/08-...jpg`); the Earth's foundation at 120
   km cells through today's relief (no gain, as D300 found). **Since D316 every mend of the plate history helped
-  and every rule in the relief did not. Next: the plate history again: rifts on land that last (none; the Earth
-  27 thousand km: rift seas, long lakes) and collision belts (half the Earth's).** Known and open besides: the
+  and every rule in the relief did not. Next: the plate history again: rifts on land (none; the Earth 27
+  thousand km: rift seas, long lakes) and collision belts (half the Earth's).** A parting kept slow at first
+  changes nothing (rifts still 0.5): the planets lack the Earth's many slow rifts that fail; measure those on the
+  Earth first (how many fail, what they add to the plain view), then a rule. Known and open besides: the
   engine's ice age hardly grows its ice (3.4 % of the surface against 3.1 today); through our relief the
   Earth's North Sea is land and Britain no island.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).

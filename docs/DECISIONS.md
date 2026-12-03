@@ -122,6 +122,16 @@ rule tried in the relief or laid over the history by rule did not (D303, D304, t
 ice-cut valleys). The next step is taken from the plate history again: the boundaries the planets still lack
 (rifts on land: none, the Earth 27 thousand km; collision belts: half the Earth's).
 
+**A first look at rifts on land** (a trial switch, `slowRift=3`, 64 planets at the cells; not kept). A parting
+continent's parts are set moving apart at 20 km a Myr each and their motions set again at once, so a rift is an
+ocean at birth. Kept slow for their first span (3 km a Myr each, not set again): rifts on land still 0.5
+thousand km in the middle (0 of 64 planets within the Earth's mark), the other marks as they were. A slower
+parting is not what is missing: on the planets a continent parts only when a rule parts it for good, a few times
+in a history, while most of the Earth's rifts are slow and fail (East Africa, Baikal, the Rhine, the Basin and
+Range). What is to be measured before any rule: how the Earth's 27 thousand km divide between rifts that will
+part a continent and rifts that fail, and what each adds to the plain view (long lakes, narrow seas, the
+coast's shape where a failed rift meets it).
+
 ### D321. Island arcs: fed wherever sea floor goes down, thin arcs going down with their plate; in the relief an arc stands where the Earth's do (the tectonics stage's version 14, the relief's 5)
 
 **Why.** Islands and narrow seas from real causes (the user's wish; D313's known cost: half the Earth's
