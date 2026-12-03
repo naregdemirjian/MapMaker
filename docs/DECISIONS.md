@@ -61,6 +61,55 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D323. Where the Earth's islands are and what makes them, measured: half stand on a great land's shelf; cells of any affordable size hold almost none; two small trials not kept
+
+**Why.** After D321 and D322's trials: islands are 154 for each 100 million km² of land against the Earth's 334,
+and no rule tried in the relief has helped. Measured before anything more is built (nothing in the app changed).
+
+**The cells' size alone** (`blur-test.py`; the real Earth's heights blurred to a size and read back smoothly;
+islands of 300 km² and more within 50° of the equator, and the coast's length at 10 km over its length at 80 km):
+
+| | islands | coast, fine over coarse |
+|---|---|---|
+| The real Earth | 348 | 1.95 |
+| Blurred to 60 km | 66 | 1.24 |
+| Blurred to 120 km | 28 | 1.08 |
+| Blurred to 240 km (the foundation's cells) | 12 | 1.04 |
+| The Earth through our relief (from cells of 240 km) | 109 | 1.50 |
+
+**The foundation holds 12 of the Earth's 348 islands, and one of 60 km would hold 66: an island is smaller than
+any cell.** The 109 that our relief shows are made by the relief (not the Earth's own): islands and the
+coast's wrinkles have to be made in the relief from causes, whatever the cells' size. (So the Earth's
+foundation at 120 km gives nothing more, D322.)
+
+**The Earth's islands by kind** (`island-kinds.py`; 515 of 300 km² to 1 million km² at 10 km):
+
+| | on a great land's shelf (joined to a land over 1 million km² by sea under 200 m) | by a trench (within 400 km) | out at sea |
+|---|---|---|---|
+| The real Earth | 259 | 126 | 130 |
+| The Earth through our relief | 87 | 43 | 8 |
+| Planets 2, 6, 10 (D321's) | 181, 57, 154 | (not told apart) | 143, 117, 71 |
+
+Half of the Earth's islands are drowned high ground on the shelves of the great lands (Britain, the Sunda
+shelf, the Arctic islands, the Aegean); a quarter stand by trenches; a quarter out at sea (the Earth test has
+no hotspots in its foundation, hence its 8). The planets have their islands out at sea and by trenches now;
+on shelves they have from a fifth to two thirds of the Earth's. **What is missing most is the shelf's own
+relief**: on the Earth a shelf is drowned land as hilly as the land beside it; ours is drawn nearly smooth,
+and the land by the sea is quiet since D313.
+
+**Two small trials on the Earth test, not kept.** The crust's blocks moving on low ground too where plates
+meet today (`blockBelt`): islands within 50° 109 → 120. Three times the grain on the shelves (`shelfGrain=3`):
+islands 138 → 163 in all (on shelves 87 → 100): a sixth more, from a texture and not from a cause.
+
+**The Earth's rifts on land** (`earth-rifts.py`, Bird's classes): 27.5 thousand km of rift, 23 of collision and
+26 of sliding fault lie within the continents, between the Earth's many small plates there (Somalia and
+Africa 4,900 km; Amur and Eurasia 3,600; Yangtze and Eurasia 2,500, ...): the Earth's continents are mosaics of
+blocks moving a few km a Myr against each other. On the planets a continent is one stiff plate.
+
+**What follows.** The islands' and the coasts' gap is the relief's to close, and the largest single part of it
+is drowned shelves with real relief; that is a study of its own (what the Earth's shelves and coastal lands
+look like at 10 to 100 km, coast by coast, and which causes the relief has for each), not one more rule.
+
 ### D322. Two trials after the arcs, neither kept: the sea behind an arc made in the plate history (through the chain: worse), and arcs counted as continent only from 30 km (for the shelf seas: no change)
 
 **Why.** What D321 left: no sea behind any arc (long narrow seas 6 against the Earth's 42, seas nearly shut in 5

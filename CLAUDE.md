@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D323). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D324). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -87,6 +87,12 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Earth first (how many fail, what they add to the plain view), then a rule. Known and open besides: the
   engine's ice age hardly grows its ice (3.4 % of the surface against 3.1 today); through our relief the
   Earth's North Sea is land and Britain no island.
+  **Measured (D323)**: the foundation's cells hold 12 of the Earth's 348 islands (any affordable cell size
+  holds almost none): islands and the coast's wrinkles must be made in the relief from causes. Of the Earth's
+  515 islands, 259 stand on a great land's shelf (drowned high ground), 126 by trenches, 130 out at sea; the
+  Earth through our relief keeps 87, 43, 8; the planets lack the shelf islands most. The Earth's continents
+  are mosaics of slowly moving blocks (76 thousand km of boundaries within them); a planet's continent is one
+  stiff plate.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
