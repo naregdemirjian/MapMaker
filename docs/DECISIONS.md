@@ -90,6 +90,13 @@ With arcs counted as continent only from 30 km (64 planets at the cells): contin
 planet (40), 31 % of it under the sea (29.5): **no change**, so the thin drowned crust is not arcs lately turned
 continent. Not kept, not sent through the chain. The shelf seas stay a known, small excess.
 
+**The shelf drawn less deep, on the Earth test** (a trial switch in the relief, not kept). The relief draws a
+drowned continent down to 1,500 m as a shelf of 130 m. Down to 1,000 m and to 600 m instead, on the Earth's own
+land: land 32.2 → 31.6 → 30.9 % of the surface (the Earth 29.5) and the sea shallower than 200 m 8.2 → 6.9 →
+5.8 % (7.2), but long narrow lands 8 → 3 → 2 pieces (20), long narrow seas 11 → 5 → 3 (42), narrow seas 172 →
+157 → 150, coast stretches nearly smooth 46.5 → 47.5 → 51 %: the shallow shelf is what keeps the Earth's narrow
+shapes apart from the mainland in our relief. As set it stays.
+
 ### D321. Island arcs: fed wherever sea floor goes down, thin arcs going down with their plate; in the relief an arc stands where the Earth's do (the tectonics stage's version 14, the relief's 5)
 
 **Why.** Islands and narrow seas from real causes (the user's wish; D313's known cost: half the Earth's
