@@ -142,6 +142,54 @@ count the user's choice of 3 December is about (islands, narrow seas, coasts). T
 user's wish if the more solid look is liked better. Tools kept: `outline-grid.ts`, `island-sizes.py`,
 `worlds.py`, `sets.py`.
 
+**More of the same day: what today's islands are, and three looks (nothing kept).**
+
+*With the rule the planets are what the Earth's own foundation gives through our relief* (six planets; the
+Earth through our relief, D310's test):
+
+| | the real Earth | the Earth through our relief | planets today | with the rule |
+|---|---|---|---|---|
+| Land masses over 1,000 km² | 250 | 96 | 168 | 94 |
+| Narrow land: pieces | 404 | 206 | 360 | 212 |
+| Narrow sea: pieces | 331 | 172 | 261 | 135 |
+| Islands for each 100 million km² of land | 334 | 79 | 169 | 86 |
+| The two greatest land masses, % of the land | 80.6 | 83.8 | 72 | 83 |
+| Land with nothing wider than 800 km, % | 14.5 | 8.2 | 19.7 | 10.6 |
+| Coast stretches nearly smooth, % | 22.2 | 46.5 | 47 | 60 |
+
+So today's planets have twice the islands and half again the narrow shapes that the Earth's true cells would
+give through this relief: the surplus is the frayed outline. The gap to the real Earth is the relief's and the
+cells', the same for the planets as for the Earth's own land.
+
+*The Earth's islands and its coast's wrinkle by what stands behind them* (`island-causes.py`: under the last ice
+age's ice, by rough boxes; in a belt where plates close or the crust is crushed, within 600 km of Bird's
+trenches and collisions or inside his wide zones; by another boundary; none of these):
+
+| | islands, the real Earth | of them under 5,000 km² | through our relief | of them under 5,000 km² | coast's wrinkle, real | through our relief |
+|---|---|---|---|---|---|---|
+| Under the ice age's ice | 148 (29 %) | 114 | 34 | 23 | 1.63 | 1.27 |
+| Closing belt or wide zone | 246 (48 %) | 200 | 86 | 37 | 1.55 | 1.41 |
+| Another boundary | 34 (7 %) | 29 | 1 | 0 | 1.48 | 1.18 |
+| None of these | 87 (17 %) | 76 | 17 | 12 | 1.48 | 1.10 |
+
+Three in ten of the Earth's islands, and its most wrinkled coasts, are the ice's work, a cause the planets do
+not have at all; half stand in the belts where plates close (there the relief keeps the great ones and loses
+the small).
+
+*Looked at, the Earth's quiet coasts never under ice are mostly smooth, as ours are*; where they are not, it is
+a wide shallow shelf (the Sunda shelf, the Bering shelf, the Gulf of Carpentaria), a great river's mouth or a
+long spit. And there our relief has a plain fault: **it draws wide shallow seas as land** (Norton Sound and the
+Bering shelf, half of the Gulf of Carpentaria, the North Sea; the Sea of Japan a shallow hollow). Land or sea is
+wrong over 5.0 % of the Earth's surface (3.3 % sea drawn as land). D324's trial switches again, looked at this
+time (`regions.py`, `figures/phase5/12-...jpg`): with a shallow sea keeping its depth (`shelfTrue`) 4.0 %; with
+the cells read sharply and the two crusts apart as well (`sharp=3,apart=0.3`) 3.8 %, the Sea of Japan deep
+and open, Hudson Bay its own shape, the land's last 200 km before the sea half again higher (17, 52, 93, 162,
+266 m against 11, 31, 55, 103, 204; the Earth 24, 87, 157, 234, 328), seas nearly shut in 1 → 6 (the Earth 23).
+**But on the planets the sharp reading shows the cells themselves**: coasts in the steps of the 240 km
+honeycomb, on today's foundations and on the gulf rule's alike (six planets each, looked at). The Earth's cells
+hold means that pass smoothly from land to sea; a planet's cell is all land or all sea. Not kept; a truer
+reading of the shore has to come with a shore that is not the cells' edge.
+
 ### D325. Islands and coasts, the study's second part: the land by the sea is low and the lands' outline ragged at the foundation itself; a quarter of the continents' crust lies stretched and drowned (measured; nothing in the app changed)
 
 **Why.** D324 ended at the land by the sea: low and smooth almost everywhere. This entry measures that strip on
