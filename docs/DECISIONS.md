@@ -151,6 +151,20 @@ D327: it needs valleys and grain to follow first); (2) seas held in where plates
 an arc's islands, D328: to be tried again with the relief of today) and seas caught in a collision; (3) rifts
 on land (small). Nothing in the app changed.
 
+*Tried after it: the sea behind an arc again, on today's relief; two forms, neither kept.* Four planets
+(foundation and relief only, read without their water; today's same four beside them; `backarc-trial.patch`,
+which now holds both forms). D322's form (`backarc=0.5`: the arc's strip slides away from its plate evenly):
+islands 235 → 158 for each 100 million km² of land, narrow seas 348 → 210 pieces, long narrow seas where plates
+close 7 → 4, seas nearly shut in there 3.5 → 2: the same loss as in D322, so it was not the relief's loss of
+arcs that made it fail. A second form (`backarcBow=1`: the strip's two halves each turn about their own outer
+end, so the arc swings out like a bow held at its ends, as Japan's did, and the sea behind is shut at the ends):
+islands 191, narrow seas 266, long narrow seas where plates close 2, seas nearly shut in there 1; looked at, no
+bowed arc with a sea behind it shows on any of the four. Both forms make every kind of narrow shape fewer, also
+far from any trench: the rule stirs the whole history (trenches 62 → 53 thousand km) more than it adds seas.
+Not followed further (two tries, no gain). What the Earth's two great regions of such shapes have in common is
+many small plates and blocks between the great ones (South-East Asia, the Mediterranean): the continents'
+inner blocks, next, measured on the Earth first.
+
 ### D328. Island arcs: why they make so few rows of islands (measured in the plate history and in the relief), and an arc's ridge under the sea twice as high (the relief's version 6)
 
 **Why.** Islands and coasts (the user's choice of 3 December). Rows of islands are the count farthest from the

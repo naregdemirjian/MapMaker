@@ -153,8 +153,11 @@ the user never has to repeat them. Keep it short and true; change it when the us
   number of islands but not its kind: the Earth's are gathered in a broken continent's margin (South-East Asia)
   and a sea caught between continents (the Mediterranean: 7 seas nearly shut in, 3.9 million km²; the planets 2
   and 0.4). Away from boundaries the planets have twice the Earth's scraps of narrow land and sea (the frayed
-  outline). **Next: seas held in where plates close (the sea behind an arc again, now that the relief shows
-  arcs; seas caught in a collision); the ice stays parked (D327).**
+  outline). **Tried after it, not kept** (4 planets, relief only): the sea behind an arc again on today's relief,
+  as in D322 and as a bow held at its ends (`backarcBow`): both make every narrow shape fewer (islands 235 →
+  158, 191). **Next: the continents' inner blocks** (the Earth's two regions of such shapes, South-East Asia and
+  the Mediterranean, are many small plates between great ones), measured on the Earth first; the ice stays
+  parked (D327).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
