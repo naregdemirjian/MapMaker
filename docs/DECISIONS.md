@@ -61,6 +61,55 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D327. The ice age's ice as a cause of islands and wrinkled coasts: the engine's ice in a colder climate, and three proofs of its carving on the Earth test; not built
+
+**Why.** D326's count: three in ten of the Earth's islands and its most wrinkled coasts lie under the last ice
+age's ice, a cause the planets do not have. Two trials before went by the rivers' water (D322, D324) and
+failed. Nothing in the app is changed by this entry.
+
+**The engine's own ice over the real Earth's land in a colder climate** (`ice-earth.ts`: the engine's climate
+over the Earth's heights, every month colder by so much, its ice sheets grown as the water stage grows them;
+million km²; the last ice age had about 16 over North America, 7 to 8 from Europe to Taimyr, 44 in all, 8.6 %
+of the surface):
+
+| colder by | Antarctica | Greenland | North America | Europe to Taimyr | Siberia east of Taimyr, Alaska | all, % of the surface |
+|---|---|---|---|---|---|---|
+| 0 | 12.3 | 1.4 | 0 | 0 | 0 | 2.7 |
+| 3 K | 13.8 | 2.3 | 0 | 0 | 0 | 3.2 |
+| 6 K | 13.8 | 2.7 | 1.7 | 0 | 1.8 | 3.9 |
+| 9 K | 13.8 | 3.1 | 5.5 | 1.2 | 3.7 | 5.5 |
+| summers alone 8 K | 13.8 | 2.5 | 0 | 0 | 0 | 3.2 |
+
+The engine's climate grows the northern sheets late, too small, and as much over Siberia and Alaska (bare in
+the ice age) as over North America, and hardly any over Europe: its snow does not follow the Earth's storm
+tracks closely enough to say where an ice age's ice lay. (This is the known fault "the ice age hardly grows its
+ice", measured.) So the proofs below give the ice its real reach (rough boxes).
+
+**Three proofs of the carving, outside the engine, on the Earth's land through our relief**
+(`figures/phase5/13-...jpg`):
+
+- *The flow shared out over a fixed surface* (`ice-carve.py`: a plastic sheet's surface over the boxes, the ice
+  shared among lower neighbours by slope³ × thickness⁵, wear by the sliding speed): every channel captures the
+  flow and runs straight for a thousand km: **rays** fanning to the deep sea, combs at the boxes' edges.
+  Islands under the ice 34 → 64 (the Earth 148), the coast's wrinkle 1.27 → 1.45 (1.63): the measure likes it,
+  the look is wrong.
+- *The sheet worked out as it flows, on a square grid* (`ice-flow.py`, 20 and 40 km, the shallow-ice law with
+  sliding, stepped forward plainly): too slow to settle at 20 km; with the fastest flow held back the sheet
+  piles up to 8 km and wears everything. No result.
+- *The engine's own ice sheets at 60 km cells* (`ice-engine.ts`, `ice-apply.py`: ice.ts at level 7, cold with
+  snow inside the boxes; wear by the ice's speed in six rounds, the sheet grown again after each): a true sheet
+  (30 million km²), and **the coast hardly changes**: islands under the ice 34 → 32, wrinkle 1.27 → 1.30. The
+  ice wears its margins and the shelf's edge; inland it finds nothing to follow, because our land there has
+  none of the valleys and grain the Earth's ice deepened (the Arctic's channels were river valleys and
+  fault troughs before the ice), and fjords (2 to 10 km) are finer than any size the whole sheet can be
+  worked out at.
+
+**What follows.** Ice-cut coasts need two things we do not have: an ice age whose ice lies where a planet's
+storms would put it, and land with valleys and structure at 10 to 100 km for the ice to follow. Not built;
+parked behind those. Of the Earth's islands that leaves the half that stand in belts where plates close and
+the crust is crushed between small plates: the plate history's part (rifts on land, collision belts, the
+continents' inner blocks).
+
 ### D326. Rivers filling a sheltered gulf to land: the continents' outline comes to the Earth's, but the plain view loses a third of its islands and narrow seas; not kept in this form (tried through the whole chain; nothing in the app changed)
 
 **Why.** D325 found the lands' outline ragged at the foundation's cells where the Earth's is solid, and that
