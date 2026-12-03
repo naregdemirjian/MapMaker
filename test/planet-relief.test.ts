@@ -262,6 +262,37 @@ test('(D296) the crust\'s blocks move: with their slow rising and sinking the la
   } finally { TRIAL.blockRate = rate; TRIAL.seaRidge = ridge; }
 });
 
+test('(D328) an island arc\'s ridge under the sea stands twice as high as before: only the sea\'s start near trenches differs, what is raised and what is lowered nearly even, and more of the ridge reaches the sea\'s top', async () => {
+  const src = await source(), { graph } = topGraph(src.radiusKm), n = graph.n;
+  const set = TRIAL.arcRidge;
+  assert.equal(set, 2);
+  try {
+    const now = reliefTop(src, 1);
+    TRIAL.arcRidge = 1;
+    const before = reliefTop(src, 1);
+    const ridge = TRIAL.seaRidge;
+    TRIAL.seaRidge = 0;
+    const flat = reliefTop(src, 1);
+    TRIAL.seaRidge = ridge;
+    let up = 0, down = 0, changed = 0, shoalNow = 0, shoalBefore = 0, landChanged = 0;
+    for (let c = 0; c < n; c++) {
+      // (Within 300 m of the sea's top, or above it: where islands can stand.)
+      if (now.start[c] > -300) shoalNow++;
+      if (before.start[c] > -300) shoalBefore++;
+      const d = now.start[c] - before.start[c];
+      if (d === 0) continue;
+      changed++;
+      // (Land with no ridge at all: the foundation's own land, and what the grain alone lifts out of a shelf.)
+      if (flat.start[c] > 0) landChanged++;
+      if (d > 0) up += d; else down -= d;
+    }
+    assert.ok(changed > 0 && changed < 0.1 * n, `the start differs on ${changed} of ${n} cells: over the arcs under the sea only`);
+    assert.ok(landChanged < 0.05 * changed, `${landChanged} of the ${changed} cells stand above the sea without any ridge (the grain on a shelf): the rest are sea floor`);
+    assert.ok(Math.abs(up - down) < 0.5 * Math.max(up, down), `raised ${(up / 1e3).toFixed(0)} km of cells, lowered ${(down / 1e3).toFixed(0)}`);
+    assert.ok(shoalNow > shoalBefore, `cells within 300 m of the sea's top or above it: ${shoalNow} now, ${shoalBefore} before`);
+  } finally { TRIAL.arcRidge = set; }
+});
+
 test('a tile at the relief\'s level: the same whoever makes it, here or through a worker\'s way; as made away from its edges, blended with the tile beyond within a band of each join', async () => {
   const src = await source(), opts = { topSteps: 6, steps: 6 };
   const a = new DetailPlanet(src, opts);

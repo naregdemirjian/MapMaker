@@ -113,6 +113,10 @@ const LOW_SEA = -120;
  *  - `arcGap`, `arcVary` (D321): how far behind its trench an arc stands (m), and by what share of that it is nearer
  *    and farther along the trench (0: by the slab's dip, as before).
  *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
+ *  - `arcRidge` (D328): an island arc's ridge under the sea, times `seaRidge`. On the Earth the crest of an arc out
+ *    at sea stands 1,600 to 2,900 m above the mean height of the 240 km round it (nine arcs, the Marianas to the
+ *    Aleutians); at 1 ours stood 800 m above it, and the Earth's own arcs through the relief kept 14 of their 51
+ *    islands (at 2: 28; the Aleutians, the Kurils and Tonga are rows of islands again).
  *  - `mend` (D308): making the cells' means right shuts no hollows (0: as before D308, when it did).
  *  - `blockLow` (D311, D313): the blocks move in full only from this height up (m) and not at all at the sea's
  *    level: low ground by the sea is built of what rivers and the sea lay down and plane off, and does not founder
@@ -126,7 +130,7 @@ const LOW_SEA = -120;
  *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times) and `channel`
  *    (the drainage from which water cuts a valley of its own, times). Tried and not kept: D309 to D312.
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 140e3, arcVary: 1 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 140e3, arcVary: 1 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -332,7 +336,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
       b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * fine * along;
       active[c] = Math.max(active[c], TRIAL.blockArc * Math.exp(-((across / 150e3) ** 2)));
       const peaks = Math.max(0, 1 + 1.6 * fbm2(tre.along[c] / 60e3, across / 40e3, 23));
-      ridge[c] += along * (Math.exp(-((across / 50e3) ** 2)) * peaks - 0.5 * Math.exp(-((across / 100e3) ** 2)));
+      ridge[c] += TRIAL.arcRidge * along * (Math.exp(-((across / 50e3) ** 2)) * peaks - 0.5 * Math.exp(-((across / 100e3) ** 2)));
     }
     // A rift: its floor sinks, its shoulders rise.
     if (rif.line[c] >= 0 && rif.dist[c] < 150e3) b += -0.6 * Math.exp(-((rif.dist[c] / 25e3) ** 2)) + 0.4 * Math.exp(-(((rif.dist[c] - 60e3) / 30e3) ** 2));
