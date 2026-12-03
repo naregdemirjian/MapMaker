@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D325). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D327). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -108,6 +108,21 @@ the user never has to repeat them. Keep it short and true; change it when the us
   sea: low and smooth almost everywhere (cells average a coast's mountains with its sea; the ground under 300 m
   is kept quiet). Next: the Earth's last 100 km before the sea, coast by coast, against what the crust is there,
   so the relief keeps a range to the shore where the crust says there is one.**
+  **The study's second part (D325)**: the land by our seas stands at a third to a half of the Earth's height at
+  every distance from the shore; the planets' continents are domes (low at the edge, rising all the way in);
+  and **at the foundation's cells the lands' outline is frayed where the Earth's is solid** (half again the coast
+  for their land, twice the scraps; it frays steadily through a history; no single rule off mends it).
+  **Tried through the whole chain and not kept as it is (D326)**: rivers filling a sheltered gulf to land
+  (`gulf-final.patch`, would be tectonics version 15): the outline comes to the Earth's and the planets then
+  match what the Earth's own cells give through our relief on nearly every count, but that is a third fewer
+  islands and narrow seas than today: **half of today's islands and narrow shapes are the frayed outline seen
+  through the relief** (and the grain on a shelf drawn a few metres deep, D324), not the Earth's kinds. The
+  picture was sent to the user (figure 11) with the offer to put it in if the more solid look is liked. A truer
+  reading of the foundation in the relief (`shelfTrue`, `sharp`, `apart`) is right on the Earth test by eye
+  (the Sea of Japan, the North Sea, Hudson Bay; the relief draws wide shallow seas as land) but on planets it
+  shows the cells' honeycomb: not kept. **Of the Earth's islands 29 % lie under the last ice age's ice (with its
+  most wrinkled coasts), 48 % in belts where plates close, 17 % by neither** (`island-causes.py`). The engine's
+  own ice in a colder climate grows too little and partly in the wrong places (`ice-earth` in D327's notes).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
