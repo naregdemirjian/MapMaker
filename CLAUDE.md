@@ -69,9 +69,12 @@ the user never has to repeat them. Keep it short and true; change it when the us
   sea, thin arcs (under 20 km) going down with their plate so the crust holds; in the relief an arc stands 40 to
   280 km behind its trench (judged on the Earth's own trenches). Through the chain: islands 88 to 154 for each
   100 million km² of land (the Earth 334), rows of islands begun, narrow lands and seas more, coasts less
-  smooth (48 % of stretches; the Earth 22), rivers a third more, land 30 %. **Left**: islands under half the
-  Earth's; large lakes too many (144; the Earth 96); coasts' small wrinkles; trenches half again the Earth's
-  length; the trench too shallow in the relief; rifts on land (none); collision belts a third of the Earth's.
+  smooth (48 % of stretches; the Earth 22), rivers a third more, land 30 %. **Left, found with it**: shelf seas
+  too wide (10 % of the sea shallower than 200 m; the Earth 7); no sea behind any arc (the Earth's relief test
+  shows our relief joins Japan to Asia: `figures/phase5/07-...jpg`; the plate above a trench never stretches);
+  the planets have as many islands as our relief can show of the Earth's own (138 of 515), so the rest of the
+  islands' gap is the relief's and the 240 km cells'; large lakes too many (144; the Earth 96); coasts' small
+  wrinkles; trenches half again the Earth's length and too shallow in the relief; no rifts on land.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

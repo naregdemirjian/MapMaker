@@ -128,6 +128,27 @@ still twice as often smooth as the Earth's; the trench itself is 1,900 m shallow
 relief. At coarser meshes than the foundation's own the land is a little less than before (level 4: 25.6 % of
 the surface in the middle of 8 planets, 27.2 with D320).
 
+**The relief's part by itself** (9 of the 16 planets made again from the same foundations with the arc placed by
+the slab's dip as before; pair by pair, `pair.py`): narrow seas 223 → 236 pieces (nearer the Earth's on 8 of 9
+planets), islands in rows 14 → 18 (8 of 9), islands 154 → 156 (6 of 9), rivers the same; nothing worse. The
+step's gain on the planets is the plate history's; the relief's part is small there and is kept for what it
+does on the Earth's own trenches. (On the Earth's land through our relief the count of islands falls from 90 to
+79 for each 100 million km² with it: the land behind a trench comes in fewer, larger pieces.)
+
+**Faults found on the way, not mended.** (1) **Shelf seas are too wide**: the sea shallower than 200 m is 7.2 %
+of the sea on the Earth (8.2 % for the Earth through our relief) and 14, 7, 10, 11 % on four of the new planets
+(6, 6, 9.5, 7 % on D313's): since D320 the continents' crust is 40 % of the planet with 28 % of it under the
+sea, and the relief draws every drowned continent down to 1,500 m as a shelf of 130 m. (2) **The relief turns
+an arc and the sea behind it into mainland and shelf** (`figures/phase5/07-japan-real-and-through-our-relief.jpg`:
+the real Earth's Japan, Sea of Japan, Kurils and Marianas, and the same through our relief: Japan joined to
+Asia, the Sea of Japan a small hollow, no Kurils, no Mariana ridge, the trench a faint line). Of the Earth's
+515 islands of 300 km² and more (at 10 km), 278 lie within 30° of the equator, 167 beyond 50° (`bylat.py`); the
+Earth through our relief keeps 138 of them, and the new planets have 170 to 320: **the planets now have as
+many islands as our relief can show of the Earth's own**; the rest of the gap is what the relief and the
+foundation's cells of 240 km lose, on the Earth's land too. (3) The planets have no seas behind arcs at all:
+nothing in the plate history opens one (the plate above a trench is stiff; on the Earth it stretches and
+rifts behind the arc as the trench rolls back).
+
 ### D320. Old sea floor goes down at the continents' margins as great plates: the sea floor's age is the Earth's (the tectonics stage's version 13)
 
 **Why.** D319's known cost: with one plate going down at a trench the sea floor was 94 Myr old in the middle
