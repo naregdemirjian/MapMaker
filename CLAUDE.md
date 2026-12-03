@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D322). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D323). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -75,14 +75,13 @@ the user never has to repeat them. Keep it short and true; change it when the us
   the planets have as many islands as our relief can show of the Earth's own (138 of 515), so the rest of the
   islands' gap is the relief's and the 240 km cells'; large lakes too many (144; the Earth 96); coasts' small
   wrinkles; trenches half again the Earth's length and too shallow in the relief; no rifts on land.
-  **On hold since 3 December, mid-trial (nothing of it in the app; `scripts/phase5/backarc-trial.patch`, switches
-  in `WELD`)**: (1) `backarc=0.5`, the sea behind an arc: above a long trench the arc's strip comes away from its
-  plate for 18 Myr at 30 km/Myr and is welded back (59 on 4 planets, a sea 650 km wide behind each; the marks hold
-  on 64 planets at the cells); its 16 planets through the chain were running (set `c` on the bench, if the
-  scratch folder still holds it: compare with set `a`, D321's); not judged yet. (2) `landAt=30`, for the shelf
-  seas: the drowned "continent" is thin arc crust (26 km in the middle, 90 % arc-fed) that the relief draws as
-  shelf; trial: an arc counts as a continent's crust only from 30 km (25 now); not run yet (64 planets at the
-  cells, then the shelf's share through the chain: the Earth 7.2 % of the sea under 200 m, planets 9.6).
+  **Tried after it and not kept (D322)**: the sea behind an arc made in the plate history (the arc's strip coming
+  away from its plate for 18 Myr: fine at the cells, worse through the chain: islands 154 to 120, narrow seas
+  fewer); arcs counted as continent only from 30 km (no change to the shelf seas). **Next, by the plan's phase 2
+  (way 2b, D302 to D304), now that the planets' trenches are nearer the Earth's**: the structures the relief
+  loses, kind by kind, judged on the Earth's own land first (the sea behind an arc, where the Earth test joins
+  Japan to Asia; rift seas; ice-cut coasts and lakes); and what is left of phase 3 (rifts on land: none;
+  collision belts: half the Earth's).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

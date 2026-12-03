@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D322. Two trials after the arcs, neither kept: the sea behind an arc made in the plate history (through the chain: worse), and arcs counted as continent only from 30 km (for the shelf seas: no change)
+
+**Why.** What D321 left: no sea behind any arc (long narrow seas 6 against the Earth's 42, seas nearly shut in 5
+against 23), and shelf seas a little too wide (9.6 % of the sea shallower than 200 m; the Earth 7.2).
+
+**The sea behind an arc** (`scripts/phase5/backarc-trial.patch`, `backarc=0.5`; followed with `backarc.ts`). Above
+a trench at least 8 cells long with an arc on it, at half of the reconsiderations, the edge of the plate above
+(the cells at the trench and those behind them, 22 cells in the mean, half of them continent) comes away as a
+plate of its own moving at the trench at 30 km a Myr against its plate, and is welded back after 18 Myr. On 4
+planets 59 arcs came away; behind each a sea of new floor opened, 30 cells in the mean (650 km wide), and stayed.
+At the cells on 64 planets the marks hold (the floor 67 Myr, land masses 7, the two greatest 74 % of the land,
+trenches 66 thousand km; trenches under continents 20, from 24). **Through the whole chain (16 planets, the
+middles; D321's beside): worse.** Islands 154 → 120 for each 100 million km² of land; in rows 17 → 11.5; narrow
+seas 240 → 197 pieces, long ones 6 → 2.5; seas nearly shut in 5 → 3; coast stretches nearly smooth 48 → 53 %;
+the two greatest lands 77.5 → 86 % of the land; rivers 4,878 → 4,338; lakes fewer (144 → 126) and the land
+draining to no sea a little more (16.7 → 18.4 %), the only gains. **Not kept in this form.** Not known why the
+seas opened at the cells do not show as narrow seas in the plain view (not looked into: whether the strips'
+arcs are lost when they are welded back, whether the new seas lie open to the ocean at both ends, or whether 16
+planets wander this far).
+
+**Arcs as continent only from 30 km** (`landAt=30`; 25 as set). The drowned continental crust at the cells
+(`shelf-crust.ts`, 6 planets): at 0 to 200 m under the sea 5.3 % of the sea, 31 km thick in the middle; at 200
+to 500 m 3.9 %, 28 km; at 500 to 1,500 m 6.1 %, 26 km; 87 to 91 % of it fed by an arc, a third of the deepest
+band over 500 km from any land. The Earth's (`drowned.ts`): 5.1, 2.5, 5.3 % of the sea in those bands, with as
+much continental crust in all (40 % of the planet): the planets have a third more of it under shallow water.
+With arcs counted as continent only from 30 km (64 planets at the cells): continental crust 39.85 % of the
+planet (40), 31 % of it under the sea (29.5): **no change**, so the thin drowned crust is not arcs lately turned
+continent. Not kept, not sent through the chain. The shelf seas stay a known, small excess.
+
 ### D321. Island arcs: fed wherever sea floor goes down, thin arcs going down with their plate; in the relief an arc stands where the Earth's do (the tectonics stage's version 14, the relief's 5)
 
 **Why.** Islands and narrow seas from real causes (the user's wish; D313's known cost: half the Earth's
