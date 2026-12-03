@@ -97,6 +97,19 @@ land: land 32.2 → 31.6 → 30.9 % of the surface (the Earth 29.5) and the sea 
 157 → 150, coast stretches nearly smooth 46.5 → 47.5 → 51 %: the shallow shelf is what keeps the Earth's narrow
 shapes apart from the mainland in our relief. As set it stays.
 
+**Ice-cut land, a first trial on the Earth test, not kept** (`ice-trial.patch`, `earth-ice.ts`). Why: of the
+Earth's 515 islands 167 lie beyond 50° of latitude (29 of the 138 our relief keeps), and 69 % of its lakes beyond
+45° (22 to 26 % on the planets). The engine's own ice age (180 parts in a million of carbon dioxide) puts ice on
+3.4 % of the surface against 3.1 % today, none over Canada or Scandinavia, so the ice-age ice was taken as the
+land whose year is colder than 0 to 4 °C today with over 200 mm of rain and snow (14 % of the land; 87 % of it at
+60° N, 22 % at 50°). In the landscape model's glacial times a valley carrying over 30 m³/s under that ice was cut
+0.3 mm a year, down to 500 m under its way out. On the Earth test the coast at 50 to 70° became twice as ragged
+as the Earth's (fine over coarse length 2.99; the Earth 2.01; 1.48 before) with three islands more: **the sea
+ran up every river of the northern plains as a branching inlet** (`figures/phase5/08-...jpg`), which no coast of
+the Earth shows. Ice cuts fjords where it streams through high ground to the sea, and hollows for lakes on low
+ground; a rule by the river's water alone does neither. The same picture shows the greater fault again: through
+our relief the Earth's North Sea is land and Britain no island (cells of 240 km and the shelf drawn as land).
+
 ### D321. Island arcs: fed wherever sea floor goes down, thin arcs going down with their plate; in the relief an arc stands where the Earth's do (the tectonics stage's version 14, the relief's 5)
 
 **Why.** Islands and narrow seas from real causes (the user's wish; D313's known cost: half the Earth's
