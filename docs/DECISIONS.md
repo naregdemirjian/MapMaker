@@ -61,6 +61,73 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D321. Island arcs: fed wherever sea floor goes down, thin arcs going down with their plate; in the relief an arc stands where the Earth's do (the tectonics stage's version 14, the relief's 5)
+
+**Why.** Islands and narrow seas from real causes (the user's wish; D313's known cost: half the Earth's
+islands; D314: nothing stands behind the planets' trenches). D316's fault 3: the step marked a trench cell an
+eighth of the time, so arcs got an eighth of their crust.
+
+**What, in the plate history** (the laws `WELD.arcSea = 1`, `arcLand = 0.15`, `arcSink = 20`; the second
+calculation's worlds with water only): (1) an arc is fed in every step at every cell where sea floor really goes
+down under its plate (by the plates' motions and the trench's sides, D319), at the law's 4 m of crust for each km
+closed on sea floor and arcs, and at 0.15 of it on continents (what they got before); on a coarser mesh than the
+foundation's own an arc at sea, drawn a cell wide, is fed thinner by as much (the law is for each km of trench);
+(2) arc crust under 20 km thick goes down with its plate like the floor around it; thicker, it stays up and is
+scraped onto the margin it meets, as every arc was before.
+
+**What, in the relief** (`TRIAL.arcGap = 140e3`, `arcVary = 1`; `relief.ts arcGapAt`): an arc stands 140 km
+behind its trench in the middle, from 40 to 280 km along it, not where the slab's dip put it (63 to 190 km, an
+old slab's arc nearest). A new version of the relief (5); reliefs kept by versions 4, 3 and 2 stay in use.
+
+**Judged on the Earth first** (the Earth's own trenches through our relief; the share of land at 50, 100, 150,
+200, 250, 300 km behind a trench, `behind-trench.ts`):
+
+| | at sea | under a continent |
+|---|---|---|
+| The real Earth | 5, 13, 15, 17, 15, 21 % | 7, 43, 78, 89, 95, 98 % |
+| By the slab's dip (before) | 8, 10, 4, 5, 8, 15 | 31, 47, 50, 84, 98, 100 |
+| 140 km, from 40 to 280 (**kept**) | 2, 10, 15, 13, 10, 12 | 9, 36, 70, 86, 91, 98 |
+| 180 km, from 72 to 288 | 1, 4, 18, 23, 16, 11 | 4, 16, 66, 89, 93, 97 |
+| 200 km, from 130 to 270 | 1, 2, 14, 30, 22, 11 | 4, 6, 59, 91, 95, 97 |
+| 170 km everywhere | 1, 2, 22, 28, 9, 7 | |
+| By the dip, the ridge 3,500 m high (2,000 as set) | 13, 14, 4, 4, 8, 13 | |
+
+**The crust's budget** (64 planets at the cells, the middles). Fed in every step at one rate for all: at 0.3 of
+the law's rate the crust holds (39 % of the planet) but an arc needs 150 Myr under one trench; at 0.6 the crust
+is 43 % and the land 33 %. At the law's rate at sea with every arc staying up: crust 43 %, the land in 8
+masses, trenches choked on some planets (4 thousand km on the least; one plate 98 % of a planet). **With thin
+arcs going down**: crust 40 % (the Earth 41), 29.5 % of it under the sea (29), land 28 %, the floor 63 Myr old,
+6 land masses, the two greatest 75 % of the land, trenches under continents 24 thousand km (44 of 64 planets
+within the mark). Arc crust then stands on 32 % of the trench cells at sea (13 % before), a quarter of them over
+13 km thick.
+
+**Through the whole chain** (16 planets with their relief and water, the middles; D320's beside):
+
+| | the Earth | D320 | now |
+|---|---|---|---|
+| Islands, per 100 million km² of land; in rows of four or more | 334; 190 | 88; 3 | **154; 17** |
+| Land masses over 1,000 km² | 250 | 99 | 141 |
+| Narrow land; narrow sea, pieces (over 500 km long) | 404 (20); 331 (42) | 264 (3); 194 (3) | 311 (6.5); 240 (6) |
+| Land, % of the surface | 29.5 | 32.5 | 30.4 |
+| Solid lands over 1 million km²; the two greatest, % of the land | 8; 68 | 6; 77 | 9; 72 |
+| Coast: stretches nearly smooth; very ragged, % | 22; 23 | 56; 2.2 | 48; 3.3 |
+| Rivers of 100; of 1,000 m³/s or more, km per million km² | 5,456; 1,274 | 3,730; 614 | 4,878; 766 |
+| Land draining to no sea; under lakes, % | 21.9; 1.22 | 18.35; 0.96 | 16.7; 1.1 |
+| Lakes over 1,000 km², per 100 million km² | 96 | 120 | 144 |
+
+Behind the trenches at sea (planets 2 and 6, land at 100, 150, 200 km): 8, 12, 10 % and 6, 6, 5 % (3 to 5 %
+before; the Earth 13, 15, 17). The picture: `figures/phase5/06-planets-with-arcs-and-the-earth.jpg` (four
+planets beside the Earth). (The 16 planets ran with the arc's place as 137 km, from 0 to 284: the form kept
+differs by a few km and a least distance of 40 km.)
+
+**Kept.** Nearly every measure of the plain view moved towards the Earth's: three quarters more islands, rows
+of islands begun, more narrow lands and seas, less smooth coasts, a third more rivers, land back to 30 %.
+**Costs and what is left**: islands are still under half the Earth's and rows of them a tenth; large lakes are
+more (144 against the Earth's 96); a little less land drains to no sea (16.7 %; the Earth 21.9); coasts are
+still twice as often smooth as the Earth's; the trench itself is 1,900 m shallower than the Earth's in the
+relief. At coarser meshes than the foundation's own the land is a little less than before (level 4: 25.6 % of
+the surface in the middle of 8 planets, 27.2 with D320).
+
 ### D320. Old sea floor goes down at the continents' margins as great plates: the sea floor's age is the Earth's (the tectonics stage's version 13)
 
 **Why.** D319's known cost: with one plate going down at a trench the sea floor was 94 Myr old in the middle

@@ -316,7 +316,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   stage's version 12)**: the first two mends at today's plate speeds, with welded continents parting more often:
   lands nearer the Earth's, a calm sea floor with clear ridges; the sea floor is older than the Earth's (94 Myr),
   a known cost, mended by D320 (version 13): old floor goes down at the continents' margins as great plates, and
-  the floor's age, the continents' crust and their shelf seas are the Earth's. The user's standing wishes and
+  the floor's age, the continents' crust and their shelf seas are the Earth's. **Island arcs (D321; the tectonics
+  stage's version 14, the relief's 5)**: fed wherever sea floor goes down, thin arcs going down with their plate,
+  and standing in the relief where the Earth's do: three quarters more islands, more narrow lands and seas, less
+  smooth coasts, a third more rivers. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

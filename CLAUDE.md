@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D321). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D322). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -64,10 +64,14 @@ the user never has to repeat them. Keep it short and true; change it when the us
   (94 Myr; the Earth 64).** **Mended (D320, version 13)**: where subduction begins at an old margin the floor
   going down is one great plate with the sea-floor plates welded behind it, aimed at its continent, at every
   reconsideration: the floor's age is the Earth's (64 Myr), the continents' crust and shelves the Earth's,
-  narrow lands and seas a fifth more; land 32.5 % on the 16 planets (cost). **Next: arcs and islands in the
-  relief**: the relief builds its arc too near the trench (63 to 190 km; the Earth's stand 150 to 250 km behind)
-  and too low; judge its place and height on the Earth's own trenches first (`behind-trench.ts` on `e-z` and on
-  the truth), then the 16 planets. In the foundation an arc cannot grow at a rate the crust bears (D320's note).
+  narrow lands and seas a fifth more; land 32.5 % on the 16 planets (cost). **Island arcs (D321, tectonics
+  version 14, relief version 5)**: arcs fed in every step wherever sea floor goes down, at the law's rate at
+  sea, thin arcs (under 20 km) going down with their plate so the crust holds; in the relief an arc stands 40 to
+  280 km behind its trench (judged on the Earth's own trenches). Through the chain: islands 88 to 154 for each
+  100 million km² of land (the Earth 334), rows of islands begun, narrow lands and seas more, coasts less
+  smooth (48 % of stretches; the Earth 22), rivers a third more, land 30 %. **Left**: islands under half the
+  Earth's; large lakes too many (144; the Earth 96); coasts' small wrinkles; trenches half again the Earth's
+  length; the trench too shallow in the relief; rifts on land (none); collision belts a third of the Earth's.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
@@ -124,8 +128,8 @@ the user never has to repeat them. Keep it short and true; change it when the us
 - **One planet says nothing.** The plate history is chaotic: the same seed with a setting a twentieth different is
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
-- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 13,
-  the relief's version 4; D269). A relief kept by a version before stays in use (D308). New laws of the plate
+- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 14,
+  the relief's version 5; D269). A relief kept by a version before stays in use (D308). New laws of the plate
   history are for the second calculation's worlds with water only (`weldOf`, `graded`): every other world keeps
   the laws before, and a pinned history proves it.
 - **A rule of the plate history is judged on the plain view through the whole chain** (16 planets, `chain.sh`,

@@ -515,5 +515,13 @@ the middle of 64 planets, 41 of them within the mark. Trenches are 72 thousand k
 under continents (34). Left: step 4, the arcs, now in the relief (its arc stands too near the trench and too
 low; judged on the Earth's trenches first).
 
+**Step 4 done in its first form (D321).** Arcs are fed in every step wherever sea floor goes down, at the law's
+rate at sea, thin arcs going down with their plate; the relief's arc stands where the Earth's do. Islands 154 for
+each 100 million km² of land (88 before; the Earth 334), islands in rows 17 (3; 190). What this section set out
+to do is done but for its marks on trenches (72 thousand km against the Earth's 51; 20 to 24 under continents
+against 34) and the greatest plate (38 %). The next work is chosen from what is left in the plain view: islands
+still under half, coasts' small wrinkles, large lakes, and the boundaries the planets lack (rifts on land,
+collision belts).
+
 **What must not be lost on the way** (phase 1's and D306's gains): land masses over 1 million km² 4 to 7, the two
 greatest 65 to 85 % of the land, blocks of continental crust 2 to 5, the land's levels.
