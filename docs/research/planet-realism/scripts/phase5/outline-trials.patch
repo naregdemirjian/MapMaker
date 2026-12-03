@@ -1,0 +1,127 @@
+--- a/src/planet/tectonics/reorganise.ts	2026-12-02 22:27:05.333524922 +0000
++++ b/src/planet/tectonics/reorganise.ts	2026-12-03 12:36:40.975551206 +0000
+@@ -288,6 +288,8 @@
+   const WELD = weldOf(state.params);
+   // (D320) The plates made to go down at a margin in this reconsideration: their motion is not set again below.
+   const fresh = new Set<number>();
++  // (A trial, `shoulderKm`) Which welded group each cell's crust moved with before this reconsideration.
++  const before = WELD.shoulderKm > 0 ? Int32Array.from(owner, (o) => (o < 0 ? -1 : groupOf(state, o))) : null;
+   // The Wilson cycle: large or old welds break where they were sewn (D301: or the group parts in two along a fresh line).
+   for (const [g, members] of [...groups(state)]) {
+     if (members.length < 2) continue;
+@@ -361,6 +363,23 @@
+     riftPlate(state, p, through, norm(cross(through, t)), -25);
+   }
+   capture(state);
++  // (A trial, `shoulderKm`) A continent's edge made by a parting is raised: where continental crust that moved as
++  // one now lies on two sides of a parting, both sides are thickened (the flanks of a rift stand high: the
++  // Drakensberg, the Western Ghats, the Red Sea's shoulders).
++  if (before) {
++    const vmaxKm = 60, done = new Set<number>();
++    for (let c = 0; c < n; c++) {
++      const o = owner[c];
++      if (o < 0 || before[c] < 0 || plates[o].kind[state.ref[c]] !== CRUST.continental) continue;
++      for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
++        const j = nbr[k], oj = owner[j];
++        if (oj < 0 || before[j] !== before[c] || groupOf(state, oj) === groupOf(state, o) || plates[oj].kind[state.ref[j]] !== CRUST.continental) continue;
++        const key = o * n + state.ref[c];
++        if (!done.has(key)) { done.add(key); plates[o].thickness[state.ref[c]] = Math.min(vmaxKm, plates[o].thickness[state.ref[c]] + WELD.shoulderKm); (globalThis as any).__mmSh = ((globalThis as any).__mmSh ?? 0) + 1; }
++        break;
++      }
++    }
++  }
+   // Torques: slab pull towards trenches, ridge push away from ridges.
+   const torque = plates.map(() => [0, 0, 0]);
+   const edge = new Float64Array(plates.length), slab = new Float64Array(plates.length);
+--- a/src/planet/tectonics/step.ts	2026-12-03 01:20:52.410313735 +0000
++++ b/src/planet/tectonics/step.ts	2026-12-03 12:36:40.975719220 +0000
+@@ -399,6 +399,7 @@
+   // 8. Motions reconsidered now and then.
+   state.time += dt; state.steps++;
+   if (state.time >= state.nextReorganisation) reorganise(state);
++  (globalThis as any).__mmStep?.(state);
+   state.totals.created += report.created; state.totals.consumed += report.consumed; state.totals.collided += report.collided;
+   return report;
+ }
+@@ -423,9 +424,19 @@
+     from.push(rj); thick += p.thickness[rj]; age += p.age[rj];
+   }
+   p.member[r] = 1; p.orogeny[r] = 1e4; p.sediment[r] = 0; p.tags[r] = 0;
+-  const k = from.length, mean = k ? thick / k : 0;
+-  if (k >= 2 && mean >= weldOf(state.params).stretch) {
+-    const share = 0.5 * mean;
++  const k = from.length, mean = k ? thick / k : 0, laws = weldOf(state.params);
++  let may = k >= 2 && mean >= laws.stretch;
++  // (Trial) Every cell beside the gap as thick as the law asks, not their mean.
++  if (may && laws.stretchMin > 0) for (const rj of from) if (p.thickness[rj] < laws.stretch) { may = false; break; }
++  // (Trial) Only at a parting: another group's continent within two cells across the gap.
++  if (may && laws.stretchAt > 0) {
++    let found = false; const g = groupOf(state, p.id), seen = new Set<number>([c]); let front = [c];
++    for (let ring = 0; ring < 2 && !found; ring++) { const nx: number[] = []; for (const a of front) for (let e = mesh.nbrStart[a]; e < mesh.nbrStart[a + 1]; e++) { const j = mesh.nbr[e]; if (seen.has(j)) continue; seen.add(j); nx.push(j); const o = owner[j]; if (o >= 0 && o !== p.id && ref[j] >= 0 && state.plates[o].kind[ref[j]] === CRUST.continental && groupOf(state, o) !== g) { found = true; break; } } front = nx; }
++    may = found;
++  }
++  if (may) {
++    const share = laws.stretchShare * mean;
++    (globalThis as any).__mmStretch?.(state, p, r, c, from, mean);
+     for (const rj of from) { p.thickness[rj] -= share / k; p.orogeny[rj] = 0; p.tags[rj] |= TAG.rift; }
+     p.kind[r] = CRUST.continental; p.thickness[r] = share; p.age[r] = age / k; p.orogeny[r] = 0; p.tags[r] = TAG.rift;
+   } else {
+--- a/src/planet/tectonics/shape.ts	2026-12-03 01:20:52.410386244 +0000
++++ b/src/planet/tectonics/shape.ts	2026-12-03 12:36:40.975669902 +0000
+@@ -62,9 +62,9 @@
+  *    (before, any arc stayed up and was scraped onto a margin: fed at the law's rate the crust then grew from 35 to
+  *    42 % of the planet and thick floor choked the trenches).
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; stretchAt: number; stretchMin: number; stretchShare: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number; shoulderKm: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, stretchAt: 0, stretchMin: 0, stretchShare: 0.5, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20, shoulderKm: 0 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, stretchAt: 0, stretchMin: 0, stretchShare: 0.5, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0, shoulderKm: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);
+--- a/src/planet/tectonics/erode.ts	2026-12-01 15:14:08.040492206 +0000
++++ b/src/planet/tectonics/erode.ts	2026-12-03 12:36:41.165159523 +0000
+@@ -27,7 +27,7 @@
+  *    100 m and more through a history), the coast lay at the ocean's crust and the sea beside land was 1,080 m deep
+  *    at the median (the Earth's 616 m); filled to 500 m, 560 to 610 m.
+  */
+-export const GRADE = { threshold: 0.00075, shelfKm: 0.5, lift: 0.3 };
++export const GRADE = { threshold: 0.00075, shelfKm: 0.5, lift: 0.3, gulf: 0 };
+ 
+ /**
+  * (D298) How much of the water that would run off at the coast runs off a place `km` from the sea (over land) and
+@@ -78,7 +78,7 @@
+   const res = landscapeStep(mesh, state.height, {
+     dt, K: EARTH_K * (params.erodibility ?? 1), m: 0.5, kappa: (spacing * spacing) / 400, beta: 0.15, radiusKm: R, threshold: graded ? GRADE.threshold : SLOPE_THRESHOLD, ...(graded && SHAPE.fall > 0 ? { grade: SHAPE.fall } : {}),
+     seaLevel: state.seaLevel, rain,
+-    ...(graded && GRADE.shelfKm > 0 ? { shelf: { depth: GRADE.shelfKm, lift: GRADE.lift } } : {}),
++    ...(graded && GRADE.shelfKm > 0 ? { shelf: { depth: GRADE.shelfKm, lift: GRADE.lift, gulf: GRADE.gulf } } : {}),
+   });
+   for (let c = 0; c < n; c++) {
+     const p = plates[owner[c]], r = ref[c];
+--- a/src/planet/surface/erosion.ts	2026-12-01 02:08:00.967486373 +0000
++++ b/src/planet/surface/erosion.ts	2026-12-03 12:36:41.164304495 +0000
+@@ -47,7 +47,7 @@
+    * arrives, the rest going on to the sea cells beside it that have room (and `lift`: how far the floor rises for each
+    * km laid). Not given: what reaches the sea spreads thinly over the cells round about, as before.
+    */
+-  shelf?: { depth: number; lift: number };
++  shelf?: { depth: number; lift: number; gulf?: number };
+ }
+ 
+ export interface LandscapeResult {
+@@ -145,7 +145,11 @@
+     // (D295) Fill and spill: each sea cell holds what brings its floor up to the shelf's depth; what is over goes to
+     // the sea cells beside it by the room they have (to all of them alike where none has room: carried on outwards).
+     // So the sea beside land that rivers have long fed is shallow and wide, and deep where they bring little.
+-    const room = (c: number) => Math.max(0, (p.seaLevel - p.shelf!.depth - z[c]) / p.shelf!.lift);
++    // (Trial) A sea cell with land on `gulf` sides or more is sheltered: what rivers bring stays and fills it to
++    // the sea's surface and a little over (a delta's plain), where the open sea's floor is filled to the shelf's depth.
++    const depthOf = new Float64Array(n).fill(p.shelf.depth);
++    if ((p.shelf.gulf ?? 0) > 0) for (let c = 0; c < n; c++) { if (!sea[c]) continue; let land = 0; for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) if (!sea[nbr[e]]) land++; if (land >= p.shelf.gulf!) depthOf[c] = -0.02; }
++    const room = (c: number) => Math.max(0, (p.seaLevel - depthOf[c] - z[c]) / p.shelf!.lift);
+     for (let it = 0; it < 8; it++) {
+       const moved = new Float64Array(n);
+       let any = false;

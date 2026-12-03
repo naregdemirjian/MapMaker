@@ -61,6 +61,101 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D325. Islands and coasts, the study's second part: the land by the sea is low and the lands' outline ragged at the foundation itself; a quarter of the continents' crust lies stretched and drowned (measured; nothing in the app changed)
+
+**Why.** D324 ended at the land by the sea: low and smooth almost everywhere. This entry measures that strip on
+the Earth and on the planets, down to the foundation's cells, and finds a fault nobody had looked for.
+
+**The land's last 200 km before the sea** (`shore-profile.py`, `shore-kinds.py`; heights at 0 to 15, 15 to 30, 30
+to 60, 60 to 100 and 100 to 200 km from the shore, the middle, within 55° of the equator):
+
+| | 0 to 15 | 15 to 30 | 30 to 60 | 60 to 100 | 100 to 200 km |
+|---|---|---|---|---|---|
+| The real Earth | 24 m | 87 | 157 | 234 | 328 |
+| The Earth through our relief | 11 | 31 | 55 | 103 | 204 |
+| Planets 2, 6, 10 (D321) | 7 to 10 | 20 to 31 | 41 to 57 | 83 to 101 | 137 to 176 |
+| The Earth, coasts within 500 km of a trench or collision (48 % of the shore) | 40 | 151 | 282 | 454 | 667 |
+| the same through our relief | 22 | 64 | 97 | 155 | 295 |
+| The Earth, the other coasts | 16 | 59 | 110 | 174 | 258 |
+| the same through our relief | 7 | 22 | 43 | 83 | 169 |
+
+The land by our seas stands at a third to a half of the Earth's height at every distance, on every kind of coast,
+also when the relief is given the Earth's own foundation: the smooth reading of the cells lays a ramp across the
+shore.
+
+**At the foundation's cells** (`cell-shore.ts`, `ring-kinds.ts`; land cells 1, 2, 3, 4 cells in from the sea; for
+the Earth the land's own mean height in each cell):
+
+| | 1 cell in | 2 | 3 | 4 |
+|---|---|---|---|---|
+| The Earth | 312 m | 450 | 435 | 420 |
+| Planets (8) | about 180 | 305 | 420 | 490 |
+| The Earth, active coasts (45 % of the coast cells) | 480 | 758 | 636 | 757 |
+| Planets, active (29 %) | 379 | 581 | 541 | 528 |
+| The Earth, the other coasts | 216 | 353 | 387 | 369 |
+| Planets, the other coasts | 151 | 278 | 386 | 493 |
+
+**The planets' continents are domes: low at the edge, rising all the way in; the Earth's stand as high at the
+second cell as in the middle.** (The planets' active coasts are also fewer, and their highest tenth far too
+high: 3,000 to 5,000 m against 1,500 to 1,900.) The crust there (`ring-crust.ts`): 32.2 km thick at the first cell,
+34.1 at the fourth; six in ten of the first cells have been stretched, eight in ten fed by an arc.
+
+**Three trials for higher edges, none kept.** A shoulder of 700 m added by the relief to the land beside a rifted
+edge: the relief's last step keeps each cell's mean height, so the profile did not change. The erosion's grade
+laws at the cells (`GRADE threshold=0.0012` or `0.0013`, `SHAPE fall=1` or `1.5`): the first cell 175 to 270 m,
+no steady gain. Edges made by a parting thickened by 4 km (`shoulderKm`): first cell 181 to 200 m, as before.
+
+**The lands' outline at the cells** (`outline.ts`; 16 planets; a cell of the Earth is land if over half of it is):
+
+| | the Earth | planets today |
+|---|---|---|
+| Coast edges for each land cell | 0.61 | 0.93 (0.66 to 1.26) |
+| The great lands' own outline (lands of 100 cells and more) | 0.54 | 0.72 |
+| Sea cells with land on three sides or more, for each 100 land cells | 8.7 | 12.9 |
+| with land on five sides or more (holes) | 0.3 | 1.1 |
+| Land cells with sea on four sides or more (spits, specks) | 3.0 | 7.3 |
+| Land cells with no sea beside them | 73 % | 62 % |
+| Lands of one cell, for each 1,000 land cells | 3.0 | 7.2 |
+| Land in lands of 30 cells or fewer | 2.6 % | 6.1 % |
+| Sea shallower than 200 m (by the cell's mean), of the sea | 3.9 % | 4.3 % (to 9.0) |
+
+**At the scale of whole continents the planets' lands are ragged where the Earth's are solid**: half again the
+coast for their land, more than twice the specks and scraps. This is the opposite of the fine scale (D324: our
+coasts too smooth at 10 to 100 km): ragged at 240 km and up, smooth below, which is the look of blobs.
+`figures/phase5/10-...jpg` shows it. Through a history (`outline-time.ts`) the outline starts at the Earth's
+(0.59) and frays steadily (0.80 after 500 Myr, small lands 7 → 22 for each 1,000 land cells), and the
+continental crust's own outline frays with it (0.60 → 0.83).
+
+**What the ragged zones are** (`crust-under-sea.ts`, `outline-where.ts`, `stretchings.ts`; four and eight planets).
+Of the continents' crust only 55 % is land (on the Earth about seven tenths); 10 % lies under a sea to 200 m,
+18 % at 200 to 1,500 m (26.5 km thick; eight in ten cells stretched), 7 % deeper (18 km; nine in ten stretched).
+Six in ten of the sea cells beside land are continental crust, and they hold 8.3 of the 12 gulf cells and two
+thirds of the holes: **the shore wanders across thin continental crust; it does not follow the continents'
+edge.** The rule that stretches a continent's edge into a gap (D301) acts 1,450 times in a history, and only 40 %
+of those are partings (another plate's continent across the gap); 42 % have only sea floor across (an edge
+nibbled where a plate boundary runs along it), 18 % a continent of the same welded group; three quarters of them
+stretch crust stretched before.
+
+**Rules switched off or narrowed, 16 planets at the cells** (none alone mends it):
+
+| | today | no stretching | stretching only at partings | the same, every cell 30 km thick |
+|---|---|---|---|---|
+| Coast edges for each land cell (the Earth 0.61) | 0.93 | 0.87 | 0.80 | 0.89 |
+| The great lands' outline (0.54) | 0.72 | 0.71 | 0.70 | 0.72 |
+| Gulf cells (8.7) | 12.9 | 12.2 | 11.2 | 12.0 |
+| Spits and specks (3.0) | 7.3 | 5.7 | 5.9 | 6.0 |
+| Lands of one cell (3.0) | 7.2 | 4.0 | 5.4 | 5.2 |
+| Shallow sea (3.9 %) | 4.3 | 2.6 | 3.4 | 3.4 |
+
+Without stretching the first land cell stands at the Earth's height (235 m on quiet coasts against 216; 483
+against 480 on active ones) and the shallow seas fall to the Earth's share, but the outline is as ragged: then
+the crust's own edge frays (its outline 0.93). With arcs off, or welds never parting, the outline still frays
+(0.73, 0.66 on 8 planets). **No single rule tears the outline; what is missing is what mends it on the Earth:
+rivers fill a sheltered gulf to land** (the Po's plain, Mesopotamia, the Ganges' plain, the lower Mississippi),
+where the history fills every sea floor only to 500 m under the sea (D295) and carries the rest on.
+
+**Next (D326)**: that rule, through the whole chain.
+
 ### D324. Islands and coasts, the study's first part: on the Earth even flat coasts are wrinkled; ours are wrinkled only where the land is hilly; more grain and drowned valleys do not mend it (the user's choice of 3 December)
 
 **Why.** The user chose islands and coasts as the next work (3 December 2026), a study on the real Earth
