@@ -93,6 +93,9 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Earth through our relief keeps 87, 43, 8; the planets lack the shelf islands most. The Earth's continents
   are mosaics of slowly moving blocks (76 thousand km of boundaries within them); a planet's continent is one
   stiff plate.
+  **The user chose on 3 December 2026: islands and coasts next** (over the continents' inner blocks, lakes and
+  rivers, or pausing): a study on the real Earth first (what its shelves and coastal lands look like at 10 to
+  100 km and which causes the relief has for each), then build.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
