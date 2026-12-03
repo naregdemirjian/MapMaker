@@ -110,7 +110,10 @@ def earth_land3():
     W, H = 18000, 9000; im = Image.new('L', (W, H), 0); d = ImageDraw.Draw(im)
     for poly in natural_earth('10m')['land']:
         for k, r in enumerate(poly): d.polygon(list(zip((r[:, 0]+180)/360*W, (90-r[:, 1])/180*H)), fill=255 if k == 0 else 0)
-    g = np.asarray(im.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))) > 127
+    # The app's data holds the land in tiles of 10 degrees: closing joins the tiles, and opening takes away the walls
+    # of land one dot wide that the tiles' edges leave across the sea (D329: one cut the Mediterranean in two).
+    im = im.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+    g = np.asarray(im.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))) > 127
     lon, lat = lonlat_of(cube_xyz(2048).reshape(-1, 3))
     out = g[np.clip(((90-lat)/180*H).astype(int), 0, H-1), np.clip(((lon+180)/360*W).astype(int), 0, W-1)].reshape(6, 2048, 2048)
     np.save(f, out); return out

@@ -359,6 +359,15 @@ middle of the 16 (least to most).
 | Basins over 50,000 km²: the main river's length over the root of the area | 2.51 | 2.14 (2.05 to 2.19) | 2.3 to 2.8 | 4 |
 | Rivers of 100 m³/s or more: path over straight line across 100 km | 1.25 | 1.18 (1.18 to 1.19) | 1.2 to 1.35 | 4 |
 
+**The Earth's column read again (D329).** The measure's map of the real Earth had false walls of land one dot
+wide across some seas (one cut the Mediterranean in two); mended, the Earth's figures are: long narrow land 19
+pieces, narrow land's length² over area 4.3, long narrow sea **35** pieces (not 42), narrow sea's length² over
+area 5.6, islands 332, in rows 56 %, **seas nearly shut in 1.8 % of the sea** (not 3.0), solid lands 9, land
+with nothing wider than 800 km 14.8 %, very ragged stretches 20 %, nearly smooth 24 %. The marks that leaned on
+the false figures are set again: long narrow seas **20 or more**, seas nearly shut in **1 to 3 %** of the sea.
+And D329 found that a quarter of the Earth's islands and narrow seas, and nearly half of its long narrow seas
+and seas nearly shut in, are the last ice age's work, which the planets do not have.
+
 Not given a mark: where lakes lie (two thirds of the Earth's are beyond 45° of latitude, where ice sheets lay;
 a quarter of the planets'); it is recorded each time.
 

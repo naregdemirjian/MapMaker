@@ -324,7 +324,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   round it, and the relief's stood 800 m above; with it new detailed land has a quarter more islands (193 for
   each 100 million km² of land; the Earth 334) and twice the islands in rows, the land's share the same. Studies
   between that changed nothing in the app (D322 to D327: the sea behind an arc, shelf seas, the lands' frayed
-  outline and rivers filling gulfs, the ice age's carving) are in `docs/DECISIONS.md`. The user's standing wishes and
+  outline and rivers filling gulfs, the ice age's carving) are in `docs/DECISIONS.md`. **The yardstick's map of the
+  real Earth was mended (D329)**: it had false walls of land across some seas; the Earth's figures were read
+  again (in D329 and the plan's section 10), and the Earth's shapes were sorted by cause (the ice age made a
+  quarter of its islands and narrow seas; the planets have no such cause). The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

@@ -61,6 +61,96 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D329. What made the Earth's islands, narrow seas and seas nearly shut in (ice, plates closing, rifts), what the planets have of each; and the yardstick's map of the Earth mended (false walls of land across some seas)
+
+**Why.** What D328 left for the plate history: rifts on land (the planets have 1 thousand km, the Earth 27), and
+D322's question before any rule: what do the Earth's rifts add to the plain view? Asked wider: of every island,
+narrow sea, sea nearly shut in and narrow land on the Earth, what stands at it; and the same for the planets.
+
+**A fault found in the yardstick itself, and mended.** The measure's map of the real Earth
+(`measure.py`, `earth_land3`) is drawn from the app's own coast data, which holds the land in tiles of 10 degrees;
+the tiles' edges left **walls of land one dot wide across the sea** along some meridians and parallels. One (20° E)
+cut the Mediterranean in two, so its eastern half (883 thousand km²) counted as a lake, that is as land, and
+joined Africa to Europe; one (40° E) cut the Red Sea; three shut the Caribbean in. Mended (the walls are taken
+away by opening the picture by one dot; 0.1 % of the land's dots). Only the real Earth's column changes; the
+planets and the Earth through our relief were never touched by it. **The Earth's figures, read again** (before):
+
+| | now | before |
+|---|---|---|
+| Land, % of the surface | 29.3 | 29.5 |
+| Land masses over 1,000 km² | 258 | 250 |
+| Islands of 300 km² to 1 million, for each 100 million km² of land; in rows | 332; 186 | 334; 190 |
+| Narrow land, pieces; long ones over 500 km | 417; 19 | 404; 20 |
+| Narrow sea, pieces; long ones over 500 km | 326; **35** | 331; 42 |
+| **Seas nearly shut in: number; % of the sea; the greatest, million km²** | **16; 1.76; 1.31** | 23; 3.04; 3.68 |
+| Solid lands over 1 million km²; **the two greatest, % of the land** | 9; **53.8** | 8; 67.9 |
+| Coast: stretches nearly smooth; very ragged, % | 24.2; 20.4 | 22.2; 22.8 |
+| Rivers of 100 m³/s or more, km for each million km² of land; lakes over 1,000 km² | 5,513; 97.1 | 5,456; 96.1 |
+
+The plan's marks that leaned on the false figures are set again (the plan's section 10, a note): long narrow
+seas 20 or more (25), seas nearly shut in 1 to 3 % of the sea (1.5 to 5). D328's table read against the new
+figures gives the same verdict on every line. **A gap that the walls hid**: the planets' two greatest solid
+lands hold 72 % of the land, the Earth's 54 % (not 68): the planets' land is gathered in two lands more than
+the Earth's is.
+
+**What stands at each shape** (`shape-causes.py`; the boundaries are the relief source's own lines, the Earth's
+are Bird's, so all worlds are read alike; a rift: within 150 km of a rift on land, or of a spreading ridge where
+the sea is narrow; the ice: rough boxes of the last ice age's sheets; plates closing: within 600 km of a trench
+or a collision; another boundary: within 600 km; in that order). The real Earth, and the middle of the 16
+planets of today:
+
+| | a rift | the ice age's ice | plates closing | another boundary | none | all |
+|---|---|---|---|---|---|---|
+| Share of the surface: the Earth; the planets, % | 2.5; 0.1 | 15; none | 18; 29 | 16; 20 | 49; 52 | |
+| Islands for each 100 million km² of land: the Earth | 37 | **84** | 138 | 23 | 50 | 332 |
+| the planets | 0 | 0 | 128 | 15 | 51 | 193 |
+| Narrow sea, pieces: the Earth | 36 | **90** | 119 | 15 | 66 | 326 |
+| the planets | 3.5 | 0 | 130 | 19 | **112** | 252 |
+| Long narrow seas over 500 km: the Earth | 4 | **15** | 13 | 1 | 2 | 35 |
+| the planets | 0 | 0 | 6.5 | 0 | 1.5 | 8 |
+| Seas nearly shut in (their area, million km²): the Earth | 1 (0.4) | 8 (1.6) | 7 (**3.9**) | 0 | 0 | 16 (6.0) |
+| the planets | 0 | 0 | 2 (0.4) | 0 | 3 (0.8) | 6 (1.3) |
+| Narrow land, pieces: the Earth | 39 | **169** | 124 | 16 | 69 | 417 |
+| the planets | 2 | 0 | 168 | 31 | **153** | 339 |
+| Long narrow lands over 500 km: the Earth | 4 | 4 | 10 | 1 | 0 | 19 |
+| the planets | 0 | 0 | 8 | 0 | 1.5 | 9.5 |
+| Lakes over 1,000 km² (the Earth's mapped lakes, by their outlet) | 11 | **64** | 19 | 8 | 31 | 133 |
+
+The Earth through our relief (the same reading): islands 21, 21, 44, 1, 11 (99 in all); narrow seas 37, 37, 78,
+2, 32; long narrow seas 3, 2, 7, 0, 1; seas nearly shut in 2 (the Mediterranean is shut at Gibraltar and counts
+as a lake). The picture (the Earth and two planets, each shape in its cause's colour):
+`figures/phase5/15-what-made-the-islands-and-narrow-seas-the-earth-and-two-planets.jpg`.
+
+**What it says.**
+
+- **The ice age's ice is the greatest single cause the planets lack**: on 15 % of the Earth's surface it made a
+  quarter of the islands, more than a quarter of the narrow seas, 15 of the 35 long ones, half the seas nearly
+  shut in (Hudson Bay, the Baltic), two fifths of the narrow lands and half the great lakes. The planets have no
+  such cause (D327: the engine's ice hardly grows, and carving found nothing to follow on our land). **Set the
+  ice's shapes aside and the Earth has 248 islands for each 100 million km² of land; the planets have 193.**
+- **Rifts on land add little by themselves**: 37 islands, 36 narrow seas, 4 long ones, one sea nearly shut in
+  (the Red Sea), 11 great lakes; and most of the islands and narrow seas "by a rift" lie where the crust is
+  stretched behind a trench (the Aegean, the Okinawa trough, eastern Indonesia, New Zealand), not in Africa. The
+  African rift gives the plain view the Red Sea and a row of long lakes. A rule for rifts on land would be
+  worth, at the most, a tenth of the islands' and narrow seas' gap; not built now.
+- **Where plates close the planets have the Earth's number of islands (128; 138) and narrow seas, but not its
+  kind.** The Earth's are gathered in two great regions: a continent's margin broken into lands and seas
+  between trenches (South-East Asia, Japan) and a sea caught between two continents (the Mediterranean, the
+  Persian Gulf): 7 seas nearly shut in with 3.9 million km², 13 long narrow seas. The planets' closing belts
+  cover half again the Earth's share of the surface (D307: too many trenches out at sea) and their shapes lie
+  thin along them: 2 seas nearly shut in with 0.4 million km², 6.5 long narrow seas.
+- **Away from any boundary the planets have the Earth's islands (51; 50) but twice its scraps**: narrow lands
+  153 against 69, narrow seas 112 against 66: the frayed outline (D325, D326), and to the eye the planets'
+  islands out at sea are round pieces of continent one or two cells across, where the Earth has Madagascar,
+  Sri Lanka and Tasmania.
+
+**What follows.** The marks for islands and narrow seas held the ice's shapes; a planet that has had no ice
+carving can honestly reach about three quarters of them. In the order of what is missing: (1) the ice (parked,
+D327: it needs valleys and grain to follow first); (2) seas held in where plates close: the sea behind an arc
+(D322's first form lost islands through the chain, but that was judged while the relief lost three quarters of
+an arc's islands, D328: to be tried again with the relief of today) and seas caught in a collision; (3) rifts
+on land (small). Nothing in the app changed.
+
 ### D328. Island arcs: why they make so few rows of islands (measured in the plate history and in the relief), and an arc's ridge under the sea twice as high (the relief's version 6)
 
 **Why.** Islands and coasts (the user's choice of 3 December). Rows of islands are the count farthest from the

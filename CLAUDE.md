@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D329). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D330). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -140,6 +140,21 @@ the user never has to repeat them. Keep it short and true; change it when the us
   **Left**: the relief still loses a third of the islands of lands of Japan's kind and half of the arcs';
   steadier, fewer trenches at sea in the plate history (D307); no sea behind an arc; rifts on land (the relief
   loses the Earth's Red Sea: a sea one cell wide over continental crust is drawn 50 m deep and the grain closes it).
+  **What made the Earth's shapes, and the yardstick mended (D329; nothing in the app changed)**: the measure's
+  map of the real Earth had false walls of land one dot wide across some seas (the app's coast data is in tiles;
+  one wall cut the Mediterranean in two). Mended; **the Earth's figures now**: islands 332 for each 100 million
+  km² of land, in rows 186, land masses 258, narrow land 417 pieces (19 long), narrow sea 326 (**35** long, not
+  42), **seas nearly shut in 16, 1.8 % of the sea** (not 23, 3.0), the two greatest solid lands **54 %** of the
+  land (not 68; the planets 72), smooth stretches of coast 24 %, very ragged 20 %, land 29.3 %. By cause
+  (`shape-causes.py`): **the last ice age made a quarter of the Earth's islands and narrow seas, 15 of its 35
+  long narrow seas, half its seas nearly shut in and half its great lakes; the planets have no such cause**
+  (without the ice's shapes the Earth has 248 islands; the planets 193). Rifts on land add little (the Red Sea,
+  11 great lakes; a tenth of the gap at most): no rule built. Where plates close the planets have the Earth's
+  number of islands but not its kind: the Earth's are gathered in a broken continent's margin (South-East Asia)
+  and a sea caught between continents (the Mediterranean: 7 seas nearly shut in, 3.9 million km²; the planets 2
+  and 0.4). Away from boundaries the planets have twice the Earth's scraps of narrow land and sea (the frayed
+  outline). **Next: seas held in where plates close (the sea behind an arc again, now that the relief shows
+  arcs; seas caught in a collision); the ice stays parked (D327).**
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
