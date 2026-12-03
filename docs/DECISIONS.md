@@ -136,8 +136,8 @@ does on the Earth's own trenches. (On the Earth's land through our relief the co
 79 for each 100 million km² with it: the land behind a trench comes in fewer, larger pieces.)
 
 **Faults found on the way, not mended.** (1) **Shelf seas are too wide**: the sea shallower than 200 m is 7.2 %
-of the sea on the Earth (8.2 % for the Earth through our relief) and 14, 7, 10, 11 % on four of the new planets
-(6, 6, 9.5, 7 % on D313's): since D320 the continents' crust is 40 % of the planet with 28 % of it under the
+of the sea on the Earth (8.2 % for the Earth through our relief) and 9.6 % in the middle of the 16 new planets
+(6.1 to 14.4; D313's: 7.1, from 5.4 to 9.5): since D320 the continents' crust is 40 % of the planet with 28 % of it under the
 sea, and the relief draws every drowned continent down to 1,500 m as a shelf of 130 m. (2) **The relief turns
 an arc and the sea behind it into mainland and shelf** (`figures/phase5/07-japan-real-and-through-our-relief.jpg`:
 the real Earth's Japan, Sea of Japan, Kurils and Marianas, and the same through our relief: Japan joined to
