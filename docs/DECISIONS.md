@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D324. Islands and coasts, the study's first part: on the Earth even flat coasts are wrinkled; ours are wrinkled only where the land is hilly; more grain and drowned valleys do not mend it (the user's choice of 3 December)
+
+**Why.** The user chose islands and coasts as the next work (3 December 2026), a study on the real Earth
+first. Nothing in the app is changed by this entry.
+
+**Coast by coast** (`coast-land.py`: boxes of 5° that hold coast, to 70° of latitude; the coast's length at 10 km
+over its length at 80 km; islands of 300 to 100,000 km² for each 1,000 km of coast; how hilly the land within
+100 km of the sea is, as the spread of its heights between the lowest and highest tenth):
+
+| | land by the sea: spread of heights, quarter / half / three quarters of the boxes | flat coasts (spread under 200 m): wrinkle; islands | middling (200 to 600 m) | hilly (over 600 m) |
+|---|---|---|---|---|
+| The real Earth | 195 / 454 / 899 m | 1.62; 1.03 | 1.77; 1.36 | 1.42; 1.08 |
+| The Earth through our relief | 84 / 238 / 523 | 1.20; 0.23 | 1.16; 0.27 | 1.62; 1.26 |
+| Planet 2 (D321) | 82 / 140 / 354 | 1.28; 0.52 | 1.22; 0.50 | 1.36; 1.18 |
+| Planet 10 | 91 / 177 / 486 | 1.23; 0.38 | 1.17; 0.47 | 1.42; 0.88 |
+
+Two things. **The land by our seas is half as hilly as the Earth's** (a quarter of the Earth's coast boxes are
+flat, half of ours). And **on the Earth a flat coast is as wrinkled as a hilly one, with as many islands; ours
+are wrinkled, and have islands, only where the land is hilly** (there they match the Earth's).
+
+**Trials on the Earth test, none kept.** Twice the rock's grain on land and four times on the shelves: the land
+by the sea 162 / 306 / 549 m, but flat and middling coasts as smooth as before (1.20, 1.17; islands 0.36, 0.41):
+more relief inland does not wrinkle the shore. That, with rivers over 100 m³/s flooding their mouths (1,000 as
+set): 1.30, 1.27. The land worn to a sea 120 m lower through the whole span and then drowned (no rule for the
+mouths): wrinkle 2.50, 2.35, 2.11 (more than the Earth's) and islands 0.85, 0.65, 1.28, 218 islands in all (138
+before; on shelves 168, from 87; the Earth 259): **by the numbers the best yet, and wrong to the eye**
+(`figures/phase5/09-...jpg`: Borneo and Indochina fringed all round with finger inlets, the comb the user turned
+down in D312 and D313, worse). The measure likes it; the look is not the Earth's.
+
+**What is known now.** The Earth's wrinkled coasts and its shelf islands are not drowned stream valleys and not
+grain: in the picture they are arms, gulfs and island groups 50 to 500 km long (the Philippines, Sulawesi's
+arms, the Gulf of Thailand), structures of the crust that the foundation's cells of 240 km average away (D323)
+and that the relief has no cause for on low ground. **Not known**: which of the things the foundation does know
+at a place (the ages of its belts, sutures and rifts, the edges of its rock, where arcs were welded on) could
+give the relief such structures where the Earth has them. That is the study's second part: the Earth's gulfs,
+arms and island groups counted and set against the crust's own lines (old belts and sutures, rifts, terranes),
+before any rule.
+
 ### D323. Where the Earth's islands are and what makes them, measured: half stand on a great land's shelf; cells of any affordable size hold almost none; two small trials not kept
 
 **Why.** After D321 and D322's trials: islands are 154 for each 100 million km² of land against the Earth's 334,
