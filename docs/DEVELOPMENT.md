@@ -327,7 +327,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   outline and rivers filling gulfs, the ice age's carving) are in `docs/DECISIONS.md`. **The yardstick's map of the
   real Earth was mended (D329)**: it had false walls of land across some seas; the Earth's figures were read
   again (in D329 and the plan's section 10), and the Earth's shapes were sorted by cause (the ice age made a
-  quarter of its islands and narrow seas; the planets have no such cause). The user's standing wishes and
+  quarter of its islands and narrow seas; the planets have no such cause). **A fourth fault found in the step
+  that moves the plates (D331; nothing in the app changed)**: a sixth of all new crust is made in cells that no
+  plate claims though nothing parts there. A mend was tried in three forms; the last (such a cell shows the sea
+  floor beside it) is true and betters the foundation's boundaries, but through the chain the plain view is no
+  better and the rivers a tenth fewer: not put in, ready as `scripts/phase5/holes-final.patch` (it would be the
+  tectonics stage's version 15). The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

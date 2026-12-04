@@ -61,6 +61,193 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D331. The trenches again (D307): a fourth fault in the step that moves the plates, new crust made where plates do not part; a mend tried in three forms, the last true but no gain in the plain view: not put in, ready as a patch (nothing in the app changed)
+
+**Why.** D328, D329 and D330 each ended at D307: too many trenches out at sea, each short-lived, too few that
+hold at a continent's edge. Measured again on today's laws, at the cells, before any rule.
+
+**Tried first, not kept: arcs scraped onto the margin** (`arcScrape` in `trench-trials.patch`). D328 found that
+three fifths of the arcs' crust goes down again; `arc-why.ts` (six planets) says where: 60 % of it under a
+continent or a thick arc (23 % of all under the very plate whose floor fed the arc), 38 % under sea floor, and
+two thirds of it had been fed for more than 20 Myr. On the Earth such arcs are welded onto the margin they
+meet. With the arc's crust above the floor's own joined to the continent above (all of it, or half), on 64
+planets at the cells: crust 40 → 42.6 % of the planet, continental crust under the sea 29.5 → 34.8 %, the
+land's middle height 360 → 331 m (the Earth 411), land masses over 1 million km² 6 → 8, narrow land more;
+trenches 72 → 65 thousand km but those along continents 24 → 22. The scraped crust is thin and drowns: more
+shelf and scraps, not higher margins.
+
+**Which rule makes the trenches at sea: none stands out** (64 planets at the cells, `SUBD=`, `CAPT=` with
+`p1.sh`; the Earth; today; then each setting):
+
+| | the Earth | today | no old floor foundering | the same, margins from 100 Myr | foundering at 0.3 | plates allowed 1.5 times, 1 time |
+|---|---|---|---|---|---|---|
+| Trenches, thousand km | 51 | 71.7 | 58.8 | 63.5 | 64.2 | 67.8, 62.6 |
+| Along continents | 34 | 23.8 | 19.4 | 21.5 | 21.7 | 21.9, 19.2 |
+| Ridges | 67 | 79.4 | 66.8 | 69.9 | 70.3 | 75.1, 72.2 |
+| Sliding boundaries | 91 | 84.6 | 72.9 | 77.1 | 77.2 | 75.9, 79.6 |
+| The sea floor's mean age, Myr | 64 | 63.2 | 71.7 | 62.6 | 68.9 | 65.5, 69.6 |
+| The land's middle height, m | 411 | 360 | 375 | 345 | 375 | 333, 344 |
+| The greatest plate, % of the planet | 20 | 46 | 51 | 40 | 43 | 43, 48 |
+
+Without foundering the trenches and ridges come to the Earth's lengths, but those along continents fall as
+much (a third of all, before and after; the Earth two thirds), the floor grows 8 Myr older, and beginning
+subduction sooner at margins to mend that lowers the land. Fewer plates lower the land too. Not kept; no
+setting of the rules moves the trenches to the continents' edges (as D307 found on the laws of its day).
+
+**What the trenches lie between** (`trench-why.ts`, four planets, every step of 400 Myr; shares of the trenches'
+length through time): a continent stands above 43 %, bare sea floor above 40 %, an arc under 20 km thick above
+12 %, a thicker arc above 4 %. (On the Earth an arc or a continent stands above every trench.) The trenches
+with bare floor above close at 31 km a Myr, the others at 43 to 46. By the rule that made the plate going
+down (or split it last): subduction begun at a margin 32 %, foundering 30 %, a welded group parting 20 %; the
+plate above alike. A third of the bare-floor trenches lie between two plates that each carry a continent and
+close at 19 km a Myr. The floor going down is of every age alike (a fifth under 20 Myr old, a quarter over
+120). No rule, no age and no kind of plate marks the trenches at sea.
+
+**Do trenches outlive the moments when the plates' motions are set anew? Yes** (`trench-reset.ts`): of the pieces
+of continent above a trench, 69 % still are 4 Myr later when no motion changed in between, 62 % when the
+motions were set anew in the span; of sea floor and arcs 66 % and 55 %. The reconsiderations cost a tenth.
+**The loss is in the step itself**: with nothing changing, 16 % of a continent's edge above a trench lies inside
+its plate 4 Myr later.
+
+**What ends a trench at a continent's edge** (`CONT=1 arc-life.ts`, four planets; pieces of continent above a
+trench, 40 Myr later): still above a trench 34 %; **inside a plate 41 %**; at a boundary that no longer
+closes 8 %; a continent come against it 5 %. Inside a plate is not the two plates welding (6 %): **sea floor made
+since lies before the piece** (5 % of the pieces after 5 Myr, 8 after 10, 14 after 20, 23 after 40). New sea
+floor of the continent's own plate appears between the continent and its trench, the trench is then a trench
+at sea with bare floor above it, and the continent's edge is left behind as a margin of thin crust.
+
+**The fault** (`__gapWhy` in `trench-trials.patch`; three planets): a cell of the world that no plate claims is
+taken for a gap between parting plates and filled with new crust. **A sixth of all the crust so made is made
+where nothing parts**: of 4.43 million km² in a million years, 3.66 between plates that part, 0.30 between plates
+that close, 0.16 between plates that slide past each other, 0.20 between two plates that move as one and 0.11
+with one plate all round. These are holes of the mesh: a plate's own cells turned onto the world's do not
+cover it one for one, and where a plate's edge has moved on and the cell's last holder has no crust near, the
+step made crust. Half of what is made at a trench goes to the plate above (the sides take turns). A hole in a
+continent gets a cell of stretched continental crust from nothing, and every such cell is marked as a ridge
+(a test shows both). Through 600 Myr the plates' own crust adds up to 113 % of the sphere.
+
+**First form of the mend, not kept: every hole shows the crust beside it.** A cell no plate claims where the
+plates round it do not part (they close, slide, or move as one; or one plate lies all round with no open gap
+beside the cell) is a hole: no crust made, no ridge marked; it shows the nearest crust of one of the plates
+round it, the less buoyant. At the cells on 64 planets it looked better on nearly every mark of the land (the
+land's middle height 360 → 397 m, the two greatest lands 75 → 81 % of the land, the Earth 81; collision belts
+11 → 14.7 thousand km; a continent above 51 % of the trenches' length, 43 before), with land at 31.2 % (28.2).
+**Through the whole chain (16 planets) the plain view was worse** (the Earth; today; this form):
+
+| | the Earth | today | first form |
+|---|---|---|---|
+| Land, % | 29.3 | 30.5 | 33.4 |
+| Land masses over 1,000 km² | 258 | 181 | 148 |
+| Islands for each 100 million km² of land; in rows | 332; 186 | 193; 33 | 130; 18 |
+| Narrow land, pieces; narrow sea, pieces; long narrow seas | 417; 326; 35 | 339; 253; 8 | 278; 217; 5.5 |
+| Seas nearly shut in | 16 | 6 | 4 |
+| Solid lands over 1 million km²; the two greatest, % of the land | 9; 54 | 9; 72 | 5.5; 81 |
+| Rivers of 100 m³/s or more, km for each million km² of land | 5,513 | 4,844 | 3,498 |
+| Land draining to no sea, % | 21.9 | 17.1 | 22.3 |
+| Lakes over 1,000 km² for each 100 million km² of land | 97 | 145 | 123 |
+
+**Why: the land's share, and that was crust from nothing.** Planet by planet, in each set alone, islands and
+rivers follow the land's share (correlations −0.66 to −0.86): today's planets' own line foretells, at this form's
+land, 125 islands (it had 142) and 3,826 km of rivers (3,838). Where the land came from (`land-where.ts`,
+`true-crust.ts`, `sliver.ts`): each plate holds its crust in its own frame, and that crust is the same under
+both laws (continental, 39.4 to 39.8 % of the sphere after 450 Myr), but **the world's cells showed 42.3 % as
+continent** (40.2 under today's law): a hole kept by showing the continent beside it is that continent shown
+twice, and it stays (a hole at a seam between plates that move as one never closes). 3.9 % of the sphere was
+continent shown with no claim of its own (2.0 today), the continents' crust came out 8 % greater in volume,
+and that was the 3 points of land; the better heights at the cells were this crust too.
+
+**Second form, not kept: a hole in a continent filled from the crust beside it** (first a piece no cell shows;
+else the cells beside share their thickness, the volume kept). The land's share comes right (29.0 %), but every
+such fill is one more cell of continent, thinner: continental crust spreads from 41 to 48 % of the planet at a
+mean of 26 km (31 today), a wide drowned apron.
+
+**Third form, the mend that is left (`WELD.holes`, for the second calculation's worlds with water): a hole shows
+sea floor only.** A hole shows the sea floor beside it (of the less buoyant of the plates round it first: where they close
+that is the plate going down, so the trench stays at the edge of the plate above); no crust is made and no
+ridge marked. With a continent's or an arc's crust alone beside it the cell is filled as before. Of the 0.77
+million km² a Myr made in holes, 0.17 are still made (three planets); the plates' own crust adds up to 107 % of
+the sphere after 450 Myr (112 today), the continents' own crust and what the world shows of it are as today
+(39.8 and 40.7 %; today 39.8 and 40.2). A continent stands above 48 % of the trenches' length (43), bare floor
+above 35 % (40); floor made since lies before 18 % of a continent's edge after 40 Myr (23).
+
+**At the cells, 64 planets** (the Earth; today; the mend; `[n]`: planets of 64 within the Earth's range; a second
+run with one line of the rule different gave the land's middle height 345 m and the two greatest lands 70 %:
+those two marks wander by that much between runs of 64):
+
+| | the Earth | today | the mend |
+|---|---|---|---|
+| Land masses over 1 million km²; of 1 to 10 million | 5; 2 | 6 [35]; 4 [39] | 7 [34]; 4 [36] |
+| The two greatest lands, % of the land | 81 | 75 [25] | 74 [31] |
+| Narrow land and sea (scraps at the cells) | 10.9 | 23.2 | 24.1 |
+| Land, % | 28.8 | 28.2 | 28.6 |
+| Land under 200 m, %; the middle height, m | 24.5; 411 | 27.1; 360 [36] | 27.9; 372 [34] |
+| Land of middle height; high; highest, % | 32.9; 9.3; 3.9 | 26.5; 8.9; 4.4 | 26.3; 8.1; 4.1 |
+| Collision belts, thousand km | 23 | 11.0 [40] | 13.3 [48] |
+| Trenches; along continents | 51; 34 | 71.7; 23.8 [44] | 73.5; 27.1 [52] |
+| Sliding boundaries; ridges | 91; 67 | 84.6; 79.4 | 86.9; 81.4 |
+| The sea floor's mean age, Myr | 64 | 63.2 [40] | 65.6 [49] |
+| Crust, % of the planet; of it under the sea, % | 41; 29 | 40.0; 29.5 | 40.3; 31.5 |
+| The greatest plate, % of the planet (today; through the history) | 20 | 46; 39 | 38; 35 |
+
+The lands are the same within the wander; the trenches along continents are a seventh longer, the collision
+belts a fifth, the greatest plate smaller.
+
+**Through the whole chain (16 planets)** (the Earth; today; the mend; the middle of the 16, the mean of the 16 in
+brackets: the two tell different tales here, so both are given):
+
+| | the Earth | today | the mend |
+|---|---|---|---|
+| Land, % | 29.3 | 30.5 (29.9) | 30.9 (30.5) |
+| Land masses over 1,000 km² | 258 | 181 (187) | 158 (176) |
+| Islands for each 100 million km² of land; in rows | 332; 186 | 193 (191); 33 (34) | 151 (176); 24 (26) |
+| Narrow land, pieces; narrow sea, pieces; long narrow seas | 417; 326; 35 | 339 (346); 253 (268); 8 | 303 (334); 225 (252); 6.5 |
+| Seas nearly shut in | 16 | 6 | 6 |
+| Solid lands over 1 million km²; the two greatest, % of the land | 9; 54 | 9; 72 (71) | 7; 75 (70) |
+| Smooth stretches of coast, % | 24 | 46 | 49 |
+| Rivers of 100 m³/s or more, km for each million km² of land | 5,513 | 4,844 (4,680) | 3,944 (4,134) |
+| Rivers of 10 or more; of 1,000 or more | 17,800; 1,287 | 16,120; 769 | 13,790; 637 |
+| Land draining to no sea, % | 21.9 | 17.1 | 18.8 |
+| Lakes over 1,000 km² for each 100 million km² of land; over 10,000 | 97; 13 | 145; 17.7 | 127; 17.4 |
+
+At the same land (30 %, by each set's own line through its 16 planets): islands 189 and 187, land masses 186 and
+183, narrow land 343 and 349, narrow sea 266 and 264: **the shapes are the same**; rivers 4,659 and 4,260 km,
+lakes 145 and 127. By eye the two sets are of one kind (`figures/phase5/16-...jpg`: the Earth, today, the first form, the final form).
+
+**The rivers are a tenth fewer, and the cause was not found.** Today's planets' own line foretells 4,545 to
+4,835 km at the mend's land; it has 4,134. Followed a little (`rain.ts` at the foundation's cells, 16 and 16): rain
+on land 936 → 851 mm a year, run-off 350 → 304; through the relief the land over 1,000 m is 15.3 → 13.6 % of the
+land and its mean height 617 → 558 m (at the cells on 64 planets the high land is 8.9 → 8.1 % of the land).
+Today's planets' line from the land's share, its coast and its latitudes foretells 888 mm and 328 for the mend's
+planets: the rest (−34 mm with a standard error of 19; −19 with 12) is at the edge of chance. (The first form's
+dryness is all its geometry: more land, less of it by the sea.) Not followed further: a few tries did not find it.
+
+**Not put in.** The mend is true (no floor from nothing where nothing parts) and the foundation is better at its
+boundaries, but the plain view through the chain is not better: the shapes the same, the rivers a tenth fewer,
+the lakes a little nearer the Earth's. Only what helps on the test is kept. As with D317 it stays ready, as
+`scripts/phase5/holes-final.patch` (the final form; it would be the tectonics stage's version 15), to go in as one
+version with the next mend of the plate history that it helps. On a clean copy with it the type check passes
+and 821 of the 827 tests; **six tests are bound to one planet's figures and need their marks set again when it
+goes in** (the planets are other planets under the new law): the frozen planet's bare land (19.6 % where over
+20 is asked; `planet-cold`), the planet moved towards its star and the seas over a furnace (`planet-hot`), the
+relief's hollows (D308) and the arc's ridge (D328) on their planet (`planet-relief`), and the chain of causes
+(`planet-why`). The long suites and a Windows build were not run. The app is as D328 left it.
+
+**What this says of D307.** The fault is real, but it is not the root: with the mend a continent's edge above a
+trench is still above one 40 Myr later in 36 % of the cases (34 today), and floor made since still lies before 18 %
+of them (23). That floor is now made where the two plates truly part for a while: a trench at a continent's
+edge whose plates' motions turn, opens, lays floor on the continent's side, and when the plates close again the
+trench stands out at sea at that floor's edge. (On the Earth the floor that went down pulls its plate on, so a
+trench seldom opens; and where the plate above draws back the trench follows the plate going down: the arc and
+the sea behind it.) Guess, not yet measured: this is what keeps beginning trenches at sea. **Next: measure it**
+(how much of the floor before a continent's edge is laid by a trench turned ridge, and after which change of
+motions), on the copy with the mend.
+
+**Tools.** `scripts/phase5/`: `trench-trials.patch` (every counter and trial switch of the study, on the tree of
+commit e421f78; its `holes` 1 and 2 are the mend's earlier forms), `holes-final.patch` (the final form, on today's
+tree), `arc-why.ts`, `trench-why.ts`, `trench-reset.ts`, `arc-life.ts` (`CONT=1`), `land-where.ts` (where the land
+stands by crust), `true-crust.ts` (the plates' own crust against what the world's cells show), `sliver.ts` (cells
+whose crust no claim holds).
+
 ### D330. The Earth's small plates and the slow boundaries inside its continents, what the planets have of them, and why a sea behind an arc adds nothing yet (measured; nothing in the app changed)
 
 **Why.** D329: where plates close, the Earth's islands and seas are gathered in regions of many small plates

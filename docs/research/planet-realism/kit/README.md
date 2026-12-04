@@ -112,11 +112,16 @@ above trenches move against the plate behind); `strip-life.ts <seeds>` (with `ba
 a copy: what becomes of each strip that comes away).
 
 D331's (the trenches again; the step's fourth fault): `trench-trials.patch` holds every counter and trial switch
-of the study (it applies to the tree before D331's mend, commit e421f78: `git archive e421f78 | tar -x` into a
+of the study (it applies to the tree of commit e421f78: `git archive e421f78 | tar -x` into a
 scratch folder, `git apply` there, link `node_modules`, point `MM_ROOT` at it): the arcs' counters, the rule that
 made each plate (`__bk`), what the plates round each unclaimed cell do (`__gapWhy`), and the switches
 `arcScrape`, `arcRow`, `marginTop`, `holes` (1: the plate going down fills a hole where plates close; 2: the less
-buoyant side everywhere, the form that went in). With it: `arc-why.ts` (why arc crust goes down again),
+buoyant side everywhere: the mend's first form, not kept, which draws continents twice). **The mend's final form
+(a hole shows sea floor only; not put in) is `holes-final.patch`, on today's tree**: apply it in a copy and set
+nothing (`WELD.holes` is 1 there; `WELD=holes=0` is today's law). `land-where.ts` (where the land stands by the
+crust under it), `true-crust.ts` (the plates' own crust against what the world's cells show) and `sliver.ts`
+(cells whose crust no claim holds) need no patch: `[WELD=...] [MM_ROOT=<copy>] node <tool> <seeds>`. With
+`trench-trials.patch`: `arc-why.ts` (why arc crust goes down again),
 `trench-why.ts` (what stands above each stretch of trench, the rule that made the two plates, the floor's age,
 how far the plate above's continent is), `trench-reset.ts` (whether trenches outlive the moments when the
 plates' motions are set anew), `CONT=1 node arc-life.ts` (what becomes of a continent's edge above a trench).

@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D331). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D332). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -161,9 +161,24 @@ the user never has to repeat them. Keep it short and true; change it when the us
   of trench, half of them moving to the trench with a sea opening behind (so the trial's motion was right). It
   adds nothing on planets because **the strips above the planets' trenches are drowned thin crust (23 % above
   the sea), not strips of old continent like Japan**. Three studies end at one root (D328, D329, D330): **too
-  many trenches out at sea, each short-lived, too few holding at a continent's edge (D307). Next: D307 again**
-  (what ends a trench at a continent's edge, what keeps beginning trenches at sea; 64 planets at the cells and
-  the Earth's own figures). The ice stays parked (D327).
+  many trenches out at sea, each short-lived, too few holding at a continent's edge (D307).**
+  **D307 again (D331; nothing in the app changed)**: no rule, age or kind of plate marks the trenches at sea,
+  and no setting moves them to the continents' edges; arcs welded onto the margin they meet drown as thin crust
+  (not kept). A continent's edge loses its trench in the step itself: new sea floor of the continent's own
+  plate appears before it. **A fourth fault in the step**: a cell no plate claims is filled with new crust
+  though nothing parts there (a sixth of all crust made; the plates' own crust adds up to 113 % of the sphere).
+  A mend tried in three forms: such a cell showing the crust beside it draws continents twice (land 30.5 →
+  33.4 %, a third fewer islands and rivers: **islands and rivers fall steeply as the land's share rises**, some
+  19 islands and 245 km of rivers a point of land); filled from the continent beside it the continents spread
+  thin; **showing sea floor only is true** (trenches along continents a seventh longer, collision belts a fifth,
+  the greatest plate 46 → 38 % of the planet) **but through the chain the shapes are the same and the rivers a
+  tenth fewer (cause not found): not put in, ready as `scripts/phase5/holes-final.patch`** (would be tectonics
+  version 15; six tests bound to one planet's figures need their marks set again with it: D331 names them; to go
+  in with the next mend of the plate history that it helps). The fault is not
+  D307's root: with the mend a continent's edge still loses its trench as often (floor made since lies before
+  18 % of the edges after 40 Myr; 23 today). **Next: measure where that floor is laid** (guess: a trench whose
+  plates' motions turn opens, lays floor on the continent's side, and closes again out at sea), on a copy with
+  the mend. The ice stays parked (D327).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
