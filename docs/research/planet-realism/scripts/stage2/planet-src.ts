@@ -16,6 +16,8 @@ for (const kv of (process.env.GRADE ?? '').split(',').filter(Boolean)) { const [
   // (The plates' welding and breaking tried other than as set: WELD='key=value,...'.)
   for (const kv of (process.env.WELD ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (sh.WELD && k in sh.WELD) sh.WELD[k] = Number(v); else throw new Error(`No WELD setting ${k}`); } }
 const seed = Number(process.argv[2]), def = newDefinition('earthlike', seed);
+// (D333: the number of plumes tried other than the preset's: HOT=<n>.)
+if (process.env.HOT) { def.tectonics.hotspots = Number(process.env.HOT); console.log(`plumes ${def.tectonics.hotspots}`); }
 const P = { level: 5, durationMyr: Math.min(def.simulation.spanMyr ?? 500, def.history.ageGyr * 1000), frameEveryMyr: 25, sea: true };
 const p = new Pipeline(new LocalExecutor()), t0 = performance.now();
 const src = await reliefSourceOf(p, def, P), ground = await groundSourceOf(p, def, P);

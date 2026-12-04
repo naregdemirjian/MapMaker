@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Lem, type LemInput, type LemParams } from '../src/planet/detail/lem.ts';
 import { route, type ErodeGraph } from '../src/planet/detail/erode.ts';
 import { DetailPlanet } from '../src/planet/detail/levels.ts';
-import { arcGapAt, reliefTile, reliefTop, topGraph, topWindowOf, parentWindowOf, bakeTile, bandWeight, RELIEF, HIGH, BAND, KEPT, ERODIBLE, GRAIN, TRIAL, SETTINGS, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefJob } from '../src/planet/detail/relief.ts';
+import { arcGapAt, hotspotAtSea, hotspotWear, hotspotSink, reliefTile, reliefTop, topGraph, topWindowOf, parentWindowOf, bakeTile, bandWeight, RELIEF, HIGH, BAND, KEPT, ERODIBLE, GRAIN, TRIAL, SETTINGS, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefJob } from '../src/planet/detail/relief.ts';
 import { refineRelief } from '../src/planet/detail/refine.ts';
 import { reliefSourceOf } from '../src/planet/detail/source.ts';
 import { T, faceCells, faceDir, cellA, cellB, tileAt, dirOf } from '../src/planet/detail/cube.ts';
@@ -16,6 +16,7 @@ import { Pipeline } from '../src/planet/pipeline/scheduler.ts';
 import { LocalExecutor } from '../src/planet/worker/pool.ts';
 import { meshAt } from '../src/planet/mesh/icosphere.ts';
 import { ROCK, ROCK_IDS } from '../src/planet/tectonics/rocks.ts';
+import { POINT } from '../src/planet/tectonics/features.ts';
 import { walkNearest } from '../src/planet/tectonics/plates.ts';
 
 const P = { level: 4, durationMyr: 200, frameEveryMyr: 25, sea: true } as const;
@@ -291,6 +292,53 @@ test('(D328) an island arc\'s ridge under the sea stands twice as high as before
     assert.ok(Math.abs(up - down) < 0.5 * Math.max(up, down), `raised ${(up / 1e3).toFixed(0)} km of cells, lowered ${(down / 1e3).toFixed(0)}`);
     assert.ok(shoalNow > shoalBefore, `cells within 300 m of the sea's top or above it: ${shoalNow} now, ${shoalBefore} before`);
   } finally { TRIAL.arcRidge = set; }
+});
+
+test('(D333) a hotspot\'s volcano at sea: under water as built, above it a shield\'s gentle slopes, cut back with age, sunk as its plate carries it off the plume\'s swell; on a planet only the sea near hotspot volcanoes starts otherwise, and lower', async () => {
+  const set = { flat: TRIAL.hotFlat, wear: TRIAL.hotWear, least: TRIAL.hotWearMin, sink: TRIAL.hotSink, near: TRIAL.hotNear, far: TRIAL.hotFar, scatter: TRIAL.hotScatter, wide: TRIAL.hotWide };
+  assert.deepEqual(set, { flat: 0.33, wear: 15, least: 0.2, sink: 1200, near: 300e3, far: 700e3, scatter: 40e3, wide: 0.75 });
+  const close = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a}, not ${b}`);
+  // The law. A cone 8,000 m high on a floor 4,300 m deep: its 4,300 m under water as built, a third of the rest above.
+  close(hotspotAtSea(8000, -4300, 1, 0), 4300 + 0.33 * 3700, 'a young volcano at its plume');
+  assert.equal(hotspotAtSea(3000, -4300, 0.5, 0), 3000, 'a cone that does not reach the sea\'s top is as built');
+  close(hotspotAtSea(8000, -4300, 0.5, 0), 4300 + 0.33 * 3700 * 0.5, 'cut back with age: what stands above the sea only');
+  close(hotspotAtSea(8000, -4300, 1, 1200), 4300 + 0.33 * 3700 - 1200, 'sunk: the whole lower');
+  assert.ok(-4300 + hotspotAtSea(8000, -4300, 0.2, 1200) < 0, 'old and far from its plume: under the sea');
+  assert.equal(hotspotAtSea(500, -4300, 1, 1200), 0, 'never lower than the floor it stands on');
+  assert.equal(hotspotWear(0), 1);
+  close(hotspotWear(15), Math.exp(-1), 'at 15 Myr');
+  assert.equal(hotspotWear(60), 0.2, 'no lower than a fifth');
+  assert.equal(hotspotSink(0), 0);
+  assert.equal(hotspotSink(300e3), 0, 'none on the swell');
+  close(hotspotSink(500e3), 600, 'half way off it');
+  assert.equal(hotspotSink(700e3), 1200);
+  assert.equal(hotspotSink(Infinity), 1200, 'no plume building anywhere near: all of it');
+  // A planet at the coarsest level, its start with the rule and as before.
+  const src = await source(), { pos } = topGraph(src.radiusKm), n = pos.length / 3, R = src.radiusKm * 1000;
+  const hot: number[] = [];
+  for (let v = 0; v < src.points.kind.length; v++) if (src.points.kind[v] === POINT.hotspot) hot.push(v);
+  assert.ok(hot.length > 10, `${hot.length} hotspot volcanoes on the planet`);
+  try {
+    const now = reliefTop(src, 1).start;
+    TRIAL.hotFlat = 0;
+    const before = reliefTop(src, 1).start;
+    let changed = 0, farthest = 0, highNow = -Infinity, highBefore = -Infinity, landNow = 0, landBefore = 0;
+    for (let c = 0; c < n; c++) {
+      if (now[c] === before[c]) continue;
+      changed++;
+      let best = Infinity;
+      for (const v of hot) best = Math.min(best, Math.acos(Math.max(-1, Math.min(1, pos[3 * c] * src.points.xyz[3 * v] + pos[3 * c + 1] * src.points.xyz[3 * v + 1] + pos[3 * c + 2] * src.points.xyz[3 * v + 2]))) * R);
+      farthest = Math.max(farthest, best);
+      highNow = Math.max(highNow, now[c]); highBefore = Math.max(highBefore, before[c]);
+      if (now[c] > 0) landNow++;
+      if (before[c] > 0) landBefore++;
+    }
+    assert.ok(changed > 0 && changed < 0.05 * n, `the start differs on ${changed} of ${n} cells`);
+    // (A cone reaches 60 km, it may stand 40 km off its place on the track, and a cell here is some 40 km across.)
+    assert.ok(farthest < 150e3, `every cell that differs lies within ${(farthest / 1e3).toFixed(0)} km of a hotspot volcano`);
+    assert.ok(highNow < highBefore, `the highest of them stands ${highNow.toFixed(0)} m now, ${highBefore.toFixed(0)} m before`);
+    assert.ok(landNow > 0 && landBefore > 0, `${landNow} of them above the sea now, ${landBefore} before`);
+  } finally { TRIAL.hotFlat = set.flat; }
 });
 
 test('a tile at the relief\'s level: the same whoever makes it, here or through a worker\'s way; as made away from its edges, blended with the tile beyond within a band of each join', async () => {

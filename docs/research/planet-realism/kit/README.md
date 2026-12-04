@@ -123,6 +123,15 @@ kinds told apart by the foundation's own crust), `island-places.py name=heights:
 a great land's shelf, by a trench, out at sea, by size; names beginning with "Earth" are shown singly and split
 by the last ice age's ice; `LIST=1` lists those out at sea).
 
+D333's (hotspot islands): `hot-earth.py <earth-4096.f32>` (a table of the Earth's 47 hotspots at sea written by
+hand; the islands on each by size, by how far from the plume, their heights), `points-dump.ts <source.bin>
+<out.json>` (a relief source's volcanoes for the tools that follow), `hot-chains.py name=heights.i16:points.json
+...` (a world's chains followed one by one: the plate's speed over the plume, islands by distance, areas and
+heights), `hot-islands.py` and `hot-heights.py` (the same by the volcanoes' age), `hot-model.py <rule> [chains]`
+(a quick model of chains without the relief, to set a rule's numbers before trying it), `hot-crops.py` and
+`hot-figure.py` (pictures of the sea round plumes, reliefs one above the other, the real Earth's groups at the
+same scale). A planet with another number of plumes: `HOT=<n>` before the bench's `planet-src.ts`.
+
 D331's (the trenches again; the step's fourth fault): `trench-trials.patch` holds every counter and trial switch
 of the study (it applies to the tree of commit e421f78: `git archive e421f78 | tar -x` into a
 scratch folder, `git apply` there, link `node_modules`, point `MM_ROOT` at it): the arcs' counters, the rule that

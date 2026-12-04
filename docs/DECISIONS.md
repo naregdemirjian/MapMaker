@@ -61,6 +61,98 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D333. A hotspot's volcano at sea: the planets' islands on hotspot chains stood four times as high as the Earth's and twice as large, nearly all at the plume itself; now a shield's gentle slopes above the water, cut back with age, sunk as its plate carries it off the plume's swell (the relief's version 7)
+
+**Why.** D332 ended: of the islands out at sea the planets have 25 where the Earth has 96 away from the last
+ice age's ice, and half of the Earth's are hotspots' volcanoes; the relief cut a hotspot's volcano to the sea's
+surface after 3 Myr, so a chain could show one to three islands. The Earth's chains were to be measured first.
+
+**The Earth's hotspots at sea** (`hot-earth.py`: a table of 47 hotspots written by hand from the usual
+catalogues, read on the yardstick's map of the real Earth; islands not joined to a great land's shelf):
+
+- 17 of the 47 have an island of 300 km² or more: 46 such islands (42 of 300 to 3,000 km², 3 of 3,000 to 30,000,
+  and Iceland). For each hotspot: none 30, one 5, two or three 7, four and more 5 (2.65 for each hotspot that has
+  any).
+- By how far from the plume (islands of 300 to 30,000 km²): 0 to 75 km 17, to 150 km 13, to 250 km 7, to 400 km
+  7, to 600 km 1, beyond none. An island of this size lasts some 5 to 10 Myr on its plate.
+- Within 150 km of the plume: area 451, 751, 1,115 km² (quartiles), highest ground on the 10 km map 570, 770,
+  1,251 m (the highest 3,723, Hawaii). From 150 to 600 km: 613, 906, 1,595 km², 314, 453, 928 m.
+
+**The planets as they were** (`points-dump.ts`, `hot-chains.py`, `hot-islands.py`, `hot-heights.py`; the 16
+planets, relief version 6): 10 plumes a planet (the Earth-like preset's number), 6.6 of them under the sea, their
+plates moving over them at 10 to 50 km a Myr; 11.25 islands of 300 km² or more on their chains (1.8 for each
+chain that has any), 6.3 of them within 75 km of the plume, 2.1 to 150 km, 2.3 beyond. **Within 150 km of the
+plume the islands' highest ground was 1,426, 2,770, 3,984 m (the highest 7,219) and their area 795, 1,301, 2,370
+km²: four times the Earth's height and twice its area**, round, one at the plume. The cause is in the relief's
+rule: a cone 4,000 to 12,000 m high laid on a sea floor 4,400 m deep (middle), whole for 3 Myr and then cut to
+the sea's surface. The Earth's volcanoes are as high from the floor, but what stands above the water is a
+shield with slopes of a few degrees, not the steep pile under it.
+
+**More plumes, measured apart** (8 planets with 24 plumes instead of 10, today's relief; `HOT=24`): 16.4 chains
+under the sea, 31 islands on them, islands out at sea 25 → 45 for a planet, and every other measure within what
+8 other planets wander (land 30.45 %, islands in all 192 → 180 for each 100 million km² of land, rivers the
+same). The planets have a seventh of the Earth's hotspots at sea; that is the count's gap, and a question of the
+preset, not of the relief: the next step (D334).
+
+**The rule** (`relief.ts`, `TRIAL.hotFlat` and the switches beside it; for a hotspot's volcano whose foundation
+cell is under the sea, on a world with a sea; a volcano on land is as before):
+
+- under the water the cone as built; **what stands above the sea is a third as high** (`hotFlat` 0.33: a
+  shield's slopes), **cut back with age** (by e in 15 Myr, to a fifth at the least: `hotWear`, `hotWearMin`), and
+  the whole **sunk by up to 1,200 m as its plate carries it off the plume's swell** (nothing within 300 km of the
+  plume's youngest volcano, all of it beyond 700 km: `hotSink`, `hotNear`, `hotFar`);
+- the cone three quarters as wide (`hotWide`), because the relief's later steps spread an island's land (every
+  cell that starts as land stays land and what is worn settles round it: islands come out some 1.7 times the
+  start's area; found here, see "left");
+- its place up to 40 km off the plume's track (`hotScatter`: the Earth's volcanoes do not stand in one line);
+- the cut to the sea's surface after 3 Myr is gone for these volcanoes.
+
+The numbers were set on a quick model of chains without the relief (`hot-model.py`: it gives today's rule 2.1
+islands a chain where the relief gives 1.7) and then tried through the relief on two planets in two forms (the
+first without the narrower cone: islands at the Earth's height but 696, 1,503, 2,514 km², twice the Earth's
+area; the second with it: 628, 845, 1,563 km²), then on all 16 with the sinking 100 km farther out. No further
+tuning.
+
+**Measured** (the 16 planets' own foundations through the relief before and now; `hot-chains.py`,
+`island-places.py`, `sets.py`):
+
+| Islands of 300 km² and more on hotspot chains at sea | the Earth | before | now |
+|---|---|---|---|
+| Within 150 km of the plume: highest ground, m (quartiles) | 570, 770, 1,251 | 1,426, 2,770, 3,984 | 623, 918, 1,230 |
+| the highest of all, m | 3,723 | 7,219 | 2,313 |
+| their area, km² (quartiles) | 451, 751, 1,115 | 795, 1,301, 2,370 | 549, 729, 1,301 |
+| Farther along the chain: highest ground, m | 314, 453, 928 | 222, 303, 409 | 329, 405, 511 |
+| their area, km² | 613, 906, 1,595 | 554, 665, 1,093 | 510, 681, 993 |
+| Islands for each chain that has any | 2.65 | 1.80 | 2.00 |
+| Of the islands, within 75 km of the plume / to 150 / to 400 km, % | 38 / 29 / 31 | 59 / 20 / 16 | 54 / 18 / 24 |
+| Chains at sea with no island / one / two or three / four and more | 30 / 5 / 7 / 5 of 47 | 0.3 / 3.2 / 2.6 / 0.4 of 6.6 | 1.4 / 2.7 / 2.1 / 0.7 of 6.8 |
+| Islands on the chains, a planet | 46 | 11.25 | 10.9 |
+
+Islands by place, a planet (shelf, by a trench, out at sea): 102, 141, 25 → 103, 141, 27. Every measure of the
+yardstick else is where it was (islands 192.5 → 197.5 for each 100 million km² of land; land, land masses,
+narrow shapes, coasts, rivers and lakes within a hundredth): the rule touches only the sea near hotspot
+volcanoes. The Earth test has no hotspots in its source and is unchanged; the rule is judged against the Earth's
+own chains above. The picture: `figures/phase5/17-hotspot-islands-before-and-now-beside-the-earths.jpg` (five
+planets' chains before and now, the Earth's five greatest groups and five ordinary ones at the same scale;
+`hot-figure.py`).
+
+**Kept: the relief's version 7** (`RELIEF_VERSION`; a relief kept by versions 2 to 6 stays in use, D308). Tests:
+the law's values, and on a planet that only the sea near hotspot volcanoes starts otherwise, and lower
+(`test/planet-relief.test.ts`); the interface test of kept reliefs counts one more kept version.
+
+**Left, found with it.**
+- **The count**: the planets have 7 hotspot chains at sea, the Earth 47 (17 with islands): the preset's 10
+  plumes (D334 next).
+- The planets' hotspot islands are round and single; the Earth's greatest groups (Hawaii, the Galápagos, the
+  Canaries) are several volcanoes grown together, larger and of irregular outline, and none of the planets'
+  reaches Hawaii's or Iceland's size: a volcano's size is drawn by its place, not from its plume's strength (the
+  relief's source does not say which plume a volcano belongs to).
+- **The relief spreads every island's land** (cells that start as land stay land; what is worn settles round
+  them): about 1.7 times the start's area. It holds for all small islands, not the hotspots' alone; not looked
+  into further here.
+- The sea floor of the planets is many small plates moving slowly over the plumes (10 to 50 km a Myr; the
+  Pacific's 70 to 100): chains are short.
+
 ### D332. Where the floor before a continent's edge is laid, the lands above trenches against the Earth's, and the islands by place: by trenches the planets now have the Earth's islands; the gap is on the shelves and out at sea (measured; three rules of arc crust tried at the cells, not kept; nothing in the app changed)
 
 **Why.** D331 ended: measure where the sea floor is laid that comes to lie between a continent's edge and its

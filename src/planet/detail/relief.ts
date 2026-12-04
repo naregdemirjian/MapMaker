@@ -127,10 +127,20 @@ const LOW_SEA = -120;
  *    area at others); a smaller one no lower than `drownTop` m over today's sea. A cell is kilometres wide and a
  *    small stream's valley is not: before, every stream's mouth was flooded when the sea came back, a bay at each
  *    of a row of streams (the scalloped coasts the user reported). `drown1` 0: as before, every stream.
+ *  - `hotFlat`, `hotWear`, `hotWearMin`, `hotSink`, `hotNear`, `hotFar`, `hotScatter`, `hotWide` (D333): a
+ *    hotspot's volcano on the sea floor. Under water it is built as before, `hotWide` times as far round (the run
+ *    spreads an island's land: what it wears off settles round it); what stands above the sea has a shield's
+ *    gentle slopes (`hotFlat` of the height the cone would have: lava that flows on land runs far, under water it
+ *    piles up steeply) and is cut back with age (to exp(−age / `hotWear` Myr), no lower than `hotWearMin`); the
+ *    whole volcano sinks by up to `hotSink` m as its plate carries it off the plume's swell (not at all within
+ *    `hotNear` m of a plume that builds now, in full from `hotFar`); and it stands up to `hotScatter` m from the
+ *    plume's track. `hotFlat` 0: as before (every volcano on the track, worn to the sea's surface after 3 Myr
+ *    wherever it is), when the islands stood four times as high as the Earth's and twice as large, 1.6 to a
+ *    chain. Volcanoes on the land's side are as before.
  *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times) and `channel`
  *    (the drainage from which water cuts a valley of its own, times). Tried and not kept: D309 to D312.
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 140e3, arcVary: 1 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 140e3, arcVary: 1, hotFlat: 0.33, hotWear: 15, hotWearMin: 0.2, hotSink: 1200, hotNear: 300e3, hotFar: 700e3, hotScatter: 40e3, hotWide: 0.75 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -171,6 +181,32 @@ function noise2(x: number, y: number, salt: number): number {
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
 const fbm2 = (x: number, y: number, salt: number) => 0.65 * noise2(x, y, salt) + 0.35 * noise2(2.1 * x + 5.3, 2.1 * y + 1.7, salt + 1);
+
+/**
+ * (D333) A hotspot's volcano at sea. Measured on the Earth (47 hotspots at sea, the yardstick's map at 10 km): 17
+ * have islands of 300 km² or more, 2.7 each, all within 600 km of the plume (30 of 45 within 150 km); the islands
+ * near the plume are 450 to 1,100 km² (quartiles) and their highest ground on that map 570 to 1,250 m (the highest,
+ * Hawaii's, 3,700 m); farther off 600 to 1,600 km² and 300 to 900 m. The planets' stood 1,800 to 4,100 m high (the
+ * highest 7,200 m) on some 1,900 km², 1.6 to a chain, nearly all at the plume: every cone stood above the sea as
+ * steep as under it, on its plume's track, and was worn to the sea's surface 3 Myr after it was built wherever it
+ * was.
+ *  - `hotspotAtSea`: what a cone `cone` m high at a place adds where the sea floor lies at `floor` m (under 0):
+ *    under water as built; above the sea `TRIAL.hotFlat` of the height it would have, times `wear`; the whole lower
+ *    by `sink` m.
+ *  - `hotspotWear`: how much of its height above the sea a volcano `age` Myr old has left.
+ *  - `hotspotSink`: how far a volcano has sunk that stands `far` m from the nearest plume that builds now (a plume
+ *    holds the sea floor up for some hundreds of km round it: the swell; carried off it, the floor and its
+ *    volcanoes sink). Hawaii's last large island stands 530 km from the plume, the Canaries' 340 km; none on the
+ *    Earth stands beyond 600 km.
+ */
+export function hotspotAtSea(cone: number, floor: number, wear: number, sink: number): number {
+  return Math.max(0, Math.min(cone, -floor) + Math.max(0, floor + cone) * TRIAL.hotFlat * wear - sink);
+}
+export const hotspotWear = (age: number) => Math.max(TRIAL.hotWearMin, Math.exp(-age / TRIAL.hotWear));
+export function hotspotSink(far: number): number {
+  const t = Math.max(0, Math.min(1, (far - TRIAL.hotNear) / Math.max(1, TRIAL.hotFar - TRIAL.hotNear)));
+  return TRIAL.hotSink * t * t * (3 - 2 * t);
+}
 
 /** The cells' places and how to find the cells near a place (for the volcanoes' cones). */
 export interface Cells {
@@ -368,21 +404,48 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
     start[c] = h;
   }
   // Volcanoes: arc volcanoes 2.5 km high and 15 km round; hotspot volcanoes 8 km above the sea floor and 60 km round
-  // when young, sinking and worn with age (worn flat at the sea's surface after 3 million years, then sinking with
-  // their plate), small on continents.
+  // when young, small on continents. (D333) At sea: what stands above the water has a shield's gentle slopes, is cut
+  // back with age, and sinks as its plate carries it off the swell of the plume that built it (`hotspotAtSea`).
   // (Each as large as its place says, from half to one and a half times; of a hotspot's older volcanoes some are
   // only the small ones between larger, as a plume's output comes and goes.)
   const { xyz: vx, kind: vk, age: va } = src.points, vol = new Float32Array(n);
+  // (D333) The plumes that build now: where their youngest volcanoes stand.
+  const heads: number[] = [], law = TRIAL.hotFlat > 0 && !src.noSea;
+  if (law) for (let v = 0; v < vk.length; v++) if (vk[v] === POINT.hotspot && va[v] < 2.5) heads.push(v);
+  let under = 0;
   for (let v = 0; v < vk.length; v++) {
     const hot = vk[v] === POINT.hotspot, age = va[v], p = [vx[3 * v], vx[3 * v + 1], vx[3 * v + 2]];
+    // (D333: a hotspot's volcano on the sea floor, by the foundation's cell under its place on the track.)
+    let atSea = false;
+    if (hot && law) { under = walkNearest(mesh, p[0], p[1], p[2], under); atSea = src.heights[under] < 0; }
     const size = 0.5 + placeHash(p, 1e-6, 71), big = placeHash(p, 1e-6, 72) < 0.45 || age < 1.5;
-    const H = hot ? 8000 * Math.exp(-age / 40) * size * (big ? 1 : 0.35) : 2500 * (0.6 + 0.6 * size / 1.5), Rr = hot ? 60e3 * (0.6 + 0.4 * size / 1.5) * (0.7 + 0.3 * Math.exp(-age / 20)) * (big ? 1 : 0.6) : 15e3;
+    const H = hot ? 8000 * Math.exp(-age / 40) * size * (big ? 1 : 0.35) : 2500 * (0.6 + 0.6 * size / 1.5), Rr = hot ? 60e3 * (0.6 + 0.4 * size / 1.5) * (0.7 + 0.3 * Math.exp(-age / 20)) * (big ? 1 : 0.6) * (atSea ? TRIAL.hotWide : 1) : 15e3;
     if (H < 50) continue;
     const top = -Math.min(2000, 40 * (age - 3));
-    cells.near(p, Rr, (c, d) => {
+    // (D333) How far the plate has carried it from a plume that builds now, and what that and its age have cost it.
+    let sink = 0, wear = 1;
+    const at = p.slice();
+    if (atSea) {
+      let far = Infinity;
+      for (const q of heads) { const dot = p[0] * vx[3 * q] + p[1] * vx[3 * q + 1] + p[2] * vx[3 * q + 2]; far = Math.min(far, Math.acos(Math.max(-1, Math.min(1, dot))) * R); }
+      sink = hotspotSink(far); wear = hotspotWear(age);
+      // (Off the plume's track, anywhere within the reach.)
+      const s = (TRIAL.hotScatter / R) * Math.sqrt(placeHash(p, 1e-6, 73)), th = 2 * Math.PI * placeHash(p, 1e-6, 74);
+      const ax = Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+      const e1 = [p[1] * ax[2] - p[2] * ax[1], p[2] * ax[0] - p[0] * ax[2], p[0] * ax[1] - p[1] * ax[0]], l1 = Math.hypot(e1[0], e1[1], e1[2]);
+      const e2 = [p[1] * e1[2] - p[2] * e1[1], p[2] * e1[0] - p[0] * e1[2], p[0] * e1[1] - p[1] * e1[0]];
+      let len = 0;
+      for (let k = 0; k < 3; k++) { at[k] = p[k] + s * (Math.cos(th) * e1[k] / l1 + Math.sin(th) * e2[k] / l1); len += at[k] * at[k]; }
+      len = Math.sqrt(len);
+      for (let k = 0; k < 3; k++) at[k] /= len;
+    }
+    cells.near(at, Rr, (c, d) => {
       let add = H * (1 - d / Rr) ** 2 * (hot && start[c] > 0 ? 0.15 : 1);
-      // (Worn to the sea's surface and sinking: a low dome, not a flat disc.)
-      if (hot && age > 3 && start[c] < 0 && start[c] + add > top) add = Math.max(0, top - start[c] + 0.15 * (start[c] + add - top));
+      if (atSea && start[c] < 0) add = hotspotAtSea(add, start[c], wear, sink);
+      else if (hot && !atSea && age > 3 && start[c] < 0 && start[c] + add > top) {
+        // (A volcano of the land's side whose cone reaches the sea: worn to the sea's surface and sinking, a low dome.)
+        add = Math.max(0, top - start[c] + 0.15 * (start[c] + add - top));
+      }
       if (add > vol[c]) vol[c] = add;
     });
   }

@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D333). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D334). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -186,9 +186,16 @@ the user never has to repeat them. Keep it short and true; change it when the us
   great land's shelf **257, 80, 102**; by a trench **125, 72, 141**; out at sea **132, 9, 25**. **By trenches
   the planets have the Earth's islands now; D307's root no longer costs islands and is left.** The gap: the
   ice's islands (149 of the Earth's; parked, D327), the shelves' away from the ice (151 against 102) and those
-  out at sea (96 against 25: half of the Earth's are hotspots' volcanoes). **Next: the islands out at sea** (the
-  relief wears a hotspot's volcano to the sea's surface after 3 Myr, so a chain shows one to three islands;
-  measure the Earth's chains first), then the shelves' islands. The ice stays parked (D327).
+  out at sea (96 against 25: half of the Earth's are hotspots' volcanoes).
+  **Hotspot islands (D333, relief version 7)**: the Earth has 47 hotspots at sea, 17 with an island of 300 km²
+  or more (46 islands; within 150 km of the plume 450 to 1,100 km² and 570 to 1,250 m high on the 10 km map).
+  The planets' stood four times as high (to 7,200 m) and twice as large, one round island at the plume. Now a
+  hotspot's volcano at sea has a shield's gentle slopes above the water, is cut back with age and sinks as its
+  plate carries it off the plume's swell: heights and areas the Earth's, two islands a chain (the Earth 2.65),
+  every other measure the same (the picture: `figures/phase5/17-...jpg`). **Left**: the planets have 7 chains at
+  sea against the Earth's 47 (the Earth-like preset has 10 plumes: D334 next); the islands are round and single
+  (the Earth's great groups are volcanoes grown together); the relief spreads every island's land to 1.7 times
+  its start. **Next: the number of plumes (D334)**, then the shelves' islands. The ice stays parked (D327).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
@@ -246,7 +253,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
 - A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 14,
-  the relief's version 6; D269). A relief kept by a version before stays in use (D308). New laws of the plate
+  the relief's version 7; D269). A relief kept by a version before stays in use (D308). New laws of the plate
   history are for the second calculation's worlds with water only (`weldOf`, `graded`): every other world keeps
   the laws before, and a pinned history proves it.
 - **A rule of the plate history is judged on the plain view through the whole chain** (16 planets, `chain.sh`,

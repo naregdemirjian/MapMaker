@@ -335,7 +335,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   tectonics stage's version 15). **The islands sorted by place (D332; nothing in the app changed)**: by trenches
   the planets now have the Earth's islands (141 a planet against 125); the Earth has 257 on the shelves of
   great lands (the planets 102) and 132 out at sea (25), 149 of all where the last ice age's ice lay. Three
-  rules giving continents' edges more arc crust were tried at the cells and not kept. The user's standing wishes and
+  rules giving continents' edges more arc crust were tried at the cells and not kept. **A hotspot's volcano at
+  sea (D333; the relief's version 7)**: the islands on the planets' hotspot chains stood four times as high as
+  the Earth's (to 7,200 m) and twice as large, one round island at the plume; now what stands above the water
+  has a shield's gentle slopes, is cut back with age and sinks as its plate carries it off the plume's swell:
+  heights and areas are the Earth's, a chain shows two islands (the Earth 2.65), and every other measure is
+  where it was. The planets still have a seventh of the Earth's hotspots at sea. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
