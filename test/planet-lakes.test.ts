@@ -124,6 +124,11 @@ test('(D338) a lake\'s shape: one closed ring round its cells, as large as they 
   const a0 = signed(ring(I, 0)), a1 = signed(ring(I, 1));
   assert.ok(a0 * a1 < 0, 'the shore and the island\'s shore run opposite ways');
   assert.ok(Math.abs(I.areaKm2[0] / cellsKm2(island) - 1) < 0.1);
+  // (D342) A hole of one cell in a lake is where cells met corner to corner: under 600 km² it is no island and has no
+  // ring; a hole of 3 × 3 cells (above) keeps its own.
+  const pit = block(0, 28, 26, 7, 7).filter(([, i, j]) => !(i === 31 && j === 29));
+  const oneCell = cellsKm2(block(0, 31, 29, 1, 1));
+  assert.equal(lakeShapes(mask(pit), M, R).lake.length, oneCell < 600 ? 1 : 2, `a cell of ${oneCell.toFixed(0)} km²`);
   // Nothing: no lakes.
   const none = lakeShapes(new Uint8Array(6 * M * M), M, R);
   assert.deepEqual([none.lon.length, [...none.start], none.areaKm2.length], [0, [0], 0]);

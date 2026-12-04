@@ -10,7 +10,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   branch from it, and name the new branch here when the step is pushed.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D342.**
+  trying a thing again. **The next number is D343.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 14, features 2, relief 8, palette 2, the ground's version 6.
@@ -52,7 +52,7 @@ user's to decide: the gulf rule's more solid look (figure 11); whether rivers ma
 **The plan to the end of the planet work (proposed 4 December 2026, after the user asked for the fifth of the
 work that gives most of the result; three steps, then stop):**
 
-1. **Plain faults seen in the app, mended together** (one step, one run of the checks, one Windows build): look
+1. **(Done, D342: lake shores rounder, no dotted islands.) Plain faults seen in the app, mended together** (one step, one run of the checks, one Windows build): look
    through a planet's views beside the Earth's; lake shores straight along cells; whatever else is plainly wrong
    and cheap. Nothing that needs a study.
 2. **The land's small relief, one bounded try**: hills and valleys of 20 to 100 km from causes. It is the one

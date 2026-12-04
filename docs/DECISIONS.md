@@ -61,6 +61,18 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D342. A planet's lake shores are rounder and no longer have rows of dots in them (step 1 of the plan to the end: plain faults seen in the app; no law of the planets changed)
+
+**Why.** Planet 5 looked at in the app at 100 km a screen: some lakes were squared blocks of the water's 20 km cells,
+with diagonal rows of tiny islands where cells touch corner to corner (D337, D338 named the straight shores).
+
+**What.** `lakes.ts`: shores smoothed 40 times, not 10 (Taubin: the area stays; the 20 km steps are rounded off), and an
+island ring under 600 km² (less than 1.5 of the water's cells) is left out. Pictures before and after on planet 5 at
+the same place: the dots are gone, the shores are curves. Rivers' lines were not changed.
+
+**Looked at and not mended** (a study, not a cheap fault): from space the land has no relief shading beside the Earth's
+(D341); the rest of the plain views beside the Earth's showed no other plain fault.
+
 ### D341. No painted edges between kinds of land in a planet's look from space: near a limit between two kinds a place is coloured by both (the palette stage's version 2, the ground's version 6; no law of the planets changed)
 
 **Why.** D337 left it: from space a planet's land was flat patches of colour with hard edges. Looked at in the
