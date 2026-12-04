@@ -10,10 +10,13 @@ const { groupOf } = await import(`${R0}/src/planet/tectonics/state.ts`);
 const { CRUST } = await import(`${R0}/src/planet/tectonics/plates.ts`);
 const sh = await import(`${R0}/src/planet/tectonics/shape.ts`);
 for (const kv of (process.env.WELD ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (!(k in sh.WELD)) throw new Error(`No WELD setting ${k}`); (sh.WELD as any)[k] = Number(v); }
+{ const re = await import(`${R0}/src/planet/tectonics/reorganise.ts`); for (const kv of (process.env.SUBD ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (!(k in re.SUBDUCTION)) throw new Error(`No SUBD setting ${k}`); (re.SUBDUCTION as any)[k] = Number(v); } }
 const G = globalThis as any;
-type Snap = { t: number; n: number; owner: Int32Array; ref: Int32Array; seed: Int32Array; kind: Uint8Array; group: Int32Array; born: number[]; member: Map<number, Uint8Array>; bnd: Uint8Array; contAcross: Uint8Array };
+// (CONT=1: the pieces of continent above a trench instead: what ends a trench at a continent's edge, D331.)
+const CONT = process.env.CONT === '1';
+type Snap = { t: number; n: number; owner: Int32Array; ref: Int32Array; seed: Int32Array; kind: Uint8Array; group: Int32Array; born: number[]; member: Map<number, Uint8Array>; bnd: Uint8Array; contAcross: Uint8Array; pg: number[]; why: string[]; age: Float32Array };
 let snaps: Snap[] = [], lastT = -1e9, seedsNow: Int32Array | null = null, M: any = null;
-G.__mmSeeds = (_state: any, seeds: Int32Array) => { seedsNow = seeds; };
+G.__bk = {}; G.__mmSeeds = (_state: any, seeds: Int32Array) => { seedsNow = seeds; };
 G.__mmStep = (state: any) => {
   if (state.time < 200 || state.time - lastT < 5 || !seedsNow) return;
   lastT = state.time;
@@ -22,10 +25,11 @@ G.__mmStep = (state: any) => {
   for (let c = 0; c < n; c++) if (owner[c] >= 0) { kind[c] = plates[owner[c]].kind[ref[c]]; group[c] = groupOf(state, owner[c]); }
   for (let c = 0; c < n; c++) for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) { const j = nbr[k]; if (group[j] !== group[c]) { bnd[c] = 1; if (kind[j] === CRUST.continental) contAcross[c] = 1; } }
   const member = new Map<number, Uint8Array>(); for (const p of plates) member.set(p.id, Uint8Array.from(p.member));
-  snaps.push({ t: state.time, n, owner: Int32Array.from(owner), ref: Int32Array.from(ref), seed: Int32Array.from(seedsNow), kind, group, born: state.born.slice(), member, bnd, contAcross });
+  snaps.push({ t: state.time, n, owner: Int32Array.from(owner), ref: Int32Array.from(ref), seed: Int32Array.from(seedsNow), kind, group, born: state.born.slice(), member, bnd, contAcross, age: Float32Array.from({ length: n }, (_, c) => (owner[c] >= 0 ? plates[owner[c]].age[ref[c]] : 0)), pg: plates.map((p: any) => groupOf(state, p.id)), why: plates.map((p: any) => (G.__bk?.[p.id] ?? 'first') + (state.weldTime[p.id] === -1 || state.weldTime[p.id] === -Infinity ? ' captured' : '')) });
 };
 const seeds = (process.env.SEEDS ?? '1,2,3,4').split(',').map(Number), LAGS = [5, 10, 20, 40];
-const NAMES = ['still above a trench', 'gone down', 'now on the plate going down (sides changed)', 'at a boundary that no longer closes', 'a continent has come against it', 'inside a plate (the boundary has moved off)', 'covered by another plate'];
+const NAMES = ['still above a trench', 'gone down', 'now on the plate going down (sides changed)', 'at a boundary that no longer closes', 'a continent has come against it', 'inside a plate: the plate that went down now moves as one with it', 'covered by another plate', 'inside a plate: other (new floor before it, or another plate welded on)'];
+const inside = new Map<string, number>(), in7 = new Map<string, number>();
 const tally = LAGS.map(() => NAMES.map(() => 0)), total = LAGS.map(() => 0);
 for (const seed of seeds) {
   snaps = []; lastT = -1e9; seedsNow = null;
@@ -39,7 +43,7 @@ for (const seed of seeds) {
       const j = snaps.findIndex((x) => Math.abs(x.t - (s.t + LAGS[li])) < 2.5); if (j < 0) continue;
       const u = snaps[j];
       for (let c = 0; c < s.n; c++) {
-        if (s.seed[c] < 0 || s.kind[c] === CRUST.continental) continue;
+        if (s.seed[c] < 0 || (s.kind[c] === CRUST.continental) !== CONT) continue;
         const p = s.owner[c], r = s.ref[c]; total[li]++;
         // The same piece later: on the same plate, or on a plate born since (split off it).
         let c2 = where[j].get(p * s.n + r) ?? -1, alive = !!u.member.get(p)?.[r];
@@ -48,7 +52,7 @@ for (const seed of seeds) {
         let what: number;
         if (c2 < 0) what = alive ? 6 : 1;
         else if (u.seed[c2] >= 0) what = 0;
-        else if (!u.bnd[c2]) what = 5;
+        else if (!u.bnd[c2]) { const b = s.seed[c]; what = u.born[b] <= s.t && u.pg[b] === u.pg[u.owner[c2]] ? 5 : 7; if (what === 7) { let young = false, other = false, sea = false; for (let k = M.nbrStart[c2]; k < M.nbrStart[c2 + 1]; k++) { const x = M.nbr[k]; if (u.kind[x] === CRUST.continental) continue; sea = true; if (u.age[x] <= LAGS[li] + 3) young = true; else if (u.owner[x] !== u.owner[c2]) other = true; } const k2 = `${LAGS[li]} Myr: ` + (young ? 'floor made since lies before it' : other ? 'older floor of another plate welded to its own' : sea ? 'older floor or arc of its own plate before it' : 'continent all round it'); in7.set(k2, (in7.get(k2) ?? 0) + 100 / 1); } if (what === 5 && li === 3) { const k = `the plate that went down: ${u.why[b]}`; inside.set(k, (inside.get(k) ?? 0) + 1); } }
         else if (u.contAcross[c2]) what = 4;
         else { let flipped = false; for (let k = M.nbrStart[c2]; k < M.nbrStart[c2 + 1]; k++) { const x = M.nbr[k]; if (u.seed[x] === u.owner[c2]) flipped = true; }
           what = flipped ? 2 : 3; }
@@ -59,3 +63,6 @@ for (const seed of seeds) {
 }
 console.log(`${seeds.length} planets, the last 300 Myr: pieces of sea floor or arc above a trench, and what they are later (% of the pieces)`);
 for (let li = 0; li < LAGS.length; li++) console.log(`  ${String(LAGS[li]).padStart(2)} Myr later: ` + NAMES.map((nm, k) => `${nm} ${(100 * tally[li][k] / Math.max(1, total[li])).toFixed(0)}`).join('; '));
+
+console.log('after 40 Myr, those inside a plate with the plate that went down: ' + [...inside].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(100 * v / Math.max(1, total[3])).toFixed(0)}`).join('; '));
+console.log('inside a plate, other (% of the pieces): ' + [...in7].sort().map(([k, v]) => `${k} ${(v / Math.max(1, total[LAGS.indexOf(parseInt(k))])).toFixed(1)}`).join('; '));
