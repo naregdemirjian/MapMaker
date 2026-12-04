@@ -6258,6 +6258,80 @@ try {
     // (D282) Its lakes laid into today's heights by its ground: the map's ground at their water's flat surface.
     assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId); return String(s.terrainOf(sp, s.time).key).endsWith(':lakes'); }), true);
     await h.screenshot('planet-relief-whole');
+    // (D338) Its lakes on its map in every look, not from space alone: their shapes worked out with its water, drawn
+    // on the plain map as water, left out when "What is shown" hides them (offered for this planet, with its rivers
+    // and the smallest lake shown); both changes undone.
+    const lake = await page.evaluate(async () => {
+      const m = (window as any).__mapmaker, s = m.store, def = JSON.parse(s.world.get('map_space', s.spaceId).settings).sim.definition;
+      let L: any = null;
+      for (let i = 0; i < 240 && !(L = s.lakesOf(def)); i++) await new Promise((ok) => setTimeout(ok, 500));
+      if (!L) return null;
+      let big = 0;
+      for (let i = 1; i < L.areaKm2.length; i++) if (L.areaKm2[i] > L.areaKm2[big]) big = i;
+      // A place well on its greatest lake's water: the middle of the widest stretch of it along nine latitudes.
+      const rings: number[] = [];
+      let lo = 90, hi = -90;
+      for (let k = 0; k < L.lake.length; k++) if (L.lake[k] === big) { rings.push(k); for (let i = L.start[k]; i < L.start[k + 1]; i++) { lo = Math.min(lo, L.lat[i]); hi = Math.max(hi, L.lat[i]); } }
+      let lon = 0, lat = 0, wide = -1;
+      for (let q = 1; q <= 9; q++) {
+        const at = lo + ((hi - lo) * q) / 10, xs: number[] = [];
+        for (const k of rings) for (let i = L.start[k], e = L.start[k + 1]; i < e; i++) {
+          const j = i + 1 < e ? i + 1 : L.start[k], a = L.lat[i], b = L.lat[j];
+          if ((a > at) !== (b > at)) xs.push(L.lon[i] + ((L.lon[j] - L.lon[i]) * (at - a)) / (b - a));
+        }
+        xs.sort((a, b) => a - b);
+        for (let i = 0; i + 1 < xs.length; i += 2) { const w = (xs[i + 1] - xs[i]) * Math.cos((at * Math.PI) / 180); if (w > wide) { wide = w; lon = (xs[i] + xs[i + 1]) / 2; lat = at; } }
+      }
+      return { lakes: L.areaKm2.length as number, km2: Math.round(L.areaKm2[big]), lon, lat, wideKm: Math.round(wide * 111.2) };
+    });
+    assert.ok(lake && lake.lakes >= 3 && lake.wideKm >= 40 && lake.wideKm < 3000, `the planet's lakes, and its greatest: ${JSON.stringify(lake)}`);
+    await page.evaluate(([lon, lat]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom: 3.4 }); }, [lake.lon, lake.lat]);
+    const drawnLakes = () => page.evaluate(() => (window as any).__mapmaker.store.renderer.lastPlanetLakes as { leastKm2: number; shown: number } | null);
+    const middle = async () => {
+      await page.waitForTimeout(800);
+      const { cx, cy } = await h.centre();
+      return page.evaluate(([x, y]) => { const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement; const r = c.getBoundingClientRect(), k = c.width / r.width; const d = c.getContext('2d')!.getImageData(Math.round((x - r.left) * k) - 2, Math.round((y - r.top) * k) - 2, 5, 5).data; const m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let q = 0; q < 3; q++) m[q] += d[i + q] / (d.length / 4); return m.map(Math.round); }, [cx, cy]);
+    };
+    // The plain map (no terrain drawn): the lake's water where its land's colour was.
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, null)); });
+    await page.waitForFunction(() => ((window as any).__mapmaker.store.renderer.lastPlanetLakes?.shown ?? 0) > 0, undefined, { timeout: 30_000 });
+    const near = await drawnLakes();
+    assert.ok(near && near.shown >= 1 && near.shown <= lake.lakes && near.leastKm2 <= lake.km2, `lakes drawn close up: ${JSON.stringify(near)} of ${JSON.stringify(lake)}`);
+    const water = await middle();
+    await h.screenshot('planet-lakes-plain');
+    // (Seen whole, only the lakes large enough to make out.)
+    const before = await page.evaluate(() => { const s = (window as any).__mapmaker.store, c = { ...s.camera }; s.setCamera({ ...c, zoom: 0 }); return c; });
+    await page.waitForFunction((n) => { const l = (window as any).__mapmaker.store.renderer.lastPlanetLakes; return !!l && l.shown < n; }, near.shown, { timeout: 30_000 }).catch(() => null);
+    const far = await drawnLakes();
+    assert.ok(far && far.leastKm2 > near.leastKm2 && far.shown <= near.shown, `lakes drawn from afar: ${JSON.stringify(far)}; close up: ${JSON.stringify(near)}`);
+    await page.evaluate((c) => { (window as any).__mapmaker.store.setCamera(c); }, before);
+    // An exported picture shows them as the map does: the same frame with lakes hidden in exports is another
+    // picture, and with them back the first again.
+    const still = () => page.evaluate(async () => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench;
+      const shot = { ...B.defaultShot(s.spaceId, { ...s.camera }, s.time, s.time, 24, 1 / 24), width: 640, height: 360, transparent: false };
+      const r = await B.runExport({ projectId: s.projectId, world: s.world, engine: s.engine, shot, shotName: 'Lakes still', passNames: ['all'], scale: 1 });
+      return JSON.stringify(r.checksums);
+    });
+    const withLakes = await still();
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldShow(w, s.spaceId, { export: { lakes: false } })); });
+    const without = await still();
+    await page.getByTestId('undo').click(); await h.saved();
+    assert.ok(withLakes.length > 10 && withLakes !== without && withLakes === await still(), `an exported picture of the plain map with its lakes (${withLakes}), without (${without})`);
+    // Hidden by "What is shown": the land's colour there; the rows for this planet's lakes and rivers, and how many
+    // lakes the smallest size shown leaves.
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldShow(w, s.spaceId, { working: { lakes: false } })); });
+    await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastPlanetLakes === null, undefined, { timeout: 30_000 });
+    const dry = await middle();
+    assert.ok(water[2] > water[0] + 10 && Math.max(...water.map((v, q) => Math.abs(v - dry[q]))) > 15, `the lake's water on the plain map (${water}) and with lakes hidden (${dry})`);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: 'show' }));
+    const shownDialog = page.getByTestId('show-dialog').last();
+    await shownDialog.waitFor();
+    assert.ok(!(await shownDialog.getByTestId('show-working-lakes').isChecked()) && await shownDialog.getByTestId('show-export-lakes').isChecked() && await shownDialog.getByTestId('show-working-rivers').isChecked(), 'this planet\'s lakes and rivers in "What is shown"');
+    assert.match(await shownDialog.innerText(), new RegExp(`${lake.lakes.toLocaleString()} of ${lake.lakes.toLocaleString()} lakes shown`));
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
+    for (let q = 0; q < 2; q++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.deepEqual(await page.evaluate(() => { const s = (window as any).__mapmaker.store, st = JSON.parse(s.world.get('map_space', s.spaceId).settings); return [st.terrain?.palette, st.show?.working?.lakes ?? true]; }), ['satellite', true]);
     // Close up over its highest ground: the relief's own close-ups, cells of about 5 km.
     await page.evaluate(() => {
       const s = (window as any).__mapmaker.store, g = s.terrainOf(s.world.get('map_space', s.spaceId), s.time).grid;

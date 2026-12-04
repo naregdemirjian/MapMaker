@@ -42,7 +42,7 @@ sh docs/research/planet-realism/kit/fetch-earth.sh <scratch folder>
 | `$S/venv/bin/python $S/f1/plain.py $S earth <name> ...` | The plain view drawn from heights (`<name>` as made by `chain.sh` or `run.sh`; `e-j1` is read as the Earth's regions), into `$S/f1/plain-*.png` | |
 | `$S/venv/bin/python $S/f1/shape2.py $S earth <name> ...` | Land masses by size; land and sea in narrow places, by scale | 1 min each |
 | `LOOK_OUT=<folder> node ... e2e/_look.e2e.ts` (after `npm run build`) | A new planet made in the app, pictured at several zooms; its heights and colours written out | 6 min |
-| `SEED=3 node ... e2e/_looks.e2e.ts` (after `npm run build`) | A planet made in the app as a user makes one (history, land in detail), photographed from space, in the atlas' colours and as the plain map, at the whole world, 5,000 km and 1,000 km, every close-up finished; then the Earth's map alike. Pictures in `e2e/output/looks<seed>` | 8 min |
+| `SEED=3 node ... e2e/_looks.e2e.ts` (after `npm run build`) | A planet made in the app as a user makes one (history, land in detail), photographed from space, in the atlas' colours and as the plain map, at the whole world, 5,000 km and 1,000 km (its two busiest coasts and its greatest lake, D338), every close-up finished; then the Earth's map alike, the Great Lakes among its places. Pictures in `e2e/output/looks<seed>` | 10 min |
 | `python3 docs/research/planet-realism/kit/make-quick.py`, then `MAPMAKER_E2E_KEEP_GOING=1 node ... e2e/_quick.e2e.ts` | The interface suite's planet steps only | 15 min |
 
 (`node ...` is `node --disable-warning=ExperimentalWarning`.)
@@ -180,6 +180,11 @@ $S/s2/earth-ground.bin` once, then `sh $S/s2/run.sh $S/s2/earth-src.bin $S/s2/<n
 `water-lines.ts $S/s2/earth-ground.bin $S/s2/<name> 3` and `1`, `measure.py $S <name>`, and
 `REGIONS='110,5;15,42' python sheet.py $S <out.png> earth <name>`. A relief with a
 setting tried from a foundation already made: `sh $S/s2/run.sh $S/s2/<name>.bin $S/s2/<out> "mend=0"`.
+
+**A planet's lakes as the app lays them (D338)**, in `../scripts/phase4/`: `lakes-app.ts` (the lakes of a bench
+relief by the app's rule, from the water at 20 km: `node ... lakes-app.ts $S/s2/<foundation>-ground.bin $S/s2/<name>
+mask.u8`) and `lake-sizes.py $S/s2/<name> mask.u8` (their share of the land and how many over 100, 1,000 and
+10,000 km², beside the bench's own water at 5 km: the app has about a third of the bench's lakes).
 
 **A planet's rivers as its map draws them (D337)**, in `../scripts/phase4/`: `rivers-app.ts` (the app's own routine
 on a bench relief: `[LAID=1] node ... rivers-app.ts $S/s2/<name>/heights.i16 $S/s2/<foundation>-ground.bin out.json`),

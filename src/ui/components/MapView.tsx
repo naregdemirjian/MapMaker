@@ -479,8 +479,10 @@ export function MapView() {
     // (With the biomes painted over it, D169.)
     const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved) : null;
     const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
+    // (D338) A simulated planet's lakes on today's land in detail, as shapes (worked out a moment after its relief is there).
+    const lakes = simDef && ground && ground.key.includes(':relief:') && on('lakes') ? s.lakesOf(simDef) : null;
     // (Rivers drawn on the map, D220: their water at any height.)
-    const terrain = ground && carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel, override: carved.touched && basemapSourceOf(space) === 'natural-earth' ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, cover, detail: null as DetailGrid | null, photo: null as PhotoRegion | null } : null;
+    const terrain = ground && carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel, override: carved.touched && basemapSourceOf(space) === 'natural-earth' ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes, cover, detail: null as DetailGrid | null, photo: null as PhotoRegion | null } : null;
     if (terrain?.look) passes.add('terrain');
     if (on('borders')) passes.add('borders');
     if (on('features')) passes.add('features');

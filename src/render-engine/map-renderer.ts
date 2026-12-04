@@ -22,7 +22,7 @@ import { frontSourceOf } from './front-source.ts';
 import { terrainSlowness } from './front-terrain.ts';
 import { screenToLonLat, meridianOf, makeView, metresPerPixel, FLAT_EXTENT_DEG, type View, type Camera } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
-import { BasemapPainter, chooseScale, landMaskOf, visibleBounds, boxIntersects, drawRiverLines, drawDrawnRivers, drawRiverWater, DEFAULT_BASEMAP_STYLE, LandMask, type Basemap, type BasemapStyle, type RiverSet } from './basemap.ts';
+import { BasemapPainter, chooseScale, landMaskOf, visibleBounds, boxIntersects, drawRiverLines, drawDrawnRivers, drawRiverWater, drawPlanetLakes, lakeSetKey, leastLakeKm2, DEFAULT_BASEMAP_STYLE, LandMask, type Basemap, type BasemapStyle, type RiverSet, type LakeSet } from './basemap.ts';
 import type { RiverShape } from '../terrain/river-course.ts';
 import { INLAND_WATER } from '../planet/life/rock-colours.data.ts';
 import { planeShape, placeLabel, lineChoices, textWidthEm, blockHeightEm, LINE_HEIGHT, type PlaneShape } from './label-place.ts';
@@ -74,6 +74,8 @@ export interface TerrainShown {
   rivers?: RiverSet | null;
   /** Rivers drawn on the map (D220), on any map: their water drawn whatever the height. */
   drawnRivers?: readonly RiverShape[] | null;
+  /** (D338) A planet's lakes as shapes (Earth's are the basemap's): drawn on its land, and cut out of territory that ends at the coast. */
+  lakes?: LakeSet | null;
   /** The land's colours for a look with land cover (the satellite look, D100); its ramp until it is there. */
   cover?: TerrainCover | null;
   /** Close in on the Earth, finer heights over the region in view (D101); the grid's own elsewhere. */
@@ -1838,7 +1840,13 @@ export class MapRenderer {
     this.layTerrain(lc, view, sheet, terrain, 'landmask', at, this.seaOf(lc, view, sheet, basemap, seaLevel, at, closeCoastOf(terrain, basemap, seaLevel)));
     lc.restore();
     if (lakes && basemap) this.basemapPainter.eraseLakes(lc, view, sheet, basemap);
+    // (D338) A planet's own lakes, as the Earth's: no territory that ends at the coast lies over them.
+    if (lakes && !basemap && terrain.lakes && this.basemapPainter.lakeFilter.show) drawPlanetLakes(lc, view, sheet, terrain.lakes, this.planetLakeLeast, null);
   }
+  /** (D338) The smallest of a planet's lakes this frame draws (km²: basemap.ts leastLakeKm2). */
+  private planetLakeLeast = 0;
+  /** (D338) For tests: a planet's own lakes on the frame last drawn (the least size shown, km², and how many), or null. */
+  lastPlanetLakes: { leastKm2: number; shown: number } | null = null;
 
   /**
    * Lays a picture of the terrain (D95) on a canvas, made for where the canvas shows the sheet (`at`:
@@ -1910,6 +1918,7 @@ export class MapRenderer {
     if (!opts.basemap && !terrainLand) return null;
     const sheet = this.sheetFor(view, spaceId);
     this.basemapPainter.lakeFilter = { show: opts.show?.lakes !== false, minKm2: Math.max(0, opts.show?.minLakeKm2 ?? 0) };
+    this.planetLakeLeast = terrain?.lakes ? leastLakeKm2(metresPerPixel(view, terrain.lakes.radiusKm) * view.unit, this.basemapPainter.lakeFilter.minKm2) : 0;
     this.region = null;
     const coast = terrainLand ? 'terrain' as const : this.basemapPainter.pathsFor(view, sheet, opts.basemap!).coast;
     const frame = (fill: boolean) => {
@@ -2036,7 +2045,10 @@ export class MapRenderer {
     const planetRivers = !opts.basemap && !!terrain?.rivers && opts.passes.has('land') && opts.show?.rivers !== false;
     // Rivers drawn on the map (D220), in the land pass, on any map and over any ground.
     const drawnRivers = !!terrain?.drawnRivers?.length && opts.passes.has('land') && opts.show?.rivers !== false;
-    const wantsBase = wantsBackground || opts.passes.has('graticule') || wantsLand || wantsTerrain || landByTerrain || planetRivers || drawnRivers;
+    // (D338) A planet's own lakes, in the land pass: on the plain land and on the looks coloured by height (the ground
+    // seen from space has them in its own colours, D281).
+    const lakesShape = !opts.basemap && !!terrain?.lakes && opts.show?.lakes !== false && opts.passes.has('land') && !(terrainColours && !!terrain.cover?.trueLight) ? terrain.lakes : null;
+    const wantsBase = wantsBackground || opts.passes.has('graticule') || wantsLand || wantsTerrain || landByTerrain || planetRivers || drawnRivers || !!lakesShape;
     this.lastTerrain = { colours: wantsTerrain, relief: reliefOnLand, overTerritories: !!tLook?.overTerritories && opts.passes.has('fills'), seaLevel, cover: wantsTerrain && !!terrain?.cover && !!PALETTES[tLook!.palette].cover, detail: terrain?.detail?.key ?? '', photo: wantsTerrain && !!tLook?.photo && !!PALETTES[tLook.palette].cover && terrain?.cover?.photo ? terrain.photo?.key ?? 'world' : '' };
     // Where the frame fills the canvas and starts with the base map, the base map's kept picture
     // replaces what the canvas showed in one copy (see layered); otherwise the frame's area is cleared.
@@ -2053,7 +2065,11 @@ export class MapRenderer {
     const m = ctx.getTransform();
     // Which lakes are shown (and cut out of territory ending at the coast): part of everything kept of this frame.
     this.basemapPainter.lakeFilter = { show: opts.show?.lakes !== false, minKm2: Math.max(0, opts.show?.minLakeKm2 ?? 0) };
-    const lakeKey = `${opts.show?.lakes === false ? 'nolakes' : `l${Math.max(0, opts.show?.minLakeKm2 ?? 0)}`}`;
+    // (D338) A planet's own lakes, as shapes: those large enough to read at this view's size, or the map's own least size.
+    const planetLakes = !opts.basemap && !!terrain?.lakes && opts.show?.lakes !== false ? terrain.lakes : null;
+    this.planetLakeLeast = planetLakes ? leastLakeKm2(metresPerPixel(view, planetLakes.radiusKm) * view.unit, this.basemapPainter.lakeFilter.minKm2) : 0;
+    this.lastPlanetLakes = planetLakes ? { leastKm2: this.planetLakeLeast, shown: planetLakes.areaKm2.reduce((n, a) => n + (a >= this.planetLakeLeast ? 1 : 0), 0) } : null;
+    const lakeKey = `${opts.show?.lakes === false ? 'nolakes' : `l${Math.max(0, opts.show?.minLakeKm2 ?? 0)}`}${planetLakes ? `|${lakeSetKey(planetLakes)}|${this.planetLakeLeast}` : ''}`;
     const frameKey = `${view.key}|${ctx.canvas.width}x${ctx.canvas.height}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${spaceId}|${lakeKey}`;
     // Where the map's plane lies on the canvas, and what a part of the picture depends on besides its
     // own content: the frame's size and the kind of map (loosely), and the detail it is drawn at (strictly).
@@ -2094,7 +2110,7 @@ export class MapRenderer {
     if (wantsBase) {
       // (A flat map's grid changes its spacing with the zoom.)
       const gridStep = opts.passes.has('graticule') && view.camera.projection === 'flat' && space?.radius_m ? Math.floor(Math.log10(view.width / view.projection.scale()) * 3) : 0;
-      const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
+      const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || lakesShape || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}${lakesShape ? `|pl:${lakeKey}` : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
       const landStyle = opts.basemapStyle ?? DEFAULT_BASEMAP_STYLE;
       const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}`, `${gridStep}`);
       // (One kept picture per combination of parts: an export draws several passes of each frame.)
@@ -2176,6 +2192,9 @@ export class MapRenderer {
         // (D293) Ground seen as from space: its rivers as their water is, by the water they carry.
         if (planetRivers && terrain!.cover?.trueLight && terrain!.rivers!.flows && terrainColours) drawRiverWater(c, view, sheet, terrain!.rivers!, RIVER_WATER, metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000));
         else if (planetRivers) drawRiverLines(c, view, sheet, terrain!.rivers!, riverColour(tLook));
+        // (D338) A planet's lakes, as the Earth's are drawn: the sea's colour on the plain land (a look's own colour for
+        // lakes; nothing where no sea is drawn beneath), with terrain colours the sea's own just under its surface.
+        if (lakesShape) drawPlanetLakes(c, view, sheet, lakesShape, this.planetLakeLeast, terrainColours ? rgbOf(rampAt(PALETTES[tLook!.palette].sea, -60)) : wantsBackground ? (opts.basemapStyle?.lake ?? style.ocean) : null);
         if (drawnRivers) drawDrawnRivers(c, view, sheet, terrain!.drawnRivers!, riverColour(tLook));
         // Sculpted Earth at today's sea level (D98): Natural Earth's coastline, except where sculpting changed the terrain.
         if (wantsLand && terrain?.override && !shifted && opts.show?.coastline !== false && !photographed) {
@@ -2380,7 +2399,7 @@ export class MapRenderer {
         if (rects) renew = { rects, moment };
       }
       const reliefKey = (tLook?.overTerritories && wantsFills ? `|r:${terrain!.key}|${JSON.stringify(tLook)}` : '') + (terrainLand && prepared.some((p) => p.clip) ? `|sea:${terrain!.key}|${seaLevel}` : '') + (reliefKeyNeedsDetail(tLook, wantsFills, terrainLand) ? `|d:${terrain?.detail?.key ?? ''}` : '');
-      const key = animated && !renew && opts.transitions ? null : partKey(`${animated && !renew ? `${t.day}:${t.ms}|` : ''}${renew ? 'animated|' : ''}${lookSig}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${world.revision}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : ''}${landKey}${reliefKey}${anyMedia ? `|${assetEpoch()}|${this.mediaSeconds}|${this.mediaChannel}` : ''}${looksInHistory ? `|${t.day}:${t.ms}` : ''}`);
+      const key = animated && !renew && opts.transitions ? null : partKey(`${animated && !renew ? `${t.day}:${t.ms}|` : ''}${renew ? 'animated|' : ''}${lookSig}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${world.revision}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : planetLakes ? `|${lakeKey}` : ''}${landKey}${reliefKey}${anyMedia ? `|${assetEpoch()}|${this.mediaSeconds}|${this.mediaChannel}` : ''}${looksInHistory ? `|${t.day}:${t.ms}` : ''}`);
       // The working view, after an edit or a step in time that changed few parcels: only where they lie is drawn again.
       // A change under way looks different at every moment, and different again once it is over: where
       // the picture before showed one, and where this one does, is drawn again along with the parcels
@@ -2400,7 +2419,7 @@ export class MapRenderer {
           for (let i = 0; i < look.length; i++) hsh = Math.imul(hsh ^ look.charCodeAt(i), 16777619);
           colours = (colours + (hsh >>> 0)) % 4294967291;
         }
-        const stable = `${key.loose.slice(0, looseBase.length)}|${detail}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : ''}${layerSig}${reliefKey}|${colours}`;
+        const stable = `${key.loose.slice(0, looseBase.length)}|${detail}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : planetLakes ? `|${lakeKey}` : ''}${layerSig}${reliefKey}|${colours}`;
         const W = ctx.canvas.width, H = ctx.canvas.height;
         const own = this.changesSince(terrName, view, arr, engine, prepared.map((p) => p.states), key.strict, stable, m, W, H, widestLine * u + 3);
         const before = this.animPrev.get(terrName);

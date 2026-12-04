@@ -266,6 +266,62 @@ export function drawRiverLines(ctx: CanvasRenderingContext2D, view: View, sheet:
   ctx.restore();
 }
 
+/**
+ * (D338) A planet's lakes as shapes (planet/detail/lakes.ts PlanetLakes): rings of longitude and latitude one after
+ * another (ring k from `start[k]` to `start[k + 1]`, closed), each a lake's shore or the shore of an island in it
+ * (`lake[k]`: which lake's), each lake's area (km²), and the planet's radius (km).
+ */
+export interface LakeSet { radiusKm: number; lon: Float64Array; lat: Float64Array; start: Int32Array; lake: Int32Array; areaKm2: Float32Array }
+const lakeRings = new WeakMap<LakeSet, { key: string; rings: Ring[] }>();
+let lakeSets = 0;
+function ringsOfLakes(lakes: LakeSet): { key: string; rings: Ring[] } {
+  let made = lakeRings.get(lakes);
+  if (!made) {
+    const rings: Ring[] = [];
+    for (let k = 0; k + 1 < lakes.start.length; k++) rings.push(makeRing(lakes.lon.slice(lakes.start[k], lakes.start[k + 1]), lakes.lat.slice(lakes.start[k], lakes.start[k + 1]), true, false));
+    made = { key: `planet-lakes:${++lakeSets}`, rings };
+    lakeRings.set(lakes, made);
+  }
+  return made;
+}
+/** A name for a set of a planet's lakes among all drawn this session (for the keys of pictures kept). */
+export const lakeSetKey = (lakes: LakeSet): string => ringsOfLakes(lakes).key;
+/** (D338) A lake is drawn from this many pixels of area (of a 1920-wide frame): smaller, it is a speck, as on the Earth's map, whose data for a view from afar holds its great lakes only. */
+export const LAKE_LEAST_PIXELS = 3;
+/**
+ * (D338) The smallest of a planet's lakes drawn (km²) on a map of `mpp` metres a pixel (of a 1920-wide frame; taken in
+ * steps of a doubling, so the lakes drawn change only now and then as the map is zoomed), or the map's own least size
+ * `minKm2` (D84) if that is larger. 0: every lake.
+ */
+export function leastLakeKm2(mpp: number, minKm2: number): number {
+  const byPixels = LAKE_LEAST_PIXELS * (mpp / 1000) ** 2;
+  const stepped = !(byPixels > 1) ? 0 : Number.isFinite(byPixels) ? 2 ** Math.round(Math.log2(byPixels)) : Infinity;
+  return Math.max(minKm2, stepped);
+}
+/**
+ * (D338) Fills a planet's lakes of `leastKm2` or more on a sheet in a colour, or (no colour) erases what lies over
+ * them: the lakes cut out of the land, and of territory that ends at the coast. Their paths are kept with the sheet.
+ */
+export function drawPlanetLakes(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, lakes: LakeSet, leastKm2: number, color: string | null): void {
+  const made = ringsOfLakes(lakes), key = `${made.key}|${leastKm2}`;
+  let path = sheet.cache.get(key) as BlockPath | undefined;
+  if (!path) {
+    const p = sheet.blocks();
+    made.rings.forEach((r, k) => {
+      if (!(lakes.areaKm2[lakes.lake[k]] >= leastKm2) || !sheet.copies(r.box).length) return;
+      rankRing(r);
+      sheet.ring(p, r);
+    });
+    sheet.cache.set(key, path = p);
+  }
+  const [k, e, f] = sheet.placement(view);
+  ctx.save();
+  ctx.transform(k, 0, 0, k, e, f);
+  if (color) ctx.fillStyle = color; else { ctx.fillStyle = '#000'; ctx.globalCompositeOperation = 'destination-out'; }
+  path.paint(ctx, 1, (q) => ctx.fill(q, 'evenodd'));
+  ctx.restore();
+}
+
 /** (D293) The widths rivers' water is drawn in (m): each half as wide again as the one before, from a river of about 150 m³/s. */
 export const WATER_WIDTHS = Array.from({ length: 11 }, (_, c) => 88 * 1.5 ** c);
 /** The class of a flow (m³/s): the widest of `WATER_WIDTHS` no wider than its water (the first for less). */

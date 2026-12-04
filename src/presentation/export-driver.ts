@@ -32,7 +32,7 @@ import { spaceScene } from '../space/scene.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
 import { loadPaleo, paleoGridAt, ageOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
-import { loadBestRelief, reliefKey, reliefDetailNow, makeGround, coverPicture, GROUND_VERSION, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
+import { loadBestRelief, reliefKey, reliefDetailNow, makeGround, makeLakes, coverPicture, GROUND_VERSION, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
 import { closeUpNow, closeLevelFor } from '../ui/planet-closeups.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
@@ -242,6 +242,8 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     // colours the land, D279.)
     const best = sim.engine === 2 ? await loadBestRelief(sim).catch(() => null) : null, relief = best?.relief ?? null;
     if (relief && covers && !relief.groundBase) await makeGround(sim, relief).catch(() => null);
+    // (D338: and its lakes as shapes, where the map shows lakes.)
+    if (relief && shown(space, 'export', 'lakes') && !relief.lakeShapes) await makeLakes(sim, relief).catch(() => null);
     return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality), simDef: sim } : {}) };
   }
   // (Conditions spreading over the terrain need its heights too, D103.)
@@ -370,7 +372,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
     : null;
   // (With the biomes painted over it, D169.)
   const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
-  const terrain = carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel: seaLevelAt(seaPoints, t) + glacial, override: carved.touched && basemap ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, cover, detail: detail?.heights ?? null, photo: detail?.photo ?? null } : null;
+  const terrain = carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel: seaLevelAt(seaPoints, t) + glacial, override: carved.touched && basemap ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes: relief?.lakeShapes && on('lakes') ? relief.lakeShapes : null, cover, detail: detail?.heights ?? null, photo: detail?.photo ?? null } : null;
   const passes = new Set<PassName>(def.passes.filter((p) => (p !== 'graticule' || (shot.graticule && on('graticule'))) && (p !== 'labels' || labels) && (p !== 'characters' || (shot.characters !== false && on('characters'))) && (p !== 'cities' || cities) && (p !== 'borders' || on('borders')) && (p !== 'features' || on('features')) && (p !== 'fields' || on('fields')) && (p !== 'terrain' || !!terrain?.look)));
   const transparent = def.name === 'all' ? shot.transparent : !def.background;
   const ls = lookStyles(shot);

@@ -5,7 +5,7 @@ import { DialogFrame } from '../shell/DialogFrame.tsx';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
-import { SHOW_ITEMS, shown, minLakeKm2, basemapSourceOf, terrainLook, terrainSourceOf, type ShowSet } from '../../world-model/world-settings.ts';
+import { SHOW_ITEMS, shown, minLakeKm2, basemapSourceOf, terrainLook, terrainSourceOf, simOf, type ShowSet } from '../../world-model/world-settings.ts';
 import { lakeCount } from '../../render-engine/basemap.ts';
 import { terrainDrawable } from '../../render-engine/terrain-gl.ts';
 import { CitiesShownSection } from './Cities.tsx';
@@ -34,7 +34,10 @@ export function ShowDialog() {
   const [drag, setDrag] = useState<number | null>(null);
   const min = drag !== null ? sliderToLake(drag) : minLakeKm2(space);
   const earth = !!space && space.kind !== 'plane' && basemapSourceOf(space) === 'natural-earth';
-  const counts = useMemo(() => (earth && s.basemap ? lakeCount(s.basemap, min) : null), [earth, s.basemap, min]);
+  // (D338) A simulated planet's own lakes (the second calculation's, on today's land in detail), once worked out.
+  const sim = simOf(space), simLakes = sim?.engine === 2;
+  const planetLakes = (simLakes && s.reliefOf(sim)?.lakeShapes) || null;
+  const counts = useMemo(() => (earth && s.basemap ? lakeCount(s.basemap, min) : planetLakes ? { shown: planetLakes.areaKm2.reduce((n, a) => n + (a >= min ? 1 : 0), 0), total: planetLakes.areaKm2.length } : null), [earth, s.basemap, planetLakes, min]);
   if (!space) return null;
   const commit = () => {
     if (drag === null) return;
@@ -45,7 +48,8 @@ export function ShowDialog() {
   const set = (where: 'working' | 'export', key: keyof ShowSet, on: boolean) => s.execute((wd) => cmd.setWorldShow(wd, space.id, { [where]: { [key]: on } }));
   const look = terrainLook(space);
   const planet = terrainSourceOf(space) === 'planet';
-  const items = SHOW_ITEMS.filter((it) => (earth || (it.key !== 'lakes' && it.key !== 'coastline' && (it.key !== 'rivers' || planet))) && (it.key !== 'terrain' || !!look));
+  // (D338) A simulated planet has its own rivers, and (the second calculation's, on today's land in detail) its own lakes.
+  const items = SHOW_ITEMS.filter((it) => (earth || (it.key !== 'coastline' && (it.key !== 'lakes' || simLakes) && (it.key !== 'rivers' || planet || !!sim))) && (it.key !== 'terrain' || !!look));
   return (
     <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close}>
         <p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p>
@@ -62,10 +66,10 @@ export function ShowDialog() {
           </tbody>
         </table>
         <p className="muted">A shot's own choices (names, cities, characters, grid lines) still apply to it.</p>
-        {earth && (
+        {(earth || simLakes) && (
           <label className="range-row">Smallest lake shown: <b data-testid="lake-min-text">{min > 0 ? `${min.toLocaleString()} km² and larger` : 'every lake'}</b>
             <input type="range" min={0} max={100} step={1} value={drag ?? lakeToSlider(min)} onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="lake-min" />
-            <span className="muted">{counts ? `${counts.shown.toLocaleString()} of ${counts.total.toLocaleString()} lakes shown. ` : ''}For scale: Lake Geneva is about 580 km², Lake Titicaca 8,400 km², Lake Superior 82,000 km².</span>
+            <span className="muted">{counts ? `${counts.shown.toLocaleString()} of ${counts.total.toLocaleString()} lakes shown. ` : ''}{simLakes ? `${counts ? '' : 'This planet\'s lakes come with today\'s land in detail. '}Seen from afar, only lakes large enough to make out are drawn. ` : ''}For scale: Lake Geneva is about 580 km², Lake Titicaca 8,400 km², Lake Superior 82,000 km².</span>
           </label>
         )}
         {space.kind === 'sphere' && <CitiesShownSection spaceId={space.id} />}

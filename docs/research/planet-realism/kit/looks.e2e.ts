@@ -1,7 +1,7 @@
 // A planet made properly in the app (its whole history, its land in detail without the test's shortcut), photographed
 // in the looks a user sees: from space, the atlas' colours, and the plain map (land, sea, coast, rivers, lakes), each at
-// the whole world, about 5,000 km and about 1,000 km at its two busiest coasts, every close-up finished; then the
-// Earth's own map at the same sizes (D337). Copy to e2e/_looks.e2e.ts (ignored by git), then after `npm run build`:
+// the whole world, about 5,000 km and about 1,000 km at its two busiest coasts and at its greatest lake (D338), every
+// close-up finished; then the Earth's own map at the same sizes (D337), the Great Lakes among its places. Copy to e2e/_looks.e2e.ts (ignored by git), then after `npm run build`:
 //   SEED=3 node --disable-warning=ExperimentalWarning e2e/_looks.e2e.ts        (about 8 minutes; pictures in e2e/output/looks<seed>)
 import { Harness } from './harness.ts';
 
@@ -25,6 +25,7 @@ try {
     await page.evaluate((seed) => {
       const m = (window as any).__mapmaker, s = m.store;
       const def = m.bench.planet.newDefinition('earthlike', seed);
+      (window as any).__lookDef = def;
       const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, `Planet ${seed}`, def));
       s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null });
     }, SEED);
@@ -62,6 +63,30 @@ try {
       const far = places.filter((p) => Math.abs(p.lon - best.lon) > 60 || Math.abs(p.lat - best.lat) > 40).sort((a, b) => b.score - a.score)[0] ?? best;
       return [best, far];
     });
+    // (D338) Its greatest lake: a place on its water (the middle of the widest stretch of it along its middle latitude).
+    await page.waitForFunction(() => !!(window as any).__mapmaker.store.lakesOf((window as any).__lookDef), undefined, { timeout: 600_000 });
+    const lake = await page.evaluate(() => {
+      const L = (window as any).__mapmaker.store.lakesOf((window as any).__lookDef);
+      let big = 0;
+      for (let i = 1; i < L.areaKm2.length; i++) if (L.areaKm2[i] > L.areaKm2[big]) big = i;
+      const rings: number[] = [];
+      for (let k = 0; k < L.lake.length; k++) if (L.lake[k] === big) rings.push(k);
+      let lat = 0, n = 0;
+      for (let i = L.start[rings[0]]; i < L.start[rings[0] + 1]; i++) { lat += L.lat[i]; n++; }
+      lat /= n;
+      const xs: number[] = [];
+      for (const k of rings) for (let i = L.start[k], e = L.start[k + 1]; i < e; i++) {
+        const j = i + 1 < e ? i + 1 : L.start[k], a = L.lat[i], b = L.lat[j];
+        if ((a > lat) !== (b > lat)) xs.push(L.lon[i] + ((L.lon[j] - L.lon[i]) * (lat - a)) / (b - a));
+      }
+      xs.sort((a, b) => a - b);
+      let lon = xs[0], wide = -1;
+      for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > wide) { wide = xs[i + 1] - xs[i]; lon = (xs[i] + xs[i + 1]) / 2; }
+      const sizes = Array.from(L.areaKm2 as Float32Array).sort((a, b) => b - a);
+      return { lon, lat, km2: L.areaKm2[big], lakes: L.areaKm2.length, over1000: sizes.filter((a) => a >= 1000).length, over10000: sizes.filter((a) => a >= 10000).length };
+    });
+    console.log(`lakes ${lake.lakes} (over 1,000 km²: ${lake.over1000}; over 10,000: ${lake.over10000}); the greatest ${Math.round(lake.km2)} km² at ${lake.lon.toFixed(1)}, ${lake.lat.toFixed(1)}`);
+    place.push({ score: 0, lon: lake.lon, lat: lake.lat });
     console.log(JSON.stringify(place));
     const look = (patch: any) => page.evaluate((patch) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, patch)); }, patch);
     const cam = async (lon: number, lat: number, zoom: number) => {
@@ -83,7 +108,16 @@ try {
         await cam(place[k].lon, place[k].lat, 5.3);
         await h.screenshot(`${name}-1000km-${k + 1}`);
       }
-      if (patch === null) await look({ palette: 'satellite', colours: true, relief: true });
+      if (patch === null) {
+        // (D338) The plain map with its lakes hidden in "What is shown", at the greatest lake: as it was drawn before.
+        const show = (lakes: boolean) => page.evaluate((lakes) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldShow(w, s.spaceId, { working: { lakes } })); }, lakes);
+        const at = place[place.length - 1];
+        await show(false);
+        await cam(at.lon, at.lat, 3); await h.screenshot('plain-nolakes-5000km');
+        await cam(at.lon, at.lat, 5.3); await h.screenshot('plain-nolakes-1000km');
+        await show(true);
+        await look({ palette: 'satellite', colours: true, relief: true });
+      }
     }
   });
   await h.step('The Earth, the same sizes', async () => {
@@ -92,7 +126,7 @@ try {
     for (const [name, patch] of [['plain', null], ['atlas', { palette: 'atlas', colours: true, relief: true, photo: false, detail: false }]] as Array<[string, any]>) {
       await page.evaluate((patch) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, patch)); }, patch);
       await cam(0, 0, 0); await h.screenshot(`earth-${name}-world`);
-      for (const [k, lon, lat] of [[1, 110, 5], [2, 15, 42], [3, -75, 0]] as Array<[number, number, number]>) {
+      for (const [k, lon, lat] of [[1, 110, 5], [2, 15, 42], [3, -75, 0], [4, -84, 46]] as Array<[number, number, number]>) {
         await cam(lon, lat, 3); await h.screenshot(`earth-${name}-5000km-${k}`);
         await cam(lon, lat, 5.3); await h.screenshot(`earth-${name}-1000km-${k}`);
       }

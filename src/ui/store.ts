@@ -31,7 +31,8 @@ import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
 import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook } from '../world-model/world-settings.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject } from './planet-engine.ts';
-import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, bestLoaded, QUALITIES, GROUND_VERSION, type ReliefQuality } from './planet-relief.ts';
+import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, makeLakes, bestLoaded, QUALITIES, GROUND_VERSION, type ReliefQuality } from './planet-relief.ts';
+import type { PlanetLakes } from '../planet/detail/lakes.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { keyOf as contentKey } from '../planet/state/hash.ts';
@@ -889,6 +890,27 @@ export class AppStore {
       makeGround(def, relief, { onProgress: (f) => { this.groundProgress = f; this.notifyLive(); } }).then(
         () => { this.groundStates.delete(k); this.groundProgress = null; this.notify(); },
         (e: Error) => { this.groundStates.set(k, 'failed'); this.groundProgress = null; if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.notify(); },
+      );
+    }
+    return null;
+  }
+  /** (D338) Simulated planets' lakes' shapes: being worked out, or failed (not tried again this session), by the relief's key. */
+  private lakeStates = new Map<string, 'making' | 'failed'>();
+  /**
+   * (D338) A simulated planet's lakes as shapes for its map (today's land in detail), if worked out; otherwise, once
+   * its relief is there, they are started (in a background worker: some seconds) and everything drawn again when
+   * they are.
+   */
+  lakesOf(def: PlanetDefinition): PlanetLakes | null {
+    const relief = this.reliefOf(def);
+    if (!relief) return null;
+    if (relief.lakeShapes) return relief.lakeShapes;
+    const k = this.reliefKeyOf(def);
+    if (!this.lakeStates.has(k)) {
+      this.lakeStates.set(k, 'making');
+      makeLakes(def, relief).then(
+        () => { this.lakeStates.delete(k); this.notify(); },
+        (e: Error) => { this.lakeStates.set(k, 'failed'); if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.notify(); },
       );
     }
     return null;

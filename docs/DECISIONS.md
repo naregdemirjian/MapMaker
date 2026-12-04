@@ -61,6 +61,97 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D338. A planet's lakes are drawn on its plain map and in the looks coloured by height, as shapes outlined from the lakes its ground lays; they are cut out of countries that end at the coast and obey "What is shown" (a fault found by looking in the app; no law of the planets changed)
+
+**Why.** D337's look at a planet in the app showed its plain map and its map in the atlas' colours **without any
+lake**. Only the look from space had them (in the ground's colours, D281 and D282). On the plain map the land is
+wherever the heights stand above the sea's level, and a lake's surface stands above it: the lake was drawn as
+land. So the lakes of D308 were never seen in the plain view, the view planets are judged in, and a country drawn
+"wrapping round the coast" lay over them.
+
+**What.**
+- `src/planet/detail/lakes.ts` (new). `lakeCells`: the cells of a relief its ground lays as lakes, by the
+  ground's own rule (land not under an ice sheet, in a lake's or a salt lake's cell of the relief's water at
+  about 20 km, more than a metre under the water's surface). `lakeShapes`: their outlines. The cells are read
+  on a grid of longitude and latitude (8,192 across: about 5 km at the equator); cells that touch side to side
+  or corner to corner are one lake; each lake's rings run along the squares' edges with the water on the right
+  hand (islands the other way round), are stepped at half a square of ground (so a lake near a pole keeps its
+  points) and smoothed without shrinking (Taubin's two steps, ten times). Each lake has its area and whether it
+  is salt.
+- Worked out **once for a relief, in a worker, with its water** (`reliefLakes`, `makeLakes`), before the ground
+  lays the lakes' flat surfaces into the heights (afterwards a lake cannot be told from the heights). The ground
+  takes the same water: nothing is worked out twice. Not kept in the relief's file: a kept relief gives them again
+  when its map is opened (in Node the water 8 s, the cells and shapes under half a second).
+- Drawn by `drawPlanetLakes` (`basemap.ts`) on the sheet of the land: on the plain map in the sea's colour (a
+  look's own colour for lakes, as the Earth's lakes), in a look coloured by height in that look's sea colour just
+  under the surface; from space nothing is added (the ground has them). Cut out of territory that ends at the
+  coast, as the Earth's lakes are. The same in exports and the presentation.
+- **Which lakes at which size**: a lake is drawn when it covers some three pixels of a frame 1,920 wide (in
+  steps of a doubling, so the choice does not flicker while the map is moved), or from the map's own "smallest
+  lake shown" if that is larger. The Earth's map does the like with its three sets of lakes for three scales;
+  a planet has one set, and seen whole its hundreds of small lakes would be specks.
+- "What is shown": the **Lakes** row and the smallest lake's slider (with "n of m lakes shown") for a planet of
+  the second calculation. **Fault found with it: the Rivers row was not offered for a simulated planet**, whose
+  rivers obeyed the setting: they could not be hidden. Offered now.
+- No stage's version changes: the relief, the ground and its colours are the same (the cells are the ground's
+  own: a test). A kept planet's land is as it was; its map now draws the lakes it always had, in every look.
+
+**Measured** (`scripts/phase4/lakes-app.ts`, `lake-sizes.py`: the 16 planets of D335, lakes as the app lays them;
+the real Earth's natural lakes are HydroLAKES'):
+
+| | the real Earth | 16 planets in the app (water at 20 km) | the same planets on the bench (water at 5 km) | the Earth through our relief, the app's way |
+|---|---|---|---|---|
+| Lakes' share of the land | 1.15 % | **0.35 %** (0.17 to 0.92) | 1.1 % (0.74 to 2.2) | 1.07 % |
+| Lakes over 100 km² | 1,296 | 280 (199 to 376) | 1,054 | 449 |
+| Lakes over 1,000 km² | 115 | **66** (41 to 103) | 213 | 168 |
+| Lakes over 10,000 km² | 14 | 11 (3 to 22) | 24 | 42 |
+
+**So the lakes of a planet made in the app are about a third of those the bench has counted since D308**: the
+app works the relief's water out at 20 km (D281), the bench at 5 km. The plan's figures ("lakes 1.7 % of the
+land", "large lakes too many: 144 against the Earth's 96") are the bench's. In the app a planet has a third of
+the Earth's share of the land in lakes and 66 lakes over 1,000 km² against the Earth's 115 (133 by D329's
+reading of the mapped lakes, 64 of them made by the last ice age's ice, a cause the planets lack: 69 away from
+the ice). **In the app the planets' large lakes are about as many as the Earth's away from its ice; the bench's
+count is three times that.** The relief's hollows are too many at 5 km (D321's "large lakes too many"); the
+app's coarser water does not see the small ones. Not changed here.
+
+In the app itself (`kit/looks.e2e.ts`, the Earth-like preset's planet 3): 831 lakes, 52 over 1,000 km², 10 over
+10,000 km², the greatest 52 thousand km². Seen: lakes with arms up drowned valleys and islands; rivers run in
+and out of them; a country drawn over a lake is cut at its shores in all three looks.
+
+**Tried and not kept.**
+- Lakes joined side to side only: water in a valley that runs slantwise to the grid fell into strings of
+  one-cell lakes (planet 3: 2,002 lakes, 27 over 1,000 km²; joined corner to corner 748 and 36, and the neck
+  between two such cells opens when the outline is smoothed).
+- The outline drawn along the cells' edges as it is: stairs of 5 km close up.
+- The map's own least size rounded to a doubling too: a lake of 110 km² would be hidden at "100 km² and
+  larger". Only the size chosen by the view is stepped.
+
+**Tests.** `test/planet-lakes.test.ts` (5): the cells are the ground's (fresh, salt, none under an ice sheet); a
+lake's outline (one ring, its area within a tenth, no sharp corner, an island the other way round); lakes joined
+and apart (corner to corner, over a face's edge, over the 180th meridian, the same every time); even steps near
+a pole; the least size by the view. The interface suite's step "Today's land in detail": the lakes' shapes
+arrive; on the plain map the greatest lake's middle is water and, with lakes hidden, land; fewer lakes drawn
+seen whole than close up; an exported picture differs with lakes hidden and is the same again with them back;
+"What is shown" offers this planet's lakes and rivers and counts its lakes; all undone. Unit tests: 835 pass.
+
+**The picture**: `docs/research/planet-realism/figures/phase5/20-lakes-on-a-planets-plain-map-before-and-now-beside-the-earths.jpg`.
+
+**Left.**
+- **The bench's lake figures are three times what a user sees** (above): lakes are to be counted the app's way
+  (`lakes-app.ts`) from now on. Water worked out finer in the app (at 5 km it takes 6 GB of memory) would bring
+  the bench's too many lakes with it: not wanted as the relief is. The planets' share of the land in lakes
+  (0.35 %) is a third of the Earth's: the Earth's is mostly its ice's lakes and a few very great ones.
+- A lake's shore follows the water's 20 km cells in places (straight stretches of 20 km and more where low
+  ground runs on beyond the lake's cells): seen on the test's quickly made planet; the look from space has the
+  same shores.
+- Lakes are drawn for today's land in detail only (not at earlier moments of the history, not for planets of
+  the first calculation or of the quick generator). High's lakes are outlined at about 5 km as Standard's. A
+  land sculpted by hand or a sea level set by hand does not move them. The names' placing and the smart
+  brushes do not know them.
+- A lake's water in the look from space is the ground's, in cells of 5 km: blocky close up beside the smooth
+  shapes of the other looks.
+
 ### D337. A planet's rivers on its map are lines laid evenly through their cells, not cornered lines in the map's eight directions; and a close-up in the atlas' colours is no longer dark (the app's own views of a planet made in it, looked at for the first time; no law of the planets changed)
 
 **Why.** The plan's phase 4 lists "the plain look in the app for planets" as never checked, and the bench's

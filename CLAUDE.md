@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D338). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D339). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -233,6 +233,16 @@ the user never has to repeat them. Keep it short and true; change it when the us
   than the Earth's rivers (from 5 km up they wind as the Earth's; bends under 5 km are below the map's 10 km
   cells) and do not lie in the valleys the close-ups carve; bends drawn by lot would be made-up shapes (the
   user's decision); from space close up the land is flat in colour with blocky patches at coasts.
+  **A planet's lakes on its plain map (D338)**: the plain map and the looks coloured by height drew no lakes
+  (only the look from space did). Now the lakes are outlined from the cells the ground lays as lakes and drawn
+  in every look, cut out of countries that end at the coast, hidden and sized by "What is shown" (which now
+  offers a simulated planet's rivers too: they could not be hidden). No law changed. **Found with it: a planet
+  made in the app has a third of the lakes the bench counts** (the app's water is worked out at 20 km, the
+  bench's at 5 km): in the app lakes cover 0.35 % of the land (the Earth 1.15), 66 are over 1,000 km² (the
+  Earth 115, some 69 away from its ice age's ice), 11 over 10,000 km² (14). So in the app the large lakes are
+  about the Earth's away from its ice; the bench's lake figures above (1.7 %, 144 large lakes) are three
+  times what a user sees: **count lakes the app's way** (`scripts/phase4/lakes-app.ts`, `lake-sizes.py`).
+  **Left**: shores straight along the water's 20 km cells in places; lakes only on today's land in detail.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
@@ -308,7 +318,8 @@ the user never has to repeat them. Keep it short and true; change it when the us
   (The Earth test overstates lakes: its cells' means hide the true gorges, D308.)
 - **Looks are judged in the app itself too**: `kit/looks.e2e.ts` makes a planet there and photographs its three
   looks at three sizes beside the app's Earth (8 minutes). The bench's pictures draw the engine's water; the app's
-  maps draw a planet's rivers by their own routine (D337).
+  maps draw a planet's rivers by their own routine (D337) and its lakes from the water at 20 km (D338: a third
+  of the bench's).
 - **The measuring bench** is rebuilt in a scratch folder with
   `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` (about half a minute; see the kit's README for
   what each tool does), and the Earth's mapped rivers, lakes and plates for the yardstick with

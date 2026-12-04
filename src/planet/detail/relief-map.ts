@@ -15,6 +15,7 @@ import type { DetailGrid } from '../../terrain/detail.ts';
 import type { TileData } from './levels.ts';
 import type { ReliefWater } from './water.ts';
 import type { FrozenSea } from './ground.ts';
+import type { PlanetLakes } from './lakes.ts';
 
 /** The relief as its map has it. */
 export interface ReliefMap {
@@ -42,6 +43,8 @@ export interface ReliefMap {
   waterBase?: Int16Array;
   /** (D288) Its water (D281: kinds and surfaces at about 20 km) once its ground is made: the close-ups' lakes. Not kept in its file. */
   water?: ReliefWater;
+  /** (D338) Its lakes as shapes for its map (detail/lakes.ts: the cells its ground lays as lakes, outlined), once worked out with its water. Not kept in its file. */
+  lakeShapes?: PlanetLakes;
   /** (D291) Where its sea lies frozen (detail/ground.ts frozenSea), once its ground is made: its pictures' alpha. Not kept in its file. */
   frozenSea?: FrozenSea;
   /** (D293) The land its rivers water (terrain/rivers.ts riverCorridor, laid as its whole picture), once its ground is made: the close-ups' too. Not kept in its file. */

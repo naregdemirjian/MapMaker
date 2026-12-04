@@ -13,6 +13,7 @@ import { refineRelief } from '../planet/detail/refine.ts';
 import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, reliefLevel, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
 import { corridorPatch, type GroundJob, type GroundTile, type FrozenSea } from '../planet/detail/ground.ts';
 import { waterPatch, waterHeights, type ReliefWater } from '../planet/detail/water.ts';
+import type { PlanetLakes } from '../planet/detail/lakes.ts';
 import { T } from '../planet/detail/cube.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import { faceCells } from '../planet/detail/cube.ts';
@@ -217,10 +218,11 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   const src = await groundSourceOf(p, def, params, { signal });
   opts.onProgress?.(0.03);
   // (D282) The relief's water first: its lakes at about 20 km (D281), laid by each tile at the relief's own level (5 km;
-  // High's 2.5 km from the relief at 5 km's water, D284).
+  // High's 2.5 km from the relief at 5 km's water, D284). (D338: worked out once for a relief, with its lakes' shapes,
+  // before any lake is laid into its heights.)
   const L = reliefLevel(relief);
-  const water = (await exec.run('reliefWater', relief.waterBase ? { src, heights: relief.waterBase } : { src, data: relief.data, level: L }, { signal })) as ReliefWater;
-  relief.water = water;
+  await makeLakes(def, relief, { signal });
+  const water = relief.water!;
   // (D293) The land its rivers water: the rivers its map draws (down the relief's whole picture, by the water that runs
   // off its land), each with a belt as wide as the water it carries makes it. Only where plants colour the land.
   const corridor = src.measured && relief.base && !relief.noSea
@@ -258,6 +260,32 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   relief.ground = ground;
   relief.groundBase = base;
   opts.onProgress?.(1);
+  return relief;
+}
+
+/**
+ * (D338) Works out a relief's water (D281) and with it its lakes as shapes for its map (detail/lakes.ts), in a
+ * background worker: once for a relief (a second asking waits for the first), and before its ground lays the lakes'
+ * surfaces into its heights (the shapes are read off the heights as the relief made them). The relief carries both;
+ * they are not kept (worked out again in some seconds when the relief is read back).
+ */
+export function makeLakes(def: PlanetDefinition, relief: ReliefMap, opts: { signal?: AbortSignal } = {}): Promise<ReliefMap> {
+  if (relief.lakeShapes && relief.water) return Promise.resolve(relief);
+  const running = lakeRuns.get(relief);
+  if (running) return running;
+  const run = lakesNow(def, relief, opts).finally(() => lakeRuns.delete(relief));
+  lakeRuns.set(relief, run);
+  return run;
+}
+const lakeRuns = new WeakMap<ReliefMap, Promise<ReliefMap>>();
+async function lakesNow(def: PlanetDefinition, relief: ReliefMap, opts: { signal?: AbortSignal }): Promise<ReliefMap> {
+  if (relief.lakes) throw new Error('The lakes are worked out before they are laid into the relief\'s heights.');
+  const p = planetPipeline(), params = simParams(def), signal = opts.signal;
+  await simFoundation(def, { signal });
+  const src = await groundSourceOf(p, def, params, { signal });
+  const r = (await p.executor.run('reliefLakes', { src, data: relief.data, level: reliefLevel(relief), ...(relief.waterBase ? { heights: relief.waterBase } : {}) }, { signal })) as { water: ReliefWater; shapes: PlanetLakes };
+  relief.water = r.water;
+  relief.lakeShapes = r.shapes;
   return relief;
 }
 

@@ -365,6 +365,15 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   **A close-up in the atlas' colours** (any look coloured by height) showed the land in the dark ground of the
   space look: now its own colours. Left: the lines are smoother than the Earth's rivers (bends under 5 km are
   below the map's cells; from 5 km up they wind as the Earth's do) and do not lie in the close-ups' valleys.
+  **A planet's lakes on its plain map (D338)**: the plain map and the looks coloured by height drew none (only
+  the look from space did). Now `detail/lakes.ts` outlines the cells the ground lays as lakes (`lakeCells`,
+  `lakeShapes`: worked out once for a relief with its water, in a worker, `makeLakes`), and the map draws the
+  shapes in every look (`drawPlanetLakes`), cuts them out of territory that ends at the coast, and leaves out
+  lakes too small for the view (`leastLakeKm2`) or hidden in "What is shown" (its Lakes row, slider and count
+  now offered for these planets; the Rivers row for every simulated planet). No law changed. **A planet made
+  in the app has a third of the lakes the bench counts** (the app's water at 20 km, the bench's at 5 km): 0.35 %
+  of the land (the Earth 1.15), 66 lakes over 1,000 km² (the Earth 115, some 69 away from its ice age's ice):
+  lakes are counted the app's way from now on (`scripts/phase4/lakes-app.ts`, `lake-sizes.py`).
   The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
@@ -1009,7 +1018,7 @@ Terminology: the interface calls them **maps** (DECISIONS D24); the code and old
 | `src/domain/search.ts`, `data-export.ts`, `ui/components/Search.tsx`, `Pictures.tsx` | Search, data export, pictures (D73) | Search over names, former names and notes; the map at a date as GeoJSON and the record as CSV (written by the data service's `data-export` route); pictures with notes (`commands.ts` setPictures). |
 | `src/domain/regions.ts`, `ui/components/Regions.tsx`, `scripts/fetch-regions.mjs` | Region picker (D78) | Regions of today by level, found by a point or a box; the Regions tool's bar and its "Give" question; the converter of Natural Earth's states and provinces. |
 | `ui/components/SplitMerge.tsx` (and `commands.ts` splitTerritory, mergeTerritory) | Split and merge (D76) | The Split tool's question, the "Merge into one" dialog, and the choice of when a change holds that both use. |
-| `src/world-model/world-settings.ts` (`show`, `shown`, `minLakeKm2`), `ui/components/ShowDialog.tsx` | What is shown (D84) | Each map's list of what it shows while working and in exports and its smallest lake; the "What is shown" dialog. Lakes are judged whole in `basemap.ts` (`lakeSizes`). |
+| `src/world-model/world-settings.ts` (`show`, `shown`, `minLakeKm2`), `ui/components/ShowDialog.tsx` | What is shown (D84) | Each map's list of what it shows while working and in exports and its smallest lake; the "What is shown" dialog. Lakes are judged whole in `basemap.ts` (`lakeSizes`). (D338) A simulated planet's own lakes (`src/planet/detail/lakes.ts`, `ui/planet-relief.ts` `makeLakes`, `store.lakesOf`, `basemap.ts` `drawPlanetLakes`, `leastLakeKm2`) obey the same settings. |
 | `commands.ts` (isLocked, setLocked, withoutLocked) | Locked countries (D87) | A lock in the country's style; territory edits leave out what locked countries hold at the edit's moment and refuse to change them otherwise; the store names what was left out. |
 | `ui/record-length.ts`, `ui/components/RecordLength.tsx` (and `commands.ts` setEffectLength, chainRecorded) | How long changes take (D86) | The recording bar's choice (kept on this computer) and the transition it gives; the length of each change in an event's panel. The engine's `transitionEnd` gives a change's end. |
 | `src/render-engine/icons.ts`, `ui/components/CharacterIcons.tsx` | Character icons (D85) | The icon set (shapes on a 64 by 64 grid, how each turns), drawing an icon; a character's icon setting (`CharacterIcon` in its style) and its section of the panel. Drawn by `MapRenderer.drawCharacterIcon`, facing `CharacterAt.ahead`. |

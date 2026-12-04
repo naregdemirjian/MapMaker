@@ -7,6 +7,8 @@ import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../det
 import { reliefBase, groundBase, type CoverPicture } from '../detail/relief-map.ts';
 import { groundTile, frozenSea, type GroundJob, type FrozenSea } from '../detail/ground.ts';
 import { reliefWater, waterHeights } from '../detail/water.ts';
+import { lakeCells, lakeShapes } from '../detail/lakes.ts';
+import { faceCells } from '../detail/cube.ts';
 import type { GroundSource } from '../detail/ground.ts';
 import { riversOf, riverCorridor, type RiverRain } from '../../terrain/rivers.ts';
 import type { ElevationGrid } from '../../terrain/grid.ts';
@@ -36,6 +38,14 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   groundTile: (job: GroundJob) => groundTile(job),
   /** The relief's water (D281): its lakes at about 20 km, from the relief's heights (its faces at `level`), or from the heights at the water's level given (High's, D284). */
   reliefWater: (args: { src: GroundSource; data?: Int16Array; level?: number; heights?: ArrayLike<number> }) => reliefWater(args.src, args.heights ?? waterHeights(args.data!, args.level!)),
+  /**
+   * (D338) The relief's water as `reliefWater` gives it, and with it its lakes as shapes for its map: the cells of the
+   * relief (`data`, at `level`, before any lake is laid into them) that its ground lays as lakes, outlined.
+   */
+  reliefLakes: (args: { src: GroundSource; data: Int16Array; level: number; heights?: ArrayLike<number> }) => {
+    const water = reliefWater(args.src, args.heights ?? waterHeights(args.data, args.level));
+    return { water, shapes: lakeShapes(lakeCells(args.src, args.data, args.level, water), faceCells(args.level), args.src.radiusKm) };
+  },
   /** The whole planet's picture of its ground for its map (D279). */
   groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover?: CoverPicture | null; frozenSea?: FrozenSea }) =>
     groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}), ...(args.frozenSea ? { frozenSea: args.frozenSea } : {}) }, args.cover ?? null),
