@@ -355,7 +355,17 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the words. **The shelves' islands measured one by one (D336; nothing in the app changed)**: the planets have
   the Earth's low shelf islands and its large hilly ones; they lack the small hilly island (12 against 73), which
   the relief loses from the Earth's own land too. Islands for each 100 million km² of land: the Earth 332,
-  without the shapes of its last ice age 248, the planets 214. The user's standing wishes and
+  without the shapes of its last ice age 248, the planets 214. **A planet looked at in the app's own views
+  (D337)**: made in the app as a user makes one and photographed from space, in the atlas' colours and as the
+  plain map at three sizes (`kit/looks.e2e.ts`). Two faults mended. **A planet's rivers on its map** were
+  straight lines with corners in the map's eight directions (59 % of their length along those, 19 % in
+  dead-straight runs of 50 km and more; the Earth's rivers 14 % and 0.5 %): now each river's line is laid evenly
+  through its cells and drawn as a curve (23.5 % and 12 %), the same rivers in the same cells, on every planet's
+  map (`riversOf(..., laid)`; what is reckoned cell by cell, the land rivers water, keeps the cells' middles).
+  **A close-up in the atlas' colours** (any look coloured by height) showed the land in the dark ground of the
+  space look: now its own colours. Left: the lines are smoother than the Earth's rivers (bends under 5 km are
+  below the map's cells; from 5 km up they wind as the Earth's do) and do not lie in the close-ups' valleys.
+  The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

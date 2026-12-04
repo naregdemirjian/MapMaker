@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { riversOf } from '../src/terrain/rivers.ts';
+import { riversOf, type RiverRain } from '../src/terrain/rivers.ts';
+import { riversNow } from '../src/terrain/river-cache.ts';
 import { decodeRivers, type BasemapFile } from '../src/render-engine/basemap.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
 import { generatePlanet, planetParamsOf } from '../src/terrain/planet.ts';
@@ -70,6 +71,59 @@ test('the same heights always give the same rivers; a world of sea or of land al
   for (const line of a.lines.coordinates) for (let q = 1; q < line.length; q++) assert.ok(Math.abs(line[q][0] - line[q - 1][0]) < 1);
   assert.deepEqual(riversOf(world(() => -100)).lines.coordinates, []);
   assert.deepEqual(riversOf(world(() => 100)).lines.coordinates, []);
+});
+
+test('(D337) a map\'s rivers are lines laid evenly through their cells: the same rivers in the same cells, no corners, joined where they join', () => {
+  const planet = generatePlanet(planetParamsOf({ seed: 11, preset: 'earthlike' })!);
+  const rain: RiverRain = { width: 8, height: 4, data: new Float32Array(32).fill(600), radiusKm: 6371, yearSeconds: 31_557_600, key: 'wet' };
+  for (const [name, grid, share, r] of [['an island', island, 0.05, null], ['a planet', planet, undefined, null], ['a planet with its rain', planet, undefined, rain]] as const) {
+    const plain = riversOf(grid, share, r), laid = riversOf(grid, share, r, true);
+    const cw = 360 / grid.width, ch = 180 / grid.height;
+    assert.ok(plain.lines.coordinates.length > 3, name);
+    assert.equal(laid.lines.coordinates.length, plain.lines.coordinates.length, `${name}: the same rivers`);
+    assert.deepEqual(laid.ranks, plain.ranks);
+    assert.equal(!!laid.flows, !!r);
+    let turnsPlain = 0, turnsLaid = 0, piecesPlain = 0, piecesLaid = 0, compass = 0, far = 0;
+    const turn = (a: number[], b: number[], c: number[]) => { const d = Math.abs(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])); return Math.min(d, 2 * Math.PI - d) * 180 / Math.PI; };
+    plain.lines.coordinates.forEach((line, n) => {
+      const even = laid.lines.coordinates[n];
+      // Four pieces to each stretch between two cells, through a point for each cell.
+      assert.equal(even.length, (line.length - 1) * 4 + 1);
+      for (let q = 0; q < line.length; q++) {
+        // Each cell's point stays in its cell or at the edge of the next (within a cell's size of its middle).
+        const d = Math.hypot((even[q * 4][0] - line[q][0]) / cw, (even[q * 4][1] - line[q][1]) / ch);
+        assert.ok(d <= 1, `${name}: a point ${d.toFixed(2)} cells from its cell's middle`);
+        far = Math.max(far, d);
+      }
+      // It ends where the plain line ends if that is the sea (the sea's cell), or on a point of the river it joins.
+      const end = even[even.length - 1], plainEnd = line[line.length - 1];
+      const atSea = grid.data[Math.min(grid.height - 1, Math.floor((90 - plainEnd[1]) / ch)) * grid.width + ((Math.floor((plainEnd[0] + 180) / cw) % grid.width) + grid.width) % grid.width] <= 0;
+      if (atSea) assert.deepEqual(end, plainEnd);
+      else assert.ok(laid.lines.coordinates.some((other) => other !== even && other.some((p) => p[1] === end[1] && Math.abs((((p[0] - end[0]) % 360) + 540) % 360 - 180) < 1e-9)), `${name}: a river joins another at one of its points`);
+      for (let q = 1; q + 1 < line.length; q++) { piecesPlain++; if (turn(line[q - 1], line[q], line[q + 1]) >= 44) turnsPlain++; }
+      for (let q = 1; q + 1 < even.length; q++) {
+        piecesLaid++;
+        if (turn(even[q - 1], even[q], even[q + 1]) >= 44) turnsLaid++;
+        const h = (Math.atan2((even[q + 1][1] - even[q][1]) / ch, (even[q + 1][0] - even[q][0]) / cw) * 180 / Math.PI + 360) % 45;
+        if (h < 0.5 || h > 44.5) compass++;
+      }
+      if (r) {
+        const f = laid.flows![n], g = plain.flows![n];
+        assert.equal(f.length, even.length);
+        for (let q = 0; q < line.length; q++) assert.equal(f[q * 4], g[q]);
+      }
+    });
+    // The plain lines turn by eighths of a circle at every bend; the laid ones hardly anywhere so sharply, and
+    // seldom run along one of the map's eight directions.
+    assert.ok(turnsPlain / piecesPlain > 0.2, `${name}: corners before (${turnsPlain} of ${piecesPlain})`);
+    assert.ok(turnsLaid / piecesLaid < 0.01, `${name}: no corners (${turnsLaid} of ${piecesLaid})`);
+    assert.ok(compass / piecesLaid < 0.35, `${name}: not along the map's eight directions (${compass} of ${piecesLaid})`);
+    assert.ok(far > 0.2, `${name}: the points are moved (${far.toFixed(2)})`);
+    // A map's rivers (drawn, exported, followed by the smart brushes) are the laid ones.
+    assert.deepEqual(riversNow(grid, `test-laid:${name}`, r), r || share === undefined ? laid : riversOf(grid, undefined, null, true));
+    // The same every time.
+    assert.deepEqual(riversOf(grid, share, r, true), laid);
+  }
 });
 
 test('Earth\'s rivers: Natural Earth at 1:50m and 1:10m, ranked; the Rivers item in Show', () => {

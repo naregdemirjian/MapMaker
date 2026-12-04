@@ -61,6 +61,106 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D337. A planet's rivers on its map are lines laid evenly through their cells, not cornered lines in the map's eight directions; and a close-up in the atlas' colours is no longer dark (the app's own views of a planet made in it, looked at for the first time; no law of the planets changed)
+
+**Why.** The plan's phase 4 lists "the plain look in the app for planets" as never checked, and the bench's
+plain-view sheet shows rivers in stripes and stair-steps close up. The bench draws the engine's own water; the
+app's maps draw a planet's rivers by another routine (`src/terrain/rivers.ts`, D99, D271). So a planet was made
+in the app itself, as a user makes one, and looked at.
+
+**How** (`kit/looks.e2e.ts`, new: a planet of the Earth-like preset made in the app with its whole history,
+25 s, and its land in detail without the tests' shortcut, 4 minutes; photographed from space, in the atlas'
+colours and as the plain map, each at the whole world, about 5,000 km and about 1,000 km at its two busiest
+coasts, every close-up finished; then the app's Earth at the same sizes).
+
+**Found.**
+1. **Rivers are drawn as straight lines with corners, in the map's eight directions**: long slanted runs,
+   right angles, twin lines side by side. Which cells a river runs through is worked out on the map's grid
+   (about 10 km); the line was drawn from the middle of each cell to the middle of the next.
+2. **In the atlas' colours (and every look that colours the land by its height) a close-up showed the land in
+   the dark colours of the ground seen from space**: the close-up's own colours (D279) were used in every look.
+3. Seen and left (below): from space at 1,000 km the land is flat in colour with the cover's patches in blocks
+   at coasts; the rivers drawn do not lie in the valleys the close-ups carve; coasts smooth (known); the plain
+   map's river lines are thin and faint (as the Earth's are there).
+
+**Measured** (`scripts/phase4/river-shape.py`: of all river length, `compass` the share heading within 3° of one
+of the map's eight directions over 10 km (13 % by chance); `straight` the share in runs of 50 km and more that
+leave their straight line by less than half a km; turns of more than 20° for each 100 km; a river's length over
+the straight distance for stretches of 100 km. The real Earth: HydroRIVERS from 150 m³/s, the app's least river.
+Planets: the 16 of D335 by the app's routine, `rivers-app.ts`):
+
+| | the real Earth | 16 planets before | now | the Earth through our relief before | now |
+|---|---|---|---|---|---|
+| Along the map's eight directions | 13.7 % | 59.0 % (55.8 to 61.5) | **23.5 %** (22.1 to 25.5) | 60.4 % | 27.5 % |
+| In dead-straight runs of 50 km and more | 0.5 % | 19.0 % (15.9 to 22.5) | **12.2 %** (10.5 to 14.6) | 23.9 % | 16.2 % |
+| Turns over 20° for each 100 km | 5.0 | 4.1 (the corners) | 1.1 | 4.0 | 1.2 |
+| Length over straight distance, 100 km | 1.39 (1.18 to 1.85) | 1.15 (corners) | 1.04 | 1.16 | 1.05 |
+
+At which sizes rivers wind (`river-scales.py`: the same after bends smaller than a size are smoothed away; the
+middle of stretches of 100 km): the Earth 1.31 as mapped, 1.16 without bends under 2 km, 1.09 under 5 km, 1.04
+under 10 km, 1.02 under 20 km; a planet's (the cornered lines) 1.14, 1.12, 1.08, 1.04, 1.02. **From 5 km up a
+planet's rivers wind as the Earth's do; what the Earth's have more is bends smaller than 5 km** (a river's own
+bends, small valleys), below what the map's cells of 10 km hold.
+
+**What.**
+- `riversOf(grid, share, rain, laid)`: with `laid`, each river cell's point is drawn towards the point before it
+  (its greatest tributary's) and the point after it, twice over (`RIVER_LAID`; a quarter of the way to each), and
+  the line is a curve through those points (Catmull and Rom's, four pieces to a stretch; the water carried
+  evenly between). Rivers that join share the point where they join; a mouth stays on the sea's cell. Where in a
+  cell a river runs was never known: the cell's middle is no truer, and gave the corners.
+- A map's rivers (drawn, exported, followed by the smart brushes: `river-cache.ts`) are the laid ones. What is
+  reckoned cell by cell keeps the lines through the cells' middles: the land rivers water (D293, in the planet's
+  worker), so the ground's colours are the same; without `laid` the routine's lines are the same to the byte.
+- **The rivers themselves are the same, in the same cells** (every point within a cell's size of its cell's
+  middle: a test). So this holds for every planet's map, also those kept in projects: the same rivers, drawn
+  evenly. No stage's version changes.
+- `terrain-gl.ts`: a close-up's own colours are drawn only in a look that takes the land's colours from its
+  cover (the satellite's); in the others the land is coloured by its height close in as far out.
+
+**Tried and not kept.**
+- **Other ways over level ground** (`river-ways-trial.patch`). By the map's heights, kept to the whole metre, 15
+  to 17 % of a planet's river length runs over level ground and 25 % through hollows (the Earth through our
+  relief 28 and 23 %), where the way is the first found cell by cell. Tried: the shortest way out by true
+  distance, keeping to the middle of the level ground away from the higher ground beside it (Garbrecht and Martz
+  1997). No gain: dead-straight runs 19.2 % against 17.4 before the laying, and with the laying 11.1 against
+  10.2 (planet 3), 13.4 against 12.0 (planet 12), 19.1 against 15.7 (the Earth test); to the eye the same. It
+  would also move rivers on maps kept in projects. Not kept.
+- **The rivers on the valleys' floors** (`floor-grid.py`: for each of the map's cells the lowest of the relief's
+  5 km cells in it, not their mean). The hollows fall from 25 % of the river length to 6 to 9 %: **most hollows
+  on the map's grid are valleys shut by the cells' means** (D308's finding again). But the lines' shape hardly
+  changes (dead-straight 11.2 against 11.1, 11.7 against 13.4, 17.5 against 19.1): not built.
+- **The engine's own water at 5 km as the map's lines** (`engine-lines.py`; as the bench's sheet draws):
+  finer branching, dead-straight 9.2 and 12.1 % before any laying (the app's 17.4 and 18.6). The truer source,
+  and it would make the rivers agree with the lakes, which are the engine's; it needs the ground's water to
+  hand its ways to the map. Not built now.
+- The laying once over leaves ripples (along the eight directions 28.0 % on planet 3), three times over rounds
+  more for nothing (dead-straight 11.6 % against 11.1): twice.
+
+**Where the straight runs left lie** (`straight-where.py`, on the trial's lines): 77 to 88 % of them along one of
+the map's eight directions; over level ground 34 to 55 %, through hollows 14 to 18 %, down slopes 31 to 48 %. A
+river that keeps one of the eight directions over a plain is the routine's way of finding a way (each cell
+drains to one neighbour), not the planet's.
+
+**Tests.** `test/rivers.test.ts`: the laid lines are the same rivers with the same ranks, each point within a
+cell of its cell's middle, joined where rivers join, ending on the sea's cell, hardly any turn of an eighth of
+a circle (under 1 % of the points; over 20 % before), under 35 % of the pieces along the eight directions, the
+water carried the same at the cells' points, the same every time, and what a map's cache gives. The interface
+suite's step "Today's land in detail": the same close-up in the atlas' colours and in a desert's differs (it
+was the same dark ground in both). Unit tests: 830 pass.
+
+**The picture**: `docs/research/planet-realism/figures/phase5/19-rivers-on-planet-maps-before-and-now-beside-the-earths.jpg`.
+
+**Left.**
+- **A planet's river lines are smoother than the Earth's** (1.1 turns for each 100 km against 5; length over
+  straight distance 1.04 against 1.39) and 12 % of their length is still dead straight (the Earth 0.5 %). The
+  Earth's small bends have causes below the map's cells. Ways to have them from causes: the rivers traced in
+  the close-ups' own valleys (the close-ups carve valleys to 150 m; the lines drawn do not lie in them), or the
+  engine's water at 5 km. Bends drawn by a river's own law (a bend every eleven widths or so) with their places
+  drawn by lot would be made-up shapes (D194): the user's decision.
+- From space, close up, the land is flat in colour and the cover's patches show as blocks at coasts.
+- At the map's least river of 150 m³/s a planet's map holds some 330 thousand km of river, the Earth as mapped
+  669 thousand (its small bends among them): not followed here.
+
 ### D336. The shelves' islands one by one: the planets have the Earth's low ones and its large hilly ones; what they lack is the small hilly island, and the relief loses those from the Earth's own land too (measured; nothing in the app changed)
 
 **Why.** After D335 the islands' gap away from the last ice age's ice is on the shelves of great lands: the

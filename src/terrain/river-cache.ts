@@ -1,6 +1,8 @@
 // A planet's rivers (D99), worked out once for each set of heights (its own, or sculpted) and kept for
 // the last few: the working view gets them a moment after the heights (the map is drawn without them
 // meanwhile), an export waits for them. (Rivers drawn on a map, D220, are drawn on their own: see river-course.ts.)
+// (D337) A map's rivers are lines laid evenly through their cells; what is reckoned cell by cell (the land rivers
+// water, in the planet's worker) keeps the lines through the cells' middles.
 import type { ElevationGrid } from './grid.ts';
 import { riversOf, type RiverLines, type RiverRain } from './rivers.ts';
 import type { RiverShape } from './river-course.ts';
@@ -23,7 +25,7 @@ export function riversSoon(grid: ElevationGrid, key: string, onReady: () => void
   if (have && have !== 'working') return have;
   if (!have) {
     keep(k, 'working');
-    setTimeout(() => { keep(k, riversOf(grid, undefined, rain)); onReady(); }, 0);
+    setTimeout(() => { keep(k, riversOf(grid, undefined, rain, true)); onReady(); }, 0);
   }
   return null;
 }
@@ -32,7 +34,7 @@ export function riversSoon(grid: ElevationGrid, key: string, onReady: () => void
 export function riversNow(grid: ElevationGrid, key: string, rain: RiverRain | null = null): RiverLines {
   const k = rain ? `${key}|rain:${rain.key}` : key, have = kept.get(k);
   if (have && have !== 'working') return have;
-  const r = riversOf(grid, undefined, rain);
+  const r = riversOf(grid, undefined, rain, true);
   keep(k, r);
   return r;
 }

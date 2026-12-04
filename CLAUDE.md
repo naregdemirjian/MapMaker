@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D337). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D338). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -222,6 +222,17 @@ the user never has to repeat them. Keep it short and true; change it when the us
   planets 214.** What is left of the islands' gap: the ice's (parked, D327: needs an ice age whose ice lies
   where the planet's storms put it, and land with valleys for it to follow), the small hilly shelf islands
   (some 60 a planet), the hotspots' groups (some 10).
+  **A planet looked at in the app's own views for the first time (D337)** (`kit/looks.e2e.ts`: made in the app,
+  photographed from space, in the atlas' colours and as the plain map at three sizes, beside the app's Earth).
+  Two faults mended, no law of the planets changed: **a planet's rivers on its map** were straight lines with
+  corners in the map's eight directions (59 % of their length along those, 19 % dead straight for 50 km and
+  more; the Earth 14 % and 0.5 %); now each line is laid evenly through its cells and drawn as a curve (23.5 %
+  and 12 %): the same rivers in the same cells, on every planet's map, also kept ones. **A close-up in the
+  atlas' colours** showed the land in the space look's dark ground; mended. Not kept: other ways over level
+  ground, the rivers on the valleys' floors (no gain in the lines' shape). **Left**: the lines are smoother
+  than the Earth's rivers (from 5 km up they wind as the Earth's; bends under 5 km are below the map's 10 km
+  cells) and do not lie in the valleys the close-ups carve; bends drawn by lot would be made-up shapes (the
+  user's decision); from space close up the land is flat in colour with blocky patches at coasts.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
@@ -295,6 +306,9 @@ the user never has to repeat them. Keep it short and true; change it when the us
   `scripts/phase4/coastscales.py`, `mouths.py`, `sheet.py` with `REGIONS='110,5;15,42'`); then on the 16 planets.
   Nothing reasoned from the planets' numbers alone is built: D309's plan was, and the Earth test showed it wrong.
   (The Earth test overstates lakes: its cells' means hide the true gorges, D308.)
+- **Looks are judged in the app itself too**: `kit/looks.e2e.ts` makes a planet there and photographs its three
+  looks at three sizes beside the app's Earth (8 minutes). The bench's pictures draw the engine's water; the app's
+  maps draw a planet's rivers by their own routine (D337).
 - **The measuring bench** is rebuilt in a scratch folder with
   `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` (about half a minute; see the kit's README for
   what each tool does), and the Earth's mapped rivers, lakes and plates for the yardstick with

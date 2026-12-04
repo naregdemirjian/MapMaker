@@ -102,14 +102,37 @@ class Heap {
 export interface RiverRain { width: number; height: number; data: Float32Array; radiusKm: number; yearSeconds: number; key: string }
 /** The least flow (m³/s) drawn as a river where the rain is known (D271): about that of a middling river (the Thames carries 65, the Seine 500). */
 export const RIVER_MIN_FLOW = 150;
+/** (D337) How many times over a river's points are drawn towards their neighbours along it, for a line laid evenly through its cells. */
+export const RIVER_LAID = 2;
+
+/** (D337) Into how many pieces each stretch between two of a laid river's points is drawn, as a curve. */
+const CURVE_PIECES = 4;
+/** A curve through a line's points (Catmull and Rom's: it passes through each), `CURVE_PIECES` pieces to a stretch; the water carried, evenly between. */
+function curveThrough(pts: GeoJSON.Position[], flow: number[]): { pts: GeoJSON.Position[]; flow: number[] } {
+  const n = pts.length, out: GeoJSON.Position[] = [], f: number[] = [];
+  for (let i = 0; i + 1 < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(n - 1, i + 2)];
+    for (let k = 0; k < CURVE_PIECES; k++) {
+      const t = k / CURVE_PIECES, t2 = t * t, t3 = t2 * t;
+      const at = (v: 0 | 1) => 0.5 * (2 * b[v] + (c[v] - a[v]) * t + (2 * a[v] - 5 * b[v] + 4 * c[v] - d[v]) * t2 + (3 * b[v] - a[v] - 3 * c[v] + d[v]) * t3);
+      out.push([at(0), at(1)]);
+      f.push(flow[i] + (flow[i + 1] - flow[i]) * t);
+    }
+  }
+  out.push(pts[n - 1]);
+  f.push(flow[n - 1]);
+  return { pts: out, flow: f };
+}
 
 /**
  * The rivers of a world. `share`: the share of the land that carries a river (by the water gathered
  * there): about 1.5% gives the main rivers of each continent and their larger branches. `rain` (D271): the water
  * that runs off each place; given, each cell adds what runs off it (not the same everywhere), and only a flow of
  * `RIVER_MIN_FLOW` or more is a river: none in a desert, none on a world where nothing rains.
+ * `laid` (D337): each river's line laid evenly through its cells (`RIVER_LAID`), as a map draws it; without it the
+ * line runs from the middle of each cell to the middle of the next (for what is reckoned cell by cell).
  */
-export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | null = null): RiverLines {
+export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | null = null, laid = false): RiverLines {
   const { width: W, height: H, data, step } = grid, n = W * H;
   const receiver = new Int32Array(n).fill(-1);
   const filled = new Float32Array(n);
@@ -179,7 +202,35 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
   const fed = new Uint8Array(n);
   for (let c = 0; c < count; c++) { const a = order[c]; if (isRiver(a) && receiver[a] >= 0) fed[receiver[a]] = 1; }
   const traced = new Uint8Array(n);
-  const lonOf = (k: number) => -180 + ((k % W) + 0.5) * (360 / W), latOf = (k: number) => 90 - (((k / W) | 0) + 0.5) * (180 / H);
+  let lonOf = (k: number) => -180 + ((k % W) + 0.5) * (360 / W), latOf = (k: number) => 90 - (((k / W) | 0) + 0.5) * (180 / H);
+  if (laid) {
+    // (D337) A river's line laid evenly through its cells. Which cells a river runs through is worked out; where
+    // in each cell it runs is not, and a line from the middle of one cell to the middle of the next turns only by
+    // eighths of a circle: corners and dead-straight slanted runs that no river has. So each river cell's point is
+    // drawn towards the point before it (its greatest tributary's) and the point after it, `RIVER_LAID` times over
+    // (a quarter of the way to each: within its own cell or the edge of the next); rivers that join share the point
+    // where they join, and a river's mouth stays on the sea's cell.
+    const at = new Map<number, number>(), cells: number[] = [];
+    for (let c = 0; c < count; c++) { const a = order[c]; if (isRiver(a)) { at.set(a, cells.length); cells.push(a); } }
+    const m = cells.length, main = new Int32Array(m).fill(-1);
+    for (let q = 0; q < m; q++) { const d = at.get(receiver[cells[q]]); if (d !== undefined && (main[d] < 0 || water[cells[q]] > water[cells[main[d]]])) main[d] = q; }
+    let x = Float64Array.from(cells, (k) => k % W), y = Float64Array.from(cells, (k) => (k / W) | 0);
+    // (Across the 180th meridian: the neighbour's column as it lies beside this cell's.)
+    const near = (v: number, to: number) => v + W * Math.round((to - v) / W);
+    for (let pass = 0; pass < RIVER_LAID; pass++) {
+      const nx = new Float64Array(m), ny = new Float64Array(m);
+      for (let q = 0; q < m; q++) {
+        const r = receiver[cells[q]], d = at.get(r), u = main[q];
+        const dx = d !== undefined ? near(x[d], x[q]) : near(r % W, x[q]), dy = d !== undefined ? y[d] : (r / W) | 0;
+        const ux = u >= 0 ? near(x[u], x[q]) : x[q], uy = u >= 0 ? y[u] : y[q];
+        nx[q] = (ux + 2 * x[q] + dx) / 4; ny[q] = (uy + 2 * y[q] + dy) / 4;
+      }
+      x = nx; y = ny;
+    }
+    const midLon = lonOf, midLat = latOf;
+    lonOf = (k) => { const q = at.get(k); return q === undefined ? midLon(k) : -180 + ((((x[q] + 0.5) % W) + W) % W) * (360 / W); };
+    latOf = (k) => { const q = at.get(k); return q === undefined ? midLat(k) : 90 - (y[q] + 0.5) * (180 / H); };
+  }
   const lines: GeoJSON.Position[][] = [], ranks: number[] = [], flows: number[][] = [];
   const most = sorted[sorted.length - 1];
   for (let c = count - 1; c >= 0; c--) {
@@ -204,8 +255,15 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
       k = receiver[k];
     }
     if (pts.length < 3) continue;
-    lines.push(pts);
-    flows.push(flow);
+    if (laid) {
+      // (And drawn as a curve through those points, a few points to each stretch: no corners close up either.)
+      const c = curveThrough(pts, flow);
+      lines.push(c.pts);
+      flows.push(c.flow);
+    } else {
+      lines.push(pts);
+      flows.push(flow);
+    }
     // Ranked by the water it carries at its mouth: the greatest 0, a tenth of that 3, a hundredth 6.
     ranks.push(Math.max(0, Math.min(9, Math.round(-3 * Math.log10(Math.max(1e-9, water[mouth] / most))))));
   }

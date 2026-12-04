@@ -714,7 +714,9 @@ class TerrainGL {
       gl.bindTexture(gl.TEXTURE_2D, this.detailTexture(detail));
       gl.activeTexture(gl.TEXTURE0);
     }
-    const detailColour = detail?.colour && (kind === 'sea' || kind === 'land' || kind === 'both') ? detail : null;
+    // (A close-up's own colours are its cover's, close in: for a look that takes the land's colours from its cover.
+    // In the others, the atlas' or a desert's, the land is coloured by its height close in as far out: D337.)
+    const detailColour = cover && detail?.colour && (kind === 'sea' || kind === 'land' || kind === 'both') ? detail : null;
     if (detailColour) {
       gl.activeTexture(gl.TEXTURE7);
       gl.bindTexture(gl.TEXTURE_2D, this.detailColourTexture(detailColour));

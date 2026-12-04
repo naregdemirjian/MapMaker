@@ -6273,6 +6273,21 @@ try {
     const close = await page.evaluate(() => (window as any).__mapmaker.bench.relief.lastDetail());
     assert.ok(close.dLat < 0.06 && close.width > 50 && close.height > 30 && close.coloured, JSON.stringify(close));
     await h.screenshot('planet-relief-close');
+    // (D337) A close-up's own colours are its ground's as seen from space: in a look that colours the land by its
+    // height (the atlas', a desert's) the close-up is coloured by its height too. The same land differs between
+    // those two looks (it was the same dark ground in both).
+    const landIn = async (palette: string) => {
+      await page.evaluate((palette) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, { palette })); }, palette);
+      await page.waitForTimeout(800);
+      const { cx, cy } = await h.centre();
+      return page.evaluate(([x, y]) => { const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement; const r = c.getBoundingClientRect(), k = c.width / r.width; const d = c.getContext('2d')!.getImageData(Math.round((x - r.left) * k) - 10, Math.round((y - r.top) * k) - 10, 21, 21).data; const m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let q = 0; q < 3; q++) m[q] += d[i + q] / (d.length / 4); return m.map(Math.round); }, [cx, cy]);
+    };
+    const inDesert = await landIn('desert'), inAtlas = await landIn('atlas');
+    assert.ok(Math.max(...inAtlas.map((v, q) => Math.abs(v - inDesert[q]))) > 15, `the close-up in the atlas' colours (${inAtlas}) and in a desert's (${inDesert})`);
+    await h.screenshot('planet-relief-close-atlas');
+    // (Both changes of look undone: the look as it was, and nothing more to undo than before.)
+    for (let q = 0; q < 2; q++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).terrain.palette; }), 'satellite');
     // Kept with the project (written a moment after it is made).
     const kept = await page.evaluate(async (id) => {
       const m = (window as any).__mapmaker, def = JSON.parse(m.store.world.get('map_space', id).settings).sim.definition;

@@ -1,0 +1,104 @@
+// A planet made properly in the app (its whole history, its land in detail without the test's shortcut), photographed
+// in the looks a user sees: from space, the atlas' colours, and the plain map (land, sea, coast, rivers, lakes), each at
+// the whole world, about 5,000 km and about 1,000 km at its two busiest coasts, every close-up finished; then the
+// Earth's own map at the same sizes (D337). Copy to e2e/_looks.e2e.ts (ignored by git), then after `npm run build`:
+//   SEED=3 node --disable-warning=ExperimentalWarning e2e/_looks.e2e.ts        (about 8 minutes; pictures in e2e/output/looks<seed>)
+import { Harness } from './harness.ts';
+
+const SEED = Number(process.env.SEED ?? 3);
+const h = new Harness(`looks${SEED}`, 4398);
+
+try {
+  await h.open();
+  const { page } = h;
+
+  await h.step('A project', async () => {
+    await page.getByTestId('project-name').fill('Look');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('new-map-earth').check();
+    await page.getByTestId('new-map-create').click();
+    await page.getByTestId('studio-history').click();
+    await page.getByTestId('map-canvas').waitFor();
+  });
+
+  await h.step('A planet, its history and its land in detail', async () => {
+    await page.evaluate((seed) => {
+      const m = (window as any).__mapmaker, s = m.store;
+      const def = m.bench.planet.newDefinition('earthlike', seed);
+      const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, `Planet ${seed}`, def));
+      s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null });
+    }, SEED);
+    await h.saved();
+    const t0 = Date.now();
+    await page.getByTestId('relief-make').waitFor({ timeout: 3_600_000 });
+    console.log(`history ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    await page.getByTestId('relief-make').click();
+    await page.waitForFunction(() => (document.querySelector('[data-testid=relief-note]')?.textContent ?? '').startsWith('Today\'s land in detail'), undefined, { timeout: 5_400_000 });
+    console.log(`relief ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:'); }, undefined, { timeout: 3_600_000 });
+    console.log(`ground ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  });
+
+  await h.step('Its looks', async () => {
+    // A busy coast: the place within 50° of the equator where land and sea are most evenly mixed in a window of
+    // some 1,000 km, with rivers likely (land in the middle).
+    const place = await page.evaluate(() => {
+      const s = (window as any).__mapmaker.store, g = s.terrainOf(s.world.get('map_space', s.spaceId), s.time).grid;
+      const W = g.width, H = g.height, step = 16, half = Math.round((4.5 / 180) * H);
+      let best = { score: -1, lon: 0, lat: 0 };
+      const places: Array<{ score: number; lon: number; lat: number }> = [];
+      for (let y = Math.floor((40 / 180) * H); y < Math.floor((140 / 180) * H); y += step) for (let x = 0; x < W; x += step) {
+        let land = 0, n = 0, change = 0;
+        for (let dy = -half; dy <= half; dy += 4) for (let dx = -half; dx <= half; dx += 4) {
+          const a = g.data[(y + dy) * W + ((x + dx + W) % W)] > 0, b = g.data[(y + dy) * W + ((x + dx + 4 + W) % W)] > 0;
+          n++; if (a) land++; if (a !== b) change++;
+        }
+        const f = land / n, score = f > 0.45 && f < 0.75 ? change : -1;
+        const p = { score, lon: -180 + (x + 0.5) * (360 / W), lat: 90 - (y + 0.5) * (180 / H) };
+        places.push(p);
+        if (score > best.score) best = p;
+      }
+      // A second place well away from the first.
+      const far = places.filter((p) => Math.abs(p.lon - best.lon) > 60 || Math.abs(p.lat - best.lat) > 40).sort((a, b) => b.score - a.score)[0] ?? best;
+      return [best, far];
+    });
+    console.log(JSON.stringify(place));
+    const look = (patch: any) => page.evaluate((patch) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, patch)); }, patch);
+    const cam = async (lon: number, lat: number, zoom: number) => {
+      await page.evaluate(([lon, lat, zoom]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom }); }, [lon, lat, zoom]);
+      // Until the close-up of the place is made (its note gone for three seconds), ten minutes at most.
+      const t0 = Date.now(); let quiet = 0;
+      await page.waitForTimeout(2500);
+      while (Date.now() - t0 < 600_000 && quiet < 3) { quiet = (await page.getByTestId('closeup-making').count()) ? 0 : quiet + 1; await page.waitForTimeout(1000); }
+      console.log(`  close-up at zoom ${zoom}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    };
+    const LOOKS: Array<[string, any]> = [['space', { palette: 'satellite', colours: true, relief: true }], ['atlas', { palette: 'atlas', colours: true, relief: true }], ['plain', null]];
+    for (const [name, patch] of LOOKS) {
+      await look(patch);
+      await cam(0, 0, 0);
+      await h.screenshot(`${name}-world`);
+      for (let k = 0; k < place.length; k++) {
+        await cam(place[k].lon, place[k].lat, 3);
+        await h.screenshot(`${name}-5000km-${k + 1}`);
+        await cam(place[k].lon, place[k].lat, 5.3);
+        await h.screenshot(`${name}-1000km-${k + 1}`);
+      }
+      if (patch === null) await look({ palette: 'satellite', colours: true, relief: true });
+    }
+  });
+  await h.step('The Earth, the same sizes', async () => {
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store, id = s.world.all('map_space').find((m: any) => m.name === 'Earth').id; s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null }); });
+    const cam = async (lon: number, lat: number, zoom: number) => { await page.evaluate(([lon, lat, zoom]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom }); }, [lon, lat, zoom]); await page.waitForTimeout(5000); };
+    for (const [name, patch] of [['plain', null], ['atlas', { palette: 'atlas', colours: true, relief: true, photo: false, detail: false }]] as Array<[string, any]>) {
+      await page.evaluate((patch) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, patch)); }, patch);
+      await cam(0, 0, 0); await h.screenshot(`earth-${name}-world`);
+      for (const [k, lon, lat] of [[1, 110, 5], [2, 15, 42], [3, -75, 0]] as Array<[number, number, number]>) {
+        await cam(lon, lat, 3); await h.screenshot(`earth-${name}-5000km-${k}`);
+        await cam(lon, lat, 5.3); await h.screenshot(`earth-${name}-1000km-${k}`);
+      }
+    }
+  });
+  await h.finish();
+} catch (e) {
+  await h.finish(e);
+}

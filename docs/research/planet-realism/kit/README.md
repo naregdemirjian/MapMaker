@@ -28,6 +28,7 @@ sh docs/research/planet-realism/kit/fetch-earth.sh <scratch folder>
 | `$S/bp/earth-4096.f32` | The Earth's true heights at 10 km (from the app's own data) |
 | `$S/venv/` | Python with numpy, scipy, Pillow: run the `.py` scripts with `$S/venv/bin/python` |
 | `e2e/_look.e2e.ts` | Pictures of a new planet in the app (ignored by git) |
+| `e2e/_looks.e2e.ts` | A planet made in the app, photographed in three looks at three sizes, and the Earth's map at the same sizes (ignored by git; D337) |
 
 ## The tools most used
 
@@ -41,6 +42,7 @@ sh docs/research/planet-realism/kit/fetch-earth.sh <scratch folder>
 | `$S/venv/bin/python $S/f1/plain.py $S earth <name> ...` | The plain view drawn from heights (`<name>` as made by `chain.sh` or `run.sh`; `e-j1` is read as the Earth's regions), into `$S/f1/plain-*.png` | |
 | `$S/venv/bin/python $S/f1/shape2.py $S earth <name> ...` | Land masses by size; land and sea in narrow places, by scale | 1 min each |
 | `LOOK_OUT=<folder> node ... e2e/_look.e2e.ts` (after `npm run build`) | A new planet made in the app, pictured at several zooms; its heights and colours written out | 6 min |
+| `SEED=3 node ... e2e/_looks.e2e.ts` (after `npm run build`) | A planet made in the app as a user makes one (history, land in detail), photographed from space, in the atlas' colours and as the plain map, at the whole world, 5,000 km and 1,000 km, every close-up finished; then the Earth's map alike. Pictures in `e2e/output/looks<seed>` | 8 min |
 | `python3 docs/research/planet-realism/kit/make-quick.py`, then `MAPMAKER_E2E_KEEP_GOING=1 node ... e2e/_quick.e2e.ts` | The interface suite's planet steps only | 15 min |
 
 (`node ...` is `node --disable-warning=ExperimentalWarning`.)
@@ -178,6 +180,17 @@ $S/s2/earth-ground.bin` once, then `sh $S/s2/run.sh $S/s2/earth-src.bin $S/s2/<n
 `water-lines.ts $S/s2/earth-ground.bin $S/s2/<name> 3` and `1`, `measure.py $S <name>`, and
 `REGIONS='110,5;15,42' python sheet.py $S <out.png> earth <name>`. A relief with a
 setting tried from a foundation already made: `sh $S/s2/run.sh $S/s2/<name>.bin $S/s2/<out> "mend=0"`.
+
+**A planet's rivers as its map draws them (D337)**, in `../scripts/phase4/`: `rivers-app.ts` (the app's own routine
+on a bench relief: `[LAID=1] node ... rivers-app.ts $S/s2/<name>/heights.i16 $S/s2/<foundation>-ground.bin out.json`),
+`river-shape.py name=lines.json ... earth=$S/ref/rivers10.npz` (how much of the rivers' length runs along the map's
+eight directions and in dead-straight runs, turns, winding; the real Earth's rivers from 150 m³/s beside them),
+`river-scales.py` (winding after bends under 2 to 40 km are smoothed away), `river-view.py` (the lines drawn at
+1,000 km beside the Earth's: `BENCH=$S [KM=300] python river-view.py out.png "title=heights.i16:lines.json:auto"
+"title=earth:14,46"`), `river-ground.py` and `straight-where.py` (how much of the rivers and of their straight runs
+lies on level ground, in hollows, on slopes), `floor-grid.py` (the relief's valley floors on the map's grid),
+`engine-lines.py` (the engine's water at 5 km as lines), `river-ways-trial.patch` (other ways over level ground:
+tried, not kept).
 
 The laws before D306 on today's code: `WELD='replate=0,chance=0.12' GRADE='threshold=0.0009'`. The laws before D301:
 `WELD='replate=0,fresh=0,chance=0.5,margins=0,front=0.003,stretch=24' SHAPE='highKm=2,inlandKm=400' GRADE='threshold=0.0009'`.
