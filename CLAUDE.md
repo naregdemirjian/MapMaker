@@ -111,7 +111,7 @@ Results must be worth what they cost. Of nine steps before that day, four were l
 - **Short records.** A thing not kept: ten lines (what, the numbers, why not). A thing kept: under forty.
 - **One run before, one after.** Fix the planet, the places and the sizes before photographing or measuring.
 - **Several small changes, one step**: one run of the long suites and one Windows build for them together.
-- **This file stays under 2,000 words.** The history is in `docs/DECISIONS.md`; here only what the next session
+- **This file stays under 2,300 words.** The history is in `docs/DECISIONS.md`; here only what the next session
   must know.
 - Wait for long runs in the background with one long wait, not many short checks.
 - **A new session for each step.** A long session reads its whole past again and again; this file holds what
