@@ -54,6 +54,8 @@ if ((process.argv[3] ?? 'earth') === 'earth') {
   console.log(JSON.stringify({ seed: 'earth', ...land(earth.heights), blocks1M: cont.filter((a) => a > 1e6).length }));
 } else for (const seed of process.argv[3].split(',').map(Number)) {
   const def = newDefinition('earthlike', seed), P = { level: 5, durationMyr: 500, frameEveryMyr: 25, sea: true }, pipe = new Pipeline(new LocalExecutor());
+  // (D334: another number of plumes than the preset's: HOT=<n>.)
+  if (process.env.HOT) def.tectonics.hotspots = Number(process.env.HOT);
   const tec = (await pipe.product('tectonics', def, P)).data as any, sea = (await pipe.product('sea', def, P)).data as any, F = tec.times.length;
   const per = (f: number) => {
     const o = f * n, rot = tec.frameRotations[f], unit = (p: number) => `${rot[8 * p + 4].toPrecision(9)},${rot[8 * p + 5].toPrecision(9)},${rot[8 * p + 6].toPrecision(9)}`;

@@ -61,6 +61,62 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D334. More plumes for Earth-like planets (24 instead of 10): more hotspot islands, but as many fewer by the trenches, lower land and fewer rivers; each of the engine's plumes lays a Hawaii's crust (tried through the chain on 16 planets and at the cells on 64; not kept; nothing in the app changed)
+
+**Why.** D333 left the count: a planet has 7 hotspot chains at sea, the Earth 47 hotspots at sea, 17 of them
+with an island of 300 km² or more. The Earth-like preset has 10 plumes. The trial: 24 (the Earth's 17
+island-building hotspots at sea, with the land's share added).
+
+**Measured through the whole chain** (16 planets with 10 plumes, set `l`, against 16 with 24, set `d`, the same
+seeds, both with the relief's version 7; more plumes are drawn before the plates' motions, so every planet is
+another one; `HOT=24` before the bench's `planet-src.ts`):
+
+| | the Earth | 10 plumes | 24 plumes |
+|---|---|---|---|
+| Hotspot chains at sea / of them with an island of 300 km² or more | 47 / 17 | 6.8 / 5.4 | 15.4 / 13.4 |
+| Islands on them | 46 | 10.9 | 27.7 |
+| Islands by place: a great land's shelf / by a trench / out at sea | 257 / 125 / 132 | 103 / 141 / 27 | 107 / 120 / 47 |
+| Islands in all, a planet | 514 | 271 | 274 |
+| Islands for each 100 million km² of land (middle) | 332 | 197.5 | 185 |
+| Narrow seas, pieces | 326 | 255.5 | 232.5 |
+| Rivers of 10 m³/s and more, km for each million km² of land | 17,800 | 16,130 | 15,060 |
+| Rivers of 100 m³/s and more | 5,513 | 4,848 | 4,404 |
+| Lakes over 1,000 km², for each 100 million km² of land | 97 | 145.5 | 125.6 |
+| Solid lands over 1 million km² / the two greatest, % of the land | 9 / 53.8 | 9 / 71.6 | 7 / 78 |
+| Land, % | 29.3 | 30.5 | 30.95 |
+
+The hotspots' islands come as hoped (their heights and areas the Earth's, as in D333), but the planets have as
+many islands fewer by their trenches, a fifteenth fewer rivers and fewer narrow seas.
+
+**At the cells on 64 planets each** (`p1.sh`, `HOT=24`): the continents are *not* more gathered (land masses
+over 1 million km² 6 → 7, the two greatest 75 → 74 % of the land: the 16 planets' "solid lands 9 → 7" was their
+wander, as the routine warns). What is real: **more crust** (continents and arcs 40.0 → 40.7 % of the planet),
+more of it under the sea (29.5 → 32.4 %), **the land lower** (middle height 360 → 335 m, land under 200 m
+27.1 → 29.4 %, high ground 8.9 → 7.7 %) and **fewer trenches along continents** (23.8 → 19.7 thousand km; the
+Earth 34); ridges 79 → 75, the floor's age 63 → 66 Myr.
+
+**The cause.** Each of the engine's plumes lays crust at 0.3 km in a million years on its cell and a quarter of
+that on the six round it (`PLUME_OCEAN`; a twelfth as much on continents), times a strength of 0.6 to 1.4:
+some 37,000 km³ in a million years, a strong plume's output (Hawaii's kind), all the time. Ten such plumes are
+already more than the Earth's hotspots together are thought to give (most of the Earth's 47 are weak; not looked
+up again here); 24 thicken the sea floor along every track, and where plates are slow they pile up plateaus
+that count as continent. More of the engine's plumes is therefore not the Earth's many hotspots.
+
+**Not kept: the preset stays at 10 plumes; nothing in the app changed.** (The other presets' numbers, 24 for the
+young volcanic world, 16, 18, would have had to rise with it.)
+
+**Found besides.** Two unit tests are bound to one planet's figures and fail on another planet of the same
+preset: the supercontinent event's test (its mark, the continents gathered to under three quarters of the
+start's spread by 250 Ma, holds on 5 of 12 seeds with 10 plumes and on 5 of 12 with 24: **the event gathers the
+continents less surely than the test says**, middle 0.78; `super-seeds.ts`) and D328's test of the arcs' ridge
+(on the other planet as many cells came near the sea's top as before). Neither was changed.
+
+**Next: the Earth's many weak hotspots as lesser plumes that build volcanoes but lay no crust in the plate
+history**: the features stage already follows each plume's volcanoes through the kept history
+(`featuresOf`), so lesser plumes can be added there and in the relief alone: the foundations stay as they are
+and the change can be judged on the same 16 planets. To be measured on the Earth first (how strong its 47
+hotspots are, which of them carry islands, how large).
+
 ### D333. A hotspot's volcano at sea: the planets' islands on hotspot chains stood four times as high as the Earth's and twice as large, nearly all at the plume itself; now a shield's gentle slopes above the water, cut back with age, sunk as its plate carries it off the plume's swell (the relief's version 7)
 
 **Why.** D332 ended: of the islands out at sea the planets have 25 where the Earth has 96 away from the last

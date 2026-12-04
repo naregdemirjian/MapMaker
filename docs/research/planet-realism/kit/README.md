@@ -132,6 +132,9 @@ heights), `hot-islands.py` and `hot-heights.py` (the same by the volcanoes' age)
 `hot-figure.py` (pictures of the sea round plumes, reliefs one above the other, the real Earth's groups at the
 same scale). A planet with another number of plumes: `HOT=<n>` before the bench's `planet-src.ts`.
 
+D334's (more plumes): `HOT=<n>` also before `scripts/phase1/p1.sh` (64 planets at the cells with another number
+of plumes); `super-seeds.ts` (the supercontinent event's measure over twelve seeds with 10 and 24 plumes).
+
 D331's (the trenches again; the step's fourth fault): `trench-trials.patch` holds every counter and trial switch
 of the study (it applies to the tree of commit e421f78: `git archive e421f78 | tar -x` into a
 scratch folder, `git apply` there, link `node_modules`, point `MM_ROOT` at it): the arcs' counters, the rule that

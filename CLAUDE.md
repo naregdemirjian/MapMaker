@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D334). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D335). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -193,9 +193,18 @@ the user never has to repeat them. Keep it short and true; change it when the us
   hotspot's volcano at sea has a shield's gentle slopes above the water, is cut back with age and sinks as its
   plate carries it off the plume's swell: heights and areas the Earth's, two islands a chain (the Earth 2.65),
   every other measure the same (the picture: `figures/phase5/17-...jpg`). **Left**: the planets have 7 chains at
-  sea against the Earth's 47 (the Earth-like preset has 10 plumes: D334 next); the islands are round and single
+  sea against the Earth's 47 (the Earth-like preset has 10 plumes); the islands are round and single
   (the Earth's great groups are volcanoes grown together); the relief spreads every island's land to 1.7 times
-  its start. **Next: the number of plumes (D334)**, then the shelves' islands. The ice stays parked (D327).
+  its start.
+  **More plumes tried and not kept (D334; nothing in the app changed)**: 24 plumes instead of the preset's 10
+  give 28 hotspot islands a planet instead of 11 (47 out at sea instead of 27), but 21 fewer by the trenches,
+  a fifteenth fewer rivers, lower land (64 planets at the cells: middle height 360 → 335 m, trenches along
+  continents 23.8 → 19.7 thousand km, more crust). Cause: each of the engine's plumes lays a strong plume's
+  crust (Hawaii's kind) all the time; the Earth's 47 are mostly weak. **Next: lesser plumes that build
+  volcanoes but lay no crust in the plate history, added in the features stage and the relief alone** (the
+  foundations stay as they are; judged on the same 16 planets; the Earth's hotspots' strengths measured first),
+  then the shelves' islands. The ice stays parked (D327). Found besides: the supercontinent event gathers the
+  continents to its test's mark on 5 of 12 seeds only.
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

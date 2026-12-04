@@ -340,7 +340,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the Earth's (to 7,200 m) and twice as large, one round island at the plume; now what stands above the water
   has a shield's gentle slopes, is cut back with age and sinks as its plate carries it off the plume's swell:
   heights and areas are the Earth's, a chain shows two islands (the Earth 2.65), and every other measure is
-  where it was. The planets still have a seventh of the Earth's hotspots at sea. The user's standing wishes and
+  where it was. The planets still have a seventh of the Earth's hotspots at sea. **More plumes (24 for the
+  preset's 10) were tried through the chain and not kept (D334; nothing in the app changed)**: more hotspot
+  islands, but as many fewer by the trenches, lower land and fewer rivers, because each of the engine's plumes
+  lays a strong plume's crust all the time. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a
