@@ -5,8 +5,9 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 ## Where things stand
 
-- **The work is on the branch `claude/youthful-ride-mvbzzt`** (`main` is old). Base your work on it. If the session
-  was given another branch to push to, start that branch from it.
+- **The work is on the branch `claude/gallant-thompson-8dh80i`** (`claude/youthful-ride-mvbzzt` is 85 commits
+  behind it; `main` is old). Base your work on it. If the session was given another branch to push to, start that
+  branch from it, and name the new branch here when the step is pushed.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
   trying a thing again. **The next number is D342.**
