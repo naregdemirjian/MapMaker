@@ -135,6 +135,14 @@ same scale). A planet with another number of plumes: `HOT=<n>` before the bench'
 D334's (more plumes): `HOT=<n>` also before `scripts/phase1/p1.sh` (64 planets at the cells with another number
 of plumes); `super-seeds.ts` (the supercontinent event's measure over twelve seeds with 10 and 24 plumes).
 
+D335's (lesser plumes): `KIND=3` before `hot-chains.py` and `hot-figure.py` follows and draws the lesser
+plumes' chains (`hot-figure.py` then shows places that were open sea before); `src-compare.ts <a.bin> <b.bin>`
+(two relief sources of one planet: are the foundation's parts the same, what volcanoes does each hold);
+`land-diff.py name=before.i16:after.i16 ...` (land lost and made between two reliefs, land masses new and
+gone, how many of the land's dots differ); `lesser-compare.sh <bench> <set before> <set after>` (the whole
+comparison of two sets of reliefs of the same 16 foundations: the yardstick, islands by place, the plumes' own
+chains and the lesser plumes', the land lost and made).
+
 D331's (the trenches again; the step's fourth fault): `trench-trials.patch` holds every counter and trial switch
 of the study (it applies to the tree of commit e421f78: `git archive e421f78 | tar -x` into a
 scratch folder, `git apply` there, link `node_modules`, point `MM_ROOT` at it): the arcs' counters, the rule that

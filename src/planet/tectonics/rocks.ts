@@ -149,7 +149,7 @@ export function rockMap(h: RockHistory, mesh: Mesh, features: Features | null): 
     };
     for (let i = 0; i < features.pointKind.length; i++) {
       if (features.pointKind[i] === POINT.arc) mark(nearArc, i, ARC_REACH_KM);
-      else if (features.pointAge[i] <= HOT_YOUNG_MYR) mark(nearHot, i, HOT_REACH_KM);
+      else if (features.pointKind[i] === POINT.hotspot && features.pointAge[i] <= HOT_YOUNG_MYR) mark(nearHot, i, HOT_REACH_KM);
     }
   }
   for (let c = 0; c < n; c++) {

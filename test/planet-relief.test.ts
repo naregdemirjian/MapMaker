@@ -313,8 +313,9 @@ test('(D333) a hotspot\'s volcano at sea: under water as built, above it a shiel
   close(hotspotSink(500e3), 600, 'half way off it');
   assert.equal(hotspotSink(700e3), 1200);
   assert.equal(hotspotSink(Infinity), 1200, 'no plume building anywhere near: all of it');
-  // A planet at the coarsest level, its start with the rule and as before.
-  const src = await source(), { pos } = topGraph(src.radiusKm), n = pos.length / 3, R = src.radiusKm * 1000;
+  // A planet at the coarsest level, its start with the rule and as before (the plumes' own volcanoes: without the
+  // lesser plumes', D335).
+  const src = withoutLesser(await source()), { pos } = topGraph(src.radiusKm), n = pos.length / 3, R = src.radiusKm * 1000;
   const hot: number[] = [];
   for (let v = 0; v < src.points.kind.length; v++) if (src.points.kind[v] === POINT.hotspot) hot.push(v);
   assert.ok(hot.length > 10, `${hot.length} hotspot volcanoes on the planet`);
@@ -339,6 +340,53 @@ test('(D333) a hotspot\'s volcano at sea: under water as built, above it a shiel
     assert.ok(highNow < highBefore, `the highest of them stands ${highNow.toFixed(0)} m now, ${highBefore.toFixed(0)} m before`);
     assert.ok(landNow > 0 && landBefore > 0, `${landNow} of them above the sea now, ${landBefore} before`);
   } finally { TRIAL.hotFlat = set.flat; }
+});
+
+/** A source without its lesser plumes' volcanoes (D335). */
+function withoutLesser(src: ReliefSource): ReliefSource {
+  const keep: number[] = [];
+  for (let v = 0; v < src.points.kind.length; v++) if (src.points.kind[v] !== POINT.lesser) keep.push(v);
+  const size = src.points.size;
+  return { ...src, points: {
+    xyz: Float32Array.from(keep.flatMap((v) => [src.points.xyz[3 * v], src.points.xyz[3 * v + 1], src.points.xyz[3 * v + 2]])),
+    kind: Uint8Array.from(keep, (v) => src.points.kind[v]), age: Float32Array.from(keep, (v) => src.points.age[v]),
+    ...(size ? { size: Float32Array.from(keep, (v) => size[v]) } : {}),
+  } };
+}
+
+test('(D335) the lesser plumes\' volcanoes: seamounts and small islands on the sea floor; no land of the start is touched, nothing is lowered, only the sea near them starts otherwise; a weaker plume\'s stand lower', async () => {
+  const src = await source(), { pos } = topGraph(src.radiusKm), n = pos.length / 3, R = src.radiusKm * 1000;
+  const less: number[] = [], all: number[] = [];
+  for (let v = 0; v < src.points.kind.length; v++) { if (src.points.kind[v] === POINT.lesser) less.push(v); if (src.points.kind[v] !== POINT.arc) all.push(v); }
+  assert.ok(less.length > 100 && src.points.size, `${less.length} volcanoes of lesser plumes on the planet, each with its plume's strength`);
+  const now = reliefTop(src, 1).start, before = reliefTop(withoutLesser(src), 1).start;
+  let changed = 0, farthest = 0, lowered = 0, landTouched = 0, raisedToLand = 0;
+  for (let c = 0; c < n; c++) {
+    if (now[c] === before[c]) continue;
+    changed++;
+    if (now[c] < before[c]) lowered++;
+    if (before[c] >= 0) landTouched++;
+    if (now[c] > 0) raisedToLand++;
+    let best = Infinity;
+    for (const v of all) best = Math.min(best, Math.acos(Math.max(-1, Math.min(1, pos[3 * c] * src.points.xyz[3 * v] + pos[3 * c + 1] * src.points.xyz[3 * v + 1] + pos[3 * c + 2] * src.points.xyz[3 * v + 2]))) * R);
+    farthest = Math.max(farthest, best);
+  }
+  assert.ok(changed > 0 && changed < 0.1 * n, `the start differs on ${changed} of ${n} cells`);
+  assert.equal(lowered, 0, 'nothing stands lower for them');
+  assert.equal(landTouched, 0, 'no land of the start is touched');
+  assert.ok(raisedToLand > 0 && raisedToLand < 0.05 * changed, `${raisedToLand} of the ${changed} cells stand above the sea: islands, the rest seamounts`);
+  assert.ok(farthest < 150e3, `every cell that differs lies within ${(farthest / 1e3).toFixed(0)} km of a plume's volcano`);
+  // Every lesser plume half as strong: lower seamounts, fewer islands.
+  const size = src.points.size!, weak = { ...src, points: { ...src.points, size: Float32Array.from(size, (s, v) => (src.points.kind[v] === POINT.lesser ? 0.5 * s : s)) } };
+  const low = reliefTop(weak, 1).start;
+  let islands = 0, islandsWeak = 0, higher = 0;
+  for (let c = 0; c < n; c++) {
+    if (before[c] < 0 && now[c] > 0) islands++;
+    if (before[c] < 0 && low[c] > 0) islandsWeak++;
+    if (low[c] > now[c]) higher++;
+  }
+  assert.equal(higher, 0, 'half as strong: nothing higher');
+  assert.ok(islandsWeak < islands, `cells above the sea: ${islands}, ${islandsWeak} with the plumes half as strong`);
 });
 
 test('a tile at the relief\'s level: the same whoever makes it, here or through a worker\'s way; as made away from its edges, blended with the tile beyond within a band of each join', async () => {

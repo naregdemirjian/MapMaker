@@ -61,7 +61,7 @@ export interface ReliefSource {
   ice: Raster;
   /** Today's plate boundaries (lines) and volcanoes (points), as the features stage has them. */
   lines: { start: ArrayLike<number>; xyz: ArrayLike<number>; kind: ArrayLike<number>; side: ArrayLike<number>; slabAge: ArrayLike<number> };
-  points: { xyz: ArrayLike<number>; kind: ArrayLike<number>; age: ArrayLike<number> };
+  points: { xyz: ArrayLike<number>; kind: ArrayLike<number>; age: ArrayLike<number>; size?: ArrayLike<number> };
 }
 
 /**
@@ -408,18 +408,20 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
   // back with age, and sinks as its plate carries it off the swell of the plume that built it (`hotspotAtSea`).
   // (Each as large as its place says, from half to one and a half times; of a hotspot's older volcanoes some are
   // only the small ones between larger, as a plume's output comes and goes.)
-  const { xyz: vx, kind: vk, age: va } = src.points, vol = new Float32Array(n);
+  // (D335) A lesser plume's volcano: as a plume's at sea, lower by its plume's strength; nothing of it on land.
+  const { xyz: vx, kind: vk, age: va, size: vs } = src.points, vol = new Float32Array(n);
   // (D333) The plumes that build now: where their youngest volcanoes stand.
   const heads: number[] = [], law = TRIAL.hotFlat > 0 && !src.noSea;
-  if (law) for (let v = 0; v < vk.length; v++) if (vk[v] === POINT.hotspot && va[v] < 2.5) heads.push(v);
+  if (law) for (let v = 0; v < vk.length; v++) if ((vk[v] === POINT.hotspot || vk[v] === POINT.lesser) && va[v] < 2.5) heads.push(v);
   let under = 0;
   for (let v = 0; v < vk.length; v++) {
-    const hot = vk[v] === POINT.hotspot, age = va[v], p = [vx[3 * v], vx[3 * v + 1], vx[3 * v + 2]];
+    const lesser = vk[v] === POINT.lesser, hot = vk[v] === POINT.hotspot || lesser, age = va[v], p = [vx[3 * v], vx[3 * v + 1], vx[3 * v + 2]];
     // (D333: a hotspot's volcano on the sea floor, by the foundation's cell under its place on the track.)
     let atSea = false;
     if (hot && law) { under = walkNearest(mesh, p[0], p[1], p[2], under); atSea = src.heights[under] < 0; }
+    if (lesser && !atSea) continue;
     const size = 0.5 + placeHash(p, 1e-6, 71), big = placeHash(p, 1e-6, 72) < 0.45 || age < 1.5;
-    const H = hot ? 8000 * Math.exp(-age / 40) * size * (big ? 1 : 0.35) : 2500 * (0.6 + 0.6 * size / 1.5), Rr = hot ? 60e3 * (0.6 + 0.4 * size / 1.5) * (0.7 + 0.3 * Math.exp(-age / 20)) * (big ? 1 : 0.6) * (atSea ? TRIAL.hotWide : 1) : 15e3;
+    const H = hot ? 8000 * Math.exp(-age / 40) * size * (big ? 1 : 0.35) * (lesser ? (vs ? vs[v] : 1) : 1) : 2500 * (0.6 + 0.6 * size / 1.5), Rr = hot ? 60e3 * (0.6 + 0.4 * size / 1.5) * (0.7 + 0.3 * Math.exp(-age / 20)) * (big ? 1 : 0.6) * (atSea ? TRIAL.hotWide : 1) : 15e3;
     if (H < 50) continue;
     const top = -Math.min(2000, 40 * (age - 3));
     // (D333) How far the plate has carried it from a plume that builds now, and what that and its age have cost it.
@@ -440,6 +442,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
       for (let k = 0; k < 3; k++) at[k] /= len;
     }
     cells.near(at, Rr, (c, d) => {
+      if (lesser && start[c] >= 0) return;
       let add = H * (1 - d / Rr) ** 2 * (hot && start[c] > 0 ? 0.15 : 1);
       if (atSea && start[c] < 0) add = hotspotAtSea(add, start[c], wear, sink);
       else if (hot && !atSea && age > 3 && start[c] < 0 && start[c] + add > top) {

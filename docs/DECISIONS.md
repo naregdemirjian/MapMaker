@@ -61,6 +61,91 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D335. Lesser plumes: the Earth's many weak hotspots as volcanoes on the sea floor, with no crust in the plate history; a world with seas has some five for each plume, a quarter of them island builders (the relief's version 8, the features' version 2)
+
+**Why.** D334 left it: the planets have 7 hotspot chains at sea against the Earth's 47, and more of the
+engine's plumes is not the way, because each lays a strong plume's crust (Hawaii's kind) all the time and the
+land pays for it. Most of the Earth's hotspots are weak: they build seamounts and small islands and thicken
+no crust at the size of the foundation's cells.
+
+**The Earth first** (D333's table of its 47 hotspots at sea, `hot-earth.py`): 17 carry an island of 300 km² or
+more (46 islands), 30 carry seamounts and at most smaller islands. The Earth's hotspots are two kinds, not a
+smooth spread: a third build islands as high as the strong plumes' (within 150 km of the plume 450 to 1,100 km²
+and 570 to 1,250 m on the 10 km map), the rest build next to nothing above the water.
+
+**What was built.** A world of the second calculation with water has `lesser` plumes beside its own: 5.6 for
+each plume (56 for the Earth-like preset's 10: 66 hotspots on the whole planet, the Earth's number). **The
+plate history does not read them** (they lay no crust; the tectonics stage stays at version 14 and every
+foundation stays as it is, to the bit: a test). The features stage (its version 2) draws them from the planet's
+seed (`lesserPlumesOf`), a quarter of them builders (a strength of 0.9 to 1.1 of a plume's volcano), the others
+weak (0.3 to 0.6), and follows each one's volcanoes on its plate over the last 60 Myr as it does the plumes' own
+(one in a million years, carried with the plate through the kept history), on the sea floor only. The relief
+(version 8) builds each as it builds a plume's volcano at sea (D333's shield, wear and sinking), its height
+times its plume's strength, and touches no land of its start. Not for dry worlds, the first calculation, or a
+history made before (a kept planet's history has no such setting, so its features and relief are as they were;
+an edit to its events still takes its history up again and does not run it from the start: a test). In the
+Studio's "Plates and volcanoes" the lesser plumes' volcanoes are small faint dots under everything else, and
+the words count them apart; the hotspots slider says a new world with seas also has some five lesser ones for
+each.
+
+**Measured through the whole chain** (the 16 planets as the app is, set `l`, against the same 16 foundations
+with the lesser plumes, set `lp`; `lesser-compare.sh`):
+
+| | the Earth | before | now |
+|---|---|---|---|
+| Hotspots at sea with a volcano of today (a planet) | 47 | 6.8 | 40.6 |
+| Of them with an island of 300 km² or more | 17 | 5.4 | 14.1 |
+| Islands on them | 46 | 10.9 | 23.9 |
+| A lesser plume's islands within 150 km of it: area, km² (quarter, middle, three quarters) | 451, 751, 1,115 | | 377, 569, 990 |
+| The same: highest ground on the 10 km map, m | 570, 770, 1,251 | | 544, 736, 1,043 |
+| Islands by place: a great land's shelf / by a trench / out at sea | 257 / 125 / 132 | 103 / 141 / 27 | 104 / 145 / 38 |
+| Islands in all, a planet | 514 | 271 | 287 |
+| Islands for each 100 million km² of land (middle) | 332 | 197.5 | 214 |
+| Land masses over 1,000 km² | 258 | 182.5 | 187.5 |
+| Islands in rows of four or more, for each 100 million km² of land | 186 | 32.5 | 34.5 |
+| Narrow seas, pieces | 326 | 255.5 | 259 |
+| Rivers of 10 m³/s and more, km for each million km² of land | 17,800 | 16,130 | 16,130 |
+| Rivers of 100 m³/s and more | 5,513 | 4,848 | 4,852 |
+| Lakes over 1,000 km², for each 100 million km² of land | 97 | 145.5 | 144.6 |
+| Land draining to no sea, % | 21.9 | 17.25 | 17.15 |
+| Land, % | 29.3 | 30.5 | 30.5 |
+
+Of a planet's 34 lesser plumes under the sea, 25 show no island, 5.5 one, 3 two or three (the Earth: 30 of 47
+none). The plumes' own chains are as they were to the last figure, and so is every measure of the lands, coasts,
+rivers and lakes: **eleven islands more out at sea and nothing paid for them**, which is what 24 of the engine's
+plumes could not do (D334: 20 more at sea, 21 fewer by the trenches, a fifteenth fewer rivers). The picture:
+`figures/phase5/18-weak-hotspots-islands-before-and-now-beside-the-earths.jpg` (five places of open sea on five
+planets before and now, beside the Earth's great groups and its ordinary ones at the same scale).
+
+**The land itself** (`land-diff.py`): a planet gains 26,900 km² (38 new land masses, 15 of them of 300 km² or
+more) and loses 6,700 km² in scraps (0.005 % of its land; one land mass of 300 km² or more gone on the 16
+planets together). Where a seamount stands by a coast it moves a river's mouth, and that river's whole basin
+is then cut a little otherwise: on average 4.4 % of a planet's land dots differ (from 0.5 to 23 %), by 6 to 11 m
+on average where they differ, the land's mean height the same to a tenth of a metre. A new planet's relief is therefore
+another draw of the same land, as with every version of the relief; kept reliefs stay (versions 7 to 2).
+
+**Tried first and not kept**: every lesser plume at a strength of 0.4 to 0.9 (one smooth spread). Two planets:
+5 islands more a planet, not the 20 a quick model of chains gave (`hot-model.py`: 2.4 islands a chain at
+strength 1, 1.4 at 0.8, 0.8 at 0.65, 0.5 at 0.5; the relief keeps fewer than the model), and no chain as the
+Earth's island builders are. The two kinds are the Earth's own table.
+
+**Tests.** The features: 56 lesser plumes for the Earth-like preset, none for a dry world, the first
+calculation or a history without the setting; drawn from the seed and the same each time; a quarter builders;
+their volcanoes on the sea floor only, of the last 60 Myr, each with its plume's strength, the youngest over
+its plume; every boundary and every other volcano the same with them and without; the history the same with
+and without the setting, and taken up again across it. The relief: only the sea near them starts otherwise,
+nothing lower, no land of the start touched, a few cells above the sea; with every plume half as strong
+nothing is higher and fewer cells stand above the sea. D333's test now reads a planet without its lesser
+plumes' volcanoes (its subject is the plumes' own). The interface test counts seven keys for a planet's relief (today's
+version and the six kept) and its words for the Studio's layer name the lesser hotspots.
+
+**Left.** An island-building hotspot shows 1.7 islands (the Earth 2.7): the Earth's groups are volcanoes grown
+together (D333). Out at sea the planets have 38 islands against the Earth's 132 (96 away from the last ice
+age's ice); the rest of that gap is not hotspots' (the Earth's 46 hotspot islands against 24 here, and its
+islands of small plates and broken-off continent). Seen in a wide picture of the sea floor: the real Pacific
+is strewn with lines of seamounts, the planets' deep sea is smooth between its chains; it shows only where the
+sea floor's relief is drawn. **Next: the shelves' islands** (the Earth 151 away from the ice, the planets 104).
+
 ### D334. More plumes for Earth-like planets (24 instead of 10): more hotspot islands, but as many fewer by the trenches, lower land and fewer rivers; each of the engine's plumes lays a Hawaii's crust (tried through the chain on 16 planets and at the cells on 64; not kept; nothing in the app changed)
 
 **Why.** D333 left the count: a planet has 7 hotspot chains at sea, the Earth 47 hotspots at sea, 17 of them

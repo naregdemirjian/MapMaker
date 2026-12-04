@@ -81,8 +81,12 @@ export function unpackState(d: Packed, params: TectonicParams): TectonicState {
   };
 }
 
-/** The params of a history without its events, as text (two histories can share a beginning only if these are equal). */
-export const paramsBesidesEvents = (p: TectonicParams) => JSON.stringify({ ...p, events: undefined });
+/**
+ * The params of a history without its events, as text (two histories can share a beginning only if these are equal).
+ * Without the number of lesser plumes as well (D335): the history does not read it, so a history made before it was
+ * given is taken up again like any other.
+ */
+export const paramsBesidesEvents = (p: TectonicParams) => JSON.stringify({ ...p, events: undefined, lesser: undefined });
 
 /**
  * The earliest moment (Myr since the history began) at which two histories' events differ: before it both ran

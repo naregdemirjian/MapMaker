@@ -2,8 +2,9 @@
 # the nearest volcano 0.5 to 2.5 Myr older within 300 km), the plate's speed over the plume (km a Myr, from the
 # chain's first 5 Myr), whether the plume is under the sea, and the islands (300 km2 to 1 million km2) with a volcano
 # of the chain's first 25 Myr on them or within 20 km. Summed by the plate's speed.
-#   python hot-chains.py name=heights.i16:points.json ...
-import numpy as np, sys, json
+#   [KIND=3] python hot-chains.py name=heights.i16:points.json ...     (KIND=3: the lesser plumes' chains, D335)
+import numpy as np, sys, json, os
+KIND=int(os.environ.get("KIND","2"))   # 2: the plumes' volcanoes; 3: the lesser plumes' (D335)
 from scipy import ndimage
 W,H=4096,2048; R=6371.0
 lat=(np.pi/2-(np.arange(H)+0.5)*np.pi/H); px=(2*np.pi*R/W)*(np.pi*R/H)*np.cos(lat)
@@ -13,7 +14,7 @@ for a in sys.argv[1:]:
     name,rest=a.split('='); hf,pf=rest.split(':')
     h=np.fromfile(hf,np.int16).reshape(H,W).astype(np.float32)
     P=json.load(open(pf)); xyz=np.array(P['xyz']).reshape(-1,3); kind=np.array(P['kind']); age=np.array(P['age'])
-    xyz=xyz[kind==2]; age=age[kind==2]
+    xyz=xyz[kind==KIND]; age=age[kind==KIND]
     land=h>0; lab,n=ndimage.label(land)
     for r in range(H):
         u,v=lab[r,0],lab[r,-1]
@@ -73,6 +74,6 @@ print(f'sea, all       {s[0]/N:9.2f} {s[2]/N:14.1f} {s[1]/N:18.2f} {s[1]/max(1,s
 print('islands of 300 to 30,000 km2 on chains under the sea, by how far their nearest volcano lies from the plume (km), a world: '+', '.join(f'{BANDS[i]:.0f}-{BANDS[i+1] if BANDS[i+1]<1e8 else 0:.0f}: {band[i]/N:.1f} ({bandA[i]/max(1,band[i]):.0f} km2 each)' for i in range(6)))
 pc=np.array(perChain); print(f'chains under the sea, a world: with no island {np.sum(pc==0)/N:.1f}, one {np.sum(pc==1)/N:.1f}, two or three {np.sum((pc>=2)&(pc<=3))/N:.1f}, four and more {np.sum(pc>=4)/N:.1f}; islands 300-3,000 km2 {sizes[1]/N:.1f}, 3,000-30,000 {sizes[2]/N:.1f}, larger {sizes[3]/N:.1f}')
 
-ir=np.array(islRows); qq=lambda a: ' '.join(f'{x:.0f}' for x in np.percentile(a,[25,50,75])) if len(a) else '-'
+ir=np.array(islRows).reshape(-1,3); qq=lambda a: ' '.join(f'{x:.0f}' for x in np.percentile(a,[25,50,75])) if len(a) else '-'
 nb=ir[ir[:,0]<150]; fb=ir[ir[:,0]>=150]
-print(f'   islands within 150 km of the plume: area {qq(nb[:,1])} km2, highest dot {qq(nb[:,2])} m (max {nb[:,2].max():.0f});   beyond: area {qq(fb[:,1])}, highest {qq(fb[:,2])}')
+print(f'   islands within 150 km of the plume: area {qq(nb[:,1])} km2, highest dot {qq(nb[:,2])} m (max {nb[:,2].max() if len(nb) else 0:.0f});   beyond: area {qq(fb[:,1])}, highest {qq(fb[:,2])}')

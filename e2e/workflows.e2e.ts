@@ -6166,7 +6166,7 @@ try {
       return { lines: Number(c.dataset.lines), points: Number(c.dataset.points), red, blue, orange, clear: clear / (d.length / 4) };
     });
     assert.ok(drawn.lines > 10 && drawn.points > 50 && drawn.red > 150 && drawn.blue > 150 && drawn.orange > 10 && drawn.clear > 0.8, JSON.stringify(drawn));
-    assert.match(await text('studio-plates-legend'), /^Today's plates: [\d,]+ km of spreading ridges, [\d,]+ km of trenches, [\d,]+ km of transform faults.*; [\d,]+ volcanoes along the arcs; \d+ hotspots? \(\d+ active\) and the [\d,]+ volcanoes they built, carried with their plates\. Spreading ridges red/);
+    assert.match(await text('studio-plates-legend'), /^Today's plates: [\d,]+ km of spreading ridges, [\d,]+ km of trenches, [\d,]+ km of transform faults.*; [\d,]+ volcanoes along the arcs; \d+ hotspots? \(\d+ active\) and the [\d,]+ volcanoes they built, carried with their plates; \d+ lesser hotspots and the [\d,]+ seamounts and small islands they built on the sea floor\. Spreading ridges red/);
     await page.waitForFunction(() => ((document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn ?? '').startsWith('satellite:'), undefined, { timeout: 240_000 });
     await h.screenshot('studio-plates');
     // At an earlier moment of the history: today's plates alone, so not offered, and not drawn.
@@ -6293,7 +6293,7 @@ try {
       const r = await B.relief.kept(other);
       return { keys: [mine.length, new Set([...mine, ...theirs]).size], none: !!none, N: r?.N ?? 0 };
     }, id);
-    assert.deepEqual(older, { keys: [6, 12], none: false, N: 2048 });
+    assert.deepEqual(older, { keys: [7, 14], none: false, N: 2048 });
     // (D285) Made finer: High's relief at about 2.5 km of the same planet, how far along and the time left, the coarser
     // drawn meanwhile; then today's map drawn from it, coloured by its ground at 2.5 km (its own key), its close-ups
     // finer; kept apart from Standard's, with the heights its water is worked out from.

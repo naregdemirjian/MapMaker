@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D335). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D336). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -200,11 +200,18 @@ the user never has to repeat them. Keep it short and true; change it when the us
   give 28 hotspot islands a planet instead of 11 (47 out at sea instead of 27), but 21 fewer by the trenches,
   a fifteenth fewer rivers, lower land (64 planets at the cells: middle height 360 → 335 m, trenches along
   continents 23.8 → 19.7 thousand km, more crust). Cause: each of the engine's plumes lays a strong plume's
-  crust (Hawaii's kind) all the time; the Earth's 47 are mostly weak. **Next: lesser plumes that build
-  volcanoes but lay no crust in the plate history, added in the features stage and the relief alone** (the
-  foundations stay as they are; judged on the same 16 planets; the Earth's hotspots' strengths measured first),
-  then the shelves' islands. The ice stays parked (D327). Found besides: the supercontinent event gathers the
-  continents to its test's mark on 5 of 12 seeds only.
+  crust (Hawaii's kind) all the time; the Earth's 47 are mostly weak. Found besides: the supercontinent event
+  gathers the continents to its test's mark on 5 of 12 seeds only.
+  **Lesser plumes (D335, relief version 8, the features stage's version 2; the tectonics stage stays 14)**: a
+  world with seas has 5.6 weak hotspots for each plume (56 for the preset's 10), a quarter of them island
+  builders; the plate history does not read them (no crust; every foundation the same to the bit); the features
+  stage follows their volcanoes on the sea floor and the relief builds them. On the same 16 foundations:
+  hotspots at sea 7 → 41 (the Earth 47), with an island 5.4 → 14 (17), islands on them 11 → 24 (46), islands
+  out at sea 27 → 38, islands for each 100 million km² of land 197.5 → 214 (332); lands, coasts, rivers and
+  lakes the same (the picture: `figures/phase5/18-...jpg`). **Left**: an island-building hotspot shows 1.7
+  islands (the Earth 2.7); the deep sea floor is smooth between chains where the Pacific is strewn with
+  seamounts. **Next: the shelves' islands** (the Earth 151 away from the ice, the planets 104): measure on the
+  Earth what they are first. The ice stays parked (D327).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
@@ -262,7 +269,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
 - A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 14,
-  the relief's version 7; D269). A relief kept by a version before stays in use (D308). New laws of the plate
+  the relief's version 8; D269). A relief kept by a version before stays in use (D308). New laws of the plate
   history are for the second calculation's worlds with water only (`weldOf`, `graded`): every other world keeps
   the laws before, and a pinned history proves it.
 - **A rule of the plate history is judged on the plain view through the whole chain** (16 planets, `chain.sh`,

@@ -32,7 +32,7 @@ export async function reliefSourceOf(p: Pipeline, def: PlanetDefinition, params:
     runoff: { width: SOURCE_WIDTH, height: SOURCE_HEIGHT, data: Float32Array.from(runoff, (v) => Math.max(0, v) / 1000) },
     ice: { width: SOURCE_WIDTH, height: SOURCE_HEIGHT, data: ice },
     lines: { start: feat.lineStart as Int32Array, xyz: feat.lineXyz as Float32Array, kind: feat.lineKind as Uint8Array, side: feat.lineSide as Int8Array, slabAge: feat.lineSlabAge as Float32Array },
-    points: { xyz: feat.pointXyz as Float32Array, kind: feat.pointKind as Uint8Array, age: feat.pointAge as Float32Array },
+    points: { xyz: feat.pointXyz as Float32Array, kind: feat.pointKind as Uint8Array, age: feat.pointAge as Float32Array, ...(feat.pointSize ? { size: feat.pointSize as Float32Array } : {}) },
   };
 }
 

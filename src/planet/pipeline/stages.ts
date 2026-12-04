@@ -14,7 +14,7 @@ import { iceSheets } from '../water/ice.ts';
 import { BIOME, BIOME_IDS, KOPPEN, SEA_ICE_FROM, bareRockColour, koppen, type Place } from '../life/biomes.ts';
 import { COLOUR_INPUT_COUNT, MEASURED_KINDS, colourInputs } from '../life/earth-colours.ts';
 import { kindOf, measuredLandColour, type KindPlace, type KindWorld } from '../life/kind.ts';
-import { featuresOf, noFeatures, type FeatureHistory, type Features } from '../tectonics/features.ts';
+import { featuresOf, noFeatures, LESSER_FOR_EACH_PLUME, type FeatureHistory, type Features } from '../tectonics/features.ts';
 import { rockMap, ROCK_IDS, type RockHistory } from '../tectonics/rocks.ts';
 import { toLevel } from '../mesh/transfer.ts';
 import { airState, derive, groundAlbedo, opticalDepth, waterState, withAirAsItIs } from '../model/physics.ts';
@@ -243,6 +243,9 @@ function geologyParams(live: PlanetDefinition, level: number, durationMyr: numbe
     // (D295: on a world with water the land is worn towards the sea the Earth's amount of water makes over it, whatever
     // amount the planet is given afterwards: an Earth-like planet's sea then stands where its land was worn to.)
     ...(wet ? { seaDepthKm: EARTH_WATER_KM } : {}),
+    // (D335: the lesser plumes of a world with seas, some five for each plume, as the Earth's hotspots are to its
+    // strong ones. The plate history does not read them; they build seamounts and small islands, see the features.)
+    ...(wet && def.tectonics.hotspots > 0 ? { lesser: Math.round(LESSER_FOR_EACH_PLUME * def.tectonics.hotspots) } : {}),
     // (A world with no water wears down far more slowly: wind and frost only.)
     erodibility: wet ? 1 : 0.03, hadleyDeg: 30,
     // (D272: sediment held to what gravity allows, as the crust is.)
@@ -705,7 +708,8 @@ export const STAGES: Record<string, StageDef> = {
    */
   features: {
     id: 'features',
-    version: 1,
+    // (2, D335: the lesser plumes' volcanoes, where the history has lesser plumes.)
+    version: 2,
     deps: (p) => (p.heights ? [] : ['tectonics']),
     inputs: (_def, p) => ({ level: p.level }),
     run: (inputs, deps, ctx) => {

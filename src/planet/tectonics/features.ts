@@ -19,13 +19,26 @@
 // down since (the crust there now is younger than the volcano would be).
 import type { Mesh } from '../mesh/icosphere.ts';
 import { CRUST, quatAxisAngle, quatMul, quatRotate, walkNearest } from './plates.ts';
-import { initialState, type TectonicParams, type TectonicState } from './state.ts';
+import { initialState, randomPole, type TectonicParams, type TectonicState } from './state.ts';
 import { regimeVigor } from './step.ts';
 
 /** The kinds of line (lineKind). */
 export const LINE = { ridge: 1, rift: 2, trench: 3, collision: 4, transform: 5 } as const;
 /** The kinds of point (pointKind). */
-export const POINT = { arc: 1, hotspot: 2 } as const;
+export const POINT = { arc: 1, hotspot: 2, lesser: 3 } as const;
+/**
+ * (D335) The lesser plumes. The Earth has some 47 hotspots under its seas (about 66 over the whole planet). A
+ * few are strong enough to thicken the crust they pass under (Hawaii's, Iceland's kind: the history's own
+ * plumes). Of the rest, measured on the Earth's hotspots at sea (D333's table): 17 of the 47 carry an island of
+ * 300 km² or more, 30 carry seamounts and at most small islands. A world with seas has `LESSER_FOR_EACH_PLUME`
+ * lesser plumes for each plume; `builders` of them build volcanoes as large as a plume's (so that a planet has
+ * the Earth's share of island-building hotspots), the others volcanoes of `others` of that height (the relief
+ * makes each volcano that much lower). None lays crust at the cells' size. Their volcanoes are followed over the
+ * last `forMyr` (older ones are far under water) and only on the sea floor (on a continent a lesser plume builds
+ * nothing that shows at this size).
+ */
+export const LESSER_FOR_EACH_PLUME = 5.6;
+export const LESSER = { builders: 0.25, builder: [0.9, 1.1], others: [0.3, 0.6], forMyr: 60 } as const;
 
 /** Arc volcanoes' mean spacing along their arc (km), and how even it is (the gaps' gamma shape: 4, about ±50 %). */
 export const ARC_SPACING_KM = 50;
@@ -61,16 +74,21 @@ export interface Features {
   /** For a trench: the side the plate above it is on, walking along the line (1 left, −1 right); the slab's age (Myr). */
   lineSide: Int8Array;
   lineSlabAge: Float32Array;
-  /** Points: x y z, their kind, age (Myr) and plume (the hotspot's index; −1 for an arc's). */
+  /**
+   * Points: x y z, their kind, age (Myr), plume (the hotspot's index; −1 for an arc's; a lesser plume's after the
+   * plumes') and size (1; a lesser plume's volcano: its plume's strength, D335).
+   */
   pointXyz: Float32Array;
   pointKind: Uint8Array;
   pointAge: Float32Array;
   pointPlume: Int16Array;
+  pointSize: Float32Array;
   /** Each kind of line's length (km, by LINE value). */
   lengthKm: Float64Array;
-  /** How many plumes the history had, and how many are active now. */
+  /** How many plumes the history had, and how many are active now; how many lesser plumes (D335). */
   plumes: number;
   activePlumes: number;
+  lesserPlumes: number;
 }
 
 /** No features (a planet whose heights were given, with no history). */
@@ -78,7 +96,7 @@ export function noFeatures(): Features {
   return {
     lineStart: Int32Array.of(0), lineXyz: new Float32Array(0), lineKind: new Uint8Array(0), lineRate: new Float32Array(0), lineSide: new Int8Array(0),
     lineSlabAge: new Float32Array(0), pointXyz: new Float32Array(0), pointKind: new Uint8Array(0), pointAge: new Float32Array(0), pointPlume: new Int16Array(0),
-    lengthKm: new Float64Array(6), plumes: 0, activePlumes: 0,
+    pointSize: new Float32Array(0), lengthKm: new Float64Array(6), plumes: 0, activePlumes: 0, lesserPlumes: 0,
   };
 }
 
@@ -157,6 +175,21 @@ export function plumesOf(params: TectonicParams): Array<{ x: number; y: number; 
     out.push({ x: Math.cos(la) * Math.cos(lo), y: Math.cos(la) * Math.sin(lo), z: Math.sin(la), strength: Math.max(0.1, e.strength), start: e.start, end: e.end });
   }
   return out;
+}
+
+/**
+ * (D335) The lesser plumes of a history: places over the whole sphere and strengths, drawn from its seed by a
+ * draw of their own (the history's draws are not touched: a history is the same with them and without).
+ */
+export function lesserPlumesOf(params: TectonicParams): Array<{ x: number; y: number; z: number; strength: number }> {
+  const count = Math.max(0, Math.round(params.lesser ?? 0));
+  if (!count) return [];
+  const rng = random(((Math.imul(params.seed | 0, 1597334677) ^ 0x5bd1e995) >>> 0) || 1);
+  return Array.from({ length: count }, () => {
+    const [x, y, z] = randomPole(rng);
+    const [lo, hi] = rng() < LESSER.builders ? LESSER.builder : LESSER.others;
+    return { x, y, z, strength: lo + (hi - lo) * rng() };
+  });
 }
 
 /** The lines and points of a history's present (see above). */
@@ -325,7 +358,7 @@ export function featuresOf(h: FeatureHistory, mesh: Mesh): Features {
   }
 
   // 3. Arc volcanoes along the trenches, on the plate above.
-  const pts: number[][] = [], pKind: number[] = [], pAge: number[] = [], pPlume: number[] = [];
+  const pts: number[][] = [], pKind: number[] = [], pAge: number[] = [], pPlume: number[] = [], pSize: number[] = [];
   let hint = 0;
   lines.forEach((l, li) => {
     if (l.kind !== LINE.trench || !l.side) return;
@@ -345,7 +378,7 @@ export function featuresOf(h: FeatureHistory, mesh: Mesh): Features {
         const q = norm([p[0] * c + left[0] * s, p[1] * c + left[1] * s, p[2] * c + left[2] * s]);
         hint = walkNearest(mesh, q[0], q[1], q[2], hint);
         // (Only where the arc is still on the plate above: not past a narrow plate's far side.)
-        if (plateAt(hint) === l.over) { pts.push(q); pKind.push(POINT.arc); pAge.push(0); pPlume.push(-1); }
+        if (plateAt(hint) === l.over) { pts.push(q); pKind.push(POINT.arc); pAge.push(0); pPlume.push(-1); pSize.push(1); }
         next += gamma(rand, ARC_SPACING_KM, ARC_EVENNESS) / R;
       }
       next -= seg;
@@ -408,7 +441,21 @@ export function featuresOf(h: FeatureHistory, mesh: Mesh): Features {
       if (plateAt(c) < 0 || h.age[c] < ma - 12.5) continue;
       // (Over a plate that has not moved, the volcanoes build one ever larger one.)
       if (last && angle(last, now) * R < 0.4 * ARC_SPACING_KM) continue;
-      pts.push(now); pKind.push(POINT.hotspot); pAge.push(ma); pPlume.push(i);
+      pts.push(now); pKind.push(POINT.hotspot); pAge.push(ma); pPlume.push(i); pSize.push(1);
+      last = now;
+    }
+  });
+  // 4b. (D335) The lesser plumes' volcanoes: as the plumes', over the last LESSER.forMyr, on the sea floor only.
+  const lesser = lesserPlumesOf(h.params);
+  lesser.forEach((pl, i) => {
+    let last: number[] | null = null;
+    for (let ma = 0; ma <= Math.min(D, LESSER.forMyr) + 1e-9; ma += HOTSPOT_EVERY_MYR) {
+      const now = carry([pl.x, pl.y, pl.z], ma);
+      if (!now) continue;
+      const c = walkNearest(mesh, now[0], now[1], now[2], hint);
+      if (plateAt(c) < 0 || h.age[c] < ma - 12.5 || kindAt(c) === CRUST.continental) continue;
+      if (last && angle(last, now) * R < 0.4 * ARC_SPACING_KM) continue;
+      pts.push(now); pKind.push(POINT.lesser); pAge.push(ma); pPlume.push(plumes.length + i); pSize.push(pl.strength);
       last = now;
     }
   });
@@ -424,6 +471,6 @@ export function featuresOf(h: FeatureHistory, mesh: Mesh): Features {
     lineStart, lineXyz, lineKind: Uint8Array.from(lines, (l) => l.kind), lineRate: Float32Array.from(lines, (l) => l.rate),
     lineSide: Int8Array.from(lines, (l) => l.side), lineSlabAge: Float32Array.from(lines, (l) => l.slabAge),
     pointXyz: Float32Array.from(pts.flat()), pointKind: Uint8Array.from(pKind), pointAge: Float32Array.from(pAge), pointPlume: Int16Array.from(pPlume),
-    lengthKm, plumes: plumes.length, activePlumes: active,
+    pointSize: Float32Array.from(pSize), lengthKm, plumes: plumes.length, activePlumes: active, lesserPlumes: lesser.length,
   };
 }

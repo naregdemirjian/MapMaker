@@ -68,7 +68,7 @@ const EXPLAIN: Record<string, string> = {
   plates: 'About how many plates the lithosphere starts broken into; they split and weld as the history goes on.',
   activity: 'How vigorous plate motion is, beyond what the interior\'s heat gives.',
   continents: 'How much of the surface the continents\' crust covers at the start (shelves included). The water is the same whatever the crust: with little continental crust it covers nearly everything; with a great deal, the deep basins left are too small to hold it and it floods the continents\' low ground.',
-  hotspots: 'Mantle plumes: they build island chains on moving plates, and huge shields on a stagnant lid.',
+  hotspots: 'Mantle plumes: they build island chains on moving plates, and huge shields on a stagnant lid. A new world with seas also has some five lesser hotspots for each: seamounts and small islands.',
   pressure: 'More air: a stronger greenhouse, gentler temperature differences, more scattered light; none: the surface bakes by day and freezes by night.',
   co2: 'Carbon dioxide traps heat: more of it, warmer (Venus has 96 per cent and 92 bar: 460 °C).',
   clouds: 'More cloud reflects more light: cooler, though clouds also trap heat at night.',
@@ -905,7 +905,7 @@ export function PlanetStudio() {
           </div>
         ))}
         <div className="studio-legend muted" data-testid="studio-legend">{legend}</div>
-        {plates && platesText && <div className="studio-legend muted" data-testid="studio-plates-legend">{platesText} Spreading ridges red, rifts orange, trenches blue with teeth on the plate above, collision belts yellow, transform faults white; arc volcanoes red triangles, hotspot volcanoes orange (fainter the older).</div>}
+        {plates && platesText && <div className="studio-legend muted" data-testid="studio-plates-legend">{platesText} Spreading ridges red, rifts orange, trenches blue with teeth on the plate above, collision belts yellow, transform faults white; arc volcanoes red triangles, hotspot volcanoes orange (fainter the older), lesser hotspots' small dots.</div>}
         <div className="studio-time">
           <button className="small" disabled={!run} onClick={() => setPlaying(!playing)} data-testid="studio-play">{playing ? 'Pause' : 'Play'}</button>
           <input type="range" min={0} max={Math.max(0, frames - 1)} value={frame < 0 ? Math.max(0, frames - 1) : frame} disabled={!run} onChange={(e) => { setPlaying(false); setFrame(Number(e.target.value)); }} data-testid="studio-frame" />

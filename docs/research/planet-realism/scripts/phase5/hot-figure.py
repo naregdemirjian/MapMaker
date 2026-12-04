@@ -1,8 +1,10 @@
 # (D333) The picture for the user: the sea round hotspots, 800 km across each, in the plain view's colours with the
 # height shaded: a planet's plumes before and after (two reliefs of the same foundations, one above the other) and
 # the real Earth's own (Hawaii, the Galapagos, Cape Verde, Reunion and Mauritius, Tahiti) at the same scale.
-#   python hot-figure.py <out.jpg> <earth-4096.f32> "<title of row 1>" "<title of row 2>" world=points.json:before.i16:after.i16 [...] [-n panels]
-import numpy as np, sys, json
+#   [KIND=3] python hot-figure.py <out.jpg> <earth-4096.f32> "<title of row 1>" "<title of row 2>" world=points.json:before.i16:after.i16 [...] [-per <panels a world>] [-n panels]
+# (KIND=3, D335: the lesser plumes' places: open sea before, an island now. An underscore in a world's name is drawn as a space.)
+import numpy as np, sys, json, os
+KIND = int(os.environ.get('KIND', '2'))   # 2: the plumes' volcanoes; 3: the lesser plumes' (D335): places with an island now
 from PIL import Image, ImageDraw, ImageFont
 W, H = 4096, 2048; R = 6371.0
 args = sys.argv[1:]; N = 5; PER = 1
@@ -36,9 +38,9 @@ def paint(m):
     return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
 panels = []          # (label, [before, after]) for planets
 for a in args[4:]:
-    name, rest = a.split('='); pf, bf, af = rest.split(':')
+    name, rest = a.split('='); pf, bf, af = rest.split(':'); name = name.replace('_', ' ')
     P = json.load(open(pf)); xyz = np.array(P['xyz']).reshape(-1, 3); kind = np.array(P['kind']); age = np.array(P['age'])
-    xyz = xyz[kind == 2]; age = age[kind == 2]
+    xyz = xyz[kind == KIND]; age = age[kind == KIND]
     b = np.fromfile(bf, np.int16).reshape(H, W).astype(np.float32); f = np.fromfile(af, np.int16).reshape(H, W).astype(np.float32)
     la = np.degrees(np.arcsin(xyz[:, 2])); lo = np.degrees(np.arctan2(xyz[:, 1], xyz[:, 0]))
     took = 0
@@ -47,9 +49,10 @@ for a in args[4:]:
         # The plume's track of the last 20 Myr: centre the picture on its middle, so the chain shows.
         d = np.arccos(np.clip(xyz @ xyz[i], -1, 1)) * R; tr = (d < 380) & (age < 20)
         c = xyz[tr].mean(0); c /= np.linalg.norm(c); cla = np.degrees(np.arcsin(c[2])); clo = np.degrees(np.arctan2(c[1], c[0]))
-        mb = crop(b, cla, clo)
-        if (mb > 0).mean() > 0.03 or mb.mean() > -1500 or (mb > 0).sum() == 0: continue      # a continent's coast in the picture, or no island before: not shown
-        panels.append((name, mb, crop(f, cla, clo))); took += 1
+        mb = crop(b, cla, clo); mf = crop(f, cla, clo)
+        if (mb > 0).mean() > 0.03 or mb.mean() > -1500 or ((mb if KIND == 2 else mf) > 0).sum() == 0: continue      # a continent's coast in the picture, or no island (before; for the lesser plumes, now): not shown
+        if KIND != 2 and (mb > 0).sum() > 0: continue                                                                # the lesser plumes': open sea before
+        panels.append((name, mb, mf)); took += 1
 panels = panels[:N]
 EARTH = [('Hawaii', 20.6, -157.3), ('The Galápagos', -0.6, -90.6), ('The Canaries (Africa at the right)', 28.4, -17.5), ('Cape Verde', 15.9, -24.0), ('Réunion and Mauritius', -20.7, 56.6)][:N]
 PLAIN = [('Tahiti (the Society Islands)', -17.3, -150.6), ('Samoa', -13.9, -171.6), ('The Azores', 38.4, -28.0), ('The Comoros', -12.1, 44.2), ('The Marquesas', -9.3, -139.6)][:N]

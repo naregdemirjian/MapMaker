@@ -29,6 +29,8 @@ export interface FeaturesData {
   lengthKm: ArrayLike<number>;
   plumes: number;
   activePlumes: number;
+  /** (D335) How many lesser plumes the history has (none: a history made before them). */
+  lesserPlumes?: number;
 }
 
 /** Where a unit vector falls on a longitude-latitude picture w × h (longitude −180° at the left, north up). */
@@ -86,6 +88,17 @@ export function drawFeatures(g: CanvasRenderingContext2D, f: FeaturesData, w: nu
     }
   }
   g.setLineDash([]);
+  // (D335) The lesser plumes' seamounts and small islands: small faint dots under everything else.
+  g.fillStyle = '#ff9a3c';
+  for (let i = 0; i < f.pointKind.length; i++) {
+    if (f.pointKind[i] !== POINT.lesser) continue;
+    const [x, y] = toPicture(f.pointXyz, i, w, h), young = f.pointAge[i] < 2;
+    g.globalAlpha = young ? 0.75 : 0.3;
+    g.beginPath();
+    g.arc(x, y, young ? 2 : 1, 0, 2 * Math.PI);
+    g.fill();
+    points++;
+  }
   // The hotspots' volcanoes, the oldest first (fainter, smaller), the active ones on top.
   const order = Array.from({ length: f.pointKind.length }, (_, i) => i).filter((i) => f.pointKind[i] === POINT.hotspot).sort((a, b) => f.pointAge[b] - f.pointAge[a]);
   for (const i of order) {
@@ -135,9 +148,9 @@ export function featuresInWords(f: FeaturesData, fmt: (v: number) => string): st
     const km = f.lengthKm[kind];
     if (km >= 50) parts.push(`${fmt(Math.round(km / 100) * 100)} km of ${LINE_LOOK[kind].name}`);
   }
-  let arcs = 0, hot = 0;
-  for (let i = 0; i < f.pointKind.length; i++) if (f.pointKind[i] === POINT.arc) arcs++; else hot++;
+  let arcs = 0, hot = 0, less = 0;
+  for (let i = 0; i < f.pointKind.length; i++) if (f.pointKind[i] === POINT.arc) arcs++; else if (f.pointKind[i] === POINT.lesser) less++; else hot++;
   const lines = parts.length ? parts.join(', ') : 'no plate boundaries (the plates do not move)';
-  const volcanoes = [arcs ? `${fmt(arcs)} volcanoes along the arcs` : '', f.plumes ? `${fmt(f.plumes)} hotspot${f.plumes === 1 ? '' : 's'} (${fmt(f.activePlumes)} active) and the ${fmt(hot)} volcanoes they built, carried with their plates` : ''].filter(Boolean).join('; ');
+  const volcanoes = [arcs ? `${fmt(arcs)} volcanoes along the arcs` : '', f.plumes ? `${fmt(f.plumes)} hotspot${f.plumes === 1 ? '' : 's'} (${fmt(f.activePlumes)} active) and the ${fmt(hot)} volcanoes they built, carried with their plates` : '', f.lesserPlumes ? `${fmt(f.lesserPlumes)} lesser hotspots and the ${fmt(less)} seamounts and small islands they built on the sea floor` : ''].filter(Boolean).join('; ');
   return `Today's plates: ${lines}${volcanoes ? `; ${volcanoes}` : ''}.`;
 }

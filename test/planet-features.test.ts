@@ -10,7 +10,12 @@ import { LocalExecutor } from '../src/planet/worker/pool.ts';
 import { STAGES } from '../src/planet/pipeline/stages.ts';
 import { meshAt } from '../src/planet/mesh/icosphere.ts';
 import { CRUST, walkNearest } from '../src/planet/tectonics/plates.ts';
-import { featuresOf, plumesOf, smoothLine, LINE, POINT, ARC_SPACING_KM, type FeatureHistory, type Features } from '../src/planet/tectonics/features.ts';
+import { featuresOf, plumesOf, lesserPlumesOf, smoothLine, LINE, POINT, ARC_SPACING_KM, LESSER, LESSER_FOR_EACH_PLUME, type FeatureHistory, type Features } from '../src/planet/tectonics/features.ts';
+import { definitionFromPreset } from '../src/planet/model/definition.ts';
+import { tectonicParams } from '../src/planet/pipeline/stages.ts';
+import { runHistory } from '../src/planet/tectonics/history.ts';
+import { paramsBesidesEvents } from '../src/planet/tectonics/resume.ts';
+import type { TectonicParams } from '../src/planet/tectonics/state.ts';
 
 const P = { level: 4, durationMyr: 200, frameEveryMyr: 25, sea: true } as const;
 const mesh = meshAt(4), n = mesh.n;
@@ -105,6 +110,65 @@ test('the hotspots\' volcanoes: one over each active plume now; along each chain
   for (const i of pointsOf(f, POINT.hotspot)) assert.ok(T.age[cellOf(f.pointXyz, i)] >= f.pointAge[i] - 12.5, 'on crust as old as the volcano');
 });
 const HOT_NOW = 1;
+
+test('(D335) lesser plumes: some five for each plume on a world with seas, none on a dry world, under the first calculation or in a history made before them; a quarter of them builders; their volcanoes on the sea floor only, of the last 60 Myr; the history and every other feature the same with them and without', async () => {
+  const d = newDefinition('earthlike', 4), { T, f } = await history(d);
+  const params = (T as unknown as { params: TectonicParams }).params;
+  assert.equal(params.lesser, Math.round(LESSER_FOR_EACH_PLUME * d.tectonics.hotspots));
+  assert.equal(params.lesser, 56);
+  assert.equal(tectonicParams(newDefinition('inactive', 4), 4, 200).lesser, undefined, 'a world with no water');
+  assert.equal(tectonicParams(definitionFromPreset('earthlike', 4), 4, 200).lesser, undefined, 'the first calculation');
+  // The plumes themselves: drawn from the seed, the same each time; builders (as strong as a plume) and the others.
+  const plumes = lesserPlumesOf(params);
+  assert.deepEqual(plumes, lesserPlumesOf(params));
+  assert.equal(plumes.length, 56);
+  assert.equal(f.lesserPlumes, 56);
+  const builders = plumes.filter((q) => q.strength >= LESSER.builder[0]).length;
+  for (const q of plumes) {
+    assert.ok(Math.abs(Math.hypot(q.x, q.y, q.z) - 1) < 1e-9);
+    assert.ok((q.strength >= LESSER.builder[0] && q.strength <= LESSER.builder[1]) || (q.strength >= LESSER.others[0] && q.strength <= LESSER.others[1]), `strength ${q.strength}`);
+  }
+  assert.ok(builders >= 7 && builders <= 22, `${builders} of the 56 build islands (a quarter)`);
+  assert.notDeepEqual(plumes, lesserPlumesOf({ ...params, seed: params.seed + 1 }), 'another seed, other plumes');
+  // Their volcanoes: on the sea floor, of the last 60 Myr, each with its plume's strength; a young one over most plumes
+  // that are under the sea now.
+  const less = pointsOf(f, POINT.lesser), F = T.times.length;
+  assert.ok(less.length > 150, `${less.length} volcanoes of lesser plumes`);
+  const withYoung = new Set<number>();
+  for (const i of less) {
+    const c = cellOf(f.pointXyz, i), q = f.pointPlume[i] - f.plumes;
+    assert.ok(q >= 0 && q < 56);
+    assert.notEqual(T.kinds[(F - 1) * n + c], CRUST.continental, 'on the sea floor');
+    assert.ok(f.pointAge[i] >= 0 && f.pointAge[i] <= LESSER.forMyr);
+    assert.equal(f.pointSize[i], Math.fround(plumes[q].strength));
+    if (f.pointAge[i] === 0) { withYoung.add(q); assert.ok(arc(at(f.pointXyz, i), [plumes[q].x, plumes[q].y, plumes[q].z]) < 1e-3, 'the youngest over its plume'); }
+  }
+  let atSea = 0;
+  plumes.forEach((q) => { if (T.kinds[(F - 1) * n + walkNearest(mesh, q.x, q.y, q.z, 0)] !== CRUST.continental) atSea++; });
+  assert.ok(withYoung.size >= 0.8 * atSea && withYoung.size <= atSea, `${withYoung.size} of the ${atSea} lesser plumes under the sea floor have a volcano of today`);
+  for (const i of pointsOf(f, POINT.hotspot).concat(pointsOf(f, POINT.arc))) assert.equal(f.pointSize[i], 1);
+  // A history made before them (no such setting): none, and everything else as it is with them.
+  const bare = featuresOf({ ...T, params: { ...params, lesser: undefined } } as unknown as FeatureHistory, mesh);
+  assert.equal(pointsOf(bare, POINT.lesser).length, 0);
+  assert.equal(bare.lesserPlumes, 0);
+  const others = (g: Features) => { const k = pointsOf(g, POINT.arc).concat(pointsOf(g, POINT.hotspot)); return { xyz: k.flatMap((i) => at(g.pointXyz, i)), age: k.map((i) => g.pointAge[i]), plume: k.map((i) => g.pointPlume[i]) }; };
+  assert.deepEqual(others(f), others(bare));
+  assert.deepEqual(f.lineXyz, bare.lineXyz);
+  assert.deepEqual(f.lineKind, bare.lineKind);
+  assert.equal(f.plumes, bare.plumes);
+  // The plate history does not read them: the same land with and without.
+  const p4 = tectonicParams(newDefinition('earthlike', 4), 4, 100);
+  const a = runHistory(p4, { durationMyr: 100, frameEveryMyr: 50 }), b = runHistory({ ...p4, lesser: undefined }, { durationMyr: 100, frameEveryMyr: 50 });
+  assert.deepEqual(a.heights, b.heights);
+  assert.deepEqual(a.kinds, b.kinds);
+  assert.deepEqual(a.thickness, b.thickness);
+  // And a history made before them is taken up again where an event is changed, as before (not run from its start).
+  assert.equal(paramsBesidesEvents(p4), paramsBesidesEvents({ ...p4, lesser: undefined }));
+  const event = { kind: 'impact' as const, start: 80, end: 80, strength: 1, at: [10, 20] as [number, number] };
+  const again = runHistory({ ...p4, events: [event] }, { durationMyr: 100, frameEveryMyr: 50, base: b });
+  assert.ok((again.resumedFrom ?? 0) > 0, `taken up again from ${again.resumedFrom} Myr`);
+  assert.equal(again.params.lesser, p4.lesser);
+});
 
 test('plates that do not move (a stagnant lid): no plate boundaries, one volcano over each plume; and none at all for heights given with no history', async () => {
   const d = newDefinition('inactive', 4), { T, f } = await history(d);

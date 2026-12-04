@@ -53,6 +53,12 @@ export interface TectonicParams {
   regime: 'mobile-lid' | 'stagnant-lid' | 'episodic';
   /** How many mantle plumes there are (and events that add or change things, D154). */
   hotspots?: number;
+  /**
+   * (D335) How many lesser plumes there are beside them: too weak to thicken the crust at the cells' size, so the
+   * plate history does not read this at all; the features follow the volcanoes they built on the sea floor
+   * (tectonics/features.ts `lesserPlumesOf`). Not given: none (every history made before).
+   */
+  lesser?: number;
   events?: TectonicEvent[];
   /** Landscape (D155): wear the surface down every 5 Myr of a history (default yes), how easily (× Earth's: water
    * and air), and the edge of the Hadley cells (degrees) for the rain belts standing in for the climate. */
