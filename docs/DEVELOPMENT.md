@@ -352,7 +352,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   hotspots at sea 7 → 41 (the Earth 47), of them with an island 5.4 → 14 (17), islands out at sea 27 → 38,
   islands for each 100 million km² of land 197.5 → 214 (332), and every measure of the lands, coasts, rivers
   and lakes where it was. In the Studio's "Plates and volcanoes" they are small faint dots, counted apart in
-  the words. The user's standing wishes and
+  the words. **The shelves' islands measured one by one (D336; nothing in the app changed)**: the planets have
+  the Earth's low shelf islands and its large hilly ones; they lack the small hilly island (12 against 73), which
+  the relief loses from the Earth's own land too. Islands for each 100 million km² of land: the Earth 332,
+  without the shapes of its last ice age 248, the planets 214. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

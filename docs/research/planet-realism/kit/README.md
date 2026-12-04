@@ -143,6 +143,12 @@ gone, how many of the land's dots differ); `lesser-compare.sh <bench> <set befor
 comparison of two sets of reliefs of the same 16 foundations: the yardstick, islands by place, the plumes' own
 chains and the lesser plumes', the land lost and made).
 
+D336's (the shelves' islands): `shelf-islands.py name=heights:trenches.json ...` (each island on a great land's
+shelf: its size, highest ground, distance from the great land's coast, the depth of the sea that parts them, the
+height of the great land beside it, a trench near or not; names beginning with "Earth" singly and split by the
+last ice age's ice, `LIST=1` lists them; other worlds as the mean of all; and the great lands' coast by the
+height of the land behind it with the islands off each kind).
+
 D331's (the trenches again; the step's fourth fault): `trench-trials.patch` holds every counter and trial switch
 of the study (it applies to the tree of commit e421f78: `git archive e421f78 | tar -x` into a
 scratch folder, `git apply` there, link `node_modules`, point `MM_ROOT` at it): the arcs' counters, the rule that

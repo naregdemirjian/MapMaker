@@ -61,6 +61,55 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D336. The shelves' islands one by one: the planets have the Earth's low ones and its large hilly ones; what they lack is the small hilly island, and the relief loses those from the Earth's own land too (measured; nothing in the app changed)
+
+**Why.** After D335 the islands' gap away from the last ice age's ice is on the shelves of great lands: the
+Earth 152, a planet 104 (D332). Measured before anything is tried: what those islands are.
+
+**How** (`shelf-islands.py`: each island of 300 km² to 1 million km² joined to a land over 1 million km² by sea
+shallower than 200 m; its size, its highest ground on the 10 km map, how far it lies from the great land's
+coast, how deep the sea that parts them, how high the great land stands within 100 km of it, whether a trench
+lies within 400 km. The real Earth away from the ice; the Earth's land through our relief; the 16 planets of
+D335, the mean of each):
+
+| | the real Earth | the Earth through our relief | the planets |
+|---|---|---|---|
+| Shelf islands away from the ice | 152 | 55 | 104 |
+| Low (highest ground under 50 m): small (under 3,000 km²) / larger | 45 / 2 | 17 / 4 | 46 / 12.5 |
+| Hilly (50 m and more): small / larger | **73** / 32 | **13** / 21 | **12** / 33 |
+| Within 30 km of the great land's coast | 58 | 6 | 17 |
+| Parted from it by sea shallower than 20 m | 75 | 20 | 42.5 |
+| The great land within 100 km: under 50 m high / to 150 / to 400 / higher | 42 / 52 / 39 / 19 | 24 / 8 / 12 / 11 | 62 / 25 / 10 / 7.5 |
+
+Shelf islands within 120 km of a great land's coast, for each 10,000 km of that coast (a rough length: the
+coast's dots on the 10 km map), by how high the land stands within 100 km of it: the Earth 2.0 (under 50 m),
+1.8 (50 to 150 m), 1.8 (150 to 400), 0.8 (higher); the Earth through our relief 0.7, 0.4, 0.7, 0.3; the
+planets 0.9, 0.3, 0.4, 0.4.
+
+**Reading.**
+- **The planets have the Earth's low shelf islands** (59 against 47: flats, banks, pieces of a low coast) **and
+  its larger hilly ones** (33 against 32). **They lack the small hilly island of 300 to 3,000 km²: 12 against
+  73**, and with it the islands close to the shore (17 against 58 within 30 km).
+- **The relief loses that kind from the Earth's own land** (13 of 73 kept; of the larger hilly ones 21 of 32):
+  an island 20 to 60 km across that stands 100 to 1,000 m high is far below the foundation's cells, and the
+  relief has no cause that makes one. This is D324's finding, now by kind and number.
+- **Where the Earth's are** (by rough boxes): South-East Asia from the Sunda shelf to New Guinea 56, Japan with
+  Korea, the Kurils and Sakhalin 17, the Mediterranean 17, Australia 17, the Siberian Arctic and the Bering Sea
+  13, the Americas 13, Arabia 8, Africa 7, the Caspian 3. Ninety of the 152 lie in the three regions where
+  plates close and a continent's margin is broken into blocks; there 50 of the 73 small hilly ones stand
+  (hard-rock hills on a drowned plain, ridges of old belts running out to sea, horsts of stretched crust).
+  Off quiet coasts (Australia, Africa, Arabia) the islands are mostly low, and those the planets have.
+- The Earth has as many shelf islands off a flat coast as off a hilly one; ours come at a half to a fifth of
+  the Earth's rate off every kind.
+
+**Nothing built.** The small hilly island needs what D324 to D326 looked for and did not find a rule for: land
+with structure at 20 to 100 km by the sea (ridges and blocks with a direction, hard rock standing out of a
+plain). More grain, drowned valleys, sharper cells and truer shelf depths were each tried there on the Earth
+test and not kept; nothing new is tried here. **Where the islands stand now** (for each 100 million km² of
+land): the Earth 332, without the shapes its last ice age made 248; the planets 214. Of the rest of the gap
+the greatest single part is these small hilly shelf islands (some 60 a planet), then the hotspots' groups
+(D335: an island-building hotspot shows 1.7 islands, the Earth's 2.7).
+
 ### D335. Lesser plumes: the Earth's many weak hotspots as volcanoes on the sea floor, with no crust in the plate history; a world with seas has some five for each plume, a quarter of them island builders (the relief's version 8, the features' version 2)
 
 **Why.** D334 left it: the planets have 7 hotspot chains at sea against the Earth's 47, and more of the

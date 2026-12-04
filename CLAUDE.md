@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D336). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D337). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -210,8 +210,18 @@ the user never has to repeat them. Keep it short and true; change it when the us
   out at sea 27 → 38, islands for each 100 million km² of land 197.5 → 214 (332); lands, coasts, rivers and
   lakes the same (the picture: `figures/phase5/18-...jpg`). **Left**: an island-building hotspot shows 1.7
   islands (the Earth 2.7); the deep sea floor is smooth between chains where the Pacific is strewn with
-  seamounts. **Next: the shelves' islands** (the Earth 151 away from the ice, the planets 104): measure on the
-  Earth what they are first. The ice stays parked (D327).
+  seamounts.
+  **The shelves' islands one by one (D336; nothing in the app changed)** (`shelf-islands.py`; the real Earth
+  away from the ice, the Earth through our relief, the planets): low ones (highest ground under 50 m) **47, 21,
+  59**; larger hilly ones (over 3,000 km²) **32, 21, 33**; **small hilly ones 73, 13, 12**. The planets have the
+  Earth's low shelf islands and its large hilly ones; they lack the small hilly island (20 to 60 km across, 100
+  to 1,000 m high, mostly within 30 km of the shore), and the relief loses it from the Earth's own land too.
+  Fifty of the Earth's 73 stand in South-East Asia, round Japan and in the Mediterranean (broken margins where
+  plates close). It needs land with structure at 20 to 100 km by the sea (D324 to D326 found no rule; nothing
+  new tried). **Islands now, for each 100 million km² of land: the Earth 332, without its ice's shapes 248, the
+  planets 214.** What is left of the islands' gap: the ice's (parked, D327: needs an ice age whose ice lies
+  where the planet's storms put it, and land with valleys for it to follow), the small hilly shelf islands
+  (some 60 a planet), the hotspots' groups (some 10).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
