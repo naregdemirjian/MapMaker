@@ -1,0 +1,28 @@
+--- a/src/planet/tectonics/step.ts
++++ b/src/planet/tectonics/step.ts
+@@ -274,6 +274,7 @@
+   // (Trial `holes`) A cell no plate claims where the plates round it do not part (they close, slide, or move as
+   // one) is a hole of the mesh, not a gap: no floor is made there. It is shown the nearest crust of one of the
+   // plates round it: where they close, of the plate going down, so a trench stays at the edge of the plate above.
++  const whyNew = new Uint8Array(n), otherA = new Int32Array(n).fill(-1), otherB = new Int32Array(n).fill(-1), openNew = new Float32Array(n), speedNew = new Float32Array(n);
+   const holesOn = weldOf(params).holes > 0, hole = new Uint8Array(n), holeAlt = new Int32Array(n).fill(-1);
+   const holeOld = new Int32Array(n).fill(-1); let pointed = -1;
+   const nearMember = (p: Plate, c: number): number => {
+@@ -343,6 +344,8 @@
+         if (ranked.length > 1) { const m = motion(c, ranked[0][0], ranked[1][0]); const same = groupOf(state, ranked[0][0]) === groupOf(state, ranked[1][0]);
+           k = same ? 'two plates that move as one' : !m ? 'no motion' : m.opening > 0 && m.opening > 0.25 * m.speed ? 'parting' : m.opening < 0 && -m.opening > 0.25 * m.speed ? 'closing' : 'sliding'; }
+         T[k] = (T[k] ?? 0) + area[c]; } }
++      { const m2 = ranked.length > 1 ? motion(c, ranked[0][0], ranked[1][0]) : null, same2 = ranked.length > 1 && groupOf(state, ranked[0][0]) === groupOf(state, ranked[1][0]);
++        whyNew[c] = ranked.length === 1 ? 5 : same2 ? 4 : !m2 ? 6 : m2.opening > 0 && m2.opening > 0.25 * m2.speed ? 1 : m2.opening < 0 && -m2.opening > 0.25 * m2.speed ? 2 : 3; otherA[c] = ranked[0][0]; otherB[c] = ranked.length > 1 ? ranked[1][0] : -1; openNew[c] = m2 ? m2.opening : 0; speedNew[c] = m2 ? m2.speed : 0; }
+     }
+     if (!chosen.length) break;
+     for (const [c, p] of chosen) gapPlate[c] = p;
+@@ -373,7 +376,7 @@
+     const r = walkNearest(mesh, v[0], v[1], v[2], hint >= 0 ? hint : c);
+     owner[c] = pid; ref[c] = r;
+     report.created += area[c];
+-    if (!p.member[r]) { newCrust(state, p, r, c, thick, dt); flood.push(pid, r, c); }
++    if (!p.member[r]) { newCrust(state, p, r, c, thick, dt); flood.push(pid, r, c); (globalThis as any).__mmNew?.(state, pid, r, c, hole[c] ? 7 : whyNew[c], otherA[c] === pid ? otherB[c] : otherA[c], openNew[c], speedNew[c]); }
+   }
+   // Cells of a plate's frame whose centres lie in its share of the gap get crust too (none is left out).
+   while (flood.length) {
