@@ -61,6 +61,141 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D339. Great rivers: where their length is lost, measured on the Earth and on the 16 planets; the measured climate as a new yardstick; a month-by-month water balance and wetter interiors in the plate history tried and not kept (nothing in the app changed)
+
+**Why.** Phase 4 left "great rivers half the Earth's length". Measured before building (the user's rule), on
+the Earth's land through our relief and water (the Earth test, `e-h`), on the 16 planets and against the real
+Earth's mapped rivers (HydroRIVERS). New on the bench: the Earth's measured climate (WorldClim 2.1, rain and
+temperature by month; `kit/fetch-climate.sh`; not carried in the repository), brought to the foundation's
+cells, so the engine's rain and water balance can be judged all over the land and not at 22 stations.
+
+**The state** (km of river for each million km² of land; the picture: `figures/phase5/21-...jpg`):
+
+| rivers carrying | the real Earth | the Earth test | the 16 planets (middle; least to most) |
+|---|---|---|---|
+| 100 m³/s and more | 5,629 | 3,978 | 4,444 (3,176 to 5,703) |
+| 1,000 | 1,314 | 831 | 736 (428 to 1,029) |
+| 10,000 | 181 | 124 | 45 (10 to 94) |
+
+The water that reaches the sea is right in total (the Earth 1,210 thousand m³/s, the test 1,277). River by river
+the test's mouths do not carry the Earth's rivers (the Ganges and Brahmaputra 40,393 m³/s → 977; the Yangtze
+31,068 → 1,895; the Mississippi 21,894 → 85; the Yenisei 19,719 → 84).
+
+**The network apart from the rain** (`network-form.py`: km of channel by the land it drains, not by its water):
+
+| channels draining | the real Earth | the Earth test | the planets |
+|---|---|---|---|
+| 10,000 km² | 5,745 | 5,666 | 5,438 |
+| 100,000 km² | 1,442 | 1,298 | 1,179 |
+| 300,000 km² | 651 | 518 | 371 |
+| 1 million km² | 192 | 169 | 67 |
+| land in basins over 1 million km², % (`basins.py`) | 29.8 | 28.9 | 14.0 (3.6 to 26.5) |
+| the greatest basin, % of the land | 4.4 | 4.1 | 2.0 |
+| water brought to the sea by rivers of 10,000 m³/s, % | 41.6 | 23.5 | 15.6 |
+
+So the planets' networks are the Earth's up to basins of 100,000 km²; **their greatest basins are missing** (a
+third of the Earth's channels draining a million km²). That is the continents' shape, known since D298 and
+D309: the land climbs steadily inland (today's 16 planets, `inland.ts`: the middle height by distance from the
+sea 255 / 442 / 671 / 990 m, the Earth 286 / 393 / 504 / 917; of the land beyond 840 km 5 % lies under 300 m,
+the Earth's 22 %).
+
+**Where the water is made: by latitude** (`rivers-by-latitude.py`; belts on both sides of the equator):
+
+| | 0 to 15° | 15 to 35° | 35 to 55° | 55 to 90° |
+|---|---|---|---|---|
+| share of the land, %: the Earth; the planets | 21; 25 | 33; 30 | 25; 27 | 21; 18 |
+| runoff, mm a year: the real Earth | 581 | 187 | 181 | 185 |
+| the Earth test | 827 | 90 | 188 | 163 |
+| the planets | 945 | 103 | 244 | 155 |
+| rivers of 1,000 m³/s, km for each million km²: the real Earth | 2,379 | 954 | 758 | 1,028 |
+| the Earth test | 2,012 | 323 | 586 | 725 |
+| the planets | 1,800 | 139 | 655 | 462 |
+| channels draining 100,000 km² that carry 1,000 m³/s, %: the Earth; the test; the planets | 81; 79; 73 | 59; 22; 11 | 50; 41; 44 | 75; 53; 32 |
+
+**On the planets great rivers run almost only in the wet tropics. The belt of 15 to 35° (a third of the land)
+makes half the Earth's runoff and has a seventh of its great rivers; the tropics make half again too much.**
+The two faults cancel in the total, which is why the total looked right.
+
+**The engine's rain against the measured** (`climate-vs-earth.py`, `belts.py`, the map: `figures/phase5/22-...jpg`;
+the gauges' known loss made good: rain a twentieth more, snow three tenths more):
+
+| | rain measured, mm | the engine's | runoff by the engine's balance on the measured climate | on its own |
+|---|---|---|---|---|
+| 0 to 15° | 1,660 | 1,945 (117 %) | 569 | 773 |
+| 15 to 35° | 624 | 524 (84 %) | 147 | 92 |
+| of it: the continents' east sides | 1,179 | 905 | 326 | 213 |
+| India (70 to 95° E) | 1,007 | 397 | 281 | 63 |
+| the rest (the deserts and their edges) | 260 | 338 | 27 | 30 |
+| 35 to 55° | 616 | 614 | 181 | 173 |
+| 55 to 90° | 527 | 470 (89 %) | 197 | 165 |
+| within 300 km of the sea (as measured, not made good) | 1,075 | 1,420 (132 %) | | |
+
+Too wet: the tropics' east coasts (north-east Brazil, East Africa, Indochina), the Sahel, the belt from Europe
+to Kazakhstan. Too dry: India and southern China (the monsoon; known since D165: "its moisture does not reach
+1,000 km inland"), the south-east of North America, the La Plata basin, the western Amazon. In the belt of 15
+to 35° the engine has as much desert as the Earth (38 % of the land under 250 mm; 39 %) but half the wet land
+(13 % over 1,000 mm; 26 %): **the monsoons and the wet east sides of the subtropics are too weak.** The engine
+is also too mild at 30 to 50° N (the year 12.0 °C against 8.9; the coldest month 0.1 against −4.9).
+
+**The water balance itself** (`balance-laws.py`): the engine's law (the year's rain against the year's
+evaporation that could be, Fu's curve) on the measured climate gives 1,107 thousand m³/s (the Earth 1,229);
+by region it is low in North Asia (64 against 99: frozen ground and snow), South and East Asia (259 against
+323) and South America (323 against 367), right elsewhere. **Tried, not kept**: Fu's curve month by month with
+a store of snow and of soil water (Zhang and others 2008; 150 mm of soil, 3 mm of melt a degree a day): right
+for South and East Asia (307), both Americas and Europe, but Africa half again too wet (189 against 126) and
+North Asia no better (64); a plain bucket and a law with no soil store are worse. On the engine's own climate
+the month-by-month law is worse than today's (regions missed by 309 against 246 thousand m³/s), since the
+engine's rain is already too much where that law adds water.
+
+**How much each fault costs on the Earth test** (`rain-score.py`, `route-real.py`: a runoff sent down the
+test's own river network at 5 km; rivers of 1,000 m³/s, km for each million km²): the engine's runoff 825;
+the measured climate through the engine's balance 875; the real Earth's runoff (the mapped rivers' own gains)
+1,010; the real Earth 1,314. **So on the Earth's own land a perfect rain adds 6 %, a perfect runoff 22 %, and
+the rest is the network** (our relief of the Earth's cells puts the basins a little elsewhere than the wet
+ground: the same land in basins over a million km², but a fifth less channel draining 300,000 km²). In the
+belt of 15 to 35° alone the gain is far greater than 6 %, and the tropics lose.
+
+**The plate history's erosion and the water inland** (`inland-water.py`, `paleo-rain.ts`). The erosion reads
+the past climate's rain and dries it again with distance from the sea (`inlandWater`: as exp(−km/800)). On
+the Earth the runoff, against the coast's cell, is 0.56 at 240 km, 0.6 from 480 to 1,060 km, 0.40 at 1,580 km
+and 0.18 at 2,320 km (the measured climate and the mapped rivers agree); the rain the history reads falls off
+as much by itself (0.72, 0.63, 0.59, 0.59, 0.49, 0.42), so with the rule on top the interiors get 0.35, 0.24,
+0.16, 0.07 and 0.02: **a quarter to a ninth of the Earth's water beyond 700 km.** The rule the Earth wants is
+near 1 as far as 1,600 km and 0.4 at 2,300 km (a fall to 1/e in 3,000 to 4,500 km).
+**Tried at the cells on 64 planets (`p1.sh`, `SHAPE inlandKm`), not kept:**
+
+| | the Earth | as set (800) | 2,000 | 4,500 | 4,500, rivers' grade 0.001 | 4,500, grade 0.00125 |
+|---|---|---|---|---|---|---|
+| low land far inland, % | 15 | 6.35 | 8.6 | 9.45 | 5.5 | 3.5 |
+| land under 200 m, % | 24.5 | 27.1 | 33.9 | 33.9 | 24.85 | 20 |
+| the land's middle height, m | 411 | 359.5 | 289.5 | 282.5 | 360 | 407.5 |
+| land between 500 and 1,500 m, % | 32.9 | 26.45 | 19.45 | 18.15 | 26.85 | 31.7 |
+| land masses over 1 million km² | 5 | 6 | 7 | 8 | 6 | 7 |
+
+Wetter interiors wear the whole land down, not the interiors alone; with the land's height held by a steeper
+grade the far interiors are no lower than today. **The rule is 4 to 9 times too dry by the Earth's measure,
+but it is not what makes the continents domes.** Left as set.
+
+**What is known now, and what is not.**
+- Known: the planets' great rivers are 56 % of the Earth's and their greatest 25 %. Two causes of about equal
+  weight on planets: no great basins (the continents' shape; the plate history; D298, D309, D325 and this
+  entry's trial found no rule), and the rain's place (too much in the tropics and by the sea, too little in the
+  subtropics' monsoon lands and east sides). The rain's fault also shows from space: where the Earth has
+  forest (the American south-east, southern China, southern Brazil, India) the engine's Earth has steppe.
+- Not known: whether the rain model's own settings (the monsoon's wind, the highs' western flanks, the rain
+  belt's swing and strength) can bring the measured map nearer without losing what D158 to D165 set at their 22
+  stations. That is the next trial: a few settings one at a time on the Earth against the measured map
+  (`rain-trial.ts`, a second a run; `rain-score.py`).
+- A change to the rain is a new version of the climate stage; and since the plate history's erosion reads the
+  same rain, either the history keeps the law before or its stage takes a new version too and is judged on 64
+  planets.
+
+**Tools kept** (`docs/research/planet-realism/scripts/phase4/`; the kit's README says what each does):
+`great-rivers.py`, `runoff-where.py`, `route-real.py`, `basins.py`, `network-form.py`, `planet-water.py`,
+`rivers-by-latitude.py`, `great-rivers-map.py`, `cells-climate.ts`, `climate-vs-earth.py`, `belts.py`,
+`spread.py`, `balance-laws.py`, `rain-map.py`, `rain-trial.ts`, `rain-score.py`, `inland-water.py`,
+`paleo-rain.ts`; `phase1/p1side.py`; `kit/fetch-climate.sh`.
+
 ### D338. A planet's lakes are drawn on its plain map and in the looks coloured by height, as shapes outlined from the lakes its ground lays; they are cut out of countries that end at the coast and obey "What is shown" (a fault found by looking in the app; no law of the planets changed)
 
 **Why.** D337's look at a planet in the app showed its plain map and its map in the atlas' colours **without any
@@ -105,6 +240,9 @@ the real Earth's natural lakes are HydroLAKES'):
 | Lakes over 100 km² | 1,296 | 280 (199 to 376) | 1,054 | 449 |
 | Lakes over 1,000 km² | 115 | **66** (41 to 103) | 213 | 168 |
 | Lakes over 10,000 km² | 14 | 11 (3 to 22) | 24 | 42 |
+
+(`measure.py`'s line "as the app lays lakes today (20 km)" counts the water's whole 20 km cells; `lakes-app.ts`
+counts the cells the ground really lays as lakes, as the app draws them: the figures here are the latter.)
 
 **So the lakes of a planet made in the app are about a third of those the bench has counted since D308**: the
 app works the relief's water out at 20 km (D281), the bench at 5 km. The plan's figures ("lakes 1.7 % of the

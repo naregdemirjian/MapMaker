@@ -24,6 +24,7 @@ sh docs/research/planet-realism/kit/fetch-earth.sh <scratch folder>
 | `$S/f1/` | The plain view's scripts (copies of `../scripts/foundation/`) |
 | `$S/p0/`, `$S/p1/` | The yardstick's scripts and phase 1's bench (copies of `../scripts/phase0/` and `phase1/`; they may as well be run from the repository) |
 | `$S/ref/` | (`fetch-earth.sh`) The Earth's rivers of 10 m³/s or more and every river's end (HydroRIVERS), its lakes of 10 km² or more (HydroLAKES), Bird's plates |
+| `<folder>/wc/x/` | (`fetch-climate.sh`) The Earth's measured climate: rain and snow and the mean temperature of each month, 10 minutes of arc (WorldClim 2.1; for D339's tools) |
 | `$S/out/` | What the yardstick writes: `measure-<name>.json`, `world.json`, `earth-plates.json`, sheets |
 | `$S/bp/earth-4096.f32` | The Earth's true heights at 10 km (from the app's own data) |
 | `$S/venv/` | Python with numpy, scipy, Pillow: run the `.py` scripts with `$S/venv/bin/python` |
@@ -180,6 +181,33 @@ $S/s2/earth-ground.bin` once, then `sh $S/s2/run.sh $S/s2/earth-src.bin $S/s2/<n
 `water-lines.ts $S/s2/earth-ground.bin $S/s2/<name> 3` and `1`, `measure.py $S <name>`, and
 `REGIONS='110,5;15,42' python sheet.py $S <out.png> earth <name>`. A relief with a
 setting tried from a foundation already made: `sh $S/s2/run.sh $S/s2/<name>.bin $S/s2/<out> "mend=0"`.
+
+**Great rivers, the rain and the water balance against the Earth's measures (D339)**, in `../scripts/phase4/`
+(the Earth test's folder is a bench relief of the Earth with its water at 5 km, `$S/s2/e-h`; the measured climate
+first: `sh kit/fetch-climate.sh $L`, which leaves WorldClim's months in `$L/wc/x`):
+- the rivers: `great-rivers.py $S <folder>` (rivers by the water they carry, by region and river by river, beside
+  HydroRIVERS), `runoff-where.py $S <folder>` (where the water is made: by region, distance from the sea and
+  latitude; leaves `runoff-grid.npz` in the folder, which the tools below read), `route-real.py $S <folder>` (the
+  real Earth's runoff sent down the world's own network), `network-form.py $S <folder> ...` (channels by the land
+  they drain: the network apart from the rain), `basins.py $S <folder> ...` (land by the size of its basin, water
+  by the size of its river), `planet-water.py <runoff-grid.npz> <folder> ...` (runoff by distance from the sea on
+  planets), `rivers-by-latitude.py $S <the Earth test> <folder> ...` (runoff, great rivers and channels by belt
+  of latitude), `great-rivers-map.py $S out.jpg "title=<folder>" ...` (the picture: figure 21 of phase 5);
+- the climate at the cells: `node ... cells-climate.ts <ground source.bin> climate.f32` (a ground source's months of
+  temperature, rain and sunlight), `python -I climate-vs-earth.py climate.f32 $L/wc/x <runoff-grid.npz>` (the
+  engine's rain and temperature beside the measured, the engine's balance run on each; leaves
+  `climate-measured.npz`, which the next read), `belts.py climate.f32` (by belt of latitude, the subtropics by
+  side), `spread.py climate.f32 [planets' climate.f32 ...]` (how evenly rain and runoff are spread),
+  `balance-laws.py climate.f32 <runoff-grid.npz>` (the engine's balance beside month-by-month laws with snow and
+  soil water), `rain-map.py climate.f32 out.png` (figure 22), `inland-water.py climate.f32 <runoff-grid.npz>
+  [paleo-rain.f32]` (how the Earth's runoff falls off inland beside the plate history's rule; `node ...
+  paleo-rain.ts out.f32` gives the rain the history reads over the Earth);
+- trials of the rain: `[MM_ROOT=<sources>] [SET='{"HYDRO":{"recycle":0.4}}'] node ... rain-trial.ts rain.f32` (the
+  engine's rain over the Earth's land with settings changed; a second a run) and `rain-score.py $S <the Earth
+  test> climate.f32 name=rain.f32 ...` (each trial's rain by region, distance and latitude against the measured,
+  and the rivers its runoff gives on the Earth test's network);
+- `../scripts/phase1/p1side.py <p1.sh outputs> ...`: the 64 planets' lines side by side (`SHAPE='inlandKm=4500'
+  GRADE='threshold=0.001' sh p1.sh $S ""` tries settings of the continents' shape and the rivers' grade).
 
 **A planet's lakes as the app lays them (D338)**, in `../scripts/phase4/`: `lakes-app.ts` (the lakes of a bench
 relief by the app's rule, from the water at 20 km: `node ... lakes-app.ts $S/s2/<foundation>-ground.bin $S/s2/<name>

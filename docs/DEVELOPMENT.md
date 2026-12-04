@@ -374,6 +374,17 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   in the app has a third of the lakes the bench counts** (the app's water at 20 km, the bench's at 5 km): 0.35 %
   of the land (the Earth 1.15), 66 lakes over 1,000 km² (the Earth 115, some 69 away from its ice age's ice):
   lakes are counted the app's way from now on (`scripts/phase4/lakes-app.ts`, `lake-sizes.py`).
+  **Great rivers measured (D339; nothing in the app changed)**: the planets have 56 % of the Earth's length of
+  rivers of 1,000 m³/s and 25 % of those of 10,000. Two causes: no great basins (land in basins over a million
+  km²: 14 % against 30; the continents climb steadily inland), and the rain's place: the tropics make half
+  again too much runoff, the belt of 15 to 35° (a third of the land) half the Earth's, so great rivers run
+  almost only in the tropics. Judged against the Earth's measured climate (WorldClim, new on the bench:
+  `kit/fetch-climate.sh`): the engine's monsoons and the wet east sides of the subtropics are too weak (India
+  gets 40 % of its rain), the tropics' east coasts and the Sahel too wet. Tried, not kept: a month-by-month
+  water balance with snow and soil water; the plate history's inland drying set to the Earth's measure (it is
+  4 to 9 times too dry, but wetter interiors lower the whole land, not the interiors alone). Tools:
+  `scripts/phase4/` (`great-rivers.py`, `network-form.py`, `basins.py`, `rivers-by-latitude.py`,
+  `climate-vs-earth.py`, `belts.py`, `balance-laws.py`, `rain-trial.ts`, `rain-score.py`, `inland-water.py`).
   The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:

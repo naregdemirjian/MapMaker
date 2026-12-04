@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D339). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D340). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -243,6 +243,26 @@ the user never has to repeat them. Keep it short and true; change it when the us
   about the Earth's away from its ice; the bench's lake figures above (1.7 %, 144 large lakes) are three
   times what a user sees: **count lakes the app's way** (`scripts/phase4/lakes-app.ts`, `lake-sizes.py`).
   **Left**: shores straight along the water's 20 km cells in places; lakes only on today's land in detail.
+  **Great rivers measured (D339; nothing in the app changed)** (the picture: `figures/phase5/21-...jpg`): rivers
+  of 1,000 m³/s, km for each million km² of land: the Earth 1,314, the Earth through our relief and water 831,
+  the planets 736; of 10,000 m³/s: 181, 124, 45. The water reaching the sea is right in total. Two causes of
+  about equal weight on planets. (1) **No great basins**: land in basins over a million km² 14 % (the Earth 30;
+  the Earth test 29): the continents climb steadily inland (D298, D309; no rule found). (2) **The rain's
+  place**: by belt of latitude the runoff is, in mm (the Earth; the planets): 0 to 15°: 581; 945. **15 to 35°
+  (a third of the land): 187; 103.** 35 to 55°: 181; 244. 55 to 90°: 185; 155. So on planets great rivers run
+  almost only in the tropics. Against the Earth's **measured climate (WorldClim, new on the bench:
+  `kit/fetch-climate.sh`)** the engine's monsoons and the wet east sides of the subtropics are too weak (India
+  gets 40 % of its rain, the east sides 77 %), the tropics rain 17 % too much, the land within 300 km of the
+  sea a third too much; it shows from space too (steppe where the Earth has forest: the American south-east,
+  southern China, India). On the Earth test a perfect rain would add 6 % to the great rivers in all (much more
+  in the subtropics, less in the tropics), a perfect runoff 22 %; the rest is the network. **Tried, not kept**:
+  a month-by-month water balance with snow and soil water (better in monsoon lands, worse in Africa, no better
+  in Siberia); the plate history's inland drying set to the Earth's measure (the rule is 4 to 9 times too dry
+  beyond 700 km, but wetter interiors lower the whole land, and with the land's height held the interiors are
+  no lower: 64 planets, four settings). **Next: the rain model's own settings (monsoon wind, the highs' west
+  flanks, the rain belt) tried one at a time against the measured map (`rain-trial.ts`, `rain-score.py`); a
+  change is a new version of the climate stage, and the plate history reads the same rain (keep the law before
+  there, or judge 64 planets).**
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 
