@@ -111,6 +111,18 @@ great plates; the poles are `original/PB2002_poles.dat.txt` of the same public s
 above trenches move against the plate behind); `strip-life.ts <seeds>` (with `backarc-trial.patch` applied in
 a copy: what becomes of each strip that comes away).
 
+D332's (where floor is laid before a continent's edge; the lands above trenches; islands by place):
+`edge-floor.ts` (new crust beside a continent's edge that stood above a trench, by what the plates do; in a copy
+with `trench-trials.patch` and `edge-floor-hook.patch`), `edge-map.ts` and `edge-map.py` (maps of the cells
+through time with trenches and new crust), `edge-thick.ts` (heights and crust behind trenches with continent
+above), `behind-cells-earth3.py <earth-4096.f32> <earth trenches.json>` (the Earth's heights at a cell's size
+behind its trenches, in three kinds), `arc-land-trials.patch` (on today's tree: `WELD.arcEdge`, `WELD.arcCap`;
+not kept), `cells-dump.ts <source.bin> <out.json>` (a relief source's cells for the next tool),
+`ribbon-rows.py name=heights:trenches.json:cells.json ...` (crest, land and islands behind trenches in three
+kinds told apart by the foundation's own crust), `island-places.py name=heights:trenches.json ...` (islands on
+a great land's shelf, by a trench, out at sea, by size; names beginning with "Earth" are shown singly and split
+by the last ice age's ice; `LIST=1` lists those out at sea).
+
 D331's (the trenches again; the step's fourth fault): `trench-trials.patch` holds every counter and trial switch
 of the study (it applies to the tree of commit e421f78: `git archive e421f78 | tar -x` into a
 scratch folder, `git apply` there, link `node_modules`, point `MM_ROOT` at it): the arcs' counters, the rule that

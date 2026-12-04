@@ -332,7 +332,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   plate claims though nothing parts there. A mend was tried in three forms; the last (such a cell shows the sea
   floor beside it) is true and betters the foundation's boundaries, but through the chain the plain view is no
   better and the rivers a tenth fewer: not put in, ready as `scripts/phase5/holes-final.patch` (it would be the
-  tectonics stage's version 15). The user's standing wishes and
+  tectonics stage's version 15). **The islands sorted by place (D332; nothing in the app changed)**: by trenches
+  the planets now have the Earth's islands (141 a planet against 125); the Earth has 257 on the shelves of
+  great lands (the planets 102) and 132 out at sea (25), 149 of all where the last ice age's ice lay. Three
+  rules giving continents' edges more arc crust were tried at the cells and not kept. The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
   shown or not, its colour, name and place, a new one), **Types**, **Branches** and **Statistics** as tabs under a

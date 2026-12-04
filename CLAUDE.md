@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D332). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D333). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -176,9 +176,19 @@ the user never has to repeat them. Keep it short and true; change it when the us
   version 15; six tests bound to one planet's figures need their marks set again with it: D331 names them; to go
   in with the next mend of the plate history that it helps). The fault is not
   D307's root: with the mend a continent's edge still loses its trench as often (floor made since lies before
-  18 % of the edges after 40 Myr; 23 today). **Next: measure where that floor is laid** (guess: a trench whose
-  plates' motions turn opens, lays floor on the continent's side, and closes again out at sea), on a copy with
-  the mend. The ice stays parked (D327).
+  18 % of the edges after 40 Myr; 23 today). **Measured (D332; nothing in the app changed)**: that floor is laid nowhere in particular (a scatter at
+  kinks and corners of the boundaries; the trenches at continents' edges do hold 50 Myr): no one event to mend.
+  At a cell's size the planets' lands above trenches are as high as the Earth's own (Japan's kind is under the
+  sea in the mean of 240 km); more arc crust on continents (`arcLand`, `arcCap`, `arcEdge`;
+  `arc-land-trials.patch`) makes more land, not higher coasts: not kept. Through today's relief the planets'
+  strips of continent above trenches match the real Earth's (length, height, 44 islands for each 10,000 km).
+  **Islands by place** (`island-places.py`; the real Earth, the Earth through our relief, the 16 planets): on a
+  great land's shelf **257, 80, 102**; by a trench **125, 72, 141**; out at sea **132, 9, 25**. **By trenches
+  the planets have the Earth's islands now; D307's root no longer costs islands and is left.** The gap: the
+  ice's islands (149 of the Earth's; parked, D327), the shelves' away from the ice (151 against 102) and those
+  out at sea (96 against 25: half of the Earth's are hotspots' volcanoes). **Next: the islands out at sea** (the
+  relief wears a hotspot's volcano to the sea's surface after 3 Myr, so a chain shows one to three islands;
+  measure the Earth's chains first), then the shelves' islands. The ice stays parked (D327).
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

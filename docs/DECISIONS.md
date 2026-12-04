@@ -61,6 +61,122 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D332. Where the floor before a continent's edge is laid, the lands above trenches against the Earth's, and the islands by place: by trenches the planets now have the Earth's islands; the gap is on the shelves and out at sea (measured; three rules of arc crust tried at the cells, not kept; nothing in the app changed)
+
+**Why.** D331 ended: measure where the sea floor is laid that comes to lie between a continent's edge and its
+trench (the guess: a trench whose plates' motions turn opens, lays floor on the continent's side, and closes
+again out at sea), on a copy with D331's mend.
+
+**Where it is laid: nowhere in particular** (`edge-floor.ts`, three planets, 1,200 Myr; every cell of new crust
+within two cells of a piece of continent of its own plate that stood above a trench in the last 20 Myr). Today
+0.52 million km² in a million years (11.8 % of all new crust), with the mend 0.37 (9.2 %). With the mend: 72 %
+where the plates read as parting (55 % of that slantwise), 23 % holes filled as before; 63 % while the trench
+is still active (in that step or the one before), 90 % with no change of the plates' motions since; a third
+against the very plate that is going down there. On maps through time (`edge-map.ts`, `edge-map.py`; one planet,
+300 to 350 Myr) the new cells are a scatter at kinks, corners and places where three plates meet, not a
+stretch of trench that opens: **the guess was wrong, and there is no one event to mend**. On the same maps the
+trenches at continents' edges do hold for 50 Myr and more. Seen besides: the sea floor is a patchwork of many
+small plates, and single cells of old sea floor lie inside continents (D325's frayed outline).
+
+**The lands above trenches, at the size of a cell** (`edge-thick.ts`; `behind-cells-earth3.py` for the Earth: the
+mean height of a 240 km cell centred 120, 360, 600 and 840 km behind the trench, the middle along the trenches):
+
+| | 120 km | 360 km | 600 km | 840 km |
+|---|---|---|---|---|
+| The Earth, trenches at a great land | −520 m | +823 | +436 | +153 |
+| The Earth's ten arcs at sea | −2,736 | −2,853 | −3,146 | −2,924 |
+| The Earth's other trenches (Japan, the Philippines, Sunda, New Zealand) | −1,475 (land 4 %) | −341 (32 %) | −469 | −236 |
+| The planets, continental crust above the trench (261 cells a planet) | −311 (upper quarter +355) | −305 (+338) | −393 | −570 |
+
+On the planets 40, 42, 39 and 36 % of those cells are land; the crust at the boundary's cell is 23, 27 and 34 km
+thick (quartiles), and only 67, 61 and 56 % of the cells behind are continental: thin strips at sea, piled up
+to just over the 25 km at which an arc counts as continent (an arc on continental crust is fed at 0.15 of the
+law's rate, `arcLand`). **At a cell's size the Earth's own strips are no higher than the planets'** (Japan's
+kind is under the sea in the mean of 240 km).
+
+**Three rules that give the continents' edges more arc crust, tried at the cells, not kept**
+(`arc-land-trials.patch`; 64 planets; `arcEdge`: the arc fed from the continent's own crust behind it, six
+planets, the middles the same):
+
+| | the Earth | today | `arcLand=1` | `arcLand=0.5` | `arcCap=40` | `arcCap=33` |
+|---|---|---|---|---|---|---|
+| Land, % of the planet | 28.8 | 28.2 | 34.1 | 31.2 | 33.2 | 30.1 |
+| Crust of continents and arcs, % | | 40.0 | 46.1 | 42.35 | 44.95 | 43.3 |
+| The land's middle height, m | 411 | 360 | 365 | 368 | 369 | 334 |
+| Land under 200 m, % of the land | 24.5 | 27.1 | 26.5 | 26.5 | 24.7 | 30.9 |
+| Trenches, thousand km | 51 | 71.7 | 59.2 | 65.7 | 60.7 | 61.6 |
+| Along continents | 34 | 23.8 | 19.3 | 20.9 | 19.8 | 20.0 |
+
+(`arcCap`: the full rate on continental crust thinner than the cap.) More arc crust on continents makes more
+land (and islands and rivers fall steeply as the land's share rises, D331), not higher coasts, and the Earth's
+strips need no more height at this size: the chain of 16 with `arcCap=40` was stopped unfinished.
+
+**The same lands through today's relief** (`ribbon-rows.py`, eight planets; a trench is "at a great land" when a
+land over 1 million km² lies within 400 km behind it; the crest is the highest ground 40 to 350 km behind;
+islands of 300 km² to 1 million km²):
+
+| | the real Earth | the Earth through our relief | the planets |
+|---|---|---|---|
+| **Trenches at a great land**, thousand km | 18.2 | 24.4 | 16.4 |
+| The crest's middle height, m | 1,782 | 1,443 | 1,220 |
+| Land along, % of the length | 99 | 99 | 97 |
+| Islands for each 10,000 km | 7.1 | 8.6 | 17.7 |
+| **Strips of continent above** (Japan's kind), thousand km | 17.2 | 12.0 | 17.4 |
+| The crest's middle height, m | 592 | 644 | 594 |
+| Land along, % | 80 | 74 | 65 |
+| Islands for each 10,000 km | 43.5 | 41.7 | 43.8 |
+| **Sea floor or a thin arc above**, thousand km | 15.7 | 14.8 | 35.8 |
+| The crest's middle height, m | −312 | −1,056 | −1,840 |
+| Land along, % | 33 | 20 | 8 |
+| Islands for each 10,000 km | 32.5 | 18.3 | 14.5 |
+
+(The Earth's kinds are by name: its ten arcs at sea are the third kind.) **The planets' strips of continent
+above trenches match the real Earth's** in length, height and islands; their bare arcs have half the Earth's
+islands for their length but more than twice the length. Islands smaller than 300 km² (the yardstick does not
+count them) are few by trenches through our relief: the real Earth has 13, 46 and 39 in the three kinds; the
+Earth through our relief 5, 5, 9; a planet 9, 18, 19.
+
+**The islands by place** (`island-places.py`: `island-kinds.py` for any world with its trench lines; on a great
+land's shelf: joined to a land over 1 million km² by sea shallower than 200 m; by a trench: within 400 km of
+one and not on such a shelf; out at sea: neither. Small: 300 to 3,000 km²; middle: to 30,000; large: to
+1 million. The 16 planets of today, the mean of each):
+
+| | the real Earth | the Earth through our relief | the planets |
+|---|---|---|---|
+| On a great land's shelf | 257 (187 small, 48, 22) | 80 (46, 17, 17) | 102 (57, 28, 17) |
+| By a trench | 125 (86, 33, 6) | 72 (41, 22, 9) | 141 (88, 43, 10) |
+| Out at sea | 132 (111, 16, 5) | 9 (5, 2, 2) | 25 (13, 6, 6) |
+| All | 514 | 161 | 269 |
+
+Of the Earth's, 149 lie where the last ice age's ice lay (rough boxes: 106 of the shelf's, 7 by trenches, 36
+out at sea: the Arctic's islands with deep channels between). Without those: shelf 151, by trenches 118, out
+at sea 96; the planets 102, 141, 25. The 96 out at sea and free of ice, by name from their places (a count by
+eye, not a measure): about half are hotspots' volcanoes (Hawaii, the Canaries, Cape Verde, the Galápagos, the
+Azores, the Comoros, Réunion and Mauritius, Tahiti, the Marquesas, São Tomé and Bioko, the Carolines), a dozen
+the Bahamas' banks, the rest pieces of continent (Madagascar, the Greater Antilles, the Balearics, Socotra,
+the Seychelles) and islands of closing belts more than 400 km from a trench line. From planet to planet the
+shelf's islands run from 35 to 168 and those by trenches from 89 to 182.
+
+**Reading.**
+- **By trenches the planets now have the Earth's islands** (141 against 125; the arcs' ridge of D328 did that).
+  D307's root (too many short-lived trenches at sea) is still a fault of the sea floor, but it no longer costs
+  islands, and nothing tried against it since D328 has bettered the plain view. It is left.
+- **The gap is elsewhere**: the ice's islands (149; no such cause on planets; parked, D327), the shelves'
+  islands away from the ice (151 against 102, and part of the planets' are the frayed outline, D326), and
+  the islands out at sea (96 against 25).
+- Small islands are where the planets fall short everywhere but by trenches (the shelf's small 187 against 57,
+  out at sea 111 against 13).
+
+**Next.** The islands out at sea: the planets have plumes and their chains of volcanoes (D274), but the relief
+wears a hotspot's volcano down to the sea's surface 3 million years after it was built, so a chain shows one to
+three islands; the Earth's chains show more and older ones (to be measured: islands in each chain by age and by
+the plate's speed over the plume), then the rule in the relief, judged against the Earth's chains (the Earth
+test's source has no hotspots). After that the shelves' islands.
+
+**Tools** (`scripts/phase5/`): `edge-floor.ts` (with `edge-floor-hook.patch`), `edge-map.ts`, `edge-map.py`,
+`edge-thick.ts`, `behind-cells-earth3.py`, `arc-land-trials.patch`, `cells-dump.ts`, `ribbon-rows.py`,
+`island-places.py`.
+
 ### D331. The trenches again (D307): a fourth fault in the step that moves the plates, new crust made where plates do not part; a mend tried in three forms, the last true but no gain in the plain view: not put in, ready as a patch (nothing in the app changed)
 
 **Why.** D328, D329 and D330 each ended at D307: too many trenches out at sea, each short-lived, too few that
