@@ -1,8 +1,8 @@
 // Why arc crust goes down again (D328: three fifths of what is fed at sea): for every cell of arc crust that goes down,
 // what stood above it (a continent or thick arc, or sea floor), whether the two plates' sides were remembered and
 // since when, how long before each of the two plates was made or last split, and whether the plate above is the one
-// whose floor fed this arc. By volume. Needs the counters of arc-trials.patch with `downWhy` (this file's own lines
-// in the plate step: see arc-why.patch) and the hook that hands out the state.
+// whose floor fed this arc. By volume. Needs the arcs' counters with `downWhy` (this file's own lines
+// in the plate step: trench-trials.patch) and the hook that hands out the state.
 //   [WELD=...] [SEEDS=1,2,...] MM_ROOT=<copy with the patches> node arc-why.ts
 const R0 = process.env.MM_ROOT ?? '/home/user/MapMaker';
 const { newDefinition } = await import(`${R0}/src/planet/model/definition.ts`);

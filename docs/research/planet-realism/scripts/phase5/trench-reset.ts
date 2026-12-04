@@ -3,7 +3,7 @@
 // floor and arcs), looked for again 4 Myr later: still above a trench; at a boundary that closes (the plate above
 // another's now, or closing too slantwise to count); at one that opens; at one that slides; inside a plate. Spans
 // with a reconsideration in them and spans without are counted apart.
-// Needs the hooks of arc-trials.patch (`__mmStep`, `__mmSeeds`).
+// Needs the hooks of trench-trials.patch (`__mmStep`, `__mmSeeds`).
 //   [WELD=...] [SUBD=...] [SEEDS=...] MM_ROOT=<copy> node trench-reset.ts
 const R0 = process.env.MM_ROOT ?? '/home/user/MapMaker';
 const { newDefinition } = await import(`${R0}/src/planet/model/definition.ts`);

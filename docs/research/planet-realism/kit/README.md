@@ -111,6 +111,18 @@ great plates; the poles are `original/PB2002_poles.dat.txt` of the same public s
 above trenches move against the plate behind); `strip-life.ts <seeds>` (with `backarc-trial.patch` applied in
 a copy: what becomes of each strip that comes away).
 
+D331's (the trenches again; the step's fourth fault): `trench-trials.patch` holds every counter and trial switch
+of the study (it applies to the tree before D331's mend, commit e421f78: `git archive e421f78 | tar -x` into a
+scratch folder, `git apply` there, link `node_modules`, point `MM_ROOT` at it): the arcs' counters, the rule that
+made each plate (`__bk`), what the plates round each unclaimed cell do (`__gapWhy`), and the switches
+`arcScrape`, `arcRow`, `marginTop`, `holes` (1: the plate going down fills a hole where plates close; 2: the less
+buoyant side everywhere, the form that went in). With it: `arc-why.ts` (why arc crust goes down again),
+`trench-why.ts` (what stands above each stretch of trench, the rule that made the two plates, the floor's age,
+how far the plate above's continent is), `trench-reset.ts` (whether trenches outlive the moments when the
+plates' motions are set anew), `CONT=1 node arc-life.ts` (what becomes of a continent's edge above a trench).
+The 64 planets at the cells with other settings of `SUBDUCTION` and `CAPTURE`: `SUBD=... CAPT=... sh
+../scripts/phase1/p1.sh ...` (about five minutes a setting; not beside a chain: the memory runs out).
+
 Phase 4's tools (D308) are in `../scripts/phase4/`: `sinks.py` (the land by how wet its basin is, and whether it
 drains to the sea), `rain.ts` (rain and run-off on the real Earth and on planets by distance from the sea, at the
 foundation's cells), `pits.ts` (hollows in a foundation's cells), `hollows.py` (lakes by size and depth),

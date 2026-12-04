@@ -6,7 +6,7 @@
 // nearest continent of the plate above, and how fast they close. Shares of
 // the trenches' length through time (cells times steps), and the floor that goes down at each (length times rate).
 // Needs a copy of the code whose plate history names the rule at each new plate (`__bk`, `__why`: the lines are in
-// trench-why.patch) and hands out the cells arcs are fed at (`__mmSeeds`, arc-trials.patch).
+// trench-trials.patch) and hands out the cells arcs are fed at (`__mmSeeds`, the same patch).
 //   [WELD=...] [SUBD=...] [CAPT=...] [SEEDS=1,2,...] MM_ROOT=<copy with the patches> node trench-why.ts
 const R0 = process.env.MM_ROOT ?? '/home/user/MapMaker';
 const { newDefinition } = await import(`${R0}/src/planet/model/definition.ts`);
