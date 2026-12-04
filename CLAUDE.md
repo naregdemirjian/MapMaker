@@ -7,9 +7,9 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 - **The work is on the branch `claude/youthful-ride-mvbzzt`** (`main` is old). Base your work on it. If the session
   was given another branch to push to, start that branch from it.
-- Read `docs/DEVELOPMENT.md` first (what exists, how to run). For planet work then `docs/FOUNDATION_PLAN.md` and
-  the newest entries of `docs/DECISIONS.md` (**the next number is D342**). The history of every step is there,
-  not here: look an entry up by its number before trying a thing again.
+- **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
+  `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
+  trying a thing again. **The next number is D342.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 14, features 2, relief 8, palette 2, the ground's version 6.
@@ -48,9 +48,21 @@ islands and coasts next (3 December); **results must be worth their usage (4 Dec
 user's to decide: the gulf rule's more solid look (figure 11); whether rivers may get small bends drawn by lot
 (made-up shapes, against D194).
 
-**Next**: work whose result is seen in the app, cheapest first: the app's own views looked through for plain
-faults (as D337, D338, D341 were found); lake shores; then the land's small relief by the sea (which the islands,
-the coasts' wrinkles, the grain from space and the ice all wait on), with a plan and a proof on the Earth first.
+**The plan to the end of the planet work (proposed 4 December 2026, after the user asked for the fifth of the
+work that gives most of the result; three steps, then stop):**
+
+1. **Plain faults seen in the app, mended together** (one step, one run of the checks, one Windows build): look
+   through a planet's views beside the Earth's; lake shores straight along cells; whatever else is plainly wrong
+   and cheap. Nothing that needs a study.
+2. **The land's small relief, one bounded try**: hills and valleys of 20 to 100 km from causes. It is the one
+   thing most of what is missing waits on (grain and shading from space, wrinkled coasts, small islands). A proof
+   on the Earth test first, two trials at most. If the proof fails it is dropped for good, in ten lines.
+3. **Close**: the user's two choices put in or left (the gulf rule's more solid lands; small bends for rivers),
+   four planets photographed beside the Earth, the known limits listed for the user. Then the planet work is done.
+
+**Dropped, knowingly** (hours each for a difference hardly seen, or no known way): the ice age's shapes; a new
+rain model; great river basins; trenches at sea; the seas' temperature; more hotspot groups; the supercontinent
+event's mark.
 
 ## The user
 
@@ -102,6 +114,11 @@ Results must be worth what they cost. Of nine steps before that day, four were l
 - **This file stays under 2,000 words.** The history is in `docs/DECISIONS.md`; here only what the next session
   must know.
 - Wait for long runs in the background with one long wait, not many short checks.
+- **A new session for each step.** A long session reads its whole past again and again; this file holds what
+  a new one needs.
+- A change to looks alone (colours, lines on the map) needs the Earth test and one planet in the app, not 16
+  planets through the chain. The bench is rebuilt only when something must be measured.
+- Not worth doing: anything that takes hours for a difference a user would hardly see.
 
 ## Working fast
 
