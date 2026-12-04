@@ -182,10 +182,10 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
 
 /**
  * The ground's own version (D279; 2, D280: bare ground by its slope and rock; 3, D282: lakes; 4, D291: nothing read of
- * whole foundation cells; 5, D293: green beside rivers): a change to how it is made gives the planets' reliefs a new
- * ground.
+ * whole foundation cells; 5, D293: green beside rivers; 6, D341: near a limit between kinds of land the colour is
+ * their mix): a change to how it is made gives the planets' reliefs a new ground.
  */
-export const GROUND_VERSION = 5;
+export const GROUND_VERSION = 6;
 
 /**
  * Makes a planet's ground on its relief (D279) in the background workers: its land's colours at about 5 km

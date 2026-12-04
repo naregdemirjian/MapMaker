@@ -30,7 +30,7 @@ sh docs/research/planet-realism/kit/fetch-earth.sh <scratch folder>
 | `$S/bp/earth-4096.f32` | The Earth's true heights at 10 km (from the app's own data) |
 | `$S/venv/` | Python with numpy, scipy, Pillow: run the `.py` scripts with `$S/venv/bin/python` |
 | `e2e/_look.e2e.ts` | Pictures of a new planet in the app (ignored by git) |
-| `e2e/_looks.e2e.ts` | A planet made in the app, photographed in three looks at three sizes, and the Earth's map at the same sizes (ignored by git; D337) |
+| `e2e/_looks.e2e.ts` | A planet made in the app, photographed in three looks at three sizes, and the Earth's map at the same sizes, also from space as photographed (ignored by git; D337, D341). `ONLY=space`, `PLACES='[[lon, lat]]'`, `PORT`: one look at given places, for two versions of the app side by side |
 
 ## The tools most used
 
@@ -207,6 +207,8 @@ first: `sh kit/fetch-climate.sh $L`, which leaves WorldClim's months in `$L/wc/x
   engine's rain over the Earth's land with settings changed; a second a run) and `rain-score.py $S <the Earth
   test> climate.f32 name=rain.f32 ...` (each trial's rain by region, distance and latitude against the measured,
   and the rivers its runoff gives on the Earth test's network);
+- soft edges between kinds of land (D341): `node ... soft-edges-earth.ts` (the Earth's held-out places with the
+  kinds' colours mixed over spans of rain and warmth, against the photograph);
 - the rain model looked into (D340): `python -I rain-quick.py climate.f32 name=rain.f32 ...` (trials by part of the
   land, the error over all cells, runoff by belt: the quick score), `MM_ROOT=<sources with the hook> node ...
   rain-debug.ts <month> "name,lon,lat" ...` (the convergence zone, wind, vapour and rain at places),

@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D341. No painted edges between kinds of land in a planet's look from space: near a limit between two kinds a place is coloured by both (the palette stage's version 2, the ground's version 6; no law of the planets changed)
+
+**Why.** D337 left it: from space a planet's land was flat patches of colour with hard edges. Looked at in the
+app beside the app's Earth as photographed (`kit/looks.e2e.ts`, which now photographs that too).
+
+**Found.** The colours themselves are right (the planet's forest 37, 60, 53; the Amazon on the photograph 35,
+60, 55; the deep sea 24, 44, 73 against 23, 43, 76). What differs is where one kind of land ends: on a planet
+at a line, on the Earth by degrees. On the photograph (the colour test's 1,500 held-out places) the temperate
+lands' red falls evenly with wetness, 109, 94, 87, 56, 53, 35 in six steps from rain of 0.4 to 1.4 of what
+could evaporate; the kinds' colours gave 156, 102, 99, 39, 41, 42: two steps.
+
+**The cause.** A limit between kinds is a line in the rules, not on the ground: land near it is a mosaic of
+both (soils, slopes to the sun or away, hollows that gather water and cold), seen from space as their mix.
+Nothing is drawn by lot and no shape is added (D194 holds).
+
+**What.** `life/kind.ts` `kindsNear`: the kinds a place would be with its rain from e^−0.5 to e^+0.5 of what it
+is and its months 1.5 °C colder to 1.5 °C warmer, and each kind's share of that span. The palette stage
+(version 2) and the ground at 5 km (`GROUND_VERSION` 6) mix those kinds' measured colours by their shares;
+D280's tint of bare ground is laid on each kind. About half of the test planet's land lies within reach of a
+limit; the rest is one kind's colour as before. **Unchanged**: which kind of land a place is (biomes, the
+kinds' picture, statistics, the atlas' colours, the plain map), land, seas, rivers, lakes, and worlds whose
+colours are not the measured ones.
+
+**Measured.** On the Earth's held-out places (`scripts/phase4/soft-edges-earth.ts`), the share of the
+photograph's variety of colour explained (error of 255): on all the wild land 75.6 % (38.9) → **77.8 % (37.1)**;
+where the land cover agrees with the kind 93.5 % (21.1) → 92.5 % (22.8). On a planet's ground, neighbouring
+cells of two kinds differed by 79 on average (221 at most; the kinds' own colours are 159 apart); now by 3.7
+(25). The ground's colouring takes a sixth longer. The gain in numbers is small; it is kept for the eye:
+`figures/phase5/24-a-planets-kinds-of-land-from-space-before-and-now-beside-the-earth.jpg`.
+
+**Tried and not kept.** Rain alone: the edges that warmth decides stayed (a step of 19, 126 at most). A wider
+span (e^±0.7, or ±3 °C): a few tenths better on all the land, worse where the kind is right. Samples of the
+span instead of finding each limit, and each sample under its own shifted year: the same.
+
+**Kept planets** keep their land, water and kinds to the cell (D269). Their colours from space are worked out
+when opened, as always, and now have the softer edges (as D273, D280, D293 changed colours on the same land).
+
+**Left.** No grain within a kind of land; little shading by relief (the land is smooth). The tests show the
+Earth's photograph no finer than about 10 km, so the comparison is made at 5,000 km.
+
 ### D340. The rain's place: nineteen settings and four changes to the rain model's structure tried on the Earth against the measured rain, the best of them on the 16 planets' own land; the sea's measured temperature as a yardstick; nothing kept (nothing in the app changed)
 
 **Why.** D339 found the rain's place to be one of the two causes of the planets' short great rivers (and it

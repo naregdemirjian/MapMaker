@@ -13,7 +13,7 @@ import { hydrology, notchOutlets, oceanMask, straits, WATER } from '../water/hyd
 import { iceSheets } from '../water/ice.ts';
 import { BIOME, BIOME_IDS, KOPPEN, SEA_ICE_FROM, bareRockColour, koppen, type Place } from '../life/biomes.ts';
 import { COLOUR_INPUT_COUNT, MEASURED_KINDS, colourInputs } from '../life/earth-colours.ts';
-import { kindOf, measuredLandColour, type KindPlace, type KindWorld } from '../life/kind.ts';
+import { kindOf, kindsNear, measuredLandColour, type Kind, type KindPlace, type KindShares, type KindWorld } from '../life/kind.ts';
 import { featuresOf, noFeatures, LESSER_FOR_EACH_PLUME, type FeatureHistory, type Features } from '../tectonics/features.ts';
 import { rockMap, ROCK_IDS, type RockHistory } from '../tectonics/rocks.ts';
 import { toLevel } from '../mesh/transfer.ts';
@@ -676,7 +676,8 @@ export const STAGES: Record<string, StageDef> = {
    */
   palette: {
     id: 'palette',
-    version: 1,
+    // (2, D341: near a limit between kinds of land the colour is their mix, as the ground at 5 km has it.)
+    version: 2,
     deps: (p) => (p.sea && !p.heights ? ['sea', 'climate', 'water', 'biomes'] : ['climate', 'water', 'biomes']),
     inputs: (def, p) => ({ level: p.level, life: def.life as unknown as ProductData, ...givenHeights(p) }),
     run: (inputs, deps, ctx) => {
@@ -688,12 +689,35 @@ export const STAGES: Record<string, StageDef> = {
       const temp = deps.climate.monthly as Float32Array, precip = deps.climate.precipMonthly as Float32Array, frozen = deps.climate.ice as Float32Array;
       const pet = deps.water.pet as Float32Array, ice = deps.water.ice as Float32Array;
       const x = new Float64Array(COLOUR_INPUT_COUNT);
+      // (D341) Near a limit between kinds of land a place's colour is the mix of the kinds it would be with somewhat
+      // less or more rain (life/kind.ts kindsNear), each coloured as the Earth has it under the place's own year.
+      const heights = presentHeights(inputs, deps, n), water = deps.water.kind as Uint8Array, crust = deps.sea.crust as Uint8Array | undefined;
+      const caps = deps.climate.caps as Uint8Array | undefined, dayHigh = deps.climate.dayHigh as Float32Array | undefined;
+      const T = new Float64Array(12), P = new Float64Array(12);
+      const place: Place = { temp: T, precip: P, pet: 0, height: 0, water: 0, ice: 0 };
+      const rules = life.biomeSet === 'custom' ? [...life.customBiomes].sort((a, b) => a.priority - b.priority) : [];
+      const world: KindWorld = { second: true, dry: false, thin: false, life, bareRock: bareRockColour(deps.sea.pressureBar as number), rules };
+      const at: KindPlace = { frozenYear: 0, caps: false, dayHigh: -Infinity, crust: -1 };
+      const near: KindShares = { count: 0, kinds: [], share: [] };
+      const B0 = B.colour as Uint8Array;
       for (let c = 0; c < n; c++) {
         if (custom[c] || !MEASURED[biome[c]]) continue;
         // (Plants under another star's light, D160: recoloured as much as plants cover this kind of land.)
         const rgb = measuredLandColour(BIOME_IDS[biome[c]], colourInputs(c, n, temp, precip, frozen, pet, ice, x), life.vegetation);
         if (!rgb) continue;
-        colour[3 * c] = rgb[0]; colour[3 * c + 1] = rgb[1]; colour[3 * c + 2] = rgb[2];
+        for (let m = 0; m < 12; m++) { T[m] = temp[m * n + c]; P[m] = precip[m * n + c]; }
+        place.pet = pet[c]; place.height = heights[c]; place.water = water[c]; place.ice = ice[c];
+        at.frozenYear = frozen[c]; at.caps = !!caps?.[c]; at.dayHigh = dayHigh ? dayHigh[c] : -Infinity; at.crust = crust ? crust[c] : -1;
+        const own: Kind = { biome: BIOME_IDS[biome[c]], rgb: [B0[3 * c], B0[3 * c + 1], B0[3 * c + 2]], custom: -1 };
+        kindsNear(place, world, at, own, near);
+        if (near.count > 1) {
+          rgb[0] *= near.share[0]; rgb[1] *= near.share[0]; rgb[2] *= near.share[0];
+          for (let q = 1; q < near.count; q++) {
+            const k = near.kinds[q], col = k.custom < 0 ? measuredLandColour(k.biome, x, life.vegetation) ?? k.rgb : k.rgb, w = near.share[q];
+            rgb[0] += w * col[0]; rgb[1] += w * col[1]; rgb[2] += w * col[2];
+          }
+        }
+        colour[3 * c] = Math.round(rgb[0]); colour[3 * c + 1] = Math.round(rgb[1]); colour[3 * c + 2] = Math.round(rgb[2]);
       }
       return { colour };
     },

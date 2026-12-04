@@ -19,6 +19,7 @@ import { slopeFactor, rockGroundColour } from '../src/planet/life/rock-colours.t
 import { measuredLandColour } from '../src/planet/life/kind.ts';
 import { colourInputs } from '../src/planet/life/earth-colours.ts';
 import { BARE_GROUND } from '../src/planet/life/rock-colours.data.ts';
+import { EARTH_COLOURS } from '../src/planet/life/earth-colours.data.ts';
 
 /** An Earth-like planet's foundation (small: level 4), its ground's source and its heights against the sea. */
 async function planet(vegetation: 'earth' | 'none' = 'earth') {
@@ -327,4 +328,26 @@ test('green beside rivers (D293): within a river\'s belt dry land takes the colo
   let changed = 0;
   for (let k = 0; k < w0.length; k++) if (w0[k] !== w1[k]) changed++;
   assert.equal(changed, 0);
+});
+
+test('no painted edges between kinds of land (D341): where two kinds decided by the rain and the warmth meet, neighbouring cells\' colours differ by a small part of what the two kinds\' own colours differ by', async () => {
+  const { src, heights } = await planet();
+  const RAIN_DECIDES = new Set(['desert', 'steppe', 'grassland', 'savanna', 'mediterranean', 'temperateForest', 'temperateRainforest', 'tropicalSeasonal', 'rainforest']);
+  const own = (id: string) => EARTH_COLOURS.kinds[id].colour.map((c) => 255 * c);
+  let pairs = 0, step = 0, apart = 0, most = 0;
+  for (const [face, x, y] of [[1, 1, 1], [0, 0, 1], [4, 1, 0]]) {
+    const level = 1, { h } = smoothTile(src, heights, level, face, x, y);
+    const g = groundTile({ face, x, y, level, src, h, rain: null }, { kinds: true });
+    for (let j = 0; j < T; j++) for (let i = 0; i + 1 < T; i++) {
+      const a = j * T + i, b = a + 1, ka = BIOME_IDS[g.kind![a]], kb = BIOME_IDS[g.kind![b]];
+      if (h[a] < 0 || h[b] < 0 || ka === kb || !RAIN_DECIDES.has(ka) || !RAIN_DECIDES.has(kb)) continue;
+      const ca = own(ka), cb = own(kb);
+      let d = 0, e = 0;
+      for (let ch = 0; ch < 3; ch++) { d += Math.abs(g.rgb[3 * a + ch] - g.rgb[3 * b + ch]); e += Math.abs(ca[ch] - cb[ch]); }
+      pairs++; step += d; apart += e; most = Math.max(most, d);
+    }
+  }
+  assert.ok(pairs >= 100, `${pairs} pairs of neighbours of two kinds`);
+  // (Measured: a step of 3.7 on average and 25 at most where the kinds' colours are 159 apart; with hard limits 79 and 221.)
+  assert.ok(step / pairs < 0.06 * (apart / pairs) && most < 0.3 * (apart / pairs), `a step of ${(step / pairs).toFixed(1)} on average (${most} at most) where the kinds' own colours are ${(apart / pairs).toFixed(1)} apart`);
 });

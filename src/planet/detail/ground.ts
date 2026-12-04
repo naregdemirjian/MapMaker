@@ -19,7 +19,7 @@ import type { RainPatch } from './mountain-rain.ts';
 import type { WaterPatch } from './water.ts';
 import { BIOME, BIOME_IDS, SEA_ICE_FROM, type Place } from '../life/biomes.ts';
 import { colourInputs, COLOUR_INPUT_COUNT, MEASURED_KINDS } from '../life/earth-colours.ts';
-import { kindOf, measuredLandColour, type KindPlace, type KindWorld } from '../life/kind.ts';
+import { kindOf, kindsNear, measuredLandColour, type Kind, type KindPlace, type KindShares, type KindWorld } from '../life/kind.ts';
 import { slopeFactor } from '../life/rock-colours.ts';
 import { INLAND_WATER } from '../life/rock-colours.data.ts';
 import { WATER } from '../water/hydrology.ts';
@@ -254,6 +254,32 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
   // (D280) Each cell's steepness as bare ground's colours were measured: to its neighbours about 10 km away.
   const reach = Math.max(1, Math.round(2 ** (level - 2))), step = reach * cellMetres(level, src.radiusKm), sf = [1, 1, 1];
   const slopeAt = (i: number, j: number) => steepnessAt(job.h, T, i, j, reach, step, !src.noSea);
+  // (D341) The colour of one kind of land at the cell in hand (`ci`, `cj`; its year read into `x7`): as the Earth has
+  // that kind under this climate, and (D280) where plants leave the ground bare its own colour shows, as much as it is
+  // bare: paler where it is flat (sand and gravel), darker where it is steep (bare rock); and by the rock itself.
+  let ci = 0, cj = 0, slopeRead = false;
+  const near: KindShares = { count: 0, kinds: [], share: [] }, one = [0, 0, 0], mixed = [0, 0, 0];
+  const colourOf = (k: Kind, out: number[]): readonly number[] => {
+    if (k.custom >= 0 || !MEASURED.has(k.biome)) return k.rgb;
+    const col = measuredLandColour(k.biome, x7, src.world.life.vegetation) ?? k.rgb;
+    const open = k.biome === 'ice' ? 0 : 1 - BIOME[k.biome].plants;
+    if (open <= 0) return col;
+    if (!slopeRead) {
+      slopeRead = true;
+      slopeFactor(slopeAt(ci, cj), sf);
+      // (Flat ground is pale where it is sand, in the driest lands only: rain under about a tenth of what could
+      // evaporate. Elsewhere it is soil, whose colour the kind of land's measured colour already holds.)
+      let year = 0;
+      for (let m = 0; m < 12; m++) year += precip[m];
+      const sandy = Math.max(0, Math.min(1, (0.12 - year / Math.max(1, place.pet)) / 0.08));
+      for (let ch = 0; ch < 3; ch++) if (sf[ch] > 1) sf[ch] = 1 + (sf[ch] - 1) * sandy;
+    }
+    for (let ch = 0; ch < 3; ch++) {
+      const rock = src.bare && src.bareMean ? v[40 + ch] / src.bareMean[ch] : 1;
+      out[ch] = Math.max(0, Math.min(255, col[ch] * (1 + open * (sf[ch] - 1)) * (1 + open * (rock - 1))));
+    }
+    return out;
+  };
   for (let j = 0; j < T; j++) {
     const fy = j / SUB, j0 = Math.min(S - 2, Math.floor(fy)), ty = fy - j0;
     // (This row's share of the rain: its place among the coarse cells.)
@@ -316,22 +342,19 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
       if (src.measured && k.biome === 'lake') col = INLAND_WATER;
       if (src.measured && k.custom < 0 && MEASURED.has(k.biome)) {
         frozenA[0] = frozen; petA[0] = pet; iceA[0] = ice;
-        col = measuredLandColour(k.biome, colourInputs(0, 1, temp, precip, frozenA, petA, iceA, x7), src.world.life.vegetation) ?? k.rgb;
-        // (D280) Where plants leave the ground bare, its own colour shows, as much as it is bare: paler where it is flat
-        // (sand and gravel), darker where it is steep (bare rock); and by the rock itself.
-        const open = k.biome === 'ice' ? 0 : 1 - BIOME[k.biome].plants;
-        if (open > 0) {
-          slopeFactor(slopeAt(i, j), sf);
-          // (Flat ground is pale where it is sand, in the driest lands only: rain under about a tenth of what could
-          // evaporate. Elsewhere it is soil, whose colour the kind of land's measured colour already holds.)
-          let year = 0;
-          for (let m = 0; m < 12; m++) year += precip[m];
-          const sandy = Math.max(0, Math.min(1, (0.12 - year / Math.max(1, pet)) / 0.08));
-          for (let ch = 0; ch < 3; ch++) if (sf[ch] > 1) sf[ch] = 1 + (sf[ch] - 1) * sandy;
-          for (let ch = 0; ch < 3; ch++) {
-            const rock = src.bare && src.bareMean ? v[40 + ch] / src.bareMean[ch] : 1;
-            shifted[ch] = Math.max(0, Math.min(255, col[ch] * (1 + open * (sf[ch] - 1)) * (1 + open * (rock - 1))));
+        colourInputs(0, 1, temp, precip, frozenA, petA, iceA, x7);
+        ci = i; cj = j; slopeRead = false;
+        // (D341) Near a limit between kinds of land the ground is a mosaic of both, seen from space as their mix: each
+        // kind the place would be with somewhat less or more rain, as much as it takes of that span.
+        kindsNear(place, src.world, kp, k, near);
+        if (near.count === 1) col = colourOf(k, shifted);
+        else {
+          mixed[0] = 0; mixed[1] = 0; mixed[2] = 0;
+          for (let q = 0; q < near.count; q++) {
+            const c = colourOf(near.kinds[q], one), w = near.share[q];
+            mixed[0] += w * c[0]; mixed[1] += w * c[1]; mixed[2] += w * c[2];
           }
+          shifted[0] = mixed[0]; shifted[1] = mixed[1]; shifted[2] = mixed[2];
           col = shifted;
         }
         // (D293) Within a river's belt the ground has the river's water: as much of it as lies in the belt is the kind

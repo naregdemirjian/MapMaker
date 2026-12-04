@@ -85,6 +85,90 @@ export function kindOf(place: Place, w: KindWorld, at: KindPlace): Kind {
 }
 
 /**
+ * (D341) How far either way a place's rain is taken (as a factor: e to the power of this), and its temperatures (°C),
+ * in reading which kinds of land colour it. The kinds' limits are lines, but land near a limit is a mosaic of both
+ * kinds (the ground's water and warmth differ from patch to patch: soils, slopes facing the sun or away, hollows that
+ * gather water and cold air), and from space it is seen as their mix: on the Earth as photographed the land's colour
+ * changes with how dry it is over a wide span (in the temperate lands from rain of 0.4 to 1.4 of what could
+ * evaporate), with no step at any limit.
+ */
+export const SOFT_RAIN = 0.5;
+export const SOFT_TEMP = 1.5;
+
+/** The kinds of land that colour a place and each one's share (kindsNear): `count` of them, the place's own first. */
+export interface KindShares { count: number; kinds: Kind[]; share: number[] }
+
+const SOFT_AT = [-1, -0.5, 0, 0.5, 1];
+const softRain = new Float64Array(12), softTemp = new Float64Array(12);
+const softPlace: Place = { temp: softTemp, precip: softRain, pet: 0, height: 0, water: 0, ice: 0 };
+const sameKind = (a: Kind, b: Kind) => a.biome === b.biome && a.custom === b.custom;
+function addKind(out: KindShares, k: Kind, share: number): void {
+  for (let i = 0; i < out.count; i++) if (sameKind(out.kinds[i], k)) { out.share[i] += share; return; }
+  out.kinds[out.count] = k; out.share[out.count] = share; out.count++;
+}
+/** What is asked of one place (kindsNear), for its helpers. */
+interface Soft { place: Place; w: KindWorld; at: KindPlace; own: Kind; spread: number; warm: number }
+const soft: Soft = { place: softPlace, w: null as unknown as KindWorld, at: null as unknown as KindPlace, own: null as unknown as Kind, spread: 0, warm: 0 };
+/** The place's kind with its rain e^(s·spread) times what it is and its months `tau`·warm degrees warmer. */
+function kindAt(s: number, tau: number): Kind {
+  if (s === 0 && tau === 0) return soft.own;
+  const P = soft.place.precip, M = soft.place.temp, f = Math.exp(s * soft.spread), d = tau * soft.warm;
+  for (let m = 0; m < 12; m++) { softRain[m] = P[m] * f; softTemp[m] = M[m] + d; }
+  return kindOf(softPlace, soft.w, soft.at);
+}
+/** Adds to `out`, `weight` in all, the kinds along the rain's span at temperature `tau`, given its two ends and middle. */
+function addSpan(out: KindShares, weight: number, tau: number, low: Kind, mid: Kind, high: Kind): void {
+  // (Most places are far from every limit: the same kind with the least rain and the most.)
+  if (sameKind(low, mid) && sameKind(high, mid)) { addKind(out, mid, weight); return; }
+  let k0 = low, s0 = -1;
+  for (let i = 1; i < SOFT_AT.length; i++) {
+    const s1 = SOFT_AT[i], k1 = s1 === 0 ? mid : s1 === 1 ? high : kindAt(s1, tau);
+    if (sameKind(k0, k1)) addKind(out, k0, (weight * (s1 - s0)) / 2);
+    else {
+      let a = s0, b = s1;
+      for (let it = 0; it < 5; it++) { const m = (a + b) / 2; if (sameKind(kindAt(m, tau), k0)) a = m; else b = m; }
+      const cross = (a + b) / 2;
+      addKind(out, k0, (weight * (cross - s0)) / 2);
+      addKind(out, k1, (weight * (s1 - cross)) / 2);
+    }
+    k0 = k1; s0 = s1;
+  }
+}
+
+/**
+ * (D341) The kinds of land `place` would be with its rain from e^−spread to e^+spread times what it is and its months
+ * from `warm` degrees colder to as much warmer, and the share of that span each kind takes (even in the rain's
+ * logarithm and in the temperature; each limit found within it to a sixtieth of the span): one kind with all of it
+ * for a place far from every limit. `own` is the place's kind as it is (kindOf).
+ */
+export function kindsNear(place: Place, w: KindWorld, at: KindPlace, own: Kind, out: KindShares, spread = SOFT_RAIN, warm = SOFT_TEMP): KindShares {
+  softPlace.pet = place.pet; softPlace.height = place.height; softPlace.water = place.water; softPlace.ice = place.ice;
+  soft.place = place; soft.w = w; soft.at = at; soft.own = own; soft.spread = spread; soft.warm = warm;
+  out.count = 0;
+  addKind(out, own, 0);
+  // The rain's span as it is, colder and warmer: where all three are alike no limit of temperature is near.
+  const l0 = kindAt(-1, 0), h0 = kindAt(1, 0);
+  const lc = kindAt(-1, -1), mc = kindAt(0, -1), hc = kindAt(1, -1), lw = kindAt(-1, 1), mw = kindAt(0, 1), hw = kindAt(1, 1);
+  const colder = !(sameKind(lc, l0) && sameKind(mc, own) && sameKind(hc, h0)), warmer = !(sameKind(lw, l0) && sameKind(mw, own) && sameKind(hw, h0));
+  let a = -1, b = 1;
+  if (colder) {
+    // (Where the span's kinds change between the colder end and the place's own months.)
+    let lo = -1, hi = 0;
+    for (let it = 0; it < 5; it++) { const m = (lo + hi) / 2; if (sameKind(kindAt(-1, m), lc) && sameKind(kindAt(0, m), mc) && sameKind(kindAt(1, m), hc)) lo = m; else hi = m; }
+    a = (lo + hi) / 2;
+    addSpan(out, (a + 1) / 2, -1, lc, mc, hc);
+  }
+  if (warmer) {
+    let lo = 0, hi = 1;
+    for (let it = 0; it < 5; it++) { const m = (lo + hi) / 2; if (sameKind(kindAt(-1, m), l0) && sameKind(kindAt(0, m), own) && sameKind(kindAt(1, m), h0)) lo = m; else hi = m; }
+    b = (lo + hi) / 2;
+    addSpan(out, (1 - b) / 2, 1, lw, mw, hw);
+  }
+  addSpan(out, (b - a) / 2, 0, l0, own, h0);
+  return out;
+}
+
+/**
  * The colour the real Earth has for a kind of land under the climate read of a place (`x`, earth-colours.ts
  * colourInputs; D273), its plants recoloured after the star's light as much as plants cover that kind of land (D160);
  * null for a kind not measured.

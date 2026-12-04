@@ -1,12 +1,15 @@
 // A planet made properly in the app (its whole history, its land in detail without the test's shortcut), photographed
 // in the looks a user sees: from space, the atlas' colours, and the plain map (land, sea, coast, rivers, lakes), each at
 // the whole world, about 5,000 km and about 1,000 km at its two busiest coasts and at its greatest lake (D338), every
-// close-up finished; then the Earth's own map at the same sizes (D337), the Great Lakes among its places. Copy to e2e/_looks.e2e.ts (ignored by git), then after `npm run build`:
-//   SEED=3 node --disable-warning=ExperimentalWarning e2e/_looks.e2e.ts        (about 8 minutes; pictures in e2e/output/looks<seed>)
+// close-up finished, and where its kinds of land meet inland (D341); then the Earth's own map at the same sizes (D337),
+// the Great Lakes among its places, and the Earth from space as photographed (D341). Copy to e2e/_looks.e2e.ts (ignored
+// by git), then after `npm run build`:
+//   SEED=3 node --disable-warning=ExperimentalWarning e2e/_looks.e2e.ts        (about 10 minutes; pictures in e2e/output/looks<seed>)
+// With ONLY=space the look from space alone and no Earth; with PLACES='[[lon, lat], ...]' more places; PORT another port.
 import { Harness } from './harness.ts';
 
 const SEED = Number(process.env.SEED ?? 3);
-const h = new Harness(`looks${SEED}`, 4398);
+const h = new Harness(`looks${SEED}${process.env.ONLY ?? ''}`, Number(process.env.PORT ?? 4398));
 
 try {
   await h.open();
@@ -87,6 +90,31 @@ try {
     });
     console.log(`lakes ${lake.lakes} (over 1,000 km²: ${lake.over1000}; over 10,000: ${lake.over10000}); the greatest ${Math.round(lake.km2)} km² at ${lake.lon.toFixed(1)}, ${lake.lat.toFixed(1)}`);
     place.push({ score: 0, lon: lake.lon, lat: lake.lat });
+    // (D341) Where kinds of land meet: the window of some 1,500 km within 55° of the equator, nearly all land, whose
+    // ground from space differs most in colour from part to part.
+    const inland = await page.evaluate(() => {
+      const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = s.coverOf(sp, g);
+      const W = c.width, H = c.height, px = c.pixels, G = g.grid, half = Math.round((7 / 180) * H), step = Math.max(2, Math.round(half / 8));
+      let best = { score: -1, lon: 0, lat: 0 };
+      for (let y = Math.floor((35 / 180) * H); y < Math.floor((145 / 180) * H); y += 2 * step) for (let x = 0; x < W; x += 2 * step) {
+        let n = 0, land = 0; const sum = [0, 0, 0], sq = [0, 0, 0];
+        for (let dy = -half; dy <= half; dy += step) for (let dx = -half; dx <= half; dx += step) {
+          const yy = y + dy, xx = (x + dx + W) % W, gy = Math.min(G.height - 1, Math.floor((yy / H) * G.height)), gx = Math.min(G.width - 1, Math.floor((xx / W) * G.width));
+          n++;
+          if (G.data[gy * G.width + gx] <= 0) continue;
+          land++;
+          for (let k = 0; k < 3; k++) { const v = px[4 * (yy * W + xx) + k]; sum[k] += v; sq[k] += v * v; }
+        }
+        if (land < 0.92 * n) continue;
+        let score = 0;
+        for (let k = 0; k < 3; k++) score += sq[k] / land - (sum[k] / land) ** 2;
+        if (score > best.score) best = { score, lon: -180 + (x + 0.5) * (360 / W), lat: 90 - (y + 0.5) * (180 / H) };
+      }
+      return best;
+    });
+    if (inland.score >= 0) place.push(inland);
+    // (More places by hand, to photograph two versions of the app at the same ones: PLACES='[[lon, lat], ...]'.)
+    for (const [lon, lat] of JSON.parse(process.env.PLACES ?? '[]') as Array<[number, number]>) place.push({ score: 0, lon, lat });
     console.log(JSON.stringify(place));
     const look = (patch: any) => page.evaluate((patch) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, patch)); }, patch);
     const cam = async (lon: number, lat: number, zoom: number) => {
@@ -97,7 +125,9 @@ try {
       while (Date.now() - t0 < 600_000 && quiet < 3) { quiet = (await page.getByTestId('closeup-making').count()) ? 0 : quiet + 1; await page.waitForTimeout(1000); }
       console.log(`  close-up at zoom ${zoom}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     };
-    const LOOKS: Array<[string, any]> = [['space', { palette: 'satellite', colours: true, relief: true }], ['atlas', { palette: 'atlas', colours: true, relief: true }], ['plain', null]];
+    const ALL: Array<[string, any]> = [['space', { palette: 'satellite', colours: true, relief: true }], ['atlas', { palette: 'atlas', colours: true, relief: true }], ['plain', null]];
+    // (ONLY=space: that look alone, and no Earth.)
+    const LOOKS = ALL.filter(([name]) => !process.env.ONLY || process.env.ONLY === name);
     for (const [name, patch] of LOOKS) {
       await look(patch);
       await cam(0, 0, 0);
@@ -120,13 +150,18 @@ try {
       }
     }
   });
-  await h.step('The Earth, the same sizes', async () => {
+  if (!process.env.ONLY) await h.step('The Earth, the same sizes', async () => {
     await page.evaluate(() => { const s = (window as any).__mapmaker.store, id = s.world.all('map_space').find((m: any) => m.name === 'Earth').id; s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null }); });
     const cam = async (lon: number, lat: number, zoom: number) => { await page.evaluate(([lon, lat, zoom]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom }); }, [lon, lat, zoom]); await page.waitForTimeout(5000); };
-    for (const [name, patch] of [['plain', null], ['atlas', { palette: 'atlas', colours: true, relief: true, photo: false, detail: false }]] as Array<[string, any]>) {
+    // (D341) Last the Earth from space as photographed (Sentinel-2: what a planet's colours were measured from, D273),
+    // also where its kinds of land meet inland: north India to Tibet, the American plains.
+    const EARTH_LOOKS: Array<[string, any]> = [['plain', null], ['atlas', { palette: 'atlas', colours: true, relief: true, photo: false, detail: false }], ['space', { palette: 'satellite', colours: true, relief: true, photo: true, detail: true }]];
+    for (const [name, patch] of EARTH_LOOKS) {
       await page.evaluate((patch) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, patch)); }, patch);
       await cam(0, 0, 0); await h.screenshot(`earth-${name}-world`);
-      for (const [k, lon, lat] of [[1, 110, 5], [2, 15, 42], [3, -75, 0], [4, -84, 46]] as Array<[number, number, number]>) {
+      const places: Array<[number, number, number]> = [[1, 110, 5], [2, 15, 42], [3, -75, 0], [4, -84, 46]];
+      if (name === 'space') places.push([5, 78, 28], [6, -100, 38]);
+      for (const [k, lon, lat] of places) {
         await cam(lon, lat, 3); await h.screenshot(`earth-${name}-5000km-${k}`);
         await cam(lon, lat, 5.3); await h.screenshot(`earth-${name}-1000km-${k}`);
       }
