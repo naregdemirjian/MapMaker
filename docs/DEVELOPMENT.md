@@ -385,6 +385,16 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   4 to 9 times too dry, but wetter interiors lower the whole land, not the interiors alone). Tools:
   `scripts/phase4/` (`great-rivers.py`, `network-form.py`, `basins.py`, `rivers-by-latitude.py`,
   `climate-vs-earth.py`, `belts.py`, `balance-laws.py`, `rain-trial.ts`, `rain-score.py`, `inland-water.py`).
+  **The rain's place looked into (D340; nothing in the app changed)**: nineteen settings of the rain model one at
+  a time and four changes to its structure (the monsoon's pull by temperatures at one level, high ground as a
+  barrier to vapour, a gentler slope term, easterlies kept at the rain belt), on the Earth against the measured
+  rain and the best on the 16 planets' own land. The best is a little nearer the measured map (India 39 → 55 %
+  of its rain) and gives a tenth more great rivers, half of it by more rain where there is too much already; to
+  the eye the map of errors is the same: not kept (`scripts/phase4/rain-trials.patch`). The errors are of the
+  model's kind (rates and winds laid down by belts; the sea's vapour falls on the first land it meets). Found
+  besides: the engine's seas are 2 to 5 °C too cold in the northern subtropics (measured against NOAA OISST,
+  new on the bench), which is not what dries the monsoon lands. Tools: `rain-quick.py`, `rain-debug.ts`,
+  `sea-warmth.py`, `rain-given.ts`, `planet-rain.ts`, `planet-rain-score.py`.
   The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:

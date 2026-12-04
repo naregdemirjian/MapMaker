@@ -61,6 +61,181 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D340. The rain's place: nineteen settings and four changes to the rain model's structure tried on the Earth against the measured rain, the best of them on the 16 planets' own land; the sea's measured temperature as a yardstick; nothing kept (nothing in the app changed)
+
+**Why.** D339 found the rain's place to be one of the two causes of the planets' short great rivers (and it
+shows from space: steppe where the Earth has forest), and named the next trial: the rain model's own settings,
+one at a time, against the measured map.
+
+**How it was judged.** On the Earth's land at the foundation's cells against the measured rain (WorldClim, the
+gauges' loss made good): each part's rain as a share of the measured; the error over all cells (`lnRMS`: the
+root mean square, by area, of ln((the engine's + 50 mm) / (the measured + 50 mm)); 0.69 is a factor of two); the
+runoff the engine's own balance makes of it by belt of latitude; the land's rain in all (`rain-quick.py`, a
+second a trial). Then the rivers that runoff gives when sent down the Earth test's network (`rain-score.py`).
+For the best trial also the 16 planets: each planet's rain worked out again **on its own land** with the law
+changed (`planet-rain.ts`: the planet's heights given to the pipeline as the plate history's end, so no history
+is run and the land is the same; with the law as it is the rain comes out the planet's own to the last digit)
+and sent down the planet's own rivers (`planet-rain-score.py`).
+
+**Today** (rain, % of the measured; `east`: the east sides of the continents at 15 to 35°):
+
+| | 0-15° | 15-35° | east | India | the rest | 35-55° | 55-90° | Sahel | Sahara | Amazon | East Africa | Europe | US south-east | lnRMS | land rain, mm |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| measured, mm | 1,660 | 624 | 1,179 | 1,007 | 260 | 616 | 527 | 585 | 21 | 2,454 | 710 | 793 | 1,260 | | 833 |
+| today, % | 117 | 84 | 77 | 39 | 130 | 100 | 89 | 158 | 1,038 | 84 | 274 | 135 | 46 | 0.745 | 850 |
+
+The runoff by belt (0-15°, 15-35°, 35-55°, 55-90°), mm: by the measured climate 569, 147, 181, 197; today 773,
+92, 173, 165. The picture of the errors (D339's figure 22) shows their kind: **the windward coasts of the tropics
+far too wet and the interiors of the tropical continents too dry** (north-east Brazil and East Africa over 1,000
+mm too much; the western Amazon and the Congo up to 1,000 too little), the monsoon lands and the wet east sides
+of the subtropics too dry (India, southern China, the American south-east), the Sahel and the belt from Europe
+to Kazakhstan too wet.
+
+**1. Nineteen settings, one at a time** (`rain-trial.ts`; each about half again or two thirds of its value):
+
+| setting (today's value) | 0-15° | 15-35° | east | India | Sahel | East Africa | US south-east | lnRMS | land rain |
+|---|---|---|---|---|---|---|---|---|---|
+| `HIGHS.monsoon` 12 (8) | 119 | 85 | 80 | 36 | 152 | 267 | 46 | 0.750 | 859 |
+| `HIGHS.poleward` 10 (6) | 109 | 80 | 71 | 43 | 152 | 258 | 52 | 0.759 | 865 |
+| `HIGHS.reachLand` 4,000 (2,500) | 115 | 83 | 76 | 40 | 149 | 270 | 47 | 0.734 | 853 |
+| `swingLand` 1.2 (0.9) | 114 | 94 | 84 | 46 | 164 | 264 | 46 | 0.756 | 861 |
+| `plateau` 250 (400) | 116 | 90 | 83 | 47 | 153 | 268 | 46 | 0.736 | 857 |
+| `lowLand` 1.5 (1) | 114 | 94 | 82 | 42 | 170 | 264 | 46 | 0.771 | 860 |
+| `rising` 0.7 (1) | 111 | 80 | 74 | 36 | 148 | 263 | 46 | 0.744 | 821 |
+| `itczWidth` 8 (11) | 115 | 80 | 74 | 39 | 157 | 267 | 46 | 0.744 | 834 |
+| `convective` 0.2 (0.4) | 115 | 83 | 76 | 39 | 155 | 271 | 46 | 0.744 | 841 |
+| `recycle` 0.45 (0.3) | 132 | 91 | 82 | 44 | 191 | 308 | 48 | 0.766 | 961 |
+| `warmRecycle` 0.45 (0.3) | 131 | 90 | 82 | 44 | 189 | 305 | 47 | 0.761 | 923 |
+| `carry` 1.0 (0.7) | 135 | 86 | 82 | 43 | 174 | 313 | 42 | 0.772 | 949 |
+| `base` 0.06 (0.08) | 107 | 72 | 66 | 34 | 141 | 252 | 37 | 0.759 | 770 |
+| `eddy` 3e6 (1.5e6) | 117 | 84 | 77 | 39 | 158 | 274 | 46 | 0.745 | 850 |
+| `sinking` 0.8 (0.6) | 118 | 80 | 75 | 39 | 160 | 275 | 43 | 0.752 | 844 |
+| `subsidence` 2 (3) | 117 | 84 | 77 | 39 | 158 | 274 | 46 | 0.745 | 850 |
+| `coastReach` 1,500 (800) | 114 | 94 | 82 | 42 | 169 | 265 | 46 | 0.777 | 860 |
+| `evaporation` 0.09 (0.11) | 111 | 78 | 72 | 38 | 149 | 259 | 42 | 0.739 | 796 |
+| `storm` 4 (3) | 117 | 84 | 77 | 39 | 158 | 274 | 49 | 0.747 | 861 |
+
+India stays at 34 to 47 % of its rain, the error at 0.734 to 0.777. **No setting mends the map: the faults are
+in what the model is, not in how it is set.**
+
+**2. Inside the model in July** (`rain-debug.ts`, with a hook in a copy of the sources): the air over the Ganges
+plain holds 27 mm of vapour and over Delhi 17 (the Earth some 55 to 60); Delhi's wind blows from the north-east,
+off Tibet.
+
+**3. The sea's temperature measured** (NOAA OISST v2, the means of 1991 to 2020 by month; `sea-warmth.py`; new
+on the bench with `kit/fetch-climate.sh`). The engine's seas are too cold, most in the northern subtropics
+(the year, °C, measured and the engine's):
+
+| belt | 45-30° S | 30-15° S | 15° S-0 | 0-15° N | 15-30° N | 30-45° N | 45-60° N |
+|---|---|---|---|---|---|---|---|
+| measured | 16.1 | 23.7 | 27.3 | 28.0 | 25.5 | 18.1 | 8.3 |
+| the engine | 14.7 | 22.9 | 26.6 | 26.6 | 23.3 | 15.7 | 7.4 |
+
+| sea (the year) | Arabian Sea | Bay of Bengal | South China Sea | Gulf of Mexico | Caribbean | Sargasso Sea | west Pacific 20-30° N |
+|---|---|---|---|---|---|---|---|
+| measured | 27.7 | 28.6 | 28.3 | 26.2 | 27.9 | 24.8 | 26.0 |
+| the engine | 23.1 | 23.6 | 26.1 | 22.3 | 26.1 | 21.0 | 21.9 |
+
+(In their warmest month the Arabian Sea, the Bay of Bengal and the Gulf of Mexico reach 30 °C; the engine's 26
+to 27.) The land at 30 to 50° N is too warm over the year (12.0 against 8.9): the temperature model makes land
+and sea too alike. **But it is not what dries the monsoon lands**: with the measured temperatures given to the
+rain model for the sea (`rain-given.ts`) India has 37 % of its rain, the east sides 82, Europe 155, lnRMS 0.754;
+with the land's given too 31, 71, 158 and 0.804. A fault of the temperature model, recorded, not mended here.
+
+**4. Four changes to the model's structure** (`rain-trials.patch`; switches read from `HYDRO`):
+
+- **The monsoon's pull at one level** (`pullLevel`). The pull draws air to where the ground is warmer than its
+  latitude's mean; it reads the ground's own temperature, so every plateau counts as cold for its height alone
+  and pushes air out onto the plains beside it (Tibet onto northern India). With the temperatures brought to the
+  sea's level at the planet's lapse rate the pull goes by the air's warmth, as it should. A true fault.
+- **High ground as a barrier to vapour** (`barrier`, m): vapour lies low, so of the air that climbs onto higher
+  ground only the share above the rise carries its vapour on (e to the power of minus the rise over the
+  barrier's height).
+- **The slope's strength** (`slope`): the rate of rain where wind blows up a slope is multiplied by 1 + 3,000 ×
+  the air's rate of climb, capped at 7; by the vapour's own scale height (2.5 km) the number would be 430, so
+  gentle coasts rain as hard as steep ones.
+- **Easterlies kept at the rain belt** (`zoneEast`, m/s): the model's trade winds fall calm at the convergence
+  zone itself; the Earth's easterlies there carry the sea's vapour into the Amazon and the Congo.
+
+| | 0-15° | 15-35° | east | India | Sahel | Amazon | East Africa | US south-east | lnRMS | runoff by belt, mm | land rain |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| today | 117 | 84 | 77 | 39 | 158 | 84 | 274 | 46 | 0.745 | 773, 92, 173, 165 | 850 |
+| pull 0.5 | 128 | 91 | 81 | 47 | 170 | 86 | 331 | 43 | 0.711 | 883, 102, 188, 177 | 917 |
+| pull 1 | 138 | 100 | 85 | 61 | 181 | 85 | 386 | 39 | 0.732 | 1,009, 125, 205, 188 | 987 |
+| barrier 2,000 | 108 | 81 | 75 | 37 | 149 | 77 | 252 | 50 | 0.758 | 683, 88, 161, 150 | 802 |
+| barrier 1,200 | 103 | 80 | 75 | 36 | 142 | 73 | 238 | 53 | 0.772 | 631, 89, 154, 141 | 773 |
+| pull 1, barrier 2,000 | 128 | 96 | 84 | 57 | 172 | 82 | 347 | 42 | 0.705 | 873, 114, 183, 168 | 925 |
+| **pull 1, barrier 1,200** | 121 | 95 | 84 | 55 | 165 | 78 | 326 | 44 | **0.703** | 797, 114, 173, 156 | 887 |
+| pull 0.5, barrier 2,000 | 118 | 88 | 80 | 46 | 161 | 81 | 298 | 45 | 0.710 | 772, 98, 171, 159 | 862 |
+| pull 0.5, barrier 1,200 | 112 | 87 | 79 | 44 | 154 | 76 | 282 | 48 | 0.718 | 709, 98, 163, 149 | 829 |
+| slope 1,500 | 118 | 84 | 76 | 41 | 159 | 84 | 280 | 45 | 0.725 | 776, 90, 174, 165 | 854 |
+| slope 750 | 118 | 84 | 75 | 42 | 159 | 84 | 283 | 44 | 0.718 | 777, 89, 175, 165 | 856 |
+| slope 430 | 118 | 84 | 75 | 43 | 159 | 84 | 284 | 44 | 0.716 | 778, 89, 175, 165 | 857 |
+| slope 750, pull 1, barrier 1,200 | 121 | 92 | 80 | 52 | 165 | 78 | 326 | 41 | 0.697 | 795, 104, 172, 157 | 882 |
+| easterlies 3 | 139 | 98 | 88 | 43 | 179 | 103 | 394 | 48 | 0.765 | 1,046, 127, 179, 166 | 964 |
+| easterlies 5 | 152 | 107 | 96 | 45 | 186 | 112 | 469 | 49 | 0.783 | 1,224, 152, 183, 168 | 1,033 |
+| easterlies 5, pull 1, barrier 1,200 | 145 | 121 | 109 | 61 | 179 | 108 | 495 | 50 | 0.759 | 1,137, 209, 180, 158 | 1,038 |
+| easterlies 5, `rising` 0.8 | 147 | 104 | 93 | 43 | 179 | 108 | 459 | 49 | 0.778 | 1,172, 144, 183, 168 | 1,011 |
+
+With the pull at one level alone July brings 357 mm onto Tibet and the Ganges plain is drained (its vapour 16
+mm): the barrier is its needed other half. The gentler slope makes the coasts' pattern truer and moves no
+region's sum. The easterlies wet the interiors and every other tropical land with them.
+
+**5. The rivers the rain gives on the Earth test's network** (km for each million km² of land):
+
+| | 100 m³/s | 1,000 | 10,000 |
+|---|---|---|---|
+| the real Earth's rivers (D339) | 5,629 | 1,314 | 181 |
+| today's rain | 3,803 | 825 | 125 |
+| the measured climate through the engine's balance | 3,970 | 875 | 128 |
+| pull 1 | 4,688 | 1,157 | 181 |
+| pull 1, barrier 1,200 | 3,978 | 889 | 129 |
+| pull 0.5, barrier 2,000 | 3,840 | 836 | 124 |
+
+(Pull 1 alone gains its rivers by a sixth more rain on the land than is measured.)
+
+**6. The best trial on the 16 planets' own land** (pull 1, barrier 1,200; the middle of the planets):
+
+| | land rain, mm | rain by belt (0-15°, 15-35°, 35-55°, 55-90°) | runoff by belt | rivers of 100, 1,000, 10,000 m³/s | rivers of 1,000 by belt |
+|---|---|---|---|---|---|
+| today | 922 | 2,218, 532, 721, 401 | 964, 112, 247, 159 | 4,214, 739, 46 | 1,657, 144, 679, 494 |
+| the trial | 967 | 2,340, 623, 738, 402 | 1,031, 135, 242, 153 | 4,453, 815, 56 | 1,900, 230, 689, 514 |
+| the Earth (measured; D339) | 833 | 1,660, 624, 616, 527 | 581, 187, 181, 185 | 5,629, 1,314, 181 | 2,379, 954, 758, 1,028 |
+
+**7. By eye** (`figures/phase5/23-...jpg`: the measured rain, the trial's, and both maps of the error): India and
+the Himalaya's foot are less dry and Tibet is right; East Africa, the Sahel and Brazil's east coast are wetter
+still; the map of the errors is the same map.
+
+**Not kept, and why.** The best trial is a little nearer the measured map (the error 0.745 → 0.703; India 39 →
+55 % of its rain; the belt of 15 to 35° 84 → 95 %) and gives the planets a tenth more great rivers. But a good
+half of that is bought with more rain where there is too much already (the Earth's land 850 → 887 mm against
+833 measured, its tropics 117 → 121 %; the planets' tropics 2,218 → 2,340 mm against the Earth's 1,660), East
+Africa and the Sahel are worse, the American south-east no better in any trial, and to the eye nothing is
+mended. That is not worth a new version of the climate stage. The trial edits are kept as a patch.
+
+**What is known now, and what is not.**
+- Known: the rain model's errors are of its kind. It lays the rates of rain and the winds down by belts of
+  latitude (the rain belt, the highs, the storm belts) and lets vapour rain out as it is carried; so the sea's
+  vapour falls on the first land it meets. The Earth's rain falls where the winds themselves gather the vapour
+  (the middle of the Amazon and the Congo), stays away where they part (north-east Brazil, Somalia), and turns
+  about low pressure over warm land and sea (India's monsoon lows, the summer rain of the humid subtropics).
+  Settings and small mends do not give it that.
+- Known besides (faults found, not mended): the monsoon's pull reads temperatures not brought to one level
+  (mend in the patch); the seas are 2 to 5 °C too cold in the northern subtropics and the northern land too
+  mild (the temperature model); the planet's mean rain is 1,249 mm (the Earth about 1,000: too much falls on
+  the sea).
+- Not known: whether a rain model of another kind (rain from the convergence of the winds' own vapour, the
+  winds from the pressure the temperatures make) would do better at the rain's cells of some 450 km and its cost of
+  a second a planet. It is a large piece of work with an uncertain end: a plan and a proof on the Earth first, and
+  only if the rain's place is worth it beside the other open faults. For the great rivers it is worth a tenth
+  (a perfect rain on the Earth test: + 6 %, D339); for the look from space it is the forests of the humid
+  subtropics.
+
+**Tools kept** (`docs/research/planet-realism/scripts/phase4/`): `rain-quick.py`, `rain-debug.ts`,
+`sea-warmth.py`, `rain-given.ts`, `planet-rain.ts`, `planet-rain-score.py`, `rain-trials.patch` (the four
+switches and the hook), `rain-map.py` (now also a trial beside today's); `kit/fetch-climate.sh` fetches the
+sea's temperatures too.
+
 ### D339. Great rivers: where their length is lost, measured on the Earth and on the 16 planets; the measured climate as a new yardstick; a month-by-month water balance and wetter interiors in the plate history tried and not kept (nothing in the app changed)
 
 **Why.** Phase 4 left "great rivers half the Earth's length". Measured before building (the user's rule), on

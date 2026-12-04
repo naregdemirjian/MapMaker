@@ -1,0 +1,55 @@
+--- a/src/planet/climate/hydroclimate.ts	2026-12-04 19:32:51.423725556 +0000
++++ b/src/planet/climate/hydroclimate.ts	2026-12-04 19:32:51.425283919 +0000
+@@ -121,7 +121,7 @@
+     if (d < span) {
+       // Trade winds: towards the convergence zone, from the east, calm at the zone itself and at the high.
+       const f = d / span, s = Math.sin(Math.PI * f);
+-      u = -7 * Math.sin((Math.PI * f) / 2) * (0.4 + 0.6 * s); v = -sign * 4 * s;
++      u = -7 * Math.sin((Math.PI * f) / 2) * (0.4 + 0.6 * s) - ((HYDRO as any).zoneEast ?? 0) * Math.cos((Math.PI * f) / 2); v = -sign * 4 * s;
+       // Between the equator and a convergence zone drawn into the summer hemisphere, air crossing the equator is
+       // turned east by the planet's spin: the south-west monsoon (India, West Africa), the north-west (Australia).
+       if (itczDeg * latDeg > 0 && Math.abs(latDeg) < Math.abs(itczDeg)) {
+@@ -234,9 +234,13 @@
+     const itczAt = convergenceZones(coarse, land, height, decl, def.body.radiusKm);
+     // Zonal means for the monsoon's pull (air drawn to where the air column is warmer than its latitude's mean).
+     const zb = new Float64Array(37), zw = new Float64Array(37);
+-    for (let c = 0; c < n; c++) { const b = Math.round(((coarse.lat[c] * 180) / Math.PI + 90) / 5); zb[b] += t[c] * area[c]; zw[b] += area[c]; }
++    // (Trial) The pull goes by the air's warmth at one level: the temperatures brought down to the sea's level at the
++    // planet's lapse rate (a plateau is cold for its height alone; the air over it is warm for its level).
++    const tl = new Float64Array(n), pullLapse = ((HYDRO as any).pullLevel ?? 0) * x.air.lapse / 1000;
++    for (let c = 0; c < n; c++) tl[c] = t[c] + pullLapse * land[c] * height[c];
++    for (let c = 0; c < n; c++) { const b = Math.round(((coarse.lat[c] * 180) / Math.PI + 90) / 5); zb[b] += tl[c] * area[c]; zw[b] += area[c]; }
+     const anomaly = new Float64Array(n);
+-    for (let c = 0; c < n; c++) { const b = Math.round(((coarse.lat[c] * 180) / Math.PI + 90) / 5); anomaly[c] = t[c] - zb[b] / zw[b]; }
++    for (let c = 0; c < n; c++) { const b = Math.round(((coarse.lat[c] * 180) / Math.PI + 90) / 5); anomaly[c] = tl[c] - zb[b] / zw[b]; }
+     // Winds (m/s, 3D tangent vectors).
+     const wind = new Float64Array(3 * n);
+     for (let c = 0; c < n; c++) {
+@@ -295,7 +299,7 @@
+           up += (along * (height[c] - height[j])) / (edgeDist[k] * R) * (edgeLen[k] / (2 * Math.PI / 5));
+         }
+         up /= nbrStart[c + 1] - nbrStart[c];
+-        lift[c] = 1 + Math.max(-0.9, Math.min(6, 3000 * up));
++        lift[c] = 1 + Math.max(-((HYDRO as any).lee ?? 0.9), Math.min((HYDRO as any).liftMost ?? 6, ((HYDRO as any).slope ?? 3000) * up));
+         rate[c] = Math.max(0.01, HYDRO.base * (1 + HYDRO.rising * rising - HYDRO.sinking * sinking) * lift[c]);
+         // (Deep convection keeps the warmest seas near 30 °C: evaporation is reckoned from no warmer.)
+         sat[c] = vapour(Math.min(30, t[c]));
+@@ -313,6 +317,10 @@
+           // (Vapour lies low, where winds are about 0.7 of those at the surface's top.)
+           const un = 0.5 * HYDRO.carry * ((wind[3 * c] + wind[3 * j]) * dx + (wind[3 * c + 1] + wind[3 * j + 1]) * dy + (wind[3 * c + 2] + wind[3 * j + 2]) * dz) / l;
+           flux[k] = (un * edgeLen[k] * R) / (area[c] * R * R);
++          // (Trial) Vapour lies low: of the air that climbs onto higher ground only the share above the rise carries on
++          // (the vapour's scale height `barrier`, m); the rest stays before the barrier.
++          const barrier = (HYDRO as any).barrier ?? 0;
++          if (barrier > 0) { const rise = flux[k] > 0 ? height[j] - height[c] : height[c] - height[j]; if (rise > 0) flux[k] *= Math.exp(-rise / barrier); }
+         }
+       }
+       // Storms carry vapour poleward as eddies (D159): diffusion down the vapour's gradient, strongest in the storm
+@@ -359,6 +367,7 @@
+       const days = x.yearDays / months;
+       for (let c = 0; c < n; c++) P[c] = ((rate[c] + HYDRO.base * HYDRO.rising * convect[c] * lift[c] * Math.min(1, W[c] / sat[c])) * W[c] + (extra[c] / 60) * (DAY / dt)) * days;
+     }
++    if ((globalThis as any).__rainDebug) (globalThis as any).__rainDebug.push({ m, n, lat: coarse.lat, lon: coarse.lon, land: Float64Array.from(land), height: Float64Array.from(height), wind: wind.slice(), east: east.slice(), north: north.slice(), W: W.slice(), P: P.slice(), itcz: itczAt.slice(), T: Float64Array.from(t) });
+     const fineP = up(P);
+     for (let c = 0; c < fineN; c++) precip[i * fineN + c] = Math.max(0, fineP[c]);
+     if (m === 0 || m === 6) {

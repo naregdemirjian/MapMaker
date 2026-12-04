@@ -1,9 +1,10 @@
 # A picture: the year's rain and snow measured, the engine's on the Earth as test planet, and the engine's less the measured.
 #   python -I rain-map.py <cells-climate.f32> <out.png>      (after climate-vs-earth.py)
+# With a trial's rain (rain-trial.ts) as a third word: the measured, the trial's, and both differences side by side.
 import sys, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy.spatial import cKDTree
-cells, out = sys.argv[1:3]
+cells, out = sys.argv[1:3]; trial = sys.argv[3] if len(sys.argv) > 3 else None
 d = np.fromfile(cells, '<f4').reshape(-1, 40).astype(float); lon, lat = d[:, 0], d[:, 1]; P = d[:, 16:28].sum(1)
 m_ = np.load(cells.replace('.f32', '-measured.npz')); RP = m_['RP'].sum(1); both = m_['both']
 rad = np.radians; cxyz = np.c_[np.cos(rad(lat))*np.cos(rad(lon)), np.cos(rad(lat))*np.sin(rad(lon)), np.sin(rad(lat))]
@@ -25,4 +26,8 @@ def panel(v, stops, title, ticks):
     return np.array(im)
 img = np.vstack([panel(RP, WET, 'Measured rain and snow, a year', (100, 300, 700, 1500, 3000)), panel(P, WET, 'The engine\'s, same land', (100, 300, 700, 1500, 3000)),
                  panel(P-RP, DIFF, 'The engine\'s less the measured', (-1000, -400, 0, 400, 1000))])
+if trial:
+    Q = np.fromfile(trial, '<f4').reshape(-1, 12).astype(float).sum(1)
+    img = np.vstack([np.hstack([panel(RP, WET, 'Measured rain and snow, a year', (100, 300, 700, 1500, 3000)), panel(Q, WET, 'The trial\'s, same land', (100, 300, 700, 1500, 3000))]),
+                     np.hstack([panel(P-RP, DIFF, 'Today\'s less the measured', (-1000, -400, 0, 400, 1000)), panel(Q-RP, DIFF, 'The trial\'s less the measured', (-1000, -400, 0, 400, 1000))])])
 Image.fromarray(img).save(out)

@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base your work on that branch. If the session was given another branch to push to, start that branch from it.
 - Read `docs/DEVELOPMENT.md` first (what exists, how to run, the routine in full). For planet work then read
   `docs/FOUNDATION_PLAN.md` (the agreed plan: what is wrong with invented planets and the phases to mend it) and
-  the newest entries of `docs/DECISIONS.md` (the next number is D340). Phases 0 and 1 of the plan are done (D299 to
+  the newest entries of `docs/DECISIONS.md` (the next number is D341). Phases 0 and 1 of the plan are done (D299 to
   D301): the numbers and pass marks are the plan's sections 9 and 10. Phase 2 is begun (D302 to D304: its way is in the
   relief, judged on the Earth as test planet first; two rules tried, neither moved the planets; what the planets
   lack is boundaries like the Earth's: rifts on land, collision belts). **The user chose on 1 December 2026 to do
@@ -259,10 +259,21 @@ the user never has to repeat them. Keep it short and true; change it when the us
   a month-by-month water balance with snow and soil water (better in monsoon lands, worse in Africa, no better
   in Siberia); the plate history's inland drying set to the Earth's measure (the rule is 4 to 9 times too dry
   beyond 700 km, but wetter interiors lower the whole land, and with the land's height held the interiors are
-  no lower: 64 planets, four settings). **Next: the rain model's own settings (monsoon wind, the highs' west
-  flanks, the rain belt) tried one at a time against the measured map (`rain-trial.ts`, `rain-score.py`); a
-  change is a new version of the climate stage, and the plate history reads the same rain (keep the law before
-  there, or judge 64 planets).**
+  no lower: 64 planets, four settings). **The rain's place looked into (D340; nothing in the app changed)**: nineteen settings of the rain model one
+  at a time: none mends the map (India stays at 34 to 47 % of its rain). The engine's seas are 2 to 5 °C too
+  cold in the northern subtropics (measured against NOAA OISST, new on the bench; a fault of the temperature
+  model), but given the measured temperatures the rain is no better. Four changes to the model's structure
+  (`scripts/phase4/rain-trials.patch`): the monsoon's pull by temperatures at one level (a true fault: every
+  plateau counts as cold and pushes air out), high ground as a barrier to vapour, a gentler slope term,
+  easterlies kept at the rain belt. The best (pull at one level with the barrier) is a little nearer the
+  measured map (India 39 → 55 %) and gives the planets a tenth more great rivers (on their own land:
+  `planet-rain.ts`, `planet-rain-score.py`), half of it by more rain where there is too much already; to the
+  eye the map of errors is the same (`figures/phase5/23-...jpg`): **not kept**. The errors are of the model's
+  kind (rates and winds laid down by belts of latitude: the sea's vapour falls on the first land it meets;
+  the Earth's rain falls where the winds gather it). A rain model of another kind is a large work with an
+  uncertain end, worth a tenth of the great rivers and the forests of the humid subtropics: a plan and a
+  proof first, if ever. **Next: the look from space close up in the app (D337's left: the land flat in
+  colour), beside the app's Earth at the same sizes.**
   **The user's eye outranks a number that likes a wrong look** (D312: a measure liked the scallops).
 - No pull requests unless the user asks.
 

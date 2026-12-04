@@ -25,6 +25,7 @@ sh docs/research/planet-realism/kit/fetch-earth.sh <scratch folder>
 | `$S/p0/`, `$S/p1/` | The yardstick's scripts and phase 1's bench (copies of `../scripts/phase0/` and `phase1/`; they may as well be run from the repository) |
 | `$S/ref/` | (`fetch-earth.sh`) The Earth's rivers of 10 m³/s or more and every river's end (HydroRIVERS), its lakes of 10 km² or more (HydroLAKES), Bird's plates |
 | `<folder>/wc/x/` | (`fetch-climate.sh`) The Earth's measured climate: rain and snow and the mean temperature of each month, 10 minutes of arc (WorldClim 2.1; for D339's tools) |
+| `<folder>/sst/` | (`fetch-climate.sh`) The sea's measured surface temperature by month at 1 degree (NOAA OISST v2, 1991 to 2020; for `sea-warmth.py`, D340) |
 | `$S/out/` | What the yardstick writes: `measure-<name>.json`, `world.json`, `earth-plates.json`, sheets |
 | `$S/bp/earth-4096.f32` | The Earth's true heights at 10 km (from the app's own data) |
 | `$S/venv/` | Python with numpy, scipy, Pillow: run the `.py` scripts with `$S/venv/bin/python` |
@@ -206,6 +207,17 @@ first: `sh kit/fetch-climate.sh $L`, which leaves WorldClim's months in `$L/wc/x
   engine's rain over the Earth's land with settings changed; a second a run) and `rain-score.py $S <the Earth
   test> climate.f32 name=rain.f32 ...` (each trial's rain by region, distance and latitude against the measured,
   and the rivers its runoff gives on the Earth test's network);
+- the rain model looked into (D340): `python -I rain-quick.py climate.f32 name=rain.f32 ...` (trials by part of the
+  land, the error over all cells, runoff by belt: the quick score), `MM_ROOT=<sources with the hook> node ...
+  rain-debug.ts <month> "name,lon,lat" ...` (the convergence zone, wind, vapour and rain at places),
+  `python -I sea-warmth.py climate.f32 $L/sst` (the engine's sea temperatures beside the measured),
+  `GIVEN=<months.f32> node ... rain-given.ts rain.f32` (the rain with some temperatures given),
+  `[SET=...] node ... planet-rain.ts <seed> $S/s2/aNN-ground.bin rain.f32` (a bench planet's rain worked out
+  again on its own land with settings changed: no plate history is run) and `planet-rain-score.py $S <folder of
+  climate-aNN.f32> "name=<folder>/pr-%s.f32"` (the 16 planets' rain, runoff and rivers by belt, today's beside a
+  trial's; 2 minutes), `rain-map.py climate.f32 out.png [trial rain.f32]` (figure 23); `rain-trials.patch`: the
+  four switches tried (`pullLevel`, `barrier`, `slope`, `zoneEast` in `HYDRO`) and the hook, for a copy of the
+  sources (`git archive HEAD src package.json tsconfig.json | tar -x -C <copy>`, `node_modules` and `data` linked);
 - `../scripts/phase1/p1side.py <p1.sh outputs> ...`: the 64 planets' lines side by side (`SHAPE='inlandKm=4500'
   GRADE='threshold=0.001' sh p1.sh $S ""` tries settings of the continents' shape and the rivers' grade).
 
