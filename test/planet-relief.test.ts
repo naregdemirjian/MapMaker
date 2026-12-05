@@ -424,7 +424,7 @@ test('a tile at the relief\'s level: the same whoever makes it, here or through 
   }
 });
 
-test('(D342) at the relief\'s level a stream cuts a valley of its own from 200 km² of drainage: the land between the rivers is cut up, rougher from cell to cell than with valleys from 800 km² only; land and sea and the land\'s height as they were; High\'s own setting as it was', async () => {
+test('(D343) at the relief\'s level a stream cuts a valley of its own from 200 km² of drainage: the land between the rivers is cut up, rougher from cell to cell than with valleys from 800 km² only; land and sea and the land\'s height as they were; High\'s own setting as it was', async () => {
   assert.equal(SETTINGS[RELIEF].channelArea, 2e8);
   assert.equal(SETTINGS[HIGH].channelArea, 4e8);
   const src = await source(), t = tileAt(RELIEF, dirOf(-20, 10));

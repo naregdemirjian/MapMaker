@@ -1,7 +1,7 @@
 // A planet made properly in the app (its whole history, its land in detail without the test's shortcut), photographed
 // in the looks a user sees: from space, the atlas' colours, and the plain map (land, sea, coast, rivers, lakes), each at
 // the whole world, about 5,000 km and about 1,000 km at its two busiest coasts and at its greatest lake (D338), every
-// close-up finished, where its kinds of land meet inland (D341) and at its most rugged land (D342); then the Earth's own map at the same sizes (D337),
+// close-up finished, where its kinds of land meet inland (D341) and at its most rugged land (D343); then the Earth's own map at the same sizes (D337),
 // the Great Lakes among its places, and the Earth from space as photographed (D341). Copy to e2e/_looks.e2e.ts (ignored
 // by git), then after `npm run build`:
 //   SEED=3 node --disable-warning=ExperimentalWarning e2e/_looks.e2e.ts        (about 10 minutes; pictures in e2e/output/looks<seed>)
@@ -114,7 +114,7 @@ try {
       return best;
     });
     if (inland.score >= 0) place.push(inland);
-    // (D342) Its most rugged land: the window of some 1,500 km within 55° of the equator, nearly all land, whose
+    // (D343) Its most rugged land: the window of some 1,500 km within 55° of the equator, nearly all land, whose
     // heights differ most from one cell of the planet's map to the next.
     const rugged = await page.evaluate(() => {
       const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), G = s.terrainOf(sp, s.time).grid, W = G.width, H = G.height;
@@ -183,7 +183,7 @@ try {
       await cam(0, 0, 0); await h.screenshot(`earth-${name}-world`);
       const places: Array<[number, number, number]> = [[1, 110, 5], [2, 15, 42], [3, -75, 0], [4, -84, 46]];
       if (name === 'space') places.push([5, 78, 28], [6, -100, 38]);
-      // (D342) Rugged land: south-west China.
+      // (D343) Rugged land: south-west China.
       if (name !== 'plain') places.push([7, 105, 28]);
       for (const [k, lon, lat] of places) {
         await cam(lon, lat, 3); await h.screenshot(`earth-${name}-5000km-${k}`);

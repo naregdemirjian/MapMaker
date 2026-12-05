@@ -1,4 +1,4 @@
-# (D342) How much of a bench world's land lies under 1, 2, 5 and 10 % slope from one cell of its relief at about
+# (D343) How much of a bench world's land lies under 1, 2, 5 and 10 % slope from one cell of its relief at about
 # 5 km to the next (the steeper of the slopes to the cell on the right and the cell below; D283's measure, whose
 # marks for the Earth's ground at 4.4 km are 70.8, 83.4, 94.6 and 98.8 %). Ice-free land is not told apart here.
 #   python slope-shares.py <scratch> <name> ...

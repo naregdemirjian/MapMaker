@@ -1,4 +1,4 @@
-# The land's small relief (D342): how much the land stands up and down at each size, 20 to 320 km, on the true
+# The land's small relief (D343): how much the land stands up and down at each size, 20 to 320 km, on the true
 # Earth and on a world through our relief (pictures of heights, 4,096 x 2,048, int16 or float32).
 #   python small-relief.py <truth.f32> label=heights ...
 # Bands: the heights smoothed at one size less the heights smoothed at twice that size (Gaussians, the wavelength

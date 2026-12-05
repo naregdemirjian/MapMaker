@@ -1,4 +1,4 @@
-# (D342) Pictures of two runs of kit/looks.e2e.ts (the app before and now, the same planet and places) beside the
+# (D343) Pictures of two runs of kit/looks.e2e.ts (the app before and now, the same planet and places) beside the
 # Earth's from the second run, as one sheet.
 #   python looks-sheet.py <out.jpg> <folder before> <folder now> "<row title>=<picture before and now>=<the Earth's picture>" ...
 # (pictures by the part of their name after the number, as space-5000km-5; the Earth's as earth-space-5000km-7)

@@ -1,4 +1,4 @@
-# The land's small relief as pictures (D342): the same places of several worlds side by side, shaded by their slopes
+# The land's small relief as pictures (D343): the same places of several worlds side by side, shaded by their slopes
 # alone (light from the north-west, the heights times EXAG), land grey, sea blue.
 #   python small-relief-sheet.py <out.jpg> "<lon,lat,km across;...>" "Title=heights" ...
 import numpy as np, sys, os

@@ -77,7 +77,7 @@ export const SETTINGS: Record<number, ReliefSettings> = {
   // D283: from the relief's, half its span in half its steps, valleys of their own from half the drainage: as the
   // Earth's ground gets steeper from 5 to 2.5 km, measured.)
   0: { steps: 40, dt: 3.75e5, lowstand: 0, blocks: true },
-  // (D342: at the relief's level a stream cuts a valley of its own from 200 km² of drainage, eight cells' worth; 800
+  // (D343: at the relief's level a stream cuts a valley of its own from 200 km² of drainage, eight cells' worth; 800
   // before, when only rivers with 32 cells behind them cut and the land between them kept the round shapes it
   // started with. Measured on the real Earth's land through the relief: the land's ups and downs under 20 km across
   // were 35 m where the Earth's are 61, now 46; from 40 km up they were the Earth's and are.)
@@ -143,7 +143,7 @@ const LOW_SEA = -120;
  *    chain. Volcanoes on the land's side are as before.
  *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times), and at the
  *    relief's level alone `channel` (the drainage from which water cuts a valley of its own, times: 4 is the relief
- *    before D342) and `creep` (the slopes' creep, times). Tried and not kept: D309 to D312; a quarter of the creep, D342.
+ *    before D343) and `creep` (the slopes' creep, times). Tried and not kept: D309 to D312; a quarter of the creep, D343.
  */
 export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, creep: 1, arcGap: 140e3, arcVary: 1, hotFlat: 0.33, hotWear: 15, hotWearMin: 0.2, hotSink: 1200, hotNear: 300e3, hotFar: 700e3, hotScatter: 40e3, hotWide: 0.75 };
 
