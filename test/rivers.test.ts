@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { riversOf, type RiverRain } from '../src/terrain/rivers.ts';
 import { riversNow } from '../src/terrain/river-cache.ts';
+import { withBends, bendAt } from '../src/terrain/river-bends.ts';
 import { decodeRivers, type BasemapFile } from '../src/render-engine/basemap.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
 import { generatePlanet, planetParamsOf } from '../src/terrain/planet.ts';
@@ -119,11 +120,41 @@ test('(D337) a map\'s rivers are lines laid evenly through their cells: the same
     assert.ok(turnsLaid / piecesLaid < 0.01, `${name}: no corners (${turnsLaid} of ${piecesLaid})`);
     assert.ok(compass / piecesLaid < 0.35, `${name}: not along the map's eight directions (${compass} of ${piecesLaid})`);
     assert.ok(far > 0.2, `${name}: the points are moved (${far.toFixed(2)})`);
-    // A map's rivers (drawn, exported, followed by the smart brushes) are the laid ones.
-    assert.deepEqual(riversNow(grid, `test-laid:${name}`, r), r || share === undefined ? laid : riversOf(grid, undefined, null, true));
+    // A map's rivers (drawn, exported, followed by the smart brushes) are the laid ones, with small bends (D344).
+    assert.deepEqual(riversNow(grid, `test-laid:${name}`, r), withBends(r || share === undefined ? laid : riversOf(grid, undefined, null, true), r?.radiusKm));
     // The same every time.
     assert.deepEqual(riversOf(grid, share, r, true), laid);
   }
+});
+
+test('(D344) a map\'s rivers have small bends: the same rivers, a few km from their laid lines at most, still joined, the same every time', () => {
+  const planet = generatePlanet(planetParamsOf({ seed: 11, preset: 'earthlike' })!);
+  const rain: RiverRain = { width: 8, height: 4, data: new Float32Array(32).fill(600), radiusKm: 6371, yearSeconds: 31_557_600, key: 'wet' };
+  const laid = riversOf(planet, undefined, rain, true), bent = withBends(laid, 6371);
+  assert.equal(bent.lines.coordinates.length, laid.lines.coordinates.length);
+  assert.deepEqual(bent.ranks, laid.ranks);
+  const km = (a: number[], b: number[]) => Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111.19;
+  let most = 0, pieces = 0, longest = 0, moved = 0;
+  bent.lines.coordinates.forEach((line, n) => {
+    const was = laid.lines.coordinates[n];
+    assert.equal(bent.flows![n].length, line.length);
+    // Its ends where they were, moved by the field alone: a river that joins another still meets it at one of its points.
+    for (const [p, q] of [[line[0], was[0]], [line[line.length - 1], was[was.length - 1]]]) { const d = km(p, q); most = Math.max(most, d); }
+    const end = line[line.length - 1];
+    const joins = bent.lines.coordinates.some((other) => other !== line && other.some((p) => Math.abs(p[1] - end[1]) < 1e-9 && Math.abs((((p[0] - end[0]) % 360) + 540) % 360 - 180) < 1e-9));
+    const wasJoins = laid.lines.coordinates.some((other) => other !== was && other.some((p) => p[1] === was[was.length - 1][1] && Math.abs((((p[0] - was[was.length - 1][0]) % 360) + 540) % 360 - 180) < 1e-9));
+    if (wasJoins) assert.ok(joins, 'a river that joined another still joins it');
+    for (let q = 1; q < line.length; q++) { pieces++; longest = Math.max(longest, km(line[q - 1], line[q])); }
+    moved = Math.max(moved, km(line[0], was[0]));
+  });
+  assert.ok(most < 6, `moved a few km at most (${most.toFixed(2)})`);
+  assert.ok(moved > 0.5, `moved (${moved.toFixed(2)} km)`);
+  assert.ok(longest < 1.5, `pieces short enough to bend (${longest.toFixed(2)} km)`);
+  assert.ok(pieces > laid.lines.coordinates.reduce((s, l) => s + l.length, 0) * 2);
+  // The same field everywhere, the same every time; across the 180th meridian the same place moves alike.
+  assert.deepEqual(withBends(laid, 6371), bent);
+  const [e1, n1] = bendAt(179.99, 10, 6371), [e2, n2] = bendAt(-180.01, 10, 6371);
+  assert.ok(Math.abs(e1 - e2) < 0.05 && Math.abs(n1 - n2) < 0.05);
 });
 
 test('Earth\'s rivers: Natural Earth at 1:50m and 1:10m, ranked; the Rivers item in Show', () => {

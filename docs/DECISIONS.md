@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D344. Small bends in a planet's rivers as its map draws them (the user's choice, shapes drawn by lot); four planets photographed beside the Earth; the planet work closed (step 3 of the plan to the end)
+
+**Why.** The user's choice of 5 December 2026: rivers on the map get small bends drawn by lot, knowing they are
+made-up shapes (against D194). A planet's rivers are found on the map's 10 km cells; the Earth's wind most in bends
+under 5 km (D337), and 12 to 14 % of a planet's river length still ran in dead-straight runs of 50 km (the Earth 0.5).
+
+**What.** `terrain/river-bends.ts` `withBends`: each line a map draws, exports or follows (`river-cache.ts`) is cut
+into pieces of 0.6 km and every point moved by one smooth field over the planet (three octaves of value noise:
+wavelengths 4, 8, 16 km, moves of about 0.4, 0.9, 2.2 km; 5.6 km at most). One field for all rivers: a tributary still
+meets its river at one point, a mouth moves with its place; the same planet has the same bends every time. The
+rivers, their cells and water, and what is reckoned cell by cell (the land rivers water) are unchanged. No version
+changes: kept planets show the bends too (a change to drawing only, as the user chose).
+
+**Measured** (`river-shape.py` on the app's lines, `scripts/phase5/river-bends-apply.ts`; the Earth's land through
+the relief, and planet 3):
+
+| | the Earth test before → now | planet 3 before → now | the real Earth |
+|---|---|---|---|
+| Along the map's eight directions | 25.7 → 14.6 % | 20.9 → 13.7 % | 13.7 % |
+| Dead-straight runs of 50 km and more | 14.2 → 0.0 % | 9.6 → 0.0 % | 0.5 % |
+| Turns over 20° for each 100 km | 1.4 → 2.8 | 1.2 → 2.8 | 5.0 |
+| Length over straight distance, 100 km | 1.05 → 1.08 | 1.05 → 1.08 | 1.39 |
+
+Lines loop over themselves twice on a whole planet (`river-loops.py`). Time: 0.7 s more for a planet's rivers.
+Points four and a half times as many (the map simplifies them by zoom). Picture: `figures/phase5/27-...jpg`.
+
+**Tried and not kept** (the same field, other strengths): moves of 0.3 to 1.1 km (the first try: turns 1.9, to
+the eye little); moves to 3.5 km with a fourth octave of 35 km (wanders more, but mouths stop short of the coast);
+moves to 2.2 km with a 3 km octave of 0.6 km (269 small loops on the Earth test). The Earth's winding at 100 km (1.39)
+comes from bends under 2 km (D337) and is not sought: at the map's sizes the lines now look like rivers.
+
+**Tests.** `rivers.test.ts`: the same rivers and ranks, ends within a few km, joins kept, pieces under 1.5 km, the
+same every time and across the 180th meridian; a map's rivers are the laid ones with bends. Unit tests: 840 pass.
+
 ### D343. The land's small relief: at 5 km a stream cuts a valley of its own from 200 km² of drainage, not 800; the land between the rivers is cut into hills instead of round lumps (step 2 of the plan to the end; the relief's version 9)
 
 **Why.** The plan's step 2, one bounded try: hills and valleys of 20 to 100 km from causes. Measured first on the

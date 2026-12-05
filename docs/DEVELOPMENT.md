@@ -407,6 +407,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Earth's land through the relief, ups and downs under 20 km 35 → 46 m (the Earth 61); larger sizes unchanged. On
   16 planets islands, coasts and land as before, rivers a little longer; lakes as the app lays them a fifth fewer.
   Tools: `scripts/phase5/small-relief.py`, `small-relief-sheet.py`, `slope-shares.py`, `looks-sheet.py`.
+  **Small bends in a planet's rivers (D344; the user's choice of 5 December: shapes drawn by lot)**: the lines a
+  map draws, exports and follows are bent by one smooth field over the planet (`terrain/river-bends.ts`,
+  `withBends`: bends of 4, 8 and 16 km, a place moved 5 km at most), cut into pieces of 0.6 km. Joins and mouths
+  kept, the same every time, the same rivers and water; kept planets show them too. Dead-straight runs of 50 km
+  12 to 14 % → 0 (the Earth 0.5 %); along the map's eight directions 21 to 26 % → 14 (the Earth 14). Step 3 of the
+  plan to the end: four planets photographed in the app beside the Earth; the planet work is closed.
   The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
