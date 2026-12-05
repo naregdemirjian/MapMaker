@@ -58,17 +58,9 @@ islands and coasts next (3 December); **results must be worth their usage (4 Dec
 rule left out; rivers on the map get small bends drawn by lot** (the user's choice, knowing they are made-up
 shapes against D194: a change to how rivers are drawn only, so kept planets show them too).
 
-**The plan to the end of the planet work (proposed 4 December 2026, after the user asked for the fifth of the
-work that gives most of the result; three steps, then stop):**
-
-1. **(Done, D342: lake shores rounder, no dotted islands.) Plain faults seen in the app, mended together** (one step, one run of the checks, one Windows build): look
-   through a planet's views beside the Earth's; lake shores straight along cells; whatever else is plainly wrong
-   and cheap. Nothing that needs a study.
-2. **(Done, D343: valleys from 200 km² at 5 km; a fifth fewer lakes in the app.) The land's small relief, one bounded try**: hills and valleys of 20 to 100 km from causes. It is the one
-   thing most of what is missing waits on (grain and shading from space, wrinkled coasts, small islands). A proof
-   on the Earth test first, two trials at most. If the proof fails it is dropped for good, in ten lines.
-3. **(Done, D344: rivers' small bends drawn by lot; four planets photographed beside the Earth.) Close.** The
-   work on the planets' shapes is done: start nothing more on it unless the user asks.
+**The plan to the end of the work on the planets' shapes (4 December 2026) is done**: plain faults seen in the app
+(D342), the land's small relief (D343), rivers' small bends and four planets photographed beside the Earth (D344).
+Start nothing more on the planets' shapes unless the user asks.
 
 **Dropped, knowingly**: the ice age's shapes; a new rain model; great river basins; trenches at sea; the seas'
 temperature; more hotspot groups; the supercontinent event's mark.
