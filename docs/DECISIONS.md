@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D345. A planet's land in detail made faster: the same land to the last bit, in two thirds of the time on three workers, and no longer slowed, idle or made twice
+
+**Why.** The user (5 December 2026): High said "about 6 minutes" and took half an hour; speed is a top priority.
+Measured first (`scripts/speed/`, the app itself with `kit/speed.e2e.ts`; an Earth-like planet, three workers):
+Standard 299 s until the map shows it, High 1,016 s. Nearly all of it is the tiles' erosion (routing 35 %, the
+model's step 40 %, spread thin: no one wasteful place). The estimate matched here; it knew nothing of the user's
+computer. Three things can make a computer several times slower than it: a window not in front is slowed by Windows
+and Chromium (not tested here: no Windows); eight workers at most, whatever the processor; High made the relief at
+5 km again.
+
+**What** (no law changed, no version: every fingerprint as before, `tiles.ts`, `speed.ts`):
+- **The model's core as WebAssembly** (`detail/wasm/lem.c` → `lem-wasm.ts` by `scripts/build-lem-wasm.sh`;
+  `lem-kernel.ts`): routing and step, operation for operation; the flood's waiting cells in bins by height.
+  `lem.ts`, `erode.ts` stay the reference and fallback (main thread, a model over 96 MB, `LEM_KERNEL.on`). **A
+  change to either side is a change to both.** Rewriting the JavaScript alone gained 25 % in Node and 5 % in the app.
+- A tile's graph with each way worked out once; a tile wholly under deep sea skips the steps.
+- **High is refined from the relief at 5 km made this session** (`detail/whole.ts`, `ReliefKept`, some 180 MB held
+  for one planet), not from one made again.
+- Whole pictures in bands by all workers from shared memory (the service's pages are cross-origin isolated:
+  `server/http.ts`), each place cheaper; lakes begun beside the picture and beside the rivers' belts.
+- The desktop window is never throttled (`desktop/main.ts`); up to twelve workers (fewer with little memory).
+- **The estimate** is the parts as measured at the pace this computer has shown (remembered), and the note says how
+  the last making went (time, workers, a tile's seconds on a core, cores busy): from it a slow computer can be told
+  from one whose workers do not all work.
+
+**Measured** (the app, three workers): Standard 299 → 215 s; High after it 1,016 → 612 s. A tile on a core: 1.79 →
+1.25 s at 5 km, 1.18 → 0.95 s at 2.5 km. Reckoned for eleven workers that all work: Standard 80 s, High after it
+170 s (not measured: no such computer here).
+
+**Left** (each measured): a fine tile's reading of the foundation, 28 % of it (cosines and exponentials that must
+stay as they are); the ground's tiles; the coarsest level in JavaScript (it would hold 180 MB of a worker for
+good). Faster still means other numbers: fewer steps, narrower margins, or the graphics card.
+
+**Not kept.** A four-way heap laid out in one array: slower than the plain one.
+
+**Tests.** `test/planet-speed.test.ts`: each faster way against the slow way it stands for, bit for bit (a tile's
+graph; a tile under deep sea; pictures in bands by three workers; the model as WebAssembly against JavaScript step by
+step with every rule at work and two models taking turns).
+
 ### D344. Small bends in a planet's rivers as its map draws them (the user's choice, shapes drawn by lot); four planets photographed beside the Earth; the planet work closed (step 3 of the plan to the end)
 
 **Why.** The user's choice of 5 December 2026: rivers on the map get small bends drawn by lot, knowing they are

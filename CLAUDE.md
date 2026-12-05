@@ -5,15 +5,21 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 ## Where things stand
 
-- **The work is on the branch `claude/gallant-thompson-8dh80i`** (`claude/youthful-ride-mvbzzt` is 85 commits
-  behind it; `main` is old). Base your work on it. If the session was given another branch to push to, start that
+- **The work is on the branch `claude/youthful-ride-mvbzzt`** (`claude/gallant-thompson-8dh80i` is behind it since
+  D345; `main` is old). Base your work on it. If the session was given another branch to push to, start that
   branch from it, and name the new branch here when the step is pushed.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D345.**
+  trying a thing again. **The next number is D346.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 14, features 2, relief 9, palette 2, the ground's version 6.
+
+**Speed of the land in detail (D345, the user's top priority)**: in the app on three workers Standard 215 s, High
+after it 612 s (299 and 1,016 before), the same land to the last bit. The model's core is WebAssembly: **change
+`lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run `scripts/build-lem-wasm.sh`**
+(or set `LEM_KERNEL.on` false). Time things in the app (`kit/speed.e2e.ts`) with nothing else running. Not known:
+how the user's computer does (the note on the map tells it; ask).
 
 **The planets beside the Earth** (16 planets; the Earth in brackets): land 30 % (29); islands for each 100 million
 km² of land 214 (332; 248 without the shapes its ice age made); the two greatest lands 72 % of the land (54);

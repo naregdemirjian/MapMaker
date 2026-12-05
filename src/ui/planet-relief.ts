@@ -91,17 +91,17 @@ export async function loadBestRelief(def: PlanetDefinition): Promise<{ relief: R
 }
 /**
  * About how long each part of making a relief of a quality takes (s) with `workers` workers, on the computer these
- * were measured on (D345, after it was made faster: on one core a tile at 5 km takes 1.5 s and one at 2.5 km 1 s on
- * an Earth-like planet, less with more sea; the whole planet at the coarsest level 9 s; the joins 7 s on the
- * interface's own thread). `fromKept`: High refined from the relief at 5 km made this session, not from one made
+ * were measured on (D345, after it was made faster, in the app: on one core a tile at 5 km takes 1.25 s and one at
+ * 2.5 km 0.95 s on an Earth-like planet, less with more sea; the whole planet at the coarsest level 11 s; the joins
+ * 7 s on the interface's own thread). `fromKept`: High refined from the relief at 5 km made this session, not from one made
  * again. `ground`: what follows before the map shows it (its lakes' water by one worker, its ground's tiles, its
  * whole pictures).
  */
 export function reliefParts(quality: ReliefQuality, workers: number, fromKept = false): { top: number; tiles: number; joins: number; finer: number; picture: number; ground: number } {
   const w = Math.max(1, workers), high = quality === 'high', again = !(high && fromKept);
   return {
-    top: again ? 9 : 0, tiles: again ? (384 * 1.5) / w : 0, joins: again ? 7 : 0, finer: high ? (1536 * 1.0) / w : 0, picture: 1 + (high ? 14 : 4) / w,
-    ground: 12 + ((high ? 1536 : 384) * 0.17 + (high ? 34 : 9)) / w,
+    top: again ? 11 : 0, tiles: again ? (384 * 1.25) / w : 0, joins: again ? 7 : 0, finer: high ? (1536 * 0.95) / w : 0, picture: 1 + (high ? 14 : 4) / w,
+    ground: 10 + (high ? 1536 * 0.17 + 20 : 384 * 0.13 + 6) / w,
   };
 }
 /**
@@ -137,7 +137,7 @@ export function lastMaking(): ReliefMaking | null {
 }
 /** The last making in words. */
 export function sayMaking(m: ReliefMaking): string {
-  const time = m.seconds < 90 ? `${Math.round(m.seconds)} seconds` : `${Math.floor(m.seconds / 60)} min ${Math.round(m.seconds % 60)} s`;
+  const whole = Math.round(m.seconds), time = whole < 90 ? `${whole} seconds` : `${Math.floor(whole / 60)} min ${whole % 60} s`;
   const each = m.tiles ? m.tileSeconds / m.tiles : 0, busy = m.seconds > 0 ? m.tileSeconds / m.seconds : 0;
   return `The last one made on this computer (${m.quality === 'high' ? (m.fromKept ? 'High, refined from the relief at 5 km' : 'High') : 'Standard'}) took ${time} with ${m.workers} workers: ${m.tiles.toLocaleString('en')} tiles at ${each.toFixed(2)} s each on a core, ${busy.toFixed(1)} cores busy on average.`;
 }

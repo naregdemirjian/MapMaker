@@ -413,6 +413,14 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   kept, the same every time, the same rivers and water; kept planets show them too. Dead-straight runs of 50 km
   12 to 14 % → 0 (the Earth 0.5 %); along the map's eight directions 21 to 26 % → 14 (the Earth 14). Step 3 of the
   plan to the end: four planets photographed in the app beside the Earth; the planet work is closed.
+  **A planet's land in detail made faster (D345)**: the same land to the last bit. The landscape model's core runs
+  as WebAssembly (`detail/wasm/lem.c`, built into `lem-wasm.ts` by `scripts/build-lem-wasm.sh`; `lem.ts` and
+  `erode.ts` are the reference and fallback, and a change to one side is a change to both); High is refined from the
+  relief at 5 km made this session (`detail/whole.ts`); whole pictures are made by all workers from shared memory
+  (`detail/pictures.ts`; the service's pages are cross-origin isolated); the desktop window is never throttled; up to
+  twelve workers; the estimate learns the computer's pace and the note says how the last making went. In the app on
+  three workers: Standard 299 → 215 s, High after it 1,016 → 612 s. Measured with `scripts/speed/` and
+  `kit/speed.e2e.ts` (time nothing while anything else runs: a type check beside a timing spoiled one).
   The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:
