@@ -17,6 +17,8 @@ export interface ReliefFlow { Q: Float32Array; dir: Int8Array }
 export interface RefineOptions {
   onProgress?: (share: number) => void;
   signal?: AbortSignal;
+  /** Told how long each tile took the worker that made it (s). */
+  onTile?: (seconds: number) => void;
   /** Fewer steps of erosion (the tests). */
   steps?: number;
   /** Only these tiles (the tests): each blended with those of them round it. */
@@ -61,8 +63,9 @@ export async function refineRelief(coarse: ReliefMap, src: ReliefSource, flow: R
         const t = all[next++];
         const window = parentWindowOf(L, t.face, t.x, t.y, (w, q) => { const c = (w.f[q] * Np + w.gj[q]) * Np + w.gi[q]; w.h[q] = coarse.data[c]; w.Q[q] = flow.Q[c]; w.dir[q] = flow.dir[c]; });
         const job: ReliefJob = { ...t, src, window, level: L, heightsOnly: true, ...(opts.steps !== undefined ? { steps: opts.steps } : {}) };
-        const r = (await exec.run('reliefTile', job, { signal })) as ReliefTile;
+        const r = (await exec.run('reliefTile', job, { signal })) as ReliefTile & { seconds?: number };
         if (r.h.length !== KEPT * KEPT) throw new Error('A tile of the relief came back damaged');
+        opts.onTile?.(r.seconds ?? 0);
         raw.set(key(t), r.h);
         held = Math.max(held, raw.size);
         // (Those now ready: waiting on this one, every tile they need made.)

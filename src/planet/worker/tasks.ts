@@ -4,7 +4,7 @@ import { STAGES, type ProductData } from '../pipeline/stages.ts';
 import { galaxyPainter, type GalaxyPictureSpec } from '../../space/galaxy-picture.ts';
 import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/levels.ts';
 import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../detail/relief.ts';
-import { reliefBase, groundBase, type CoverPicture } from '../detail/relief-map.ts';
+import { reliefBase, groundBase, groundBaseRows, spreadColours, type CoverPicture } from '../detail/relief-map.ts';
 import { groundTile, frozenSea, type GroundJob, type FrozenSea } from '../detail/ground.ts';
 import { reliefWater, waterHeights } from '../detail/water.ts';
 import { lakeCells, lakeShapes } from '../detail/lakes.ts';
@@ -33,7 +33,7 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   /** The whole planet's relief at the detailed map's coarsest level (D276), and how long it took here. */
   reliefTop: (args: { src: ReliefSource; steps?: number }) => { const t0 = performance.now(); const r = reliefTop(args.src, args.steps); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
   /** The whole planet's picture of its relief for its map (D277). */
-  reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }),
+  reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean; rows?: [number, number]; width?: number; height?: number }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }, args.width, args.height, args.rows),
   /** A relief tile's ground (D278): its land colours (D279: for the map). */
   groundTile: (job: GroundJob) => groundTile(job),
   /** The relief's water (D281): its lakes at about 20 km, from the relief's heights (its faces at `level`), or from the heights at the water's level given (High's, D284). */
@@ -47,8 +47,13 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
     return { water, shapes: lakeShapes(lakeCells(args.src, args.data, args.level, water), faceCells(args.level), args.src.radiusKm) };
   },
   /** The whole planet's picture of its ground for its map (D279). */
-  groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover?: CoverPicture | null; frozenSea?: FrozenSea }) =>
-    groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}), ...(args.frozenSea ? { frozenSea: args.frozenSea } : {}) }, args.cover ?? null),
+  groundBase: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; cover?: CoverPicture | null; frozenSea?: FrozenSea; width?: number; height?: number }) =>
+    groundBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}), ...(args.frozenSea ? { frozenSea: args.frozenSea } : {}) }, args.cover ?? null, args.width, args.height),
+  /** (D345) Some rows of the whole planet's picture of its ground, before the land's colours are carried out over the sea. */
+  groundBaseRows: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; frozenSea?: FrozenSea; rows: [number, number]; width?: number; height?: number }) =>
+    groundBaseRows({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}), ...(args.frozenSea ? { frozenSea: args.frozenSea } : {}) }, null, args.rows, args.width, args.height),
+  /** (D345) The land's colours carried out over the sea of a whole picture made in bands. */
+  coloursSpread: (args: { pixels: Uint8Array; has: Uint8Array; width: number; height: number }) => { spreadColours(args.pixels, args.has, args.width, args.height, true); return { width: args.width, height: args.height, pixels: args.pixels }; },
   /** (D293) The land a planet's rivers water: its rivers as its map draws them (down its relief's whole picture, by the water that runs off its land), and their belts. */
   riverCorridor: (args: { grid: ElevationGrid; rain: RiverRain; radiusKm: number }) => ({ width: args.grid.width, height: args.grid.height, data: riverCorridor(args.grid, riversOf(args.grid, undefined, args.rain), args.radiusKm) }),
   /** (D291) Where a planet's sea lies frozen, read smoothly of its foundation's climate: the alpha of its ground's pictures. */

@@ -6,7 +6,7 @@
 // as it was made (`ReliefKept`): the finer relief is refined from exactly these, so making it finer after the relief
 // at 5 km no longer makes that again (a quarter of High's time).
 import { T, faceCells } from './cube.ts';
-import { RELIEF, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefSource, type ReliefTile, type ReliefTop } from './relief.ts';
+import { RELIEF, HIGH, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefSource, type ReliefTile, type ReliefTop } from './relief.ts';
 import { refineRelief, type ReliefFlow } from './refine.ts';
 import { reliefMapOf, type ReliefMap } from './relief-map.ts';
 import { waterHeights } from './water.ts';
@@ -21,6 +21,8 @@ export interface WholeOptions {
   steps?: number;
   /** How far along: the part being made and the share of it done. */
   onProgress?: (part: 'top' | 'tiles' | 'joins' | 'finer', share: number) => void;
+  /** Told of each tile made: its level and how long it took the worker that made it (s). */
+  onTile?: (level: number, seconds: number) => void;
   /** Called now and then while this thread works at length, so that a window can stay responsive. */
   breathe?: () => Promise<void>;
 }
@@ -36,8 +38,9 @@ export async function makeStandardRelief(src: ReliefSource, exec: Executor, opts
   let done = 0;
   await Promise.all(all.map(async (t) => {
     const job: ReliefJob = { ...t, src, window: topWindowOf(top, t.face, t.x, t.y), ...more };
-    const r = (await exec.run('reliefTile', job, { signal })) as ReliefTile;
+    const r = (await exec.run('reliefTile', job, { signal })) as ReliefTile & { seconds?: number };
     if (r.h.length !== KEPT * KEPT || r.Q.length !== T * T || r.dir.length !== T * T) throw new Error('A tile of the relief came back damaged');
+    opts.onTile?.(RELIEF, r.seconds ?? 0);
     raw.set(`${t.face}/${t.x}/${t.y}`, r.h);
     for (let j = 0; j < T; j++) { const row = (t.face * N + t.y * T + j) * N + t.x * T; Q.set(r.Q.subarray(j * T, (j + 1) * T), row); dir.set(r.dir.subarray(j * T, (j + 1) * T), row); }
     opts.onProgress?.('tiles', ++done / all.length);
@@ -59,7 +62,7 @@ export async function makeStandardRelief(src: ReliefSource, exec: Executor, opts
 export async function makeHighRelief(kept: ReliefKept, src: ReliefSource, exec: Executor, opts: WholeOptions = {}): Promise<ReliefMap> {
   const coarse: ReliefMap = { radiusKm: kept.radiusKm, N: kept.N, data: kept.data, ...(kept.noSea ? { noSea: true } : {}) };
   const waterBase = Int16Array.from(waterHeights(kept.data, RELIEF), (v) => Math.max(-32768, Math.min(32767, Math.round(v))));
-  const { map } = await refineRelief(coarse, src, { Q: kept.Q, dir: kept.dir }, exec, { onProgress: (s) => opts.onProgress?.('finer', s), signal: opts.signal, ...(opts.steps !== undefined ? { steps: opts.steps } : {}) });
+  const { map } = await refineRelief(coarse, src, { Q: kept.Q, dir: kept.dir }, exec, { onProgress: (s) => opts.onProgress?.('finer', s), ...(opts.onTile ? { onTile: (seconds: number) => opts.onTile!(HIGH, seconds) } : {}), signal: opts.signal, ...(opts.steps !== undefined ? { steps: opts.steps } : {}) });
   map.waterBase = waterBase;
   return map;
 }

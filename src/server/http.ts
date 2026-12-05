@@ -157,6 +157,12 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
     const method = req.method ?? 'GET';
+    // (D345) The interface may share memory with its background workers (a planet's whole pictures are made by all
+    // of them at once from one copy of its relief): a browser allows that only to a page that loads nothing from
+    // elsewhere and says so. Map Maker's pages load from this service alone.
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
 
     if (parts[0] !== 'api') {
       const rel = parts.length === 0 ? 'index.html' : parts.join('/');

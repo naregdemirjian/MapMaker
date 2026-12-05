@@ -10,6 +10,7 @@ import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
 import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
 import { RELIEF, HIGH } from '../planet/detail/relief.ts';
 import { makeStandardRelief, makeHighRelief, type ReliefKept } from '../planet/detail/whole.ts';
+import { heightsPicture, groundPicture } from '../planet/detail/pictures.ts';
 import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, reliefLevel, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
 import { corridorPatch, type GroundJob, type GroundTile, type FrozenSea } from '../planet/detail/ground.ts';
 import { waterPatch, type ReliefWater } from '../planet/detail/water.ts';
@@ -89,15 +90,65 @@ export async function loadBestRelief(def: PlanetDefinition): Promise<{ relief: R
   return null;
 }
 /**
- * About how long making a relief of a quality takes (s) with `workers` workers (D285): its tiles' measured times on
- * one core (D276, D283: 1.9 s a tile at 5 km, 1.2 s at 2.5 km, here and on the user's computer alike) and the rest.
+ * About how long each part of making a relief of a quality takes (s) with `workers` workers, on the computer these
+ * were measured on (D345, after it was made faster: on one core a tile at 5 km takes 1.5 s and one at 2.5 km 1 s on
+ * an Earth-like planet, less with more sea; the whole planet at the coarsest level 9 s; the joins 7 s on the
+ * interface's own thread). `fromKept`: High refined from the relief at 5 km made this session, not from one made
+ * again. `ground`: what follows before the map shows it (its lakes' water by one worker, its ground's tiles, its
+ * whole pictures).
  */
-export function reliefSeconds(quality: ReliefQuality, workers: number): number {
-  const w = Math.max(1, workers), standard = 20 + (384 * 1.9) / w;
-  return quality === 'high' ? standard + 45 + (1536 * 1.2) / w : standard;
+export function reliefParts(quality: ReliefQuality, workers: number, fromKept = false): { top: number; tiles: number; joins: number; finer: number; picture: number; ground: number } {
+  const w = Math.max(1, workers), high = quality === 'high', again = !(high && fromKept);
+  return {
+    top: again ? 9 : 0, tiles: again ? (384 * 1.5) / w : 0, joins: again ? 7 : 0, finer: high ? (1536 * 1.0) / w : 0, picture: 1 + (high ? 14 : 4) / w,
+    ground: 12 + ((high ? 1536 : 384) * 0.17 + (high ? 34 : 9)) / w,
+  };
+}
+/**
+ * How much slower (or faster) than measured this computer has made reliefs (D345): the time its last ones took over
+ * what `reliefParts` gave for them, remembered on this computer. 1 until one has been made here. (The estimate said
+ * six minutes where a relief took half an hour: it knew nothing of the computer it ran on.)
+ */
+const PACE_KEY = 'mapmaker.reliefPace';
+export function reliefPace(): number {
+  try { const v = Number(globalThis.localStorage?.getItem(PACE_KEY)); return v > 0.1 && v < 50 ? v : 1; } catch { return 1; }
+}
+function learnPace(expected: number, took: number): void {
+  if (!(expected > 5) || !(took > 5)) return;
+  // (Half the old pace, half the new: one odd making, with the computer busy, does not set it.)
+  try { const had = globalThis.localStorage?.getItem(PACE_KEY), now = took / expected; globalThis.localStorage?.setItem(PACE_KEY, String(had ? (reliefPace() + now) / 2 : now)); } catch { /* (not remembered) */ }
+}
+/**
+ * (D345) How the last relief made on this computer went: how long it took against what was expected, with how many
+ * workers, and what its tiles took the workers that made them. Remembered on this computer, and said in words where
+ * the map says the land is in detail: from these it shows whether a computer is slow at each tile (its processor) or
+ * its workers do not all work at once (the time in all is far more than the tiles' own, shared among them).
+ */
+export interface ReliefMaking { quality: ReliefQuality; fromKept: boolean; seconds: number; expected: number; workers: number; tiles: number; tileSeconds: number; quick: boolean }
+const LAST_KEY = 'mapmaker.reliefLast';
+let lastMade: ReliefMaking | null = null;
+function noteMaking(m: ReliefMaking): void {
+  lastMade = m;
+  if (!m.quick) try { globalThis.localStorage?.setItem(LAST_KEY, JSON.stringify(m)); } catch { /* (not remembered) */ }
+}
+export function lastMaking(): ReliefMaking | null {
+  if (lastMade) return lastMade;
+  try { const text = globalThis.localStorage?.getItem(LAST_KEY); return text ? (JSON.parse(text) as ReliefMaking) : null; } catch { return null; }
+}
+/** The last making in words. */
+export function sayMaking(m: ReliefMaking): string {
+  const time = m.seconds < 90 ? `${Math.round(m.seconds)} seconds` : `${Math.floor(m.seconds / 60)} min ${Math.round(m.seconds % 60)} s`;
+  const each = m.tiles ? m.tileSeconds / m.tiles : 0, busy = m.seconds > 0 ? m.tileSeconds / m.seconds : 0;
+  return `The last one made on this computer (${m.quality === 'high' ? (m.fromKept ? 'High, refined from the relief at 5 km' : 'High') : 'Standard'}) took ${time} with ${m.workers} workers: ${m.tiles.toLocaleString('en')} tiles at ${each.toFixed(2)} s each on a core, ${busy.toFixed(1)} cores busy on average.`;
+}
+
+/** About how long making a relief of a quality takes here until the map shows it (s): its parts, at this computer's pace. */
+export function reliefSeconds(quality: ReliefQuality, workers: number, fromKept = false): number {
+  const p = reliefParts(quality, workers, fromKept);
+  return reliefPace() * (p.top + p.tiles + p.joins + p.finer + p.picture + p.ground);
 }
 /** About how long, in words. */
-export const sayMinutes = (s: number): string => (s < 75 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`);
+export const sayMinutes = (s: number): string => (s < 40 ? 'under a minute' : s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`);
 
 /** For the interface's own tests: fewer steps of erosion, so a relief is made in seconds (D277). */
 let quickSteps: number | null = null;
@@ -136,23 +187,31 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   // again (the same relief to the last bit).
   let kept = high ? keptFor(def, steps) : null;
   const again = !kept;
-  // (How far along: Standard's tiles to 0.9; High's at 5 km to 0.26, then at 2.5 km to 0.93; High's from a relief
-  // kept, at 2.5 km from the start.)
-  const a = 0.08, b = high ? 0.26 : 0.9, c = high ? 0.01 : 0.06, f0 = again ? b + c : 0.02;
+  // (How far along: each part's share of the whole as long as it is expected to take here, so that what is left
+  // can be told from what has passed.)
+  const t0 = performance.now(), parts = reliefParts(quality, exec.size, !again), whole = parts.top + parts.tiles + parts.joins + parts.finer + parts.picture;
+  const before = { top: 0, tiles: parts.top, joins: parts.top + parts.tiles, finer: parts.top + parts.tiles + parts.joins };
+  const at = (part: 'top' | 'tiles' | 'joins' | 'finer', share: number) => opts.onProgress?.(Math.max(0.02, Math.min(0.99, (before[part] + parts[part] * share) / whole)));
+  // (What its tiles took the workers, for the note of how this computer did.)
+  const tiles = { n: 0, seconds: 0 }, onTile = (_level: number, seconds: number) => { tiles.n++; tiles.seconds += seconds; };
   let map: ReliefMap | null = null;
   if (!kept) {
-    const made = await makeStandardRelief(src, exec, { ...more, onProgress: (part, share) => opts.onProgress?.(part === 'top' ? a : part === 'tiles' ? a + (b - a) * share : b + c * share) });
+    const made = await makeStandardRelief(src, exec, { ...more, onProgress: at, onTile });
     map = made.map; kept = made.kept;
     // (Kept for a finer making later this session: one planet's, some 180 MB.)
     if (!high) { keptFlows.clear(); keptFlows.set(reliefKey(def, 'standard'), { kept, steps }); }
   }
-  if (high) map = await makeHighRelief(kept, src, exec, { ...more, onProgress: (_part, share) => opts.onProgress?.(f0 + (0.93 - f0) * share) });
+  if (high) map = await makeHighRelief(kept, src, exec, { ...more, onProgress: at, onTile });
   if (!map) throw new Error('No relief was made');
-  // The whole planet's picture, in a worker (some seconds of reading the relief).
-  const base = (await exec.run('reliefBase', { radiusKm: map.radiusKm, N: map.N, data: map.data, noSea: !!map.noSea }, { signal })) as ElevationGrid;
-  map.base = base;
-  opts.onProgress?.(0.98);
+  // (D345) Its lakes' water is begun at once, by one worker, beside its whole picture (its ground waits for both).
+  void makeLakes(def, map, { signal }).catch(() => undefined);
+  // The whole planet's picture, by the workers in bands (some seconds of reading the relief).
+  map.base = await heightsPicture(exec, map, { signal });
   remember(reliefKey(def, quality), map);
+  // (What it took against what was expected: this computer's pace, for the next estimate. Not the tests' quick ones.)
+  const took = (performance.now() - t0) / 1000;
+  if (steps === undefined) learnPace(whole, took);
+  noteMaking({ quality, fromKept: !again, seconds: took, expected: whole, workers: exec.size, tiles: tiles.n, tileSeconds: tiles.seconds, quick: steps !== undefined });
   // (D285) A finer one made: the coarser no longer held (the map uses the finest), nor what it was refined from.
   if (high) { memo.delete(reliefKey(def, 'standard')); keptFlows.clear(); }
   // Kept with the project for next time.
@@ -214,14 +273,16 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   // (D282) The relief's water first: its lakes at about 20 km (D281), laid by each tile at the relief's own level (5 km;
   // High's 2.5 km from the relief at 5 km's water, D284). (D338: worked out once for a relief, with its lakes' shapes,
   // before any lake is laid into its heights.)
-  const L = reliefLevel(relief);
-  await makeLakes(def, relief, { signal });
-  const water = relief.water!;
+  const L = reliefLevel(relief), lakes = makeLakes(def, relief, { signal });
+  lakes.catch(() => undefined);
   // (D293) The land its rivers water: the rivers its map draws (down the relief's whole picture, by the water that runs
   // off its land), each with a belt as wide as the water it carries makes it. Only where plants colour the land.
   const corridor = src.measured && relief.base && !relief.noSea
     ? ((await exec.run('riverCorridor', { grid: relief.base, rain: await simRunoff(def, { signal }), radiusKm: relief.radiusKm }, { signal })) as NonNullable<ReliefMap['corridor']>) : null;
   if (corridor) relief.corridor = corridor;
+  // (D345: the lakes' water and the rivers' belts are worked out side by side, each by a worker.)
+  await lakes;
+  const water = relief.water!;
   opts.onProgress?.(0.1);
   const N = relief.N, k = 2 ** L, ground = new Uint8Array(3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
@@ -243,13 +304,13 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   });
   // (D282) With its lakes laid, the whole planet's picture of the heights made again (its key marks them).
   if (raised && !relief.lakes) {
-    relief.base = (await exec.run('reliefBase', { radiusKm: relief.radiusKm, N, data: relief.data, noSea: !!relief.noSea }, { signal })) as ElevationGrid;
+    relief.base = await heightsPicture(exec, relief, { signal });
     relief.lakes = true;
   }
   // (D291) Where the sea lies frozen, read smoothly of the foundation's climate; then the whole planet's picture, both
   // in a worker.
   const frozen = (await exec.run('frozenSea', { meshLevel: src.meshLevel, frozen: src.frozen, height: src.height, noSea: src.noSea, thin: src.world.thin }, { signal })) as FrozenSea;
-  const base = (await exec.run('groundBase', { radiusKm: relief.radiusKm, N, data: relief.data, ground, noSea: !!relief.noSea, frozenSea: frozen }, { signal })) as ReliefMap['groundBase'];
+  const base = await groundPicture(exec, relief, ground, frozen, { signal });
   relief.frozenSea = frozen;
   relief.ground = ground;
   relief.groundBase = base;

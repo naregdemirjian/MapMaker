@@ -6254,7 +6254,7 @@ try {
     assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true, lit: true });
     assert.equal(await page.getByTestId('relief-ready').textContent(), 'Today\'s land in detail (about 5 km)');
     // (D285) High offered from the first: Standard or High; and, once Standard's is there, to make it finer.
-    assert.match(await page.getByTestId('relief-finer').textContent() ?? '', /^Make it finer \(High, about 2\.5 km, about (a minute|\d+ minutes)\)$/);
+    assert.match(await page.getByTestId('relief-finer').textContent() ?? '', /^Make it finer \(High, about 2\.5 km, (under a minute|about (a minute|\d+ minutes))\)$/);
     // (D282) Its lakes laid into today's heights by its ground: the map's ground at their water's flat surface.
     assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId); return String(s.terrainOf(sp, s.time).key).endsWith(':lakes'); }), true);
     await h.screenshot('planet-relief-whole');
@@ -6391,7 +6391,7 @@ try {
     await page.getByTestId('relief-finer').click();
     await page.waitForFunction(() => /Making it finer \(High\)… \d+%/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 60_000 });
     assert.equal(await page.getByTestId('relief-ready').getAttribute('data-quality'), 'standard');
-    await page.waitForFunction(() => /\d+%, (less than a minute|about (a minute|\d+ minutes)) left/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 600_000 });
+    await page.waitForFunction(() => /\d+%, (less than a minute|under a minute|about (a minute|\d+ minutes)) left/.test(document.querySelector('[data-testid=relief-note]')?.textContent ?? ''), undefined, { timeout: 600_000 });
     await page.waitForFunction(() => document.querySelector('[data-testid=relief-ready]')?.getAttribute('data-quality') === 'high', undefined, { timeout: 1_500_000 });
     assert.deepEqual(await grid(), { w: 4096, h: 2048, relief: true });
     await page.waitForFunction((was) => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:') && String(c.key) !== was; }, standardGround, { timeout: 900_000 });

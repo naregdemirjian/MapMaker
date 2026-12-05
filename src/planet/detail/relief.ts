@@ -144,8 +144,10 @@ const LOW_SEA = -120;
  *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times), and at the
  *    relief's level alone `channel` (the drainage from which water cuts a valley of its own, times: 4 is the relief
  *    before D343) and `creep` (the slopes' creep, times). Tried and not kept: D309 to D312; a quarter of the creep, D343.
+ *  - `shortcut` (D345): 0 puts a tile wholly under deep sea through the erosion's steps all the same (for the test
+ *    that the shortcut changes nothing).
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, creep: 1, arcGap: 140e3, arcVary: 1, hotFlat: 0.33, hotWear: 15, hotWearMin: 0.2, hotSink: 1200, hotNear: 300e3, hotFar: 700e3, hotScatter: 40e3, hotWide: 0.75 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, creep: 1, arcGap: 140e3, arcVary: 1, hotFlat: 0.33, hotWear: 15, hotWearMin: 0.2, hotSink: 1200, hotNear: 300e3, hotFar: 700e3, hotScatter: 40e3, hotWide: 0.75, shortcut: 1 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -799,7 +801,7 @@ function areasOf(ways: ReturnType<typeof tileWays>, W: number, R: number): Float
 }
 const tileAreas = (pos: Float32Array, W: number, R: number): Float32Array => areasOf(tileWays(pos, W), W, R);
 /** A W × W tile's cells as a graph (eight neighbours, at their distances in metres) and their areas. */
-function tileGraph(pos: Float32Array, W: number, R: number): { graph: ErodeGraph; area: Float32Array } {
+export function tileGraph(pos: Float32Array, W: number, R: number): { graph: ErodeGraph; area: Float32Array } {
   const n = W * W, ways = tileWays(pos, W), E = 8 * (W - 2) * (W - 2) + 20 * (W - 2) + 12;
   const nbrStart = new Int32Array(n + 1), nbr = new Int32Array(E), dist = new Float32Array(E);
   let k = 0;
@@ -912,7 +914,7 @@ export function reliefTile(job: ReliefJob): ReliefTile {
   // under DEEP_SEA), is not worn: every cell is the sea's all through, nothing runs, cuts, slides or creeps, and
   // its relief is its start. What flows through each cell is then what falls on it and what comes in there, and it
   // goes nowhere. The same tile to the last bit, without the forty steps over it.
-  let deep = !src.noSea;
+  let deep = !src.noSea && TRIAL.shortcut > 0;
   for (let c = 0; c < n && deep; c++) if (!(h[c] < DEEP_SEA)) deep = false;
   if (deep) {
     for (let j = 0; j < KEPT; j++) for (let i = 0; i < KEPT; i++) out.h[j * KEPT + i] = h[(j + off) * W + i + off];

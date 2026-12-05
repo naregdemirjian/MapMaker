@@ -154,23 +154,56 @@ export function groundAt(m: ReliefMap, p: ArrayLike<number>, out: number[]): boo
  * relief without it, the foundation's cover's alpha).
  */
 export function groundBase(m: ReliefMap, cover: CoverPicture | null, width = BASE_WIDTH, height = BASE_HEIGHT): { width: number; height: number; pixels: Uint8Array } {
-  const pixels = new Uint8Array(4 * width * height), p: V3 = [0, 0, 0], c = [0, 0, 0], cv = [0, 0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2));
-  const has = new Uint8Array(width * height), ice = m.frozenSea;
-  for (let j = 0; j < height; j++) {
+  const { pixels, has } = groundBaseRows(m, cover, [0, height], width, height);
+  spreadColours(pixels, has, width, height, true);
+  return { width, height, pixels };
+}
+
+/**
+ * (D345) The places a whole picture reads within its cells, as `dirOf` gives them: the cosine and sine of each
+ * sub-column's longitude worked out once for the picture, and of each sub-row's latitude once for its row (they were
+ * worked out again for every place: four of them, sixteen times a cell at 2.5 km). The same numbers.
+ */
+function subColumns(width: number, S: number): { cos: Float64Array; sin: Float64Array } {
+  const cos = new Float64Array(width * S), sin = new Float64Array(width * S);
+  for (let i = 0; i < width; i++) for (let a = 0; a < S; a++) {
+    const lon = -180 + ((i + (a + 0.5) / S) * 360) / width, lo = (lon * Math.PI) / 180;
+    cos[i * S + a] = Math.cos(lo); sin[i * S + a] = Math.sin(lo);
+  }
+  return { cos, sin };
+}
+function subRows(j: number, height: number, S: number, cos: Float64Array, sin: Float64Array): void {
+  for (let b = 0; b < S; b++) {
+    const lat = 90 - ((j + (b + 0.5) / S) * 180) / height, la = (lat * Math.PI) / 180;
+    cos[b] = Math.cos(la); sin[b] = Math.sin(la);
+  }
+}
+
+/**
+ * Rows `rows[0]` to `rows[1]` (not included) of the ground's whole picture, before the land's colours are carried
+ * out over the sea (`spreadColours`, over the whole picture): their pixels, and which of them have a colour. (D345:
+ * so that the picture can be made in bands, by several workers at once.)
+ */
+export function groundBaseRows(m: ReliefMap, cover: CoverPicture | null, rows: [number, number], width = BASE_WIDTH, height = BASE_HEIGHT): { pixels: Uint8Array; has: Uint8Array } {
+  const [y0, y1] = rows, pixels = new Uint8Array(4 * width * (y1 - y0)), p: V3 = [0, 0, 0], c = [0, 0, 0], cv = [0, 0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2));
+  const has = new Uint8Array(width * (y1 - y0)), ice = m.frozenSea;
+  const cols = subColumns(width, S), cosLa = new Float64Array(S), sinLa = new Float64Array(S);
+  for (let j = y0; j < y1; j++) {
     const lat = 90 - ((j + 0.5) * 180) / height;
+    subRows(j, height, S, cosLa, sinLa);
     for (let i = 0; i < width; i++) {
-      const lon = -180 + ((i + 0.5) * 360) / width, o = 4 * (j * width + i);
+      const lon = -180 + ((i + 0.5) * 360) / width, k = (j - y0) * width + i, o = 4 * k;
       let n = 0, r = 0, g = 0, b = 0;
       for (let q = 0; q < S * S; q++) {
-        dirOf(-180 + ((i + ((q % S) + 0.5) / S) * 360) / width, 90 - ((j + (Math.floor(q / S) + 0.5) / S) * 180) / height, p);
+        const sa = i * S + (q % S), sb = Math.floor(q / S);
+        p[0] = cosLa[sb] * cols.cos[sa]; p[1] = cosLa[sb] * cols.sin[sa]; p[2] = sinLa[sb];
         if (groundAt(m, p, c)) { n++; r += c[0]; g += c[1]; b += c[2]; }
       }
-      if (n) { pixels[o] = Math.round(r / n); pixels[o + 1] = Math.round(g / n); pixels[o + 2] = Math.round(b / n); has[j * width + i] = 1; }
+      if (n) { pixels[o] = Math.round(r / n); pixels[o + 1] = Math.round(g / n); pixels[o + 2] = Math.round(b / n); has[k] = 1; }
       pixels[o + 3] = Math.round(ice ? rasterAt(ice, lon, lat) : cover ? coverAt(cover, lon, lat, cv)[3] : 0);
     }
   }
-  spreadColours(pixels, has, width, height, true);
-  return { width, height, pixels };
+  return { pixels, has };
 }
 
 /** The map's picture of a planet's relief: as the Earth's bundled heights (about 10 km a cell on an Earth). */
@@ -219,19 +252,21 @@ export function reliefAt(m: ReliefMap, p: ArrayLike<number>): number {
  * at places within it, two by two for the relief at 5 km and four by four at 2.5 km (D283), about one to a relief's
  * cell at the equator (so the relief's valleys, finer than the picture, are not drawn as a moiré).
  */
-export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGHT): ElevationGrid {
-  const data = new Int16Array(width * height), p: V3 = [0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2)), inv = 1 / (S * S);
-  for (let j = 0; j < height; j++) {
+export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGHT, rows: [number, number] = [0, height]): ElevationGrid {
+  const [y0, y1] = rows, data = new Int16Array(width * (y1 - y0)), p: V3 = [0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2)), inv = 1 / (S * S);
+  const cols = subColumns(width, S), cosLa = new Float64Array(S), sinLa = new Float64Array(S);
+  for (let j = y0; j < y1; j++) {
+    subRows(j, height, S, cosLa, sinLa);
     for (let i = 0; i < width; i++) {
       let s = 0;
       for (let b = 0; b < S; b++) for (let a = 0; a < S; a++) {
-        dirOf(-180 + ((i + (a + 0.5) / S) * 360) / width, 90 - ((j + (b + 0.5) / S) * 180) / height, p);
+        p[0] = cosLa[b] * cols.cos[i * S + a]; p[1] = cosLa[b] * cols.sin[i * S + a]; p[2] = sinLa[b];
         s += reliefAt(m, p);
       }
-      data[j * width + i] = Math.round(s * inv);
+      data[(j - y0) * width + i] = Math.round(s * inv);
     }
   }
-  return { width, height, step: 1, data, ...(m.noSea ? { noSea: true } : {}) };
+  return { width, height: y1 - y0, step: 1, data, ...(m.noSea ? { noSea: true } : {}) };
 }
 
 /** Metres across a relief cell at the middle of a face. */
