@@ -97,6 +97,16 @@ of each input, written by `fit-planet-colours.ts`): on the Earth no gain (error 
 38.0 → 38.1 on all wild land), on the planet 6 % of the land changes by 16 of 765 and the rings stay.
 `scripts/stage3/held-range.patch`.
 
+**Measured for the next step (mountains).** Within 50° of the equator 37 % of planet 3's land above 4 km is white
+in its picture; of the Earth's, 3 % in the photograph. Two causes. The climate cools broad high ground at 0.6 of
+the lapse rate (D159), "broad" being the mean of cells of about 450 km: on the Earth test Tibet gets no sheet of
+snow (`scripts/measure-ground.ts --variant rivers`, 48 s, after `fit-rock-colours.ts` once for its cache: the whole
+Earth 61 % of the photograph's colours explained, error 42; Tibet error 61, the central Andes 61), but the planets'
+plateaus are narrower and cool at the full rate. And the relief itself stands too high in places: land above 6 km
+is 0.35 % of planet 3's land in the app and 0.85 % on the bench (the Earth: none at 10 km means), in patches of up
+to 50,000 km² above 7 km, the highest point 13 km in the app and 24 km on the bench. A fault of the relief, not
+looked into (the work on shapes is closed): told to the user.
+
 **Tools.** `scripts/stage3/s3.ts` (a planet's ground in Node as the app makes it, its relief kept: the whole
 picture and windows at 5 km in half a minute, for trying colour rules; `MM_ROOT` for a snapshot of the sources
 before), `belt.ts`, `kinds.ts`, `where.py`, `appear.py`. `kit/looks.e2e.ts`: `DUMP`, `CLOSE`. **Kept planets**: land,

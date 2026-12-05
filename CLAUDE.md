@@ -22,15 +22,17 @@ minutes. The model's core is WebAssembly: **change `lem.ts` or `erode.ts`'s rout
 of optimising.** What is left is in D346: land pixels equal to their neighbours 40 % (the Earth 3 %, pass 6 %). The
 order the user agreed:
 
-1. Plain faults: **done** (D346: a river's green belt, the notes' pop-up).
-2. **Mountains, next.** Colour in rings by height: steepness is counted twice (cool deserts on the Earth are dark
-   because steep), so measure climate and slope together (`scripts/fit-planet-colours.ts`, 12 s). Snow in one white
-   sheet: a guess to check on the Earth first, high plateaus are cooled at the full lapse rate.
+1. Plain faults: **done** (D346).
+2. **Mountains, next** (D346's last part has the measurements). Rings of colour by height: steepness is counted
+   twice (measure climate and slope together, `scripts/fit-planet-colours.ts`). Snow in sheets: "broad" high
+   ground, which cools more slowly (D159), means 450 km, and the planets' plateaus are narrower; and the relief
+   has land 7 to 24 km high (a fault of the relief, told to the user).
 3. Grain from the land's own shape in every kind of land (valley floors, slopes, plains).
 4. Deserts: rock, sand seas, salt flats.
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
-ground in Node, half a minute), judge on the Earth (`scripts/measure-ground.ts`), then look once in the app.
+ground in Node, half a minute), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 61 %, error 42),
+then look once in the app.
 
 **The planets beside the Earth** (16 planets; the Earth in brackets): land 30 % (29); islands for each 100 million
 km² of land 214 (332; 248 without the shapes its ice age made); the two greatest lands 72 % of the land (54);
