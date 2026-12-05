@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D346. Stage 3 (colour from causes) begun: what is left of it, seen in the app beside the Earth; a river's green belt follows the river's own line; the map's notes take the mouse (the ground's version 7; no law of the planets changed)
+
+**Why.** The user (5 December 2026): stage 3 of the blueprint next; first find what is left, in the app, with
+pictures; then small steps. And the note "Today's land in detail" never showed its pop-up text.
+
+**What is left, seen** (planet 3 made in the app, `kit/looks.e2e.ts`, beside the Earth as photographed;
+`figures/stage3/01`, `02`) **and measured** (the blueprint's marks, section 10.2, `scripts/stage3/appear.py` on the
+app's own picture, land at 10 km a pixel; the Earth, the planet, the pass mark): pixels equal to their neighbours
+3.1 %, 39.6 %, under 6 %; change in the sharpest 1 % of pixels 6.5 %, 24.1 %, under 9 %; distinct colours in 320 km
+102, 15, over 70; variety of lightness by octave from 20 to 320 km 3.9 to 5.6, 1.6 to 3.3. The mean colours are right
+(forest 38, 61, 53 beside the Amazon's 28, 52, 47 and the Congo's 41, 62, 57; desert 223, 202, 144 beside the
+Sahara's 247, 230, 148), but a forest's colour varies by 1 of 255 where the Earth's varies by 9. Six faults:
+(1) land of one kind is one flat colour; (2) mountains are coloured in rings by height and their snow is one white
+sheet; (3) a river's belt through desert was drawn in steps; (4) deserts are smooth, with no rock, sand seas or salt;
+(5) belts run straight east to west (the rain model: dropped, D340); (6) cold land is one flat grey. The user's
+order: plain faults, mountains, grain from the land's shape, deserts; (5) left out.
+
+**What.** (3) `terrain/rivers.ts` `riverCorridor`: the belt was laid into the whole 10 km cells the river's cell-to-
+cell line passed through. Now each cell takes the share of it the belt truly covers, by its middle's distance from
+the line the map lays for the river (D337: `riversOf(..., laid)`), in a picture twice as fine as the heights
+(`RIVER_BELT_FINE`: the relief's own 5 km). The same land is watered (the belts' summed share 12,600 cells before,
+15,000 now: slanting stretches counted fully). `figures/stage3/03`: a smooth ribbon. The pop-up: `.map-hud` lets the
+mouse through to the map; its notes with a pop-up text now take it (`styles.css`), checked in `workflows.e2e.ts`
+and in the app.
+
+**The dark rings round desert mountains: cause found, mend moved to the next step.** They are not a kind of land:
+desert's measured colour falls with its warmest month (76, 113, 79 of 255 for each 16 °C), and steep ground is
+darkened again by D280's slope rule. On the Earth cool deserts are dark because they are steep and rocky, so the
+planets count one cause twice (a high desert slope: 131, 70, 52). The mend is to measure climate and slope
+together.
+
+**Tried and not kept.** Each kind's colour held to the climates it was measured under (its 2nd to 98th percentile
+of each input, written by `fit-planet-colours.ts`): on the Earth no gain (error 22.0 → 22.1 where the cover agrees,
+38.0 → 38.1 on all wild land), on the planet 6 % of the land changes by 16 of 765 and the rings stay.
+`scripts/stage3/held-range.patch`.
+
+**Tools.** `scripts/stage3/s3.ts` (a planet's ground in Node as the app makes it, its relief kept: the whole
+picture and windows at 5 km in half a minute, for trying colour rules; `MM_ROOT` for a snapshot of the sources
+before), `belt.ts`, `kinds.ts`, `where.py`, `appear.py`. `kit/looks.e2e.ts`: `DUMP`, `CLOSE`. **Kept planets**: land,
+water and kinds untouched; their colours from space are worked out when opened and get the new belts.
+
 ### D345. A planet's land in detail made faster: the same land to the last bit, in two thirds of the time on three workers, and no longer slowed, idle or made twice
 
 **Why.** The user (5 December 2026): High said "about 6 minutes" and took half an hour; speed is a top priority.

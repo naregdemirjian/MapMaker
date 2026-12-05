@@ -6253,6 +6253,8 @@ try {
     // (D290) And lit by its true slopes, as ground seen from space.
     assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true, lit: true });
     assert.equal(await page.getByTestId('relief-ready').textContent(), 'Today\'s land in detail (about 5 km)');
+    // (D346) The note takes the mouse, so its pop-up text shows: the element under its middle is the note itself.
+    assert.ok(await page.getByTestId('relief-ready').evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el && (el.getAttribute('title') ?? '').startsWith('Today'); }), 'the note under the mouse');
     // (D285) High offered from the first: Standard or High; and, once Standard's is there, to make it finer.
     assert.match(await page.getByTestId('relief-finer').textContent() ?? '', /^Make it finer \(High, about 2\.5 km, (under a minute|about (a minute|\d+ minutes))\)$/);
     // (D282) Its lakes laid into today's heights by its ground: the map's ground at their water's flat surface.

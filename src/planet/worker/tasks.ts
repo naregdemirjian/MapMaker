@@ -10,7 +10,7 @@ import { reliefWater, waterHeights } from '../detail/water.ts';
 import { lakeCells, lakeShapes } from '../detail/lakes.ts';
 import { faceCells } from '../detail/cube.ts';
 import type { GroundSource } from '../detail/ground.ts';
-import { riversOf, riverCorridor, type RiverRain } from '../../terrain/rivers.ts';
+import { riversOf, riverCorridor, RIVER_BELT_FINE, type RiverRain } from '../../terrain/rivers.ts';
 import type { ElevationGrid } from '../../terrain/grid.ts';
 
 export type Progress = (done: number, total: number) => void;
@@ -54,8 +54,11 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
     groundBaseRows({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}), ...(args.frozenSea ? { frozenSea: args.frozenSea } : {}) }, null, args.rows, args.width, args.height),
   /** (D345) The land's colours carried out over the sea of a whole picture made in bands. */
   coloursSpread: (args: { pixels: Uint8Array; has: Uint8Array; width: number; height: number }) => { spreadColours(args.pixels, args.has, args.width, args.height, true); return { width: args.width, height: args.height, pixels: args.pixels }; },
-  /** (D293) The land a planet's rivers water: its rivers as its map draws them (down its relief's whole picture, by the water that runs off its land), and their belts. */
-  riverCorridor: (args: { grid: ElevationGrid; rain: RiverRain; radiusKm: number }) => ({ width: args.grid.width, height: args.grid.height, data: riverCorridor(args.grid, riversOf(args.grid, undefined, args.rain), args.radiusKm) }),
+  /**
+   * (D293) The land a planet's rivers water: its rivers as its map draws them (down its relief's whole picture, by the water that runs off its land), and their belts.
+   * (D346) Along the lines the map lays for them (D337: evenly through their cells; not from cell to cell, which drew a belt in steps), twice as fine as the heights.
+   */
+  riverCorridor: (args: { grid: ElevationGrid; rain: RiverRain; radiusKm: number }) => ({ width: args.grid.width * RIVER_BELT_FINE, height: args.grid.height * RIVER_BELT_FINE, data: riverCorridor(args.grid, riversOf(args.grid, undefined, args.rain, true), args.radiusKm, RIVER_BELT_FINE) }),
   /** (D291) Where a planet's sea lies frozen, read smoothly of its foundation's climate: the alpha of its ground's pictures. */
   frozenSea: (args: { meshLevel: number; frozen: Float32Array; height: Float32Array; noSea: boolean; thin: boolean }) => frozenSea({ meshLevel: args.meshLevel, frozen: args.frozen, height: args.height, noSea: args.noSea, world: { thin: args.thin } }),
   /** Paints rows of a galaxy's picture (D193): the same pool of workers, nothing of the planetary engine. */

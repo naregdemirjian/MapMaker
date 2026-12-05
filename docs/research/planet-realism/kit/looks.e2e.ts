@@ -6,8 +6,11 @@
 // by git), then after `npm run build`:
 //   SEED=3 node --disable-warning=ExperimentalWarning e2e/_looks.e2e.ts        (about 10 minutes; pictures in e2e/output/looks<seed>)
 // With ONLY=space the look from space alone and no Earth; with PLACES='[[lon, lat], ...]' more places, with FIXED='[[lon, lat], ...]'
-// those places and no others; PORT another port.
+// those places and no others; PORT another port. (D346) With DUMP=<folder> the planet's whole pictures as the map has them are
+// written there (planet-base-heights.i16, planet-base-colour.rgba: 4,096 x 2,048, for scripts/stage3/appear.py); CLOSE=4.3 the closer size
+// at another zoom (4.3: about 2,000 km).
 import { Harness } from './harness.ts';
+import { writeFileSync } from 'node:fs';
 
 const SEED = Number(process.env.SEED ?? 3);
 const h = new Harness(`looks${SEED}${process.env.ONLY ?? ''}`, Number(process.env.PORT ?? 4398));
@@ -138,6 +141,17 @@ try {
     // (More places by hand, to photograph two versions of the app at the same ones: PLACES='[[lon, lat], ...]'.)
     for (const [lon, lat] of JSON.parse(process.env.PLACES ?? '[]') as Array<[number, number]>) place.push({ score: 0, lon, lat });
     console.log(JSON.stringify(place));
+    if (process.env.DUMP) {
+      const dump = await page.evaluate(() => {
+        const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = s.coverOf(sp, g);
+        const b64 = (u: Uint8Array) => { let o = ''; for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(o); };
+        return { gw: g.grid.width, gh: g.grid.height, heights: b64(new Uint8Array(g.grid.data.buffer, g.grid.data.byteOffset, g.grid.data.byteLength)), cw: c.width, ch: c.height, pixels: b64(c.pixels) };
+      });
+      writeFileSync(`${process.env.DUMP}/planet-base-heights.i16`, Buffer.from(dump.heights, 'base64'));
+      writeFileSync(`${process.env.DUMP}/planet-base-colour.rgba`, Buffer.from(dump.pixels, 'base64'));
+      console.log(`base ${dump.gw} x ${dump.gh}, colours ${dump.cw} x ${dump.ch}`);
+    }
+    const CLOSE = Number(process.env.CLOSE ?? 5.3), closeName = process.env.CLOSE ? `zoom${CLOSE}` : '1000km';
     const look = (patch: any) => page.evaluate((patch) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, patch)); }, patch);
     const cam = async (lon: number, lat: number, zoom: number) => {
       await page.evaluate(([lon, lat, zoom]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom }); }, [lon, lat, zoom]);
@@ -157,8 +171,8 @@ try {
       for (let k = 0; k < place.length; k++) {
         await cam(place[k].lon, place[k].lat, 3);
         await h.screenshot(`${name}-5000km-${k + 1}`);
-        await cam(place[k].lon, place[k].lat, 5.3);
-        await h.screenshot(`${name}-1000km-${k + 1}`);
+        await cam(place[k].lon, place[k].lat, CLOSE);
+        await h.screenshot(`${name}-${closeName}-${k + 1}`);
       }
       if (patch === null) {
         // (D338) The plain map with its lakes hidden in "What is shown", at the greatest lake: as it was drawn before.

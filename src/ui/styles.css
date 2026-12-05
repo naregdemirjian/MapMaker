@@ -332,8 +332,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .map-canvas { display: block; touch-action: none; }
 .map-hud { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; }
 .hud-buttons { display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
-/* (The HUD lets the pointer through to the map, except on its buttons.) */
-.map-hud button { pointer-events: auto; }
+/* (The HUD lets the pointer through to the map, except on its buttons, and on its notes that explain themselves when
+   the mouse rests on them: let through, their pop-up text never showed, D346.) */
+.map-hud button, .map-hud [title] { pointer-events: auto; }
 .space-note { white-space: nowrap; }
 /* The terrain brush's tip (D218). */
 .tip-button { display: inline-flex; align-items: center; gap: 6px; }

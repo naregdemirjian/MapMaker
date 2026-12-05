@@ -25,29 +25,45 @@ export const riverWidth = (flow: number): number => 7.2 * Math.sqrt(Math.max(0, 
 export const riverDepth = (flow: number): number => 0.27 * Math.max(0, flow) ** 0.39;
 /** (D293) How wide the land a river waters is, in widths of its water: its belt of bends and wet banks. */
 export const RIVER_BELT = 20;
+/** (D346) How many times as fine as a planet's whole picture of its heights the picture of its rivers' belts is laid: at the cells of its relief at about 5 km. */
+export const RIVER_BELT_FINE = 2;
 
 /**
- * (D293) The land rivers water, on a grid laid like the heights: the share of each cell (0 to 255) within a river's
- * belt, `RIVER_BELT` times as wide as its water. A belt narrower than a cell takes that share of the river's cells; a
- * wider one reaches the cells round about that lie no higher over the river than its floods rise (three times its
- * depth at its banks, five metres at least). `rivers`: lines with the water they carry at each point, as `riversOf`
- * gives where the rain is known.
+ * (D293) The land rivers water, as a picture laid like the heights and `fine` times as fine (D346): the share of each
+ * of its cells (0 to 255) within a river's belt, `RIVER_BELT` times as wide as its water. Each cell takes the share of
+ * it the belt covers, by how far its middle lies from the river's line itself (D346: not the whole of the cells the
+ * line passes through, which drew a belt in steps); a belt wider than a cell of the heights reaches only the cells
+ * round about that lie no higher over the river than its floods rise (three times its depth at its banks, five metres
+ * at least). `rivers`: lines with the water they carry at each point, as `riversOf` gives where the rain is known.
  */
-export function riverCorridor(grid: ElevationGrid, rivers: { lines: GeoJSON.MultiLineString; flows?: number[][] }, radiusKm: number): Uint8Array {
-  const { width: W, height: H, data, step } = grid, out = new Uint8Array(W * H), flows = rivers.flows;
+export function riverCorridor(grid: ElevationGrid, rivers: { lines: GeoJSON.MultiLineString; flows?: number[][] }, radiusKm: number, fine = 1): Uint8Array {
+  const { width: GW, height: GH, data, step } = grid, W = GW * fine, H = GH * fine, out = new Uint8Array(W * H), flows = rivers.flows;
   if (!flows) return out;
-  const dy = (Math.PI * radiusKm * 1000) / H;
-  const stamp = (lon: number, lat: number, flow: number) => {
-    const j = Math.max(0, Math.min(H - 1, Math.floor(((90 - lat) / 180) * H))), i = ((Math.floor(((lon + 180) / 360) * W) % W) + W) % W, k = j * W + i;
-    const belt = RIVER_BELT * riverWidth(flow);
-    if (belt <= dy) { out[k] = Math.max(out[k], Math.round((255 * belt) / dy)); return; }
-    const r = belt / 2, rise = Math.max(5, 3 * riverDepth(flow)), level = Math.max(0, data[k] * step) + rise, rj = Math.ceil(r / dy);
-    for (let b = Math.max(0, j - rj); b <= Math.min(H - 1, j + rj); b++) {
-      const dx = dy * Math.max(0.05, Math.cos(Math.PI / 2 - ((b + 0.5) / H) * Math.PI)), ri = Math.min(W >> 1, Math.ceil(r / dx));
-      for (let a = -ri; a <= ri; a++) {
-        const q = b * W + ((i + a + W) % W), h = data[q] * step;
-        if (h <= 0 || h > level) continue;
-        const v = Math.round(255 * Math.max(0, Math.min(1, (r - Math.hypot(a * dx, (b - j) * dy)) / dy + 0.5)));
+  const dy = (Math.PI * radiusKm * 1000) / H, coarse = dy * fine;
+  const heightAt = (i: number, j: number) => data[Math.min(GH - 1, Math.floor(j / fine)) * GW + Math.floor((((i % W) + W) % W) / fine)] * step;
+  // One stretch of a river's line, from (x0, y0) to (x1, y1) in the picture's cells, carrying f0 to f1.
+  const stretch = (x0: number, y0: number, f0: number, x1: number, y1: number, f1: number) => {
+    const rMax = (RIVER_BELT * riverWidth(Math.max(f0, f1))) / 2, jm = (y0 + y1) / 2;
+    const dx = dy * Math.max(0.05, Math.cos(Math.PI / 2 - (jm / H) * Math.PI)), reachJ = rMax / dy + 1, reachI = Math.min(W / 2 - 1, rMax / dx + 1);
+    const vx = (x1 - x0) * dx, vy = (y1 - y0) * dy, len2 = vx * vx + vy * vy;
+    // The share of a cell within the belt, by how far its middle lies from the line: across the line a cell's area is
+    // spread as a trapezium (level over |a − b|, ending at a + b; a and b the cell's sides as the line's normal sees
+    // them), so cells side by side share a belt between them exactly.
+    const len = Math.sqrt(len2), ca = len2 > 0 ? (Math.abs(vy) * dx) / len / 2 : 0, cb = len2 > 0 ? (Math.abs(vx) * dy) / len / 2 : dy / 2;
+    const flatHalf = Math.abs(ca - cb), endHalf = ca + cb, top = 1 / (flatHalf + endHalf), ramp = endHalf - flatHalf;
+    const upTo = (x: number) => x <= -endHalf ? 0 : x >= endHalf ? 1 : x < -flatHalf ? (top * (x + endHalf) ** 2) / (2 * ramp) : x > flatHalf ? 1 - (top * (endHalf - x) ** 2) / (2 * ramp) : (top * ramp) / 2 + top * (x + flatHalf);
+    for (let b = Math.max(0, Math.floor(Math.min(y0, y1) - reachJ)); b <= Math.min(H - 1, Math.floor(Math.max(y0, y1) + reachJ)); b++) {
+      for (let a = Math.floor(Math.min(x0, x1) - reachI); a <= Math.floor(Math.max(x0, x1) + reachI); a++) {
+        // The cell's middle against the stretch: how far along it the nearest point lies, and how far off.
+        const px = (a + 0.5 - x0) * dx, py = (b + 0.5 - y0) * dy, t = len2 > 0 ? Math.max(0, Math.min(1, (px * vx + py * vy) / len2)) : 0;
+        const d = Math.hypot(px - t * vx, py - t * vy), flow = f0 + (f1 - f0) * t, belt = RIVER_BELT * riverWidth(flow), r = belt / 2;
+        const share = upTo(d + r) - upTo(d - r);
+        if (share <= 0) continue;
+        if (belt > coarse) {
+          const h = heightAt(a, b), level = Math.max(0, heightAt(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t))) + Math.max(5, 3 * riverDepth(flow));
+          if (h <= 0 || h > level) continue;
+        }
+        const q = b * W + (((a % W) + W) % W), v = Math.round(255 * Math.min(1, share));
         if (v > out[q]) out[q] = v;
       }
     }
@@ -55,12 +71,13 @@ export function riverCorridor(grid: ElevationGrid, rivers: { lines: GeoJSON.Mult
   rivers.lines.coordinates.forEach((line, n) => {
     const f = flows[n];
     if (!f) return;
-    for (let k = 0; k < line.length; k++) {
-      stamp(line[k][0], line[k][1], f[k]);
-      if (k + 1 === line.length) break;
-      // (Between its points too, a cell at a time.)
-      const [x0, y0] = line[k], [x1, y1] = line[k + 1], steps = Math.ceil(Math.max(Math.abs(x1 - x0) / (360 / W), Math.abs(y1 - y0) / (180 / H)));
-      for (let t = 1; t < steps; t++) stamp(x0 + ((x1 - x0) * t) / steps, y0 + ((y1 - y0) * t) / steps, f[k] + ((f[k + 1] - f[k]) * t) / steps);
+    const col = (lon: number) => ((lon + 180) / 360) * W, row = (lat: number) => ((90 - lat) / 180) * H;
+    if (line.length === 1) stretch(col(line[0][0]), row(line[0][1]), f[0], col(line[0][0]), row(line[0][1]), f[0]);
+    for (let k = 0; k + 1 < line.length; k++) {
+      // (A stretch across the map's edge: the shorter way round.)
+      let x0 = col(line[k][0]), x1 = col(line[k + 1][0]);
+      if (x1 - x0 > W / 2) x1 -= W; else if (x0 - x1 > W / 2) x1 += W;
+      stretch(x0, row(line[k][1]), f[k], x1, row(line[k + 1][1]), f[k + 1]);
     }
   });
   return out;

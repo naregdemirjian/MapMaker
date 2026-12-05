@@ -279,6 +279,18 @@ test('rivers by the water they carry (D293): each point\'s flow, growing downstr
   assert.equal(at(wide, 15, -10.5), 0, 'not the high ground two cells away');
   assert.equal(at(wide, 15, -4.5), 0, 'nor four cells away');
   assert.ok(riverCorridor(flat, { lines: { type: 'MultiLineString', coordinates: [line] } }, 637).every((v) => v === 0), 'none without the rivers\' flows');
+  // (D346) A belt follows the river's line itself: along a slanting line every row of cells holds the same share of
+  // it (not whole cells in steps), and a picture twice as fine holds the same land in cells half the size.
+  const slant = { lines: { type: 'MultiLineString' as const, coordinates: [[[10, 10.2], [16, 20.2]]] }, flows: [[small, small]] };
+  const rowSum = (c: Uint8Array, w: number, row: number) => { let sum = 0; for (let i = 0; i < w; i++) sum += c[row * w + i]; return sum / 255; };
+  const s1 = riverCorridor(flat, slant, 637), rows = [72, 74, 76, 78].map((r) => rowSum(s1, W, r));
+  for (const v of rows) assert.ok(Math.abs(v - rows[0]) < 0.06 * rows[0] && v > share, `a row's share ${v.toFixed(3)} beside ${rows[0].toFixed(3)}`);
+  let most = 0;
+  for (let r = 71; r < 79; r++) for (let i = 0; i < W; i++) most = Math.max(most, s1[r * W + i] / 255);
+  assert.ok(most < 1.25 * share, `no cell holds more than the belt covers of it (${most.toFixed(2)})`);
+  const s2 = riverCorridor(flat, slant, 637, 2);
+  assert.equal(s2.length, 4 * W * H);
+  assert.ok(Math.abs((rowSum(s2, 2 * W, 148) + rowSum(s2, 2 * W, 149)) / 4 - rows[1]) < 0.06 * rows[1], 'twice as fine: the same land');
 
   // Drawn from space: as wide as its water; narrower than a pixel, a pixel wide and as faint as its share of the pixel.
   assert.deepEqual(waterStroke(3000, 300), { width: 10, alpha: 1 });
