@@ -92,6 +92,24 @@ the eye little); moves to 3.5 km with a fourth octave of 35 km (wanders more, bu
 moves to 2.2 km with a 3 km octave of 0.6 km (269 small loops on the Earth test). The Earth's winding at 100 km (1.39)
 comes from bends under 2 km (D337) and is not sought: at the map's sizes the lines now look like rivers.
 
+**Four planets photographed in the app beside the Earth** (`kit/looks.e2e.ts`, seeds 3, 7, 11 and 14, each with the
+Earth at the same sizes; `scripts/phase5/planets-sheet.py`; `figures/phase5/28-...jpg`: from space and the plain map,
+the whole world, 5,000 km and 1,000 km; `29-...jpg`: from space and in the atlas' colours). All ran clean. Seen there
+and not mended (the planet work is closed): **close in, in the atlas' colours, the sea floor shows straight lines and
+wedges** (planets 7 and 14: shading of the foundation's cells and of trenches drawn as straight strokes); from space
+at 5,000 km a planet is soft and plain where the Earth is grained; the land at a pole's edge of the map (planet 11)
+shows a band of coarse shading.
+
+**The known limits, as told to the user** (the planet work ends here):
+- Fewer small islands than the Earth (about two thirds), and none of the ice age's fjords, island swarms and lake
+  lands (D324 to D327, D336).
+- Great rivers about half the Earth's; rain falls in somewhat wrong belts (D339, D340).
+- Lakes in the app about the Earth's away from its ice, but some shores still follow the 20 km cells (D338, D342).
+- From space and close in, little fine grain within a kind of land (D341, D343); sea floor close in with straight
+  lines in places (above).
+- Trenches too many in open sea, too few at continents' edges (D307, D331).
+- Rivers' small bends are drawn by lot (this entry), not from a cause.
+
 **Tests.** `rivers.test.ts`: the same rivers and ranks, ends within a few km, joins kept, pieces under 1.5 km, the
 same every time and across the 180th meridian; a map's rivers are the laid ones with bends. Unit tests: 840 pass.
 

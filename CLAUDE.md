@@ -10,7 +10,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   branch from it, and name the new branch here when the step is pushed.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D344.**
+  trying a thing again. **The next number is D345.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 14, features 2, relief 9, palette 2, the ground's version 6.
@@ -29,7 +29,8 @@ the Earth's away from its ice (count lakes the app's way, D338: the bench shows 
 | Great rivers half the Earth's | continents climb steadily inland; rain in the wrong belts | D339, D340 |
 | Trenches too many at sea, too few at continents' edges | no rule found; costs no islands now | D307, D331, D332 |
 | From space: no grain within a kind of land, little shading by relief | the land is smooth | D341 |
-| Lake shores straight in places; rivers' lines smoother than the Earth's | the water's 20 km cells; the map's 10 km cells | D337, D338 |
+| Lake shores straight in places | the water's 20 km cells | D338, D342 |
+| Close in, the sea floor has straight lines and wedges (atlas colours) | the foundation's cells, trenches as strokes | D344 |
 | Seas 2 to 5 °C too cold in the northern subtropics; the ice age hardly grows ice | the temperature model | D340, D327 |
 
 **Tried and not kept** (do not try again without a new idea): ranges squeezed up along trenches (D305); the sea
@@ -58,8 +59,8 @@ work that gives most of the result; three steps, then stop):**
 2. **(Done, D343: valleys from 200 km² at 5 km; a fifth fewer lakes in the app.) The land's small relief, one bounded try**: hills and valleys of 20 to 100 km from causes. It is the one
    thing most of what is missing waits on (grain and shading from space, wrinkled coasts, small islands). A proof
    on the Earth test first, two trials at most. If the proof fails it is dropped for good, in ten lines.
-3. **Close**: small bends for rivers put in (the gulf rule stays out),
-   four planets photographed beside the Earth, the known limits listed for the user. Then the planet work is done.
+3. **(Done, D344: rivers' small bends drawn by lot; four planets photographed beside the Earth; limits listed
+   there.) Close.** **The planet work is done**: start nothing more on planets unless the user asks.
 
 **Dropped, knowingly** (hours each for a difference hardly seen, or no known way): the ice age's shapes; a new
 rain model; great river basins; trenches at sea; the seas' temperature; more hotspot groups; the supercontinent
