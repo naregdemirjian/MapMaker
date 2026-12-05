@@ -22,15 +22,15 @@ import type { ElevationGrid } from '../terrain/grid.ts';
 
 /**
  * The relief's own version: a change to how it is made gives it a new key, and planets with no relief yet get the
- * new one. (8, D335: the lesser plumes' volcanoes on the sea floor; 7, D333: a hotspot's volcano at sea has gentle slopes above the water, is cut back with age and sinks as its plate carries it off the plume's swell; 6, D328: an island arc's ridge under the sea stands twice as high; 5, D321: an arc stands 40 to 280 km behind its trench, not by the slab's dip; 4, D313: the blocks quiet on low ground, only great rivers' mouths flooded; 3, D308: making the cells'
+ * new one. (9, D342: at 5 km a stream cuts a valley of its own from 200 km² of drainage, not 800; 8, D335: the lesser plumes' volcanoes on the sea floor; 7, D333: a hotspot's volcano at sea has gentle slopes above the water, is cut back with age and sinks as its plate carries it off the plume's swell; 6, D328: an island arc's ridge under the sea stands twice as high; 5, D321: an arc stands 40 to 280 km behind its trench, not by the slab's dip; 4, D313: the blocks quiet on low ground, only great rivers' mouths flooded; 3, D308: making the cells'
  * means right shuts no hollows; 2, D296: the crust's blocks move.)
  */
-export const RELIEF_VERSION = 8;
+export const RELIEF_VERSION = 9;
 /**
  * Versions before whose reliefs, kept with a project, stay in use as they are (D308): a planet's detailed land that
  * is kept is not made again by itself because the way of making it changed. Newest first.
  */
-export const RELIEF_VERSIONS_KEPT: readonly number[] = [7, 6, 5, 4, 3, 2];
+export const RELIEF_VERSIONS_KEPT: readonly number[] = [8, 7, 6, 5, 4, 3, 2];
 
 /** How fine a relief is made (D283): Standard at about 5 km (the relief's level), High refined to about 2.5 km. */
 export type ReliefQuality = 'standard' | 'high';

@@ -424,6 +424,34 @@ test('a tile at the relief\'s level: the same whoever makes it, here or through 
   }
 });
 
+test('(D342) at the relief\'s level a stream cuts a valley of its own from 200 km² of drainage: the land between the rivers is cut up, rougher from cell to cell than with valleys from 800 km² only; land and sea and the land\'s height as they were; High\'s own setting as it was', async () => {
+  assert.equal(SETTINGS[RELIEF].channelArea, 2e8);
+  assert.equal(SETTINGS[HIGH].channelArea, 4e8);
+  const src = await source(), t = tileAt(RELIEF, dirOf(-20, 10));
+  const make = (channel: number) => {
+    const was = TRIAL.channel;
+    TRIAL.channel = channel;
+    try { const d = new DetailPlanet(src, { topSteps: 6, steps: 12 }); d.ensureTop(); return d.ensure(RELIEF, t.face, t.x, t.y).h; } finally { TRIAL.channel = was; }
+  };
+  // (The bench's switch at 4: valleys from 800 km², the relief before.)
+  const now = make(1), before = make(4);
+  const of = (h: Float32Array) => {
+    let land = 0, sum = 0, rough = 0, k = 0;
+    for (let j = 1; j < T - 1; j++) for (let i = 1; i < T - 1; i++) {
+      const c = j * T + i;
+      if (h[c] <= 0) continue;
+      land++; sum += h[c];
+      if (h[c - 1] > 0 && h[c + 1] > 0 && h[c - T] > 0 && h[c + T] > 0) { rough += Math.abs(h[c] - (h[c - 1] + h[c + 1] + h[c - T] + h[c + T]) / 4); k++; }
+    }
+    return { land: land / ((T - 2) * (T - 2)), mean: sum / land, rough: rough / k };
+  };
+  const a = of(now), b = of(before);
+  assert.ok(a.land > 0.3, `a tile with land (${(100 * a.land).toFixed(0)} %)`);
+  assert.ok(a.rough > 1.5 * b.rough, `rougher from cell to cell: ${a.rough.toFixed(1)} m against ${b.rough.toFixed(1)} m`);
+  assert.ok(Math.abs(a.land - b.land) < 0.01, `the land's share: ${(100 * a.land).toFixed(1)} % against ${(100 * b.land).toFixed(1)} %`);
+  assert.ok(Math.abs(a.mean - b.mean) < 0.03 * b.mean + 5, `the land's mean height: ${a.mean.toFixed(0)} m against ${b.mean.toFixed(0)} m`);
+});
+
 test('no water, no valleys: an airless world\'s relief is its foundation with its grain and volcanoes, nothing cut', async () => {
   const src = await source('airless');
   assert.ok(src.noSea && src.runoff.data.every((v) => v === 0));

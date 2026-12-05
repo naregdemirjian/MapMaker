@@ -77,7 +77,11 @@ export const SETTINGS: Record<number, ReliefSettings> = {
   // D283: from the relief's, half its span in half its steps, valleys of their own from half the drainage: as the
   // Earth's ground gets steeper from 5 to 2.5 km, measured.)
   0: { steps: 40, dt: 3.75e5, lowstand: 0, blocks: true },
-  [RELIEF]: { steps: 40, dt: 2e5, lowstand: 0.25, blocks: true },
+  // (D342: at the relief's level a stream cuts a valley of its own from 200 km² of drainage, eight cells' worth; 800
+  // before, when only rivers with 32 cells behind them cut and the land between them kept the round shapes it
+  // started with. Measured on the real Earth's land through the relief: the land's ups and downs under 20 km across
+  // were 35 m where the Earth's are 61, now 46; from 40 km up they were the Earth's and are.)
+  [RELIEF]: { steps: 40, dt: 2e5, lowstand: 0.25, blocks: true, channelArea: 2e8 },
   [HIGH]: { steps: 20, dt: 2e5, lowstand: 0.25, channelArea: 4e8 },
   // (Close-ups, D286, each level against the Earth's Terrain Tiles at its cells' size, in rugged highlands, mountains,
   // coasts and plains: valleys of their own from about ten cells' drainage; at 600 m and finer twice the steps, and
@@ -90,7 +94,7 @@ export const SETTINGS: Record<number, ReliefSettings> = {
 };
 /** Erodibility at the base (for water in m³ a year), the water's power, how readily what is carried settles. */
 const KBASE = 3e-6, M = 0.5, G = 1;
-/** Drainage below which water cuts no valley of its own (m²: about 800 km², a valley a few cells long at 5 km). */
+/** Drainage below which water cuts no valley of its own, where a level sets none (m²: the coarsest level, whose every cell holds more). */
 const CHANNEL_AREA = 8e8;
 /** Creep: how much of a cell's slope wears in a step (D dt / dx²). */
 const CREEP = 0.032;
@@ -137,10 +141,11 @@ const LOW_SEA = -120;
  *    plume's track. `hotFlat` 0: as before (every volcano on the track, worn to the sea's surface after 3 Myr
  *    wherever it is), when the islands stood four times as high as the Earth's and twice as large, 1.6 to a
  *    chain. Volcanoes on the land's side are as before.
- *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times) and `channel`
- *    (the drainage from which water cuts a valley of its own, times). Tried and not kept: D309 to D312.
+ *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times), and at the
+ *    relief's level alone `channel` (the drainage from which water cuts a valley of its own, times: 4 is the relief
+ *    before D342) and `creep` (the slopes' creep, times). Tried and not kept: D309 to D312; a quarter of the creep, D342.
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 140e3, arcVary: 1, hotFlat: 0.33, hotWear: 15, hotWearMin: 0.2, hotSink: 1200, hotNear: 300e3, hotFar: 700e3, hotScatter: 40e3, hotWide: 0.75 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, creep: 1, arcGap: 140e3, arcVary: 1, hotFlat: 0.33, hotWear: 15, hotWearMin: 0.2, hotSink: 1200, hotNear: 300e3, hotFar: 700e3, hotScatter: 40e3, hotWide: 0.75 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -477,7 +482,7 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
   for (let g = 0; g < G0; g++) if (cnt[g] > 0) { target[g] /= cnt[g]; wsum[g] /= cnt[g]; }
   const meanOf = () => { mean.fill(0); for (let c = 0; c < n; c++) if (land[c]) mean[f.group[c]] += h[c] * area[c]; for (let g = 0; g < G0; g++) if (cnt[g] > 0) mean[g] /= cnt[g]; };
   const aC = new Float64Array(G0);
-  const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: (TRIAL.channel * (s.channelArea ?? CHANNEL_AREA)) / (cellM * cellM), D: ((s.creep ?? CREEP) * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea, basinsFill: true,
+  const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: ((cellM < 10e3 ? TRIAL.channel : 1) * (s.channelArea ?? CHANNEL_AREA)) / (cellM * cellM), D: ((cellM < 10e3 ? TRIAL.creep : 1) * (s.creep ?? CREEP) * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea, basinsFill: true,
     // (D313: which rivers' mouths the low sea floods: m³/s at 5 km cells, by the cell's area at other sizes.)
     drownQ: TRIAL.drown1 > 0 ? [TRIAL.drown0 * 3.156e7 * (cellM / 5000) ** 2, TRIAL.drown1 * 3.156e7 * (cellM / 5000) ** 2] : null, drownSea: TRIAL.drownTop };
   const water = f.runoff.some((v) => v > 0);
