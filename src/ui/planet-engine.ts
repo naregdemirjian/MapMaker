@@ -21,8 +21,16 @@ import type { ElevationGrid } from '../terrain/grid.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { riversNow } from '../terrain/river-cache.ts';
 
-/** Workers for a pool: one fewer than the processor's threads (the interface keeps one), from one to eight. */
-export const defaultWorkers = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
+/**
+ * Workers for a pool: one fewer than the processor's threads (the interface keeps one). (D345) Up to twelve, where
+ * eight were the most before: a planet's land in detail is made a tile to a worker, and a processor of twelve or
+ * sixteen threads left a third or half of itself idle. Fewer on a computer with little memory (a worker making
+ * tiles holds some 350 MB): six with 4 GB, three with less.
+ */
+export const defaultWorkers = () => {
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8, most = memory >= 8 ? 12 : memory >= 4 ? 6 : 3;
+  return Math.max(1, Math.min(most, (navigator.hardwareConcurrency || 2) - 1));
+};
 
 export const newWorker = (): WorkerLike => new Worker(new URL('planet-worker.js', document.baseURI), { type: 'module' }) as unknown as WorkerLike;
 

@@ -770,6 +770,61 @@ export function smoothedOnce(h: Float32Array, pw: number): Float32Array {
   return out;
 }
 
+/** Under this (m) a cell is the sea's whatever the sea's level in a tile's span (the low sea's is higher) and out of the waves' reach (150 m). */
+const DEEP_SEA = -150;
+
+/**
+ * The straight distances (as shares of the radius) from each cell of a W × W tile to the next along its row (`e`), down
+ * its column (`s`) and to the two diagonal cells below (`se`, `sw`): each way worked out once (D345: it is the same
+ * from either end, and was worked out from both and again for the areas).
+ */
+function tileWays(pos: Float32Array, W: number) {
+  const n = W * W, e = new Float64Array(n), s = new Float64Array(n), se = new Float64Array(n), sw = new Float64Array(n);
+  const way = (c: number, o: number) => Math.hypot(pos[3 * c] - pos[3 * o], pos[3 * c + 1] - pos[3 * o + 1], pos[3 * c + 2] - pos[3 * o + 2]);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const c = j * W + i;
+    if (i < W - 1) e[c] = way(c, c + 1);
+    if (j < W - 1) { s[c] = way(c, c + W); if (i < W - 1) se[c] = way(c, c + W + 1); if (i > 0) sw[c] = way(c, c + W - 1); }
+  }
+  return { e, s, se, sw };
+}
+/** Each cell's area (m²) from the ways to the cells beside and below it (at the far edges, to those before). */
+function areasOf(ways: ReturnType<typeof tileWays>, W: number, R: number): Float32Array {
+  const area = new Float32Array(W * W);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const c = j * W + i;
+    area[c] = (i < W - 1 ? ways.e[c] : ways.e[c - 1]) * (j < W - 1 ? ways.s[c] : ways.s[c - W]) * R * R;
+  }
+  return area;
+}
+const tileAreas = (pos: Float32Array, W: number, R: number): Float32Array => areasOf(tileWays(pos, W), W, R);
+/** A W × W tile's cells as a graph (eight neighbours, at their distances in metres) and their areas. */
+function tileGraph(pos: Float32Array, W: number, R: number): { graph: ErodeGraph; area: Float32Array } {
+  const n = W * W, ways = tileWays(pos, W), E = 8 * (W - 2) * (W - 2) + 20 * (W - 2) + 12;
+  const nbrStart = new Int32Array(n + 1), nbr = new Int32Array(E), dist = new Float32Array(E);
+  let k = 0;
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const c = j * W + i, up = j > 0, down = j < W - 1, left = i > 0, right = i < W - 1;
+    nbrStart[c] = k;
+    // (In the order they were always in: the row above from its left, the cells beside, the row below.)
+    if (up) {
+      if (left) { nbr[k] = c - W - 1; dist[k++] = ways.se[c - W - 1] * R; }
+      nbr[k] = c - W; dist[k++] = ways.s[c - W] * R;
+      if (right) { nbr[k] = c - W + 1; dist[k++] = ways.sw[c - W + 1] * R; }
+    }
+    if (left) { nbr[k] = c - 1; dist[k++] = ways.e[c - 1] * R; }
+    if (right) { nbr[k] = c + 1; dist[k++] = ways.e[c] * R; }
+    if (down) {
+      if (left) { nbr[k] = c + W - 1; dist[k++] = ways.sw[c] * R; }
+      nbr[k] = c + W; dist[k++] = ways.s[c] * R;
+      if (right) { nbr[k] = c + W + 1; dist[k++] = ways.se[c] * R; }
+    }
+  }
+  nbrStart[n] = k;
+  if (k !== E) throw new Error('A tile\'s graph came out the wrong size');
+  return { graph: { n, nbrStart, nbr, dist }, area: areasOf(ways, W, R) };
+}
+
 /** Makes a relief tile (D276; at High's level from the relief's, D283). A pure function of the job: the same tile whoever makes it. */
 export function reliefTile(job: ReliefJob): ReliefTile {
   const { face, x, y, src, window: win } = job, L = job.level ?? RELIEF, P = reliefParent(L);
@@ -800,27 +855,9 @@ export function reliefTile(job: ReliefJob): ReliefTile {
       top[c] = s; topStart[c] = s2;
     }
   }
-  // The graph: eight neighbours, at their distances; areas.
-  const nbrStart = new Int32Array(n + 1), nbrL: number[] = [], distL: number[] = [];
-  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
-    const c = j * W + i;
-    nbrStart[c] = nbrL.length;
-    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-      if (!di && !dj) continue;
-      const a = i + di, b = j + dj;
-      if (a < 0 || b < 0 || a >= W || b >= W) continue;
-      const o = b * W + a;
-      nbrL.push(o); distL.push(Math.hypot(pos[3 * c] - pos[3 * o], pos[3 * c + 1] - pos[3 * o + 1], pos[3 * c + 2] - pos[3 * o + 2]) * R);
-    }
-  }
-  nbrStart[n] = nbrL.length;
-  const graph: ErodeGraph = { n, nbrStart, nbr: Int32Array.from(nbrL), dist: Float32Array.from(distL) };
-  const area = new Float32Array(n), held = new Uint8Array(n);
-  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
-    const c = j * W + i, e = c + (i < W - 1 ? 1 : -1), s = c + (j < W - 1 ? W : -W);
-    area[c] = Math.hypot(pos[3 * c] - pos[3 * e], pos[3 * c + 1] - pos[3 * e + 1], pos[3 * c + 2] - pos[3 * e + 2]) * Math.hypot(pos[3 * c] - pos[3 * s], pos[3 * c + 1] - pos[3 * s + 1], pos[3 * c + 2] - pos[3 * s + 2]) * R * R;
-    if (i === 0 || j === 0 || i === W - 1 || j === W - 1) held[c] = 1;
-  }
+  // The graph: eight neighbours, at their distances; areas. (D345: made only if the tile is worn, see below.)
+  const held = new Uint8Array(n);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (i === 0 || j === 0 || i === W - 1 || j === W - 1) held[j * W + i] = 1;
   const cells: Cells = {
     n, pos, cellM,
     near(q, radius, visit) {
@@ -869,10 +906,29 @@ export function reliefTile(job: ReliefJob): ReliefTile {
     if (best >= 0) inject[best] += win.Q[k];
   }
   const s = { ...SETTINGS[L], ...(job.steps !== undefined ? { steps: job.steps } : {}) };
-  const lem = runRelief(graph, fields, h, area, held, inject, picks(cells, 97 + L), cellM, s, src.noSea);
-  // Kept: the tile and the band beyond each edge; the water and its ways over the tile.
   const only = !!job.heightsOnly, out: ReliefTile = { h: new Float32Array(KEPT * KEPT), Q: new Float32Array(only ? 0 : T * T), dir: new Int8Array(only ? 0 : T * T) };
   const off = RMARGIN - BAND;
+  // (D345) A tile that lies wholly under the sea, deeper than the low sea reaches and than waves work (every cell
+  // under DEEP_SEA), is not worn: every cell is the sea's all through, nothing runs, cuts, slides or creeps, and
+  // its relief is its start. What flows through each cell is then what falls on it and what comes in there, and it
+  // goes nowhere. The same tile to the last bit, without the forty steps over it.
+  let deep = !src.noSea;
+  for (let c = 0; c < n && deep; c++) if (!(h[c] < DEEP_SEA)) deep = false;
+  if (deep) {
+    for (let j = 0; j < KEPT; j++) for (let i = 0; i < KEPT; i++) out.h[j * KEPT + i] = h[(j + off) * W + i + off];
+    if (!only) {
+      const area = tileAreas(pos, W, R), flow = new Float64Array(1);
+      for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+        const c = (j + RMARGIN) * W + i + RMARGIN, k = j * T + i;
+        flow[0] = Math.max(0, fields.runoff[c]) * area[c] + inject[c];
+        out.Q[k] = flow[0]; out.dir[k] = 4;
+      }
+    }
+    return out;
+  }
+  const { graph, area } = tileGraph(pos, W, R);
+  const lem = runRelief(graph, fields, h, area, held, inject, picks(cells, 97 + L), cellM, s, src.noSea);
+  // Kept: the tile and the band beyond each edge; the water and its ways over the tile.
   for (let j = 0; j < KEPT; j++) for (let i = 0; i < KEPT; i++) out.h[j * KEPT + i] = h[(j + off) * W + i + off];
   if (!only) for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
     const c = (j + RMARGIN) * W + i + RMARGIN, o = lem.receiver[c], k = j * T + i;

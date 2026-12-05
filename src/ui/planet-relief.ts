@@ -8,11 +8,11 @@ import { foundationKey } from '../planet/foundation.ts';
 import { keyOf } from '../planet/state/hash.ts';
 import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
 import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
-import { RELIEF, HIGH, KEPT, topWindowOf, bakeTile, type ReliefJob, type ReliefTile, type ReliefTop } from '../planet/detail/relief.ts';
-import { refineRelief } from '../planet/detail/refine.ts';
+import { RELIEF, HIGH } from '../planet/detail/relief.ts';
+import { makeStandardRelief, makeHighRelief, type ReliefKept } from '../planet/detail/whole.ts';
 import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, reliefLevel, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
 import { corridorPatch, type GroundJob, type GroundTile, type FrozenSea } from '../planet/detail/ground.ts';
-import { waterPatch, waterHeights, type ReliefWater } from '../planet/detail/water.ts';
+import { waterPatch, type ReliefWater } from '../planet/detail/water.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
 import { T } from '../planet/detail/cube.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
@@ -131,54 +131,48 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   await simFoundation(def, { signal });
   const src = await reliefSourceOf(p, def, params, { signal });
   opts.onProgress?.(0.02);
-  const steps = quickSteps ?? undefined;
-  const top = (await exec.run('reliefTop', { src, ...(steps !== undefined ? { steps } : {}) }, { signal })) as ReliefTop & { seconds: number };
-  // (How far along: Standard's tiles to 0.9; High's at 5 km to 0.26, then at 2.5 km to 0.93.)
-  const a = 0.08, b = high ? 0.26 : 0.9;
-  opts.onProgress?.(a);
-  // The 384 tiles, as many at once as there are workers: their heights alone; for High their water and ways too (the
-  // finer tiles take in what flows to them, D283).
-  const k = 2 ** RELIEF, N = faceCells(RELIEF), raw = new Map<string, Float32Array>(), all: Array<{ face: number; x: number; y: number }> = [];
-  for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
-  const Q = high ? new Float32Array(6 * N * N) : null, ways = high ? new Int8Array(6 * N * N) : null;
-  let done = 0;
-  await Promise.all(all.map(async (t) => {
-    const job: ReliefJob = { ...t, src, window: topWindowOf(top, t.face, t.x, t.y), heightsOnly: !high, ...(steps !== undefined ? { steps } : {}) };
-    const r = (await exec.run('reliefTile', job, { signal })) as ReliefTile;
-    if (r.h.length !== KEPT * KEPT || (Q && r.Q.length !== T * T)) throw new Error('A tile of the relief came back damaged');
-    raw.set(`${t.face}/${t.x}/${t.y}`, r.h);
-    if (Q && ways) for (let j = 0; j < T; j++) { const row = (t.face * N + t.y * T + j) * N + t.x * T; Q.set(r.Q.subarray(j * T, (j + 1) * T), row); ways.set(r.dir.subarray(j * T, (j + 1) * T), row); }
-    opts.onProgress?.(a + ((b - a) * ++done) / all.length);
-  }));
-  // Their joins blended, into the map's relief (a little at a time, so the window stays responsive).
-  const baked = new Map<string, Float32Array>(), c = high ? 0.01 : 0.06;
-  for (let i = 0; i < all.length; i++) {
-    const t = all[i];
-    baked.set(`${t.face}/${t.x}/${t.y}`, bakeTile(t.face, t.x, t.y, (q) => raw.get(`${q.face}/${q.x}/${q.y}`)));
-    if (i % 16 === 15) { opts.onProgress?.(b + (c * i) / all.length); await new Promise((ok) => setTimeout(ok, 0)); if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError'); }
+  const steps = quickSteps ?? undefined, more = { signal, ...(steps !== undefined ? { steps } : {}), breathe: () => new Promise<void>((ok) => setTimeout(ok, 0)) };
+  // (D345) High after the relief at 5 km was made this session: refined from that as it was made, not from one made
+  // again (the same relief to the last bit).
+  let kept = high ? keptFor(def, steps) : null;
+  const again = !kept;
+  // (How far along: Standard's tiles to 0.9; High's at 5 km to 0.26, then at 2.5 km to 0.93; High's from a relief
+  // kept, at 2.5 km from the start.)
+  const a = 0.08, b = high ? 0.26 : 0.9, c = high ? 0.01 : 0.06, f0 = again ? b + c : 0.02;
+  let map: ReliefMap | null = null;
+  if (!kept) {
+    const made = await makeStandardRelief(src, exec, { ...more, onProgress: (part, share) => opts.onProgress?.(part === 'top' ? a : part === 'tiles' ? a + (b - a) * share : b + c * share) });
+    map = made.map; kept = made.kept;
+    // (Kept for a finer making later this session: one planet's, some 180 MB.)
+    if (!high) { keptFlows.clear(); keptFlows.set(reliefKey(def, 'standard'), { kept, steps }); }
   }
-  raw.clear();
-  let map = reliefMapOf((f, x, y) => ({ h: baked.get(`${f}/${x}/${y}`)!, Q: new Float32Array(0), dir: new Int8Array(0) }), def.body.radiusKm, src.noSea);
-  baked.clear();
-  // (D283) High: refined from it to about 2.5 km; (D284) its water to be worked out from the relief at 5 km's heights.
-  if (Q && ways) {
-    const waterBase = Int16Array.from(waterHeights(map.data, RELIEF), (v) => Math.max(-32768, Math.min(32767, Math.round(v))));
-    map = (await refineRelief(map, src, { Q, dir: ways }, exec, { onProgress: (s) => opts.onProgress?.(b + c + (0.93 - b - c) * s), signal, ...(steps !== undefined ? { steps } : {}) })).map;
-    map.waterBase = waterBase;
-  }
+  if (high) map = await makeHighRelief(kept, src, exec, { ...more, onProgress: (_part, share) => opts.onProgress?.(f0 + (0.93 - f0) * share) });
+  if (!map) throw new Error('No relief was made');
   // The whole planet's picture, in a worker (some seconds of reading the relief).
   const base = (await exec.run('reliefBase', { radiusKm: map.radiusKm, N: map.N, data: map.data, noSea: !!map.noSea }, { signal })) as ElevationGrid;
   map.base = base;
   opts.onProgress?.(0.98);
   remember(reliefKey(def, quality), map);
-  // (D285) A finer one made: the coarser no longer held (the map uses the finest).
-  if (high) memo.delete(reliefKey(def, 'standard'));
+  // (D285) A finer one made: the coarser no longer held (the map uses the finest), nor what it was refined from.
+  if (high) { memo.delete(reliefKey(def, 'standard')); keptFlows.clear(); }
   // Kept with the project for next time.
   const project = foundationProjectNow();
   if (project) void encodeRelief(map, deflateInBrowser).then((bytes) => Api.saveRelief(project, reliefKey(def, quality), bytes)).catch(() => undefined);
   opts.onProgress?.(1);
   return map;
 }
+
+/**
+ * (D345) What the relief at 5 km made last this session leaves for a finer making (detail/whole.ts `ReliefKept`), by
+ * the relief's key and the steps it was made with: one planet's at a time.
+ */
+const keptFlows = new Map<string, { kept: ReliefKept; steps: number | undefined }>();
+const keptFor = (def: PlanetDefinition, steps: number | undefined): ReliefKept | null => {
+  const k = keptFlows.get(reliefKey(def, 'standard'));
+  return k && k.steps === steps ? k.kept : null;
+};
+/** Whether making a planet's relief finer now would be refined from the relief at 5 km made this session (D345: no making it again). */
+export const finerFromKept = (def: PlanetDefinition): boolean => !!keptFor(def, quickSteps ?? undefined);
 
 /**
  * The ground's own version (D279; 2, D280: bare ground by its slope and rock; 3, D282: lakes; 4, D291: nothing read of

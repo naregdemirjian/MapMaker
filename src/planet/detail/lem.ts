@@ -84,6 +84,9 @@ export class Lem {
   receiver: Int32Array;
   private A: Float64Array; private qin: Float64Array; private old: Float32Array; private tmp: Float32Array; private stay: Uint8Array;
   private gsum: Float64Array; private garea: Float64Array;
+  // (D345) Kept between steps: which cells the sea covers this step; each way's length squared, the shortest way's
+  // length, and the steepest drop along each way for the steepest slope last asked for.
+  private seaNow: Uint8Array; private dist2: Float64Array; private minDist: number; private drop: Float64Array; private dropSc = NaN;
   private routed: ReturnType<typeof route> | null = null;
 
   constructor(inp: LemInput) {
@@ -92,6 +95,11 @@ export class Lem {
     this.old = new Float32Array(n); this.tmp = new Float32Array(n); this.stay = new Uint8Array(n);
     this.gsum = new Float64Array(inp.groups); this.garea = new Float64Array(inp.groups);
     this.receiver = new Int32Array(n);
+    const dist = inp.graph.dist, E = dist.length;
+    this.seaNow = new Uint8Array(n); this.dist2 = new Float64Array(E); this.drop = new Float64Array(E);
+    let minD = Infinity;
+    for (let e = 0; e < E; e++) { this.dist2[e] = dist[e] * dist[e]; if (dist[e] < minD) minD = dist[e]; }
+    this.minDist = minD;
   }
 
   /** Where water runs now: each cell's receiver, the cells from the outlets up, and how much flows through each. */
@@ -114,7 +122,9 @@ export class Lem {
     old.set(h);
     if (fill) stay.fill(0);
     qin.fill(0);
-    const isSea = (c: number) => !dry && old[c] < sea;
+    // (Which cells the sea covers through this step, read once: as their heights were when it began.)
+    const seaNow = this.seaNow;
+    if (dry) seaNow.fill(0); else for (let c = 0; c < n; c++) seaNow[c] = old[c] < sea ? 1 : 0;
     for (let it = 0; it < p.iters; it++) {
       // From the outlets up, with the load coming in as the last time round left it.
       for (let i = 0; i < count; i++) {
@@ -152,12 +162,14 @@ export class Lem {
     const { nbrStart, nbr, dist } = graph;
     // Slopes no steeper than the ground stands: rock above the limit falls to the lower side (into the sea, if the
     // lower side is sea: there it is gone), back and forth across the cells so that no direction is favoured.
+    const drop = this.drop;
+    if (this.dropSc !== p.Sc) { for (let e = 0; e < dist.length; e++) drop[e] = p.Sc * dist[e]; this.dropSc = p.Sc; }
     for (let pass = 0; pass < 2; pass++) {
       for (let q = 0; q < n; q++) {
         const c = pass ? n - 1 - q : q;
-        if (held[c] || isSea(c)) continue;
-        for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) {
-          const j = nbr[e], sj = isSea(j), hj = sj ? sea : h[j], lim = p.Sc * dist[e];
+        if (held[c] || seaNow[c]) continue;
+        for (let e = nbrStart[c], e1 = nbrStart[c + 1]; e < e1; e++) {
+          const j = nbr[e], sj = seaNow[j], hj = sj ? sea : h[j], lim = drop[e];
           if (h[c] - hj <= lim) continue;
           const ex = (h[c] - hj - lim) / 2;
           h[c] -= ex;
@@ -167,15 +179,15 @@ export class Lem {
     }
     // Creep: slopes of a cell's size worn by D (the sea's surface the land's edge), in steps short enough to be stable.
     if (p.D > 0) {
-      let minD = Infinity;
-      for (let e = 0; e < dist.length; e++) if (dist[e] < minD) minD = dist[e];
+      const minD = this.minDist, dist2 = this.dist2;
       const sub = Math.max(1, Math.ceil((p.D * p.dt) / ((minD * minD) / 6))), a = (p.D * p.dt) / sub, lap = this.tmp;
       for (let s = 0; s < sub; s++) {
         for (let c = 0; c < n; c++) {
           lap[c] = 0;
-          if (held[c] || isSea(c)) continue;
+          if (held[c] || seaNow[c]) continue;
           let l = 0;
-          for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) { const j = nbr[e], hj = isSea(j) ? sea : h[j]; l += (0.5 * (hj - h[c])) / (dist[e] * dist[e]); }
+          const hc = h[c];
+          for (let e = nbrStart[c], e1 = nbrStart[c + 1]; e < e1; e++) { const j = nbr[e], hj = seaNow[j] ? sea : h[j]; l += (0.5 * (hj - hc)) / dist2[e]; }
           lap[c] = a * l;
         }
         for (let c = 0; c < n; c++) h[c] += lap[c];
@@ -187,12 +199,12 @@ export class Lem {
       gs.fill(0); ga.fill(0);
       for (let c = 0; c < n; c++) {
         const g = group[c];
-        if (g < 0 || held[c] || isSea(c)) continue;
+        if (g < 0 || held[c] || seaNow[c]) continue;
         gs[g] += (old[c] + (stay[c] ? 0 : p.dt * U[c]) - h[c]) * area[c]; ga[g] += area[c];
       }
       for (let g = 0; g < gs.length; g++) gs[g] = ga[g] > 0 ? gs[g] / ga[g] : 0;
       for (let c = 0; c < n; c++) {
-        if (held[c] || isSea(c)) continue;
+        if (held[c] || seaNow[c]) continue;
         let e = 0;
         for (let q = 0; q < spreadK; q++) { const w = spreadW[c * spreadK + q]; if (w) e += w * gs[spreadIdx[c * spreadK + q]]; }
         h[c] += p.iso * e;

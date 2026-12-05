@@ -121,17 +121,22 @@ export function route(g: ErodeGraph, h: Float32Array, fixed: Uint8Array, seaLeve
   const receiver = out?.receiver ?? new Int32Array(n), order = out?.order ?? new Int32Array(n), filled = out?.filled ?? new Float64Array(n);
   const rdist = out?.rdist ?? new Float32Array(n);
   const heap = out?.heap ?? new Heap(n), done = out?.done ?? new Uint8Array(n);
-  receiver.fill(-1); done.fill(0); heap.size = 0;
+  receiver.fill(-1); heap.size = 0;
   let any = false;
   const { nbrStart, nbr } = g;
-  const outlet = (c: number) => fixed[c] || (!noSea && h[c] < seaLevel);
+  // (D345: which cells are outlets, read once into `done`: 2 for an outlet, to be made 1 or 0 below.)
+  if (noSea) for (let c = 0; c < n; c++) done[c] = fixed[c] ? 2 : 0;
+  else for (let c = 0; c < n; c++) done[c] = fixed[c] || h[c] < seaLevel ? 2 : 0;
   for (let c = 0; c < n; c++) {
-    if (!outlet(c)) continue;
+    if (!done[c]) continue;
     receiver[c] = c; filled[c] = h[c]; any = true;
+  }
+  for (let c = 0; c < n; c++) {
+    if (receiver[c] !== c) continue;
     // (Only outlets with a neighbour to drain into them go round: one among outlets alone gives nothing.)
     let inner = true;
-    for (let e = nbrStart[c]; e < nbrStart[c + 1] && inner; e++) if (!outlet(nbr[e])) inner = false;
-    if (inner) done[c] = 1; else heap.push(h[c], c);
+    for (let e = nbrStart[c], e1 = nbrStart[c + 1]; e < e1; e++) if (receiver[nbr[e]] < 0) { inner = false; break; }
+    if (inner) done[c] = 1; else { done[c] = 0; heap.push(h[c], c); }
   }
   if (!any) {
     let low = 0;

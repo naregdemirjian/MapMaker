@@ -23,6 +23,15 @@ const PREFERRED_PORT = Number(process.env.MAPMAKER_PORT || 4317);
 // to: allowed here, as the window shows nothing but Map Maker's own pages.
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 
+// (D345) A planet's land in detail is worked out for minutes in the window's background workers. Windows and
+// Chromium slow a window that is covered, minimised or not in front (lower priority, timers held back, on some
+// processors only the slow cores): the work then took several times as long while the user did something else.
+// Map Maker's window is never slowed for being out of sight.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
 if (!app.requestSingleInstanceLock()) {
   // Map Maker is already open: that window is brought forward instead (see 'second-instance').
   app.quit();
@@ -67,7 +76,7 @@ if (!app.requestSingleInstanceLock()) {
       // three buttons at its left), and the bar leaves room for them.
       titleBarStyle: 'hidden',
       titleBarOverlay: process.platform === 'darwin' ? true : { color: '#151d25', symbolColor: '#e3e9ef', height: 24 },
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
     });
     window.once('ready-to-show', () => { window?.maximize(); window?.show(); });
     // The window only ever shows Map Maker itself; any other address opens in the normal browser.
