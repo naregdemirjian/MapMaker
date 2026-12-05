@@ -13,6 +13,10 @@
 //    stiffness (here the foundation's cells, spread smoothly between them);
 //  - the sea's cells are the base level: their surface at the sea's level, so the land is never cut below it.
 import { route, type ErodeGraph } from './erode.ts';
+import { LemKernel } from './lem-kernel.ts';
+
+/** Where water runs: each cell's receiver (itself for an outlet), the cells from the outlets up (`count` of them), each cell's height with hollows filled and the length of its way down. */
+export interface Routed { receiver: Int32Array; order: Int32Array; filled: Float64Array; rdist: Float32Array; count: number }
 
 export interface LemInput {
   graph: ErodeGraph;
@@ -88,6 +92,8 @@ export class Lem {
   // length, and the steepest drop along each way for the steepest slope last asked for.
   private seaNow: Uint8Array; private dist2: Float64Array; private minDist: number; private drop: Float64Array; private dropSc = NaN;
   private routed: ReturnType<typeof route> | null = null;
+  // (D345) The same work as WebAssembly, where it can be (lem-kernel.ts); what it routes is kept here.
+  private readonly kernel: LemKernel | null; private kept: Routed | null = null;
 
   constructor(inp: LemInput) {
     this.inp = inp; const n = (this.n = inp.graph.n);
@@ -100,11 +106,17 @@ export class Lem {
     let minD = Infinity;
     for (let e = 0; e < E; e++) { this.dist2[e] = dist[e] * dist[e]; if (dist[e] < minD) minD = dist[e]; }
     this.minDist = minD;
+    this.kernel = LemKernel.for(inp);
   }
 
   /** Where water runs now: each cell's receiver, the cells from the outlets up, and how much flows through each. */
-  flow(p: LemParams): ReturnType<typeof route> {
+  flow(p: LemParams): Routed {
     const { graph, h, held, pick, area, runoff, inject } = this.inp, n = this.n;
+    if (this.kernel) {
+      const out = (this.kept ??= { receiver: this.receiver, order: new Int32Array(n), filled: new Float64Array(n), rdist: new Float32Array(n), count: 0 });
+      out.count = this.kernel.flow(p, out, this.Q);
+      return out;
+    }
     this.routed = route(graph, h, held, p.seaLevel, !!p.noSea, this.routed, pick ?? null);
     const { receiver, order, count } = this.routed, Q = this.Q, A = this.A;
     for (let c = 0; c < n; c++) { A[c] = area[c]; Q[c] = Math.max(0, runoff[c]) * area[c] + (inject ? inject[c] : 0); }
@@ -115,6 +127,7 @@ export class Lem {
 
   /** One step of `p.dt` years. */
   step(p: LemParams): void {
+    if (this.kernel) { this.kernel.step(p, this.receiver, this.Q); return; }
     const inp = this.inp, { graph, h, held, area, U, K } = inp, n = this.n, sea = p.seaLevel, dry = !!p.noSea;
     const { receiver, order, filled, rdist, count } = this.flow(p);
     const A = this.A, Q = this.Q, qin = this.qin, old = this.old, fill = !!p.basinsFill, stay = this.stay;

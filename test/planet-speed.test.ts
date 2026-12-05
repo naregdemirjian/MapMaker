@@ -12,6 +12,8 @@ import { T, faceCells, faceDir, cellA, cellB } from '../src/planet/detail/cube.t
 import { newDefinition } from '../src/planet/model/definition.ts';
 import { Pipeline } from '../src/planet/pipeline/scheduler.ts';
 import { WorkerPool, LocalExecutor, type WorkerLike } from '../src/planet/worker/pool.ts';
+import { Lem, type LemInput, type LemParams } from '../src/planet/detail/lem.ts';
+import { LEM_KERNEL, LemKernel } from '../src/planet/detail/lem-kernel.ts';
 
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false; return true; };
 
@@ -96,4 +98,64 @@ test('(D345) a relief\'s whole pictures made in bands by several workers from sh
     const alone = await heightsPicture(new LocalExecutor(), m, { width, height });
     assert.ok(same(alone.data as Int16Array, heights.data as Int16Array));
   } finally { pool.dispose(); }
+});
+
+// A made-up land for the landscape model: hills of several sizes with hollows, sea along one side, the edge held, two
+// groups for isostasy, water coming in at a few cells, the crust rising here and sinking there.
+function land(W: number, seed: number): { inp: LemInput; n: number } {
+  const n = W * W, dx = 5000;
+  let s = seed; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const nbrStart = new Int32Array(n + 1), nbr: number[] = [], dist: number[] = [];
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    nbrStart[j * W + i] = nbr.length;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      if (!a && !b) continue;
+      const x = i + a, y = j + b;
+      if (x < 0 || y < 0 || x >= W || y >= W) continue;
+      nbr.push(y * W + x); dist.push(dx * Math.hypot(a, b) * (1 + 0.02 * rnd()));
+    }
+  }
+  nbrStart[n] = nbr.length;
+  const h = new Float32Array(n), U = new Float32Array(n), K = new Float32Array(n), held = new Uint8Array(n), area = new Float32Array(n), runoff = new Float32Array(n);
+  const inject = new Float32Array(n), pick = new Float32Array(n), group = new Int32Array(n), spreadIdx = new Int32Array(2 * n), spreadW = new Float32Array(2 * n);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const c = j * W + i;
+    h[c] = i < 8 ? -300 + 20 * rnd() : 400 + 350 * Math.sin(i / 9) * Math.cos(j / 7) + 120 * Math.sin(i / 3 + j / 4) + 30 * rnd();
+    U[c] = 4e-4 * Math.sin(i / 11 + j / 13); K[c] = 3e-6 * (0.5 + rnd()); area[c] = dx * dx * (1 + 0.03 * rnd()); runoff[c] = 0.6 * rnd() - 0.05;
+    pick[c] = rnd(); group[c] = i < W / 2 ? 0 : 1;
+    spreadIdx[2 * c] = group[c]; spreadIdx[2 * c + 1] = 1 - group[c]; spreadW[2 * c] = 0.8; spreadW[2 * c + 1] = c % 5 ? 0.2 : 0;
+    if (!i || !j || i === W - 1 || j === W - 1) held[c] = 1;
+    if (c % 977 === 0) inject[c] = 5e8 * rnd();
+  }
+  return { n, inp: { graph: { n, nbrStart, nbr: Int32Array.from(nbr), dist: Float32Array.from(dist) }, h, area, runoff, inject, U, K, held, pick, group, groups: 2, spreadK: 2, spreadIdx, spreadW } };
+}
+
+test('(D345) the landscape model as WebAssembly gives what it gives in JavaScript, to the last bit: every step\'s heights, water and ways, with every rule at work; and two models taking turns', () => {
+  const p: LemParams = { dt: 2e5, m: 0.5, G: 1, Sc: 0.3, channelCells: 4, D: 0.004, iso: 0.8, iters: 2, seaLevel: 0, basinsFill: true, drownQ: [3e9, 3e10], drownSea: 3 };
+  const run = (on: boolean) => {
+    LEM_KERNEL.on = on;
+    try {
+      const a = land(64, 7), b = land(48, 99), la = new Lem(a.inp), lb = new Lem(b.inp), seen: number[][] = [];
+      for (let s = 0; s < 12; s++) {
+        // (The sea low for the last steps, as a relief's; the uplift changed between steps, as its controllers do; the two models in turn.)
+        const q = { ...p, seaLevel: s >= 9 ? -120 : 0 };
+        for (let c = 0; c < a.n; c += 3) a.inp.U[c] *= 0.97;
+        la.step(q); lb.step({ ...q, noSea: s % 2 === 1 });
+        seen.push([...a.inp.h.subarray(0, 4000), ...la.Q.subarray(0, 4000), ...la.receiver.subarray(0, 4000), ...b.inp.h.subarray(0, 2000)]);
+      }
+      const r = la.flow({ ...p, seaLevel: 0 });
+      return { seen, ha: a.inp.h, hb: b.inp.h, Q: Float64Array.from(la.Q), receiver: Int32Array.from(r.receiver), order: Int32Array.from(r.order.subarray(0, r.count)), filled: Float64Array.from(r.filled), rdist: Float32Array.from(r.rdist), count: r.count };
+    } finally { LEM_KERNEL.on = true; }
+  };
+  const js = run(false), wasm = run(true);
+  assert.ok(js.count > 2000, `${js.count} cells drain`);
+  js.seen.forEach((v, s) => assert.ok(same(v, wasm.seen[s]), `step ${s + 1}`));
+  assert.ok(same(js.ha, wasm.ha) && same(js.hb, wasm.hb), 'the same heights');
+  assert.ok(same(js.Q, wasm.Q), 'the same water');
+  assert.ok(js.count === wasm.count && same(js.receiver, wasm.receiver) && same(js.order, wasm.order), 'the same ways, in the same order');
+  // (Where a cell is an outlet its way's length is not used: only cells that drain are held to it.)
+  assert.ok(same(js.filled, wasm.filled), 'the same hollows filled');
+  for (let c = 0; c < js.rdist.length; c++) if (js.receiver[c] !== c) assert.equal(js.rdist[c], wasm.rdist[c]);
+  // (And it was WebAssembly that ran: Node always has it.)
+  assert.ok(LemKernel.for(land(8, 1).inp), 'the kernel is there');
 });
