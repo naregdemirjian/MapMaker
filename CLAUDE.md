@@ -10,10 +10,10 @@ the user never has to repeat them. Keep it short and true; change it when the us
   branch from it, and name the new branch here when the step is pushed.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D343.**
+  trying a thing again. **The next number is D344.**
 - No pull requests unless the user asks.
 
-**In the app now**: tectonics stage 14, features 2, relief 8, palette 2, the ground's version 6.
+**In the app now**: tectonics stage 14, features 2, relief 9, palette 2, the ground's version 6.
 
 **The planets beside the Earth** (16 planets; the Earth in brackets): land 30 % (29); islands for each 100 million
 km² of land 214 (332; 248 without the shapes its ice age made); the two greatest lands 72 % of the land (54);
@@ -45,9 +45,9 @@ steeply as the land's share rises (D331); what is seen in the app is the judge, 
 plain faults in an hour (D337, D338, D341) where long studies of the foundation found none to mend.
 
 **The user's choices**: phase 3 before phase 2 (1 December 2026); the smoother coasts of D313 (2 December);
-islands and coasts next (3 December); **results must be worth their usage (4 December: see "Usage")**. Still the
-user's to decide: the gulf rule's more solid look (figure 11); whether rivers may get small bends drawn by lot
-(made-up shapes, against D194).
+islands and coasts next (3 December); **results must be worth their usage (4 December: see "Usage")**; **5 December: the gulf
+rule left out; rivers on the map get small bends drawn by lot** (the user's choice, knowing they are made-up
+shapes against D194: a change to how rivers are drawn only, so kept planets show them too).
 
 **The plan to the end of the planet work (proposed 4 December 2026, after the user asked for the fifth of the
 work that gives most of the result; three steps, then stop):**
@@ -55,10 +55,10 @@ work that gives most of the result; three steps, then stop):**
 1. **(Done, D342: lake shores rounder, no dotted islands.) Plain faults seen in the app, mended together** (one step, one run of the checks, one Windows build): look
    through a planet's views beside the Earth's; lake shores straight along cells; whatever else is plainly wrong
    and cheap. Nothing that needs a study.
-2. **The land's small relief, one bounded try**: hills and valleys of 20 to 100 km from causes. It is the one
+2. **(Done, D343: valleys from 200 km² at 5 km; a fifth fewer lakes in the app.) The land's small relief, one bounded try**: hills and valleys of 20 to 100 km from causes. It is the one
    thing most of what is missing waits on (grain and shading from space, wrinkled coasts, small islands). A proof
    on the Earth test first, two trials at most. If the proof fails it is dropped for good, in ten lines.
-3. **Close**: the user's two choices put in or left (the gulf rule's more solid lands; small bends for rivers),
+3. **Close**: small bends for rivers put in (the gulf rule stays out),
    four planets photographed beside the Earth, the known limits listed for the user. Then the planet work is done.
 
 **Dropped, knowingly** (hours each for a difference hardly seen, or no known way): the ice age's shapes; a new

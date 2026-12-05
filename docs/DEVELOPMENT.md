@@ -402,6 +402,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   shares (`life/kind.ts` `kindsNear`). The Earth's photograph is matched a little better on all the wild land
   (75.6 → 77.8 %); steps between neighbouring cells of two kinds 79 → 3.7 of 255. Kinds, land and water are
   unchanged; kept planets get the softer colours. `kit/looks.e2e.ts` now photographs the Earth from space too.
+  **The land's small relief (D343; the relief's version 9)**: at 5 km a stream now cuts a valley of its own from
+  200 km² of drainage (800 before), so the land between rivers is cut into hills, not left as round lumps. On the
+  Earth's land through the relief, ups and downs under 20 km 35 → 46 m (the Earth 61); larger sizes unchanged. On
+  16 planets islands, coasts and land as before, rivers a little longer; lakes as the app lays them a fifth fewer.
+  Tools: `scripts/phase5/small-relief.py`, `small-relief-sheet.py`, `slope-shares.py`, `looks-sheet.py`.
   The user's standing wishes and
   the routine are in `CLAUDE.md` at the root; the measuring bench is rebuilt with `docs/research/planet-realism/kit/setup.sh`.
 - **The five studios, S6 (first part): the Timeline studio's own panels** (D241): **Groups** (each group a track:

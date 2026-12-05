@@ -61,6 +61,54 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D343. The land's small relief: at 5 km a stream cuts a valley of its own from 200 km² of drainage, not 800; the land between the rivers is cut into hills instead of round lumps (step 2 of the plan to the end; the relief's version 9)
+
+**Why.** The plan's step 2, one bounded try: hills and valleys of 20 to 100 km from causes. Measured first on the
+real Earth's land through the relief (`scripts/phase5/small-relief.py`: how much the land stands up and down in
+each band of size, inland, by how high the land stands; `small-relief-sheet.py`: the same places shaded):
+
+| Ups and downs, m (all land) | under 20 km | 20 to 40 | 40 to 80 | 80 to 160 | 160 to 320 |
+|---|---|---|---|---|---|
+| The real Earth | 61 | 52 | 67 | 92 | 146 |
+| Its land through our relief, before | 35 | 39 | 70 | 108 | 128 |
+| Now | 46 | 44 | 70 | 103 | 124 |
+
+From 40 km up the relief already had the Earth's amount; below it, half. In the picture the cause is plain: the
+land between rivers stood as round smooth lumps, because at 5 km only water gathered from 800 km² (32 cells) cut
+a valley of its own (`figures/phase5/25-...jpg`).
+
+**What.** At the relief's level (`SETTINGS[RELIEF].channelArea`) a stream cuts its own valley from 200 km² of
+drainage (eight cells). The coarsest level, High's 2.5 km and the close-ups keep their own settings.
+
+**Two trials, on the Earth test.** (1) From 100 km² (four cells): under 20 km 45 m, the same look; hollows a third
+more (56 to 75 thousand). (2) That and a quarter of the slopes' creep: under 20 km 65 m (the Earth's 61), but
+hollows more than double (132 thousand), lakes on 3.8 % of the land and lowland as rough as hills: not kept. The
+middle, 200 km², was kept: the same gain as (1) with fewer hollows (72 thousand).
+
+**On the Earth test** (the yardstick, before → now; the Earth): islands 100 → 102 (332), land masses over 1,000 km²
+111 → 109, coasts nearly smooth 46 → 47 %, rivers of 10 m³/s 15,100 → 16,500 km for each million km² (17,800),
+of 1,000 m³/s 831 → 831, land under 1 % slope at 5 km 74 → 65 % (the Earth's ground at 4.4 km 71). Lakes as the app
+lays them 1.04 → 0.85 % of the land.
+
+**On the 16 planets** (the same foundations through the chain, middles, before → now; the Earth): land 30.5 → 30.5 %,
+islands 214 → 210.5 (332), narrow seas 259 → 263, coasts nearly smooth 46.1 → 45.9 %, rivers of 10 m³/s 16,130 →
+18,080 km (17,800), of 100 m³/s 4,852 → 4,992 (5,513), of 1,000 m³/s 770 → 800 (1,287), rivers' winding 1.18 → 1.20
+(1.25), the bench's lakes over 100 km² 742 → 890 (987); land under 1 % slope 74 → 64 %. **One cost: lakes as the app
+lays them** (from the water at 20 km, D338) 0.35 → 0.28 % of the land, over 1,000 km² 66.5 → 48 (the Earth 1.15 %
+and 115): the new valleys drain hollows the 20 km water read as lakes. The bench's lakes at 5 km rose.
+
+**In the app** (`kit/looks.e2e.ts`, planet 3, the same places; it now finds a planet's most rugged land too, and
+`FIXED` photographs two versions at the same places; `figures/phase5/26-...jpg`): hills and mountains finely cut into
+valleys in the atlas' colours and from space; flat land and coasts as they were. Time to make the relief the same.
+
+**Left.** Lowland is a little rougher than the Earth's (under 200 m high: 18 m under 20 km, the Earth 13); hills and
+mountains still smoother (1,000 to 2,000 m: 71 against 89). The relief still has no ranges and blocks with a
+direction (the Appalachians' ridges, the Alps' arc): those are the plate history's to give, not the rivers'. This was
+the plan's one try; it is not followed by a second.
+
+**Kept planets** keep their relief (version 8 joins the versions kept, D308). Test: `planet-relief.test.ts` (a tile
+twice as rough from cell to cell, its land and mean height the same).
+
 ### D342. A planet's lake shores are rounder and no longer have rows of dots in them (step 1 of the plan to the end: plain faults seen in the app; no law of the planets changed)
 
 **Why.** Planet 5 looked at in the app at 100 km a screen: some lakes were squared blocks of the water's 20 km cells,
