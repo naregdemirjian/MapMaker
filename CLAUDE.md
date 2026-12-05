@@ -14,11 +14,14 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 **In the app now**: tectonics stage 14, features 2, relief 9, palette 2, the ground's version 6.
 
-**Speed of the land in detail (D345, the user's top priority)**: on three workers Standard 215 s, High after it
-612 s (299 and 1,016 before), the same land to the last bit. The model's core is WebAssembly: **change `lem.ts` or
-`erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run `scripts/build-lem-wasm.sh`**. Time
-things in the app (`kit/speed.e2e.ts`), nothing else running. Not known: how the user's computer does (ask for
-the note on the map).
+**Speed of the land in detail (D345)**: the same land to the last bit, 1.6 times faster on three workers; **on the
+user's computer (Ryzen 7 3700X, 12 workers) about 3 minutes where it took half an hour**. The model's core is
+WebAssembly: **change `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
+`scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`), nothing else running. **To mend with
+the next build**: the note "Today's land in detail" ignores the mouse (`.map-hud`), so its pop-up never shows.
+
+**The user's choice of 5 December (evening): stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`) next, then
+one pass of optimising at the end.** First find what of stage 3 is left (D341 and others did parts).
 
 **The planets beside the Earth** (16 planets; the Earth in brackets): land 30 % (29); islands for each 100 million
 km² of land 214 (332; 248 without the shapes its ice age made); the two greatest lands 72 % of the land (54);
@@ -64,12 +67,11 @@ work that gives most of the result; three steps, then stop):**
 2. **(Done, D343: valleys from 200 km² at 5 km; a fifth fewer lakes in the app.) The land's small relief, one bounded try**: hills and valleys of 20 to 100 km from causes. It is the one
    thing most of what is missing waits on (grain and shading from space, wrinkled coasts, small islands). A proof
    on the Earth test first, two trials at most. If the proof fails it is dropped for good, in ten lines.
-3. **(Done, D344: rivers' small bends drawn by lot; four planets photographed beside the Earth; limits listed
-   there.) Close.** **The planet work is done**: start nothing more on planets unless the user asks.
+3. **(Done, D344: rivers' small bends drawn by lot; four planets photographed beside the Earth.) Close.** The
+   work on the planets' shapes is done: start nothing more on it unless the user asks.
 
-**Dropped, knowingly** (hours each for a difference hardly seen, or no known way): the ice age's shapes; a new
-rain model; great river basins; trenches at sea; the seas' temperature; more hotspot groups; the supercontinent
-event's mark.
+**Dropped, knowingly**: the ice age's shapes; a new rain model; great river basins; trenches at sea; the seas'
+temperature; more hotspot groups; the supercontinent event's mark.
 
 ## The user
 
