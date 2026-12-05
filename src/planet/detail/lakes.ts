@@ -76,8 +76,11 @@ export function lakeCells(src: Pick<GroundSource, 'meshLevel' | 'iceM' | 'noSea'
  */
 export interface PlanetLakes { radiusKm: number; lon: Float64Array; lat: Float64Array; start: Int32Array; lake: Int32Array; areaKm2: Float32Array; salt: Uint8Array }
 
+/** The least area (km²) of an island in a lake that is drawn. */
+const ISLAND_MIN_KM2 = 600;
+
 /** How often a ring is smoothed (one step in, one step out, each time: Taubin's λ and μ). */
-const SMOOTHINGS = 10, LAMBDA = 0.5, MU = -0.53;
+const SMOOTHINGS = 40, LAMBDA = 0.5, MU = -0.53;
 
 /**
  * The outlines of the lakes in `cells` (`lakeCells`: 6 · N² cells of the cube, N along a face) on a planet of
@@ -176,6 +179,11 @@ export function lakeShapes(cells: Uint8Array, N: number, radiusKm: number, width
       // (Which lake: the square on the first side's right hand.)
       const px = d0 === 0 || d0 === 3 ? vx0 : vx0 - 1, py = d0 === 0 || d0 === 1 ? vy0 : vy0 - 1;
       const id = lakeOf[index.get(py * W + ((px % W) + W) % W)!];
+      // (An island in a lake smaller than a cell of the water's own size is where cells met corner to corner, not an
+      // island: the ring that runs the other way round and holds under 600 km² is left out.)
+      let twice = 0, midY = 0;
+      for (let i = 0; i < xs.length; i++) { const j = (i + 1) % xs.length; twice += xs[i] * ys[j] - xs[j] * ys[i]; midY += ys[i]; }
+      if (twice < 0 && (-twice / 2) * squareKm2 * Math.max(0.05, Math.cos((90 - (midY / xs.length) * dLat) * RAD)) < ISLAND_MIN_KM2) continue;
       const ring = laidEvenly(xs, ys, W, H);
       for (let i = 0; i < ring.lon.length; i++) { lons.push(ring.lon[i]); lats.push(ring.lat[i]); }
       start.push(lons.length); lake.push(id);

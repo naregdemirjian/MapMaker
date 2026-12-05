@@ -365,6 +365,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   **A close-up in the atlas' colours** (any look coloured by height) showed the land in the dark ground of the
   space look: now its own colours. Left: the lines are smoother than the Earth's rivers (bends under 5 km are
   below the map's cells; from 5 km up they wind as the Earth's do) and do not lie in the close-ups' valleys.
+  **(D342)** The lakes' shores are smoothed 40 times (`SMOOTHINGS`) and an island ring under 600 km² is left out
+  (`ISLAND_MIN_KM2`): no dotted rows, rounder shores.
   **A planet's lakes on its plain map (D338)**: the plain map and the looks coloured by height drew none (only
   the look from space did). Now `detail/lakes.ts` outlines the cells the ground lays as lakes (`lakeCells`,
   `lakeShapes`: worked out once for a relief with its water, in a worker, `makeLakes`), and the map draws the
