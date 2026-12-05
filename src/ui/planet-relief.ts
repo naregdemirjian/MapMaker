@@ -236,9 +236,9 @@ export const finerFromKept = (def: PlanetDefinition): boolean => !!keptFor(def, 
 /**
  * The ground's own version (D279; 2, D280: bare ground by its slope and rock; 3, D282: lakes; 4, D291: nothing read of
  * whole foundation cells; 5, D293: green beside rivers; 6, D341: near a limit between kinds of land the colour is
- * their mix; 7, D346: a river's belt along its own line): a change to how it is made gives the planets' reliefs a new ground.
+ * their mix; 7, D346: a river's belt along its own line; 8, D347: steep ground as the Earth's): a change to how it is made gives the planets' reliefs a new ground.
  */
-export const GROUND_VERSION = 7;
+export const GROUND_VERSION = 8;
 
 /**
  * Makes a planet's ground on its relief (D279) in the background workers: its land's colours at about 5 km

@@ -61,6 +61,51 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D347. Mountains from space: steep ground takes the colour steep ground has on the Earth, not a share of its own colour; the snow in sheets is land that stands too high (the ground's version 8; no law of the planets changed)
+
+**Why.** Stage 3's second step (D346): the dark rings round desert mountains, and the snow in sheets. **Measured
+first** (the Earth test's ground against the photograph by kind, warmest month and slope: `scripts/measure-ground.ts
+--dump`, `scripts/stage3/bykind.py`): steep ground (slopes from 0.03 at 10 km) has much the same colour under any
+climate (desert 122, 116, 87 where the warmest month is over 28 °C, 145, 130, 99 at 16 to 22 °C; steppe about 105,
+100, 78), while level ground follows the climate (desert 242, 227, 153 hot, 158, 108, 73 at 16 to 22 °C). D280
+darkened steep bare ground by a share of its colour (to 0.73): right on pale sand, but a dark red cool desert became
+135, 101, 85 where the Earth has 185, 170, 139 (error 74): the ring.
+
+**What.** `life/earth-colours.ts` `steepGroundColour`: a kind of land's colour goes from its colour by the climate
+towards the colour that kind's steep ground has on the Earth, evenly with its slope up to 0.04 (measured: desert is 9,
+13, 25, 41, 68, 94 % of the way at slopes of about 0.001, 0.003, 0.007, 0.014, 0.025, 0.037), as far as that kind goes
+there. `scripts/fit-planet-colours.ts` measures both at the photograph's wild pixels in each kind's cells and writes
+them with the colours: desert 139, 127, 96 (all the way), steppe 106, 102, 79 (all), boreal forest 70, 79, 68 (89 %),
+temperate forest 57, 69, 56 (69 %), savanna 69, 77, 60 (61 %), tundra 103, 110, 105 (18 %); ice and alpine land none.
+`detail/ground.ts` uses it in place of D280's darker side; D280's paler side (flat sand in the driest lands) and the
+rock's own colour stay. The foundation's colours do not change (its cells have no slope): the palette's version stays.
+
+**Measured.** At the pixels left out of the fit, slopes from 0.012: error 45.6 by the climate alone, 41.4 with it. The
+Earth test, before and now: the whole Earth 61 → 62 % explained, error 42 → 41; Tibet 61 → 56; the central Andes 61 →
+59; Armenia 47 → 45; a little worse: the Alps 20 → 22, Norway 23 → 24, the Sahara 67 → 68. Steep desert from the
+coolest to the hottest: error 74 → 65, 48 → 49, 53 → 51, 80 → 64. On the bench's planet a quarter of the land changes
+(by 19 of 765): the rings' dark red is gone; a paler grey-brown rim stays where the relief's plateaus have steep sides
+all round (the relief's shape, D341). Its marks: pixels equal to their neighbours 34.0 → 33.2 %, change in the
+sharpest 1 % 25.0 → 23.8 %; variety of lightness at 20 km 2.46 → 2.15 (the Earth 3.91): the rings had counted as
+variety (a number liking a wrong look, D312). Planet 3 in the app: 39.6 → 37.3 %, 24.9 → 23.7 %, 1.63 → 1.47; a thin dark belt of forest and tundra below the snow stays (kinds by height, not this rule). `figures/stage3/04`.
+
+**Tried and not kept** (the budget's two trials; the second kept once its sample was changed). (1) Steepness read into
+each kind's fit at the 55 km cells (alone, with warmth, with dryness; warmth squared; D280's rule dropped): the fit
+22.0 → 21.1 and cool steep desert right, but hot steep desert far too pale (error 80 → 103), Tibet 61 → 66: a cell's
+mean slope does not hold what its steepest tenth looks like. `scripts/stage3/slope-in-fit.patch`. Warmth squared
+alone: nothing (22.0 → 22.2). (2) The rule kept, measured only where NASA's land cover agrees with the kind: steep
+desert pale (183, 159, 118), the Earth test no better (42; hot steep desert 80 → 90). Mountains in dry lands have rain
+of their own that the engine's climate has not, and what grows by it is part of how steep ground looks under that
+climate: so all the wild land is measured.
+
+**The snow in sheets is not a fault of the colours.** White land by height within 50° of the equator, the Earth's
+photograph and planet 3 in the app: at 4 to 5 km 3 % and 5 %; at 5 to 6 km 5 % and 25 %; above 6 km 69 % (of almost no
+land) and 96 %, which is 69 % of all the planet's white there. The foundation piles arc crust to 5.9 km as means of
+240 km (38 of 2,419 land cells above 5 km) and the relief puts peaks of 8 to 19 km on them (`scripts/stage3/high.ts`).
+A fault of the plate history and the relief (new versions, 16 planets): put to the user. **Kept planets**: land, water
+and kinds untouched; their colours from space follow the app's (D341). `scripts/stage3/rules.py`: rules tried at the
+pixels before building them.
+
 ### D346. Stage 3 (colour from causes) begun: what is left of it, seen in the app beside the Earth; a river's green belt follows the river's own line; the map's notes take the mouse (the ground's version 7; no law of the planets changed)
 
 **Why.** The user (5 December 2026): stage 3 of the blueprint next; first find what is left, in the app, with

@@ -17,7 +17,7 @@ import { BIOME_IDS } from '../src/planet/life/biomes.ts';
 import { meshAt } from '../src/planet/mesh/icosphere.ts';
 import { slopeFactor, rockGroundColour } from '../src/planet/life/rock-colours.ts';
 import { measuredLandColour } from '../src/planet/life/kind.ts';
-import { colourInputs } from '../src/planet/life/earth-colours.ts';
+import { colourInputs, steepGroundColour } from '../src/planet/life/earth-colours.ts';
 import { BARE_GROUND } from '../src/planet/life/rock-colours.data.ts';
 import { EARTH_COLOURS } from '../src/planet/life/earth-colours.data.ts';
 
@@ -173,7 +173,7 @@ test('bare ground as measured on the Earth (D280): flat ground paler than the me
   assert.deepEqual(rockGroundColour('none').map(Math.round), [...BARE_GROUND.mean]);
 });
 
-test('the ground in a desert: its steep ground darker than its flat ground, which is paler than the mean, crests and valley floors as dark as their slopes; a forest the same whatever its slope', () => {
+test('the ground in a desert: its steep ground darker than its flat ground, which is paler than the mean, crests and valley floors as dark as their slopes; a forest on a slope as steep forest is on the Earth, by no share of its colour', () => {
   const level = 3, cellM = (Math.PI / 2) * 6371e3 / faceCells(level), h = halfSteep(0.08, cellM);
   const desert = evenSource(30, 1), forest = evenSource(24, 200);
   const g = groundTile({ face: 0, x: 0, y: 5, level, src: desert, h, rain: null }, { kinds: true });
@@ -197,14 +197,17 @@ test('the ground in a desert: its steep ground darker than its flat ground, whic
   const measured = measuredLandColour('desert', colourInputs(0, 1, new Float64Array(12).fill(30), new Float64Array(12).fill(1), [0], [2000], [0]), 'earth')!;
   assert.ok(mean(flat, g.rgb) > measured[0] + measured[1] + measured[2], `${mean(flat, g.rgb).toFixed(0)} against ${measured.reduce((a, b) => a + b, 0)}`);
   // The same place on a slope and on level ground at its height: a desert darker on the slope; a forest, whose plants
-  // cover the ground, the same.
+  // cover the ground, as far towards the Earth's steep forest as its slope takes it (D347), and nothing more.
   const k = steep[Math.floor(steep.length / 2)], level0 = new Float32Array(T * T).fill(h[k]);
   const onSlope = (src: GroundSource) => groundTile({ face: 0, x: 0, y: 5, level, src, h, rain: null }, { kinds: true });
   const onLevel = (src: GroundSource) => groundTile({ face: 0, x: 0, y: 5, level, src, h: level0, rain: null }, { kinds: true });
   assert.ok(brightness(onSlope(desert).rgb, k) < brightness(onLevel(desert).rgb, k) - 40);
   const fs = onSlope(forest), fl = onLevel(forest);
   assert.ok(/forest|Forest|rainforest/.test(BIOME_IDS[fs.kind![k]]), BIOME_IDS[fs.kind![k]]);
-  assert.deepEqual([...fs.rgb.subarray(3 * k, 3 * k + 3)], [...fl.rgb.subarray(3 * k, 3 * k + 3)]);
+  const want = steepGroundColour(BIOME_IDS[fs.kind![k]], [...fl.rgb.subarray(3 * k, 3 * k + 3)], steepness(k), [0, 0, 0]);
+  // (Within 4 of 255: near a limit between kinds of forest the place is a mix of them, each with its own steep ground.)
+  for (let ch = 0; ch < 3; ch++) assert.ok(Math.abs(fs.rgb[3 * k + ch] - want[ch]) <= 4, `${[...fs.rgb.subarray(3 * k, 3 * k + 3)]} against ${want}`);
+  assert.notDeepEqual([...fs.rgb.subarray(3 * k, 3 * k + 3)], [...fl.rgb.subarray(3 * k, 3 * k + 3)]);
 });
 
 test('the ground at 2.5 km (D284): the ground at 5 km made finer: on the same heights each 2 × 2 of its cells the 5 km cell\'s kind and colour', async (ctx) => {

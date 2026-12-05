@@ -28,12 +28,16 @@ import { T, faceCells, faceDir, cellA, cellB, faceOf, faceAB, colOf, rowOf, lonL
 import { groundSourceOf } from '../src/planet/detail/source.ts';
 import { groundTile } from '../src/planet/detail/ground.ts';
 import { BIOME_IDS } from '../src/planet/life/biomes.ts';
+import { COLOUR_INPUT_COUNT } from '../src/planet/life/earth-colours.ts';
 import { coarseRelief, mountainRain, rainPatch, RAIN, type MountainRain } from '../src/planet/detail/mountain-rain.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const cache = arg('--cache') ?? join(tmpdir(), 'mapmaker-earth-colours');
 const pictures = arg('--pictures');
+// (`--dump <folder>`, D347: what the ground has at each of the photograph's pixels, as raw files for other tools:
+// its colour, its kind of land, its warmest month and year's rain, and which pixels are wild land.)
+const dump = arg('--dump'), IN = COLOUR_INPUT_COUNT + 1;
 const LEVEL = Number(arg('--level') ?? 2), MESH = 5;
 // (`--variant`: what the second ground tried adds: `rain` moved by mountains (D278, tried), bare ground's colour by its
 // `rocks` (D280: the Earth's own, from the Global Lithological Map, with the colours of scripts/fit-rock-colours.ts), or
@@ -265,6 +269,7 @@ const laid = new Uint8Array(water ? 6 * N * N : 0), LAKE_KIND = BIOME_IDS.indexO
 const { corridorPatch } = await import('../src/planet/detail/ground.ts');
 // (`rivers`) Each cell's kind of land without the rivers' water.
 const kindDry = new Uint8Array(corridor ? 6 * N * N : 0);
+const kindAll = new Uint8Array(dump ? 6 * N * N : 0), warmAll = new Float32Array(dump ? 6 * N * N : 0), rainAll = new Float32Array(dump ? 6 * N * N : 0), inAll = new Float32Array(dump ? IN * 6 * N * N : 0);
 let tiles = 0, slowest = 0;
 for (let f = 0; f < 6; f++) for (let ty = 0; ty < k; ty++) for (let tx = 0; tx < k; tx++) {
   const h = new Int16Array(T * T);
@@ -275,7 +280,8 @@ for (let f = 0; f < 6; f++) for (let ty = 0; ty < k; ty++) for (let tx = 0; tx <
       face: f, x: tx, y: ty, level: LEVEL, src: (withRain && VARIANT === 'rocks') || VARIANT === 'water' ? src : { ...src, bare: undefined }, h,
       rain: withRain && VARIANT === 'rain' ? rainPatch(rain[f], LEVEL, tx, ty) : null, water: (withRain || corridor) && water ? waterPatch(water, f, LEVEL, tx, ty) : null,
       corridor: withRain && corridor ? corridorPatch(corridor, f, LEVEL, tx, ty) : null,
-    }, { kinds: (withRain && !!water) || !!corridor });
+    }, { kinds: (withRain && !!water) || !!corridor || !!dump, climate: withRain && !!dump });
+    if (dump && withRain && g.kind && g.warmest && g.rain) for (let j = 0; j < T; j++) { const o = (f * N + ty * T + j) * N + tx * T; kindAll.set(g.kind.subarray(j * T, (j + 1) * T), o); warmAll.set(g.warmest.subarray(j * T, (j + 1) * T), o); rainAll.set(g.rain.subarray(j * T, (j + 1) * T), o); if (g.inputs) inAll.set(g.inputs.subarray(IN * j * T, IN * (j + 1) * T), IN * o); }
     if (g.kind && corridor && !withRain) for (let j = 0; j < T; j++) kindDry.set(g.kind.subarray(j * T, (j + 1) * T), (f * N + ty * T + j) * N + tx * T);
     if (g.kind && withRain) for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
       const kd = g.kind[j * T + i];
@@ -348,6 +354,14 @@ for (const [name, w0, s0, e0, n0] of PLACES) {
     }
     writeFileSync(join(pictures, `${name.toLowerCase().replace(/[^a-z]+/g, '-')}.png`), encodePNG(WW, h, out));
   }
+}
+if (dump) {
+  mkdirSync(dump, { recursive: true });
+  const rgb = new Uint8Array(3 * W * H), kd = new Uint8Array(W * H), warm = new Float32Array(W * H), wetY = new Float32Array(W * H), ins = new Float32Array(IN * W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const c = cellOfPixel(i, j), kk = j * W + i; rgb[3 * kk] = wet[3 * c]; rgb[3 * kk + 1] = wet[3 * c + 1]; rgb[3 * kk + 2] = wet[3 * c + 2]; kd[kk] = kindAll[c]; warm[kk] = warmAll[c]; wetY[kk] = rainAll[c]; ins.set(inAll.subarray(IN * c, IN * c + IN), IN * kk); }
+  const raw = (a: { buffer: ArrayBufferLike; byteOffset: number; byteLength: number }) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  writeFileSync(join(dump, 'ground.rgb'), rgb); writeFileSync(join(dump, 'kind.u8'), kd); writeFileSync(join(dump, 'warmest.f32'), raw(warm)); writeFileSync(join(dump, 'rain.f32'), raw(wetY)); writeFileSync(join(dump, 'wild.u8'), wild); writeFileSync(join(dump, 'inputs.f32'), raw(ins));
+  writeFileSync(join(dump, 'kinds.json'), JSON.stringify(BIOME_IDS));
 }
 console.log(`\nShare of the photograph's colours explained on wild land, and the error (of 255):\n${'place'.padEnd(24)} ${'pixels'.padStart(8)}   today's map    the ground         ${VARIANT === 'rocks' ? 'with bare ground by its rock' : VARIANT === 'rivers' ? 'green beside rivers' : VARIANT === 'water' ? 'with the relief\'s water' : 'with rain moved by mountains'}\n${rows.join('\n')}`);
 if (corridor) {

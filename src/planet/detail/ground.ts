@@ -18,7 +18,7 @@ import { ringsOf, SPREAD } from './relief.ts';
 import type { RainPatch } from './mountain-rain.ts';
 import type { WaterPatch } from './water.ts';
 import { BIOME, BIOME_IDS, SEA_ICE_FROM, type Place } from '../life/biomes.ts';
-import { colourInputs, COLOUR_INPUT_COUNT, MEASURED_KINDS } from '../life/earth-colours.ts';
+import { colourInputs, steepGroundColour, COLOUR_INPUT_COUNT, MEASURED_KINDS } from '../life/earth-colours.ts';
 import { kindOf, kindsNear, measuredLandColour, type Kind, type KindPlace, type KindShares, type KindWorld } from '../life/kind.ts';
 import { slopeFactor } from '../life/rock-colours.ts';
 import { INLAND_WATER } from '../life/rock-colours.data.ts';
@@ -181,7 +181,7 @@ function corridorAt(c: CorridorPatch, p: ArrayLike<number>): number {
  * its warmest month's temperature (°C) and year's rain (mm). Where it lays water (D281), the water's surface there (m;
  * NaN elsewhere), the map's ground in place of the lake's bed.
  */
-export interface GroundTile { rgb: Uint8Array; kind?: Uint8Array; warmest?: Float32Array; rain?: Float32Array; surface?: Float32Array }
+export interface GroundTile { rgb: Uint8Array; kind?: Uint8Array; warmest?: Float32Array; rain?: Float32Array; inputs?: Float32Array; surface?: Float32Array }
 
 /** Cells between the places the foundation is read at for a tile (linear between). */
 const SUB = 8;
@@ -242,6 +242,7 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
   const rgb = new Uint8Array(3 * T * T), kinds = opts.kinds ? new Uint8Array(T * T) : null;
   let surface: Float32Array | null = null;
   const warmest = opts.climate ? new Float32Array(T * T) : null, yearRain = opts.climate ? new Float32Array(T * T) : null;
+  const inputs = opts.climate ? new Float32Array((COLOUR_INPUT_COUNT + 1) * T * T).fill(NaN) : null;
   const temp = new Float64Array(12), precip = new Float64Array(12), v = new Float64Array(READ), x7 = new Float64Array(COLOUR_INPUT_COUNT);
   const frozenA = new Float64Array(1), petA = new Float64Array(1), iceA = new Float64Array(1), shifted = [0, 0, 0], wetted = [0, 0, 0];
   const place: Place = { temp, precip, pet: 0, height: 0, water: 0, ice: 0 };
@@ -255,25 +256,28 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
   const reach = Math.max(1, Math.round(2 ** (level - 2))), step = reach * cellMetres(level, src.radiusKm), sf = [1, 1, 1];
   const slopeAt = (i: number, j: number) => steepnessAt(job.h, T, i, j, reach, step, !src.noSea);
   // (D341) The colour of one kind of land at the cell in hand (`ci`, `cj`; its year read into `x7`): as the Earth has
-  // that kind under this climate, and (D280) where plants leave the ground bare its own colour shows, as much as it is
-  // bare: paler where it is flat (sand and gravel), darker where it is steep (bare rock); and by the rock itself.
-  let ci = 0, cj = 0, slopeRead = false;
-  const near: KindShares = { count: 0, kinds: [], share: [] }, one = [0, 0, 0], mixed = [0, 0, 0];
+  // that kind under this climate; (D347) on steep ground towards the colour that kind's steep ground has on the Earth
+  // (bare rock, scree and shadow, much the same under any climate); and (D280) where plants leave the ground bare,
+  // paler where it is flat in the driest lands (sand and gravel), and by the rock itself.
+  let ci = 0, cj = 0, slopeRead = false, slope = 0;
+  const near: KindShares = { count: 0, kinds: [], share: [] }, one = [0, 0, 0], mixed = [0, 0, 0], steep = [0, 0, 0];
   const colourOf = (k: Kind, out: number[]): readonly number[] => {
     if (k.custom >= 0 || !MEASURED.has(k.biome)) return k.rgb;
-    const col = measuredLandColour(k.biome, x7, src.world.life.vegetation) ?? k.rgb;
-    const open = k.biome === 'ice' ? 0 : 1 - BIOME[k.biome].plants;
-    if (open <= 0) return col;
     if (!slopeRead) {
       slopeRead = true;
-      slopeFactor(slopeAt(ci, cj), sf);
+      slope = slopeAt(ci, cj);
+      slopeFactor(slope, sf);
       // (Flat ground is pale where it is sand, in the driest lands only: rain under about a tenth of what could
-      // evaporate. Elsewhere it is soil, whose colour the kind of land's measured colour already holds.)
+      // evaporate. Elsewhere it is soil, whose colour the kind of land's measured colour already holds. Steep
+      // ground's part is the kind's own, above: a share of the colour, as D280 had it, made dark land darker still.)
       let year = 0;
       for (let m = 0; m < 12; m++) year += precip[m];
       const sandy = Math.max(0, Math.min(1, (0.12 - year / Math.max(1, place.pet)) / 0.08));
-      for (let ch = 0; ch < 3; ch++) if (sf[ch] > 1) sf[ch] = 1 + (sf[ch] - 1) * sandy;
+      for (let ch = 0; ch < 3; ch++) sf[ch] = sf[ch] > 1 ? 1 + (sf[ch] - 1) * sandy : 1;
     }
+    const col = steepGroundColour(k.biome, measuredLandColour(k.biome, x7, src.world.life.vegetation) ?? k.rgb, slope, steep);
+    const open = k.biome === 'ice' ? 0 : 1 - BIOME[k.biome].plants;
+    if (open <= 0) return col;
     for (let ch = 0; ch < 3; ch++) {
       const rock = src.bare && src.bareMean ? v[40 + ch] / src.bareMean[ch] : 1;
       out[ch] = Math.max(0, Math.min(255, col[ch] * (1 + open * (sf[ch] - 1)) * (1 + open * (rock - 1))));
@@ -344,6 +348,7 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
         frozenA[0] = frozen; petA[0] = pet; iceA[0] = ice;
         colourInputs(0, 1, temp, precip, frozenA, petA, iceA, x7);
         ci = i; cj = j; slopeRead = false;
+        if (inputs) { inputs.set(x7, (COLOUR_INPUT_COUNT + 1) * cell); inputs[(COLOUR_INPUT_COUNT + 1) * cell + COLOUR_INPUT_COUNT] = slopeAt(i, j); }
         // (D341) Near a limit between kinds of land the ground is a mosaic of both, seen from space as their mix: each
         // kind the place would be with somewhat less or more rain, as much as it takes of that span.
         kindsNear(place, src.world, kp, k, near);
@@ -383,5 +388,5 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
       rgb[3 * cell] = Math.round(col[0]); rgb[3 * cell + 1] = Math.round(col[1]); rgb[3 * cell + 2] = Math.round(col[2]);
     }
   }
-  return { rgb, ...(kinds ? { kind: kinds } : {}), ...(warmest && yearRain ? { warmest, rain: yearRain } : {}), ...(surface ? { surface } : {}) };
+  return { rgb, ...(kinds ? { kind: kinds } : {}), ...(warmest && yearRain ? { warmest, rain: yearRain } : {}), ...(inputs ? { inputs } : {}), ...(surface ? { surface } : {}) };
 }

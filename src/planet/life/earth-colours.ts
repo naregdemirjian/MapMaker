@@ -68,7 +68,19 @@ export interface KindColours {
   /** The range the photographs of this kind of land keep to (their 5th to 95th percentile, per channel). */
   lo: readonly number[];
   hi: readonly number[];
+  /**
+   * (D347) Its steep ground's colour as photographed (slopes of 0.03 and more), and how far its ground goes to that
+   * colour as it steepens (0 to 1, at STEEP_SLOPE and beyond); left out where too little steep ground was measured or
+   * its colour does not go there.
+   */
+  steep?: readonly number[];
+  steepShare?: number;
 }
+
+/** (D347) The slope (rise over run, to the neighbours about 10 km away) from which ground is steep ground wholly. */
+export const STEEP_SLOPE = 0.04;
+/** The slope from which ground counts as steep where steep ground's colour is measured. */
+export const STEEP_MEASURED = 0.03;
 
 /** The measured colours: what is read is put in spreads of the Earth's wild land (each input less `mean`, over `spread`). */
 export interface ColourModel {
@@ -93,5 +105,21 @@ export function measuredColour(kind: string, x: ArrayLike<number>, model: Colour
     }
     out[ch] = Math.round(255 * Math.max(k.lo[ch], Math.min(k.hi[ch], v)));
   }
+  return out;
+}
+
+/**
+ * (D347) A kind of land's colour on ground of a slope (rise over run): from its colour by its climate (`rgb`, 0 to
+ * 255) towards the colour that kind's steep ground has on the Earth, as far as the slope is of STEEP_SLOPE (measured:
+ * the Earth's deserts, forests and ice go there evenly with the slope) and as far as that kind goes there. Steep
+ * ground is bare rock, scree and shadow, much the same under any climate: so a steep slope in a dark red desert is
+ * no darker red, as a share of its colour made it (D280), but the grey brown of rock. Into `out`; `rgb` itself where
+ * nothing is measured.
+ */
+export function steepGroundColour(kind: string, rgb: readonly number[], slope: number, out: number[], model: ColourModel = EARTH_COLOURS): readonly number[] {
+  const k = model.kinds[kind];
+  if (!k?.steep || !k.steepShare || !(slope > 0)) return rgb;
+  const t = k.steepShare * Math.min(1, slope / STEEP_SLOPE);
+  for (let ch = 0; ch < 3; ch++) out[ch] = rgb[ch] + t * (255 * k.steep[ch] - rgb[ch]);
   return out;
 }

@@ -48,7 +48,7 @@ import { Pipeline } from '../src/planet/pipeline/scheduler.ts';
 import { LocalExecutor } from '../src/planet/worker/pool.ts';
 import { BIOME_IDS } from '../src/planet/life/biomes.ts';
 import { encodePNG } from '../src/export/png.ts';
-import { colourInputs, measuredColour, COLOUR_INPUT_COUNT, MEASURED_KINDS, type ColourModel, type KindColours } from '../src/planet/life/earth-colours.ts';
+import { colourInputs, measuredColour, steepGroundColour, STEEP_SLOPE, STEEP_MEASURED, COLOUR_INPUT_COUNT, MEASURED_KINDS, type ColourModel, type KindColours } from '../src/planet/life/earth-colours.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
@@ -146,6 +146,17 @@ if (grid.width !== photo.w || grid.height !== photo.h) throw new Error('The phot
 const mesh = meshAt(LEVEL), n = mesh.n, W = grid.width, H = grid.height;
 const all = new Float64Array(n), sumH = new Float64Array(n), land = new Float64Array(n), lin = new Float64Array(3 * n);
 const fieldW = new Float64Array(n), fieldSum = new Float64Array(n), coverShare = new Float64Array(17 * n);
+// (D347) Each land pixel's cell, and its steepness as the planets' ground has it (detail/ground.ts): the mean slope to
+// its eight neighbours (about 10 km away), the sea at its level.
+const cellOfPixel = new Int32Array(W * H).fill(-1), slopeOfPixel = new Float32Array(W * H);
+const groundAt = (i: number, j: number) => Math.max(0, grid.data[Math.max(0, Math.min(H - 1, j)) * W + ((i % W) + W) % W] * grid.step);
+function steepness(i: number, j: number, dx: number, dy: number): number {
+  const h0 = groundAt(i, j);
+  let sum = 0;
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (di || dj) sum += Math.abs(groundAt(i + di, j + dj) - h0) / Math.hypot(di * dx, dj * dy);
+  return sum / 8;
+}
+const PIXEL_M = (Math.PI * 6_371_000) / H;
 const SRGB = Float64Array.from({ length: 256 }, (_, v) => fromSrgb(v / 255));
 let cell = 0, rowStart = 0;
 for (let j = 0; j < H; j++) {
@@ -159,6 +170,7 @@ for (let j = 0; j < H; j++) {
     all[cell] += cl; sumH[cell] += h * cl;
     if (h <= 0) continue;
     land[cell] += cl;
+    cellOfPixel[k] = cell; slopeOfPixel[k] = steepness(i, j, PIXEL_M * Math.max(0.05, cl), PIXEL_M);
     for (let ch = 0; ch < 3; ch++) lin[3 * cell + ch] += SRGB[photo.rgba[4 * k + ch]] * cl;
     const q = (j >> 1) * NW + (i >> 1);
     if (landCover[q]) { fieldW[cell] += cl; fieldSum[cell] += fields[q] * cl; coverShare[17 * cell + landCover[q]] += cl; }
@@ -278,6 +290,68 @@ const mean255 = (rgb: Float64Array) => [0, 1, 2].map((ch) => { let t = 0; for (l
 const photoOf = (samples: number[]) => Float64Array.from(samples.flatMap((s) => [Y[3 * s], Y[3 * s + 1], Y[3 * s + 2]]));
 
 const model = fit(trainAgreeing);
+
+// ------------------------------------------------------------------ 5b. Steep ground (D347)
+//
+// Within a kind of land the colour changes with the ground's steepness too, at the photograph's own pixels (about
+// 10 km): steep ground is bare rock, scree and shadow. Measured at the wild pixels of the cells above: each kind's
+// steep ground's mean colour, and how far the kind's ground goes from its colour by the climate to that colour as it
+// steepens (the least squares share, its slope over STEEP_SLOPE). Judged at the pixels of the blocks left out.
+// (On all the wild land of a kind by the engine's climate, whatever NASA's land cover has there: mountains in dry
+// lands have rain of their own, which the engine's climate has not, and what grows by it is part of how the Earth's
+// steep ground looks under that climate. With the cells where the land cover agrees alone, steep desert came out
+// pale, 183, 159, 118, and the Earth test's hot desert mountains worse than before, error 90 against 80; so, 64.)
+const sampleOf = new Int32Array(n).fill(-1);
+for (let s = 0; s < N; s++) sampleOf[cells[s]] = s;
+const given = new Float32Array(3 * N);
+for (let s = 0; s < N; s++) { const c = measuredColour(BIOME_IDS[K[s]], X.subarray(s * D, s * D + D), model); if (c) given.set(c, 3 * s); }
+const LEAST_STEEP = 300, NB = BIOME_IDS.length;
+const steepSum = new Float64Array(3 * NB), steepW = new Float64Array(NB), steepN = new Int32Array(NB);
+/** Calls `f` for each wild pixel of the cells measured: its sample, pixel, weight and slope. */
+function wildPixels(f: (s: number, k: number, w: number, slope: number) => void): void {
+  for (let j = 0; j < H; j++) {
+    const w = Math.cos(Math.PI / 2 - ((j + 0.5) / H) * Math.PI);
+    for (let i = 0; i < W; i++) {
+      const k = j * W + i, c = cellOfPixel[k], q = (j >> 1) * NW + (i >> 1);
+      if (c < 0 || !landCover[q] || fields[q] !== 0) continue;
+      const s = sampleOf[c];
+      if (s >= 0) f(s, k, w, slopeOfPixel[k]);
+    }
+  }
+}
+wildPixels((s, k, w, slope) => {
+  if (heldOut(s) || slope < STEEP_MEASURED) return;
+  const b = K[s];
+  steepN[b]++; steepW[b] += w;
+  for (let ch = 0; ch < 3; ch++) steepSum[3 * b + ch] += w * photo.rgba[4 * k + ch];
+});
+const num = new Float64Array(NB), den = new Float64Array(NB);
+wildPixels((s, k, w, slope) => {
+  const b = K[s];
+  if (heldOut(s) || steepN[b] < LEAST_STEEP) return;
+  const t = Math.min(1, slope / STEEP_SLOPE);
+  for (let ch = 0; ch < 3; ch++) {
+    const d = t * (steepSum[3 * b + ch] / steepW[b] - given[3 * s + ch]);
+    num[b] += w * d * (photo.rgba[4 * k + ch] - given[3 * s + ch]); den[b] += w * d * d;
+  }
+});
+for (const b of measured) {
+  const kind = model.kinds[BIOME_IDS[b]] as (KindColours & { steep?: number[]; steepShare?: number }) | undefined;
+  if (!kind || steepN[b] < LEAST_STEEP) continue;
+  const share = +Math.max(0, Math.min(1, num[b] / den[b])).toFixed(2), steep = [0, 1, 2].map((ch) => steepSum[3 * b + ch] / steepW[b]);
+  say(`  steep ground of ${BIOME_IDS[b].padEnd(20)} ${String(steepN[b]).padStart(6)} pixels: ${steep.map(Math.round).join(', ')}; its ground goes ${Math.round(100 * share)} % of the way there`);
+  if (share >= 0.1) { kind.steep = steep.map((v) => r6(v / 255)); kind.steepShare = share; }
+}
+const steepCheck = { n: 0, w: 0, before: 0, after: 0 }, allCheck = { n: 0, w: 0, before: 0, after: 0 }, mixedTo = [0, 0, 0];
+wildPixels((s, k, w, slope) => {
+  if (!heldOut(s)) return;
+  const base = [given[3 * s], given[3 * s + 1], given[3 * s + 2]], got = steepGroundColour(BIOME_IDS[K[s]], base, slope, mixedTo, model);
+  let e0 = 0, e1 = 0;
+  for (let ch = 0; ch < 3; ch++) { e0 += (base[ch] - photo.rgba[4 * k + ch]) ** 2; e1 += (got[ch] - photo.rgba[4 * k + ch]) ** 2; }
+  for (const t of slope >= 0.012 ? [steepCheck, allCheck] : [allCheck]) { t.n++; t.w += 3 * w; t.before += w * e0; t.after += w * e1; }
+});
+const rms = (t: { w: number; before: number; after: number }) => [+Math.sqrt(t.before / t.w).toFixed(1), +Math.sqrt(t.after / t.w).toFixed(1)];
+say(`steep ground at the pixels of the blocks left out (slopes of 0.012 and more, ${steepCheck.n} pixels): error ${rms(steepCheck)[0]} by the climate alone, ${rms(steepCheck)[1]} with steep ground's colours; all ${allCheck.n} pixels: ${rms(allCheck)[0]} and ${rms(allCheck)[1]}`);
 const result = score(seen(model, checkAgreeing), checkAgreeing), before = score(todays(checkAgreeing), checkAgreeing);
 const whole = score(seen(model, check), check), wholeBefore = score(todays(check), check);
 say(`on the blocks left out, where NASA's land cover agrees: ${Math.round(100 * result.explained)} % of the colours' variety explained (error ${result.error}); the biomes' colours ${Math.round(100 * before.explained)} % (error ${before.error})`);
@@ -316,7 +390,9 @@ writeFileSync(join(root, 'src/planet/life/earth-colours.data.ts'), `// The colou
 // engine's own climate over the Earth's land makes there (level ${LEVEL}, ${trainAgreeing.length} cells). On such land in the blocks left out of
 // the fit they explain ${Math.round(100 * result.explained)} % of the colours' variety (error ${result.error} of 255), where the biomes' colours before them
 // explained ${Math.round(100 * before.explained)} % (error ${before.error}); on all the wild land there, with the engine's climate's own errors, ${Math.round(100 * whole.explained)} % (error ${whole.error})
-// against ${Math.round(100 * wholeBefore.explained)} % (error ${wholeBefore.error}).
+// against ${Math.round(100 * wholeBefore.explained)} % (error ${wholeBefore.error}). (D347) Each kind's steep ground: its colour at the photograph's pixels (about
+// 10 km) of slopes of ${STEEP_MEASURED} and more, and how far its ground goes there as it steepens; at the pixels left out, on slopes
+// of 0.012 and more, the error is ${rms(steepCheck)[1]} with them and ${rms(steepCheck)[0]} by the climate alone.
 import type { ColourModel } from './earth-colours.ts';
 
 export const EARTH_COLOURS: ColourModel = {

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EARTH_COLOURS } from '../src/planet/life/earth-colours.data.ts';
-import { COLOUR_INPUT_COUNT, MEASURED_KINDS, colourInputs, measuredColour } from '../src/planet/life/earth-colours.ts';
+import { COLOUR_INPUT_COUNT, MEASURED_KINDS, STEEP_SLOPE, colourInputs, measuredColour, steepGroundColour } from '../src/planet/life/earth-colours.ts';
 import { BIOME, BIOME_IDS, bareRockColour, biomeOf, vegetationColour, type BiomeId, type Place } from '../src/planet/life/biomes.ts';
 import { SOFT_RAIN, SOFT_TEMP, kindOf, kindsNear, type Kind, type KindPlace, type KindShares, type KindWorld } from '../src/planet/life/kind.ts';
 import { WATER } from '../src/planet/water/hydrology.ts';
@@ -314,4 +314,33 @@ test('the picture of the land is drawn in the palette\'s colours', async () => {
     assert.deepEqual([px[4 * i], px[4 * i + 1], px[4 * i + 2]], [255, 0, 255], `pixel ${i}`);
   }
   assert.ok(land > 0.15 * W * H, `${land} pixels of land`);
+});
+
+test('steep ground (D347): each kind of land goes towards its own steep ground on the Earth, evenly with its slope; a dark red desert is no darker red on a slope', () => {
+  const kinds = EARTH_COLOURS.kinds as Record<string, { steep?: readonly number[]; steepShare?: number }>;
+  // Measured for the deserts, the steppe and the forests; not where the Earth's steep ground is as its level ground (ice, alpine land).
+  for (const kind of ['desert', 'steppe', 'boreal', 'temperateForest', 'rainforest']) assert.ok(kinds[kind].steep && kinds[kind].steepShare! >= 0.1 && kinds[kind].steepShare! <= 1, kind);
+  for (const kind of ['ice', 'alpine']) assert.equal(kinds[kind].steep, undefined, kind);
+  const out = [0, 0, 0];
+  for (const kind of MEASURED_KINDS) {
+    const k = kinds[kind];
+    if (!k) continue;
+    for (const rgb of [[136, 85, 60], [250, 235, 154], [40, 60, 50]]) {
+      // Level ground keeps its colour by the climate; so does a kind with no steep ground measured, at any slope.
+      assert.deepEqual([...steepGroundColour(kind, rgb, 0, out)], rgb);
+      if (!k.steep) { assert.deepEqual([...steepGroundColour(kind, rgb, 0.1, out)], rgb); continue; }
+      const full = [...steepGroundColour(kind, rgb, STEEP_SLOPE, out)], half = [...steepGroundColour(kind, rgb, STEEP_SLOPE / 2, out)];
+      assert.deepEqual([...steepGroundColour(kind, rgb, 3 * STEEP_SLOPE, out)], full);
+      for (let ch = 0; ch < 3; ch++) {
+        const steep: number = 255 * k.steep[ch];
+        assert.ok(Math.abs(full[ch] - (rgb[ch] + k.steepShare! * (steep - rgb[ch]))) < 1e-9);
+        assert.ok(Math.abs(half[ch] - (rgb[ch] + full[ch]) / 2) < 1e-9);
+        assert.ok(full[ch] >= Math.min(rgb[ch], steep) - 1e-9 && full[ch] <= Math.max(rgb[ch], steep) + 1e-9);
+      }
+    }
+  }
+  // The darkest red the deserts have (the rings round the planets' desert mountains, D346): its slopes are rock's
+  // grey brown, each channel no darker than before, where a share of its colour (D280) took a quarter off each.
+  const ring = steepGroundColour('desert', [136, 85, 60], STEEP_SLOPE, out);
+  assert.ok(ring[0] >= 136 && ring[1] > 85 + 25 && ring[2] > 60 + 20, `${[...ring]}`);
 });

@@ -9,30 +9,29 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D347.**
+  trying a thing again. **The next number is D348.**
 - No pull requests unless the user asks.
 
-**In the app now**: tectonics stage 14, features 2, relief 9, palette 2, the ground's version 7.
+**In the app now**: tectonics stage 14, features 2, relief 9, palette 2, the ground's version 8.
 
 **Speed of the land in detail (D345)**: on the user's computer (Ryzen 7 3700X, 12 workers) High takes about 3
 minutes. The model's core is WebAssembly: **change `lem.ts` or `erode.ts`'s routing and you must change
 `detail/wasm/lem.c` alike and run `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`).
 
 **Now: stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`; the user's choice of 5 December), then one pass
-of optimising.** What is left is in D346: land pixels equal to their neighbours 40 % (the Earth 3 %, pass 6 %). The
-order the user agreed:
+of optimising.** What is left is in D346: land pixels equal to their neighbours 37 % (the Earth 3 %, pass 6 %). The
+agreed order:
 
 1. Plain faults: **done** (D346).
-2. **Mountains, next** (D346's last part has the measurements). Rings of colour by height: steepness is counted
-   twice (measure climate and slope together, `scripts/fit-planet-colours.ts`). Snow in sheets: "broad" high
-   ground, which cools more slowly (D159), means 450 km, and the planets' plateaus are narrower; and the relief
-   has land 7 to 24 km high (a fault of the relief, told to the user).
-3. Grain from the land's own shape in every kind of land (valley floors, slopes, plains).
+2. Mountains: **colours done** (D347: steep ground coloured as the Earth's steep ground; the dark red rings are
+   gone). **The snow in sheets is no colour fault**: land stands too high (arc crust piled to 6 km, peaks of 8 to
+   19 km). Put to the user: a step of its own (plate history, relief). Wait for the answer.
+3. **Grain from the land's own shape, next**, in every kind of land (valley floors, slopes, plains).
 4. Deserts: rock, sand seas, salt flats.
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
-ground in Node, half a minute), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 61 %, error 42),
-then look once in the app.
+ground in Node, half a minute), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41;
+`--dump` with `stage3/bykind.py`: by kind, warmth and slope), then look once in the app.
 
 **The planets beside the Earth** (16 planets; the Earth in brackets): land 30 % (29); islands for each 100 million
 km² of land 214 (332; 248 without the shapes its ice age made); the two greatest lands 72 % of the land (54);
