@@ -30,7 +30,7 @@ optimising.** Land pixels equal to their neighbours 37 % (the Earth 3 %).
    where sand lies.
 
 The grain still missing has causes the engine lacks; the blueprint's answer is a model learned from the Earth's
-pictures (4.5): the user's to decide.
+pictures (4.5): the user decides.
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
 ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41; `--dump` for
