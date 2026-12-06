@@ -366,7 +366,7 @@ export function story(b: Builder): void {
     camera: [[0, caucasus], [20, caucasus], [24, { lon: 5, lat: 30, zoom: 0.85 }], [32, { lon: 5, lat: 30, zoom: 0.85 }], [37, anatolia], [44, anatolia]],
     stats: 'GDP {GDP}\nMilitary {Military budget}',
     captions: [
-      { text: 'An unknown figure starts a nationwide movement', from: D(2039, 3, 14), to: D(2041, 6, 1) },
+      { text: 'An unknown figure starts a nationwide movement', from: D(2039, 3, 14), to: D(2041, 6, 1), y: 0.3 },
       { text: 'The movement becomes a revolution', from: D(2042, 9, 21), to: D(2042, 12, 20) },
       { text: 'He announces his name: Arman Manookian', from: D(2042, 12, 21), to: D(2043, 9, 1), anchor: P.yerevan },
       { text: 'Teachers paid $350,000 to $1 million. Teaching becomes harder than medicine.', from: D(2046, 2, 1), to: D(2047, 1, 1) },
@@ -382,7 +382,7 @@ export function story(b: Builder): void {
     camera: [[0, { lon: 41, lat: 39.5, zoom: 3.4 }], [27, { lon: 41, lat: 39.5, zoom: 3.4 }], [40, anatolia], [52, anatolia], [58, { lon: 39, lat: 36.5, zoom: 2.9 }], [68, { lon: 39, lat: 36.5, zoom: 2.9 }]],
     stats: 'Spent {Week War spending}\nEnemy dead on day one {Enemy dead on day one}',
     captions: [
-      { text: 'The spies pull out of Turkey\'s and Azerbaijan\'s largest corporations. Both governments collapse.', from: D(2066, 4, 20), to: D(2066, 4, 23, 12) },
+      { text: 'The spies pull out of Turkey\'s and Azerbaijan\'s largest corporations. Both governments collapse.', from: D(2066, 4, 20), to: D(2066, 4, 23, 12), y: 0.3 },
       { text: '12 am: the invasion begins. 40,000 tons of explosives in 30 minutes.', from: D(2066, 4, 24, 0, 0), to: D(2066, 4, 24, 0, 40) },
       { text: 'Spies in the highest military ranks sabotage everything', from: D(2066, 4, 24, 0, 31), to: D(2066, 4, 24, 20), y: 0.33 },
       { text: 'Baku taken', from: D(2066, 4, 28, 12), to: D(2066, 4, 29, 18), anchor: P.baku, x: 0.82, y: 0.45 },
@@ -399,7 +399,7 @@ export function story(b: Builder): void {
     camera: [[0, { lon: 46, lat: 34, zoom: 2.8 }], [14, { lon: 46, lat: 34, zoom: 2.8 }], [20, mideast], [34, mideast]],
     stats: 'AM population {AM population}',
     captions: [
-      { text: 'If America intervenes, AM\'s spies will strike at its government: they have prepared for 25 years', from: D(2072, 3, 12), to: D(2072, 4, 5) },
+      { text: 'If America intervenes, AM\'s spies will strike at its government: they have prepared for 25 years', from: D(2072, 3, 12), to: D(2072, 4, 5), y: 0.3 },
       { text: 'Saudi Arabia intervenes as Kuwait is invaded', from: D(2072, 6, 2), to: D(2072, 6, 25) },
     ],
     eventsBox: { groups: ['The Gulf'] },
@@ -423,8 +423,8 @@ export function story(b: Builder): void {
     camera: [[0, { lon: 59, lat: 33.5, zoom: 2.9 }], [48, { lon: 59, lat: 33.5, zoom: 2.9 }]],
     stats: 'Military {Military budget}\nPakistani soldiers killed {Pakistani soldiers killed}\nBases hit {Bases hit}',
     captions: [
-      { text: 'On rumours alone the military budget rises from $5 trillion to $500 trillion', from: D(2156, 2, 20), to: D(2156, 3, 10) },
-      { text: '100 million conscripted. Tens of thousands of Mach 100 ICBMs, $20 billion each.', from: D(2156, 3, 1), to: D(2156, 4, 1) },
+      { text: 'On rumours alone the military budget rises from $5 trillion to $500 trillion', from: D(2156, 2, 20), to: D(2156, 3, 10), y: 0.3 },
+      { text: '100 million conscripted. Tens of thousands of Mach 100 ICBMs, $20 billion each.', from: D(2156, 3, 1), to: D(2156, 4, 1), y: 0.45 },
       { text: 'Pakistan fires 62 nuclear warheads at IPAM. All are deflected.', from: D(2156, 4, 2, 14, 0), to: D(2156, 4, 2, 14, 13) },
       { text: 'Two minutes later the government of Pakistan is gone', from: D(2156, 4, 2, 14, 3), to: D(2156, 4, 2, 14, 30), y: 0.33 },
       { text: '1.5 million drones arrive within four hours', from: D(2156, 4, 2, 14, 30), to: D(2156, 4, 2, 18, 45) },
@@ -456,7 +456,7 @@ export function story(b: Builder): void {
       { text: 'Europe, the Mediterranean, Africa, Russia and China attack. 600 kilotons in the first hour.', from: D(2165, 4, 1, 4), to: D(2165, 4, 1, 4, 14) },
       { text: 'In 15 minutes every government in the world is hit. 90 % of its leaders die.', from: D(2165, 4, 1, 4, 14), to: D(2165, 4, 25) },
       { text: 'The first hyperwar: 3 billion die in six months, without nuclear weapons', from: D(2171, 3, 1), to: D(2171, 10, 1) },
-      { text: 'Cain and Carmen are sent to infiltrate IPAM', from: D(2171, 5, 1), to: D(2171, 7, 1), anchor: P.ipam, x: 0.3, y: 0.2 },
+      { text: 'Cain and Carmen are sent to infiltrate IPAM', from: D(2171, 5, 1), to: D(2171, 7, 1), anchor: P.ipam, x: 0.3, y: 0.42 },
       { text: 'The second hyperwar: 1.5 billion in a month', from: D(2173, 6, 1), to: D(2173, 8, 1) },
       { text: 'AM holds everything from Africa\'s west coast to Russia\'s north coast, the Chinese border and South-East Asia', from: D(2174, 12, 1), to: null },
     ],

@@ -171,7 +171,7 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
           openMenu(ev, entityMenu(s.world!, ids), ids.length === 1 ? e.name : `${ids.length} chosen`);
         }}>
         {it.cities > 0 && <span className="twisty" title={open ? 'Hide its cities' : 'Show its cities'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`open:${e.id}`); }} data-testid={`cities-of-${e.name}`}>{open ? '▾' : '▸'}</span>}
-        <FillSwatch entity={lookedEntity(w, e)} />{e.name}{it.cities > 0 && <span className="muted"> · {it.cities} {it.cities === 1 ? 'city' : 'cities'}</span>}
+        <FillSwatch entity={lookedEntity(w, e)} /><span className="row-name">{e.name}{it.cities > 0 && <span className="muted"> · {it.cities} {it.cities === 1 ? 'city' : 'cities'}</span>}</span>
         {cmd.isLocked(w, e.id) && <LockMark testId={`locked-${e.name}`} />}
       </div>
     );

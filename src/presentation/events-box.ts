@@ -144,6 +144,13 @@ function ellipsize(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingConte
   return `${text.slice(0, lo).trimEnd()}…`;
 }
 
+/** A line of text ended with "…" (shortened to fit `width` with it). */
+function endWithEllipsis(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, text: string, width: number): string {
+  let t = text.replace(/…$/, '').trimEnd();
+  while (t && ctx.measureText(`${t}…`).width > width) t = t.slice(0, -1).trimEnd();
+  return `${t}…`;
+}
+
 function wrap(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, text: string, width: number, maxLines = 3): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
@@ -173,16 +180,17 @@ export function drawEventsBox(ctx: CanvasRenderingContext2D | OffscreenCanvasRen
   const u = unit, pad = box.padding * u, w = box.width * u;
   const inner = w - 2 * pad;
   // Lay out first, to know the height.
-  const rows: Array<{ kind: 'title' | 'date' | 'event' | 'desc'; text: string; size: number; alpha: number }> = [];
-  if (box.title.trim()) rows.push({ kind: 'title', text: box.title.trim().toLocaleUpperCase(), size: box.titleSize * u, alpha: 1 });
-  if (box.showDate) rows.push({ kind: 'date', text: cal.format(t, box.datePrecision), size: box.dateSize * u, alpha: 1 });
+  // (`ev`: which event a row belongs to; -1 for the title and the date.)
+  const rows: Array<{ kind: 'title' | 'date' | 'event' | 'desc'; text: string; size: number; alpha: number; ev: number }> = [];
+  if (box.title.trim()) rows.push({ kind: 'title', text: box.title.trim().toLocaleUpperCase(), size: box.titleSize * u, alpha: 1, ev: -1 });
+  if (box.showDate) rows.push({ kind: 'date', text: cal.format(t, box.datePrecision), size: box.dateSize * u, alpha: 1, ev: -1 });
   ctx.save();
-  for (const e of events) {
+  for (const [ev, e] of events.entries()) {
     ctx.font = fontOf(box.font, 600, box.textSize * u);
-    for (const l of box.keepSize ? [ellipsize(ctx, e.name, inner - 16 * u)] : wrap(ctx, e.name, inner - 16 * u)) rows.push({ kind: 'event', text: l, size: box.textSize * u, alpha: e.alpha });
+    for (const l of box.keepSize ? [ellipsize(ctx, e.name, inner - 16 * u)] : wrap(ctx, e.name, inner - 16 * u)) rows.push({ kind: 'event', text: l, size: box.textSize * u, alpha: e.alpha, ev });
     if (box.showDescription && e.description.trim()) {
       ctx.font = fontOf(box.font, 400, box.textSize * 0.72 * u);
-      for (const l of wrap(ctx, e.description.trim().split('\n')[0], inner - 16 * u, 2)) rows.push({ kind: 'desc', text: l, size: box.textSize * 0.72 * u, alpha: e.alpha });
+      for (const l of wrap(ctx, e.description.trim().split('\n')[0], inner - 16 * u, 2)) rows.push({ kind: 'desc', text: l, size: box.textSize * 0.72 * u, alpha: e.alpha, ev });
     }
   }
   const lineH = (r: { size: number; kind: string }) => r.size * (r.kind === 'title' ? 1.5 : 1.3);
@@ -245,6 +253,16 @@ export function drawEventsBox(ctx: CanvasRenderingContext2D | OffscreenCanvasRen
   const inset = gs ? accentInset(gs.panel, u) : 0;
   // (A box of a fixed size, D230, lists as many events as fit in it, the most recent first; the rest are left out.)
   const bottom = box.height > 0 && !wrapped ? y + h - pad : Infinity;
+  // (An event cut part way, its name or description not all in the box, ends its last line shown with "…".)
+  for (let i = 0, yy = cy; i < rows.length; i++) {
+    const r = rows[i], lh = lineH(r) * (gs ? gs.text.lineHeight / 1.25 : 1);
+    if ((r.kind === 'event' || r.kind === 'desc') && yy + lh > bottom + 0.5) {
+      const last = rows[i - 1];
+      if (last && last.ev === r.ev && r.ev >= 0) { ctx.font = fontOf(box.font, last.kind === 'event' ? 600 : 400, last.size); last.text = endWithEllipsis(ctx, last.text, inner - 16 * u); }
+      break;
+    }
+    yy += lh;
+  }
   for (const row of rows) {
     const lh = lineH(row) * (gs ? gs.text.lineHeight / 1.25 : 1);
     if ((row.kind === 'event' || row.kind === 'desc') && cy + lh > bottom + 0.5) break;

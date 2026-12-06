@@ -413,7 +413,7 @@ export function FeatureRows() {
               const sel = s.selection?.kind === 'feature' && s.selection.id === f.id;
               return (
                 <div key={f.id} className={`row ${sel ? 'sel' : ''} ${here.has(f.id) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'feature', id: f.id } })} data-testid="feature-row" title={here.has(f.id) ? '' : `Not there on ${fmt(s.time)}`}>
-                  <span className="swatch" style={{ background: color }} /> {f.name}
+                  <span className="swatch" style={{ background: color }} /><span className="row-name">{f.name}</span>
                 </div>
               );
             })}

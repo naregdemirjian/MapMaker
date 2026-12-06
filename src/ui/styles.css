@@ -296,6 +296,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .row.dim { opacity: 0.5; }
 .row.drawing { box-shadow: inset 3px 0 0 var(--accent); }
 .row .date { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* A long name wraps beside its swatch instead of falling to a line of its own (the row wraps for its buttons). */
+.row .row-name { flex: 1 1 0; min-width: 6em; overflow-wrap: anywhere; }
 .row button { margin-left: auto; }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.25); flex: none; }
 .swatch.big { width: 18px; height: 18px; }

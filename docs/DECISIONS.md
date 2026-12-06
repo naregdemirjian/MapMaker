@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D353. The rest of the software, I: faults seen in the app (long names in the lists, boxes over the titles, a cut description)
+
+**Why.** The user paused the planet work (6 December) and asked for work on the rest: the interface, the Earth maps,
+the tools, presentation and export. First, a look round the app with the "Greater Armenia" and "Constantinople"
+examples, as the user would see it, for plain faults.
+
+**Found and mended.**
+- *Long names in the lists.* A country or an area whose name is longer than the list is wide (Australian Indian
+  Ocean Territories, Democratic Republic of the Congo; in the example, 7 countries and every area of the strikes)
+  put its colour square on a line of its own and the name under it. The row wraps on purpose (for its buttons), so
+  the name is now an item of its own that wraps beside its square (`.row-name`). The events list keeps its own way
+  (the date on a line, the name under it): wrapped beside the date it read worse.
+- *Text boxes over the titles in the examples.* Every shot of the examples shows its title and the line under it for
+  six seconds; a plain caption is placed a fifth of the way down unless told otherwise, so a caption of two or three
+  lines in those seconds covered the line under the title (the "Greater Armenia" shots 1, 2, 3 and 5; "Constantinople"
+  shot 5). Counted for every shot of the six examples with the boxes' sizes worked out from their text (a script in
+  Node over `overlaysAt`): 7 places where two boxes overlapped, besides the date and the statistics box of
+  "Constantinople", which only touch (seen in the app). Those captions now stand lower, as the examples' other
+  captions already did (0.3 of the frame; two shown at once one under the other; a callout moved off a caption).
+  Moving the default for every caption instead made four new overlaps with captions placed by hand, so it was not
+  kept. Projects already built from the examples are not changed.
+- *A description cut mid-sentence in the events box.* A box of a fixed size (the default, D230) lists what fits; an
+  event whose description did not all fit lost its last line with nothing to show it ("…brings the fleet up the").
+  The last line shown of an event cut part way now ends with "…". A test: boxes of three heights, the last line
+  shown ends with "…" and every line fits.
+
+**Checked.** In the app: the lists, shot 2 of "Greater Armenia" and shot 3 of "Constantinople", before and after.
+Type check, `npm test`, build.
+
 ### D352. The land's fine pattern from space, learned from the Earth's photograph, in the app (the ground's version 9)
 
 **Why.** D351's plan, its first part (the user, 6 December, knowing it lays on a planet a pattern with no cause in
