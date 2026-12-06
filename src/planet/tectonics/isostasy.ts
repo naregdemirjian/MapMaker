@@ -19,20 +19,33 @@ export function oceanDepth(ageMyr: number): number {
   return t < 20 ? 2.6 + 0.365 * Math.sqrt(t) : 5.651 - 2.473 * Math.exp(-0.0278 * t);
 }
 
-/** Height of a continental column (km above an Earth-like sea) by its thickness (km). */
-export function airyHeight(thicknessKm: number): number {
-  const e = (thicknessKm * (RHO_MANTLE - RHO_CONTINENT)) / RHO_MANTLE - AIRY_REFERENCE;
+/**
+ * (D350) The root of thick crust is dense: below `fromKm` (on an Earth; by its gravity elsewhere) the crust's rock is
+ * pressed into denser forms (`density`, t/m³; eclogite and granulite), so each km of crust beyond that raises the
+ * land two thirds as much. The Earth's thickest crust, 70 km under Tibet, stands 5 km high; floating as light
+ * rock all the way down it would stand 5.8 km (and the planets' foundations held three times the Earth's share of
+ * land above 5 km: 1.1 % against 0.3 to 0.4 %). For the second calculation's worlds with water (step.ts `heights`).
+ */
+export const ROOT = { fromKm: 50, density: 2.9 };
+
+/**
+ * Height of a continental column (km above an Earth-like sea) by its thickness (km); with `rootKm`, the crust
+ * below that depth is the dense root's (`ROOT`).
+ */
+export function airyHeight(thicknessKm: number, rootKm = Infinity): number {
+  const light = Math.min(thicknessKm, rootKm), dense = thicknessKm - light;
+  const e = (light * (RHO_MANTLE - RHO_CONTINENT) + dense * (RHO_MANTLE - ROOT.density)) / RHO_MANTLE - AIRY_REFERENCE;
   return e >= 0 ? e : (e * RHO_MANTLE) / (RHO_MANTLE - RHO_WATER);
 }
 
-/** Height (km, Earth-like sea at 0) of a column of crust of a kind, thickness and age. */
-export function crustHeight(kind: number, thicknessKm: number, ageMyr: number): number {
-  if (kind === CRUST.continental) return airyHeight(thicknessKm);
+/** Height (km, Earth-like sea at 0) of a column of crust of a kind, thickness and age (`rootKm`: as `airyHeight`). */
+export function crustHeight(kind: number, thicknessKm: number, ageMyr: number, rootKm = Infinity): number {
+  if (kind === CRUST.continental) return airyHeight(thicknessKm, rootKm);
   // Oceanic crust thicker than usual (plateaus, arcs on oceanic plates) stands higher in proportion.
   const ocean = -oceanDepth(ageMyr) + 0.15 * (thicknessKm - 7);
   if (kind !== CRUST.arc) return ocean;
   const w = Math.max(0, Math.min(1, (thicknessKm - 10) / 15));
-  return (1 - w) * ocean + w * Math.max(ocean, airyHeight(thicknessKm));
+  return (1 - w) * ocean + w * Math.max(ocean, airyHeight(thicknessKm, rootKm));
 }
 
 /**

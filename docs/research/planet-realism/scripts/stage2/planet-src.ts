@@ -15,6 +15,8 @@ for (const kv of (process.env.GRADE ?? '').split(',').filter(Boolean)) { const [
 { const sh = await import(`${R0}/src/planet/tectonics/shape.ts`); for (const kv of (process.env.SHAPE ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (k in sh.SHAPE) sh.SHAPE[k] = Number(v); else throw new Error(`No SHAPE setting ${k}`); }
   // (The plates' welding and breaking tried other than as set: WELD='key=value,...'.)
   for (const kv of (process.env.WELD ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (sh.WELD && k in sh.WELD) sh.WELD[k] = Number(v); else throw new Error(`No WELD setting ${k}`); } }
+// (D350: thick crust's dense root tried other than as set: ROOT='fromKm=0' is the law before.)
+if (process.env.ROOT) { const iso = await import(`${R0}/src/planet/tectonics/isostasy.ts`); for (const kv of process.env.ROOT.split(',').filter(Boolean)) { const [k, v] = kv.split('='); if (k in iso.ROOT) iso.ROOT[k] = Number(v); else throw new Error(`No ROOT setting ${k}`); } }
 const seed = Number(process.argv[2]), def = newDefinition('earthlike', seed);
 // (D333: the number of plumes tried other than the preset's: HOT=<n>.)
 if (process.env.HOT) { def.tectonics.hotspots = Number(process.env.HOT); console.log(`plumes ${def.tectonics.hotspots}`); }

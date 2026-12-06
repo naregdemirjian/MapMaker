@@ -61,6 +61,53 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D350. The land that stood too high: the crust's blocks sunk and raised within limits, thick crust's dense root, no sea floor heaped far above the sea (the tectonics stage's version 15, the relief's 10)
+
+**Why.** D347 found the snow in sheets to be land that stands too high; the user chose to have it mended (6 December).
+**Measured first.** Foundations of 16 planets against the Earth as a foundation holds it: land above 5 km 1.1 % (the
+Earth 0.3 to 0.4), the highest cell 5.5 to 6.4 km (5.3). At 10 km a pixel within 60°, land above 6 km: the Earth
+0.003 %, the Earth's own land through the relief 0.034 % (peaks of 10.8 km at the Himalaya's east end, 9.9 in Peru;
+truly 6.5), the bench's planet 0.93 % with 37 places above 9 km and a peak of 23.8 km. Four causes, each found by
+switching it off:
+
+1. **The relief's blocks (D296) sank without limit.** On high ground they move four times as fast; one that sank
+   went on sinking all through the run while the land beside it was raised to keep the foundation cell's mean:
+   cones 100 km wide, 10 to 27 km high.
+2. **A sinking block took a whole highland down to the sea** where its cell had no range to make the loss good; the
+   cell's height was then heaped on the few cells left above water (lone peaks of 14 and 10 km on two planets of 16).
+3. **Thick crust floated as light rock all the way down**: 70 km stood 5.8 km high; the Earth's under Tibet 5.
+4. **Heaps on the sea floor.** A sea shut in by land, or a mouth with no room near it, kept all a great river
+   brought in a step: 50 to 58 km of sediment on one cell, 8 to 10 km high as land (four planets of each 64).
+
+**What.** `detail/relief.ts` `TRIAL.peakMost` (3,000 m): no block and no ridge is raised once it stands that far
+above the foundation's height there, no block sinks once it lies as far below (in full up to two thirds of it);
+`TRIAL.blockSink` (600 m): no block sinks on once its foundation cell's land has lost that much of its mean (in
+full up to half). The relief's version 10; a relief kept by version 9 stays in use (D308). `tectonics/isostasy.ts`
+`ROOT`: below 50 km (on an Earth; by its gravity elsewhere) the crust is dense (2.9 t/m³), so 70 km stands 5.2 km.
+`tectonics/erode.ts` `GRADE.topKm` (2), `surface/erosion.ts`: what rivers lay in a sea in a step raises no floor
+over 2 km above the sea; the rest goes on to every sea cell with room (nothing lost). The last two are for the
+second calculation's worlds with water (the stage's version 15; every other history pinned). Kept planets stay.
+
+**Measured.** *The Earth's land through the relief:* highest 10.8 → 6.75 km; above 6 km 0.034 → 0.018 %; above the
+240 km round it at most 6.1 → 3.6 km (truly 2.7). Cost: the uplands' fine bumps 467 → 451 m (the Earth 465), ups
+and downs at 20 to 40 km 115 → 109 m (120), at 40 to 80 km 168 → 160 (167); coasts and islands as before. *The
+plate history, two sets of 64 planets at the cells (before → now; the Earth):* land above 5 km 0.66 → 0.32 % and
+0.54 → 0.27 % (0.44); the highest cell 6,040 → 5,490 m and 6,050 → 5,450 (5,307), of all 9,956 → 6,265 and 7,729 →
+5,927; planets with a cell above 6 km 35 → 4 and 33 → 0; the rest within what 64 planets wander by. *Through the
+whole chain (8 planets before → 16 now, other planets: the history runs otherwise), within 60°:* land above 6 km
+0.75 → 0.13 % (still above the Earth's 0.003 and 0.018); above 8 km 0.15 → 0.001 %; highest peak 15 to 24 km → 5.7
+to 9.2. Plain view as before: land 29.2 → 29.7 %, islands 213 → 202, the two greatest lands 71 → 73 %, coasts
+alike. Land above 2 km 6.3 → 4.4 % (the Earth through the relief 5.7): the eight before stood high by chance (at
+the cells of 64 the height bands hardly move). `figures/stage3/07`.
+
+**Tried and not kept.** A limit of 2,400 m, or one that sets in sharply: no nearer the Earth, more ruggedness lost.
+A root of 2.95 t/m³: land above 5 km 0.17 %, too little. The heaps cut at the sea's level or 200 m over it: gone,
+but the land's middle height 359 → 307 and 317 m (much ordinary low land is built by this filling). Chaos moved
+three planet-bound tests: `planet-landscape` now reads planet 4, `planet-relief` counts shoals on the ridge.
+
+**Tools.** `phase1/p1score.ts` (land above 4 and 5 km, the highest cell; `ROOT=fromKm=0 GRADE=topKm=99`: the laws
+before), `stage3/hyps.py`, `spikes.py`, `topprobe.ts`, `highfig.py` (the kit's README).
+
 ### D349. Deserts' rock, sand seas and salt flats: measured on the Earth and not built; neither the water's dry basins nor the winds say where the Earth's lie (no change to the app)
 
 **Why.** Stage 3's fourth step (D346; the user, 6 December). What a user would see: dark rock, pale sand seas and

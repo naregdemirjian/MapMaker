@@ -20,6 +20,8 @@ set(process.env.SUBD, (await import(`${R0}/src/planet/tectonics/reorganise.ts`))
 set(process.env.CAPT, (await import(`${R0}/src/planet/tectonics/reorganise.ts`)).CAPTURE, 'CAPT');
 const { walkNearest } = await import(`${R0}/src/planet/tectonics/plates.ts`);
 set(process.env.GRADE, (await import(`${R0}/src/planet/tectonics/erode.ts`)).GRADE, 'GRADE');
+// (ROOT: thick crust's dense root, tectonics/isostasy.ts ROOT, D350; fromKm=0: the law before.)
+{ const iso = await import(`${R0}/src/planet/tectonics/isostasy.ts`); if (process.env.ROOT) set(process.env.ROOT, iso.ROOT, 'ROOT'); }
 const mesh = meshAt(5), n = mesh.n; let tot = 0; for (let c = 0; c < n; c++) tot += mesh.area[c];
 const km2 = (a: number) => (a / tot) * 510.1e6;
 function blocks(inside: (c: number) => boolean): number[] {
@@ -42,11 +44,13 @@ function land(h: ArrayLike<number>) {
   for (let k = 2; front.length; k++) { const next: number[] = []; for (const c of front) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const o = mesh.nbr[e]; if (h[o] > 0 && !hops[o]) { hops[o] = k; next.push(o); } } front = next; }
   const near = new Uint8Array(n); front = []; for (let c = 0; c < n; c++) if (hops[c] >= 3) { near[c] = 1; front.push(c); }
   for (let k = 0; k < 2; k++) { const next: number[] = []; for (const c of front) for (let e = mesh.nbrStart[c]; e < mesh.nbrStart[c + 1]; e++) { const o = mesh.nbr[e]; if (h[o] > 0 && !near[o]) { near[o] = 1; next.push(o); } } front = next; }
-  let narrow = 0, la = 0, low = 0, mid = 0, high = 0, top = 0, lowfar = 0; const hs: number[] = [];
-  for (let c = 0; c < n; c++) if (h[c] > 0) { la += mesh.area[c]; if (!near[c]) narrow += mesh.area[c]; if (Math.abs(mesh.lat[c]) < Math.PI / 3) { hs.push(h[c]); if (h[c] < 200) low++; if (h[c] >= 500 && h[c] < 1500) mid++; if (h[c] >= 1500) high++; if (h[c] >= 2500) top++; if (h[c] < 300 && hops[c] >= 3) lowfar++; } }
+  let narrow = 0, la = 0, low = 0, mid = 0, high = 0, top = 0, lowfar = 0, over4 = 0, over5 = 0, highest = 0; const hs: number[] = [];
+  for (let c = 0; c < n; c++) if (h[c] > 0) { la += mesh.area[c]; if (!near[c]) narrow += mesh.area[c]; if (Math.abs(mesh.lat[c]) < Math.PI / 3) { hs.push(h[c]); if (h[c] < 200) low++; if (h[c] >= 500 && h[c] < 1500) mid++; if (h[c] >= 1500) high++; if (h[c] >= 2500) top++; if (h[c] > 4000) over4++; if (h[c] > 5000) over5++; if (h[c] > highest) highest = h[c]; if (h[c] < 300 && hops[c] >= 3) lowfar++; } }
   hs.sort((a, b) => a - b);
   return { land: r1((100 * la) / tot), masses1M: m.filter((a) => a > 1e6).length, masses1to10: m.filter((a) => a > 1e6 && a < 1e7).length, top2: r1((100 * (m[0] + (m[1] ?? 0))) / all),
-    narrow: r1((100 * narrow) / la), under200: r1((100 * low) / Math.max(1, hs.length)), mid: r1((100 * mid) / Math.max(1, hs.length)), high: r1((100 * high) / Math.max(1, hs.length)), top: r1((100 * top) / Math.max(1, hs.length)), lowfar: r1((100 * lowfar) / Math.max(1, hs.length)), median: Math.round(hs[hs.length >> 1] ?? 0) };
+    narrow: r1((100 * narrow) / la), under200: r1((100 * low) / Math.max(1, hs.length)), mid: r1((100 * mid) / Math.max(1, hs.length)), high: r1((100 * high) / Math.max(1, hs.length)), top: r1((100 * top) / Math.max(1, hs.length)), lowfar: r1((100 * lowfar) / Math.max(1, hs.length)), median: Math.round(hs[hs.length >> 1] ?? 0),
+    // (D350: the land's top, within 60 degrees: its shares above 4 and 5 km (%), the highest cell (m).)
+    over4: Math.round((1e4 * over4) / Math.max(1, hs.length)) / 100, over5: Math.round((1e4 * over5) / Math.max(1, hs.length)) / 100, highest: Math.round(highest) };
 }
 const earth = deserialize(readFileSync(process.argv[2]));
 if ((process.argv[3] ?? 'earth') === 'earth') {

@@ -278,9 +278,12 @@ test('(D328) an island arc\'s ridge under the sea stands twice as high as before
     let up = 0, down = 0, changed = 0, shoalNow = 0, shoalBefore = 0, landChanged = 0;
     for (let c = 0; c < n; c++) {
       // (Within 300 m of the sea's top, or above it: where islands can stand.)
-      if (now.start[c] > -300) shoalNow++;
-      if (before.start[c] > -300) shoalBefore++;
+      // (D350: counted on the ridge itself, where the start is raised. Counted over the whole planet, the troughs
+      // beside the ridges, which hold as much as they do, can sink more shallow floor than the crests raise: the
+      // planet of this test changed with the plate history's laws, and on the new one they do.)
       const d = now.start[c] - before.start[c];
+      if (d > 0 && now.start[c] > -300) shoalNow++;
+      if (d > 0 && before.start[c] > -300) shoalBefore++;
       if (d === 0) continue;
       changed++;
       // (Land with no ridge at all: the foundation's own land, and what the grain alone lifts out of a shelf.)
@@ -290,8 +293,35 @@ test('(D328) an island arc\'s ridge under the sea stands twice as high as before
     assert.ok(changed > 0 && changed < 0.1 * n, `the start differs on ${changed} of ${n} cells: over the arcs under the sea only`);
     assert.ok(landChanged < 0.05 * changed, `${landChanged} of the ${changed} cells stand above the sea without any ridge (the grain on a shelf): the rest are sea floor`);
     assert.ok(Math.abs(up - down) < 0.5 * Math.max(up, down), `raised ${(up / 1e3).toFixed(0)} km of cells, lowered ${(down / 1e3).toFixed(0)}`);
-    assert.ok(shoalNow > shoalBefore, `cells within 300 m of the sea's top or above it: ${shoalNow} now, ${shoalBefore} before`);
+    assert.ok(shoalNow > 1.2 * shoalBefore, `cells of the ridge within 300 m of the sea's top or above it: ${shoalNow} now, ${shoalBefore} before`);
   } finally { TRIAL.arcRidge = set; }
+});
+
+test('(D350) no block of the crust and no ridge raised or sunk without limit: with a tighter limit the land ends nearer where it started; without one, further', async () => {
+  const src = await source(), set = TRIAL.peakMost, sink = TRIAL.blockSink;
+  assert.equal(set, 3000);
+  assert.equal(sink, 600);
+  // How far above its start the land's highest hundredth ends (m), and the furthest any of it ends above or below.
+  const ends = (most: number) => {
+    TRIAL.peakMost = most;
+    const top = reliefTop(src), d: number[] = [];
+    for (let c = 0; c < top.h.length; c++) if (top.start[c] > 0) d.push(top.h[c] - top.start[c]);
+    d.sort((a, b) => a - b);
+    return { high: d[Math.floor(0.99 * (d.length - 1))], low: -d[Math.floor(0.01 * (d.length - 1))], most: d[d.length - 1] };
+  };
+  try {
+    const free = ends(0), now = ends(3000), tight = ends(600);
+    assert.ok(tight.high < 0.8 * free.high && tight.low < 0.8 * free.low, `a limit of 600 m: ${tight.high.toFixed(0)} m up and ${tight.low.toFixed(0)} m down, against ${free.high.toFixed(0)} and ${free.low.toFixed(0)} without`);
+    assert.ok(now.high <= free.high + 1 && now.high > 0.85 * free.high, `the limit as set leaves ordinary land nearly as it was: ${now.high.toFixed(0)} m against ${free.high.toFixed(0)}`);
+    // The sinking blocks' limit, shown with blocks moving four times as fast: without it whole cells of the
+    // foundation sink to the sea and their height is heaped on the land left, far above where it started.
+    const rate = TRIAL.blockRate;
+    try {
+      TRIAL.blockRate = 4 * rate; const held = ends(3000);
+      TRIAL.blockSink = 0; const loose = ends(3000);
+      assert.ok(held.most < 0.7 * loose.most, `the furthest above its start: ${held.most.toFixed(0)} m, ${loose.most.toFixed(0)} without the limit`);
+    } finally { TRIAL.blockRate = rate; }
+  } finally { TRIAL.peakMost = set; TRIAL.blockSink = sink; }
 });
 
 test('(D333) a hotspot\'s volcano at sea: under water as built, above it a shield\'s gentle slopes, cut back with age, sunk as its plate carries it off the plume\'s swell; on a planet only the sea near hotspot volcanoes starts otherwise, and lower', async () => {

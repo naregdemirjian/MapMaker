@@ -9,10 +9,10 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D350.**
+  trying a thing again. **The next number is D351.**
 - No pull requests unless the user asks.
 
-**In the app now**: tectonics stage 14, features 2, relief 9, palette 2, the ground's version 8.
+**In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 8.
 
 **Speed (D345)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly: **change
 `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
@@ -22,15 +22,14 @@ the user never has to repeat them. Keep it short and true; change it when the us
 optimising.** Land pixels equal to their neighbours 37 % (the Earth 3 %).
 
 1. Plain faults: **done** (D346).
-2. Mountains: **colours done** (D347). **The snow in sheets is no colour fault**: land stands too high (arc crust
-   piled to 6 km, peaks of 8 to 19 km): a step of its own (plate history, relief). **Recommended next; ask.**
+2. Mountains: **colours done** (D347); **the too-high land mended** (D350): peaks 6 to 9 km (were 15 to 24), land
+   above 6 km 0.13 % (was 0.75; the Earth 0.003 to 0.018).
 3. Grain from the land's shape: **measured, not built** (D348): the Earth's fine pattern of colour does not follow
    its shape (3 % by plain rules, 10 % by the freest fit).
 4. Deserts: **measured, not built** (D349): no rule finds the Earth's salt flats; the winds do not say
    where sand lies.
 
-The grain still missing has causes the engine lacks; the blueprint's answer is a model learned from the Earth's
-pictures (4.5): the user decides.
+The grain still missing has causes the engine lacks: **next, the model learned from the Earth's pictures (4.5)**.
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
 ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41; `--dump` for
@@ -69,7 +68,8 @@ plain faults in an hour (D337, D338, D341) where long studies of the foundation 
 **The user's choices**: phase 3 before phase 2 (1 December 2026); the smoother coasts of D313 (2 December);
 islands and coasts next (3 December); **results must be worth their usage (4 December: see "Usage")**; **5 December: the gulf
 rule left out; rivers on the map get small bends drawn by lot** (the user's choice, knowing they are made-up
-shapes against D194: a change to how rivers are drawn only, so kept planets show them too).
+shapes against D194: a change to how rivers are drawn only, so kept planets show them too); **6 December: the
+too-high land mended, then the learned fine pattern (4.5), proof first**.
 
 **The work on the planets' shapes is done** (D342 to D344). Start nothing more on it unless the user asks.
 
@@ -148,8 +148,8 @@ Results must be worth what they cost. Of nine steps before that day, four were l
 - **One planet says nothing.** The plate history is chaotic: the same seed with a setting a twentieth different is
   another planet, and Node and the app make different planets from the same settings. Judge every change on 16
   planets, before and after, and on the Earth as test planet. Look at looks in the app; measure in Node.
-- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 14,
-  the relief's version 8; D269). Colours are not kept: a kept planet's look from space follows the app's (D341). A relief kept by a version before stays in use (D308). New laws of the plate
+- A change to the laws is a new version of its stage, so kept planets stay as they were (the tectonics stage is 15,
+  the relief's version 10; D269). Colours are not kept: a kept planet's look from space follows the app's (D341). A relief kept by a version before stays in use (D308). New laws of the plate
   history are for the second calculation's worlds with water only (`weldOf`, `graded`): every other world keeps
   the laws before, and a pinned history proves it.
 - **A rule of the plate history is judged on the plain view through the whole chain** (16 planets, `chain.sh`,

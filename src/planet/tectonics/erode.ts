@@ -26,8 +26,14 @@ export const setSlopeThreshold = (v: number) => { SLOPE_THRESHOLD = v; };
  *    sea, not to a shelf's 100 m (D295): filled to 100 m, the edges stood dry whenever the sea fell (it swings by
  *    100 m and more through a history), the coast lay at the ocean's crust and the sea beside land was 1,080 m deep
  *    at the median (the Earth's 616 m); filled to 500 m, 560 to 610 m.
+ *  - `topKm` (D350): what rivers lay in a sea in one step raises no floor higher than this above the sea's level;
+ *    what is over is carried on to the open sea (surface/erosion.ts). A sea shut in by land, or a mouth with no
+ *    room near it, kept all a great river brought: 50 km of sediment on one cell of sea floor, standing 8 to 10 km
+ *    high as land (one planet in sixteen had such a cell). Not lower than 2 km: filled no higher than the sea's
+ *    level, or 200 m over it, the land stood 40 to 50 m lower at the median and its middle heights were missed
+ *    (much low land is built this way). 50 or more: no limit, as before.
  */
-export const GRADE = { threshold: 0.00075, shelfKm: 0.5, lift: 0.3 };
+export const GRADE = { threshold: 0.00075, shelfKm: 0.5, lift: 0.3, topKm: 2 };
 
 /**
  * (D298) How much of the water that would run off at the coast runs off a place `km` from the sea (over land) and
@@ -78,7 +84,7 @@ export function erodeCrust(state: TectonicState, dt: number) {
   const res = landscapeStep(mesh, state.height, {
     dt, K: EARTH_K * (params.erodibility ?? 1), m: 0.5, kappa: (spacing * spacing) / 400, beta: 0.15, radiusKm: R, threshold: graded ? GRADE.threshold : SLOPE_THRESHOLD, ...(graded && SHAPE.fall > 0 ? { grade: SHAPE.fall } : {}),
     seaLevel: state.seaLevel, rain,
-    ...(graded && GRADE.shelfKm > 0 ? { shelf: { depth: GRADE.shelfKm, lift: GRADE.lift } } : {}),
+    ...(graded && GRADE.shelfKm > 0 ? { shelf: { depth: GRADE.shelfKm, lift: GRADE.lift, ...(GRADE.topKm < 50 ? { top: GRADE.topKm } : {}) } } : {}),
   });
   for (let c = 0; c < n; c++) {
     const p = plates[owner[c]], r = ref[c];

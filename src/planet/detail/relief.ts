@@ -146,8 +146,19 @@ const LOW_SEA = -120;
  *    before D343) and `creep` (the slopes' creep, times). Tried and not kept: D309 to D312; a quarter of the creep, D343.
  *  - `shortcut` (D345): 0 puts a tile wholly under deep sea through the erosion's steps all the same (for the test
  *    that the shortcut changes nothing).
+ *  - `peakMost` (D350): no block of the crust and no range's ridge is raised once it stands this many metres above
+ *    the foundation's height there, and no block sinks once it lies as far below (0: without limit, as before).
+ *    Blocks on high ground move four times as fast, and one that sank went on sinking all through the run while the
+ *    land beside it was raised to keep the foundation cell's mean: cones 100 km wide, 10 to 27 km high (37 places
+ *    above 9 km on one planet; the Earth's own land through the relief had peaks of 10.8 km at the Himalaya's east
+ *    end and 9.9 km in Peru). On the Earth, at 10 km a pixel, no land stands more than 3.3 km above the mean of
+ *    the 240 km round it.
+ *  - `blockSink` (D350): no block sinks on once the land of its cell of the foundation has lost this many metres
+ *    of its mean height (in full up to half of that; 0: without limit). Where a cell has no range to make the loss
+ *    good, a sinking block took a highland of 2 km down to the sea, and the cell's height was then heaped on the
+ *    few cells left above it: a lone peak of 14 km on one planet of 16 and of 10 km on another.
  */
-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, creep: 1, arcGap: 140e3, arcVary: 1, hotFlat: 0.33, hotWear: 15, hotWearMin: 0.2, hotSink: 1200, hotNear: 300e3, hotFar: 700e3, hotScatter: 40e3, hotWide: 0.75, shortcut: 1 };
+export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, arcRidge: 2, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, creep: 1, arcGap: 140e3, arcVary: 1, hotFlat: 0.33, hotWear: 15, hotWearMin: 0.2, hotSink: 1200, hotNear: 300e3, hotFar: 700e3, hotScatter: 40e3, hotWide: 0.75, shortcut: 1, peakMost: 3000, blockSink: 600 };
 
 /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
 export const ERODIBLE: Record<number, number> = {
@@ -487,7 +498,8 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
   const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: ((cellM < 10e3 ? TRIAL.channel : 1) * (s.channelArea ?? CHANNEL_AREA)) / (cellM * cellM), D: ((cellM < 10e3 ? TRIAL.creep : 1) * (s.creep ?? CREEP) * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea, basinsFill: true,
     // (D313: which rivers' mouths the low sea floods: m³/s at 5 km cells, by the cell's area at other sizes.)
     drownQ: TRIAL.drown1 > 0 ? [TRIAL.drown0 * 3.156e7 * (cellM / 5000) ** 2, TRIAL.drown1 * 3.156e7 * (cellM / 5000) ** 2] : null, drownSea: TRIAL.drownTop };
-  const water = f.runoff.some((v) => v > 0);
+  const water = f.runoff.some((v) => v > 0), most = TRIAL.peakMost, sink = TRIAL.blockSink;
+  meanOf();
   for (let step = 0; step < s.steps && water; step++) {
     // Uplift on the belts: what each group's controller says, spread smoothly between groups.
     for (let c = 0; c < n; c++) {
@@ -496,11 +508,20 @@ export function runRelief(graph: ErodeGraph, f: Fields, h: Float32Array, area: F
       // hills and basins that water runs through, where a grain given at the start alone is worn flat within a few
       // million years.
       // (D313: quiet on low ground by the sea, in full from `blockLow` metres up.)
-      const ub = s.blocks && land[c] ? TRIAL.blockRate * f.block[c] * (TRIAL.blockLow > 0 ? Math.max(0, Math.min(1, h[c] / TRIAL.blockLow)) : 1) : 0;
+      let ub = s.blocks && land[c] ? TRIAL.blockRate * f.block[c] * (TRIAL.blockLow > 0 ? Math.max(0, Math.min(1, h[c] / TRIAL.blockLow)) : 1) : 0;
+      // (D350) Nothing is raised further once it stands `peakMost` metres above the foundation's height there, and no
+      // block sinks further once it lies as far below it (in full up to two thirds of that).
+      const room = most > 0 && land[c] ? Math.max(0, Math.min(1, (most - (h[c] - f.base[c])) / (most / 3))) : 1;
+      if (ub > 0) ub *= room;
+      else if (ub < 0 && most > 0) ub *= Math.max(0, Math.min(1, (most - (f.base[c] - h[c])) / (most / 3)));
+      // (D350) And no block sinks on once the land of its cell of the foundation has lost `blockSink` metres of its
+      // mean height (in full up to half of that): where no range stands to make the loss good, a sinking block took
+      // a whole highland down to the sea, and its height was then heaped on the few cells left above it.
+      if (ub < 0 && sink > 0) ub *= Math.max(0, Math.min(1, 2 - (target[f.group[c]] - mean[f.group[c]]) / (sink / 2)));
       if (!land[c] || f.belt[c] <= 0) { U[c] = ub; continue; }
       let a = 0;
       for (let q = 0; q < SPREAD; q++) { const w = f.spreadW[c * SPREAD + q]; if (w) a += w * aC[f.spreadIdx[c * SPREAD + q]]; }
-      U[c] = Math.min(1e-2, a * f.belt[c]) + ub;
+      U[c] = Math.min(1e-2, a * f.belt[c]) * room + ub;
     }
     p.seaLevel = !noSea && step >= s.steps * (1 - s.lowstand * TRIAL.lowstand) ? LOW_SEA : 0;
     lem.step(p);

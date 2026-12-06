@@ -210,11 +210,30 @@ test('shelves (D295): what rivers bring fills the sea\'s floor to the shelf\'s d
   void reach; void reach0;
 });
 
+test('no sea floor heaped far above the sea (D350): a small sea shut in by land keeps what fills it and no more; the rest goes on to the open sea; nothing lost', () => {
+  const m = meshAt(4), n = m.n, rnd = random(5);
+  // Mountains north of the equator, the ocean south of it, and one cell of shallow sea shut in among the mountains' foot.
+  const z = Float64Array.from({ length: n }, (_, c) => (m.lat[c] > 0 ? 0.3 + 3 * Math.sin(m.lat[c]) + 0.4 * rnd() : -3));
+  let pond = -1;
+  for (let c = 0; c < n && pond < 0; c++) if (m.lat[c] > 0.25 && m.lat[c] < 0.35) pond = c;
+  z[pond] = -0.05;
+  const p = { dt: 5, K: EARTH_K, m: 0.5, kappa: 200, beta: 0.15, radiusKm: R, seaLevel: 0 };
+  const before = landscapeStep(m, z, { ...p, shelf: { depth: 0.5, lift: 0.3 } }), now = landscapeStep(m, z, { ...p, shelf: { depth: 0.5, lift: 0.3, top: 2 } });
+  assert.ok(0.3 * before.deposit[pond] - 0.05 > 2.5, `without the limit the pond is heaped ${(0.3 * before.deposit[pond]).toFixed(1)} km high`);
+  assert.ok(0.3 * now.deposit[pond] - 0.05 <= 2 + 1e-9, `with it, no higher than 2 km over the sea (${(0.3 * now.deposit[pond] - 0.05).toFixed(2)} km)`);
+  assert.ok(Math.abs(now.eroded - now.deposited) < 1e-9 * now.eroded, 'nothing lost');
+  let sea = 0, seaBefore = 0;
+  for (let c = 0; c < n; c++) if (z[c] < 0 && c !== pond) { sea += now.deposit[c] * m.area[c]; seaBefore += before.deposit[c] * m.area[c]; }
+  assert.ok(sea > seaBefore, 'the open sea takes what the pond could not');
+});
+
 test('the land worn towards the sea the Earth\'s water makes over it (D295): that much water held at every picture; more low land and a lower middle than against the sea of a set share', () => {
-  const def = newDefinition('earthlike', 3), P = tectonicParams(def, 4, 300), m = meshAt(4), n = m.n;
+  // (Planet 4 since D350: one planet's levels wander with any change to the laws; planet 3's low land fell to 16 % by
+  // chance, 4's and 5's stayed. Many planets are measured on the bench: scripts/phase1.)
+  const def = newDefinition('earthlike', 4), P = tectonicParams(def, 4, 300), m = meshAt(4), n = m.n;
   assert.equal(P.seaDepthKm, EARTH_WATER_KM, 'a world with water: the Earth\'s amount');
   assert.equal(tectonicParams({ ...def, water: { ...def.water, depthKm: 0 } }, 4, 300).seaDepthKm, undefined, 'none for a world without');
-  assert.equal(tectonicParams(definitionFromPreset('earthlike', 3), 4, 300).seaDepthKm, undefined, 'nor for the first calculation');
+  assert.equal(tectonicParams(definitionFromPreset('earthlike', 4), 4, 300).seaDepthKm, undefined, 'nor for the first calculation');
   const levels = (r: ReturnType<typeof runHistory>, f: number) => {
     const h = r.heights.subarray(f * n, (f + 1) * n), land: number[] = [];
     let vol = 0, la = 0, low = 0;

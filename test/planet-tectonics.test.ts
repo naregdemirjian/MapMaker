@@ -42,6 +42,10 @@ test('relations: age-depth (GDH1), Airy isostasy, sea level, the thickest crust 
   assert.ok(oceanDepth(10) < oceanDepth(50) && oceanDepth(50) < oceanDepth(150), 'deeper with age');
   assert.ok(Math.abs(airyHeight(35) - 0.5) < 1e-9, 'continents stand about half a kilometre up');
   assert.ok(airyHeight(70) > 5 && airyHeight(70) < 6.5, 'a crust twice as thick holds a plateau like Tibet');
+  // (D350) Thick crust's dense root: beyond 50 km each km of crust raises the land less; 70 km stands 5 km high, as Tibet.
+  assert.equal(airyHeight(45, 50), airyHeight(45));
+  assert.ok(airyHeight(70, 50) > 5 && airyHeight(70, 50) < 5.4 && airyHeight(70, 50) < airyHeight(70) - 0.5, `${airyHeight(70, 50)} km`);
+  assert.equal(crustHeight(CRUST.continental, 70, 0, 50), airyHeight(70, 50));
   assert.ok(airyHeight(25) < 0 && crustHeight(CRUST.continental, 25, 0) === airyHeight(25), 'thinned continent under the sea');
   assert.ok(crustHeight(CRUST.oceanic, 7, 0) > crustHeight(CRUST.oceanic, 7, 100));
   assert.ok(crustHeight(CRUST.arc, 20, 10) > crustHeight(CRUST.oceanic, 7, 10), 'arcs stand above the sea floor');

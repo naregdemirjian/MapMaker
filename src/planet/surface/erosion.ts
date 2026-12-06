@@ -45,9 +45,10 @@ export interface LandscapeParams {
   /**
    * (D295) Shelves: the depth below the sea's level (km) up to which what rivers bring fills the sea's floor where it
    * arrives, the rest going on to the sea cells beside it that have room (and `lift`: how far the floor rises for each
-   * km laid). Not given: what reaches the sea spreads thinly over the cells round about, as before.
+   * km laid). Not given: what reaches the sea spreads thinly over the cells round about, as before. `top` (D350):
+   * no floor is raised higher than this above the sea's level (km) in a step, the rest carried on to the open sea.
    */
-  shelf?: { depth: number; lift: number };
+  shelf?: { depth: number; lift: number; top?: number };
 }
 
 export interface LandscapeResult {
@@ -166,6 +167,23 @@ export function landscapeStep(mesh: Mesh, z: ArrayLike<number>, p: LandscapePara
       }
       if (!any) break;
       for (let c = 0; c < n; c++) deposit[c] += moved[c];
+    }
+    if (p.shelf.top !== undefined) {
+      // (D350) No sea floor is raised higher than `top` km above the sea's level by what is laid on it in a step. A
+      // sea shut in by land, or a mouth with no room near it, kept all a great river brought: tens of km of
+      // sediment on one cell of sea floor, standing 8 to 10 km high as land (four planets of 64 had such a cell).
+      // What is over is carried on to the open sea: laid on every sea cell that has room, by its room.
+      let over = 0, total = 0;
+      for (let c = 0; c < n; c++) {
+        if (!sea[c]) continue;
+        const most = Math.max(0, (p.seaLevel + p.shelf.top - z[c]) / p.shelf.lift);
+        if (deposit[c] > most) { over += (deposit[c] - most) * cellKm2[c]; deposit[c] = most; }
+        total += Math.max(0, room(c) - deposit[c]) * cellKm2[c];
+      }
+      if (over > 0 && total > 0) {
+        const share = Math.min(1, over / total);
+        for (let c = 0; c < n; c++) if (sea[c]) deposit[c] += share * Math.max(0, room(c) - deposit[c]);
+      }
     }
   } else if (anySea) {
     for (let it = 0; it < 4; it++) {

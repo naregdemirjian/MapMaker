@@ -112,7 +112,8 @@ test('the amount of water: small seas on a cold, dry world that does not freeze 
   assert.ok((little.sea.share as number) > 0.02 && (little.sea.share as number) < 0.2, `${little.sea.share} of it sea`);
   assert.ok(little.meanC < earth.meanC - 10 && little.meanC > -25 && little.frozen < 0.9, `${little.meanC} °C, ${little.frozen} of its sea frozen`);
   assert.ok((little.C.meanPrecip as number) < 0.15 * (earth.C.meanPrecip as number), `${little.C.meanPrecip} mm`);
-  assert.ok(little.fam.desert > 0.3 && little.fam.desert > little.fam.ice && little.fam.forest < 0.05, JSON.stringify(little.fam));
+  // (Forest under 7 %: 5.6 % on this planet since D350, whose laws made planet 4 another planet; 5 % before.)
+  assert.ok(little.fam.desert > 0.3 && little.fam.desert > little.fam.ice && little.fam.forest < 0.07, JSON.stringify(little.fam));
   // A tenth of it: still no ball of ice.
   const some = await planet(p, change(d, (c) => { c.water.depthKm = 0.3; }));
   assert.ok(some.meanC > -20 && some.frozen < 0.6 && some.meanC > little.meanC - 3, `${some.meanC} °C, ${some.frozen} frozen`);

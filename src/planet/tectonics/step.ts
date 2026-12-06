@@ -7,7 +7,7 @@
 // (Forsyth and Uyeda 1975), ridges push a little, and a plate keeps part of its old motion.
 import { quatRotate, velocityAt, walkNearest, advancePlate, CRUST, TAG, type Plate } from './plates.ts';
 import { BOUNDARY, maxThickness, groupOf, type TectonicState } from './state.ts';
-import { crustHeight, seaLevelFor } from './isostasy.ts';
+import { crustHeight, seaLevelFor, ROOT } from './isostasy.ts';
 import { seaLevelForVolume } from '../water/sealevel.ts';
 import { reorganise } from './reorganise.ts';
 import { applyEvents } from './events.ts';
@@ -590,10 +590,12 @@ export function heights(state: TectonicState) {
   const { mesh, plates, owner, ref, params } = state;
   const { n, nbrStart, nbr, area } = mesh;
   const raw = new Float32Array(n), vmax = params.sedimentHeld ? maxThickness(params.gravity) : Infinity;
+  // (D350) Thick crust's dense root, for the second calculation's worlds with water: every other world as before.
+  const rootKm = (params.seaDepthKm ?? 0) > 0 && ROOT.fromKm > 0 ? (ROOT.fromKm * 9.81) / Math.max(1, params.gravity) : Infinity;
   for (let c = 0; c < n; c++) {
     const p = plates[owner[c]], r = ref[c];
     if (!p) { raw[c] = -3; continue; }
-    let h = crustHeight(p.kind[r], p.thickness[r], p.age[r]);
+    let h = crustHeight(p.kind[r], p.thickness[r], p.age[r], rootKm);
     // Sediment adds what it weighs less than the mantle it displaces; young mountains and arcs stand higher while hot.
     // (D272: no column of crust and sediment higher than the thickest crust gravity allows would stand.)
     h += 0.3 * Math.min(p.sediment[r], Math.max(0, vmax - p.thickness[r])) + 0.4 * Math.exp(-p.orogeny[r] / 40);
