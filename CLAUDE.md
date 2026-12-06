@@ -27,7 +27,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
 3. Grain from the land's shape: **measured, not built** (D348). The Earth's fine pattern of colour does not follow
    its shape (3 % by plain rules, 10 % by the freest fit): more would be made-up texture. Its causes: rock, sand,
    salt (step 4), and what no engine computes (the blueprint's learned layer: the user's to decide).
-4. **Deserts, next**: rock, sand seas, salt flats. Measure first what each explains (`stage3/fine.py`).
+4. **Deserts, next**: rock, sand seas, salt flats. Measure each first (`stage3/fine.py`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
 ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41; `--dump` for
