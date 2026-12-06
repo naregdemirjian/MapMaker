@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D348. Grain from the land's own shape: measured on the Earth and not built; the Earth's fine pattern of colour does not follow its shape (no change to the app)
+
+**Why.** Stage 3's third step (D346; the user, 6 December: this before the too-high land of D347). What a user would
+see: within one kind of land, valley floors, slopes and plains coloured apart. **Measured first.** The real Earth's
+land through our colour rules, as a picture (`appear.py`; the photograph and planet 3 in brackets): pixels equal to
+their neighbours 29 % (3; 37), distinct colours in 320 km 15 (102; 14), variety of lightness at 20 km 2.7 (3.9; 1.5).
+So most of the flatness is the rules', not the planets' smooth land. The fine pattern (a pixel less the mean of the
+land within 90 km, wild land): the photograph 14.6 of 255, our ground 5.3, and what the ground draws explains none of
+the photograph's (−2 %).
+
+**Two trials, neither kept.** (1) Each kind's difference from the photograph fitted on eight features of the shape at
+10 km (height above the land within 30, 110 and 410 km, over the lowest and under the highest ground near, relief,
+slope, facing the sun), each with warmth and dryness too, judged on each fifth of the Earth left out in turn: 3.3 % of
+the missing fine pattern (no feature over 1.5 % alone). (2) The freest fit (boosted trees on fifteen features of the
+shape, and the climate): 9.8 % (the climate alone 1.6 %; ice 18 %, tundra, boreal forest, steppe and desert 10 to 12
+%, other forests and savanna 1 to 4 %); the blueprint's own test had found 14 %. `figures/stage3/05`: beside the
+photograph, the ground with and without it can hardly be told apart. More grain than that from the shape would be
+made-up texture (D194): the plain fit laid on at full strength takes the marks to 9 % and 35 colours and matches the
+photograph no better (a number liking a wrong look, D312). The Earth's grain has other causes: rock in bands, sand,
+salt, water in valleys narrower than 10 km, fire, soil (the blueprint's 4.5: its second layer, which step 4 begins for
+the dry lands, and its third, a learned model: put to the user). `scripts/stage3/shape.py`, `fine.py`, `fine2.py`.
+
 ### D347. Mountains from space: steep ground takes the colour steep ground has on the Earth, not a share of its own colour; the snow in sheets is land that stands too high (the ground's version 8; no law of the planets changed)
 
 **Why.** Stage 3's second step (D346): the dark rings round desert mountains, and the snow in sheets. **Measured

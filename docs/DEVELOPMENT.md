@@ -414,6 +414,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   planets' desert mountains. The Earth test 61 → 62 % (error 42 → 41; Tibet 61 → 56). The snow in sheets is land
   that stands too high (arc crust piled to 6 km as means, peaks of 8 to 19 km): a fault of the relief, not of the
   colours.
+  **Grain from the land's shape: measured, not built (D348)**: on the Earth the fine pattern of colour within a kind
+  of land does not follow the land's shape (3 % of it by plain rules, 10 % by the freest fit), so no rule was added.
   **The land's small relief (D343; the relief's version 9)**: at 5 km a stream now cuts a valley of its own from
   200 km² of drainage (800 before), so the land between rivers is cut into hills, not left as round lumps. On the
   Earth's land through the relief, ups and downs under 20 km 35 → 46 m (the Earth 61); larger sizes unchanged. On

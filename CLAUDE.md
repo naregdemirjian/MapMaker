@@ -9,29 +9,29 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D348.**
+  trying a thing again. **The next number is D349.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 14, features 2, relief 9, palette 2, the ground's version 8.
 
-**Speed of the land in detail (D345)**: on the user's computer (Ryzen 7 3700X, 12 workers) High takes about 3
-minutes. The model's core is WebAssembly: **change `lem.ts` or `erode.ts`'s routing and you must change
-`detail/wasm/lem.c` alike and run `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`).
+**Speed (D345)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly: **change
+`lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
+`scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`).
 
-**Now: stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`; the user's choice of 5 December), then one pass
-of optimising.** What is left is in D346: land pixels equal to their neighbours 37 % (the Earth 3 %, pass 6 %). The
-agreed order:
+**Now: stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`), then one pass of optimising.** What is left
+(D346): land pixels equal to their neighbours 37 % (the Earth 3 %). The agreed order:
 
 1. Plain faults: **done** (D346).
-2. Mountains: **colours done** (D347: steep ground coloured as the Earth's steep ground; the dark red rings are
-   gone). **The snow in sheets is no colour fault**: land stands too high (arc crust piled to 6 km, peaks of 8 to
-   19 km). Put to the user: a step of its own (plate history, relief). Wait for the answer.
-3. **Grain from the land's own shape, next**, in every kind of land (valley floors, slopes, plains).
-4. Deserts: rock, sand seas, salt flats.
+2. Mountains: **colours done** (D347). **The snow in sheets is no colour fault**: land stands too high (arc crust
+   piled to 6 km, peaks of 8 to 19 km): a step of its own (plate history, relief), put after step 3 by the user.
+3. Grain from the land's shape: **measured, not built** (D348). The Earth's fine pattern of colour does not follow
+   its shape (3 % by plain rules, 10 % by the freest fit): more would be made-up texture. Its causes: rock, sand,
+   salt (step 4), and what no engine computes (the blueprint's learned layer: the user's to decide).
+4. **Deserts, next**: rock, sand seas, salt flats. Measure first what each explains (`stage3/fine.py`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
-ground in Node, half a minute), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41;
-`--dump` with `stage3/bykind.py`: by kind, warmth and slope), then look once in the app.
+ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41; `--dump` for
+`stage3/bykind.py`), then look once in the app.
 
 **The planets beside the Earth** (16 planets; the Earth in brackets): land 30 % (29); islands for each 100 million
 km² of land 214 (332; 248 without the shapes its ice age made); the two greatest lands 72 % of the land (54);
@@ -46,7 +46,7 @@ the Earth's away from its ice (count lakes the app's way, D338: the bench shows 
 | The ice age's islands, fjords, lakes (a quarter of the Earth's) | no ice that carves; land has no valleys for it | D327, D329 |
 | Great rivers half the Earth's | continents climb steadily inland; rain in the wrong belts | D339, D340 |
 | Trenches too many at sea, too few at continents' edges | no rule found; costs no islands now | D307, D331, D332 |
-| From space: no grain within a kind of land, little shading by relief | the land is smooth | D341 |
+| From space: no grain within a kind of land | causes the engine lacks, not the land's shape | D348 |
 | Lake shores straight in places | the water's 20 km cells | D338, D342 |
 | Close in, the sea floor has straight lines and wedges (atlas colours) | the foundation's cells, trenches as strokes | D344 |
 | Seas 2 to 5 °C too cold in the northern subtropics; the ice age hardly grows ice | the temperature model | D340, D327 |
