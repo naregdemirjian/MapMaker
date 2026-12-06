@@ -11,7 +11,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 - **The rest of the software (from 6 December 2026; the planet work paused by the user).** Faults seen in the app,
   mended (D353): long names in the lists wrap beside their colour square; the examples' captions no longer cover their
-  shots' titles; an event cut short in a fixed events box ends with "…".
+  shots' titles; an event cut short in a fixed events box ends with "…"; the names of areas and points keep off the
+  countries' and cities' names.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

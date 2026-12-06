@@ -2833,10 +2833,6 @@ export class MapRenderer {
     // Fields (D102): radiation, fire, floods, heatmaps, over the territories and under the features.
     if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null);
     else this.lastFields = [];
-    // Areas, lines and points of the feature layers, over the territories and under the names.
-    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null);
-    else this.lastFeatures = [];
-
     // One label per country: a country on several layers (its land, and its military control, say) is
     // labelled from the lowest layer it is on.
     // (Close in, where the finer heights draw the coast, D176, a name in view goes on their land: the coarser mask
@@ -2851,7 +2847,12 @@ export class MapRenderer {
     // and where they cannot the one with less priority is hidden (larger countries, then smaller
     // ones, then cities).
     const cities = placesText && layout.cities ? this.cityItems(view, engine, spaceId, t, entities) : [];
+    this.placedTexts = null;
     if (placesText) this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut);
+    // Areas, lines and points of the feature layers, over the territories and under the names. (Drawn after the
+    // names are placed, D353, so that an area's or a point's name keeps off them; the names are drawn over.)
+    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null);
+    else this.lastFeatures = [];
     this.lastCities = cities.map((c) => ({ entity: c.entity, name: c.name, x: c.x, y: c.y, lon: c.lon, lat: c.lat, moving: false, named: c.drawn, box: c.box, size: c.size, weight: c.weight, dot: c.r }));
     if (opts.passes.has('cities') && !opts.textsApart) this.drawCities(ctx, cities, u);
     if (opts.passes.has('labels') && !opts.textsApart) this.drawLabels(ctx, labels, style, u);
@@ -3167,7 +3168,8 @@ export class MapRenderer {
     }
     if (st.showName && nameSize && screen.length && (cut === null || cut > 0.5)) {
       const at: [number, number, number] | null = kind === 'area' ? (() => { const m = areaMiddle(screen); return m ? [m[0], m[1], 0] as [number, number, number] : null; })() : lineMiddle(screen);
-      if (at) this.featureName(ctx, name, at[0], at[1], 'center', at[2], u, nameSize, kind === 'line' ? -(width / 2 + nameSize / 2 + 2 * u) : 0);
+      if (at && kind === 'area') { const free = this.nameFree(ctx, name, at[0], at[1], nameSize, 'center'); if (free) this.featureName(ctx, name, free[0], free[1], 'center', 0, u, nameSize); }
+      else if (at) this.featureName(ctx, name, at[0], at[1], 'center', at[2], u, nameSize, -(width / 2 + nameSize / 2 + 2 * u));
     }
     ctx.restore();
     out.push({ path: sh.path, lines: screen, x: 0, y: 0, r: 0, width });
@@ -3421,16 +3423,32 @@ export class MapRenderer {
   /** The name of a feature, with a dark halo (`angle`: along a line; `lift`: moved across it). */
   /** The names of points written in this frame (D176): one that would overlap another is left out, so points crowded together when seen from afar stay legible. */
   private pointNames: Array<[number, number, number, number]> = [];
+  /** The countries' and cities' names (and a shot's texts) placed in this frame, which the names of areas and points keep off (D353). */
+  private placedTexts: BoxGrid | null = null;
   private pointNameFree(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, size: number): boolean {
-    if (!name) return false;
+    return this.nameFree(ctx, name, x, y, size, 'left') !== null;
+  }
+
+  /**
+   * Where a feature's name may go (D176, D353): at (x, y) or, for a name centred on its area, a little above or below,
+   * clear of the other features' names and of the countries' and cities' names; null where it cannot (it is left
+   * out). The place found is taken.
+   */
+  private nameFree(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, size: number, align: 'left' | 'center'): [number, number] | null {
+    if (!name) return null;
     ctx.save();
     ctx.font = `italic 600 ${size.toFixed(1)}px Georgia, "Times New Roman", serif`;
     const w = ctx.measureText(name).width;
     ctx.restore();
-    const box: [number, number, number, number] = [x - 2, y - size * 0.6, x + w + 2, y + size * 0.6];
-    if (this.pointNames.some((q) => !(box[2] <= q[0] || box[0] >= q[2] || box[3] <= q[1] || box[1] >= q[3]))) return false;
-    this.pointNames.push(box);
-    return true;
+    const left = align === 'left' ? x : x - w / 2;
+    for (const dy of align === 'left' ? [0] : [0, -1.3 * size, 1.3 * size, -2.6 * size, 2.6 * size, -3.9 * size, 3.9 * size]) {
+      const box: [number, number, number, number] = [left - 2, y + dy - size * 0.6, left + w + 2, y + dy + size * 0.6];
+      if (this.pointNames.some((q) => !(box[2] <= q[0] || box[0] >= q[2] || box[3] <= q[1] || box[1] >= q[3]))) continue;
+      if (this.placedTexts?.hits(box)) continue;
+      this.pointNames.push(box);
+      return [x, y + dy];
+    }
+    return null;
   }
 
   private featureName(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, align: CanvasTextAlign, angle: number, u: number, size: number, lift = 0): void {
@@ -5691,6 +5709,7 @@ export class MapRenderer {
       placed.add(ok.box);
     }
     ctx.restore();
+    this.placedTexts = placed;
   }
 
   /** Characters: a marker in the character's colour and its name beside it. Points, never territory. */

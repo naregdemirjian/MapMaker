@@ -83,7 +83,6 @@ temperature; more hotspot groups; the supercontinent event's mark.
   engine or a planet's colours**; if a job needs it, stop and tell the user.
 - Find faults by looking: build the start page's examples, look at each studio and shot in a test browser
   (scratch `e2e/_*.mjs`, ignored by git), mend what a user would see (D353).
-- Not looked into: a country changing hands in a shot can show its name twice.
 
 ## The user
 

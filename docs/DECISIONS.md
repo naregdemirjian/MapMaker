@@ -61,7 +61,7 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D353. The rest of the software, I: faults seen in the app (long names in the lists, boxes over the titles, a cut description)
+### D353. The rest of the software, I: faults seen in the app (long names in the lists, boxes over the titles, a cut description, names over names)
 
 **Why.** The user paused the planet work (6 December) and asked for work on the rest: the interface, the Earth maps,
 the tools, presentation and export. First, a look round the app with the "Greater Armenia" and "Constantinople"
@@ -86,8 +86,19 @@ examples, as the user would see it, for plain faults.
   event whose description did not all fit lost its last line with nothing to show it ("…brings the fleet up the").
   The last line shown of an event cut part way now ends with "…". A test: boxes of three heights, the last line
   shown ends with "…" and every line fits.
+- *An area's name written over a country's.* While Turkey fell in shot 2 of "Greater Armenia", its name and the
+  name of the crisis area over it ("Turkey: government collapse") were written on top of each other ("Turke"
+  sticking out of "Turkey"), and so were Azerbaijan's, and "Ankara" over a point named "Ankara cell". The names of
+  areas and points were drawn before the countries' and cities' names were placed, and minded only each other
+  (D176). Now the countries' and cities' names are placed first (where they go does not change), and an area's
+  name goes where it is clear of them and of the other features' names: at its middle, or up to four lines above or
+  below; a point's name beside its symbol. Where neither finds room the name is left out, as crowded points'
+  names already were. Drawn in the same order as before (features under the names), and the places of the
+  countries' and cities' names do not depend on the features, so export passes stay alike (D14). The first try,
+  one line above or below only, left both crisis names out; four lines found them room.
 
-**Checked.** In the app: the lists, shot 2 of "Greater Armenia" and shot 3 of "Constantinople", before and after.
+**Checked.** In the app: the lists, shot 2 of "Greater Armenia" (captions, names) and shot 3 of "Constantinople",
+before and after.
 Type check, `npm test`, build.
 
 ### D352. The land's fine pattern from space, learned from the Earth's photograph, in the app (the ground's version 9)
