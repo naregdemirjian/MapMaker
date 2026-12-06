@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D351. The fine pattern learned from the Earth (the blueprint's third layer of colour): proved by example on a planet, and the plan for building it (no change to the app yet)
+
+**Why.** D348 and D349: the grain missing within a kind of land has causes the engine lacks; the blueprint's answer
+(4.5, layer 3) is a model learned from the Earth's pictures that draws it tied to the planet's own fields and
+changes no coarser pixel's mean. The user asked for it (6 December), knowing it lays on a planet a pattern with no
+cause in its history (against D194's letter). Large and uncertain, so a small proof first. **What a user could
+see:** land from space with the grain of a photograph in place of smooth washes.
+
+**The proof** (`scripts/stage3/quilt.py`, 15 s a planet, no network trained): the simplest learned model, by
+example. What the photograph has that our rules lack is kept for the whole Earth (its fine pattern under 90 km less
+our colours' own, on wild land only: farmland and towns left out; specks of snow, salt, water and cloud held to
+three times the usual strength). For each patch of the planet (240 km, laid every 180) the Earth's patches most
+like it are looked up (39,728 of them; by our own colours there, the land's height, its roughness, its shape
+within the patch at 60 km, the share of land, the latitude), one is chosen among the twelve nearest by how well it
+fits what is already laid, with a little lot, and its pattern is added; what is laid is made fine once more, so no
+mean over 90 km changes.
+
+**Measured** (the blueprint's marks from space, `appear.py`; the planet → with the pattern; the Earth): land pixels
+equal to their neighbours 35.1 → 2.6 % (3.1; the mark is under 6); the change held by the sharpest 1 % 21.2 → 7.5 %
+(6.5); distinct colours in 320 km 13 → 69 (102); variety of lightness at 20 to 40 km 1.32 → 2.66 (3.91), at 40 to
+80 km 1.79 → 2.28 (4.18); from 80 km up unchanged (2.3 and 2.9 against 4.8 and 5.6: the coarse variety is the rain
+model's, left out). `figures/stage3/08`. **Seen:** at 5,000 km a planet's land looks far more like a photograph; at
+2,000 km the grain is there but with faults: the same patch laid twice side by side shows as a repeated mark,
+patches meet in faint squares, and the pattern knows nothing of the planet's own rivers and valleys finer than
+60 km. The Earth's picture in the app is 10 km a pixel, so the pattern is no finer: closer in than about 2,000 km
+it would be a blur unless a finer picture of the Earth is fetched for it (free ones exist; some tens of MB).
+
+**Not known.** Whether the faults at 2,000 km go with better seams (a cut along the best line in place of a blend)
+and no patch used twice near itself: not tried. How a network (the blueprint's diffusion model) would compare: it
+needs a graphics card to train, which these sessions have not; the example way needs none and runs in seconds.
+Worlds unlike the Earth (red plants, other air) get the Earth's grain or none: nothing to learn from.
+
+**The plan** (each part a step with pictures; the user's eye decides after the first):
+1. The pattern at the whole world's scale in the app, by example as proved, in the app's own language: the Earth's
+   pattern and its patches' marks made by a script from data the app has (about 3 MB more), laid once for a planet
+   in a few seconds, added to the ground's colours from space (the ground's version 9; kept planets get it, D341),
+   with a setting to switch it off. Seams cut, no near repeats; tests that it is the same every time, changes no
+   coarse mean and leaves sea, ice and the plain map alone.
+2. Tied closer to the planet's own land: its rivers, lakes and slopes at the relief's cells among the marks.
+3. Closer in: a finer picture of the Earth for the pattern (to 2.5 km), fetched by the script.
+
 ### D350. The land that stood too high: the crust's blocks sunk and raised within limits, thick crust's dense root, no sea floor heaped far above the sea (the tectonics stage's version 15, the relief's 10)
 
 **Why.** D347 found the snow in sheets to be land that stands too high; the user chose to have it mended (6 December).

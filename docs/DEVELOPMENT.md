@@ -418,6 +418,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   of land does not follow the land's shape (3 % of it by plain rules, 10 % by the freest fit), so no rule was added.
   **Deserts' sand and salt: measured, not built (D349)**: the Earth's salt flats are 0.1 % of its land and look as
   our flat desert does already; no rule finds them (1 to 4 % right); the engine's winds do not say where sand lies.
+  **The fine pattern learned from the Earth: proved, not yet in the app (D351)**: the Earth's own grain under
+  90 km, laid on a planet's picture by example (`scripts/stage3/quilt.py`), brings land pixels equal to their
+  neighbours from 35 % to 2.6 % (the Earth 3.1) and changes no coarser mean; faults close in (repeats, faint
+  squares) and the plan for building it are in the entry.
   **The land that stood too high (D350; the tectonics stage's version 15, the relief's 10)**: the snow in sheets
   was land of 8 to 24 km. The relief's blocks no longer sink or rise without limit (3 km from the foundation's
   height; no cell of the foundation's land sunk more than 600 m in the mean), crust thicker than 50 km has a dense

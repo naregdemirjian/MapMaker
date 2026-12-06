@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D351.**
+  trying a thing again. **The next number is D352.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 8.
@@ -25,11 +25,12 @@ optimising.** Land pixels equal to their neighbours 37 % (the Earth 3 %).
 2. Mountains: **colours done** (D347); **the too-high land mended** (D350): peaks 6 to 9 km (were 15 to 24), land
    above 6 km 0.13 % (was 0.75; the Earth 0.003 to 0.018).
 3. Grain from the land's shape: **measured, not built** (D348): the Earth's fine pattern of colour does not follow
-   its shape (3 % by plain rules, 10 % by the freest fit).
+   its shape (3 to 10 %).
 4. Deserts: **measured, not built** (D349): no rule finds the Earth's salt flats; the winds do not say
    where sand lies.
 
-The grain still missing has causes the engine lacks: **next, the model learned from the Earth's pictures (4.5)**.
+The grain still missing has causes the engine lacks: **the pattern learned from the Earth's pictures (4.5) is
+proved and planned (D351); building it next**.
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
 ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41; `--dump` for
