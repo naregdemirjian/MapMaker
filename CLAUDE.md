@@ -31,7 +31,8 @@ optimising.**
 
 **The fine pattern learned from the Earth's photograph is in the app** (D352; 4.5): land pixels equal to their
 neighbours 38 → 2.5 % (the Earth 3).
-Left of D351's plan: tied to rivers and valleys; a finer picture for closer than 2,000 km. **Ask before building.**
+Left of D351's plan: tied to rivers and valleys; a finer picture for closer than 2,000 km.
+**The user has paused all planet work (6 December): start none of it unless asked.**
 After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
@@ -72,8 +73,6 @@ islands and coasts next (3 December); **results must be worth their usage (4 Dec
 rule left out; rivers on the map get small bends drawn by lot** (the user's choice, knowing they are made-up
 shapes against D194: a change to how rivers are drawn only, so kept planets show them too); **6 December: the
 too-high land mended, then the learned fine pattern (4.5), proof first**.
-
-**The work on the planets' shapes is done** (D342 to D344). Start nothing more on it unless the user asks.
 
 **Dropped, knowingly**: the ice age's shapes; a new rain model; great river basins; trenches at sea; the seas'
 temperature; more hotspot groups; the supercontinent event's mark.
