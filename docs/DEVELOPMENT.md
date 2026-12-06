@@ -416,6 +416,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   colours.
   **Grain from the land's shape: measured, not built (D348)**: on the Earth the fine pattern of colour within a kind
   of land does not follow the land's shape (3 % of it by plain rules, 10 % by the freest fit), so no rule was added.
+  **Deserts' sand and salt: measured, not built (D349)**: the Earth's salt flats are 0.1 % of its land and look as
+  our flat desert does already; no rule finds them (1 to 4 % right); the engine's winds do not say where sand lies.
   **The land's small relief (D343; the relief's version 9)**: at 5 km a stream now cuts a valley of its own from
   200 km² of drainage (800 before), so the land between rivers is cut into hills, not left as round lumps. On the
   Earth's land through the relief, ups and downs under 20 km 35 → 46 m (the Earth 61); larger sizes unchanged. On

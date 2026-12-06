@@ -61,6 +61,23 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D349. Deserts' rock, sand seas and salt flats: measured on the Earth and not built; neither the water's dry basins nor the winds say where the Earth's lie (no change to the app)
+
+**Why.** Stage 3's fourth step (D346; the user, 6 December). What a user would see: dark rock, pale sand seas and
+white salt flats in deserts now one smooth tan. Rock is in already, as broad as the foundation's cells (D275, D280).
+**Two trials on the Earth, neither kept** (`scripts/measure-ground.ts --variant water --dump`, which now keeps the
+water, Natural Earth's playas and the engine's winds). (1) Salt flats. The Earth's mapped playas are 1,883 pixels of
+10 km, 0.1 % of its land, on the lowest flat ground of dry lands (5 m over the lowest within 50 km) as the rule says;
+but in deserts they are photographed 231, 202, 145, where our flat ground is 234, 212, 146 already (only in steppe do
+they stand out: 337 pixels). The relief's water finds 8 % of them and 2 % of its salt flats are playas (D281's finding
+again); the plainest rule (dry, flat, within 3 to 30 m of the lowest ground in 110 or 210 km) is right for 1 to 4 % of
+what it marks. Its salt lakes are no likelier dry pans where shallow (pale in the photograph 17 to 43 % at any depth).
+(2) Sand by the wind (`scripts/stage3/sand.py`): on flat, very dry desert (58,571 pixels; the photograph's lightness
+spread by 41 of 255) the engine's winds, the sand they could carry and where that falls explain nothing on land not
+seen (error 37.3 with the mean difference off, 37.0 to 38.2 with them). The Sahara's own error (68) is the rain belt
+drawn too far north and a lake in the Chad basin: the rain model (D340). What colours the Earth's deserts in patches
+(old gravel plains, sand's supply over ages, rock in bands) the engine does not hold.
+
 ### D348. Grain from the land's own shape: measured on the Earth and not built; the Earth's fine pattern of colour does not follow its shape (no change to the app)
 
 **Why.** Stage 3's third step (D346; the user, 6 December: this before the too-high land of D347). What a user would

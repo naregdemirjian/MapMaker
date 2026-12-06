@@ -362,6 +362,19 @@ if (dump) {
   const raw = (a: { buffer: ArrayBufferLike; byteOffset: number; byteLength: number }) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
   writeFileSync(join(dump, 'ground.rgb'), rgb); writeFileSync(join(dump, 'kind.u8'), kd); writeFileSync(join(dump, 'warmest.f32'), raw(warm)); writeFileSync(join(dump, 'rain.f32'), raw(wetY)); writeFileSync(join(dump, 'wild.u8'), wild); writeFileSync(join(dump, 'inputs.f32'), raw(ins));
   writeFileSync(join(dump, 'kinds.json'), JSON.stringify(BIOME_IDS));
+  // (The foundation's winds at its cells: each cell's longitude and latitude (radians) and its winds of the first and
+  // seventh months, east and north (m/s).)
+  writeFileSync(join(dump, 'winds.f32'), raw(Float32Array.from({ length: 6 * mesh.n }, (_, k) => { const c = Math.floor(k / 6), q = k % 6; return q === 0 ? mesh.lon[c] : q === 1 ? mesh.lat[c] : q < 4 ? src.windJan[2 * c + q - 2] : src.windJul[2 * c + q - 4]; })));
+  // (The relief's water at each pixel, where the variant runs it: its kind (water/hydrology.ts WATER), the flow through
+  // its cell (m³/s) and its surface (m; not a number where no water lies).)
+  if (water) {
+    const N1 = faceCells(water.level), shift = Math.round(Math.log2(N / N1)), wk = new Uint8Array(W * H), wf = new Float32Array(W * H), ws = new Float32Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const c = cellOfPixel(i, j), f = Math.floor(c / (N * N)), r = Math.floor(c / N) % N, col = c % N, c1 = (f * N1 + (r >> shift)) * N1 + (col >> shift), kk = j * W + i;
+      wk[kk] = water.kind[c1]; wf[kk] = water.flow[c1]; ws[kk] = water.surface[c1];
+    }
+    writeFileSync(join(dump, 'water-kind.u8'), wk); writeFileSync(join(dump, 'water-flow.f32'), raw(wf)); writeFileSync(join(dump, 'water-surface.f32'), raw(ws));
+  }
 }
 console.log(`\nShare of the photograph's colours explained on wild land, and the error (of 255):\n${'place'.padEnd(24)} ${'pixels'.padStart(8)}   today's map    the ground         ${VARIANT === 'rocks' ? 'with bare ground by its rock' : VARIANT === 'rivers' ? 'green beside rivers' : VARIANT === 'water' ? 'with the relief\'s water' : 'with rain moved by mountains'}\n${rows.join('\n')}`);
 if (corridor) {
@@ -444,6 +457,7 @@ if (water && VARIANT === 'water') {
     const c2 = cellOfPixel(i, j), fc = Math.floor(c2 / (N * N)), y = Math.floor((c2 % (N * N)) / N), x = c2 % N, k = N / N1;
     return water!.kind[(fc * N1 + Math.floor(y / k)) * N1 + Math.floor(x / k)] === 4;
   };
+  if (dump) writeFileSync(join(dump, 'playa.u8'), playa);
   let playas = 0, flats = 0, both = 0;
   const onPlaya = [0, 0, 0];
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {

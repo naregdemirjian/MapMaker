@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D349.**
+  trying a thing again. **The next number is D350.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 14, features 2, relief 9, palette 2, the ground's version 8.
@@ -18,16 +18,19 @@ the user never has to repeat them. Keep it short and true; change it when the us
 `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
 `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`).
 
-**Now: stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`), then one pass of optimising.** What is left
-(D346): land pixels equal to their neighbours 37 % (the Earth 3 %). The agreed order:
+**Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through; then one pass of
+optimising.** Land pixels equal to their neighbours 37 % (the Earth 3 %).
 
 1. Plain faults: **done** (D346).
 2. Mountains: **colours done** (D347). **The snow in sheets is no colour fault**: land stands too high (arc crust
-   piled to 6 km, peaks of 8 to 19 km): a step of its own (plate history, relief), put after step 3 by the user.
-3. Grain from the land's shape: **measured, not built** (D348). The Earth's fine pattern of colour does not follow
-   its shape (3 % by plain rules, 10 % by the freest fit): more would be made-up texture. Its causes: rock, sand,
-   salt (step 4), and what no engine computes (the blueprint's learned layer: the user's to decide).
-4. **Deserts, next**: rock, sand seas, salt flats. Measure each first (`stage3/fine.py`).
+   piled to 6 km, peaks of 8 to 19 km): a step of its own (plate history, relief). **Recommended next; ask.**
+3. Grain from the land's shape: **measured, not built** (D348): the Earth's fine pattern of colour does not follow
+   its shape (3 % by plain rules, 10 % by the freest fit).
+4. Deserts: **measured, not built** (D349): no rule finds the Earth's salt flats; the engine's winds do not say
+   where sand lies.
+
+The grain still missing has causes the engine lacks; the blueprint's answer is a model learned from the Earth's
+pictures (4.5): the user's to decide.
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
 ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41; `--dump` for
