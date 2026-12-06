@@ -26,7 +26,7 @@ optimising.** Land pixels equal to their neighbours 37 % (the Earth 3 %).
    piled to 6 km, peaks of 8 to 19 km): a step of its own (plate history, relief). **Recommended next; ask.**
 3. Grain from the land's shape: **measured, not built** (D348): the Earth's fine pattern of colour does not follow
    its shape (3 % by plain rules, 10 % by the freest fit).
-4. Deserts: **measured, not built** (D349): no rule finds the Earth's salt flats; the engine's winds do not say
+4. Deserts: **measured, not built** (D349): no rule finds the Earth's salt flats; the winds do not say
    where sand lies.
 
 The grain still missing has causes the engine lacks; the blueprint's answer is a model learned from the Earth's
