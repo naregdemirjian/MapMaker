@@ -690,7 +690,7 @@ export class AppStore {
    * The land cover of a map with the satellite look (D100), if it is ready: Earth's (loaded on first
    * use), or a planet's worked out from its heights `ground` (sculpted or not), a moment after them.
    */
-  coverOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, ground: { grid: ElevationGrid; key: string }): TerrainCover | null {
+  coverOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, ground: { grid: ElevationGrid; key: string }, fine = true): TerrainCover | null {
     const source = terrainSourceOf(space);
     if (source === 'earth') {
       if (!this.earthCover && !this.coverLoading) {
@@ -706,7 +706,9 @@ export class AppStore {
       // (Today's land in detail, D279: its ground's colours at 5 km once made, the foundation's meanwhile.)
       if (def && ground.key.includes(':relief:')) {
         const r = this.groundOf(def);
-        if (r?.groundBase) return { ...r.groundBase, key: `ground:${this.reliefKeyOf(def)}:${GROUND_VERSION}`, ice: true, trueLight: true };
+        // (D352: with the land's fine pattern where the map shows it.)
+        if (r?.groundBase) return fine && r.groundBaseFine ? { ...r.groundBaseFine, key: `ground:${this.reliefKeyOf(def)}:${GROUND_VERSION}:grain`, ice: true, trueLight: true }
+          : { ...r.groundBase, key: `ground:${this.reliefKeyOf(def)}:${GROUND_VERSION}`, ice: true, trueLight: true };
       }
       return def && age ? this.simCoverAt(def, Number(age[1])) : null;
     }

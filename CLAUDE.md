@@ -9,17 +9,17 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D352.**
+  trying a thing again. **The next number is D353.**
 - No pull requests unless the user asks.
 
-**In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 8.
+**In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
 
 **Speed (D345)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly: **change
 `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
 `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`).
 
 **Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through; then one pass of
-optimising.** Land pixels equal to their neighbours 37 % (the Earth 3 %).
+optimising.**
 
 1. Plain faults: **done** (D346).
 2. Mountains: **colours done** (D347); **the too-high land mended** (D350): peaks 6 to 9 km (were 15 to 24), land
@@ -29,8 +29,10 @@ optimising.** Land pixels equal to their neighbours 37 % (the Earth 3 %).
 4. Deserts: **measured, not built** (D349): no rule finds the Earth's salt flats; the winds do not say
    where sand lies.
 
-The grain still missing has causes the engine lacks: **the pattern learned from the Earth's pictures (4.5) is
-proved and planned (D351); building it next**.
+**The fine pattern learned from the Earth's photograph is in the app** (D352; 4.5): land pixels equal to their
+neighbours 38 → 2.5 % (the Earth 3).
+Left of D351's plan: tied to rivers and valleys; a finer picture for closer than 2,000 km. **Ask before building.**
+After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
 ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41; `--dump` for
@@ -62,8 +64,7 @@ continents (D332); wetter interiors (D339); nineteen settings and four structure
 `rain-trials.patch`); rifts on land (D329: adds little). The patches are in `docs/research/planet-realism/scripts/`.
 
 **Lessons that cost much to learn**: a rule of the plate history that looks right at the cells can break the
-plain view (D305); a number can like a wrong look (D312): **the user's eye outranks it**; islands and rivers fall
-steeply as the land's share rises (D331); what is seen in the app is the judge, and looking there found three
+plain view (D305); a number can like a wrong look (D312): **the user's eye outranks it**; what is seen in the app is the judge, and looking there found three
 plain faults in an hour (D337, D338, D341) where long studies of the foundation found none to mend.
 
 **The user's choices**: phase 3 before phase 2 (1 December 2026); the smoother coasts of D313 (2 December);
@@ -124,9 +125,8 @@ Results must be worth what they cost. Of nine steps before that day, four were l
 - **Short records.** A thing not kept: ten lines (what, the numbers, why not). A thing kept: under forty.
 - **One run before, one after.** Fix the planet, the places and the sizes before photographing or measuring.
 - **Several small changes, one step**: one run of the long suites and one Windows build for them together.
-- **This file stays under 2,300 words.** The history is in `docs/DECISIONS.md`; here only what the next session
-  must know.
-- Wait for long runs in the background with one long wait, not many short checks.
+- **This file stays under 2,300 words.** The history is in `docs/DECISIONS.md`.
+- Wait for long runs in the background with one long wait.
 - **A new session for each step.** A long session reads its whole past again and again; this file holds what
   a new one needs.
 - A change to looks alone (colours, lines on the map) needs the Earth test and one planet in the app, not 16

@@ -108,6 +108,15 @@ test('the ground on the map (D279): read from its land alone at coasts; the whol
   assert.ok(checked > 100);
   const plain = reliefDetail(m, { west: -30, east: 30, south: -20, north: 20 }, 'test', 512);
   assert.ok(!plain.colour && !plain.key.includes(':ground:'));
+  // (D352) With the land's fine pattern, where the relief has one: added to the land's colours, marked in the key;
+  // not where the map does not want it.
+  const fine = { ...m, pattern: new Int8Array(3 * 4096 * 2048).fill(10) };
+  const grained = reliefDetail(fine, { west: -30, east: 30, south: -20, north: 20 }, 'test', 512, cover), without = reliefDetail(fine, { west: -30, east: 30, south: -20, north: 20 }, 'test', 512, cover, false);
+  assert.ok(grained.key.includes(':ground:grain:') && !without.key.includes('grain') && !g.key.includes('grain'));
+  assert.deepEqual(without.colour, g.colour);
+  let grains = 0;
+  for (let k = 0; k < g.width * g.height; k += 7) if (g.data[k] > 200) { grains++; assert.deepEqual([grained.colour![4 * k], grained.colour![4 * k + 1], grained.colour![4 * k + 2]], LAND.map((v) => v + 10)); }
+  assert.ok(grains > 100);
 });
 
 test('the relief\'s file: read back as it was kept; another layout read as none kept; High\'s with the heights its water is worked out from (D284)', async () => {

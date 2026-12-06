@@ -49,6 +49,13 @@ export interface ReliefMap {
   frozenSea?: FrozenSea;
   /** (D293) The land its rivers water (terrain/rivers.ts riverCorridor, laid as its whole picture), once its ground is made: the close-ups' too. Not kept in its file. */
   corridor?: { width: number; height: number; data: Uint8Array };
+  /**
+   * (D352) Its land's fine pattern seen from space (detail/pattern.ts: learned from the Earth's photograph), once its
+   * ground is made: red, green and blue to add to its ground's colours at each pixel of its whole picture (0 on the
+   * sea and on lakes), and the whole picture with it laid on. Not kept in its file.
+   */
+  pattern?: Int8Array;
+  groundBaseFine?: { width: number; height: number; pixels: Uint8Array };
 }
 
 /**
@@ -269,6 +276,20 @@ export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGH
   return { width, height: y1 - y0, step: 1, data, ...(m.noSea ? { noSea: true } : {}) };
 }
 
+/**
+ * (D352) The land's fine pattern at a longitude and latitude added to a colour (`rgb`, kept within 0 to 255): read
+ * smoothly between the pixels of the whole picture it is laid on.
+ */
+export function patternAdd(pattern: Int8Array, lon: number, lat: number, rgb: number[], width = BASE_WIDTH, height = BASE_HEIGHT): void {
+  const x = ((((lon + 180) / 360) * width - 0.5) % width + width) % width, y = Math.max(0, Math.min(height - 1, ((90 - lat) / 180) * height - 0.5));
+  const x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, x1 = (x0 + 1) % width, y1 = Math.min(height - 1, y0 + 1);
+  const a = 3 * (y0 * width + x0), b = 3 * (y0 * width + x1), c = 3 * (y1 * width + x0), d = 3 * (y1 * width + x1);
+  for (let k = 0; k < 3; k++) {
+    const v = (pattern[a + k] * (1 - tx) + pattern[b + k] * tx) * (1 - ty) + (pattern[c + k] * (1 - tx) + pattern[d + k] * tx) * ty;
+    rgb[k] = Math.max(0, Math.min(255, rgb[k] + v));
+  }
+}
+
 /** Metres across a relief cell at the middle of a face. */
 export const reliefCellMetres = (m: ReliefMap) => ((Math.PI / 2) * m.radiusKm * 1000) / m.N;
 
@@ -277,7 +298,7 @@ export const reliefCellMetres = (m: ReliefMap) => ((Math.PI / 2) * m.radiusKm * 
  * north-west corner): cells as fine as the relief's, square on the ground at the region's middle, at most `maxCells`
  * a side (coarser for a large region). `west` may be less than −180 or the region run past 180: it goes on round.
  */
-export function reliefDetail(m: ReliefMap, r: { west: number; south: number; east: number; north: number }, key: string, maxCells = 2048, cover: CoverPicture | null = null): DetailGrid {
+export function reliefDetail(m: ReliefMap, r: { west: number; south: number; east: number; north: number }, key: string, maxCells = 2048, cover: CoverPicture | null = null, fine = true): DetailGrid {
   const R = m.radiusKm * 1000, midLat = (r.south + r.north) / 2, cos = Math.max(0.05, Math.cos((midLat * Math.PI) / 180));
   let dLat = (reliefCellMetres(m) / R) * (180 / Math.PI);
   dLat = Math.max(dLat, (r.north - r.south) / maxCells, ((r.east - r.west) * cos) / maxCells);
@@ -288,6 +309,8 @@ export function reliefDetail(m: ReliefMap, r: { west: number; south: number; eas
   // land's, and in the alpha where the sea lies frozen (as the whole picture, groundBase).
   const colour = m.ground && cover ? new Uint8Array(4 * width * height) : null, c = [0, 0, 0], cv = [0, 0, 0, 0];
   const has = colour ? new Uint8Array(width * height) : null, ice = m.frozenSea;
+  // (D352) With the land's fine pattern, where it has one and it is wanted.
+  const grain = colour && fine && m.pattern ? m.pattern : null;
   for (let j = 0; j < height; j++) {
     const lat = Math.max(-90, Math.min(90, r.north - (j + 0.5) * dLat));
     for (let i = 0; i < width; i++) {
@@ -296,13 +319,13 @@ export function reliefDetail(m: ReliefMap, r: { west: number; south: number; eas
       data[j * width + i] = Math.round(reliefAt(m, p));
       if (colour) {
         const o = 4 * (j * width + i);
-        if (groundAt(m, p, c)) { for (let k = 0; k < 3; k++) colour[o + k] = Math.round(c[k]); has![j * width + i] = 1; }
+        if (groundAt(m, p, c)) { if (grain) patternAdd(grain, lon, lat, c); for (let k = 0; k < 3; k++) colour[o + k] = Math.round(c[k]); has![j * width + i] = 1; }
         colour[o + 3] = Math.round(ice ? rasterAt(ice, lon, lat) : coverAt(cover!, lon, lat, cv)[3]);
       }
     }
   }
   if (colour) spreadColours(colour, has!, width, height, false);
-  return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: reliefLevel(m), key: `relief:${key}:${colour ? 'ground:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
+  return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: reliefLevel(m), key: `relief:${key}:${colour ? 'ground:' : ''}${grain ? 'grain:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
 }
 
 type Zip = (bytes: Uint8Array) => Uint8Array | Promise<Uint8Array>;

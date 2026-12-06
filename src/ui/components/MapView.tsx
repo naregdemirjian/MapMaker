@@ -477,7 +477,7 @@ export function MapView() {
     riversDrawn.current = carved && on('rivers') ? carved.rivers : [];
     // The land's colours in the satellite look (D100): Earth's land cover, or a planet's biomes.
     // (With the biomes painted over it, D169.)
-    const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved) : null;
+    const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved, on('grain')) : null;
     const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
     // (D338) A simulated planet's lakes on today's land in detail, as shapes (worked out a moment after its relief is there).
     const lakes = simDef && ground && ground.key.includes(':relief:') && on('lakes') ? s.lakesOf(simDef) : null;
@@ -526,8 +526,8 @@ export function MapView() {
           // (D288) Closer in than the relief's cells: a close-up of the region in view at the level that fits it, made
           // once the map rests (its relief meanwhile, or a coarser close-up that covers it).
           const level = closeLevelFor(relief, mpp), region = level !== null ? viewBounds(view, 0.1) : null;
-          const close = level !== null && region ? closeUpSoon(simDef, relief, shows, region, level, () => store.notifyLive(), !moving, coarse) : null;
-          terrain.detail = close ?? reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse);
+          const close = level !== null && region ? closeUpSoon(simDef, relief, shows, region, level, () => store.notifyLive(), !moving, coarse, on('grain')) : null;
+          terrain.detail = close ?? reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse, on('grain'));
           if (moving) waitsForRest = true;
         }
       }

@@ -272,8 +272,8 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
     if (!shows || !around || mpp >= RELIEF_CLOSE_M) return null;
     // (D288) Closer in than the relief's cells: the frame's own close-up (made where it is not kept, then kept).
     const level = closeLevelFor(ground.relief, mpp), region = level !== null ? viewBounds(view, 0.1) : null;
-    if (level !== null && region && ground.simDef) return { heights: await closeUpNow(ground.simDef, ground.relief, shows, region, level, coverPicture(ground.covers?.covers[0])), photo: null };
-    return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coverPicture(ground.covers?.covers[0])), photo: null };
+    if (level !== null && region && ground.simDef) return { heights: await closeUpNow(ground.simDef, ground.relief, shows, region, level, coverPicture(ground.covers?.covers[0]), shown(space, 'export', 'grain')), photo: null };
+    return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coverPicture(ground.covers?.covers[0]), shown(space, 'export', 'grain')), photo: null };
   }
   if (!ground || !look || terrainSourceOf(space) !== 'earth') return null;
   const radius = (space?.radius_m ?? 6371008.8) / 1000;
@@ -350,7 +350,9 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   // (A simulated planet today, where its relief is made: D277.)
   const relief = ground?.relief?.base && ageOf(t) < 0.5 ? ground.relief : null;
   // (And its ground's colours, where made: D279.)
-  const groundCover = relief?.groundBase && ground ? { ...relief.groundBase, key: `ground:${ground.reliefKey}:${GROUND_VERSION}`, ice: true, trueLight: true } : null;
+  // (D352: with the land's fine pattern where the map's exports show it.)
+  const grain = shown(space, 'export', 'grain') && relief?.groundBaseFine ? relief.groundBaseFine : null;
+  const groundCover = relief?.groundBase && ground ? { ...(grain ?? relief.groundBase), key: `ground:${ground.reliefKey}:${GROUND_VERSION}${grain ? ':grain' : ''}`, ice: true, trueLight: true } : null;
   if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}${relief.lakes ? ':lakes' : ''}` };
   else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
   // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)

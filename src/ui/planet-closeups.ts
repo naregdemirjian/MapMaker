@@ -85,7 +85,7 @@ function contextOf(def: PlanetDefinition, key: string): Promise<Context> {
 }
 
 /** A close-up's picture made for the map: its heights (and colours) over a region at a level. */
-async function closeGrid(def: PlanetDefinition, m: ReliefMap, key: string, region: Bounds, level: number, cover: CoverPicture | null, onProgress: (share: number) => void, signal?: AbortSignal): Promise<DetailGrid> {
+async function closeGrid(def: PlanetDefinition, m: ReliefMap, key: string, region: Bounds, level: number, cover: CoverPicture | null, onProgress: (share: number) => void, signal?: AbortSignal, fine = true): Promise<DetailGrid> {
   const ctx = await contextOf(def, key), exec = planetPipeline().executor, steps = reliefQuickSteps();
   const want = tilesOver(region, level, m.radiusKm);
   const cu = await makeCloseUp(level, want, { src: ctx.src, top: ctx.top, exec, store: ctx.store }, { onProgress: (f) => onProgress(0.9 * f), signal, ...(steps !== null ? { steps } : {}) });
@@ -103,7 +103,7 @@ async function closeGrid(def: PlanetDefinition, m: ReliefMap, key: string, regio
     }));
     tiles.rgb = rgb; tiles.surface = surface;
   }
-  return closeUpDetail(tiles, m, region, key, 2048, cover);
+  return closeUpDetail(tiles, m, region, key, 2048, cover, fine);
 }
 
 // The map's close-ups: one made at a time; the last three kept.
@@ -122,28 +122,29 @@ const levelOf = (g: DetailGrid) => Number(g.key.split(':')[2]);
  * made if it covers the view at that level or finer, and is coloured if the relief is; otherwise that one (or null)
  * while this one is made (`start`: not while the map moves), `onChange` called as it goes and once it is.
  */
-export function closeUpSoon(def: PlanetDefinition, m: ReliefMap, view: Bounds, region: Bounds, level: number, onChange: () => void, start = true, cover: CoverPicture | null = null): DetailGrid | null {
-  const key = closeupKey(def), coloured = !!(m.ground && m.water && cover);
-  const usable = (g: DetailGrid) => g.key.startsWith(`closeup:${key}:`) && !!g.colour === coloured && covers(g, view);
+export function closeUpSoon(def: PlanetDefinition, m: ReliefMap, view: Bounds, region: Bounds, level: number, onChange: () => void, start = true, cover: CoverPicture | null = null, fine = true): DetailGrid | null {
+  // (D352: with the land's fine pattern or without, as the map shows it.)
+  const key = closeupKey(def), coloured = !!(m.ground && m.water && cover), grain = coloured && fine && !!m.pattern;
+  const usable = (g: DetailGrid) => g.key.startsWith(`closeup:${key}:`) && !!g.colour === coloured && g.key.includes(':grain:') === grain && covers(g, view);
   if (last && usable(last) && levelOf(last) >= level) return last;
   for (const g of grids.values()) if (usable(g) && levelOf(g) >= level) return (last = g);
   if (start && !making && !running) {
     making = { key, level, share: 0 };
-    running = closeGrid(def, m, key, region, level, coloured ? cover : null, (f) => { if (making) making.share = f; onChange(); }).then(keep, () => undefined)
+    running = closeGrid(def, m, key, region, level, coloured ? cover : null, (f) => { if (making) making.share = f; onChange(); }, undefined, fine).then(keep, () => undefined)
       .finally(() => { making = null; running = null; onChange(); });
   }
   return last && usable(last) ? last : null;
 }
 
 /** The map's close-up for a view, made now if none covers it (for exports, D288: each frame waits for its own). */
-export async function closeUpNow(def: PlanetDefinition, m: ReliefMap, view: Bounds, region: Bounds, level: number, cover: CoverPicture | null = null): Promise<DetailGrid> {
-  const key = closeupKey(def), coloured = !!(m.ground && m.water && cover);
-  const usable = (g: DetailGrid) => g.key.startsWith(`closeup:${key}:`) && !!g.colour === coloured && covers(g, view) && levelOf(g) >= level;
+export async function closeUpNow(def: PlanetDefinition, m: ReliefMap, view: Bounds, region: Bounds, level: number, cover: CoverPicture | null = null, fine = true): Promise<DetailGrid> {
+  const key = closeupKey(def), coloured = !!(m.ground && m.water && cover), grain = coloured && fine && !!m.pattern;
+  const usable = (g: DetailGrid) => g.key.startsWith(`closeup:${key}:`) && !!g.colour === coloured && g.key.includes(':grain:') === grain && covers(g, view) && levelOf(g) >= level;
   // (One being made for the map is let finish first: the workers are shared.)
   while (running) await running.catch(() => undefined);
   if (last && usable(last)) return last;
   for (const g of grids.values()) if (usable(g)) return (last = g);
-  const job = closeGrid(def, m, key, region, level, coloured ? cover : null, () => undefined);
+  const job = closeGrid(def, m, key, region, level, coloured ? cover : null, () => undefined, undefined, fine);
   running = job.finally(() => { running = null; });
   const g = await job;
   keep(g);

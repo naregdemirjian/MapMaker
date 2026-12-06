@@ -49,7 +49,9 @@ export function ShowDialog() {
   const look = terrainLook(space);
   const planet = terrainSourceOf(space) === 'planet';
   // (D338) A simulated planet has its own rivers, and (the second calculation's, on today's land in detail) its own lakes.
-  const items = SHOW_ITEMS.filter((it) => (earth || (it.key !== 'coastline' && (it.key !== 'lakes' || simLakes) && (it.key !== 'rivers' || planet || !!sim))) && (it.key !== 'terrain' || !!look));
+  const items = SHOW_ITEMS.filter((it) => (earth || (it.key !== 'coastline' && (it.key !== 'lakes' || simLakes) && (it.key !== 'rivers' || planet || !!sim))) && (it.key !== 'terrain' || !!look)
+    // (D352) The land's fine pattern from space: a simulated planet's only.
+    && (it.key !== 'grain' || !!sim));
   return (
     <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close}>
         <p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p>

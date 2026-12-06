@@ -2460,6 +2460,7 @@ try {
     await page.getByTestId('menu-view').click(); await page.getByTestId('command-show').click();
     await page.getByTestId('show-dialog').waitFor();
     assert.ok(await page.getByTestId('show-working-names').isChecked() && await page.getByTestId('show-export-lakes').isChecked(), 'everything shown to begin with');
+    assert.equal(await page.getByTestId('show-working-grain').count(), 0, 'the land\'s fine pattern is a simulated planet\'s (D352): not offered on the Earth');
     // Rivers (Natural Earth's) drawn to begin with; hidden while working.
     assert.ok(await page.getByTestId('show-working-rivers').isChecked());
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.basemapPainter.lastRivers > 100);
@@ -6252,6 +6253,25 @@ try {
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:'); }, undefined, { timeout: 600_000 });
     // (D290) And lit by its true slopes, as ground seen from space.
     assert.deepEqual(await colours(), { w: 4096, h: 2048, ground: true, lit: true });
+    // (D352) With the land's fine pattern from space laid on (learned from the Earth's photograph): on most of the land,
+    // nowhere on the sea; the picture without it kept too, and shown where "What is shown" says so.
+    const grain = await page.evaluate(() => {
+      const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), fine = s.coverOf(sp, g), plain = s.coverOf(sp, g, false);
+      let land = 0, differ = 0, sea = 0;
+      for (let k = 0; k < g.grid.data.length; k += 3) {
+        const d = fine.pixels[4 * k] !== plain.pixels[4 * k] || fine.pixels[4 * k + 1] !== plain.pixels[4 * k + 1] || fine.pixels[4 * k + 2] !== plain.pixels[4 * k + 2];
+        if (g.grid.data[k] > 0) { land++; if (d) differ++; } else if (d) sea++;
+      }
+      return { keys: [String(fine.key).endsWith(':grain'), String(plain.key).endsWith(':grain')], most: differ > 0.6 * land, sea };
+    });
+    assert.deepEqual(grain, { keys: [true, false], most: true, sea: 0 });
+    await page.getByTestId('menu-view').click(); await page.getByTestId('command-show').click();
+    await page.getByTestId('show-dialog').waitFor();
+    assert.ok(await page.getByTestId('show-working-grain').isChecked() && await page.getByTestId('show-export-grain').isChecked(), 'the fine pattern shown to begin with');
+    await page.getByTestId('show-working-grain').uncheck();
+    assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).show?.working?.grain; }), false);
+    await page.getByTestId('show-working-grain').check();
+    await page.getByTestId('show-dialog').getByRole('button', { name: 'Close' }).last().click();
     assert.equal(await page.getByTestId('relief-ready').textContent(), 'Today\'s land in detail (about 5 km)');
     // (D346) The note takes the mouse, so its pop-up text shows: the element under its middle is the note itself.
     assert.ok(await page.getByTestId('relief-ready').evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el && (el.getAttribute('title') ?? '').startsWith('Today'); }), 'the note under the mouse');

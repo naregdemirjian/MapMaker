@@ -61,6 +61,49 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D352. The land's fine pattern from space, learned from the Earth's photograph, in the app (the ground's version 9)
+
+**Why.** D351's plan, its first part (the user, 6 December, knowing it lays on a planet a pattern with no cause in
+its history, against D194's letter). **What a user sees:** a simulated planet's land from space with the grain of a
+photograph in place of smooth washes, at every size; a row in "What is shown" switches it off, while working and in
+exports each on its own.
+
+**What.** `src/planet/detail/pattern.ts`: the Earth's fine pattern (what its photograph has, under about 90 km, that
+our colours for the Earth lack; wild land only, specks held to three times its usual strength) and what each of its
+39,728 patches of 240 km is like (our colours there, height, roughness, shape at 60 km, share of land, latitude);
+for each patch of a planet the twelve most like it are looked up, one is chosen by how it fits what is laid and by
+lot (one used nearby costs more), and laid; what is laid is made fine once more, so no mean over 90 km changes. The
+planet's seed gives the lot: the same planet, the same pattern. The data is `data/terrain/earth-pattern.bin` (4.5 MB;
+`scripts/build-earth-pattern.ts` from the dump of `measure-ground.ts`, which now keeps the photograph; credited
+with the photograph in `data/datasets.json`). `ui/planet-relief.ts` lays it in a worker once a planet's ground is
+made (the whole picture, 4,096 × 2,048; none on sea and lakes): the relief carries the pattern and the whole picture
+with it; region pictures and close-ups add it read smoothly between its pixels (`relief-map.ts patternAdd`), their
+keys marked. Only where the colours measured from the Earth colour the land, on worlds with a sea: other worlds get
+none (nothing to learn theirs from). Nothing of it is kept in files: a kept planet's look follows the app's (D341).
+Differing from D351's proof: no patch mirrored (its shape would not fit), patches round the date line too, and the
+two mends below.
+
+**Measured in the app** (planet 3, the same planet without and with; the Earth; `appear.py`): land pixels equal to
+their neighbours 38.0 → 2.5 % (3.1; the blueprint's mark is under 6); the change held by the sharpest 1 % 26.7 → 6.5 %
+(6.5); distinct colours in 320 km 12 → 67 (102); variety of lightness at 20 to 40 km 1.69 → 2.71 (3.91), at 40 to
+80 km 1.94 → 2.24 (4.18), from 80 km up unchanged (the coarse variety is the rain model's, left out). The ground takes
+9 s longer to make in the test (178 → 187 s). `figures/stage3/09`.
+
+**Two mends, both kept** (the budget): close in, the first pattern showed a faint grid. (1) Patches are laid a little
+off the strict rows and columns by lot, and the joins are made as strong as the patches (the mean of two patterns is
+weaker than either: bands of smoother land every 180 km). (2) "Fine" is what is left of three box means of 2 pixels,
+nearly a bell's, not of one box of 4, which left ripples of its own width (dimples every 90 km on dry plains).
+
+**Faults left, seen.** Closer than about 2,000 km the pattern is a blur: the photograph is 10 km a pixel (D351's
+part 3: a finer picture). Specks and short straight lines of the photograph (clearings, roads, cloud) come with
+it. The pattern knows nothing of the planet's rivers and valleys finer than 60 km (part 2). The Earth's bolder
+variety from 80 km up is not in it. No test on the Earth itself: the Earth's land would find its own patches.
+
+**Tests.** `test/planet-pattern.test.ts` (the Earth's pattern on wild land only, kept and read back; a planet's on
+land only, none on lakes, the same every time, as strong as the Earth's, no coarse mean changed; read between
+pixels), `planet-relief-map` (the switch in region pictures), the workflows' planet step (in the app: on most land,
+nowhere on the sea, the row in "What is shown", not offered on the Earth).
+
 ### D351. The fine pattern learned from the Earth (the blueprint's third layer of colour): proved by example on a planet, and the plan for building it (no change to the app yet)
 
 **Why.** D348 and D349: the grain missing within a kind of land has causes the engine lacks; the blueprint's answer

@@ -362,6 +362,8 @@ if (dump) {
   const raw = (a: { buffer: ArrayBufferLike; byteOffset: number; byteLength: number }) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
   writeFileSync(join(dump, 'ground.rgb'), rgb); writeFileSync(join(dump, 'kind.u8'), kd); writeFileSync(join(dump, 'warmest.f32'), raw(warm)); writeFileSync(join(dump, 'rain.f32'), raw(wetY)); writeFileSync(join(dump, 'wild.u8'), wild); writeFileSync(join(dump, 'inputs.f32'), raw(ins));
   writeFileSync(join(dump, 'kinds.json'), JSON.stringify(BIOME_IDS));
+  // (D352) The photograph itself as the other tools read it (red, green, blue): for scripts/build-earth-pattern.ts.
+  { const ph = new Uint8Array(3 * W * H); for (let k = 0; k < W * H; k++) { ph[3 * k] = photo.rgba[4 * k]; ph[3 * k + 1] = photo.rgba[4 * k + 1]; ph[3 * k + 2] = photo.rgba[4 * k + 2]; } writeFileSync(join(dump, 'photo.rgb'), ph); }
   // (The foundation's winds at its cells: each cell's longitude and latitude (radians) and its winds of the first and
   // seventh months, east and north (m/s).)
   writeFileSync(join(dump, 'winds.f32'), raw(Float32Array.from({ length: 6 * mesh.n }, (_, k) => { const c = Math.floor(k / 6), q = k % 6; return q === 0 ? mesh.lon[c] : q === 1 ? mesh.lat[c] : q < 4 ? src.windJan[2 * c + q - 2] : src.windJul[2 * c + q - 4]; })));

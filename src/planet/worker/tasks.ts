@@ -6,6 +6,7 @@ import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/le
 import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../detail/relief.ts';
 import { reliefBase, groundBase, groundBaseRows, spreadColours, type CoverPicture } from '../detail/relief-map.ts';
 import { groundTile, frozenSea, type GroundJob, type FrozenSea } from '../detail/ground.ts';
+import { finePattern, type EarthPattern } from '../detail/pattern.ts';
 import { reliefWater, waterHeights } from '../detail/water.ts';
 import { lakeCells, lakeShapes } from '../detail/lakes.ts';
 import { faceCells } from '../detail/cube.ts';
@@ -52,6 +53,9 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   /** (D345) Some rows of the whole planet's picture of its ground, before the land's colours are carried out over the sea. */
   groundBaseRows: (args: { radiusKm: number; N: number; data: Int16Array; ground: Uint8Array; noSea: boolean; frozenSea?: FrozenSea; rows: [number, number]; width?: number; height?: number }) =>
     groundBaseRows({ radiusKm: args.radiusKm, N: args.N, data: args.data, ground: args.ground, ...(args.noSea ? { noSea: true } : {}), ...(args.frozenSea ? { frozenSea: args.frozenSea } : {}) }, null, args.rows, args.width, args.height),
+  /** (D352) The land's fine pattern seen from space, for a planet's whole picture of its ground and heights (detail/pattern.ts). */
+  finePattern: (args: { pixels: Uint8Array; heights: ArrayLike<number>; earth: EarthPattern; seed: number; none?: Uint8Array | null }) =>
+    ({ pattern: finePattern(args.pixels, 4, args.heights, args.earth, args.seed, args.none ?? null) }),
   /** (D345) The land's colours carried out over the sea of a whole picture made in bands. */
   coloursSpread: (args: { pixels: Uint8Array; has: Uint8Array; width: number; height: number }) => { spreadColours(args.pixels, args.has, args.width, args.height, true); return { width: args.width, height: args.height, pixels: args.pixels }; },
   /**

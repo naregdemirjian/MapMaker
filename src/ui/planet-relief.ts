@@ -15,7 +15,8 @@ import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres
 import { corridorPatch, type GroundJob, type GroundTile, type FrozenSea } from '../planet/detail/ground.ts';
 import { waterPatch, type ReliefWater } from '../planet/detail/water.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
-import { T } from '../planet/detail/cube.ts';
+import { T, faceDir, cellA, cellB, lonLatOf } from '../planet/detail/cube.ts';
+import { decodeEarthPattern, type EarthPattern } from '../planet/detail/pattern.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import { faceCells } from '../planet/detail/cube.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
@@ -236,9 +237,29 @@ export const finerFromKept = (def: PlanetDefinition): boolean => !!keptFor(def, 
 /**
  * The ground's own version (D279; 2, D280: bare ground by its slope and rock; 3, D282: lakes; 4, D291: nothing read of
  * whole foundation cells; 5, D293: green beside rivers; 6, D341: near a limit between kinds of land the colour is
- * their mix; 7, D346: a river's belt along its own line; 8, D347: steep ground as the Earth's): a change to how it is made gives the planets' reliefs a new ground.
+ * their mix; 7, D346: a river's belt along its own line; 8, D347: steep ground as the Earth's; 9, D352: the land's
+ * fine pattern learned from the Earth's photograph): a change to how it is made gives the planets' reliefs a new ground.
  */
-export const GROUND_VERSION = 8;
+export const GROUND_VERSION = 9;
+
+let earthPattern: Promise<EarthPattern | null> | null = null;
+/**
+ * (D352) The Earth's fine pattern (data/terrain/earth-pattern.bin; detail/pattern.ts), loaded once from the
+ * interface's data folder; null where it cannot be read (a planet's ground is then made without its fine pattern).
+ */
+export function loadEarthPattern(url = 'data/terrain/earth-pattern.bin'): Promise<EarthPattern | null> {
+  if (!earthPattern) {
+    earthPattern = (async () => {
+      try {
+        const res = await fetch(url);
+        return res.ok ? decodeEarthPattern(await inflateInBrowser(new Uint8Array(await res.arrayBuffer()))) : null;
+      } catch { return null; }
+    })();
+  }
+  return earthPattern;
+}
+/** (For the tests, and where the data is at hand already.) The Earth's fine pattern given, or none. */
+export const setEarthPattern = (e: EarthPattern | null): void => { earthPattern = Promise.resolve(e); };
 
 /**
  * Makes a planet's ground on its relief (D279) in the background workers: its land's colours at about 5 km
@@ -287,6 +308,15 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   const N = relief.N, k = 2 ** L, ground = new Uint8Array(3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
   let done = 0, raised = 0;
+  // (D352) Where the ground lays a lake, on the whole picture's pixels: no fine pattern of the land there.
+  const earth = src.measured && !relief.noSea ? await loadEarthPattern() : null, PW = earth?.width ?? 0, PH = earth?.height ?? 0;
+  const lakePixels = earth ? new Uint8Array(PW * PH) : null, dir: [number, number, number] = [0, 0, 0];
+  const lakeAt = (face: number, gi: number, gj: number) => {
+    const [lon, lat] = lonLatOf(faceDir(face, cellA(gi, N), cellB(gj, N), dir));
+    const y = Math.max(0, Math.min(PH - 1, Math.floor(((90 - lat) / 180) * PH))), x = Math.floor(((lon + 180) / 360) * PW);
+    const half = Math.min(PW >> 3, Math.floor(((0.5 * (90 / N)) / Math.max(0.02, Math.cos((lat * Math.PI) / 180))) / (360 / PW)));
+    for (let d = -half; d <= half; d++) lakePixels![y * PW + ((x + d) % PW + PW) % PW] = 1;
+  };
   // (Each tile's heights sliced only as it is sent: twice as many sent as there are workers.)
   await inTurn(all, 2 * exec.size, async (t) => {
     const h = new Int16Array(T * T);
@@ -299,6 +329,7 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
     if (r.surface) for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
       const v = r.surface[j * T + i], at = (t.face * N + t.y * T + j) * N + t.x * T + i;
       if (v === v && Math.round(v) > relief.data[at]) { relief.data[at] = Math.round(v); raised++; }
+      if (v === v && lakePixels) lakeAt(t.face, t.x * T + i, t.y * T + j);
     }
     opts.onProgress?.(0.1 + (0.8 * ++done) / all.length);
   });
@@ -311,6 +342,18 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   // in a worker.
   const frozen = (await exec.run('frozenSea', { meshLevel: src.meshLevel, frozen: src.frozen, height: src.height, noSea: src.noSea, thin: src.world.thin }, { signal })) as FrozenSea;
   const base = await groundPicture(exec, relief, ground, frozen, { signal });
+  // (D352) The land's fine pattern seen from space, where the colours measured from the Earth colour the land: what
+  // the Earth's photograph has under about 90 km that the rules lack, laid by example on the whole picture (a few
+  // seconds in a worker), kept apart so a map shows its land with it or without (What is shown).
+  const heights = relief.base;
+  if (earth && lakePixels && heights && heights.width === PW && heights.height === PH && base.width === PW && base.height === PH) {
+    opts.onProgress?.(0.95);
+    const { pattern } = (await exec.run('finePattern', { pixels: base.pixels, heights: heights.data, earth, seed: def.seed, none: lakePixels }, { signal })) as { pattern: Int8Array };
+    const pixels = base.pixels.slice();
+    for (let k = 0; k < PW * PH; k++) if (heights.data[k] > 0) for (let c = 0; c < 3; c++) pixels[4 * k + c] = Math.max(0, Math.min(255, pixels[4 * k + c] + pattern[3 * k + c]));
+    relief.pattern = pattern;
+    relief.groundBaseFine = { width: PW, height: PH, pixels };
+  }
   relief.frozenSea = frozen;
   relief.ground = ground;
   relief.groundBase = base;
@@ -371,17 +414,18 @@ const cellOf = (m: ReliefMap, r: Bounds, maxCells: number) => Math.max((reliefCe
  * made if it still covers the view as finely, else this region's if made; otherwise the last one (or null) while
  * this one is made (`start`: not while the map moves), and `onReady` is called once it is.
  */
-export function reliefDetailSoon(m: ReliefMap, key: string, view: Bounds, around: Bounds, onReady: () => void, start = true, maxCells = 2048, cover: CoverPicture | null = null): DetailGrid | null {
-  const want = cellOf(m, around, maxCells), coloured = !!(m.ground && cover);
-  // (One made before the ground's colours came is made again with them, D279.)
-  const usable = (g: DetailGrid) => g.key.startsWith(`relief:${key}:`) && !!g.colour === coloured;
+export function reliefDetailSoon(m: ReliefMap, key: string, view: Bounds, around: Bounds, onReady: () => void, start = true, maxCells = 2048, cover: CoverPicture | null = null, fine = true): DetailGrid | null {
+  const want = cellOf(m, around, maxCells), coloured = !!(m.ground && cover), grain = coloured && fine && !!m.pattern;
+  // (One made before the ground's colours came is made again with them, D279; and one with the land's fine pattern
+  // or without is made again the other way, D352.)
+  const usable = (g: DetailGrid) => g.key.startsWith(`relief:${key}:`) && !!g.colour === coloured && g.key.includes(':grain:') === grain;
   if (lastGrid && usable(lastGrid) && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
-  const k = `${key}:${coloured ? 'ground:' : ''}${around.west.toFixed(2)},${around.north.toFixed(2)},${around.east.toFixed(2)},${around.south.toFixed(2)}`, have = grids.get(k);
+  const k = `${key}:${coloured ? 'ground:' : ''}${grain ? 'grain:' : ''}${around.west.toFixed(2)},${around.north.toFixed(2)},${around.east.toFixed(2)},${around.south.toFixed(2)}`, have = grids.get(k);
   if (have && have !== 'working') { lastGrid = have; return have; }
   if (!have && start) {
     grids.set(k, 'working');
     setTimeout(() => {
-      const g = reliefDetail(m, around, key, maxCells, coloured ? cover : null);
+      const g = reliefDetail(m, around, key, maxCells, coloured ? cover : null, fine);
       grids.delete(k); grids.set(k, g);
       while (grids.size > 3) grids.delete(grids.keys().next().value!);
       lastGrid = g;
@@ -395,8 +439,8 @@ export function reliefDetailSoon(m: ReliefMap, key: string, view: Bounds, around
 export const lastReliefDetail = (): { key: string; width: number; height: number; dLat: number; coloured: boolean } | null => (lastGrid ? { key: lastGrid.key, width: lastGrid.width, height: lastGrid.height, dLat: lastGrid.dLat, coloured: !!lastGrid.colour } : null);
 
 /** The relief's close-up heights for a view, made now (for exports; one that still covers it is used again). */
-export function reliefDetailNow(m: ReliefMap, key: string, view: Bounds, around: Bounds, maxCells = 2048, cover: CoverPicture | null = null): DetailGrid {
-  const want = cellOf(m, around, maxCells), coloured = !!(m.ground && cover);
-  if (lastGrid && lastGrid.key.startsWith(`relief:${key}:`) && !!lastGrid.colour === coloured && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
-  return (lastGrid = reliefDetail(m, around, key, maxCells, coloured ? cover : null));
+export function reliefDetailNow(m: ReliefMap, key: string, view: Bounds, around: Bounds, maxCells = 2048, cover: CoverPicture | null = null, fine = true): DetailGrid {
+  const want = cellOf(m, around, maxCells), coloured = !!(m.ground && cover), grain = coloured && fine && !!m.pattern;
+  if (lastGrid && lastGrid.key.startsWith(`relief:${key}:`) && !!lastGrid.colour === coloured && lastGrid.key.includes(':grain:') === grain && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
+  return (lastGrid = reliefDetail(m, around, key, maxCells, coloured ? cover : null, fine));
 }
