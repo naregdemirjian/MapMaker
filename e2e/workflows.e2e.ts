@@ -6443,7 +6443,7 @@ try {
       const r = await B.runExport({ projectId: s.projectId, world: s.world, engine: s.engine, shot, shotName: 'Close-up still', passNames: ['all'], scale: 1 });
       return { frames: r.frames ?? null, closeUp: B.relief.lastCloseUp(), lon: s.camera.lon };
     });
-    const west = Number(exported.closeUp.key.split(':')[4].split(',')[0]);
+    const west = Number(exported.closeUp.key.split(':').pop().split(',')[0]);
     assert.ok(exported.closeUp.level >= 5 && exported.closeUp.coloured && exported.closeUp.key !== cu.key && west < exported.lon, JSON.stringify(exported));
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: s.camera.zoom - 2 }); });
     const keptHigh = await page.evaluate(async (id) => {
