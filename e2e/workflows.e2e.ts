@@ -6272,6 +6272,9 @@ try {
     assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).show?.working?.grain; }), false);
     await page.getByTestId('show-working-grain').check();
     await page.getByTestId('show-dialog').getByRole('button', { name: 'Close' }).last().click();
+    // Each choice is a step of its own to undo: both undone, the map as it was made.
+    await page.getByTestId('undo').click(); await page.getByTestId('undo').click();
+    assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store, m = s.world.get('map_space', s.spaceId); return !!m && m.name === 'Relief Prime' && JSON.parse(m.settings).show?.working?.grain === undefined; }), true);
     assert.equal(await page.getByTestId('relief-ready').textContent(), 'Today\'s land in detail (about 5 km)');
     // (D346) The note takes the mouse, so its pop-up text shows: the element under its middle is the note itself.
     assert.ok(await page.getByTestId('relief-ready').evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el && (el.getAttribute('title') ?? '').startsWith('Today'); }), 'the note under the mouse');
