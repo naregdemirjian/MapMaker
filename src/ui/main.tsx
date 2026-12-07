@@ -1,3 +1,4 @@
+import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
@@ -58,6 +59,8 @@ function shown(width: number, height: number) {
     return im ? { size: im.size, baked: im.baked, bake: galaxyBakeState(g!) } : null;
   },
   store,
+  /** For the interface tests: a ready-made map of a region (D175), no longer offered in the gallery (D354) but kept. */
+  makeRegionMap,
   /** For the performance benchmarks (bench/): the commands, dates and the export, to drive large projects directly. */
   /**
    * For the interface tests: everything worked out from what was there before (history followed

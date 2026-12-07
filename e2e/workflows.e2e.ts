@@ -2745,6 +2745,7 @@ try {
     const before = await steps();
     const was = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return { spaceId: s.spaceId as string, layerId: s.layerId as string }; });
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-planet').check();
     await page.getByTestId('new-map-name').fill('Seedworld');
     await page.getByTestId('planet-preset-ocean').click();
@@ -2801,6 +2802,7 @@ try {
     const before = await steps();
     const was = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return { spaceId: s.spaceId as string, layerId: s.layerId as string }; });
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-planet').check();
     await page.getByTestId('new-map-name').fill('Drawn world');
     await page.getByTestId('planet-preset-earthlike').click();
@@ -4017,6 +4019,7 @@ try {
   await h.step('A star map: the stars within 50 light-years in three dimensions; a star chosen and its panel; turned, zoomed and centred; star systems held by a country from a date; a lane between two stars; a shot of it exported; back to Earth', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-stars').check();
     await page.getByTestId('new-map-stars-note').waitFor();
     await page.getByTestId('new-map-name').fill('Nearby stars');
@@ -4168,6 +4171,7 @@ try {
     const hook = <T,>(name: string, ...args: unknown[]) => page.evaluate(([n, a]) => (window as any).__mapmaker[n as string](...(a as unknown[])), [name, args] as const) as Promise<T>;
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-stars').check();
     await page.getByTestId('new-map-name').fill('Level stars');
     await page.getByRole('button', { name: 'Create map' }).click();
@@ -4415,6 +4419,7 @@ try {
   await h.step('An invented star map: stars of one\'s own from a seed, made again from the next seed; found by search; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-invented').check();
     await page.getByTestId('new-map-invented-note').waitFor();
     await page.getByTestId('new-map-invented-count').fill('150');
@@ -4449,6 +4454,7 @@ try {
   await h.step('The Milky Way: the whole galaxy, its arms and places; its picture as a draft, baked at full detail and kept, drawn without the graphics card (D193); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-galaxies').check();
     await page.getByTestId('new-map-milkyway').check();
     assert.match((await page.getByTestId('new-map-galaxy-note').textContent()) ?? '', /33 places/);
     await page.getByTestId('new-map-galaxy-systems').fill('400');
@@ -4545,6 +4551,7 @@ try {
     assert.ok(frame.all > 3000 && frame.realms > 50, `the galaxy and its realm in the frame (${frame.all}, ${frame.realms})`);
     // A galaxy of one's own: two arms.
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-galaxies').check();
     await page.getByTestId('new-map-galaxy').check();
     await page.getByTestId('new-map-galaxy-arms').fill('2');
     await page.getByTestId('new-map-galaxy-seed').fill('3');
@@ -4564,6 +4571,7 @@ try {
   await h.step('How the stars look (D130, D131, D132): presets from their pictures, any part changed, a look by chance; the map as a flat chart, moved and turned; realms as territories, a front where two at war meet; stars twinkling in a shot, an SVG frame of it; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-stars').check();
     await page.getByTestId('new-map-name').fill('Looks');
     await page.getByRole('button', { name: 'Create map' }).click();
@@ -4975,6 +4983,7 @@ try {
   await h.step('The Planet Studio (D156): a simulated planet from the New map dialog, worked out by itself from the moment it opens and seen from space (D257), its sea from its water and its land unchanged by what the climate reads (D258); a preset explained; a slider moved and what follows; its history simulated in workers, its relief and plates through time; used for a map whose land and sea follow the history on its timeline; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-sim').check();
     assert.match((await page.getByTestId('new-map-sim-note').textContent()) ?? '', /Planet Studio opens/);
     await page.getByTestId('new-map-name').fill('Testa Prime');
@@ -6663,11 +6672,27 @@ try {
     await page.getByTestId('map-gallery').waitFor();
     assert.equal(await store('s.pageNow()'), 'map');
     assert.equal(await page.getByTestId('dock-tab-gallery').getAttribute('aria-selected'), 'true');
-    assert.deepEqual(await page.locator('.map-gallery-section h4').allTextContents(), ['Planets', 'Ready-made places', 'Flat', 'Space']);
-    assert.ok(await page.locator('.map-card').count() >= 12, 'every kind of map');
+    assert.deepEqual(await page.locator('.map-gallery-section h4').allTextContents(), ['Planets', 'Flat', 'Space']);
+    // (The user's layout, D354: families that open into choices of their own; planets in beta, said where the mouse rests.)
+    assert.deepEqual(await page.locator('.map-gallery-section > .map-cards .map-card-name').allTextContents(),
+      ['Earth', 'Create a new planet\u00a0›Beta ?', 'Earth through time', 'Blank flat map', 'Region', 'City', 'Our solar system', 'Custom solar system', 'Star map\u00a0›', 'Galaxies\u00a0›']);
+    assert.match((await page.getByTestId('beta-newplanet').getAttribute('title'))!, /still being developed/);
+    assert.equal(await page.getByTestId('new-map-round').isChecked(), true, 'a blank planet chosen at first, its family open');
     // A card chosen shows its own settings.
+    await page.getByTestId('new-map-city').check();
+    assert.equal(await page.getByTestId('new-map-width').inputValue(), '20');
+    await page.getByTestId('new-map-region').check();
+    assert.equal(await page.getByTestId('new-map-width').inputValue(), '500');
     await page.getByTestId('new-map-flat').check();
     await page.getByTestId('new-map-width').waitFor();
+    await page.getByTestId('new-map-newplanet').check();
+    assert.deepEqual(await page.getByTestId('new-map-group-newplanet').locator('.map-card-name').allTextContents(), ['Blank map', 'Generated map', 'Historically and scientifically generated']);
+    await page.getByTestId('new-map-galaxies').check();
+    assert.deepEqual(await page.getByTestId('new-map-group-galaxies').locator('.map-card-name').allTextContents(), ['The Milky Way', 'Custom galaxy']);
+    assert.equal(await page.getByTestId('new-map-group-newplanet').count(), 0, 'one family open at a time');
+    await page.getByTestId('new-map-starmap').check();
+    assert.deepEqual(await page.getByTestId('new-map-group-starmap').locator('.map-card-name').allTextContents(), ['The stars around the Sun', 'Custom star map']);
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-planet').check();
     await page.getByTestId('planet-seed').waitFor();
     assert.equal(await page.getByTestId('new-map-width').count(), 0);
@@ -6675,6 +6700,7 @@ try {
     await page.getByTestId('new-map-solar-note').waitFor();
     await h.screenshot('map-gallery');
     // A blank world made: it is the map viewed, in front where the gallery was.
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-round').check();
     await page.getByTestId('new-map-name').fill('Gallery world');
     await page.getByTestId('new-map-radius').fill('1200');

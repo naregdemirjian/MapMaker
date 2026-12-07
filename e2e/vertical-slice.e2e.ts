@@ -893,10 +893,8 @@ try {
     const heights = tile(128, 0, 0), photo = tile(190, 160, 110);
     await page.route('**/api/terrain-tile/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: heights }));
     await page.route('**/api/photo-tile/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: photo }));
-    await page.getByRole('button', { name: '+ Map' }).click();
-    await page.getByTestId('new-map-region-armenia').check();
-    await page.getByTestId('new-map-region-note').waitFor();
-    await page.getByTestId('new-map-create').click();
+    // (No longer offered in the gallery, D354, but kept: made as the gallery made it.)
+    await page.evaluate(() => (window as any).__mapmaker.makeRegionMap('armenia'));
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.name === 'Armenia and its neighbours') && !(window as any).__mapmaker.store.busy, undefined, { timeout: 60000 });
     const made = await page.evaluate(() => {

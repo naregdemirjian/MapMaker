@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D354.**
+  trying a thing again. **The next number is D355.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
@@ -83,6 +83,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   engine or a planet's colours**; if a job needs it, stop and tell the user.
 - Find faults by looking: build the start page's examples, look at each studio and shot in a test browser
   (scratch `e2e/_*.mjs`, ignored by git), mend what a user would see (D353).
+- Map Studio's aim (7 December): own maps fit to print as official posters. New map page: D354.
 
 ## The user
 

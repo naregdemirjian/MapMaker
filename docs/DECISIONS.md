@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D354. The New map page in the user's layout: families that open, planets in beta, no ready-made places
+
+**Why.** The user's layout of 7 December 2026 for Map Studio's "New map" page (Map Studio's aim, in the user's
+words: maps of one's own good enough to be official, printed as posters). What it shows first are templates to
+start from.
+
+**What.** Three families, as the user listed them:
+- *Planets*: Earth (today's Earth, with its timeline as before: the user's choice); **Create a new planet**, marked
+  "Beta ?", the question mark saying where the mouse rests that making planets is still being developed because of
+  its complexity; it opens beneath into Blank map (the blank world), Generated map (the planet from sliders and
+  choices) and Historically and scientifically generated (the Planet Studio); Earth through time, "In beta" in its
+  description and in its note.
+- *Flat*: Blank flat map; Region (a blank flat map 500 km wide) and City (20 km wide): the same flat map, their
+  width set ready (the user: nothing more to make for them).
+- *Space*: Our solar system; Custom solar system (for now our solar system under another name: the user's
+  wish); Star map, opening into the stars around the Sun and a custom star map; Galaxies, opening into the Milky
+  Way and a custom galaxy. Other galaxies are left off until they are made (the user's choice).
+- **The ready-made places** (the Middle East, Armenia with its neighbours, D175) **are no longer offered**, as the
+  user asked. Maps already made from them are untouched; the code that makes them is kept (the interface test
+  still makes one, through the test window).
+- A family's card opens its choices under its row, one family at a time, its first choice taken. A project with
+  a map already opens on a blank planet (its family open), as before; a new project on the Earth.
+
+**Checked.** In the app (pictures), the interface tests changed to open the families (`workflows`: the cards in
+order, the beta note, each family's choices, one open at a time, Region and City widths).
+
 ### D353. The rest of the software, I: faults seen in the app (long names in the lists, boxes over the titles, a cut description, names over names)
 
 **Why.** The user paused the planet work (6 December) and asked for work on the rest: the interface, the Earth maps,
