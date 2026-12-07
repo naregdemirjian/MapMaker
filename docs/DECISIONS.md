@@ -61,6 +61,48 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D355. The Earth's relief as sharp at every size of view: finer heights chosen by the screen, built without a pause
+
+**Why.** The user (7 December 2026): the Earth's terrain looks good at one zoom and "muddy and blurry" one step out;
+the change must not be seen, at the same speed, and never in a rendered picture. **Measured cause** (the user's view,
+1,275 × 749, the Caucasus): at most 48 tiles a view, so one step out the heights fell a whole zoom (cells 1.6 pixels
+wide, then 2.1), and from 1,900 km of width the bundled 10 km grid was drawn (6 pixels a cell); at 4K, 3 to 12
+pixels a cell. Building a region's grid held the interface up for 0.85 s each time the map came to rest.
+
+**What.**
+- **The zoom is chosen by the screen** (`detailNeed`): heights between 0.6 and 1.25 pixels wide at every size of
+  view, by the screen's own pixels (the working view counted in layout pixels before). Up to 400 tiles for the
+  working view (48 before; an export 900, its grids up to 8,192 cells a side); too many: the view with less
+  around it, then a coarser zoom.
+- **Built 12 times faster, and a part at a time** (`detailBuilder`: each column's and row's place in the tiles
+  worked out once; the same heights to the metre): 35 tiles 950 → 75 ms; in the working view in parts of 10 ms, so
+  nothing is held up. Tiles kept as whole metres (half the memory), the last 1,000.
+- **No waiting seen**: the last grid stays while it covers the view with heights fine enough (its zoom or one
+  finer); the next is started when the view comes within a fifth of its edge, not once it is past it. In a place
+  not seen before the region two zooms coarser comes first (a sixteenth of the tiles). Offline, with only coarser
+  tiles kept from before: those.
+- **The Caspian Sea**: the tiles of zoom 7 and finer have its surface (−29 m) in patches where its floor should
+  be: squares in the water (seen before too, closer than 900 km). There the bundled grid's floor is kept.
+
+**Measured** (fine detail in the picture, the mean difference from its blurred copy; one wheel step out at a time):
+
+| View (km) | 510 | 720 | 860 | 1,020 | 1,440 | 1,720 | 2,040 | 2,900 | 3,430 | 4,080 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| before | 10.5 | 7.7 | 3.4 | 3.7 | 3.5 | 1.8 | 2.0 | 2.6 | 2.8 | 2.9 |
+| after | 8.0 | 7.5 | 7.2 | 6.3 | 4.9 | 4.4 | 3.7 | 2.9 | 2.8 | 2.9 |
+
+No step left (before: two); the picture half a second after each step equals the one at rest. A 4K export of
+1,500 km: 4.7 pixels a cell → 1.2. The longest hold-up in the test browser (no graphics card) 2.2 → 1.1 to 1.4 s.
+A place not seen before: the old picture after a second, the sharp one within 5 s (140 tiles for 30, once).
+
+**Tried and not kept.** Zoom 5 for views of 4,000 to 11,000 km: paler than the bundled grid (2.2 against 3.0):
+zoom 6 and coarser are smoothed by their maker (half as rough as the next zoom averaged down). The finer heights up
+to 4,000 m a pixel as before: a step at the change (2.4 → 3.0); at 2,800 m the two read alike, so the bundled grid
+is drawn from there. Cells no finer than 0.8 pixels: softer.
+
+**Left.** Beyond about 3,500 km (on this window) the bundled grid, as before: finer there needs truer data than the
+tiles' coarse zooms. More to download the first time (3 to 5 times). No change to planets.
+
 ### D354. The New map page in the user's layout: families that open, planets in beta, no ready-made places
 
 **Why.** The user's layout of 7 December 2026 for Map Studio's "New map" page (Map Studio's aim, in the user's

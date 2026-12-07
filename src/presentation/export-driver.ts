@@ -283,7 +283,7 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
   let heights: DetailGrid | null = null, photo: PhotoRegion | null = null;
   if (look.detail) {
     const carved = sculpted(ground.grid, ground.key, stampsAt(sculptOf(space), timeAt(shot, frame)), radius);
-    const need = detailNeed(around, metresPerPixel(view, radius));
+    const need = detailNeed(viewBounds(view, 0.1) ?? around, metresPerPixel(view, radius), 900);
     heights = need ? await detailNow(shows, need, carved) : null;
   }
   if (look.photo && look.colours && PALETTES[look.palette].cover && ground.cover?.photo && shown(space, 'export', 'terrain')) {

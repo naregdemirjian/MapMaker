@@ -15,6 +15,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   countries' and cities' names.
   The New map page in the user's layout (D354): Planets (Earth, Create a new planet in beta, Earth through time),
   Flat (blank, region, city), Space (our and a custom solar system, star maps, galaxies); no ready-made places.
+  The Earth's relief as sharp at every size of view (D355): the finer heights' zoom is chosen by the screen's pixels
+  (cells 0.6 to 1.25 pixels wide, up to 400 tiles, 900 for an export), built 12 times faster and a part at a time,
+  the last grid kept until the next is ready, coarser heights first in a new place; the bundled grid from 2,800 m a
+  pixel; the Caspian's squares in the water mended. (`src/terrain/detail.ts`, `detail-cache.ts`.)
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

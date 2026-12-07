@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D355.**
+  trying a thing again. **The next number is D356.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
@@ -81,9 +81,11 @@ temperature; more hotspot groups; the supercontinent event's mark.
 
 - Planets paused: work on the interface, Earth maps, tools, presentation, export. **Never touch the planet
   engine or a planet's colours**; if a job needs it, stop and tell the user.
-- Find faults by looking: build the start page's examples, look at each studio and shot in a test browser
-  (scratch `e2e/_*.mjs`, ignored by git), mend what a user would see (D353).
+- Find faults by looking: the start page's examples, each studio and shot in a test browser (scratch
+  `e2e/_*.mjs`, ignored by git) (D353).
 - Map Studio's aim (7 December): own maps fit to print as official posters. New map page: D354.
+- **The Earth's terrain view matters most to the user** (D355: heights chosen by the screen). Judge a change by
+  stepping the zoom out, before and after, in pictures.
 
 ## The user
 
@@ -116,11 +118,10 @@ temperature; more hotspot groups; the supercontinent event's mark.
   `gh api -X POST repos/naregdemirjian/MapMaker/actions/workflows/windows.yml/dispatches -f ref=<branch>`.
   A new push cancels a build that is running: **do not push code while one runs** (documents alone start none).
   Watch it with `gh api "repos/naregdemirjian/MapMaker/actions/runs?branch=<branch>&per_page=3"`.
-- Only `gh api` works here (no `gh pr`, `gh run` and the like).
-- Never commit `e2e/_*.e2e.ts` (scratch interface tests; ignored by git). Never use git commands that throw away
-  work that is not committed.
-- When the working tree is in flux, run checks on a snapshot (`git archive HEAD | tar -x` into a scratch folder,
-  the changed files copied over, `node_modules` linked, `data/` copied) and commit exactly what was checked.
+- Only `gh api` works here (no `gh pr`, `gh run`).
+- Never commit `e2e/_*.e2e.ts` (scratch tests). Never use git commands that throw away uncommitted work.
+- Run long checks on a snapshot (`git archive HEAD | tar -x` into a scratch folder, `node_modules` linked,
+  `data/` copied) and commit exactly what was checked.
 
 ## Usage (the user's wish of 4 December 2026)
 

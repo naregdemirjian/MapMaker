@@ -509,7 +509,7 @@ export function MapView() {
     // when the map rests (meanwhile the last region's, where it reaches).
     if (terrain && carved && look?.detail && terrainSourceOf(space) === 'earth') {
       const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
-      const need = around ? detailNeed(around, metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000)) : null;
+      const need = around ? detailNeed(around, metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000) / dpr, 400, viewBounds(view, 0.25)) : null;
       terrain.detail = need && shows ? detailSoon(shows, need, carved, () => store.notify(), !moving) : null;
       if (need && moving) waitsForRest = true;
     }
