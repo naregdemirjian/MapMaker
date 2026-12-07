@@ -2615,12 +2615,14 @@ try {
     await h.screenshot('terrain-satellite-cover');
     // Close in (D101): finer heights from Terrain Tiles kept on this computer (made here: ridges about
     // 8 km apart, which the bundled 10 km grid cannot hold), turned off again for the bundled heights.
-    const tiles = [6, 7, 8].reduce((n, z) => n + writeTerrainTiles(h.projects, z, [5, 46, 15, 54], (lon) => 600 + 500 * Math.sin((2 * Math.PI * lon) / 0.11)), 0);
+    // (Zooms 6 to 9: the view below takes zoom 9, its heights about a screen pixel wide, D355.)
+    const tiles = [6, 7, 8, 9].reduce((n, z) => n + writeTerrainTiles(h.projects, z, [5, 46, 15, 54], (lon) => 600 + 500 * Math.sin((2 * Math.PI * lon) / 0.11)), 0);
     assert.ok(tiles > 40);
     // (What the heights themselves show: nothing is made up below their own detail, D194.)
     const rugged = async () => { const px = await patch([10, 50], 30), l: number[] = []; for (let i = 0; i < px.length; i += 4) l.push(px[i] + px[i + 1] + px[i + 2]); const m = l.reduce((a, b) => a + b, 0) / l.length; return Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length); };
     await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 10, lat: 50, zoom: 6.5, rotation: 0, projection: 'equirectangular' }));
-    await page.waitForFunction(() => /^detail:/.test((window as any).__mapmaker.store.renderer.lastTerrain.detail), null, { timeout: 30000 });
+    // (First the region two zooms coarser, soon had; then the view's own zoom.)
+    await page.waitForFunction(() => /^detail:9\//.test((window as any).__mapmaker.store.renderer.lastTerrain.detail), null, { timeout: 30000 });
     await page.waitForTimeout(300);
     const fine = await rugged();
     await h.screenshot('terrain-close-up');
