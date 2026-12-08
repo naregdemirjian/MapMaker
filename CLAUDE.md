@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D360.**
+  trying a thing again. **The next number is D361.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
@@ -84,7 +84,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Find faults by looking: the start page's examples, each studio and shot in a test browser (scratch
   `e2e/_*.mjs`) (D353).
 - Map Studio's aim (7 December): own maps fit to print as posters. New map page: D354.
-- **The Earth's terrain view matters most to the user** (D355 to D359; plan: D356; left: step 5). Judge
+- **The Earth's terrain view matters most to the user** (D355 to D360: D356's plan done). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
 
 ## The user

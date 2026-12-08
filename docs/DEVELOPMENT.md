@@ -31,6 +31,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   tick box in the terrain's settings (maps kept before as they were; never a planet's): the bold shapes' slopes
   across 8 pixels added to the fine ones' with the exaggeration of their own distance, a soft shadow in hollows,
   shadows eased towards their deepest (`RICH_RELIEF` in `src/terrain/look.ts`; `boldAt`, `toned` in the shader).
+  Posters (D360): File → Export a poster (A4 to A0 and the American sizes, 150 or 300 dpi, PDF or PNG, title,
+  credits in the corner): the working view drawn in pieces of about 2,000 pixels with map around each, each its own
+  heights (`src/presentation/poster.ts`), written band by band by the data service (`src/export/poster-file.ts`);
+  the relief lit as on the screen (`lookPx` in the shader). Terrain pictures over 33 million pixels drawn in parts
+  (the browser gives no more at once).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

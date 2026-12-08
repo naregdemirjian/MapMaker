@@ -83,7 +83,8 @@ export interface TerrainShown {
   /** (D357) The Earth's finer heights nested in the working view: the grids under `detail`, and how far each has faded in. */
   nest?: TerrainNest | null;
   /** Close in on the Earth in the satellite look (D138): the photographs of the region in view. */
-  photo?: PhotoRegion | null;
+  photo?: PhotoRegion | null;  /** (D360) A poster's pixels to one of the screen's: its relief lit as the screen's picture of the same view (absent: 1). */
+  lookPx?: number;
 }
 const rgbOf = ([r, g, b]: [number, number, number]) => `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 /** A CSS colour given as #rgb, #rrggbb or rgb()/rgba(), as 0-255 values (null for anything else). */
@@ -1857,7 +1858,7 @@ export class MapRenderer {
   private layTerrain(c: CanvasRenderingContext2D, view: View, sheet: Sheet, terrain: TerrainShown, kind: TerrainImageKind, at?: DOMMatrix, sea?: TerrainSea): void {
     const [k, e, f] = sheet.placement(view);
     const m = (at ?? c.getTransform()).multiply(new DOMMatrix([k, 0, 0, k, e, f]));
-    const frame: TerrainFrame = { kind: sheet.kind, S: sheet.S, ox: sheet.ox, oy: sheet.oy, lonRef: sheet.lonRef, m, width: c.canvas.width, height: c.canvas.height };
+    const frame: TerrainFrame = { kind: sheet.kind, S: sheet.S, ox: sheet.ox, oy: sheet.oy, lonRef: sheet.lonRef, m, width: c.canvas.width, height: c.canvas.height, ...(terrain.lookPx && terrain.lookPx > 1 ? { lookPx: terrain.lookPx } : {}) };
     // Only part of the picture being drawn again: only that part of the terrain is made.
     let part: [number, number, number, number] | undefined;
     if (this.region && !this.regionWhole && this.region.length) {

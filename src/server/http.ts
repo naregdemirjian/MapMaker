@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
+import { PosterFile, type PosterSettings } from '../export/poster-file.ts';
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
@@ -110,6 +111,8 @@ const PHOTO_MAX_LEVEL = 13;
 export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry } {
   const registry = new ProjectRegistry(opts.projectsDir);
   const jobs = new Map<string, ExportJob>();
+  // (D360) Posters being made, one for each project at most: a new one stops the one before.
+  const posters = new Map<string, { id: string; file: PosterFile }>();
   const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
 
@@ -380,6 +383,36 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       const body = await readBody(req);
       const file = writeSvgFrame(db.dir, url.searchParams.get('dir'), url.searchParams.get('shot') ?? 'shot', Math.max(0, Number(url.searchParams.get('frame')) || 0), new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
       return send(res, 201, { file });
+    }
+    // (D360) A poster: its file written as its pieces come (one band at a time), then finished, or stopped and taken away.
+    if (action === 'posters') {
+      if (parts.length === 4 && method === 'POST') {
+        const settings = await json<PosterSettings>(req);
+        posters.get(id)?.file.cancel();
+        const file = new PosterFile(db.dir, { ...settings, appVersion: opts.appVersion });
+        const jobId = Math.random().toString(36).slice(2, 10);
+        posters.set(id, { id: jobId, file });
+        return send(res, 201, { jobId, file: file.file });
+      }
+      const poster = posters.get(id);
+      if (!poster || poster.id !== parts[4]) throw new HttpError(404, 'This poster is no longer being made.');
+      if (parts[5] === 'pieces' && method === 'POST') {
+        const n = (k: string) => Number(url.searchParams.get(k));
+        const body = await readBody(req);
+        try {
+          await poster.file.addPiece(n('x'), n('y'), n('w'), n('h'), new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
+        } catch (e) { if ((e as { status?: number }).status !== 400) { poster.file.cancel(); posters.delete(id); } throw e; }
+        return send(res, 200, { rows: poster.file.rows });
+      }
+      if (parts[5] === 'finish' && method === 'POST') {
+        posters.delete(id);
+        try { return send(res, 200, await poster.file.finish()); } catch (e) { poster.file.cancel(); throw e; }
+      }
+      if (parts.length === 5 && method === 'DELETE') {
+        poster.file.cancel();
+        posters.delete(id);
+        return send(res, 200, { ok: true });
+      }
     }
     if (action === 'exports') {
       if (parts.length === 4 && method === 'POST') {

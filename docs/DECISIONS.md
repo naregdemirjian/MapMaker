@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D360. Posters at any size, drawn in pieces; very large exports' terrain in place
+
+**Why.** Step 5 of D356's plan (the user, 8 December: "Start step 5"); Map Studio's aim, maps fit to print as posters
+(7 December). Measured first: an A0 sheet at 300 dpi (14,043 × 9,933) exported today as one frame drew the terrain
+out of place (lakes on mountains) and soft; there was no paper size, no print size, and the whole picture was held at once.
+
+**What.**
+- **File → Export a poster…** (`PosterDialog.tsx`, `presentation/poster.ts`): the working view at the date shown, all
+  of it on the sheet (a sheet of another shape shows more around it); A4 to A0, US Letter, Tabloid, 18 × 24 and
+  24 × 36 in; upright or lying across; 150 or 300 dpi; a PDF of exactly the paper's size or a PNG with its print size;
+  a title if wanted; the data's credits in the bottom corner (six points; the close-up heights' sources of the area
+  shown only), in full in the file and a text file beside it. A small picture first; the heights to download; Stop.
+- **In pieces** of about 2,000 pixels, each drawn with 48 to 256 pixels of map around it and those cut off; each
+  piece its own heights at the whole sheet's sharpness (no 900-tile cap). Labels and texts laid out for the sheet.
+- **The file written as the pieces come** (`export/poster-file.ts`, the data service's `posters` routes): a band at a
+  time, rows compressed straight into the file; nothing holds the whole picture. Out of order: refused, stopped.
+- **The relief lit as the screen lit the same view** (`lookPx`: the sheet's scale over the screen's): the slopes
+  across a screen pixel added, as D359 adds the bold ones, plus the sheet's own finer detail.
+- **Mended (old fault)**: the browser quietly gives a drawing surface fewer pixels than asked past 33 million (an 8K
+  frame); larger terrain pictures were stretched. Now drawn in parts that fit (`area` in `terrain-gl.ts`).
+
+**Measured.**
+- Pieces against the whole: without terrain pixel for pixel the same; with it 0.3 % of pixels differ by more than 8
+  (each piece's heights grid) and no seam (change across piece edges as in the whole: 4.3 against 4.4).
+- A0 at 300 dpi lying across, the Alps: 6 minutes in the test browser (drawing on the processor), a 109 MB PDF;
+  A4 at 150 dpi: 5 s. At print size against today's export (mended): fine detail 9.7 → 10.5, large shapes 9.4 → 14.7;
+  shrunk to the screen's size against the screen: large shapes 10.6 against 11.7, fine 18.0 against 15.6.
+- The same A0 frame exported today's way: lakes in their basins again (125 s).
+- 24 pictures drawn the planets' way pixel for pixel as before.
+- Tests: `poster.test.ts` (papers, pieces, framing, the files read back), `workflows` (the window, a PNG, a PDF, Stop).
+
+**Seen, not mended.** Close in, land below the sea near Venice and the Po delta is drawn as sea (on screen too): next.
+**A guess, not checked:** a computer with a graphics card draws an A0 sheet in a few minutes.
+
 ### D359. The Earth's richer relief: bold shapes and fine detail together, softer shadows (the Earth's only)
 
 **Why.** Step 4 of D356's plan (the user, 8 December: "do step 4"). Zoomed in, the finer heights read "finer but

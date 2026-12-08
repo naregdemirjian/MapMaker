@@ -55,6 +55,8 @@ export const COMMANDS: Command[] = [
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
   { id: 'data-export', name: 'Export data (GeoJSON, CSV)…', run: dialog('data-export') },
+  // (D360) The map as seen now, printed on a chosen paper at any size.
+  { id: 'export-poster', name: 'Export a poster…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
   // Edit
   { id: 'undo', name: 'Undo', shortcut: 'Ctrl+Z', enabled: (s) => s.journal.canUndo || (s.tool === 'pen' && world(s)), run: (s) => { if (s.tool === 'pen' && world(s)) s.penUndoPiece(); else void s.undo(); } },
   { id: 'redo', name: 'Redo', shortcut: 'Ctrl+Y', enabled: (s) => s.journal.canRedo || (s.tool === 'pen' && world(s)), run: (s) => { if (s.tool === 'pen' && world(s)) s.penRedoPiece(); else void s.redo(); } },
@@ -106,7 +108,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
-  { id: 'file', name: 'File', items: ['projects', 'versions', '-', 'import-borders', 'data-export'] },
+  { id: 'file', name: 'File', items: ['projects', 'versions', '-', 'import-borders', 'data-export', 'export-poster'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', '-', 'delete', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: ['show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },

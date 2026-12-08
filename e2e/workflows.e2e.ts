@@ -2772,6 +2772,60 @@ try {
     assert.equal(await steps(), before, 'each change was one step');
   });
 
+  await h.step('A poster (D360): File → Export a poster; the paper\'s pixels, a small picture first, the file written in pieces (a PNG with its print size, a PDF of the paper\'s size); stopped, nothing kept; no step in the history', async () => {
+    const page = h.page;
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await steps();
+    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 10, lat: 46, zoom: 3.2, rotation: 0, projection: 'equirectangular' }));
+    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export-poster').click();
+    const dialog = page.getByTestId('poster-dialog');
+    await dialog.waitFor();
+    await page.getByTestId('poster-paper').selectOption('a4');
+    await page.getByTestId('poster-upright').check();
+    await page.getByTestId('poster-dpi').selectOption('150');
+    await page.getByTestId('poster-format').selectOption('png');
+    await page.getByTestId('poster-title').fill('Test poster');
+    assert.match(await page.getByTestId('poster-size').innerText(), /^1,240 × 1,754 pixels \(2 million\), 210 mm × 297 mm/);
+    // The small picture: drawn, the sheet's shape.
+    await page.waitForFunction(() => { const c = document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement; return c.style.opacity === '1' && c.height > c.width; }, null, { timeout: 30000 });
+    const spread = await page.evaluate(() => { const c = document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; const l: number[] = []; for (let i = 0; i < d.length; i += 4) l.push(d[i] + d[i + 1] + d[i + 2]); const m = l.reduce((a, b) => a + b, 0) / l.length; return Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length); });
+    assert.ok(spread > 20, `a map in the small picture (spread ${spread.toFixed(1)})`);
+    await h.screenshot('poster-dialog');
+    // Made: a PNG of the paper's pixels, its print size 150 dots an inch, the credits in a text file beside it.
+    await page.getByTestId('poster-export').click();
+    await page.getByTestId('poster-result').waitFor({ timeout: 120000 });
+    const file = (await page.getByTestId('poster-file').innerText()).trim();
+    assert.match(file, /Test_poster_A4_150dpi_.*\.png$/);
+    const png = readFileSync(file);
+    assert.deepEqual([png.toString('latin1', 12, 16), png.readUInt32BE(16), png.readUInt32BE(20), png[25]], ['IHDR', 1240, 1754, 2]);
+    const phys = png.indexOf('pHYs', 0, 'latin1');
+    assert.ok(phys > 0 && png.readUInt32BE(phys + 4) === Math.round(150 / 0.0254), 'its print size');
+    assert.ok(png.length > 200000, `a map, not an empty sheet (${png.length} bytes)`);
+    assert.ok(existsSync(file.replace(/\.png$/, '_credits.txt')) && /Natural Earth/.test(readFileSync(file.replace(/\.png$/, '_credits.txt'), 'utf8')));
+    // A PDF of exactly the paper's size, lying across.
+    await page.getByTestId('poster-across').check();
+    await page.getByTestId('poster-format').selectOption('pdf');
+    await page.waitForFunction(() => { const c = document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement; return c.style.opacity === '1' && c.width > c.height; }, null, { timeout: 30000 });
+    await page.getByTestId('poster-export').click();
+    await page.waitForFunction(() => /\.pdf$/.test(document.querySelector('[data-testid=poster-file]')?.textContent ?? ''), null, { timeout: 120000 });
+    const pdf = readFileSync((await page.getByTestId('poster-file').innerText()).trim()).toString('latin1');
+    assert.ok(pdf.startsWith('%PDF-1.4') && pdf.includes('/MediaBox [0 0 841.89 595.28]') && pdf.includes('/Width 1754 /Height 1240') && pdf.trimEnd().endsWith('%%EOF'));
+    // Stopped: nothing kept (an A0 sheet, stopped after its first piece).
+    await page.getByTestId('poster-paper').selectOption('a0');
+    await page.getByTestId('poster-dpi').selectOption('300');
+    await page.waitForFunction(() => (document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement).style.opacity === '1', null, { timeout: 30000 });
+    const exports = file.replace(/[\\/][^\\/]*$/, '');
+    const had = readdirSync(exports).length;
+    await page.getByTestId('poster-export').click();
+    await page.waitForFunction(() => /Piece [1-9]/.test(document.querySelector('[data-testid=poster-progress]')?.textContent ?? ''), null, { timeout: 120000 });
+    await page.getByTestId('poster-stop').click();
+    await page.getByTestId('poster-error').waitFor({ timeout: 120000 });
+    assert.equal(await page.getByTestId('poster-error').innerText(), 'Stopped: nothing was kept.');
+    assert.equal(readdirSync(exports).length, had, 'no unfinished file left');
+    await dialog.getByRole('button', { name: 'Close' }).last().click();
+    assert.equal(await steps(), before, 'a poster is no change to the project');
+  });
+
   await h.step('Sea level over time: 120 m lower, the North Sea is land, and territory ending at the coast covers it; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 3, lat: 54, zoom: 3, rotation: 0, projection: 'equirectangular' }));

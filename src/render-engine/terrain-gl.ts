@@ -24,6 +24,8 @@ export interface TerrainFrame {
   /** Sheet pixels to picture pixels. */
   m: { a: number; b: number; c: number; d: number; e: number; f: number };
   width: number; height: number;
+  /** (D360) A poster's pixels to one of the screen's: its relief is lit as the screen's picture of the same view (absent: 1). */
+  lookPx?: number;
 }
 
 /**
@@ -168,6 +170,8 @@ uniform vec2 u_under2Tex;
 uniform vec3 u_rich;
 // (And its shadows: as they are down to the knee (y), then ever more gently towards the deepest (x): no flat black.)
 uniform vec2 u_tone;
+// (D360) A poster's pixels to one of the screen's: its relief lit as the screen's picture of the same view (1: as drawn).
+uniform float u_lookPx;
 uniform sampler2D u_world;
 uniform int u_useWorld;
 uniform sampler2D u_photo;
@@ -260,15 +264,15 @@ float toned(float s, float scale) {
   return -t.y - (t.x - t.y) * (1.0 - exp((s + t.y) / (t.x - t.y)));
 }
 
-// (D359) For the Earth's richer relief, a grid's bold shape at a place: its slope across the reach each way (a cell at
+// (D359) For the Earth's richer relief, a grid's bold shape at a place: its slope across the reach (pixels) each way (a cell at
 // least), between the means of what lies there (the texture's smaller copies). Slopes measured over a longer distance
 // are exaggerated more (D194); so is the part of the ground's slope that lasts that far: "add" is that slope (rises
 // per radian eastward and southward) times what its own exaggeration has over the finer slopes' ("kF"): nothing
 // where the two distances are one (a grid drawn larger than its cells, and close in). "hollow": how far the place
 // lies below the mean of what surrounds it, as a slope exaggerated alike (above it: negative).
-void boldAt(sampler2D tex, vec2 size, vec2 su, vec2 sgx, vec2 sgy, vec2 span, float eHere, float kF, out vec2 add, out float hollow) {
-  vec2 off = max((abs(sgx) + abs(sgy)) * u_rich.z, 1.0 / size);
-  vec2 bx = sgx * u_rich.z, by = sgy * u_rich.z;
+void boldAt(sampler2D tex, vec2 size, vec2 su, vec2 sgx, vec2 sgy, vec2 span, float eHere, float kF, float reach, out vec2 add, out float hollow) {
+  vec2 off = max((abs(sgx) + abs(sgy)) * reach, 1.0 / size);
+  vec2 bx = sgx * reach, by = sgy * reach;
   float eW = textureGrad(tex, su - vec2(off.x, 0.0), bx, by).r, eE = textureGrad(tex, su + vec2(off.x, 0.0), bx, by).r;
   float eN = textureGrad(tex, su - vec2(0.0, off.y), bx, by).r, eS = textureGrad(tex, su + vec2(0.0, off.y), bx, by).r;
   float dist = off.y * span.y * 6371008.8;
@@ -385,10 +389,21 @@ void main() {
   bool rich = u_rich.z > 0.0;
   vec2 boldAdd = vec2(0.0);
   float hollow = 0.0;
+  // (D360) On a poster, slopes are measured across its own pixels (all its detail), and the part of them that lasts
+  // across one of the screen's pixels is added with the exaggeration that distance earns (lookAdd): from afar it is
+  // lit as the screen's picture. The bold shapes are then those of the screen's reach. (Never nested: posters are not.)
+  bool looked = u_lookPx > 1.0;
+  vec2 lookAdd = vec2(0.0);
+  float kPx = max(1.0 / 6.0, sqrt(2.0 * foot.y * span.y * R / 20000.0));
+  float kLook = looked ? max(1.0 / 6.0, sqrt(2.0 * max((abs(sgx.y) + abs(sgy.y)) * u_lookPx, 1.0 / texN.y) * span.y * R / 20000.0)) : kPx;
+  if (looked) {
+    float none;
+    if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kPx, u_lookPx, lookAdd, none);
+    else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kPx, u_lookPx, lookAdd, none);
+  }
   if (rich) {
-    float kF0 = max(1.0 / 6.0, sqrt(2.0 * foot.y * span.y * R / 20000.0));
-    if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kF0, boldAdd, hollow);
-    else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kF0, boldAdd, hollow);
+    if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, boldAdd, hollow);
+    else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, boldAdd, hollow);
   }
   if (u_nest == 1) {
     float lonN = ll.x + u_lonRef;
@@ -409,18 +424,18 @@ void main() {
       if (sU > 0.0) {
         gridAt(u_under, u_underTex, uvU, gxU, gyU, false, u_underBox.zw, ge, gd, gm);
         eL += sU * ge; dL += sU * gd; lL += sU * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
-        if (rich) { boldAt(u_under, u_underTex, uvU, gxU, gyU, u_underBox.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), ga, gh); bL += sU * ga; hL += sU * gh; }
+        if (rich) { boldAt(u_under, u_underTex, uvU, gxU, gyU, u_underBox.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), u_rich.z, ga, gh); bL += sU * ga; hL += sU * gh; }
       }
       if (sV > 0.0) {
         gridAt(u_under2, u_under2Tex, uvV, gxV, gyV, false, u_under2Box.zw, ge, gd, gm);
         eL += sV * ge; dL += sV * gd; lL += sV * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
-        if (rich) { boldAt(u_under2, u_under2Tex, uvV, gxV, gyV, u_under2Box.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), ga, gh); bL += sV * ga; hL += sV * gh; }
+        if (rich) { boldAt(u_under2, u_under2Tex, uvV, gxV, gyV, u_under2Box.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), u_rich.z, ga, gh); bL += sV * ga; hL += sV * gh; }
       }
       if (sB > 0.0) {
         if (inD) {
           gridAt(u_elev, u_tex, uv, gx, gy, true, vec2(2.0 * PI, PI), ge, gd, gm);
           eL += sB * ge; dL += sB * gd; lL += sB * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
-          if (rich) { boldAt(u_elev, u_tex, uv, gx, gy, vec2(2.0 * PI, PI), ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), ga, gh); bL += sB * ga; hL += sB * gh; }
+          if (rich) { boldAt(u_elev, u_tex, uv, gx, gy, vec2(2.0 * PI, PI), ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), u_rich.z, ga, gh); bL += sB * ga; hL += sB * gh; }
         } else { eL += sB * eP; dL += sB * dP; lL += sB * dP * kP; bL += sB * boldAdd; hL += sB * hollow; }
       }
       e = mix(eL, eP, wD); dN = mix(dL, dP, wD); lit = mix(lL, dP * kP, wD);
@@ -506,8 +521,9 @@ void main() {
   // (D357: nested grids, each with its own exaggeration.)
   if (u_nest == 1) n = normalize(vec3(-lit.x * u_exag / (R * max(cos(lat), 0.05)), lit.y * u_exag / R, 1.0));
   // (D359) The Earth's richer relief: the bold shapes' share of the slope with the exaggeration of its own distance.
-  if (rich) {
-    vec2 all = (u_nest == 1 ? lit : vec2(dEdu, dEdv) / span * max(1.0 / 6.0, sqrt(dym / 20000.0))) + u_rich.x * boldAdd;
+  // (D360: and a poster's share of the screen's slopes.)
+  if (rich || looked) {
+    vec2 all = (u_nest == 1 ? lit : vec2(dEdu, dEdv) / span * max(1.0 / 6.0, sqrt(dym / 20000.0))) + lookAdd + u_rich.x * boldAdd;
     n = normalize(vec3(-all.x * u_exag / (R * max(cos(lat), 0.05)), all.y * u_exag / R, 1.0));
   }
   float shade = dot(n, u_light) - u_light.z;
@@ -515,7 +531,8 @@ void main() {
   if (rich) { float q = hollow * u_exag; shade -= u_rich.y * (q > 0.0 ? 1.0 : 0.5) * q / (1.0 + abs(q)); }
   // Closer than the heights have anything to say (D194), where one cell of them is many pixels wide, the relief
   // fades away: from 32 pixels to a cell, to none at 160.
-  float reliefFade = 1.0 - smoothstep(32.0, 160.0, 1.0 / max(cellsPerPx.y, 1e-6));
+  // (On a poster, counted in the screen's pixels.)
+  float reliefFade = 1.0 - smoothstep(32.0, 160.0, 1.0 / max(cellsPerPx.y * u_lookPx, 1e-6));
   shade *= reliefFade;
   if (rel < 0.0) shade *= u_seaRelief;
   if (u_mode == 3) {
@@ -583,7 +600,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -605,6 +622,11 @@ class TerrainGL {
   readonly canvas: OffscreenCanvas;
   readonly gl: WebGL2RenderingContext;
   readonly max: number;
+  /**
+   * (D360) The most pixels the browser gives the drawing at once (it quietly gives fewer than asked past it: 33 million
+   * in Chrome, an 8K frame), found on the first picture larger than that; larger pictures are drawn in parts that fit.
+   */
+  area = Infinity;
   private readonly exact: boolean;
 
   private constructor(canvas: OffscreenCanvas, gl: WebGL2RenderingContext, program: WebGLProgram) {
@@ -867,10 +889,12 @@ class TerrainGL {
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  /** Draws a picture of the terrain (or the part of it at `offset`, `w` × `h` pixels) on the context's canvas. */
-  draw(grid: ElevationGrid, look: TerrainLook, kind: TerrainImageKind, f: TerrainFrame, offset: [number, number], w: number, h: number, sea: TerrainSea = TODAY, over: TerrainOverride | null = null, cover: TerrainCover | null = null, detail: DetailGrid | null = null, photo: PhotoRegion | null = null, nest: TerrainNest | null = null): void {
+  /** Draws a picture of the terrain (or the part of it at `offset`, `w` × `h` pixels) on the context's canvas (false: not drawn, the browser giving fewer pixels, D360). */
+  draw(grid: ElevationGrid, look: TerrainLook, kind: TerrainImageKind, f: TerrainFrame, offset: [number, number], w: number, h: number, sea: TerrainSea = TODAY, over: TerrainOverride | null = null, cover: TerrainCover | null = null, detail: DetailGrid | null = null, photo: PhotoRegion | null = null, nest: TerrainNest | null = null): boolean {
     const gl = this.gl, u = this.u;
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    // (Given fewer pixels than asked: not drawn, and the most it gives remembered.)
+    if (gl.drawingBufferWidth < w || gl.drawingBufferHeight < h) { this.area = Math.min(this.area, gl.drawingBufferWidth * gl.drawingBufferHeight); return false; }
     gl.viewport(0, 0, w, h);
     if (sea.mask) this.mask(sea.mask);
     if (over) this.override(grid, over.data);
@@ -965,6 +989,7 @@ class TerrainGL {
     const rich = look.rich ? RICH_RELIEF : null;
     gl.uniform3f(u.u_rich, rich?.bold ?? 0, rich?.hollow ?? 0, rich?.reach ?? 0);
     gl.uniform2f(u.u_tone, rich?.deepest ?? 0, rich?.knee ?? 0);
+    gl.uniform1f(u.u_lookPx, Math.max(1, f.lookPx ?? 1));
     gl.uniform1i(u.u_world, 5);
     gl.uniform1i(u.u_useWorld, world ? 1 : 0);
     gl.uniform1i(u.u_photo, 6);
@@ -973,6 +998,7 @@ class TerrainGL {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
   }
 }
 
@@ -1016,21 +1042,21 @@ export class TerrainPictures {
     if (x1 <= x0 || y1 <= y0) return null;
     const w = x1 - x0, h = y1 - y0;
     const { a, b, c, d, e } = f.m;
-    const key = `${gridKey}|${JSON.stringify(look)}|${f.kind}|${f.S}|${f.ox}|${f.oy}|${f.lonRef}|${a},${b},${c},${d},${e},${f.m.f}|${W}x${H}|${x0},${y0},${w}x${h}|${sea.level}|${sea.maskKey}${sea.close ? '|close' : ''}${sea.band ? `|band${sea.band}` : ''}|${over?.key ?? ''}|${cover?.key ?? ''}|${detail?.key ?? ''}|${cover?.photo?.key ?? ''}|${photo?.key ?? ''}${detail && nest ? `|n:${nest.key}` : ''}`;
+    const key = `${gridKey}|${JSON.stringify(look)}|${f.kind}|${f.S}|${f.ox}|${f.oy}|${f.lonRef}|${a},${b},${c},${d},${e},${f.m.f}|${W}x${H}${f.lookPx && f.lookPx > 1 ? `|L${f.lookPx}` : ''}|${x0},${y0},${w}x${h}|${sea.level}|${sea.maskKey}${sea.close ? '|close' : ''}${sea.band ? `|band${sea.band}` : ''}|${over?.key ?? ''}|${cover?.key ?? ''}|${detail?.key ?? ''}|${cover?.photo?.key ?? ''}|${photo?.key ?? ''}${detail && nest ? `|n:${nest.key}` : ''}`;
     const k = this.kept.get(kind);
     if (k && k.key === key) return k.out;
     const gl = terrainGL();
     if (!gl) return null;
     let image: ImageBitmap | OffscreenCanvas;
-    if (w <= gl.max && h <= gl.max) {
-      gl.draw(grid, look, kind, f, [x0, y0], w, h, sea, over, cover, detail, photo, nest);
+    if (w <= gl.max && h <= gl.max && w * h <= gl.area && gl.draw(grid, look, kind, f, [x0, y0], w, h, sea, over, cover, detail, photo, nest)) {
       image = gl.canvas.transferToImageBitmap();
     } else {
-      // Larger than the graphics card draws at once: in tiles.
+      // Larger than the graphics card (or the browser, D360) draws at once: in tiles.
+      const side = Math.min(gl.max, Math.floor(Math.sqrt(gl.area)));
       const out = new OffscreenCanvas(w, h), ctx = out.getContext('2d')!;
-      for (let y = 0; y < h; y += gl.max) for (let x = 0; x < w; x += gl.max) {
-        const tw = Math.min(gl.max, w - x), th = Math.min(gl.max, h - y);
-        gl.draw(grid, look, kind, f, [x0 + x, y0 + y], tw, th, sea, over, cover, detail, photo, nest);
+      for (let y = 0; y < h; y += side) for (let x = 0; x < w; x += side) {
+        const tw = Math.min(side, w - x), th = Math.min(side, h - y);
+        if (!gl.draw(grid, look, kind, f, [x0 + x, y0 + y], tw, th, sea, over, cover, detail, photo, nest)) return null;
         ctx.drawImage(gl.canvas, x, y);
       }
       image = out;
