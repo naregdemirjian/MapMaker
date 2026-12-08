@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D358. The Earth's finer heights, III: prepared ahead on asking (the whole Earth, or an area to a chosen detail)
+
+**Why.** Step 3 of D356's plan (the user, 8 December: "Do step 3"). The user's idea: an optional button that loads
+the Earth ahead, so that wherever one zooms it is there and quick; with it idea 8, our own overview from finer data.
+
+**What.**
+- **View → Prepare the Earth's heights…** (and a link under the finer heights in the terrain's settings). The whole
+  Earth: zoom 7 (16,384 tiles), the size left shown (about 1 GB with our overview). This area: the area in view and a
+  tenth around, down to views of a chosen width (zooms 7 to 12), each choice's size shown before (12 of its tiles'
+  sizes asked for; those kept counted), and the disk's free space; over 20 GB, or the free space less 1 GB, not
+  offered. Progress, Stop, and what could not be had (offline) said; a note on the map while it runs.
+- **Run by the local data service** (`src/server/terrain-prepare.ts`; `api/terrain-prepare`, `…/estimate`): one job
+  at a time, 8 downloads at once, coarser zooms first, kept where it keeps the tiles it downloads; the map is used
+  meanwhile. Offline afterwards: kept tiles are served with no source.
+- **Our own zooms 6 to 2**, made once the whole Earth is had: 2 × 2 means of zoom 7 (the Caspian's surface left out
+  beside its floor), in whole metres, each row packed by the best of PNG's five filters. Once made, zooms 6 and
+  coarser are drawn from them (`own=1`; keys `o…`), the quick coarser heights too, in exports as well (a grid of
+  the tiles' own kept from before is drawn until ours is in).
+
+**Measured** (here; the user's map size 1,916 × 1,118).
+- The whole Earth: 682 MB in under 5 minutes, our overview 307 MB in 3 minutes more; 1.0 GB on the disk in all.
+- Six places not seen before (Andes, Alps, Rockies, East Africa, Japan, New Zealand): at 2,000 km drawn sharp in
+  11 s prepared against 16 s not; at 4,000 km 10 s both. The test browser spends most of it decoding and drawing
+  (5 s of 11 to build one grid of 320 tiles): this link fetches 100 tiles a second.
+- Looks unchanged: fine detail within 2 % at the six places at 2,000 and 4,000 km; the Caspian as before.
+- Tests: the service (sizes, an area downloaded and counted, one job at a time, Stop, bad requests, our own served),
+  our PNGs and averaging; `workflows`, new step: the dialog offline, our overview drawn (the browser reads its files).
+
+**Tried and not kept.**
+- Idea 8, views wider than 2,800 m a pixel from our overview: paler than the bundled grid (fine detail 4.1 against
+  4.6 at 6,000 km, 3.1 against 3.9 at 12,000 km, equal for the whole Earth). The light exaggerates relief by the
+  distance its slopes are measured over, and the bundled grid's 9.8 km cells are wider than those pixels. The bundled
+  grid is kept there; the light belongs to step 4.
+- Our overview to a 256th of a metre, as the tiles have it: 474 MB (whole metres and the best filter: 307).
+
+**A guess, not checked.** On the user's computer the gain is larger: a slower connection, faster decoding.
+**Left:** step 4 (richer relief, the light across 2,800 m a pixel), step 5 (poster export).
+
 ### D357. The Earth's finer heights, II: drawn nested with soft edges and a fade; made off the interface's thread
 
 **Why.** Step 2 of D356's plan (the user, 8 December: "start step 2"). Left by D356: just after zooming out the last

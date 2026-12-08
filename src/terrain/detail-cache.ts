@@ -6,7 +6,7 @@
 // what was drawn before. A grid built with tiles missing is made again a minute later. A region none of whose tiles
 // can be had gets the finest coarser zoom's that can (offline, with those kept from before); with none at all, no
 // grid: the bundled heights are drawn. An export waits for each frame's.
-import { detailCells, coarserNeed, covers, type DetailNeed, type DetailGrid } from './detail.ts';
+import { detailCells, coarserNeed, covers, ownTiles, type DetailNeed, type DetailGrid } from './detail.ts';
 import { make, makeBest, wantTiles, pump, always, makerIdle, forgetTiles, type Base, type Wish, type Made, type ToMaker, type FromMaker } from './detail-maker.ts';
 export { setTileDecoder } from './detail-maker.ts';
 
@@ -104,8 +104,12 @@ function finest(view: Bounds, baseKey: string): Kept | null {
   return best;
 }
 const keyOf = (need: DetailNeed, maxCells: number, base: Base) => `detail:${need.key}:${maxCells}:${base.key}`;
-/** Whether a grid's heights are as fine as a need's. */
-const fineFor = (g: DetailGrid, need: DetailNeed, maxCells: number) => g.dLat <= detailCells(need, maxCells).dLat * 1.001;
+/**
+ * Whether a grid's heights are as fine as a need's. (D358: once our own overview is made, not one of the tiles' own zooms
+ * 6 and coarser, which their maker smoothed: our own is made, the other drawn meanwhile.)
+ */
+const fineFor = (g: DetailGrid, need: DetailNeed, maxCells: number) =>
+  g.dLat <= detailCells(need, maxCells).dLat * 1.001 && !(ownTiles(need) && g.z <= 6 && !g.key.startsWith('detail:o'));
 /** The part of a view a grid shows (longitudes on the view's side of the planet); null when none of it. */
 function shownOf(g: DetailGrid, r: Bounds): Bounds | null {
   const shift = 360 * Math.round((g.west + (g.width * g.dLon) / 2 - (r.west + r.east) / 2) / 360);

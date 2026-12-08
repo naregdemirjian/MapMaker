@@ -14,6 +14,7 @@ import { drawingNow } from './panels/DrawingLooks.tsx';
 import { QuickStart } from './panels/Properties.tsx';
 import { ShortcutsDialog } from './shell/MenuBar.tsx';
 import { DetailTestDialog } from './components/DetailTest.tsx';
+import { PrepareHeightsDialog } from './components/PrepareHeights.tsx';
 import { commandForKey } from './commands.ts';
 import { toolForKey } from './tools.ts';
 import { ShowDialog } from './components/ShowDialog.tsx';
@@ -119,6 +120,7 @@ export function App() {
       {s.dialog === 'settings' && <SettingsDialog />}
       {s.dialog === 'shortcuts' && <ShortcutsDialog />}
       {s.dialog === 'detail-test' && <DetailTestDialog />}
+      {s.dialog === 'prepare-heights' && <PrepareHeightsDialog />}
       {s.dialog === 'getting-started' && <div className="modal-back" onClick={() => s.set({ dialog: null })}><div className="modal" role="dialog" aria-label="Getting started" data-testid="getting-started-dialog" onClick={(e) => e.stopPropagation()}><QuickStart /><div className="modal-actions"><button onClick={() => s.set({ dialog: null })}>Close</button></div></div></div>}
       {s.dialog === 'label-style' && <LabelStyleDialog onClose={() => s.set({ dialog: null })} />}
       {s.dialog === 'add-countries' && <AddCountriesDialog onClose={() => s.set({ dialog: null })} />}

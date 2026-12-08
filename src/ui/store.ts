@@ -60,6 +60,7 @@ export type DialogName =
   | 'data-export'
   | 'data-sources'
   | 'detail-test'
+  | 'prepare-heights'
   | 'event-types'
   | 'getting-started'
   | 'give-regions'

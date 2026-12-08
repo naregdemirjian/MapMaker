@@ -1,10 +1,12 @@
 // Second interface test: the workflows the first test does not cover, and a close inspection of
 // exported files. Run after building: node --disable-warning=ExperimentalWarning e2e/workflows.e2e.ts
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, rmSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { encodePNG } from '../src/export/png.ts';
+import { encodeTerrarium } from '../src/server/terrain-prepare.ts';
+import { tileXY, tileLonLat, TILE } from '../src/terrain/detail.ts';
 import { gregorian, calendarOf, daysFromCivil, CALENDAR_TEMPLATES } from '../src/core-time/index.ts';
 import { join } from 'node:path';
 import { Harness, ROOT, blob, readPNG, pixel, hexRGB, near, compositeOver, writeTerrainTiles, writePhotoTiles, type LL } from './harness.ts';
@@ -2676,6 +2678,81 @@ try {
     await h.saved();
     assert.equal(await steps(), before, 'each change was one step');
     assert.equal(await page.evaluate(() => JSON.parse((window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId).settings).terrain ?? null), null);
+  });
+
+  await h.step('Prepare the Earth\'s heights (D358): from the terrain\'s settings, the sizes first; an area prepared offline says what could not be had; our own overview, once made, drawn for zooms 6 and coarser (the browser reads its files); undone', async () => {
+    const page = h.page;
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await steps();
+    const show = async (fn: () => Promise<void>) => {
+      await page.getByTestId('menu-view').click(); await page.getByTestId('command-show').click();
+      await page.getByTestId('show-dialog').waitFor();
+      await fn();
+      await page.getByTestId('show-dialog').getByRole('button', { name: 'Close' }).last().click();
+    };
+    const prepare = async (fn: () => Promise<void>) => {
+      await page.getByTestId('menu-view').click(); await page.getByTestId('command-prepare-heights').click();
+      await page.getByTestId('prepare-dialog').waitFor();
+      await fn();
+      await page.getByTestId('prepare-dialog').getByRole('button', { name: 'Close' }).last().click();
+    };
+    // (About 1.7 km a pixel: zoom 6's heights.)
+    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 20, lat: 50, zoom: 4, rotation: 0, projection: 'equirectangular' }));
+    // From the terrain's settings: a link to it, under the finer heights.
+    await page.getByTestId('menu-view').click(); await page.getByTestId('command-show').click();
+    await page.getByTestId('terrain-on').check();
+    await page.getByTestId('terrain-prepare-link').click();
+    await page.getByTestId('prepare-dialog').waitFor();
+    const dialog = page.getByTestId('prepare-dialog');
+    assert.match(await dialog.innerText(), /16,384 pieces/);
+    await page.getByTestId('prepare-zoom').waitFor();
+    const options = await page.locator('[data-testid=prepare-zoom] option').allInnerTexts();
+    assert.equal(options.length, 6, options.join(' | '));
+    assert.ok(options.every((o) => /km: (about [\d.]+ [MG]B|all here already)/.test(o)), options.join(' | '));
+    // The coarsest, prepared with no connection (the tests' service fetches nothing): said, nothing broken.
+    await page.getByTestId('prepare-zoom').selectOption('7');
+    assert.match(await page.getByTestId('prepare-area-size').innerText(), /pieces.*about .* to download/);
+    await page.getByTestId('prepare-area').click();
+    await page.getByTestId('prepare-last').waitFor({ timeout: 30000 });
+    assert.match(await page.getByTestId('prepare-last').innerText(), /^Done, but [\d,]+ of [\d,]+ pieces could not be had \(offline\?\)/);
+    await h.screenshot('prepare-dialog');
+    await dialog.getByRole('button', { name: 'Close' }).last().click();
+    // Our own overview, as the whole Earth's preparing leaves it (here made by hand, ridges about 36 km apart, in
+    // whole metres and packed as the service packs them): the views of zoom 6 drawn from it.
+    const own = join(h.projects, '.terrain-tiles', 'own');
+    const [ax, ay] = tileXY(-10, 68, 6).map(Math.floor), [bx, by] = tileXY(50, 30, 6).map(Math.floor);
+    for (let x = ax; x <= bx; x++) for (let y = ay; y <= by; y++) {
+      const hts = new Float32Array(TILE * TILE);
+      for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) hts[j * TILE + i] = 600 + 500 * Math.sin((2 * Math.PI * tileLonLat(x + (i + 0.5) / TILE, y, 6)[0]) / 0.5);
+      mkdirSync(join(own, '6', String(x)), { recursive: true });
+      writeFileSync(join(own, '6', String(x), `${y}.png`), encodeTerrarium(hts, true));
+    }
+    writeFileSync(join(own, 'overview.json'), '{}');
+    await prepare(async () => { await page.getByTestId('prepare-world-ready').waitFor(); });
+    await page.waitForFunction(() => /^detail:o6\//.test((window as any).__mapmaker.store.renderer.lastTerrain.detail), null, { timeout: 30000 });
+    await page.waitForTimeout(300);
+    const rugged = async () => {
+      const px = await page.evaluate(([lon, lat, n]) => {
+        const p = (window as any).__mapmaker.lonLatToPage(lon, lat), c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement;
+        const r = c.getBoundingClientRect(), k = c.width / r.width;
+        return Array.from(c.getContext('2d')!.getImageData(Math.round((p[0] - r.left) * k) - n, Math.round((p[1] - r.top) * k) - n, 2 * n, 2 * n).data);
+      }, [27, 53, 30] as const); // (the plain of Belarus: level ground)
+      const l: number[] = []; for (let i = 0; i < px.length; i += 4) l.push(px[i] + px[i + 1] + px[i + 2]);
+      const m = l.reduce((a, b) => a + b, 0) / l.length; return Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length);
+    };
+    const fine = await rugged();
+    await h.screenshot('prepare-own-overview');
+    await show(() => page.getByTestId('terrain-detail').uncheck());
+    await page.waitForFunction(() => !(window as any).__mapmaker.store.renderer.lastTerrain.detail);
+    await page.waitForTimeout(300);
+    const coarse = await rugged();
+    assert.ok(fine > 8 && fine > 2 * coarse, `our own overview's ridges show (spread of lightness ${fine.toFixed(1)}, and ${coarse.toFixed(1)} with the bundled heights)`);
+    // Gone again (the steps after draw the tiles' own), and the terrain undone.
+    rmSync(own, { recursive: true, force: true });
+    await prepare(async () => { await page.getByTestId('prepare-world').waitFor(); });
+    for (let i = 0; i < 2; i++) await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await steps(), before, 'each change was one step');
   });
 
   await h.step('Sea level over time: 120 m lower, the North Sea is land, and territory ending at the coast covers it; undone', async () => {

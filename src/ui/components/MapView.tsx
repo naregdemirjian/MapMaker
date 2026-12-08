@@ -34,6 +34,7 @@ import { paintedCover } from '../../terrain/cover.ts';
 import { riversSoon } from '../../terrain/river-cache.ts';
 import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
+import { ownOverview, preparing, onPrepared } from '../../terrain/prepared.ts';
 import { PALETTES } from '../../terrain/look.ts';
 import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '../../terrain/photo.ts';
 import { photoSoon } from '../../terrain/photo-cache.ts';
@@ -360,6 +361,8 @@ export function MapView() {
   // The picture of the other date being compared (Stage 3), drawn by its own renderer.
   const compareCanvas = useRef<OffscreenCanvas | null>(null);
   useEffect(() => () => { window.clearTimeout(motion.current.timer); window.clearTimeout(filling.current.timer); cancelAnimationFrame(fadeFrame.current); }, []);
+  // (D358) When our own overview of the Earth's heights is made (or the heights' state changes), drawn again.
+  useEffect(() => onPrepared(() => store.notify()), []);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
@@ -513,7 +516,9 @@ export function MapView() {
     // when the map rests (meanwhile the last region's, where it reaches).
     if (terrain && carved && look?.detail && terrainSourceOf(space) === 'earth') {
       const radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
-      const needOf = (v: View) => { const a = viewBounds(v, 0.5); return a ? detailNeed(a, metresPerPixel(v, radiusKm) / dpr, 400, viewBounds(v, 0.25)) : null; };
+      // (D358) Once our own overview is made (the whole Earth prepared), zooms 6 and coarser are our own: at once, and truer.
+      const own = ownOverview();
+      const needOf = (v: View) => { const a = viewBounds(v, 0.5); return a ? detailNeed(a, metresPerPixel(v, radiusKm) / dpr, 400, viewBounds(v, 0.25), own) : null; };
       const shows = viewBounds(view), need = shows ? needOf(view) : null;
       // (D356) And, once those are asked for, the tiles for a turn of the wheel out, two out and one in.
       const ahead = () => [-0.25, -0.5, 0.25].map((dz) => needOf(makeView({ ...viewCamera, zoom: viewCamera.zoom + dz }, frame.w, frame.h))).filter((n): n is NonNullable<typeof n> => !!n);
@@ -2011,14 +2016,21 @@ export function MapView() {
  */
 function TerrainLoading() {
   const [shown, setShown] = useState<string | null>(null);
+  const [ahead, setAhead] = useState<string | null>(null);
   useEffect(() => {
     const id = window.setInterval(() => {
       const l = detailLoading();
       setShown(l && l.done < l.total ? `Loading finer heights… ${Math.floor((100 * l.done) / l.total)}%` : null);
+      // (D358) And while heights are being prepared ahead (View → Prepare the Earth's heights).
+      const j = preparing();
+      setAhead(!j ? null : j.phase === 'overview' ? `Making the Earth's overview… ${Math.floor((100 * j.made) / Math.max(1, j.toMake))}%` : `Preparing heights… ${Math.floor((100 * j.done) / Math.max(1, j.total))}%`);
     }, 250);
     return () => window.clearInterval(id);
   }, []);
-  return shown ? <div className="scalebar space-note" data-testid="terrain-loading" title="The Earth's heights for this view at the screen's own sharpness, downloaded once and kept on this computer (Terrain Tiles on AWS Open Data).">{shown}</div> : null;
+  return <>
+    {shown && <div className="scalebar space-note" data-testid="terrain-loading" title="The Earth's heights for this view at the screen's own sharpness, downloaded once and kept on this computer (Terrain Tiles on AWS Open Data).">{shown}</div>}
+    {ahead && <div className="scalebar space-note" data-testid="terrain-preparing" title="View → Prepare the Earth's heights: what it is doing (the map can be used meanwhile).">{ahead}</div>}
+  </>;
 }
 
 function MapHud({ view }: { view: View }) {

@@ -46,6 +46,7 @@ import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terr
 import { loadEarthCover, coverNow, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { detailNeed, type DetailGrid } from '../terrain/detail.ts';
 import { detailNow } from '../terrain/detail-cache.ts';
+import { refreshPrepared } from '../terrain/prepared.ts';
 import { photoNeed, METRES_PER_DEGREE, type PhotoRegion } from '../terrain/photo.ts';
 import { photoNow } from '../terrain/photo-cache.ts';
 import { climateOf } from '../terrain/biomes.ts';
@@ -283,7 +284,9 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
   let heights: DetailGrid | null = null, photo: PhotoRegion | null = null;
   if (look.detail) {
     const carved = sculpted(ground.grid, ground.key, stampsAt(sculptOf(space), timeAt(shot, frame)), radius);
-    const need = detailNeed(viewBounds(view, 0.1) ?? around, metresPerPixel(view, radius), 900);
+    // (D358) Our own overview, once made: zooms 6 and coarser from it.
+    const own = !!(await refreshPrepared())?.overview;
+    const need = detailNeed(viewBounds(view, 0.1) ?? around, metresPerPixel(view, radius), 900, null, own);
     heights = need ? await detailNow(shows, need, carved) : null;
   }
   if (look.photo && look.colours && PALETTES[look.palette].cover && ground.cover?.photo && shown(space, 'export', 'terrain')) {

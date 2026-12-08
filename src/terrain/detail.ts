@@ -16,6 +16,13 @@ export const TILE = 256;
  * the bundled grid, D355.)
  */
 export const MAX_ZOOM = 12, MIN_ZOOM = 6;
+/**
+ * (D358) Once the whole Earth's zoom 7 is kept (prepared on the user's asking), our own zooms 6 down to this one, made
+ * from it by averaging (true heights, not their maker's smoothed ones), are drawn in place of the tiles' own: at
+ * once, and offline. (Views wider than BUNDLED_M keep the bundled grid: with today's light, which exaggerates the
+ * relief by the distance its slopes are measured over, our overview reads paler there than it, D358.)
+ */
+export const OWN_MIN_ZOOM = 2;
 /** Metres a pixel of a zoom-0 tile covers at the equator. */
 const Z0 = (2 * Math.PI * 6378137) / TILE;
 /**
@@ -55,8 +62,15 @@ export const underIce = (lon: number, lat: number) => {
   return lat < -60 || (lat >= 59 && lat < 84 && l >= -74 && l < -10);
 };
 
-/** The tiles a view needs: zoom `z`, columns `x0`..`x1` (they may run past the last and round again) and rows `y0`..`y1`. */
-export interface DetailNeed { z: number; x0: number; x1: number; y0: number; y1: number; key: string }
+/**
+ * The tiles a view needs: zoom `z`, columns `x0`..`x1` (they may run past the last and round again) and rows `y0`..`y1`.
+ * (D358) `own`: our own coarser zooms are there (those are fetched for zooms 6 and coarser; their keys begin with "o").
+ */
+export interface DetailNeed { z: number; x0: number; x1: number; y0: number; y1: number; key: string; own?: boolean }
+/** (D358) Whether a need's tiles are our own (zooms 6 and coarser, once made). */
+export const ownTiles = (need: DetailNeed) => !!need.own && need.z <= 6;
+const needOf = (z: number, x0: number, x1: number, y0: number, y1: number, own: boolean): DetailNeed =>
+  ({ z, x0, x1, y0, y1, key: `${own && z <= 6 ? 'o' : ''}${z}/${x0}-${x1}/${y0}-${y1}`, ...(own ? { own: true } : {}) });
 
 type Region = { west: number; south: number; east: number; north: number };
 
@@ -66,17 +80,19 @@ type Region = { west: number; south: number; east: number; north: number };
  * pixels are about a screen pixel or finer (D355: so the heights look as sharp at every size of view),
  * coarser when that would take more than `maxTiles`, even for `inner` (the region with less around it, if
  * given: tried before a coarser zoom). Null when the bundled grid is fine enough there, or the region is
- * too large even at the coarsest zoom worth fetching.
+ * too large even at the coarsest zoom worth fetching. (D358) `own`: our own coarser zooms are there: those are taken
+ * for zooms 6 and coarser, and zooms down to 2 are worth fetching.
  */
-export function detailNeed(region: Region, metresPerPixel: number, maxTiles = 400, inner: Region | null = null): DetailNeed | null {
+export function detailNeed(region: Region, metresPerPixel: number, maxTiles = 400, inner: Region | null = null, own = false): DetailNeed | null {
   const mid = (region.south + region.north) / 2, cos = Math.max(0.05, Math.cos((mid * Math.PI) / 180));
   if (!(metresPerPixel > 0) || metresPerPixel > BUNDLED_M) return null;
-  let z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.ceil(Math.log2((Z0 * cos) / (SOFTEST * metresPerPixel)))));
-  for (; z >= MIN_ZOOM; z--) for (const r of inner ? [region, inner] : [region]) {
+  const least = own ? OWN_MIN_ZOOM : MIN_ZOOM;
+  let z = Math.min(MAX_ZOOM, Math.max(least, Math.ceil(Math.log2((Z0 * cos) / (SOFTEST * metresPerPixel)))));
+  for (; z >= least; z--) for (const r of inner ? [region, inner] : [region]) {
     const [ax, ay] = tileXY(r.west, Math.min(85, r.north), z), [bx, by] = tileXY(r.east, Math.max(-85, r.south), z);
     const x0 = Math.floor(ax), x1 = Math.floor(bx - 1e-9), y0 = Math.max(0, Math.floor(ay)), y1 = Math.min(2 ** z - 1, Math.floor(by - 1e-9));
     if (x1 < x0 || y1 < y0) return null;
-    if ((x1 - x0 + 1) * (y1 - y0 + 1) <= maxTiles && x1 - x0 + 1 <= 2 ** z) return { z, x0, x1, y0, y1, key: `${z}/${x0}-${x1}/${y0}-${y1}` };
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) <= maxTiles && x1 - x0 + 1 <= 2 ** z) return needOf(z, x0, x1, y0, y1, own);
   }
   return null;
 }
@@ -86,10 +102,10 @@ export function detailNeed(region: Region, metresPerPixel: number, maxTiles = 40
  * while the need's own are fetched, D355); null when that is no coarser than the coarsest zoom worth fetching.
  */
 export function coarserNeed(need: DetailNeed, levels = 2): DetailNeed | null {
-  const z = Math.max(MIN_ZOOM, need.z - levels), k = 2 ** (need.z - z);
+  const z = Math.max(need.own ? OWN_MIN_ZOOM : MIN_ZOOM, need.z - levels), k = 2 ** (need.z - z);
   if (z >= need.z) return null;
   const x0 = Math.floor(need.x0 / k), x1 = Math.floor(need.x1 / k), y0 = Math.floor(need.y0 / k), y1 = Math.floor(need.y1 / k);
-  return { z, x0, x1, y0, y1, key: `${z}/${x0}-${x1}/${y0}-${y1}` };
+  return needOf(z, x0, x1, y0, y1, !!need.own);
 }
 
 /**

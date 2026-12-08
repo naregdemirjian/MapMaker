@@ -3,7 +3,7 @@
 // before it is asked for), decoding them (kept: the last 1,200, as whole metres; one that could not be had is asked for
 // again after a minute), and building a region's grid from them. In the interface this runs in a worker of its own
 // (detail-worker.ts, D357), so that the map is never held up by it; in tests and where no worker can be had, in place.
-import { detailBuilder, coarserNeed, tileXY, TILE, type DetailNeed, type DetailGrid } from './detail.ts';
+import { detailBuilder, coarserNeed, ownTiles, tileXY, TILE, type DetailNeed, type DetailGrid } from './detail.ts';
 import type { ElevationGrid } from './grid.ts';
 
 export type Base = { grid: ElevationGrid; key: string; touched?: Uint8Array | null; under?: ElevationGrid };
@@ -22,19 +22,19 @@ const RETRY_MS = 60_000;
 const KEEP_TILES = 1200;
 /** Requests at once (a browser asks a service about six things at a time) and tiles in each. */
 const AT_ONCE = 6, BATCH = 16;
-interface Pending { key: string; z: number; x: number; y: number; prio: number; sent: boolean; wishes: Set<Wish>; waiters: Array<(t: Got) => void> }
+interface Pending { key: string; z: number; x: number; y: number; own: boolean; prio: number; sent: boolean; wishes: Set<Wish>; waiters: Array<(t: Got) => void> }
 const pending = new Map<string, Pending>();
 let inFlight = 0, pumping = false;
 
-/** A tile's heights, fetched once; lower `prio` first. */
-export function loadTile(z: number, x: number, y: number, prio: number, wish: Wish): Promise<Got> {
-  const key = `${z}/${x}/${y}`;
+/** A tile's heights, fetched once; lower `prio` first. (D358) `own`: our own (zooms 6 and coarser), not their maker's. */
+export function loadTile(z: number, x: number, y: number, prio: number, wish: Wish, own = false): Promise<Got> {
+  const key = `${own ? 'o' : ''}${z}/${x}/${y}`;
   const have = tiles.get(key);
   if (have) { tiles.delete(key); tiles.set(key, have); return Promise.resolve(have); }
   if (Date.now() - (failed.get(key) ?? -Infinity) < RETRY_MS) return Promise.resolve(null);
   return new Promise<Got>((resolve) => {
     let p = pending.get(key);
-    if (!p) { p = { key, z, x, y, prio, sent: false, wishes: new Set(), waiters: [] }; pending.set(key, p); }
+    if (!p) { p = { key, z, x, y, own, prio, sent: false, wishes: new Set(), waiters: [] }; pending.set(key, p); }
     p.prio = Math.min(p.prio, prio);
     p.wishes.add(wish);
     p.waiters.push(resolve);
@@ -54,10 +54,10 @@ export function pump(): void {
     let first: Pending | null = null;
     for (const p of pending.values()) if (!p.sent && (!first || p.prio < first.prio)) first = p;
     if (!first) break;
-    const z = first.z, batch = [...pending.values()].filter((p) => !p.sent && p.z === z).sort((a, b) => a.prio - b.prio).slice(0, BATCH);
+    const z = first.z, own = first.own, batch = [...pending.values()].filter((p) => !p.sent && p.z === z && p.own === own).sort((a, b) => a.prio - b.prio).slice(0, BATCH);
     for (const p of batch) p.sent = true;
     inFlight++;
-    fetchBatch(z, batch).finally(() => { inFlight--; pump(); });
+    fetchBatch(z, batch, own).finally(() => { inFlight--; pump(); });
   }
 }
 
@@ -77,10 +77,10 @@ let decode = async (png: Uint8Array): Promise<Int16Array> => {
 export function setTileDecoder(f: (png: Uint8Array) => Promise<Int16Array>): void { decode = f; }
 
 /** A request for several tiles of a zoom; each tile's waiters are answered. */
-async function fetchBatch(z: number, batch: Pending[]): Promise<void> {
+async function fetchBatch(z: number, batch: Pending[], own: boolean): Promise<void> {
   let pngs: Array<Uint8Array | null> = batch.map(() => null);
   try {
-    const res = await fetch(`api/terrain-tiles/${z}?t=${batch.map((p) => `${p.x}.${p.y}`).join(',')}`);
+    const res = await fetch(`api/terrain-tiles/${z}?t=${batch.map((p) => `${p.x}.${p.y}`).join(',')}${own ? '&own=1' : ''}`);
     if (res.ok) {
       const all = new Uint8Array(await res.arrayBuffer()), dv = new DataView(all.buffer, all.byteOffset, all.byteLength);
       let at = 4 * batch.length;
@@ -137,12 +137,13 @@ export async function make(need: DetailNeed, base: Base, maxCells: number, slice
     wanted.push([((x % n) + n) % n, y, Math.hypot(dxr, y + 0.5 - cy)]);
   }
   wish.total += wanted.length;
-  const got = await Promise.all(wanted.map(([x, y, d]) => loadTile(need.z, x, y, prio + d, wish).then((t) => { wish.done++; return t; })));
+  const own = ownTiles(need), pre = own ? 'o' : '';
+  const got = await Promise.all(wanted.map(([x, y, d]) => loadTile(need.z, x, y, prio + d, wish, own).then((t) => { wish.done++; return t; })));
   if (got.some((t) => t === undefined) || !wish.alive) return undefined;
   if (!got.some((t) => t)) return null;
   // (The need's own tiles as they came, whether still kept or not; those beside them if kept.)
-  const own = new Map<string, Int16Array | null>(wanted.map(([x, y], k) => [`${x}/${y}`, got[k] ?? null]));
-  const { grid, rows } = detailBuilder(need, (x, y) => own.get(`${x}/${y}`) ?? tiles.get(`${need.z}/${x}/${y}`) ?? null, base, maxCells);
+  const mine = new Map<string, Int16Array | null>(wanted.map(([x, y], k) => [`${x}/${y}`, got[k] ?? null]));
+  const { grid, rows } = detailBuilder(need, (x, y) => mine.get(`${x}/${y}`) ?? tiles.get(`${pre}${need.z}/${x}/${y}`) ?? null, base, maxCells);
   const holes = got.some((t) => !t);
   if (!slice) rows(0, grid.height);
   else for (let j = 0; j < grid.height;) {
@@ -175,7 +176,7 @@ export async function makeBest(need: DetailNeed, base: Base, maxCells: number, s
 export function wantTiles(needs: DetailNeed[], wish: Wish, prio: number, mid: [number, number]): void {
   for (const a of needs) {
     const [cx, cy] = tileXY(mid[0], mid[1], a.z), n = 2 ** a.z;
-    for (let y = a.y0; y <= a.y1; y++) for (let x = a.x0; x <= a.x1; x++) void loadTile(a.z, ((x % n) + n) % n, y, prio + Math.hypot(x + 0.5 - cx, y + 0.5 - cy), wish);
+    for (let y = a.y0; y <= a.y1; y++) for (let x = a.x0; x <= a.x1; x++) void loadTile(a.z, ((x % n) + n) % n, y, prio + Math.hypot(x + 0.5 - cx, y + 0.5 - cy), wish, ownTiles(a));
   }
 }
 

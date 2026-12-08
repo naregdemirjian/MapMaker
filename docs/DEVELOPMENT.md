@@ -24,6 +24,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Drawn nested and made in a worker (D357): up to three grids at once (what was sharp stays, over what covers the
   view), soft edges, a grid fading in over 0.3 s; tiles decoded and grids built off the interface's thread
   (`detail-maker.ts`, `detail-worker.ts` → `dist/ui/detail-worker.js`); planets and exports draw as before.
+  Prepared ahead on asking (D358): View → Prepare the Earth's heights: the whole Earth (zoom 7; about 1 GB with our
+  own zooms 6 to 2 averaged from it, drawn in their place) or the area in view down to a chosen width, its size shown
+  first; run by the local data service (`src/server/terrain-prepare.ts`), stoppable; offline after.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

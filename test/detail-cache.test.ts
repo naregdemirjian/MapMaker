@@ -17,18 +17,20 @@ type Ask = { z: number; tiles: string[]; answer: () => void };
 let asked: Ask[] = [], missing = new Set<string>();
 const realFetch = globalThis.fetch;
 const realNow = Date.now;
-globalThis.fetch = (async (url: string) => {
-  const m = /terrain-tiles\/(\d+)\?t=(.*)$/.exec(String(url));
+const fake = (async (url: string) => {
+  // (D358: our own zooms, `own=1`, answered with heights of their own: 100 × (zoom + 100).)
+  const own = String(url).endsWith('&own=1'), m = /terrain-tiles\/(\d+)\?t=([^&]*)/.exec(String(url));
   if (!m) throw new Error(`unexpected ${url}`);
   const z = Number(m[1]), list = m[2].split(',');
   return new Promise((resolve) => {
     asked.push({ z, tiles: list, answer: () => {
       const head = Buffer.alloc(4 * list.length), body: Buffer[] = [];
-      list.forEach((t, i) => { if (missing.has(`${z}/${t}`)) return; head.writeUInt32LE(1, 4 * i); body.push(Buffer.from([z])); });
+      list.forEach((t, i) => { if (missing.has(`${z}/${t}`)) return; head.writeUInt32LE(1, 4 * i); body.push(Buffer.from([own ? z + 100 : z])); });
       resolve(new Response(Buffer.concat([head, ...body])));
     } });
   });
 }) as typeof fetch;
+globalThis.fetch = fake;
 const settle = () => new Promise((r) => setTimeout(r, 5));
 /** Answers every request, as they come, until nothing is being fetched or made. */
 async function answerAll(): Promise<void> {
@@ -162,5 +164,23 @@ test('an export waits for its frame\'s heights, and uses a kept grid as fine', a
   asked = [];
   assert.ok((await detailNow(v, need, base)) === (g as DetailGrid));
   assert.equal(asked.length, 0);
+  globalThis.fetch = realFetch;
+});
+
+test('(D358) once our own overview is made: a grid of the tiles\' own zoom 6 kept is drawn while ours is made, then ours', async () => {
+  forgetDetail(); asked = []; globalThis.fetch = fake;
+  const v = viewOf(44, 42, 3000), dx = (v.east - v.west) / 2, dy = (v.north - v.south) / 2;
+  const around = { west: v.west - dx, east: v.east + dx, south: v.south - dy, north: v.north + dy };
+  const theirs = detailNeed(around, 1800)!, ours = detailNeed(around, 1800, 400, null, true)!;
+  assert.ok(theirs.z === 6 && ours.z === 6 && ours.key === `o${theirs.key}`, `${theirs.key} ${ours.key}`);
+  detailSoon(v, theirs, base, () => {});
+  await answerAll();
+  const before = detailSoon(v, theirs, base, () => {})!;
+  assert.ok(before.key.startsWith('detail:6/') && before.data[0] === 600);
+  assert.equal(detailSoon(v, ours, base, () => {}), before, 'theirs meanwhile');
+  await answerAll();
+  const after = detailSoon(v, ours, base, () => {})!;
+  assert.ok(after.key.startsWith('detail:o6/') && after.data[Math.floor(after.data.length / 2)] === 10600, after.key);
+  assert.ok((await detailNow(v, ours, base, 4096)) === after, 'exports too');
   globalThis.fetch = realFetch;
 });
