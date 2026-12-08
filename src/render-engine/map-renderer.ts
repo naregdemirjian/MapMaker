@@ -42,7 +42,7 @@ import { cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/worl
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../presentation/sequence.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
-import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride } from './terrain-gl.ts';
+import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
@@ -80,6 +80,8 @@ export interface TerrainShown {
   cover?: TerrainCover | null;
   /** Close in on the Earth, finer heights over the region in view (D101); the grid's own elsewhere. */
   detail?: DetailGrid | null;
+  /** (D357) The Earth's finer heights nested in the working view: the grids under `detail`, and how far each has faded in. */
+  nest?: TerrainNest | null;
   /** Close in on the Earth in the satellite look (D138): the photographs of the region in view. */
   photo?: PhotoRegion | null;
 }
@@ -609,7 +611,7 @@ export class MapRenderer {
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
-  lastTerrain = { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', photo: '' };
+  lastTerrain = { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', nest: '', photo: '' };
   /** For benchmarks and tests: how many sheets have been made, and snapshots of layers worked out. */
   stats = { sheets: 0, snaps: 0, snapsFollowed: 0 };
 
@@ -1868,7 +1870,7 @@ export class MapRenderer {
     // and where the cover says which of a planet's seas lie frozen, D271: their ice is drawn over them.)
     const coverOf = PALETTES[look.palette].cover ? terrain.cover ?? null : null;
     const cover = kind === 'land' || kind === 'both' || (kind === 'sea' && ((look.photo && coverOf?.photo) || coverOf?.ice)) ? coverOf : null;
-    const out = this.terrainPictures.image(terrain.grid, terrain.key, look, kind, frame, part, sea, terrain.override ?? null, cover, kind === 'override' ? null : terrain.detail ?? null, cover ? terrain.photo ?? null : null);
+    const out = this.terrainPictures.image(terrain.grid, terrain.key, look, kind, frame, part, sea, terrain.override ?? null, cover, kind === 'override' ? null : terrain.detail ?? null, cover ? terrain.photo ?? null : null, kind === 'override' ? null : terrain.nest ?? null);
     if (!out) return;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -2049,7 +2051,7 @@ export class MapRenderer {
     // seen from space has them in its own colours, D281).
     const lakesShape = !opts.basemap && !!terrain?.lakes && opts.show?.lakes !== false && opts.passes.has('land') && !(terrainColours && !!terrain.cover?.trueLight) ? terrain.lakes : null;
     const wantsBase = wantsBackground || opts.passes.has('graticule') || wantsLand || wantsTerrain || landByTerrain || planetRivers || drawnRivers || !!lakesShape;
-    this.lastTerrain = { colours: wantsTerrain, relief: reliefOnLand, overTerritories: !!tLook?.overTerritories && opts.passes.has('fills'), seaLevel, cover: wantsTerrain && !!terrain?.cover && !!PALETTES[tLook!.palette].cover, detail: terrain?.detail?.key ?? '', photo: wantsTerrain && !!tLook?.photo && !!PALETTES[tLook.palette].cover && terrain?.cover?.photo ? terrain.photo?.key ?? 'world' : '' };
+    this.lastTerrain = { colours: wantsTerrain, relief: reliefOnLand, overTerritories: !!tLook?.overTerritories && opts.passes.has('fills'), seaLevel, cover: wantsTerrain && !!terrain?.cover && !!PALETTES[tLook!.palette].cover, detail: terrain?.detail?.key ?? '', nest: terrain?.nest?.key ?? '', photo: wantsTerrain && !!tLook?.photo && !!PALETTES[tLook.palette].cover && terrain?.cover?.photo ? terrain.photo?.key ?? 'world' : '' };
     // Where the frame fills the canvas and starts with the base map, the base map's kept picture
     // replaces what the canvas showed in one copy (see layered); otherwise the frame's area is cleared.
     const m0 = ctx.getTransform();
@@ -2110,7 +2112,7 @@ export class MapRenderer {
     if (wantsBase) {
       // (A flat map's grid changes its spacing with the zoom.)
       const gridStep = opts.passes.has('graticule') && view.camera.projection === 'flat' && space?.radius_m ? Math.floor(Math.log10(view.width / view.projection.scale()) * 3) : 0;
-      const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || lakesShape || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}${lakesShape ? `|pl:${lakeKey}` : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
+      const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || lakesShape || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}${lakesShape ? `|pl:${lakeKey}` : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}${terrain.nest ? `|n:${terrain.nest.key}` : ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
       const landStyle = opts.basemapStyle ?? DEFAULT_BASEMAP_STYLE;
       const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}`, `${gridStep}`);
       // (One kept picture per combination of parts: an export draws several passes of each frame.)
@@ -2398,7 +2400,7 @@ export class MapRenderer {
         }
         if (rects) renew = { rects, moment };
       }
-      const reliefKey = (tLook?.overTerritories && wantsFills ? `|r:${terrain!.key}|${JSON.stringify(tLook)}` : '') + (terrainLand && prepared.some((p) => p.clip) ? `|sea:${terrain!.key}|${seaLevel}` : '') + (reliefKeyNeedsDetail(tLook, wantsFills, terrainLand) ? `|d:${terrain?.detail?.key ?? ''}` : '');
+      const reliefKey = (tLook?.overTerritories && wantsFills ? `|r:${terrain!.key}|${JSON.stringify(tLook)}` : '') + (terrainLand && prepared.some((p) => p.clip) ? `|sea:${terrain!.key}|${seaLevel}` : '') + (reliefKeyNeedsDetail(tLook, wantsFills, terrainLand) ? `|d:${terrain?.detail?.key ?? ''}${terrain?.nest ? `|n:${terrain.nest.key}` : ''}` : '');
       const key = animated && !renew && opts.transitions ? null : partKey(`${animated && !renew ? `${t.day}:${t.ms}|` : ''}${renew ? 'animated|' : ''}${lookSig}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${world.revision}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : planetLakes ? `|${lakeKey}` : ''}${landKey}${reliefKey}${anyMedia ? `|${assetEpoch()}|${this.mediaSeconds}|${this.mediaChannel}` : ''}${looksInHistory ? `|${t.day}:${t.ms}` : ''}`);
       // The working view, after an edit or a step in time that changed few parcels: only where they lie is drawn again.
       // A change under way looks different at every moment, and different again once it is over: where

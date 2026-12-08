@@ -114,6 +114,11 @@ export interface DetailGrid extends ElevationGrid {
    * place of its whole picture's colours inside the region; the alpha whether water standing there lies frozen.
    */
   colour?: Uint8Array;
+  /**
+   * (D357) The heights of its texture, made beforehand off the interface's thread (metres as floats, halved again and
+   * again down to one cell); let go once the texture is made.
+   */
+  levels?: Float32Array[];
 }
 
 /** The height a grid has at a place (longitudes taken round to the grid's side of the planet); null outside it. */

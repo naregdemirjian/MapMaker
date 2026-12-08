@@ -9,6 +9,7 @@ import {
   makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
 import { DEFAULT_STYLE, frontsMindLand, type PassName } from '../../render-engine/map-renderer.ts';
+import type { TerrainNest } from '../../render-engine/terrain-gl.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
 import { placementMode } from './Characters.tsx';
@@ -32,7 +33,7 @@ import { simplifyStroke, type RiverShape } from '../../terrain/river-course.ts';
 import { paintedCover } from '../../terrain/cover.ts';
 import { riversSoon } from '../../terrain/river-cache.ts';
 import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
-import { detailSoon, detailLoading } from '../../terrain/detail-cache.ts';
+import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
 import { PALETTES } from '../../terrain/look.ts';
 import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '../../terrain/photo.ts';
 import { photoSoon } from '../../terrain/photo-cache.ts';
@@ -319,13 +320,14 @@ function withoutDetail(b: Basemap): Basemap {
 /** The compared date's terrain on the Earth through geological time (D134): its own heights and sea. */
 function compareTerrain<T extends { grid: unknown; key: string; seaLevel?: number; detail?: unknown }>(now: T, other: { grid: T['grid']; key: string } | null, seaLevel: number): T {
   // (The other date's own heights: not today's close-ups over them, D277.)
-  return other ? { ...now, grid: other.grid, key: other.key, seaLevel, ...(other.key !== now.key && 'detail' in now ? { detail: null } : {}) } : { ...now, seaLevel };
+  return other ? { ...now, grid: other.grid, key: other.key, seaLevel, ...(other.key !== now.key && 'detail' in now ? { detail: null, nest: null } : {}) } : { ...now, seaLevel };
 }
 
 export function MapView() {
   const s = useLive();
   /** The view last drawn and when it last changed; the timer that sharpens the picture once it rests. */
   const motion = useRef({ sig: '', at: 0, timer: 0 });
+  const fadeFrame = useRef(0);
   /**
    * The meridian the working view is laid out around while the map is being moved (maps shaped by
    * their middle meridian only, see Camera.meridian): the camera last seen, when it last changed,
@@ -357,7 +359,7 @@ export function MapView() {
   }, [showSpeed]);
   // The picture of the other date being compared (Stage 3), drawn by its own renderer.
   const compareCanvas = useRef<OffscreenCanvas | null>(null);
-  useEffect(() => () => { window.clearTimeout(motion.current.timer); window.clearTimeout(filling.current.timer); }, []);
+  useEffect(() => () => { window.clearTimeout(motion.current.timer); window.clearTimeout(filling.current.timer); cancelAnimationFrame(fadeFrame.current); }, []);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
@@ -482,7 +484,7 @@ export function MapView() {
     // (D338) A simulated planet's lakes on today's land in detail, as shapes (worked out a moment after its relief is there).
     const lakes = simDef && ground && ground.key.includes(':relief:') && on('lakes') ? s.lakesOf(simDef) : null;
     // (Rivers drawn on the map, D220: their water at any height.)
-    const terrain = ground && carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel, override: carved.touched && basemapSourceOf(space) === 'natural-earth' ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes, cover, detail: null as DetailGrid | null, photo: null as PhotoRegion | null } : null;
+    const terrain = ground && carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel, override: carved.touched && basemapSourceOf(space) === 'natural-earth' ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes, cover, detail: null as DetailGrid | null, nest: null as TerrainNest | null, photo: null as PhotoRegion | null } : null;
     if (terrain?.look) passes.add('terrain');
     if (on('borders')) passes.add('borders');
     if (on('features')) passes.add('features');
@@ -505,6 +507,8 @@ export function MapView() {
     // (Finer heights and photographs are fetched only once the view rests: after a jump with nothing else left to
     // draw more finely, e.g. choosing a shot, it is drawn once more when it has rested, or they would never come.)
     let waitsForRest = false;
+    // (D357) Finer heights are fading into the picture: it is drawn again at the next frame.
+    let fadingIn = false;
     // Close in on the Earth (D101): finer heights for the region in view and around it, downloaded
     // when the map rests (meanwhile the last region's, where it reaches).
     if (terrain && carved && look?.detail && terrainSourceOf(space) === 'earth') {
@@ -513,7 +517,12 @@ export function MapView() {
       const shows = viewBounds(view), need = shows ? needOf(view) : null;
       // (D356) And, once those are asked for, the tiles for a turn of the wheel out, two out and one in.
       const ahead = () => [-0.25, -0.5, 0.25].map((dz) => needOf(makeView({ ...viewCamera, zoom: viewCamera.zoom + dz }, frame.w, frame.h))).filter((n): n is NonNullable<typeof n> => !!n);
-      terrain.detail = need && shows ? detailSoon(shows, need, carved, () => store.notify(), !moving, 4096, ahead) : null;
+      // (D357) Drawn nested: the finest grid that covers the view, finer ones kept over it where they reach, what was
+      // drawn before under one that is fading in; while one fades in, the view is drawn again at once.
+      const st = need && shows ? detailStack(shows, need, carved, () => store.notify(), !moving, 4096, ahead, started) : null;
+      terrain.detail = st?.grids[0] ?? null;
+      terrain.nest = st ? { under: st.grids.slice(1), fades: st.fades, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}` } : null;
+      fadingIn = !!st?.settling;
       if (need && moving) waitsForRest = true;
     }
     // Close in on a simulated planet today (D277): its relief at about 5 km for the region in view and around it,
@@ -568,6 +577,9 @@ export function MapView() {
     } catch (e) {
       console.error(e);
     }
+    // (D357) Finer heights fading in: drawn again at the next frame, until they are all in.
+    cancelAnimationFrame(fadeFrame.current);
+    if (fadingIn) fadeFrame.current = requestAnimationFrame(() => force((n) => n + 1));
     window.clearTimeout(mo.timer);
     // (Counted from the end of this frame, not from the movement that caused it: a frame that itself
     // takes longer than the wait would otherwise be followed at once by the sharp redraw, in the

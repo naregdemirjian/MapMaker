@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D357. The Earth's finer heights, II: drawn nested with soft edges and a fade; made off the interface's thread
+
+**Why.** Step 2 of D356's plan (the user, 8 December: "start step 2"). Left by D356: just after zooming out the last
+view's sharp part ended in a line; when coarser heights came the middle went soft before the view's own came; every
+new grid appeared at a stroke; tiles were decoded, grids built and textures prepared on the interface's thread.
+
+**What.**
+- **Nested** (`detailStack` in `detail-cache.ts`). The working view is drawn with up to three grids at once: the
+  finest that covers the view; while that is not as fine as the view wants, over it the finer ones kept that show
+  part of it (what was sharp stays sharp; those as fine as the view wants first, the finer over the coarser); under
+  them, while one fades in, what was drawn before. A grid that shows next to nothing a finer one does not is left out.
+- **Soft edges and a fade** (`terrain-gl.ts`). Heights and slopes of the grids are blended (slopes as rises per
+  radian, each grid with its own exaggeration). A nested grid's share falls to nothing over its last 64 pixels (a
+  sixth of it at most). A grid that comes into the picture fades in over 0.3 s; the view is drawn again each frame
+  meanwhile (`MapView.tsx`).
+- **A worker** (`detail-maker.ts`, `detail-worker.ts`, built to `dist/ui/detail-worker.js`). Fetching, decoding,
+  building and the texture's heights (`levels`) run there; the interface says what is wanted and what no longer is,
+  and is handed each grid whole. In tests, and where no worker can be had or it fails, the work is done in place.
+- What a view wanted is dropped when the next asks (its tiles for the next turn of the wheel too). The textures of
+  the four grids used last are kept (were: the three made last).
+- **The drawing code shared with planets is touched.** Its new part runs only where `u_nest` is set: the Earth's
+  working view. Planets and exports draw one grid, as before.
+
+**Measured** (test browser, the user's map size 1,916 × 1,118, first visit, each request slowed by 1.5 to 4 s).
+- Zooming out from 700 to 2,100 km, in pictures at the same three moments: (1) the sharp middle runs softly into the
+  bundled heights (was: a line); (2) coarser heights come in around it, the middle stays sharp (was: all of it
+  coarser); (3) the view's own heights: as before. Sharpness of the middle (mean step between neighbours) the same
+  at every moment (252 before the view's own heights, 247 with them).
+- Off the interface's thread for one grid of that view (266 tiles, 4,096 × 2,938 cells; timed here): decoding
+  186 ms, building 419 ms (was 42 pieces of 10 ms), the texture's heights 100 ms (was one piece). Left on it: handing
+  the texture to the graphics card (not timed: the test browser has none).
+- Drawn the planets' and exports' way, 24 pictures (two palettes, five zooms, two projections, with and without a
+  finer grid): identical to the pixel before and after. Downloads the same: 1,052 tiles in 68 requests.
+- `render-compare`, new step: well inside the finer grid its own picture (0 off), outside it the grid under it
+  (1 of 255 off), the step at its edge 45 → 3 of 765, a grid half in lies between the two pictures.
+
+**A guess, not checked.** The fade at full speed: a frame takes over a second in the test browser, so it was seen
+only with the clock slowed thirty times. **Left:** the texture handed over in pieces. Next: step 3 of the plan.
+
 ### D356. The Earth's finer heights, I: no falling back, no lasting patches, downloads four times faster
 
 **Why.** The user (8 December 2026), with a picture: after zooming in and out the terrain "becomes the lower

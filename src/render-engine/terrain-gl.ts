@@ -151,6 +151,18 @@ uniform vec2 u_detailTex;
 // (D279) The finer grid's own land colours (a simulated planet's ground at 5 km): RGBA, the alpha the frozen sea's share.
 uniform sampler2D u_detailColour;
 uniform int u_useDetailColour;
+// (D357) The Earth's finer heights nested: one or two more grids under the finer one, and how far each has come
+// into the picture (the finer grid's, the first under it, the second).
+uniform int u_nest;
+uniform vec3 u_fade;
+uniform sampler2D u_under;
+uniform int u_useUnder;
+uniform vec4 u_underBox;
+uniform vec2 u_underTex;
+uniform sampler2D u_under2;
+uniform int u_useUnder2;
+uniform vec4 u_under2Box;
+uniform vec2 u_under2Tex;
 uniform sampler2D u_world;
 uniform int u_useWorld;
 uniform sampler2D u_photo;
@@ -210,6 +222,48 @@ vec3 smoothHeight(sampler2D tex, vec2 size, vec2 su, bool round) {
     h += wy[b] * r; hx += wy[b] * rx; hy += dy[b] * r;
   }
   return vec3(clamp(h, lo, hi), hx, hy);
+}
+
+// (D357) A grid's height at a place and its slopes, as main() works them out for the grid it draws: from afar the
+// mean of what a pixel covers, close in the smooth surface through the cells. "dE": the rise per radian eastward and
+// southward ("span": the grid's width and height as angles); "dym": the distance the slopes were measured over.
+void gridAt(sampler2D tex, vec2 size, vec2 su, vec2 sgx, vec2 sgy, bool round, vec2 span, out float e, out vec2 dE, out float dym) {
+  vec2 foot = max(abs(sgx) + abs(sgy), 1.0 / size);
+  vec2 cellsPerPx = (abs(sgx) + abs(sgy)) * size;
+  float closeIn = 1.0 - smoothstep(0.5, 1.0, max(cellsPerPx.x, cellsPerPx.y));
+  float du = 0.0, dv = 0.0;
+  e = 0.0;
+  if (closeIn < 1.0) {
+    e = textureGrad(tex, su, sgx, sgy).r;
+    float eW = textureGrad(tex, su - vec2(foot.x, 0.0), sgx, sgy).r, eE = textureGrad(tex, su + vec2(foot.x, 0.0), sgx, sgy).r;
+    float eN = textureGrad(tex, su - vec2(0.0, foot.y), sgx, sgy).r, eS = textureGrad(tex, su + vec2(0.0, foot.y), sgx, sgy).r;
+    du = (eE - eW) / (2.0 * foot.x); dv = (eS - eN) / (2.0 * foot.y);
+  }
+  if (closeIn > 0.0) {
+    vec3 sm = smoothHeight(tex, size, su, round);
+    e = mix(e, sm.x, closeIn); du = mix(du, sm.y * size.x, closeIn); dv = mix(dv, sm.z * size.y, closeIn);
+  }
+  dE = vec2(du, dv) / span;
+  dym = 2.0 * foot.y * span.y * 6371008.8;
+}
+
+// (D357) A place on a region's grid (longitudes taken round to the region's side of the planet).
+vec2 placeOn(vec4 box, float lon, float lat) {
+  float c = lon - (box.x + 0.5 * box.z);
+  c -= 2.0 * PI * floor((c + PI) / (2.0 * PI));
+  return vec2(c / box.z + 0.5, (box.y - lat) / box.w);
+}
+
+// (D357) How much of a nested grid shows at a place on it: all of it well inside, none at its edge, rising over
+// some 64 pixels (a sixth of the grid at most): no grid ends in a line across the picture.
+float within(vec2 u, vec2 gxu, vec2 gyu, vec2 size) {
+  vec2 edge = 2.0 / max(size, vec2(1.0));
+  vec2 d = min(u - edge, vec2(1.0) - edge - u);
+  if (d.x <= 0.0 || d.y <= 0.0) return 0.0;
+  vec2 px = max(abs(gxu) + abs(gyu), vec2(1e-9));
+  vec2 w = clamp(max(d / (px * 64.0), d * 6.0), 0.0, 1.0);
+  w = w * w * (3.0 - 2.0 * w);
+  return w.x * w.y;
 }
 
 // The land cover between its cells, close in: its colours blended smoothly over the sixteen cells around a place
@@ -292,6 +346,45 @@ void main() {
     vec3 sm = inD ? smoothHeight(u_detail, u_detailTex, su, false) : smoothHeight(u_elev, u_tex, su, true);
     e = mix(e, sm.x, closeIn); dEdu = mix(dEdu, sm.y * texN.x, closeIn); dEdv = mix(dEdv, sm.z * texN.y, closeIn);
   }
+  // (D357) The Earth's finer heights nested: the finer grid laid over one or two more (coarser and wider, or what was
+  // drawn before it came), each over the next and the last over the bundled heights, with soft edges, each as far in
+  // the picture as its fade says. Heights and slopes are blended: the slopes as rises per radian (each grid has cells
+  // of its own), and for the light each with the exaggeration that suits the distance its own were measured over.
+  vec2 lit = vec2(0.0);
+  if (u_nest == 1) {
+    float lonN = ll.x + u_lonRef;
+    vec2 uvU = placeOn(u_underBox, lonN, lat), gxU = dFdx(uvU), gyU = dFdy(uvU);
+    vec2 uvV = placeOn(u_under2Box, lonN, lat), gxV = dFdx(uvV), gyV = dFdy(uvV);
+    // (What main() drew so far: the finer grid inside it, the bundled heights outside.)
+    float eP = e, kP = max(1.0 / 6.0, sqrt(2.0 * foot.y * span.y * R / 20000.0));
+    vec2 dP = vec2(dEdu, dEdv) / span;
+    float wD = inD ? u_fade.x * within(uvD, gxD, gyD, u_detailTex) : 0.0;
+    vec2 dN = dP;
+    lit = dP * kP;
+    if (wD < 1.0) {
+      float wU = u_useUnder == 1 ? u_fade.y * within(uvU, gxU, gyU, u_underTex) : 0.0;
+      float wV = u_useUnder2 == 1 && wU < 1.0 ? u_fade.z * within(uvV, gxV, gyV, u_under2Tex) : 0.0;
+      float sU = wU, sV = wV * (1.0 - wU), sB = (1.0 - wV) * (1.0 - wU);
+      float eL = 0.0, ge, gm;
+      vec2 dL = vec2(0.0), lL = vec2(0.0), gd;
+      if (sU > 0.0) {
+        gridAt(u_under, u_underTex, uvU, gxU, gyU, false, u_underBox.zw, ge, gd, gm);
+        eL += sU * ge; dL += sU * gd; lL += sU * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
+      }
+      if (sV > 0.0) {
+        gridAt(u_under2, u_under2Tex, uvV, gxV, gyV, false, u_under2Box.zw, ge, gd, gm);
+        eL += sV * ge; dL += sV * gd; lL += sV * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
+      }
+      if (sB > 0.0) {
+        if (inD) {
+          gridAt(u_elev, u_tex, uv, gx, gy, true, vec2(2.0 * PI, PI), ge, gd, gm);
+          eL += sB * ge; dL += sB * gd; lL += sB * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
+        } else { eL += sB * eP; dL += sB * dP; lL += sB * dP * kP; }
+      }
+      e = mix(eL, eP, wD); dN = mix(dL, dP, wD); lit = mix(lL, dP * kP, wD);
+    }
+    dEdu = dN.x * span.x; dEdv = dN.y * span.y;
+  }
   // Height above the sea of the moment: where a coastline is drawn, never below 0.5 m on its land
   // and never above -0.5 m off it (see heightAboveSea in terrain/sea-level.ts).
   // Where sculpting changed the terrain (D98), the terrain's own coast, whatever the coastline says.
@@ -367,6 +460,8 @@ void main() {
   float dym = 2.0 * foot.y * span.y * R;
   float exag = u_exag * max(1.0 / 6.0, sqrt(dym / 20000.0));
   vec3 n = normalize(vec3(-slopeE * exag, -slopeN * exag, 1.0));
+  // (D357: nested grids, each with its own exaggeration.)
+  if (u_nest == 1) n = normalize(vec3(-lit.x * u_exag / (R * max(cos(lat), 0.05)), lit.y * u_exag / R, 1.0));
   float shade = dot(n, u_light) - u_light.z;
   // Closer than the heights have anything to say (D194), where one cell of them is many pixels wide, the relief
   // fades away: from 32 pixels to a cell, to none at 160.
@@ -436,7 +531,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -498,13 +593,14 @@ class TerrainGL {
 
   get lost(): boolean { return this.gl.isContextLost(); }
 
-  /** A finer grid's texture (D101), made once; older ones are deleted. */
+  /** A finer grid's texture (D101), made once; the ones used longest ago are deleted. */
   private detailTexture(grid: DetailGrid): WebGLTexture {
-    const have = this.details.find((d) => d.grid === grid);
-    if (have) return have.tex;
+    const at = this.details.findIndex((d) => d.grid === grid);
+    // (The one used last is kept longest: a picture may be drawn with three of them at once, D357.)
+    if (at >= 0) { const have = this.details.splice(at, 1)[0]; this.details.push(have); return have.tex; }
     const tex = this.texture(grid, false);
     this.details.push({ grid, tex });
-    while (this.details.length > 3) this.gl.deleteTexture(this.details.shift()!.tex);
+    while (this.details.length > 4) this.gl.deleteTexture(this.details.shift()!.tex);
     return tex;
   }
 
@@ -550,6 +646,24 @@ class TerrainGL {
     t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    // (D357) A grid that brings its texture's heights, made off the interface's thread: they are only handed over.
+    const made = (grid as DetailGrid).levels;
+    if (made?.length && made[0].length === grid.width * grid.height) {
+      let w = grid.width, h = grid.height, k = 0;
+      while ((w > this.max || h > this.max) && k < made.length - 1) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); k++; }
+      for (let lv = 0; k < made.length; k++, lv++) {
+        gl.texImage2D(gl.TEXTURE_2D, lv, this.exact ? gl.R32F : gl.R16F, w, h, 0, gl.RED, gl.FLOAT, made[k]);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, lv);
+        w = Math.max(1, w >> 1); h = Math.max(1, h >> 1);
+      }
+      delete (grid as DetailGrid).levels;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, keep ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (keep) this.textures.set(grid, t);
+      return t;
+    }
     let w = grid.width, h = grid.height, level = new Float32Array(w * h);
     for (let k = 0; k < level.length; k++) level[k] = grid.data[k] * grid.step;
     const halve = () => {
@@ -702,7 +816,7 @@ class TerrainGL {
   }
 
   /** Draws a picture of the terrain (or the part of it at `offset`, `w` × `h` pixels) on the context's canvas. */
-  draw(grid: ElevationGrid, look: TerrainLook, kind: TerrainImageKind, f: TerrainFrame, offset: [number, number], w: number, h: number, sea: TerrainSea = TODAY, over: TerrainOverride | null = null, cover: TerrainCover | null = null, detail: DetailGrid | null = null, photo: PhotoRegion | null = null): void {
+  draw(grid: ElevationGrid, look: TerrainLook, kind: TerrainImageKind, f: TerrainFrame, offset: [number, number], w: number, h: number, sea: TerrainSea = TODAY, over: TerrainOverride | null = null, cover: TerrainCover | null = null, detail: DetailGrid | null = null, photo: PhotoRegion | null = null, nest: TerrainNest | null = null): void {
     const gl = this.gl, u = this.u;
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     gl.viewport(0, 0, w, h);
@@ -714,6 +828,13 @@ class TerrainGL {
       gl.bindTexture(gl.TEXTURE_2D, this.detailTexture(detail));
       gl.activeTexture(gl.TEXTURE0);
     }
+    // (D357) The grids under it, where it is drawn nested (the Earth's working view).
+    const under = detail && nest ? nest.under.slice(0, 2) : [];
+    under.forEach((g, i) => {
+      gl.activeTexture(gl.TEXTURE8 + i);
+      gl.bindTexture(gl.TEXTURE_2D, this.detailTexture(g));
+      gl.activeTexture(gl.TEXTURE0);
+    });
     // (A close-up's own colours are its cover's, close in: for a look that takes the land's colours from its cover.
     // In the others, the atlas' or a desert's, the land is coloured by its height close in as far out: D337.)
     const detailColour = cover && detail?.colour && (kind === 'sea' || kind === 'land' || kind === 'both') ? detail : null;
@@ -774,6 +895,18 @@ class TerrainGL {
     gl.uniform1i(u.u_useDetail, detail ? 1 : 0);
     gl.uniform4f(u.u_detailBox, detail ? detail.west * rad : 0, detail ? detail.north * rad : 0, detail ? detail.width * detail.dLon * rad : 1, detail ? detail.height * detail.dLat * rad : 1);
     gl.uniform2f(u.u_detailTex, detail ? Math.min(detail.width, this.max) : 1, detail ? Math.min(detail.height, this.max) : 1);
+    const boxOf = (g: DetailGrid | undefined): [number, number, number, number] => (g ? [g.west * rad, g.north * rad, g.width * g.dLon * rad, g.height * g.dLat * rad] : [0, 0, 1, 1]);
+    const sizeOf = (g: DetailGrid | undefined): [number, number] => (g ? [Math.min(g.width, this.max), Math.min(g.height, this.max)] : [1, 1]);
+    gl.uniform1i(u.u_nest, detail && nest ? 1 : 0);
+    gl.uniform3f(u.u_fade, nest?.fades[0] ?? 1, nest?.fades[1] ?? 1, nest?.fades[2] ?? 1);
+    gl.uniform1i(u.u_under, 8);
+    gl.uniform1i(u.u_useUnder, under[0] ? 1 : 0);
+    gl.uniform4f(u.u_underBox, ...boxOf(under[0]));
+    gl.uniform2f(u.u_underTex, ...sizeOf(under[0]));
+    gl.uniform1i(u.u_under2, 9);
+    gl.uniform1i(u.u_useUnder2, under[1] ? 1 : 0);
+    gl.uniform4f(u.u_under2Box, ...boxOf(under[1]));
+    gl.uniform2f(u.u_under2Tex, ...sizeOf(under[1]));
     gl.uniform1i(u.u_detailColour, 7);
     gl.uniform1i(u.u_useDetailColour, detailColour ? 1 : 0);
     gl.uniform1i(u.u_world, 5);
@@ -803,6 +936,12 @@ function terrainGL(): TerrainGL | null {
 /** Can terrain be drawn here (WebGL2)? */
 export function terrainDrawable(): boolean { return !!terrainGL(); }
 
+/**
+ * (D357) The Earth's finer heights nested: the grids under the finer one (one or two, the upper first), how far each
+ * has come into the picture (the finer grid's first; 0 to 1), and a key that names all of it.
+ */
+export interface TerrainNest { under: DetailGrid[]; fades: number[]; key: string }
+
 /** A picture of terrain, and where its top left corner goes on the picture it was made for. */
 export interface TerrainImage { image: ImageBitmap | OffscreenCanvas; x: number; y: number }
 
@@ -814,28 +953,28 @@ export class TerrainPictures {
    * A picture of the terrain for a frame (null when WebGL2 is not there): all of it, or the part
    * `part` ([x, y, width, height] in picture pixels). `gridKey` names the grid's content.
    */
-  image(grid: ElevationGrid, gridKey: string, look: TerrainLook, kind: TerrainImageKind, f: TerrainFrame, part?: [number, number, number, number], sea: TerrainSea = TODAY, over: TerrainOverride | null = null, cover: TerrainCover | null = null, detail: DetailGrid | null = null, photo: PhotoRegion | null = null): TerrainImage | null {
+  image(grid: ElevationGrid, gridKey: string, look: TerrainLook, kind: TerrainImageKind, f: TerrainFrame, part?: [number, number, number, number], sea: TerrainSea = TODAY, over: TerrainOverride | null = null, cover: TerrainCover | null = null, detail: DetailGrid | null = null, photo: PhotoRegion | null = null, nest: TerrainNest | null = null): TerrainImage | null {
     const W = Math.max(1, Math.round(f.width)), H = Math.max(1, Math.round(f.height));
     const x0 = Math.max(0, Math.floor(part?.[0] ?? 0)), y0 = Math.max(0, Math.floor(part?.[1] ?? 0));
     const x1 = Math.min(W, Math.ceil(part ? part[0] + part[2] : W)), y1 = Math.min(H, Math.ceil(part ? part[1] + part[3] : H));
     if (x1 <= x0 || y1 <= y0) return null;
     const w = x1 - x0, h = y1 - y0;
     const { a, b, c, d, e } = f.m;
-    const key = `${gridKey}|${JSON.stringify(look)}|${f.kind}|${f.S}|${f.ox}|${f.oy}|${f.lonRef}|${a},${b},${c},${d},${e},${f.m.f}|${W}x${H}|${x0},${y0},${w}x${h}|${sea.level}|${sea.maskKey}${sea.close ? '|close' : ''}${sea.band ? `|band${sea.band}` : ''}|${over?.key ?? ''}|${cover?.key ?? ''}|${detail?.key ?? ''}|${cover?.photo?.key ?? ''}|${photo?.key ?? ''}`;
+    const key = `${gridKey}|${JSON.stringify(look)}|${f.kind}|${f.S}|${f.ox}|${f.oy}|${f.lonRef}|${a},${b},${c},${d},${e},${f.m.f}|${W}x${H}|${x0},${y0},${w}x${h}|${sea.level}|${sea.maskKey}${sea.close ? '|close' : ''}${sea.band ? `|band${sea.band}` : ''}|${over?.key ?? ''}|${cover?.key ?? ''}|${detail?.key ?? ''}|${cover?.photo?.key ?? ''}|${photo?.key ?? ''}${detail && nest ? `|n:${nest.key}` : ''}`;
     const k = this.kept.get(kind);
     if (k && k.key === key) return k.out;
     const gl = terrainGL();
     if (!gl) return null;
     let image: ImageBitmap | OffscreenCanvas;
     if (w <= gl.max && h <= gl.max) {
-      gl.draw(grid, look, kind, f, [x0, y0], w, h, sea, over, cover, detail, photo);
+      gl.draw(grid, look, kind, f, [x0, y0], w, h, sea, over, cover, detail, photo, nest);
       image = gl.canvas.transferToImageBitmap();
     } else {
       // Larger than the graphics card draws at once: in tiles.
       const out = new OffscreenCanvas(w, h), ctx = out.getContext('2d')!;
       for (let y = 0; y < h; y += gl.max) for (let x = 0; x < w; x += gl.max) {
         const tw = Math.min(gl.max, w - x), th = Math.min(gl.max, h - y);
-        gl.draw(grid, look, kind, f, [x0 + x, y0 + y], tw, th, sea, over, cover, detail, photo);
+        gl.draw(grid, look, kind, f, [x0 + x, y0 + y], tw, th, sea, over, cover, detail, photo, nest);
         ctx.drawImage(gl.canvas, x, y);
       }
       image = out;

@@ -1,10 +1,12 @@
 // The Earth's finer heights in the working view (D356): tiles asked for many at once, the most wanted first; what is no
 // longer wanted dropped; the finest grid kept that covers the view drawn, never a coarser one after it; the whole view
-// covered by coarser heights first; a grid with a tile missing made again later.
+// covered by coarser heights first; a grid with a tile missing made again later. (D357) Drawn nested: what was sharp
+// stays where it reaches, and a grid that comes in fades in over what was drawn before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detailSoon, detailLoading, detailNow, detailIdle, forgetDetail, setTileDecoder } from '../src/terrain/detail-cache.ts';
+import { detailSoon, detailStack, FADE_MS, detailLoading, detailNow, detailIdle, forgetDetail, setTileDecoder } from '../src/terrain/detail-cache.ts';
 import { detailNeed, covers, TILE, type DetailGrid } from '../src/terrain/detail.ts';
+import { heightLevels } from '../src/terrain/detail-maker.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
 
 const W = 720, H = 360;
@@ -61,7 +63,8 @@ test('the working view: the most wanted tiles first, many to a request; what is 
   assert.equal(detailLoading(), null);
   // Out a long way: the close grid no longer covers the view; it is drawn until the wider one's coarser heights come.
   const far = viewOf(44, 42, 2400), farNeed = needFor(far, 1500);
-  assert.equal(detailSoon(far, farNeed, base, () => ready++), g1, 'meanwhile, the grid drawn last');
+  const meanwhile = detailStack(far, farNeed, base, () => ready++, true, 4096, () => [], 0)!;
+  assert.ok(meanwhile.grids.includes(g1) || covers(meanwhile.grids[0], far), 'meanwhile, the grid drawn last (or one kept that covers the view)');
   await settle();
   const before = asked.length;
   // And out further before any of it came: what was asked for the first is dropped, not fetched.
@@ -74,8 +77,55 @@ test('the working view: the most wanted tiles first, many to a request; what is 
   assert.ok(!zooms.has(farNeed.z) || farNeed.z === fartherNeed.z, 'the tiles of the view left were not fetched');
   // Back in close: the close grid, kept, at once; never a coarser one after it.
   const back = detailSoon(close, closeNeed, base, () => ready++);
-  assert.equal(back, g1, 'the finest kept that covers the view');
-  for (let k = 0; k < 3; k++) { await answerAll(); assert.equal(detailSoon(close, closeNeed, base, () => ready++), g1); }
+  assert.ok(back === g1, 'the finest kept that covers the view');
+  for (let k = 0; k < 3; k++) { await answerAll(); assert.ok(detailSoon(close, closeNeed, base, () => ready++) === g1); }
+});
+
+test('the working view is drawn nested (D357): what was sharp stays, laid over what covers the view; a grid that comes in fades in over what was drawn before, then is drawn alone', async () => {
+  forgetDetail(); asked = [];
+  const stackOf = (v: ReturnType<typeof viewOf>, need: ReturnType<typeof needFor>, now: number) => detailStack(v, need, base, () => undefined, true, 4096, () => [], now);
+  const close = viewOf(44, 42, 600), closeNeed = needFor(close, 400);
+  assert.equal(stackOf(close, closeNeed, 0), null, 'nothing yet');
+  await answerAll();
+  // The close view's grid comes into the picture: fading in over the bundled heights, then all there.
+  const first = stackOf(close, closeNeed, 1000)!;
+  const g1 = first.grids[0];
+  assert.equal(g1.z, closeNeed.z);
+  assert.equal(first.fades[0], 0, 'at first not in the picture');
+  assert.ok(first.settling, 'to be drawn again at once');
+  const half = stackOf(close, closeNeed, 1000 + FADE_MS / 2)!;
+  assert.ok(half.grids[0] === g1 && Math.abs(half.fades[0] - 0.5) < 1e-9 && half.settling, 'half in, half way');
+  const there = stackOf(close, closeNeed, 1000 + FADE_MS)!;
+  assert.deepEqual([there.grids.length, there.fades[0], there.settling], [1, 1, false], 'then all in, drawn alone, at rest');
+  // Out a long way: nothing covers the view yet; the close grid is drawn where it reaches (its edge soft, in the picture).
+  const far = viewOf(44, 42, 5000), farNeed = needFor(far, 2700);
+  const meanwhile = stackOf(far, farNeed, 5000)!;
+  assert.ok(meanwhile.grids[0] === g1 && !covers(g1, far), 'what was sharp stays');
+  assert.equal(meanwhile.fades[0], 1, 'and does not fade in again');
+  assert.equal(meanwhile.grids.length, 1, 'the same region\'s coarser heights add nothing under it');
+  await answerAll();
+  // The far view's own heights: over the close grid while they fade in, then alone.
+  const coming = stackOf(far, farNeed, 9000)!;
+  assert.ok(covers(coming.grids[0], far) && coming.grids[0].z === farNeed.z, 'the view\'s own heights on top');
+  assert.equal(coming.fades[0], 0);
+  assert.ok(coming.grids.includes(g1) && coming.fades[coming.grids.indexOf(g1)] === 1, 'what was drawn before under them, as it was');
+  assert.ok(coming.grids.length <= 3);
+  const done = stackOf(far, farNeed, 9000 + FADE_MS)!;
+  assert.deepEqual([done.grids.length, done.fades[0], done.settling], [1, 1, false], 'then alone');
+  assert.ok(done.grids[0] === coming.grids[0]);
+  // Back in close: the close grid, kept, is as fine as the view wants and covers it: over the far one while it fades in.
+  const back = stackOf(close, closeNeed, 20000)!;
+  assert.ok(back.grids[0] === g1 && back.fades[0] === 0 && back.grids[1] === done.grids[0] && back.fades[1] === 1);
+  assert.deepEqual(stackOf(close, closeNeed, 20000 + FADE_MS)!.grids.map((g) => g.key), [g1.key]);
+});
+
+test('a texture\'s heights made beforehand (D357): metres as floats, halved down to one cell', () => {
+  const grid = { width: 5, height: 2, step: 2, data: Int16Array.from([1, 3, 5, 7, 9, 11, 13, 15, 17, 19]) } as ElevationGrid;
+  const levels = heightLevels(grid);
+  assert.deepEqual(levels.map((l) => l.length), [10, 2, 1]);
+  assert.deepEqual([...levels[0]], [2, 6, 10, 14, 18, 22, 26, 30, 34, 38]);
+  assert.deepEqual([...levels[1]], [14, 22], 'each the mean of the four under it');
+  assert.deepEqual([...levels[2]], [18]);
 });
 
 test('a grid made with a tile missing is made again a minute later; one with every tile is kept as it is', async () => {
@@ -90,14 +140,14 @@ test('a grid made with a tile missing is made again a minute later; one with eve
   missing = new Set();
   detailSoon(v, need, base, () => undefined);
   await answerAll();
-  assert.equal(detailSoon(v, need, base, () => undefined), g, 'within the minute: as it was');
+  assert.ok(detailSoon(v, need, base, () => undefined) === g, 'within the minute: as it was');
   const t = realNow() + 61_000;
   Date.now = () => t;
   try {
     detailSoon(v, need, base, () => undefined);
     await answerAll();
     const again = detailSoon(v, need, base, () => undefined)!;
-    assert.notEqual(again, g);
+    assert.ok(again !== g);
     assert.equal(again.whole, true, 'the missing tile had');
   } finally { Date.now = realNow; }
 });
@@ -110,7 +160,7 @@ test('an export waits for its frame\'s heights, and uses a kept grid as fine', a
   const g = (await p)!;
   assert.ok(g && covers(g, v));
   asked = [];
-  assert.equal(await detailNow(v, need, base), g as DetailGrid);
+  assert.ok((await detailNow(v, need, base)) === (g as DetailGrid));
   assert.equal(asked.length, 0);
   globalThis.fetch = realFetch;
 });

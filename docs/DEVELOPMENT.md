@@ -21,6 +21,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   pixel; the Caspian's squares in the water mended. (`src/terrain/detail.ts`, `detail-cache.ts`.)
   Its faults mended and its downloads faster (D356): many tiles to a request, the most wanted first, what is no longer
   wanted dropped; the finest kept grid that covers the view drawn, never a coarser one after it; a loading note.
+  Drawn nested and made in a worker (D357): up to three grids at once (what was sharp stays, over what covers the
+  view), soft edges, a grid fading in over 0.3 s; tiles decoded and grids built off the interface's thread
+  (`detail-maker.ts`, `detail-worker.ts` → `dist/ui/detail-worker.js`); planets and exports draw as before.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any
