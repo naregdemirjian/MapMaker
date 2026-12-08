@@ -137,6 +137,19 @@ const flatWater = (h: number) => h >= -30 && h <= -27.5;
 export type TileHeights = ArrayLike<number>;
 
 /**
+ * Where a need's grid lies and how fine its cells are: about as large as the tiles' pixels (square on the ground at
+ * the region's middle), at most `maxCells` along each side.
+ */
+export function detailCells(need: DetailNeed, maxCells = 2048): { west: number; north: number; dLon: number; dLat: number; width: number; height: number } {
+  const n = 2 ** need.z;
+  const [west, north] = tileLonLat(need.x0, need.y0, need.z), [east, south] = tileLonLat(need.x1 + 1, need.y1 + 1, need.z);
+  const cosMid = Math.max(0.05, Math.cos((((north + south) / 2) * Math.PI) / 180));
+  const dLon = Math.max(360 / (n * TILE), (east - west) / maxCells, ((north - south) / maxCells) / cosMid);
+  const dLat = dLon * cosMid;
+  return { west, north, dLon, dLat, width: Math.max(1, Math.ceil((east - west) / dLon)), height: Math.max(1, Math.ceil((north - south) / dLat)) };
+}
+
+/**
  * The grid of a need's region, made row by row (so a large one need not hold the interface up: `rows` makes the
  * rows `from`..`to − 1`, each once; `grid` is whole when all are made). `tile(x, y)` gives a tile's heights
  * (`x` within 0..2^z − 1), or null when it could not be had; `base` gives the heights kept (the bundled grid,
@@ -144,13 +157,7 @@ export type TileHeights = ArrayLike<number>;
  */
 export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => TileHeights | null, base: { grid: ElevationGrid; key: string; touched?: Uint8Array | null; under?: ElevationGrid }, maxCells = 2048): { grid: DetailGrid; rows: (from: number, to: number) => void } {
   const { z } = need, n = 2 ** z, N = n * TILE;
-  const [west, north] = tileLonLat(need.x0, need.y0, z), [east, south] = tileLonLat(need.x1 + 1, need.y1 + 1, z);
-  const midLat = (north + south) / 2, cosMid = Math.max(0.05, Math.cos((midLat * Math.PI) / 180));
-  // Cells about as large as the tiles' pixels (square on the ground at the region's middle).
-  let dLon = 360 / (n * TILE);
-  dLon = Math.max(dLon, (east - west) / maxCells, ((north - south) / maxCells) / cosMid);
-  const dLat = dLon * cosMid;
-  const width = Math.max(1, Math.ceil((east - west) / dLon)), height = Math.max(1, Math.ceil((north - south) / dLat));
+  const { west, north, dLon, dLat, width, height } = detailCells(need, maxCells);
   const data = new Int16Array(width * height);
   const g = base.grid, touched = base.touched ?? null, under = base.under ?? null;
   // The tiles of the region and one more all round (a height between pixels may reach into them; had if kept, not fetched).

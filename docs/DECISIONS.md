@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D356. The Earth's finer heights, I: no falling back, no lasting patches, downloads four times faster
+
+**Why.** The user (8 December 2026), with a picture: after zooming in and out the terrain "becomes the lower
+version again", with small sections at the higher quality, and some regions take too long. Step 1 of the plan
+agreed that day (mend the faults, fetch faster, fetch ahead, a loading note). **Seen in a test browser at the
+user's map size (1,916 × 1,118), first visit, 700 km → 2,100 km**: a sharp patch in the middle; then seven grids
+in turn, of views already left; 640 tiles asked for one at a time.
+
+**Causes** (D355's code): downloads for views left were never dropped, so the view shown waited behind them; a
+late grid of a view left, or the coarser one meant for the moment, replaced a sharper one; one grid at a time, so
+the last view's grid stayed as a patch; a grid with a tile missing was kept for good; only three grids kept.
+
+**What.**
+- **Many tiles to a request** (the service's new `api/terrain-tiles/z?t=x.y,…`, up to 32, downloaded side by
+  side; a tile asked twice while it downloads is downloaded once): 266 tiles 2.8 s → 0.7 s here.
+- **The most wanted first**: the view's coarser heights (a zoom or two up), then its own nearest the middle,
+  then the tiles for a wheel step out, two out and one in (kept, not built: 22 % more downloading the first time).
+- **What is no longer wanted is dropped** before it is asked for, and its grid not built.
+- **The finest grid kept that covers the view is drawn** (grids kept up to 48 million heights); never a coarser
+  one after it. While none covers it, the last drawn; the coarser heights for the whole view come first.
+- A grid with a tile missing is made again a minute later. "Loading finer heights… n %" on the map meanwhile.
+
+**Measured** (same steps): no patch left once the coarser heights come (here 4 s, the test browser drawing slowly);
+no grid of a view left; the sharp grid 9 s after rest (16 s before, after six wrong ones). Requests 640 → 74.
+
+**Found, not a fault**: the faint straight lines in the user's picture are the latitude and longitude lines (every
+10°, "Latitude and longitude lines" in what is shown).
+
+**Left** (step 2): the last view's patch until the coarser heights come; tiles decoded on the interface's thread.
+The quality setting offered in the plan is left out: not needed at this speed.
+
+**The plan's next steps** (the user's order; models: Fable for 2 and 4, Opus for the rest): 2, nested layers drawn
+together with a short fade, and the work off the interface's thread; 3, a "Prepare" button (the whole Earth's
+overview, about 1 GB; an area in full detail, its size shown first) and our own world overview made from the tiles;
+4, richer relief (bold and fine together, soft shadow in valleys), the Earth's only, pictures first; 5, poster
+export at any size, drawn in pieces.
+
 ### D355. The Earth's relief as sharp at every size of view: finer heights chosen by the screen, built without a pause
 
 **Why.** The user (7 December 2026): the Earth's terrain looks good at one zoom and "muddy and blurry" one step out;

@@ -32,7 +32,7 @@ import { simplifyStroke, type RiverShape } from '../../terrain/river-course.ts';
 import { paintedCover } from '../../terrain/cover.ts';
 import { riversSoon } from '../../terrain/river-cache.ts';
 import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
-import { detailSoon } from '../../terrain/detail-cache.ts';
+import { detailSoon, detailLoading } from '../../terrain/detail-cache.ts';
 import { PALETTES } from '../../terrain/look.ts';
 import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '../../terrain/photo.ts';
 import { photoSoon } from '../../terrain/photo-cache.ts';
@@ -508,9 +508,12 @@ export function MapView() {
     // Close in on the Earth (D101): finer heights for the region in view and around it, downloaded
     // when the map rests (meanwhile the last region's, where it reaches).
     if (terrain && carved && look?.detail && terrainSourceOf(space) === 'earth') {
-      const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
-      const need = around ? detailNeed(around, metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000) / dpr, 400, viewBounds(view, 0.25)) : null;
-      terrain.detail = need && shows ? detailSoon(shows, need, carved, () => store.notify(), !moving) : null;
+      const radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
+      const needOf = (v: View) => { const a = viewBounds(v, 0.5); return a ? detailNeed(a, metresPerPixel(v, radiusKm) / dpr, 400, viewBounds(v, 0.25)) : null; };
+      const shows = viewBounds(view), need = shows ? needOf(view) : null;
+      // (D356) And, once those are asked for, the tiles for a turn of the wheel out, two out and one in.
+      const ahead = () => [-0.25, -0.5, 0.25].map((dz) => needOf(makeView({ ...viewCamera, zoom: viewCamera.zoom + dz }, frame.w, frame.h))).filter((n): n is NonNullable<typeof n> => !!n);
+      terrain.detail = need && shows ? detailSoon(shows, need, carved, () => store.notify(), !moving, 4096, ahead) : null;
       if (need && moving) waitsForRest = true;
     }
     // Close in on a simulated planet today (D277): its relief at about 5 km for the region in view and around it,
@@ -1990,6 +1993,22 @@ export function MapView() {
   );
 }
 
+/**
+ * (D356) While the Earth's finer heights for the view are being fetched: how far along. (Asked four times a second
+ * on its own, so the map is not drawn again for it.)
+ */
+function TerrainLoading() {
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const l = detailLoading();
+      setShown(l && l.done < l.total ? `Loading finer heights… ${Math.floor((100 * l.done) / l.total)}%` : null);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, []);
+  return shown ? <div className="scalebar space-note" data-testid="terrain-loading" title="The Earth's heights for this view at the screen's own sharpness, downloaded once and kept on this computer (Terrain Tiles on AWS Open Data).">{shown}</div> : null;
+}
+
 function MapHud({ view }: { view: View }) {
   const s = useLive();
   const radius = s.world?.get('map_space', s.spaceId)?.radius_m ?? 6371000;
@@ -2016,6 +2035,7 @@ function MapHud({ view }: { view: View }) {
   return (
     <div className="map-hud">
       <div className="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
+      <TerrainLoading />
       {paleoNote && <div className="scalebar space-note" data-testid="paleo-note">{paleoNote}</div>}
       {simNote && <div className="scalebar space-note" data-testid="sim-note">{simNote}</div>}
       {relief !== 'unavailable' && relief !== 'loading' && <div className="scalebar space-note relief-note" data-testid="relief-note">

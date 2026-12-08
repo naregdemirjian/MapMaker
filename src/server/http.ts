@@ -113,10 +113,18 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
 
   /** A Terrain Tile (PNG): the one kept on this computer, else downloaded and kept; null when it cannot be had. */
-  const terrainTile = async (z: number, x: number, y: number): Promise<Buffer | null> => {
+  const terrainTile = (z: number, x: number, y: number): Promise<Buffer | null> => {
     const file = join(tileDir, String(z), String(x), `${y}.png`);
-    if (existsSync(file)) return readFileSync(file);
-    if (tileSource === 'none') return null;
+    if (existsSync(file)) return Promise.resolve(readFileSync(file));
+    if (tileSource === 'none') return Promise.resolve(null);
+    // (D356) A tile asked for twice while it downloads is downloaded once.
+    const key = `${z}/${x}/${y}`;
+    let p = tilesComing.get(key);
+    if (!p) { p = downloadTile(z, x, y, file).finally(() => tilesComing.delete(key)); tilesComing.set(key, p); }
+    return p;
+  };
+  const tilesComing = new Map<string, Promise<Buffer | null>>();
+  const downloadTile = async (z: number, x: number, y: number, file: string): Promise<Buffer | null> => {
     try {
       const r = await fetch(`${tileSource}/${z}/${x}/${y}.png`, { signal: AbortSignal.timeout(20000) });
       if (!r.ok) return null;
@@ -179,6 +187,20 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     if (parts[1] === 'system' && method === 'GET') {
       const cpus = cpus_();
       return send(res, 200, { cpu: cpus[0]?.model?.trim() ?? '', threads: cpus.length, memoryGb: Math.round((totalmem() / 2 ** 30) * 10) / 10, platform: process.platform, arch: process.arch });
+    }
+    // (D356) Many tiles of one zoom in one answer (`?t=x.y,x.y,…`, at most 32), downloaded side by side: the browser asks
+    // a service only a few things at a time, and each tile from the internet takes about a quarter of a second. The
+    // answer: each tile's length (4 bytes, little-endian; 0 when it cannot be had), then the tiles one after another.
+    if (parts[1] === 'terrain-tiles' && parts.length === 3 && method === 'GET') {
+      const z = /^\d+$/.test(parts[2]) ? Number(parts[2]) : NaN;
+      const list = (url.searchParams.get('t') ?? '').split(',').filter(Boolean).map((t) => t.split('.').map((v) => (/^\d+$/.test(v) ? Number(v) : NaN)));
+      if (!Number.isInteger(z) || z > 15 || !list.length || list.length > 32 || list.some((t) => t.length !== 2 || !t.every((v) => Number.isInteger(v) && v < 2 ** z))) throw new HttpError(400, 'No such terrain tiles.');
+      const pngs = await Promise.all(list.map(([x, y]) => terrainTile(z, x, y)));
+      const head = Buffer.alloc(4 * pngs.length);
+      pngs.forEach((png, i) => head.writeUInt32LE(png?.length ?? 0, 4 * i));
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' });
+      res.end(Buffer.concat([head, ...pngs.filter((png): png is Buffer => !!png)]));
+      return;
     }
     if (parts[1] === 'terrain-tile' && method === 'GET') {
       const [z, x, y] = parts.slice(2, 5).map((p) => (/^\d+$/.test(p ?? '') ? Number(p) : NaN));
