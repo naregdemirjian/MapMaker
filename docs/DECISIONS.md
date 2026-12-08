@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D359. The Earth's richer relief: bold shapes and fine detail together, softer shadows (the Earth's only)
+
+**Why.** Step 4 of D356's plan (the user, 8 December: "do step 4"). Zoomed in, the finer heights read "finer but
+less bold": the light exaggerates a slope by the distance it is measured over (D194), so a fine grid's large shapes
+get its small slopes' small exaggeration. Pictures first: the user chose "on for new maps", "as in the pictures".
+
+**What.**
+- `rich` in a map's terrain look (`RICH_RELIEF` in `look.ts`), drawn by the terrain shader:
+  - **Bold shapes**: the slope across 8 picture pixels each way (a cell at least), between means of the heights
+    there (the textures' smaller copies), added to the fine slopes with what its own distance earns in exaggeration
+    over theirs. Nothing is added where the two distances are one: a grid drawn larger than its cells, and close in
+    (D194 kept: all of it from the heights, nothing below their own detail).
+  - **Hollows**: below the mean of what surrounds a place, a soft shadow (0.35); above it, half as much light.
+  - **Shadows eased**: as they are down to 0.3, then gently towards 0.72 (before: cut off at 0.85, flat black).
+  - In every grid of the nested view (D357), blended as its slopes are; the sea floor and the relief-alone picture too.
+- **On when an Earth map's terrain is turned on** (the examples and region maps too); a tick box, "Richer relief",
+  in the terrain's settings. A look kept before has none and is drawn as before. Never a planet's: not kept by the
+  command, and taken out when a look is read.
+
+**Measured** (the user's map size; the six pictures the user saw).
+- Large shapes' contrast (spread of lightness after a 12-pixel blur): Alps at 1,200 km 9.3 → 10.8, Caucasus at
+  700 km 11.5 → 13.3, at 250 km 8.4 → 11.9. Fine contrast kept: 14.3 → 14.6, 18.4 → 19.6, 25.1 → 25.3. Near-black
+  pixels at 250 km 3.7 → 2.4 %.
+- Hardly changed: plains, the whole Earth, views of 6,000 and 12,000 km (the bundled grid is drawn larger than its
+  cells there), and the satellite look's photographs (the relief is gentle over them).
+- Without it, pixel for pixel as before the step: 24 pictures drawn the planets' way, four nested Earth views.
+- Drawing: 1.6 times the shader's work in the test browser, which draws on the processor (four more readings of
+  the heights for each grid). **A guess, not checked:** not felt on a graphics card.
+- Tests: the look (on for a new Earth map, a kept look as it was, never a planet's); `workflows`: on for a new map,
+  the Himalaya drawn another way (4.6 a channel), a plain as it was (0.15), and back to the same picture.
+
+**Tried and not kept.**
+- The bold slope added to the shade, not to the slope (softer, no gain); one soft limit for all shadows (0.55: pale
+  from afar); a bolder share (1.3 to 1.6: whiter ridges, no clearer); no easing (the Himalaya's front flat black).
+- Idea 8 again (D358), the whole Earth prepared: views of 6,000 and 12,000 km from our overview are finer but still
+  a tenth paler with the richer relief (fine contrast 12.9 against 14.4; 9.2 against 10.0). The bundled grid stays.
+
+**For step 5 (posters).** The reach is in picture pixels, as the light's exaggeration is: the same view drawn with
+twice the pixels is finer and less bold. A poster needs the screen's pixel given to the shader, not its own.
+
 ### D358. The Earth's finer heights, III: prepared ahead on asking (the whole Earth, or an area to a chosen detail)
 
 **Why.** Step 3 of D356's plan (the user, 8 December: "Do step 3"). The user's idea: an optional button that loads

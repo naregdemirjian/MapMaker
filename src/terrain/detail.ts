@@ -19,8 +19,9 @@ export const MAX_ZOOM = 12, MIN_ZOOM = 6;
 /**
  * (D358) Once the whole Earth's zoom 7 is kept (prepared on the user's asking), our own zooms 6 down to this one, made
  * from it by averaging (true heights, not their maker's smoothed ones), are drawn in place of the tiles' own: at
- * once, and offline. (Views wider than BUNDLED_M keep the bundled grid: with today's light, which exaggerates the
- * relief by the distance its slopes are measured over, our overview reads paler there than it, D358.)
+ * once, and offline. (Views wider than BUNDLED_M keep the bundled grid: the light exaggerates the relief by the
+ * distance its slopes are measured over, and our overview reads paler there than it, D358; with the richer relief
+ * still a tenth paler, D359.)
  */
 export const OWN_MIN_ZOOM = 2;
 /** Metres a pixel of a zoom-0 tile covers at the equator. */

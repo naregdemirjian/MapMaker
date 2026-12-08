@@ -27,6 +27,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Prepared ahead on asking (D358): View → Prepare the Earth's heights: the whole Earth (zoom 7; about 1 GB with our
   own zooms 6 to 2 averaged from it, drawn in their place) or the area in view down to a chosen width, its size shown
   first; run by the local data service (`src/server/terrain-prepare.ts`), stoppable; offline after.
+  The Earth's richer relief (D359): `rich` in a map's terrain look, on when an Earth map's terrain is turned on, a
+  tick box in the terrain's settings (maps kept before as they were; never a planet's): the bold shapes' slopes
+  across 8 pixels added to the fine ones' with the exaggeration of their own distance, a soft shadow in hollows,
+  shadows eased towards their deepest (`RICH_RELIEF` in `src/terrain/look.ts`; `boldAt`, `toned` in the shader).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

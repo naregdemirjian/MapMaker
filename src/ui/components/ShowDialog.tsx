@@ -92,8 +92,8 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
     setDrag(null);
     if (look && v !== look.strength) change({ strength: v });
   };
-  const box = (key: 'colours' | 'relief' | 'overTerritories' | 'seaFloor' | 'detail' | 'photo' | 'climate', label: string, testid: string) => look && (
-    <label className="check"><input type="checkbox" checked={look[key]} onChange={(e) => change({ [key]: e.target.checked })} data-testid={testid} /> {label}</label>
+  const box = (key: 'colours' | 'relief' | 'overTerritories' | 'seaFloor' | 'detail' | 'photo' | 'climate' | 'rich', label: string, testid: string) => look && (
+    <label className="check"><input type="checkbox" checked={!!look[key]} onChange={(e) => change({ [key]: e.target.checked })} data-testid={testid} /> {label}</label>
   );
   return (
     <section className="terrain-section" data-testid="terrain-section">
@@ -105,6 +105,7 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
           {box('colours', 'Colour the land by height and the sea by depth', 'terrain-colours')}
           {box('relief', 'Relief shading (lit from the north-west)', 'terrain-relief')}
           {box('overTerritories', 'Relief over the countries too', 'terrain-over-territories')}
+          {earth && box('rich', 'Richer relief: the large shapes bolder, softer shadows', 'terrain-rich')}
           {box('seaFloor', 'Relief of the sea floor', 'terrain-sea-floor')}
           <label className="range-row">Relief strength: <b data-testid="terrain-strength-text">{Math.round((drag !== null ? sliderToStrength(drag) : look.strength) * 100)}%</b>
             <input type="range" min={strengthToSlider(STRENGTH_MIN)} max={strengthToSlider(STRENGTH_MAX)} step={1} value={drag ?? strengthToSlider(look.strength)} onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="terrain-strength" />

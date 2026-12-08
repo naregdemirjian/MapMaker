@@ -2589,6 +2589,23 @@ try {
     assert.ok(d >= 80, `the Tibetan plateau lighter than the West Siberian Plain (${await pixelAt(tibet)} against ${await pixelAt(siberia)})`);
     assert.ok((await light(shelf)) > (await light(deep)) + 25, `the North Sea's shallows (${await pixelAt(shelf)}) lighter than the deep Pacific (${await pixelAt(deep)})`);
     await h.screenshot('terrain');
+    // The richer relief (D359): an Earth map's terrain is turned on with it. Without it the mountains' picture is
+    // another and level land the same; with it again, the picture before.
+    const range: LL = [84, 28.4];
+    assert.equal(await h.ownerAt(range, '1450'), null, `nobody holds ${range}`);
+    const richer = [await patch(range, 20), await patch(siberia, 20)];
+    await show(async () => {
+      assert.ok(await page.getByTestId('terrain-rich').isChecked(), 'on for a new map of the Earth');
+      await page.getByTestId('terrain-rich').uncheck();
+    });
+    await page.waitForTimeout(400);
+    const plainer = [await patch(range, 20), await patch(siberia, 20)];
+    const changed = [meanDiff(richer[0], plainer[0]), meanDiff(richer[1], plainer[1])];
+    assert.ok(changed[0] > 0.7, `the Himalaya drawn another way (${changed[0].toFixed(2)})`);
+    assert.ok(changed[1] < 0.5 * changed[0], `the plain much as it was (${changed[1].toFixed(2)} against ${changed[0].toFixed(2)})`);
+    await show(() => page.getByTestId('terrain-rich').check());
+    await page.waitForTimeout(400);
+    assert.equal(meanDiff(richer[0], await patch(range, 20)), 0, 'and with it again: the picture before');
     // The satellite look (D100): the land's colours from its land cover, a desert sand and a rainforest green.
     // (Places nothing of this test covers: the Taklamakan desert and New Guinea's rainforest.)
     const sahara: LL = [83, 39], congo: LL = [140, -6.5];
@@ -2674,7 +2691,7 @@ try {
     await page.getByTestId('studio-history').click();
     assert.deepEqual(await terrain(), { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', nest: '', photo: '' });
     // Undone, step by step, to no terrain.
-    for (let i = 0; i < 7; i++) await page.getByTestId('undo').click();
+    for (let i = 0; i < 9; i++) await page.getByTestId('undo').click();
     await h.saved();
     assert.equal(await steps(), before, 'each change was one step');
     assert.equal(await page.evaluate(() => JSON.parse((window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId).settings).terrain ?? null), null);

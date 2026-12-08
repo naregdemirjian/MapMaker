@@ -417,7 +417,11 @@ export function setWorldTerrain(world: World, spaceId: string, patch: Partial<Te
   if (patch && !terrainSourceOf(space)) throw new Error('Only maps of the Earth and generated planets have terrain.');
   const settings = worldSettings(space);
   const cur = terrainLookOf(settings.terrain);
-  const next = patch ? terrainLookOf({ ...(cur ?? DEFAULT_TERRAIN_LOOK), ...patch }) : null;
+  // (D359) The richer relief is the Earth's alone, and an Earth map's terrain is turned on with it (the user's choice
+  // of 8 December 2026); a look kept before stays as it was.
+  const earth = terrainSourceOf(space) === 'earth';
+  const next = patch ? terrainLookOf({ ...(cur ?? { ...DEFAULT_TERRAIN_LOOK, ...(earth ? { rich: true } : {}) }), ...patch }) : null;
+  if (next?.rich && !earth) delete next.rich;
   const { terrain: _old, ...rest } = settings;
   const label = !patch ? `Hide the terrain of "${space.name}"` : cur ? `Change the terrain of "${space.name}"` : `Show the terrain of "${space.name}"`;
   return run(world, label, (tx) => { tx.update('map_space', { ...space, settings: JSON.stringify(next ? { ...rest, terrain: next } : rest) }); });

@@ -10,7 +10,7 @@
 // view or a picture for an export are all made the same way. One WebGL context serves every renderer;
 // each renderer keeps its last pictures (TerrainPictures).
 import { noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
-import { PALETTES, SEA_FROM_SPACE, rampUniform, LIGHT, SUN, EXAGGERATION, type TerrainLook } from '../terrain/look.ts';
+import { PALETTES, SEA_FROM_SPACE, rampUniform, LIGHT, SUN, EXAGGERATION, RICH_RELIEF, type TerrainLook } from '../terrain/look.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
@@ -163,6 +163,11 @@ uniform sampler2D u_under2;
 uniform int u_useUnder2;
 uniform vec4 u_under2Box;
 uniform vec2 u_under2Tex;
+// (D359) The Earth's richer relief: how much of the bold shapes' own exaggeration is added, how strong the soft shadow
+// in hollows, and the bold shapes' reach in pixels. No reach: none of it (every planet, and the Earth's relief as before).
+uniform vec3 u_rich;
+// (And its shadows: as they are down to the knee (y), then ever more gently towards the deepest (x): no flat black.)
+uniform vec2 u_tone;
 uniform sampler2D u_world;
 uniform int u_useWorld;
 uniform sampler2D u_photo;
@@ -245,6 +250,31 @@ void gridAt(sampler2D tex, vec2 size, vec2 su, vec2 sgx, vec2 sgy, bool round, v
   }
   dE = vec2(du, dv) / span;
   dym = 2.0 * foot.y * span.y * 6371008.8;
+}
+
+// (D359) The richer relief's shadows: a shade as it is down to the knee, then ever more gently towards the deepest
+// (both times "scale"): where much lies in shadow its shapes still show.
+float toned(float s, float scale) {
+  vec2 t = u_tone * scale;
+  if (s > -t.y) return s;
+  return -t.y - (t.x - t.y) * (1.0 - exp((s + t.y) / (t.x - t.y)));
+}
+
+// (D359) For the Earth's richer relief, a grid's bold shape at a place: its slope across the reach each way (a cell at
+// least), between the means of what lies there (the texture's smaller copies). Slopes measured over a longer distance
+// are exaggerated more (D194); so is the part of the ground's slope that lasts that far: "add" is that slope (rises
+// per radian eastward and southward) times what its own exaggeration has over the finer slopes' ("kF"): nothing
+// where the two distances are one (a grid drawn larger than its cells, and close in). "hollow": how far the place
+// lies below the mean of what surrounds it, as a slope exaggerated alike (above it: negative).
+void boldAt(sampler2D tex, vec2 size, vec2 su, vec2 sgx, vec2 sgy, vec2 span, float eHere, float kF, out vec2 add, out float hollow) {
+  vec2 off = max((abs(sgx) + abs(sgy)) * u_rich.z, 1.0 / size);
+  vec2 bx = sgx * u_rich.z, by = sgy * u_rich.z;
+  float eW = textureGrad(tex, su - vec2(off.x, 0.0), bx, by).r, eE = textureGrad(tex, su + vec2(off.x, 0.0), bx, by).r;
+  float eN = textureGrad(tex, su - vec2(0.0, off.y), bx, by).r, eS = textureGrad(tex, su + vec2(0.0, off.y), bx, by).r;
+  float dist = off.y * span.y * 6371008.8;
+  float kB = max(1.0 / 6.0, sqrt(2.0 * dist / 20000.0));
+  add = vec2((eE - eW) / (2.0 * off.x), (eS - eN) / (2.0 * off.y)) / span * max(kB - kF, 0.0);
+  hollow = (0.25 * (eW + eE + eN + eS) - eHere) / dist * kB;
 }
 
 // (D357) A place on a region's grid (longitudes taken round to the region's side of the planet).
@@ -351,6 +381,15 @@ void main() {
   // the picture as its fade says. Heights and slopes are blended: the slopes as rises per radian (each grid has cells
   // of its own), and for the light each with the exaggeration that suits the distance its own were measured over.
   vec2 lit = vec2(0.0);
+  // (D359) The richer relief's bold shape and hollows, of the grid drawn so far.
+  bool rich = u_rich.z > 0.0;
+  vec2 boldAdd = vec2(0.0);
+  float hollow = 0.0;
+  if (rich) {
+    float kF0 = max(1.0 / 6.0, sqrt(2.0 * foot.y * span.y * R / 20000.0));
+    if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kF0, boldAdd, hollow);
+    else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kF0, boldAdd, hollow);
+  }
   if (u_nest == 1) {
     float lonN = ll.x + u_lonRef;
     vec2 uvU = placeOn(u_underBox, lonN, lat), gxU = dFdx(uvU), gyU = dFdy(uvU);
@@ -365,23 +404,27 @@ void main() {
       float wU = u_useUnder == 1 ? u_fade.y * within(uvU, gxU, gyU, u_underTex) : 0.0;
       float wV = u_useUnder2 == 1 && wU < 1.0 ? u_fade.z * within(uvV, gxV, gyV, u_under2Tex) : 0.0;
       float sU = wU, sV = wV * (1.0 - wU), sB = (1.0 - wV) * (1.0 - wU);
-      float eL = 0.0, ge, gm;
-      vec2 dL = vec2(0.0), lL = vec2(0.0), gd;
+      float eL = 0.0, ge, gm, gh, hL = 0.0;
+      vec2 dL = vec2(0.0), lL = vec2(0.0), gd, ga, bL = vec2(0.0);
       if (sU > 0.0) {
         gridAt(u_under, u_underTex, uvU, gxU, gyU, false, u_underBox.zw, ge, gd, gm);
         eL += sU * ge; dL += sU * gd; lL += sU * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
+        if (rich) { boldAt(u_under, u_underTex, uvU, gxU, gyU, u_underBox.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), ga, gh); bL += sU * ga; hL += sU * gh; }
       }
       if (sV > 0.0) {
         gridAt(u_under2, u_under2Tex, uvV, gxV, gyV, false, u_under2Box.zw, ge, gd, gm);
         eL += sV * ge; dL += sV * gd; lL += sV * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
+        if (rich) { boldAt(u_under2, u_under2Tex, uvV, gxV, gyV, u_under2Box.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), ga, gh); bL += sV * ga; hL += sV * gh; }
       }
       if (sB > 0.0) {
         if (inD) {
           gridAt(u_elev, u_tex, uv, gx, gy, true, vec2(2.0 * PI, PI), ge, gd, gm);
           eL += sB * ge; dL += sB * gd; lL += sB * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
-        } else { eL += sB * eP; dL += sB * dP; lL += sB * dP * kP; }
+          if (rich) { boldAt(u_elev, u_tex, uv, gx, gy, vec2(2.0 * PI, PI), ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), ga, gh); bL += sB * ga; hL += sB * gh; }
+        } else { eL += sB * eP; dL += sB * dP; lL += sB * dP * kP; bL += sB * boldAdd; hL += sB * hollow; }
       }
       e = mix(eL, eP, wD); dN = mix(dL, dP, wD); lit = mix(lL, dP * kP, wD);
+      boldAdd = mix(bL, boldAdd, wD); hollow = mix(hL, hollow, wD);
     }
     dEdu = dN.x * span.x; dEdv = dN.y * span.y;
   }
@@ -462,7 +505,14 @@ void main() {
   vec3 n = normalize(vec3(-slopeE * exag, -slopeN * exag, 1.0));
   // (D357: nested grids, each with its own exaggeration.)
   if (u_nest == 1) n = normalize(vec3(-lit.x * u_exag / (R * max(cos(lat), 0.05)), lit.y * u_exag / R, 1.0));
+  // (D359) The Earth's richer relief: the bold shapes' share of the slope with the exaggeration of its own distance.
+  if (rich) {
+    vec2 all = (u_nest == 1 ? lit : vec2(dEdu, dEdv) / span * max(1.0 / 6.0, sqrt(dym / 20000.0))) + u_rich.x * boldAdd;
+    n = normalize(vec3(-all.x * u_exag / (R * max(cos(lat), 0.05)), all.y * u_exag / R, 1.0));
+  }
   float shade = dot(n, u_light) - u_light.z;
+  // (And a soft shadow in the hollows, a little light on what stands above its surroundings.)
+  if (rich) { float q = hollow * u_exag; shade -= u_rich.y * (q > 0.0 ? 1.0 : 0.5) * q / (1.0 + abs(q)); }
   // Closer than the heights have anything to say (D194), where one cell of them is many pixels wide, the relief
   // fades away: from 32 pixels to a cell, to none at 160.
   float reliefFade = 1.0 - smoothstep(32.0, 160.0, 1.0 / max(cellsPerPx.y, 1e-6));
@@ -470,6 +520,7 @@ void main() {
   if (rel < 0.0) shade *= u_seaRelief;
   if (u_mode == 3) {
     float d = shade * 1.5;
+    if (rich) d = toned(d, 0.7 / 0.85);
     if (d < 0.0) { float a = min(0.7, -d); outColor = vec4(0.0, 0.0, 0.0, a); }
     else { float a = min(0.3, d * 0.5); outColor = vec4(a, a, a, a); }
     return;
@@ -526,12 +577,13 @@ void main() {
   }
   if (u_shadeTint > 0.0 && !trueLit) {
     float s = shade * u_shadeTint;
+    if (rich) s = toned(s, 1.0);
     col = s < 0.0 ? col * (1.0 + max(s, -0.85)) : col + (vec3(1.0) - col) * min(s * 0.6, 0.6);
   }
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -909,6 +961,10 @@ class TerrainGL {
     gl.uniform2f(u.u_under2Tex, ...sizeOf(under[1]));
     gl.uniform1i(u.u_detailColour, 7);
     gl.uniform1i(u.u_useDetailColour, detailColour ? 1 : 0);
+    // (D359) The Earth's richer relief, where the look asks for it.
+    const rich = look.rich ? RICH_RELIEF : null;
+    gl.uniform3f(u.u_rich, rich?.bold ?? 0, rich?.hollow ?? 0, rich?.reach ?? 0);
+    gl.uniform2f(u.u_tone, rich?.deepest ?? 0, rich?.knee ?? 0);
     gl.uniform1i(u.u_world, 5);
     gl.uniform1i(u.u_useWorld, world ? 1 : 0);
     gl.uniform1i(u.u_photo, 6);

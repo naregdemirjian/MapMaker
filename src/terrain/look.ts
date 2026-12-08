@@ -29,6 +29,11 @@ export interface TerrainLook {
    * (D169) rather than by its latitude and height alone (D100).
    */
   climate: boolean;
+  /**
+   * (D359) The Earth's richer relief: bold shapes and fine detail together, a soft shadow in the hollows (all of it
+   * from the heights). Only the Earth's; left out when off.
+   */
+  rich?: boolean;
 }
 
 export const DEFAULT_TERRAIN_LOOK: TerrainLook = { colours: true, relief: true, overTerritories: false, seaFloor: true, strength: 1, palette: 'natural', detail: true, photo: true, climate: false };
@@ -44,6 +49,7 @@ export function terrainLookOf(raw: unknown): TerrainLook | null {
     colours: bool(r.colours, d.colours), relief: bool(r.relief, d.relief), overTerritories: bool(r.overTerritories, d.overTerritories),
     seaFloor: bool(r.seaFloor, d.seaFloor), strength, palette: typeof r.palette === 'string' && r.palette in PALETTES ? (r.palette as TerrainPalette) : d.palette,
     detail: bool(r.detail, d.detail), photo: bool(r.photo, d.photo), climate: bool(r.climate, d.climate),
+    ...(r.rich === true ? { rich: true } : {}),
   };
 }
 
@@ -198,6 +204,13 @@ export function trueLight(dzEast: number, dzNorth: number, strength = 1): [numbe
 
 /** The relief's exaggeration at strength 1 where slopes are measured across twenty kilometres. */
 export const EXAGGERATION = 6;
+/**
+ * (D359) The Earth's richer relief, as the terrain shader takes it. The bold shapes: slopes across `reach` pixels each
+ * way, added with what their own distance earns in exaggeration over the fine slopes' (`bold`: how much of it). The soft
+ * shadow in hollows, and half as much light on what stands above its surroundings (`hollow`). The shadows: as they are
+ * down to `knee`, then ever more gently towards `deepest` (0.85 without it: flat black where much is in shadow).
+ */
+export const RICH_RELIEF = { bold: 1, hollow: 0.35, reach: 8, deepest: 0.72, knee: 0.3 };
 
 /**
  * How much slopes are exaggerated for shading (D194), as the terrain shader has it. Seen from afar slopes are
