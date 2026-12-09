@@ -92,7 +92,9 @@ scale (the concept picture): rows with buttons instead.
 
 **Checked.** 873 unit tests (two new: the thing through every change and undo; old disasters gathered); a new step in
 the workflows suite through the interface (placed, changed, a stage, dragged, chosen by a click, removed, undone);
-pictures at the user's map size.
+the long suites on the commit (vertical slice 25, workflows 128, render-compare 16, desktop 8 steps); pictures at the
+user's map size (`docs/research/disasters/figures/step2-one-thing.jpg`). Not checked: a kept project of the user's
+own with old disasters (the gathering is tested on disasters placed and stripped of their tags).
 
 ### D362. Disasters, step 1: shapes of their own, kept to land or sea, a natural wind, no boxes cutting plumes off
 
