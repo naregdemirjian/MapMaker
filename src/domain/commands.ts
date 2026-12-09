@@ -3503,6 +3503,15 @@ export function deleteEffect(world: World, effectId: string): CommandResult {
   return run(world, 'Remove change', (tx) => tx.remove('effect', effectId));
 }
 
+/** Several changes taken out at once (the timeline's Delete key, D364), with the border shifts made from them: one undo step. */
+export function deleteEffects(world: World, effectIds: string[]): CommandResult {
+  const ids = new Set(effectIds.filter((id) => world.get('effect', id)));
+  if (!ids.size) throw new Error('Those changes no longer exist.');
+  for (const id of [...ids]) for (const f of generatedShifts(world, id)) ids.add(f.id);
+  const n = effectIds.filter((id) => world.get('effect', id)).length;
+  return run(world, n === 1 ? 'Remove change' : `Remove ${n} changes`, (tx) => { for (const id of ids) tx.remove('effect', id); });
+}
+
 /** Another starting point for an expansion (D91): it spreads from all of them at once (pincers, encirclement). */
 export function addTransitionOrigin(world: World, effectId: string, at: [number, number]): CommandResult {
   const ef = world.get('effect', effectId);

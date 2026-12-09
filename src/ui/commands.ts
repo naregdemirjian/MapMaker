@@ -6,7 +6,7 @@ import { STUDIOS, PAGES, PANELS, presents, panelOn } from './shell/studios.ts';
 import { holderOf, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
-import { deleteEntitiesAsked, deleteEventsAsked } from './components/ContextMenu.tsx';
+import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { basemapSourceOf, isSpaceMap } from '../world-model/world-settings.ts';
 import { add } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
@@ -60,8 +60,8 @@ export const COMMANDS: Command[] = [
   // Edit
   { id: 'undo', name: 'Undo', shortcut: 'Ctrl+Z', enabled: (s) => s.journal.canUndo || (s.tool === 'pen' && world(s)), run: (s) => { if (s.tool === 'pen' && world(s)) s.penUndoPiece(); else void s.undo(); } },
   { id: 'redo', name: 'Redo', shortcut: 'Ctrl+Y', enabled: (s) => s.journal.canRedo || (s.tool === 'pen' && world(s)), run: (s) => { if (s.tool === 'pen' && world(s)) s.penRedoPiece(); else void s.redo(); } },
-  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (s.chosen('entity').length > 0 || s.chosen('event').length > 0),
-    run: (s) => { const ents = s.chosen('entity'), evs = s.chosen('event'); if (ents.length) deleteEntitiesAsked(ents); else if (evs.length) deleteEventsAsked(evs); } },
+  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0),
+    run: (s) => { const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
   { id: 'merge', name: 'Merge the countries chosen into one…', enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
   { id: 'design', name: 'Design: the looks of what is chosen', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   { id: 'settings', name: 'Settings: speed of the working view…', run: dialog('settings') },

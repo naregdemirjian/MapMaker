@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   `claude/youthful-ride-mvbzzt` at D362 (older branches are behind it; `main` is old). Base work on it.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D364.**
+  trying a thing again. **The next number is D365.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
@@ -111,13 +111,10 @@ temperature; more hotspot groups; the supercontinent event's mark.
 
 - **Small steps; commit and push after each one.** Every step: tests, a decision entry in `docs/DECISIONS.md`
   (why, what, what was measured, what was tried and not kept), `docs/DEVELOPMENT.md` brought up to date.
-- **Fast checks on every part**: type check, `npm test`, build. **The long suites** (`sh scripts/check-all.sh`, about
-  an hour) only when a part changes the interface, and at the end of each step.
-- **One Windows build per step**, on its last part, and it must end green. Earlier parts are pushed with
-  `[skip ci]` in the commit's title. The build starts by itself on a push that touches code, or by hand:
-  `gh api -X POST repos/naregdemirjian/MapMaker/actions/workflows/windows.yml/dispatches -f ref=<branch>`.
-  A new push cancels a build that is running: **do not push code while one runs** (documents alone start none).
-  Watch it with `gh api "repos/naregdemirjian/MapMaker/actions/runs?branch=<branch>&per_page=3"`.
+- **Fast checks only** (the user's wish, 9 December): type check, `npm test`, build, and a look in the test browser
+  at what changed. **No Windows builds and no long suites** (`sh scripts/check-all.sh`) unless the user asks; push
+  with `[skip ci]` in the commit's title. (A build by hand: `gh api -X POST
+  repos/naregdemirjian/MapMaker/actions/workflows/windows.yml/dispatches -f ref=<branch>`.)
 - Only `gh api` works here (no `gh pr`, `gh run`).
 - Never commit `e2e/_*.e2e.ts` (scratch tests). Never use git commands that throw away uncommitted work.
 - Run long checks on a snapshot (`git archive HEAD | tar -x` into a scratch folder, `node_modules` linked,
@@ -132,7 +129,6 @@ Results must be worth what they cost.
   lines.
 - **Short records**: ten lines for a thing not kept, under forty for a thing kept.
 - **One run before, one after.** Fix the planet, the places and the sizes before photographing or measuring.
-- **Several small changes, one step**: one run of the long suites and one Windows build for them together.
 - **This file stays under 2,300 words.** The history is in `docs/DECISIONS.md`.
 - **A new session for each step.**
 - A change to looks alone (colours, lines on the map) needs the Earth test and one planet in the app, not 16

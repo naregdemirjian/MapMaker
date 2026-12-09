@@ -82,13 +82,22 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   return items;
 }
 
-export function deleteEntitiesAsked(ids: string[]): void {
+export function deleteEntitiesAsked(ids: string[], ask = true): void {
   const w = store.world!;
   const names = ids.map((id) => w.get('entity', id)?.name).filter(Boolean);
   if (!names.length) return;
   const what = names.length === 1 ? `“${names[0]}”` : `these ${names.length}`;
-  if (!confirm(`Delete ${what}? They are taken out of history too: land they held goes back to its previous holders. Undo brings everything back.`)) return;
+  if (ask && !confirm(`Delete ${what}? They are taken out of history too: land they held goes back to its previous holders. Undo brings everything back.`)) return;
   store.execute((wd) => cmd.deleteEntities(wd, ids));
+  store.set({ selection: null, multi: null });
+}
+
+/** The changes chosen (on the timeline's strip of changes, D364) taken out: one undo step, no question asked. */
+export function deleteChanges(ids: string[]): void {
+  const w = store.world!;
+  const live = ids.filter((id) => w.get('effect', id));
+  if (!live.length) return;
+  store.execute((wd) => cmd.deleteEffects(wd, live));
   store.set({ selection: null, multi: null });
 }
 
@@ -138,11 +147,11 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   return items;
 }
 
-export function deleteEventsAsked(ids: string[]): void {
+export function deleteEventsAsked(ids: string[], ask = true): void {
   const w = store.world!;
   const evs = ids.map((id) => w.get('event', id)).filter(Boolean);
   if (!evs.length) return;
-  if (!confirm(evs.length === 1 ? `Delete the event “${evs[0]!.name}” and its changes? Undo brings it back.` : `Delete these ${evs.length} events and their changes? Undo brings them back.`)) return;
+  if (ask && !confirm(evs.length === 1 ? `Delete the event “${evs[0]!.name}” and its changes? Undo brings it back.` : `Delete these ${evs.length} events and their changes? Undo brings them back.`)) return;
   store.execute((wd) => cmd.deleteEvents(wd, ids));
   store.set({ selection: null, multi: null });
 }

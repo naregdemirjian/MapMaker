@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D364. The timeline overhauled: a box by a plain drag, Delete without a question, a strip of every change
+
+**Why.** The user (9 December): box choosing without Ctrl; Ctrl+click to choose several; Delete with no question; a
+section showing every change, also those in no event, named after its event, so anything made long ago can be found,
+deleted or adjusted. Done quickly: quick checks and a look in the test browser, no Windows build, no long suites.
+
+**What.**
+- **Dragging over empty time draws the box** (events on the tracks; changes on the strip of changes); Ctrl adds to
+  those chosen. A click on empty time still moves the playhead; the ruler (the years) dragged moves it too. The
+  middle button (or right, or Shift) drags the timeline along anywhere. Ctrl+click on a bar or a change adds or takes
+  it out (`store.multi` now also holds changes).
+- **Delete asks nothing** (the key and Edit → Delete what is chosen): countries, events, or changes chosen
+  (`deleteChanges`, `cmd.deleteEffects`: with a change's border shifts, one undo step). The context menus still ask.
+- **All changes** (the strip under the events, open by default, folded by its head): every change of the timeline
+  viewed — its events', those at a date of their own, and the starting map's — as a mark at its date and a label,
+  "event · what it does" ("No event", "Starting map"), in three lanes; a tick where there is no room. A click chooses
+  it (Properties: Remove, its date, its animation) and goes to its date. Where the timeline is short (under the map)
+  the strip stays a line of ticks so the events keep their room.
+
+**Checked.** Type check, `npm test` (875), build; in the test browser at 1,916 × 1,118 (an event, a flood in it, a
+drought and a nuclear strike): five labelled changes, one clicked and deleted with no question, a box over the strip
+choosing all five, a box over the event choosing it. The changed steps of `workflows.e2e.ts` were not run (long suite).
+A disaster placed without an event gets an event of its own (as before), so it is named after it.
+
 ### D363. Posters: the picture alone; any size in pixels, to 10,000 million; a zoomable picture any browser opens
 
 **Why.** The user (9 December): the picture of the map on its own and nothing else; the resolution chosen, up to

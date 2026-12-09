@@ -1012,14 +1012,14 @@ try {
     const dots = await page.evaluate(() => (window as any).__mapmaker.store.renderer.lastCities.map((c: any) => c.name)) as string[];
     assert.ok(dots.includes('Testa Port') && dots.includes('Testa Harbour'), 'both cities are drawn');
     await h.screenshot('labels-apart');
-    // Events: Shift + click chooses a run; Delete deletes them all (one question, one undo).
+    // Events: Shift + click chooses a run; Delete deletes them all (no question, one undo).
     await page.getByTestId('tool-select').click();
     const evRows = page.locator('[data-testid^=event-row-]');
     const before = await evRows.count();
     await evRows.nth(0).click();
     await evRows.nth(2).click({ modifiers: ['Shift'] });
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.chosen('event').length), 3);
-    page.once('dialog', (d) => void d.accept());
+    // (No question asked, D364: undo brings them back.)
     await page.keyboard.press('Delete');
     await page.waitForFunction((n) => document.querySelectorAll('[data-testid^=event-row-]').length === n - 3, before);
     await h.saved();
@@ -7521,7 +7521,7 @@ try {
     await page.getByTestId('timeline').waitFor();
     // A double-click on empty time, under the tracks: a new event there, planned (nothing recorded into it here).
     const tb = (await page.getByTestId('timeline').boundingBox())!;
-    await page.mouse.dblclick(tb.x + tb.width / 2, tb.y + tb.height - 30);
+    await page.mouse.dblclick(tb.x + tb.width / 2, tb.y + tb.height - 69 - 18);
     await page.getByTestId('event-name').waitFor();
     const at = await store('s.time.day') as number;
     await page.getByTestId('event-name').fill('Siege of Sel');
@@ -7726,14 +7726,12 @@ try {
     await page.getByTestId('undo').click();
     await h.saved();
     assert.deepEqual([await dates(A), await dates(B)], [a0, b0], 'one undo step');
-    // A box drawn with Ctrl over empty time takes in all three; their span shows on the ruler.
+    // A box dragged over empty time (no key needed, D364) takes in all three; their span shows on the ruler.
     const pc = await barOf(C);
-    await page.keyboard.down('Control');
     await page.mouse.move(pa.x0 - 20, pa.y - 8);
     await page.mouse.down();
     await page.mouse.move(pc.x1 + 20, pa.y + 8, { steps: 6 });
     await page.mouse.up();
-    await page.keyboard.up('Control');
     assert.deepEqual(await chosen(), [A, B, C].sort());
     await page.waitForFunction(() => !!(window as any).__mapmaker.store.timelineLaid?.span);
     const span = (await laid()).span!;
@@ -8972,10 +8970,11 @@ try {
     await head.click();
     mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.equal(mine.folded, false);
-    // Under the events: the strip of changes and branches, opened and folded.
-    await page.getByTestId('track-other').click();
+    // Under the events: the strip of every change and branches, open at first (D364), folded and opened again.
     assert.equal(await page.getByTestId('track-other').getAttribute('aria-expanded'), 'true');
     await h.screenshot('timeline-other-open');
+    await page.getByTestId('track-other').click();
+    assert.equal(await page.getByTestId('track-other').getAttribute('aria-expanded'), 'false');
     await page.getByTestId('track-other').click();
     // Zoom by the buttons, and back to the whole history.
     const span = () => st<number>('s.timeline.end - s.timeline.start');

@@ -285,6 +285,8 @@ export class AppStore {
   timelineFind = '';
   /** The timeline's tracks as last laid out (pixels from the left edge of its picture; `top`: where the first begins). Not watched. */
   timelineLaid: { tracks: TLTrack[]; top: number; span?: [number, number] | null } | null = null;
+  /** The marks of the timeline's strip of every change (D364), for the tests. */
+  timelineChanges: Array<{ id: string; x: number; x1: number; lane: number; label: string }> = [];
   spaceId = '';
   layerId = '';
   time: Instant = gregorian.fromCivil({ year: 2000 });
@@ -295,7 +297,7 @@ export class AppStore {
    * Several things chosen at once in the lists (Ctrl or Shift + click): countries, cities and
    * characters, or events. Right-click and the Delete key act on all of them.
    */
-  multi: { kind: 'entity' | 'event'; ids: string[] } | null = null;
+  multi: { kind: 'entity' | 'event' | 'change'; ids: string[] } | null = null;
   /** The right-click menu that is open. */
   /** A menu open at a place: a right-click menu, or one of the menu bar (`bar`: which). */
   menu: { x: number; y: number; title?: string; items: MenuItem[]; bar?: string } | null = null;
@@ -375,12 +377,12 @@ export class AppStore {
     return r.result;
   }
   /** The ids chosen now: the several chosen, else the one selected (of that kind). */
-  chosen(kind: 'entity' | 'event'): string[] {
+  chosen(kind: 'entity' | 'event' | 'change'): string[] {
     if (this.multi?.kind === kind && this.multi.ids.length) return this.multi.ids;
     return this.selection?.kind === kind ? [this.selection.id] : [];
   }
   /** A click on a row of a list: plain (select it), Ctrl (add or remove it), Shift (a run from the last one). */
-  pick(kind: 'entity' | 'event', id: string, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, order: string[]): void {
+  pick(kind: 'entity' | 'event' | 'change', id: string, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, order: string[]): void {
     if (e.shiftKey && this.pickAnchor && order.includes(this.pickAnchor)) {
       const a = order.indexOf(this.pickAnchor), b = order.indexOf(id);
       const run = order.slice(Math.min(a, b), Math.max(a, b) + 1);
