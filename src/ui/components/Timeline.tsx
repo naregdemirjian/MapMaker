@@ -15,6 +15,7 @@ import { nameMatches } from '../name-match.ts';
 import { changesAt, changeTime, changeShown, describeEffect } from './ChangePanel.tsx';
 import { isBaseEvent, baseEventOf, MAIN_BRANCH } from '../../world-model/schema.ts';
 import { typeColor } from '../../domain/event-types.ts';
+import { StoryLine, storyZoom, storyFoldAll } from './StoryLine.tsx';
 import { eventFacts } from '../../domain/event-table.ts';
 
 /** Widths of event names on the timeline (one font), measured once each. */
@@ -248,7 +249,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
 
   useEffect(() => {
     const el = wrap.current!;
-    const ro = new ResizeObserver(() => { setW(el.clientWidth); setH(el.clientHeight); });
+    // (Hidden behind the story line, D366: its size as it was.)
+    const ro = new ResizeObserver(() => { if (el.clientWidth) { setW(el.clientWidth); setH(el.clientHeight); } });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -257,6 +259,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const xOf = (y: number) => ((y - start) / (end - start)) * w;
   const yearAt = (x: number) => start + (x / w) * (end - start);
   const world = s.world!;
+  const story = s.timelineView === 'story';
   // (The strip of changes is open unless folded, D364.)
   // (Where the timeline is short, as under the map, folded to a line of ticks: the events keep their room.)
   const roomy = h >= RULER + OTHER_OPEN + 60;
@@ -869,19 +872,33 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       <div className="tl-head" data-testid="timeline-head">
         <HistoryPlayControls />
         {head}
+        <span className="tl-views" role="group" aria-label="How the timeline is shown">
+          <button className={`small ${story ? '' : 'on'}`} onClick={() => store.set({ timelineView: 'tracks' })} aria-pressed={!story} title="Events as bars on tracks, true to time" data-testid="timeline-view-tracks">Tracks</button>
+          <button className={`small ${story ? 'on' : ''}`} onClick={() => store.set({ timelineView: 'story' })} aria-pressed={story} title="Events as stops on a line that splits where things happen at once" data-testid="timeline-view-story">Story line</button>
+        </span>
+        {story && <>
+          <select value={s.story.lines} onChange={(e) => store.set({ story: { ...s.story, lines: e.target.value as 'one' | 'groups' } })} title="What a line is: the whole story on one line, or a line for each group of events" aria-label="Lines" data-testid="story-lines">
+            <option value="one">Lines: one story</option><option value="groups">Lines: groups</option>
+          </select>
+          <select value={s.story.ruler} onChange={(e) => store.set({ story: { ...s.story, ruler: e.target.value as 'even' | 'time' } })} title="How time is laid out: in order with the same room for each moment (long gaps squeezed), or true to time" aria-label="Spacing" data-testid="story-ruler">
+            <option value="even">Spacing: even</option><option value="time">Spacing: by time</option>
+          </select>
+          <button className="small" onClick={() => storyFoldAll(!s.story.folded.length)} title="Longer events with events inside them: each folded to one stop, or all opened" data-testid="story-fold">{s.story.folded.length ? 'Open all' : 'Fold all'}</button>
+        </>}
         <div className="spacer" />
         <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => store.set({ timelineFind: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); }}
           title="Events whose names hold what is typed stand out; the others are dimmed" aria-label="Find an event on the timeline" data-testid="timeline-find" />
-        <button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
+        {!story && <><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
           title="Snapping: the playhead and the events dragged are drawn to the starts and ends of events and the dates of changes nearby (hold Alt to go without)">Snap</button>
         <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"
-          title="Moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along">Move everything after: {s.timelineRipple ? 'on' : 'off'}</button>
+          title="Moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along">Move everything after: {s.timelineRipple ? 'on' : 'off'}</button></>}
         <GroupFilter />
-        <button className="small" onClick={() => zoomBy(1.6)} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out">−</button>
-        <button className="small" onClick={() => zoomBy(1 / 1.6)} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in">+</button>
-        <button className="small" onClick={() => { store.fitTimeline(); store.notify(); }} title="The whole history (double-click the ruler)" data-testid="timeline-fit">Fit</button>
+        <button className="small" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out">−</button>
+        <button className="small" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in">+</button>
+        <button className="small" onClick={() => { if (story) store.set({ story: { ...s.story, step: 150 } }); else { store.fitTimeline(); store.notify(); } }} title={story ? 'The usual room between events' : 'The whole history (double-click the ruler)'} data-testid="timeline-fit">Fit</button>
       </div>
-      <div className="tl-body">
+      {story && <StoryLine />}
+      <div className="tl-body" style={story ? { display: 'none' } : undefined}>
         <div className="tl-heads" style={{ width: HEADS }} onWheel={(e) => setScroll((v) => Math.max(0, Math.min(maxScroll, v + e.deltaY)))} data-testid="timeline-tracks">
           <div className="tl-heads-ruler" style={{ height: RULER }}>{lay.tracks.length > 1 ? `${lay.tracks.length} tracks` : ''}</div>
           <div className="tl-heads-tracks" style={{ height: tracksH }}>

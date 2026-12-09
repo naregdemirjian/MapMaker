@@ -61,6 +61,31 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D366. The story line, step 1: the line in the app (lines, stops, the even ruler, splits, folding, a line a group)
+
+**Why.** The user (9 December): "ok make it", after D365's foundation. Step 1 of its steps: the working view, to read
+and choose from. Sections, what-ifs as forks, who takes part, lines that meet, changing things on the line, and
+designs are later steps.
+
+**What.** In the timeline's head, **Tracks | Story line** (`store.timelineView`); the tracks stay as they were.
+- **Layout** (`src/ui/storyline-layout.ts`, pure): each line's events as a tree (an event inside the shortest longer
+  one that holds it, D211's rule, **but only if they belong together**: share a group, or one has none; else two
+  campaigns of different sides nested by their dates alone). A sequence: events overlapping in time on lanes (the
+  first on the line, the others above and below in turn), strands leaving the line before their first and rejoining
+  after their last; an open longer event a ground holding its own sequence; folded, one stop ("8 events") and what
+  is inside takes no room. Names above and below in turn, a level further out where they would collide.
+- **The ruler**: even (each moment something starts a step apart; less after a moment only longer events open at,
+  more after a folded name; gaps eight times the usual marked "181 quiet years"; every place has a date) or by time.
+- **Lines**: one story, or a line for each group (an event in several groups on each, bridged, named once).
+- **The view** (`components/StoryLine.tsx`, SVG): a click chooses and goes to the start, Ctrl adds, a drag over empty
+  room is a box, the middle button drags along, the wheel changes the room, double-click empty for a new event, the
+  twisty or a double-click folds; the date viewed as a line; Find dims; the group filter and Delete as on the tracks.
+
+**Checked.** Type check, `npm test` (881; six new on the layout), build; in the test browser at 1,916 × 1,118 with
+an invented history of 20 events in three groups: one story, folded, groups (`docs/research/storyline/app-*.png`).
+**Known faults.** By time, close events pile up until zoomed in (true distances; gaps squeezed is step 2). A strand
+can cross a name. Lines do not yet meet at a shared stop (bridged only). No interface test in the long suite yet.
+
 ### D365. A second timeline view, the story line: a plan (not built; the user's choices open)
 
 **Why.** The user (9 December), with seven pictures (a line with callouts; a branching chart of a game series;

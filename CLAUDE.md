@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   `claude/youthful-ride-mvbzzt` at D362 (older branches are behind it; `main` is old). Base work on it.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D366.**
+  trying a thing again. **The next number is D367.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
@@ -85,8 +85,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Map Studio: own maps as posters (D354, D360); the picture alone, any size, zoomable to 10,000 million pixels (D363).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Story line (D365)**: a second timeline view, planned, not built; the user's choices open; sketches:
-  `docs/research/storyline/`.
+- **Story line** (plan D365; four blocks: lines, stops, sections, ruler): step 1 in the app (D366); next: sections,
+  what-ifs, who takes part, lines meeting, changing things on it, designs. `docs/research/storyline/`.
 - **Disasters (D361)**: six steps; step 1 done (D362), step 2 next; pictures: `docs/research/disasters/`.
 
 ## The user

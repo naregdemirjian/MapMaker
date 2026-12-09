@@ -46,6 +46,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   (D364) The timeline: a plain drag over empty time draws the box (Ctrl adds); Ctrl+click adds one; the middle
   button drags along; Delete asks nothing (`deleteChanges`, `cmd.deleteEffects`); a strip of **All changes** under
   the events, each named after its event ("No event", "Starting map"), clicked, boxed and deleted like events.
+  (D366) The story line: **Tracks | Story line** in the timeline's head; events as stops on a line that splits where
+  things overlap and joins again, longer events as grounds that fold, an even ruler with quiet gaps marked (or by
+  time), one story or a line a group (`src/ui/storyline-layout.ts`, pure; `components/StoryLine.tsx`). Plan: D365.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

@@ -270,6 +270,11 @@ export class AppStore {
   listFilters: Record<string, string> = {};
   /** The timeline (D201): whether dragging snaps, and what is looked for among its events. */
   timelineSnap = true;
+  /** The timeline shown as tracks, or as the story line (D366); the story line's lines, ruler, room and folded events. */
+  timelineView: 'tracks' | 'story' = 'tracks';
+  story: { lines: 'one' | 'groups'; ruler: 'even' | 'time'; step: number; folded: string[] } = { lines: 'one', ruler: 'even', step: 150, folded: [] };
+  /** The story line as laid out (for the tests, and to bring an event into view). */
+  storyLaid: { stops: Array<{ id: string; line: string; x0: number; x1: number; y: number; within: number }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number } | null = null;
   /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
   timelineRipple = false;
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
