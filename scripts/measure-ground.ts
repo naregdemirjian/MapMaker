@@ -377,6 +377,9 @@ if (dump) {
     }
     writeFileSync(join(dump, 'water-kind.u8'), wk); writeFileSync(join(dump, 'water-flow.f32'), raw(wf)); writeFileSync(join(dump, 'water-surface.f32'), raw(ws));
   }
+  // (D368) The land the Earth's rivers water (the share of each pixel within a river's belt, 0 to 255), as the
+  // planets' fine pattern reads theirs: for scripts/build-earth-pattern.ts.
+  if (corridor) writeFileSync(join(dump, 'corridor.u8'), corridor.data);
 }
 console.log(`\nShare of the photograph's colours explained on wild land, and the error (of 255):\n${'place'.padEnd(24)} ${'pixels'.padStart(8)}   today's map    the ground         ${VARIANT === 'rocks' ? 'with bare ground by its rock' : VARIANT === 'rivers' ? 'green beside rivers' : VARIANT === 'water' ? 'with the relief\'s water' : 'with rain moved by mountains'}\n${rows.join('\n')}`);
 if (corridor) {

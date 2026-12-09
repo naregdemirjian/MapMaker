@@ -161,3 +161,74 @@ test('a plume\'s box fitted to it (D233): long and narrow, holding all of its va
   assert.equal(plumeBounds(fieldSourceOf({ shape: 'circle' }, 'damage'), 1, 0, 0), null, 'a circle: its own box');
   assert.equal(plumeBounds(s, 1, 20, 80), null, 'near a pole: the circle\'s');
 });
+
+test('the shapes of D362: each its own from its seed, nothing beyond its reach; sources placed before keep theirs', async () => {
+  const { blobAt, shapeOf, plumePath, alongAcross, hash32, seedNumber } = await import('../src/domain/fields.ts');
+  // The hash the shader shares (32-bit integer arithmetic): known values.
+  assert.equal(hash32(0), 0);
+  assert.equal(hash32(1), hash32(1));
+  assert.ok(seedNumber(5, 1) >= 0 && seedNumber(5, 1) < 1 && seedNumber(5, 1) !== seedNumber(6, 1));
+  // What a shape covers, on a grid of 41 × 41 round its middle.
+  const cover = (o: Partial<FieldSource>) => {
+    const s = fieldSourceOf({ shape: 'circle', radiusKm: 100, intensity: 1, noise: 0.6, rise: 0, hold: 10, grow: 0, form: 2, ...o }, 'drought');
+    const out: number[] = [];
+    for (let i = -20; i <= 20; i++) for (let j = -20; j <= 20; j++) out.push(sourceValue(s, Math.hypot(i, j) * 10, Math.atan2(i, j), 1) > 0.05 ? 1 : 0);
+    return out;
+  };
+  const a = cover({ seed: 17 }), b = cover({ seed: 2203 });
+  assert.deepEqual(a, cover({ seed: 17 }), 'the same seed, the same shape');
+  const differ = a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0), area = a.reduce((n, v) => n + v, 0);
+  assert.ok(differ > 0.2 * area, `another seed, another shape (${differ} of ${area} cells differ)`);
+  // Not one blob turned: the shapes' areas differ too, and their outlines are uneven.
+  const areas = [17, 2203, 5511, 9001, 31].map((seed) => cover({ seed }).reduce((n, v) => n + v, 0));
+  assert.ok(Math.max(...areas) - Math.min(...areas) > 0.05 * Math.max(...areas), `areas ${areas.join(', ')}`);
+  // Nothing beyond its reach.
+  for (const seed of [1, 17, 2203, 5511, 9001]) {
+    const s = fieldSourceOf({ shape: 'circle', radiusKm: 100, intensity: 1, noise: 1, rise: 0, hold: 10, grow: 0, form: 2, seed }, 'damage');
+    const reach = sourceReach(s, 1);
+    for (let i = 0; i < 72; i++) assert.equal(sourceValue(s, reach + 0.01, (i / 72) * 2 * Math.PI, 1), 0, `seed ${seed}: nothing beyond ${reach.toFixed(0)} km`);
+    assert.ok(shapeOf(s).stretch >= 1 && blobAt(s, 0, 0, 100) > 0.5, 'something at its middle');
+  }
+  // Stored before D362 (no form): the old shape exactly; the new settings kept only when valid.
+  const old = fieldSourceOf({ shape: 'circle', radiusKm: 50, intensity: 80, noise: 0.5, seed: 31 }, 'damage');
+  assert.equal(old.form, undefined);
+  assert.equal(sourceValue(old, 30, 1, 1), 80 * (1 - (30 / (50 * edgeAt(old, 1))) ** 2) ** 2);
+  const checked = fieldSourceOf({ form: 3, ground: 'air', bend: -1 }, 'damage');
+  assert.deepEqual([checked.form, checked.ground, checked.bend], [undefined, undefined, undefined]);
+  const kept = fieldSourceOf({ form: 2, ground: 'land', bend: 4 }, 'damage');
+  assert.deepEqual([kept.form, kept.ground, kept.bend], [2, 'land', 1]);
+  // A changing wind: the path bends away from the wind given, and a place on it is found along it, not off it.
+  const p = fieldSourceOf({ shape: 'plume', radiusKm: 10, intensity: 600, windDeg: 90, windKmPerDay: 300, rise: 0, hold: 5, decay: 5, form: 2, bend: 0.7, seed: 17 }, 'radiation');
+  const path = plumePath(p, 900), end = path[path.length - 1];
+  assert.ok(Math.abs(Math.hypot(end[0], end[1]) - 900) < 300, 'about as far as the wind went');
+  const off = Math.max(...path.map(([, y]) => Math.abs(y)));
+  assert.ok(off > 30, `bending away from the straight line east (${off.toFixed(0)} km at most)`);
+  const mid = path[8], [al, ac] = alongAcross(p, 900, mid[0], mid[1]);
+  assert.ok(Math.abs(al - 450) < 1 && Math.abs(ac) < 1e-6, `the middle of its path half way along it (${al.toFixed(1)}, ${ac.toFixed(3)})`);
+  const steady = { ...p, bend: undefined };
+  assert.deepEqual(plumePath(steady, 900).map(([, y]) => Math.round(y * 1e6) / 1e6).filter((y) => y !== 0), [], 'a steady wind: straight');
+});
+
+test('boxes of plumes (D362): a strong plume is not cut off; a bent one held whole', async () => {
+  const { plumeBounds, sourceValue, distanceBearing, fieldSourceOf } = await import('../src/domain/fields.ts');
+  const check = (s: FieldSource, age: number, least: number) => {
+    const peak = s.intensity, box = plumeBounds(s, age, -95, 40, undefined, peak / least)!;
+    let worst = 0;
+    for (let i = 0; i <= 80; i++) for (let j = 0; j <= 80; j++) {
+      const lon = -95 + (i - 40) * 0.3, lat = 40 + (j - 40) * 0.2;
+      if (lon >= box[0] && lon <= box[2] && lat >= box[1] && lat <= box[3]) continue;
+      const [d, b] = distanceBearing([-95, 40], [lon, lat]);
+      worst = Math.max(worst, sourceValue(s, d, b, age));
+    }
+    return worst;
+  };
+  // A 50 Mt strike's fallout, as planned: once cut off in straight lines (D361).
+  const strong = fieldSourceOf({ shape: 'plume', radiusKm: 33, intensity: 1400, windDeg: 90, windKmPerDay: 300, rise: 0.05, hold: 0.5, decay: 3 }, 'radiation');
+  const least = 0.0005 * 1000;
+  assert.ok(check(strong, 1, least) < least, `the old shape: nothing seen outside its box (${check(strong, 1, least).toFixed(2)})`);
+  for (const seed of [3, 17, 101]) {
+    const bent = { ...strong, form: 2 as const, bend: 0.7, noise: 0.6, seed };
+    const w = check(bent, 2, least);
+    assert.ok(w < least, `seed ${seed}, bent: nothing seen outside its box (${w.toFixed(2)})`);
+  }
+});

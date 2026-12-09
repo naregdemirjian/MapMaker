@@ -455,12 +455,28 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   of land does not follow the land's shape (3 % of it by plain rules, 10 % by the freest fit), so no rule was added.
   **Deserts' sand and salt: measured, not built (D349)**: the Earth's salt flats are 0.1 % of its land and look as
   our flat desert does already; no rule finds them (1 to 4 % right); the engine's winds do not say where sand lies.
+  **The fine pattern tied to rivers and valleys: measured (D368)**: at the photograph's 10 km the Earth's grain
+  follows valleys, slopes and lake shores by 1 to 3 of 255 a standard step: too faint, not built. At 2.44 km it
+  follows the fine height (r -0.32 to +0.36 by land) and in flat land is mostly rivers, lakes and coasts; a rule
+  learned from the Earth predicts held-out regions (r 0.12 to 0.29), choosing pieces by their heights does not.
+  Built into the finer pattern (D369). Tools: `scripts/stage3/fine/`.
   **The land's fine pattern from space, in the app (D352; the ground's version 9)**: once a planet's ground is
   made, the Earth's own grain under 90 km is laid on its land by example (`detail/pattern.ts`,
   `data/terrain/earth-pattern.bin`): land pixels equal to their neighbours 38 → 2.5 % (the Earth 3.1), no coarser
   mean changed, none on sea and lakes, the same planet the same pattern. "What is shown" switches it off. Made
   again after a change to the land's colours: `scripts/measure-ground.ts --variant rivers --dump`, then
-  `scripts/build-earth-pattern.ts`. Faults left: a blur closer than 2,000 km, specks of the photograph.
+  `scripts/build-earth-pattern.ts`. Faults left: specks of the photograph (the blur closer in: D369).
+  **The finer pattern, in the app (D369)**: closer in, what the Earth's photograph (the Blue Marble Next Generation
+  at 2.44 km) has between the whole picture's 10 km pixels and 2.44 km is laid on a planet's land (`detail/finer.ts`,
+  `data/terrain/earth-finer.bin`, 3.5 MB): the tie, a rule learned from the Earth by which that grain follows the
+  land's fine height, slope and curvature (on land it was not learned on r 0.23 to 0.29, 0.36 to 0.44 on rough
+  land), laid on the planet's own relief; and the rest by example, 1,079 pieces of 156 km of the Earth's wild land
+  (no rivers, lakes, coasts, fields, towns; the speckled twentieth and the most linear fifth left out), one by lot
+  of the twelve most like each place of a fixed lattice at 10 km, at the strength the Earth's have there. On the
+  land of close-ups and of region pictures down to 7.3 km cells (from the pieces at half their fineness at about
+  4.9 km), not on sea or lakes, with the fine pattern ("What is shown"); the same place the same pattern in every
+  picture. A region picture of 2,048 × 1,195 cells takes about 0.3 s more. Remade with
+  `docs/research/planet-realism/scripts/stage3/finer/build.sh` (exactly the same file).
   **The fine pattern learned from the Earth: proved, not yet in the app (D351)**: the Earth's own grain under
   90 km, laid on a planet's picture by example (`scripts/stage3/quilt.py`), brings land pixels equal to their
   neighbours from 35 % to 2.6 % (the Earth 3.1) and changes no coarser mean; faults close in (repeats, faint
@@ -858,6 +874,22 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   **Disasters overhaul planned (D361)**: six steps, from uneven shapes kept to the land and a natural wind, to
   disasters as things of their own, nuclear strikes in stages, radiation, earthquakes and waves; concept pictures in
   `docs/research/disasters/`.
+  **Step 1 done (D362)**: each disaster an uneven shape of its own (a button for another); over land and sea, land
+  only or sea only (the frame's land sent to the graphics card); wind none, steady or changing (a path that bends);
+  plumes no longer cut off by their boxes. Stored with each source, so what was placed before keeps its look.
+  **Step 2 done (D363)**: a disaster is one thing: chosen by a click (or as placed), its panel in Properties (size,
+  wind, ground, moment, what is shown, its stages in time), dragged by its mark, removed as one; disasters kept
+  from before are gathered into things too.
+  **Step 3 done (D364)**: a nuclear strike in stages (flash, fireball, shock wave, mushroom cloud and its shadow,
+  fires, smoke, ruins, fallout), burst in the air or on the ground (a crater, heavy fallout), sizes from 15 kt to
+  50 Mt at a click, or drawn as map rings with a legend.
+  **Step 4 done (D365)**: a nuclear accident (released over days; fallout, and contamination in three tongues for
+  decades), patchy fallout, danger zones with the warning sign, and radiation in the air drifting over a continent
+  (off unless chosen).
+  **Step 5 done (D366)**: an earthquake's fault, shaking along it, seismic waves and aftershocks; a tsunami crossing
+  the sea when chosen; an impact's shock wave, and the air's wave round the world for great impacts and eruptions.
+  **Step 6 done (D367)**: an eruption's drifting cloud and its ash on the ground, a wildfire's burnt land, a flood
+  stopping along the lie of the land; 18 famous disasters placed where and when they happened. The overhaul is done.
 
 - **Stage 8 done** (terrain and fictional worlds): Earth's heights and depths ship with the app, the ice of
   Greenland and Antarctica included (D94); maps of the Earth can show terrain, drawn by the graphics card: the land
@@ -1247,6 +1279,7 @@ worked out afresh, and any difference stops the test.
 | `test/planet-relief.test.ts` | 19 | The planet's relief at 5 km (D276): the landscape model (an uplifted block cut into ridges and valleys, its rock carried to the sea and never cut below it, the same every time; the lowland below smoother with settling than without; a hollow a lake filled from what comes in, no higher than its brim); the planet at level 0 (each foundation cell's land at its mean height to under 60 m, the land's share kept, great rivers); a relief tile (the same whoever makes it, here or through a worker's way; as made away from its edges and blended within a band of each join; neighbours meet); an airless world (nothing worn or lifted); the rocks' erodibility and grain; High's relief at 2.5 km (D283: a tile made from four of the relief's at a place with coast and hills, the same through a worker's way, its 2 × 2 means the relief's cells, steeper from cell to cell; two made through an executor and blended as they come, none left in hand, no step at their join); the rules since (D296, D308, D313, D321, D328, D333, D350: each with its own test); the lesser plumes' volcanoes (D335: only the sea near them starts otherwise, nothing lower, no land touched, lower with a weaker plume) |
 | `test/planet-ground.test.ts` | 9 | The planet's ground at 5 km (D278): the Fourier transform (back to what it was; a wave its one wavenumber); the ground at the foundation's own heights (most land the kind of its nearest foundation cell, every land cell coloured, the sea left to the map); 3 km higher, three lapse rates colder and land above the trees, the rain as it was; no plants, none of the kinds plants make; the rain over a ridge in a west wind (tried: twice as much facing the wind, a fifth in its lee, as before far from it, the rain round about kept); bare ground's colours (D280: flat ground paler than the mean, steep darker, step by step; basalt much darker than limestone, a shield darker than sandstone, no rock the mean); a desert's ground over ridges (steep cells much darker than flat ones, flat ones paler than the desert's own colour; crests and valley floors as steep as the slopes between them; the same place on a slope darker than on level ground, a forest's as far towards the Earth's steep forest as its slope takes it, D347); the ground at 2.5 km (D284: on the same heights the ground at 5 km made finer, the same kinds and colours); (D341) no painted edges: neighbouring cells of two kinds differ by a small part of what the kinds' colours do |
 | `test/planet-relief-water.test.ts` | 4 | The relief's water (D281): the cube at any level as a graph (level 0 as the relief's, up to eight neighbours a cell, the areas summing to the sphere's; the water's heights as the means of the finer cells); a hollow by its climate (an open lake to its brim where it is wet, a closed salt lake below it where it is drier, a salt flat where it hardly rains; the sea and the plain as they are); the ground lays the lake at 5 km only where a cell lies under its surface, the land round it as before, and gives the water's surface there for the map (D282); a lake as it lies in summer (open water though frozen half the year, ice only where it never thaws; the Earth's inland water's colour); finer heights than the relief's read by their 2 × 2 means first (D284) |
+| `test/planet-finer.test.ts` | 8 | The land's finer pattern (D369): the Earth's file shipped and read back (its pieces, their features and strengths, the half-fine pieces the full ones' means, its rules; another or a damaged file refused); a file as the build writes it read back exactly; a planet's pattern the same at a place however it is asked for (alone, along a row, in two pictures, round the world), another with another seed, only where wanted; none on the sea or near the poles, lakes where the ground lays them, as strong as the Earth's; the tie nothing on flat land or sea, the same in any grid, read smoothly; pictures take it by their fineness; region pictures with it on the land only, not without the fine pattern, not when coarse; exports of a planet with it credit both photographs, in the poster's corner too, not when hidden |
 | `test/planet-pattern.test.ts` | 4 | The land's fine pattern learned from the Earth's photograph (D352): the box mean round the world; the Earth's pattern on wild land only, specks held, kept and read back; a planet's on its land only, none on lakes, the same every time, as strong as the Earth's, no coarse mean changed; read between the picture's pixels |
 | `test/planet-relief-map.test.ts` | 5 | The relief on the map (D277): read anywhere with no step where tiles or the cube's faces meet; the map's whole picture (each cell the relief's mean within it) and its close-ups (the relief's heights in the map's layout, as fine as the relief, no more cells than asked for); its file read back as kept, another layout read as none kept, a damaged one refused; the project's store (by key, only relief files, the last four used); the ground on the map (D279: at coasts the land's colours alone, the whole picture's land in the ground's colours and elsewhere the cover's, its alpha the cover's; close-ups with the ground's colours given the cover, without as before); High's relief kept and read back with the heights its water is worked out from (D284) |
 | `test/planet-rocks.test.ts` | 4 | The rock at the surface (D275): an Earth-like planet at the Studio's detail made of what the Earth's land is (sedimentary, metamorphic, plutonic and volcanic within ranges of the Earth's lithological map; limestone a good part); each place's crust followed back with its plate (old crust through the whole look back, young crust as far as it is old); each kind where its rule puts it (the arc's rock under every arc volcano, oceanic crust as ocean floor or volcanic, limestone once under a warm shallow sea, shields on bare old continent; the same worked out again); the stage, its layer of the Studio (each pixel a kind, never blended; its words) and none for heights given with no history |

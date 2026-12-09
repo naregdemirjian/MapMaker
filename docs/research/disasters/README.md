@@ -16,6 +16,9 @@ They are not the app: the effects are drawn by `concept/page.js` in a browser ca
 6. `6-shapes` — droughts today and as planned: each its own shape, kept to the land.
 7. `7-a-disaster-of-its-own` — a disaster's own panel and its stages in time.
 
+Step 1 built (D362), the app before and after at the user's map size: `step1-1-winds`, `step1-2-shapes`,
+`step1-3-land-sea`. Step 2 built (D363), the app with a disaster chosen: `step2-one-thing`. Step 3 built (D364), a strike in stages and as rings: `step3-strike`. Step 4 built (D365), radiation: `step4-radiation`. Step 5 built (D366), earthquakes and waves: `step5-waves`. Step 6 built (D367), the others before and after: `step6-level`.
+
 To draw them again (a running data service on a port; Playwright):
 
 ```bash

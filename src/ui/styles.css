@@ -1073,3 +1073,10 @@ button.pp-danger:hover:not(:disabled) { background: #c4485a; border-color: #c448
 .pp-rename { height: 22px; padding: 0 6px; background: #121212; border: 1px solid var(--accent); border-radius: 0; color: #fff; font-size: 14px; font-weight: 600; }
 button.pp-more { flex: none; width: 28px; height: 28px; padding: 0; border: none; background: none; color: #9a9a9a; font-size: 18px; letter-spacing: 1px; line-height: 1; }
 button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: none; }
+/* A disaster as one thing (D363): what of it is shown (its legend) and its stages in time. */
+.disaster-part { display: flex; align-items: center; gap: 6px; }
+.disaster-ramp { width: 44px; height: 10px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.25); flex: none; background-color: #2a3038; }
+.disaster-part-name { flex: 1; min-width: 0; }
+.disaster-part-life { flex: none; font-size: 11px; }
+.disaster-stage { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+.disaster-stage .disaster-stage-name { flex: 1; min-width: 0; }

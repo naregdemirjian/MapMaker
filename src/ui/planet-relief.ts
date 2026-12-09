@@ -17,6 +17,7 @@ import { waterPatch, type ReliefWater } from '../planet/detail/water.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
 import { T, faceDir, cellA, cellB, lonLatOf } from '../planet/detail/cube.ts';
 import { decodeEarthPattern, type EarthPattern } from '../planet/detail/pattern.ts';
+import { decodeEarthFiner, planetFiner, type EarthFiner } from '../planet/detail/finer.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import { faceCells } from '../planet/detail/cube.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
@@ -261,6 +262,25 @@ export function loadEarthPattern(url = 'data/terrain/earth-pattern.bin'): Promis
 /** (For the tests, and where the data is at hand already.) The Earth's fine pattern given, or none. */
 export const setEarthPattern = (e: EarthPattern | null): void => { earthPattern = Promise.resolve(e); };
 
+let earthFiner: Promise<EarthFiner | null> | null = null;
+/**
+ * (D369) The Earth's finer pattern (data/terrain/earth-finer.bin; detail/finer.ts), loaded once from the interface's
+ * data folder; null where it cannot be read (a planet's pictures closer in are then drawn without it).
+ */
+export function loadEarthFiner(url = 'data/terrain/earth-finer.bin'): Promise<EarthFiner | null> {
+  if (!earthFiner) {
+    earthFiner = (async () => {
+      try {
+        const res = await fetch(url);
+        return res.ok ? decodeEarthFiner(await inflateInBrowser(new Uint8Array(await res.arrayBuffer()))) : null;
+      } catch { return null; }
+    })();
+  }
+  return earthFiner;
+}
+/** (For the tests.) The Earth's finer pattern given, or none. */
+export const setEarthFiner = (e: EarthFiner | null): void => { earthFiner = Promise.resolve(e); };
+
 /**
  * Makes a planet's ground on its relief (D279) in the background workers: its land's colours at about 5 km
  * (detail/ground.ts: its foundation's climate brought down to the relief, each place's kind of land and colour), and
@@ -353,6 +373,9 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
     for (let k = 0; k < PW * PH; k++) if (heights.data[k] > 0) for (let c = 0; c < 3; c++) pixels[4 * k + c] = Math.max(0, Math.min(255, pixels[4 * k + c] + pattern[3 * k + c]));
     relief.pattern = pattern;
     relief.groundBaseFine = { width: PW, height: PH, pixels };
+    // (D369) And its finer pattern, for its pictures closer in: what the Earth's photograph has down to 2.44 km.
+    const finer = await loadEarthFiner();
+    if (finer) relief.finer = planetFiner(finer, def.seed, relief.groundBaseFine, heights.data, lakePixels);
   }
   relief.frozenSea = frozen;
   relief.ground = ground;

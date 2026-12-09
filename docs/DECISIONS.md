@@ -179,6 +179,285 @@ round the app at the user's size (1,916 × 1,118) with the "Greater Armenia" exa
 group's tabs and their arrow; the Groups panel; Escape in seven dialogs, with the keyboard in a text box, and with the
 date picker open (first Escape shuts the picker, the second the dialog). Type check, `npm test`, build.
 
+### D369. The finer pattern: what the Earth's photograph has between 10 km and 2.44 km, laid on planets closer in
+
+**Why.** D368's plan; the user's wish of 9 December 2026. **What a user could see:** a planet's land in views
+narrower than about 5,000 km no longer a blur of soft 10 km squares: grain at 2.4 km, snow along the planet's own
+ridges, a desert's streaks and specks, woodland's mottling.
+
+**What** (`detail/finer.ts`, `data/terrain/earth-finer.bin`, 3.5 MB; built by
+`docs/research/planet-realism/scripts/stage3/finer/build.sh`, which remakes the file exactly):
+- The photograph: the Blue Marble Next Generation at 16,384 × 8,192 (NASA GIBS; credited in `data/datasets.json`),
+  its band beyond its 4 × 4 blocks' means; learned and cut only on clean wild land (15 km from lakes and the
+  photograph's water, 20 km from the sea, 10 km from fields and towns, off rivers' belts, no ice, north of 60° S).
+- The tie (D368's rule), at 2.44 and 4.89 km: the fine height, slope and curvature × the 10 km colour, height and
+  latitude; on land it was not learned on r 0.23 and 0.29 (rough land 0.36 and 0.44). Laid on the planet's relief.
+- The rest by example: 64 × 64 pixel pieces (156 km) of the band less the rule; of 4,318, the speckled twentieth
+  (snow in the Pamirs) and the most linear fifth left out, specks held; 1,079 that overlap little, rarer kinds
+  first. A fixed lattice over the planet (every 117 km): each place one of the 12 pieces most like it at 10 km, by
+  lot, turned by lot, at the strength the Earth's pieces have in such land (held-out r 0.80) × 1.5; fades out from
+  72° to 80°. The same place gets the same pattern in every picture.
+- On the land of close-ups (Standard: every view under about 4,700 km) and of region pictures with cells up to
+  7.3 km (half-fine pieces at about 4.9 km); none on sea or lakes; only with the fine pattern ("What is shown").
+  The whole picture, kept planets and the ground's version unchanged. Exports and posters of a planet whose land
+  shows the fine pattern now credit both photographs (none was credited since D352).
+
+**Measured.** The Earth test (18 regions, pieces from over 1,500 km away): laid against true strength, median 1.11.
+A planet's woodland beyond its 10 km pixels 3.5 → 5.5 of 255 (six of the Earth's woodlands 3.5 to 5.6). Speed: a
+region picture of 2,048 × 1,195 cells 0.75 s → 1.06 s (it was 1.32 before the rows were worked whole). **In the
+app** (the test planet, Standard, views of 2,000, 1,000 and 500 km at the user's size, beside the Earth's photograph
+at 500 m): grain in place of the blur and the soft 10 km squares; at 500 km the pieces' 2.4 km pixels show as soft
+blobs. **A slip found there:** the pieces were first cut with every other row a copy (half rows rounded), and close
+views showed squares of 2.4 km; cut whole, they are gone, and the strength was set again on the Earth test (× 1.5
+for the same median).
+
+**Tried and not kept.** All pieces laid: crossed hatching in woodland (the Bolivian sub-Andes' ridges laid every
+way), so the most linear fifth is out (same strength, hatching gone). A rule of 55 terms: +0.01. River banks: the
+band beside the Earth's rivers is under 0.4 of 255, so none laid. Sentinel-2 at 2.44 km: seams and clouds (D368).
+The pieces enlarged smoothly close in (Catmull-Rom): hardly seen, twice the time.
+
+**Faults left.** The pieces' own valleys do not follow the planet's (only the tie does); at 500 km the 2.4 km pixels
+show (finer needs the photograph at 500 m: 16 times the data). Tests: `test/planet-finer.test.ts`.
+
+### D368. The fine pattern tied to rivers, lakes and valleys: measured; at 10 km the tie is too faint to see, at 2.5 km it shows, and the finer pattern is built with it (no change to the app yet)
+
+**Why.** The user (9 December 2026) asked for the last three planet parts: the fine pattern (D352) tied to the
+planet's rivers and valleys, a finer picture for it (D351's part 3), then one pass of optimising (speed; the user's
+choice of 5 December). **What a user could see:** the grain of the land following the planet's own rivers, lakes and
+ridges, not the Earth's.
+
+**At the photograph's 10 km** (the Earth's land, wild, within 60°: what the photograph has under 90 km that our
+colours lack, against the fields; `measure-ground.ts --dump` now writes the river belts too): valleys and ridges, slope
+and lake shores move it by 1 to 3 of 255 for each standard step of the field (its own strength 14.5); the
+photograph's own sun on the mountains is under 1 % of it (r 0.06 to 0.08 on rough land). Too faint to see: not
+built at 10 km. Rivers through dry land: our belts are darker than the photograph's by 15 to 19 of 255 at 10 km (D293's
+caution, "somewhat too dark"; left as it is, told to the user). And a fault: on 1.1 % of the wild pixels our Earth
+lays a lake where the photograph shows land, so lake marks enter the pattern (mended with the finer pattern).
+
+**At 2.44 km** (ten regions of the Earth, 1,000 to 1,600 km each; Blue Marble Next Generation and Sentinel-2
+cloudless 2016 at four times the app's fineness; the Earth's heights from the Terrain Tiles at zoom 6): what each
+photograph has beyond its 10 km pixels is strong (4 to 28 of 255) and follows the land's fine height in eight
+regions (r from -0.32 in the Great Basin, where the ranges are wooded, to +0.36 in Alaska, where they are snowy);
+the photographs' own sun is 0.5 to 6 % of it. In flat land it is mostly the Earth's own rivers, lakes and coasts:
+laid on a planet they would be rivers it does not have. Sentinel-2 cloudless shows the seams of its passes, cloud
+and blocks there; the Blue Marble shows none.
+
+**Two trials** (each region laid from the other nine, by example as D352, against its true finer band):
+1. The pieces chosen also by how their fine heights fit the region's (the tie among the marks): no tie (the laid
+   band against the fine height r 0.00 where the truth has ±0.16 to 0.36). The pieces come from lands whose rule
+   differs (snow on ridges in one, forest in another), so their ties cancel.
+2. **Kept:** the tie as a rule learned from the Earth: how the finer band follows the fine height, slope and
+   curvature, its strength depending on the land's 10 km colour, height and latitude, learned on nine regions:
+   on the tenth it agrees with the true band at r 0.12 to 0.29 in eight of ten (none below 0), the valley-to-ridge
+   change right in seven; strongest in snowy mountains (12.6 of 255 in Alaska), 1 to 6 elsewhere.
+
+**The plan (D369):** the finer pattern from the Blue Marble at 2.44 km for region pictures and close-ups: the Earth's
+rivers, lakes and coasts left out of it; the rule laid on the planet's own fine shape (and its rivers' banks, if
+the Earth's show one); the rest by example from pieces of the Earth's wild land. Judged on the Earth and in the app.
+Tools: `docs/research/planet-realism/scripts/stage3/fine/` (fetch, band, synth, decomp).
+
+### D367. Disasters, step 6: the others brought level, and famous disasters to start from
+
+**Why.** The last step of D361's plan: the volcano, a wildfire's burnt land, a flood without the circle; presets.
+
+**What.**
+- *An eruption*: its column's cloud seen from above, drifting with the wind, with its shadow, for a day or so; ash
+  lying on the ground downwind for months, patchy, where it fell; from explosivity 6, the air's wave round the world.
+- *A wildfire*: the land it burnt left dark where the fire passed, greening back over two or three years.
+- *A flood*: its water's surface slopes down from where it rose (`slope`), so it stops along the lie of the land well
+  before its reach, not on the circle of it; drawn on a finer grid (256 cells across, was 160).
+- *Famous disasters*: a "Like" choice in the Disasters tool (18: Hiroshima, Nagasaki, Tsar Bomba, Castle Bravo,
+  Chernobyl, Fukushima, Tōhoku, the Indian Ocean 2004, Kahramanmaraş, San Francisco 1906, Krakatoa, Tambora, Mount
+  St. Helens, Tunguska, Chicxulub, the Dust Bowl, the Black Summer fires, China's floods of 1931) sets its kind, size,
+  wind or fault and look as roughly published; a button places it where and when it happened (UTC) and takes the
+  date and the map there.
+- Droughts were brought level in step 1 (shapes of their own, kept to land). Each new look needs a look given when
+  placed: what was placed before is unchanged, and its panel offers "Show it in stages".
+
+**Not kept.** A flood's surface sloping gently (its fall 1.15 times its rise at the reach): on flat land it still
+reached nine tenths of the way, a circle; 2.5 kept (about half the way on flat land).
+
+**Not known.** The presets' figures are rough published ones; their dates are when it struck (Tambora, the Dust Bowl,
+the fires and the floods: a day standing for months).
+
+**Checked.** 877 unit tests (one new); the six disaster steps of the workflows suite run alone, a new one for the
+presets; pictures at the user's map size (`docs/research/disasters/figures/step6-level.jpg`). Afterwards, at the user's
+ask: the long suites (vertical slice 25, workflows 132, render-compare 16, desktop 8 steps) and the Windows build, all
+green, for D366 and D367 together.
+
+### D366. Disasters, step 5: earthquakes and waves: a fault, shaking, aftershocks; tsunamis; shock waves round the world
+
+**Why.** Step 5 of D361's plan: an earthquake was one brown blob from the first hour to a year on.
+
+**What.**
+- *An earthquake in stages* (unless placed the way before; a button gives it them): the fault that broke, a red
+  line as long as the magnitude makes it (Wells and Coppersmith's rule: 7 about 50 km, 9 about 750) running the way
+  chosen ("Fault runs"), with the epicentre's star; the ruins and the shaking round the fault (a new shape, a line,
+  `lineKm`), the shaking (a new kind of layer, green to red) spreading at 3.5 km a second and gone within the day;
+  seismic waves running out (a ring); aftershocks along the fault, most in the first days (Omori's law, roughly),
+  each a dot seen for three days. The fault and aftershocks are drawn by the map, so they move with the earthquake.
+- *A tsunami*, a choice for an earthquake or an impact (off unless chosen): three crests (`crests`) crossing the sea
+  at about 720 km an hour (`even`), at sea only, as far as the magnitude makes it (rough: 9 crosses an ocean).
+- *An impact*: its shock wave spreading out; from a kilometre across, and an eruption of explosivity 6 or more, the
+  air's wave round the world (about 1,100 km an hour, to the far side in some 18 hours).
+- The ruins spread with the waves, as a strike's do. Many with a brush keep the look before.
+
+**Not known.** All sizes and speeds are rough rules for a map. The tsunami stops at coasts but does not bend round
+them or slow in shallow water. Not run: the hour-long suites and the Windows build (the user's wish, 9 December: finish
+fast); the existing workflows step for impacts was brought up to date (two new layers) but not run.
+
+**Checked.** 876 unit tests (one new: fault lengths, shaking along the fault, the tsunami's pace and crests,
+aftershocks, impacts' and eruptions' waves, an earthquake of before given stages and a tsunami); the five disaster
+steps of the workflows suite run alone, a new one among them; pictures at the user's map size
+(`docs/research/disasters/figures/step5-waves.jpg`).
+
+### D365. Disasters, step 4: radiation: a nuclear accident, patchy fallout, danger zones, radiation in the air
+
+**Why.** Step 4 of D361's plan: radiation with options, and the rare look of a radioactive cloud drifting (the user,
+8 December: as in a video of the Chernobyl cloud spreading), off unless chosen.
+
+**What.**
+- *A nuclear accident*, a new disaster: its release in PBq (buttons for Kyshtym, Fukushima and Chernobyl's, rough
+  published figures). Released over ten days: fallout halving in a week (iodine), and contamination in three tongues,
+  one for each way the wind turned, halving in thirty years (caesium), reaching only as far as it fell (`most`),
+  narrower than a smoke plume (`widen`). Scaled from Chernobyl's by the cube root of the release (reach) and its
+  square root (strength): rough rules.
+- *Patchy fallout* (`patchy`): tongues, hot spots and gaps; a strike's fallout patchy too, from now on.
+- *Danger zones*, a choice for a strike or an accident (on unless chosen for an accident): a closed zone (red) and a
+  no-go zone (yellow and black, dashed), each named on its line where it is large enough on the screen, the warning
+  sign at the middle; for 50 years (an accident: 10 and 30 km for Chernobyl's release), a year (a strike in the air)
+  or ten (on the ground). A click within them chooses the disaster.
+- *Radiation in the air*, a choice (off unless chosen): a new kind of layer, pale yellow to red; a plume carried 700 km
+  a day by a changing wind, widening over a continent and thinning, for days. Hidden, kept, shown when chosen; the
+  user's own hiding of other conditions is kept when it changes.
+- A strike placed in step 3 takes the air as a tenth condition when it is chosen.
+
+**Not kept.** Contamination as wide as a smoke plume: one broad fan, no tongues; and as faint (60): unseen a year
+on. Narrower (0.12) and 250 kept.
+
+**Not known.** The sizes and how long the zones stand are rough rules for a map. The hot spots are streaks along the
+tongues more than the round patches of the concept picture.
+
+**Checked.** 875 unit tests (one new: the accident's plan, its tongues, patches, zones, the air hidden and shown, a
+strike given the air); a new workflows step (an accident placed, its zones and tongues ten years on, its air shown);
+pictures at the user's map size (`docs/research/disasters/figures/step4-radiation.jpg`).
+
+### D364. Disasters, step 3: a nuclear strike in stages, in the air or on the ground, or as map rings
+
+**Why.** Step 3 of D361's plan; the user's choice (9 December): realistic, with map rings and a legend as a choice.
+
+**What.**
+- *Stages.* A strike placed one at a click is nine conditions: the three of before (ruins, firestorm, fallout: the same
+  names and order, so a strike of D362 takes the rest when given a burst) and its smoke, the mushroom cloud and its
+  shadow, the shock wave, the fireball and the flash. Each in its time: the flash a few seconds, the fireball up to a
+  minute, the shock wave spreading out to the windows-broken ring in some 45 s (a new shape, a ring) with the ruins
+  spreading behind it, the cloud formed in ten minutes and drifting with the wind (`drift`), its shadow to the
+  south-east (`shift`), then fires, smoke and fallout. Five new kinds of layer, each with its colours. Its stages in the
+  panel name each (the flash, the fireball…): a click goes there.
+- *Burst.* In the air (unless chosen): fallout a fifth of a ground burst's. On the ground: a crater, the blast's rings
+  three quarters as far. Changing the burst makes or takes the crater.
+- *Sizes.* Buttons for 15 kt, 100 kt, 1 Mt and 50 Mt beside the number.
+- *Map rings.* A choice of look: rings for the fireball, heavy damage (20 psi), most houses fall (5 psi), third-degree
+  burns and light damage (1 psi), from rough published rules (cube root of the yield; burns its 0.41 power), and a
+  legend in the frame's lower right corner (three strikes at most), drawn in exports too. The realistic conditions are
+  hidden then, the fallout and smoke kept. A click within the outer ring chooses it.
+- Many with a brush keep three conditions each. The examples and missile salvos keep theirs (no look).
+
+**Mended.** A plume's front was ragged on the scale of its front also at its tail: streaks reached tens of km upwind
+of a strike (seen close in). The tail is now ragged on its own width's scale: plumes of D362 change there.
+
+**Not kept.** A cloud with its noise at full (1): stretched and torn, not a cap; 0.4 kept. Ruins at once over all
+their reach: they now spread with the shock wave.
+
+**Not known.** The sizes are rough rules for a map, not checked against a model. The flash and fireball last
+seconds: seen only with the time set there (the stage buttons, or the moment it is placed).
+
+**Checked.** 874 unit tests (one new: the plan, the rings' distances, each stage's time, the shock wave as a ring, the
+cloud's drift, a strike of D362 given a burst, its crater made and taken, rings hiding the rest, its stages); a new
+workflows step (placed, each stage drawn, ground burst, rings); pictures at the user's map size
+(`docs/research/disasters/figures/step3-strike.jpg`).
+
+### D363. Disasters, step 2: a disaster is one thing, chosen, changed, moved and removed as one
+
+**Why.** Step 2 of D361's plan. A disaster placed was an event and loose sources on shared layers: nothing told which
+sources were one strike, so it could not be changed once placed. The user (9 December): start step 2 after step 1.
+
+**What.**
+- *One thing.* Each source of a disaster carries a tag in its style: the disaster's id, kind, size, wind and look,
+  which condition it is, its crater's stroke, and whether its event was made for it (`domain/disaster-things.ts`).
+  No new table: projects open in older versions, which ignore the tag.
+- *Chosen.* Placing one chooses it at once (its panel in Properties, a mark at its place). With Select, a click where
+  its conditions are seen at the date viewed chooses it (as areas are, before the place under them). With the
+  Disasters tool every disaster that has struck shows a small mark: a click on one chooses it; elsewhere places anew.
+- *Changed* (each one undoable step): its size (its conditions planned afresh, its shape kept, its crater resized,
+  its own event renamed), its wind and where it lies, another shape, the moment it strikes (its own event moves; in
+  an event it shares, only within that event), each condition shown or not (kept either way: `hidden`).
+- *Moved.* Dragged by its mark, or its place changed with all its conditions and its crater.
+- *Its stages in time.* A row for the moment it strikes, each condition at its height and gone: a click goes there.
+- *Removed* as one: its conditions, its crater, and its event if that was made for it and holds nothing else. Delete
+  does the same.
+- *In the events list.* Its event's panel lists its disasters, each a link to its panel; the panel links back.
+- *Kept from before.* Sources named as a template names them, in one event at one place and moment, are gathered
+  into a thing too (its size and wind read back from the templates' rules, exactly for all seven kinds); the first
+  change writes its tags. Not gathered: many scattered by a brush (one source for thousands), and projects with more
+  than 5,000 such sources (missile salvos of thousands).
+
+**Not built.** A legend drawn on the map for films: the app has none yet; the panel's "What is shown" is its legend
+(colours, names, how long each lasts). It goes with step 3 (map rings with a legend). The stages as bars on a time
+scale (the concept picture): rows with buttons instead.
+
+**Checked.** 873 unit tests (two new: the thing through every change and undo; old disasters gathered); a new step in
+the workflows suite through the interface (placed, changed, a stage, dragged, chosen by a click, removed, undone);
+the long suites on the commit (vertical slice 25, workflows 128, render-compare 16, desktop 8 steps); pictures at the
+user's map size (`docs/research/disasters/figures/step2-one-thing.jpg`). Not checked: a kept project of the user's
+own with old disasters (the gathering is tested on disasters placed and stripped of their tags).
+
+### D362. Disasters, step 1: shapes of their own, kept to land or sea, a natural wind, no boxes cutting plumes off
+
+**Why.** Step 1 of D361's plan; the user's choices of 9 December (the wind a natural drift that can be turned off, off
+unless chosen but for fallout and volcanic ash).
+
+**What.**
+- *Shapes of their own.* A circle is now an uneven shape from its seed: turned, stretched up to 1.5 times, its edge
+  pushed about by noise of three scales, a little uneven inside (`blobAt`); not the old five-lobed edge turned. A plume
+  widens as before, but its edges meander, its front is ragged and it thickens and thins along it, its eddies larger
+  the farther it has gone (`plumeAt`). "Another shape" in the Disasters tool gives the disaster placed last a new seed
+  (one undoable step); every click gives a new one anyway. The Conditions tool's sources take the new shapes too.
+- *Over land and sea, land only, sea only.* A source may lie on land or at sea only (`ground`). The drawing keeps a
+  picture of the frame's land (the coastline for the Earth, lakes as water; the heights where they decide the coast:
+  another sea level, planets, close in), sent to the graphics card once per view, and the shader keeps each source to
+  it. Unless chosen: droughts, earthquakes and wildfires on land. Only what lies on the ground is kept (destruction,
+  fire, drought); smoke, ash, dust and fallout in the air go over both.
+- *Wind: none, steady, changing.* Changing: the plume's path bends as the wind turns, two swings of its own (about a
+  day and half a day of travel; up to some 45°), starting the way chosen. None: a plume becomes a cloud round its place,
+  three times as wide, growing while it lasts; a wildfire spreads alike every way. Unless chosen: changing for
+  nuclear strikes and volcanoes, none for the rest.
+- *The boxes mended.* A plume's box was a fixed 1.6 widths across and 1.5 behind, so a strong plume (a 50 Mt strike's
+  fallout, 1,400 mSv/h) was still seen at its edges: straight cuts. The box now reaches to where the value falls below
+  the least the colours show (`plumeSpan`), and follows a bent path.
+- *Kept as they were.* The new look is stored with each source (`form: 2`, `ground`, `bend`): sources placed before keep
+  theirs exactly (checked: the old and new arithmetic give the same values for them). The examples and missile salvos
+  place disasters without a look, so they keep theirs and their reference pictures. Only the boxes changed for old
+  plumes (the cuts are gone).
+- *Many with a brush.* Thousands at once keep the old shapes and a steady wind (each size step its own edge) and are
+  kept to land or sea: 70,000 strikes with bent, noisy plumes took minutes a frame in the test browser (software
+  drawing). The tool offers no "changing" for them. The old and new shapes are drawn by two programs, so the old do
+  not carry the new ones' code.
+
+**Measured** (the user's map size, the test browser): pictures before and after of fallout, four 50 Mt strikes, four
+earthquakes, droughts in Iberia, Greece and Australia, volcanic ash, an earthquake at sea off Japan, a drought on the
+Netherlands' coast with the sea 60 m lower (`docs/research/disasters/figures/step1-*.jpg`). 70,000 strikes over Europe the day after, a frame in the test browser
+(software drawing): before 3.8 s; after 6.0 s, the cost of drawing their plumes whole (with the old boxes 5.4 s; the
+boxes padded square instead of across the plume's way, 8.6 s, mended).
+
+**Checked.** Type check, 871 unit tests, build; the long suites on the commit (vertical slice 25, workflows 127,
+render-compare 16, desktop 8 steps); the globe view by eye (a drought kept to Iberia's land, a bent plume). Not
+checked: a generated planet (its land comes from the heights by the same path as the Earth's at another sea level,
+which was seen); the user's own graphics card (speeds are the test browser's, drawn in software).
+
+**Not kept.** Bent plumes and the new shapes for scattered disasters (too slow, above). Circles pushed about by 0.6 of
+their noise setting at first: four earthquakes still looked alike (round); 0.8, and stretched more, kept.
+
 ### D361. Disasters overhauled: what is wrong today, the ideas, a plan (not built)
 
 **Why.** The user (8 December): nuclear strikes need a big makeover; radiation too, with options, and a rare special

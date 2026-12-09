@@ -90,7 +90,7 @@ export const PIECE = 2048;
 export const pieceMargin = (lookPx: number) => Math.min(256, Math.ceil(Math.max(48, 12 * lookPx)));
 
 /** The order the credits are written in, the heights' own close-up sources standing for the coarser ones. */
-const CREDIT_ORDER = ['natural-earth', 'terrain-tiles', 'terrain-tiles-close', 'copernicus-dem', 's2cloudless', 'paleomap', 'paleomap-plates'];
+const CREDIT_ORDER = ['natural-earth', 'terrain-tiles', 'terrain-tiles-close', 'copernicus-dem', 's2cloudless', 'blue-marble-ng', 'paleomap', 'paleomap-plates'];
 
 type Box = { west: number; south: number; east: number; north: number };
 

@@ -104,7 +104,7 @@
     "source": "https://registry.opendata.aws/terrain-tiles/ (made with https://github.com/tilezen/joerd)",
     "licence": "Open data; each source keeps its own terms (https://github.com/tilezen/joerd/blob/master/docs/attribution.md): public domain (USGS, NOAA) and open licences with credit (Copernicus EU-DEM, Geoscience Australia, Land Information New Zealand, Kartverket, Natural Resources Canada, INEGI, the UK Environment Agency, Austria's open data, ArcticDEM).",
     "credit": "ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736; Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017; Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich; Canada terrain data contains information licensed under the Open Government Licence – Canada; Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers; Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration; Mexico terrain data source: INEGI, Continental relief, 2016; New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved); Norway terrain data © Kartverket; United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved; United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.",
-    "usedFor": "Close in on maps of the Earth with terrain, finer heights (about 40 m to 2.4 km) for the region in view, downloaded when needed through the local data service and kept on this computer (not under the ice sheets, where the bundled grid's ice surface stays); can be turned off per map",
+    "usedFor": "Close in on maps of the Earth with terrain, finer heights (about 40 m to 2.4 km) for the region in view, downloaded when needed through the local data service and kept on this computer (not under the ice sheets, where the bundled grid's ice surface stays); can be turned off per map; and, at zoom 6, the Earth's land at 2.4 km for learning the finer pattern of simulated planets' land (D369; not shipped)",
     "retrieved": "as needed",
     "converted": "Each tile's heights (red × 256 + green + blue / 256 − 32,768 m) laid onto a longitude/latitude grid of the region in view, about as fine as the tiles, by bilinear interpolation (src/terrain/detail.ts)."
   },
@@ -122,6 +122,23 @@
       {
         "file": "level 3 tiles (128 JPEG files, in row and column order)",
         "sha256": "3883584d075693a185f5b25c0df0927a925b00412c4e1302e022b0979a12e339"
+      }
+    ]
+  },
+  {
+    "id": "blue-marble-ng",
+    "name": "Blue Marble: Next Generation (NASA Earth Observatory)",
+    "version": "2004 composite, as NASA GIBS serves it (layer BlueMarble_NextGeneration), at 16,384 × 8,192 pixels (about 2.4 km)",
+    "source": "https://visibleearth.nasa.gov/collection/1484/blue-marble (through https://gibs.earthdata.nasa.gov)",
+    "licence": "NASA imagery, not under copyright in the United States; free to use with the credit NASA asks for",
+    "credit": "NASA Earth Observatory (Reto Stöckli), Blue Marble: Next Generation; served by NASA GIBS",
+    "usedFor": "The finer pattern of simulated planets' land seen from space, closer than about 2,000 km (data/terrain/earth-finer.bin: what the photograph has between the 10 km pixels of the planets' whole pictures and 2.4 km, on wild land: a rule tying it to the land's fine shape, and about a thousand pieces of 156 km laid on a planet by example; D369; shown with the fine pattern, and turned off with it per map).",
+    "retrieved": "2026-12-09",
+    "converted": "32 pieces of 45° (2,048 × 2,048 PNG) laid side by side; what each pixel has beyond the means of its 4 × 4 block (the app's 4,096 grid) kept, on land away from rivers, lakes, coasts, ice, fields and towns (Natural Earth 1:10m; the land cover; the Earth's heights from the terrain tiles at zoom 6); the rule fitted to the heights' fine shape; the pieces stored as brightness and half-fine colour (docs/research/planet-realism/scripts/stage3/finer/build.sh).",
+    "sources": [
+      {
+        "file": "32 PNG pieces of 45° (WMS GetMap, EPSG:4326), in row and column order",
+        "sha256": "6cc10984c36ccdc3a94ced18b82208927d0ea70e8b3537710b1e5684a9c615ab"
       }
     ]
   },

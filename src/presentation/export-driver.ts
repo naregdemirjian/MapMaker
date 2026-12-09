@@ -466,7 +466,9 @@ export function creditIdsFor(world: World, shot: ShotSettings, terrain: Ground |
   // (And the photographs of the satellite look, D138, whenever the map is drawn with them.)
   const exportLook = terrainLook(world.get('map_space', shot.spaceId));
   const photographed = !!terrain?.cover?.photo && !!exportLook?.photo && exportLook.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain');
-  return new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem'] : []), ...(closeUp ? ['terrain-tiles-close'] : []), ...(photographed ? ['s2cloudless'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(world.get('map_space', shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
+  // (And a simulated planet's land with its fine pattern, learned from photographs of the Earth: D352, closer in D369.)
+  const grained = !!terrain?.relief?.groundBaseFine && !!exportLook?.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain') && shown(world.get('map_space', shot.spaceId), 'export', 'grain');
+  return new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem'] : []), ...(closeUp ? ['terrain-tiles-close'] : []), ...(photographed || grained ? ['s2cloudless'] : []), ...(grained ? ['blue-marble-ng'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(world.get('map_space', shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
 }
 
 /**

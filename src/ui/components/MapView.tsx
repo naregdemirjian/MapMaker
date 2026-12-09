@@ -13,6 +13,8 @@ import type { TerrainNest } from '../../render-engine/terrain-gl.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
 import { placementMode } from './Characters.tsx';
+import { placedSources, disasterLook } from './Fields.tsx';
+import { disasterThings, disasterAt, disasterOfFeature, type DisasterThing } from '../../domain/disaster-things.ts';
 import { regionIndex } from './Regions.tsx';
 import { drawStateGuides } from '../guides.ts';
 import { bordersAt } from '../../domain/border-points.ts';
@@ -97,7 +99,9 @@ type Drag =
   | { kind: 'selbox'; x: number; y: number; cx: number; cy: number; moved: number }
   | { kind: 'selpaint'; last: Pt; ids: string[] }
   // A point of a river chosen (D220), dragged to a new place (map positions; the river is worked out again when let go).
-  | { kind: 'river-point'; id: string; index: number; path: Array<[number, number]>; x: number; y: number; moved: number };
+  | { kind: 'river-point'; id: string; index: number; path: Array<[number, number]>; x: number; y: number; moved: number }
+  // A disaster chosen (D363), dragged by its mark to a new place (a map position; moved when let go).
+  | { kind: 'disaster-move'; id: string; at: [number, number]; x: number; y: number; moved: number };
 
 /** Where the shot preview last drew its texts and the events box (frame pixels), to pick them up. */
 let overlayRects: OverlayRect[] = [];
@@ -669,6 +673,19 @@ export function MapView() {
     drawEditingOverlay(ctx, view);
   });
 
+  /** The disasters of the map viewed that have struck by the date viewed (D363), each where it lies on the screen (those in view, 400 at most). */
+  function disasterMarks(v: View): Array<{ thing: DisasterThing; x: number; y: number }> {
+    const out: Array<{ thing: DisasterThing; x: number; y: number }> = [];
+    if (!s.world) return out;
+    for (const th of disasterThings(s.world).values()) {
+      if (th.spaceId !== s.spaceId || !th.t || compare(th.t, s.time) > 0) continue;
+      const q = lonLatToScreen(v, th.at[0], th.at[1]);
+      if (q && q[0] >= 0 && q[1] >= 0 && q[0] <= v.width && q[1] <= v.height) out.push({ thing: th, x: q[0], y: q[1] });
+      if (out.length >= 400) break;
+    }
+    return out;
+  }
+
   function drawEditingOverlay(ctx: CanvasRenderingContext2D, v: View) {
     const w = s.world!, arr = w.arrangement(s.spaceId);
     // A river chosen (D220): its points, small and pale (it is worked out from them: drag one to move it, Alt+click
@@ -677,6 +694,31 @@ export function MapView() {
     const riverPts = dr.kind === 'river-point' ? dr.path : chosenRiver()?.path ?? null;
     if (riverPts) drawRiverGuide(ctx, v, riverPts, dr.kind === 'river-point' ? dr.index : -1, null);
     if (s.tool === 'sculpt' && s.riverDraft.length) drawRiverGuide(ctx, v, s.riverDraft, -1, cursor);
+    // With the Disasters tool (D363): a small mark at every disaster that has struck by the date viewed, to choose it by.
+    if (s.tool === 'disaster' && !s.disaster.many && !presentation) {
+      ctx.save();
+      for (const m of disasterMarks(v)) {
+        if (s.selection?.kind === 'disaster' && s.selection.id === m.thing.id) continue;
+        for (const [color, width] of [['rgba(0, 0, 0, 0.6)', 3], ['rgba(255, 255, 255, 0.9)', 1.5]] as const) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(m.x, m.y, 5, 0, Math.PI * 2); ctx.stroke(); }
+      }
+      ctx.restore();
+    }
+    // A disaster chosen (D363): a mark at its place (where it is being dragged to), to pick it up by.
+    if (s.selection?.kind === 'disaster') {
+      const th = disasterThings(w).get(s.selection.id);
+      const at = dr.kind === 'disaster-move' && dr.id === s.selection.id ? dr.at : th && th.spaceId === s.spaceId ? th.at : null;
+      const q = at ? lonLatToScreen(v, at[0], at[1]) : null;
+      if (q) {
+        ctx.save();
+        for (const [color, width] of [['rgba(0, 0, 0, 0.65)', 4], ['#ffd166', 2]] as const) {
+          ctx.strokeStyle = color; ctx.lineWidth = width;
+          ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(q[0] - 15, q[1]); ctx.lineTo(q[0] - 4, q[1]); ctx.moveTo(q[0] + 4, q[1]); ctx.lineTo(q[0] + 15, q[1]);
+          ctx.moveTo(q[0], q[1] - 15); ctx.lineTo(q[0], q[1] - 4); ctx.moveTo(q[0], q[1] + 4); ctx.lineTo(q[0], q[1] + 15); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
     // The chosen area, line or point is outlined (where the last frame drew it).
     if (s.selection?.kind === 'feature') {
       const id = s.selection.id;
@@ -1279,6 +1321,19 @@ export function MapView() {
       if (ll) store.execute((wd) => cmd.addTransitionOrigin(wd, id, [ll[0], ll[1]]));
       return;
     }
+    // A disaster chosen (D363): its mark under the pointer is picked up, and the disaster moved to where it is let go.
+    // (With Select or the Disasters tool: there a click anywhere else places another.)
+    if (!presentation && e.button === 0 && (s.tool === 'select' || s.tool === 'disaster') && store.selection?.kind === 'disaster') {
+      const th = disasterThings(s.world).get(store.selection.id);
+      const q = th && th.spaceId === s.spaceId ? lonLatToScreen(view, th.at[0], th.at[1]) : null;
+      if (th && q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 12) { drag.current = { kind: 'disaster-move', id: th.id, at: [th.at[0], th.at[1]], x: p[0], y: p[1], moved: 0 }; return; }
+    }
+    // (With the Disasters tool every disaster that has struck shows a small mark: a click on one chooses it, and it can
+    // be dragged at once.)
+    if (!presentation && e.button === 0 && s.tool === 'disaster' && !s.disaster.many) {
+      const th = disasterMarks(view).find((m) => Math.hypot(m.x - p[0], m.y - p[1]) <= 9)?.thing;
+      if (th) { store.set({ selection: { kind: 'disaster', id: th.id }, multi: null }); drag.current = { kind: 'disaster-move', id: th.id, at: [th.at[0], th.at[1]], x: p[0], y: p[1], moved: 0 }; return; }
+    }
     // A river chosen (D220): its point under the pointer is picked up and moved; Alt+click takes it away. (With Select or
     // the River brush, and not while a river is being drawn with the pen.)
     const editsRivers = s.tool === 'select' || (s.tool === 'sculpt' && s.sculpt.tool === 'river');
@@ -1356,7 +1411,8 @@ export function MapView() {
       if (!ll) return;
       const layer = s.world.get('layer', s.fieldLayerId);
       if (!layer || layer.kind !== 'field' || layer.space_id !== s.spaceId) { store.toast('Choose or make a field layer first (+ Layer, Conditions).', 'error'); return; }
-      store.execute((wd) => cmd.addFieldSource(wd, { layerId: layer.id, name: '', at: ll, mode: placementMode(), source: s.fieldSource }));
+      store.execute((wd) => cmd.addFieldSource(wd, { layerId: layer.id, name: '', at: ll, mode: placementMode(), source: { ...s.fieldSource, form: 2, seed: 1 + Math.floor(Math.random() * 999_983) } }));
+      // (D362: each of the shapes of D362, a shape of its own.)
       return;
     }
     // The Disasters tool (D104): a click places the whole disaster, as a new event (or in the one being recorded).
@@ -1366,8 +1422,11 @@ export function MapView() {
       const d = s.disaster;
       // Many with a brush (D233): scattered along the stroke when let go.
       if (d.many) { drag.current = { kind: 'scatter', points: [ll] }; force((n) => n + 1); return; }
-      const ev = store.execute((wd) => cmd.addDisaster(wd, { spaceId: s.spaceId, disaster: d.id, size: d.size, windDeg: d.windDeg, at: ll, t: s.time, eventId: s.recordEventId, seed: 1 + Math.floor(Math.random() * 9973) }));
-      if (ev) store.set({ selection: { kind: 'event', id: ev } });
+      let made: string[] = [];
+      const ev = store.execute((wd) => placedSources(cmd.addDisaster(wd, { spaceId: s.spaceId, disaster: d.id, size: d.size, windDeg: d.windDeg, at: ll, t: s.time, eventId: s.recordEventId, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook(d) }), (ids) => { made = ids; }));
+      // (Chosen as one thing, D363: its settings, stages and mark at once.)
+      const thing = made.length ? disasterOfFeature(store.world!, made[0]) : null;
+      if (ev) store.set({ selection: thing ? { kind: 'disaster', id: thing.id } : { kind: 'event', id: ev }, lastDisaster: made });
       return;
     }
     if (!presentation && e.button === 0 && s.tool === 'place') {
@@ -1531,6 +1590,12 @@ export function MapView() {
       if (ll) { d.path[d.index] = [ll[0], ll[1]]; force((n) => n + 1); }
       return;
     }
+    if (d.kind === 'disaster-move') {
+      d.moved = Math.max(d.moved, Math.hypot(p[0] - d.x, p[1] - d.y));
+      const ll = screenToLonLat(view, p[0], p[1]);
+      if (ll && d.moved > 3) { d.at = [ll[0], ll[1]]; force((n) => n + 1); }
+      return;
+    }
     if (store.riverDraft.length && s.tool === 'sculpt' && !presentation) setCursor(p);
     if (d.kind === 'bz') {
       d.moved = Math.max(d.moved, Math.hypot(p[0] - d.from[0], p[1] - d.from[1]));
@@ -1618,8 +1683,9 @@ export function MapView() {
     // The Disasters tool's brush (D233): its stroke scattered with as many as asked, in a new event (or the one recorded).
     if (d.kind === 'scatter') {
       const ds = store.disaster, days = ds.over * ({ hours: 1 / 24, days: 1, months: 30.44, years: 365.25 } as const)[ds.overUnit];
-      const ev = store.execute((wd) => cmd.addDisasterScatter(wd, { spaceId: store.spaceId, disaster: ds.id, least: ds.least, most: ds.most, windDeg: ds.windDeg, path: d.points.map((q) => [q[0], q[1]] as [number, number]), widthKm: ds.brushKm, count: ds.count, spreadDays: days, t: store.time, eventId: store.recordEventId, seed: 1 + Math.floor(Math.random() * 9973) }));
-      if (ev) store.set({ selection: { kind: 'event', id: ev } });
+      let made: string[] = [];
+      const ev = store.execute((wd) => placedSources(cmd.addDisasterScatter(wd, { spaceId: store.spaceId, disaster: ds.id, least: ds.least, most: ds.most, windDeg: ds.windDeg, path: d.points.map((q) => [q[0], q[1]] as [number, number]), widthKm: ds.brushKm, count: ds.count, spreadDays: days, t: store.time, eventId: store.recordEventId, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook({ ...ds, many: true }) }), (ids) => { made = ids; }));
+      if (ev) store.set({ selection: { kind: 'event', id: ev }, lastDisaster: made });
       force((n) => n + 1);
       return;
     }
@@ -1639,6 +1705,7 @@ export function MapView() {
     if (d.kind === 'selpaint') { setCursor(null); return; }
     if (d.kind === 'sculpt') { sculptStroke(d.points); force((n) => n + 1); return; }
     if (d.kind === 'river-point') { if (d.moved > 3) store.execute((wd) => cmd.updateTerrainStamp(wd, store.spaceId, d.id, { path: d.path })); force((n) => n + 1); return; }
+    if (d.kind === 'disaster-move') { if (d.moved > 3) store.execute((wd) => cmd.moveDisaster(wd, d.id, d.at)); force((n) => n + 1); return; }
     // A character dropped: it is there from the date being viewed (a click just selects it).
     if (d.kind === 'character') {
       setCursor(null);
@@ -1677,6 +1744,12 @@ export function MapView() {
       // (A river drawn on the map, D220: its water under the pointer, a few pixels either side.)
       const hitRiver = s.tool === 'select' ? riverAt(d.startX, d.startY) : null;
       if (hitRiver) { store.set({ selection: { kind: 'river', id: hitRiver, spaceId: store.spaceId } }); return; }
+      // (A disaster, D363: one whose conditions are seen under the pointer at the date viewed, or whose place is.)
+      if (s.tool === 'select' && store.pageNow() !== 'looks') {
+        const at = screenToLonLat(view, d.startX, d.startY), R = (store.world!.get('map_space', store.spaceId)?.radius_m ?? 6371008.8) / 1000;
+        const hit = at ? disasterAt(store.world!, store.spaceId, store.time, at[0], at[1], 10 * radiansPerPixel(view) * R, R, compare) : null;
+        if (hit) { store.set({ selection: { kind: 'disaster', id: hit }, multi: null }); return; }
+      }
       // In the Looks studio (D251): a drawing of the country designed, under the pointer, chosen; else the country
       // holding the place designed (the sea: nothing).
       if (store.pageNow() === 'looks' && s.tool === 'select') {
@@ -1926,6 +1999,11 @@ export function MapView() {
       if ((e.key === 'Delete' || e.key === 'Backspace') && !presentation && store.selection?.kind === 'river' && (store.tool === 'select' || store.tool === 'sculpt')) {
         const r = chosenRiver();
         if (r) { e.preventDefault(); store.execute((wd) => cmd.removeTerrainStamp(wd, store.spaceId, r.id)); store.set({ selection: null }); return; }
+      }
+      // The disaster chosen (D363): Delete takes it away (one step, which can be undone).
+      if (e.key === 'Delete' && !presentation && store.selection?.kind === 'disaster' && (store.tool === 'select' || store.tool === 'disaster')) {
+        const id = store.selection.id;
+        if (disasterThings(store.world!).get(id)) { e.preventDefault(); store.execute((wd) => cmd.removeDisaster(wd, id)); store.set({ selection: null }); return; }
       }
       if (e.key === 'Enter' && store.tool === 'pen' && !store.pending) finishDraft();
       if ((e.key === 'Backspace' || (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey))) && store.tool === 'pen' && store.draft?.pieces.length) {
