@@ -98,6 +98,18 @@ Aeon Timeline's subway view (a track for each person, meeting at shared events);
 World Anvil (timelines made to show to readers, apart from the working ones); Priestley's charts of 1765 and 1769
 (lives as bars, empires as streams); how programs draw the branches of a code history (a lane each, kept steady).
 
+**The foundation (the user's second wish, the same day: one system that makes all seven without forcing).** Four
+blocks: a **line** (something followed through time: the whole story, a group, who takes part, a what-if; it may
+start from another line and join one), a **stop** (an event, on every line it belongs to; short or lasting; its card:
+name, date, text, picture, quote, icons), a **section** (a named stretch across all lines: an age, a book), the
+**ruler** (even, by time, gaps squeezed; across, down, wrapped). A chart is four answers, in this order: Lines (and,
+where lines share a stop: meet, or stay apart and bridged), Ruler, Sections, Look (plain, callouts, columns, metro,
+bars; the working view always plain). Seven ready-made charts set the four answers (`5-foundation.png`,
+`6-seven-recipes.png`). Rules that never change: a stop on each of its lines; sharing lines meet; things at once on
+one line split and rejoin; a line runs from its first stop to its last unless told its dates; folding.
+**New things to keep** (small): on an event, who takes part (typed, beside what the map's changes say), a picture, a
+quote, "a section", "across all lines"; on a type, an icon; for a line, where it starts from and joins.
+
 **Open, the user's.** What splits the line by default; even spacing by default; designs apart from the working
 view; across or downwards; which of the seven pictures matter most (characters' journeys cost most).
 
