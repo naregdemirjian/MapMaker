@@ -145,7 +145,7 @@ test('drawn as some of them when there are too many (D233): each standing for se
 test('a disaster\'s look (D362): its wind, where it lies, a shape of its own, another shape; without one, the look before', async () => {
   const { defaultLook } = await import('../src/domain/disasters.ts');
   // The user's choice: no wind, but for fallout and volcanic ash; droughts, earthquakes and wildfires on land.
-  assert.deepEqual(defaultLook('nuclear'), { wind: 'changing', ground: 'all', burst: 'air', rings: false });
+  assert.deepEqual(defaultLook('nuclear'), { wind: 'changing', ground: 'all', burst: 'air', rings: false, zones: false, air: false });
   assert.deepEqual(defaultLook('volcano'), { wind: 'changing', ground: 'all' });
   assert.deepEqual(defaultLook('meteor'), { wind: 'none', ground: 'all' });
   assert.deepEqual(defaultLook('drought'), { wind: 'none', ground: 'land' });
@@ -361,8 +361,8 @@ test('a nuclear strike in stages (D364): flash, fireball, shock wave, mushroom c
   assert.ok(nuclearRings(1000, 'ground').every((r, i) => r.km <= nuclearRings(1000, 'air')[i].km), 'a ground burst reaches less far');
   const plan = (burst: 'air' | 'ground', more: object = {}) => planDisaster('nuclear', 1000, 60, { wind: 'changing', ground: 'all', burst, rings: false, ...more });
   const p = plan('air');
-  assert.deepEqual(p.sources.map((s) => s.name), ['Blast', 'Firestorm', 'Fallout', 'Smoke', 'Cloud shadow', 'Mushroom cloud', 'Shock wave', 'Fireball', 'Flash'], 'the three of before first, the same names');
-  assert.deepEqual(p.sources.map((s) => s.type), ['damage', 'fire', 'radiation', 'smoke', 'shadow', 'cloud', 'shock', 'fireball', 'flash']);
+  assert.deepEqual(p.sources.map((s) => s.name), ['Blast', 'Firestorm', 'Fallout', 'Smoke', 'Cloud shadow', 'Mushroom cloud', 'Shock wave', 'Fireball', 'Flash', 'Radiation in the air'], 'the three of before first, the same names');
+  assert.deepEqual(p.sources.map((s) => s.type), ['damage', 'fire', 'radiation', 'smoke', 'shadow', 'cloud', 'shock', 'fireball', 'flash', 'airborne']);
   assert.equal(p.crater, null, 'an air burst leaves no crater');
   const g = plan('ground');
   assert.ok(g.crater && g.crater.radiusKm > 0.2 && g.crater.radiusKm < 0.4, 'a ground burst a crater');
@@ -389,7 +389,7 @@ test('a nuclear strike in stages (D364): flash, fireball, shock wave, mushroom c
   assert.deepEqual(sourcePlace(src(0), -116, 37, 1), [-116, 37], 'what does not drift stays');
   // Without wind the cloud stays; as map rings, only the fallout and smoke are shown.
   assert.equal(plan('air', { wind: 'none' }).sources[5].source.drift, undefined);
-  assert.deepEqual(plan('air', { rings: true }).sources.map((s) => !!s.source.hidden), [true, true, false, false, true, true, true, true, true]);
+  assert.deepEqual(plan('air', { rings: true }).sources.map((s) => !!s.source.hidden), [true, true, false, false, true, true, true, true, true, true]);
   // Without a burst: the strike of D362, three conditions.
   assert.equal(planDisaster('nuclear', 1000, 60, { wind: 'changing', ground: 'all' }).sources.length, 3);
 
@@ -406,20 +406,20 @@ test('a nuclear strike in stages (D364): flash, fireball, shock wave, mushroom c
   const th = () => [...disasterThings(world).values()][0];
   assert.equal(th().parts.length, 3);
   const up = cmd.updateDisaster(world, th().id, { burst: 'ground' });
-  assert.equal(th().parts.length, 9, 'its stages added');
+  assert.equal(th().parts.length, 10, 'its stages added');
   assert.deepEqual(th().look, { wind: 'changing', ground: 'all', burst: 'ground', rings: false });
   assert.ok(th().parts.every((x) => x.source.seed === 5), 'in its shape');
   assert.equal(sculptOf(world.get('map_space', spaceId)).length, 1, 'its crater');
   assert.equal(sculptOf(world.get('map_space', spaceId))[0].id, th().crater);
-  assert.ok(world.all('layer').filter((l) => l.kind === 'field').length === 9, 'a layer for each kind');
+  assert.ok(world.all('layer').filter((l) => l.kind === 'field').length === 10, 'a layer for each kind');
   cmd.updateDisaster(world, th().id, { burst: 'air' });
-  assert.deepEqual([th().parts.length, sculptOf(world.get('map_space', spaceId)).length, th().crater], [9, 0, null], 'its crater gone with the ground burst');
+  assert.deepEqual([th().parts.length, sculptOf(world.get('map_space', spaceId)).length, th().crater], [10, 0, null], 'its crater gone with the ground burst');
   cmd.updateDisaster(world, th().id, { rings: true });
-  assert.deepEqual(th().parts.map((x) => !!x.source.hidden), [true, true, false, false, true, true, true, true, true]);
+  assert.deepEqual(th().parts.map((x) => !!x.source.hidden), [true, true, false, false, true, true, true, true, true, true]);
   // (Found by a click within its outer ring, drawn as rings.)
   assert.equal(disasterAt(world, spaceId, { day: t.day + 2, ms: 0 }, -116, 37.12, 1, undefined, compare), th().id);
   cmd.updateDisaster(world, th().id, { rings: false, size: 50000 });
-  assert.ok(th().parts.every((x) => !x.source.hidden), 'shown again');
+  assert.ok(th().parts.every((x) => !x.source.hidden || x.type === 'airborne'), 'shown again (but the radiation in the air, not chosen)');
   assert.equal(th().name, 'Nuclear strike (50 Mt)');
   // Its stages: the flash, fireball, shock wave and cloud first, in seconds and minutes.
   const stages = disasterStages(th());
@@ -432,4 +432,61 @@ test('a nuclear strike in stages (D364): flash, fireball, shock wave, mushroom c
   const r = cmd.updateDisaster(world, th().id, { size: 100 });
   world.applyDiffs(invertDiffs(r.diffs));
   assert.equal(th().size, 50000);
+});
+
+test('radiation (D365): an accident released over days in tongues that stay for decades; patchy fallout; danger zones; radiation in the air only when chosen', async () => {
+  const { dangerZones, defaultLook } = await import('../src/domain/disasters.ts');
+  const { fieldSourceOf, lifespan, sourceValue, sourceReach, plumeLength, strengthAt } = await import('../src/domain/fields.ts');
+  assert.deepEqual(defaultLook('accident'), { wind: 'changing', ground: 'all', zones: true, air: false }, 'zones unless chosen; the air only when chosen');
+  const look = defaultLook('accident'), plan = planDisaster('accident', 5200, 300, look);
+  assert.equal(plan.name, 'Nuclear accident (5.2 thousand PBq)');
+  assert.deepEqual(plan.sources.map((s) => s.name), ['Fallout', 'Contamination', 'Contamination, second wind', 'Contamination, third wind', 'Radiation in the air']);
+  const src = (i: number) => fieldSourceOf({ ...plan.sources[i].source, seed: 3 }, plan.sources[i].type);
+  // Released over ten days; fallout gone in months, contamination for decades.
+  assert.ok(src(0).hold === 10 && lifespan(src(0)) < 120, `fallout ${lifespan(src(0)).toFixed(0)} days`);
+  assert.ok(strengthAt(src(1), 30 * 365.25) > 0.4, 'contamination after thirty years: about half');
+  // Three tongues, each its own way, reaching no farther than they fell.
+  assert.deepEqual([src(1).windDeg, src(2).windDeg, src(3).windDeg], [300, 55, 175]);
+  assert.equal(plumeLength(src(1), 3650), 280, 'it stays where it fell');
+  assert.ok(sourceReach(src(1), 3650) < 600);
+  assert.ok(src(1).patchy === 1 && src(1).widen! < 0.2, 'patchy and narrow');
+  // Patchy: along a tongue, hot spots and gaps.
+  const along = Array.from({ length: 40 }, (_, i) => sourceValue(src(1), 20 + i * 6, (300 * Math.PI) / 180, 20));
+  assert.ok(Math.max(...along) > 3 * Math.min(...along.slice(0, 30)), `hot spots and gaps (${Math.min(...along).toFixed(1)} to ${Math.max(...along).toFixed(1)})`);
+  // The radiation in the air: hidden unless chosen.
+  assert.equal(src(4).hidden, true);
+  assert.equal(planDisaster('accident', 5200, 300, { ...look, air: true }).sources[4].source.hidden, undefined);
+  assert.equal(planDisaster('nuclear', 1000, 60, { wind: 'changing', ground: 'all', burst: 'ground', rings: true, air: true }).sources[9].source.hidden, undefined, 'shown with the rings too');
+  // A strike's fallout patchy too.
+  assert.equal(planDisaster('nuclear', 1000, 60, defaultLook('nuclear')).sources[2].source.patchy, 0.7);
+  // Danger zones: Chernobyl's 10 and 30 km for fifty years; a strike's from its rings.
+  assert.deepEqual(dangerZones('accident', 5200, look), { closed: 10, nogo: 30, years: 50 });
+  const z = dangerZones('nuclear', 1000, { wind: 'none', ground: 'all', burst: 'ground' })!;
+  assert.ok(z.nogo > z.closed && z.years === 10);
+  assert.equal(dangerZones('drought', 100, null), null);
+
+  // Placed and changed: zones off and on, the air shown and hidden; chosen within its zones.
+  const { World } = await import('../src/world-model/world.ts');
+  const cmd = await import('../src/domain/commands.ts');
+  const { disasterThings, disasterAt } = await import('../src/domain/disaster-things.ts');
+  const world = new World();
+  const { spaceId } = cmd.seedProject(world, 'Accident').result;
+  const t = gregorian.fromCivil({ year: 1986, month: 4, day: 26 });
+  cmd.addDisaster(world, { spaceId, disaster: 'accident', size: 5200, windDeg: 300, at: [30.1, 51.39], t, seed: 86, look });
+  const th = () => [...disasterThings(world).values()][0];
+  assert.deepEqual([th().kind, th().parts.length, th().look], ['accident', 5, look]);
+  const later = (days: number) => ({ day: t.day + days, ms: 0 });
+  assert.equal(disasterAt(world, spaceId, later(3650), 30.1, 51.6, 1, undefined, compare), th().id, 'within its no-go zone, ten years on');
+  assert.equal(disasterAt(world, spaceId, later(3650), 30.1, 50.6, 1, undefined, compare), null, 'not outside it');
+  cmd.updateDisaster(world, th().id, { air: true });
+  assert.equal(th().parts[4].source.hidden, undefined, 'its air shown');
+  cmd.showDisasterPart(world, th().id, 0, false);
+  cmd.updateDisaster(world, th().id, { air: false, zones: false });
+  assert.deepEqual([th().parts[4].source.hidden, th().parts[0].source.hidden, th().look?.zones], [true, true, false], 'the air hidden again; the fallout the user hid stays hidden');
+  // A strike of D364 given the air: its tenth condition added.
+  cmd.addDisaster(world, { spaceId, disaster: 'nuclear', size: 1000, windDeg: 60, at: [10, 50], t, look: { wind: 'changing', ground: 'all', burst: 'air', rings: false } });
+  const strike = () => [...disasterThings(world).values()].find((x) => x.kind === 'nuclear')!;
+  assert.equal(strike().parts.length, 10);
+  cmd.updateDisaster(world, strike().id, { air: true, zones: true });
+  assert.ok(strike().parts.some((p) => p.type === 'airborne' && !p.source.hidden) && strike().look?.zones === true);
 });

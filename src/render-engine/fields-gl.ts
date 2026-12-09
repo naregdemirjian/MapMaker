@@ -191,12 +191,14 @@ const NEW_BODY = `
     float L = v_s.w;
     vec2 ac = alongAcross(v_s.z, v_f.w, v_p.w, n, L, q);
     float a = ac.x, c = ac.y;
-    float along = clamp(a, 0.0, L), width = r + 0.375 * along, front = r + 0.3 * L;
+    float along = clamp(a, 0.0, L), width = r + (v_p.y > 0.0 ? v_p.y : 0.375) * along, front = r + 0.3 * L;
     vec2 p = vec2(log(1.0 + max(0.0, a) / r) * 1.3 * scale, c / width * scale);
     float c2 = c + warp * width * (0.7 * shapeNoise(vec2(p.x, 0.5), seedHash(n, 4u)) + 0.5 * shapeNoise(p, seedHash(n, 5u)));
     float a2 = a + warp * (r + (front - r) * clamp(L > 0.0 ? a / L : 0.0, 0.0, 1.0)) * shapeNoise(vec2(0.5 * p.x + 3.3, p.y), seedHash(n, 6u));
     float ends = a2 < 0.0 ? exp(-2.0 * (a2 / r) * (a2 / r)) : a2 > L ? exp(-2.0 * ((a2 - L) / front) * ((a2 - L) / front)) : 1.0;
     f = exp(-2.0 * (c2 / width) * (c2 / width)) * ends * (r / width) * max(0.0, 1.0 + 0.35 * noise * shapeNoise(vec2(2.0 * p.x + 7.1, 2.0 * p.y), seedHash(n, 7u)));
+    // (Patchy, D365: in \`v_p.x\`, unused by these shapes' edges; how fast it widens in \`v_p.y\`.)
+    if (v_p.x > 0.0) f *= max(0.0, 1.0 + 1.8 * v_p.x * shapeNoise(vec2(2.3 * p.x + 1.7, 2.3 * p.y), seedHash(n, 8u)));
   } else {
     float turn = seedNumber(n, 1u) * PI, stretch = 1.0 + 0.8 * noise * seedNumber(n, 2u);
     warp = 0.8 * noise;

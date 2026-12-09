@@ -9,7 +9,7 @@ import type { World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { sculptOf } from '../world-model/world-settings.ts';
 import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, type FieldSource, type FieldType } from './fields.ts';
-import { DISASTERS, isDisasterId, lookChecked, nuclearRings, planDisaster, type DisasterId, type DisasterLook } from './disasters.ts';
+import { DISASTERS, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, type DisasterId, type DisasterLook } from './disasters.ts';
 
 /** What each source of a disaster carries: which disaster, what was asked for, and which of its conditions this is. */
 /** (`own`: its event was made for it, not one being recorded when it was placed.) */
@@ -202,6 +202,9 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     const [d, b] = distanceBearing(th.at, [lon, lat], radiusKm), age = daysBetween(th.t, t);
     // (Drawn as map rings, D364: anywhere within its outer ring.)
     let hit = d <= nearKm || (th.kind === 'nuclear' && !!th.look?.rings && d <= nuclearRings(th.size, th.look.burst ?? 'air')[0].km);
+    // (Its danger zones, D365: anywhere within them while they stand.)
+    const zones = th.look?.zones ? dangerZones(th.kind, th.size, th.look) : null;
+    if (!hit && zones && age <= zones.years * 365.25 && d <= zones.nogo) hit = true;
     for (const p of th.parts) {
       if (hit) break;
       if (p.source.hidden || strengthAt(p.source, age) <= 0 || d > sourceReach(p.source, age, 1e3)) continue;

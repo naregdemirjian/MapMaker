@@ -3373,7 +3373,7 @@ try {
     await page.getByTestId('disaster-panel').waitFor();
     let now = (await thing())!;
     assert.ok(now, 'chosen as a disaster');
-    assert.deepEqual([now.n, now.tag.kind, now.tag.size, now.tag.look.wind, now.form], [9, 'nuclear', 500, 'changing', Array(9).fill(2)], 'a strike in stages (D364): nine conditions');
+    assert.deepEqual([now.n, now.tag.kind, now.tag.size, now.tag.look.wind, now.form], [10, 'nuclear', 500, 'changing', Array(10).fill(2)], 'a strike in stages (D364): ten conditions (D365: its radiation in the air, hidden)');
     assert.match((await page.getByTestId('disaster-where').textContent()) ?? '', /55\.00° N, 60\.00° E/);
     // Larger, a steady wind to the south; its fallout hidden and shown again.
     await page.getByTestId('disaster-sel-size').fill('2000');
@@ -3382,7 +3382,7 @@ try {
     await page.getByTestId('disaster-sel-part-2').uncheck();
     await h.saved();
     now = (await thing())!;
-    assert.deepEqual([now.tag.size, now.tag.look.wind, now.hidden], [2000, 'steady', [false, false, true, false, false, false, false, false, false]]);
+    assert.deepEqual([now.tag.size, now.tag.look.wind, now.hidden], [2000, 'steady', [false, false, true, false, false, false, false, false, false, true]]);
     assert.match((await page.getByTestId('disaster-panel').textContent()) ?? '', /Nuclear strike \(2 Mt\)/);
     await page.getByTestId('disaster-sel-part-2').check();
     // A stage: the date viewed goes there.
@@ -3417,13 +3417,13 @@ try {
     const had = await counts();
     await page.getByTestId('disaster-sel-remove').click();
     await h.saved();
-    assert.deepEqual(await counts(), { tagged: had.tagged - 9, events: had.events - 1 });
+    assert.deepEqual(await counts(), { tagged: had.tagged - 10, events: had.events - 1 });
     await page.getByTestId('undo').click();
     await h.saved();
     assert.deepEqual(await counts(), had);
     // Taken back step by step to where it began: the move, the condition shown and hidden, the wind, the size, the placing.
     for (let i = 0; i < 6; i++) { await page.getByTestId('undo').click(); await h.saved(); }
-    assert.deepEqual(await counts(), { tagged: had.tagged - 9, events: had.events - 1 });
+    assert.deepEqual(await counts(), { tagged: had.tagged - 10, events: had.events - 1 });
     assert.ok((await head()) >= before);
     await page.getByTestId('tool-select').click();
   });
@@ -3477,6 +3477,44 @@ try {
     for (let i = 0; i < 3; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await head(), before);
     assert.equal(await craters(), had);
+    await page.getByTestId('tool-select').click();
+  });
+
+  await h.step('Radiation (D365): a nuclear accident placed like Chernobyl, its danger zones drawn with the warning sign, its contamination in tongues ten years on, its radiation in the air shown when chosen; undone', async () => {
+    await page.getByTestId('studio-history').click();
+    const site: LL = [64, 55];
+    await page.evaluate((c) => (window as any).__mapmaker.store.setCamera({ lon: c[0], lat: c[1], zoom: 4.3, rotation: 0, projection: 'equirectangular' }), site);
+    await h.setDate('1450');
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('accident');
+    await page.getByTestId('disaster-release-5200').click();
+    assert.ok(await page.getByTestId('disaster-zones').isChecked(), 'danger zones unless chosen');
+    assert.ok(!(await page.getByTestId('disaster-air').isChecked()), 'the air only when chosen');
+    const at = await h.toPage(site);
+    await page.mouse.click(at[0], at[1]);
+    await h.saved();
+    await page.getByTestId('disaster-panel').waitFor();
+    const frame = async () => page.evaluate(async () => { const s = (window as any).__mapmaker.store; s.notify(); await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))); const r = s.renderer; return { zones: r.lastZones as number, fields: r.lastFields as Array<{ layer: string; drawn: number }>, layers: s.world.all('layer').filter((l: any) => l.kind === 'field').map((l: any) => ({ id: l.id, type: JSON.parse(l.style).field.type })) }; });
+    const drawn = (f: Awaited<ReturnType<typeof frame>>, type: string) => f.fields.find((x) => x.layer === f.layers.find((l: { id: string; type: string }) => l.type === type)?.id)?.drawn ?? 0;
+    // Ten years on: its zones and its contamination.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setTime({ day: s.time.day + 3650, ms: s.time.ms }); });
+    let f = await frame();
+    for (let i = 0; i < 20 && (f.zones < 1 || drawn(f, 'radiation') < 1); i++) { await page.waitForTimeout(150); f = await frame(); }
+    assert.equal(f.zones, 1, 'its danger zones');
+    assert.ok(drawn(f, 'radiation') >= 3, `its three tongues of contamination (${drawn(f, 'radiation')})`);
+    await h.screenshot('accident-ten-years');
+    // Its radiation in the air, chosen, two days after.
+    await page.getByTestId('disaster-sel-air').check();
+    await h.saved();
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setTime({ day: s.time.day - 3648, ms: s.time.ms }); });
+    f = await frame();
+    for (let i = 0; i < 20 && drawn(f, 'airborne') < 1; i++) { await page.waitForTimeout(150); f = await frame(); }
+    assert.ok(drawn(f, 'airborne') >= 1, 'its radiation in the air');
+    await h.screenshot('accident-air');
+    for (let i = 0; i < 2; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await head(), before);
     await page.getByTestId('tool-select').click();
   });
 

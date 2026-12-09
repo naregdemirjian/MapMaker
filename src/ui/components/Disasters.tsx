@@ -10,7 +10,7 @@ import type { Instant } from '../../core-time/index.ts';
 import { compare } from '../../core-time/index.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
-import { STRIKE_SIZES } from './Fields.tsx';
+import { STRIKE_SIZES, ACCIDENT_SIZES } from './Fields.tsx';
 
 const DAY_MS = 86_400_000;
 /** A moment so many days after another. */
@@ -58,6 +58,15 @@ export function DisasterPanel({ id }: { id: string }) {
             <select value={look.rings ? 'rings' : 'real'} onChange={(e) => update({ rings: e.target.value === 'rings' })} data-testid="disaster-sel-style">
               <option value="real">realistic</option><option value="rings">map rings</option>
             </select>
+          </label>
+        </>}
+        {th.kind === 'accident' && <div className="buttons">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-release-${v}`}>{label}</button>)}</div>}
+        {(th.kind === 'nuclear' || th.kind === 'accident') && <>
+          <label className="check inline" title="A closed zone and a no-go zone round it, with the warning sign, staying on the map for years (an accident's for decades)">
+            <input type="checkbox" checked={!!th.look?.zones} onChange={(e) => update({ zones: e.target.checked })} data-testid="disaster-sel-zones" /> Danger zones
+          </label>
+          <label className="check inline" title="A rare look: its radiation in the air too, drifting with the winds for days, thinning as it spreads">
+            <input type="checkbox" checked={!!th.look?.air} disabled={!th.parts.some((p) => p.type === 'airborne') && !(th.kind === 'nuclear' && look.burst)} onChange={(e) => update({ air: e.target.checked })} data-testid="disaster-sel-air" /> Radiation in the air
           </label>
         </>}
         {th.kind === 'nuclear' && !look.burst && <div className="buttons"><button className="small" onClick={() => update({ burst: 'air' })} title="Give it the flash, fireball, shock wave and mushroom cloud of a strike placed now, with its fires' smoke (one step, which can be undone)" data-testid="disaster-sel-stages">Show it in stages</button></div>}

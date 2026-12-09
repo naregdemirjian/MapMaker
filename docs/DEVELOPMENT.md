@@ -857,6 +857,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   **Step 3 done (D364)**: a nuclear strike in stages (flash, fireball, shock wave, mushroom cloud and its shadow,
   fires, smoke, ruins, fallout), burst in the air or on the ground (a crater, heavy fallout), sizes from 15 kt to
   50 Mt at a click, or drawn as map rings with a legend.
+  **Step 4 done (D365)**: a nuclear accident (released over days; fallout, and contamination in three tongues for
+  decades), patchy fallout, danger zones with the warning sign, and radiation in the air drifting over a continent
+  (off unless chosen).
 
 - **Stage 8 done** (terrain and fictional worlds): Earth's heights and depths ship with the app, the ice of
   Greenland and Antarctica included (D94); maps of the Earth can show terrain, drawn by the graphics card: the land

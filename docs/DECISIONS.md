@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D365. Disasters, step 4: radiation: a nuclear accident, patchy fallout, danger zones, radiation in the air
+
+**Why.** Step 4 of D361's plan: radiation with options, and the rare look of a radioactive cloud drifting (the user,
+8 December: as in a video of the Chernobyl cloud spreading), off unless chosen.
+
+**What.**
+- *A nuclear accident*, a new disaster: its release in PBq (buttons for Kyshtym, Fukushima and Chernobyl's, rough
+  published figures). Released over ten days: fallout halving in a week (iodine), and contamination in three tongues,
+  one for each way the wind turned, halving in thirty years (caesium), reaching only as far as it fell (`most`),
+  narrower than a smoke plume (`widen`). Scaled from Chernobyl's by the cube root of the release (reach) and its
+  square root (strength): rough rules.
+- *Patchy fallout* (`patchy`): tongues, hot spots and gaps; a strike's fallout patchy too, from now on.
+- *Danger zones*, a choice for a strike or an accident (on unless chosen for an accident): a closed zone (red) and a
+  no-go zone (yellow and black, dashed), each named on its line where it is large enough on the screen, the warning
+  sign at the middle; for 50 years (an accident: 10 and 30 km for Chernobyl's release), a year (a strike in the air)
+  or ten (on the ground). A click within them chooses the disaster.
+- *Radiation in the air*, a choice (off unless chosen): a new kind of layer, pale yellow to red; a plume carried 700 km
+  a day by a changing wind, widening over a continent and thinning, for days. Hidden, kept, shown when chosen; the
+  user's own hiding of other conditions is kept when it changes.
+- A strike placed in step 3 takes the air as a tenth condition when it is chosen.
+
+**Not kept.** Contamination as wide as a smoke plume: one broad fan, no tongues; and as faint (60): unseen a year
+on. Narrower (0.12) and 250 kept.
+
+**Not known.** The sizes and how long the zones stand are rough rules for a map. The hot spots are streaks along the
+tongues more than the round patches of the concept picture.
+
+**Checked.** 875 unit tests (one new: the accident's plan, its tongues, patches, zones, the air hidden and shown, a
+strike given the air); a new workflows step (an accident placed, its zones and tongues ten years on, its air shown);
+pictures at the user's map size (`docs/research/disasters/figures/step4-radiation.jpg`).
+
 ### D364. Disasters, step 3: a nuclear strike in stages, in the air or on the ground, or as map rings
 
 **Why.** Step 3 of D361's plan; the user's choice (9 December): realistic, with map rings and a legend as a choice.

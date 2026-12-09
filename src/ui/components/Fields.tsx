@@ -131,12 +131,17 @@ export function FieldToolOptions() {
 }
 
 /** The Disasters tool's look (D362): its wind and ground, or the kind's own where none is chosen. */
-export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unknown; burst?: unknown; rings?: unknown; many?: boolean }): DisasterLook {
+export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unknown; burst?: unknown; rings?: unknown; zones?: unknown; air?: unknown; many?: boolean }): DisasterLook {
   const def = defaultLook(d.id);
   // (A nuclear strike in stages, D364: one at a click; many at once with a brush stay three conditions each.)
   const strike = d.id === 'nuclear' && !d.many ? { burst: d.burst === 'ground' ? 'ground' as const : 'air' as const, rings: d.rings === true } : {};
-  return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike };
+  // (Danger zones and radiation in the air, D365: a strike's or an accident's, one at a click.)
+  const radiation = (d.id === 'nuclear' || d.id === 'accident') && !d.many ? { zones: typeof d.zones === 'boolean' ? d.zones : !!def.zones, air: d.air === true } : {};
+  return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation };
 }
+
+/** A nuclear accident's releases to choose from at once (D365): rough published figures. */
+export const ACCIDENT_SIZES: Array<[number, string, string]> = [[100, 'Kyshtym', 'Kyshtym, 1957: about 100 PBq'], [520, 'Fukushima', 'Fukushima, 2011: about 520 PBq'], [5200, 'Chernobyl', 'Chernobyl, 1986: about 5,200 PBq']];
 
 /** A nuclear strike's sizes to choose from at once (D364): Hiroshima's, a small and a large warhead, the largest ever tested. */
 export const STRIKE_SIZES: Array<[number, string, string]> = [[15, '15 kt', 'Like Hiroshima'], [100, '100 kt', 'A small modern warhead'], [1000, '1 Mt', 'A large warhead'], [50000, '50 Mt', 'The largest ever tested']];
@@ -187,6 +192,15 @@ export function DisasterToolOptions() {
           <select value={look.rings ? 'rings' : 'real'} onChange={(e) => set({ rings: e.target.value === 'rings' })} data-testid="disaster-style">
             <option value="real">realistic</option><option value="rings">map rings</option>
           </select>
+        </label>
+      </>}
+      {!d.many && d.id === 'accident' && <span className="inline">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${d.size === v ? 'on' : ''}`} onClick={() => set({ size: v })} title={hint} data-testid={`disaster-release-${v}`}>{label}</button>)}</span>}
+      {!d.many && (d.id === 'nuclear' || d.id === 'accident') && <>
+        <label className="check inline" title="A closed zone and a no-go zone round it, with the warning sign, staying on the map for years (an accident's for decades)">
+          <input type="checkbox" checked={!!look.zones} onChange={(e) => set({ zones: e.target.checked })} data-testid="disaster-zones" /> Danger zones
+        </label>
+        <label className="check inline" title="A rare look: its radiation in the air too, drifting with the winds for days, thinning as it spreads">
+          <input type="checkbox" checked={!!look.air} onChange={(e) => set({ air: e.target.checked })} data-testid="disaster-air" /> Radiation in the air
         </label>
       </>}
       {d.many && <>

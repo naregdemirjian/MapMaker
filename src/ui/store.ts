@@ -420,7 +420,7 @@ export class AppStore {
    * stroke, their sizes from the least to the most, and the time they happen over.
    */
   /** Its look (D362): the wind (none, steady, changing) and where it lies (over land and sea, land only, sea only). */
-  disaster: { id: DisasterId; size: number; windDeg: number; many: boolean; count: number; brushKm: number; least: number; most: number; over: number; overUnit: 'hours' | 'days' | 'months' | 'years'; wind: DisasterWind; ground: DisasterGround; burst?: 'air' | 'ground'; rings?: boolean } = { id: 'nuclear', size: 1000, windDeg: 90, many: false, count: 1000, brushKm: 300, least: 100, most: 1000, over: 6, overUnit: 'hours', ...defaultLook('nuclear') };
+  disaster: { id: DisasterId; size: number; windDeg: number; many: boolean; count: number; brushKm: number; least: number; most: number; over: number; overUnit: 'hours' | 'days' | 'months' | 'years'; wind: DisasterWind; ground: DisasterGround; burst?: 'air' | 'ground'; rings?: boolean; zones?: boolean; air?: boolean } = { id: 'nuclear', size: 1000, windDeg: 90, many: false, count: 1000, brushKm: 300, least: 100, most: 1000, over: 6, overUnit: 'hours', ...defaultLook('nuclear') };
   /** The conditions of the disaster last placed with the Disasters tool (D362: for "Another shape"); null: none. */
   lastDisaster: string[] | null = null;
   /** The kind the New layer dialog starts with (null: territory). */

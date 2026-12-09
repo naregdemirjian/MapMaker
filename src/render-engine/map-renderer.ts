@@ -49,9 +49,9 @@ import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
 import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
 import { spreadRaster, type SpreadRaster, type SpreadKind } from '../domain/spread.ts';
-import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
+import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
 import { disasterThings } from '../domain/disaster-things.ts';
-import { nuclearRings } from '../domain/disasters.ts';
+import { nuclearRings, dangerZones } from '../domain/disasters.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 
 type LabelEntity = { name: string; style?: string; color?: string; type_id?: string };
@@ -2840,7 +2840,7 @@ export class MapRenderer {
     // Fields (D102): radiation, fire, floods, heatmaps, over the territories and under the features.
     if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey });
     // Nuclear strikes drawn as map rings, with their legend (D364).
-    this.lastRings = 0;
+    this.lastRings = 0; this.lastZones = 0;
     if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
     else this.lastFields = [];
     // One label per country: a country on several layers (its land, and its military control, say) is
@@ -2992,8 +2992,9 @@ export class MapRenderer {
           inst.push({
             rect: [x0, y0, x1, y1], lon: ((a.lon + 360 * copy) * Math.PI) / 180, lat: (a.lat * Math.PI) / 180,
             radius: r, value: a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
-            plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.windKmPerDay * a.age } : null,
-            phases: edgePhases(a.source.seed),
+            plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: plumeLength(a.source, a.age) } : null,
+            // (The shapes of D362 have no use for the old edge's phases: the first says how patchy a plume is, the second how fast it widens, D365.)
+            phases: a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, 0] : edgePhases(a.source.seed),
             ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
           });
         }
@@ -3047,8 +3048,9 @@ export class MapRenderer {
   }
   private fieldLandCanvas: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D; key: string } | null = null;
 
-  /** (For tests: how many strikes' rings the last frame drew, D364.) */
+  /** (For tests: how many strikes' rings the last frame drew, D364, and how many disasters' danger zones, D365.) */
   lastRings = 0;
+  lastZones = 0;
   /**
    * Nuclear strikes drawn as map rings (D364): from the moment each strikes, for as long as its ruins last, a ring for
    * each of its effects (the fireball, heavy damage, most houses falling, burns, light damage), filled lightly; and in
@@ -3057,44 +3059,92 @@ export class MapRenderer {
   private drawStrikeRings(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, spaceId: string, t: Instant, frameAt: DOMMatrix): void {
     const space = world.get('map_space', spaceId);
     if (!space || space.kind !== 'sphere' || sheet.kind === 'flat') return;
-    const things = [...disasterThings(world).values()].filter((th) => th.kind === 'nuclear' && th.look?.rings && th.spaceId === spaceId && th.t && compare(th.t, t) <= 0
-      && daysBetween(th.t, t) <= lifespan(th.parts.find((p) => p.part === 0)?.source ?? DEFAULT_SOURCES.damage));
-    if (!things.length) return;
+    const all = [...disasterThings(world).values()].filter((th) => th.spaceId === spaceId && th.t && compare(th.t, t) <= 0);
+    const things = all.filter((th) => th.kind === 'nuclear' && th.look?.rings && daysBetween(th.t!, t) <= lifespan(th.parts.find((p) => p.part === 0)?.source ?? DEFAULT_SOURCES.damage));
+    // (Danger zones, D365: while they stand.)
+    const zoned = all.map((th) => ({ th, z: th.look?.zones ? dangerZones(th.kind, th.size, th.look) : null })).filter((x): x is { th: typeof x.th; z: NonNullable<typeof x.z> } => !!x.z && daysBetween(x.th.t!, t) <= x.z.years * 365.25);
+    if (!things.length && !zoned.length) return;
     const R = (space.radius_m ?? 6371008.8) / 1000, u = view.unit, rad = Math.PI / 180;
     const [k, e, f] = sheet.placement(view);
     const m = ctx.getTransform().multiply(new DOMMatrix([k, 0, 0, k, e, f]));
     const W = ctx.canvas.width, H = ctx.canvas.height, maxLat = sheet.kind === 'mercator' ? 85.05 : 90;
+    /** A circle on the sphere round a place, `km` out, in each copy of the planet the sheet shows: its path, the place at bearing 45° on it, its middle on the screen, and whether any of it is in view. */
+    const circles = (at: [number, number], km: number) => {
+      const [lon0, lat0] = at, p1 = lat0 * rad, d = km / R;
+      const reach = d / rad, box: [number, number, number, number] = [lon0 - reach / Math.max(0.05, Math.cos(p1)), lat0 - reach, lon0 + reach / Math.max(0.05, Math.cos(p1)), lat0 + reach];
+      const toScreen = (lon: number, lat: number, copy: number): [number, number] | null => {
+        const [px, py] = projectPoint(sheet.kind, lon + 360 * copy - sheet.lonRef, Math.max(-maxLat, Math.min(maxLat, lat)));
+        if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+        const sx = (px - sheet.ox) * sheet.S, sy = (py - sheet.oy) * sheet.S;
+        return [m.a * sx + m.c * sy + m.e, m.b * sx + m.d * sy + m.f];
+      };
+      return sheet.copies(box).map((copy) => {
+        const path = new Path2D();
+        let on = false, inView = false, ne: [number, number] | null = null;
+        for (let i = 0; i <= 128; i++) {
+          const b = (i / 128) * 2 * Math.PI;
+          const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+          const lon = lon0 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) / rad;
+          const q = toScreen(lon, p2 / rad, copy);
+          if (!q) { on = false; continue; }
+          if (q[0] >= 0 && q[1] >= 0 && q[0] <= W && q[1] <= H) inView = true;
+          if (i === 16) ne = q;
+          if (on) path.lineTo(q[0], q[1]); else { path.moveTo(q[0], q[1]); on = true; }
+        }
+        path.closePath();
+        return { path, inView, ne, mid: toScreen(lon0, lat0, copy) };
+      });
+    };
     const seen = new Map<string, { th: (typeof things)[number]; rings: ReturnType<typeof nuclearRings> }>();
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Danger zones (D365): the no-go zone dashed yellow and black, the closed zone red, each named on its line; the
+    // warning sign at the middle.
+    for (const { th, z } of zoned) {
+      const nogo = circles(th.at, z.nogo), closed = circles(th.at, z.closed);
+      nogo.forEach((c, i) => {
+        ctx.fillStyle = 'rgba(70, 52, 30, 0.28)'; ctx.fill(c.path);
+        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(10, 10, 10, 0.9)'; ctx.lineWidth = Math.max(2, 4 * u); ctx.stroke(c.path);
+        ctx.setLineDash([10 * u, 8 * u]); ctx.strokeStyle = '#f5c518'; ctx.lineWidth = Math.max(1.5, 3 * u); ctx.stroke(c.path);
+        ctx.setLineDash([]);
+        const cl = closed[i];
+        if (cl) { ctx.fillStyle = 'rgba(205, 45, 35, 0.16)'; ctx.fill(cl.path); ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)'; ctx.lineWidth = Math.max(1.5, 3.6 * u); ctx.stroke(cl.path); ctx.strokeStyle = '#e0453a'; ctx.lineWidth = Math.max(1, 2.2 * u); ctx.stroke(cl.path); }
+        const fs = 13.5 * u;
+        ctx.font = `600 ${fs.toFixed(1)}px "Segoe UI", Arial, sans-serif`;
+        // (Each named only where it is large enough on the screen for its name not to lie over the other's.)
+        const size = (cc: typeof c | undefined) => (cc?.ne && c.mid ? Math.hypot(cc.ne[0] - c.mid[0], cc.ne[1] - c.mid[1]) : 0);
+        ctx.textBaseline = 'bottom';
+        const km = (v: number) => (v >= 10 ? `${v.toFixed(0)} km` : `${v.toFixed(1)} km`);
+        for (const [cc, text, least] of [[c, `No-go zone: ${km(z.nogo)}`, 30], [cl, `Closed zone: ${km(z.closed)}`, 45]] as const) {
+          if (!cc?.ne || size(cc) < least * u || (cc === cl && size(c) - size(cl) < 2.2 * fs)) continue;
+          const x = cc.ne[0] + 5 * u, y = cc.ne[1] - 3 * u;
+          ctx.lineWidth = 3.5 * u; ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)'; ctx.lineJoin = 'round'; ctx.strokeText(text, x, y);
+          ctx.fillStyle = '#ffffff'; ctx.fillText(text, x, y);
+        }
+        if (c.mid) {
+          // The warning sign: three black blades on yellow.
+          const [cx, cy] = c.mid, r = 10 * u;
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = '#f5c518'; ctx.fill(); ctx.lineWidth = 1.2 * u; ctx.strokeStyle = '#111'; ctx.stroke();
+          ctx.fillStyle = '#111';
+          for (let j = 0; j < 3; j++) {
+            const a0 = -Math.PI / 2 + (j * 2 * Math.PI) / 3 - Math.PI / 6, a1 = a0 + Math.PI / 3;
+            ctx.beginPath(); ctx.arc(cx, cy, 0.85 * r, a0, a1); ctx.arc(cx, cy, 0.28 * r, a1, a0, true); ctx.closePath(); ctx.fill();
+          }
+          ctx.beginPath(); ctx.arc(cx, cy, 0.16 * r, 0, Math.PI * 2); ctx.fill();
+        }
+      });
+      this.lastZones++;
+    }
     for (const th of things) {
       const rings = nuclearRings(th.size, th.look!.burst ?? 'air');
-      const [lon0, lat0] = th.at, p1 = lat0 * rad;
-      // (Each ring a circle on the sphere: its places along it, in every copy of the planet the sheet shows.)
-      const reach = (rings[0].km / R) / rad, box: [number, number, number, number] = [lon0 - reach / Math.max(0.05, Math.cos(p1)), lat0 - reach, lon0 + reach / Math.max(0.05, Math.cos(p1)), lat0 + reach];
       let inView = false;
-      for (const copy of sheet.copies(box)) {
-        for (const ring of rings) {
-          const d = ring.km / R, path = new Path2D();
-          let on = false;
-          for (let i = 0; i <= 128; i++) {
-            const b = (i / 128) * 2 * Math.PI;
-            const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
-            const lon = lon0 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) / rad;
-            const [px, py] = projectPoint(sheet.kind, lon + 360 * copy - sheet.lonRef, Math.max(-maxLat, Math.min(maxLat, p2 / rad)));
-            if (!Number.isFinite(px) || !Number.isFinite(py)) { on = false; continue; }
-            const sx = (px - sheet.ox) * sheet.S, sy = (py - sheet.oy) * sheet.S, X = m.a * sx + m.c * sy + m.e, Y = m.b * sx + m.d * sy + m.f;
-            if (X >= 0 && Y >= 0 && X <= W && Y <= H) inView = true;
-            if (on) path.lineTo(X, Y); else { path.moveTo(X, Y); on = true; }
-          }
-          path.closePath();
-          ctx.fillStyle = `${ring.color}1f`;
-          ctx.fill(path);
-          ctx.lineWidth = Math.max(1, 1.8 * u);
-          ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
-          ctx.lineWidth = Math.max(1.5, 3.4 * u); ctx.stroke(path);
-          ctx.strokeStyle = ring.color; ctx.lineWidth = Math.max(1, 1.8 * u); ctx.stroke(path);
-        }
+      for (const ring of rings) for (const c of circles(th.at, ring.km)) {
+        if (c.inView) inView = true;
+        ctx.fillStyle = `${ring.color}1f`;
+        ctx.fill(c.path);
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.lineWidth = Math.max(1.5, 3.4 * u); ctx.stroke(c.path);
+        ctx.strokeStyle = ring.color; ctx.lineWidth = Math.max(1, 1.8 * u); ctx.stroke(c.path);
       }
       if (inView) { const key = `${th.size}|${th.look!.burst ?? 'air'}`; if (!seen.has(key)) seen.set(key, { th, rings }); }
       this.lastRings++;

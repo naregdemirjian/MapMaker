@@ -15,7 +15,9 @@ import { scatterOf, scatterItems, sizeFactors, SIZE_STEPS, type Scatter } from '
 /** The kinds of field, each with its own colours. */
 export type FieldType = 'radiation' | 'fire' | 'smoke' | 'flood' | 'damage' | 'drought' | 'heat' | 'custom'
   // A nuclear strike's stages (D364): its flash, fireball, shock wave, mushroom cloud and the cloud's shadow.
-  | 'flash' | 'fireball' | 'shock' | 'cloud' | 'shadow';
+  | 'flash' | 'fireball' | 'shock' | 'cloud' | 'shadow'
+  // Radiation carried in the air (D365: the rare look of a cloud of it drifting over a continent).
+  | 'airborne';
 
 /** A colour ramp: [share of the full value (0 to 1), red, green, blue, opacity (0 to 1)], in order. */
 export type FieldRamp = Array<[number, number, number, number, number]>;
@@ -33,6 +35,7 @@ export const FIELD_TYPES: Record<FieldType, { name: string; unit: string; full: 
   fireball: { name: 'Fireball', unit: 'brightness', full: 1, about: 'A fireball: white at its heart through yellow to orange', ramp: [[0, 255, 110, 20, 0], [0.08, 255, 120, 25, 0.6], [0.4, 255, 175, 60, 0.95], [0.75, 255, 225, 140, 1], [1, 255, 250, 225, 1]] },
   shock: { name: 'Shock wave', unit: 'strength', full: 1, about: 'A shock wave spreading out: a pale ring', ramp: [[0, 255, 255, 255, 0], [0.1, 250, 250, 245, 0.2], [0.5, 252, 252, 248, 0.55], [1, 255, 255, 255, 0.85]] },
   cloud: { name: 'Mushroom cloud', unit: 'thickness', full: 1, about: 'A cloud seen from above: grey at its edge, white and lumpy in the middle', ramp: [[0, 190, 188, 186, 0], [0.04, 185, 183, 181, 0.55], [0.2, 212, 210, 207, 0.9], [0.55, 236, 234, 230, 0.96], [1, 252, 250, 246, 0.98]] },
+  airborne: { name: 'Radiation in the air', unit: 'kBq/m³', full: 100, about: 'Radioactive air drifting with the winds: pale yellow where thin, through orange to red', ramp: [[0, 255, 240, 170, 0], [0.01, 255, 236, 150, 0.2], [0.08, 255, 205, 95, 0.4], [0.35, 250, 130, 60, 0.55], [1, 220, 40, 70, 0.68]] },
   shadow: { name: 'Cloud shadow', unit: 'darkness', full: 1, about: 'The shadow a cloud casts on the ground', ramp: [[0, 8, 10, 16, 0], [0.1, 8, 10, 16, 0.15], [1, 8, 10, 16, 0.42]] },
 };
 export const isFieldType = (v: unknown): v is FieldType => typeof v === 'string' && v in FIELD_TYPES;
@@ -86,6 +89,12 @@ export interface FieldSource {
   shift?: [number, number];
   /** Carried by the wind as a whole (D364: a mushroom cloud drifting), km a day towards `windDeg`. */
   drift?: number;
+  /** A plume of the shapes of D362 patchy (D365: fallout in tongues and hot spots, where rain brought it down), 0 to 1. */
+  patchy?: number;
+  /** How far a plume reaches at most (D365: what lies on the ground stays where it fell), km. */
+  most?: number;
+  /** How fast a plume of the shapes of D362 widens as it goes (D365: tongues of fallout narrower), km across each km along (absent: 0.375). */
+  widen?: number;
 }
 
 /** Each kind's usual source (what a click places before anything is changed). */
@@ -102,6 +111,7 @@ export const DEFAULT_SOURCES: Record<FieldType, FieldSource> = {
   fireball: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 1, rise: 1e-5, hold: 2e-5, decay: 2e-5, grow: 1e-5, noise: 0.2, seed: 1, windDeg: 0, windKmPerDay: 0 },
   shock: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 15, rise: 0, hold: 5e-4, decay: 2e-4, grow: 5e-4, noise: 0, seed: 1, windDeg: 0, windKmPerDay: 0 },
   cloud: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 10, rise: 0.002, hold: 0.02, decay: 0.02, grow: 0.007, noise: 1, seed: 1, windDeg: 0, windKmPerDay: 0 },
+  airborne: { shape: 'plume', spread: 'fire', intensity: 50, radiusKm: 30, rise: 0.3, hold: 10, decay: 3, grow: 0, noise: 0.6, seed: 1, windDeg: 90, windKmPerDay: 700 },
   shadow: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 10, rise: 0.002, hold: 0.02, decay: 0.02, grow: 0.007, noise: 1, seed: 1, windDeg: 0, windKmPerDay: 0 },
 };
 
@@ -123,6 +133,9 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(r.hidden === true ? { hidden: true as const } : {}),
     ...(Array.isArray(r.shift) && r.shift.length === 2 && r.shift.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e4) ? { shift: [r.shift[0], r.shift[1]] as [number, number] } : {}),
     ...(typeof r.drift === 'number' && r.drift > 0 && r.drift < 1e5 ? { drift: r.drift } : {}),
+    ...(typeof r.patchy === 'number' && r.patchy > 0 ? { patchy: Math.min(1, r.patchy) } : {}),
+    ...(typeof r.most === 'number' && r.most > 0 && r.most < 1e6 ? { most: r.most } : {}),
+    ...(typeof r.widen === 'number' && r.widen > 0 && r.widen <= 1 ? { widen: r.widen } : {}),
   };
 }
 
@@ -266,13 +279,15 @@ export function alongAcross(src: FieldSource, L: number, x: number, y: number): 
  */
 export function plumeAt(s: FieldSource, a: number, c: number, r: number, L: number): number {
   const { plumeWarp: warp, scale } = shapeOf(s), n = shapeSeed(s);
-  const along = Math.max(0, Math.min(L, a)), width = r + 0.375 * along, front = r + 0.3 * L;
+  const along = Math.max(0, Math.min(L, a)), width = r + (s.widen ?? 0.375) * along, front = r + 0.3 * L;
   const px = Math.log(1 + Math.max(0, a) / r) * 1.3 * scale, py = (c / width) * scale;
   const c2 = c + warp * width * (0.7 * shapeNoise(px, 0.5, seedHash(n, 4)) + 0.5 * shapeNoise(px, py, seedHash(n, 5)));
   // (Its front ragged on the scale of its front; its tail only on its own width's, D364: else streaks reached upwind.)
   const a2 = a + warp * (r + (front - r) * Math.max(0, Math.min(1, L > 0 ? a / L : 0))) * shapeNoise(0.5 * px + 3.3, py, seedHash(n, 6));
   const ends = a2 < 0 ? Math.exp(-2 * (a2 / r) ** 2) : a2 > L ? Math.exp(-2 * ((a2 - L) / front) ** 2) : 1;
-  return Math.exp(-2 * (c2 / width) ** 2) * ends * (r / width) * Math.max(0, 1 + 0.35 * s.noise * shapeNoise(2 * px + 7.1, 2 * py, seedHash(n, 7)));
+  // (Patchy, D365: tongues and hot spots, larger the farther out.)
+  const patch = s.patchy ? Math.max(0, 1 + 1.8 * s.patchy * shapeNoise(2.3 * px + 1.7, 2.3 * py, seedHash(n, 8))) : 1;
+  return Math.exp(-2 * (c2 / width) ** 2) * ends * (r / width) * Math.max(0, 1 + 0.35 * s.noise * shapeNoise(2 * px + 7.1, 2 * py, seedHash(n, 7))) * patch;
 }
 
 /**
@@ -294,13 +309,13 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
   if (s.form === 2) {
     const x = d * Math.sin(bearing), y = d * Math.cos(bearing);
     if (s.shape === 'plume' && s.windKmPerDay > 0) {
-      const L = s.windKmPerDay * age, [a, c] = alongAcross(s, L, x, y);
+      const L = plumeLength(s, age), [a, c] = alongAcross(s, L, x, y);
       f = plumeAt(s, a, c, r, L);
     } else f = blobAt(s, x, y, r);
   } else if (s.shape === 'plume' && s.windKmPerDay > 0) {
     // Along the wind (a) and across it (c), in km on the ground near the source.
     const w = (s.windDeg * Math.PI) / 180, a = d * Math.cos(bearing - w), c = d * Math.sin(bearing - w);
-    const L = s.windKmPerDay * age, along = Math.max(0, Math.min(L, a));
+    const L = plumeLength(s, age), along = Math.max(0, Math.min(L, a));
     const width = r * (1 + (1.5 * along) / Math.max(r, 1e-6) * 0.25);
     // (Its front thins out over a distance that grows as it travels.)
     const front = r + 0.3 * L;
@@ -312,6 +327,9 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
   }
   return s.intensity * k * f;
 }
+
+/** How far a plume has been carried `age` days after it starts (km): as far as the wind took it, at most `most` (D365). */
+export const plumeLength = (s: FieldSource, age: number) => Math.min(s.most ?? Infinity, s.windKmPerDay * Math.max(0, age));
 
 /** A ring spreading out (D364: a shock wave) `age` days after it starts: how far out it is (km), how wide, and how strong (a share: fading as it goes). */
 export function ringAt(s: FieldSource, age: number): { at: number; width: number; fade: number } {
@@ -344,9 +362,9 @@ export function sourceReach(s: FieldSource, age: number, ratio = 0): number {
   if (s.shape === 'ring' && s.form === 2) { const g = ringAt(s, age); return g.at + 1.6 * g.width; }
   const r = s.radiusKm * sizeAt(s, age);
   if (s.shape === 'plume' && s.windKmPerDay > 0) {
-    const L = s.windKmPerDay * Math.max(0, age), k = plumeSpan(ratio), w = s.form === 2 ? shapeOf(s).plumeWarp : 0, front = r + 0.3 * L;
+    const L = plumeLength(s, age), k = plumeSpan(ratio * (1 + 1.8 * (s.patchy ?? 0))), w = s.form === 2 ? shapeOf(s).plumeWarp : 0, front = r + 0.3 * L;
     // (Along its path to its front and beyond it, and across it to its widest.)
-    return Math.max(1.6 * L + 3 * r, L + (k + w) * front + (r + 0.375 * L) * (k + 1.2 * w));
+    return Math.max(1.6 * L + 3 * r, L + (k + w) * front + (r + (s.widen ?? 0.375) * L) * (k + 1.2 * w));
   }
   if (s.form === 2) { const { stretch, warp } = shapeOf(s); return r * stretch * (1 + 1.42 * warp); }
   return r * (1 + 0.45 * s.noise);
@@ -361,9 +379,9 @@ export function sourceReach(s: FieldSource, age: number, ratio = 0): number {
  */
 export function plumeBounds(s: FieldSource, age: number, lon: number, lat: number, radiusKm = R, ratio = 0): [number, number, number, number] | null {
   if (s.shape !== 'plume' || !(s.windKmPerDay > 0)) return null;
-  const r = s.radiusKm * sizeAt(s, age), L = s.windKmPerDay * Math.max(0, age);
-  const k = plumeSpan(ratio), w = s.form === 2 ? shapeOf(s).plumeWarp : 0, front = r + 0.3 * L;
-  const behind = (k + w) * r + w * front, ahead = (k + w) * front, half = (along: number) => (r + 0.375 * along) * (k + 1.2 * w);
+  const r = s.radiusKm * sizeAt(s, age), L = plumeLength(s, age);
+  const k = plumeSpan(ratio * (1 + 1.8 * (s.patchy ?? 0))), w = s.form === 2 ? shapeOf(s).plumeWarp : 0, front = r + 0.3 * L;
+  const behind = (k + w) * r + w * front, ahead = (k + w) * front, half = (along: number) => (r + (s.form === 2 ? s.widen ?? 0.375 : 0.375) * along) * (k + 1.2 * w);
   if (L + ahead + half(L) > 2500 || Math.abs(lat) > 70) return null;
   const kDeg = 180 / Math.PI / radiusKm, cosLat = Math.cos((lat * Math.PI) / 180);
   let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
