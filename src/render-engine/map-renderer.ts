@@ -49,7 +49,9 @@ import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
 import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
 import { spreadRaster, type SpreadRaster, type SpreadKind } from '../domain/spread.ts';
-import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
+import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
+import { disasterThings } from '../domain/disaster-things.ts';
+import { nuclearRings } from '../domain/disasters.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 
 type LabelEntity = { name: string; style?: string; color?: string; type_id?: string };
@@ -109,7 +111,7 @@ function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], g
 /** A short name for the sources of a field picture: a hash of everything the shader is given (FNV-1a over the numbers). */
 function hashInstances(inst: FieldInstance[]): string {
   const f = new Float32Array(inst.length * 20);
-  inst.forEach((s, i) => f.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.plume ? 1 : 0, s.plume?.dir ?? 0, s.plume?.length ?? 0, ...s.phases, s.form?.wind ?? 0, s.form?.v2 ? 1 : 0, s.form?.seed ?? 0, s.form?.ground ?? 0, s.form?.bend ?? 0], i * 20));
+  inst.forEach((s, i) => f.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.ring ? 2 : s.plume ? 1 : 0, s.plume?.dir ?? 0, s.ring ?? s.plume?.length ?? 0, ...s.phases, s.form?.wind ?? 0, s.form?.v2 ? 1 : 0, s.form?.seed ?? 0, s.form?.ground ?? 0, s.form?.bend ?? 0], i * 20));
   const u = new Uint32Array(f.buffer);
   let h = 0x811c9dc5;
   for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 0x01000193) >>> 0; }
@@ -2837,6 +2839,9 @@ export class MapRenderer {
 
     // Fields (D102): radiation, fire, floods, heatmaps, over the territories and under the features.
     if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey });
+    // Nuclear strikes drawn as map rings, with their legend (D364).
+    this.lastRings = 0;
+    if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
     else this.lastFields = [];
     // One label per country: a country on several layers (its land, and its military control, say) is
     // labelled from the lowest layer it is on.
@@ -2969,6 +2974,8 @@ export class MapRenderer {
           }
           continue;
         }
+        // (Where it lies now, D364: shifted, or carried by the wind as a whole.)
+        if (a.source.shift || a.source.drift) { const [lon, lat] = sourcePlace(a.source, a.lon, a.lat, a.age, radiusKm); a.lon = lon; a.lat = lat; }
         // (How strong it is over the least that shows, D362: a strong plume is seen farther out.)
         const peak = a.source.intensity * a.strength * (a.weight ?? 1), ratio = peak / (0.0005 * (style.full ?? FIELD_TYPES[style.type].full));
         const reach = sourceReach(a.source, a.age, ratio), rho = reach / radiusKm, rhoDeg = (rho * 180) / Math.PI;
@@ -2978,11 +2985,13 @@ export class MapRenderer {
         // (A plume: the box fitted to it, long and narrow, D233.)
         const box: [number, number, number, number] = plumeBounds(a.source, a.age, a.lon, a.lat, radiusKm, ratio) ?? [a.lon - half, south, a.lon + half, north];
         if (a.source.ground) grounded = true;
-        const r = a.source.radiusKm * sizeAt(a.source, a.age);
+        // (A ring, D364: as far out as it has spread, fading as it goes.)
+        const ring = a.source.shape === 'ring' && a.source.form === 2 ? ringAt(a.source, a.age) : null;
+        const r = ring ? ring.at : a.source.radiusKm * sizeAt(a.source, a.age);
         for (const { copy, rect: [x0, y0, x1, y1] } of rects(box)) {
           inst.push({
             rect: [x0, y0, x1, y1], lon: ((a.lon + 360 * copy) * Math.PI) / 180, lat: (a.lat * Math.PI) / 180,
-            radius: r, value: a.source.intensity * a.strength * (a.weight ?? 1), noise: a.source.noise,
+            radius: r, value: a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
             plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.windKmPerDay * a.age } : null,
             phases: edgePhases(a.source.seed),
             ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
@@ -3037,6 +3046,89 @@ export class MapRenderer {
     return { canvas: c.canvas, key };
   }
   private fieldLandCanvas: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D; key: string } | null = null;
+
+  /** (For tests: how many strikes' rings the last frame drew, D364.) */
+  lastRings = 0;
+  /**
+   * Nuclear strikes drawn as map rings (D364): from the moment each strikes, for as long as its ruins last, a ring for
+   * each of its effects (the fireball, heavy damage, most houses falling, burns, light damage), filled lightly; and in
+   * the frame's lower right corner a legend of those seen, each strike's size and burst with its rings' distances.
+   */
+  private drawStrikeRings(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, spaceId: string, t: Instant, frameAt: DOMMatrix): void {
+    const space = world.get('map_space', spaceId);
+    if (!space || space.kind !== 'sphere' || sheet.kind === 'flat') return;
+    const things = [...disasterThings(world).values()].filter((th) => th.kind === 'nuclear' && th.look?.rings && th.spaceId === spaceId && th.t && compare(th.t, t) <= 0
+      && daysBetween(th.t, t) <= lifespan(th.parts.find((p) => p.part === 0)?.source ?? DEFAULT_SOURCES.damage));
+    if (!things.length) return;
+    const R = (space.radius_m ?? 6371008.8) / 1000, u = view.unit, rad = Math.PI / 180;
+    const [k, e, f] = sheet.placement(view);
+    const m = ctx.getTransform().multiply(new DOMMatrix([k, 0, 0, k, e, f]));
+    const W = ctx.canvas.width, H = ctx.canvas.height, maxLat = sheet.kind === 'mercator' ? 85.05 : 90;
+    const seen = new Map<string, { th: (typeof things)[number]; rings: ReturnType<typeof nuclearRings> }>();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const th of things) {
+      const rings = nuclearRings(th.size, th.look!.burst ?? 'air');
+      const [lon0, lat0] = th.at, p1 = lat0 * rad;
+      // (Each ring a circle on the sphere: its places along it, in every copy of the planet the sheet shows.)
+      const reach = (rings[0].km / R) / rad, box: [number, number, number, number] = [lon0 - reach / Math.max(0.05, Math.cos(p1)), lat0 - reach, lon0 + reach / Math.max(0.05, Math.cos(p1)), lat0 + reach];
+      let inView = false;
+      for (const copy of sheet.copies(box)) {
+        for (const ring of rings) {
+          const d = ring.km / R, path = new Path2D();
+          let on = false;
+          for (let i = 0; i <= 128; i++) {
+            const b = (i / 128) * 2 * Math.PI;
+            const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+            const lon = lon0 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) / rad;
+            const [px, py] = projectPoint(sheet.kind, lon + 360 * copy - sheet.lonRef, Math.max(-maxLat, Math.min(maxLat, p2 / rad)));
+            if (!Number.isFinite(px) || !Number.isFinite(py)) { on = false; continue; }
+            const sx = (px - sheet.ox) * sheet.S, sy = (py - sheet.oy) * sheet.S, X = m.a * sx + m.c * sy + m.e, Y = m.b * sx + m.d * sy + m.f;
+            if (X >= 0 && Y >= 0 && X <= W && Y <= H) inView = true;
+            if (on) path.lineTo(X, Y); else { path.moveTo(X, Y); on = true; }
+          }
+          path.closePath();
+          ctx.fillStyle = `${ring.color}1f`;
+          ctx.fill(path);
+          ctx.lineWidth = Math.max(1, 1.8 * u);
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+          ctx.lineWidth = Math.max(1.5, 3.4 * u); ctx.stroke(path);
+          ctx.strokeStyle = ring.color; ctx.lineWidth = Math.max(1, 1.8 * u); ctx.stroke(path);
+        }
+      }
+      if (inView) { const key = `${th.size}|${th.look!.burst ?? 'air'}`; if (!seen.has(key)) seen.set(key, { th, rings }); }
+      this.lastRings++;
+    }
+    ctx.restore();
+    if (!seen.size) return;
+    // The legend: in the frame's own corner (not turned with the map), most recent strikes first, three at most.
+    const groups = [...seen.values()].slice(-3).reverse();
+    ctx.save();
+    ctx.setTransform(frameAt);
+    const fs = 14 * u, line = 1.5 * fs, pad = 10 * u, dot = 5 * u;
+    ctx.font = `${fs.toFixed(1)}px "Segoe UI", Arial, sans-serif`;
+    const km = (v: number) => (v >= 10 ? `${v.toFixed(0)} km` : v >= 1 ? `${v.toFixed(1)} km` : `${Math.round(v * 1000 / 10) * 10} m`);
+    const rows: Array<{ text: string; color: string | null }> = [];
+    for (const g of groups) {
+      rows.push({ text: `${g.th.name}, ${g.th.look!.burst === 'ground' ? 'on the ground' : 'in the air'}`, color: null });
+      for (const r of g.rings) rows.push({ text: `${r.name}: ${km(r.km)}`, color: r.color });
+    }
+    const w = Math.max(...rows.map((r) => ctx.measureText(r.text).width + (r.color ? 3 * dot + 4 * u : 0))) + 2 * pad;
+    const h = rows.length * line + 2 * pad - (line - fs);
+    const x = view.width - w - 14 * u, y = view.height - h - 14 * u;
+    ctx.fillStyle = 'rgba(14, 18, 24, 0.84)';
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 6 * u); ctx.fill();
+    ctx.textBaseline = 'top';
+    rows.forEach((r, i) => {
+      const ty = y + pad + i * line;
+      if (r.color) {
+        ctx.fillStyle = `${r.color}55`; ctx.strokeStyle = r.color; ctx.lineWidth = 1.5 * u;
+        ctx.beginPath(); ctx.arc(x + pad + dot, ty + fs / 2, dot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#eef1f5'; ctx.fillText(r.text, x + pad + 3 * dot + 4 * u, ty);
+      } else { ctx.fillStyle = '#9fb0c2'; ctx.fillText(r.text, x + pad, ty); }
+    });
+    ctx.restore();
+  }
 
   private drawFeatures(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], u: number, clip: Path2D | null): void {
     this.featureWorld = world;

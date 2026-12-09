@@ -131,10 +131,15 @@ export function FieldToolOptions() {
 }
 
 /** The Disasters tool's look (D362): its wind and ground, or the kind's own where none is chosen. */
-export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unknown }): DisasterLook {
+export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unknown; burst?: unknown; rings?: unknown; many?: boolean }): DisasterLook {
   const def = defaultLook(d.id);
-  return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground };
+  // (A nuclear strike in stages, D364: one at a click; many at once with a brush stay three conditions each.)
+  const strike = d.id === 'nuclear' && !d.many ? { burst: d.burst === 'ground' ? 'ground' as const : 'air' as const, rings: d.rings === true } : {};
+  return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike };
 }
+
+/** A nuclear strike's sizes to choose from at once (D364): Hiroshima's, a small and a large warhead, the largest ever tested. */
+export const STRIKE_SIZES: Array<[number, string, string]> = [[15, '15 kt', 'Like Hiroshima'], [100, '100 kt', 'A small modern warhead'], [1000, '1 Mt', 'A large warhead'], [50000, '50 Mt', 'The largest ever tested']];
 
 /** A command placing a disaster, passing on the sources of fields it made (D362: for "Another shape"). */
 export function placedSources<T>(r: CommandResult<T>, made: (ids: string[]) => void): CommandResult<T> {
@@ -171,6 +176,19 @@ export function DisasterToolOptions() {
       {!d.many && <label className="inline" title={`From ${t.size.min} to ${t.size.max}`}>{t.size.label}
         <input type="number" min={t.size.min} max={t.size.max} step={t.size.step} value={d.size} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0) set({ size: v }); }} data-testid="disaster-size" /> {t.size.unit}
       </label>}
+      {!d.many && d.id === 'nuclear' && <>
+        <span className="inline">{STRIKE_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${d.size === v ? 'on' : ''}`} onClick={() => set({ size: v })} title={hint} data-testid={`disaster-yield-${v}`}>{label}</button>)}</span>
+        <label className="inline" title="In the air: the blast spreads farthest, little fallout. On the ground: a crater, the blast reaches less far, heavy fallout downwind.">Burst
+          <select value={look.burst ?? 'air'} onChange={(e) => set({ burst: e.target.value as 'air' | 'ground' })} data-testid="disaster-burst">
+            <option value="air">in the air</option><option value="ground">on the ground</option>
+          </select>
+        </label>
+        <label className="inline" title="As it looks (the flash, fireball, shock wave, mushroom cloud, fires, ruins and fallout, each in its time), or as a map: rings for how far each effect reaches, with a legend">Look
+          <select value={look.rings ? 'rings' : 'real'} onChange={(e) => set({ rings: e.target.value === 'rings' })} data-testid="disaster-style">
+            <option value="real">realistic</option><option value="rings">map rings</option>
+          </select>
+        </label>
+      </>}
       {d.many && <>
         <label className="inline" title={`How many in one stroke (at most ${MOST_SCATTERED.toLocaleString('en')}), scattered evenly along it`}>How many
           <input type="number" min={1} max={MOST_SCATTERED} step={100} value={d.count} onChange={(e) => { const v = Math.round(Number(e.target.value)); if (v >= 1) set({ count: Math.min(MOST_SCATTERED, v) }); }} data-testid="disaster-count" style={{ width: '6.5em' }} />

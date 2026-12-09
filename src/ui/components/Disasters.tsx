@@ -10,6 +10,7 @@ import type { Instant } from '../../core-time/index.ts';
 import { compare } from '../../core-time/index.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
+import { STRIKE_SIZES } from './Fields.tsx';
 
 const DAY_MS = 86_400_000;
 /** A moment so many days after another. */
@@ -46,6 +47,20 @@ export function DisasterPanel({ id }: { id: string }) {
         <label className="inline" title={`From ${t.size.min} to ${t.size.max}`}>{t.size.label}
           <NumberField min={t.size.min} max={t.size.max} step={t.size.step} value={th.size} onCommit={(v) => update({ size: v })} testId="disaster-sel-size" /> {t.size.unit}
         </label>
+        {th.kind === 'nuclear' && <div className="buttons">{STRIKE_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-yield-${v}`}>{label}</button>)}</div>}
+        {th.kind === 'nuclear' && look.burst && <>
+          <label className="inline" title="In the air: the blast spreads farthest, little fallout. On the ground: a crater, the blast reaches less far, heavy fallout downwind.">Burst
+            <select value={look.burst} onChange={(e) => update({ burst: e.target.value as 'air' | 'ground' })} data-testid="disaster-sel-burst">
+              <option value="air">in the air</option><option value="ground">on the ground</option>
+            </select>
+          </label>
+          <label className="inline" title="As it looks, each stage in its time; or as a map: rings for how far each effect reaches, with a legend (its fallout and smoke stay)">Look
+            <select value={look.rings ? 'rings' : 'real'} onChange={(e) => update({ rings: e.target.value === 'rings' })} data-testid="disaster-sel-style">
+              <option value="real">realistic</option><option value="rings">map rings</option>
+            </select>
+          </label>
+        </>}
+        {th.kind === 'nuclear' && !look.burst && <div className="buttons"><button className="small" onClick={() => update({ burst: 'air' })} title="Give it the flash, fireball, shock wave and mushroom cloud of a strike placed now, with its fires' smoke (one step, which can be undone)" data-testid="disaster-sel-stages">Show it in stages</button></div>}
         <p className="muted">To move it, drag its mark on the map (with Select or the Disasters tool).</p>
         {th.t && (
           <label title={th.ownEvent ? 'When it strikes: its event starts then' : `When it strikes, within "${ev?.name ?? 'its event'}"`}>Strikes on

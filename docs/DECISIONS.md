@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D364. Disasters, step 3: a nuclear strike in stages, in the air or on the ground, or as map rings
+
+**Why.** Step 3 of D361's plan; the user's choice (9 December): realistic, with map rings and a legend as a choice.
+
+**What.**
+- *Stages.* A strike placed one at a click is nine conditions: the three of before (ruins, firestorm, fallout: the same
+  names and order, so a strike of D362 takes the rest when given a burst) and its smoke, the mushroom cloud and its
+  shadow, the shock wave, the fireball and the flash. Each in its time: the flash a few seconds, the fireball up to a
+  minute, the shock wave spreading out to the windows-broken ring in some 45 s (a new shape, a ring) with the ruins
+  spreading behind it, the cloud formed in ten minutes and drifting with the wind (`drift`), its shadow to the
+  south-east (`shift`), then fires, smoke and fallout. Five new kinds of layer, each with its colours. Its stages in the
+  panel name each (the flash, the fireball…): a click goes there.
+- *Burst.* In the air (unless chosen): fallout a fifth of a ground burst's. On the ground: a crater, the blast's rings
+  three quarters as far. Changing the burst makes or takes the crater.
+- *Sizes.* Buttons for 15 kt, 100 kt, 1 Mt and 50 Mt beside the number.
+- *Map rings.* A choice of look: rings for the fireball, heavy damage (20 psi), most houses fall (5 psi), third-degree
+  burns and light damage (1 psi), from rough published rules (cube root of the yield; burns its 0.41 power), and a
+  legend in the frame's lower right corner (three strikes at most), drawn in exports too. The realistic conditions are
+  hidden then, the fallout and smoke kept. A click within the outer ring chooses it.
+- Many with a brush keep three conditions each. The examples and missile salvos keep theirs (no look).
+
+**Mended.** A plume's front was ragged on the scale of its front also at its tail: streaks reached tens of km upwind
+of a strike (seen close in). The tail is now ragged on its own width's scale: plumes of D362 change there.
+
+**Not kept.** A cloud with its noise at full (1): stretched and torn, not a cap; 0.4 kept. Ruins at once over all
+their reach: they now spread with the shock wave.
+
+**Not known.** The sizes are rough rules for a map, not checked against a model. The flash and fireball last
+seconds: seen only with the time set there (the stage buttons, or the moment it is placed).
+
+**Checked.** 874 unit tests (one new: the plan, the rings' distances, each stage's time, the shock wave as a ring, the
+cloud's drift, a strike of D362 given a burst, its crater made and taken, rings hiding the rest, its stages); a new
+workflows step (placed, each stage drawn, ground burst, rings); pictures at the user's map size
+(`docs/research/disasters/figures/step3-strike.jpg`).
+
 ### D363. Disasters, step 2: a disaster is one thing, chosen, changed, moved and removed as one
 
 **Why.** Step 2 of D361's plan. A disaster placed was an event and loose sources on shared layers: nothing told which

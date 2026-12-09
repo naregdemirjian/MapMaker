@@ -13,7 +13,9 @@ import type { Instant } from '../core-time/index.ts';
 import { scatterOf, scatterItems, sizeFactors, SIZE_STEPS, type Scatter } from './scatter.ts';
 
 /** The kinds of field, each with its own colours. */
-export type FieldType = 'radiation' | 'fire' | 'smoke' | 'flood' | 'damage' | 'drought' | 'heat' | 'custom';
+export type FieldType = 'radiation' | 'fire' | 'smoke' | 'flood' | 'damage' | 'drought' | 'heat' | 'custom'
+  // A nuclear strike's stages (D364): its flash, fireball, shock wave, mushroom cloud and the cloud's shadow.
+  | 'flash' | 'fireball' | 'shock' | 'cloud' | 'shadow';
 
 /** A colour ramp: [share of the full value (0 to 1), red, green, blue, opacity (0 to 1)], in order. */
 export type FieldRamp = Array<[number, number, number, number, number]>;
@@ -27,6 +29,11 @@ export const FIELD_TYPES: Record<FieldType, { name: string; unit: string; full: 
   drought: { name: 'Drought', unit: 'dryness', full: 1, about: 'Land drying out: pale ochre to deep tan', ramp: [[0, 210, 180, 110, 0], [0.05, 215, 185, 115, 0.3], [0.5, 200, 160, 90, 0.55], [1, 170, 120, 60, 0.75]] },
   heat: { name: 'Heatmap', unit: 'value', full: 1, about: 'Any quantity: blue for little, through green and yellow, to red for most', ramp: [[0, 40, 80, 220, 0], [0.05, 40, 80, 220, 0.4], [0.3, 40, 200, 120, 0.55], [0.6, 250, 220, 50, 0.7], [1, 230, 40, 30, 0.8]] },
   custom: { name: 'Custom', unit: 'value', full: 1, about: 'One colour, more opaque where stronger', ramp: [[0, 230, 120, 200, 0], [1, 230, 120, 200, 0.8]] },
+  flash: { name: 'Flash', unit: 'brightness', full: 1, about: 'The flash of a nuclear strike: the land lit white', ramp: [[0, 255, 250, 232, 0], [0.08, 255, 250, 232, 0.25], [0.5, 255, 251, 238, 0.75], [1, 255, 253, 245, 0.96]] },
+  fireball: { name: 'Fireball', unit: 'brightness', full: 1, about: 'A fireball: white at its heart through yellow to orange', ramp: [[0, 255, 110, 20, 0], [0.08, 255, 120, 25, 0.6], [0.4, 255, 175, 60, 0.95], [0.75, 255, 225, 140, 1], [1, 255, 250, 225, 1]] },
+  shock: { name: 'Shock wave', unit: 'strength', full: 1, about: 'A shock wave spreading out: a pale ring', ramp: [[0, 255, 255, 255, 0], [0.1, 250, 250, 245, 0.2], [0.5, 252, 252, 248, 0.55], [1, 255, 255, 255, 0.85]] },
+  cloud: { name: 'Mushroom cloud', unit: 'thickness', full: 1, about: 'A cloud seen from above: grey at its edge, white and lumpy in the middle', ramp: [[0, 190, 188, 186, 0], [0.04, 185, 183, 181, 0.55], [0.2, 212, 210, 207, 0.9], [0.55, 236, 234, 230, 0.96], [1, 252, 250, 246, 0.98]] },
+  shadow: { name: 'Cloud shadow', unit: 'darkness', full: 1, about: 'The shadow a cloud casts on the ground', ramp: [[0, 8, 10, 16, 0], [0.1, 8, 10, 16, 0.15], [1, 8, 10, 16, 0.42]] },
 };
 export const isFieldType = (v: unknown): v is FieldType => typeof v === 'string' && v in FIELD_TYPES;
 
@@ -55,8 +62,8 @@ export function fieldLayerStyleOf(styleJson: string | undefined): FieldLayerStyl
  * `windDeg` (0 north, 90 east) at `windKmPerDay`, widening as it goes.
  */
 export interface FieldSource {
-  /** A circle, a plume, or a spread over the terrain (`spread`: a fire, lava or a flood, D103). */
-  shape: 'circle' | 'plume' | 'spread';
+  /** A circle, a plume, or a spread over the terrain (`spread`: a fire, lava or a flood, D103); a ring spreading out to `radiusKm` over `grow` days (a shock wave, D364). */
+  shape: 'circle' | 'plume' | 'spread' | 'ring';
   spread: 'fire' | 'lava' | 'flood';
   intensity: number; radiusKm: number;
   rise: number; hold: number; decay: number; grow: number;
@@ -75,6 +82,10 @@ export interface FieldSource {
   bend?: number;
   /** Not shown (D363: a condition of a disaster switched off); it stays kept, and can be shown again. */
   hidden?: true;
+  /** Where it lies off its place (D364: a cloud's shadow), km east and north. */
+  shift?: [number, number];
+  /** Carried by the wind as a whole (D364: a mushroom cloud drifting), km a day towards `windDeg`. */
+  drift?: number;
 }
 
 /** Each kind's usual source (what a click places before anything is changed). */
@@ -87,6 +98,11 @@ export const DEFAULT_SOURCES: Record<FieldType, FieldSource> = {
   drought: { shape: 'circle', spread: 'fire', intensity: 0.8, radiusKm: 300, rise: 180, hold: 3650, decay: 3650, grow: 365, noise: 0.6, seed: 1, windDeg: 0, windKmPerDay: 0 },
   heat: { shape: 'circle', spread: 'fire', intensity: 0.5, radiusKm: 300, rise: 0, hold: 36500, decay: 0, grow: 0, noise: 0, seed: 1, windDeg: 0, windKmPerDay: 0 },
   custom: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 100, rise: 1, hold: 10, decay: 10, grow: 1, noise: 0.3, seed: 1, windDeg: 0, windKmPerDay: 0 },
+  flash: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 30, rise: 0, hold: 2e-6, decay: 1e-5, grow: 0, noise: 0, seed: 1, windDeg: 0, windKmPerDay: 0 },
+  fireball: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 1, rise: 1e-5, hold: 2e-5, decay: 2e-5, grow: 1e-5, noise: 0.2, seed: 1, windDeg: 0, windKmPerDay: 0 },
+  shock: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 15, rise: 0, hold: 5e-4, decay: 2e-4, grow: 5e-4, noise: 0, seed: 1, windDeg: 0, windKmPerDay: 0 },
+  cloud: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 10, rise: 0.002, hold: 0.02, decay: 0.02, grow: 0.007, noise: 1, seed: 1, windDeg: 0, windKmPerDay: 0 },
+  shadow: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 10, rise: 0.002, hold: 0.02, decay: 0.02, grow: 0.007, noise: 1, seed: 1, windDeg: 0, windKmPerDay: 0 },
 };
 
 const num = (v: unknown, def: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);
@@ -94,7 +110,7 @@ const num = (v: unknown, def: number, lo: number, hi: number) => (typeof v === '
 export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSource {
   const d = DEFAULT_SOURCES[type], r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof FieldSource, unknown>>;
   return {
-    shape: r.shape === 'plume' || r.shape === 'circle' || r.shape === 'spread' ? r.shape : d.shape,
+    shape: r.shape === 'plume' || r.shape === 'circle' || r.shape === 'spread' || (r.shape === 'ring' && r.form === 2) ? r.shape : d.shape,
     spread: r.spread === 'fire' || r.spread === 'lava' || r.spread === 'flood' ? r.spread : d.spread,
     intensity: num(r.intensity, d.intensity, 0, 1e9), radiusKm: num(r.radiusKm, d.radiusKm, 0.01, 20000),
     rise: num(r.rise, d.rise, 0, 1e6), hold: num(r.hold, d.hold, 0, 1e7), decay: num(r.decay, d.decay, 0, 1e7), grow: num(r.grow, d.grow, 0, 1e6),
@@ -105,6 +121,8 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(r.ground === 'land' || r.ground === 'sea' ? { ground: r.ground } : {}),
     ...(typeof r.bend === 'number' && r.bend > 0 ? { bend: Math.min(1, r.bend) } : {}),
     ...(r.hidden === true ? { hidden: true as const } : {}),
+    ...(Array.isArray(r.shift) && r.shift.length === 2 && r.shift.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e4) ? { shift: [r.shift[0], r.shift[1]] as [number, number] } : {}),
+    ...(typeof r.drift === 'number' && r.drift > 0 && r.drift < 1e5 ? { drift: r.drift } : {}),
   };
 }
 
@@ -251,7 +269,8 @@ export function plumeAt(s: FieldSource, a: number, c: number, r: number, L: numb
   const along = Math.max(0, Math.min(L, a)), width = r + 0.375 * along, front = r + 0.3 * L;
   const px = Math.log(1 + Math.max(0, a) / r) * 1.3 * scale, py = (c / width) * scale;
   const c2 = c + warp * width * (0.7 * shapeNoise(px, 0.5, seedHash(n, 4)) + 0.5 * shapeNoise(px, py, seedHash(n, 5)));
-  const a2 = a + warp * front * shapeNoise(0.5 * px + 3.3, py, seedHash(n, 6));
+  // (Its front ragged on the scale of its front; its tail only on its own width's, D364: else streaks reached upwind.)
+  const a2 = a + warp * (r + (front - r) * Math.max(0, Math.min(1, L > 0 ? a / L : 0))) * shapeNoise(0.5 * px + 3.3, py, seedHash(n, 6));
   const ends = a2 < 0 ? Math.exp(-2 * (a2 / r) ** 2) : a2 > L ? Math.exp(-2 * ((a2 - L) / front) ** 2) : 1;
   return Math.exp(-2 * (c2 / width) ** 2) * ends * (r / width) * Math.max(0, 1 + 0.35 * s.noise * shapeNoise(2 * px + 7.1, 2 * py, seedHash(n, 7)));
 }
@@ -268,6 +287,10 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
   const r = s.radiusKm * sizeAt(s, age);
   if (r <= 0) return 0;
   let f: number;
+  if (s.shape === 'ring' && s.form === 2) {
+    const g = ringAt(s, age);
+    return s.intensity * k * g.fade * Math.exp(-2 * ((d - g.at) / g.width) ** 2);
+  }
   if (s.form === 2) {
     const x = d * Math.sin(bearing), y = d * Math.cos(bearing);
     if (s.shape === 'plume' && s.windKmPerDay > 0) {
@@ -290,6 +313,25 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
   return s.intensity * k * f;
 }
 
+/** A ring spreading out (D364: a shock wave) `age` days after it starts: how far out it is (km), how wide, and how strong (a share: fading as it goes). */
+export function ringAt(s: FieldSource, age: number): { at: number; width: number; fade: number } {
+  const k = s.grow > 0 ? Math.max(0, age) / s.grow : 1;
+  const at = s.radiusKm * Math.pow(Math.min(k, 1.6), 0.8);
+  return { at, width: 0.03 * s.radiusKm + 0.06 * at, fade: Math.max(0, 1 - 0.65 * Math.min(1, k)) };
+}
+
+/** Where a source lies `age` days after it starts (D364): its place, shifted, and carried by the wind if it drifts ([lon, lat] degrees). */
+export function sourcePlace(s: FieldSource, lon: number, lat: number, age: number, radiusKm = R): [number, number] {
+  const w = (s.windDeg * Math.PI) / 180, go = (s.drift ?? 0) * Math.max(0, age);
+  const east = (s.shift?.[0] ?? 0) + go * Math.sin(w), north = (s.shift?.[1] ?? 0) + go * Math.cos(w);
+  if (!east && !north) return [lon, lat];
+  // (Along the great circle, as far as it has gone, the way it went.)
+  const d = Math.hypot(east, north) / radiusKm, b = Math.atan2(east, north), r = Math.PI / 180, p1 = lat * r;
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+  const l2 = lon * r + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+  return [((((l2 / r) + 540) % 360) - 180), p2 / r];
+}
+
 /**
  * How many widths out a plume's value is still seen (D362): where it has fallen to `1 / ratio` of its value in the
  * middle, `ratio` its value there over the least that shows (at least 1.6, as before). A strong plume is seen farther
@@ -299,6 +341,7 @@ export const plumeSpan = (ratio = 0) => Math.max(1.6, Math.sqrt(Math.log(Math.ma
 
 /** How far from its place a source can reach at `age` (km): beyond, its value is nothing (a plume: none seen, `ratio` as in plumeSpan). */
 export function sourceReach(s: FieldSource, age: number, ratio = 0): number {
+  if (s.shape === 'ring' && s.form === 2) { const g = ringAt(s, age); return g.at + 1.6 * g.width; }
   const r = s.radiusKm * sizeAt(s, age);
   if (s.shape === 'plume' && s.windKmPerDay > 0) {
     const L = s.windKmPerDay * Math.max(0, age), k = plumeSpan(ratio), w = s.form === 2 ? shapeOf(s).plumeWarp : 0, front = r + 0.3 * L;
@@ -432,7 +475,7 @@ export function activeSources(world: FieldWorld, engine: FieldEngine, layerId: s
 export function fieldValueAt(sources: ActiveSource[], lon: number, lat: number, radiusKm = R): number {
   let v = 0;
   for (const s of sources) {
-    const [d, b] = distanceBearing([s.lon, s.lat], [lon, lat], radiusKm);
+    const [d, b] = distanceBearing(sourcePlace(s.source, s.lon, s.lat, s.age, radiusKm), [lon, lat], radiusKm);
     if (d <= sourceReach(s.source, s.age, 1e6)) v += sourceValue(s.source, d, b, s.age) * (s.weight ?? 1);
   }
   return v;

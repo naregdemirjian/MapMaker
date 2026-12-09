@@ -19,6 +19,8 @@ export interface FieldInstance {
   radius: number; value: number; noise: number;
   /** A plume: the direction the wind carries it (radians from north) and how far it has gone (km); null for a circle. */
   plume: { dir: number; length: number } | null;
+  /** A ring (D364): how wide it is (km); `radius` is then how far out it is. */
+  ring?: number;
   /** The phases of its uneven edge (radians). */
   phases: [number, number, number];
   /**
@@ -177,8 +179,12 @@ vec2 alongAcross(float w, float bend, float v, uint n, float L, vec2 q) {
 
 /** The sum at a pixel of a source of the shapes of D362 (domain/fields.ts blobAt, plumeAt). */
 const NEW_BODY = `
-  // The shapes of D362 (domain/fields.ts blobAt, plumeAt).
+  // The shapes of D362 (domain/fields.ts blobAt, plumeAt); a ring (D364: a shock wave), as far out as \`r\`, \`v_s.w\` wide.
   uint n = uint(v_f.y + 0.5);
+  if (v_s.y > 1.5) {
+    float e = (d - r) / v_s.w;
+    f = exp(-2.0 * e * e);
+  } else {
   vec2 q = d * vec2(sin(b), cos(b));
   float noise = v_s.x, warp = 0.6 * noise, scale = 1.2 + 0.6 * seedNumber(n, 3u);
   if (v_s.y > 0.5) {
@@ -188,7 +194,7 @@ const NEW_BODY = `
     float along = clamp(a, 0.0, L), width = r + 0.375 * along, front = r + 0.3 * L;
     vec2 p = vec2(log(1.0 + max(0.0, a) / r) * 1.3 * scale, c / width * scale);
     float c2 = c + warp * width * (0.7 * shapeNoise(vec2(p.x, 0.5), seedHash(n, 4u)) + 0.5 * shapeNoise(p, seedHash(n, 5u)));
-    float a2 = a + warp * front * shapeNoise(vec2(0.5 * p.x + 3.3, p.y), seedHash(n, 6u));
+    float a2 = a + warp * (r + (front - r) * clamp(L > 0.0 ? a / L : 0.0, 0.0, 1.0)) * shapeNoise(vec2(0.5 * p.x + 3.3, p.y), seedHash(n, 6u));
     float ends = a2 < 0.0 ? exp(-2.0 * (a2 / r) * (a2 / r)) : a2 > L ? exp(-2.0 * ((a2 - L) / front) * ((a2 - L) / front)) : 1.0;
     f = exp(-2.0 * (c2 / width) * (c2 / width)) * ends * (r / width) * max(0.0, 1.0 + 0.35 * noise * shapeNoise(vec2(2.0 * p.x + 7.1, 2.0 * p.y), seedHash(n, 7u)));
   } else {
@@ -199,6 +205,7 @@ const NEW_BODY = `
     vec2 u = qq + warp * vec2(shapeNoise(qq * scale, seedHash(n, 4u)), shapeNoise(qq * scale + vec2(31.7, 11.3), seedHash(n, 5u)));
     float u2 = dot(u, u);
     f = u2 >= 1.0 ? 0.0 : (1.0 - u2) * (1.0 - u2) * max(0.0, 1.0 + 0.3 * noise * shapeNoise(qq * 2.7 * scale, seedHash(n, 6u)));
+  }
   }`;
 /** The sum at a pixel of a source of the shapes before (domain/fields.ts sourceValue). */
 const OLD_BODY = `
@@ -476,7 +483,7 @@ class FieldGL {
       const data = new Float32Array(group.length * FLOATS);
       group.forEach((s, i) => {
         const fm = s.form;
-        data.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.plume ? 1 : 0, s.plume?.dir ?? 0, s.plume?.length ?? 0, ...s.phases, fm?.wind ?? 0, fm?.v2 ? 1 : 0, fm?.seed ?? 0, fm?.ground ?? 0, fm?.bend ?? 0], i * FLOATS);
+        data.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.ring ? 2 : s.plume ? 1 : 0, s.plume?.dir ?? 0, s.ring ?? s.plume?.length ?? 0, ...s.phases, fm?.wind ?? 0, fm?.v2 ? 1 : 0, fm?.seed ?? 0, fm?.ground ?? 0, fm?.bend ?? 0], i * FLOATS);
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);

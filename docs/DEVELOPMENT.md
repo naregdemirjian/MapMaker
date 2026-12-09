@@ -854,6 +854,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   **Step 2 done (D363)**: a disaster is one thing: chosen by a click (or as placed), its panel in Properties (size,
   wind, ground, moment, what is shown, its stages in time), dragged by its mark, removed as one; disasters kept
   from before are gathered into things too.
+  **Step 3 done (D364)**: a nuclear strike in stages (flash, fireball, shock wave, mushroom cloud and its shadow,
+  fires, smoke, ruins, fallout), burst in the air or on the ground (a crater, heavy fallout), sizes from 15 kt to
+  50 Mt at a click, or drawn as map rings with a legend.
 
 - **Stage 8 done** (terrain and fictional worlds): Earth's heights and depths ship with the app, the ice of
   Greenland and Antarctica included (D94); maps of the Earth can show terrain, drawn by the graphics card: the land

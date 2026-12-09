@@ -1684,7 +1684,7 @@ export function MapView() {
     if (d.kind === 'scatter') {
       const ds = store.disaster, days = ds.over * ({ hours: 1 / 24, days: 1, months: 30.44, years: 365.25 } as const)[ds.overUnit];
       let made: string[] = [];
-      const ev = store.execute((wd) => placedSources(cmd.addDisasterScatter(wd, { spaceId: store.spaceId, disaster: ds.id, least: ds.least, most: ds.most, windDeg: ds.windDeg, path: d.points.map((q) => [q[0], q[1]] as [number, number]), widthKm: ds.brushKm, count: ds.count, spreadDays: days, t: store.time, eventId: store.recordEventId, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook(ds) }), (ids) => { made = ids; }));
+      const ev = store.execute((wd) => placedSources(cmd.addDisasterScatter(wd, { spaceId: store.spaceId, disaster: ds.id, least: ds.least, most: ds.most, windDeg: ds.windDeg, path: d.points.map((q) => [q[0], q[1]] as [number, number]), widthKm: ds.brushKm, count: ds.count, spreadDays: days, t: store.time, eventId: store.recordEventId, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook({ ...ds, many: true }) }), (ids) => { made = ids; }));
       if (ev) store.set({ selection: { kind: 'event', id: ev }, lastDisaster: made });
       force((n) => n + 1);
       return;

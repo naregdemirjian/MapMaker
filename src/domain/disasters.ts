@@ -32,7 +32,13 @@ export const isDisasterId = (v: unknown): v is DisasterId => DISASTERS.some((d) 
  */
 export type DisasterWind = 'none' | 'steady' | 'changing';
 export type DisasterGround = 'all' | 'land' | 'sea';
-export interface DisasterLook { wind: DisasterWind; ground: DisasterGround }
+export interface DisasterLook {
+  wind: DisasterWind; ground: DisasterGround;
+  /** A nuclear strike in stages (D364): burst in the air or on the ground (absent: the strike of D362, three conditions). */
+  burst?: 'air' | 'ground';
+  /** A nuclear strike drawn as map rings with a legend (D364) instead of as it looks. */
+  rings?: boolean;
+}
 export const isDisasterWind = (v: unknown): v is DisasterWind => v === 'none' || v === 'steady' || v === 'changing';
 export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea';
 /**
@@ -40,7 +46,60 @@ export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all'
  * changing one); droughts, earthquakes and wildfires on land only.
  */
 export function defaultLook(id: DisasterId): DisasterLook {
-  return { wind: id === 'nuclear' || id === 'volcano' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' ? 'land' : 'all' };
+  return { wind: id === 'nuclear' || id === 'volcano' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' ? 'land' : 'all', ...(id === 'nuclear' ? { burst: 'air' as const, rings: false } : {}) };
+}
+/** A look checked (null: not one): its wind and ground known; a strike's burst and rings kept when valid. */
+export function lookChecked(v: unknown): DisasterLook | null {
+  const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+  if (!o || !isDisasterWind(o.wind) || !isDisasterGround(o.ground)) return null;
+  return { wind: o.wind, ground: o.ground, ...(o.burst === 'air' || o.burst === 'ground' ? { burst: o.burst, rings: o.rings === true } : {}) };
+}
+
+/** Seconds, in days. */
+const SEC = 1 / 86400;
+/**
+ * The distances of a nuclear strike's effects (D364), km, for a yield in kilotons, burst in the air or on the ground:
+ * rough rules from commonly published figures (an air burst at the height that spreads the blast farthest; a ground
+ * burst's blast reaches about three quarters as far). The fireball's largest radius; heavy damage (about 20 psi:
+ * concrete buildings destroyed); most houses fall (5 psi); third-degree burns; light damage (1 psi: windows break).
+ */
+export function nuclearRings(kt: number, burst: 'air' | 'ground'): Array<{ key: 'fireball' | 'heavy' | 'houses' | 'burns' | 'light'; name: string; km: number; color: string }> {
+  const c = Math.cbrt(kt), g = burst === 'ground';
+  return [
+    { key: 'light', name: 'Light damage: windows broken', km: 1.56 * c * (g ? 0.65 : 1), color: '#7fb5e6' },
+    { key: 'burns', name: 'Third-degree burns', km: 0.66 * kt ** 0.41 * (g ? 0.75 : 1), color: '#f39c34' },
+    { key: 'houses', name: 'Most houses fall', km: 0.59 * c * (g ? 0.7 : 1), color: '#c9c9c9' },
+    { key: 'heavy', name: 'Heavy damage: concrete falls', km: 0.29 * c * (g ? 0.85 : 1), color: '#e0453a' },
+    { key: 'fireball', name: 'Fireball', km: 0.07 * kt ** 0.4, color: '#f5d547' },
+  ];
+}
+
+/**
+ * A nuclear strike in stages (D364): the flash, the fireball, the shock wave spreading out, the mushroom cloud (and its
+ * shadow) drifting with the wind, then fires, their smoke, the ruins and the fallout: a ground burst's fallout heavy, an
+ * air burst's light. The first three conditions are those of the strike before (the same order and names), so that a
+ * strike placed then takes the others when given a burst.
+ */
+function planNuclear(x: number, windDeg: number, look: DisasterLook): DisasterPlan {
+  const before = planOf('nuclear', x, windDeg), ground = look.burst === 'ground', c = Math.cbrt(x);
+  const rings = nuclearRings(x, ground ? 'ground' : 'air'), km = (k: string) => rings.find((r) => r.key === k)!.km;
+  const pulse = 0.0417 * x ** 0.44 * SEC, rb = 0.9 * c, cloud = 1.0 * c, still = look.wind === 'none';
+  const shockT = km('light') / 0.36 * SEC;
+  const sources: DisasterPlan['sources'] = [
+    // (The ruins spread with the shock wave.)
+    { ...before.sources[0], source: { ...before.sources[0].source, grow: (km('houses') / km('light')) * shockT } },
+    before.sources[1],
+    { ...before.sources[2], source: { ...before.sources[2].source, intensity: (before.sources[2].source.intensity ?? 0) * (ground ? 1 : 0.2) } },
+    { type: 'smoke', name: 'Smoke', source: { shape: 'plume', radiusKm: 0.8 * rb, intensity: 6, rise: 0.08, hold: 1.5, decay: 1, windDeg, windKmPerDay: 250 } },
+    { type: 'shadow', name: 'Cloud shadow', source: { shape: 'circle', radiusKm: cloud, intensity: 1, rise: 60 * SEC, grow: 600 * SEC, hold: 0.028, decay: 0.02, noise: 0.4, shift: [0.55 * cloud, -0.55 * cloud], windDeg, ...(still ? {} : { drift: 600 }) } },
+    { type: 'cloud', name: 'Mushroom cloud', source: { shape: 'circle', radiusKm: cloud, intensity: 1, rise: 60 * SEC, grow: 600 * SEC, hold: 0.028, decay: 0.02, noise: 0.4, windDeg, ...(still ? {} : { drift: 600 }) } },
+    { type: 'shock', name: 'Shock wave', source: { shape: 'ring', radiusKm: km('light'), intensity: 1, rise: 0, grow: shockT, hold: shockT, decay: 0.3 * shockT, noise: 0 } },
+    { type: 'fireball', name: 'Fireball', source: { shape: 'circle', radiusKm: km('fireball'), intensity: 1, rise: pulse, grow: pulse, hold: 3 * pulse, decay: 3 * pulse, noise: 0.25 } },
+    { type: 'flash', name: 'Flash', source: { shape: 'circle', radiusKm: 3 * km('burns'), intensity: 1, rise: 0, hold: 0.3 * pulse, decay: 0.6 * pulse, noise: 0 } },
+  ];
+  // (Drawn as map rings: the rings say what the blast, the heat and the fireball do; the fallout and smoke stay.)
+  if (look.rings) for (const [i, p] of sources.entries()) if (i !== 2 && i !== 3) sources[i] = { ...p, source: { ...p.source, hidden: true } };
+  return { name: before.name, sources, crater: ground ? { radiusKm: 0.03 * c, depthM: 6 * c } : null };
 }
 /** What a disaster drawn the way before D362 amounts to: over land and sea, its plume carried by a steady wind. */
 export function oldLook(id: DisasterId): DisasterLook {
@@ -83,6 +142,10 @@ const fmt = (v: number) => (v >= 1000 && v % 1000 === 0 ? `${v / 1000} Mt` : `${
  * says (D362), or without it as before.
  */
 export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: DisasterLook): DisasterPlan {
+  if (id === 'nuclear' && look?.burst) {
+    const t = DISASTERS.find((d) => d.id === id)!;
+    return withLook(planNuclear(Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg, look), look);
+  }
   const plan = planOf(id, size, windDeg);
   return look ? withLook(plan, look) : plan;
 }

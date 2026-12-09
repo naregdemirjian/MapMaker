@@ -9,7 +9,7 @@ import type { World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { sculptOf } from '../world-model/world-settings.ts';
 import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, type FieldSource, type FieldType } from './fields.ts';
-import { DISASTERS, isDisasterGround, isDisasterId, isDisasterWind, planDisaster, type DisasterId, type DisasterLook } from './disasters.ts';
+import { DISASTERS, isDisasterId, lookChecked, nuclearRings, planDisaster, type DisasterId, type DisasterLook } from './disasters.ts';
 
 /** What each source of a disaster carries: which disaster, what was asked for, and which of its conditions this is. */
 /** (`own`: its event was made for it, not one being recorded when it was placed.) */
@@ -20,10 +20,10 @@ export function disasterTagOf(styleJson: string | undefined): DisasterTag | null
   if (!styleJson || !styleJson.includes('"disaster"')) return null;
   const d = parseJSON<{ disaster?: Record<string, unknown> } | null>(styleJson, null)?.disaster;
   if (!d || typeof d.id !== 'string' || !d.id || !isDisasterId(d.kind) || typeof d.size !== 'number' || !Number.isFinite(d.size)) return null;
-  const look = d.look as Record<string, unknown> | undefined;
+  const look = lookChecked(d.look);
   return {
     id: d.id, kind: d.kind, size: d.size, windDeg: typeof d.windDeg === 'number' && Number.isFinite(d.windDeg) ? d.windDeg : 90,
-    ...(look && isDisasterWind(look.wind) && isDisasterGround(look.ground) ? { look: { wind: look.wind, ground: look.ground } } : {}),
+    ...(look ? { look } : {}),
     part: typeof d.part === 'number' && d.part >= 0 ? Math.round(d.part) : 0,
     ...(typeof d.crater === 'string' && d.crater ? { crater: d.crater } : {}),
     ...(d.own === true ? { own: true as const } : {}),
@@ -200,7 +200,8 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
   for (const th of disasterThings(world).values()) {
     if (th.spaceId !== spaceId || !th.t || compare(th.t, t) > 0) continue;
     const [d, b] = distanceBearing(th.at, [lon, lat], radiusKm), age = daysBetween(th.t, t);
-    let hit = d <= nearKm;
+    // (Drawn as map rings, D364: anywhere within its outer ring.)
+    let hit = d <= nearKm || (th.kind === 'nuclear' && !!th.look?.rings && d <= nuclearRings(th.size, th.look.burst ?? 'air')[0].km);
     for (const p of th.parts) {
       if (hit) break;
       if (p.source.hidden || strengthAt(p.source, age) <= 0 || d > sourceReach(p.source, age, 1e3)) continue;
@@ -217,6 +218,7 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
 export function spanText(days: number): string {
   if (!Number.isFinite(days) || days > 36500) return 'for good';
   const of = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  if (days < 1 / 1440) { const sec = days * 86400; return sec < 1 ? `${(Math.max(0.1, Math.round(sec * 10) / 10))} seconds` : of(Math.round(sec), 'second'); }
   if (days < 1 / 24) return of(Math.max(1, Math.round(days * 1440)), 'minute');
   if (days < 2) return of(Math.max(1, Math.round(days * 24)), 'hour');
   if (days < 60) return of(Math.round(days), 'day');
@@ -224,16 +226,28 @@ export function spanText(days: number): string {
   return of(Math.round(days / 365.25), 'year');
 }
 
-/** A disaster's stages in time: when it strikes, when each of its conditions is at its height, and when each is gone (days after it strikes). */
+/** When a condition is best seen (days after its disaster strikes; null: at once, and for long): at its height, or half way through a short one (a flash), or half way out (a shock wave). */
+export function seenAt(s: FieldSource): number | null {
+  if (s.shape === 'ring') return 0.5 * s.grow;
+  const peak = Math.max(s.rise, s.grow);
+  if (peak > 0) return peak;
+  return s.hold < 1 ? s.hold / 2 : null;
+}
+
+/**
+ * A disaster's stages in time: when it strikes; each condition when it is best seen (named alone when that is within
+ * the first hour, a flash or a shock wave; else "at its height"); and those lasting days or more, when they are gone
+ * (days after it strikes). A cloud's shadow goes with its cloud.
+ */
 export function disasterStages(th: DisasterThing): Array<{ name: string; days: number }> {
   const out: Array<{ name: string; days: number }> = [{ name: 'It strikes', days: 0 }];
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   for (const p of th.parts) {
-    if (p.source.hidden) continue;
-    const s = p.source, peak = Math.max(s.rise, s.grow);
-    if (peak > 0.0005) out.push({ name: `${cap(p.name)} at its height`, days: peak });
+    if (p.source.hidden || p.type === 'shadow') continue;
+    const s = p.source, at = seenAt(s);
+    if (at !== null && at > 1e-7) out.push({ name: at < 1 / 24 ? cap(p.name) : `${cap(p.name)} at its height`, days: at });
     const life = lifespan(s);
-    if (life < 36500) out.push({ name: `${cap(p.name)} gone`, days: life });
+    if (life >= 1 && life < 36500) out.push({ name: `${cap(p.name)} gone`, days: life });
   }
   return out.sort((a, b) => a.days - b.days);
 }
