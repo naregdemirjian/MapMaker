@@ -191,3 +191,160 @@ test('a disaster\'s look (D362): its wind, where it lies, a shape of its own, an
   const quake = JSON.parse(world.all('feature').at(-1)!.style).source;
   assert.deepEqual([quake.form, quake.ground, !!quake.scatter], [2, 'land', true]);
 });
+
+test('a disaster as one thing (D363): found again, changed, moved, moved in time, shown part by part, removed; each one undoable step', async () => {
+  const { World } = await import('../src/world-model/world.ts');
+  const cmd = await import('../src/domain/commands.ts');
+  const { Engine } = await import('../src/temporal-engine/engine.ts');
+  const { invertDiffs } = await import('../src/world-model/schema.ts');
+  const { sculptOf } = await import('../src/world-model/world-settings.ts');
+  const { disasterThings, disasterAt, disasterStages, disasterOfFeature, disasterTagOf, spanText } = await import('../src/domain/disaster-things.ts');
+  const world = new World(), engine = new Engine(world);
+  const { spaceId } = cmd.seedProject(world, 'Things').result;
+  const t = gregorian.fromCivil({ year: 1962, month: 10 }), day = (n: number) => ({ day: t.day + n, ms: 0 });
+  const one = () => [...disasterThings(world).values()];
+  const ev = cmd.addDisaster(world, { spaceId, disaster: 'nuclear', size: 1000, windDeg: 90, at: [30, 50], t, seed: 5, look: { wind: 'changing', ground: 'all' } }).result;
+  // One thing: its kind, size, place, moment, its own event and its three conditions in order.
+  assert.equal(one().length, 1);
+  const th = one()[0];
+  assert.deepEqual([th.kind, th.size, th.windDeg, th.look, th.name, th.at, th.eventId, th.ownEvent], ['nuclear', 1000, 90, { wind: 'changing', ground: 'all' }, 'Nuclear strike (1 Mt)', [30, 50], ev, true]);
+  assert.equal(compare(th.t!, t), 0);
+  assert.deepEqual(th.parts.map((p) => [p.part, p.type, p.name]), [[0, 'damage', 'blast'], [1, 'fire', 'firestorm'], [2, 'radiation', 'fallout']]);
+  assert.equal(disasterOfFeature(world, th.parts[0].featureId)?.id, th.id);
+  assert.equal(disasterTagOf('{"source":{}}'), null, 'a loose source');
+  // Found on the map: under its fallout downwind a day later, at its place, not far upwind, not before it strikes.
+  assert.equal(disasterAt(world, spaceId, day(1), 31.5, 50, 5, undefined, compare), th.id, 'under its fallout');
+  assert.equal(disasterAt(world, spaceId, day(1), 30.01, 50, 5, undefined, compare), th.id, 'at its place');
+  assert.equal(disasterAt(world, spaceId, day(1), 27, 50, 5, undefined, compare), null, 'not upwind');
+  assert.equal(disasterAt(world, spaceId, day(-1), 30, 50, 5, undefined, compare), null, 'not before it strikes');
+  // Its stages: it strikes, each condition at its height and gone, in order.
+  const stages = disasterStages(th);
+  assert.equal(stages[0].name, 'It strikes');
+  assert.ok(stages.some((s) => s.name === 'Fallout gone') && stages.some((s) => s.name === 'Firestorm at its height'));
+  assert.ok(stages.every((s, i) => i === 0 || s.days >= stages[i - 1].days), 'in order');
+  assert.deepEqual([spanText(1 / 24), spanText(1.5), spanText(10), spanText(90), spanText(1e6)], ['1 hour', '36 hours', '10 days', '3 months', 'for good']);
+  // Changed: larger, a steady wind to the south: every condition planned afresh, its shape kept, its event renamed.
+  const seed = th.parts[0].source.seed;
+  const ch = cmd.updateDisaster(world, th.id, { size: 5000, wind: 'steady', windDeg: 180 });
+  let now = one()[0];
+  assert.deepEqual([now.size, now.windDeg, now.look, now.name], [5000, 180, { wind: 'steady', ground: 'all' }, 'Nuclear strike (5 Mt)']);
+  assert.equal(world.get('event', ev)!.name, 'Nuclear strike (5 Mt)');
+  assert.ok(Math.abs(now.parts[0].source.radiusKm - planDisaster('nuclear', 5000).sources[0].source.radiusKm!) < 1e-9);
+  assert.deepEqual([now.parts[2].source.windDeg, now.parts[2].source.bend, now.parts[2].source.seed], [180, undefined, seed]);
+  world.applyDiffs(invertDiffs(ch.diffs));
+  assert.equal(one()[0].size, 1000, 'undone');
+  assert.equal(world.get('event', ev)!.name, 'Nuclear strike (1 Mt)');
+  cmd.updateDisaster(world, th.id, { size: 1e9 });
+  assert.equal(one()[0].size, 100000, 'held within its range');
+  // Without wind its fallout is a cloud round it; with one again, a plume.
+  cmd.updateDisaster(world, th.id, { wind: 'none' });
+  assert.equal(one()[0].parts[2].source.shape, 'circle');
+  cmd.updateDisaster(world, th.id, { wind: 'changing', size: 1000 });
+  assert.equal(one()[0].parts[2].source.shape, 'plume');
+  // Moved: all of it; where it was, nothing.
+  const mv = cmd.moveDisaster(world, th.id, [10, 45]);
+  assert.deepEqual(one()[0].at, [10, 45]);
+  const layers = world.all('layer').filter((l) => l.kind === 'field');
+  const places = layers.flatMap((l) => activeSources(world, engine, l.id, day(1), compare).map((a) => [a.lon, a.lat]));
+  assert.deepEqual(places, [[10, 45], [10, 45], [10, 45]]);
+  world.applyDiffs(invertDiffs(mv.diffs));
+  assert.deepEqual(one()[0].at, [30, 50]);
+  assert.throws(() => cmd.moveDisaster(world, th.id, [0, 99]), /not on the map/);
+  // Moved in time: its own event starts then.
+  cmd.retimeDisaster(world, th.id, day(10));
+  assert.equal(compare(one()[0].t!, day(10)), 0);
+  assert.equal(world.get('event', ev)!.start_day, t.day + 10);
+  assert.equal(layers.reduce((n, l) => n + activeSources(world, engine, l.id, day(5), compare).length, 0), 0, 'nothing before its new moment');
+  assert.equal(layers.reduce((n, l) => n + activeSources(world, engine, l.id, day(11), compare).length, 0), 3);
+  // One condition hidden, the others shown; shown again.
+  cmd.showDisasterPart(world, th.id, 2, false);
+  assert.equal(layers.reduce((n, l) => n + activeSources(world, engine, l.id, day(11), compare).length, 0), 2, 'its fallout not shown');
+  assert.equal(one()[0].parts[2].source.hidden, true, 'kept');
+  cmd.updateDisaster(world, th.id, { size: 2000 });
+  assert.equal(one()[0].parts[2].source.hidden, true, 'still hidden after a change');
+  cmd.showDisasterPart(world, th.id, 2, true);
+  assert.equal(one()[0].parts[2].source.hidden, undefined);
+  // An impact: its crater moves, is resized and is removed with it.
+  const impact = cmd.addDisaster(world, { spaceId, disaster: 'meteor', size: 500, at: [10, 50], t, look: { wind: 'none', ground: 'all' } }).result;
+  const meteor = one().find((x) => x.kind === 'meteor')!;
+  const crater = () => sculptOf(world.get('map_space', spaceId)).find((st) => st.id === meteor.crater);
+  assert.deepEqual([crater()!.path, crater()!.radiusKm], [[[10, 50]], 5]);
+  cmd.moveDisaster(world, meteor.id, [12, 51]);
+  cmd.updateDisaster(world, meteor.id, { size: 1000 });
+  cmd.retimeDisaster(world, meteor.id, day(3));
+  assert.deepEqual([crater()!.path, crater()!.radiusKm, crater()!.from], [[[12, 51]], 10, { day: t.day + 3, ms: 0 }]);
+  const rm = cmd.removeDisaster(world, meteor.id);
+  assert.equal(crater(), undefined);
+  assert.equal(world.get('event', impact), undefined, 'its own event goes with it');
+  assert.equal(one().length, 1);
+  world.applyDiffs(invertDiffs(rm.diffs));
+  assert.ok(crater() && world.get('event', impact) && one().length === 2, 'undone: all of it back');
+  cmd.removeDisaster(world, meteor.id);
+  // In an event it shares (being recorded): the event stays when it is removed, and it strikes only within it.
+  const war = cmd.createEvent(world, { name: 'The war', start: t, end: day(30) }).result;
+  cmd.addDisaster(world, { spaceId, disaster: 'earthquake', size: 7, at: [35, 39], t: day(2), eventId: war, look: { wind: 'none', ground: 'land' } });
+  const quake = one().find((x) => x.kind === 'earthquake')!;
+  assert.deepEqual([quake.eventId, quake.ownEvent], [war, false]);
+  assert.equal(compare(quake.t!, day(2)), 0);
+  cmd.retimeDisaster(world, quake.id, day(20));
+  assert.equal(compare(one().find((x) => x.kind === 'earthquake')!.t!, day(20)), 0);
+  assert.equal(world.get('event', war)!.start_day, t.day, 'the event stays where it is');
+  assert.throws(() => cmd.retimeDisaster(world, quake.id, day(40)), /only while that event lasts/);
+  cmd.removeDisaster(world, quake.id);
+  assert.ok(world.get('event', war), 'the shared event stays');
+  // Placed the way before (no look): one thing too; a look chosen gives it the shapes of D362.
+  cmd.addDisaster(world, { spaceId, disaster: 'drought', size: 300, at: [0, 20], t });
+  const drought = one().find((x) => x.kind === 'drought')!;
+  assert.equal(drought.look, null);
+  cmd.updateDisaster(world, drought.id, { size: 400 });
+  assert.equal(one().find((x) => x.kind === 'drought')!.parts[0].source.form, undefined, 'its size changed, its look kept');
+  cmd.updateDisaster(world, drought.id, { ground: 'land' });
+  assert.deepEqual([one().find((x) => x.kind === 'drought')!.parts[0].source.form, one().find((x) => x.kind === 'drought')!.parts[0].source.ground], [2, 'land']);
+  assert.throws(() => cmd.updateDisaster(world, 'nothing', { size: 1 }), /no longer exists/);
+  // Many with a brush stay loose sources.
+  cmd.addDisasterScatter(world, { spaceId, disaster: 'earthquake', least: 6, most: 7, path: [[30, 39]], widthKm: 200, count: 50, spreadDays: 0, t, seed: 2 });
+  assert.equal(one().filter((x) => x.kind === 'earthquake').length, 0);
+});
+
+test('disasters placed before D363 (no tags): gathered into things from their sources, their size and wind read back; tagged by the first change, the same thing after', async () => {
+  const { World } = await import('../src/world-model/world.ts');
+  const cmd = await import('../src/domain/commands.ts');
+  const { disasterThings, disasterTagOf } = await import('../src/domain/disaster-things.ts');
+  const { sculptOf } = await import('../src/world-model/world-settings.ts');
+  const world = new World();
+  const { spaceId } = cmd.seedProject(world, 'Old').result;
+  const t = gregorian.fromCivil({ year: 1980 });
+  const placed: Array<[Parameters<typeof planDisaster>[0], number, number]> = [['nuclear', 1000, 45], ['earthquake', 7.3, 90], ['volcano', 5, 120], ['flood', 7.5, 90], ['wildfire', 85, 200], ['meteor', 800, 60], ['drought', 450, 90]];
+  placed.forEach(([kind, size, windDeg], i) => cmd.addDisaster(world, { spaceId, disaster: kind, size, windDeg, at: [10 * i, 40], t, seed: 3 + i }));
+  // As they were kept before D363: no tags.
+  const strip = () => { for (const f of world.all('feature')) { const o = JSON.parse(f.style); if (o.disaster) { delete o.disaster; world.applyDiffs([{ table: 'feature', before: f, after: { ...f, style: JSON.stringify(o) } }]); } } };
+  strip();
+  assert.ok(world.all('feature').every((f) => !disasterTagOf(f.style)));
+  const things = [...disasterThings(world).values()];
+  assert.equal(things.length, 7, 'each gathered into one thing');
+  for (const [i, [kind, size, windDeg]] of placed.entries()) {
+    const th = things.find((x) => x.kind === kind)!;
+    assert.ok(th.id.startsWith('old:'));
+    assert.ok(Math.abs(th.size - size) < 1e-6 * size + 1e-9, `${kind}: its size read back (${th.size} for ${size})`);
+    assert.deepEqual([th.at, th.look, th.ownEvent, th.parts.length], [[10 * i, 40], null, true, planDisaster(kind, size).sources.length], kind);
+    if (DISASTERS.find((d) => d.id === kind)!.wind) assert.equal(th.windDeg, windDeg, `${kind}: its wind read back`);
+    assert.equal(th.name, planDisaster(kind, size).name);
+  }
+  const meteor = things.find((x) => x.kind === 'meteor')!;
+  assert.equal(meteor.crater, sculptOf(world.get('map_space', spaceId))[0].id, 'its crater found');
+  // The first change tags it: the same thing (the same id) by its tags from then on, in the look it had.
+  const nuke = things.find((x) => x.kind === 'nuclear')!;
+  cmd.moveDisaster(world, nuke.id, [3, 41]);
+  const after = disasterThings(world).get(nuke.id)!;
+  assert.deepEqual([after.at, after.size, after.windDeg, after.look, after.ownEvent], [[3, 41], 1000, 45, null, true]);
+  assert.equal(disasterTagOf(world.get('feature', after.parts[0].featureId)!.style)?.id, nuke.id, 'tagged');
+  assert.equal(after.parts[2].source.form, undefined, 'its look as it was');
+  assert.equal([...disasterThings(world).values()].length, 7, 'not gathered twice');
+  cmd.removeDisaster(world, meteor.id);
+  assert.equal(sculptOf(world.get('map_space', spaceId)).length, 0, 'removed with its crater');
+  assert.equal([...disasterThings(world).values()].length, 6);
+  // Loose sources placed with the Conditions tool, and those of a brush's scatter, are not gathered.
+  const layer = world.all('layer').find((l) => l.kind === 'field')!;
+  cmd.addFieldSource(world, { layerId: layer.id, name: 'A fire', at: [50, 10], mode: { kind: 'change', t } });
+  assert.equal([...disasterThings(world).values()].length, 6);
+});

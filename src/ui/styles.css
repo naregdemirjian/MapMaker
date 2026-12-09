@@ -998,3 +998,11 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .detail-test-grid img { width: 100%; display: block; border-radius: 4px; }
 .detail-test-grid figcaption { font-size: 12px; margin-top: 3px; }
 .modal.detail-test textarea { width: 100%; font: 12px ui-monospace, monospace; }
+
+/* A disaster as one thing (D363): what of it is shown (its legend) and its stages in time. */
+.disaster-part { display: flex; align-items: center; gap: 6px; }
+.disaster-ramp { width: 44px; height: 10px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.25); flex: none; background-color: #2a3038; }
+.disaster-part-name { flex: 1; min-width: 0; }
+.disaster-part-life { flex: none; font-size: 11px; }
+.disaster-stage { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+.disaster-stage .disaster-stage-name { flex: 1; min-width: 0; }

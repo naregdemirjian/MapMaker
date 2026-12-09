@@ -91,6 +91,8 @@ export type Selection =
   | { kind: 'point'; lon: number; lat: number }
   | { kind: 'shot'; id: string }
   | { kind: 'feature'; id: string }
+  /** A disaster as one thing (D363), by its id. */
+  | { kind: 'disaster'; id: string }
   | { kind: 'layer'; id: string }
   // One change of an event (D210): its animation, length, starting points and border shifts in Properties.
   | { kind: 'change'; id: string }

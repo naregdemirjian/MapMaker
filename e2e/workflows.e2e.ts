@@ -3346,6 +3346,88 @@ try {
     await page.getByTestId('tool-select').click();
   });
 
+  await h.step('A disaster as one thing (D362, D363): placed with a look of its own, chosen at once; changed in Properties (size, wind, a condition hidden), a stage gone to, dragged by its mark to another place, chosen again by a click with Select, its event and back; removed and undone in one step each', async () => {
+    await page.getByTestId('studio-history').click();
+    const site: LL = [60, 55], site2: LL = [66, 58];
+    await page.evaluate((c) => (window as any).__mapmaker.store.setCamera({ lon: c[0] + 3, lat: c[1] + 1, zoom: 3.4, rotation: 0, projection: 'equirectangular' }), site);
+    await h.setDate('1450');
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    const thing = () => page.evaluate(() => {
+      const s = (window as any).__mapmaker.store, sel = s.selection;
+      if (sel?.kind !== 'disaster') return null;
+      const sources = s.world.all('feature').map((f: any) => JSON.parse(f.style || '{}')).filter((o: any) => o.disaster?.id === sel.id).sort((a: any, b: any) => a.disaster.part - b.disaster.part);
+      const efs = s.world.all('effect').filter((e: any) => e.kind === 'shape').map((e: any) => JSON.parse(e.intent));
+      const feats = s.world.all('feature').filter((f: any) => JSON.parse(f.style || '{}').disaster?.id === sel.id).map((f: any) => f.id);
+      return { n: sources.length, tag: sources[0]?.disaster, shapes: sources.map((o: any) => o.source.shape), form: sources.map((o: any) => o.source.form), hidden: sources.map((o: any) => !!o.source.hidden), at: efs.find((i: any) => feats.includes(i.feature))?.parts[0] as LL | undefined };
+    });
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('nuclear');
+    assert.equal(await page.getByTestId('disaster-wind-kind').inputValue(), 'changing', 'fallout: a changing wind unless chosen');
+    assert.equal(await page.getByTestId('disaster-ground').inputValue(), 'all');
+    await page.getByTestId('disaster-size').fill('500');
+    const at = await h.toPage(site);
+    await page.mouse.click(at[0], at[1]);
+    await h.saved();
+    // One thing, chosen at once: its panel in Properties.
+    await page.getByTestId('disaster-panel').waitFor();
+    let now = (await thing())!;
+    assert.ok(now, 'chosen as a disaster');
+    assert.deepEqual([now.n, now.tag.kind, now.tag.size, now.tag.look.wind, now.form], [3, 'nuclear', 500, 'changing', [2, 2, 2]]);
+    assert.match((await page.getByTestId('disaster-where').textContent()) ?? '', /55\.00° N, 60\.00° E/);
+    // Larger, a steady wind to the south; its fallout hidden and shown again.
+    await page.getByTestId('disaster-sel-size').fill('2000');
+    await page.getByTestId('disaster-sel-size').press('Enter');
+    await page.getByTestId('disaster-sel-wind-kind').selectOption('steady');
+    await page.getByTestId('disaster-sel-part-2').uncheck();
+    await h.saved();
+    now = (await thing())!;
+    assert.deepEqual([now.tag.size, now.tag.look.wind, now.hidden], [2000, 'steady', [false, false, true]]);
+    assert.match((await page.getByTestId('disaster-panel').textContent()) ?? '', /Nuclear strike \(2 Mt\)/);
+    await page.getByTestId('disaster-sel-part-2').check();
+    // A stage: the date viewed goes there.
+    const day0 = await page.evaluate(() => (window as any).__mapmaker.store.time.day as number);
+    await page.getByTestId('disaster-sel-stage-0').click();
+    await page.getByText('Fallout gone').click();
+    assert.ok((await page.evaluate(() => (window as any).__mapmaker.store.time.day as number)) > day0 + 5, 'the date viewed is when its fallout is gone');
+    await page.getByTestId('disaster-sel-stage-0').click();
+    assert.match((await page.getByTestId('disaster-sel-age').textContent()) ?? '', /the moment it strikes/);
+    // Dragged by its mark to another place.
+    const to = await h.toPage(site2);
+    await page.mouse.move(at[0], at[1]); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(at[0] + ((to[0] - at[0]) * i) / 8, at[1] + ((to[1] - at[1]) * i) / 8);
+    await page.mouse.up();
+    await h.saved();
+    now = (await thing())!;
+    assert.ok(now.at && Math.abs(now.at[0] - site2[0]) < 0.3 && Math.abs(now.at[1] - site2[1]) < 0.3, `moved to where it was let go (${now.at})`);
+    // With Select: a click elsewhere chooses the place; a click on it chooses the disaster again; its event and back.
+    await page.getByTestId('tool-select').click();
+    const away = await h.toPage([52, 50]);
+    await page.mouse.click(away[0], away[1]);
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'point');
+    await page.mouse.click(to[0], to[1]);
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'disaster', 'chosen by a click on it');
+    await page.getByTestId('disaster-sel-event').click();
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'event');
+    await page.getByTestId('event-disaster').first().click();
+    await page.getByTestId('disaster-panel').waitFor();
+    await h.screenshot('disaster-one-thing');
+    // Removed in one step: its conditions and its event; undone, all of it back.
+    const counts = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return { tagged: s.world.all('feature').filter((f: any) => (f.style || '').includes('"disaster"')).length, events: s.world.all('event').length }; });
+    const had = await counts();
+    await page.getByTestId('disaster-sel-remove').click();
+    await h.saved();
+    assert.deepEqual(await counts(), { tagged: had.tagged - 3, events: had.events - 1 });
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.deepEqual(await counts(), had);
+    // Taken back step by step to where it began: the move, the condition shown and hidden, the wind, the size, the placing.
+    for (let i = 0; i < 6; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.deepEqual(await counts(), { tagged: had.tagged - 3, events: had.events - 1 });
+    assert.ok((await head()) >= before);
+    await page.getByTestId('tool-select').click();
+  });
+
   await h.step('A heatmap worked out from the battles; three thousand strikes drawn in a 4K export frame and in the working view; undone', async () => {
     await page.getByTestId('studio-history').click();
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;

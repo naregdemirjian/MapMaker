@@ -851,6 +851,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   **Step 1 done (D362)**: each disaster an uneven shape of its own (a button for another); over land and sea, land
   only or sea only (the frame's land sent to the graphics card); wind none, steady or changing (a path that bends);
   plumes no longer cut off by their boxes. Stored with each source, so what was placed before keeps its look.
+  **Step 2 done (D363)**: a disaster is one thing: chosen by a click (or as placed), its panel in Properties (size,
+  wind, ground, moment, what is shown, its stages in time), dragged by its mark, removed as one; disasters kept
+  from before are gathered into things too.
 
 - **Stage 8 done** (terrain and fictional worlds): Earth's heights and depths ship with the app, the ice of
   Greenland and Antarctica included (D94); maps of the Earth can show terrain, drawn by the graphics card: the land

@@ -42,6 +42,10 @@ export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all'
 export function defaultLook(id: DisasterId): DisasterLook {
   return { wind: id === 'nuclear' || id === 'volcano' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' ? 'land' : 'all' };
 }
+/** What a disaster drawn the way before D362 amounts to: over land and sea, its plume carried by a steady wind. */
+export function oldLook(id: DisasterId): DisasterLook {
+  return { wind: DISASTERS.find((d) => d.id === id)!.wind ? 'steady' : 'none', ground: 'all' };
+}
 /** How far a changing wind bends a plume's path (D362: 0 to 1). */
 export const CHANGING_BEND = 0.7;
 /** How uneven a plume of the shapes of D362 is. */

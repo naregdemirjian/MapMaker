@@ -29,6 +29,8 @@ import { TypeDot, TypeSelect } from '../components/EventTypes.tsx';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { StarPanel } from '../components/Stars.tsx';
 import { RiverPanel } from '../components/RiverPanel.tsx';
+import { DisasterPanel } from '../components/Disasters.tsx';
+import { disasterThings } from '../../domain/disaster-things.ts';
 import { coastBorderOf, overSeaOf, COAST_BORDERS, type CoastBorder } from '../../render-engine/border-look.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { DesignButton } from './Looks.tsx';
@@ -175,6 +177,7 @@ export function Inspector() {
       {sel?.kind === 'event' && <EventPanel id={sel.id} />}
       {sel?.kind === 'point' && <PointPanel lon={sel.lon} lat={sel.lat} />}
       {sel?.kind === 'feature' && <FeaturePanel id={sel.id} />}
+      {sel?.kind === 'disaster' && <DisasterPanel id={sel.id} />}
       {sel?.kind === 'layer' && <LayerPanel id={sel.id} />}
       {sel?.kind === 'change' && <ChangePanel id={sel.id} />}
       {sel?.kind === 'star' && <StarPanel id={sel.id} />}
@@ -366,6 +369,12 @@ function EventPanel({ id }: { id: string }) {
           </div>
         );
       })()}
+      {/* Its disasters (D363), each one thing: chosen from here. */}
+      {!base && [...disasterThings(w).values()].filter((th) => th.eventId === id).slice(0, 40).map((th) => (
+        <div key={th.id} className="row" onClick={() => s.set({ selection: { kind: 'disaster', id: th.id }, multi: null })} title="This disaster's size, wind, stages and what of it is shown" data-testid="event-disaster">
+          <span className="muted">Disaster</span> {th.name} ›
+        </div>
+      ))}
       {!base && <>
         <PropGroup id="event:event" title="Event">
         <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} /></label>

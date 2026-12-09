@@ -73,6 +73,8 @@ export interface FieldSource {
   ground?: 'land' | 'sea';
   /** A plume carried by a changing wind (D362): how far its path bends as the wind turns (0 to 1; absent: straight). */
   bend?: number;
+  /** Not shown (D363: a condition of a disaster switched off); it stays kept, and can be shown again. */
+  hidden?: true;
 }
 
 /** Each kind's usual source (what a click places before anything is changed). */
@@ -102,6 +104,7 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(r.form === 2 ? { form: 2 as const } : {}),
     ...(r.ground === 'land' || r.ground === 'sea' ? { ground: r.ground } : {}),
     ...(typeof r.bend === 'number' && r.bend > 0 ? { bend: Math.min(1, r.bend) } : {}),
+    ...(r.hidden === true ? { hidden: true as const } : {}),
   };
 }
 
@@ -400,6 +403,7 @@ export function activeSources(world: FieldWorld, engine: FieldEngine, layerId: s
       p = { type, source: fieldSourceOf(own.source, type) };
       parsed.set(f, p);
     }
+    if (p.source.hidden) continue;
     const onset = onsetOf(engine.featureHistory(fa.feature), t, compare) ?? fa.since;
     // Many at once (D233): each of the scattered disasters in force, at its own place, size and moment.
     if (p.source.scatter) {

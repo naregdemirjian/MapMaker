@@ -61,6 +61,39 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D363. Disasters, step 2: a disaster is one thing, chosen, changed, moved and removed as one
+
+**Why.** Step 2 of D361's plan. A disaster placed was an event and loose sources on shared layers: nothing told which
+sources were one strike, so it could not be changed once placed. The user (9 December): start step 2 after step 1.
+
+**What.**
+- *One thing.* Each source of a disaster carries a tag in its style: the disaster's id, kind, size, wind and look,
+  which condition it is, its crater's stroke, and whether its event was made for it (`domain/disaster-things.ts`).
+  No new table: projects open in older versions, which ignore the tag.
+- *Chosen.* Placing one chooses it at once (its panel in Properties, a mark at its place). With Select, a click where
+  its conditions are seen at the date viewed chooses it (as areas are, before the place under them). With the
+  Disasters tool every disaster that has struck shows a small mark: a click on one chooses it; elsewhere places anew.
+- *Changed* (each one undoable step): its size (its conditions planned afresh, its shape kept, its crater resized,
+  its own event renamed), its wind and where it lies, another shape, the moment it strikes (its own event moves; in
+  an event it shares, only within that event), each condition shown or not (kept either way: `hidden`).
+- *Moved.* Dragged by its mark, or its place changed with all its conditions and its crater.
+- *Its stages in time.* A row for the moment it strikes, each condition at its height and gone: a click goes there.
+- *Removed* as one: its conditions, its crater, and its event if that was made for it and holds nothing else. Delete
+  does the same.
+- *In the events list.* Its event's panel lists its disasters, each a link to its panel; the panel links back.
+- *Kept from before.* Sources named as a template names them, in one event at one place and moment, are gathered
+  into a thing too (its size and wind read back from the templates' rules, exactly for all seven kinds); the first
+  change writes its tags. Not gathered: many scattered by a brush (one source for thousands), and projects with more
+  than 5,000 such sources (missile salvos of thousands).
+
+**Not built.** A legend drawn on the map for films: the app has none yet; the panel's "What is shown" is its legend
+(colours, names, how long each lasts). It goes with step 3 (map rings with a legend). The stages as bars on a time
+scale (the concept picture): rows with buttons instead.
+
+**Checked.** 873 unit tests (two new: the thing through every change and undo; old disasters gathered); a new step in
+the workflows suite through the interface (placed, changed, a stage, dragged, chosen by a click, removed, undone);
+pictures at the user's map size.
+
 ### D362. Disasters, step 1: shapes of their own, kept to land or sea, a natural wind, no boxes cutting plumes off
 
 **Why.** Step 1 of D361's plan; the user's choices of 9 December (the wind a natural drift that can be turned off, off
