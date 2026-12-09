@@ -207,7 +207,7 @@ export async function posterPlan(world: World, r: PosterRequest): Promise<Poster
 }
 
 /**
- * A project's small picture for the projects page (D364): the working view as it is, `width` × `height` pixels, without
+ * A project's small picture for the projects page (D372): the working view as it is, `width` × `height` pixels, without
  * the close-up heights (none fetched) and without texts on it.
  */
 export async function drawThumbnail(canvas: HTMLCanvasElement | OffscreenCanvas, world: World, engine: Engine, r: { spaceId: string; camera: Camera; time: Instant; branch?: string | null; screen: [number, number] }, width: number, height: number): Promise<void> {

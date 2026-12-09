@@ -1,4 +1,4 @@
-// The projects page (D364): what is seen when no project is open. Plain tiles of the projects with their small
+// The projects page (D372): what is seen when no project is open. Plain tiles of the projects with their small
 // pictures (as in DaVinci Resolve's project manager), a few words beside them, and more on a right click (as in
 // After Effects): open, rename, duplicate, show in its folder, copy its location, information, delete. A deleted
 // project waits 30 days in Recently deleted and can be restored from there.
@@ -22,7 +22,7 @@ const size = (b: number) => (b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : b
 const daysLeft = (iso: string) => Math.max(0, 30 - Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 
 /**
- * A picture file the user chose as a project's picture (D365): any the browser can read (JPEG, PNG, WebP, GIF, AVIF,
+ * A picture file the user chose as a project's picture (D373): any the browser can read (JPEG, PNG, WebP, GIF, AVIF,
  * BMP, SVG…), cut to the tiles' shape from its middle and made a JPEG of at most 1,280 × 720.
  */
 export async function pictureForTile(file: File): Promise<Blob> {
@@ -108,7 +108,7 @@ export function ProjectsPage() {
   const projects = useMemo(() => s.projects.filter((p) => match(p.name)), [s.projects, filter]);
   const current = s.projects.find((p) => p.id === chosen) ?? null;
 
-  // What each card tells (D366), read once for each project as it was last changed.
+  // What each card tells (D374), read once for each project as it was last changed.
   const [cards, setCards] = useState<Record<string, ProjectDetails>>({});
   useEffect(() => {
     let gone = false;
@@ -156,7 +156,7 @@ export function ProjectsPage() {
     setAsking(null);
     try { await Api.purgeProject(d.key); await refresh(); } catch (e) { fail(e); }
   };
-  // A picture of the user's own for a project (D365): from a file chosen, or dropped on its tile.
+  // A picture of the user's own for a project (D373): from a file chosen, or dropped on its tile.
   const picker = useRef<HTMLInputElement>(null);
   const pictureFor = useRef<ProjectInfo | null>(null);
   const setPicture = async (p: ProjectInfo, file: File) => {
@@ -272,7 +272,7 @@ export function ProjectsPage() {
               {!s.projects.length && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <a onClick={() => setView('examples')}>examples</a>.</div>}
               {s.projects.length > 0 && !projects.length && <div className="pp-empty">No project's name has “{filter}” in it.</div>}
               {/* Few projects, bigger tiles: most people have one or two, and each should stand out. */}
-              {/* Each project a card (D366): a strip naming its world and years, its picture, its name and what is in it. */}
+              {/* Each project a card (D374): a strip naming its world and years, its picture, its name and what is in it. */}
               <div className="pp-grid" ref={grid} data-testid="pp-grid">
                 {projects.map((p) => {
                   const d = cards[`${p.id}|${p.modified}`];

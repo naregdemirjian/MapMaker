@@ -278,7 +278,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (!ex || method !== 'POST') throw new HttpError(404, 'There is no such example.');
       return send(res, 201, ex.build(registry, join(opts.staticDir, 'data')));
     }
-    // The projects page (D364): the projects folder opened; Recently deleted listed, restored, emptied.
+    // The projects page (D372): the projects folder opened; Recently deleted listed, restored, emptied.
     if (parts[1] === 'projects-folder' && method === 'POST') { openInFileBrowser(registry.root); return send(res, 200, { ok: true }); }
     if (parts[1] === 'deleted') {
       if (parts.length === 2 && method === 'GET') return send(res, 200, registry.deleted());
@@ -318,7 +318,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         res.end(bytes);
         return;
       }
-      // (`?own=1`: a picture the user chose, D365; made a JPEG of at most 1,280 × 720 by the app before it is sent.)
+      // (`?own=1`: a picture the user chose, D373; made a JPEG of at most 1,280 × 720 by the app before it is sent.)
       const own = url.searchParams.get('own') === '1';
       if (method === 'PUT') { registry.saveThumbnail(id, await readBody(req, 8 * 1024 * 1024), own); return send(res, 200, { ok: true }); }
       if (method === 'DELETE' && own) { registry.removeOwnThumbnail(id); return send(res, 200, { ok: true }); }

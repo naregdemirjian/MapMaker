@@ -1247,7 +1247,7 @@ export class AppStore {
     this.set({ draftId: id, spaceId: d.spaceId, layerId, paintValue: d.owner, tool: 'pen' });
   }
 
-  /** Called as a project is closed, while it is still there (its small picture is taken, D364). */
+  /** Called as a project is closed, while it is still there (its small picture is taken, D372). */
   beforeClose: (() => void) | null = null;
   /** When a project's small picture was last kept (the projects page fetches them anew). */
   thumbsAt = 0;

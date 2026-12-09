@@ -11,13 +11,13 @@ import { World } from '../world-model/world.ts';
 import { seedProject } from '../domain/commands.ts';
 
 export interface ProjectInfo { id: string; name: string; dir: string; modified: string; ownThumb?: boolean }
-/** A project in Recently deleted (D364): `key` is its folder's name there. */
+/** A project in Recently deleted (D372): `key` is its folder's name there. */
 export interface DeletedProject { key: string; name: string; deleted: string; dir: string }
-/** What the projects page tells of a project (D364), read without opening it for work. */
+/** What the projects page tells of a project (D372), read without opening it for work. */
 export interface ProjectDetails {
   id: string; dir: string; created: string | null; modified: string; bytes: number;
   maps: string[]; events: number; places: number; shots: number; versions: number; backups: number;
-  /** The first map's kind ('sphere', 'plane', 'space'), and the years from its first event to its last, in the first map's calendar (D366). */
+  /** The first map's kind ('sphere', 'plane', 'space'), and the years from its first event to its last, in the first map's calendar (D374). */
   kind: string | null; span: string | null;
 }
 
@@ -38,7 +38,7 @@ const EXT = '.mapmaker';
 export const TRASH = 'Recently deleted';
 const KEEP_MS = 30 * 86_400_000;
 const THUMB = 'thumbnail.jpg';
-/** A picture the user chose for the project (D365): shown instead of the map's own while it is there. */
+/** A picture the user chose for the project (D373): shown instead of the map's own while it is there. */
 const OWN_THUMB = 'thumbnail-own.jpg';
 
 const notFound = () => Object.assign(new Error('That project does not exist.'), { status: 404 });

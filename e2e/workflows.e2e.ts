@@ -9766,14 +9766,14 @@ try {
     await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
   });
 
-  await h.step('The projects page (D364): the project\'s picture taken as it closes; duplicated, renamed, its information and location; deleted to Recently deleted, restored, deleted for good', async () => {
+  await h.step('The projects page (D372): the project\'s picture taken as it closes; duplicated, renamed, its information and location; deleted to Recently deleted, restored, deleted for good', async () => {
     await page.getByTestId('menu-file').click();
     await page.getByRole('menuitem', { name: 'Projects…' }).click();
     const tile = page.locator('.project-row', { hasText: 'Workflows Test' });
     await tile.waitFor();
     // The picture: the working view, kept in the project's folder (fetched again once taken).
     await page.waitForFunction(() => [...document.querySelectorAll('.project-row img')].some((i) => (i as HTMLImageElement).naturalWidth === 640), null, { timeout: 30000 });
-    // A picture of one's own (D365): any picture file, cut to the tile's shape; then the map's own again.
+    // A picture of one's own (D373): any picture file, cut to the tile's shape; then the map's own again.
     const picture = () => page.evaluate(async () => { const i = document.querySelector('.project-row img') as HTMLImageElement; return [i.naturalWidth, i.naturalHeight]; });
     await tile.click({ button: 'right' });
     await page.getByTestId('pm-thumbnail').click();

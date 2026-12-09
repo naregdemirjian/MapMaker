@@ -56,7 +56,7 @@ export const Api = {
   examples: () => call<Array<{ id: string; name: string; about: string }>>('GET', '/api/examples'),
   buildExample: (id: string) => call<ProjectInfo>('POST', `/api/examples/${encodeURIComponent(id)}`),
   createProject: (name: string, world?: { name: string; radiusKm: number } | null) => call<ProjectInfo>('POST', '/api/projects', { name, world }),
-  // The projects page (D364).
+  // The projects page (D372).
   renameProject: (id: string, name: string) => call<ProjectInfo>('POST', `${p(id)}/rename`, { name }),
   duplicateProject: (id: string) => call<ProjectInfo>('POST', `${p(id)}/duplicate`),
   deleteProject: (id: string) => call<DeletedProject>('POST', `${p(id)}/delete`),

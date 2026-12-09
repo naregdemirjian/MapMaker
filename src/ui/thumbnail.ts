@@ -1,6 +1,6 @@
-// A project's small picture for the projects page (D364): the working view, taken a little after the project opens,
+// A project's small picture for the projects page (D372): the working view, taken a little after the project opens,
 // every ten minutes while it is open and nothing is being done, and as it is closed. Kept in the project's folder;
-// never part of its history. None is taken while the user's own picture is the project's (D365).
+// never part of its history. None is taken while the user's own picture is the project's (D373).
 import { store } from './store.ts';
 import { shownMapView } from './components/MapView.tsx';
 import { drawThumbnail } from '../presentation/poster.ts';

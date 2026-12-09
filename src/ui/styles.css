@@ -1002,7 +1002,7 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 
 /* The start page: room between its parts; every example shown (the card scrolls when the window is small). */
 
-/* The projects page (D364): plain grey tiles, as in DaVinci Resolve's project manager. */
+/* The projects page (D372): plain grey tiles, as in DaVinci Resolve's project manager. */
 .pp { height: 100%; display: flex; flex-direction: column; background: var(--bg); }
 .pp-head { -webkit-app-region: drag; height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 18px; padding-right: calc(18px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); background: var(--panel2); border-bottom: 1px solid #111; color: #c8c8c8; }
 .pp-title { font-weight: 600; color: var(--text); }
@@ -1054,7 +1054,7 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-links a:hover { color: #fff; }
 button.pp-danger { background: #b3394a; border-color: #b3394a; color: #fff; font-weight: 600; }
 button.pp-danger:hover:not(:disabled) { background: #c4485a; border-color: #c4485a; }
-/* The project as a card (D366): a strip naming its world and years, the picture, the name and what is in it. */
+/* The project as a card (D374): a strip naming its world and years, the picture, the name and what is in it. */
 .pp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 24px; }
 .pp-tile { display: flex; flex-direction: column; min-width: 0; background: #262626; border: 1px solid #353535; box-shadow: 0 6px 16px rgba(0,0,0,0.45); cursor: default; user-select: none; }
 .pp-tile:hover { border-color: #4a4a4a; }

@@ -1,4 +1,4 @@
-// The projects page's actions on the projects folder (D364): rename, duplicate, delete to Recently deleted, restore,
+// The projects page's actions on the projects folder (D372): rename, duplicate, delete to Recently deleted, restore,
 // delete for good after 30 days or when asked, what a project holds, its small picture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -109,7 +109,7 @@ test('details tell what a project holds, without a backup taken; its picture is 
   assert.ok(existsSync(join(reg.duplicate(a).dir, 'thumbnail.jpg')), 'a copy has the picture too');
 }));
 
-test('a picture the user chose is shown instead of the map\'s own, goes with a copy, and can be taken away (D365)', () => withRoot((_root, reg) => {
+test('a picture the user chose is shown instead of the map\'s own, goes with a copy, and can be taken away (D373)', () => withRoot((_root, reg) => {
   const a = made(reg, 'Atlas');
   reg.saveThumbnail(a, Buffer.from([1]));
   reg.saveThumbnail(a, Buffer.from([2]), true);
@@ -124,7 +124,7 @@ test('a picture the user chose is shown instead of the map\'s own, goes with a c
   assert.equal(reg.list().find((p) => p.id === a)!.ownThumb, false);
 }));
 
-test('a card tells the first map\'s kind and the years from first event to last; reading it changes no date (D366)', () => withRoot((_root, reg) => {
+test('a card tells the first map\'s kind and the years from first event to last; reading it changes no date (D374)', () => withRoot((_root, reg) => {
   const a = made(reg, 'Atlas');
   reg.closeAll();
   const was = reg.list()[0].modified;

@@ -61,28 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D366. The projects page: each project a card (the user's choice of the sketches)
+### D374. The projects page: each project a card (the user's choice of the sketches)
 
-**Why.** The user (9 December), on D365's bigger tiles: "I don't think it looks good." Ten tile designs (design canvas,
+**Why.** The user (9 December), on D373's bigger tiles: "I don't think it looks good." Ten tile designs (design canvas,
 page "Tile designs"), four in a row; the user chose the card ("like a box waiting to be opened… important and
 secure"); six refinements of it; the user chose the "case file".
 
-**What.** Four cards in a row whatever the number of projects (D365's bigger tiles for one or two are gone). Each
+**What.** Four cards in a row whatever the number of projects (D373's bigger tiles for one or two are gone). Each
 card: a strip at the top with the first map's kind (a globe, a flat map, the stars), its name (and "+1" for more
 maps) and the years from the first event to the last in that map's calendar ("2039 – 2178", "1 AC – 220 CC"; within
 one year, the days); the picture; the name, "81 events · 9 shots · Today, 14:02" and a ⋯ button that opens the
 same menu as a right click. The chosen card has a blue edge. The map's own picture is cut in a sixth (the dark round
 the map in the working view); a picture of the user's own is shown whole.
 
-**Fault found and mended.** Reading a project's information (D364) could write the database's log into its file on
+**Fault found and mended.** Reading a project's information (D372) could write the database's log into its file on
 closing, and so change its time of last change: looking at a project moved it up the list. The time is now kept.
 
 **Checked.** In the app at 1,916 × 1,118 and 1,280 × 720 (pictures), the ⋯ menu; a unit test (the years, the time
 unchanged). Events before all time or for ever are left out of the years.
 
-### D365. The projects page: each project stands out; a picture of the user's own
+### D373. The projects page: each project stands out; a picture of the user's own
 
-**Why.** The user (9 December), on D364: most people have only one or two projects, so each should be given
+**Why.** The user (9 December), on D372: most people have only one or two projects, so each should be given
 emphasis; a right click should offer "Set thumbnail" with any file they like as the picture.
 
 **What.**
@@ -99,7 +99,7 @@ emphasis; a right click should offer "Set thumbnail" with any file they like as 
 away (pictures). A unit test (own picture first, kept over the app's next one, copied, taken away) and a step in
 `workflows.e2e.ts`.
 
-### D364. The projects page: tiles with pictures, rename, duplicate, delete (with Recently deleted), information
+### D372. The projects page: tiles with pictures, rename, duplicate, delete (with Recently deleted), information
 
 **Why.** The user (9 December): the projects menu was poor; missing were deleting a project, seeing where its file
 is, renaming it. Ten sketches (inspired by After Effects, Premiere Pro and DaVinci Resolve) on a design canvas; the
@@ -133,7 +133,7 @@ delete, restore, delete for good, reopen).
 **Not built** (in the sketches): a list view, opening a project from another folder, import and export of a project,
 opening in a new window.
 
-### D363. The whole app in a plain grey look, square corners
+### D371. The whole app in a plain grey look, square corners
 
 **Why.** The user (9 December), shown sketches of a new projects page: the blue-tinted colours and round corners
 looked "gimmicky and almost made for kids", not like software that costs $100; they like the plain grey of After
@@ -153,7 +153,7 @@ preview's sea, warnings' red and yellow.
 Versions, the poster, Presentation, the timeline, menus: grey throughout, no blue tint left, text readable. Type check,
 `npm test`, build.
 
-### D362. The rest of the software, II: faults seen in the app (examples cut off, hidden tabs, Escape, cramped rows)
+### D370. The rest of the software, II: faults seen in the app (examples cut off, hidden tabs, Escape, cramped rows)
 
 **Why.** The user's wish of 6 December (the interface, not the planets), on the branch `claude/upbeat-ptolemy-6erec9`
 started from `claude/youthful-ride-mvbzzt`; disasters and the map's drawing left alone (worked on elsewhere). A look
