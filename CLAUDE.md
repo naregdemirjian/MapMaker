@@ -33,7 +33,8 @@ optimising.**
 **The fine pattern learned from the Earth's photograph is in the app** (D352; 4.5): land pixels equal to their
 neighbours 38 → 2.5 % (the Earth 3).
 Left of D351's plan: tied to rivers and valleys; a finer picture for closer than 2,000 km.
-**The user has paused all planet work (6 December): start none of it unless asked.**
+**9 December: the user asked for all three: tied to rivers and valleys, the finer picture, then one pass of
+optimising (speed; the user's choice of 5 December).**
 After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
@@ -80,8 +81,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 
 ## The rest of the software (the user's wish of 6 December 2026)
 
-- Planets paused: work on the interface, Earth maps, tools, presentation, export. **Never touch the planet
-  engine or a planet's colours**; if a job needs it, stop and tell the user.
+- Interface, Earth maps, tools, presentation, export. Planet work only as the user asks (9 December: above).
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
 - Map Studio: own maps fit to print as posters (7 December; D354, D360).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
