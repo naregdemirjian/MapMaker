@@ -119,3 +119,22 @@ test('an events box is of a fixed size by default (D230), listing as many events
   assert.deepEqual(withSizing(eventsBoxOf({ height: 0 }), 'fixed'), { height: 260, keepSize: true });
   assert.equal(sizingOf(eventsBoxOf({ height: 0, keepSize: true })), 'room');
 });
+
+test('an event cut part way by a box of a fixed size ends its last line shown with "…"', async () => {
+  const { drawEventsBox } = await import('../src/presentation/events-box.ts');
+  const written: string[] = [];
+  const ctx = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? (s: string) => ({ width: s.length * 10 }) : k === 'fillText' ? (s: string) => { written.push(s); } : typeof k === 'string' && ['save', 'restore', 'fill', 'fillRect', 'beginPath', 'roundRect', 'stroke', 'moveTo', 'lineTo', 'arc', 'closePath', 'rect', 'clip', 'drawImage', 'arcTo', 'quadraticCurveTo', 'translate', 'scale', 'setTransform'].includes(k) ? () => undefined : undefined), set: () => true }) as unknown as CanvasRenderingContext2D;
+  const t = gregorian.fromCivil({ year: 1453, month: 4, day: 3 });
+  const long = 'word '.repeat(40).trim();
+  const ev = (name: string) => ({ id: name, name, description: long, alpha: 1 } as never);
+  // Room for the first event and its two lines, then the second's name and one line of its description.
+  for (const height of [150, 180, 205]) {
+    written.length = 0;
+    drawEventsBox(ctx, 1920, 1080, 1, eventsBoxOf({ show: true, maxEvents: 3, height, showDescription: true }), t, [ev('First'), ev('Second'), ev('Third')]);
+    const last = written[written.length - 1];
+    const listed = written.filter((x) => /^(First|Second|Third)/.test(x));
+    if (written.length && !/^(First|Second|Third)$/.test(last)) assert.ok(last.endsWith('…'), `${height}: the last line shown ends with "…" (${last})`);
+    assert.ok(listed.length >= 1, `${height}: an event listed`);
+    assert.ok(written.every((x) => x.length * 10 <= 520 - 44 - 16 + 0.5 || /^(EVENTS|.*1453)$/.test(x)), `${height}: every line fits`);
+  }
+});

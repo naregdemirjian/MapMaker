@@ -61,6 +61,544 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D367. Disasters, step 6: the others brought level, and famous disasters to start from
+
+**Why.** The last step of D361's plan: the volcano, a wildfire's burnt land, a flood without the circle; presets.
+
+**What.**
+- *An eruption*: its column's cloud seen from above, drifting with the wind, with its shadow, for a day or so; ash
+  lying on the ground downwind for months, patchy, where it fell; from explosivity 6, the air's wave round the world.
+- *A wildfire*: the land it burnt left dark where the fire passed, greening back over two or three years.
+- *A flood*: its water's surface slopes down from where it rose (`slope`), so it stops along the lie of the land well
+  before its reach, not on the circle of it; drawn on a finer grid (256 cells across, was 160).
+- *Famous disasters*: a "Like" choice in the Disasters tool (18: Hiroshima, Nagasaki, Tsar Bomba, Castle Bravo,
+  Chernobyl, Fukushima, Tōhoku, the Indian Ocean 2004, Kahramanmaraş, San Francisco 1906, Krakatoa, Tambora, Mount
+  St. Helens, Tunguska, Chicxulub, the Dust Bowl, the Black Summer fires, China's floods of 1931) sets its kind, size,
+  wind or fault and look as roughly published; a button places it where and when it happened (UTC) and takes the
+  date and the map there.
+- Droughts were brought level in step 1 (shapes of their own, kept to land). Each new look needs a look given when
+  placed: what was placed before is unchanged, and its panel offers "Show it in stages".
+
+**Not kept.** A flood's surface sloping gently (its fall 1.15 times its rise at the reach): on flat land it still
+reached nine tenths of the way, a circle; 2.5 kept (about half the way on flat land).
+
+**Not known.** The presets' figures are rough published ones; their dates are when it struck (Tambora, the Dust Bowl,
+the fires and the floods: a day standing for months).
+
+**Checked.** 877 unit tests (one new); the six disaster steps of the workflows suite run alone, a new one for the
+presets; pictures at the user's map size (`docs/research/disasters/figures/step6-level.jpg`). Not run: the hour-long
+suites and the Windows build (the user's wish, as for D366).
+
+### D366. Disasters, step 5: earthquakes and waves: a fault, shaking, aftershocks; tsunamis; shock waves round the world
+
+**Why.** Step 5 of D361's plan: an earthquake was one brown blob from the first hour to a year on.
+
+**What.**
+- *An earthquake in stages* (unless placed the way before; a button gives it them): the fault that broke, a red
+  line as long as the magnitude makes it (Wells and Coppersmith's rule: 7 about 50 km, 9 about 750) running the way
+  chosen ("Fault runs"), with the epicentre's star; the ruins and the shaking round the fault (a new shape, a line,
+  `lineKm`), the shaking (a new kind of layer, green to red) spreading at 3.5 km a second and gone within the day;
+  seismic waves running out (a ring); aftershocks along the fault, most in the first days (Omori's law, roughly),
+  each a dot seen for three days. The fault and aftershocks are drawn by the map, so they move with the earthquake.
+- *A tsunami*, a choice for an earthquake or an impact (off unless chosen): three crests (`crests`) crossing the sea
+  at about 720 km an hour (`even`), at sea only, as far as the magnitude makes it (rough: 9 crosses an ocean).
+- *An impact*: its shock wave spreading out; from a kilometre across, and an eruption of explosivity 6 or more, the
+  air's wave round the world (about 1,100 km an hour, to the far side in some 18 hours).
+- The ruins spread with the waves, as a strike's do. Many with a brush keep the look before.
+
+**Not known.** All sizes and speeds are rough rules for a map. The tsunami stops at coasts but does not bend round
+them or slow in shallow water. Not run: the hour-long suites and the Windows build (the user's wish, 9 December: finish
+fast); the existing workflows step for impacts was brought up to date (two new layers) but not run.
+
+**Checked.** 876 unit tests (one new: fault lengths, shaking along the fault, the tsunami's pace and crests,
+aftershocks, impacts' and eruptions' waves, an earthquake of before given stages and a tsunami); the five disaster
+steps of the workflows suite run alone, a new one among them; pictures at the user's map size
+(`docs/research/disasters/figures/step5-waves.jpg`).
+
+### D365. Disasters, step 4: radiation: a nuclear accident, patchy fallout, danger zones, radiation in the air
+
+**Why.** Step 4 of D361's plan: radiation with options, and the rare look of a radioactive cloud drifting (the user,
+8 December: as in a video of the Chernobyl cloud spreading), off unless chosen.
+
+**What.**
+- *A nuclear accident*, a new disaster: its release in PBq (buttons for Kyshtym, Fukushima and Chernobyl's, rough
+  published figures). Released over ten days: fallout halving in a week (iodine), and contamination in three tongues,
+  one for each way the wind turned, halving in thirty years (caesium), reaching only as far as it fell (`most`),
+  narrower than a smoke plume (`widen`). Scaled from Chernobyl's by the cube root of the release (reach) and its
+  square root (strength): rough rules.
+- *Patchy fallout* (`patchy`): tongues, hot spots and gaps; a strike's fallout patchy too, from now on.
+- *Danger zones*, a choice for a strike or an accident (on unless chosen for an accident): a closed zone (red) and a
+  no-go zone (yellow and black, dashed), each named on its line where it is large enough on the screen, the warning
+  sign at the middle; for 50 years (an accident: 10 and 30 km for Chernobyl's release), a year (a strike in the air)
+  or ten (on the ground). A click within them chooses the disaster.
+- *Radiation in the air*, a choice (off unless chosen): a new kind of layer, pale yellow to red; a plume carried 700 km
+  a day by a changing wind, widening over a continent and thinning, for days. Hidden, kept, shown when chosen; the
+  user's own hiding of other conditions is kept when it changes.
+- A strike placed in step 3 takes the air as a tenth condition when it is chosen.
+
+**Not kept.** Contamination as wide as a smoke plume: one broad fan, no tongues; and as faint (60): unseen a year
+on. Narrower (0.12) and 250 kept.
+
+**Not known.** The sizes and how long the zones stand are rough rules for a map. The hot spots are streaks along the
+tongues more than the round patches of the concept picture.
+
+**Checked.** 875 unit tests (one new: the accident's plan, its tongues, patches, zones, the air hidden and shown, a
+strike given the air); a new workflows step (an accident placed, its zones and tongues ten years on, its air shown);
+pictures at the user's map size (`docs/research/disasters/figures/step4-radiation.jpg`).
+
+### D364. Disasters, step 3: a nuclear strike in stages, in the air or on the ground, or as map rings
+
+**Why.** Step 3 of D361's plan; the user's choice (9 December): realistic, with map rings and a legend as a choice.
+
+**What.**
+- *Stages.* A strike placed one at a click is nine conditions: the three of before (ruins, firestorm, fallout: the same
+  names and order, so a strike of D362 takes the rest when given a burst) and its smoke, the mushroom cloud and its
+  shadow, the shock wave, the fireball and the flash. Each in its time: the flash a few seconds, the fireball up to a
+  minute, the shock wave spreading out to the windows-broken ring in some 45 s (a new shape, a ring) with the ruins
+  spreading behind it, the cloud formed in ten minutes and drifting with the wind (`drift`), its shadow to the
+  south-east (`shift`), then fires, smoke and fallout. Five new kinds of layer, each with its colours. Its stages in the
+  panel name each (the flash, the fireball…): a click goes there.
+- *Burst.* In the air (unless chosen): fallout a fifth of a ground burst's. On the ground: a crater, the blast's rings
+  three quarters as far. Changing the burst makes or takes the crater.
+- *Sizes.* Buttons for 15 kt, 100 kt, 1 Mt and 50 Mt beside the number.
+- *Map rings.* A choice of look: rings for the fireball, heavy damage (20 psi), most houses fall (5 psi), third-degree
+  burns and light damage (1 psi), from rough published rules (cube root of the yield; burns its 0.41 power), and a
+  legend in the frame's lower right corner (three strikes at most), drawn in exports too. The realistic conditions are
+  hidden then, the fallout and smoke kept. A click within the outer ring chooses it.
+- Many with a brush keep three conditions each. The examples and missile salvos keep theirs (no look).
+
+**Mended.** A plume's front was ragged on the scale of its front also at its tail: streaks reached tens of km upwind
+of a strike (seen close in). The tail is now ragged on its own width's scale: plumes of D362 change there.
+
+**Not kept.** A cloud with its noise at full (1): stretched and torn, not a cap; 0.4 kept. Ruins at once over all
+their reach: they now spread with the shock wave.
+
+**Not known.** The sizes are rough rules for a map, not checked against a model. The flash and fireball last
+seconds: seen only with the time set there (the stage buttons, or the moment it is placed).
+
+**Checked.** 874 unit tests (one new: the plan, the rings' distances, each stage's time, the shock wave as a ring, the
+cloud's drift, a strike of D362 given a burst, its crater made and taken, rings hiding the rest, its stages); a new
+workflows step (placed, each stage drawn, ground burst, rings); pictures at the user's map size
+(`docs/research/disasters/figures/step3-strike.jpg`).
+
+### D363. Disasters, step 2: a disaster is one thing, chosen, changed, moved and removed as one
+
+**Why.** Step 2 of D361's plan. A disaster placed was an event and loose sources on shared layers: nothing told which
+sources were one strike, so it could not be changed once placed. The user (9 December): start step 2 after step 1.
+
+**What.**
+- *One thing.* Each source of a disaster carries a tag in its style: the disaster's id, kind, size, wind and look,
+  which condition it is, its crater's stroke, and whether its event was made for it (`domain/disaster-things.ts`).
+  No new table: projects open in older versions, which ignore the tag.
+- *Chosen.* Placing one chooses it at once (its panel in Properties, a mark at its place). With Select, a click where
+  its conditions are seen at the date viewed chooses it (as areas are, before the place under them). With the
+  Disasters tool every disaster that has struck shows a small mark: a click on one chooses it; elsewhere places anew.
+- *Changed* (each one undoable step): its size (its conditions planned afresh, its shape kept, its crater resized,
+  its own event renamed), its wind and where it lies, another shape, the moment it strikes (its own event moves; in
+  an event it shares, only within that event), each condition shown or not (kept either way: `hidden`).
+- *Moved.* Dragged by its mark, or its place changed with all its conditions and its crater.
+- *Its stages in time.* A row for the moment it strikes, each condition at its height and gone: a click goes there.
+- *Removed* as one: its conditions, its crater, and its event if that was made for it and holds nothing else. Delete
+  does the same.
+- *In the events list.* Its event's panel lists its disasters, each a link to its panel; the panel links back.
+- *Kept from before.* Sources named as a template names them, in one event at one place and moment, are gathered
+  into a thing too (its size and wind read back from the templates' rules, exactly for all seven kinds); the first
+  change writes its tags. Not gathered: many scattered by a brush (one source for thousands), and projects with more
+  than 5,000 such sources (missile salvos of thousands).
+
+**Not built.** A legend drawn on the map for films: the app has none yet; the panel's "What is shown" is its legend
+(colours, names, how long each lasts). It goes with step 3 (map rings with a legend). The stages as bars on a time
+scale (the concept picture): rows with buttons instead.
+
+**Checked.** 873 unit tests (two new: the thing through every change and undo; old disasters gathered); a new step in
+the workflows suite through the interface (placed, changed, a stage, dragged, chosen by a click, removed, undone);
+the long suites on the commit (vertical slice 25, workflows 128, render-compare 16, desktop 8 steps); pictures at the
+user's map size (`docs/research/disasters/figures/step2-one-thing.jpg`). Not checked: a kept project of the user's
+own with old disasters (the gathering is tested on disasters placed and stripped of their tags).
+
+### D362. Disasters, step 1: shapes of their own, kept to land or sea, a natural wind, no boxes cutting plumes off
+
+**Why.** Step 1 of D361's plan; the user's choices of 9 December (the wind a natural drift that can be turned off, off
+unless chosen but for fallout and volcanic ash).
+
+**What.**
+- *Shapes of their own.* A circle is now an uneven shape from its seed: turned, stretched up to 1.5 times, its edge
+  pushed about by noise of three scales, a little uneven inside (`blobAt`); not the old five-lobed edge turned. A plume
+  widens as before, but its edges meander, its front is ragged and it thickens and thins along it, its eddies larger
+  the farther it has gone (`plumeAt`). "Another shape" in the Disasters tool gives the disaster placed last a new seed
+  (one undoable step); every click gives a new one anyway. The Conditions tool's sources take the new shapes too.
+- *Over land and sea, land only, sea only.* A source may lie on land or at sea only (`ground`). The drawing keeps a
+  picture of the frame's land (the coastline for the Earth, lakes as water; the heights where they decide the coast:
+  another sea level, planets, close in), sent to the graphics card once per view, and the shader keeps each source to
+  it. Unless chosen: droughts, earthquakes and wildfires on land. Only what lies on the ground is kept (destruction,
+  fire, drought); smoke, ash, dust and fallout in the air go over both.
+- *Wind: none, steady, changing.* Changing: the plume's path bends as the wind turns, two swings of its own (about a
+  day and half a day of travel; up to some 45°), starting the way chosen. None: a plume becomes a cloud round its place,
+  three times as wide, growing while it lasts; a wildfire spreads alike every way. Unless chosen: changing for
+  nuclear strikes and volcanoes, none for the rest.
+- *The boxes mended.* A plume's box was a fixed 1.6 widths across and 1.5 behind, so a strong plume (a 50 Mt strike's
+  fallout, 1,400 mSv/h) was still seen at its edges: straight cuts. The box now reaches to where the value falls below
+  the least the colours show (`plumeSpan`), and follows a bent path.
+- *Kept as they were.* The new look is stored with each source (`form: 2`, `ground`, `bend`): sources placed before keep
+  theirs exactly (checked: the old and new arithmetic give the same values for them). The examples and missile salvos
+  place disasters without a look, so they keep theirs and their reference pictures. Only the boxes changed for old
+  plumes (the cuts are gone).
+- *Many with a brush.* Thousands at once keep the old shapes and a steady wind (each size step its own edge) and are
+  kept to land or sea: 70,000 strikes with bent, noisy plumes took minutes a frame in the test browser (software
+  drawing). The tool offers no "changing" for them. The old and new shapes are drawn by two programs, so the old do
+  not carry the new ones' code.
+
+**Measured** (the user's map size, the test browser): pictures before and after of fallout, four 50 Mt strikes, four
+earthquakes, droughts in Iberia, Greece and Australia, volcanic ash, an earthquake at sea off Japan, a drought on the
+Netherlands' coast with the sea 60 m lower (`docs/research/disasters/figures/step1-*.jpg`). 70,000 strikes over Europe the day after, a frame in the test browser
+(software drawing): before 3.8 s; after 6.0 s, the cost of drawing their plumes whole (with the old boxes 5.4 s; the
+boxes padded square instead of across the plume's way, 8.6 s, mended).
+
+**Checked.** Type check, 871 unit tests, build; the long suites on the commit (vertical slice 25, workflows 127,
+render-compare 16, desktop 8 steps); the globe view by eye (a drought kept to Iberia's land, a bent plume). Not
+checked: a generated planet (its land comes from the heights by the same path as the Earth's at another sea level,
+which was seen); the user's own graphics card (speeds are the test browser's, drawn in software).
+
+**Not kept.** Bent plumes and the new shapes for scattered disasters (too slow, above). Circles pushed about by 0.6 of
+their noise setting at first: four earthquakes still looked alike (round); 0.8, and stretched more, kept.
+
+### D361. Disasters overhauled: what is wrong today, the ideas, a plan (not built)
+
+**Why.** The user (8 December): nuclear strikes need a big makeover; radiation too, with options, and a rare special
+look of it drifting in the air (as in a video of the Chernobyl cloud spreading); the wind "looks really weird", maybe
+remove it; shock waves; more settings; a preset's splotch is the same every time; keep to the coast (a drought goes
+into the sea); disasters "actual individual assets, like an event", not mere effects. Asked for ideas and plans.
+
+**Seen in the app today** (each disaster on the Earth at the user's map size, from an hour to a year after):
+- Every plume (fallout, ash, smoke, dust) is a straight cone with a round front, one way at one speed: the "weird wind".
+- Strong plumes are cut off by a box: straight edges behind and beside them (`plumeBounds` too tight).
+- Every splotch is the same five-lobed blob, only turned: its edge is three fixed waves (`edgeAt`), the seed turns them.
+- Nothing knows land from sea: a drought by the coast covers the sea.
+- An earthquake is one brown blob from the first hour to a year later; a wildfire leaves no burnt land; a flood ends in
+  a circle at its reach and starts blocky (its 160 × 160 grid).
+- A disaster is an event and loose sources on shared layers: once placed it cannot be changed as one thing.
+
+**Concept pictures** (`docs/research/disasters/`, mock-ups over the app's pictures): a strike in stages (flash;
+fireball and shock wave; the mushroom cloud from above; a day later ruins, smoke, bending fallout); map rings; patchy
+radiation, danger zones, the cloud in the air; an earthquake's fault, shaking and waves; a tsunami; a shock wave round
+the world; droughts each its own shape, kept to the land; a disaster's own panel and its stages in time.
+
+**The plan** (a step a session, each seen in the app; what is placed already keeps its look):
+1. Shapes, land and wind: uneven shapes, each its own (a button for another); spreads over land and sea, land only or
+   sea only; wind none, steady or changing (an uneven drift that bends); the boxes mended.
+2. A disaster of its own: one thing on the map, clicked to change its size, place, moment, wind and shape, dragged to
+   move; in the events list and the legend; buttons to go to each of its stages.
+3. Nuclear strike: flash, fireball, shock wave, mushroom cloud, fires, ruins, fallout; in the air or on the ground
+   (a crater, more fallout); 15 kt to 50 Mt; realistic or rings.
+4. Radiation: patchy fallout, danger zones, a nuclear accident (released over days), the cloud in the air (off
+   unless chosen).
+5. Earthquakes and waves: the fault, shaking, aftershocks; tsunamis at sea; impacts' shock rings; the wave round the world.
+6. The others brought level: the volcano, a wildfire's burnt land, a flood without the circle, droughts; presets.
+
+**Not known yet.** How fast the shaded cloud and the patchy fields draw on the user's computer; how cheaply the
+drawing knows land from sea (coastlines for the Earth, heights for planets); the flash and the shock wave last
+seconds, so they are seen only with the time set there (buttons; slow motion in presentations to be decided).
+The sizes stay rough rules for a map; the rings' distances are commonly published rough ones, not checked here.
+
+**The user's choices (9 December):** step 1 first; the wind a natural drift that can be turned off (off unless
+chosen, but for fallout and volcanic ash); nuclear strikes realistic, map rings with a legend as a choice.
+
+### D360. Posters at any size, drawn in pieces; very large exports' terrain in place
+
+**Why.** Step 5 of D356's plan (the user, 8 December: "Start step 5"); Map Studio's aim, maps fit to print as posters
+(7 December). Measured first: an A0 sheet at 300 dpi (14,043 × 9,933) exported today as one frame drew the terrain
+out of place (lakes on mountains) and soft; there was no paper size, no print size, and the whole picture was held at once.
+
+**What.**
+- **File → Export a poster…** (`PosterDialog.tsx`, `presentation/poster.ts`): the working view at the date shown, all
+  of it on the sheet (a sheet of another shape shows more around it); A4 to A0, US Letter, Tabloid, 18 × 24 and
+  24 × 36 in; upright or lying across; 150 or 300 dpi; a PDF of exactly the paper's size or a PNG with its print size;
+  a title if wanted; the data's credits in the bottom corner (six points; the close-up heights' sources of the area
+  shown only), in full in the file and a text file beside it. A small picture first; the heights to download; Stop.
+- **In pieces** of about 2,000 pixels, each drawn with 48 to 256 pixels of map around it and those cut off; each
+  piece its own heights at the whole sheet's sharpness (no 900-tile cap). Labels and texts laid out for the sheet.
+- **The file written as the pieces come** (`export/poster-file.ts`, the data service's `posters` routes): a band at a
+  time, rows compressed straight into the file; nothing holds the whole picture. Out of order: refused, stopped.
+- **The relief lit as the screen lit the same view** (`lookPx`: the sheet's scale over the screen's): the slopes
+  across a screen pixel added, as D359 adds the bold ones, plus the sheet's own finer detail.
+- **Mended (old fault)**: the browser quietly gives a drawing surface fewer pixels than asked past 33 million (an 8K
+  frame); larger terrain pictures were stretched. Now drawn in parts that fit (`area` in `terrain-gl.ts`).
+
+**Measured.**
+- Pieces against the whole: without terrain pixel for pixel the same; with it 0.3 % of pixels differ by more than 8
+  (each piece's heights grid) and no seam (change across piece edges as in the whole: 4.3 against 4.4).
+- A0 at 300 dpi lying across, the Alps: 6 minutes in the test browser (drawing on the processor), a 109 MB PDF;
+  A4 at 150 dpi: 5 s. At print size against today's export (mended): fine detail 9.7 → 10.5, large shapes 9.4 → 14.7;
+  shrunk to the screen's size against the screen: large shapes 10.6 against 11.7, fine 18.0 against 15.6.
+- The same A0 frame exported today's way: lakes in their basins again (125 s).
+- 24 pictures drawn the planets' way pixel for pixel as before.
+- Tests: `poster.test.ts` (papers, pieces, framing, the files read back), `workflows` (the window, a PNG, a PDF, Stop).
+
+**Seen, not mended.** Close in, land below the sea near Venice and the Po delta is drawn as sea (on screen too): next.
+**A guess, not checked:** a computer with a graphics card draws an A0 sheet in a few minutes.
+
+### D359. The Earth's richer relief: bold shapes and fine detail together, softer shadows (the Earth's only)
+
+**Why.** Step 4 of D356's plan (the user, 8 December: "do step 4"). Zoomed in, the finer heights read "finer but
+less bold": the light exaggerates a slope by the distance it is measured over (D194), so a fine grid's large shapes
+get its small slopes' small exaggeration. Pictures first: the user chose "on for new maps", "as in the pictures".
+
+**What.**
+- `rich` in a map's terrain look (`RICH_RELIEF` in `look.ts`), drawn by the terrain shader:
+  - **Bold shapes**: the slope across 8 picture pixels each way (a cell at least), between means of the heights
+    there (the textures' smaller copies), added to the fine slopes with what its own distance earns in exaggeration
+    over theirs. Nothing is added where the two distances are one: a grid drawn larger than its cells, and close in
+    (D194 kept: all of it from the heights, nothing below their own detail).
+  - **Hollows**: below the mean of what surrounds a place, a soft shadow (0.35); above it, half as much light.
+  - **Shadows eased**: as they are down to 0.3, then gently towards 0.72 (before: cut off at 0.85, flat black).
+  - In every grid of the nested view (D357), blended as its slopes are; the sea floor and the relief-alone picture too.
+- **On when an Earth map's terrain is turned on** (the examples and region maps too); a tick box, "Richer relief",
+  in the terrain's settings. A look kept before has none and is drawn as before. Never a planet's: not kept by the
+  command, and taken out when a look is read.
+
+**Measured** (the user's map size; the six pictures the user saw).
+- Large shapes' contrast (spread of lightness after a 12-pixel blur): Alps at 1,200 km 9.3 → 10.8, Caucasus at
+  700 km 11.5 → 13.3, at 250 km 8.4 → 11.9. Fine contrast kept: 14.3 → 14.6, 18.4 → 19.6, 25.1 → 25.3. Near-black
+  pixels at 250 km 3.7 → 2.4 %.
+- Hardly changed: plains, the whole Earth, views of 6,000 and 12,000 km (the bundled grid is drawn larger than its
+  cells there), and the satellite look's photographs (the relief is gentle over them).
+- Without it, pixel for pixel as before the step: 24 pictures drawn the planets' way, four nested Earth views.
+- Drawing: 1.6 times the shader's work in the test browser, which draws on the processor (four more readings of
+  the heights for each grid). **A guess, not checked:** not felt on a graphics card.
+- Tests: the look (on for a new Earth map, a kept look as it was, never a planet's); `workflows`: on for a new map,
+  the Himalaya drawn another way (4.6 a channel), a plain as it was (0.15), and back to the same picture.
+
+**Tried and not kept.**
+- The bold slope added to the shade, not to the slope (softer, no gain); one soft limit for all shadows (0.55: pale
+  from afar); a bolder share (1.3 to 1.6: whiter ridges, no clearer); no easing (the Himalaya's front flat black).
+- Idea 8 again (D358), the whole Earth prepared: views of 6,000 and 12,000 km from our overview are finer but still
+  a tenth paler with the richer relief (fine contrast 12.9 against 14.4; 9.2 against 10.0). The bundled grid stays.
+
+**For step 5 (posters).** The reach is in picture pixels, as the light's exaggeration is: the same view drawn with
+twice the pixels is finer and less bold. A poster needs the screen's pixel given to the shader, not its own.
+
+### D358. The Earth's finer heights, III: prepared ahead on asking (the whole Earth, or an area to a chosen detail)
+
+**Why.** Step 3 of D356's plan (the user, 8 December: "Do step 3"). The user's idea: an optional button that loads
+the Earth ahead, so that wherever one zooms it is there and quick; with it idea 8, our own overview from finer data.
+
+**What.**
+- **View → Prepare the Earth's heights…** (and a link under the finer heights in the terrain's settings). The whole
+  Earth: zoom 7 (16,384 tiles), the size left shown (about 1 GB with our overview). This area: the area in view and a
+  tenth around, down to views of a chosen width (zooms 7 to 12), each choice's size shown before (12 of its tiles'
+  sizes asked for; those kept counted), and the disk's free space; over 20 GB, or the free space less 1 GB, not
+  offered. Progress, Stop, and what could not be had (offline) said; a note on the map while it runs.
+- **Run by the local data service** (`src/server/terrain-prepare.ts`; `api/terrain-prepare`, `…/estimate`): one job
+  at a time, 8 downloads at once, coarser zooms first, kept where it keeps the tiles it downloads; the map is used
+  meanwhile. Offline afterwards: kept tiles are served with no source.
+- **Our own zooms 6 to 2**, made once the whole Earth is had: 2 × 2 means of zoom 7 (the Caspian's surface left out
+  beside its floor), in whole metres, each row packed by the best of PNG's five filters. Once made, zooms 6 and
+  coarser are drawn from them (`own=1`; keys `o…`), the quick coarser heights too, in exports as well (a grid of
+  the tiles' own kept from before is drawn until ours is in).
+
+**Measured** (here; the user's map size 1,916 × 1,118).
+- The whole Earth: 682 MB in under 5 minutes, our overview 307 MB in 3 minutes more; 1.0 GB on the disk in all.
+- Six places not seen before (Andes, Alps, Rockies, East Africa, Japan, New Zealand): at 2,000 km drawn sharp in
+  11 s prepared against 16 s not; at 4,000 km 10 s both. The test browser spends most of it decoding and drawing
+  (5 s of 11 to build one grid of 320 tiles): this link fetches 100 tiles a second.
+- Looks unchanged: fine detail within 2 % at the six places at 2,000 and 4,000 km; the Caspian as before.
+- Tests: the service (sizes, an area downloaded and counted, one job at a time, Stop, bad requests, our own served),
+  our PNGs and averaging; `workflows`, new step: the dialog offline, our overview drawn (the browser reads its files).
+
+**Tried and not kept.**
+- Idea 8, views wider than 2,800 m a pixel from our overview: paler than the bundled grid (fine detail 4.1 against
+  4.6 at 6,000 km, 3.1 against 3.9 at 12,000 km, equal for the whole Earth). The light exaggerates relief by the
+  distance its slopes are measured over, and the bundled grid's 9.8 km cells are wider than those pixels. The bundled
+  grid is kept there; the light belongs to step 4.
+- Our overview to a 256th of a metre, as the tiles have it: 474 MB (whole metres and the best filter: 307).
+
+**A guess, not checked.** On the user's computer the gain is larger: a slower connection, faster decoding.
+**Left:** step 4 (richer relief, the light across 2,800 m a pixel), step 5 (poster export).
+
+### D357. The Earth's finer heights, II: drawn nested with soft edges and a fade; made off the interface's thread
+
+**Why.** Step 2 of D356's plan (the user, 8 December: "start step 2"). Left by D356: just after zooming out the last
+view's sharp part ended in a line; when coarser heights came the middle went soft before the view's own came; every
+new grid appeared at a stroke; tiles were decoded, grids built and textures prepared on the interface's thread.
+
+**What.**
+- **Nested** (`detailStack` in `detail-cache.ts`). The working view is drawn with up to three grids at once: the
+  finest that covers the view; while that is not as fine as the view wants, over it the finer ones kept that show
+  part of it (what was sharp stays sharp; those as fine as the view wants first, the finer over the coarser); under
+  them, while one fades in, what was drawn before. A grid that shows next to nothing a finer one does not is left out.
+- **Soft edges and a fade** (`terrain-gl.ts`). Heights and slopes of the grids are blended (slopes as rises per
+  radian, each grid with its own exaggeration). A nested grid's share falls to nothing over its last 64 pixels (a
+  sixth of it at most). A grid that comes into the picture fades in over 0.3 s; the view is drawn again each frame
+  meanwhile (`MapView.tsx`).
+- **A worker** (`detail-maker.ts`, `detail-worker.ts`, built to `dist/ui/detail-worker.js`). Fetching, decoding,
+  building and the texture's heights (`levels`) run there; the interface says what is wanted and what no longer is,
+  and is handed each grid whole. In tests, and where no worker can be had or it fails, the work is done in place.
+- What a view wanted is dropped when the next asks (its tiles for the next turn of the wheel too). The textures of
+  the four grids used last are kept (were: the three made last).
+- **The drawing code shared with planets is touched.** Its new part runs only where `u_nest` is set: the Earth's
+  working view. Planets and exports draw one grid, as before.
+
+**Measured** (test browser, the user's map size 1,916 × 1,118, first visit, each request slowed by 1.5 to 4 s).
+- Zooming out from 700 to 2,100 km, in pictures at the same three moments: (1) the sharp middle runs softly into the
+  bundled heights (was: a line); (2) coarser heights come in around it, the middle stays sharp (was: all of it
+  coarser); (3) the view's own heights: as before. Sharpness of the middle (mean step between neighbours) the same
+  at every moment (252 before the view's own heights, 247 with them).
+- Off the interface's thread for one grid of that view (266 tiles, 4,096 × 2,938 cells; timed here): decoding
+  186 ms, building 419 ms (was 42 pieces of 10 ms), the texture's heights 100 ms (was one piece). Left on it: handing
+  the texture to the graphics card (not timed: the test browser has none).
+- Drawn the planets' and exports' way, 24 pictures (two palettes, five zooms, two projections, with and without a
+  finer grid): identical to the pixel before and after. Downloads the same: 1,052 tiles in 68 requests.
+- `render-compare`, new step: well inside the finer grid its own picture (0 off), outside it the grid under it
+  (1 of 255 off), the step at its edge 45 → 3 of 765, a grid half in lies between the two pictures.
+
+**A guess, not checked.** The fade at full speed: a frame takes over a second in the test browser, so it was seen
+only with the clock slowed thirty times. **Left:** the texture handed over in pieces. Next: step 3 of the plan.
+
+### D356. The Earth's finer heights, I: no falling back, no lasting patches, downloads four times faster
+
+**Why.** The user (8 December 2026), with a picture: after zooming in and out the terrain "becomes the lower
+version again", with small sections at the higher quality, and some regions take too long. Step 1 of the plan
+agreed that day (mend the faults, fetch faster, fetch ahead, a loading note). **Seen in a test browser at the
+user's map size (1,916 × 1,118), first visit, 700 km → 2,100 km**: a sharp patch in the middle; then seven grids
+in turn, of views already left; 640 tiles asked for one at a time.
+
+**Causes** (D355's code): downloads for views left were never dropped, so the view shown waited behind them; a
+late grid of a view left, or the coarser one meant for the moment, replaced a sharper one; one grid at a time, so
+the last view's grid stayed as a patch; a grid with a tile missing was kept for good; only three grids kept.
+
+**What.**
+- **Many tiles to a request** (the service's new `api/terrain-tiles/z?t=x.y,…`, up to 32, downloaded side by
+  side; a tile asked twice while it downloads is downloaded once): 266 tiles 2.8 s → 0.7 s here.
+- **The most wanted first**: the view's coarser heights (a zoom or two up), then its own nearest the middle,
+  then the tiles for a wheel step out, two out and one in (kept, not built: 22 % more downloading the first time).
+- **What is no longer wanted is dropped** before it is asked for, and its grid not built.
+- **The finest grid kept that covers the view is drawn** (grids kept up to 48 million heights); never a coarser
+  one after it. While none covers it, the last drawn; the coarser heights for the whole view come first.
+- A grid with a tile missing is made again a minute later. "Loading finer heights… n %" on the map meanwhile.
+
+**Measured** (same steps): no patch left once the coarser heights come (here 4 s, the test browser drawing slowly);
+no grid of a view left; the sharp grid 9 s after rest (16 s before, after six wrong ones). Requests 640 → 74.
+
+**Found, not a fault**: the faint straight lines in the user's picture are the latitude and longitude lines (every
+10°, "Latitude and longitude lines" in what is shown).
+
+**Left** (step 2): the last view's patch until the coarser heights come; tiles decoded on the interface's thread.
+The quality setting offered in the plan is left out: not needed at this speed.
+
+**The plan's next steps** (the user's order; models: Fable for 2 and 4, Opus for the rest): 2, nested layers drawn
+together with a short fade, and the work off the interface's thread; 3, a "Prepare" button (the whole Earth's
+overview, about 1 GB; an area in full detail, its size shown first) and our own world overview made from the tiles;
+4, richer relief (bold and fine together, soft shadow in valleys), the Earth's only, pictures first; 5, poster
+export at any size, drawn in pieces.
+
+### D355. The Earth's relief as sharp at every size of view: finer heights chosen by the screen, built without a pause
+
+**Why.** The user (7 December 2026): the Earth's terrain looks good at one zoom and "muddy and blurry" one step out;
+the change must not be seen, at the same speed, and never in a rendered picture. **Measured cause** (the user's view,
+1,275 × 749, the Caucasus): at most 48 tiles a view, so one step out the heights fell a whole zoom (cells 1.6 pixels
+wide, then 2.1), and from 1,900 km of width the bundled 10 km grid was drawn (6 pixels a cell); at 4K, 3 to 12
+pixels a cell. Building a region's grid held the interface up for 0.85 s each time the map came to rest.
+
+**What.**
+- **The zoom is chosen by the screen** (`detailNeed`): heights between 0.6 and 1.25 pixels wide at every size of
+  view, by the screen's own pixels (the working view counted in layout pixels before). Up to 400 tiles for the
+  working view (48 before; an export 900, its grids up to 8,192 cells a side); too many: the view with less
+  around it, then a coarser zoom.
+- **Built 12 times faster, and a part at a time** (`detailBuilder`: each column's and row's place in the tiles
+  worked out once; the same heights to the metre): 35 tiles 950 → 75 ms; in the working view in parts of 10 ms, so
+  nothing is held up. Tiles kept as whole metres (half the memory), the last 1,000.
+- **No waiting seen**: the last grid stays while it covers the view with heights fine enough (its zoom or one
+  finer); the next is started when the view comes within a fifth of its edge, not once it is past it. In a place
+  not seen before the region two zooms coarser comes first (a sixteenth of the tiles). Offline, with only coarser
+  tiles kept from before: those.
+- **The Caspian Sea**: the tiles of zoom 7 and finer have its surface (−29 m) in patches where its floor should
+  be: squares in the water (seen before too, closer than 900 km). There the bundled grid's floor is kept.
+
+**Measured** (fine detail in the picture, the mean difference from its blurred copy; one wheel step out at a time):
+
+| View (km) | 510 | 720 | 860 | 1,020 | 1,440 | 1,720 | 2,040 | 2,900 | 3,430 | 4,080 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| before | 10.5 | 7.7 | 3.4 | 3.7 | 3.5 | 1.8 | 2.0 | 2.6 | 2.8 | 2.9 |
+| after | 8.0 | 7.5 | 7.2 | 6.3 | 4.9 | 4.4 | 3.7 | 2.9 | 2.8 | 2.9 |
+
+No step left (before: two); the picture half a second after each step equals the one at rest. A 4K export of
+1,500 km: 4.7 pixels a cell → 1.2. The longest hold-up in the test browser (no graphics card) 2.2 → 1.1 to 1.4 s.
+A place not seen before: the old picture after a second, the sharp one within 5 s (140 tiles for 30, once).
+
+**Tried and not kept.** Zoom 5 for views of 4,000 to 11,000 km: paler than the bundled grid (2.2 against 3.0):
+zoom 6 and coarser are smoothed by their maker (half as rough as the next zoom averaged down). The finer heights up
+to 4,000 m a pixel as before: a step at the change (2.4 → 3.0); at 2,800 m the two read alike, so the bundled grid
+is drawn from there. Cells no finer than 0.8 pixels: softer.
+
+**Left.** Beyond about 3,500 km (on this window) the bundled grid, as before: finer there needs truer data than the
+tiles' coarse zooms. More to download the first time (3 to 5 times). No change to planets.
+
+### D354. The New map page in the user's layout: families that open, planets in beta, no ready-made places
+
+**Why.** The user's layout of 7 December 2026 for Map Studio's "New map" page (Map Studio's aim, in the user's
+words: maps of one's own good enough to be official, printed as posters). What it shows first are templates to
+start from.
+
+**What.** Three families, as the user listed them:
+- *Planets*: Earth (today's Earth, with its timeline as before: the user's choice); **Create a new planet**, marked
+  "Beta ?", the question mark saying where the mouse rests that making planets is still being developed because of
+  its complexity; it opens beneath into Blank map (the blank world), Generated map (the planet from sliders and
+  choices) and Historically and scientifically generated (the Planet Studio); Earth through time, "In beta" in its
+  description and in its note.
+- *Flat*: Blank flat map; Region (a blank flat map 500 km wide) and City (20 km wide): the same flat map, their
+  width set ready (the user: nothing more to make for them).
+- *Space*: Our solar system; Custom solar system (for now our solar system under another name: the user's
+  wish); Star map, opening into the stars around the Sun and a custom star map; Galaxies, opening into the Milky
+  Way and a custom galaxy. Other galaxies are left off until they are made (the user's choice).
+- **The ready-made places** (the Middle East, Armenia with its neighbours, D175) **are no longer offered**, as the
+  user asked. Maps already made from them are untouched; the code that makes them is kept (the interface test
+  still makes one, through the test window).
+- A family's card opens its choices under its row, one family at a time, its first choice taken. A project with
+  a map already opens on a blank planet (its family open), as before; a new project on the Earth.
+
+**Checked.** In the app (pictures), the interface tests changed to open the families (`workflows`: the cards in
+order, the beta note, each family's choices, one open at a time, Region and City widths).
+
+### D353. The rest of the software, I: faults seen in the app (long names in the lists, boxes over the titles, a cut description, names over names)
+
+**Why.** The user paused the planet work (6 December) and asked for work on the rest: the interface, the Earth maps,
+the tools, presentation and export. First, a look round the app with the "Greater Armenia" and "Constantinople"
+examples, as the user would see it, for plain faults.
+
+**Found and mended.**
+- *Long names in the lists.* A country or an area whose name is longer than the list is wide (Australian Indian
+  Ocean Territories, Democratic Republic of the Congo; in the example, 7 countries and every area of the strikes)
+  put its colour square on a line of its own and the name under it. The row wraps on purpose (for its buttons), so
+  the name is now an item of its own that wraps beside its square (`.row-name`). The events list keeps its own way
+  (the date on a line, the name under it): wrapped beside the date it read worse.
+- *Text boxes over the titles in the examples.* Every shot of the examples shows its title and the line under it for
+  six seconds; a plain caption is placed a fifth of the way down unless told otherwise, so a caption of two or three
+  lines in those seconds covered the line under the title (the "Greater Armenia" shots 1, 2, 3 and 5; "Constantinople"
+  shot 5). Counted for every shot of the six examples with the boxes' sizes worked out from their text (a script in
+  Node over `overlaysAt`): 7 places where two boxes overlapped, besides the date and the statistics box of
+  "Constantinople", which only touch (seen in the app). Those captions now stand lower, as the examples' other
+  captions already did (0.3 of the frame; two shown at once one under the other; a callout moved off a caption).
+  Moving the default for every caption instead made four new overlaps with captions placed by hand, so it was not
+  kept. Projects already built from the examples are not changed.
+- *A description cut mid-sentence in the events box.* A box of a fixed size (the default, D230) lists what fits; an
+  event whose description did not all fit lost its last line with nothing to show it ("…brings the fleet up the").
+  The last line shown of an event cut part way now ends with "…". A test: boxes of three heights, the last line
+  shown ends with "…" and every line fits.
+- *An area's name written over a country's.* While Turkey fell in shot 2 of "Greater Armenia", its name and the
+  name of the crisis area over it ("Turkey: government collapse") were written on top of each other ("Turke"
+  sticking out of "Turkey"), and so were Azerbaijan's, and "Ankara" over a point named "Ankara cell". The names of
+  areas and points were drawn before the countries' and cities' names were placed, and minded only each other
+  (D176). Now the countries' and cities' names are placed first (where they go does not change), and an area's
+  name goes where it is clear of them and of the other features' names: at its middle, or up to four lines above or
+  below; a point's name beside its symbol. Where neither finds room the name is left out, as crowded points'
+  names already were. Drawn in the same order as before (features under the names), and the places of the
+  countries' and cities' names do not depend on the features, so export passes stay alike (D14). The first try,
+  one line above or below only, left both crisis names out; four lines found them room.
+
+**Checked.** In the app: the lists, shot 2 of "Greater Armenia" (captions, names) and shot 3 of "Constantinople",
+before and after.
+Type check, `npm test`, build.
+
 ### D352. The land's fine pattern from space, learned from the Earth's photograph, in the app (the ground's version 9)
 
 **Why.** D351's plan, its first part (the user, 6 December, knowing it lays on a planet a pattern with no cause in

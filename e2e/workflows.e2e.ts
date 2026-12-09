@@ -1,10 +1,12 @@
 // Second interface test: the workflows the first test does not cover, and a close inspection of
 // exported files. Run after building: node --disable-warning=ExperimentalWarning e2e/workflows.e2e.ts
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, rmSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { encodePNG } from '../src/export/png.ts';
+import { encodeTerrarium } from '../src/server/terrain-prepare.ts';
+import { tileXY, tileLonLat, TILE } from '../src/terrain/detail.ts';
 import { gregorian, calendarOf, daysFromCivil, CALENDAR_TEMPLATES } from '../src/core-time/index.ts';
 import { join } from 'node:path';
 import { Harness, ROOT, blob, readPNG, pixel, hexRGB, near, compositeOver, writeTerrainTiles, writePhotoTiles, type LL } from './harness.ts';
@@ -2574,7 +2576,7 @@ try {
       await fn();
       await page.getByTestId('show-dialog').getByRole('button', { name: 'Close' }).last().click();
     };
-    const terrain = () => page.evaluate(() => (window as any).__mapmaker.store.renderer.lastTerrain) as Promise<{ colours: boolean; relief: boolean; overTerritories: boolean; seaLevel: number; cover: boolean; detail: string; photo: string }>;
+    const terrain = () => page.evaluate(() => (window as any).__mapmaker.store.renderer.lastTerrain) as Promise<{ colours: boolean; relief: boolean; overTerritories: boolean; seaLevel: number; cover: boolean; detail: string; nest: string; photo: string }>;
     await show(async () => {
       assert.equal(await page.getByTestId('show-working-terrain').count(), 0, 'no terrain row before there is terrain');
       await page.getByTestId('terrain-on').check();
@@ -2587,6 +2589,23 @@ try {
     assert.ok(d >= 80, `the Tibetan plateau lighter than the West Siberian Plain (${await pixelAt(tibet)} against ${await pixelAt(siberia)})`);
     assert.ok((await light(shelf)) > (await light(deep)) + 25, `the North Sea's shallows (${await pixelAt(shelf)}) lighter than the deep Pacific (${await pixelAt(deep)})`);
     await h.screenshot('terrain');
+    // The richer relief (D359): an Earth map's terrain is turned on with it. Without it the mountains' picture is
+    // another and level land the same; with it again, the picture before.
+    const range: LL = [84, 28.4];
+    assert.equal(await h.ownerAt(range, '1450'), null, `nobody holds ${range}`);
+    const richer = [await patch(range, 20), await patch(siberia, 20)];
+    await show(async () => {
+      assert.ok(await page.getByTestId('terrain-rich').isChecked(), 'on for a new map of the Earth');
+      await page.getByTestId('terrain-rich').uncheck();
+    });
+    await page.waitForTimeout(400);
+    const plainer = [await patch(range, 20), await patch(siberia, 20)];
+    const changed = [meanDiff(richer[0], plainer[0]), meanDiff(richer[1], plainer[1])];
+    assert.ok(changed[0] > 0.7, `the Himalaya drawn another way (${changed[0].toFixed(2)})`);
+    assert.ok(changed[1] < 0.5 * changed[0], `the plain much as it was (${changed[1].toFixed(2)} against ${changed[0].toFixed(2)})`);
+    await show(() => page.getByTestId('terrain-rich').check());
+    await page.waitForTimeout(400);
+    assert.equal(meanDiff(richer[0], await patch(range, 20)), 0, 'and with it again: the picture before');
     // The satellite look (D100): the land's colours from its land cover, a desert sand and a rainforest green.
     // (Places nothing of this test covers: the Taklamakan desert and New Guinea's rainforest.)
     const sahara: LL = [83, 39], congo: LL = [140, -6.5];
@@ -2615,12 +2634,14 @@ try {
     await h.screenshot('terrain-satellite-cover');
     // Close in (D101): finer heights from Terrain Tiles kept on this computer (made here: ridges about
     // 8 km apart, which the bundled 10 km grid cannot hold), turned off again for the bundled heights.
-    const tiles = [6, 7, 8].reduce((n, z) => n + writeTerrainTiles(h.projects, z, [5, 46, 15, 54], (lon) => 600 + 500 * Math.sin((2 * Math.PI * lon) / 0.11)), 0);
+    // (Zooms 6 to 9: the view below takes zoom 9, its heights about a screen pixel wide, D355.)
+    const tiles = [6, 7, 8, 9].reduce((n, z) => n + writeTerrainTiles(h.projects, z, [5, 46, 15, 54], (lon) => 600 + 500 * Math.sin((2 * Math.PI * lon) / 0.11)), 0);
     assert.ok(tiles > 40);
     // (What the heights themselves show: nothing is made up below their own detail, D194.)
     const rugged = async () => { const px = await patch([10, 50], 30), l: number[] = []; for (let i = 0; i < px.length; i += 4) l.push(px[i] + px[i + 1] + px[i + 2]); const m = l.reduce((a, b) => a + b, 0) / l.length; return Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length); };
     await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 10, lat: 50, zoom: 6.5, rotation: 0, projection: 'equirectangular' }));
-    await page.waitForFunction(() => /^detail:/.test((window as any).__mapmaker.store.renderer.lastTerrain.detail), null, { timeout: 30000 });
+    // (First the region two zooms coarser, soon had; then the view's own zoom.)
+    await page.waitForFunction(() => /^detail:9\//.test((window as any).__mapmaker.store.renderer.lastTerrain.detail), null, { timeout: 30000 });
     await page.waitForTimeout(300);
     const fine = await rugged();
     await h.screenshot('terrain-close-up');
@@ -2668,12 +2689,141 @@ try {
     await h.goto('shots');
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastTerrain.colours);
     await page.getByTestId('studio-history').click();
-    assert.deepEqual(await terrain(), { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', photo: '' });
+    assert.deepEqual(await terrain(), { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', nest: '', photo: '' });
     // Undone, step by step, to no terrain.
-    for (let i = 0; i < 7; i++) await page.getByTestId('undo').click();
+    for (let i = 0; i < 9; i++) await page.getByTestId('undo').click();
     await h.saved();
     assert.equal(await steps(), before, 'each change was one step');
     assert.equal(await page.evaluate(() => JSON.parse((window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId).settings).terrain ?? null), null);
+  });
+
+  await h.step('Prepare the Earth\'s heights (D358): from the terrain\'s settings, the sizes first; an area prepared offline says what could not be had; our own overview, once made, drawn for zooms 6 and coarser (the browser reads its files); undone', async () => {
+    const page = h.page;
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await steps();
+    const show = async (fn: () => Promise<void>) => {
+      await page.getByTestId('menu-view').click(); await page.getByTestId('command-show').click();
+      await page.getByTestId('show-dialog').waitFor();
+      await fn();
+      await page.getByTestId('show-dialog').getByRole('button', { name: 'Close' }).last().click();
+    };
+    const prepare = async (fn: () => Promise<void>) => {
+      await page.getByTestId('menu-view').click(); await page.getByTestId('command-prepare-heights').click();
+      await page.getByTestId('prepare-dialog').waitFor();
+      await fn();
+      await page.getByTestId('prepare-dialog').getByRole('button', { name: 'Close' }).last().click();
+    };
+    // (About 1.7 km a pixel: zoom 6's heights.)
+    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 20, lat: 50, zoom: 4, rotation: 0, projection: 'equirectangular' }));
+    // From the terrain's settings: a link to it, under the finer heights.
+    await page.getByTestId('menu-view').click(); await page.getByTestId('command-show').click();
+    await page.getByTestId('terrain-on').check();
+    await page.getByTestId('terrain-prepare-link').click();
+    await page.getByTestId('prepare-dialog').waitFor();
+    const dialog = page.getByTestId('prepare-dialog');
+    assert.match(await dialog.innerText(), /16,384 pieces/);
+    await page.getByTestId('prepare-zoom').waitFor();
+    const options = await page.locator('[data-testid=prepare-zoom] option').allInnerTexts();
+    assert.equal(options.length, 6, options.join(' | '));
+    assert.ok(options.every((o) => /km: (about [\d.]+ [MG]B|all here already)/.test(o)), options.join(' | '));
+    // The coarsest, prepared with no connection (the tests' service fetches nothing): said, nothing broken.
+    await page.getByTestId('prepare-zoom').selectOption('7');
+    assert.match(await page.getByTestId('prepare-area-size').innerText(), /pieces.*about .* to download/);
+    await page.getByTestId('prepare-area').click();
+    await page.getByTestId('prepare-last').waitFor({ timeout: 30000 });
+    assert.match(await page.getByTestId('prepare-last').innerText(), /^Done, but [\d,]+ of [\d,]+ pieces could not be had \(offline\?\)/);
+    await h.screenshot('prepare-dialog');
+    await dialog.getByRole('button', { name: 'Close' }).last().click();
+    // Our own overview, as the whole Earth's preparing leaves it (here made by hand, ridges about 36 km apart, in
+    // whole metres and packed as the service packs them): the views of zoom 6 drawn from it.
+    const own = join(h.projects, '.terrain-tiles', 'own');
+    const [ax, ay] = tileXY(-10, 68, 6).map(Math.floor), [bx, by] = tileXY(50, 30, 6).map(Math.floor);
+    for (let x = ax; x <= bx; x++) for (let y = ay; y <= by; y++) {
+      const hts = new Float32Array(TILE * TILE);
+      for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) hts[j * TILE + i] = 600 + 500 * Math.sin((2 * Math.PI * tileLonLat(x + (i + 0.5) / TILE, y, 6)[0]) / 0.5);
+      mkdirSync(join(own, '6', String(x)), { recursive: true });
+      writeFileSync(join(own, '6', String(x), `${y}.png`), encodeTerrarium(hts, true));
+    }
+    writeFileSync(join(own, 'overview.json'), '{}');
+    await prepare(async () => { await page.getByTestId('prepare-world-ready').waitFor(); });
+    await page.waitForFunction(() => /^detail:o6\//.test((window as any).__mapmaker.store.renderer.lastTerrain.detail), null, { timeout: 30000 });
+    await page.waitForTimeout(300);
+    const rugged = async () => {
+      const px = await page.evaluate(([lon, lat, n]) => {
+        const p = (window as any).__mapmaker.lonLatToPage(lon, lat), c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement;
+        const r = c.getBoundingClientRect(), k = c.width / r.width;
+        return Array.from(c.getContext('2d')!.getImageData(Math.round((p[0] - r.left) * k) - n, Math.round((p[1] - r.top) * k) - n, 2 * n, 2 * n).data);
+      }, [27, 53, 30] as const); // (the plain of Belarus: level ground)
+      const l: number[] = []; for (let i = 0; i < px.length; i += 4) l.push(px[i] + px[i + 1] + px[i + 2]);
+      const m = l.reduce((a, b) => a + b, 0) / l.length; return Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length);
+    };
+    const fine = await rugged();
+    await h.screenshot('prepare-own-overview');
+    await show(() => page.getByTestId('terrain-detail').uncheck());
+    await page.waitForFunction(() => !(window as any).__mapmaker.store.renderer.lastTerrain.detail);
+    await page.waitForTimeout(300);
+    const coarse = await rugged();
+    assert.ok(fine > 8 && fine > 2 * coarse, `our own overview's ridges show (spread of lightness ${fine.toFixed(1)}, and ${coarse.toFixed(1)} with the bundled heights)`);
+    // Gone again (the steps after draw the tiles' own), and the terrain undone.
+    rmSync(own, { recursive: true, force: true });
+    await prepare(async () => { await page.getByTestId('prepare-world').waitFor(); });
+    for (let i = 0; i < 2; i++) await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await steps(), before, 'each change was one step');
+  });
+
+  await h.step('A poster (D360): File → Export a poster; the paper\'s pixels, a small picture first, the file written in pieces (a PNG with its print size, a PDF of the paper\'s size); stopped, nothing kept; no step in the history', async () => {
+    const page = h.page;
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await steps();
+    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 10, lat: 46, zoom: 3.2, rotation: 0, projection: 'equirectangular' }));
+    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export-poster').click();
+    const dialog = page.getByTestId('poster-dialog');
+    await dialog.waitFor();
+    await page.getByTestId('poster-paper').selectOption('a4');
+    await page.getByTestId('poster-upright').check();
+    await page.getByTestId('poster-dpi').selectOption('150');
+    await page.getByTestId('poster-format').selectOption('png');
+    await page.getByTestId('poster-title').fill('Test poster');
+    assert.match(await page.getByTestId('poster-size').innerText(), /^1,240 × 1,754 pixels \(2 million\), 210 mm × 297 mm/);
+    // The small picture: drawn, the sheet's shape.
+    await page.waitForFunction(() => { const c = document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement; return c.style.opacity === '1' && c.height > c.width; }, null, { timeout: 30000 });
+    const spread = await page.evaluate(() => { const c = document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; const l: number[] = []; for (let i = 0; i < d.length; i += 4) l.push(d[i] + d[i + 1] + d[i + 2]); const m = l.reduce((a, b) => a + b, 0) / l.length; return Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length); });
+    assert.ok(spread > 20, `a map in the small picture (spread ${spread.toFixed(1)})`);
+    await h.screenshot('poster-dialog');
+    // Made: a PNG of the paper's pixels, its print size 150 dots an inch, the credits in a text file beside it.
+    await page.getByTestId('poster-export').click();
+    await page.getByTestId('poster-result').waitFor({ timeout: 120000 });
+    const file = (await page.getByTestId('poster-file').innerText()).trim();
+    assert.match(file, /Test_poster_A4_150dpi_.*\.png$/);
+    const png = readFileSync(file);
+    assert.deepEqual([png.toString('latin1', 12, 16), png.readUInt32BE(16), png.readUInt32BE(20), png[25]], ['IHDR', 1240, 1754, 2]);
+    const phys = png.indexOf('pHYs', 0, 'latin1');
+    assert.ok(phys > 0 && png.readUInt32BE(phys + 4) === Math.round(150 / 0.0254), 'its print size');
+    assert.ok(png.length > 200000, `a map, not an empty sheet (${png.length} bytes)`);
+    assert.ok(existsSync(file.replace(/\.png$/, '_credits.txt')) && /Natural Earth/.test(readFileSync(file.replace(/\.png$/, '_credits.txt'), 'utf8')));
+    // A PDF of exactly the paper's size, lying across.
+    await page.getByTestId('poster-across').check();
+    await page.getByTestId('poster-format').selectOption('pdf');
+    await page.waitForFunction(() => { const c = document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement; return c.style.opacity === '1' && c.width > c.height; }, null, { timeout: 30000 });
+    await page.getByTestId('poster-export').click();
+    await page.waitForFunction(() => /\.pdf$/.test(document.querySelector('[data-testid=poster-file]')?.textContent ?? ''), null, { timeout: 120000 });
+    const pdf = readFileSync((await page.getByTestId('poster-file').innerText()).trim()).toString('latin1');
+    assert.ok(pdf.startsWith('%PDF-1.4') && pdf.includes('/MediaBox [0 0 841.89 595.28]') && pdf.includes('/Width 1754 /Height 1240') && pdf.trimEnd().endsWith('%%EOF'));
+    // Stopped: nothing kept (an A0 sheet, stopped after its first piece).
+    await page.getByTestId('poster-paper').selectOption('a0');
+    await page.getByTestId('poster-dpi').selectOption('300');
+    await page.waitForFunction(() => (document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement).style.opacity === '1', null, { timeout: 30000 });
+    const exports = file.replace(/[\\/][^\\/]*$/, '');
+    const had = readdirSync(exports).length;
+    await page.getByTestId('poster-export').click();
+    await page.waitForFunction(() => /Piece [1-9]/.test(document.querySelector('[data-testid=poster-progress]')?.textContent ?? ''), null, { timeout: 120000 });
+    await page.getByTestId('poster-stop').click();
+    await page.getByTestId('poster-error').waitFor({ timeout: 120000 });
+    assert.equal(await page.getByTestId('poster-error').innerText(), 'Stopped: nothing was kept.');
+    assert.equal(readdirSync(exports).length, had, 'no unfinished file left');
+    await dialog.getByRole('button', { name: 'Close' }).last().click();
+    assert.equal(await steps(), before, 'a poster is no change to the project');
   });
 
   await h.step('Sea level over time: 120 m lower, the North Sea is land, and territory ending at the coast covers it; undone', async () => {
@@ -2745,6 +2895,7 @@ try {
     const before = await steps();
     const was = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return { spaceId: s.spaceId as string, layerId: s.layerId as string }; });
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-planet').check();
     await page.getByTestId('new-map-name').fill('Seedworld');
     await page.getByTestId('planet-preset-ocean').click();
@@ -2801,6 +2952,7 @@ try {
     const before = await steps();
     const was = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return { spaceId: s.spaceId as string, layerId: s.layerId as string }; });
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-planet').check();
     await page.getByTestId('new-map-name').fill('Drawn world');
     await page.getByTestId('planet-preset-earthlike').click();
@@ -3174,7 +3326,7 @@ try {
     await h.saved();
     const now = await state();
     assert.ok(now.events.includes('Meteor impact (2 km across)'), 'an event named after it');
-    assert.deepEqual(now.fields, ['damage', 'fire', 'smoke'], 'its blast, fires and dust, each on a layer of its kind');
+    assert.deepEqual(now.fields, ['damage', 'fire', 'shock', 'smoke', 'wave'], 'its blast, fires and dust, its shock waves (D366) and a tsunami not chosen, each on a layer of its kind');
     assert.equal(now.craters, was.craters + 1, 'its crater in the terrain');
     const journal = () => page.evaluate(() => (window as any).__mapmaker.store.journal) as Promise<{ undoLabel: string | null; redoLabel: string | null }>;
     assert.equal((await journal()).undoLabel, 'Meteor impact (2 km across)', 'one step, named after it');
@@ -3191,6 +3343,233 @@ try {
     assert.deepEqual(await state(), was);
     assert.equal((await journal()).redoLabel, 'Meteor impact (2 km across)', 'undone in one step');
     assert.ok((await steps()) >= before);
+    await page.getByTestId('tool-select').click();
+  });
+
+  await h.step('A disaster as one thing (D362, D363): placed with a look of its own, chosen at once; changed in Properties (size, wind, a condition hidden), a stage gone to, dragged by its mark to another place, chosen again by a click with Select, its event and back; removed and undone in one step each', async () => {
+    await page.getByTestId('studio-history').click();
+    const site: LL = [60, 55], site2: LL = [66, 58];
+    await page.evaluate((c) => (window as any).__mapmaker.store.setCamera({ lon: c[0] + 3, lat: c[1] + 1, zoom: 3.4, rotation: 0, projection: 'equirectangular' }), site);
+    await h.setDate('1450');
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    const thing = () => page.evaluate(() => {
+      const s = (window as any).__mapmaker.store, sel = s.selection;
+      if (sel?.kind !== 'disaster') return null;
+      const sources = s.world.all('feature').map((f: any) => JSON.parse(f.style || '{}')).filter((o: any) => o.disaster?.id === sel.id).sort((a: any, b: any) => a.disaster.part - b.disaster.part);
+      const efs = s.world.all('effect').filter((e: any) => e.kind === 'shape').map((e: any) => JSON.parse(e.intent));
+      const feats = s.world.all('feature').filter((f: any) => JSON.parse(f.style || '{}').disaster?.id === sel.id).map((f: any) => f.id);
+      return { n: sources.length, tag: sources[0]?.disaster, shapes: sources.map((o: any) => o.source.shape), form: sources.map((o: any) => o.source.form), hidden: sources.map((o: any) => !!o.source.hidden), at: efs.find((i: any) => feats.includes(i.feature))?.parts[0] as LL | undefined };
+    });
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('nuclear');
+    assert.equal(await page.getByTestId('disaster-wind-kind').inputValue(), 'changing', 'fallout: a changing wind unless chosen');
+    assert.equal(await page.getByTestId('disaster-ground').inputValue(), 'all');
+    await page.getByTestId('disaster-size').fill('500');
+    const at = await h.toPage(site);
+    await page.mouse.click(at[0], at[1]);
+    await h.saved();
+    // One thing, chosen at once: its panel in Properties.
+    await page.getByTestId('disaster-panel').waitFor();
+    let now = (await thing())!;
+    assert.ok(now, 'chosen as a disaster');
+    assert.deepEqual([now.n, now.tag.kind, now.tag.size, now.tag.look.wind, now.form], [10, 'nuclear', 500, 'changing', Array(10).fill(2)], 'a strike in stages (D364): ten conditions (D365: its radiation in the air, hidden)');
+    assert.match((await page.getByTestId('disaster-where').textContent()) ?? '', /55\.00° N, 60\.00° E/);
+    // Larger, a steady wind to the south; its fallout hidden and shown again.
+    await page.getByTestId('disaster-sel-size').fill('2000');
+    await page.getByTestId('disaster-sel-size').press('Enter');
+    await page.getByTestId('disaster-sel-wind-kind').selectOption('steady');
+    await page.getByTestId('disaster-sel-part-2').uncheck();
+    await h.saved();
+    now = (await thing())!;
+    assert.deepEqual([now.tag.size, now.tag.look.wind, now.hidden], [2000, 'steady', [false, false, true, false, false, false, false, false, false, true]]);
+    assert.match((await page.getByTestId('disaster-panel').textContent()) ?? '', /Nuclear strike \(2 Mt\)/);
+    await page.getByTestId('disaster-sel-part-2').check();
+    // A stage: the date viewed goes there.
+    const day0 = await page.evaluate(() => (window as any).__mapmaker.store.time.day as number);
+    await page.getByTestId('disaster-sel-stage-0').click();
+    await page.getByText('Fallout gone').click();
+    assert.ok((await page.evaluate(() => (window as any).__mapmaker.store.time.day as number)) > day0 + 5, 'the date viewed is when its fallout is gone');
+    await page.getByTestId('disaster-sel-stage-0').click();
+    assert.match((await page.getByTestId('disaster-sel-age').textContent()) ?? '', /the moment it strikes/);
+    // Dragged by its mark to another place.
+    const to = await h.toPage(site2);
+    await page.mouse.move(at[0], at[1]); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(at[0] + ((to[0] - at[0]) * i) / 8, at[1] + ((to[1] - at[1]) * i) / 8);
+    await page.mouse.up();
+    await h.saved();
+    now = (await thing())!;
+    assert.ok(now.at && Math.abs(now.at[0] - site2[0]) < 0.3 && Math.abs(now.at[1] - site2[1]) < 0.3, `moved to where it was let go (${now.at})`);
+    // With Select: a click elsewhere chooses the place; a click on it chooses the disaster again; its event and back.
+    await page.getByTestId('tool-select').click();
+    const away = await h.toPage([52, 50]);
+    await page.mouse.click(away[0], away[1]);
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'point');
+    await page.mouse.click(to[0], to[1]);
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'disaster', 'chosen by a click on it');
+    await page.getByTestId('disaster-sel-event').click();
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'event');
+    await page.getByTestId('event-disaster').first().click();
+    await page.getByTestId('disaster-panel').waitFor();
+    await h.screenshot('disaster-one-thing');
+    // Removed in one step: its conditions and its event; undone, all of it back.
+    const counts = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return { tagged: s.world.all('feature').filter((f: any) => (f.style || '').includes('"disaster"')).length, events: s.world.all('event').length }; });
+    const had = await counts();
+    await page.getByTestId('disaster-sel-remove').click();
+    await h.saved();
+    assert.deepEqual(await counts(), { tagged: had.tagged - 10, events: had.events - 1 });
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.deepEqual(await counts(), had);
+    // Taken back step by step to where it began: the move, the condition shown and hidden, the wind, the size, the placing.
+    for (let i = 0; i < 6; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.deepEqual(await counts(), { tagged: had.tagged - 10, events: had.events - 1 });
+    assert.ok((await head()) >= before);
+    await page.getByTestId('tool-select').click();
+  });
+
+  await h.step('A nuclear strike in stages (D364): placed in the air, its flash, fireball, shock wave and cloud each drawn at its stage; burst on the ground, a crater; as map rings with a legend in the frame; undone', async () => {
+    await page.getByTestId('studio-history').click();
+    const site: LL = [62, 52];
+    await page.evaluate((c) => (window as any).__mapmaker.store.setCamera({ lon: c[0], lat: c[1], zoom: 7.5, rotation: 0, projection: 'equirectangular' }), site);
+    await h.setDate('1450');
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('nuclear');
+    await page.getByTestId('disaster-yield-1000').click();
+    assert.equal(await page.getByTestId('disaster-burst').inputValue(), 'air', 'in the air unless chosen');
+    assert.equal(await page.getByTestId('disaster-style').inputValue(), 'real');
+    const at = await h.toPage(site);
+    await page.mouse.click(at[0], at[1]);
+    await h.saved();
+    await page.getByTestId('disaster-panel').waitFor();
+    // Each stage drawn at its moment: the layer of its kind has a source in force and drawn.
+    const drawnOf = (type: string) => page.evaluate(async (type) => {
+      const s = (window as any).__mapmaker.store;
+      s.notify();
+      await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+      const layer = s.world.all('layer').find((l: any) => l.kind === 'field' && JSON.parse(l.style).field.type === type);
+      return layer ? s.renderer.lastFields.find((f: any) => f.layer === layer.id)?.drawn ?? 0 : -1;
+    }, type);
+    for (const [stage, type] of [['Flash', 'flash'], ['Fireball', 'fireball'], ['Shock wave', 'shock'], ['Mushroom cloud', 'cloud']] as const) {
+      await page.locator('.disaster-stage').filter({ hasText: new RegExp(`^${stage}after`) }).click();
+      let n = await drawnOf(type);
+      for (let i = 0; i < 20 && n < 1; i++) { await page.waitForTimeout(150); n = await drawnOf(type); }
+      assert.ok(n >= 1, `${stage}: drawn at its stage (${n})`);
+    }
+    await h.screenshot('strike-cloud');
+    // On the ground: a crater; as map rings: drawn with their legend.
+    const craters = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return (JSON.parse(s.world.get('map_space', s.spaceId).settings).sculpt ?? []).filter((x: any) => x.tool === 'crater').length as number; });
+    const had = await craters();
+    await page.getByTestId('disaster-sel-burst').selectOption('ground');
+    await h.saved();
+    assert.equal(await craters(), had + 1, 'a crater');
+    await page.getByTestId('disaster-sel-style').selectOption('rings');
+    await h.saved();
+    await page.getByTestId('disaster-sel-stage-0').click();
+    const rings = async () => page.evaluate(async () => { const s = (window as any).__mapmaker.store; s.notify(); await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))); return s.renderer.lastRings as number; });
+    let n = await rings();
+    for (let i = 0; i < 20 && n < 1; i++) { await page.waitForTimeout(150); n = await rings(); }
+    assert.equal(n, 1, 'its rings drawn');
+    await h.screenshot('strike-rings');
+    // Taken back step by step: the rings, the burst, the placing.
+    for (let i = 0; i < 3; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await head(), before);
+    assert.equal(await craters(), had);
+    await page.getByTestId('tool-select').click();
+  });
+
+  await h.step('Radiation (D365): a nuclear accident placed like Chernobyl, its danger zones drawn with the warning sign, its contamination in tongues ten years on, its radiation in the air shown when chosen; undone', async () => {
+    await page.getByTestId('studio-history').click();
+    const site: LL = [64, 55];
+    await page.evaluate((c) => (window as any).__mapmaker.store.setCamera({ lon: c[0], lat: c[1], zoom: 4.3, rotation: 0, projection: 'equirectangular' }), site);
+    await h.setDate('1450');
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('accident');
+    await page.getByTestId('disaster-release-5200').click();
+    assert.ok(await page.getByTestId('disaster-zones').isChecked(), 'danger zones unless chosen');
+    assert.ok(!(await page.getByTestId('disaster-air').isChecked()), 'the air only when chosen');
+    const at = await h.toPage(site);
+    await page.mouse.click(at[0], at[1]);
+    await h.saved();
+    await page.getByTestId('disaster-panel').waitFor();
+    const frame = async () => page.evaluate(async () => { const s = (window as any).__mapmaker.store; s.notify(); await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))); const r = s.renderer; return { zones: r.lastZones as number, fields: r.lastFields as Array<{ layer: string; drawn: number }>, layers: s.world.all('layer').filter((l: any) => l.kind === 'field').map((l: any) => ({ id: l.id, type: JSON.parse(l.style).field.type })) }; });
+    const drawn = (f: Awaited<ReturnType<typeof frame>>, type: string) => f.fields.find((x) => x.layer === f.layers.find((l: { id: string; type: string }) => l.type === type)?.id)?.drawn ?? 0;
+    // Ten years on: its zones and its contamination.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setTime({ day: s.time.day + 3650, ms: s.time.ms }); });
+    let f = await frame();
+    for (let i = 0; i < 20 && (f.zones < 1 || drawn(f, 'radiation') < 1); i++) { await page.waitForTimeout(150); f = await frame(); }
+    assert.equal(f.zones, 1, 'its danger zones');
+    assert.ok(drawn(f, 'radiation') >= 3, `its three tongues of contamination (${drawn(f, 'radiation')})`);
+    await h.screenshot('accident-ten-years');
+    // Its radiation in the air, chosen, two days after.
+    await page.getByTestId('disaster-sel-air').check();
+    await h.saved();
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setTime({ day: s.time.day - 3648, ms: s.time.ms }); });
+    f = await frame();
+    for (let i = 0; i < 20 && drawn(f, 'airborne') < 1; i++) { await page.waitForTimeout(150); f = await frame(); }
+    assert.ok(drawn(f, 'airborne') >= 1, 'its radiation in the air');
+    await h.screenshot('accident-air');
+    for (let i = 0; i < 2; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await head(), before);
+    await page.getByTestId('tool-select').click();
+  });
+
+  await h.step('Earthquakes and waves (D366): an earthquake placed with its fault running a chosen way and a tsunami; its shaking, its fault and aftershocks drawn; its tsunami at sea hours later; undone', async () => {
+    await page.getByTestId('studio-history').click();
+    const site: LL = [-30, 40];
+    await page.evaluate((c) => (window as any).__mapmaker.store.setCamera({ lon: c[0], lat: c[1], zoom: 2.4, rotation: 0, projection: 'equirectangular' }), site);
+    await h.setDate('1450');
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('earthquake');
+    await page.getByTestId('disaster-size').fill('8.5');
+    await page.getByTestId('disaster-fault').fill('30');
+    await page.getByTestId('disaster-tsunami').check();
+    const at = await h.toPage(site);
+    await page.mouse.click(at[0], at[1]);
+    await h.saved();
+    await page.getByTestId('disaster-panel').waitFor();
+    const frame = async () => page.evaluate(async () => { const s = (window as any).__mapmaker.store; s.notify(); await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))); const r = s.renderer; return { faults: r.lastFaults as number, fields: r.lastFields as Array<{ layer: string; drawn: number }>, layers: s.world.all('layer').filter((l: any) => l.kind === 'field').map((l: any) => ({ id: l.id, type: JSON.parse(l.style).field.type })) }; });
+    const drawn = (f: Awaited<ReturnType<typeof frame>>, type: string) => f.fields.find((x) => x.layer === f.layers.find((l: { id: string; type: string }) => l.type === type)?.id)?.drawn ?? 0;
+    await page.locator('.disaster-stage').filter({ hasText: /^Shakingafter/ }).click();
+    let f = await frame();
+    for (let i = 0; i < 20 && (f.faults < 1 || drawn(f, 'shaking') < 1); i++) { await page.waitForTimeout(150); f = await frame(); }
+    assert.equal(f.faults, 1, 'its fault');
+    assert.ok(drawn(f, 'shaking') >= 1, 'its shaking');
+    await page.locator('.disaster-stage').filter({ hasText: /^Tsunamiafter/ }).click();
+    f = await frame();
+    for (let i = 0; i < 20 && drawn(f, 'wave') < 1; i++) { await page.waitForTimeout(150); f = await frame(); }
+    assert.ok(drawn(f, 'wave') >= 1, 'its tsunami');
+    await h.screenshot('quake-tsunami');
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await head(), before);
+    await page.getByTestId('tool-select').click();
+  });
+
+  await h.step('Famous disasters (D367): Hiroshima chosen and placed where and when it happened, the date and the map taken there; undone', async () => {
+    await page.getByTestId('studio-history').click();
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-preset').selectOption('hiroshima');
+    assert.equal(await page.getByTestId('disaster-kind').inputValue(), 'nuclear');
+    assert.equal(await page.getByTestId('disaster-size').inputValue(), '15');
+    await page.getByTestId('disaster-preset-place').click();
+    await h.saved();
+    const got = await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; return { sel: s.selection?.kind, year: m.bench.gregorian.toCivil(s.time).year, lon: s.camera.lon, lat: s.camera.lat }; });
+    assert.deepEqual([got.sel, got.year], ['disaster', 1945]);
+    assert.ok(Math.abs(got.lon - 132.46) < 0.01 && Math.abs(got.lat - 34.4) < 0.01, `the map taken there (${got.lon}, ${got.lat})`);
+    await page.getByTestId('disaster-panel').waitFor();
+    assert.match((await page.getByTestId('disaster-panel').textContent()) ?? '', /Nuclear strike \(15 kt\)/);
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await head(), before);
     await page.getByTestId('tool-select').click();
   });
 
@@ -4017,6 +4396,7 @@ try {
   await h.step('A star map: the stars within 50 light-years in three dimensions; a star chosen and its panel; turned, zoomed and centred; star systems held by a country from a date; a lane between two stars; a shot of it exported; back to Earth', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-stars').check();
     await page.getByTestId('new-map-stars-note').waitFor();
     await page.getByTestId('new-map-name').fill('Nearby stars');
@@ -4168,6 +4548,7 @@ try {
     const hook = <T,>(name: string, ...args: unknown[]) => page.evaluate(([n, a]) => (window as any).__mapmaker[n as string](...(a as unknown[])), [name, args] as const) as Promise<T>;
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-stars').check();
     await page.getByTestId('new-map-name').fill('Level stars');
     await page.getByRole('button', { name: 'Create map' }).click();
@@ -4415,6 +4796,7 @@ try {
   await h.step('An invented star map: stars of one\'s own from a seed, made again from the next seed; found by search; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-invented').check();
     await page.getByTestId('new-map-invented-note').waitFor();
     await page.getByTestId('new-map-invented-count').fill('150');
@@ -4449,6 +4831,7 @@ try {
   await h.step('The Milky Way: the whole galaxy, its arms and places; its picture as a draft, baked at full detail and kept, drawn without the graphics card (D193); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-galaxies').check();
     await page.getByTestId('new-map-milkyway').check();
     assert.match((await page.getByTestId('new-map-galaxy-note').textContent()) ?? '', /33 places/);
     await page.getByTestId('new-map-galaxy-systems').fill('400');
@@ -4545,6 +4928,7 @@ try {
     assert.ok(frame.all > 3000 && frame.realms > 50, `the galaxy and its realm in the frame (${frame.all}, ${frame.realms})`);
     // A galaxy of one's own: two arms.
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-galaxies').check();
     await page.getByTestId('new-map-galaxy').check();
     await page.getByTestId('new-map-galaxy-arms').fill('2');
     await page.getByTestId('new-map-galaxy-seed').fill('3');
@@ -4564,6 +4948,7 @@ try {
   await h.step('How the stars look (D130, D131, D132): presets from their pictures, any part changed, a look by chance; the map as a flat chart, moved and turned; realms as territories, a front where two at war meet; stars twinkling in a shot, an SVG frame of it; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-starmap').check();
     await page.getByTestId('new-map-stars').check();
     await page.getByTestId('new-map-name').fill('Looks');
     await page.getByRole('button', { name: 'Create map' }).click();
@@ -4975,6 +5360,7 @@ try {
   await h.step('The Planet Studio (D156): a simulated planet from the New map dialog, worked out by itself from the moment it opens and seen from space (D257), its sea from its water and its land unchanged by what the climate reads (D258); a preset explained; a slider moved and what follows; its history simulated in workers, its relief and plates through time; used for a map whose land and sea follow the history on its timeline; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-sim').check();
     assert.match((await page.getByTestId('new-map-sim-note').textContent()) ?? '', /Planet Studio opens/);
     await page.getByTestId('new-map-name').fill('Testa Prime');
@@ -6663,11 +7049,27 @@ try {
     await page.getByTestId('map-gallery').waitFor();
     assert.equal(await store('s.pageNow()'), 'map');
     assert.equal(await page.getByTestId('dock-tab-gallery').getAttribute('aria-selected'), 'true');
-    assert.deepEqual(await page.locator('.map-gallery-section h4').allTextContents(), ['Planets', 'Ready-made places', 'Flat', 'Space']);
-    assert.ok(await page.locator('.map-card').count() >= 12, 'every kind of map');
+    assert.deepEqual(await page.locator('.map-gallery-section h4').allTextContents(), ['Planets', 'Flat', 'Space']);
+    // (The user's layout, D354: families that open into choices of their own; planets in beta, said where the mouse rests.)
+    assert.deepEqual(await page.locator('.map-gallery-section > .map-cards .map-card-name').allTextContents(),
+      ['Earth', 'Create a new planet\u00a0›Beta ?', 'Earth through time', 'Blank flat map', 'Region', 'City', 'Our solar system', 'Custom solar system', 'Star map\u00a0›', 'Galaxies\u00a0›']);
+    assert.match((await page.getByTestId('beta-newplanet').getAttribute('title'))!, /still being developed/);
+    assert.equal(await page.getByTestId('new-map-round').isChecked(), true, 'a blank planet chosen at first, its family open');
     // A card chosen shows its own settings.
+    await page.getByTestId('new-map-city').check();
+    assert.equal(await page.getByTestId('new-map-width').inputValue(), '20');
+    await page.getByTestId('new-map-region').check();
+    assert.equal(await page.getByTestId('new-map-width').inputValue(), '500');
     await page.getByTestId('new-map-flat').check();
     await page.getByTestId('new-map-width').waitFor();
+    await page.getByTestId('new-map-newplanet').check();
+    assert.deepEqual(await page.getByTestId('new-map-group-newplanet').locator('.map-card-name').allTextContents(), ['Blank map', 'Generated map', 'Historically and scientifically generated']);
+    await page.getByTestId('new-map-galaxies').check();
+    assert.deepEqual(await page.getByTestId('new-map-group-galaxies').locator('.map-card-name').allTextContents(), ['The Milky Way', 'Custom galaxy']);
+    assert.equal(await page.getByTestId('new-map-group-newplanet').count(), 0, 'one family open at a time');
+    await page.getByTestId('new-map-starmap').check();
+    assert.deepEqual(await page.getByTestId('new-map-group-starmap').locator('.map-card-name').allTextContents(), ['The stars around the Sun', 'Custom star map']);
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-planet').check();
     await page.getByTestId('planet-seed').waitFor();
     assert.equal(await page.getByTestId('new-map-width').count(), 0);
@@ -6675,6 +7077,7 @@ try {
     await page.getByTestId('new-map-solar-note').waitFor();
     await h.screenshot('map-gallery');
     // A blank world made: it is the map viewed, in front where the gallery was.
+    await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-round').check();
     await page.getByTestId('new-map-name').fill('Gallery world');
     await page.getByTestId('new-map-radius').fill('1200');

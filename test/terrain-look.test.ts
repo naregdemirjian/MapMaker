@@ -7,6 +7,7 @@ import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import { terrainLook, terrainSourceOf, worldSettings } from '../src/world-model/world-settings.ts';
+import { PLANET_PRESETS } from '../src/terrain/planet.ts';
 import { terrainLookOf, rampAt, rampUniform, invertPlane, slopeShade, reliefExaggeration, reliefFade, trueLight, SUN, PALETTES, DEFAULT_TERRAIN_LOOK, LIGHT, SEA_FROM_SPACE } from '../src/terrain/look.ts';
 import { smoothHeightAt, heightAt, type ElevationGrid } from '../src/terrain/grid.ts';
 import { PASS_DEFS } from '../src/presentation/export-driver.ts';
@@ -24,6 +25,9 @@ test('a stored look is completed and checked', () => {
   assert.equal(l.overTerritories, true);
   assert.equal(terrainLookOf({ strength: 0 })!.strength, 0.25);
   assert.equal(terrainLookOf({ strength: Number.NaN })!.strength, 1);
+  // (D359) The richer relief: kept only when asked for (a look without it is stored as it always was).
+  assert.equal(terrainLookOf({ rich: true })!.rich, true);
+  assert.ok(!('rich' in terrainLookOf({ rich: false })!) && !('rich' in terrainLookOf({ rich: 'yes' })!));
 });
 
 test('palettes: colours between stops are mixed, ends held; the natural sea is the map ocean at 3,000 m', () => {
@@ -82,9 +86,10 @@ test('terrain is turned on for a map of the Earth, changed, turned off and undon
   assert.equal(terrainSourceOf(space()), 'earth');
   assert.equal(terrainLook(space()), null, 'no terrain to begin with');
   const on = cmd.setWorldTerrain(world, spaceId, {});
-  assert.deepEqual(terrainLook(space()), DEFAULT_TERRAIN_LOOK);
+  // (An Earth map's terrain is turned on with the richer relief, D359.)
+  assert.deepEqual(terrainLook(space()), { ...DEFAULT_TERRAIN_LOOK, rich: true });
   cmd.setWorldTerrain(world, spaceId, { overTerritories: true, palette: 'atlas' });
-  assert.deepEqual(terrainLook(space()), { ...DEFAULT_TERRAIN_LOOK, overTerritories: true, palette: 'atlas' });
+  assert.deepEqual(terrainLook(space()), { ...DEFAULT_TERRAIN_LOOK, rich: true, overTerritories: true, palette: 'atlas' });
   const off = cmd.setWorldTerrain(world, spaceId, null);
   assert.equal(terrainLook(space()), null);
   assert.equal(worldSettings(space()).terrain, undefined, 'nothing left behind');
@@ -101,6 +106,29 @@ test('terrain is turned on for a map of the Earth, changed, turned off and undon
   const city = cmd.createFlatMap(world, 'City', 10).result;
   assert.equal(terrainSourceOf(world.get('map_space', city)), null);
   assert.throws(() => cmd.setWorldTerrain(world, 'space_missing', {}), /no longer exists/);
+});
+
+test("the richer relief (D359): an Earth map's terrain is turned on with it, a look kept before stays as it was; never kept for a planet, nor drawn for one whose settings carry it", () => {
+  const world = new World();
+  const { spaceId } = cmd.seedProject(world, 'Richer').result;
+  // A map kept before (its look stored without it) stays as it was, until it is asked for.
+  const before = world.get('map_space', spaceId)!;
+  cmd.setWorldTerrain(world, spaceId, {});
+  const old = { ...before, settings: JSON.stringify({ ...worldSettings(before), terrain: { ...DEFAULT_TERRAIN_LOOK, strength: 1.2 } }) };
+  assert.deepEqual(terrainLook(old), { ...DEFAULT_TERRAIN_LOOK, strength: 1.2 }, 'a look kept before: as it was');
+  assert.equal(terrainLook(world.get('map_space', spaceId))!.rich, true, 'turned on now: with it');
+  cmd.setWorldTerrain(world, spaceId, { rich: false });
+  assert.deepEqual(terrainLook(world.get('map_space', spaceId)), DEFAULT_TERRAIN_LOOK, 'off: the look as it always was');
+  cmd.setWorldTerrain(world, spaceId, { strength: 2 });
+  assert.ok(!('rich' in terrainLook(world.get('map_space', spaceId))!), 'and it stays off through other changes');
+  cmd.setWorldTerrain(world, spaceId, { rich: true });
+  assert.equal(terrainLook(world.get('map_space', spaceId))!.rich, true);
+  const planet = world.get('map_space', cmd.createPlanet(world, 'Aster', 5000, { ...PLANET_PRESETS.desert.params, seed: 3, preset: 'desert' }).result)!;
+  cmd.setWorldTerrain(world, planet.id, { rich: true });
+  const kept = world.get('map_space', planet.id)!;
+  assert.ok(!('rich' in (worldSettings(kept).terrain as object)), 'not kept for a planet');
+  const forced = { ...kept, settings: JSON.stringify({ ...worldSettings(kept), terrain: { ...(worldSettings(kept).terrain as object), rich: true } }) };
+  assert.ok(terrainLook(forced) && !('rich' in terrainLook(forced)!), 'and not drawn, whatever its settings say');
 });
 
 test('exports: terrain colours belong to the background pass, drawn between the ocean and the grid', () => {

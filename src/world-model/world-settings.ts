@@ -147,7 +147,10 @@ export function planetOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kin
 
 /** How a world's terrain is drawn, or null when it shows none. */
 export function terrainLook(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): TerrainLook | null {
-  return space && terrainSourceOf(space) ? terrainLookOf(worldSettings(space).terrain) : null;
+  const source = space && terrainSourceOf(space), look = source ? terrainLookOf(worldSettings(space).terrain) : null;
+  // (D359) The richer relief is the Earth's alone: no planet is drawn with it, whatever its settings say.
+  if (look?.rich && source !== 'earth') delete look.rich;
+  return look;
 }
 
 /** A world's sea level over time (D96): its points, checked and in time order (none on worlds without terrain). */

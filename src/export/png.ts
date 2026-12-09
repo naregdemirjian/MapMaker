@@ -18,7 +18,8 @@ export function crc32(buf: Uint8Array, start = 0, end = buf.length, crc = 0xffff
   return c >>> 0;
 }
 
-function chunk(type: string, data: Uint8Array): Uint8Array {
+/** A PNG chunk: its length, type, data and checksum (D360: also a poster's, written as its pieces come). */
+export function chunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length);
   const dv = new DataView(out.buffer);
   dv.setUint32(0, data.length);

@@ -42,14 +42,16 @@ import { cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/worl
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../presentation/sequence.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
-import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride } from './terrain-gl.ts';
+import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
-import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster } from './fields-gl.ts';
-import { spreadRaster, type SpreadRaster, type SpreadKind } from '../domain/spread.ts';
-import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, DEFAULT_SOURCES, type FieldSource } from '../domain/fields.ts';
+import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
+import { spreadRaster, SLOPED_CELLS, type SpreadRaster, type SpreadKind } from '../domain/spread.ts';
+import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
+import { disasterThings } from '../domain/disaster-things.ts';
+import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 
 type LabelEntity = { name: string; style?: string; color?: string; type_id?: string };
@@ -80,8 +82,11 @@ export interface TerrainShown {
   cover?: TerrainCover | null;
   /** Close in on the Earth, finer heights over the region in view (D101); the grid's own elsewhere. */
   detail?: DetailGrid | null;
+  /** (D357) The Earth's finer heights nested in the working view: the grids under `detail`, and how far each has faded in. */
+  nest?: TerrainNest | null;
   /** Close in on the Earth in the satellite look (D138): the photographs of the region in view. */
-  photo?: PhotoRegion | null;
+  photo?: PhotoRegion | null;  /** (D360) A poster's pixels to one of the screen's: its relief lit as the screen's picture of the same view (absent: 1). */
+  lookPx?: number;
 }
 const rgbOf = ([r, g, b]: [number, number, number]) => `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 /** A CSS colour given as #rgb, #rrggbb or rgb()/rgba(), as 0-255 values (null for anything else). */
@@ -94,10 +99,10 @@ function parseCss(c: string): [number, number, number] | null {
 /** Spreads worked out (D103), the last few hundred: each once for its source's settings, place and the heights. */
 const spreads = new Map<string, SpreadRaster>();
 function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: ElevationGrid, gridKey: string, planetKm: number): SpreadRaster {
-  const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}`;
+  const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}|${s.slope ? s.intensity : ''}`;
   let g = spreads.get(key);
   if (!g) {
-    g = spreadRaster(kind, s, centre, grid, gridKey, planetKm);
+    g = spreadRaster(kind, s, centre, grid, gridKey, planetKm, s.slope ? SLOPED_CELLS : undefined);
     spreads.set(key, g);
     while (spreads.size > 300) spreads.delete(spreads.keys().next().value!);
   }
@@ -105,8 +110,8 @@ function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], g
 }
 /** A short name for the sources of a field picture: a hash of everything the shader is given (FNV-1a over the numbers). */
 function hashInstances(inst: FieldInstance[]): string {
-  const f = new Float32Array(inst.length * 16);
-  inst.forEach((s, i) => f.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.plume ? 1 : 0, s.plume?.dir ?? 0, s.plume?.length ?? 0, ...s.phases, 0], i * 16));
+  const f = new Float32Array(inst.length * 20);
+  inst.forEach((s, i) => f.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.line ? 3 : s.ring ? 2 : s.plume ? 1 : 0, s.line?.dir ?? s.plume?.dir ?? 0, s.line?.length ?? s.ring ?? s.plume?.length ?? 0, ...s.phases, s.form?.wind ?? 0, s.form?.v2 ? 1 : 0, s.form?.seed ?? 0, s.form?.ground ?? 0, s.form?.bend ?? 0], i * 20));
   const u = new Uint32Array(f.buffer);
   let h = 0x811c9dc5;
   for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 0x01000193) >>> 0; }
@@ -157,6 +162,8 @@ const MOVING_UP_TO = 2 * SHARP_UP_TO;
 export const VIEW_QUALITY: RenderQuality = { tolerance: 0.35, margin: 0.6 };
 /** The most disasters of one scatter (D233) drawn, in the working view and in exports; beyond, every so many stand for the rest. */
 export const SCATTER_DRAWN_VIEW = 6000, SCATTER_DRAWN_EXPORT = 12000;
+/** The most pixels across of the land the fields are kept to (D362): a larger frame's at a smaller scale. */
+const FIELD_LAND_MOST = 4096;
 /** Exports: a tenth of a pixel, whatever the working view is set to. */
 export const EXPORT_QUALITY: RenderQuality = { tolerance: 0.1, margin: 0.3 };
 
@@ -609,7 +616,7 @@ export class MapRenderer {
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
-  lastTerrain = { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', photo: '' };
+  lastTerrain = { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', nest: '', photo: '' };
   /** For benchmarks and tests: how many sheets have been made, and snapshots of layers worked out. */
   stats = { sheets: 0, snaps: 0, snapsFollowed: 0 };
 
@@ -1855,7 +1862,7 @@ export class MapRenderer {
   private layTerrain(c: CanvasRenderingContext2D, view: View, sheet: Sheet, terrain: TerrainShown, kind: TerrainImageKind, at?: DOMMatrix, sea?: TerrainSea): void {
     const [k, e, f] = sheet.placement(view);
     const m = (at ?? c.getTransform()).multiply(new DOMMatrix([k, 0, 0, k, e, f]));
-    const frame: TerrainFrame = { kind: sheet.kind, S: sheet.S, ox: sheet.ox, oy: sheet.oy, lonRef: sheet.lonRef, m, width: c.canvas.width, height: c.canvas.height };
+    const frame: TerrainFrame = { kind: sheet.kind, S: sheet.S, ox: sheet.ox, oy: sheet.oy, lonRef: sheet.lonRef, m, width: c.canvas.width, height: c.canvas.height, ...(terrain.lookPx && terrain.lookPx > 1 ? { lookPx: terrain.lookPx } : {}) };
     // Only part of the picture being drawn again: only that part of the terrain is made.
     let part: [number, number, number, number] | undefined;
     if (this.region && !this.regionWhole && this.region.length) {
@@ -1868,7 +1875,7 @@ export class MapRenderer {
     // and where the cover says which of a planet's seas lie frozen, D271: their ice is drawn over them.)
     const coverOf = PALETTES[look.palette].cover ? terrain.cover ?? null : null;
     const cover = kind === 'land' || kind === 'both' || (kind === 'sea' && ((look.photo && coverOf?.photo) || coverOf?.ice)) ? coverOf : null;
-    const out = this.terrainPictures.image(terrain.grid, terrain.key, look, kind, frame, part, sea, terrain.override ?? null, cover, kind === 'override' ? null : terrain.detail ?? null, cover ? terrain.photo ?? null : null);
+    const out = this.terrainPictures.image(terrain.grid, terrain.key, look, kind, frame, part, sea, terrain.override ?? null, cover, kind === 'override' ? null : terrain.detail ?? null, cover ? terrain.photo ?? null : null, kind === 'override' ? null : terrain.nest ?? null);
     if (!out) return;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -2049,7 +2056,7 @@ export class MapRenderer {
     // seen from space has them in its own colours, D281).
     const lakesShape = !opts.basemap && !!terrain?.lakes && opts.show?.lakes !== false && opts.passes.has('land') && !(terrainColours && !!terrain.cover?.trueLight) ? terrain.lakes : null;
     const wantsBase = wantsBackground || opts.passes.has('graticule') || wantsLand || wantsTerrain || landByTerrain || planetRivers || drawnRivers || !!lakesShape;
-    this.lastTerrain = { colours: wantsTerrain, relief: reliefOnLand, overTerritories: !!tLook?.overTerritories && opts.passes.has('fills'), seaLevel, cover: wantsTerrain && !!terrain?.cover && !!PALETTES[tLook!.palette].cover, detail: terrain?.detail?.key ?? '', photo: wantsTerrain && !!tLook?.photo && !!PALETTES[tLook.palette].cover && terrain?.cover?.photo ? terrain.photo?.key ?? 'world' : '' };
+    this.lastTerrain = { colours: wantsTerrain, relief: reliefOnLand, overTerritories: !!tLook?.overTerritories && opts.passes.has('fills'), seaLevel, cover: wantsTerrain && !!terrain?.cover && !!PALETTES[tLook!.palette].cover, detail: terrain?.detail?.key ?? '', nest: terrain?.nest?.key ?? '', photo: wantsTerrain && !!tLook?.photo && !!PALETTES[tLook.palette].cover && terrain?.cover?.photo ? terrain.photo?.key ?? 'world' : '' };
     // Where the frame fills the canvas and starts with the base map, the base map's kept picture
     // replaces what the canvas showed in one copy (see layered); otherwise the frame's area is cleared.
     const m0 = ctx.getTransform();
@@ -2110,7 +2117,7 @@ export class MapRenderer {
     if (wantsBase) {
       // (A flat map's grid changes its spacing with the zoom.)
       const gridStep = opts.passes.has('graticule') && view.camera.projection === 'flat' && space?.radius_m ? Math.floor(Math.log10(view.width / view.projection.scale()) * 3) : 0;
-      const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || lakesShape || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}${lakesShape ? `|pl:${lakeKey}` : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
+      const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || lakesShape || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}${lakesShape ? `|pl:${lakeKey}` : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}${terrain.nest ? `|n:${terrain.nest.key}` : ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
       const landStyle = opts.basemapStyle ?? DEFAULT_BASEMAP_STYLE;
       const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}`, `${gridStep}`);
       // (One kept picture per combination of parts: an export draws several passes of each frame.)
@@ -2398,7 +2405,7 @@ export class MapRenderer {
         }
         if (rects) renew = { rects, moment };
       }
-      const reliefKey = (tLook?.overTerritories && wantsFills ? `|r:${terrain!.key}|${JSON.stringify(tLook)}` : '') + (terrainLand && prepared.some((p) => p.clip) ? `|sea:${terrain!.key}|${seaLevel}` : '') + (reliefKeyNeedsDetail(tLook, wantsFills, terrainLand) ? `|d:${terrain?.detail?.key ?? ''}` : '');
+      const reliefKey = (tLook?.overTerritories && wantsFills ? `|r:${terrain!.key}|${JSON.stringify(tLook)}` : '') + (terrainLand && prepared.some((p) => p.clip) ? `|sea:${terrain!.key}|${seaLevel}` : '') + (reliefKeyNeedsDetail(tLook, wantsFills, terrainLand) ? `|d:${terrain?.detail?.key ?? ''}${terrain?.nest ? `|n:${terrain.nest.key}` : ''}` : '');
       const key = animated && !renew && opts.transitions ? null : partKey(`${animated && !renew ? `${t.day}:${t.ms}|` : ''}${renew ? 'animated|' : ''}${lookSig}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${world.revision}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : planetLakes ? `|${lakeKey}` : ''}${landKey}${reliefKey}${anyMedia ? `|${assetEpoch()}|${this.mediaSeconds}|${this.mediaChannel}` : ''}${looksInHistory ? `|${t.day}:${t.ms}` : ''}`);
       // The working view, after an edit or a step in time that changed few parcels: only where they lie is drawn again.
       // A change under way looks different at every moment, and different again once it is over: where
@@ -2831,12 +2838,11 @@ export class MapRenderer {
     } else if (base) this.layered(base.name, ctx, base.key, at, base.draw, null, null, opens);
 
     // Fields (D102): radiation, fire, floods, heatmaps, over the territories and under the features.
-    if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null);
+    if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey });
+    // Nuclear strikes drawn as map rings, with their legend (D364).
+    this.lastRings = 0; this.lastZones = 0; this.lastFaults = 0;
+    if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
     else this.lastFields = [];
-    // Areas, lines and points of the feature layers, over the territories and under the names.
-    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null);
-    else this.lastFeatures = [];
-
     // One label per country: a country on several layers (its land, and its military control, say) is
     // labelled from the lowest layer it is on.
     // (Close in, where the finer heights draw the coast, D176, a name in view goes on their land: the coarser mask
@@ -2851,7 +2857,12 @@ export class MapRenderer {
     // and where they cannot the one with less priority is hidden (larger countries, then smaller
     // ones, then cities).
     const cities = placesText && layout.cities ? this.cityItems(view, engine, spaceId, t, entities) : [];
+    this.placedTexts = null;
     if (placesText) this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut);
+    // Areas, lines and points of the feature layers, over the territories and under the names. (Drawn after the
+    // names are placed, D353, so that an area's or a point's name keeps off them; the names are drawn over.)
+    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null);
+    else this.lastFeatures = [];
     this.lastCities = cities.map((c) => ({ entity: c.entity, name: c.name, x: c.x, y: c.y, lon: c.lon, lat: c.lat, moving: false, named: c.drawn, box: c.box, size: c.size, weight: c.weight, dot: c.r }));
     if (opts.passes.has('cities') && !opts.textsApart) this.drawCities(ctx, cities, u);
     if (opts.passes.has('labels') && !opts.textsApart) this.drawLabels(ctx, labels, style, u);
@@ -2908,7 +2919,7 @@ export class MapRenderer {
    * The field layers (D102), each a picture made on the graphics card from the sources in force at
    * `t`: every source drawn as a rectangle around its reach, in each copy of the planet the sheet shows.
    */
-  private drawFields(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], terrain: TerrainShown | null): void {
+  private drawFields(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], terrain: TerrainShown | null, land?: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }): void {
     this.lastFields = [];
     const space = world.get('map_space', spaceId);
     if (!space || space.kind !== 'sphere' || sheet.kind === 'flat') return;
@@ -2952,6 +2963,7 @@ export class MapRenderer {
         }
       }
       const inst: FieldInstance[] = [], spreads: FieldRaster[] = [];
+      let grounded = false;
       for (const a of active) {
         // Spreading over the terrain (D103), where there is terrain; elsewhere a circle.
         if (a.source.shape === 'spread' && terrain) {
@@ -2962,19 +2974,30 @@ export class MapRenderer {
           }
           continue;
         }
-        const reach = sourceReach(a.source, a.age), rho = reach / radiusKm, rhoDeg = (rho * 180) / Math.PI;
+        // (Where it lies now, D364: shifted, or carried by the wind as a whole.)
+        if (a.source.shift || a.source.drift) { const [lon, lat] = sourcePlace(a.source, a.lon, a.lat, a.age, radiusKm); a.lon = lon; a.lat = lat; }
+        // (How strong it is over the least that shows, D362: a strong plume is seen farther out.)
+        const peak = a.source.intensity * a.strength * (a.weight ?? 1), ratio = peak / (0.0005 * (style.full ?? FIELD_TYPES[style.type].full));
+        const reach = sourceReach(a.source, a.age, ratio), rho = reach / radiusKm, rhoDeg = (rho * 180) / Math.PI;
         const south = Math.max(-maxLat, a.lat - rhoDeg), north = Math.min(maxLat, a.lat + rhoDeg);
         if (south >= north) continue;
         const half = Math.abs(a.lat) + rhoDeg >= 89.9 ? 180 : (Math.asin(Math.min(1, Math.sin(rho) / Math.cos((a.lat * Math.PI) / 180))) * 180) / Math.PI;
         // (A plume: the box fitted to it, long and narrow, D233.)
-        const box: [number, number, number, number] = plumeBounds(a.source, a.age, a.lon, a.lat, radiusKm) ?? [a.lon - half, south, a.lon + half, north];
-        const r = a.source.radiusKm * sizeAt(a.source, a.age);
+        const box: [number, number, number, number] = plumeBounds(a.source, a.age, a.lon, a.lat, radiusKm, ratio) ?? [a.lon - half, south, a.lon + half, north];
+        if (a.source.ground) grounded = true;
+        // (A ring, D364: as far out as it has spread, fading as it goes.)
+        const ring = a.source.shape === 'ring' && a.source.form === 2 ? ringAt(a.source, a.age) : null;
+        const r = ring ? ring.at : a.source.radiusKm * sizeAt(a.source, a.age);
         for (const { copy, rect: [x0, y0, x1, y1] } of rects(box)) {
           inst.push({
             rect: [x0, y0, x1, y1], lon: ((a.lon + 360 * copy) * Math.PI) / 180, lat: (a.lat * Math.PI) / 180,
-            radius: r, value: a.source.intensity * a.strength * (a.weight ?? 1), noise: a.source.noise,
-            plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.windKmPerDay * a.age } : null,
-            phases: edgePhases(a.source.seed),
+            radius: r, value: a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
+            ...(a.source.shape === 'line' && a.source.form === 2 ? { line: { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.lineKm ?? 0 } } : {}),
+            plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: plumeLength(a.source, a.age) } : null,
+            // (The shapes of D362 have no use for the old edge's phases: the first says how patchy a plume is, the second how fast it widens, D365.)
+            // (A ring's: its crests' spacing and how many, D366.)
+            phases: ring ? [0, ring.spacing, a.source.crests ?? 1] : a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, 0] : edgePhases(a.source.seed),
+            ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
           });
         }
       }
@@ -2983,13 +3006,235 @@ export class MapRenderer {
       // (What the picture shows: every rectangle and setting, and where the sheet lies on it.)
       const spreadKey = spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}`).join(';');
       const key = `${hashInstances(inst)}|${spreadKey}|${style.type}|${style.opacity}|${style.full}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
-      const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full);
+      const mask = grounded && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null;
+      const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask);
       if (!image) continue;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(image, 0, 0);
       ctx.restore();
     }
+  }
+
+  /**
+   * The land of the frame for the fields (D362), for sources on land only or at sea only: opaque where there is land
+   * (the coastline's, or the terrain's where it decides, D96; lakes as water), over the whole canvas, at most
+   * FIELD_LAND_MOST pixels across (larger canvases at a smaller scale). Kept while the frame stays.
+   */
+  private fieldLand(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, terrain: TerrainShown | null, land: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }): FieldMask | null {
+    const ground = land.terrainLand && terrain ? terrain : null;
+    if (!ground && !land.basemap) return null;
+    const W = ctx.canvas.width, H = ctx.canvas.height, k = Math.min(1, FIELD_LAND_MOST / Math.max(W, H));
+    const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+    const partial = this.region && !this.regionWhole ? `|part${JSON.stringify(this.region)}` : '';
+    const key = `${land.frameKey}|${w}x${h}|${ground ? `${ground.key}|${land.seaLevel}|${terrain?.detail?.key ?? ''}` : 'coast'}${partial}`;
+    let c = this.fieldLandCanvas;
+    if (!c || c.canvas.width !== w || c.canvas.height !== h) {
+      const canvas = new OffscreenCanvas(w, h);
+      c = this.fieldLandCanvas = { canvas, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D, key: '' };
+    }
+    if (c.key !== key) {
+      const g = c.ctx, at = new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(ctx.getTransform());
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, w, h);
+      g.setTransform(at);
+      const was = this.caching;
+      // (Not the frame's kept masks: this canvas is of its own size.)
+      this.caching = 'off';
+      try { this.trimToLand(g, view, sheet, land.basemap, land.frameKey, true, ground, land.seaLevel, at); } finally { this.caching = was; }
+      c.key = key;
+    }
+    return { canvas: c.canvas, key };
+  }
+  private fieldLandCanvas: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D; key: string } | null = null;
+
+  /** (For tests: how many strikes' rings the last frame drew, D364, and how many disasters' danger zones, D365.) */
+  lastRings = 0;
+  lastZones = 0;
+  /** (For tests: how many earthquakes' faults the last frame drew, D366.) */
+  lastFaults = 0;
+  /**
+   * Nuclear strikes drawn as map rings (D364): from the moment each strikes, for as long as its ruins last, a ring for
+   * each of its effects (the fireball, heavy damage, most houses falling, burns, light damage), filled lightly; and in
+   * the frame's lower right corner a legend of those seen, each strike's size and burst with its rings' distances.
+   */
+  private drawStrikeRings(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, spaceId: string, t: Instant, frameAt: DOMMatrix): void {
+    const space = world.get('map_space', spaceId);
+    if (!space || space.kind !== 'sphere' || sheet.kind === 'flat') return;
+    const all = [...disasterThings(world).values()].filter((th) => th.spaceId === spaceId && th.t && compare(th.t, t) <= 0);
+    const things = all.filter((th) => th.kind === 'nuclear' && th.look?.rings && daysBetween(th.t!, t) <= lifespan(th.parts.find((p) => p.part === 0)?.source ?? DEFAULT_SOURCES.damage));
+    // (Danger zones, D365: while they stand.)
+    const zoned = all.map((th) => ({ th, z: th.look?.zones ? dangerZones(th.kind, th.size, th.look) : null })).filter((x): x is { th: typeof x.th; z: NonNullable<typeof x.z> } => !!x.z && daysBetween(x.th.t!, t) <= x.z.years * 365.25);
+    // (Earthquakes in stages, D366: their faults while their ruins last, and their aftershocks.)
+    const quakes = all.filter((th) => th.kind === 'earthquake' && th.look?.stages && !th.parts[0]?.source.hidden && daysBetween(th.t!, t) <= lifespan(th.parts[0]?.source ?? DEFAULT_SOURCES.damage));
+    if (!things.length && !zoned.length && !quakes.length) return;
+    const R = (space.radius_m ?? 6371008.8) / 1000, u = view.unit, rad = Math.PI / 180;
+    const [k, e, f] = sheet.placement(view);
+    const m = ctx.getTransform().multiply(new DOMMatrix([k, 0, 0, k, e, f]));
+    const W = ctx.canvas.width, H = ctx.canvas.height, maxLat = sheet.kind === 'mercator' ? 85.05 : 90;
+    /** A circle on the sphere round a place, `km` out, in each copy of the planet the sheet shows: its path, the place at bearing 45° on it, its middle on the screen, and whether any of it is in view. */
+    const circles = (at: [number, number], km: number) => {
+      const [lon0, lat0] = at, p1 = lat0 * rad, d = km / R;
+      const reach = d / rad, box: [number, number, number, number] = [lon0 - reach / Math.max(0.05, Math.cos(p1)), lat0 - reach, lon0 + reach / Math.max(0.05, Math.cos(p1)), lat0 + reach];
+      const toScreen = (lon: number, lat: number, copy: number): [number, number] | null => {
+        const [px, py] = projectPoint(sheet.kind, lon + 360 * copy - sheet.lonRef, Math.max(-maxLat, Math.min(maxLat, lat)));
+        if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+        const sx = (px - sheet.ox) * sheet.S, sy = (py - sheet.oy) * sheet.S;
+        return [m.a * sx + m.c * sy + m.e, m.b * sx + m.d * sy + m.f];
+      };
+      return sheet.copies(box).map((copy) => {
+        const path = new Path2D();
+        let on = false, inView = false, ne: [number, number] | null = null;
+        for (let i = 0; i <= 128; i++) {
+          const b = (i / 128) * 2 * Math.PI;
+          const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+          const lon = lon0 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) / rad;
+          const q = toScreen(lon, p2 / rad, copy);
+          if (!q) { on = false; continue; }
+          if (q[0] >= 0 && q[1] >= 0 && q[0] <= W && q[1] <= H) inView = true;
+          if (i === 16) ne = q;
+          if (on) path.lineTo(q[0], q[1]); else { path.moveTo(q[0], q[1]); on = true; }
+        }
+        path.closePath();
+        return { path, inView, ne, mid: toScreen(lon0, lat0, copy), copy };
+      });
+    };
+    const toScreenAt = (lon: number, lat: number, copy: number): [number, number] | null => {
+      const [px, py] = projectPoint(sheet.kind, lon + 360 * copy - sheet.lonRef, Math.max(-maxLat, Math.min(maxLat, lat)));
+      if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+      const sx = (px - sheet.ox) * sheet.S, sy = (py - sheet.oy) * sheet.S;
+      return [m.a * sx + m.c * sy + m.e, m.b * sx + m.d * sy + m.f];
+    };
+    /** The place `km` from a place towards a bearing (radians), on the sphere. */
+    const destination = (from: [number, number], km: number, b: number, radius: number): [number, number] => {
+      const d = km / radius, p1 = from[1] * rad;
+      const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+      return [from[0] + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) / rad, p2 / rad];
+    };
+    const seen = new Map<string, { th: (typeof things)[number]; rings: ReturnType<typeof nuclearRings> }>();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Danger zones (D365): the no-go zone dashed yellow and black, the closed zone red, each named on its line; the
+    // warning sign at the middle.
+    for (const { th, z } of zoned) {
+      const nogo = circles(th.at, z.nogo), closed = circles(th.at, z.closed);
+      nogo.forEach((c, i) => {
+        ctx.fillStyle = 'rgba(70, 52, 30, 0.28)'; ctx.fill(c.path);
+        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(10, 10, 10, 0.9)'; ctx.lineWidth = Math.max(2, 4 * u); ctx.stroke(c.path);
+        ctx.setLineDash([10 * u, 8 * u]); ctx.strokeStyle = '#f5c518'; ctx.lineWidth = Math.max(1.5, 3 * u); ctx.stroke(c.path);
+        ctx.setLineDash([]);
+        const cl = closed[i];
+        if (cl) { ctx.fillStyle = 'rgba(205, 45, 35, 0.16)'; ctx.fill(cl.path); ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)'; ctx.lineWidth = Math.max(1.5, 3.6 * u); ctx.stroke(cl.path); ctx.strokeStyle = '#e0453a'; ctx.lineWidth = Math.max(1, 2.2 * u); ctx.stroke(cl.path); }
+        const fs = 13.5 * u;
+        ctx.font = `600 ${fs.toFixed(1)}px "Segoe UI", Arial, sans-serif`;
+        // (Each named only where it is large enough on the screen for its name not to lie over the other's.)
+        const size = (cc: typeof c | undefined) => (cc?.ne && c.mid ? Math.hypot(cc.ne[0] - c.mid[0], cc.ne[1] - c.mid[1]) : 0);
+        ctx.textBaseline = 'bottom';
+        const km = (v: number) => (v >= 10 ? `${v.toFixed(0)} km` : `${v.toFixed(1)} km`);
+        for (const [cc, text, least] of [[c, `No-go zone: ${km(z.nogo)}`, 30], [cl, `Closed zone: ${km(z.closed)}`, 45]] as const) {
+          if (!cc?.ne || size(cc) < least * u || (cc === cl && size(c) - size(cl) < 2.2 * fs)) continue;
+          const x = cc.ne[0] + 5 * u, y = cc.ne[1] - 3 * u;
+          ctx.lineWidth = 3.5 * u; ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)'; ctx.lineJoin = 'round'; ctx.strokeText(text, x, y);
+          ctx.fillStyle = '#ffffff'; ctx.fillText(text, x, y);
+        }
+        if (c.mid) {
+          // The warning sign: three black blades on yellow.
+          const [cx, cy] = c.mid, r = 10 * u;
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = '#f5c518'; ctx.fill(); ctx.lineWidth = 1.2 * u; ctx.strokeStyle = '#111'; ctx.stroke();
+          ctx.fillStyle = '#111';
+          for (let j = 0; j < 3; j++) {
+            const a0 = -Math.PI / 2 + (j * 2 * Math.PI) / 3 - Math.PI / 6, a1 = a0 + Math.PI / 3;
+            ctx.beginPath(); ctx.arc(cx, cy, 0.85 * r, a0, a1); ctx.arc(cx, cy, 0.28 * r, a1, a0, true); ctx.closePath(); ctx.fill();
+          }
+          ctx.beginPath(); ctx.arc(cx, cy, 0.16 * r, 0, Math.PI * 2); ctx.fill();
+        }
+      });
+      this.lastZones++;
+    }
+    for (const th of quakes) {
+      // The fault that broke: a red line, white-edged; the epicentre a star at its middle; aftershocks along it, each
+      // seen for three days after it, fading.
+      const age = daysBetween(th.t!, t), half = faultLength(th.size) / 2, w = (th.windDeg * Math.PI) / 180;
+      const place = (along: number, across: number): [number, number] => {
+        const [lon, lat] = destination(th.at, along, w, R);
+        return across ? destination([lon, lat], Math.abs(across), w + (across > 0 ? Math.PI / 2 : -Math.PI / 2), R) : [lon, lat];
+      };
+      const shots = (along0: number, along1: number, copy: number) => {
+        const pts: Array<[number, number]> = [];
+        for (let i = 0; i <= 24; i++) { const [lon, lat] = place(along0 + ((along1 - along0) * i) / 24, 0); const q = toScreenAt(lon, lat, copy); if (q) pts.push(q); }
+        return pts;
+      };
+      for (const c of circles(th.at, half + 1)) {
+        const copy = c.copy, pts = shots(-half, half, copy);
+        if (pts.length > 1) {
+          for (const [color, width] of [['rgba(255, 255, 255, 0.92)', 5.2], ['#d7262b', 2.8]] as const) {
+            ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, width * u); ctx.lineCap = 'round';
+            ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+          }
+        }
+        for (const a of aftershocks(th.size, th.parts[0]?.source.seed ?? 1)) {
+          if (age < a.days || age > a.days + 3) continue;
+          const q = toScreenAt(...place(a.along, a.across), copy);
+          if (!q) continue;
+          const rr = Math.max(1.6, (1.4 + 1.4 * (a.magnitude - 4)) * u), fade = 1 - (age - a.days) / 3;
+          ctx.globalAlpha = Math.max(0.15, fade);
+          ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, Math.PI * 2); ctx.fillStyle = '#fff6e0'; ctx.fill(); ctx.lineWidth = Math.max(1, 1.2 * u); ctx.strokeStyle = 'rgba(80, 20, 10, 0.85)'; ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        if (c.mid) {
+          const [cx, cy] = c.mid, r1 = 8 * u, r2 = 3.4 * u;
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r2 : r1; if (i) ctx.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); else ctx.moveTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); }
+          ctx.closePath(); ctx.fillStyle = '#e0262b'; ctx.fill(); ctx.lineWidth = Math.max(1, 1.4 * u); ctx.strokeStyle = '#ffffff'; ctx.stroke();
+        }
+      }
+      this.lastFaults++;
+    }
+    for (const th of things) {
+      const rings = nuclearRings(th.size, th.look!.burst ?? 'air');
+      let inView = false;
+      for (const ring of rings) for (const c of circles(th.at, ring.km)) {
+        if (c.inView) inView = true;
+        ctx.fillStyle = `${ring.color}1f`;
+        ctx.fill(c.path);
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.lineWidth = Math.max(1.5, 3.4 * u); ctx.stroke(c.path);
+        ctx.strokeStyle = ring.color; ctx.lineWidth = Math.max(1, 1.8 * u); ctx.stroke(c.path);
+      }
+      if (inView) { const key = `${th.size}|${th.look!.burst ?? 'air'}`; if (!seen.has(key)) seen.set(key, { th, rings }); }
+      this.lastRings++;
+    }
+    ctx.restore();
+    if (!seen.size) return;
+    // The legend: in the frame's own corner (not turned with the map), most recent strikes first, three at most.
+    const groups = [...seen.values()].slice(-3).reverse();
+    ctx.save();
+    ctx.setTransform(frameAt);
+    const fs = 14 * u, line = 1.5 * fs, pad = 10 * u, dot = 5 * u;
+    ctx.font = `${fs.toFixed(1)}px "Segoe UI", Arial, sans-serif`;
+    const km = (v: number) => (v >= 10 ? `${v.toFixed(0)} km` : v >= 1 ? `${v.toFixed(1)} km` : `${Math.round(v * 1000 / 10) * 10} m`);
+    const rows: Array<{ text: string; color: string | null }> = [];
+    for (const g of groups) {
+      rows.push({ text: `${g.th.name}, ${g.th.look!.burst === 'ground' ? 'on the ground' : 'in the air'}`, color: null });
+      for (const r of g.rings) rows.push({ text: `${r.name}: ${km(r.km)}`, color: r.color });
+    }
+    const w = Math.max(...rows.map((r) => ctx.measureText(r.text).width + (r.color ? 3 * dot + 4 * u : 0))) + 2 * pad;
+    const h = rows.length * line + 2 * pad - (line - fs);
+    const x = view.width - w - 14 * u, y = view.height - h - 14 * u;
+    ctx.fillStyle = 'rgba(14, 18, 24, 0.84)';
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 6 * u); ctx.fill();
+    ctx.textBaseline = 'top';
+    rows.forEach((r, i) => {
+      const ty = y + pad + i * line;
+      if (r.color) {
+        ctx.fillStyle = `${r.color}55`; ctx.strokeStyle = r.color; ctx.lineWidth = 1.5 * u;
+        ctx.beginPath(); ctx.arc(x + pad + dot, ty + fs / 2, dot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#eef1f5'; ctx.fillText(r.text, x + pad + 3 * dot + 4 * u, ty);
+      } else { ctx.fillStyle = '#9fb0c2'; ctx.fillText(r.text, x + pad, ty); }
+    });
+    ctx.restore();
   }
 
   private drawFeatures(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], u: number, clip: Path2D | null): void {
@@ -3167,7 +3412,8 @@ export class MapRenderer {
     }
     if (st.showName && nameSize && screen.length && (cut === null || cut > 0.5)) {
       const at: [number, number, number] | null = kind === 'area' ? (() => { const m = areaMiddle(screen); return m ? [m[0], m[1], 0] as [number, number, number] : null; })() : lineMiddle(screen);
-      if (at) this.featureName(ctx, name, at[0], at[1], 'center', at[2], u, nameSize, kind === 'line' ? -(width / 2 + nameSize / 2 + 2 * u) : 0);
+      if (at && kind === 'area') { const free = this.nameFree(ctx, name, at[0], at[1], nameSize, 'center'); if (free) this.featureName(ctx, name, free[0], free[1], 'center', 0, u, nameSize); }
+      else if (at) this.featureName(ctx, name, at[0], at[1], 'center', at[2], u, nameSize, -(width / 2 + nameSize / 2 + 2 * u));
     }
     ctx.restore();
     out.push({ path: sh.path, lines: screen, x: 0, y: 0, r: 0, width });
@@ -3421,16 +3667,32 @@ export class MapRenderer {
   /** The name of a feature, with a dark halo (`angle`: along a line; `lift`: moved across it). */
   /** The names of points written in this frame (D176): one that would overlap another is left out, so points crowded together when seen from afar stay legible. */
   private pointNames: Array<[number, number, number, number]> = [];
+  /** The countries' and cities' names (and a shot's texts) placed in this frame, which the names of areas and points keep off (D353). */
+  private placedTexts: BoxGrid | null = null;
   private pointNameFree(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, size: number): boolean {
-    if (!name) return false;
+    return this.nameFree(ctx, name, x, y, size, 'left') !== null;
+  }
+
+  /**
+   * Where a feature's name may go (D176, D353): at (x, y) or, for a name centred on its area, a little above or below,
+   * clear of the other features' names and of the countries' and cities' names; null where it cannot (it is left
+   * out). The place found is taken.
+   */
+  private nameFree(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, size: number, align: 'left' | 'center'): [number, number] | null {
+    if (!name) return null;
     ctx.save();
     ctx.font = `italic 600 ${size.toFixed(1)}px Georgia, "Times New Roman", serif`;
     const w = ctx.measureText(name).width;
     ctx.restore();
-    const box: [number, number, number, number] = [x - 2, y - size * 0.6, x + w + 2, y + size * 0.6];
-    if (this.pointNames.some((q) => !(box[2] <= q[0] || box[0] >= q[2] || box[3] <= q[1] || box[1] >= q[3]))) return false;
-    this.pointNames.push(box);
-    return true;
+    const left = align === 'left' ? x : x - w / 2;
+    for (const dy of align === 'left' ? [0] : [0, -1.3 * size, 1.3 * size, -2.6 * size, 2.6 * size, -3.9 * size, 3.9 * size]) {
+      const box: [number, number, number, number] = [left - 2, y + dy - size * 0.6, left + w + 2, y + dy + size * 0.6];
+      if (this.pointNames.some((q) => !(box[2] <= q[0] || box[0] >= q[2] || box[3] <= q[1] || box[1] >= q[3]))) continue;
+      if (this.placedTexts?.hits(box)) continue;
+      this.pointNames.push(box);
+      return [x, y + dy];
+    }
+    return null;
   }
 
   private featureName(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, align: CanvasTextAlign, angle: number, u: number, size: number, lift = 0): void {
@@ -5691,6 +5953,7 @@ export class MapRenderer {
       placed.add(ok.box);
     }
     ctx.restore();
+    this.placedTexts = placed;
   }
 
   /** Characters: a marker in the character's colour and its name beside it. Points, never territory. */

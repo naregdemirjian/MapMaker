@@ -121,4 +121,10 @@ export const Api = {
   sendVideoBytes: (id: string, job: string, at: number, bytes: Blob) =>
     call<{ bytes: number }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/video?at=${at}`, undefined, bytes),
   finishExport: (id: string, job: string) => call<{ dir: string; manifest: string; guide: string; video?: string; checksums: Record<string, Record<number, string>> }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/finish`),
+  /** (D360) A poster's file begun (a new one stops one being made), its pieces (RGBA, a band at a time, left to right), finished, or stopped. */
+  startPoster: (id: string, settings: unknown) => call<{ jobId: string; file: string }>('POST', `${p(id)}/posters`, settings),
+  sendPosterPiece: (id: string, job: string, x: number, y: number, w: number, h: number, rgba: Uint8Array | Blob) =>
+    call<{ rows: number }>('POST', `${p(id)}/posters/${encodeURIComponent(job)}/pieces?x=${x}&y=${y}&w=${w}&h=${h}`, undefined, rgba),
+  finishPoster: (id: string, job: string) => call<{ file: string; bytes: number; credits: string | null }>('POST', `${p(id)}/posters/${encodeURIComponent(job)}/finish`),
+  stopPoster: (id: string, job: string) => call<{ ok: boolean }>('DELETE', `${p(id)}/posters/${encodeURIComponent(job)}`),
 };

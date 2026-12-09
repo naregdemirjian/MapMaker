@@ -6,7 +6,7 @@ import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
 import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, frontsMindLand, type PassName, type MapStyle, type RenderOptions } from '../render-engine/map-renderer.ts';
 import { resolveLook, isPlainLook, mapStyleOf, basemapStyleOf, finishLook, type Look } from './looks.ts';
-import { makeView, viewBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
+import { makeView, viewBounds, partBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
 import { type ShotSettings, type OverlayRect, EVENTS_BOX_ID, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart } from './sequence.ts';
 import { planVideo, VideoFileEncoder, UploadSink, type VideoPlan } from './video-encoder.ts';
 import { motionBlurOf, blurMoments, FrameAverage } from './motion-blur.ts';
@@ -46,6 +46,7 @@ import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terr
 import { loadEarthCover, coverNow, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { detailNeed, type DetailGrid } from '../terrain/detail.ts';
 import { detailNow } from '../terrain/detail-cache.ts';
+import { refreshPrepared } from '../terrain/prepared.ts';
 import { photoNeed, METRES_PER_DEGREE, type PhotoRegion } from '../terrain/photo.ts';
 import { photoNow } from '../terrain/photo-cache.ts';
 import { climateOf } from '../terrain/biomes.ts';
@@ -260,9 +261,10 @@ export interface CloseUp { heights: DetailGrid | null; photo: PhotoRegion | null
 /**
  * Close in on the Earth: the finer heights for a frame's view (D101) and, in the satellite look, its
  * photographs (D138), once their tiles are in (each null where it is not wanted: another world, turned off
- * in the look, or zoomed out; null when neither is).
+ * in the look, or zoomed out; null when neither is). (D360) `part`: for that part of the frame alone
+ * ([x, y, width, height] in its pixels), a piece of a poster: its own heights, as fine as the whole frame's.
  */
-export async function detailForFrame(world: World, shot: ShotSettings, frame: number, width: number, height: number, ground: Ground | null): Promise<CloseUp | null> {
+export async function detailForFrame(world: World, shot: ShotSettings, frame: number, width: number, height: number, ground: Ground | null, part?: readonly [number, number, number, number]): Promise<CloseUp | null> {
   const space = world.get('map_space', shot.spaceId), look = terrainLook(space);
   // A simulated planet today (D277): close in, its relief's close-ups (none where the frame's heights are sculpted).
   if (ground?.relief && look && ageOf(timeAt(shot, frame)) < 0.5 && !stampsAt(sculptOf(space), timeAt(shot, frame)).length) {
@@ -278,12 +280,17 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
   if (!ground || !look || terrainSourceOf(space) !== 'earth') return null;
   const radius = (space?.radius_m ?? 6371008.8) / 1000;
   const view = makeView(cameraAt(shot, frame), width, height);
-  const shows = viewBounds(view), around = shows && viewBounds(view, 0.25);
+  const bounds = (margin: number) => (part ? partBounds(view, part, margin) : viewBounds(view, margin));
+  const shows = bounds(0), around = shows && bounds(0.25);
   if (!shows || !around) return null;
+  // (The heights' and photographs' sharpness as for the whole frame, so that a poster's pieces meet without a seam.)
+  const mpp = metresPerPixel(view, radius);
   let heights: DetailGrid | null = null, photo: PhotoRegion | null = null;
   if (look.detail) {
     const carved = sculpted(ground.grid, ground.key, stampsAt(sculptOf(space), timeAt(shot, frame)), radius);
-    const need = detailNeed(around, metresPerPixel(view, radius));
+    // (D358) Our own overview, once made: zooms 6 and coarser from it.
+    const own = !!(await refreshPrepared())?.overview;
+    const need = detailNeed(bounds(0.1) ?? around, mpp, 900, null, own);
     heights = need ? await detailNow(shows, need, carved) : null;
   }
   if (look.photo && look.colours && PALETTES[look.palette].cover && ground.cover?.photo && shown(space, 'export', 'terrain')) {
@@ -294,12 +301,12 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
 }
 
 /** Render one frame of one pass into a 2D context of the given size (`detail`: from detailForFrame). */
-export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world0: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null, ground: Ground | null = null, detail: CloseUp | null = null): void {
+export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world0: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null, ground: Ground | null = null, detail: CloseUp | null = null, lookPx = 1): void {
   // (With the shot's own looks, and its keyed settings at the frame, D239, D240.)
   const world = shotLooksAt(world0, shot, frame);
   const space = world.get('map_space', shot.spaceId);
   if (isSpaceMap(space)) { drawSpaceFrame(ctx, world, engine, shot, frame, def, width, height); return; }
-  const { view, t, options, ls } = frameSetup(world, shot, frame, def, width, height, basemap, ground, detail, engine);
+  const { view, t, options, ls } = frameSetup(world, shot, frame, def, width, height, basemap, ground, detail, engine, lookPx);
   ctx.clearRect(0, 0, width, height);
   if (options.passes.size) {
     renderer.render(ctx, view, world, engine, shot.spaceId, t, options);
@@ -335,7 +342,7 @@ async function exportFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer,
  * What a frame of a pass is drawn with: its view, its moment and the renderer's options (the passes
  * the shot and the map show among the pass's own), and the shot's look. (Exports and SVG frames, D115.)
  */
-export function frameSetup(world: World, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null, ground: Ground | null = null, detail: CloseUp | null = null, engine?: Engine): { view: View; t: Instant; options: RenderOptions; ls: ReturnType<typeof lookStyles> } {
+export function frameSetup(world: World, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null, ground: Ground | null = null, detail: CloseUp | null = null, engine?: Engine, lookPx = 1): { view: View; t: Instant; options: RenderOptions; ls: ReturnType<typeof lookStyles> } {
   const t = timeAt(shot, frame);
   const space = world.get('map_space', shot.spaceId);
   const view = makeView(cameraAt(shot, frame), width, height);
@@ -374,7 +381,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
     : null;
   // (With the biomes painted over it, D169.)
   const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
-  const terrain = carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel: seaLevelAt(seaPoints, t) + glacial, override: carved.touched && basemap ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes: relief?.lakeShapes && on('lakes') ? relief.lakeShapes : null, cover, detail: detail?.heights ?? null, photo: detail?.photo ?? null } : null;
+  const terrain = carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel: seaLevelAt(seaPoints, t) + glacial, override: carved.touched && basemap ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes: relief?.lakeShapes && on('lakes') ? relief.lakeShapes : null, cover, detail: detail?.heights ?? null, photo: detail?.photo ?? null, ...(lookPx > 1 ? { lookPx } : {}) } : null;
   const passes = new Set<PassName>(def.passes.filter((p) => (p !== 'graticule' || (shot.graticule && on('graticule'))) && (p !== 'labels' || labels) && (p !== 'characters' || (shot.characters !== false && on('characters'))) && (p !== 'cities' || cities) && (p !== 'borders' || on('borders')) && (p !== 'features' || on('features')) && (p !== 'fields' || on('fields')) && (p !== 'terrain' || !!terrain?.look)));
   const transparent = def.name === 'all' ? shot.transparent : !def.background;
   const ls = lookStyles(shot);
@@ -443,6 +450,37 @@ export function pixelHash(rgba: Uint8ClampedArray): [number, number] {
   return [h1 >>> 0, h2 >>> 0];
 }
 
+/**
+ * Credit lines for the data a shot's frames draw (written into an export's manifest and guide; D360: a poster's
+ * file and its corner).
+ */
+export async function creditsFor(world: World, shot: ShotSettings, terrain: Ground | null, basemap: Basemap | null, nearbyStars = false, solarPhotos = false): Promise<string[]> {
+  const drawn = creditIdsFor(world, shot, terrain, basemap, nearbyStars, solarPhotos);
+  return drawn.size ? (await loadDatasetRecords()).filter((d) => drawn.has(d.id)).map((d) => `${d.name} ${d.version} (${d.licence}): ${d.credit}`) : [];
+}
+
+/** The datasets a shot's frames draw, by their ids (D360: a poster's corner names them shortly). */
+export function creditIdsFor(world: World, shot: ShotSettings, terrain: Ground | null, basemap: Basemap | null, nearbyStars = false, solarPhotos = false): Set<string> {
+  // (Close-up tiles credited whenever the map may use them: the Earth with finer heights close in, D101.)
+  const closeUp = !!terrain?.key.startsWith(EARTH_TERRAIN_KEY) && !!terrainLook(world.get('map_space', shot.spaceId))?.detail;
+  // (And the photographs of the satellite look, D138, whenever the map is drawn with them.)
+  const exportLook = terrainLook(world.get('map_space', shot.spaceId));
+  const photographed = !!terrain?.cover?.photo && !!exportLook?.photo && exportLook.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain');
+  return new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem'] : []), ...(closeUp ? ['terrain-tiles-close'] : []), ...(photographed ? ['s2cloudless'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(world.get('map_space', shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
+}
+
+/**
+ * A shot's pictures loaded before its first frame is drawn (its things' and groups' pictures, D237, characters' own
+ * pictures as their icons, the current-events box's); its videos, returned, are sought to each frame as it is drawn.
+ */
+export async function preloadShot(world: World, shot: ShotSettings, frame: number): Promise<Parameters<typeof prepareVideos>[0]> {
+  const looked = shotLooksAt(world, shot, frame);
+  const fills = [...looked.all('entity').map((e) => entityStyle(e).fill), ...looked.all('entity_group').map((g) => groupStyle(g).fill)].filter((f): f is NonNullable<typeof f> => !!f?.asset);
+  const iconPictures = looked.all('entity').map((e) => entityStyle(e).icon?.asset);
+  await preloadImages([eventsBoxOf(shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures]);
+  return fills.filter((f) => f.kind === 'video').map((f) => ({ file: f.asset!, play: f }));
+}
+
 export interface ExportResult { dir: string; checksums: Record<string, Record<number, string>>; frames: number; seconds: number; file?: string; bytes?: number }
 
 export async function runExport(o: {
@@ -479,20 +517,9 @@ export async function runExport(o: {
   const terrain = await terrainFor(o.world, o.shot.spaceId, o.shot);
   // Pictures and videos: every picture loaded, and every video sought to its frame before drawing.
   // (Groups' fills too, D237: a group's picture fills its members without one of their own.)
-  const looked = shotLooksAt(o.world, o.shot, f0);
-  const fills = [...looked.all('entity').map((e) => entityStyle(e).fill), ...looked.all('entity_group').map((g) => groupStyle(g).fill)].filter((f): f is NonNullable<typeof f> => !!f?.asset);
-  const videoFills = fills.filter((f) => f.kind === 'video').map((f) => ({ file: f.asset!, play: f }));
-  // (and characters' own pictures used as their icons)
-  const iconPictures = looked.all('entity').map((e) => entityStyle(e).icon?.asset);
-  await preloadImages([eventsBoxOf(o.shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures]);
+  const videoFills = await preloadShot(o.world, o.shot, f0);
   // Credit lines for the data drawn in these frames (written into the manifest and the guide).
-  // (Close-up tiles credited whenever the map may use them: the Earth with finer heights close in, D101.)
-  const closeUp = !!terrain?.key.startsWith(EARTH_TERRAIN_KEY) && !!terrainLook(o.world.get('map_space', o.shot.spaceId))?.detail;
-  // (And the photographs of the satellite look, D138, whenever the map is drawn with them.)
-  const exportLook = terrainLook(o.world.get('map_space', o.shot.spaceId));
-  const photographed = !!terrain?.cover?.photo && !!exportLook?.photo && exportLook.colours && !!PALETTES[exportLook.palette].cover && shown(o.world.get('map_space', o.shot.spaceId), 'export', 'terrain');
-  const drawn = new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem'] : []), ...(closeUp ? ['terrain-tiles-close'] : []), ...(photographed ? ['s2cloudless'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(o.world.get('map_space', o.shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
-  const credits = drawn.size ? (await loadDatasetRecords()).filter((d) => drawn.has(d.id)).map((d) => `${d.name} ${d.version} (${d.licence}): ${d.credit}`) : [];
+  const credits = await creditsFor(o.world, o.shot, terrain, basemap, !!nearbyStars, solarPhotos);
   const job = await Api.startExport(o.projectId, {
     credits,
     exportDir: o.shot.exportDir ?? null,

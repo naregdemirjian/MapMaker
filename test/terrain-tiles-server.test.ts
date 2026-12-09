@@ -40,6 +40,13 @@ test('terrain tiles: downloaded once and kept, then served without the network; 
       // A tile that cannot be had (missing upstream, or no network): 404, and the app keeps its own heights.
       assert.equal((await get('/api/terrain-tile/8/1/1')).status, 404);
       for (const bad of ['/api/terrain-tile/8/256/0', '/api/terrain-tile/16/0/0', '/api/terrain-tile/8/x/1', '/api/terrain-tile/8/1/..%2F..']) assert.equal((await get(bad)).status, 400, bad);
+      // (D356) Several in one answer: each one's length (0: not had), then the tiles.
+      const many = await get('/api/terrain-tiles/8?t=133.90,1.1,133.90');
+      assert.equal(many.status, 200);
+      const body = Buffer.from(await many.arrayBuffer());
+      assert.deepEqual([0, 1, 2].map((i) => body.readUInt32LE(4 * i)), [16, 0, 16]);
+      assert.equal(body.subarray(12).toString(), 'not really a pngnot really a png');
+      for (const bad of ['/api/terrain-tiles/8', '/api/terrain-tiles/8?t=256.0', '/api/terrain-tiles/16?t=0.0', '/api/terrain-tiles/8?t=1', `/api/terrain-tiles/8?t=${Array(33).fill('1.1').join(',')}`]) assert.equal((await get(bad)).status, 400, bad);
     } finally {
       registry.closeAll();
       await close(server);

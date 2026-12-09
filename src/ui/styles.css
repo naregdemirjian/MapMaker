@@ -256,6 +256,11 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .map-card-icon { grid-row: 1 / 3; align-self: center; color: var(--accent2, var(--accent)); }
 .map-card-name { font-weight: 600; font-size: 13px; }
 .map-card-blurb { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.map-card .map-card-more { color: var(--muted); }
+.map-card .beta { position: relative; z-index: 1; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #1a1300; background: #e9b949; cursor: help; }
+.map-card .beta-q { display: inline-block; width: 11px; height: 11px; line-height: 11px; border-radius: 50%; text-align: center; background: rgba(0,0,0,0.25); color: #fff; font-size: 9px; }
+.map-subgroup { margin: 8px 0 0 14px; padding-left: 10px; border-left: 2px solid var(--accent); }
+.map-subgroup h5 { margin: 4px 0 6px; font-size: 12px; font-weight: 600; color: var(--text); }
 .map-gallery-form { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); max-width: 640px; }
 .map-gallery-form h4 { margin: 0 0 8px; font-size: 14px; }
 .map-gallery-form label { display: block; margin-bottom: 8px; }
@@ -296,6 +301,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .row.dim { opacity: 0.5; }
 .row.drawing { box-shadow: inset 3px 0 0 var(--accent); }
 .row .date { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* A long name wraps beside its swatch instead of falling to a line of its own (the row wraps for its buttons). */
+.row .row-name { flex: 1 1 0; min-width: 6em; overflow-wrap: anywhere; }
 .row button { margin-left: auto; }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.25); flex: none; }
 .swatch.big { width: 18px; height: 18px; }
@@ -991,3 +998,11 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .detail-test-grid img { width: 100%; display: block; border-radius: 4px; }
 .detail-test-grid figcaption { font-size: 12px; margin-top: 3px; }
 .modal.detail-test textarea { width: 100%; font: 12px ui-monospace, monospace; }
+
+/* A disaster as one thing (D363): what of it is shown (its legend) and its stages in time. */
+.disaster-part { display: flex; align-items: center; gap: 6px; }
+.disaster-ramp { width: 44px; height: 10px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.25); flex: none; background-color: #2a3038; }
+.disaster-part-name { flex: 1; min-width: 0; }
+.disaster-part-life { flex: none; font-size: 11px; }
+.disaster-stage { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+.disaster-stage .disaster-stage-name { flex: 1; min-width: 0; }

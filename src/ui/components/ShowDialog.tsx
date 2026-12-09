@@ -92,8 +92,8 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
     setDrag(null);
     if (look && v !== look.strength) change({ strength: v });
   };
-  const box = (key: 'colours' | 'relief' | 'overTerritories' | 'seaFloor' | 'detail' | 'photo' | 'climate', label: string, testid: string) => look && (
-    <label className="check"><input type="checkbox" checked={look[key]} onChange={(e) => change({ [key]: e.target.checked })} data-testid={testid} /> {label}</label>
+  const box = (key: 'colours' | 'relief' | 'overTerritories' | 'seaFloor' | 'detail' | 'photo' | 'climate' | 'rich', label: string, testid: string) => look && (
+    <label className="check"><input type="checkbox" checked={!!look[key]} onChange={(e) => change({ [key]: e.target.checked })} data-testid={testid} /> {label}</label>
   );
   return (
     <section className="terrain-section" data-testid="terrain-section">
@@ -105,6 +105,7 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
           {box('colours', 'Colour the land by height and the sea by depth', 'terrain-colours')}
           {box('relief', 'Relief shading (lit from the north-west)', 'terrain-relief')}
           {box('overTerritories', 'Relief over the countries too', 'terrain-over-territories')}
+          {earth && box('rich', 'Richer relief: the large shapes bolder, softer shadows', 'terrain-rich')}
           {box('seaFloor', 'Relief of the sea floor', 'terrain-sea-floor')}
           <label className="range-row">Relief strength: <b data-testid="terrain-strength-text">{Math.round((drag !== null ? sliderToStrength(drag) : look.strength) * 100)}%</b>
             <input type="range" min={strengthToSlider(STRENGTH_MIN)} max={strengthToSlider(STRENGTH_MAX)} step={1} value={drag ?? strengthToSlider(look.strength)} onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="terrain-strength" />
@@ -118,6 +119,7 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
           {earth && PALETTES[look.palette].cover && box('photo', 'The Earth as photographed from space: the whole planet, and close in the photographs of the place, to about 10 m, downloaded as needed (Sentinel-2 cloudless by EOX; kept on this computer)', 'terrain-photo')}
           {earth && PALETTES[look.palette].cover && look.photo && <p className="muted">The photographs show the land, rivers, lakes and coasts as they are today (no rivers or coastline are drawn over them); land the sea has taken or left at another sea level, and sculpted land, keep the colours of their cover. Offline, close in: the picture of the whole planet. Credit the photographs where you publish them: see Data sources and credits.</p>}
           {earth && box('detail', 'Finer heights close in, downloaded as needed (Terrain Tiles on AWS Open Data; kept on this computer)', 'terrain-detail')}
+          {earth && look.detail && <button className="link pad-link" onClick={() => s.set({ dialog: 'prepare-heights' })} data-testid="terrain-prepare-link">Prepare them ahead (sharp at once, and offline)…</button>}
           {earth && <p className="muted">Earth's heights and depths, about 10 km apart (Mapzen terrain tiles; Greenland and Antarctica from the Copernicus DEM){look.detail ? ', and close in finer ones, to about 40 m, where they can be had (offline: the 10 km heights)' : ''}: see Data sources and credits.</p>}
         </div>
       )}

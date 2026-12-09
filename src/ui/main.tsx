@@ -1,3 +1,4 @@
+import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
@@ -13,7 +14,8 @@ import { cameraAt, timeAt, defaultShot, newTextBox } from '../presentation/seque
 import { currentShot, frameRect, shotOverlayRects, shownMapView, shapeNow, SIDE_GAP } from './components/MapView.tsx';
 import { shownSpace } from './components/SpaceView.tsx';
 import * as commands from '../domain/commands.ts';
-import { runExport, renderFrame, terrainFor, PASS_DEFS } from '../presentation/export-driver.ts';
+import { runExport, renderFrame, terrainFor, detailForFrame, PASS_DEFS } from '../presentation/export-driver.ts';
+import { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf } from '../presentation/poster.ts';
 import { svgFrame } from '../presentation/svg-frame.ts';
 import { decodeCountries, COUNTRY_GROUP_COLORS } from '../domain/countries.ts';
 import { MapRenderer, EXPORT_QUALITY } from '../render-engine/map-renderer.ts';
@@ -58,6 +60,8 @@ function shown(width: number, height: number) {
     return im ? { size: im.size, baked: im.baked, bake: galaxyBakeState(g!) } : null;
   },
   store,
+  /** For the interface tests: a ready-made map of a region (D175), no longer offered in the gallery (D354) but kept. */
+  makeRegionMap,
   /** For the performance benchmarks (bench/): the commands, dates and the export, to drive large projects directly. */
   /**
    * For the interface tests: everything worked out from what was there before (history followed
@@ -74,7 +78,7 @@ function shown(width: number, height: number) {
   allLists() {
     for (const page of ['map', 'history', 'timeline', 'looks'] as Page[]) store.setDock({ root: withAllLists(defaultDock(page).root), floats: [] }, page);
   },
-  bench: { commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
+  bench: { commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, detailForFrame, poster: { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf }, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
   /** A view of the map for a camera and size (for off-screen comparisons in tests). */
   viewOf(camera: Parameters<typeof makeView>[0], width: number, height: number) { return makeView(camera, width, height); },
   /** Who owns the place at (lon, lat) on the date written in `date`, on the layer being drawn on. */

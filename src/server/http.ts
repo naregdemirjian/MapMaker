@@ -9,8 +9,10 @@ import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
+import { PosterFile, type PosterSettings } from '../export/poster-file.ts';
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
+import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import type { RowDiff } from '../world-model/schema.ts';
 
@@ -109,14 +111,24 @@ const PHOTO_MAX_LEVEL = 13;
 export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry } {
   const registry = new ProjectRegistry(opts.projectsDir);
   const jobs = new Map<string, ExportJob>();
+  // (D360) Posters being made, one for each project at most: a new one stops the one before.
+  const posters = new Map<string, { id: string; file: PosterFile }>();
   const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
 
   /** A Terrain Tile (PNG): the one kept on this computer, else downloaded and kept; null when it cannot be had. */
-  const terrainTile = async (z: number, x: number, y: number): Promise<Buffer | null> => {
+  const terrainTile = (z: number, x: number, y: number): Promise<Buffer | null> => {
     const file = join(tileDir, String(z), String(x), `${y}.png`);
-    if (existsSync(file)) return readFileSync(file);
-    if (tileSource === 'none') return null;
+    if (existsSync(file)) return Promise.resolve(readFileSync(file));
+    if (tileSource === 'none') return Promise.resolve(null);
+    // (D356) A tile asked for twice while it downloads is downloaded once.
+    const key = `${z}/${x}/${y}`;
+    let p = tilesComing.get(key);
+    if (!p) { p = downloadTile(z, x, y, file).finally(() => tilesComing.delete(key)); tilesComing.set(key, p); }
+    return p;
+  };
+  const tilesComing = new Map<string, Promise<Buffer | null>>();
+  const downloadTile = async (z: number, x: number, y: number, file: string): Promise<Buffer | null> => {
     try {
       const r = await fetch(`${tileSource}/${z}/${x}/${y}.png`, { signal: AbortSignal.timeout(20000) });
       if (!r.ok) return null;
@@ -128,6 +140,9 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       return bytes;
     } catch { return null; }
   };
+
+  // (D358) The Earth's heights prepared ahead, and our own coarser zooms made from them.
+  const preparer = new TerrainPreparer(tileDir, terrainTile, tileSource);
 
   const photoDir = opts.photoCacheDir ?? join(opts.projectsDir, '.photo-tiles');
   const photoSource = opts.photoSource ?? PHOTO_TILES;
@@ -179,6 +194,35 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     if (parts[1] === 'system' && method === 'GET') {
       const cpus = cpus_();
       return send(res, 200, { cpu: cpus[0]?.model?.trim() ?? '', threads: cpus.length, memoryGb: Math.round((totalmem() / 2 ** 30) * 10) / 10, platform: process.platform, arch: process.arch });
+    }
+    // (D356) Many tiles of one zoom in one answer (`?t=x.y,x.y,…`, at most 32), downloaded side by side: the browser asks
+    // a service only a few things at a time, and each tile from the internet takes about a quarter of a second. The
+    // answer: each tile's length (4 bytes, little-endian; 0 when it cannot be had), then the tiles one after another.
+    if (parts[1] === 'terrain-tiles' && parts.length === 3 && method === 'GET') {
+      const z = /^\d+$/.test(parts[2]) ? Number(parts[2]) : NaN;
+      const list = (url.searchParams.get('t') ?? '').split(',').filter(Boolean).map((t) => t.split('.').map((v) => (/^\d+$/.test(v) ? Number(v) : NaN)));
+      if (!Number.isInteger(z) || z > 15 || !list.length || list.length > 32 || list.some((t) => t.length !== 2 || !t.every((v) => Number.isInteger(v) && v < 2 ** z))) throw new HttpError(400, 'No such terrain tiles.');
+      // (D358) `own=1`: our own coarser zooms (made from the whole Earth's zoom 7 once prepared), not their maker's.
+      const own = url.searchParams.get('own') === '1' && z >= OWN_MIN_ZOOM && z <= 6;
+      const pngs = await Promise.all(list.map(([x, y]) => (own ? Promise.resolve(preparer.ownTile(z, x, y)) : terrainTile(z, x, y))));
+      const head = Buffer.alloc(4 * pngs.length);
+      pngs.forEach((png, i) => head.writeUInt32LE(png?.length ?? 0, 4 * i));
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' });
+      res.end(Buffer.concat([head, ...pngs.filter((png): png is Buffer => !!png)]));
+      return;
+    }
+    // (D358) Preparing the Earth's heights ahead: how it stands; what an area would take; start; stop.
+    if (parts[1] === 'terrain-prepare') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, preparer.status());
+      if (parts.length === 2 && method === 'POST') {
+        try { return send(res, 200, preparer.start(await json<PrepareRequest>(req))); } catch (e) { throw new HttpError(e instanceof HttpError ? e.status : 400, (e as Error).message); }
+      }
+      if (parts.length === 2 && method === 'DELETE') { preparer.stop(); return send(res, 200, preparer.status()); }
+      if (parts[2] === 'estimate' && parts.length === 3 && method === 'POST') {
+        const b = await json<{ area?: { west: number; south: number; east: number; north: number }; zmax?: number }>(req), a = b.area;
+        if (!a || ![a.west, a.south, a.east, a.north].every(Number.isFinite) || a.east <= a.west || a.north <= a.south || a.east - a.west > 360) throw new HttpError(400, 'No such area.');
+        return send(res, 200, await preparer.estimate(a, Math.min(12, Math.max(7, Math.round(b.zmax ?? 12)))));
+      }
     }
     if (parts[1] === 'terrain-tile' && method === 'GET') {
       const [z, x, y] = parts.slice(2, 5).map((p) => (/^\d+$/.test(p ?? '') ? Number(p) : NaN));
@@ -339,6 +383,36 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       const body = await readBody(req);
       const file = writeSvgFrame(db.dir, url.searchParams.get('dir'), url.searchParams.get('shot') ?? 'shot', Math.max(0, Number(url.searchParams.get('frame')) || 0), new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
       return send(res, 201, { file });
+    }
+    // (D360) A poster: its file written as its pieces come (one band at a time), then finished, or stopped and taken away.
+    if (action === 'posters') {
+      if (parts.length === 4 && method === 'POST') {
+        const settings = await json<PosterSettings>(req);
+        posters.get(id)?.file.cancel();
+        const file = new PosterFile(db.dir, { ...settings, appVersion: opts.appVersion });
+        const jobId = Math.random().toString(36).slice(2, 10);
+        posters.set(id, { id: jobId, file });
+        return send(res, 201, { jobId, file: file.file });
+      }
+      const poster = posters.get(id);
+      if (!poster || poster.id !== parts[4]) throw new HttpError(404, 'This poster is no longer being made.');
+      if (parts[5] === 'pieces' && method === 'POST') {
+        const n = (k: string) => Number(url.searchParams.get(k));
+        const body = await readBody(req);
+        try {
+          await poster.file.addPiece(n('x'), n('y'), n('w'), n('h'), new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
+        } catch (e) { if ((e as { status?: number }).status !== 400) { poster.file.cancel(); posters.delete(id); } throw e; }
+        return send(res, 200, { rows: poster.file.rows });
+      }
+      if (parts[5] === 'finish' && method === 'POST') {
+        posters.delete(id);
+        try { return send(res, 200, await poster.file.finish()); } catch (e) { poster.file.cancel(); throw e; }
+      }
+      if (parts.length === 5 && method === 'DELETE') {
+        poster.file.cancel();
+        posters.delete(id);
+        return send(res, 200, { ok: true });
+      }
     }
     if (action === 'exports') {
       if (parts.length === 4 && method === 'POST') {

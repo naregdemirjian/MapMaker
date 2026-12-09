@@ -882,6 +882,69 @@ try {
     assert.ok(r.closest.cell > 200 && r.closest.mean < 0.5, `and is gone where one cell fills the view (${r.closest.mean.toFixed(2)} at ${Math.round(r.closest.cell)} px a cell)`);
   });
 
+  await h.step('The Earth\'s finer heights nested (D357): well inside the finer grid its picture alone, outside it the grid under it; no line where it ends; a grid fading in lies between what was drawn before and itself', async () => {
+    const W = 900, H = 600;
+    const r = await page.evaluate(({ W, H }) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench;
+      const gw = 1440, gh = 720, flat = { width: gw, height: gh, step: 1, data: new Int16Array(gw * gh).fill(300) };
+      const region = (key: string, west: number, north: number, deg: number, n: number, f: (lon: number, lat: number) => number) => {
+        const data = new Int16Array(n * n), d = deg / n;
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = Math.round(f(west + (i + 0.5) * d, north - (j + 0.5) * d));
+        return { width: n, height: n, step: 1, data, west, north, dLon: d, dLat: d, z: 9, key };
+      };
+      // A finer grid three degrees wide (the middle of the view), and a coarser one ten degrees wide under it (all of the view).
+      const fine = region('d357-fine', 18.5, 11.5, 3, 600, (lon, lat) => 900 + 500 * Math.sin(lon * 9) * Math.cos(lat * 7));
+      const wide = region('d357-wide', 15, 15, 10, 500, (lon, lat) => 500 + 400 * Math.sin(lon * 3 + lat * 2));
+      const view = B.makeView({ lon: 20, lat: 10, zoom: 6.5, rotation: 0, projection: 'equirectangular' }, W, H);
+      const look = { colours: true, relief: true, overTerritories: false, seaFloor: true, strength: 1, palette: 'natural', detail: true, photo: false };
+      const draw = (detail: unknown, nest: unknown) => {
+        const c = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
+        new B.MapRenderer().render(c, view, s.world, s.engine, s.spaceId, B.gregorian.fromCivil({ year: 1990 }), { passes: new Set(['background', 'terrain']), transparent: false, layerIds: [], basemap: null, show: { rivers: false }, terrain: { grid: flat, key: 'd357-flat', look, seaLevel: 0, detail, nest } });
+        return c.getImageData(0, 0, W, H).data;
+      };
+      const alone = draw(fine, null), under = draw(wide, null);
+      const nested = draw(fine, { under: [wide], fades: [1, 1], key: 'in' });
+      const notYet = draw(fine, { under: [wide], fades: [0, 1], key: 'not yet' });
+      const half = draw(fine, { under: [wide], fades: [0.5, 1], key: 'half' });
+      const overFlat = draw(fine, { under: [], fades: [1], key: 'over flat' });
+      const [x0, y0] = view.projection([18.5, 11.5]) as [number, number], [x1, y1] = view.projection([21.5, 8.5]) as [number, number];
+      const off = (a: Uint8ClampedArray, b: Uint8ClampedArray, inBox: (x: number, y: number) => boolean) => {
+        let most = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inBox(x, y)) for (let q = 0; q < 3; q++) most = Math.max(most, Math.abs(a[(y * W + x) * 4 + q] - b[(y * W + x) * 4 + q]));
+        return most;
+      };
+      const core = (x: number, y: number) => x > x0 + 80 && x < x1 - 80 && y > y0 + 80 && y < y1 - 80;
+      const outside = (x: number, y: number) => x < x0 - 4 || x > x1 + 4 || y < y0 - 4 || y > y1 + 4;
+      const light = (d: Uint8ClampedArray, x: number, y: number) => d[(y * W + x) * 4] + d[(y * W + x) * 4 + 1] + d[(y * W + x) * 4 + 2];
+      // The greatest step in lightness from a pixel to the next across the finer grid's west edge.
+      const edge = (d: Uint8ClampedArray) => { let j = 0; for (let y = Math.ceil(y0) + 30; y < y1 - 30; y += 5) for (let x = Math.round(x0) - 6; x < x0 + 6; x++) j = Math.max(j, Math.abs(light(d, x, y) - light(d, x + 1, y))); return j; };
+      // Half in: each pixel between the two pictures (and neither of them).
+      let between = 0, n = 0, fromAlone = 0, fromUnder = 0;
+      for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) if (core(x, y)) {
+        n++;
+        let ok = true;
+        for (let q = 0; q < 3; q++) { const i = (y * W + x) * 4 + q, lo = Math.min(alone[i], under[i]), hi = Math.max(alone[i], under[i]); if (half[i] < lo - 4 || half[i] > hi + 4) ok = false; }
+        if (ok) between++;
+        fromAlone += Math.abs(light(half, x, y) - light(alone, x, y)); fromUnder += Math.abs(light(half, x, y) - light(under, x, y));
+      }
+      return {
+        width: Math.round(x1 - x0),
+        core: off(nested, alone, core), around: off(nested, under, outside), notYet: off(notYet, under, () => true),
+        hardEdge: edge(alone), softEdge: edge(nested), softOverFlat: edge(overFlat), coreOverFlat: off(overFlat, alone, core),
+        between: between / n, fromAlone: fromAlone / n, fromUnder: fromUnder / n,
+      };
+    }, { W, H });
+    console.log(`    a finer grid ${r.width} px wide: its picture alone well inside (${r.core} off), the grid under it outside (${r.around} off); at its edge a step of ${r.softEdge} of 765 (${r.hardEdge} drawn alone; ${r.softOverFlat} nested over the map's own heights); not yet in: the grid under it (${r.notYet} off); half in: ${(r.between * 100).toFixed(1)}% of pixels between the two (${r.fromAlone.toFixed(1)} from one, ${r.fromUnder.toFixed(1)} from the other)`);
+    assert.equal(r.core, 0, 'well inside the finer grid: its own picture, to the pixel');
+    assert.equal(r.coreOverFlat, 0, 'also with nothing under it');
+    assert.ok(r.around <= 2, `outside it: the grid under it (${r.around} off)`);
+    assert.ok(r.notYet <= 2, `not yet in the picture: the grid under it everywhere (${r.notYet} off)`);
+    assert.ok(r.hardEdge >= 20, `drawn alone, the finer grid ends in a line (a step of ${r.hardEdge})`);
+    assert.ok(r.softEdge <= r.hardEdge / 3 && r.softOverFlat <= r.hardEdge / 3, `nested, in none (${r.softEdge}, ${r.softOverFlat})`);
+    assert.ok(r.between > 0.98, `half in: between the two pictures (${(r.between * 100).toFixed(1)}%)`);
+    assert.ok(r.fromAlone > 2 && r.fromUnder > 2, `and neither of them (${r.fromAlone.toFixed(1)}, ${r.fromUnder.toFixed(1)})`);
+  });
+
   await h.step('The globe: every place where the flat map has it, lit; nothing beyond its edge or from its far side; a pole and the 180° meridian without a seam; the flat picture kept while it turns, and the whole frame between changes', async () => {
     const W = 1100, H = 640;
     const r = await page.evaluate(({ W, H }) => {

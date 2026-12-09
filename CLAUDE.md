@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D353.**
+  trying a thing again. **The next number is D368.**
 - No pull requests unless the user asks.
 - **The checklist (planned, not set up)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -78,6 +78,16 @@ too-high land mended, then the learned fine pattern (4.5), proof first**.
 **Dropped, knowingly**: the ice age's shapes; a new rain model; great river basins; trenches at sea; the seas'
 temperature; more hotspot groups; the supercontinent event's mark.
 
+## The rest of the software (the user's wish of 6 December 2026)
+
+- Planets paused: work on the interface, Earth maps, tools, presentation, export. **Never touch the planet
+  engine or a planet's colours**; if a job needs it, stop and tell the user.
+- Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
+- Map Studio: own maps fit to print as posters (7 December; D354, D360).
+- **The Earth's terrain view matters most to the user** (D355 to D360). Judge
+  a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
+- **Disasters (D361)**: done (D362–D367), long checks pending since D365; pictures: `docs/research/disasters/`.
+
 ## The user
 
 - Not a programmer, and reads little. **Short answers in plain words.** The result first; a list or a small table;
@@ -87,7 +97,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   ones not asked about.
 - Never remove or break a feature. Planets and maps kept in a project never change by themselves.
 - Ask only for decisions that are truly the user's; otherwise recommend and carry on. Do not stop early.
-- When asked a side question, answer it shortly and carry on with the work.
+- Answer a side question shortly and carry on.
 - Private: the user's name, email and project are never sent to outside services. No secrets in commits.
 
 ## What the user wants from planets
@@ -109,40 +119,35 @@ temperature; more hotspot groups; the supercontinent event's mark.
   `gh api -X POST repos/naregdemirjian/MapMaker/actions/workflows/windows.yml/dispatches -f ref=<branch>`.
   A new push cancels a build that is running: **do not push code while one runs** (documents alone start none).
   Watch it with `gh api "repos/naregdemirjian/MapMaker/actions/runs?branch=<branch>&per_page=3"`.
-- Only `gh api` works here (no `gh pr`, `gh run` and the like).
-- Never commit `e2e/_*.e2e.ts` (scratch interface tests; ignored by git). Never use git commands that throw away
-  work that is not committed.
-- When the working tree is in flux, run checks on a snapshot (`git archive HEAD | tar -x` into a scratch folder,
-  the changed files copied over, `node_modules` linked, `data/` copied) and commit exactly what was checked.
+- Only `gh api` works here (no `gh pr`, `gh run`).
+- Never commit `e2e/_*.e2e.ts` (scratch tests). Never use git commands that throw away uncommitted work.
+- Run long checks on a snapshot (`git archive HEAD | tar -x` into a scratch folder, `node_modules` linked,
+  `data/` copied) and commit exactly what was checked.
 
 ## Usage (the user's wish of 4 December 2026)
 
-Results must be worth what they cost. Of nine steps before that day, four were long studies that changed nothing.
+Results must be worth what they cost.
 
 - **Prefer work whose result is seen in the app.** Before any study say in one line what a user could see from
   it. A study gets a budget set beforehand: two trials. If neither moves the mark, stop and record it in a few
   lines.
-- **Short records.** A thing not kept: ten lines (what, the numbers, why not). A thing kept: under forty.
+- **Short records**: ten lines for a thing not kept, under forty for a thing kept.
 - **One run before, one after.** Fix the planet, the places and the sizes before photographing or measuring.
 - **Several small changes, one step**: one run of the long suites and one Windows build for them together.
 - **This file stays under 2,300 words.** The history is in `docs/DECISIONS.md`.
-- Wait for long runs in the background with one long wait.
-- **A new session for each step.** A long session reads its whole past again and again; this file holds what
-  a new one needs.
+- **A new session for each step.**
 - A change to looks alone (colours, lines on the map) needs the Earth test and one planet in the app, not 16
   planets through the chain. The bench is rebuilt only when something must be measured.
-- Not worth doing: anything that takes hours for a difference a user would hardly see.
+- Not worth doing: hours for a difference a user would hardly see.
 
 ## Working fast
 
-- Long runs (suites, benches, Windows builds) go in the background; carry on with other work meanwhile and wait
-  with an `until ...; do sleep 60; done` loop, not by polling by hand.
+- Long runs go in the background; carry on meanwhile and wait with one `until ...; do sleep 60; done` loop.
 - Measure before changing, and set the pass marks from the Earth before trying anything. Then one change at a
   time. No long rounds of tuning: if a few tries do not move the mark, stop, record it, and think again.
-- Do not work out again what `docs/DECISIONS.md` already records.
-- The scratch folder fills the disk's allowance (it stopped a suite once): delete old snapshots and bench outputs
-  that are done with. Give `rm -rf` plain paths, not shell variables.
-- Heavy test files one at a time (`--test-concurrency=1`) if memory runs short.
+- Delete old snapshots and bench outputs from the scratch folder (it filled the disk once); give `rm -rf` plain
+  paths, not shell variables.
+- Heavy test files one at a time (`--test-concurrency=1`) if memory is short.
 
 ## Planet work
 

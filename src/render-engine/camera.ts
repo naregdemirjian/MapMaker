@@ -163,6 +163,23 @@ export function viewBounds(v: View, margin = 0): { west: number; south: number; 
   return west <= east ? { west, south, east, north } : null;
 }
 
+/**
+ * (D360) The bounds of a part of a view ([x, y, width, height] in its pixels), as viewBounds gives a whole view's:
+ * the part of a poster drawn as one piece.
+ */
+export function partBounds(v: View, part: readonly [number, number, number, number], margin = 0): { west: number; south: number; east: number; north: number } | null {
+  let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+  const N = 10, lon0 = v.camera.lon, [px, py, pw, ph] = part;
+  for (let a = 0; a <= N; a++) for (let b = 0; b <= N; b++) {
+    const x = px + pw / 2 + (a / N - 0.5) * pw * (1 + 2 * margin), y = py + ph / 2 + (b / N - 0.5) * ph * (1 + 2 * margin);
+    const ll = screenToLonLat(v, x, y);
+    if (!ll) continue;
+    const lon = lon0 + ((((ll[0] - lon0 + 180) % 360) + 360) % 360) - 180;
+    west = Math.min(west, lon); east = Math.max(east, lon); south = Math.min(south, ll[1]); north = Math.max(north, ll[1]);
+  }
+  return west <= east ? { west, south, east, north } : null;
+}
+
 /** Metres on the ground a pixel covers at the middle of a view (on a planet of `radiusKm`). */
 export function metresPerPixel(v: View, radiusKm: number): number {
   const a = screenToLonLat(v, v.width / 2 - 5, v.height / 2), b = screenToLonLat(v, v.width / 2 + 5, v.height / 2);

@@ -6,3 +6,4 @@ e2e/output/
 release/
 e2e/_*.e2e.ts
 __pycache__/
+e2e/_*.mjs

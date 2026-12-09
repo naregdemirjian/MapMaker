@@ -435,7 +435,7 @@ function shots(b: Builder): void {
   shot(b, {
     name: '5 Ships over the hill, 22 April', title: 'Ships over the hill', subtitle: 'The night of 21 to 22 April', projection: 'mercator', cities: false, precision: 'minute', stats: STATS,
     time: [[0, J(1453, 4, 21, 18)], [24, J(1453, 4, 22, 12)]], camera: [[0, city(12.9, 28.982, 41.032)], [24, city(12.5, 28.975, 41.030)]],
-    captions: [{ text: 'Seventy ships hauled on greased timbers over the hill behind Galata', from: J(1453, 4, 21, 21), to: J(1453, 4, 22, 9), x: 0.5, y: 0.2, size: 30 }],
+    captions: [{ text: 'Seventy ships hauled on greased timbers over the hill behind Galata', from: J(1453, 4, 21, 21), to: J(1453, 4, 22, 9), x: 0.5, y: 0.3, size: 30 }],
   });
   shot(b, {
     name: '6 Weeks of siege, 23 April to 21 May', title: 'Weeks of siege', subtitle: '23 April to 21 May 1453', projection: 'mercator', cities: false, stats: STATS, eventsBox: { groups: main },

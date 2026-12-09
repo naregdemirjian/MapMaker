@@ -892,11 +892,15 @@ try {
     const tile = (r: number, g: number, b: number) => { const px = new Uint8Array(256 * 256 * 4); for (let i = 0; i < px.length; i += 4) { px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255; } return Buffer.from(encodePNG(256, 256, px)); };
     const heights = tile(128, 0, 0), photo = tile(190, 160, 110);
     await page.route('**/api/terrain-tile/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: heights }));
+    // (D356) Many tiles in one answer: each one's length, then the tiles.
+    await page.route('**/api/terrain-tiles/**', (r) => {
+      const n = (new URL(r.request().url()).searchParams.get('t') ?? '').split(',').length, head = Buffer.alloc(4 * n);
+      for (let i = 0; i < n; i++) head.writeUInt32LE(heights.length, 4 * i);
+      return r.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.concat([head, ...Array(n).fill(heights)]) });
+    });
     await page.route('**/api/photo-tile/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: photo }));
-    await page.getByRole('button', { name: '+ Map' }).click();
-    await page.getByTestId('new-map-region-armenia').check();
-    await page.getByTestId('new-map-region-note').waitFor();
-    await page.getByTestId('new-map-create').click();
+    // (No longer offered in the gallery, D354, but kept: made as the gallery made it.)
+    await page.evaluate(() => (window as any).__mapmaker.makeRegionMap('armenia'));
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.name === 'Armenia and its neighbours') && !(window as any).__mapmaker.store.busy, undefined, { timeout: 60000 });
     const made = await page.evaluate(() => {

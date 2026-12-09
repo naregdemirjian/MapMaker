@@ -3,7 +3,7 @@
 // tile could not be had).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tileXY, tileLonLat, terrariumHeights, detailNeed, buildDetail, underIce, detailHeightAt, TILE, type DetailNeed } from '../src/terrain/detail.ts';
+import { tileXY, tileLonLat, terrariumHeights, detailNeed, coarserNeed, buildDetail, detailBuilder, underIce, detailHeightAt, TILE, SOFTEST, type DetailNeed } from '../src/terrain/detail.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
 
 test('tile coordinates of places and back; heights from a tile\'s colours', () => {
@@ -18,21 +18,43 @@ test('tile coordinates of places and back; heights from a tile\'s colours', () =
   assert.ok(underIce(-40, 72) && underIce(100, -75) && !underIce(10, 46) && !underIce(-80, 70), 'the ice sheets of Greenland and Antarctica');
 });
 
-test('the tiles a view needs: none while the bundled grid will do; about a screen pixel each; fewer when the region is wide', () => {
+test('the tiles a view needs: none while the bundled grid will do; about a screen pixel each at every size of view (D355); fewer when the region is too wide', () => {
   const alps = { west: 5, south: 44, east: 15, north: 49 };
   assert.equal(detailNeed(alps, 10000), null, 'zoomed out: the bundled grid');
+  assert.equal(detailNeed(alps, 2900), null, 'and still where its relief reads as well as the coarsest tiles\'');
+  // The zoom whose heights are no wider than a screen pixel and a quarter, whatever the size of the view.
+  const texel = (z: number, lat: number) => (40075016.7 / 256 / 2 ** z) * Math.cos((lat * Math.PI) / 180);
+  for (const mpp of [40, 90, 300, 568, 847, 1200, 2000, 2700]) {
+    const need = detailNeed({ west: 44 - mpp / 50, south: 42 - mpp / 150, east: 44 + mpp / 50, north: 42 + mpp / 150 }, mpp)!;
+    const px = texel(need.z, 42) / mpp;
+    assert.ok(need.z === 12 ? px > 0 : px <= SOFTEST && px > SOFTEST / 2, `${mpp} m a pixel: zoom ${need.z}, heights ${px.toFixed(2)} pixels wide`);
+  }
   const need = detailNeed(alps, 300)!;
-  assert.equal(need.z, 7, 'zooms 9 and 8 would take too many tiles (140 and 56): zoom 7');
-  assert.ok((need.x1 - need.x0 + 1) * (need.y1 - need.y0 + 1) <= 48);
-  assert.equal(detailNeed({ west: 9, south: 46, east: 11, north: 47 }, 300)!.z, 9, 'a smaller region: zoom 9, its pixels finer than the screen\'s');
+  assert.equal(need.z, 9, 'the Alps at 300 m a pixel: zoom 9 (180 tiles)');
   const [w] = tileLonLat(need.x0, need.y0, need.z), [e] = tileLonLat(need.x1 + 1, need.y1 + 1, need.z);
   assert.ok(w <= 5 && e >= 15, 'the region is covered');
+  // More tiles than allowed: the region with less around it, if it will do; else a coarser zoom.
+  const tight = { west: 9, south: 46, east: 11, north: 47 };
+  assert.equal(detailNeed(alps, 300, 48)!.z, 7, 'zooms 9 and 8 would take too many tiles: zoom 7');
+  const inner = detailNeed(alps, 300, 48, tight)!;
+  assert.equal(inner.z, 9, 'the smaller region at the zoom wanted');
+  assert.ok((inner.x1 - inner.x0 + 1) * (inner.y1 - inner.y0 + 1) <= 48);
+  assert.equal(detailNeed(tight, 300)!.key, inner.key);
   const close = detailNeed({ west: 7.1, south: 45.95, east: 7.5, north: 46.15 }, 40)!;
   assert.equal(close.z, 12, 'close in: the finest zoom fetched');
   // Across the 180th meridian: the columns run past the last and round again.
   const fiji = detailNeed({ west: 176, south: -19, east: 182, north: -15 }, 1000)!;
   assert.ok(fiji.x1 >= 2 ** fiji.z && fiji.x0 < 2 ** fiji.z, `columns ${fiji.x0}..${fiji.x1} at zoom ${fiji.z}`);
   assert.equal(detailNeed({ west: -100, south: -40, east: 100, north: 60 }, 3000), null, 'a whole continent: not worth fetching');
+  const far = detailNeed(alps, 2700)!;
+  assert.equal(far.z, 6, 'the coarsest zoom worth fetching');
+  // The same region two zooms coarser (drawn while the tiles are fetched): a sixteenth of the tiles or so.
+  const soon = coarserNeed(need)!;
+  assert.equal(soon.z, 7);
+  const [sw, sn] = tileLonLat(soon.x0, soon.y0, soon.z), [se, ss] = tileLonLat(soon.x1 + 1, soon.y1 + 1, soon.z);
+  assert.ok(sw <= 5 && se >= 15 && sn >= 49 && ss <= 44, 'covers the region');
+  assert.ok((soon.x1 - soon.x0 + 1) * (soon.y1 - soon.y0 + 1) <= 24);
+  assert.equal(coarserNeed(far), null, 'none coarser than the coarsest');
 });
 
 const W = 720, H = 360;
@@ -62,7 +84,7 @@ test('a region\'s grid is laid from its tiles: heights where they are, the bundl
     assert.ok(Math.abs(got - want) < 0.06 * want + 30, `${lon}, ${lat}: ${got} m (the tiles say ${Math.round(want)})`);
   }
   assert.ok(at(g, 10.0, 46.0) > 1400, 'the narrow ridge (5 km across) is there, which the bundled grid could not hold');
-  assert.equal(g.key, `detail:${need.key}:flat`);
+  assert.equal(g.key, `detail:${need.key}:2048:flat`);
   assert.equal(g.whole, true, 'every height from the tiles, to the region\'s edge (D176)');
   assert.equal(detailHeightAt(g, 10.0, 46.0), at(g, 10.0, 46.0));
   assert.equal(detailHeightAt(g, 12, 46), null, 'outside the region');
@@ -96,6 +118,24 @@ test('a region\'s grid is laid from its tiles: heights where they are, the bundl
   const ice = detailNeed({ west: -41, south: 71.8, east: -39, north: 72.2 }, 300)!;
   const icy = buildDetail(ice, tiles(ice.z, () => -200), { grid: flat(3000), key: 'ice' });
   assert.equal(at(icy, -40, 72), 3000);
+  // (D355) Made a part at a time: the same grid.
+  const parts = detailBuilder(need, tiles(need.z, ridge), base);
+  for (let j = 0; j < parts.grid.height; j += 37) parts.rows(j, j + 37);
+  assert.deepEqual(parts.grid.data, g.data);
+  assert.equal(parts.grid.whole, true);
+});
+
+test('the Caspian Sea (D355): where a tile has the water\'s surface and the bundled grid the floor well below, the floor is kept', () => {
+  const need = detailNeed({ west: 50.2, south: 41.6, east: 50.8, north: 42.0 }, 300)!;
+  // Tiles with the floor (−600 m) west of 50.5° E and the surface (−29 m) east of it; the bundled grid: the floor at −580 m.
+  const patchy = tiles(need.z, (lon) => (lon < 50.5 ? -600 : -29));
+  const g = buildDetail(need, patchy, { grid: flat(-580), key: 'caspian' });
+  assert.equal(at(g, 50.3, 41.8), -600, 'the tiles\' floor where they have it');
+  assert.equal(at(g, 50.7, 41.8), -580, 'the bundled floor where they have the surface');
+  // The shallows (the bundled grid near the surface too) and every other sea stay as the tiles have them.
+  assert.equal(at(buildDetail(need, patchy, { grid: flat(-35), key: 'shallow' }), 50.7, 41.8), -29);
+  const aral = detailNeed({ west: 59.2, south: 44.6, east: 59.8, north: 45.0 }, 300)!;
+  assert.equal(at(buildDetail(aral, tiles(aral.z, () => -29), { grid: flat(-580), key: 'elsewhere' }), 59.5, 44.8), -29);
 });
 
 test('a region across the 180th meridian runs on round the planet', () => {

@@ -9,6 +9,33 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **The rest of the software (from 6 December 2026; the planet work paused by the user).** Faults seen in the app,
+  mended (D353): long names in the lists wrap beside their colour square; the examples' captions no longer cover their
+  shots' titles; an event cut short in a fixed events box ends with "…"; the names of areas and points keep off the
+  countries' and cities' names.
+  The New map page in the user's layout (D354): Planets (Earth, Create a new planet in beta, Earth through time),
+  Flat (blank, region, city), Space (our and a custom solar system, star maps, galaxies); no ready-made places.
+  The Earth's relief as sharp at every size of view (D355): the finer heights' zoom is chosen by the screen's pixels
+  (cells 0.6 to 1.25 pixels wide, up to 400 tiles, 900 for an export), built 12 times faster and a part at a time,
+  the last grid kept until the next is ready, coarser heights first in a new place; the bundled grid from 2,800 m a
+  pixel; the Caspian's squares in the water mended. (`src/terrain/detail.ts`, `detail-cache.ts`.)
+  Its faults mended and its downloads faster (D356): many tiles to a request, the most wanted first, what is no longer
+  wanted dropped; the finest kept grid that covers the view drawn, never a coarser one after it; a loading note.
+  Drawn nested and made in a worker (D357): up to three grids at once (what was sharp stays, over what covers the
+  view), soft edges, a grid fading in over 0.3 s; tiles decoded and grids built off the interface's thread
+  (`detail-maker.ts`, `detail-worker.ts` → `dist/ui/detail-worker.js`); planets and exports draw as before.
+  Prepared ahead on asking (D358): View → Prepare the Earth's heights: the whole Earth (zoom 7; about 1 GB with our
+  own zooms 6 to 2 averaged from it, drawn in their place) or the area in view down to a chosen width, its size shown
+  first; run by the local data service (`src/server/terrain-prepare.ts`), stoppable; offline after.
+  The Earth's richer relief (D359): `rich` in a map's terrain look, on when an Earth map's terrain is turned on, a
+  tick box in the terrain's settings (maps kept before as they were; never a planet's): the bold shapes' slopes
+  across 8 pixels added to the fine ones' with the exaggeration of their own distance, a soft shadow in hollows,
+  shadows eased towards their deepest (`RICH_RELIEF` in `src/terrain/look.ts`; `boldAt`, `toned` in the shader).
+  Posters (D360): File → Export a poster (A4 to A0 and the American sizes, 150 or 300 dpi, PDF or PNG, title,
+  credits in the corner): the working view drawn in pieces of about 2,000 pixels with map around each, each its own
+  heights (`src/presentation/poster.ts`), written band by band by the data service (`src/export/poster-file.ts`);
+  the relief lit as on the screen (`lookPx` in the shader). Terrain pictures over 33 million pixels drawn in parts
+  (the browser gives no more at once).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any
@@ -818,6 +845,25 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   carried downwind as plumes, drawn by the graphics card (D102); wildfires, lava and floods spreading over the
   real terrain (D103); disasters placed with one click from templates (D104); heatmaps worked out from points,
   and three thousand strikes drawn at 4K in about half a second (D105).
+  **Disasters overhaul planned (D361)**: six steps, from uneven shapes kept to the land and a natural wind, to
+  disasters as things of their own, nuclear strikes in stages, radiation, earthquakes and waves; concept pictures in
+  `docs/research/disasters/`.
+  **Step 1 done (D362)**: each disaster an uneven shape of its own (a button for another); over land and sea, land
+  only or sea only (the frame's land sent to the graphics card); wind none, steady or changing (a path that bends);
+  plumes no longer cut off by their boxes. Stored with each source, so what was placed before keeps its look.
+  **Step 2 done (D363)**: a disaster is one thing: chosen by a click (or as placed), its panel in Properties (size,
+  wind, ground, moment, what is shown, its stages in time), dragged by its mark, removed as one; disasters kept
+  from before are gathered into things too.
+  **Step 3 done (D364)**: a nuclear strike in stages (flash, fireball, shock wave, mushroom cloud and its shadow,
+  fires, smoke, ruins, fallout), burst in the air or on the ground (a crater, heavy fallout), sizes from 15 kt to
+  50 Mt at a click, or drawn as map rings with a legend.
+  **Step 4 done (D365)**: a nuclear accident (released over days; fallout, and contamination in three tongues for
+  decades), patchy fallout, danger zones with the warning sign, and radiation in the air drifting over a continent
+  (off unless chosen).
+  **Step 5 done (D366)**: an earthquake's fault, shaking along it, seismic waves and aftershocks; a tsunami crossing
+  the sea when chosen; an impact's shock wave, and the air's wave round the world for great impacts and eruptions.
+  **Step 6 done (D367)**: an eruption's drifting cloud and its ash on the ground, a wildfire's burnt land, a flood
+  stopping along the lie of the land; 18 famous disasters placed where and when they happened. The overhaul is done.
 
 - **Stage 8 done** (terrain and fictional worlds): Earth's heights and depths ship with the app, the ice of
   Greenland and Antarctica included (D94); maps of the Earth can show terrain, drawn by the graphics card: the land
