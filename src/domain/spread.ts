@@ -58,6 +58,8 @@ const hash = (k: number, seed: number) => { let h = (k * 374761393 + seed * 6682
 
 /** Cells a spread's grid has along each side. */
 export const SPREAD_CELLS = 160;
+/** The cells across of a flood whose surface slopes (D367): finer, its first shallow water less blocky. */
+export const SLOPED_CELLS = 256;
 
 /**
  * Works out how a source spreads from `centre` ([longitude, latitude]) over `grid` (heights; `gridKey`
@@ -83,8 +85,11 @@ export function spreadRaster(kind: SpreadKind, s: FieldSource, centre: [number, 
   if (kind === 'flood') {
     // Spill heights: the lowest ridge between each cell and the source (a priority flood from it).
     const spill = new Float64Array(n).fill(Infinity);
-    // The soft edge of its reach: the ground counts as rising over the outer fifth of the circle.
-    const wall = (k: number) => { const u = Math.hypot((k % W) - ci, ((k / W) | 0) - cj) / (cells / 2); return u > 0.8 ? 4 * Math.max(10, s.intensity) * ((u - 0.8) / 0.2) ** 2 : 0; };
+    // The soft edge of its reach: the ground counts as rising over the outer fifth of the circle. (D367: or, for a flood
+    // whose surface slopes, the water loses its height steadily as it goes, so it stops along the lie of the land well
+    // before the circle, not on it; its depth counted down to that sloping surface.)
+    const slope = (k: number) => { const u = Math.hypot((k % W) - ci, ((k / W) | 0) - cj) / (cells / 2); return 2.5 * Math.max(0.5, s.intensity) * u ** 1.3; };
+    const wall = s.slope ? slope : (k: number) => { const u = Math.hypot((k % W) - ci, ((k / W) | 0) - cj) / (cells / 2); return u > 0.8 ? 4 * Math.max(10, s.intensity) * ((u - 0.8) / 0.2) ** 2 : 0; };
     spill[c0] = g0;
     heap.push(g0, c0);
     while (heap.size) {
@@ -104,7 +109,7 @@ export function spreadRaster(kind: SpreadKind, s: FieldSource, centre: [number, 
     for (let k = 0; k < n; k++) {
       // (The sea itself is never drawn as flooded; it still carries the water around.)
       data[2 * k] = Number.isFinite(spill[k]) && ground[k] > 0 ? spill[k] - g0 : NEVER;
-      data[2 * k + 1] = ground[k] - g0;
+      data[2 * k + 1] = ground[k] - g0 + (s.slope ? slope(k) : 0);
     }
   } else {
     // Arrival times: the quickest way from the source (Dijkstra), at the pace of each step, until it is
@@ -158,7 +163,7 @@ export function spreadRaster(kind: SpreadKind, s: FieldSource, centre: [number, 
     }
     for (let k = 0; k < n; k++) { data[2 * k] = Number.isFinite(arrival[k]) ? arrival[k] : NEVER; data[2 * k + 1] = 0; }
   }
-  const key = `spread:${kind}:${gridKey}:${centre[0]},${centre[1]}:${planetKm}:${cells}:${s.radiusKm}:${s.grow}:${s.windDeg}:${s.windKmPerDay}:${s.seed}`;
+  const key = `spread:${kind}:${gridKey}:${centre[0]},${centre[1]}:${planetKm}:${cells}:${s.radiusKm}:${s.grow}:${s.windDeg}:${s.windKmPerDay}:${s.seed}${s.slope ? ':slope' : ''}`;
   return { kind, west, north, dLon, dLat, width: W, height: H, data, key };
 }
 

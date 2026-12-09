@@ -530,7 +530,7 @@ test('earthquakes and waves (D366): a fault, shaking along it, seismic waves, af
   const ww = fieldSourceOf({ ...m.sources[5].source, seed: 1 }, 'shock');
   assert.ok(Math.abs(ringAt(ww, 18.2 * H).at - 20000) < 1 && Math.abs(ringAt(ww, 9.1 * H).at - 10000) < 1, 'to the far side of the planet');
   assert.equal(planDisaster('volcano', 7, 90, defaultLook('volcano')).sources.at(-1)!.name, 'Wave round the world', 'a great eruption too');
-  assert.equal(planDisaster('volcano', 4, 90, defaultLook('volcano')).sources.length, 3);
+  assert.equal(planDisaster('volcano', 4, 90, defaultLook('volcano')).sources.length, 6, 'a smaller one: no wave round the world (D367: its cloud, shadow and ash on the ground)');
   // Placed the way before (no stages): given them later, its destruction drawn along the fault; a tsunami chosen.
   const { World } = await import('../src/world-model/world.ts');
   const cmd = await import('../src/domain/commands.ts');
@@ -549,4 +549,36 @@ test('earthquakes and waves (D366): a fault, shaking along it, seismic waves, af
   for (const n of ['Shaking', 'Seismic waves', 'Tsunami', 'Destruction gone']) assert.ok(names.includes(n), `${n} (${names.join(', ')})`);
   cmd.updateDisaster(world, th().id, { windDeg: 150 });
   assert.equal(th().parts[1].source.windDeg, 150, 'its fault turned');
+});
+
+test('the others brought level (D367): an eruption\'s cloud and ash on the ground, a wildfire\'s burnt land, a flood stopping along the lie of the land; famous disasters to start from', async () => {
+  const { defaultLook, DISASTER_PRESETS, DISASTERS: all } = await import('../src/domain/disasters.ts');
+  const { fieldSourceOf, lifespan } = await import('../src/domain/fields.ts');
+  const v = planDisaster('volcano', 5, 70, defaultLook('volcano'));
+  assert.deepEqual(v.sources.map((s) => s.name), ['Lava', 'Ash', 'Pyroclastic flows', 'Ash on the ground', 'Cloud shadow', 'Eruption cloud']);
+  const ash = fieldSourceOf({ ...v.sources[3].source, seed: 1 }, 'smoke');
+  assert.ok(lifespan(ash) > 365 && ash.patchy && ash.most, 'ash on the ground for months, patchy, where it fell');
+  assert.ok(v.sources[5].source.drift && !planDisaster('volcano', 5, 70, { ...defaultLook('volcano'), wind: 'none' }).sources[5].source.drift, 'the cloud drifts with the wind; without wind, stays');
+  const w = planDisaster('wildfire', 80, 90, defaultLook('wildfire'));
+  assert.deepEqual(w.sources.map((s) => [s.name, s.type]), [['Fire', 'fire'], ['Smoke', 'smoke'], ['Burnt land', 'damage']]);
+  assert.equal(w.sources[2].source.spread, 'fire', 'burnt where the fire spread');
+  assert.ok(lifespan(fieldSourceOf({ ...w.sources[2].source, seed: 1 }, 'damage')) > 365 * 2, 'for years');
+  assert.equal(planDisaster('flood', 5, 90, defaultLook('flood')).sources[0].source.slope, true);
+  assert.equal(planDisaster('flood', 5, 90).sources[0].source.slope, undefined, 'placed the way before: as before');
+  // The flood: its water stops along the land, not on the circle of its reach (a flat land: no water at the reach).
+  const { spreadRaster } = await import('../src/domain/spread.ts');
+  const flat = { width: 720, height: 360, step: 1, data: new Int16Array(720 * 360).fill(10) } as never;
+  const src = (slope: boolean) => fieldSourceOf({ shape: 'spread', spread: 'flood', radiusKm: 300, intensity: 5, ...(slope ? { slope: true } : {}) }, 'flood');
+  const edgeWet = (slope: boolean) => { const g = spreadRaster('flood', src(slope), [10, 10], flat, 'flat', 6371); let wet = 0; for (let j = 0; j < g.height; j++) for (let i = 0; i < g.width; i++) { const k = j * g.width + i, u = Math.hypot(i - g.width / 2, j - g.height / 2) / (g.width / 2); if (u > 0.75 && u < 0.98 && g.data[2 * k] <= 5 - 1e-6 && 5 - g.data[2 * k + 1] > 0.5) wet++; } return wet; };
+  assert.ok(edgeWet(false) > 0, 'before: deep water out to near its reach on flat land');
+  assert.equal(edgeWet(true), 0, 'now: its surface slopes down, it thins out before its reach');
+  // Famous disasters: each of a kind there is, its size within its range, its place on the Earth and a date.
+  assert.ok(DISASTER_PRESETS.length >= 15);
+  for (const p of DISASTER_PRESETS) {
+    const t = all.find((d) => d.id === p.kind)!;
+    assert.ok(p.size >= t.size.min && p.size <= t.size.max, p.name);
+    assert.ok(Math.abs(p.at[1]) <= 90 && Math.abs(p.at[0]) <= 180 && p.when.month >= 1 && p.when.month <= 12, p.name);
+    assert.ok(planDisaster(p.kind, p.size, p.windDeg, { ...defaultLook(p.kind), ...p.look }).sources.length > 0, p.name);
+  }
+  assert.deepEqual(['hiroshima', 'chernobyl', 'tohoku', 'krakatoa'].map((id) => DISASTER_PRESETS.find((p) => p.id === id)!.kind), ['nuclear', 'accident', 'earthquake', 'volcano']);
 });

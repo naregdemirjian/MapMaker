@@ -58,7 +58,7 @@ export function defaultLook(id: DisasterId): DisasterLook {
   return {
     wind: id === 'nuclear' || id === 'volcano' || id === 'accident' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' ? 'land' : 'all',
     ...(id === 'nuclear' ? { burst: 'air' as const, rings: false, zones: false, air: false } : {}), ...(id === 'accident' ? { zones: true, air: false } : {}),
-    ...(id === 'earthquake' || id === 'meteor' ? { stages: true, tsunami: false } : {}), ...(id === 'volcano' ? { stages: true } : {}),
+    ...(id === 'earthquake' || id === 'meteor' ? { stages: true, tsunami: false } : {}), ...(id === 'volcano' || id === 'wildfire' || id === 'flood' ? { stages: true } : {}),
   };
 }
 /** A look checked (null: not one): its wind and ground known; a strike's burst and rings kept when valid. */
@@ -85,6 +85,35 @@ export function dangerZones(kind: DisasterId, size: number, look: DisasterLook |
   return ground ? { closed: km('light'), nogo: 2.5 * km('light'), years: 10 } : { closed: km('houses'), nogo: km('light'), years: 1 };
 }
 
+/**
+ * Famous disasters to start from (D367): each its kind, size and look as roughly published, the way its wind or fault
+ * ran, and where and when it happened (UTC; rough), so that it can be placed there and then on the Earth.
+ */
+export interface DisasterPreset {
+  id: string; name: string; kind: DisasterId; size: number; windDeg: number; look: Partial<DisasterLook>;
+  at: [number, number]; when: { year: number; month: number; day: number; hour?: number; minute?: number };
+}
+export const DISASTER_PRESETS: DisasterPreset[] = [
+  { id: 'hiroshima', name: 'Hiroshima, 1945', kind: 'nuclear', size: 15, windDeg: 60, look: { burst: 'air' }, at: [132.4553, 34.3955], when: { year: 1945, month: 8, day: 5, hour: 23, minute: 15 } },
+  { id: 'nagasaki', name: 'Nagasaki, 1945', kind: 'nuclear', size: 21, windDeg: 60, look: { burst: 'air' }, at: [129.8636, 32.7736], when: { year: 1945, month: 8, day: 9, hour: 2, minute: 2 } },
+  { id: 'tsar', name: 'Tsar Bomba, 1961', kind: 'nuclear', size: 50000, windDeg: 90, look: { burst: 'air' }, at: [54.8, 73.8], when: { year: 1961, month: 10, day: 30, hour: 8, minute: 33 } },
+  { id: 'castle-bravo', name: 'Castle Bravo, 1954 (on the ground)', kind: 'nuclear', size: 15000, windDeg: 80, look: { burst: 'ground' }, at: [165.27, 11.69], when: { year: 1954, month: 2, day: 28, hour: 18, minute: 45 } },
+  { id: 'chernobyl', name: 'Chernobyl, 1986', kind: 'accident', size: 5200, windDeg: 300, look: {}, at: [30.0996, 51.3892], when: { year: 1986, month: 4, day: 25, hour: 21, minute: 23 } },
+  { id: 'fukushima', name: 'Fukushima, 2011', kind: 'accident', size: 520, windDeg: 315, look: {}, at: [141.0328, 37.4211], when: { year: 2011, month: 3, day: 12, hour: 6, minute: 36 } },
+  { id: 'tohoku', name: 'Tōhoku earthquake and tsunami, 2011', kind: 'earthquake', size: 9.1, windDeg: 15, look: { tsunami: true }, at: [142.373, 38.297], when: { year: 2011, month: 3, day: 11, hour: 5, minute: 46 } },
+  { id: 'sumatra', name: 'Indian Ocean earthquake and tsunami, 2004', kind: 'earthquake', size: 9.1, windDeg: 160, look: { tsunami: true }, at: [95.98, 3.32], when: { year: 2004, month: 12, day: 26, hour: 0, minute: 58 } },
+  { id: 'turkey', name: 'Kahramanmaraş earthquake, 2023', kind: 'earthquake', size: 7.8, windDeg: 60, look: {}, at: [37.04, 37.17], when: { year: 2023, month: 2, day: 6, hour: 1, minute: 17 } },
+  { id: 'sanfrancisco', name: 'San Francisco earthquake, 1906', kind: 'earthquake', size: 7.9, windDeg: 145, look: {}, at: [-122.51, 37.75], when: { year: 1906, month: 4, day: 18, hour: 13, minute: 12 } },
+  { id: 'krakatoa', name: 'Krakatoa, 1883', kind: 'volcano', size: 6, windDeg: 270, look: {}, at: [105.423, -6.102], when: { year: 1883, month: 8, day: 27, hour: 3, minute: 2 } },
+  { id: 'tambora', name: 'Tambora, 1815', kind: 'volcano', size: 7, windDeg: 270, look: {}, at: [118.0, -8.25], when: { year: 1815, month: 4, day: 10 } },
+  { id: 'sthelens', name: 'Mount St. Helens, 1980', kind: 'volcano', size: 5, windDeg: 70, look: {}, at: [-122.18, 46.2], when: { year: 1980, month: 5, day: 18, hour: 15, minute: 32 } },
+  { id: 'tunguska', name: 'Tunguska, 1908', kind: 'meteor', size: 60, windDeg: 90, look: {}, at: [101.9, 60.9], when: { year: 1908, month: 6, day: 30, hour: 0, minute: 14 } },
+  { id: 'chicxulub', name: 'Chicxulub (the dinosaurs\' end)', kind: 'meteor', size: 10000, windDeg: 90, look: { tsunami: true }, at: [-89.5, 21.4], when: { year: -65999999, month: 6, day: 1 } },
+  { id: 'dustbowl', name: 'The Dust Bowl, 1934', kind: 'drought', size: 700, windDeg: 90, look: {}, at: [-101.5, 37], when: { year: 1934, month: 4, day: 1 } },
+  { id: 'blacksummer', name: 'Black Summer fires, 2019', kind: 'wildfire', size: 300, windDeg: 120, look: { wind: 'steady' }, at: [149.6, -35.6], when: { year: 2019, month: 12, day: 1 } },
+  { id: 'yangtze', name: 'China floods, 1931', kind: 'flood', size: 16, windDeg: 90, look: {}, at: [114.3, 30.6], when: { year: 1931, month: 7, day: 15 } },
+];
+
 /** Hours, in days. */
 const HOUR = 1 / 24;
 /** The air's wave round the world (D366): as far as the far side of the planet, at about 1,100 km an hour (Krakatoa's, Hunga Tonga's). */
@@ -100,7 +129,7 @@ const tsunamiOf = (km: number): DisasterPlan['sources'][number] => ({ type: 'wav
  * and from a kilometre across, the air's wave round the world. An eruption: as before, and from explosivity 6, the wave
  * round the world. The conditions of before keep their names and come first.
  */
-function planStages(id: 'earthquake' | 'meteor' | 'volcano', x: number, windDeg: number): DisasterPlan {
+function planStages(id: 'earthquake' | 'meteor' | 'volcano' | 'wildfire' | 'flood', x: number, windDeg: number): DisasterPlan {
   const before = planOf(id, x, windDeg);
   if (id === 'earthquake') {
     const r = 10 ** (0.5 * x - 1.8), fault = faultLength(x), sec = 1 / 86400;
@@ -126,7 +155,27 @@ function planStages(id: 'earthquake' | 'meteor' | 'volcano', x: number, windDeg:
       ],
     };
   }
-  return { ...before, sources: [...before.sources, ...(x >= 6 ? [worldWave()] : [])] };
+  if (id === 'wildfire') {
+    // (D367) The land it burnt, left black where the fire passed, greening back over two or three years.
+    const fire = before.sources[0].source;
+    return { ...before, sources: [...before.sources, { type: 'damage', name: 'Burnt land', source: { ...fire, intensity: 55, rise: 0.6, hold: 240, decay: 365, noise: 0.4 } }] };
+  }
+  if (id === 'flood') {
+    // (D367) Its water's surface sloping down from where it rose: it stops along the lie of the land, not on a circle.
+    return { ...before, sources: [{ ...before.sources[0], source: { ...before.sources[0].source, slope: true } }] };
+  }
+  // An eruption (D367): its column's cloud from above, drifting with the wind, and its shadow; ash lying on the ground
+  // downwind for months, patchy; from explosivity 6, the air's wave round the world.
+  const cloud = 3 + 3 * x, sec = 1 / 86400;
+  return {
+    ...before, sources: [
+      ...before.sources,
+      { type: 'smoke', name: 'Ash on the ground', source: { shape: 'plume', radiusKm: 4 * x, intensity: 3 * 2 ** (x - 2), rise: 0.5, hold: 2 + x, decay: 120, windDeg, windKmPerDay: 400, most: 60 * 2 ** (x - 2), patchy: 0.8, widen: 0.2 } },
+      { type: 'shadow', name: 'Cloud shadow', source: { shape: 'circle', radiusKm: cloud, intensity: 1, rise: 600 * sec, grow: 1800 * sec, hold: 0.25 + x / 8, decay: 0.15, noise: 0.4, shift: [0.5 * cloud, -0.5 * cloud], windDeg, drift: 300 } },
+      { type: 'cloud', name: 'Eruption cloud', source: { shape: 'circle', radiusKm: cloud, intensity: 0.85, rise: 600 * sec, grow: 1800 * sec, hold: 0.25 + x / 8, decay: 0.15, noise: 0.4, windDeg, drift: 300 } },
+      ...(x >= 6 ? [worldWave()] : []),
+    ],
+  };
 }
 
 /** How long a fault breaks in an earthquake of a magnitude (D366), km: Wells and Coppersmith's rule (rough). */
@@ -214,6 +263,8 @@ function withLook(plan: DisasterPlan, look: DisasterLook): DisasterPlan {
   const sources = plan.sources.map((p) => {
     const src: Partial<FieldSource> = { ...p.source, form: 2 };
     if (look.ground !== 'all' && (p.type === 'damage' || p.type === 'fire' || p.type === 'drought' || p.type === 'shaking')) src.ground = look.ground;
+    // (Without wind a cloud stays over its place, D367.)
+    if (look.wind === 'none' && src.drift) delete src.drift;
     // (A tsunami, D366: shown only when chosen.)
     if (p.type === 'wave') { if (look.tsunami) delete src.hidden; else src.hidden = true; }
     // (Radiation in the air, D365: shown only when chosen.)
@@ -242,7 +293,7 @@ const fmt = (v: number) => (v >= 1000 && v % 1000 === 0 ? `${v / 1000} Mt` : `${
  * says (D362), or without it as before.
  */
 export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: DisasterLook): DisasterPlan {
-  if (look?.stages && (id === 'earthquake' || id === 'meteor' || id === 'volcano')) {
+  if (look?.stages && (id === 'earthquake' || id === 'meteor' || id === 'volcano' || id === 'wildfire' || id === 'flood')) {
     const t = DISASTERS.find((d) => d.id === id)!;
     return withLook(planStages(id, Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg), look);
   }

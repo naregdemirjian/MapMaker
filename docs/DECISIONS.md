@@ -61,6 +61,34 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D367. Disasters, step 6: the others brought level, and famous disasters to start from
+
+**Why.** The last step of D361's plan: the volcano, a wildfire's burnt land, a flood without the circle; presets.
+
+**What.**
+- *An eruption*: its column's cloud seen from above, drifting with the wind, with its shadow, for a day or so; ash
+  lying on the ground downwind for months, patchy, where it fell; from explosivity 6, the air's wave round the world.
+- *A wildfire*: the land it burnt left dark where the fire passed, greening back over two or three years.
+- *A flood*: its water's surface slopes down from where it rose (`slope`), so it stops along the lie of the land well
+  before its reach, not on the circle of it; drawn on a finer grid (256 cells across, was 160).
+- *Famous disasters*: a "Like" choice in the Disasters tool (18: Hiroshima, Nagasaki, Tsar Bomba, Castle Bravo,
+  Chernobyl, Fukushima, Tōhoku, the Indian Ocean 2004, Kahramanmaraş, San Francisco 1906, Krakatoa, Tambora, Mount
+  St. Helens, Tunguska, Chicxulub, the Dust Bowl, the Black Summer fires, China's floods of 1931) sets its kind, size,
+  wind or fault and look as roughly published; a button places it where and when it happened (UTC) and takes the
+  date and the map there.
+- Droughts were brought level in step 1 (shapes of their own, kept to land). Each new look needs a look given when
+  placed: what was placed before is unchanged, and its panel offers "Show it in stages".
+
+**Not kept.** A flood's surface sloping gently (its fall 1.15 times its rise at the reach): on flat land it still
+reached nine tenths of the way, a circle; 2.5 kept (about half the way on flat land).
+
+**Not known.** The presets' figures are rough published ones; their dates are when it struck (Tambora, the Dust Bowl,
+the fires and the floods: a day standing for months).
+
+**Checked.** 877 unit tests (one new); the six disaster steps of the workflows suite run alone, a new one for the
+presets; pictures at the user's map size (`docs/research/disasters/figures/step6-level.jpg`). Not run: the hour-long
+suites and the Windows build (the user's wish, as for D366).
+
 ### D366. Disasters, step 5: earthquakes and waves: a fault, shaking, aftershocks; tsunamis; shock waves round the world
 
 **Why.** Step 5 of D361's plan: an earthquake was one brown blob from the first hour to a year on.

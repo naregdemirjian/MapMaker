@@ -108,6 +108,8 @@ export interface FieldSource {
   crests?: number;
   /** A ring spreading at an even pace (D366: a tsunami, the air's wave round the world), not fast at first and slower after. */
   even?: true;
+  /** A flood whose water's surface slopes down away from its source (D367): it stops along the lie of the land, not on a circle. */
+  slope?: true;
 }
 
 /** Each kind's usual source (what a click places before anything is changed). */
@@ -154,6 +156,7 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(typeof r.lineKm === 'number' && r.lineKm > 0 && r.lineKm < 1e5 ? { lineKm: r.lineKm } : {}),
     ...(typeof r.crests === 'number' && r.crests >= 2 && r.crests <= 8 ? { crests: Math.round(r.crests) } : {}),
     ...(r.even === true ? { even: true as const } : {}),
+    ...(r.slope === true ? { slope: true as const } : {}),
   };
 }
 

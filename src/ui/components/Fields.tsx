@@ -1,11 +1,13 @@
 // The Conditions tool (Stage 9, D102): the field layer sources are placed on, and the settings of the
 // next source: its strength, size, shape (a circle, or a plume carried by the wind) and life (rising,
 // lasting, halving). A click on the map places one from the date viewed (in the event being recorded).
-import { useStore } from '../store.ts';
+import { useStore, store } from '../store.ts';
+import { gregorian } from '../../core-time/index.ts';
+import { disasterOfFeature } from '../../domain/disaster-things.ts';
 import * as cmd from '../../domain/commands.ts';
 import { DEFAULT_SOURCES, FIELD_TYPES, fieldLayerStyleOf, fieldSourceOf, lifespan, type FieldSource, type FieldType } from '../../domain/fields.ts';
 import { MOST_SCATTERED } from '../../domain/scatter.ts';
-import { DISASTERS, planDisaster, defaultLook, CHANGING_BEND, isDisasterWind, isDisasterGround, type DisasterId, type DisasterLook } from '../../domain/disasters.ts';
+import { DISASTERS, DISASTER_PRESETS, planDisaster, defaultLook, CHANGING_BEND, type DisasterPreset, isDisasterWind, isDisasterGround, type DisasterId, type DisasterLook } from '../../domain/disasters.ts';
 import type { CommandResult } from '../../domain/commands.ts';
 import { terrainSourceOf } from '../../world-model/world-settings.ts';
 import { fieldsDrawable } from '../../render-engine/fields-gl.ts';
@@ -138,7 +140,7 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
   // (Danger zones and radiation in the air, D365: a strike's or an accident's, one at a click.)
   const radiation = (d.id === 'nuclear' || d.id === 'accident') && !d.many ? { zones: typeof d.zones === 'boolean' ? d.zones : !!def.zones, air: d.air === true } : {};
   // (In stages, D366: an earthquake's, an impact's or an eruption's, one at a click; a tsunami when chosen.)
-  const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano') && !d.many ? { stages: true, ...(d.id !== 'volcano' ? { tsunami: d.tsunami === true } : {}) } : {};
+  const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano' || d.id === 'wildfire' || d.id === 'flood') && !d.many ? { stages: true, ...(d.id === 'earthquake' || d.id === 'meteor' ? { tsunami: d.tsunami === true } : {}) } : {};
   return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation, ...staged };
 }
 
@@ -152,6 +154,24 @@ export const STRIKE_SIZES: Array<[number, string, string]> = [[15, '15 kt', 'Lik
 export function placedSources<T>(r: CommandResult<T>, made: (ids: string[]) => void): CommandResult<T> {
   made(r.diffs.filter((x) => x.table === 'feature' && !x.before && x.after).map((x) => (x.after as { id: string }).id));
   return r;
+}
+
+/** How far across the map is framed for a famous disaster placed (km): enough to see it whole. */
+const PRESET_VIEW_KM: Record<DisasterId, number> = { nuclear: 250, accident: 900, earthquake: 900, volcano: 1600, flood: 900, wildfire: 900, meteor: 1200, drought: 2600 };
+
+/** A famous disaster placed where and when it happened (D367): a new event then, the date and map taken there, chosen. */
+export function placePreset(p: DisasterPreset): void {
+  // (As chosen in the tool, when its settings were changed after choosing it; else as published.)
+  const d = store.disaster.id === p.kind ? { ...store.disaster, many: false } : { ...store.disaster, id: p.kind, size: p.size, windDeg: p.windDeg, many: false, ...defaultLook(p.kind), ...p.look };
+  const t = gregorian.fromCivil({ year: p.when.year, month: p.when.month, day: p.when.day, hour: p.when.hour ?? 0, minute: p.when.minute ?? 0 });
+  let made: string[] = [];
+  const ev = store.execute((wd) => placedSources(cmd.addDisaster(wd, { spaceId: store.spaceId, disaster: p.kind, size: d.size, windDeg: d.windDeg, at: p.at, t, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook(d) }), (ids) => { made = ids; }));
+  if (!ev) return;
+  const thing = made.length ? disasterOfFeature(store.world!, made[0]) : null;
+  const km = (p.kind === 'earthquake' || p.kind === 'meteor') && p.look.tsunami ? 7000 : p.kind === 'nuclear' && p.size > 1000 ? 600 : PRESET_VIEW_KM[p.kind];
+  store.setTime(t);
+  store.setCamera({ ...store.camera, lon: p.at[0], lat: p.at[1], zoom: Math.log2((40075 * Math.cos((p.at[1] * Math.PI) / 180)) / (0.96 * km)), rotation: 0 });
+  store.set({ selection: thing ? { kind: 'disaster', id: thing.id } : { kind: 'event', id: ev }, lastDisaster: made });
 }
 
 /**
@@ -175,6 +195,17 @@ export function DisasterToolOptions() {
           {DISASTERS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       </label>
+      <label className="inline" title="A famous disaster to start from: its kind, size and look as roughly published (then click the map, or place it where and when it happened)">Like
+        <select value={d.preset && DISASTER_PRESETS.some((p) => p.id === d.preset && p.kind === d.id) ? d.preset : ''} onChange={(e) => { const p = DISASTER_PRESETS.find((x) => x.id === e.target.value); if (p) set({ id: p.kind, size: p.size, least: p.size, most: p.size, windDeg: p.windDeg, many: false, ...defaultLook(p.kind), ...p.look, preset: p.id }); else set({ preset: undefined }); }} data-testid="disaster-preset">
+          <option value="">(none)</option>
+          {DISASTER_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      {(() => {
+        const p = DISASTER_PRESETS.find((x) => x.id === d.preset && x.kind === d.id);
+        if (!p || d.many) return null;
+        return <button className="small" onClick={() => placePreset(p)} title={`Placed at ${Math.abs(p.at[1]).toFixed(1)}° ${p.at[1] >= 0 ? 'N' : 'S'}, ${Math.abs(p.at[0]).toFixed(1)}° ${p.at[0] >= 0 ? 'E' : 'W'} on the date it happened (a new event), and the map taken there`} data-testid="disaster-preset-place">Place it where and when it happened</button>;
+      })()}
       <label className="inline" title="One disaster where you click, or many at once with a brush (D233): scattered along your stroke, each of its own size and moment">Place
         <select value={d.many ? 'many' : 'one'} onChange={(e) => set({ many: e.target.value === 'many' })} data-testid="disaster-place">
           <option value="one">One at a click</option><option value="many">Many with a brush</option>

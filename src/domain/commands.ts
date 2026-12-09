@@ -3187,7 +3187,7 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
   const asked = patch.wind !== undefined || patch.ground !== undefined || patch.burst !== undefined || patch.rings !== undefined || patch.zones !== undefined || patch.air !== undefined || patch.stages !== undefined || patch.tsunami !== undefined;
   const zones = patch.zones ?? base.zones, air = patch.air ?? base.air, tsunami = patch.tsunami ?? base.tsunami;
   // (Stages, D366: an earthquake's, an impact's or an eruption's, once given; a tsunami chosen gives them too.)
-  const stages = (th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano') && (patch.stages || base.stages || patch.tsunami);
+  const stages = (th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && (patch.stages || base.stages || patch.tsunami);
   const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
   const plan = planDisaster(th.kind, size, windDeg, look);
   const ringsChanged = patch.rings !== undefined && patch.rings !== !!th.look?.rings;

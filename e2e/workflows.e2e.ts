@@ -3552,6 +3552,27 @@ try {
     await page.getByTestId('tool-select').click();
   });
 
+  await h.step('Famous disasters (D367): Hiroshima chosen and placed where and when it happened, the date and the map taken there; undone', async () => {
+    await page.getByTestId('studio-history').click();
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-preset').selectOption('hiroshima');
+    assert.equal(await page.getByTestId('disaster-kind').inputValue(), 'nuclear');
+    assert.equal(await page.getByTestId('disaster-size').inputValue(), '15');
+    await page.getByTestId('disaster-preset-place').click();
+    await h.saved();
+    const got = await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; return { sel: s.selection?.kind, year: m.bench.gregorian.toCivil(s.time).year, lon: s.camera.lon, lat: s.camera.lat }; });
+    assert.deepEqual([got.sel, got.year], ['disaster', 1945]);
+    assert.ok(Math.abs(got.lon - 132.46) < 0.01 && Math.abs(got.lat - 34.4) < 0.01, `the map taken there (${got.lon}, ${got.lat})`);
+    await page.getByTestId('disaster-panel').waitFor();
+    assert.match((await page.getByTestId('disaster-panel').textContent()) ?? '', /Nuclear strike \(15 kt\)/);
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await head(), before);
+    await page.getByTestId('tool-select').click();
+  });
+
   await h.step('A heatmap worked out from the battles; three thousand strikes drawn in a 4K export frame and in the working view; undone', async () => {
     await page.getByTestId('studio-history').click();
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
