@@ -23,7 +23,7 @@ import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
 import { SkyLookDialog } from './components/SkyLook.tsx';
 import { SolarRowDialog } from './components/SolarRow.tsx';
 import { BorderShiftsDialog } from './components/BorderShifts.tsx';
-import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, ProjectPicker, OfflineNotice, AskDialog } from './components/Dialogs.tsx';
+import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
 import { LabelStyleDialog } from './components/LabelStyles.tsx';
 import { AddCountriesDialog } from './components/AddCountries.tsx';
@@ -36,6 +36,7 @@ import { EventTypesDialog } from './components/EventTypes.tsx';
 import { MergeDialog } from './components/SplitMerge.tsx';
 import { GiveRegionsDialog } from './components/Regions.tsx';
 import { ZonesDialog } from './components/Reach.tsx';
+import { ProjectsPage } from './components/ProjectsPage.tsx';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
 
@@ -85,7 +86,7 @@ export function App() {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
-  if (!s.world) return <><ProjectPicker /><Toasts />{s.busy && <div className="busy">{s.busy}</div>}</>;
+  if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Toasts />{s.busy && <div className="busy">{s.busy}</div>}</>;
   const page = s.pageNow();
 
   return (

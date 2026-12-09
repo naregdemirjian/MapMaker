@@ -46,6 +46,7 @@ try {
   const { page } = h;
 
   await h.step('A project with countries across the world, and animated changes', async () => {
+    await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Render compare');
     await page.getByTestId('project-create').click();
     // (A new project has no map yet: its first is chosen in Map Studio's gallery, D235. Drawn on in History.)

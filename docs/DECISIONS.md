@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D364. The projects page: tiles with pictures, rename, duplicate, delete (with Recently deleted), information
+
+**Why.** The user (9 December): the projects menu was poor; missing were deleting a project, seeing where its file
+is, renaming it. Ten sketches (inspired by After Effects, Premiere Pro and DaVinci Resolve) on a design canvas; the
+user liked the first two combined, plain and square, simple until a right click; then "the tile view for the
+projects looks best".
+
+**What.** The start page is now a projects page (`components/ProjectsPage.tsx`):
+- Left: New project (a small dialog asking the name), Home, Examples, Recently deleted, Projects folder… (opens it).
+- Home: a tile for each project with its small picture and name, newest change first, a filter. A click chooses it,
+  a double click (or Enter, or Open at the bottom) opens it. The chosen project's place is shown at the bottom.
+- Right click: Open, Rename (F2, in place), Duplicate (Ctrl+D), Show in folder, Copy file location, Information
+  (Ctrl+I), Delete… (Del). Arrow keys move between tiles.
+- Information (the ⓘ button): maps, events, places, shots, versions, backups, created, last changed, size, the
+  folder's full path with Show in folder and Copy.
+- Delete asks first, then moves the project to "Recently deleted" inside the projects folder, kept 30 days (with its
+  versions and backups); from there Restore, or Delete for good (asked first). After 30 days it goes by itself.
+- Examples: the six, each "Build and open", as before.
+
+**The pictures.** Taken by the app from the working view, 384 × 216, 20 seconds after a project opens, every ten
+minutes while open, and as it is closed (File → Projects…); kept as `thumbnail.jpg` in the project's folder, never in
+its history. A project never opened since shows a plain frame. Drawing one takes 0.2 to 1 second.
+
+**Server.** Rename moves the project's folder (refused if the name is taken; the case alone may change); duplicate
+copies the database (`VACUUM INTO`, safe while open) and named versions, not backups or exports; the information is
+read on a connection of its own, so no backup is taken. A name that would leave the projects folder is refused.
+
+**Tests changed.** New project is now a button then the name (`project-new` first); a project opens with a double
+click. New: `test/projects-page.test.ts` (six), a step in `workflows.e2e.ts` (picture, duplicate, rename, information,
+delete, restore, delete for good, reopen).
+
+**Not built** (in the sketches): a list view, opening a project from another folder, import and export of a project,
+opening in a new window.
+
 ### D363. The whole app in a plain grey look, square corners
 
 **Why.** The user (9 December), shown sketches of a new projects page: the blue-tinted colours and round corners

@@ -1,14 +1,39 @@
 // The folder of projects. Each project is a folder "<Name>.mapmaker" holding project.db,
 // versions/, backups/ and exports/. Copying the folder moves the whole project.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { ProjectDb, isHealthyDatabase, listBackups } from './db.ts';
+import { BASE_EVENT_ID } from '../world-model/schema.ts';
 import { World } from '../world-model/world.ts';
 import { seedProject } from '../domain/commands.ts';
 
 export interface ProjectInfo { id: string; name: string; dir: string; modified: string }
+/** A project in Recently deleted (D364): `key` is its folder's name there. */
+export interface DeletedProject { key: string; name: string; deleted: string; dir: string }
+/** What the projects page tells of a project (D364), read without opening it for work. */
+export interface ProjectDetails {
+  id: string; dir: string; created: string | null; modified: string; bytes: number;
+  maps: string[]; events: number; places: number; shots: number; versions: number; backups: number;
+}
 
 const EXT = '.mapmaker';
+/** Deleted projects wait here (inside the projects folder) for 30 days before they are removed for good. */
+export const TRASH = 'Recently deleted';
+const KEEP_MS = 30 * 86_400_000;
+const THUMB = 'thumbnail.jpg';
+
+const notFound = () => Object.assign(new Error('That project does not exist.'), { status: 404 });
+
+/** The bytes of every file under a folder. */
+function folderBytes(dir: string): number {
+  let n = 0;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const f = join(dir, e.name);
+    try { n += e.isDirectory() ? folderBytes(f) : statSync(f).size; } catch { /* a file gone meanwhile */ }
+  }
+  return n;
+}
 
 export function safeFolderName(name: string): string {
   // Characters Windows does not allow in file names, plus control characters.
@@ -88,6 +113,134 @@ export class ProjectRegistry {
     copyFileSync(backup.file, join(dir, 'project.db'));
     this.get(id); // opens, checks and takes a fresh backup of the recovered state
     return { restoredFrom: backup.created_at, damagedFolder };
+  }
+
+  /** The first free name like `name`, `name (2)`, … in `folder`. */
+  private freeName(folder: string, name: string): string {
+    const base = safeFolderName(name);
+    let id = base;
+    for (let i = 2; existsSync(join(folder, id + EXT)); i++) id = `${base} (${i})`;
+    return id;
+  }
+
+  private release(id: string): void {
+    const db = this.open.get(id);
+    if (db) { db.close(); this.open.delete(id); }
+  }
+
+  private existing(id: string): string {
+    const dir = this.dirOf(id);
+    if (safeFolderName(id) !== id || !existsSync(join(dir, 'project.db'))) throw notFound();
+    return dir;
+  }
+
+  /** A project's new name: its folder renamed (its versions, backups and exports go with it). */
+  rename(id: string, name: string): ProjectInfo {
+    const from = this.existing(id);
+    const to = safeFolderName(name);
+    if (to !== id) {
+      // (Only the letters' case changed: the same folder on Windows and a Mac.)
+      if (existsSync(this.dirOf(to)) && to.toLowerCase() !== id.toLowerCase()) throw Object.assign(new Error(`There is already a project called “${to}”.`), { status: 409 });
+      this.release(id);
+      renameSync(from, this.dirOf(to));
+    }
+    const dir = this.dirOf(to);
+    return { id: to, name: to, dir, modified: statSync(join(dir, 'project.db')).mtime.toISOString() };
+  }
+
+  /** A copy of a project under a new name: its world and named versions (not its backups or exports). */
+  duplicate(id: string): ProjectInfo {
+    const from = this.existing(id);
+    const copy = this.freeName(this.root, `${id} copy`);
+    const dir = this.dirOf(copy);
+    mkdirSync(dir, { recursive: true });
+    // A copy of the database as it is now, whether or not it is open (its own connection; the open one keeps working).
+    const db = new DatabaseSync(join(from, 'project.db'));
+    try { db.prepare('VACUUM INTO ?').run(join(dir, 'project.db')); } finally { db.close(); }
+    if (existsSync(join(from, 'versions'))) cpSync(join(from, 'versions'), join(dir, 'versions'), { recursive: true });
+    if (existsSync(join(from, THUMB))) copyFileSync(join(from, THUMB), join(dir, THUMB));
+    return { id: copy, name: copy, dir, modified: statSync(join(dir, 'project.db')).mtime.toISOString() };
+  }
+
+  /** A project moved to Recently deleted, where it is kept for 30 days and can be restored. */
+  remove(id: string): DeletedProject {
+    const from = this.existing(id);
+    const trash = join(this.root, TRASH);
+    mkdirSync(trash, { recursive: true });
+    const key = this.freeName(trash, id);
+    this.release(id);
+    const dir = join(trash, key + EXT);
+    renameSync(from, dir);
+    const deleted = new Date().toISOString();
+    writeFileSync(join(dir, 'deleted.json'), JSON.stringify({ name: id, deleted }));
+    return { key, name: id, deleted, dir };
+  }
+
+  /** The projects in Recently deleted, newest first; those deleted more than 30 days ago are removed for good. */
+  deleted(now = Date.now()): DeletedProject[] {
+    const trash = join(this.root, TRASH);
+    if (!existsSync(trash)) return [];
+    const out: DeletedProject[] = [];
+    for (const f of readdirSync(trash)) {
+      if (!f.endsWith(EXT)) continue;
+      const dir = join(trash, f), key = f.slice(0, -EXT.length);
+      let name = key, deleted = '';
+      try { ({ name, deleted } = JSON.parse(readFileSync(join(dir, 'deleted.json'), 'utf8')) as { name: string; deleted: string }); } catch { deleted = statSync(dir).mtime.toISOString(); }
+      if (now - Date.parse(deleted) > KEEP_MS) { try { rmSync(dir, { recursive: true, force: true }); } catch { /* tried again next time */ } continue; }
+      out.push({ key, name, deleted, dir });
+    }
+    return out.sort((a, b) => b.deleted.localeCompare(a.deleted));
+  }
+
+  private trashed(key: string): string {
+    const dir = join(this.root, TRASH, key + EXT);
+    if (safeFolderName(key) !== key || !existsSync(dir)) throw Object.assign(new Error('That project is no longer in Recently deleted.'), { status: 404 });
+    return dir;
+  }
+
+  /** A deleted project back among the projects (under its old name, or the next free one). */
+  restore(key: string): ProjectInfo {
+    const from = this.trashed(key);
+    let name = key;
+    try { name = (JSON.parse(readFileSync(join(from, 'deleted.json'), 'utf8')) as { name: string }).name || key; } catch { /* its folder's name */ }
+    const id = this.freeName(this.root, name);
+    const dir = this.dirOf(id);
+    renameSync(from, dir);
+    rmSync(join(dir, 'deleted.json'), { force: true });
+    return { id, name: id, dir, modified: statSync(join(dir, 'project.db')).mtime.toISOString() };
+  }
+
+  /** A deleted project removed for good. */
+  purge(key: string): void {
+    rmSync(this.trashed(key), { recursive: true, force: true });
+  }
+
+  /** What is in a project, read on a connection of its own (no backup taken, nothing written). */
+  details(id: string): ProjectDetails {
+    const dir = this.existing(id);
+    const db = new DatabaseSync(join(dir, 'project.db'));
+    const count = (sql: string, ...a: string[]) => { try { return Number((db.prepare(sql).get(...a) as { n: number }).n); } catch { return 0; } };
+    try {
+      const created = (() => { try { return (db.prepare("SELECT value FROM meta WHERE key = 'created_at'").get() as { value: string } | undefined)?.value ?? null; } catch { return null; } })();
+      const maps = (() => { try { return (db.prepare('SELECT name FROM map_space ORDER BY sort_order, name').all() as Array<{ name: string }>).map((r) => r.name); } catch { return []; } })();
+      return {
+        id, dir, created, modified: statSync(join(dir, 'project.db')).mtime.toISOString(), bytes: folderBytes(dir), maps,
+        events: count('SELECT count(*) AS n FROM event WHERE id != ?', BASE_EVENT_ID), places: count('SELECT count(*) AS n FROM entity'),
+        shots: count('SELECT count(*) AS n FROM sequence'), versions: count("SELECT count(*) AS n FROM version WHERE kind = 'named'"), backups: listBackups(dir).length,
+      };
+    } finally { db.close(); }
+  }
+
+  /** The small picture of a project, kept in its folder (taken by the app while it is open). */
+  thumbnail(id: string): Buffer | null {
+    const f = join(this.existing(id), THUMB);
+    return existsSync(f) ? readFileSync(f) : null;
+  }
+
+  saveThumbnail(id: string, bytes: Buffer): void {
+    const f = join(this.existing(id), THUMB);
+    writeFileSync(`${f}.tmp`, bytes);
+    renameSync(`${f}.tmp`, f);
   }
 
   closeAll(): void {

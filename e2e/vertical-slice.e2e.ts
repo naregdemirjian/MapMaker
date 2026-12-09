@@ -243,6 +243,7 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.verify());
     // (Every list open at once, each in a group of its own down the left, as these steps expect; the panels are tested in the workflows.)
     await page.evaluate(() => (window as any).__mapmaker.allLists());
+    await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Vertical Slice Test');
     await screenshot('project-picker');
     await page.getByTestId('project-create').click();

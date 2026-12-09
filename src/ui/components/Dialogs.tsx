@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, type PendingEdit } from '../store.ts';
-import { Api, type VersionInfo, type BackupInfo, type ProjectInfo } from '../api.ts';
+import { Api, type VersionInfo, type BackupInfo } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, compare, fromStore } from '../../core-time/index.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
@@ -21,7 +21,7 @@ import { drawsOn } from '../shell/studios.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 /** A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222). */
-function Modal({ title, children, onClose, wide, side }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean }) {
+export function Modal({ title, children, onClose, wide, side }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean }) {
   useEscapeCloses(onClose);
   return (
     <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -446,61 +446,6 @@ export function HealthDialog() {
       </div>
       <div className="modal-actions"><button onClick={close}>Close</button></div>
     </Modal>
-  );
-}
-
-export function ProjectPicker() {
-  const s = useStore();
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [examples, setExamples] = useState<Array<{ id: string; name: string; about: string }>>([]);
-  const [building, setBuilding] = useState('');
-  useEffect(() => { Api.examples().then(setExamples).catch(() => setExamples([])); }, []);
-  // An example (D171) is built into the projects folder by the data service, then opened: a new project each time.
-  const example = async (id: string) => {
-    setBuilding(id);
-    try { const p = await Api.buildExample(id); await s.openOrRecover(p.id); } catch (e) { s.toast((e as Error).message, 'error'); }
-    setBuilding('');
-  };
-  const create = async () => {
-    if (!name.trim()) { s.toast('Give the project a name.', 'error'); return; }
-    setBusy(true);
-    try { await s.createProject(name.trim()); } catch (e) { s.toast((e as Error).message, 'error'); }
-    setBusy(false);
-  };
-  return (
-    <div className="picker">
-      <div className="picker-card">
-        <h1>Map Maker</h1>
-        <p className="muted">Historical world-building and map animation for your film. Version {s.appVersion}.</p>
-        <h3>Open a project</h3>
-        <div className="list">
-          {s.projects.map((p: ProjectInfo) => (
-            <div key={p.id} className="row project-row" onClick={() => s.openOrRecover(p.id)} data-testid={`project-${p.id}`}>
-              <b>{p.name}</b><span className="muted"> · last changed {new Date(p.modified).toLocaleString()}</span>
-            </div>
-          ))}
-          {!s.projects.length && <div className="muted">No projects yet.</div>}
-        </div>
-        <h3>New project</h3>
-        <label>Project name<input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} placeholder="e.g. The Long Night" data-testid="project-name" /></label>
-        <p className="muted small-note">It opens in Map Studio, where you choose its first map: the Earth, the Earth through time, a planet of your own, a plan, the stars…</p>
-        <button className="primary" disabled={busy} onClick={create} data-testid="project-create">Create project</button>
-        {examples.length > 0 && <>
-          <h3>Examples</h3>
-          <p className="muted small-note">Finished projects made from an outline, to explore and change: each is built anew in your projects folder (it takes a few seconds).</p>
-          <div className="list examples">
-            {examples.map((x) => (
-              <div key={x.id} className="row example-row">
-                <div><b>{x.name}</b><div className="muted small-note">{x.about}</div></div>
-                <button disabled={!!building} onClick={() => example(x.id)} data-testid={`example-${x.id}`}>{building === x.id ? 'Building…' : 'Build and open'}</button>
-              </div>
-            ))}
-          </div>
-        </>}
-        <p className="muted small-note">Projects are stored in {s.projectsDir}</p>
-      </div>
-    </div>
   );
 }
 

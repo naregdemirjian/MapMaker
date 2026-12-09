@@ -206,6 +206,27 @@ export async function posterPlan(world: World, r: PosterRequest): Promise<Poster
   return { request: r, shot, width, height, lookPx: lookPxOf(r.screen, [width, height]), credits, line, basemap, terrain, heightsZoom: need?.z ?? null, bounds };
 }
 
+/**
+ * A project's small picture for the projects page (D364): the working view as it is, `width` × `height` pixels, without
+ * the close-up heights (none fetched) and without texts on it.
+ */
+export async function drawThumbnail(canvas: HTMLCanvasElement | OffscreenCanvas, world: World, engine: Engine, r: { spaceId: string; camera: Camera; time: Instant; branch?: string | null; screen: [number, number] }, width: number, height: number): Promise<void> {
+  // A flat map fills the picture (its sides cut off if the view is wider); a globe is seen whole.
+  const [ws, hs] = r.screen, { meridian: _held, ...rest } = r.camera;
+  const camera = r.camera.projection === 'globe' ? posterCamera(r.camera, r.screen, [width, height]) : { ...rest, zoom: r.camera.zoom + Math.log2(Math.max(1, (height * ws) / (width * hs))) };
+  const shot = defaultShot(r.spaceId, camera, r.time, r.time, 24, 0);
+  shot.width = width; shot.height = height; shot.overlays = [];
+  if (r.branch) shot.branch = r.branch;
+  const basemap = await basemapFor(world, r.spaceId);
+  const terrain = await terrainFor(world, r.spaceId, shot);
+  await preloadShot(world, shot, 0);
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  const renderer = new MapRenderer();
+  renderer.quality = { ...EXPORT_QUALITY };
+  renderFrame(ctx, renderer, world, engine, shot, 0, PASS_DEFS.find((d) => d.name === 'all')!, width, height, basemap, terrain, null);
+}
+
 /** A small picture of a poster (`width` pixels across), drawn as the sheet will be, onto `canvas`. */
 export async function drawPosterPreview(canvas: HTMLCanvasElement | OffscreenCanvas, world: World, engine: Engine, plan: PosterPlan, width: number): Promise<void> {
   const height = Math.max(1, Math.round((width * plan.height) / plan.width));

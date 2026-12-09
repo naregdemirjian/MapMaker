@@ -52,7 +52,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 try {
   await step('The desktop app opens its window with the project list', async () => {
     assert.equal(await page.title(), 'Map Maker');
-    await page.getByTestId('project-name').waitFor();
+    await page.getByTestId('project-new').waitFor();
     const url = page.url();
     assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/$/, 'the interface is served by the app itself, on this computer only');
     const version = await page.evaluate(async () => (await (await fetch('/api/app')).json()).version);
@@ -60,6 +60,7 @@ try {
   });
 
   await step('Create a project; it is written to the projects folder; Earth is drawn; a layer can be added', async () => {
+    await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Desktop Test');
     await page.getByTestId('project-create').click();
     // (A new project has no map yet: its first is chosen in Map Studio's gallery, D235. Drawn on in History.)
@@ -149,7 +150,7 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     const row = page.locator('.project-row', { hasText: 'Desktop Test' });
     await row.waitFor();
-    await row.click();
+    await row.dblclick();
     await page.getByTestId('map-canvas').waitFor();
     await page.getByTestId('dock-tab-countries').click();
     await page.locator('.list-panel .row', { hasText: 'Desktop Country' }).waitFor();

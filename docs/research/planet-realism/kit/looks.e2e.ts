@@ -20,6 +20,7 @@ try {
   const { page } = h;
 
   await h.step('A project', async () => {
+    await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Look');
     await page.getByTestId('project-create').click();
     await page.getByTestId('new-map-earth').check();

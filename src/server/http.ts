@@ -96,6 +96,12 @@ export function openInFileBrowser(path: string): void {
   try { spawn(cmd, [path], { detached: true, stdio: 'ignore' }).unref(); } catch { /* best effort */ }
 }
 
+/** The folder holding `path` opened with `path` chosen in it (where the system allows; else the folder alone). */
+export function revealInFileBrowser(path: string): void {
+  const [cmd, args] = process.platform === 'win32' ? ['explorer', [`/select,${path}`]] : process.platform === 'darwin' ? ['open', ['-R', path]] : ['xdg-open', [dirname(path)]];
+  try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref(); } catch { /* best effort */ }
+}
+
 /** The Terrain Tiles on AWS Open Data, "terrarium" encoding (the source of Earth's bundled heights, D94). */
 export const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 
@@ -272,6 +278,13 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (!ex || method !== 'POST') throw new HttpError(404, 'There is no such example.');
       return send(res, 201, ex.build(registry, join(opts.staticDir, 'data')));
     }
+    // The projects page (D364): the projects folder opened; Recently deleted listed, restored, emptied.
+    if (parts[1] === 'projects-folder' && method === 'POST') { openInFileBrowser(registry.root); return send(res, 200, { ok: true }); }
+    if (parts[1] === 'deleted') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, registry.deleted());
+      if (parts.length === 4 && parts[3] === 'restore' && method === 'POST') return send(res, 200, registry.restore(parts[2]));
+      if (parts.length === 3 && method === 'DELETE') { registry.purge(parts[2]); return send(res, 200, { ok: true }); }
+    }
     if (parts[1] !== 'projects') throw new HttpError(404, 'Unknown API');
 
     if (parts.length === 2) {
@@ -287,6 +300,26 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     const id = parts[2];
     const action = parts[3];
     if (action === 'recover' && method === 'POST') return send(res, 200, registry.recover(id));
+    // What the projects page does to a project, without opening it for work (no backup taken on the way).
+    if (action === 'rename' && method === 'POST') {
+      const body = await json<{ name?: string }>(req);
+      if (!body.name || !body.name.trim()) throw new HttpError(400, 'Give the project a name.');
+      return send(res, 200, registry.rename(id, body.name));
+    }
+    if (action === 'duplicate' && method === 'POST') return send(res, 201, registry.duplicate(id));
+    if (action === 'delete' && method === 'POST') return send(res, 200, registry.remove(id));
+    if (action === 'details' && method === 'GET') return send(res, 200, registry.details(id));
+    if (action === 'reveal' && method === 'POST') { revealInFileBrowser(registry.dirOf(id)); return send(res, 200, { ok: true }); }
+    if (action === 'thumbnail') {
+      if (method === 'GET') {
+        const bytes = registry.thumbnail(id);
+        if (!bytes) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+        res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': bytes.length, 'cache-control': 'no-cache' });
+        res.end(bytes);
+        return;
+      }
+      if (method === 'PUT') { registry.saveThumbnail(id, await readBody(req, 2 * 1024 * 1024)); return send(res, 200, { ok: true }); }
+    }
     const db = registry.get(id);
 
     // (The snapshot is written as text by the database: see ProjectDb.snapshotJson.)

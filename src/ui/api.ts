@@ -4,6 +4,11 @@ import type { Snapshot } from '../world-model/world.ts';
 
 export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null }
 export interface ProjectInfo { id: string; name: string; dir: string; modified: string }
+export interface DeletedProject { key: string; name: string; deleted: string; dir: string }
+export interface ProjectDetails {
+  id: string; dir: string; created: string | null; modified: string; bytes: number;
+  maps: string[]; events: number; places: number; shots: number; versions: number; backups: number;
+}
 export interface VersionInfo { id: number; label: string; kind: string; created_at: string; journal_seq: number }
 export interface BackupInfo { file: string; created_at: string; bytes: number }
 
@@ -50,6 +55,22 @@ export const Api = {
   examples: () => call<Array<{ id: string; name: string; about: string }>>('GET', '/api/examples'),
   buildExample: (id: string) => call<ProjectInfo>('POST', `/api/examples/${encodeURIComponent(id)}`),
   createProject: (name: string, world?: { name: string; radiusKm: number } | null) => call<ProjectInfo>('POST', '/api/projects', { name, world }),
+  // The projects page (D364).
+  renameProject: (id: string, name: string) => call<ProjectInfo>('POST', `${p(id)}/rename`, { name }),
+  duplicateProject: (id: string) => call<ProjectInfo>('POST', `${p(id)}/duplicate`),
+  deleteProject: (id: string) => call<DeletedProject>('POST', `${p(id)}/delete`),
+  projectDetails: (id: string) => call<ProjectDetails>('GET', `${p(id)}/details`),
+  revealProject: (id: string) => call<{ ok: boolean }>('POST', `${p(id)}/reveal`),
+  showProjectsFolder: () => call<{ ok: boolean }>('POST', '/api/projects-folder'),
+  deletedProjects: () => call<DeletedProject[]>('GET', '/api/deleted'),
+  restoreProject: (key: string) => call<ProjectInfo>('POST', `/api/deleted/${encodeURIComponent(key)}/restore`),
+  purgeProject: (key: string) => call<{ ok: boolean }>('DELETE', `/api/deleted/${encodeURIComponent(key)}`),
+  /** The address of a project's small picture (`stamp` to fetch it anew); none kept answers 204. */
+  thumbnailUrl: (id: string, stamp: string) => `${p(id)}/thumbnail?t=${encodeURIComponent(stamp)}`,
+  saveThumbnail: async (id: string, jpeg: Blob): Promise<void> => {
+    const res = await fetch(`${p(id)}/thumbnail`, { method: 'PUT', body: jpeg });
+    if (!res.ok) throw new ApiError(res.status, `The project's picture was not kept (${res.status})`);
+  },
   open: (id: string) => call<{ id: string; snapshot: Snapshot; journal: JournalState; dir: string }>('GET', p(id)),
   recover: (id: string) => call<{ restoredFrom: string; damagedFolder: string }>('POST', `${p(id)}/recover`),
   commit: (id: string, label: string, diffs: RowDiff[], baseHead: number) => call<{ journal: JournalState }>('POST', `${p(id)}/commit`, { label, diffs, baseHead }),

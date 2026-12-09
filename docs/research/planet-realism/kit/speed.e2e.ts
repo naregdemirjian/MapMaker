@@ -8,6 +8,7 @@ try {
   await h.open();
   const { page } = h;
   await h.step('A project with an Earth map', async () => {
+    await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Speed Test');
     await page.getByTestId('project-create').click();
     await page.getByTestId('new-map-earth').check();

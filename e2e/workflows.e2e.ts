@@ -30,6 +30,7 @@ try {
   const { page } = h;
 
   await h.step('Create a project and draw a country with the precise shape tool', async () => {
+    await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Workflows Test');
     await page.getByTestId('project-create').click();
     // (A new project has no map yet: its first is chosen in Map Studio's gallery, D235. Drawn on in History.)
@@ -281,7 +282,7 @@ try {
     // Remembered after reloading the page.
     await page.waitForTimeout(800); // the view (with the filter) is remembered half a second after the last change
     await page.reload();
-    await page.locator('.project-row').first().click();
+    await page.locator('.project-row').first().dblclick();
     await page.getByTestId('map-canvas').waitFor();
     await page.waitForFunction(() => /1 of 3 groups/.test(document.querySelector('[data-testid=group-filter-button]')?.textContent ?? ''), null, { timeout: 5000 })
       .catch(async () => assert.fail(`the filter is remembered after reloading (button: "${await page.getByTestId('group-filter-button').textContent()}")`));
@@ -423,7 +424,7 @@ try {
     await h.screenshot('border-pen-draft');
     // Close and reopen: the draft is still there.
     await page.reload();
-    await page.locator('.project-row').first().click();
+    await page.locator('.project-row').first().dblclick();
     await page.getByTestId('map-canvas').waitFor();
     await page.waitForFunction(() => (window as any).__mapmaker.store.drafts.length === 1);
     await h.chooseTool('pen');
@@ -6105,7 +6106,7 @@ try {
     // The app closed and opened again: the planet is read from its file. Nothing of it is worked out again (no
     // history, no climate, no water, no biomes), and it is the same planet bit for bit.
     await page.reload();
-    await page.locator('.project-row').first().click();
+    await page.locator('.project-row').first().dblclick();
     await page.getByTestId('map-canvas').waitFor();
     await page.evaluate((id) => {
       const s = (window as any).__mapmaker.store;
@@ -9763,6 +9764,55 @@ try {
     const kinds = await page.evaluate(() => (window as any).__mapmaker.store.engine.conflicts.map((c: any) => c.kind));
     assert.ok(!kinds.includes('broken'), `no broken references (${kinds.join(', ')})`);
     await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
+  });
+
+  await h.step('The projects page (D364): the project\'s picture taken as it closes; duplicated, renamed, its information and location; deleted to Recently deleted, restored, deleted for good', async () => {
+    await page.getByTestId('menu-file').click();
+    await page.getByRole('menuitem', { name: 'Projects…' }).click();
+    const tile = page.locator('.project-row', { hasText: 'Workflows Test' });
+    await tile.waitFor();
+    // The picture: the working view, kept in the project's folder (fetched again once taken).
+    await page.waitForFunction(() => [...document.querySelectorAll('.project-row img')].some((i) => (i as HTMLImageElement).naturalWidth === 384), null, { timeout: 30000 });
+    // Right click: Duplicate.
+    await tile.click({ button: 'right' });
+    await page.getByTestId('pm-duplicate').click();
+    const copy = page.locator('.project-row', { hasText: 'Workflows Test copy' });
+    await copy.waitFor();
+    // F2 renames the chosen one in place.
+    await copy.click();
+    await page.keyboard.press('F2');
+    await page.getByTestId('pp-rename').fill('Workflows Spare');
+    await page.keyboard.press('Enter');
+    const spare = page.locator('.project-row', { hasText: 'Workflows Spare' });
+    await spare.waitFor();
+    assert.equal(await page.locator('.project-row', { hasText: 'Workflows Test copy' }).count(), 0);
+    // Its information: what is in it and where it is.
+    await spare.click();
+    await page.getByTestId('pp-info-toggle').click();
+    await page.getByTestId('pp-info').getByText('Events').waitFor();
+    assert.match(await page.getByTestId('pp-path').textContent() ?? '', /Workflows Spare\.mapmaker$/);
+    await h.screenshot('projects-page');
+    await page.getByTestId('pp-info-toggle').click();
+    // Delete asks first, then the project waits in Recently deleted; restored; deleted again and for good.
+    await page.keyboard.press('Delete');
+    await page.getByTestId('pp-delete-ok').click();
+    await spare.waitFor({ state: 'detached' });
+    await page.getByTestId('pp-view-deleted').click();
+    await page.getByTestId('restore-Workflows Spare').click();
+    await page.getByTestId('pp-view-home').click();
+    await spare.waitFor();
+    await spare.click({ button: 'right' });
+    await page.getByTestId('pm-delete').click();
+    await page.getByTestId('pp-delete-ok').click();
+    await page.getByTestId('pp-view-deleted').click();
+    await page.getByTestId('purge-Workflows Spare').click();
+    await page.getByTestId('pp-purge-ok').click();
+    await page.getByTestId('deleted-Workflows Spare').waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(async () => (await (await fetch('/api/deleted')).json()).length), 0);
+    // The project itself is as it was: opened with a double click.
+    await page.getByTestId('pp-view-home').click();
+    await tile.dblclick();
+    await page.getByTestId('map-canvas').waitFor();
   });
   await h.finish();
 } catch (e) {
