@@ -131,13 +131,15 @@ export function FieldToolOptions() {
 }
 
 /** The Disasters tool's look (D362): its wind and ground, or the kind's own where none is chosen. */
-export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unknown; burst?: unknown; rings?: unknown; zones?: unknown; air?: unknown; many?: boolean }): DisasterLook {
+export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unknown; burst?: unknown; rings?: unknown; zones?: unknown; air?: unknown; tsunami?: unknown; many?: boolean }): DisasterLook {
   const def = defaultLook(d.id);
   // (A nuclear strike in stages, D364: one at a click; many at once with a brush stay three conditions each.)
   const strike = d.id === 'nuclear' && !d.many ? { burst: d.burst === 'ground' ? 'ground' as const : 'air' as const, rings: d.rings === true } : {};
   // (Danger zones and radiation in the air, D365: a strike's or an accident's, one at a click.)
   const radiation = (d.id === 'nuclear' || d.id === 'accident') && !d.many ? { zones: typeof d.zones === 'boolean' ? d.zones : !!def.zones, air: d.air === true } : {};
-  return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation };
+  // (In stages, D366: an earthquake's, an impact's or an eruption's, one at a click; a tsunami when chosen.)
+  const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano') && !d.many ? { stages: true, ...(d.id !== 'volcano' ? { tsunami: d.tsunami === true } : {}) } : {};
+  return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation, ...staged };
 }
 
 /** A nuclear accident's releases to choose from at once (D365): rough published figures. */
@@ -195,6 +197,16 @@ export function DisasterToolOptions() {
         </label>
       </>}
       {!d.many && d.id === 'accident' && <span className="inline">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${d.size === v ? 'on' : ''}`} onClick={() => set({ size: v })} title={hint} data-testid={`disaster-release-${v}`}>{label}</button>)}</span>}
+      {!d.many && d.id === 'earthquake' && (
+        <label className="inline" title="The way the fault that breaks runs: 0 north-south, 90 east-west (its shaking and ruins lie along it)">Fault runs
+          <input type="number" min={0} max={179} step={15} value={d.windDeg % 180} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) set({ windDeg: ((v % 180) + 180) % 180 }); }} data-testid="disaster-fault" /> °
+        </label>
+      )}
+      {!d.many && (d.id === 'earthquake' || d.id === 'meteor') && (
+        <label className="check inline" title="A tsunami: its waves crossing the sea for hours, at sea only (place it at sea or by the coast)">
+          <input type="checkbox" checked={!!look.tsunami} onChange={(e) => set({ tsunami: e.target.checked })} data-testid="disaster-tsunami" /> Tsunami
+        </label>
+      )}
       {!d.many && (d.id === 'nuclear' || d.id === 'accident') && <>
         <label className="check inline" title="A closed zone and a no-go zone round it, with the warning sign, staying on the map for years (an accident's for decades)">
           <input type="checkbox" checked={!!look.zones} onChange={(e) => set({ zones: e.target.checked })} data-testid="disaster-zones" /> Danger zones

@@ -21,6 +21,8 @@ export interface FieldInstance {
   plume: { dir: number; length: number } | null;
   /** A ring (D364): how wide it is (km); `radius` is then how far out it is. */
   ring?: number;
+  /** A line (D366: a fault): which way it runs (radians from north) and how long it is (km). */
+  line?: { dir: number; length: number };
   /** The phases of its uneven edge (radians). */
   phases: [number, number, number];
   /**
@@ -181,13 +183,23 @@ vec2 alongAcross(float w, float bend, float v, uint n, float L, vec2 q) {
 const NEW_BODY = `
   // The shapes of D362 (domain/fields.ts blobAt, plumeAt); a ring (D364: a shock wave), as far out as \`r\`, \`v_s.w\` wide.
   uint n = uint(v_f.y + 0.5);
-  if (v_s.y > 1.5) {
-    float e = (d - r) / v_s.w;
-    f = exp(-2.0 * e * e);
+  if (v_s.y > 1.5 && v_s.y < 2.5) {
+    // (Its crests, D366: \`v_p.z\` of them, \`v_p.y\` apart, each weaker; domain/fields.ts ringValue.)
+    int crests = max(1, int(v_p.z + 0.5));
+    for (int i = 0; i < 8; i++) {
+      if (i >= crests) break;
+      float e = (d - (r - float(i) * v_p.y)) / v_s.w;
+      f += pow(0.75, float(i)) * exp(-2.0 * e * e);
+    }
   } else {
   vec2 q = d * vec2(sin(b), cos(b));
+  if (v_s.y > 2.5) {
+    // A line (D366: a fault) running towards \`v_s.z\`, \`v_s.w\` long: the shape round it as round a place (domain/fields.ts offLine).
+    float a = q.x * sin(v_s.z) + q.y * cos(v_s.z), c = q.x * cos(v_s.z) - q.y * sin(v_s.z), h = 0.5 * v_s.w;
+    q = vec2(a - clamp(a, -h, h), c);
+  }
   float noise = v_s.x, warp = 0.6 * noise, scale = 1.2 + 0.6 * seedNumber(n, 3u);
-  if (v_s.y > 0.5) {
+  if (v_s.y > 0.5 && v_s.y < 1.5) {
     float L = v_s.w;
     vec2 ac = alongAcross(v_s.z, v_f.w, v_p.w, n, L, q);
     float a = ac.x, c = ac.y;
@@ -485,7 +497,7 @@ class FieldGL {
       const data = new Float32Array(group.length * FLOATS);
       group.forEach((s, i) => {
         const fm = s.form;
-        data.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.ring ? 2 : s.plume ? 1 : 0, s.plume?.dir ?? 0, s.ring ?? s.plume?.length ?? 0, ...s.phases, fm?.wind ?? 0, fm?.v2 ? 1 : 0, fm?.seed ?? 0, fm?.ground ?? 0, fm?.bend ?? 0], i * FLOATS);
+        data.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.line ? 3 : s.ring ? 2 : s.plume ? 1 : 0, s.line?.dir ?? s.plume?.dir ?? 0, s.line?.length ?? s.ring ?? s.plume?.length ?? 0, ...s.phases, fm?.wind ?? 0, fm?.v2 ? 1 : 0, fm?.seed ?? 0, fm?.ground ?? 0, fm?.bend ?? 0], i * FLOATS);
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);

@@ -146,10 +146,10 @@ test('a disaster\'s look (D362): its wind, where it lies, a shape of its own, an
   const { defaultLook } = await import('../src/domain/disasters.ts');
   // The user's choice: no wind, but for fallout and volcanic ash; droughts, earthquakes and wildfires on land.
   assert.deepEqual(defaultLook('nuclear'), { wind: 'changing', ground: 'all', burst: 'air', rings: false, zones: false, air: false });
-  assert.deepEqual(defaultLook('volcano'), { wind: 'changing', ground: 'all' });
-  assert.deepEqual(defaultLook('meteor'), { wind: 'none', ground: 'all' });
+  assert.deepEqual(defaultLook('volcano'), { wind: 'changing', ground: 'all', stages: true });
+  assert.deepEqual(defaultLook('meteor'), { wind: 'none', ground: 'all', stages: true, tsunami: false });
   assert.deepEqual(defaultLook('drought'), { wind: 'none', ground: 'land' });
-  assert.deepEqual(defaultLook('earthquake'), { wind: 'none', ground: 'land' });
+  assert.deepEqual(defaultLook('earthquake'), { wind: 'none', ground: 'land', stages: true, tsunami: false });
   const of = (id: Parameters<typeof planDisaster>[0], look?: Parameters<typeof planDisaster>[3]) => planDisaster(id, DISASTERS.find((d) => d.id === id)!.size.value, 45, look).sources;
   // Without a look: as before (the examples, missile salvos, and what callers placed before).
   assert.ok(of('nuclear').every((s) => s.source.form === undefined && s.source.ground === undefined));
@@ -489,4 +489,64 @@ test('radiation (D365): an accident released over days in tongues that stay for 
   assert.equal(strike().parts.length, 10);
   cmd.updateDisaster(world, strike().id, { air: true, zones: true });
   assert.ok(strike().parts.some((p) => p.type === 'airborne' && !p.source.hidden) && strike().look?.zones === true);
+});
+
+test('earthquakes and waves (D366): a fault, shaking along it, seismic waves, aftershocks; a tsunami at sea when chosen; an impact\'s shock wave and the wave round the world', async () => {
+  const { faultLength, aftershocks, defaultLook } = await import('../src/domain/disasters.ts');
+  const { fieldSourceOf, sourceValue, ringAt, ringValue, sourceReach, lifespan } = await import('../src/domain/fields.ts');
+  const SEC = 1 / 86400, H = 1 / 24;
+  // A fault as long as its magnitude makes it (rough): 7 about 50 km, 9 about 750.
+  assert.ok(Math.abs(faultLength(7) - 49) < 2 && faultLength(9) > 600 && faultLength(9) < 900);
+  const look = defaultLook('earthquake'), p = planDisaster('earthquake', 7.8, 60, look);
+  assert.deepEqual(p.sources.map((s) => s.name), ['Destruction', 'Shaking', 'Seismic waves', 'Tsunami']);
+  const src = (i: number) => fieldSourceOf({ ...p.sources[i].source, seed: 4 }, p.sources[i].type);
+  // Along the fault: the shaking reaches as far at its ends as across its middle; less far off its ends.
+  const sh = src(1), atEnd = faultLength(7.8) / 2, bear = (60 * Math.PI) / 180;
+  assert.equal(sh.shape, 'line');
+  const v = (d: number, b: number) => sourceValue({ ...sh, noise: 0 }, d, b, 0.1);
+  assert.ok(v(atEnd, bear) > 0.9 * v(0, 0), 'as strong at its end as at its middle');
+  assert.ok(v(atEnd + 100, bear) > v(100, bear + Math.PI / 2), 'farther along the fault than across it');
+  assert.ok(sourceReach(sh, 0.1) >= atEnd + sh.radiusKm, 'its reach takes in the fault');
+  assert.equal(src(0).ground, 'land', 'the ruins and the shaking on land unless chosen');
+  assert.ok(lifespan(sh) < 2 && lifespan(src(0)) > 365, 'the shaking gone within days, the ruins for years');
+  // Seismic waves out in minutes; a tsunami at sea, its crests at about 720 km an hour, hidden unless chosen.
+  assert.ok(src(2).grow < 15 * 60 * SEC);
+  const ts = src(3);
+  assert.deepEqual([ts.hidden, ts.ground, ts.crests, ts.even], [true, 'sea', 3, true]);
+  assert.equal(planDisaster('earthquake', 7.8, 60, { ...look, tsunami: true }).sources[3].source.hidden, undefined);
+  const g = ringAt(ts, 2 * H);
+  assert.ok(Math.abs(g.at - 1440) < 1e-6, `two hours on, 1,440 km out (${g.at})`);
+  assert.ok(ringValue(ts, g, g.at - g.spacing) > 0.5 && ringValue(ts, g, g.at - g.spacing / 2) < 0.3, 'crests one behind another');
+  // Aftershocks: more for a larger quake, most in the first days, along the fault; the same from the same seed.
+  const a = aftershocks(7.8, 4), big = aftershocks(9, 4);
+  assert.ok(big.length > a.length && a.length >= 10);
+  assert.deepEqual(a, aftershocks(7.8, 4));
+  assert.ok(a.filter((x) => x.days < 10).length > a.length / 2, 'most in the first ten days');
+  assert.ok(a.every((x) => Math.abs(x.along) <= 1.1 * faultLength(7.8) / 2 + 1e-9 && x.magnitude < 7.8));
+  // An impact: its shock wave; from a kilometre across, the wave round the world, reaching the far side in about 18 hours.
+  const m = planDisaster('meteor', 1500, 90, defaultLook('meteor'));
+  assert.deepEqual(m.sources.map((s) => s.name), ['Blast', 'Fires', 'Dust', 'Shock wave', 'Tsunami', 'Wave round the world']);
+  assert.equal(planDisaster('meteor', 500, 90, defaultLook('meteor')).sources.length, 5, 'a small one: no wave round the world');
+  const ww = fieldSourceOf({ ...m.sources[5].source, seed: 1 }, 'shock');
+  assert.ok(Math.abs(ringAt(ww, 18.2 * H).at - 20000) < 1 && Math.abs(ringAt(ww, 9.1 * H).at - 10000) < 1, 'to the far side of the planet');
+  assert.equal(planDisaster('volcano', 7, 90, defaultLook('volcano')).sources.at(-1)!.name, 'Wave round the world', 'a great eruption too');
+  assert.equal(planDisaster('volcano', 4, 90, defaultLook('volcano')).sources.length, 3);
+  // Placed the way before (no stages): given them later, its destruction drawn along the fault; a tsunami chosen.
+  const { World } = await import('../src/world-model/world.ts');
+  const cmd = await import('../src/domain/commands.ts');
+  const { disasterThings, disasterStages } = await import('../src/domain/disaster-things.ts');
+  const world = new World();
+  const { spaceId } = cmd.seedProject(world, 'Quakes').result;
+  const t = gregorian.fromCivil({ year: 2023, month: 2, day: 6 });
+  cmd.addDisaster(world, { spaceId, disaster: 'earthquake', size: 7.8, windDeg: 60, at: [37, 37.3], t, look: { wind: 'none', ground: 'land' } });
+  const th = () => [...disasterThings(world).values()][0];
+  assert.equal(th().parts.length, 1);
+  cmd.updateDisaster(world, th().id, { stages: true });
+  assert.deepEqual([th().parts.length, th().parts[0].source.shape, th().look?.stages], [4, 'line', true]);
+  cmd.updateDisaster(world, th().id, { tsunami: true });
+  assert.equal(th().parts[3].source.hidden, undefined, 'its tsunami shown');
+  const names = disasterStages(th()).map((s) => s.name);
+  for (const n of ['Shaking', 'Seismic waves', 'Tsunami', 'Destruction gone']) assert.ok(names.includes(n), `${n} (${names.join(', ')})`);
+  cmd.updateDisaster(world, th().id, { windDeg: 150 });
+  assert.equal(th().parts[1].source.windDeg, 150, 'its fault turned');
 });

@@ -3326,7 +3326,7 @@ try {
     await h.saved();
     const now = await state();
     assert.ok(now.events.includes('Meteor impact (2 km across)'), 'an event named after it');
-    assert.deepEqual(now.fields, ['damage', 'fire', 'smoke'], 'its blast, fires and dust, each on a layer of its kind');
+    assert.deepEqual(now.fields, ['damage', 'fire', 'shock', 'smoke', 'wave'], 'its blast, fires and dust, its shock waves (D366) and a tsunami not chosen, each on a layer of its kind');
     assert.equal(now.craters, was.craters + 1, 'its crater in the terrain');
     const journal = () => page.evaluate(() => (window as any).__mapmaker.store.journal) as Promise<{ undoLabel: string | null; redoLabel: string | null }>;
     assert.equal((await journal()).undoLabel, 'Meteor impact (2 km across)', 'one step, named after it');
@@ -3514,6 +3514,40 @@ try {
     assert.ok(drawn(f, 'airborne') >= 1, 'its radiation in the air');
     await h.screenshot('accident-air');
     for (let i = 0; i < 2; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await head(), before);
+    await page.getByTestId('tool-select').click();
+  });
+
+  await h.step('Earthquakes and waves (D366): an earthquake placed with its fault running a chosen way and a tsunami; its shaking, its fault and aftershocks drawn; its tsunami at sea hours later; undone', async () => {
+    await page.getByTestId('studio-history').click();
+    const site: LL = [-30, 40];
+    await page.evaluate((c) => (window as any).__mapmaker.store.setCamera({ lon: c[0], lat: c[1], zoom: 2.4, rotation: 0, projection: 'equirectangular' }), site);
+    await h.setDate('1450');
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('earthquake');
+    await page.getByTestId('disaster-size').fill('8.5');
+    await page.getByTestId('disaster-fault').fill('30');
+    await page.getByTestId('disaster-tsunami').check();
+    const at = await h.toPage(site);
+    await page.mouse.click(at[0], at[1]);
+    await h.saved();
+    await page.getByTestId('disaster-panel').waitFor();
+    const frame = async () => page.evaluate(async () => { const s = (window as any).__mapmaker.store; s.notify(); await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))); const r = s.renderer; return { faults: r.lastFaults as number, fields: r.lastFields as Array<{ layer: string; drawn: number }>, layers: s.world.all('layer').filter((l: any) => l.kind === 'field').map((l: any) => ({ id: l.id, type: JSON.parse(l.style).field.type })) }; });
+    const drawn = (f: Awaited<ReturnType<typeof frame>>, type: string) => f.fields.find((x) => x.layer === f.layers.find((l: { id: string; type: string }) => l.type === type)?.id)?.drawn ?? 0;
+    await page.locator('.disaster-stage').filter({ hasText: /^Shakingafter/ }).click();
+    let f = await frame();
+    for (let i = 0; i < 20 && (f.faults < 1 || drawn(f, 'shaking') < 1); i++) { await page.waitForTimeout(150); f = await frame(); }
+    assert.equal(f.faults, 1, 'its fault');
+    assert.ok(drawn(f, 'shaking') >= 1, 'its shaking');
+    await page.locator('.disaster-stage').filter({ hasText: /^Tsunamiafter/ }).click();
+    f = await frame();
+    for (let i = 0; i < 20 && drawn(f, 'wave') < 1; i++) { await page.waitForTimeout(150); f = await frame(); }
+    assert.ok(drawn(f, 'wave') >= 1, 'its tsunami');
+    await h.screenshot('quake-tsunami');
+    await page.getByTestId('undo').click();
+    await h.saved();
     assert.equal(await head(), before);
     await page.getByTestId('tool-select').click();
   });

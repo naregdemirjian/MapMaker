@@ -43,6 +43,10 @@ export interface DisasterLook {
   zones?: boolean;
   /** Its radiation shown in the air too, drifting with the winds (D365: a rare look, off unless chosen). */
   air?: boolean;
+  /** An earthquake, an impact or an eruption in stages (D366): a fault, shaking, waves and aftershocks; shock waves. */
+  stages?: boolean;
+  /** A tsunami crossing the sea from it (D366: an earthquake's or an impact's), shown when chosen. */
+  tsunami?: boolean;
 }
 export const isDisasterWind = (v: unknown): v is DisasterWind => v === 'none' || v === 'steady' || v === 'changing';
 export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea';
@@ -54,6 +58,7 @@ export function defaultLook(id: DisasterId): DisasterLook {
   return {
     wind: id === 'nuclear' || id === 'volcano' || id === 'accident' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' ? 'land' : 'all',
     ...(id === 'nuclear' ? { burst: 'air' as const, rings: false, zones: false, air: false } : {}), ...(id === 'accident' ? { zones: true, air: false } : {}),
+    ...(id === 'earthquake' || id === 'meteor' ? { stages: true, tsunami: false } : {}), ...(id === 'volcano' ? { stages: true } : {}),
   };
 }
 /** A look checked (null: not one): its wind and ground known; a strike's burst and rings kept when valid. */
@@ -63,6 +68,7 @@ export function lookChecked(v: unknown): DisasterLook | null {
   return {
     wind: o.wind, ground: o.ground, ...(o.burst === 'air' || o.burst === 'ground' ? { burst: o.burst, rings: o.rings === true } : {}),
     ...(typeof o.zones === 'boolean' ? { zones: o.zones } : {}), ...(typeof o.air === 'boolean' ? { air: o.air } : {}),
+    ...(o.stages === true ? { stages: true } : {}), ...(typeof o.tsunami === 'boolean' ? { tsunami: o.tsunami } : {}),
   };
 }
 
@@ -77,6 +83,68 @@ export function dangerZones(kind: DisasterId, size: number, look: DisasterLook |
   if (kind !== 'nuclear') return null;
   const ground = look?.burst === 'ground', rings = nuclearRings(size, ground ? 'ground' : 'air'), km = (k: string) => rings.find((r) => r.key === k)!.km;
   return ground ? { closed: km('light'), nogo: 2.5 * km('light'), years: 10 } : { closed: km('houses'), nogo: km('light'), years: 1 };
+}
+
+/** Hours, in days. */
+const HOUR = 1 / 24;
+/** The air's wave round the world (D366): as far as the far side of the planet, at about 1,100 km an hour (Krakatoa's, Hunga Tonga's). */
+const worldWave = (): DisasterPlan['sources'][number] => ({ type: 'shock', name: 'Wave round the world', source: { shape: 'ring', radiusKm: 20000, intensity: 0.8, rise: 0, grow: 18.2 * HOUR, hold: 18.2 * HOUR, decay: 0.5 * HOUR, noise: 0, even: true, widen: 0.08 } });
+/** A tsunami (D366): crests crossing the sea at about 720 km an hour, as far as `km`; at sea only, shown when chosen. */
+const tsunamiOf = (km: number): DisasterPlan['sources'][number] => ({ type: 'wave', name: 'Tsunami', source: { shape: 'ring', radiusKm: km, intensity: 1, rise: 0, grow: (km / 720) * HOUR, hold: (km / 720) * HOUR, decay: 0.05 * (km / 720) * HOUR, noise: 0, even: true, widen: 0.15, crests: 3, ground: 'sea', hidden: true } });
+
+/**
+ * An earthquake, an impact or an eruption in stages (D366). An earthquake: its fault, a line as long as its magnitude
+ * makes it (Wells and Coppersmith's rule, rough), running the way chosen; the ruins and the shaking round it, the
+ * shaking spreading out at about 3.5 km a second and gone within the day; its waves running out; a tsunami when chosen
+ * (aftershocks are drawn along the fault by the map). An impact: as before, with its shock wave, a tsunami when chosen,
+ * and from a kilometre across, the air's wave round the world. An eruption: as before, and from explosivity 6, the wave
+ * round the world. The conditions of before keep their names and come first.
+ */
+function planStages(id: 'earthquake' | 'meteor' | 'volcano', x: number, windDeg: number): DisasterPlan {
+  const before = planOf(id, x, windDeg);
+  if (id === 'earthquake') {
+    const r = 10 ** (0.5 * x - 1.8), fault = faultLength(x), sec = 1 / 86400;
+    const line = { shape: 'line' as const, lineKm: fault, windDeg };
+    return {
+      ...before, sources: [
+        { ...before.sources[0], source: { ...before.sources[0].source, ...line, radiusKm: 0.6 * r, grow: (0.6 * r / 3.5) * sec } },
+        { type: 'shaking', name: 'Shaking', source: { ...line, radiusKm: 1.6 * r, intensity: Math.max(0.3, Math.min(1, (x - 4) / 4)), rise: 0, grow: (1.6 * r / 3.5) * sec, hold: 0.25, decay: 0.15, noise: 0.5 } },
+        { type: 'shock', name: 'Seismic waves', source: { shape: 'ring', radiusKm: 3 * r + fault, intensity: 0.7, rise: 0, grow: ((3 * r + fault) / 3.5) * sec, hold: ((3 * r + fault) / 3.5) * sec, decay: 20 * sec, noise: 0, widen: 0.5 } },
+        tsunamiOf(Math.min(15000, 1200 * 10 ** (0.75 * (x - 7)))),
+      ],
+    };
+  }
+  if (id === 'meteor') {
+    const rc = (10 * x) / 1000, blast = 15 * rc, shock = 3 * blast, sec = 1 / 86400;
+    return {
+      ...before, sources: [
+        { ...before.sources[0], source: { ...before.sources[0].source, grow: (blast / 0.36) * sec } },
+        before.sources[1], before.sources[2],
+        { type: 'shock', name: 'Shock wave', source: { shape: 'ring', radiusKm: shock, intensity: 1, rise: 0, grow: (shock / 0.36) * sec, hold: (shock / 0.36) * sec, decay: (0.3 * shock / 0.36) * sec, noise: 0 } },
+        tsunamiOf(Math.min(15000, 5000 * Math.sqrt(x / 1000))),
+        ...(x >= 1000 ? [worldWave()] : []),
+      ],
+    };
+  }
+  return { ...before, sources: [...before.sources, ...(x >= 6 ? [worldWave()] : [])] };
+}
+
+/** How long a fault breaks in an earthquake of a magnitude (D366), km: Wells and Coppersmith's rule (rough). */
+export const faultLength = (magnitude: number) => 10 ** (-2.44 + 0.59 * magnitude);
+
+/**
+ * An earthquake's aftershocks (D366), drawn by the map along its fault: as many as its magnitude makes (rough), most of
+ * them in the first days (Omori's law, roughly), each where and when its seed puts it (days after, km along the fault
+ * from its middle and across it) and how large (a magnitude).
+ */
+export function aftershocks(magnitude: number, seed: number): Array<{ days: number; along: number; across: number; magnitude: number }> {
+  const n = Math.max(4, Math.min(200, Math.round(8 * 10 ** (0.5 * (magnitude - 6))))), half = faultLength(magnitude) / 2, r = 10 ** (0.5 * magnitude - 1.8);
+  let st = (seed * 2654435761) >>> 0;
+  const rnd = () => { st = (Math.imul(st ^ (st >>> 15), 2246822519) + 0x9e3779b9) >>> 0; st ^= st >>> 13; return (st >>> 0) / 4294967296; };
+  return Array.from({ length: n }, () => {
+    const days = 90 * rnd() ** 3, along = (2 * rnd() - 1) * 1.1 * half, across = (rnd() + rnd() + rnd() - 1.5) * 0.12 * r;
+    return { days, along, across, magnitude: magnitude - 1.2 - 2.2 * rnd() ** 0.6 };
+  });
 }
 
 /** Seconds, in days. */
@@ -145,7 +213,9 @@ const PLUME_NOISE = 0.6;
 function withLook(plan: DisasterPlan, look: DisasterLook): DisasterPlan {
   const sources = plan.sources.map((p) => {
     const src: Partial<FieldSource> = { ...p.source, form: 2 };
-    if (look.ground !== 'all' && (p.type === 'damage' || p.type === 'fire' || p.type === 'drought')) src.ground = look.ground;
+    if (look.ground !== 'all' && (p.type === 'damage' || p.type === 'fire' || p.type === 'drought' || p.type === 'shaking')) src.ground = look.ground;
+    // (A tsunami, D366: shown only when chosen.)
+    if (p.type === 'wave') { if (look.tsunami) delete src.hidden; else src.hidden = true; }
     // (Radiation in the air, D365: shown only when chosen.)
     if (p.type === 'airborne') { if (look.air) delete src.hidden; else src.hidden = true; }
     if (src.shape === 'plume') {
@@ -172,6 +242,10 @@ const fmt = (v: number) => (v >= 1000 && v % 1000 === 0 ? `${v / 1000} Mt` : `${
  * says (D362), or without it as before.
  */
 export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: DisasterLook): DisasterPlan {
+  if (look?.stages && (id === 'earthquake' || id === 'meteor' || id === 'volcano')) {
+    const t = DISASTERS.find((d) => d.id === id)!;
+    return withLook(planStages(id, Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg), look);
+  }
   if (id === 'nuclear' && look?.burst) {
     const t = DISASTERS.find((d) => d.id === id)!;
     return withLook(planNuclear(Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg, look), look);

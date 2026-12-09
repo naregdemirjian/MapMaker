@@ -17,7 +17,9 @@ export type FieldType = 'radiation' | 'fire' | 'smoke' | 'flood' | 'damage' | 'd
   // A nuclear strike's stages (D364): its flash, fireball, shock wave, mushroom cloud and the cloud's shadow.
   | 'flash' | 'fireball' | 'shock' | 'cloud' | 'shadow'
   // Radiation carried in the air (D365: the rare look of a cloud of it drifting over a continent).
-  | 'airborne';
+  | 'airborne'
+  // An earthquake's shaking, and a tsunami's waves at sea (D366).
+  | 'shaking' | 'wave';
 
 /** A colour ramp: [share of the full value (0 to 1), red, green, blue, opacity (0 to 1)], in order. */
 export type FieldRamp = Array<[number, number, number, number, number]>;
@@ -35,6 +37,8 @@ export const FIELD_TYPES: Record<FieldType, { name: string; unit: string; full: 
   fireball: { name: 'Fireball', unit: 'brightness', full: 1, about: 'A fireball: white at its heart through yellow to orange', ramp: [[0, 255, 110, 20, 0], [0.08, 255, 120, 25, 0.6], [0.4, 255, 175, 60, 0.95], [0.75, 255, 225, 140, 1], [1, 255, 250, 225, 1]] },
   shock: { name: 'Shock wave', unit: 'strength', full: 1, about: 'A shock wave spreading out: a pale ring', ramp: [[0, 255, 255, 255, 0], [0.1, 250, 250, 245, 0.2], [0.5, 252, 252, 248, 0.55], [1, 255, 255, 255, 0.85]] },
   cloud: { name: 'Mushroom cloud', unit: 'thickness', full: 1, about: 'A cloud seen from above: grey at its edge, white and lumpy in the middle', ramp: [[0, 190, 188, 186, 0], [0.04, 185, 183, 181, 0.55], [0.2, 212, 210, 207, 0.9], [0.55, 236, 234, 230, 0.96], [1, 252, 250, 246, 0.98]] },
+  shaking: { name: 'Shaking', unit: 'strength', full: 1, about: 'How hard the ground shook: green where weak, through yellow and orange to red where violent', ramp: [[0, 110, 220, 140, 0], [0.04, 110, 220, 140, 0.35], [0.25, 225, 230, 80, 0.5], [0.5, 245, 170, 50, 0.6], [0.78, 230, 70, 40, 0.7], [1, 175, 20, 45, 0.78]] },
+  wave: { name: 'Tsunami', unit: 'height', full: 1, about: 'A tsunami crossing the sea: pale crests', ramp: [[0, 215, 238, 255, 0], [0.1, 215, 238, 255, 0.3], [0.5, 235, 247, 255, 0.65], [1, 255, 255, 255, 0.92]] },
   airborne: { name: 'Radiation in the air', unit: 'kBq/m³', full: 100, about: 'Radioactive air drifting with the winds: pale yellow where thin, through orange to red', ramp: [[0, 255, 240, 170, 0], [0.01, 255, 236, 150, 0.2], [0.08, 255, 205, 95, 0.4], [0.35, 250, 130, 60, 0.55], [1, 220, 40, 70, 0.68]] },
   shadow: { name: 'Cloud shadow', unit: 'darkness', full: 1, about: 'The shadow a cloud casts on the ground', ramp: [[0, 8, 10, 16, 0], [0.1, 8, 10, 16, 0.15], [1, 8, 10, 16, 0.42]] },
 };
@@ -65,8 +69,11 @@ export function fieldLayerStyleOf(styleJson: string | undefined): FieldLayerStyl
  * `windDeg` (0 north, 90 east) at `windKmPerDay`, widening as it goes.
  */
 export interface FieldSource {
-  /** A circle, a plume, or a spread over the terrain (`spread`: a fire, lava or a flood, D103); a ring spreading out to `radiusKm` over `grow` days (a shock wave, D364). */
-  shape: 'circle' | 'plume' | 'spread' | 'ring';
+  /**
+   * A circle, a plume, or a spread over the terrain (`spread`: a fire, lava or a flood, D103); a ring spreading out to
+   * `radiusKm` over `grow` days (a shock wave, D364); round a line `lineKm` long, running towards `windDeg` (a fault, D366).
+   */
+  shape: 'circle' | 'plume' | 'spread' | 'ring' | 'line';
   spread: 'fire' | 'lava' | 'flood';
   intensity: number; radiusKm: number;
   rise: number; hold: number; decay: number; grow: number;
@@ -93,8 +100,14 @@ export interface FieldSource {
   patchy?: number;
   /** How far a plume reaches at most (D365: what lies on the ground stays where it fell), km. */
   most?: number;
-  /** How fast a plume of the shapes of D362 widens as it goes (D365: tongues of fallout narrower), km across each km along (absent: 0.375). */
+  /** How fast a plume of the shapes of D362 widens as it goes (D365: tongues of fallout narrower), km across each km along (absent: 0.375); a ring's width, a share of the usual (D366). */
   widen?: number;
+  /** A line's length (D366: a fault), km. */
+  lineKm?: number;
+  /** A ring's crests, one behind another (D366: a tsunami's waves); absent, one. */
+  crests?: number;
+  /** A ring spreading at an even pace (D366: a tsunami, the air's wave round the world), not fast at first and slower after. */
+  even?: true;
 }
 
 /** Each kind's usual source (what a click places before anything is changed). */
@@ -111,6 +124,8 @@ export const DEFAULT_SOURCES: Record<FieldType, FieldSource> = {
   fireball: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 1, rise: 1e-5, hold: 2e-5, decay: 2e-5, grow: 1e-5, noise: 0.2, seed: 1, windDeg: 0, windKmPerDay: 0 },
   shock: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 15, rise: 0, hold: 5e-4, decay: 2e-4, grow: 5e-4, noise: 0, seed: 1, windDeg: 0, windKmPerDay: 0 },
   cloud: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 10, rise: 0.002, hold: 0.02, decay: 0.02, grow: 0.007, noise: 1, seed: 1, windDeg: 0, windKmPerDay: 0 },
+  shaking: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 50, rise: 0, hold: 0.25, decay: 0.15, grow: 0, noise: 0.5, seed: 1, windDeg: 0, windKmPerDay: 0 },
+  wave: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 1000, rise: 0, hold: 0.1, decay: 0.01, grow: 0.1, noise: 0, seed: 1, windDeg: 0, windKmPerDay: 0 },
   airborne: { shape: 'plume', spread: 'fire', intensity: 50, radiusKm: 30, rise: 0.3, hold: 10, decay: 3, grow: 0, noise: 0.6, seed: 1, windDeg: 90, windKmPerDay: 700 },
   shadow: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 10, rise: 0.002, hold: 0.02, decay: 0.02, grow: 0.007, noise: 1, seed: 1, windDeg: 0, windKmPerDay: 0 },
 };
@@ -120,7 +135,7 @@ const num = (v: unknown, def: number, lo: number, hi: number) => (typeof v === '
 export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSource {
   const d = DEFAULT_SOURCES[type], r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof FieldSource, unknown>>;
   return {
-    shape: r.shape === 'plume' || r.shape === 'circle' || r.shape === 'spread' || (r.shape === 'ring' && r.form === 2) ? r.shape : d.shape,
+    shape: r.shape === 'plume' || r.shape === 'circle' || r.shape === 'spread' || ((r.shape === 'ring' || r.shape === 'line') && r.form === 2) ? r.shape : d.shape,
     spread: r.spread === 'fire' || r.spread === 'lava' || r.spread === 'flood' ? r.spread : d.spread,
     intensity: num(r.intensity, d.intensity, 0, 1e9), radiusKm: num(r.radiusKm, d.radiusKm, 0.01, 20000),
     rise: num(r.rise, d.rise, 0, 1e6), hold: num(r.hold, d.hold, 0, 1e7), decay: num(r.decay, d.decay, 0, 1e7), grow: num(r.grow, d.grow, 0, 1e6),
@@ -136,6 +151,9 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(typeof r.patchy === 'number' && r.patchy > 0 ? { patchy: Math.min(1, r.patchy) } : {}),
     ...(typeof r.most === 'number' && r.most > 0 && r.most < 1e6 ? { most: r.most } : {}),
     ...(typeof r.widen === 'number' && r.widen > 0 && r.widen <= 1 ? { widen: r.widen } : {}),
+    ...(typeof r.lineKm === 'number' && r.lineKm > 0 && r.lineKm < 1e5 ? { lineKm: r.lineKm } : {}),
+    ...(typeof r.crests === 'number' && r.crests >= 2 && r.crests <= 8 ? { crests: Math.round(r.crests) } : {}),
+    ...(r.even === true ? { even: true as const } : {}),
   };
 }
 
@@ -304,14 +322,14 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
   let f: number;
   if (s.shape === 'ring' && s.form === 2) {
     const g = ringAt(s, age);
-    return s.intensity * k * g.fade * Math.exp(-2 * ((d - g.at) / g.width) ** 2);
+    return s.intensity * k * g.fade * ringValue(s, g, d);
   }
   if (s.form === 2) {
     const x = d * Math.sin(bearing), y = d * Math.cos(bearing);
     if (s.shape === 'plume' && s.windKmPerDay > 0) {
       const L = plumeLength(s, age), [a, c] = alongAcross(s, L, x, y);
       f = plumeAt(s, a, c, r, L);
-    } else f = blobAt(s, x, y, r);
+    } else if (s.shape === 'line') { const [a, c] = offLine(s, x, y); f = blobAt(s, a, c, r); } else f = blobAt(s, x, y, r);
   } else if (s.shape === 'plume' && s.windKmPerDay > 0) {
     // Along the wind (a) and across it (c), in km on the ground near the source.
     const w = (s.windDeg * Math.PI) / 180, a = d * Math.cos(bearing - w), c = d * Math.sin(bearing - w);
@@ -332,10 +350,23 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
 export const plumeLength = (s: FieldSource, age: number) => Math.min(s.most ?? Infinity, s.windKmPerDay * Math.max(0, age));
 
 /** A ring spreading out (D364: a shock wave) `age` days after it starts: how far out it is (km), how wide, and how strong (a share: fading as it goes). */
-export function ringAt(s: FieldSource, age: number): { at: number; width: number; fade: number } {
+export function ringAt(s: FieldSource, age: number): { at: number; width: number; fade: number; spacing: number } {
   const k = s.grow > 0 ? Math.max(0, age) / s.grow : 1;
-  const at = s.radiusKm * Math.pow(Math.min(k, 1.6), 0.8);
-  return { at, width: 0.03 * s.radiusKm + 0.06 * at, fade: Math.max(0, 1 - 0.65 * Math.min(1, k)) };
+  const at = s.even ? s.radiusKm * Math.min(k, 1) : s.radiusKm * Math.pow(Math.min(k, 1.6), 0.8);
+  const width = (s.widen ?? 1) * (0.03 * s.radiusKm + 0.06 * at);
+  return { at, width, fade: Math.max(0, 1 - 0.65 * Math.min(1, k)), spacing: 2.5 * width };
+}
+/** A ring's value (0 to 1) `d` km from its middle: its crests, each behind the one before and weaker (D366). */
+export function ringValue(s: FieldSource, g: { at: number; width: number; spacing: number }, d: number): number {
+  let v = 0;
+  for (let i = 0; i < (s.crests ?? 1); i++) { const e = (d - (g.at - i * g.spacing)) / g.width; v += 0.75 ** i * Math.exp(-2 * e * e); }
+  return v;
+}
+/** Where a place (`x` km east, `y` km north of a line's middle) lies off the line (D366: a fault): along it past its ends, and across it. */
+export function offLine(s: FieldSource, x: number, y: number): [number, number] {
+  const w = (s.windDeg * Math.PI) / 180, h = (s.lineKm ?? 0) / 2;
+  const a = x * Math.sin(w) + y * Math.cos(w), c = x * Math.cos(w) - y * Math.sin(w);
+  return [a - Math.max(-h, Math.min(h, a)), c];
 }
 
 /** Where a source lies `age` days after it starts (D364): its place, shifted, and carried by the wind if it drifts ([lon, lat] degrees). */
@@ -366,7 +397,7 @@ export function sourceReach(s: FieldSource, age: number, ratio = 0): number {
     // (Along its path to its front and beyond it, and across it to its widest.)
     return Math.max(1.6 * L + 3 * r, L + (k + w) * front + (r + (s.widen ?? 0.375) * L) * (k + 1.2 * w));
   }
-  if (s.form === 2) { const { stretch, warp } = shapeOf(s); return r * stretch * (1 + 1.42 * warp); }
+  if (s.form === 2) { const { stretch, warp } = shapeOf(s); return r * stretch * (1 + 1.42 * warp) + (s.shape === 'line' ? (s.lineKm ?? 0) / 2 : 0); }
   return r * (1 + 0.45 * s.noise);
 }
 

@@ -3176,7 +3176,7 @@ function adopt(tx: Tx, th: DisasterThing): void {
  * are planned afresh and each takes its new settings, keeping its shape (its seed) and whether it is shown; its
  * crater is resized; its own event is renamed. One undoable step.
  */
-export function updateDisaster(world: World, id: string, patch: { size?: number; windDeg?: number; wind?: DisasterLook['wind']; ground?: DisasterLook['ground']; burst?: 'air' | 'ground'; rings?: boolean; zones?: boolean; air?: boolean }): CommandResult {
+export function updateDisaster(world: World, id: string, patch: { size?: number; windDeg?: number; wind?: DisasterLook['wind']; ground?: DisasterLook['ground']; burst?: 'air' | 'ground'; rings?: boolean; zones?: boolean; air?: boolean; stages?: boolean; tsunami?: boolean }): CommandResult {
   const th = thingOf(world, id), t0 = DISASTERS.find((d) => d.id === th.kind)!;
   const size = patch.size === undefined ? th.size : Math.max(t0.size.min, Math.min(t0.size.max, Number.isFinite(patch.size) ? patch.size : th.size));
   const windDeg = patch.windDeg === undefined || !Number.isFinite(patch.windDeg) ? th.windDeg : ((patch.windDeg % 360) + 360) % 360;
@@ -3184,12 +3184,15 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
   // D362, its stages of D364.)
   const base = th.look ?? oldLook(th.kind);
   const strike = th.kind === 'nuclear' && (patch.burst !== undefined || patch.rings !== undefined || base.burst);
-  const asked = patch.wind !== undefined || patch.ground !== undefined || patch.burst !== undefined || patch.rings !== undefined || patch.zones !== undefined || patch.air !== undefined;
-  const zones = patch.zones ?? base.zones, air = patch.air ?? base.air;
-  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
+  const asked = patch.wind !== undefined || patch.ground !== undefined || patch.burst !== undefined || patch.rings !== undefined || patch.zones !== undefined || patch.air !== undefined || patch.stages !== undefined || patch.tsunami !== undefined;
+  const zones = patch.zones ?? base.zones, air = patch.air ?? base.air, tsunami = patch.tsunami ?? base.tsunami;
+  // (Stages, D366: an earthquake's, an impact's or an eruption's, once given; a tsunami chosen gives them too.)
+  const stages = (th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano') && (patch.stages || base.stages || patch.tsunami);
+  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
   const plan = planDisaster(th.kind, size, windDeg, look);
   const ringsChanged = patch.rings !== undefined && patch.rings !== !!th.look?.rings;
   const airChanged = patch.air !== undefined && patch.air !== !!th.look?.air;
+  const tsunamiChanged = patch.tsunami !== undefined && patch.tsunami !== !!th.look?.tsunami;
   const space = world.get('map_space', th.spaceId);
   const tag = { size, windDeg, ...(look ? { look } : {}) };
   return run(world, `Change "${th.name}"`, (tx) => {
@@ -3204,7 +3207,7 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
       const at = k >= 0 ? k : plan.sources[p.part] && !done.has(p.part) ? p.part : -1;
       if (!f || at < 0) continue;
       done.add(at);
-      const planned = plan.sources[at].source, hidden = ringsChanged || (airChanged && plan.sources[at].type === 'airborne') ? planned.hidden : p.source.hidden;
+      const planned = plan.sources[at].source, hidden = ringsChanged || (airChanged && plan.sources[at].type === 'airborne') || (tsunamiChanged && plan.sources[at].type === 'wave') ? planned.hidden : p.source.hidden;
       const source = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...planned, hidden: undefined, seed: p.source.seed, ...(hidden ? { hidden: true } : {}) }, p.type);
       tx.patch('feature', f.id, { style: restyle(f, source, tag) });
     }

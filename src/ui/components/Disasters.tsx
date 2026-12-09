@@ -60,6 +60,17 @@ export function DisasterPanel({ id }: { id: string }) {
             </select>
           </label>
         </>}
+        {th.kind === 'earthquake' && (
+          <label className="inline" title="The way the fault that broke runs: 0 north-south, 90 east-west">Fault runs
+            <NumberField min={0} max={179} step={15} value={th.windDeg % 180} onCommit={(v) => update({ windDeg: v })} testId="disaster-sel-fault" /> °
+          </label>
+        )}
+        {(th.kind === 'earthquake' || th.kind === 'meteor') && (
+          <label className="check inline" title="A tsunami: its waves crossing the sea for hours, at sea only">
+            <input type="checkbox" checked={!!th.look?.tsunami} onChange={(e) => update({ tsunami: e.target.checked })} data-testid="disaster-sel-tsunami" /> Tsunami
+          </label>
+        )}
+        {(th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano') && !th.look?.stages && <div className="buttons"><button className="small" onClick={() => update({ stages: true })} title={th.kind === 'earthquake' ? 'Give it its fault, shaking, seismic waves and aftershocks (one step, which can be undone)' : 'Give it its shock waves (one step, which can be undone)'} data-testid="disaster-sel-staged">Show it in stages</button></div>}
         {th.kind === 'accident' && <div className="buttons">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-release-${v}`}>{label}</button>)}</div>}
         {(th.kind === 'nuclear' || th.kind === 'accident') && <>
           <label className="check inline" title="A closed zone and a no-go zone round it, with the warning sign, staying on the map for years (an accident's for decades)">

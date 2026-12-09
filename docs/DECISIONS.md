@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D366. Disasters, step 5: earthquakes and waves: a fault, shaking, aftershocks; tsunamis; shock waves round the world
+
+**Why.** Step 5 of D361's plan: an earthquake was one brown blob from the first hour to a year on.
+
+**What.**
+- *An earthquake in stages* (unless placed the way before; a button gives it them): the fault that broke, a red
+  line as long as the magnitude makes it (Wells and Coppersmith's rule: 7 about 50 km, 9 about 750) running the way
+  chosen ("Fault runs"), with the epicentre's star; the ruins and the shaking round the fault (a new shape, a line,
+  `lineKm`), the shaking (a new kind of layer, green to red) spreading at 3.5 km a second and gone within the day;
+  seismic waves running out (a ring); aftershocks along the fault, most in the first days (Omori's law, roughly),
+  each a dot seen for three days. The fault and aftershocks are drawn by the map, so they move with the earthquake.
+- *A tsunami*, a choice for an earthquake or an impact (off unless chosen): three crests (`crests`) crossing the sea
+  at about 720 km an hour (`even`), at sea only, as far as the magnitude makes it (rough: 9 crosses an ocean).
+- *An impact*: its shock wave spreading out; from a kilometre across, and an eruption of explosivity 6 or more, the
+  air's wave round the world (about 1,100 km an hour, to the far side in some 18 hours).
+- The ruins spread with the waves, as a strike's do. Many with a brush keep the look before.
+
+**Not known.** All sizes and speeds are rough rules for a map. The tsunami stops at coasts but does not bend round
+them or slow in shallow water. Not run: the hour-long suites and the Windows build (the user's wish, 9 December: finish
+fast); the existing workflows step for impacts was brought up to date (two new layers) but not run.
+
+**Checked.** 876 unit tests (one new: fault lengths, shaking along the fault, the tsunami's pace and crests,
+aftershocks, impacts' and eruptions' waves, an earthquake of before given stages and a tsunami); the five disaster
+steps of the workflows suite run alone, a new one among them; pictures at the user's map size
+(`docs/research/disasters/figures/step5-waves.jpg`).
+
 ### D365. Disasters, step 4: radiation: a nuclear accident, patchy fallout, danger zones, radiation in the air
 
 **Why.** Step 4 of D361's plan: radiation with options, and the rare look of a radioactive cloud drifting (the user,

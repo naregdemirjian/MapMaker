@@ -51,7 +51,7 @@ import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster, type F
 import { spreadRaster, type SpreadRaster, type SpreadKind } from '../domain/spread.ts';
 import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
 import { disasterThings } from '../domain/disaster-things.ts';
-import { nuclearRings, dangerZones } from '../domain/disasters.ts';
+import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 
 type LabelEntity = { name: string; style?: string; color?: string; type_id?: string };
@@ -111,7 +111,7 @@ function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], g
 /** A short name for the sources of a field picture: a hash of everything the shader is given (FNV-1a over the numbers). */
 function hashInstances(inst: FieldInstance[]): string {
   const f = new Float32Array(inst.length * 20);
-  inst.forEach((s, i) => f.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.ring ? 2 : s.plume ? 1 : 0, s.plume?.dir ?? 0, s.ring ?? s.plume?.length ?? 0, ...s.phases, s.form?.wind ?? 0, s.form?.v2 ? 1 : 0, s.form?.seed ?? 0, s.form?.ground ?? 0, s.form?.bend ?? 0], i * 20));
+  inst.forEach((s, i) => f.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.line ? 3 : s.ring ? 2 : s.plume ? 1 : 0, s.line?.dir ?? s.plume?.dir ?? 0, s.line?.length ?? s.ring ?? s.plume?.length ?? 0, ...s.phases, s.form?.wind ?? 0, s.form?.v2 ? 1 : 0, s.form?.seed ?? 0, s.form?.ground ?? 0, s.form?.bend ?? 0], i * 20));
   const u = new Uint32Array(f.buffer);
   let h = 0x811c9dc5;
   for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 0x01000193) >>> 0; }
@@ -2840,7 +2840,7 @@ export class MapRenderer {
     // Fields (D102): radiation, fire, floods, heatmaps, over the territories and under the features.
     if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey });
     // Nuclear strikes drawn as map rings, with their legend (D364).
-    this.lastRings = 0; this.lastZones = 0;
+    this.lastRings = 0; this.lastZones = 0; this.lastFaults = 0;
     if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
     else this.lastFields = [];
     // One label per country: a country on several layers (its land, and its military control, say) is
@@ -2992,9 +2992,11 @@ export class MapRenderer {
           inst.push({
             rect: [x0, y0, x1, y1], lon: ((a.lon + 360 * copy) * Math.PI) / 180, lat: (a.lat * Math.PI) / 180,
             radius: r, value: a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
+            ...(a.source.shape === 'line' && a.source.form === 2 ? { line: { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.lineKm ?? 0 } } : {}),
             plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: plumeLength(a.source, a.age) } : null,
             // (The shapes of D362 have no use for the old edge's phases: the first says how patchy a plume is, the second how fast it widens, D365.)
-            phases: a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, 0] : edgePhases(a.source.seed),
+            // (A ring's: its crests' spacing and how many, D366.)
+            phases: ring ? [0, ring.spacing, a.source.crests ?? 1] : a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, 0] : edgePhases(a.source.seed),
             ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
           });
         }
@@ -3051,6 +3053,8 @@ export class MapRenderer {
   /** (For tests: how many strikes' rings the last frame drew, D364, and how many disasters' danger zones, D365.) */
   lastRings = 0;
   lastZones = 0;
+  /** (For tests: how many earthquakes' faults the last frame drew, D366.) */
+  lastFaults = 0;
   /**
    * Nuclear strikes drawn as map rings (D364): from the moment each strikes, for as long as its ruins last, a ring for
    * each of its effects (the fireball, heavy damage, most houses falling, burns, light damage), filled lightly; and in
@@ -3063,7 +3067,9 @@ export class MapRenderer {
     const things = all.filter((th) => th.kind === 'nuclear' && th.look?.rings && daysBetween(th.t!, t) <= lifespan(th.parts.find((p) => p.part === 0)?.source ?? DEFAULT_SOURCES.damage));
     // (Danger zones, D365: while they stand.)
     const zoned = all.map((th) => ({ th, z: th.look?.zones ? dangerZones(th.kind, th.size, th.look) : null })).filter((x): x is { th: typeof x.th; z: NonNullable<typeof x.z> } => !!x.z && daysBetween(x.th.t!, t) <= x.z.years * 365.25);
-    if (!things.length && !zoned.length) return;
+    // (Earthquakes in stages, D366: their faults while their ruins last, and their aftershocks.)
+    const quakes = all.filter((th) => th.kind === 'earthquake' && th.look?.stages && !th.parts[0]?.source.hidden && daysBetween(th.t!, t) <= lifespan(th.parts[0]?.source ?? DEFAULT_SOURCES.damage));
+    if (!things.length && !zoned.length && !quakes.length) return;
     const R = (space.radius_m ?? 6371008.8) / 1000, u = view.unit, rad = Math.PI / 180;
     const [k, e, f] = sheet.placement(view);
     const m = ctx.getTransform().multiply(new DOMMatrix([k, 0, 0, k, e, f]));
@@ -3092,8 +3098,20 @@ export class MapRenderer {
           if (on) path.lineTo(q[0], q[1]); else { path.moveTo(q[0], q[1]); on = true; }
         }
         path.closePath();
-        return { path, inView, ne, mid: toScreen(lon0, lat0, copy) };
+        return { path, inView, ne, mid: toScreen(lon0, lat0, copy), copy };
       });
+    };
+    const toScreenAt = (lon: number, lat: number, copy: number): [number, number] | null => {
+      const [px, py] = projectPoint(sheet.kind, lon + 360 * copy - sheet.lonRef, Math.max(-maxLat, Math.min(maxLat, lat)));
+      if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+      const sx = (px - sheet.ox) * sheet.S, sy = (py - sheet.oy) * sheet.S;
+      return [m.a * sx + m.c * sy + m.e, m.b * sx + m.d * sy + m.f];
+    };
+    /** The place `km` from a place towards a bearing (radians), on the sphere. */
+    const destination = (from: [number, number], km: number, b: number, radius: number): [number, number] => {
+      const d = km / radius, p1 = from[1] * rad;
+      const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+      return [from[0] + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) / rad, p2 / rad];
     };
     const seen = new Map<string, { th: (typeof things)[number]; rings: ReturnType<typeof nuclearRings> }>();
     ctx.save();
@@ -3134,6 +3152,45 @@ export class MapRenderer {
         }
       });
       this.lastZones++;
+    }
+    for (const th of quakes) {
+      // The fault that broke: a red line, white-edged; the epicentre a star at its middle; aftershocks along it, each
+      // seen for three days after it, fading.
+      const age = daysBetween(th.t!, t), half = faultLength(th.size) / 2, w = (th.windDeg * Math.PI) / 180;
+      const place = (along: number, across: number): [number, number] => {
+        const [lon, lat] = destination(th.at, along, w, R);
+        return across ? destination([lon, lat], Math.abs(across), w + (across > 0 ? Math.PI / 2 : -Math.PI / 2), R) : [lon, lat];
+      };
+      const shots = (along0: number, along1: number, copy: number) => {
+        const pts: Array<[number, number]> = [];
+        for (let i = 0; i <= 24; i++) { const [lon, lat] = place(along0 + ((along1 - along0) * i) / 24, 0); const q = toScreenAt(lon, lat, copy); if (q) pts.push(q); }
+        return pts;
+      };
+      for (const c of circles(th.at, half + 1)) {
+        const copy = c.copy, pts = shots(-half, half, copy);
+        if (pts.length > 1) {
+          for (const [color, width] of [['rgba(255, 255, 255, 0.92)', 5.2], ['#d7262b', 2.8]] as const) {
+            ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, width * u); ctx.lineCap = 'round';
+            ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+          }
+        }
+        for (const a of aftershocks(th.size, th.parts[0]?.source.seed ?? 1)) {
+          if (age < a.days || age > a.days + 3) continue;
+          const q = toScreenAt(...place(a.along, a.across), copy);
+          if (!q) continue;
+          const rr = Math.max(1.6, (1.4 + 1.4 * (a.magnitude - 4)) * u), fade = 1 - (age - a.days) / 3;
+          ctx.globalAlpha = Math.max(0.15, fade);
+          ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, Math.PI * 2); ctx.fillStyle = '#fff6e0'; ctx.fill(); ctx.lineWidth = Math.max(1, 1.2 * u); ctx.strokeStyle = 'rgba(80, 20, 10, 0.85)'; ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        if (c.mid) {
+          const [cx, cy] = c.mid, r1 = 8 * u, r2 = 3.4 * u;
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r2 : r1; if (i) ctx.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); else ctx.moveTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); }
+          ctx.closePath(); ctx.fillStyle = '#e0262b'; ctx.fill(); ctx.lineWidth = Math.max(1, 1.4 * u); ctx.strokeStyle = '#ffffff'; ctx.stroke();
+        }
+      }
+      this.lastFaults++;
     }
     for (const th of things) {
       const rings = nuclearRings(th.size, th.look!.burst ?? 'air');

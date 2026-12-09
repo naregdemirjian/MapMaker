@@ -248,7 +248,7 @@ export function disasterStages(th: DisasterThing): Array<{ name: string; days: n
   for (const p of th.parts) {
     if (p.source.hidden || p.type === 'shadow') continue;
     const s = p.source, at = seenAt(s);
-    if (at !== null && at > 1e-7) out.push({ name: at < 1 / 24 ? cap(p.name) : `${cap(p.name)} at its height`, days: at });
+    if (at !== null && at > 1e-7) out.push({ name: at < 1 / 24 || s.shape === 'ring' ? cap(p.name) : `${cap(p.name)} at its height`, days: at });
     const life = lifespan(s);
     if (life >= 1 && life < 36500) out.push({ name: `${cap(p.name)} gone`, days: life });
   }
