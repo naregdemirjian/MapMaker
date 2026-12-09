@@ -99,7 +99,8 @@ drawing knows land from sea (coastlines for the Earth, heights for planets); the
 seconds, so they are seen only with the time set there (buttons; slow motion in presentations to be decided).
 The sizes stay rough rules for a map; the rings' distances are commonly published rough ones, not checked here.
 
-**Asked of the user:** which step first; the wind removed or a natural drift; realistic, rings or both.
+**The user's choices (9 December):** step 1 first; the wind a natural drift that can be turned off (off unless
+chosen, but for fallout and volcanic ash); nuclear strikes realistic, map rings with a legend as a choice.
 
 ### D360. Posters at any size, drawn in pieces; very large exports' terrain in place
 

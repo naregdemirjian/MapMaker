@@ -82,10 +82,10 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Planets paused: work on the interface, Earth maps, tools, presentation, export. **Never touch the planet
   engine or a planet's colours**; if a job needs it, stop and tell the user.
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
-- Map Studio's aim (7 December): own maps fit to print as posters. New map page: D354.
-- **The Earth's terrain view matters most to the user** (D355 to D360: D356's plan done). Judge
+- Map Studio: own maps fit to print as posters (7 December; D354, D360).
+- **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Disasters (D361)**: six steps; concept pictures: `docs/research/disasters/`.
+- **Disasters (D361)**: six steps, step 1 next (choices in D361); pictures: `docs/research/disasters/`.
 
 ## The user
 
