@@ -845,6 +845,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   carried downwind as plumes, drawn by the graphics card (D102); wildfires, lava and floods spreading over the
   real terrain (D103); disasters placed with one click from templates (D104); heatmaps worked out from points,
   and three thousand strikes drawn at 4K in about half a second (D105).
+  **Disasters overhaul planned (D361)**: six steps, from uneven shapes kept to the land and a natural wind, to
+  disasters as things of their own, nuclear strikes in stages, radiation, earthquakes and waves; concept pictures in
+  `docs/research/disasters/`.
 
 - **Stage 8 done** (terrain and fictional worlds): Earth's heights and depths ship with the app, the ice of
   Greenland and Antarctica included (D94); maps of the Earth can show terrain, drawn by the graphics card: the land

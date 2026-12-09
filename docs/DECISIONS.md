@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D361. Disasters overhauled: what is wrong today, the ideas, a plan (not built)
+
+**Why.** The user (8 December): nuclear strikes need a big makeover; radiation too, with options, and a rare special
+look of it drifting in the air (as in a video of the Chernobyl cloud spreading); the wind "looks really weird", maybe
+remove it; shock waves; more settings; a preset's splotch is the same every time; keep to the coast (a drought goes
+into the sea); disasters "actual individual assets, like an event", not mere effects. Asked for ideas and plans.
+
+**Seen in the app today** (each disaster on the Earth at the user's map size, from an hour to a year after):
+- Every plume (fallout, ash, smoke, dust) is a straight cone with a round front, one way at one speed: the "weird wind".
+- Strong plumes are cut off by a box: straight edges behind and beside them (`plumeBounds` too tight).
+- Every splotch is the same five-lobed blob, only turned: its edge is three fixed waves (`edgeAt`), the seed turns them.
+- Nothing knows land from sea: a drought by the coast covers the sea.
+- An earthquake is one brown blob from the first hour to a year later; a wildfire leaves no burnt land; a flood ends in
+  a circle at its reach and starts blocky (its 160 × 160 grid).
+- A disaster is an event and loose sources on shared layers: once placed it cannot be changed as one thing.
+
+**Concept pictures** (`docs/research/disasters/`, mock-ups over the app's pictures): a strike in stages (flash;
+fireball and shock wave; the mushroom cloud from above; a day later ruins, smoke, bending fallout); map rings; patchy
+radiation, danger zones, the cloud in the air; an earthquake's fault, shaking and waves; a tsunami; a shock wave round
+the world; droughts each its own shape, kept to the land; a disaster's own panel and its stages in time.
+
+**The plan** (a step a session, each seen in the app; what is placed already keeps its look):
+1. Shapes, land and wind: uneven shapes, each its own (a button for another); spreads over land and sea, land only or
+   sea only; wind none, steady or changing (an uneven drift that bends); the boxes mended.
+2. A disaster of its own: one thing on the map, clicked to change its size, place, moment, wind and shape, dragged to
+   move; in the events list and the legend; buttons to go to each of its stages.
+3. Nuclear strike: flash, fireball, shock wave, mushroom cloud, fires, ruins, fallout; in the air or on the ground
+   (a crater, more fallout); 15 kt to 50 Mt; realistic or rings.
+4. Radiation: patchy fallout, danger zones, a nuclear accident (released over days), the cloud in the air (off
+   unless chosen).
+5. Earthquakes and waves: the fault, shaking, aftershocks; tsunamis at sea; impacts' shock rings; the wave round the world.
+6. The others brought level: the volcano, a wildfire's burnt land, a flood without the circle, droughts; presets.
+
+**Not known yet.** How fast the shaded cloud and the patchy fields draw on the user's computer; how cheaply the
+drawing knows land from sea (coastlines for the Earth, heights for planets); the flash and the shock wave last
+seconds, so they are seen only with the time set there (buttons; slow motion in presentations to be decided).
+The sizes stay rough rules for a map; the rings' distances are commonly published rough ones, not checked here.
+
+**Asked of the user:** which step first; the wind removed or a natural drift; realistic, rings or both.
+
 ### D360. Posters at any size, drawn in pieces; very large exports' terrain in place
 
 **Why.** Step 5 of D356's plan (the user, 8 December: "Start step 5"); Map Studio's aim, maps fit to print as posters
