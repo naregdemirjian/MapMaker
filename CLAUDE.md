@@ -85,7 +85,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Map Studio: own maps fit to print as posters (7 December; D354, D360).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Disasters (D361)**: done (D362–D367), long checks pending since D365; pictures: `docs/research/disasters/`.
+- **Disasters (D361)**: done (D362–D367), all checks and the Windows build green (9 December); pictures: `docs/research/disasters/`.
 
 ## The user
 

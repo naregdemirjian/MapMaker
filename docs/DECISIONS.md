@@ -86,8 +86,9 @@ reached nine tenths of the way, a circle; 2.5 kept (about half the way on flat l
 the fires and the floods: a day standing for months).
 
 **Checked.** 877 unit tests (one new); the six disaster steps of the workflows suite run alone, a new one for the
-presets; pictures at the user's map size (`docs/research/disasters/figures/step6-level.jpg`). Not run: the hour-long
-suites and the Windows build (the user's wish, as for D366).
+presets; pictures at the user's map size (`docs/research/disasters/figures/step6-level.jpg`). Afterwards, at the user's
+ask: the long suites (vertical slice 25, workflows 132, render-compare 16, desktop 8 steps) and the Windows build, all
+green, for D366 and D367 together.
 
 ### D366. Disasters, step 5: earthquakes and waves: a fault, shaking, aftershocks; tsunamis; shock waves round the world
 
