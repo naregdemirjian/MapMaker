@@ -11,6 +11,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
   trying a thing again. **The next number is D368.**
 - No pull requests unless the user asks.
+- **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
 
