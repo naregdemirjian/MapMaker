@@ -1,3 +1,4 @@
+import { removeItems } from './story-state.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { StatisticsDialog } from './components/StatisticsDialog.tsx';
 import { BranchesDialog } from './components/Branches.tsx';
@@ -77,6 +78,8 @@ export function App() {
         // (In the Looks studio, a drawing chosen of the country designed is what goes, D251.)
         const dn = store.pageNow() === 'looks' ? drawingNow() : null;
         if (dn) { e.preventDefault(); store.removeDrawing(dn.owner, dn.drawing.id); return; }
+        // (On the story line, D367: the thing placed that is chosen.)
+        if (store.timelineView === 'story' && store.storyItem && !store.storyItem.startsWith('line:')) { e.preventDefault(); removeItems([store.storyItem]); return; }
         // (No question asked, D364: undo brings it back.)
         const ents = store.chosen('entity'), evs = store.chosen('event'), chs = store.chosen('change');
         if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); }

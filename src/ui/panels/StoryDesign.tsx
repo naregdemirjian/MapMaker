@@ -1,0 +1,348 @@
+// The story line's design panel (D367): everything about how a story line looks, and what is placed on it, kept in
+// one order: which story line; then three pages. Look: a theme, what is shown, then each part of the look in its
+// section (lines, stops, names, cards, longer events, layout, collapsing, background), each field put back to the
+// theme's with one click, and a box to find a setting by name. Chosen: the event, line or thing placed that is
+// chosen, its own look. Added: the pictures, notes, words and lines placed, in a list.
+import { useEffect, useRef, useState } from 'react';
+import { useLive, store } from '../store.ts';
+import { Api } from '../api.ts';
+import { assetUrl } from '../../render-engine/assets.ts';
+import * as cmd from '../../domain/commands.ts';
+import { storiesOf, createStory, renameStory, deleteStory, type StoryItem, type StorySettings, type EventLook, type LineLook } from '../../domain/story.ts';
+import { storyNow, storyIdOf, styleOf, changeStory, previewStory, setStyle, setItem, removeItems, chosenItem } from '../story-state.ts';
+import { THEMES, STYLE_SECTIONS, FONTS, colour, type Field, type StoryStyle } from '../story-style.ts';
+import { PicturesSection } from '../components/Pictures.tsx';
+import { Icon, STORY_ICONS, storyExport } from '../components/StoryLine.tsx';
+import { openMenu } from '../components/ContextMenu.tsx';
+
+const fmt = (v: number, unit?: string) => `${Math.round(v * 100) / 100}${unit ?? ''}`;
+
+/** A slider that shows its value while dragged and saves once, when let go (one undo step). */
+function Range({ value, min, max, step, unit, onPreview, onCommit, testId }: { value: number; min: number; max: number; step: number; unit?: string; onPreview: (v: number) => void; onCommit: (v: number) => void; testId?: string }) {
+  const [v, setV] = useState(value);
+  const pending = useRef(false);
+  useEffect(() => setV(value), [value]);
+  const done = () => { if (pending.current) { pending.current = false; onCommit(v); } };
+  return (
+    <>
+      <input type="range" min={min} max={max} step={step} value={v} data-testid={testId}
+        onChange={(e) => { const n = Number(e.target.value); pending.current = true; setV(n); onPreview(n); }} onPointerUp={done} onKeyUp={done} onBlur={done} />
+      <span className="sd-val">{fmt(v, unit)}</span>
+    </>
+  );
+}
+
+/** A colour with its strength: shown as it is picked, saved when the picker closes. */
+function Colour({ value, onPreview, onCommit, testId }: { value: string; onPreview: (v: string) => void; onCommit: (v: string) => void; testId?: string }) {
+  const c = colour(value, '#888888'), rgb = c.slice(0, 7), alpha = c.length === 9 ? parseInt(c.slice(7), 16) / 255 : 1;
+  const hex = (a: number) => (a >= 0.999 ? '' : Math.round(a * 255).toString(16).padStart(2, '0'));
+  const ref = useRef<HTMLInputElement | null>(null), last = useRef({ rgb, alpha, commit: onCommit });
+  last.current = { rgb, alpha, commit: onCommit };
+  useEffect(() => {
+    const el = ref.current!;
+    const change = () => last.current.commit(`${el.value}${hex(last.current.alpha)}`);
+    el.addEventListener('change', change);
+    return () => el.removeEventListener('change', change);
+  }, []);
+  return (
+    <span className="sd-colour">
+      <input ref={ref} type="color" value={rgb} onChange={(e) => onPreview(`${e.target.value}${hex(alpha)}`)} data-testid={testId} />
+      <Range value={Math.round(alpha * 100) / 100} min={0} max={1} step={0.05} onPreview={(a) => onPreview(`${rgb}${hex(a)}`)} onCommit={(a) => onCommit(`${rgb}${hex(a)}`)} testId={testId ? `${testId}-strength` : undefined} />
+    </span>
+  );
+}
+
+/** Words typed: shown as typed, saved when left. */
+function Words({ value, onPreview, onCommit, rows = 1, testId, placeholder }: { value: string; onPreview?: (v: string) => void; onCommit: (v: string) => void; rows?: number; testId?: string; placeholder?: string }) {
+  // (While typed in, what is shown may already be the words typed: they are saved against what was there before.)
+  const [v, setV] = useState(value);
+  const editing = useRef(false), before = useRef(value);
+  useEffect(() => { if (!editing.current) { setV(value); before.current = value; } }, [value]);
+  const done = () => {
+    editing.current = false;
+    if (v !== before.current) { before.current = v; onCommit(v); } else if (store.storyDraft) store.set({ storyDraft: null });
+  };
+  const props = { value: v, placeholder, 'data-testid': testId, onBlur: done, onFocus: () => { editing.current = true; before.current = value; }, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setV(e.target.value); onPreview?.(e.target.value); },
+    onKeyDown: (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter' && (rows === 1 || e.ctrlKey)) { e.preventDefault(); done(); } } };
+  return rows > 1 ? <textarea rows={rows} {...props} /> : <input type="text" {...props} />;
+}
+
+/** A picture chosen from the computer, kept in the project; or taken away. */
+function PictureField({ value, onCommit, testId }: { value: string; onCommit: (file: string) => void; testId?: string }) {
+  const input = useRef<HTMLInputElement | null>(null);
+  return (
+    <span className="sd-colour">
+      {value && <img src={assetUrl(value)} alt="" style={{ width: 34, height: 22, objectFit: 'cover', borderRadius: 3 }} />}
+      <button className="small" onClick={() => input.current?.click()} data-testid={testId}>{value ? 'Change…' : 'Choose…'}</button>
+      {value && <button className="small" onClick={() => onCommit('')}>Remove</button>}
+      <input ref={input} type="file" accept="image/*" hidden onChange={async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file || !store.projectId) return;
+        try { onCommit((await Api.uploadAsset(store.projectId, file)).file); } catch (err) { store.toast((err as Error).message, 'error'); }
+      }} />
+    </span>
+  );
+}
+
+/** One row: its name, its control, and a way back to where it started. */
+function Row({ label, changed, reset, tip, children }: { label: string; changed?: boolean; reset?: () => void; tip?: string; children: React.ReactNode }) {
+  return (
+    <label className={`sd-field ${changed ? 'changed' : ''}`} title={tip}>
+      <span>{label}</span>
+      <span className="sd-colour">{children}</span>
+      {reset ? <button type="button" className="small" disabled={!changed} title="Back to the theme's" aria-label={`${label}: back to the theme's`} onClick={(e) => { e.preventDefault(); reset(); }} style={{ visibility: changed ? 'visible' : 'hidden' }}>↺</button> : <span />}
+    </label>
+  );
+}
+
+/** A control for a field of any kind. */
+function Control({ f, value, preview, commit, testId }: { f: Field; value: unknown; preview: (v: unknown) => void; commit: (v: unknown) => void; testId: string }) {
+  if (f.type === 'range') return <Range value={Number(value)} min={f.min} max={f.max} step={f.step} unit={f.unit} onPreview={preview} onCommit={commit} testId={testId} />;
+  if (f.type === 'color') return <Colour value={String(value)} onPreview={preview} onCommit={commit} testId={testId} />;
+  if (f.type === 'toggle') return <input type="checkbox" checked={!!value} onChange={(e) => commit(e.target.checked)} data-testid={testId} />;
+  if (f.type === 'picture') return <PictureField value={String(value ?? '')} onCommit={commit} testId={testId} />;
+  return <select value={String(value)} onChange={(e) => commit(e.target.value)} data-testid={testId}>{f.options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>;
+}
+
+/** A small drawing of a theme. */
+function ThemeSwatch({ st }: { st: StoryStyle }) {
+  const c = st.lines.color, bg = st.canvas.background;
+  return (
+    <svg viewBox="0 0 80 38" preserveAspectRatio="none">
+      <rect width="80" height="38" fill={bg} />
+      <path d="M4,24 L76,24 M22,24 C30,24 30,12 38,12 L52,12 C60,12 60,24 68,24" fill="none" stroke={c} strokeWidth={Math.min(5, st.lines.width * 0.6)} strokeLinecap="round" />
+      {[14, 45, 70].map((x, i) => <circle key={x} cx={x} cy={i === 1 ? 12 : 24} r={3} fill={st.stops.fill === 'solid' ? st.stops.color : st.stops.fill === 'own' ? st.stops.fillColor : bg} stroke={st.stops.colorBy === 'one' ? st.stops.color : c} strokeWidth={1.5} />)}
+      <rect x="6" y="29" width="18" height="3" rx="1" fill={st.names.color} /><rect x="36" y="4" width="20" height="3" rx="1" fill={st.names.color} />
+    </svg>
+  );
+}
+
+const ITEM_NAMES: Record<StoryItem['kind'], string> = { picture: 'Picture', note: 'Note', text: 'Words', link: 'Line' };
+const itemName = (i: StoryItem) => (i.kind === 'picture' ? (i.caption || (i.reference ? 'Reference picture' : 'Picture')) : i.kind === 'note' ? (i.title || i.text || 'Note') : i.kind === 'text' ? i.text || 'Words' : i.label || 'Line');
+
+export function StoryDesignPanel() {
+  const s = useLive();
+  const world = s.world!;
+  const id = storyIdOf(world);
+  const settings = storyNow(world);
+  const st = styleOf(settings);
+  const all = storiesOf(world);
+  const theme = THEMES.find((t) => t.id === settings.theme) ?? THEMES[0];
+  const [open, setOpen] = useState<Record<string, boolean>>({ lines: true });
+  const [find, setFind] = useState('');
+  const tab = s.storyTab;
+  const item = chosenItem(world);
+  const lineChosen = s.storyItem?.startsWith('line:') ? s.storyItem.slice(5) : null;
+  const event = s.selection?.kind === 'event' ? world.get('event', s.selection.id) : null;
+
+  const story = (
+    <div className="sd-top">
+      <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="The story line viewed: each has its own look, and its own pictures, notes and lines" data-testid="sd-which">
+        {all.length ? all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>) : <option value="">Story line</option>}
+      </select>
+      <button className="small" title="A new story line: its own look, pictures, notes and lines (the events are the same)" onClick={async () => {
+        const n = await store.askText('New story line', 'Name of the story line (for example "The war, for the book")', '', 'Create');
+        if (n) { const made = store.execute((w) => createStory(w, n)); if (made) store.set({ storyId: made, storyItem: null }); }
+      }} data-testid="sd-new">New</button>
+      <button className="small" title="Save the story line as a picture to publish (reference pictures are left out)" onClick={(e) => openMenu(e, [
+        { label: 'As a picture (PNG)…', run: () => storyExport('png') },
+        { label: 'As a drawing that stays sharp at any size (SVG)…', run: () => storyExport('svg') },
+      ])} data-testid="sd-export">Save as…</button>
+      <button className="small" title="More: copy, rename, delete" onClick={(e) => openMenu(e, [
+        { label: 'Copy this story line…', run: async () => { const n = await store.askText('Copy the story line', 'Name of the copy', `${all.find((x) => x.id === id)?.name ?? 'Story line'} (copy)`, 'Copy'); if (n) { const made = store.execute((w) => createStory(w, n, id)); if (made) store.set({ storyId: made }); } } },
+        ...(id ? [{ label: 'Rename…', run: async () => { const n = await store.askText('Rename the story line', 'New name', all.find((x) => x.id === id)?.name ?? '', 'Rename'); if (n) store.execute((w) => renameStory(w, id, n)); } },
+          { label: 'Delete this story line', run: () => { store.execute((w) => deleteStory(w, id)); store.set({ storyId: null, storyItem: null }); } }] : []),
+      ])} data-testid="sd-more">⋯</button>
+    </div>
+  );
+
+  const tabs = (
+    <div className="sd-tabs" role="tablist">
+      {([['look', 'Look'], ['chosen', item ? ITEM_NAMES[item.kind] : lineChosen ? 'Line' : event ? 'Event' : 'Chosen'], ['added', `Added${settings.items.length ? ` (${settings.items.length})` : ''}`]] as const).map(([k, n]) => (
+        <button key={k} className={`small ${tab === k ? 'on' : ''}`} role="tab" aria-selected={tab === k} onClick={() => store.set({ storyTab: k })} data-testid={`sd-tab-${k}`}>{n}</button>
+      ))}
+    </div>
+  );
+
+  // ---- Look ----
+  const fieldRow = (sec: keyof StoryStyle, f: Field) => {
+    const own = settings.style[sec]?.[f.key], value = (st[sec] as Record<string, unknown>)[f.key];
+    const changed = own !== undefined && own !== (theme.style[sec] as Record<string, unknown>)[f.key];
+    const reset = () => changeStory((x) => { const rest = { ...(x.style[sec] ?? {}) }; delete rest[f.key]; return { ...x, style: { ...x.style, [sec]: rest } }; }, `${f.label}: back to the theme's`);
+    return (
+      <Row key={f.key} label={f.label} changed={changed} reset={reset} tip={f.tip}>
+        <Control f={f} value={value} testId={`sd-${sec}-${f.key}`} preview={(v) => previewStory(setStyle(sec, f.key, v))} commit={(v) => changeStory(setStyle(sec, f.key, v), `Story line: ${f.label.toLowerCase()}`)} />
+      </Row>
+    );
+  };
+  const q = find.trim().toLowerCase();
+  const hidden = Object.entries(settings.looks).filter(([, l]) => l.hidden).map(([k]) => k);
+  const hiddenLines = Object.entries(settings.lineLooks).filter(([, l]) => l.hidden).map(([k]) => k);
+  const look = (
+    <>
+      <div className="sd-themes">
+        {THEMES.map((t) => (
+          <button key={t.id} className={`sd-theme ${settings.theme === t.id ? 'on' : ''}`} title={`${t.name}: every part of the look as this theme has it (your own changes go; undo brings them back)`}
+            onClick={() => changeStory((x) => ({ ...x, theme: t.id, style: {} }), `Story line theme: ${t.name}`)} data-testid={`sd-theme-${t.id}`}>
+            <ThemeSwatch st={t.style} /><span>{t.name}</span>
+          </button>
+        ))}
+      </div>
+      <input type="search" className="sd-find" placeholder="Find a setting (for example: curve, font, card)" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.stopPropagation()} data-testid="sd-find" />
+      {!q && (
+        <section className="sd-sec">
+          <header onClick={() => setOpen((o) => ({ ...o, shown: !o.shown }))}><span>{open.shown ? '▾' : '▸'}</span><b>What is shown <small>lines, spacing, hidden events</small></b></header>
+          {open.shown && <div className="sd-fields">
+            <Row label="A line for"><select value={settings.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'Story line: what a line is')} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group of events</option></select></Row>
+            <Row label="Spacing"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Story line: spacing')} data-testid="sd-ruler"><option value="even">Even (in order)</option><option value="time">True to time</option></select></Row>
+            <Row label="Other versions of events" tip="Events kept as other versions in alternative timelines (not the one in use)"><select value={settings.variants} onChange={(e) => changeStory((x) => ({ ...x, variants: e.target.value as 'hide' | 'faint' }), 'Story line: other versions')} data-testid="sd-variants"><option value="hide">Left out</option><option value="faint">Shown faint</option></select></Row>
+            {hidden.length > 0 && <Row label={`${hidden.length} ${hidden.length === 1 ? 'event' : 'events'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, looks: Object.fromEntries(Object.entries(x.looks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden events')} data-testid="sd-unhide">Show them again</button></Row>}
+            {hiddenLines.length > 0 && <Row label={`${hiddenLines.length} ${hiddenLines.length === 1 ? 'line' : 'lines'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, lineLooks: Object.fromEntries(Object.entries(x.lineLooks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden lines')}>Show them again</button></Row>}
+          </div>}
+        </section>
+      )}
+      {STYLE_SECTIONS.map((sec) => {
+        const fields = sec.fields.filter((f) => (!f.when || f.when(st)) && (!q || `${f.label} ${sec.name} ${sec.hint} ${f.tip ?? ''}`.toLowerCase().includes(q)));
+        if (!fields.length) return null;
+        const changed = Object.keys(settings.style[sec.id] ?? {}).some((k) => (settings.style[sec.id] as Record<string, unknown>)[k] !== (theme.style[sec.id] as Record<string, unknown>)[k]);
+        const isOpen = !!q || open[sec.id];
+        return (
+          <section key={sec.id} className="sd-sec" data-testid={`sd-sec-${sec.id}`}>
+            <header onClick={() => setOpen((o) => ({ ...o, [sec.id]: !o[sec.id] }))}>
+              <span>{isOpen ? '▾' : '▸'}</span><b>{sec.name} <small>{sec.hint}</small></b>
+              {changed && <span className="sd-changed" title="Changed from the theme" />}
+              {changed && <button className="small" title={`${sec.name}: all back to the theme's`} onClick={(e) => { e.stopPropagation(); changeStory((x) => { const rest = { ...x.style }; delete rest[sec.id]; return { ...x, style: rest }; }, `${sec.name}: back to the theme's`); }}>Reset</button>}
+            </header>
+            {isOpen && <div className="sd-fields">{fields.map((f) => fieldRow(sec.id, f))}</div>}
+          </section>
+        );
+      })}
+    </>
+  );
+
+  // ---- Chosen ----
+  // (A colour left empty follows the look: shown as the look's, and set back to it by ↺.)
+  const itemField = (it: StoryItem, label: string, key: string, f: Field, look?: string) => (
+    <Row key={key} label={label} changed={look !== undefined && !!(it as unknown as Record<string, unknown>)[key]} reset={look === undefined ? undefined : () => changeStory(setItem(it.id, { [key]: '' } as Partial<StoryItem>), `${ITEM_NAMES[it.kind]}: ${label.toLowerCase()} as the look's`)}>
+      <Control f={f} value={(it as unknown as Record<string, unknown>)[key] || look} testId={`sd-item-${key}`} preview={(v) => previewStory(setItem(it.id, { [key]: v } as Partial<StoryItem>))} commit={(v) => changeStory(setItem(it.id, { [key]: v } as Partial<StoryItem>), `${ITEM_NAMES[it.kind]}: ${label.toLowerCase()}`)} />
+    </Row>
+  );
+  const words = (it: StoryItem, label: string, key: string, rows = 1) => (
+    <Row key={key} label={label}>
+      <Words value={String((it as unknown as Record<string, unknown>)[key] ?? '')} rows={rows} testId={`sd-item-${key}`} onPreview={(v) => previewStory(setItem(it.id, { [key]: v } as Partial<StoryItem>))} onCommit={(v) => changeStory(setItem(it.id, { [key]: v } as Partial<StoryItem>), `${ITEM_NAMES[it.kind]}: ${label.toLowerCase()}`)} />
+    </Row>
+  );
+  const R = (min: number, max: number, step: number, unit?: string): Field => ({ key: '', label: '', type: 'range', min, max, step, unit });
+  const C: Field = { key: '', label: '', type: 'color' }, T: Field = { key: '', label: '', type: 'toggle' }, P: Field = { key: '', label: '', type: 'picture' };
+  const O = (options: Array<[string, string]>): Field => ({ key: '', label: '', type: 'choice', options });
+  const DASH = O([['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']]);
+  const itemEditor = (it: StoryItem) => (
+    <div className="sd-fields">
+      {it.kind === 'picture' && <>
+        {itemField(it, 'Picture', 'file', P)}
+        {words(it, 'Caption', 'caption')}
+        {itemField(it, 'Only for reference', 'reference', { ...T, tip: 'Faint, behind everything, never exported' })}
+        {itemField(it, 'Strength', 'opacity', R(0.05, 1, 0.05))}
+        {itemField(it, 'Width', 'w', R(20, 2000, 1, 'px'))}{itemField(it, 'Height', 'h', R(20, 2000, 1, 'px'))}
+        {itemField(it, 'Corner roundness', 'radius', R(0, 60, 1, 'px'))}{itemField(it, 'Border', 'border', C)}
+      </>}
+      {it.kind === 'note' && <>
+        {words(it, 'Title', 'title')}{words(it, 'Text', 'text', 5)}
+        {itemField(it, 'Picture', 'file', P)}
+        {itemField(it, 'Width', 'w', R(80, 800, 1, 'px'))}{itemField(it, 'Text size', 'size', R(8, 32, 0.5, 'px'))}
+        {itemField(it, 'Text colour', 'color', C, st.names.color)}{itemField(it, 'Background', 'fill', C, st.cards.fill)}{itemField(it, 'Border', 'border', C, st.cards.border)}
+        {itemField(it, 'Corner roundness', 'radius', R(0, 30, 1, 'px'))}
+      </>}
+      {it.kind === 'text' && <>
+        {words(it, 'Words', 'text', 3)}
+        {itemField(it, 'Size', 'size', R(8, 120, 1, 'px'))}
+        {itemField(it, 'Font', 'font', O(Object.entries(FONTS).map(([k, v]) => [k, v.name])))}
+        {itemField(it, 'Colour', 'color', C, st.names.color)}{itemField(it, 'Bold', 'bold', T)}{itemField(it, 'Italic', 'italic', T)}
+        {itemField(it, 'Lined up', 'align', O([['start', 'From the left'], ['middle', 'Centred'], ['end', 'To the right']]))}
+      </>}
+      {it.kind === 'link' && <>
+        {words(it, 'Words on it', 'label')}
+        {itemField(it, 'Colour', 'color', C)}{itemField(it, 'Thickness', 'width', R(0.5, 16, 0.5, 'px'))}
+        {itemField(it, 'Pattern', 'dash', DASH)}
+        {itemField(it, 'Arrows', 'arrow', O([['none', 'None'], ['end', 'At its end'], ['both', 'At both ends']]))}
+        {itemField(it, 'Bend', 'curve', R(-2, 2, 0.05))}
+        <p className="sd-note">Drag its ends onto an event, a picture or a note to join it there; drag its middle to bend it.</p>
+      </>}
+      {it.kind !== 'link' && <Row label="Locked in place"><input type="checkbox" checked={!!it.locked} onChange={(e) => changeStory(setItem(it.id, { locked: e.target.checked } as Partial<StoryItem>), e.target.checked ? 'Lock in place' : 'Unlock')} data-testid="sd-item-locked" /></Row>}
+      <div><button className="small danger" onClick={() => removeItems([it.id])} data-testid="sd-item-delete">Delete</button></div>
+    </div>
+  );
+  const lineEditor = (line: string) => {
+    const ll: LineLook = settings.lineLooks[line] ?? {};
+    const set = (patch: Partial<LineLook>, label: string, preview = false) => (preview ? previewStory : (c: (x: StorySettings) => StorySettings) => changeStory(c, label))((x) => ({ ...x, lineLooks: { ...x.lineLooks, [line]: { ...(x.lineLooks[line] ?? {}), ...patch } } }));
+    const name = line === '__story' ? 'The story line' : line === cmd.UNGROUPED ? 'Other events' : world.get('event_group', line)?.name ?? 'A line';
+    return (
+      <div className="sd-fields">
+        <p className="sd-note"><b>{name}</b>: its own look on this story line (else the look's).</p>
+        <Row label="Colour" changed={!!ll.color} reset={() => set({ color: undefined }, 'Line colour: the look\'s')}><Colour value={ll.color ?? st.lines.color} onPreview={(v) => set({ color: v }, '', true)} onCommit={(v) => set({ color: v }, 'Line colour')} testId="sd-line-color" /></Row>
+        <Row label="Thickness" changed={ll.width !== undefined} reset={() => set({ width: undefined }, 'Line thickness: the look\'s')}><Range value={ll.width ?? st.lines.width} min={1} max={24} step={0.5} unit="px" onPreview={(v) => set({ width: v }, '', true)} onCommit={(v) => set({ width: v }, 'Line thickness')} /></Row>
+        <Row label="Pattern" changed={!!ll.dash} reset={() => set({ dash: undefined }, 'Line pattern: the look\'s')}><select value={ll.dash ?? st.lines.dash} onChange={(e) => set({ dash: e.target.value as LineLook['dash'] }, 'Line pattern')}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></Row>
+        <Row label="Hidden"><input type="checkbox" checked={!!ll.hidden} onChange={(e) => set({ hidden: e.target.checked || undefined }, e.target.checked ? 'Hide a line' : 'Show a line')} /></Row>
+      </div>
+    );
+  };
+  const eventEditor = (ev: NonNullable<typeof event>) => {
+    const l: EventLook = settings.looks[ev.id] ?? {};
+    const set = (patch: Partial<EventLook>, label: string, preview = false) => {
+      const c = (x: StorySettings) => { const next = { ...(x.looks[ev.id] ?? {}), ...patch } as Record<string, unknown>; for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === '') delete next[k]; return { ...x, looks: { ...x.looks, [ev.id]: next as EventLook } }; };
+      if (preview) previewStory(c); else changeStory(c, label);
+    };
+    return (
+      <div className="sd-fields">
+        <p className="sd-note"><b>{ev.name}</b>: its own look on this story line. Left as they are, they follow the look.</p>
+        <Row label="Name shown as" changed={!!l.name} reset={() => set({ name: undefined }, 'Event name: its own')}><Words value={l.name ?? ''} placeholder={ev.name} onCommit={(v) => set({ name: v || undefined }, 'Name on the story line')} testId="sd-ev-name" /></Row>
+        <Row label="Name colour" changed={!!l.nameColor} reset={() => set({ nameColor: undefined }, 'Name colour: the look\'s')}><Colour value={l.nameColor ?? st.names.color} onPreview={(v) => set({ nameColor: v }, '', true)} onCommit={(v) => set({ nameColor: v }, 'Name colour')} /></Row>
+        <Row label="Name goes"><select value={l.side ?? ''} onChange={(e) => set({ side: (e.target.value || undefined) as EventLook['side'] }, 'Where the name goes')} data-testid="sd-ev-side"><option value="">Where it fits</option><option value="above">Above</option><option value="below">Below</option></select></Row>
+        <Row label="Card" tip="Its first picture and its description under its name"><select value={l.card ?? ''} onChange={(e) => set({ card: (e.target.value || undefined) as EventLook['card'] }, 'Card')} data-testid="sd-ev-card"><option value="">As the look says</option><option value="on">Shown</option><option value="off">Not shown</option></select></Row>
+        <Row label="Stop shape" changed={!!l.shape} reset={() => set({ shape: undefined }, 'Stop shape: the look\'s')}><select value={l.shape ?? st.stops.shape} onChange={(e) => set({ shape: e.target.value }, 'Stop shape')}>{(STYLE_SECTIONS.find((x) => x.id === 'stops')!.fields[0] as Extract<Field, { type: 'choice' }>).options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></Row>
+        <Row label="Stop size" changed={l.size !== undefined} reset={() => set({ size: undefined }, 'Stop size: the look\'s')}><Range value={l.size ?? st.stops.size} min={4} max={40} step={1} unit="px" onPreview={(v) => set({ size: v }, '', true)} onCommit={(v) => set({ size: v }, 'Stop size')} /></Row>
+        <Row label="Stop colour" changed={!!l.color} reset={() => set({ color: undefined }, 'Stop colour: the look\'s')}><Colour value={l.color ?? st.stops.color} onPreview={(v) => set({ color: v }, '', true)} onCommit={(v) => set({ color: v }, 'Stop colour')} testId="sd-ev-color" /></Row>
+        <Row label="Hidden here"><input type="checkbox" checked={!!l.hidden} onChange={(e) => set({ hidden: e.target.checked || undefined }, e.target.checked ? 'Hide an event on the story line' : 'Show an event on the story line')} data-testid="sd-ev-hidden" /></Row>
+        <p className="sd-note" style={{ marginTop: 8 }}>Its description and pictures (shown on its card):</p>
+        <Words value={ev.description ?? ''} rows={4} placeholder="What happened" onCommit={(v) => store.execute((w) => cmd.updateEvent(w, ev.id, { description: v }))} testId="sd-ev-description" />
+        <PicturesSection holder={{ kind: 'event', id: ev.id }} />
+      </div>
+    );
+  };
+  const chosen = item ? itemEditor(item) : lineChosen ? lineEditor(lineChosen) : event ? eventEditor(event) : <p className="sd-note">Click an event, a line, or something placed on the story line to change it here.</p>;
+
+  // ---- Added ----
+  const show = (it: StoryItem) => { store.set({ storyItem: it.id, selection: null, multi: null }); window.dispatchEvent(new CustomEvent('mapmaker:story-show', { detail: it })); };
+  const added = (
+    <>
+      <div className="sd-add">
+        <button className="small" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-picture"]')?.click()} data-testid="sd-add-picture"><Icon d={STORY_ICONS.picture} /> Picture</button>
+        <button className="small" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-reference"]')?.click()} title="Faint, behind everything, only for working: never exported"><Icon d={STORY_ICONS.reference} /> Reference picture</button>
+        <button className="small" onClick={() => store.set({ storyTool: 'note' })} title="Then click on the story line where it goes"><Icon d={STORY_ICONS.note} /> Note</button>
+        <button className="small" onClick={() => store.set({ storyTool: 'text' })} title="Then click on the story line where they go"><Icon d={STORY_ICONS.text} /> Words</button>
+        <button className="small" onClick={() => store.set({ storyTool: 'link' })} title="Then drag from an event, a picture or a note to another"><Icon d={STORY_ICONS.link} /> Line</button>
+        <button className={`small ${s.storyRefs ? 'on' : ''}`} onClick={() => store.set({ storyRefs: !s.storyRefs })} aria-pressed={s.storyRefs}><Icon d={STORY_ICONS.eye} /> Reference pictures</button>
+      </div>
+      {!settings.items.length && <p className="sd-note">Nothing placed yet. Pictures (also pictures only for reference), notes with a picture and text, words, and lines drawn between events and what is placed.</p>}
+      <div className="sd-list">
+        {[...settings.items].reverse().map((it) => (
+          <div key={it.id} className={`sd-row ${s.storyItem === it.id ? 'on' : ''}`} onClick={() => show(it)} onDoubleClick={() => store.set({ storyTab: 'chosen' })} data-testid="sd-item-row">
+            <Icon d={STORY_ICONS[it.kind === 'picture' ? (it.reference ? 'reference' : 'picture') : it.kind]} size={14} />
+            <span>{itemName(it)}</span>
+            {it.kind !== 'link' && <button className={`small ${it.locked ? 'on' : ''}`} title={it.locked ? 'Unlock' : 'Lock in place'} onClick={(e) => { e.stopPropagation(); changeStory(setItem(it.id, { locked: !it.locked } as Partial<StoryItem>), it.locked ? 'Unlock' : 'Lock in place'); }}><Icon d={STORY_ICONS.lock} size={13} /></button>}
+            <button className="small" title="Delete" onClick={(e) => { e.stopPropagation(); removeItems([it.id]); }}>×</button>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+
+  return (
+    <div className="story-design" data-testid="story-design">
+      {story}
+      {tabs}
+      <div className="sd-body">{tab === 'look' ? look : tab === 'chosen' ? chosen : added}</div>
+    </div>
+  );
+}

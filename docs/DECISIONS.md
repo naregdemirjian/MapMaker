@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D367. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
+
+**Why.** The user (9 December), after D366: "it looks too basic"; to customise everything about how it looks, down
+to how curved the lines are; pictures for reference; lines drawn out of things; pictures with descriptions; less
+weight on alternative timelines; hundreds of events collapsed so that zoomed out nothing overlaps; "as much detail,
+creative freedom and customisability … whilst extremely organised."
+
+**What.** A story line is now kept in the project (table `story`, schema 9: its name and settings; several per
+project, copied, renamed, deleted; each change one undo step; `src/domain/story.ts`). Its settings: the lines, the
+ruler, folded events, other versions (hidden by default, or faint), the look, each event's and line's own look, and
+what is placed on it.
+- **The look** (`src/ui/story-style.ts`): 65 settings in 8 sections (lines: thickness, bends smooth/metro/step/
+  straight, how round, corners, dash, ends, glow; stops: shape, size, fill, outline; names and dates: font, size,
+  colour, weight, side, stems; cards; grounds; spacing; gathering; the canvas), from 5 themes (Night, Paper,
+  Parchment, Metro, Blueprint). Own changes are kept over the theme, each marked, with ↺ and Reset per section.
+- **Each event**: its colour, mark, size, name on the line, side, card (picture and description under its name),
+  hidden; **each line**: colour, thickness, pattern, hidden.
+- **Placed things**: pictures (with a caption; or only for reference: faint, behind all, never saved out), notes
+  (title, text, picture), words, and drawn lines with arrows, bend and words, whose ends hold onto an event, a note
+  or a picture. Each moved, resized, locked, listed in **Added**, deleted (Delete key, menu).
+- **The panel** "Story line design" beside Looks, organised in three tabs: **Look** (themes, a find box, the
+  sections), **Chosen** (what is chosen: picture, note, words, line, event), **Added** (all placed things). A small
+  tool strip on the line: choose, note, words, line, picture, reference picture, references shown, the panel.
+- **Crowds**: zoomed out, events too close are gathered into one stop ("68 events", its years; a click zooms into
+  them), and longer events too short to show fold by themselves; the zoom now reaches 0.5 px a step.
+- **Saved as a picture** (PNG, at twice the size, up to 16,000 px a side) **or a drawing** (SVG), the whole line.
+- Names keep off each other across the whole line, a name crowded on both sides slides along its stem, and a
+  strand's bends keep off names before and after it.
+
+**Checked.** Type check; `npm test` (887 pass); build; in the test browser at 1,916 × 1,118: cards with pictures, a reference
+picture, a note with a drawn line held to an event, Parchment and Metro, thicker and rounder lines, undo, the PNG
+saved (4,114 × 1,342), 400 invented events gathered to 10 stops at Fit and 49 closer, none meeting
+(`docs/research/storyline/step2-*.png`). Ten layout tests (no two names or stops meet, on random histories).
+**Not kept.** Notes coloured by the theme of the moment they were made (they now follow the look until changed).
+**Known faults.** Placed things stay at their date and height: zoomed far out they can lie over the line. Choosing a
+theme replaces own changes (undo brings them back). A name hemmed in on both sides can still hang far off its stop.
+Sections, who takes part, lines meeting and story designs for publishing are later steps.
+
 ### D366. The story line, step 1: the line in the app (lines, stops, the even ruler, splits, folding, a line a group)
 
 **Why.** The user (9 December): "ok make it", after D365's foundation. Step 1 of its steps: the working view, to read

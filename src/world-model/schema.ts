@@ -63,13 +63,15 @@ export interface RelationRow { id: string; kind: string; a: string; b: string; n
  * branch) at the moment `from_day`/`from_ms`. Its history is its parent's up to and including that moment, live,
  * and then its own events: those whose `branch_id` is its id. Added in file format 7.
  */
+/** A story line (D367): a view of the events as lines, with its own look, pictures, notes and drawn lines (JSON in `settings`). */
+export interface StoryRow { id: string; name: string; created_seq: number; settings: Json }
 export interface BranchRow { id: string; name: string; parent_id: string; from_day: number; from_ms: number; color: string; notes: string; created_seq: number }
 
 export interface Rows {
   meta: MetaRow; map_space: MapSpaceRow; entity_type: EntityTypeRow; entity: EntityRow; layer: LayerRow;
   event_type: EventTypeRow; event: EventRow; effect: EffectRow; sequence: SequenceRow;
   event_group: EventGroupRow; event_group_member: EventGroupMemberRow; entity_group: EntityGroupRow;
-  feature: FeatureRow; relation: RelationRow; branch: BranchRow;
+  feature: FeatureRow; relation: RelationRow; branch: BranchRow; story: StoryRow;
   vertex: VertexRow; segment: SegmentRow; face: FaceRow;
 }
 export type TableName = keyof Rows;
@@ -98,6 +100,7 @@ export const TABLES: { [K in TableName]: TableDef } = {
   feature: { key: 'id', columns: { id: 'text', layer_id: 'text', name: 'text', entity_id: 'text', style: 'text', notes: 'text', created_seq: 'int' } },
   relation: { key: 'id', columns: { id: 'text', kind: 'text', a: 'text', b: 'text', notes: 'text', created_seq: 'int' } },
   branch: { key: 'id', columns: { id: 'text', name: 'text', parent_id: 'text', from_day: 'int', from_ms: 'int', color: 'text', notes: 'text', created_seq: 'int' } },
+  story: { key: 'id', columns: { id: 'text', name: 'text', created_seq: 'int', settings: 'text' } },
   vertex: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', lon: 'int', lat: 'int' } },
   segment: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', a: 'int', b: 'int', left_face: 'int', right_face: 'int' } },
   face: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', parent_id: 'int?', is_leaf: 'int' } },
@@ -123,9 +126,10 @@ export function invertDiffs(diffs: RowDiff[]): RowDiff[] {
  * 6: relationships between entities (table relation; changes of kind 'relate').
  * 7: branches, alternative timelines (table branch; events' branch_id naming one).
  * 8: looks of groups of countries (entity_group.style, D237).
+ * 9: story lines, the timeline's second view with its own looks, pictures and notes (table story, D367).
  * Older files are upgraded when opened (see ProjectDb.migrate), after an automatic backup.
  */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 /** A row with values for any columns it predates (old backups, old undo history). */
 export function withDefaults<T extends AnyRow>(table: TableName, row: T): T {

@@ -5,109 +5,263 @@ import { calendarNow } from '../calendar-now.ts';
 import { listedHere } from '../events-here.ts';
 import * as cmd from '../../domain/commands.ts';
 import { eventFilterSet, sortedGroups } from './EventGroups.tsx';
-import { layoutStoryline, SL, type SLEvent, type SLStop } from '../storyline-layout.ts';
+import { layoutStoryline, labelRect, type SLEvent, type SLStop, type SLLaid, type SLMetrics } from '../storyline-layout.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
 import { nameMatches } from '../name-match.ts';
 import { typeColor } from '../../domain/event-types.ts';
+import { Api } from '../api.ts';
+import { assetUrl } from '../../render-engine/assets.ts';
+import { newItem, type StoryItem, type StoryEnd, type StorySettings } from '../../domain/story.ts';
+import { storyNow, styleOf, changeStory, previewStory, setItem, removeItems, storyIdOf } from '../story-state.ts';
+import { linePath, linkPath, colour, FONTS, type StoryStyle, type FontId } from '../story-style.ts';
+import { textWidth, wrapText, fitText, fontsOf } from '../story-text.ts';
 
 const ONE = '__story';
-const NAME_FONT = '600 13px "Segoe UI", Inter, Arial, sans-serif';
-let measurer: CanvasRenderingContext2D | null = null;
-const widths = new Map<string, number>();
-function widthOf(text: string): number {
-  let w = widths.get(text);
-  if (w === undefined) {
-    if (!measurer) { measurer = new OffscreenCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D; measurer.font = NAME_FONT; }
-    if (widths.size > 20000) widths.clear();
-    widths.set(text, (w = measurer.measureText(text).width));
-  }
-  return w;
-}
-const short = (name: string, most = 30) => (name.length > most ? `${name.slice(0, most - 1)}…` : name);
 /** A date as short as it can be said: its year alone on the first day of a year. */
 function dateText(t: Instant): string {
   const cal = calendarNow(), c = cal.toCivil(t);
   return cal.format(t, c.month === 1 && c.day === 1 && t.ms === 0 ? 'year' : 'day');
 }
 const dayOf = (y: number): Instant => { const t = fromApproxYear(y); return instant(Math.round(t.day + t.ms / MS_PER_DAY)); };
+const yearText = (y: number) => calendarNow().format(dayOf(y), 'year');
 
-/** The room between two moments made larger or smaller (the story line's zoom). */
+/** A name's box as drawn: plain (its lines and date) or a card (a picture, the name, date and description). */
+interface Label { card: boolean; lines: string[]; date: string; w: number; h: number; pic: string | null; picH: number; desc: string[]; pill: string }
+type Fonts = ReturnType<typeof fontsOf>;
+
+function plainLabel(name: string, date: string, st: StoryStyle, f: Fonts): Label {
+  const lines = wrapText(name, f.name, st.names.maxWidth, 3);
+  const w = Math.max(...lines.map((l) => textWidth(l, f.name)), st.names.dates ? textWidth(date, f.date) : 0);
+  return { card: false, lines, date, w: Math.ceil(w), h: lines.length * f.nameLine + (st.names.dates ? f.dateLine : 0), pic: null, picH: 0, desc: [], pill: fitText(name, f.name, st.names.maxWidth) };
+}
+function cardLabel(name: string, date: string, pic: string | null, text: string, st: StoryStyle, f: Fonts): Label {
+  const inner = st.cards.width - 16;
+  const lines = wrapText(name, f.name, inner, 3);
+  const picH = pic ? Math.round(inner * 0.6) : 0;
+  const desc = st.cards.lines > 0 && text ? wrapText(text, f.text, inner, st.cards.lines) : [];
+  const h = 8 + (pic ? picH + 6 : 0) + lines.length * f.nameLine + (st.names.dates ? f.dateLine : 0) + (desc.length ? 4 + desc.length * f.textLine : 0) + 8;
+  return { card: true, lines, date, w: st.cards.width, h, pic, picH, desc, pill: fitText(name, f.name, st.names.maxWidth) };
+}
+
+/** The room between two moments made larger or smaller (the story line's zoom). Crowded events gather when far out. */
 export function storyZoom(f: number): void {
-  store.set({ story: { ...store.story, step: Math.max(50, Math.min(420, store.story.step * f)) } });
+  const st = store.world ? styleOf(storyNow(store.world)) : null;
+  const least = st?.collapse.on ? 0.5 : 30;
+  store.set({ story: { step: Math.max(least, Math.min(420, store.story.step * f)) } });
+}
+/** All of the story line in view (in a few passes: zoomed out, events gather and the line grows shorter still). */
+let fitting = 0;
+export function storyFit(): void {
+  const l = store.storyLaid;
+  fitting = 4;
+  if (l && l.width > 0) storyZoom(Math.max(0.02, Math.min(4, (l.view.w - 40) / l.width)));
+  window.dispatchEvent(new Event('mapmaker:story-home'));
 }
 /** Every longer event with events in it folded, or all opened. */
 export function storyFoldAll(fold: boolean): void {
-  if (!fold) { store.set({ story: { ...store.story, folded: [] } }); return; }
-  const laid = store.storyLaid;
-  const ids = new Set(store.story.folded);
-  for (const g of laid?.grounds ?? []) ids.add(g.id);
-  store.set({ story: { ...store.story, folded: [...ids] } });
+  if (!fold) { changeStory((s) => ({ ...s, folded: [] }), 'Open every longer event'); return; }
+  const ids = new Set(store.world ? storyNow(store.world).folded : []);
+  for (const g of store.storyLaid?.grounds ?? []) ids.add(g.id);
+  changeStory((s) => ({ ...s, folded: [...ids] }), 'Fold every longer event');
+}
+
+/** The size of a note as drawn: its title, picture and text in lines. */
+function noteLayout(i: Extract<StoryItem, { kind: 'note' }>, stack: string) {
+  const inner = i.w - 20, tf = `700 ${i.size * 1.1}px ${stack}`, bf = `400 ${i.size}px ${stack}`;
+  const title = i.title ? wrapText(i.title, tf, inner, 4) : [];
+  const picH = i.file ? Math.round(inner * 0.62) : 0;
+  const text = i.text ? wrapText(i.text, bf, inner, 60) : [];
+  const h = 10 + title.length * i.size * 1.35 + (picH ? picH + 8 : 0) + text.length * i.size * 1.4 + 10;
+  return { title, text, picH, h: Math.max(30, h), tf, bf };
+}
+const textFont = (i: Extract<StoryItem, { kind: 'text' }>) => `${i.italic ? 'italic ' : ''}${i.bold ? 700 : 400} ${i.size}px ${(FONTS[i.font as FontId] ?? FONTS.serif).stack}`;
+/** Where a thing placed lies (in the line's own room: x along it, y down from its top). */
+export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string): { x0: number; y0: number; x1: number; y1: number } | null {
+  if (i.kind === 'link') return null;
+  const x = xOf(i.t);
+  if (i.kind === 'picture') return { x0: x, y0: i.y, x1: x + i.w, y1: i.y + i.h + (i.caption ? 22 : 0) };
+  if (i.kind === 'note') return { x0: x, y0: i.y, x1: x + i.w, y1: i.y + noteLayout(i, stack).h };
+  const lines = i.text.split('\n'), w = Math.max(10, ...lines.map((l) => textWidth(l, textFont(i))));
+  const x0 = i.align === 'middle' ? x - w / 2 : i.align === 'end' ? x - w : x;
+  return { x0, y0: i.y, x1: x0 + w, y1: i.y + lines.length * i.size * 1.2 };
+}
+
+interface Built { laid: SLLaid; labels: Map<string, Label>; info: Map<string, { name: string; color: string }>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics> }
+
+/** Where an end of a drawn line is, and how far from there the line stops (off a stop, or at the edge of a box). */
+type Spot = { x: number; y: number; r: number; box: { x0: number; y0: number; x1: number; y1: number } | null };
+
+/** The tools on the story line. */
+const ICONS: Record<string, string> = {
+  select: 'M5 3l12 9-6 1-3 6z',
+  note: 'M4 4h16v12l-4 4H4zM16 20v-4h4M8 9h8M8 13h5',
+  text: 'M5 5h14M12 5v15M9 20h6',
+  link: 'M5 19C9 9 14 15 19 5M15 5h4v4',
+  picture: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5a1.5 1.5 0 1 0 0-.01',
+  reference: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M8 2v3M16 2v3',
+  design: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 11.5a1 1 0 1 0 0-.01M10.5 7.5a1 1 0 1 0 0-.01M15 8a1 1 0 1 0 0-.01',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+};
+export const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+export const STORY_ICONS = ICONS;
+
+/** Pictures added to the story line: each uploaded to the project, placed in turn from `at`. */
+export async function addStoryPictures(files: FileList | File[], at: { t: number; y: number }, reference: boolean): Promise<void> {
+  const pid = store.projectId;
+  if (!pid || !files.length) return;
+  const made: StoryItem[] = [];
+  let dy = 0;
+  for (const file of Array.from(files)) {
+    try {
+      const a = await Api.uploadAsset(pid, file);
+      const ratio = await new Promise<number>((done) => { const im = new Image(); im.onload = () => done(im.naturalHeight / Math.max(1, im.naturalWidth) || 0.7); im.onerror = () => done(0.7); im.src = assetUrl(a.file); });
+      const w = reference ? 520 : 260;
+      made.push(newItem('picture', { t: at.t, y: at.y + dy }, { file: a.file, w, h: Math.round(w * ratio), reference, opacity: reference ? 0.5 : 1, caption: '' }));
+      dy += 30;
+    } catch (e) { store.toast((e as Error).message, 'error'); }
+  }
+  if (!made.length) return;
+  changeStory((s) => ({ ...s, items: reference ? [...made, ...s.items] : [...s.items, ...made] }), reference ? 'Add a reference picture' : 'Add a picture');
+  store.set({ storyItem: made[made.length - 1].id, storyTab: 'chosen', selection: null, multi: null });
 }
 
 /**
- * The story line (D366): the events as stops on a line that splits where things happen at once. Chosen, found,
- * filtered and dated as on the tracks; nothing is placed by hand.
+ * The story line (D366, D367): the events as stops on a line that splits where things happen at once, drawn in a
+ * look that can be changed in every part; pictures, notes, words and lines placed on it by hand.
  */
 export function StoryLine() {
   const s = useLive();
   const wrap = useRef<HTMLDivElement | null>(null);
+  const files = useRef<HTMLInputElement | null>(null);
   const [size, setSize] = useState({ w: 800, h: 300 });
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [box, setBox] = useState<null | { x0: number; y0: number; x1: number; y1: number }>(null);
-  type Drag = { kind: 'pan'; x: number; y: number; px: number; py: number } | { kind: 'box'; x0: number; y0: number; base: string[] };
+  const [linking, setLinking] = useState<null | { from: StoryEnd; x: number; y: number }>(null);
+  const [pictureRef, setPictureRef] = useState(false);
+  const [exporting, setExporting] = useState<null | 'png' | 'svg'>(null);
+  const exportSvg = useRef<SVGSVGElement | null>(null);
+  type Drag =
+    | { kind: 'pan'; x: number; y: number; px: number; py: number }
+    | { kind: 'box'; x0: number; y0: number; base: string[] }
+    | { kind: 'move'; id: string; x: number; y: number; ix: number; iy: number; moved: boolean }
+    | { kind: 'resize'; id: string; x: number; y: number; w: number; h: number }
+    | { kind: 'link'; from: StoryEnd }
+    | { kind: 'end'; id: string; which: 'from' | 'to' }
+    | { kind: 'bend'; id: string };
   const drag = useRef<Drag | null>(null);
   /** A date held under the pointer while the room between moments changes. */
   const hold = useRef<null | { t: number; sx: number }>(null);
+  const showItem = useRef<((it: StoryItem) => void) | null>(null);
   const world = s.world!;
-  const o = s.story;
+  const settings = storyNow(world);
+  const st = styleOf(settings);
+  const step = s.story.step;
 
   useEffect(() => {
     const el = wrap.current!;
     const ro = new ResizeObserver(() => { if (el.clientWidth) setSize({ w: el.clientWidth, h: el.clientHeight }); });
     ro.observe(el);
-    return () => ro.disconnect();
+    const home = () => setPan({ x: 0, y: 0 });
+    window.addEventListener('mapmaker:story-home', home);
+    // (A thing placed chosen in the design panel's list: brought into view.)
+    const show = (e: Event) => { const it = (e as CustomEvent<StoryItem>).detail; showItem.current?.(it); };
+    window.addEventListener('mapmaker:story-show', show);
+    const save = (e: Event) => setExporting((e as CustomEvent<'png' | 'svg'>).detail);
+    window.addEventListener('mapmaker:story-export', save);
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && (store.storyTool !== 'select' || store.storyItem)) store.set({ storyTool: 'select', storyItem: null }); };
+    window.addEventListener('keydown', esc);
+    return () => { ro.disconnect(); window.removeEventListener('mapmaker:story-home', home); window.removeEventListener('mapmaker:story-show', show); window.removeEventListener('mapmaker:story-export', save); window.removeEventListener('keydown', esc); };
   }, []);
 
+  const { items: _items, ...shape } = settings;
   const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), s.branch, (s.eventFilter ?? ['*']).join(','),
-    o.lines, o.ruler, o.step, o.folded.join(','), s.engine?.revision ?? 0, calendarNow().id ?? ''].join('|');
-  const built = useMemo(() => {
+    step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? ''].join('|');
+  const built: Built = useMemo(() => {
+    const f = fontsOf(st);
     const filter = eventFilterSet();
     const groups = sortedGroups(world), known = new Set(groups.map((g) => g.id));
-    const evs: SLEvent[] = [], text = new Map<string, { name: string; date: string }>();
+    const evs: SLEvent[] = [], labels = new Map<string, Label>(), inactive = new Set<string>(), names = new Map<string, string>();
     let first = Infinity, last = -Infinity;
     for (const e of world.all('event')) {
       if (!listedHere(e) || !cmd.eventShown(world, e.id, filter)) continue;
+      const look = settings.looks[e.id] ?? {};
+      if (look.hidden) continue;
+      if (e.variant_group && !e.variant_active) { if (settings.variants === 'hide') continue; inactive.add(e.id); }
       const start = fromStore(e.start_day, e.start_ms), end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null;
       const t0 = toApproxYear(start), t1 = end ? toApproxYear(end) : null;
-      const name = short(e.name), date = end && t1! > t0 ? `${dateText(start)} – ${dateText(end)}` : dateText(start);
-      text.set(e.id, { name, date });
+      let name = look.name?.trim() || e.name;
+      if (st.names.upper) name = name.toUpperCase();
+      names.set(e.id, name);
+      const date = end && t1! > t0 ? `${dateText(start)} – ${dateText(end)}` : dateText(start);
+      const pic = cmd.picturesOf(world, { kind: 'event', id: e.id })[0] ?? null, desc = (e.description ?? '').trim();
+      const card = look.card === 'on' || (look.card !== 'off' && (st.cards.show === 'pictures' ? !!pic : st.cards.show === 'all' ? !!(pic || desc) : false));
+      const label = card ? cardLabel(name, date, pic, desc, st, f) : plainLabel(name, date, st, f);
+      labels.set(e.id, label);
       const gs = cmd.groupsOfEvent(world, e.id).filter((g) => known.has(g));
-      const lines = o.lines === 'groups' ? (gs.length ? gs : [cmd.UNGROUPED]) : [ONE];
-      evs.push({ id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, labelW: Math.max(widthOf(name), widthOf(date) * 0.85) });
+      const lines = settings.lines === 'groups' ? (gs.length ? gs : [cmd.UNGROUPED]) : [ONE];
+      evs.push({
+        id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, box: { w: label.w, h: label.h },
+        titleW: textWidth(name, f.title) + (st.names.dates ? textWidth(date, f.date) + 12 : 0) + 30, pillW: textWidth(label.pill, f.name),
+        side: look.side === 'above' ? -1 : look.side === 'below' ? 1 : undefined,
+      });
       first = Math.min(first, t0); last = Math.max(last, t1 ?? t0);
     }
-    const lines = o.lines === 'groups' ? [...groups.map((g) => g.id), cmd.UNGROUPED] : [ONE];
-    const pxPerYear = last > first ? (Math.max(4, evs.length) * o.step * 1.5) / (last - first) : 1;
-    const laid = layoutStoryline(evs, { ruler: o.ruler, step: o.step, pxPerYear, lines, folded: new Set(o.folded) });
-    const info = new Map<string, { name: string; color: string }>([[ONE, { name: '', color: '#6b9bd1' }], [cmd.UNGROUPED, { name: 'Other events', color: '#6b9bd1' }]]);
+    const lines = settings.lines === 'groups' ? [...groups.map((g) => g.id), cmd.UNGROUPED] : [ONE];
+    const pxPerYear = last > first ? (Math.max(4, evs.length) * step * 1.5) / (last - first) : 1;
+    const m: Partial<SLMetrics> = {
+      stem: st.names.stem, stop: st.stops.size, line: st.lines.width, laneGap: st.layout.laneGap, lineGap: st.layout.lineGap, bend: st.layout.bendLength,
+      groundPad: st.grounds.pad, head: st.grounds.titleSize + 12, pill: Math.max(22, st.names.size + 12), pillText: f.dateLine, place: st.layout.place,
+      gather: st.collapse.on ? st.collapse.room : 0,
+      gatherBox: { w: Math.ceil(Math.max(textWidth('888 events', f.name), st.names.dates ? textWidth('8888 – 8888', f.date) * 1.3 : 0)) + 4, h: f.nameLine + (st.names.dates ? f.dateLine : 0) },
+    };
+    const laid = layoutStoryline(evs.filter((e) => e.lines.some((l) => !settings.lineLooks[l]?.hidden)).map((e) => ({ ...e, lines: e.lines.filter((l) => !settings.lineLooks[l]?.hidden) })),
+      { ruler: settings.ruler, step, pxPerYear, lines, folded: new Set(settings.folded), m });
+    const info = new Map<string, { name: string; color: string }>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
     for (const g of groups) info.set(g.id, { name: g.name, color: g.color });
-    return { laid, text, info };
+    return { laid, labels, info, inactive, names, f, m };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const { laid, text, info } = built;
+  const { laid, labels, info, inactive, names, f } = built;
 
   // Kept in view: sideways within the line's length, up and down in the middle when it all fits.
   // (With a line for each group: room at the left for their names.)
-  const lead = o.lines === 'groups' ? 130 : 0;
+  const lead = settings.lines === 'groups' && st.layout.lineNames ? 130 : 0;
   const maxX = Math.max(0, laid.width + lead - size.w), ox = Math.max(0, Math.min(maxX, pan.x)) - lead;
   const oy = laid.height <= size.h ? -(size.h - laid.height) / 2 : Math.max(0, Math.min(laid.height - size.h, pan.y));
   useLayoutEffect(() => {
+    if (fitting > 0) {
+      fitting--;
+      const want = size.w - 40 - lead;
+      if (laid.width > 0 && Math.abs(laid.width - want) / want > 0.05 && (laid.width > want || step < 420)) storyZoom(Math.max(0.25, Math.min(4, want / laid.width)));
+      else fitting = 0;
+      setPan({ x: 0, y: 0 });
+      return;
+    }
     // (After a zoom: the date that was under the pointer is under it still.)
     const h = hold.current;
     if (h) { hold.current = null; setPan((p) => ({ ...p, x: laid.xOf(h.t) - h.sx + lead })); }
   }, [laid]);
-  store.storyLaid = { stops: laid.stops, grounds: laid.grounds, lines: laid.lines, paths: laid.paths.length, strands: laid.paths.filter((p) => p.strand).length, gaps: laid.gaps.length, bridges: laid.bridges.length, ox, oy };
+  showItem.current = (it) => {
+    const a = it.kind === 'link' ? null : itemBox(it, laid.xOf, fontsOf(st).stack);
+    if (a) setPan({ x: (a.x0 + a.x1) / 2 - size.w / 2 + lead, y: (a.y0 + a.y1) / 2 - size.h / 2 });
+  };
+  store.storyLaid = {
+    stops: laid.stops, grounds: laid.grounds, lines: laid.lines, paths: laid.paths.length, strands: laid.paths.filter((p) => p.strand).length, gaps: laid.gaps.length,
+    bridges: laid.bridges.length, ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size,
+  };
+
+  // Saved as a picture: once drawn whole (off screen), measured, its pictures put inside it, and written to a file.
+  useEffect(() => {
+    if (!exporting || !exportSvg.current) return;
+    const kind = exporting, svg = exportSvg.current;
+    const name = (world.get('story', storyIdOf(world) ?? '')?.name ?? 'Story line').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Story line';
+    void saveStoryPicture(svg, kind, name, colour(st.canvas.background, '#10161d'), st.canvas).catch((e) => store.toast((e as Error).message, 'error')).finally(() => setExporting(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exporting]);
 
   useEffect(() => {
     const el = wrap.current!;
@@ -123,127 +277,521 @@ export function StoryLine() {
     return () => el.removeEventListener('wheel', wheel);
   });
 
-  const chosen = new Set(s.chosen('event'));
+  // (Saved as a picture: everything drawn, nothing chosen, no reference pictures, no date viewed.)
+  const exp = exporting !== null;
+  const chosen = new Set(exp ? [] : s.chosen('event'));
   const find = s.timelineFind.trim();
+  const tool = s.storyTool;
   const local = (e: { clientX: number; clientY: number }) => { const r = wrap.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const toggleFold = (id: string) => store.set({ story: { ...o, folded: o.folded.includes(id) ? o.folded.filter((x) => x !== id) : [...o.folded, id] } });
+  const toggleFold = (id: string) => changeStory((x) => ({ ...x, folded: x.folded.includes(id) ? x.folded.filter((y) => y !== id) : [...x.folded, id] }), settings.folded.includes(id) ? 'Open it on the story line' : 'Fold to one stop');
+  /** Zoomed in until what lies between two dates fills most of the view. */
+  function zoomInto(t0: number, t1: number) {
+    const span = Math.max(6, laid.xOf(t1) - laid.xOf(t0));
+    hold.current = { t: (t0 + t1) / 2, sx: size.w / 2 };
+    storyZoom(Math.max(1.6, Math.min(64, (size.w * 0.6) / span)));
+  }
+  const chooseItem = (id: string | null) => store.set({ storyItem: id, ...(id ? { selection: null, multi: null } : {}) });
   /** An event clicked: chosen, at its start (Ctrl: added to those chosen, or taken out). */
   function pick(e: React.MouseEvent | React.PointerEvent, id: string) {
     e.stopPropagation();
     if (e.button !== 0) return;
+    store.set({ storyItem: null });
     if (e.ctrlKey || e.metaKey) { store.pick('event', id, { ctrlKey: true }, []); return; }
     const ev = world.get('event', id);
     if (ev) store.set({ selection: { kind: 'event', id }, multi: null, time: fromStore(ev.start_day, ev.start_ms) });
   }
-  function menu(e: React.MouseEvent, id: string) {
+  const look = (id: string) => settings.looks[id] ?? {};
+  const setLook = (id: string, patch: Record<string, unknown>, label: string) => changeStory((x) => {
+    const next = { ...(x.looks[id] ?? {}), ...patch } as Record<string, unknown>;
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    return { ...x, looks: { ...x.looks, [id]: next } };
+  }, label);
+  function stopMenu(e: React.MouseEvent, id: string) {
     e.preventDefault(); e.stopPropagation();
     const ids = chosen.has(id) && chosen.size > 1 ? [...chosen] : [id];
-    const fold: MenuItem[] = laid.grounds.some((g) => g.id === id) || laid.stops.some((st) => st.id === id && st.within) ? [{ label: o.folded.includes(id) ? 'Open it on the line' : 'Fold to one stop', run: () => toggleFold(id) }, 'divider'] : [];
-    openMenu(e, [...fold, ...eventMenu(world, ids)], ids.length > 1 ? `${ids.length} events` : world.get('event', id)?.name);
+    const holds = laid.grounds.some((g) => g.id === id) || laid.stops.some((x) => x.id === id && x.kind === 'folded');
+    const l = look(id);
+    const own: MenuItem[] = [
+      ...(holds ? [{ label: settings.folded.includes(id) ? 'Open it on the line' : 'Fold to one stop', run: () => toggleFold(id) }] : []),
+      { label: 'Its look on this story line…', run: () => { store.set({ selection: { kind: 'event', id }, multi: null, storyTab: 'chosen' }); store.openPanel('story-design'); } },
+      { label: l.card === 'on' ? 'No card' : 'Show as a card (picture and description)', run: () => setLook(id, { card: l.card === 'on' ? 'off' : 'on' }, 'Change how an event is shown') },
+      { label: 'Draw a line from it', run: () => store.set({ storyTool: 'link' }) },
+      { label: 'Hide on this story line', run: () => setLook(id, { hidden: true }, 'Hide an event on the story line') },
+      'divider',
+    ];
+    openMenu(e, [...own, ...eventMenu(world, ids)], ids.length > 1 ? `${ids.length} events` : world.get('event', id)?.name);
   }
+  function itemMenu(e: React.MouseEvent, it: StoryItem) {
+    e.preventDefault(); e.stopPropagation();
+    chooseItem(it.id);
+    const order = (front: boolean) => changeStory((x) => ({ ...x, items: front ? [...x.items.filter((i) => i.id !== it.id), it] : [it, ...x.items.filter((i) => i.id !== it.id)] }), front ? 'Bring to the front' : 'Send to the back');
+    const locked = 'locked' in it && it.locked;
+    openMenu(e, [
+      { label: 'Change it…', run: () => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); } },
+      ...(it.kind !== 'link' ? [{ label: 'Draw a line from it', run: () => store.set({ storyTool: 'link' }) }, { label: locked ? 'Unlock' : 'Lock in place', run: () => changeStory(setItem(it.id, { locked: !locked } as Partial<StoryItem>), locked ? 'Unlock' : 'Lock in place') }] : []),
+      { label: 'Bring to the front', run: () => order(true) }, { label: 'Send to the back', run: () => order(false) },
+      ...(it.kind !== 'link' ? [{ label: 'Duplicate', run: () => { const copy = { ...it, id: newItem(it.kind, { t: 0, y: 0 }).id, y: it.y + 24 } as StoryItem; changeStory((x) => ({ ...x, items: [...x.items, copy] }), 'Duplicate'); chooseItem(copy.id); } }] : []),
+      'divider',
+      { label: 'Delete', run: () => removeItems([it.id]) },
+    ], it.kind === 'picture' ? (it.reference ? 'Reference picture' : 'Picture') : it.kind === 'note' ? 'Note' : it.kind === 'text' ? 'Words' : 'Line');
+  }
+
+  // Where things are: stops by event (the first, and those gathered), things placed.
+  const stopOf = new Map<string, SLStop>();
+  for (const x of laid.stops) {
+    if (!stopOf.has(x.id)) stopOf.set(x.id, x);
+    for (const g of x.gathered ?? []) if (!stopOf.has(g)) stopOf.set(g, x);
+  }
+  const stack = f.stack;
+  const spot = (end: StoryEnd, items: StoryItem[]): Spot | null => {
+    if ('event' in end) {
+      const x = stopOf.get(end.event);
+      if (!x) { const g = laid.grounds.find((gg) => gg.id === end.event); return g ? { x: g.x0 + 20, y: g.y0 + 10, r: 4, box: null } : null; }
+      return { x: x.lasting ? x.labelX : x.x0, y: x.y, r: st.stops.size / 2 + 4, box: null };
+    }
+    if ('item' in end) {
+      const it = items.find((i) => i.id === end.item);
+      const b = it ? itemBox(it, laid.xOf, stack) : null;
+      return b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: 0, box: b } : null;
+    }
+    return { x: laid.xOf(end.t), y: end.y, r: 0, box: null };
+  };
+  /** The point where a line from `a` towards `b` leaves `a`'s stop or box. */
+  const edge = (a: Spot, b: { x: number; y: number }): [number, number] => {
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    if (a.box) {
+      const hw = (a.box.x1 - a.box.x0) / 2 + 4, hh = (a.box.y1 - a.box.y0) / 2 + 4;
+      const k = Math.min(1, Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity));
+      return [a.x + dx * k, a.y + dy * k];
+    }
+    return [a.x + (dx / len) * a.r, a.y + (dy / len) * a.r];
+  };
+  /** What is under the pointer: an event's stop or a thing placed (not a drawn line's handles). */
+  function targetAt(cx: number, cy: number, not?: string): StoryEnd | null {
+    for (const el of document.elementsFromPoint(cx, cy)) {
+      const h = el.closest('[data-sl-event],[data-sl-item]') as HTMLElement | null;
+      if (!h) continue;
+      if (h.dataset.slEvent) return { event: h.dataset.slEvent };
+      if (h.dataset.slItem && h.dataset.slItem !== not) return { item: h.dataset.slItem };
+    }
+    return null;
+  }
+  const pointAt = (p: { x: number; y: number }) => ({ t: laid.tOf(p.x + ox), y: p.y + oy });
 
   function onDown(e: React.PointerEvent<HTMLDivElement>) {
     const p = local(e);
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (e.button === 1 || e.button === 2 || e.shiftKey) { drag.current = { kind: 'pan', x: p.x, y: p.y, px: ox, py: oy }; return; }
+    if (e.button === 1 || e.button === 2 || (e.shiftKey && tool === 'select')) { drag.current = { kind: 'pan', x: p.x, y: p.y, px: ox + lead, py: oy }; return; }
     if (e.button !== 0) return;
+    if (tool === 'note' || tool === 'text') {
+      const it = newItem(tool, pointAt(p), tool === 'note' ? { size: Math.round(st.cards.textSize + 1.5) } : { font: st.names.font === 'oldstyle' ? 'oldstyle' : 'serif' });
+      changeStory((x) => ({ ...x, items: [...x.items, it] }), tool === 'note' ? 'Add a note' : 'Add words');
+      store.set({ storyTool: 'select', storyItem: it.id, storyTab: 'chosen', selection: null, multi: null });
+      store.openPanel('story-design');
+      return;
+    }
+    if (tool === 'link') { const from = pointAt(p); drag.current = { kind: 'link', from }; setLinking({ from, x: p.x, y: p.y }); return; }
+    chooseItem(null);
     drag.current = { kind: 'box', x0: p.x, y0: p.y, base: e.ctrlKey || e.metaKey ? [...chosen] : [] };
     setBox({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+  }
+  /** Pressed on a stop or a thing placed: with the line tool, a line drawn from it; else chosen, and moved. */
+  function downOn(e: React.PointerEvent, end: StoryEnd, item?: StoryItem) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const p = local(e);
+    wrap.current!.setPointerCapture(e.pointerId);
+    if (tool === 'link') { drag.current = { kind: 'link', from: end }; setLinking({ from: end, x: p.x, y: p.y }); return; }
+    if (!item) return;
+    chooseItem(item.id);
+    if (item.kind !== 'link' && !item.locked) drag.current = { kind: 'move', id: item.id, x: p.x, y: p.y, ix: laid.xOf(item.t), iy: item.y, moved: false };
   }
   function onMove(e: React.PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d) return;
     const p = local(e);
-    if (d.kind === 'pan') setPan({ x: d.px + lead - (p.x - d.x), y: d.py - (p.y - d.y) });
-    else setBox({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y });
+    if (d.kind === 'pan') setPan({ x: d.px - (p.x - d.x), y: d.py - (p.y - d.y) });
+    else if (d.kind === 'box') setBox({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y });
+    else if (d.kind === 'move') {
+      if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 3) return;
+      d.moved = true;
+      previewStory(setItem(d.id, { t: laid.tOf(d.ix + p.x - d.x), y: Math.round(d.iy + p.y - d.y) }));
+    } else if (d.kind === 'resize') {
+      const w = Math.max(40, Math.round(d.w + p.x - d.x));
+      previewStory(setItem(d.id, (i) => (i.kind === 'picture' ? { ...i, w, h: e.shiftKey ? Math.max(30, Math.round(d.h + p.y - d.y)) : Math.round((w * d.h) / d.w) } : i.kind === 'note' ? { ...i, w } : i)));
+    } else if (d.kind === 'link') setLinking((l) => (l ? { ...l, x: p.x, y: p.y } : l));
+    else if (d.kind === 'end') previewStory(setItem(d.id, (i) => (i.kind === 'link' ? { ...i, [d.which]: pointAt(p) } : i)));
+    else if (d.kind === 'bend') {
+      const it = settings.items.find((i) => i.id === d.id);
+      if (it?.kind !== 'link') return;
+      const a = spot(it.from, settings.items), b = spot(it.to, settings.items);
+      if (!a || !b) return;
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, q = pointAt(p);
+      const along = ((q.y - (a.y + b.y) / 2) * dx - (laid.xOf(q.t) - (a.x + b.x) / 2) * dy) / len;
+      previewStory(setItem(d.id, { curve: Math.max(-2, Math.min(2, along / (len * 0.25))) }));
+    }
   }
   function onUp(e: React.PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     drag.current = null;
+    const p = local(e);
+    if (d?.kind === 'move') { if (d.moved) changeStory(setItem(d.id, { t: laid.tOf(d.ix + p.x - d.x), y: Math.round(d.iy + p.y - d.y) }), 'Move on the story line'); return; }
+    if (d?.kind === 'resize' || d?.kind === 'bend') { const draft = store.storyDraft; if (draft) changeStory(() => draft, d.kind === 'resize' ? 'Resize on the story line' : 'Bend a line'); return; }
+    if (d?.kind === 'end') {
+      const to = targetAt(e.clientX, e.clientY, d.id) ?? pointAt(p);
+      changeStory(setItem(d.id, (i) => (i.kind === 'link' ? { ...i, [d.which]: to } : i)), 'Move the end of a line');
+      return;
+    }
+    if (d?.kind === 'link') {
+      setLinking(null);
+      const to = targetAt(e.clientX, e.clientY) ?? pointAt(p);
+      const a = spot(d.from, settings.items), b = spot(to, settings.items);
+      if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) < 12 || JSON.stringify(d.from) === JSON.stringify(to)) return;
+      const it = newItem('link', { t: 0, y: 0 }, { from: d.from, to, color: st.lines.color === st.canvas.background ? '#ffd166' : '#ffd166' });
+      changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Draw a line');
+      store.set({ storyItem: it.id, storyTool: e.shiftKey ? 'link' : 'select', selection: null, multi: null });
+      return;
+    }
     if (d?.kind !== 'box') return;
     setBox(null);
-    const p = local(e);
     if (Math.abs(p.x - d.x0) < 3 && Math.abs(p.y - d.y0) < 3) { store.setTime(dayOf(laid.tOf(p.x + ox))); return; }
     const xa = Math.min(d.x0, p.x) + ox, xb = Math.max(d.x0, p.x) + ox, ya = Math.min(d.y0, p.y) + oy, yb = Math.max(d.y0, p.y) + oy;
     const ids = new Set(d.base);
-    for (const st of laid.stops) if (st.x1 + 8 >= xa && st.x0 - 8 <= xb && st.y + 10 >= ya && st.y - 10 <= yb) ids.add(st.id);
+    for (const x of laid.stops) if (x.x1 + 8 >= xa && x.x0 - 8 <= xb && x.y + 10 >= ya && x.y - 10 <= yb) for (const id of x.gathered ?? [x.id]) ids.add(id);
     const list = [...ids];
     if (list.length) store.set({ multi: { kind: 'event', ids: list }, selection: { kind: 'event', id: list[list.length - 1] } });
   }
 
   // (An event on several lines: named once, on the highest.)
   const named = new Map<string, number>();
-  for (const st of laid.stops) if (!named.has(st.id) || st.y < named.get(st.id)!) named.set(st.id, st.y);
+  for (const x of laid.stops) if (!named.has(x.id) || x.y < named.get(x.id)!) named.set(x.id, x.y);
   const px = laid.xOf(toApproxYear(s.time));
-  const dim = (id: string) => (find && !nameMatches(world.get('event', id)?.name ?? '', find) ? 0.25 : 1);
-  const visible = (x0: number, x1: number) => x1 >= ox - 300 && x0 <= ox + size.w + 300;
-  const stopLook = (st: SLStop) => {
-    const ev = world.get('event', st.id);
-    const sel = chosen.has(st.id), rec = s.recordEventId === st.id;
-    const colour = rec ? '#d1495b' : sel ? '#ffd166' : (ev && typeColor(world, ev.type_id)) ?? info.get(st.line)?.color ?? '#6b9bd1';
-    return { sel, colour, inactive: !!ev?.variant_group && !ev.variant_active };
+  const dim = (id: string) => (find && !nameMatches(world.get('event', id)?.name ?? '', find) ? 0.25 : 1) * (inactive.has(id) ? 0.45 : 1);
+  const visible = (x0: number, x1: number) => exp || (x1 >= ox - 400 && x0 <= ox + size.w + 400);
+  const bg = colour(st.canvas.background, '#10161d');
+  const lineColour = (line: string) => colour(settings.lineLooks[line]?.color ?? (st.lines.colorBy === 'group' && line !== ONE ? info.get(line)?.color ?? st.lines.color : st.lines.color), '#6b9bd1');
+  const stopColour = (id: string, line: string) => {
+    if (s.recordEventId === id) return '#d1495b';
+    const own = settings.looks[id]?.color;
+    if (own) return colour(own);
+    const ev = world.get('event', id);
+    if (st.stops.colorBy === 'type') return (ev && typeColor(world, ev.type_id)) ?? lineColour(line);
+    return st.stops.colorBy === 'line' ? lineColour(line) : colour(st.stops.color);
+  };
+  const fillOf = (c: string) => (st.stops.fill === 'solid' ? c : st.stops.fill === 'own' ? colour(st.stops.fillColor) : bg);
+  const dashOf = (dash: string, w: number) => (dash === 'dashed' ? `${w * 3} ${w * 2}` : dash === 'dotted' ? `0.1 ${w * 2}` : undefined);
+  const items = settings.items;
+  const showRefs = s.storyRefs && !exp;
+  const chosenItem = exp ? null : s.storyItem;
+
+  /** A stop's mark: its shape, or a bar for one that lasts. */
+  const mark = (x: SLStop, c: string, shapeOwn?: string, sizeOwn?: number) => {
+    const shape = shapeOwn ?? st.stops.shape, z = sizeOwn ?? st.stops.size, r = z / 2;
+    const common = { className: 'sl-mark', fill: shape === 'none' ? 'transparent' : fillOf(c), stroke: shape === 'none' || !st.stops.outline ? 'none' : c, strokeWidth: st.stops.outline };
+    if (x.lasting) {
+      const h = shape === 'bar' ? z * 0.6 : z;
+      return <rect {...common} x={x.x0 - (shape === 'circle' ? r : 0)} y={x.y - h / 2} width={x.x1 - x.x0 + (shape === 'circle' ? z : 0)} height={h} rx={shape === 'circle' ? h / 2 : shape === 'none' ? 0 : 2} />;
+    }
+    if (shape === 'diamond') return <path {...common} d={`M${x.x0},${x.y - r * 1.2} L${x.x0 + r * 1.2},${x.y} L${x.x0},${x.y + r * 1.2} L${x.x0 - r * 1.2},${x.y} Z`} />;
+    if (shape === 'square') return <rect {...common} x={x.x0 - r} y={x.y - r} width={z} height={z} rx={1.5} />;
+    if (shape === 'bar') { const t = Math.max(3, z / 3); return <rect {...common} x={x.x0 - t / 2} y={x.y - z * 0.7} width={t} height={z * 1.4} rx={1} />; }
+    return <circle {...common} cx={x.x0} cy={x.y} r={r} />;
+  };
+  /** A name's words (or card) in its box. */
+  const label = (x: SLStop, l: Label, sel: boolean, nameColour?: string) => {
+    const r = labelRect(x), nameFill = sel ? '#ffd166' : colour(nameColour ?? st.names.color), dateFill = colour(st.names.dateColor);
+    const nameText = (top: number, cx: number, anchor: 'middle' | 'start') => l.lines.map((t, i) => <text key={`n${i}`} x={cx} y={top + f.nameLine * (i + 0.78)} textAnchor={anchor} style={{ font: f.name, fill: nameFill }}>{t}</text>);
+    const dateText = (top: number, cx: number, anchor: 'middle' | 'start') => st.names.dates ? <text x={cx} y={top + f.dateLine * 0.76} textAnchor={anchor} style={{ font: f.date, fill: dateFill }}>{l.date}</text> : null;
+    if (!l.card) {
+      const nh = l.lines.length * f.nameLine;
+      return st.names.dateFirst ? <>{dateText(r.y0, x.labelX, 'middle')}{nameText(r.y0 + (st.names.dates ? f.dateLine : 0), x.labelX, 'middle')}</> : <>{nameText(r.y0, x.labelX, 'middle')}{dateText(r.y0 + nh, x.labelX, 'middle')}</>;
+    }
+    const cx = r.x0 + 8, inner = st.cards.width - 16;
+    let y = r.y0 + 8;
+    const out: React.ReactNode[] = [<rect key="c" x={r.x0} y={r.y0} width={r.x1 - r.x0} height={r.y1 - r.y0} rx={st.cards.radius} fill={colour(st.cards.fill)} stroke={sel ? '#ffd166' : colour(st.cards.border)} />];
+    if (l.pic) { out.push(<image key="p" href={assetUrl(l.pic)} x={cx} y={y} width={inner} height={l.picH} preserveAspectRatio="xMidYMid slice" />); y += l.picH + 6; }
+    if (st.names.dateFirst && st.names.dates) { out.push(<g key="d">{dateText(y, cx, 'start')}</g>); y += f.dateLine; }
+    out.push(<g key="n">{nameText(y, cx, 'start')}</g>); y += l.lines.length * f.nameLine;
+    if (!st.names.dateFirst && st.names.dates) { out.push(<g key="d">{dateText(y, cx, 'start')}</g>); y += f.dateLine; }
+    if (l.desc.length) { y += 4; l.desc.forEach((t, i) => out.push(<text key={`x${i}`} x={cx} y={y + f.textLine * (i + 0.78)} style={{ font: f.text, fill: colour(st.cards.text) }}>{t}</text>)); }
+    return <>{out}</>;
   };
 
+  /** A thing placed, drawn. */
+  const drawItem = (it: StoryItem) => {
+    const sel = chosenItem === it.id;
+    if (it.kind === 'link') {
+      const a = spot(it.from, items), b = spot(it.to, items);
+      if (!a || !b) return null;
+      const pa = edge(a, b), pb = edge(b, a);
+      const dx = pb[0] - pa[0], dy = pb[1] - pa[1], len = Math.hypot(dx, dy) || 1;
+      const mx = (pa[0] + pb[0]) / 2 - (dy / len) * it.curve * len * 0.25, my = (pa[1] + pb[1]) / 2 + (dx / len) * it.curve * len * 0.25;
+      const c = colour(it.color, '#ffd166'), mid = `sla-${it.id}`;
+      return (
+        <g key={it.id} className="sl-item sl-link" data-sl-item={it.id} onPointerDown={(e) => downOn(e, { item: it.id }, it)} onContextMenu={(e) => itemMenu(e, it)} onDoubleClick={(e) => { e.stopPropagation(); store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); }}>
+          <defs><marker id={mid} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill={c} /></marker></defs>
+          <path d={linkPath(pa, pb, it.curve)} fill="none" stroke="transparent" strokeWidth={Math.max(12, it.width + 8)} />
+          <path d={linkPath(pa, pb, it.curve)} fill="none" stroke={c} strokeWidth={it.width} strokeDasharray={dashOf(it.dash, it.width)} strokeLinecap="round"
+            markerEnd={it.arrow !== 'none' ? `url(#${mid})` : undefined} markerStart={it.arrow === 'both' ? `url(#${mid})` : undefined} />
+          {it.label && <text x={mx} y={my - 6} textAnchor="middle" style={{ font: `600 12px ${stack}`, fill: c, paintOrder: 'stroke', stroke: bg, strokeWidth: 4 }}>{it.label}</text>}
+          {sel && <>
+            <circle className="sl-handle end" cx={pa[0]} cy={pa[1]} r={6} onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); drag.current = { kind: 'end', id: it.id, which: 'from' }; }} />
+            <circle className="sl-handle end" cx={pb[0]} cy={pb[1]} r={6} onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); drag.current = { kind: 'end', id: it.id, which: 'to' }; }} />
+            <circle className="sl-handle mid" cx={mx} cy={my} r={5} onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); drag.current = { kind: 'bend', id: it.id }; }}><title>Drag to bend the line</title></circle>
+          </>}
+        </g>
+      );
+    }
+    const b = itemBox(it, laid.xOf, stack)!;
+    if (!visible(b.x0, b.x1)) return null;
+    const common = { className: `sl-item ${it.locked ? 'locked' : ''}`, 'data-sl-item': it.id, onPointerDown: (e: React.PointerEvent) => downOn(e, { item: it.id }, it), onContextMenu: (e: React.MouseEvent) => itemMenu(e, it),
+      onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); } };
+    const handle = sel && !it.locked && (it.kind === 'picture' || it.kind === 'note') ? <rect className="sl-handle" x={b.x0 + it.w - 6} y={(it.kind === 'picture' ? b.y0 + it.h : b.y1) - 6} width={12} height={12} rx={2}
+      onPointerDown={(e) => { e.stopPropagation(); wrap.current!.setPointerCapture(e.pointerId); const p = local(e); drag.current = { kind: 'resize', id: it.id, x: p.x, y: p.y, w: it.w, h: it.kind === 'picture' ? it.h : 0 }; }}><title>Drag to resize (Shift: picture's shape free)</title></rect> : null;
+    const outline = sel ? <rect className="sl-chosen" x={b.x0 - 4} y={b.y0 - 4} width={b.x1 - b.x0 + 8} height={b.y1 - b.y0 + 8} rx={4} /> : null;
+    if (it.kind === 'picture') {
+      const clip = `slc-${it.id}`;
+      return (
+        <g key={it.id} {...common} opacity={it.opacity}>
+          <defs><clipPath id={clip}><rect x={b.x0} y={b.y0} width={it.w} height={it.h} rx={it.radius} /></clipPath></defs>
+          {it.file ? <image href={assetUrl(it.file)} x={b.x0} y={b.y0} width={it.w} height={it.h} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clip})`} />
+            : <rect x={b.x0} y={b.y0} width={it.w} height={it.h} rx={it.radius} fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.3)" strokeDasharray="4 3" />}
+          <rect x={b.x0} y={b.y0} width={it.w} height={it.h} rx={it.radius} fill="none" stroke={colour(it.border, '#00000000')} strokeWidth={2} />
+          {it.caption && <text x={b.x0 + it.w / 2} y={b.y0 + it.h + 16} textAnchor="middle" style={{ font: `italic 400 ${Math.max(10, st.names.size - 1)}px ${stack}`, fill: colour(st.names.color) }}>{fitText(it.caption, `italic 400 ${Math.max(10, st.names.size - 1)}px ${stack}`, it.w + 60)}</text>}
+          {it.reference && sel && <text x={b.x0 + 6} y={b.y0 + 16} style={{ font: `600 11px ${stack}`, fill: '#fff', paintOrder: 'stroke', stroke: '#000', strokeWidth: 3 }}>Reference: not exported</text>}
+          {outline}{handle}
+        </g>
+      );
+    }
+    if (it.kind === 'note') {
+      const n = noteLayout(it, stack);
+      let y = b.y0 + 10;
+      const parts: React.ReactNode[] = [];
+      n.title.forEach((t, i) => parts.push(<text key={`t${i}`} x={b.x0 + 10} y={y + it.size * 1.35 * (i + 0.78)} style={{ font: n.tf, fill: colour(it.color || st.names.color) }}>{t}</text>));
+      y += n.title.length * it.size * 1.35;
+      if (n.picH) { parts.push(<image key="p" href={assetUrl(it.file)} x={b.x0 + 10} y={y + 4} width={it.w - 20} height={n.picH} preserveAspectRatio="xMidYMid slice" />); y += n.picH + 8; }
+      n.text.forEach((t, i) => parts.push(<text key={`x${i}`} x={b.x0 + 10} y={y + it.size * 1.4 * (i + 0.78)} style={{ font: n.bf, fill: colour(it.color || st.names.color) }}>{t}</text>));
+      return <g key={it.id} {...common}><rect x={b.x0} y={b.y0} width={it.w} height={b.y1 - b.y0} rx={it.radius} fill={colour(it.fill || st.cards.fill)} stroke={colour(it.border || st.cards.border)} />{parts}{outline}{handle}</g>;
+    }
+    const lines = it.text.split('\n'), x = laid.xOf(it.t);
+    return (
+      <g key={it.id} {...common}>
+        <rect x={b.x0} y={b.y0} width={b.x1 - b.x0} height={b.y1 - b.y0} fill="transparent" />
+        {lines.map((t, i) => <text key={i} x={x} y={it.y + it.size * (i * 1.2 + 0.95)} textAnchor={it.align} style={{ font: textFont(it), fill: colour(it.color || st.names.color) }}>{t}</text>)}
+        {outline}
+      </g>
+    );
+  };
+
+  const stopEls = laid.stops.filter((x) => visible(Math.min(x.x0, x.labelX - x.w / 2), Math.max(x.x1, x.labelX + x.w / 2))).map((x) => {
+    const own = settings.looks[x.id] ?? {};
+    const c = x.kind === 'gathered' ? lineColour(x.line) : stopColour(x.id, x.line);
+    const sel = x.kind === 'gathered' ? x.gathered!.some((g) => chosen.has(g)) : chosen.has(x.id);
+    const key = `s${x.id}${x.line}`;
+    if (x.kind === 'gathered') {
+      const r = labelRect(x), h = st.stops.size + 6, list = x.gathered!.slice(0, 14).map((g) => names.get(g) ?? '').join('\n');
+      return (
+        <g key={key} className="sl-stop" data-sl-event={x.gathered![0]} data-testid="sl-gathered" onPointerDown={(e) => { if (tool === 'link') downOn(e, { event: x.gathered![0] }); else e.stopPropagation(); }}
+          onClick={(e) => { e.stopPropagation(); if (e.ctrlKey || e.metaKey) store.set({ multi: { kind: 'event', ids: x.gathered! }, selection: { kind: 'event', id: x.gathered![0] } }); else zoomInto(x.t0, x.t1); }}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); openMenu(e, [{ label: 'Zoom in on them', run: () => zoomInto(x.t0, x.t1) }, { label: `Choose these ${x.within} events`, run: () => store.set({ multi: { kind: 'event', ids: x.gathered! }, selection: { kind: 'event', id: x.gathered![0] } }) }], `${x.within} events`); }}>
+          <title>{`${x.within} events gathered: click to go in\n${list}${x.within > 14 ? '\n…' : ''}`}</title>
+          <rect className="sl-mark" x={x.x0 - h / 2} y={x.y - h / 2} width={x.x1 - x.x0 + h} height={h} rx={h / 2} fill={colour(st.collapse.fill)} stroke={sel ? '#ffd166' : c} strokeWidth={Math.max(1.5, st.stops.outline * 0.7)} />
+          {x.x1 - x.x0 + h > 28 && <text x={(x.x0 + x.x1) / 2} y={x.y + 4} textAnchor="middle" style={{ font: `700 ${Math.min(11, h - 4)}px ${stack}`, fill: colour(st.collapse.text) }}>{x.within}</text>}
+          {st.names.stemShow && <line x1={x.labelX} y1={x.y + x.side * (h / 2)} x2={x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
+          <text x={x.labelX} y={r.y0 + f.nameLine * 0.78} textAnchor="middle" style={{ font: f.name, fill: sel ? '#ffd166' : colour(st.names.color) }}>{`${x.within} events`}</text>
+          {st.names.dates && <text x={x.labelX} y={r.y0 + f.nameLine + f.dateLine * 0.76} textAnchor="middle" style={{ font: f.date, fill: colour(st.names.dateColor) }}>{`${yearText(x.t0)} – ${yearText(x.t1)}`}</text>}
+        </g>
+      );
+    }
+    const l = labels.get(x.id)!;
+    const common = {
+      'data-sl-event': x.id, onPointerDown: (e: React.PointerEvent) => { if (tool === 'link') downOn(e, { event: x.id }); else e.stopPropagation(); },
+      onClick: (e: React.MouseEvent) => { if (x.kind === 'folded' && x.auto && !(e.ctrlKey || e.metaKey) && chosen.has(x.id)) { e.stopPropagation(); zoomInto(x.t0, x.t1); return; } pick(e, x.id); },
+      onContextMenu: (e: React.MouseEvent) => stopMenu(e, x.id),
+      onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); if (x.kind === 'folded') { if (x.auto) zoomInto(x.t0, x.t1); else toggleFold(x.id); } },
+    };
+    const name = world.get('event', x.id)?.name;
+    if (x.kind === 'folded' && !x.auto) {
+      const ph = Math.max(22, st.names.size + 12);
+      return (
+        <g key={key} className="sl-stop" opacity={dim(x.id)} {...common} data-testid={`sl-stop-${name}`}>
+          <rect className="sl-mark" x={x.x0} y={x.y - ph / 2} width={x.x1 - x.x0} height={ph} rx={ph / 2} fill={colour(st.collapse.fill)} stroke={c} strokeWidth={2} />
+          {sel && <rect className="sl-halo" x={x.x0 - 4} y={x.y - ph / 2 - 4} width={x.x1 - x.x0 + 8} height={ph + 8} rx={ph / 2 + 4} />}
+          {!exp && <text className="sl-twisty" x={x.x0 + 10} y={x.y + 4.5} style={{ fill: colour(st.collapse.text) }} onClick={(e) => { e.stopPropagation(); toggleFold(x.id); }}><title>Open it on the line</title>▸</text>}
+          <text x={x.x0 + 24} y={x.y + st.names.size * 0.35} style={{ font: f.name, fill: sel ? '#ffd166' : colour(st.collapse.text) }}>{l.pill}</text>
+          <text x={(x.x0 + x.x1) / 2} y={x.y + ph / 2 + f.dateLine * 0.85} textAnchor="middle" style={{ font: f.date, fill: colour(st.names.dateColor) }}>{`${st.names.dates ? `${l.date} · ` : ''}${x.within} ${x.within === 1 ? 'event' : 'events'}`}</text>
+        </g>
+      );
+    }
+    const r = labelRect(x), mr = (own.size ?? st.stops.size) / 2, first = named.get(x.id) === x.y;
+    return (
+      <g key={key} className="sl-stop" opacity={dim(x.id)} {...common} data-testid={`sl-stop-${name}`}>
+        {x.kind === 'folded' && <title>{`${x.within} events inside: zoom in to open it (double-click)`}</title>}
+        {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * mr} x2={x.at ?? x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
+        {x.kind === 'folded' && <rect x={x.x0 + 3} y={x.y - mr - 3} width={x.x1 - x.x0} height={mr * 2} rx={Math.min(mr, 4)} fill={fillOf(c)} stroke={c} strokeWidth={1.5} opacity={0.6} />}
+        {mark(x, c, own.shape, own.size)}
+        {sel && (x.lasting ? <rect className="sl-halo" x={x.x0 - mr - 4} y={x.y - mr - 4} width={x.x1 - x.x0 + mr * 2 + 8} height={mr * 2 + 8} rx={mr + 4} /> : <circle className="sl-halo" cx={x.x0} cy={x.y} r={mr + 5} />)}
+        {first && label(x, l, sel, own.nameColor)}
+      </g>
+    );
+  });
+
+  // Quiet gaps: not within a gathered stop, and not so close that their words meet.
+  const gaps: typeof laid.gaps = [];
+  for (const g of laid.gaps) {
+    if (laid.stops.some((x) => x.kind === 'gathered' && g.x > x.x0 - 4 && g.x < x.x1 + 4)) continue;
+    if (gaps.length && g.x - gaps[gaps.length - 1].x < 130) continue;
+    gaps.push(g);
+  }
+  const scene = (
+    <>
+      {showRefs && items.filter((i) => i.kind === 'picture' && i.reference).map(drawItem)}
+      {st.canvas.gaps && gaps.filter((g) => visible(g.x, g.x)).map((g) => (
+        <g key={`gap${g.x}`} className="sl-gap">
+          <line x1={g.x} y1={exp ? 0 : Math.min(0, oy)} x2={g.x} y2={exp ? laid.height : Math.max(laid.height, size.h + oy)} stroke={colour(st.names.dateColor)} strokeOpacity={0.4} strokeDasharray="3 5" />
+          <text x={g.x} y={exp ? 14 : Math.max(14, oy + 14)} textAnchor="middle" style={{ fill: colour(st.names.dateColor), font: `italic 400 11px ${stack}` }}>{`${Math.round(g.years).toLocaleString('en')} quiet years`}</text>
+        </g>
+      ))}
+      {laid.grounds.filter((g) => visible(g.x0, g.x1)).map((g) => {
+        const sel = chosen.has(g.id), name = names.get(g.id) ?? '', l = labels.get(g.id);
+        return (
+          <g key={`g${g.id}${g.y0}`} opacity={dim(g.id)} data-testid={`sl-ground-${world.get('event', g.id)?.name}`} data-sl-event={g.id}>
+            {st.grounds.show && <rect x={g.x0} y={g.y0} width={g.x1 - g.x0} height={g.y1 - g.y0} rx={st.grounds.radius} fill={colour(st.grounds.fill)} fillOpacity={st.grounds.opacity}
+              stroke={sel ? '#ffd166' : colour(st.grounds.border)} strokeWidth={sel ? Math.max(1.5, st.grounds.borderWidth) : st.grounds.borderWidth} />}
+            {!exp && <text className="sl-twisty" x={g.x0 + 10} y={g.y0 + st.grounds.titleSize + 4} style={{ fill: colour(st.grounds.titleColor) }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); toggleFold(g.id); }}><title>Fold to one stop</title>▾</text>}
+            <text className="sl-ground-title" x={g.x0 + 26} y={g.y0 + st.grounds.titleSize + 4} onPointerDown={(e) => { if (tool === 'link') downOn(e, { event: g.id }); else e.stopPropagation(); }} onClick={(e) => pick(e, g.id)} onDoubleClick={(e) => { e.stopPropagation(); toggleFold(g.id); }} onContextMenu={(e) => stopMenu(e, g.id)}
+              style={{ font: f.title, fill: sel ? '#ffd166' : colour(settings.looks[g.id]?.nameColor ?? st.grounds.titleColor) }}>
+              {name}{st.names.dates && l && <tspan dx={10} style={{ font: f.date, fill: colour(st.names.dateColor) }}>{l.date}</tspan>}
+            </text>
+          </g>
+        );
+      })}
+      {laid.paths.map((p, i) => {
+        const ll = settings.lineLooks[p.line] ?? {}, c = lineColour(p.line), w = p.strand ? (ll.width ?? st.lines.strandWidth) : (ll.width ?? st.lines.width);
+        const dash = dashOf(ll.dash ?? st.lines.dash, w), d = linePath(p.pts, st.lines);
+        return (
+          <g key={i} onPointerDown={(e) => { if (tool === 'select' && e.button === 0) { e.stopPropagation(); chooseItem(`line:${p.line}`); } }}>
+            <path d={d} fill="none" stroke="transparent" strokeWidth={Math.max(12, w + 6)} className="sl-hit" />
+            <path className="sl-path" d={d} fill="none" stroke={c} strokeWidth={w} strokeLinecap={(ll.dash ?? st.lines.dash) === 'dotted' ? 'round' : st.lines.cap} strokeDasharray={dash} opacity={st.lines.opacity}
+              style={st.lines.glow ? { filter: `drop-shadow(0 0 ${st.lines.glow}px ${c})` } : undefined} />
+            {chosenItem === `line:${p.line}` && <path d={d} fill="none" stroke="#4f9bd9" strokeWidth={1.5} strokeDasharray="4 3" pointerEvents="none" />}
+          </g>
+        );
+      })}
+      {st.lines.ends !== 'none' && laid.lines.map((l) => {
+        const c = lineColour(l.id), w = settings.lineLooks[l.id]?.width ?? st.lines.width;
+        return st.lines.ends === 'arrow'
+          ? <path key={`e${l.id}`} d={`M${l.x1 - w * 1.5},${l.y - w * 2.2} L${l.x1 + w * 2.5},${l.y} L${l.x1 - w * 1.5},${l.y + w * 2.2} Z`} fill={c} />
+          : <g key={`e${l.id}`}><circle cx={l.x0} cy={l.y} r={w * 1.4} fill={c} /><circle cx={l.x1} cy={l.y} r={w * 1.4} fill={c} /></g>;
+      })}
+      {st.layout.lineNames && laid.lines.map((l) => (info.get(l.id)?.name ? <text key={`n${l.id}`} x={Math.max(l.x0 - 8, ox + 122)} y={l.y + 4} textAnchor="end" style={{ font: `700 12px ${stack}`, fill: lineColour(l.id) }}>{info.get(l.id)!.name}</text> : null))}
+      {laid.bridges.filter((b) => visible(b.x, b.x)).map((b) => <rect key={`b${b.id}`} className="sl-bridge" x={b.x - 9} y={b.y0 - 9} width={18} height={b.y1 - b.y0 + 18} rx={9} fill={colour(st.names.color)} fillOpacity={0.06} stroke={colour(st.names.color)} strokeOpacity={0.35} />)}
+      {stopEls}
+      {items.filter((i) => !(i.kind === 'picture' && i.reference)).map(drawItem)}
+      {linking && !exp && (() => { const a = spot(linking.from, items); return a ? <path d={linkPath(edge(a, { x: linking.x + ox, y: linking.y + oy }), [linking.x + ox, linking.y + oy], 0)} stroke="#ffd166" strokeWidth={2} strokeDasharray="6 4" fill="none" pointerEvents="none" /> : null; })()}
+      {st.canvas.playhead && !exp && <><line className="sl-playhead" x1={px} y1={oy} x2={px} y2={oy + size.h} /><path className="sl-playhead-top" d={`M${px - 6},${oy} L${px + 6},${oy} L${px},${oy + 8} Z`} /></>}
+    </>
+  );
+
+  const tools: Array<[typeof tool, string, string]> = [['select', ICONS.select, 'Choose and move (Esc)'], ['note', ICONS.note, 'A note: click where it goes'], ['text', ICONS.text, 'Words: click where they go'], ['link', ICONS.link, 'A line: drag from an event, a picture or a note to another (or anywhere)']];
+  const hasRefs = items.some((i) => i.kind === 'picture' && i.reference);
+  const centre = () => pointAt({ x: size.w / 2 - 130, y: size.h / 2 - 90 });
+
   return (
-    <div className="tl-body story-line" ref={wrap} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setBox(null); }}
-      onDoubleClick={(e) => { const p = local(e); store.setTime(dayOf(laid.tOf(p.x + ox))); store.set({ dialog: 'new-event' }); }}
-      onContextMenu={(e) => { e.preventDefault(); const t = dayOf(laid.tOf(local(e).x + ox)); openMenu(e, [{ label: `New event on ${calendarNow().format(t, 'day')}…`, run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } }, { label: 'Go to this date', run: () => store.setTime(t) }]); }}
+    <div className={`tl-body story-line tool-${tool}`} ref={wrap} style={{ background: bg }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
+      onPointerCancel={() => { drag.current = null; setBox(null); setLinking(null); store.set({ storyDraft: null }); }}
+      onDoubleClick={(e) => { if (tool !== 'select') return; const p = local(e); store.setTime(dayOf(laid.tOf(p.x + ox))); store.set({ dialog: 'new-event' }); }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const p = local(e), t = dayOf(laid.tOf(p.x + ox)), at = pointAt(p);
+        openMenu(e, [
+          { label: `New event on ${calendarNow().format(t, 'day')}…`, run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } },
+          { label: 'Go to this date', run: () => store.setTime(t) }, 'divider',
+          { label: 'Add a note here', run: () => { const it = newItem('note', at, {}); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add a note'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); } },
+          { label: 'Add words here', run: () => { const it = newItem('text', at, { color: st.names.color }); changeStory((x) => ({ ...x, items: [...x.items, it] }), 'Add words'); store.set({ storyItem: it.id, storyTab: 'chosen' }); store.openPanel('story-design'); } },
+          { label: 'Add a picture here…', run: () => { setPictureRef(false); placeAt.current = at; files.current?.click(); } },
+          { label: 'Add a reference picture here…', run: () => { setPictureRef(true); placeAt.current = at; files.current?.click(); } },
+        ]);
+      }}
       data-testid="story-line">
       <svg width={size.w} height={size.h} style={{ display: 'block' }}>
-        <g transform={`translate(${-ox},${-oy})`}>
-          {laid.gaps.filter((g) => visible(g.x, g.x)).map((g) => (
-            <g key={`gap${g.x}`} className="sl-gap">
-              <line x1={g.x} y1={0} x2={g.x} y2={Math.max(laid.height, size.h + oy)} />
-              <text x={g.x} y={Math.max(14, oy + 14)} textAnchor="middle">{`${Math.round(g.years).toLocaleString('en')} quiet years`}</text>
-            </g>
-          ))}
-          {laid.grounds.filter((g) => visible(g.x0, g.x1)).map((g) => {
-            const t = text.get(g.id)!, sel = chosen.has(g.id);
-            return (
-              <g key={`g${g.id}${g.y0}`} opacity={dim(g.id)} data-testid={`sl-ground-${world.get('event', g.id)?.name}`}>
-                <rect className={`sl-ground ${sel ? 'sel' : ''}`} x={g.x0} y={g.y0} width={g.x1 - g.x0} height={g.y1 - g.y0} rx={14} />
-                <text className="sl-twisty" x={g.x0 + 10} y={g.y0 + 17} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); toggleFold(g.id); }}><title>Fold to one stop</title>▾</text>
-                <text className={`sl-title ${sel ? 'sel' : ''}`} x={g.x0 + 26} y={g.y0 + 17} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => pick(e, g.id)} onDoubleClick={(e) => { e.stopPropagation(); toggleFold(g.id); }} onContextMenu={(e) => menu(e, g.id)}>
-                  {t.name}<tspan className="sl-date" dx={10}>{t.date}</tspan>
-                </text>
-              </g>
-            );
-          })}
-          {laid.paths.map((p, i) => <path key={i} className={p.strand ? 'sl-path strand' : 'sl-path'} d={p.d} stroke={info.get(p.line)?.color ?? '#6b9bd1'} />)}
-          {laid.lines.map((l) => (info.get(l.id)?.name ? <text key={`n${l.id}`} className="sl-line-name" x={Math.max(l.x0 - 8, ox + 122)} y={l.y + 4} textAnchor="end" fill={info.get(l.id)!.color}>{info.get(l.id)!.name}</text> : null))}
-          {laid.bridges.filter((b) => visible(b.x, b.x)).map((b) => <rect key={`b${b.id}`} className="sl-bridge" x={b.x - 9} y={b.y0 - 9} width={18} height={b.y1 - b.y0 + 18} rx={9} />)}
-          {laid.stops.filter((st) => visible(st.x0 - 150, st.x1 + 150)).map((st) => {
-            const t = text.get(st.id)!, { sel, colour, inactive } = stopLook(st);
-            const common = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onClick: (e: React.MouseEvent) => pick(e, st.id), onContextMenu: (e: React.MouseEvent) => menu(e, st.id), onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); if (st.within) toggleFold(st.id); } };
-            const name = world.get('event', st.id)?.name;
-            if (st.within) {
-              return (
-                <g key={`s${st.id}${st.line}`} className="sl-stop" opacity={dim(st.id) * (inactive ? 0.45 : 1)} {...common} data-testid={`sl-stop-${name}`}>
-                  <rect className="sl-pill" x={st.x0} y={st.y - SL.pill / 2} width={st.x1 - st.x0} height={SL.pill} rx={SL.pill / 2} stroke={colour} />
-                  <text className="sl-twisty" x={st.x0 + 10} y={st.y + 4.5} onClick={(e) => { e.stopPropagation(); toggleFold(st.id); }}><title>Open it on the line</title>▸</text>
-                  <text className={`sl-name ${sel ? 'sel' : ''}`} x={st.x0 + 24} y={st.y + 4.5}>{t.name}</text>
-                  <text className="sl-date" x={(st.x0 + st.x1) / 2} y={st.y + SL.pill / 2 + 15} textAnchor="middle">{`${t.date} · ${st.within} ${st.within === 1 ? 'event' : 'events'}`}</text>
-                </g>
-              );
-            }
-            const ty = st.y + st.side * (SL.stem + st.level * SL.label);
-            return (
-              <g key={`s${st.id}${st.line}`} className="sl-stop" opacity={dim(st.id) * (inactive ? 0.45 : 1)} {...common} data-testid={`sl-stop-${name}`}>
-                {named.get(st.id) === st.y && <line className="sl-stem" x1={st.labelX} y1={st.y} x2={st.labelX} y2={ty} />}
-                {st.lasting ? <rect className="sl-bar" x={st.x0} y={st.y - 7} width={st.x1 - st.x0} height={14} rx={7} stroke={colour} /> : <circle className="sl-dot" cx={st.x0} cy={st.y} r={6.5} stroke={colour} />}
-                {named.get(st.id) === st.y && <>
-                  <text className={`sl-name ${sel ? 'sel' : ''}`} x={st.labelX} y={st.side < 0 ? ty - 17 : ty + 14} textAnchor="middle">{t.name}</text>
-                  <text className="sl-date" x={st.labelX} y={st.side < 0 ? ty - 4 : ty + 27} textAnchor="middle">{t.date}</text>
-                </>}
-              </g>
-            );
-          })}
-          <line className="sl-playhead" x1={px} y1={oy} x2={px} y2={oy + size.h} />
-          <path className="sl-playhead-top" d={`M${px - 6},${oy} L${px + 6},${oy} L${px},${oy + 8} Z`} />
-        </g>
+        {st.canvas.picture && <>
+          {st.canvas.pictureFit === 'tile' && <defs><pattern id="sl-bg" patternUnits="userSpaceOnUse" width={256} height={256}><image href={assetUrl(st.canvas.picture)} width={256} height={256} preserveAspectRatio="xMidYMid slice" /></pattern></defs>}
+          {st.canvas.pictureFit === 'tile' ? <rect width={size.w} height={size.h} fill="url(#sl-bg)" opacity={st.canvas.pictureOpacity} />
+            : <image href={assetUrl(st.canvas.picture)} width={size.w} height={size.h} preserveAspectRatio={st.canvas.pictureFit === 'stretch' ? 'none' : 'xMidYMid slice'} opacity={st.canvas.pictureOpacity} />}
+        </>}
+        <g transform={`translate(${-ox},${-oy})`}>{scene}</g>
         {box && <rect className="sl-box" x={Math.min(box.x0, box.x1)} y={Math.min(box.y0, box.y1)} width={Math.abs(box.x1 - box.x0)} height={Math.abs(box.y1 - box.y0)} />}
       </svg>
+      <div className="sl-tools" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+        {tools.map(([id, d, tip]) => <button key={id} className={`small ${tool === id ? 'on' : ''}`} title={tip} aria-label={tip} aria-pressed={tool === id} onClick={() => store.set({ storyTool: id })} data-testid={`sl-tool-${id}`}><Icon d={d} /></button>)}
+        <button className="small" title="Add a picture (with a caption, to move and resize)" aria-label="Add a picture" onClick={() => { setPictureRef(false); placeAt.current = null; files.current?.click(); }} data-testid="sl-add-picture"><Icon d={ICONS.picture} /></button>
+        <button className="small" title="Add a reference picture: faint, behind everything, only for working (never exported)" aria-label="Add a reference picture" onClick={() => { setPictureRef(true); placeAt.current = null; files.current?.click(); }} data-testid="sl-add-reference"><Icon d={ICONS.reference} /></button>
+        {hasRefs && <button className={`small ${showRefs ? 'on' : ''}`} title={showRefs ? 'Hide the reference pictures' : 'Show the reference pictures'} aria-pressed={showRefs} onClick={() => store.set({ storyRefs: !showRefs })} data-testid="sl-refs"><Icon d={ICONS.eye} /></button>}
+        <hr />
+        <button className="small" title="Design: the look of every part, themes, what is placed" aria-label="Design the story line" onClick={() => store.openPanel('story-design')} data-testid="sl-design"><Icon d={ICONS.design} /></button>
+      </div>
+      {tool !== 'select' && <div className="sl-tip">{tool === 'note' ? 'Click where the note goes' : tool === 'text' ? 'Click where the words go' : 'Drag from an event, picture or note to another, or anywhere (Shift: keep drawing)'} · Esc to stop</div>}
+      <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => { const fl = e.target.files; if (fl?.length) void addStoryPictures(fl, placeAt.current ?? centre(), pictureRef); e.target.value = ''; }} data-testid="sl-picture-file" />
+      {exp && <svg ref={exportSvg} style={{ position: 'absolute', left: -200000, top: 0, visibility: 'hidden' }} width={10} height={10}><g data-export="1">{scene}</g></svg>}
       {!laid.stops.length && !laid.grounds.length && <div className="sl-empty">No events yet. Double-click to make the first.</div>}
     </div>
   );
 }
+const placeAt = { current: null as null | { t: number; y: number } };
+
+/** The story line saved, as a picture or a drawing (every picture inside it, so that it opens anywhere). */
+export function storyExport(kind: 'png' | 'svg'): void {
+  window.dispatchEvent(new CustomEvent('mapmaker:story-export', { detail: kind }));
+}
+async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: string, bg: string, canvas: StoryStyle['canvas']): Promise<void> {
+  const g = svg.querySelector('g[data-export]') as SVGGElement;
+  const b = g.getBBox(), m = 28;
+  const x0 = Math.floor(b.x - m), y0 = Math.floor(b.y - m), w = Math.ceil(b.width + m * 2), h = Math.ceil(b.height + m * 2);
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  copy.removeAttribute('style');
+  copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  copy.setAttribute('width', String(w)); copy.setAttribute('height', String(h)); copy.setAttribute('viewBox', `${x0} ${y0} ${w} ${h}`);
+  const NS = 'http://www.w3.org/2000/svg', under = document.createElementNS(NS, 'g');
+  const rect = document.createElementNS(NS, 'rect');
+  rect.setAttribute('x', String(x0)); rect.setAttribute('y', String(y0)); rect.setAttribute('width', String(w)); rect.setAttribute('height', String(h)); rect.setAttribute('fill', bg);
+  under.appendChild(rect);
+  if (canvas.picture) {
+    const im = document.createElementNS(NS, 'image');
+    im.setAttribute('href', assetUrl(canvas.picture)); im.setAttribute('x', String(x0)); im.setAttribute('y', String(y0)); im.setAttribute('width', String(w)); im.setAttribute('height', String(h));
+    im.setAttribute('preserveAspectRatio', canvas.pictureFit === 'stretch' ? 'none' : 'xMidYMid slice'); im.setAttribute('opacity', String(canvas.pictureOpacity));
+    under.appendChild(im);
+  }
+  copy.insertBefore(under, copy.firstChild);
+  for (const t of Array.from(copy.querySelectorAll('title'))) t.remove();
+  // (The pictures inside the file itself.)
+  const seen = new Map<string, string>();
+  for (const im of Array.from(copy.querySelectorAll('image'))) {
+    const href = im.getAttribute('href') ?? '';
+    if (!href || href.startsWith('data:')) continue;
+    if (!seen.has(href)) {
+      const blob = await (await fetch(href)).blob();
+      seen.set(href, await new Promise<string>((done, fail) => { const r = new FileReader(); r.onload = () => done(String(r.result)); r.onerror = () => fail(new Error('A picture could not be read.')); r.readAsDataURL(blob); }));
+    }
+    im.setAttribute('href', seen.get(href)!);
+  }
+  const text = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(copy)}`;
+  const download = (blob: Blob, file: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  if (kind === 'svg') { download(new Blob([text], { type: 'image/svg+xml' }), `${name}.svg`); store.toast(`Saved "${name}.svg"`); return; }
+  const scale = Math.max(0.25, Math.min(2, 16000 / w, 16000 / h, Math.sqrt(200e6 / (w * h))));
+  const img = new Image();
+  const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+  await new Promise<void>((done, fail) => { img.onload = () => done(); img.onerror = () => fail(new Error('The picture could not be drawn.')); img.src = url; });
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/png'));
+  if (!blob) throw new Error('The picture is too large to save.');
+  download(blob, `${name}.png`);
+  store.toast(`Saved "${name}.png" (${c.width.toLocaleString('en')} × ${c.height.toLocaleString('en')} pixels)`);
+}
+
+/** The story line viewed and its settings, for the design panel. */
+export const storyHere = () => ({ id: store.world ? storyIdOf(store.world) : null, settings: store.world ? storyNow(store.world) : null as StorySettings | null });

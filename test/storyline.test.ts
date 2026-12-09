@@ -1,9 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutStoryline, nestEvents, ruler, type SLEvent, type SLOptions } from '../src/ui/storyline-layout.ts';
+import { layoutStoryline, nestEvents, ruler, labelRect, type SLEvent, type SLOptions, type SLLaid } from '../src/ui/storyline-layout.ts';
+import { mergeStyle, DEFAULT_STYLE, THEMES, STYLE_SECTIONS, linePath, linkPath } from '../src/ui/story-style.ts';
 
-const ev = (id: string, t0: number, t1: number | null = null, lines = ['a']): SLEvent => ({ id, t0, t1, lines, labelW: 80 });
+const ev = (id: string, t0: number, t1: number | null = null, lines = ['a']): SLEvent => ({ id, t0, t1, lines, box: { w: 80, h: 30 } });
 const opts = (o: Partial<SLOptions> = {}): SLOptions => ({ ruler: 'even', step: 150, pxPerYear: 1, lines: ['a'], folded: new Set(), ...o });
+
+/** No two name boxes meet, and no name lies on a ground it is not inside. */
+function assertNoOverlap(l: SLLaid) {
+  const named = l.stops.filter((s) => s.kind !== 'folded');
+  const rects = named.map((s) => ({ s, r: labelRect(s) }));
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i].r, b = rects[j].r;
+      const meet = a.x0 < b.x1 - 0.5 && b.x0 < a.x1 - 0.5 && a.y0 < b.y1 - 0.5 && b.y0 < a.y1 - 0.5;
+      assert.ok(!meet, `the names of ${rects[i].s.id} and ${rects[j].s.id} meet`);
+    }
+  }
+}
 
 test('story line: nothing overlaps, one line, stops in order a step apart, names above and below in turn', () => {
   const l = layoutStoryline([ev('c', 1050), ev('a', 812), ev('b', 840)], opts());
@@ -20,6 +34,7 @@ test('story line: two things at once split into strands and join again', () => {
   assert.equal(at('a').y, y); assert.equal(at('z').y, y); assert.equal(at('n').y, y);
   assert.ok(at('s').y < y, 'the second on a strand above');
   assert.equal(l.paths.filter((p) => p.strand).length, 1);
+  assertNoOverlap(l);
   // Two at the very same moment split too.
   const m = layoutStoryline([ev('a', 1000), ev('b', 1000)], opts());
   assert.notEqual(m.stops[0].y, m.stops[1].y);
@@ -32,10 +47,18 @@ test('story line: what lies inside a longer event is laid on its ground; folded,
   const g = l.grounds.find((x) => x.id === 'war')!;
   assert.ok(g && g.within === 3);
   assert.ok(l.grounds.some((x) => x.id === 'north'), 'a ground inside a ground');
-  for (const id of ['south', 'battle']) { const s = l.stops.find((x) => x.id === id)!; assert.ok(s.x0 >= g.x0 && s.x1 <= g.x1 && s.y >= g.y0 && s.y <= g.y1, `${id} on the ground`); }
+  for (const id of ['south', 'battle']) {
+    const s = l.stops.find((x) => x.id === id)!, r = labelRect(s);
+    assert.ok(s.x0 >= g.x0 && s.x1 <= g.x1 && s.y >= g.y0 && s.y <= g.y1, `${id} on the ground`);
+    assert.ok(r.y0 >= g.y0 && r.y1 <= g.y1, `${id}'s name on the ground`);
+  }
   assert.ok(!l.stops.some((s) => s.id === 'war'));
+  // (The names outside it keep off it.)
+  for (const id of ['before', 'after']) { const r = labelRect(l.stops.find((x) => x.id === id)!); assert.ok(r.x1 <= g.x0 || r.x0 >= g.x1 || r.y1 <= g.y0 || r.y0 >= g.y1, `${id}'s name off the ground`); }
+  assertNoOverlap(l);
   const f = layoutStoryline(evs, opts({ folded: new Set(['war']) }));
-  assert.equal(f.stops.find((s) => s.id === 'war')!.within, 3);
+  const war = f.stops.find((s) => s.id === 'war')!;
+  assert.equal(war.within, 3); assert.equal(war.kind, 'folded'); assert.ok(!war.auto);
   assert.deepEqual(f.stops.map((s) => s.id), ['before', 'war', 'after']);
   assert.ok(f.width < l.width, 'no room for what is folded away');
 });
@@ -58,8 +81,84 @@ test('story line: a line for each group; an event on two lines is on both, bridg
   assert.equal(l.bridges[0].y0, l.lines[0].y); assert.equal(l.bridges[0].y1, l.lines[1].y);
 });
 
-test('story line: names that would run into each other go a level further out', () => {
-  const l = layoutStoryline([ev('a', 1), ev('b', 2), ev('c', 3), ev('d', 4), ev('e', 5)].map((e) => ({ ...e, labelW: 200 })), opts({ step: 60 }));
-  const up = l.stops.filter((s) => s.side < 0);
-  assert.ok(new Set(up.map((s) => s.level)).size > 1);
+test('story line: names of any size never meet: wide ones go further out, tall cards too', () => {
+  const wide = [1, 2, 3, 4, 5, 6].map((t) => ({ ...ev(`e${t}`, t), box: { w: 200, h: t % 2 ? 30 : 150 } }));
+  const l = layoutStoryline(wide, opts({ step: 60, m: { gather: 0 } }));
+  assertNoOverlap(l);
+  assert.ok(new Set(l.stops.map((s) => s.off)).size > 1, 'some further out');
+  // Many events by chance, strands and grounds among them: still nothing meets.
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let run = 0; run < 20; run++) {
+    const evs: SLEvent[] = [];
+    for (let k = 0; k < 40; k++) {
+      const t0 = Math.round(rnd() * 400), long = rnd() < 0.3;
+      evs.push({ id: `r${k}`, t0, t1: long ? t0 + Math.round(rnd() * 60) + 1 : null, lines: ['a'], box: { w: 40 + rnd() * 160, h: 20 + rnd() * 80 }, side: rnd() < 0.1 ? 1 : undefined });
+    }
+    assertNoOverlap(layoutStoryline(evs, opts({ step: 40 + rnd() * 120, m: { gather: 0 } })));
+    assertNoOverlap(layoutStoryline(evs, opts({ step: 5 + rnd() * 40 })));
+  }
+});
+
+test('story line: zoomed out, crowded events are gathered into one stop; zooming in splits them; nothing meets', () => {
+  const evs = Array.from({ length: 300 }, (_, k) => ev(`e${k}`, 1000 + k));
+  const near = layoutStoryline(evs, opts({ step: 150 }));
+  assert.equal(near.stops.length, 300, 'all apart when there is room');
+  const far = layoutStoryline(evs, opts({ step: 4 }));
+  const g = far.stops.filter((s) => s.kind === 'gathered');
+  assert.ok(g.length > 3 && g.length < 30, `gathered into a few stops (${g.length})`);
+  assert.equal(far.stops.reduce((n, s) => n + (s.kind === 'gathered' ? s.within : 1), 0), 300, 'every event in one of them');
+  assertNoOverlap(far);
+  assert.ok(far.width < 1600, 'the whole of it in view');
+  const nearer = layoutStoryline(evs, opts({ step: 8 }));
+  assert.ok(nearer.stops.length > far.stops.length, 'zooming in splits them');
+  assert.ok(far.height < 200, 'no tall piles of names');
+  // Off: each on its own.
+  assert.equal(layoutStoryline(evs, opts({ step: 4, m: { gather: 0 } })).stops.length, 300);
+  // A few at one moment split; many at one moment are gathered.
+  assert.equal(layoutStoryline([ev('a', 1), ev('b', 1), ev('c', 1)], opts()).stops.filter((s) => s.kind === 'gathered').length, 0);
+  assert.equal(layoutStoryline(Array.from({ length: 8 }, (_, k) => ev(`s${k}`, 1)), opts()).stops.filter((s) => s.kind === 'gathered').length, 1);
+});
+
+test('story line: zoomed out, a longer event too short to open folds by itself, and opens again zoomed in', () => {
+  const inside = Array.from({ length: 6 }, (_, k) => ev(`b${k}`, 1001 + k));
+  const alone = layoutStoryline([ev('war', 1000, 1010), ...inside], opts({ step: 10 }));
+  const war = alone.stops.find((s) => s.id === 'war');
+  assert.ok(war && war.kind === 'folded' && war.auto && war.within === 6 && war.lasting);
+  assert.equal(alone.stops.length, 1);
+  // Further out, among others, it is gathered with them, what is inside it too.
+  const evs = [ev('war', 1000, 1010), ...inside, ev('after', 1050)];
+  const far = layoutStoryline(evs, opts({ step: 10 }));
+  assert.deepEqual(far.stops.map((s) => s.kind), ['gathered']);
+  assert.equal(far.stops[0].within, 8);
+  assert.ok(far.stops[0].gathered!.includes('b3'));
+  const near = layoutStoryline(evs, opts({ step: 150 }));
+  assert.ok(near.grounds.some((g) => g.id === 'war'));
+});
+
+test('story look: changes laid over a theme keep only known fields of the right kind; every field has a section', () => {
+  const s = mergeStyle(DEFAULT_STYLE, { lines: { curve: 0.9, width: 'thick', nonsense: 1 }, nothing: { a: 1 } });
+  assert.equal(s.lines.curve, 0.9);
+  assert.equal(s.lines.width, DEFAULT_STYLE.lines.width);
+  assert.ok(!('nonsense' in s.lines));
+  for (const t of THEMES) for (const sec of STYLE_SECTIONS) for (const f of sec.fields) assert.ok(f.key in (t.style[sec.id] as object), `${t.name}: ${sec.id}.${f.key}`);
+  // Every part of the look is in the panel.
+  for (const sec of Object.keys(DEFAULT_STYLE) as Array<keyof typeof DEFAULT_STYLE>) {
+    const listed = STYLE_SECTIONS.find((x) => x.id === sec)!.fields.map((f) => f.key);
+    for (const k of Object.keys(DEFAULT_STYLE[sec])) assert.ok(listed.includes(k), `${sec}.${k} in the panel`);
+  }
+});
+
+test('story look: bends drawn smooth (as round as asked), metro, step, straight', () => {
+  const pts: Array<[number, number]> = [[0, 0], [40, -40], [140, -40], [180, 0]];
+  const smooth = linePath(pts, { ...DEFAULT_STYLE.lines, bend: 'smooth', curve: 0.5 });
+  assert.match(smooth, /^M0,0 C20,0 20,-40 40,-40 L140,-40 C160,-40 160,0 180,0$/);
+  const flat = linePath(pts, { ...DEFAULT_STYLE.lines, bend: 'smooth', curve: 0 });
+  assert.match(flat, /C0,0 40,-40 40,-40/);
+  assert.equal(linePath(pts, { ...DEFAULT_STYLE.lines, bend: 'straight' }), 'M0,0 L40,-40 L140,-40 L180,0');
+  const metro = linePath([[0, 0], [100, -40]], { ...DEFAULT_STYLE.lines, bend: 'metro', corner: 0 });
+  assert.equal(metro, 'M0,0 L30,0 L70,-40 L100,-40');
+  const step = linePath([[0, 0], [100, -40]], { ...DEFAULT_STYLE.lines, bend: 'step', corner: 10 });
+  assert.match(step, /Q50,0/);
+  assert.match(linkPath([0, 0], [100, 0], 0), /^M0,0 Q50,0 100,0$/);
 });

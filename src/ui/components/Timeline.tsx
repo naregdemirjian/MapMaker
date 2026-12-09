@@ -15,7 +15,9 @@ import { nameMatches } from '../name-match.ts';
 import { changesAt, changeTime, changeShown, describeEffect } from './ChangePanel.tsx';
 import { isBaseEvent, baseEventOf, MAIN_BRANCH } from '../../world-model/schema.ts';
 import { typeColor } from '../../domain/event-types.ts';
-import { StoryLine, storyZoom, storyFoldAll } from './StoryLine.tsx';
+import { StoryLine, storyZoom, storyFoldAll, storyFit } from './StoryLine.tsx';
+import { storyNow, storyIdOf, changeStory } from '../story-state.ts';
+import { storiesOf } from '../../domain/story.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 
 /** Widths of event names on the timeline (one font), measured once each. */
@@ -876,15 +878,22 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           <button className={`small ${story ? '' : 'on'}`} onClick={() => store.set({ timelineView: 'tracks' })} aria-pressed={!story} title="Events as bars on tracks, true to time" data-testid="timeline-view-tracks">Tracks</button>
           <button className={`small ${story ? 'on' : ''}`} onClick={() => store.set({ timelineView: 'story' })} aria-pressed={story} title="Events as stops on a line that splits where things happen at once" data-testid="timeline-view-story">Story line</button>
         </span>
-        {story && <>
-          <select value={s.story.lines} onChange={(e) => store.set({ story: { ...s.story, lines: e.target.value as 'one' | 'groups' } })} title="What a line is: the whole story on one line, or a line for each group of events" aria-label="Lines" data-testid="story-lines">
-            <option value="one">Lines: one story</option><option value="groups">Lines: groups</option>
-          </select>
-          <select value={s.story.ruler} onChange={(e) => store.set({ story: { ...s.story, ruler: e.target.value as 'even' | 'time' } })} title="How time is laid out: in order with the same room for each moment (long gaps squeezed), or true to time" aria-label="Spacing" data-testid="story-ruler">
-            <option value="even">Spacing: even</option><option value="time">Spacing: by time</option>
-          </select>
-          <button className="small" onClick={() => storyFoldAll(!s.story.folded.length)} title="Longer events with events inside them: each folded to one stop, or all opened" data-testid="story-fold">{s.story.folded.length ? 'Open all' : 'Fold all'}</button>
-        </>}
+        {story && (() => {
+          const st = storyNow(s.world!), all = storiesOf(s.world!), id = storyIdOf(s.world!);
+          return <>
+            {all.length > 1 && <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="The story line viewed: each has its own look, and its own pictures, notes and lines" aria-label="Story line" data-testid="story-which">
+              {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>}
+            <select value={st.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'Story line: what a line is')} title="What a line is: the whole story on one line, or a line for each group of events" aria-label="Lines" data-testid="story-lines">
+              <option value="one">Lines: one story</option><option value="groups">Lines: groups</option>
+            </select>
+            <select value={st.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Story line: spacing')} title="How time is laid out: in order with the same room for each moment (long gaps squeezed), or true to time" aria-label="Spacing" data-testid="story-ruler">
+              <option value="even">Spacing: even</option><option value="time">Spacing: by time</option>
+            </select>
+            <button className="small" onClick={() => storyFoldAll(!st.folded.length)} title="Longer events with events inside them: each folded to one stop, or all opened" data-testid="story-fold">{st.folded.length ? 'Open all' : 'Fold all'}</button>
+            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line: its look in every part, themes, pictures, notes and lines" data-testid="story-design-open">Design…</button>
+          </>;
+        })()}
         <div className="spacer" />
         <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => store.set({ timelineFind: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); }}
           title="Events whose names hold what is typed stand out; the others are dimmed" aria-label="Find an event on the timeline" data-testid="timeline-find" />
@@ -895,7 +904,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         <GroupFilter />
         <button className="small" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out">−</button>
         <button className="small" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in">+</button>
-        <button className="small" onClick={() => { if (story) store.set({ story: { ...s.story, step: 150 } }); else { store.fitTimeline(); store.notify(); } }} title={story ? 'The usual room between events' : 'The whole history (double-click the ruler)'} data-testid="timeline-fit">Fit</button>
+        <button className="small" onClick={() => { if (story) storyFit(); else { store.fitTimeline(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : 'The whole history (double-click the ruler)'} data-testid="timeline-fit">Fit</button>
       </div>
       {story && <StoryLine />}
       <div className="tl-body" style={story ? { display: 'none' } : undefined}>

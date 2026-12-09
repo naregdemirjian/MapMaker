@@ -47,6 +47,7 @@ import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultD
 import { openPanel, removePanel, holderOf, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
+import type { StorySettings } from '../domain/story.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 export type Mode = 'world' | 'present';
@@ -270,11 +271,22 @@ export class AppStore {
   listFilters: Record<string, string> = {};
   /** The timeline (D201): whether dragging snaps, and what is looked for among its events. */
   timelineSnap = true;
-  /** The timeline shown as tracks, or as the story line (D366); the story line's lines, ruler, room and folded events. */
+  /** The timeline shown as tracks, or as the story line (D366); the story line's room between moments (its zoom). */
   timelineView: 'tracks' | 'story' = 'tracks';
-  story: { lines: 'one' | 'groups'; ruler: 'even' | 'time'; step: number; folded: string[] } = { lines: 'one', ruler: 'even', step: 150, folded: [] };
-  /** The story line as laid out (for the tests, and to bring an event into view). */
-  storyLaid: { stops: Array<{ id: string; line: string; x0: number; x1: number; y: number; within: number }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number } | null = null;
+  story: { step: number } = { step: 150 };
+  /**
+   * The story line viewed (D367; null: the project's first, or a new one at the first change), its settings while a
+   * slider is dragged (not yet saved), the tool in hand on it, the thing placed on it that is chosen (or `line:<id>`),
+   * the design panel's page, and whether reference pictures are shown.
+   */
+  storyId: string | null = null;
+  storyDraft: StorySettings | null = null;
+  storyTool: 'select' | 'note' | 'text' | 'link' = 'select';
+  storyItem: string | null = null;
+  storyTab: 'look' | 'chosen' | 'added' = 'look';
+  storyRefs = true;
+  /** The story line as laid out (for the tests, to fit it in view and to bring an event into view). */
+  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number } } | null = null;
   /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
   timelineRipple = false;
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */

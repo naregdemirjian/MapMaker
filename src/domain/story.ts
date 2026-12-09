@@ -1,0 +1,114 @@
+// Story lines (D367): views of the events as lines, kept with the project. Each has what its lines are, how time
+// is laid out, its look (a theme with its own changes), looks of its own for single events and lines, and things
+// placed by hand: pictures (also reference pictures, only for working), notes, words and drawn lines.
+import { run, type CommandResult } from './commands.ts';
+import { newId, type World } from '../world-model/world.ts';
+import { parseJSON } from '../temporal-engine/engine.ts';
+
+/** Where a drawn line ends: at an event's stop, at something placed, or at a place (a date and a height). */
+export type StoryEnd = { event: string } | { item: string } | { t: number; y: number };
+
+/** Where it is: a date (in years) along the line, and a height from the top; locked: not moved by a drag. */
+interface ItemBase { id: string; t: number; y: number; locked?: boolean }
+export type StoryItem =
+  | ItemBase & { kind: 'picture'; file: string; w: number; h: number; caption: string; reference: boolean; opacity: number; border: string; radius: number }
+  | ItemBase & { kind: 'note'; w: number; title: string; text: string; file: string; fill: string; border: string; color: string; size: number; radius: number }
+  | ItemBase & { kind: 'text'; text: string; size: number; color: string; font: string; bold: boolean; italic: boolean; align: 'start' | 'middle' | 'end' }
+  | { id: string; kind: 'link'; from: StoryEnd; to: StoryEnd; curve: number; color: string; width: number; dash: 'solid' | 'dashed' | 'dotted'; arrow: 'none' | 'end' | 'both'; label: string };
+export type StoryItemKind = StoryItem['kind'];
+
+/** One event's look of its own in a story line. Anything left out follows the story line's look. */
+export interface EventLook { color?: string; shape?: string; size?: number; hidden?: boolean; name?: string; card?: 'on' | 'off'; side?: 'above' | 'below'; nameColor?: string }
+/** One line's look of its own (a group's, or the single line). */
+export interface LineLook { color?: string; width?: number; dash?: 'solid' | 'dashed' | 'dotted'; hidden?: boolean }
+
+export interface StorySettings {
+  lines: 'one' | 'groups';
+  ruler: 'even' | 'time';
+  /** Longer events folded to one stop by hand. */
+  folded: string[];
+  /** Other versions of events (alternative timelines): left out, or shown faint. */
+  variants: 'hide' | 'faint';
+  /** The theme it starts from, and the changes made over it (any part of the look; see ui/story-style.ts). */
+  theme: string;
+  style: Record<string, Record<string, unknown>>;
+  looks: Record<string, EventLook>;
+  lineLooks: Record<string, LineLook>;
+  items: StoryItem[];
+}
+
+export const DEFAULT_STORY: StorySettings = { lines: 'one', ruler: 'even', folded: [], variants: 'hide', theme: 'night', style: {}, looks: {}, lineLooks: {}, items: [] };
+
+/** A story line's settings as kept, anything missing as at first. */
+export function storySettings(world: World, id: string | null): StorySettings {
+  const row = id ? world.get('story', id) : undefined;
+  const got = parseJSON<Partial<StorySettings>>(row?.settings ?? '{}', {});
+  return {
+    lines: got.lines === 'groups' ? 'groups' : 'one',
+    ruler: got.ruler === 'time' ? 'time' : 'even',
+    folded: Array.isArray(got.folded) ? got.folded.filter((x): x is string => typeof x === 'string') : [],
+    variants: got.variants === 'faint' ? 'faint' : 'hide',
+    theme: typeof got.theme === 'string' ? got.theme : 'night',
+    style: got.style && typeof got.style === 'object' ? got.style : {},
+    looks: got.looks && typeof got.looks === 'object' ? got.looks : {},
+    lineLooks: got.lineLooks && typeof got.lineLooks === 'object' ? got.lineLooks : {},
+    items: Array.isArray(got.items) ? got.items.filter((x) => x && typeof x === 'object' && typeof x.id === 'string') : [],
+  };
+}
+
+/** The story lines of the project, in the order they were made. */
+export const storiesOf = (world: World) => world.all('story').sort((a, b) => a.created_seq - b.created_seq);
+
+/**
+ * A story line's settings changed (one undo step). With no story line yet (null), the first is made, named
+ * "Story line"; its id is returned.
+ */
+export function saveStory(world: World, id: string | null, change: (s: StorySettings) => StorySettings, label: string): CommandResult<string> {
+  return run(world, label, (tx) => {
+    const row = id ? tx.world.get('story', id) : undefined;
+    const next = JSON.stringify(change(storySettings(world, row ? id : null)));
+    if (row) { tx.update('story', { ...row, settings: next }); return row.id; }
+    const sid = newId('story');
+    tx.insert('story', { id: sid, name: 'Story line', created_seq: tx.world.nextSeq('story'), settings: next });
+    return sid;
+  });
+}
+
+/** A new story line, empty or a copy of another (its look, pictures, notes and lines). */
+export function createStory(world: World, name: string, copyOf: string | null = null): CommandResult<string> {
+  const n = name.trim();
+  if (!n) throw new Error('Give the story line a name.');
+  const settings = copyOf ? JSON.stringify(storySettings(world, copyOf)) : JSON.stringify(DEFAULT_STORY);
+  return run(world, copyOf ? `Copy the story line as "${n}"` : `New story line "${n}"`, (tx) => {
+    const id = newId('story');
+    tx.insert('story', { id, name: n, created_seq: tx.world.nextSeq('story'), settings });
+    return id;
+  });
+}
+
+export function renameStory(world: World, id: string, name: string): CommandResult {
+  const row = world.get('story', id), n = name.trim();
+  if (!row) throw new Error('That story line no longer exists.');
+  if (!n) throw new Error('Give the story line a name.');
+  return run(world, `Rename the story line "${n}"`, (tx) => tx.update('story', { ...row, name: n }));
+}
+
+export function deleteStory(world: World, id: string): CommandResult {
+  const row = world.get('story', id);
+  if (!row) throw new Error('That story line no longer exists.');
+  return run(world, `Delete the story line "${row.name}"`, (tx) => tx.remove('story', id));
+}
+
+/** Something new to place, with its first look. */
+export function newItem(kind: StoryItemKind, at: { t: number; y: number }, extra: Record<string, unknown> = {}): StoryItem {
+  const id = newId('si');
+  const base = { id, t: at.t, y: at.y };
+  const made: StoryItem = kind === 'picture' ? { ...base, kind, file: '', w: 260, h: 180, caption: '', reference: false, opacity: 1, border: '#00000000', radius: 4 }
+    : kind === 'note' ? { ...base, kind, w: 220, title: 'A note', text: '', file: '', fill: '', border: '', color: '', size: 13, radius: 8 }
+    : kind === 'text' ? { ...base, kind, text: 'A title', size: 28, color: '', font: 'serif', bold: true, italic: false, align: 'start' }
+    : { id, kind: 'link', from: at, to: { t: at.t, y: at.y + 60 }, curve: 0.2, color: '#ffd166', width: 2, dash: 'dashed', arrow: 'end', label: '' };
+  return { ...made, ...extra } as StoryItem;
+}
+
+/** What links to something placed (removed with it). */
+export const linksTo = (items: StoryItem[], id: string) => items.filter((i) => i.kind === 'link' && ((('item' in i.from) && i.from.item === id) || (('item' in i.to) && i.to.item === id)));
