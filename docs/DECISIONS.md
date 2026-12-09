@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D365. A second timeline view, the story line: a plan (not built; the user's choices open)
+
+**Why.** The user (9 December), with seven pictures (a line with callouts; a branching chart of a game series;
+a parchment chart with ages; columns for each people; characters' lines through places; a metro map; lifespans):
+another way to organise the timeline, as one line that splits where things happen at once, tidy by itself; later the
+means to make it handsome and publish it alone. Plan only. Sketches: `docs/research/storyline/` (`sketches.html`).
+
+**The idea.** A tab **Story line** beside the tracks in the Timeline studio: the same events, selection, filter, date
+viewed. Nothing new to enter: it reads what there is (dates; events inside longer ones, D211; groups; types'
+colours; branches, D150; the calendar's eras).
+- **One line; events are stops on it** (a dot; a lasting one a long stop), name and date on a stem, above and below
+  in turn.
+- **It splits by itself** where events overlap in time, and joins again when they end; what lies inside a longer
+  event (a war's campaigns) splits inside it, on a soft ground named after it.
+- **Folding**: a longer event with what is in it folds to one stop ("9 events"); far out, folded by itself.
+- **Spacing: Even** (in order, each with room, long gaps marked and squeezed) or **By time** (true distances).
+- **Split by**: Automatic; Groups (a coloured line each, coming together for what they share, one event on several
+  lines); later the countries involved, types.
+- **Branches** fork off dashed and do not join again. **Eras** as a band along the top.
+- **Steady**: a strand keeps its side and colour; the longest runs straight; adding an event moves little.
+- **Designs** (for publishing): any number of styled copies of the line, each with its template (one line with
+  callouts, parchment, columns, branches, metro), title, key, pictures, quotes, labels nudged by hand; they follow the
+  events; exported by the poster export (D363).
+
+**Steps proposed.** 1 the line, automatic, to read and choose from (splits, folding, even spacing, eras, the date
+viewed); 2 Split by groups, branches, By time, downwards as well as across; 3 changing things on it (drag to
+another date or strand, a side story pulled out, an event put inside another); 4 designs and export; 5 later, each
+costly: the countries' own lines from the map's history (breakaways, unions, lifespans), characters' journeys
+through places.
+
+**Learned from others.** A study of 263 timelines (Brehmer and others, 2017): the choices are the shape (a line),
+the scale (by time, or in order: "sequential") and one line or several ("faceted"): hence Spacing and Split by.
+Story-line charts (xkcd 657; Tanahashi and Ma, 2012): few crossings, few bends, little empty room, and steadiness.
+Aeon Timeline's subway view (a track for each person, meeting at shared events); Plottr (a row for each plotline);
+World Anvil (timelines made to show to readers, apart from the working ones); Priestley's charts of 1765 and 1769
+(lives as bars, empires as streams); how programs draw the branches of a code history (a lane each, kept steady).
+
+**Open, the user's.** What splits the line by default; even spacing by default; designs apart from the working
+view; across or downwards; which of the seven pictures matter most (characters' journeys cost most).
+
 ### D364. The timeline overhauled: a box by a plain drag, Delete without a question, a strip of every change
 
 **Why.** The user (9 December): box choosing without Ctrl; Ctrl+click to choose several; Delete with no question; a
