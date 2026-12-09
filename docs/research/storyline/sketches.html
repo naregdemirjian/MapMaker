@@ -1,0 +1,206 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  body { margin: 0; background: #0b0f14; }
+  .m { display: block; margin: 0 0 30px 0; }
+  text { font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif; }
+  .serif text { font-family: "Liberation Serif", "DejaVu Serif", Georgia, serif; }
+</style>
+<div id="root"></div>
+<script>
+const E = (s) => s.replace(/&/g, '&amp;');
+const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" fill="${o.fill ?? '#e8eef4'}" font-size="${o.size ?? 13}" font-weight="${o.bold ? 700 : 400}" text-anchor="${o.anchor ?? 'start'}" ${o.italic ? 'font-style="italic"' : ''} ${o.extra ?? ''}>${E(s)}</text>`;
+const R = (x, y, w, h, fill, o = {}) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r ?? 0}" fill="${fill}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="${o.sw ?? 1}"` : ''} ${o.dash ? `stroke-dasharray="${o.dash}"` : ''} ${o.op ? `opacity="${o.op}"` : ''}/>`;
+const L = (d, stroke, w = 4, o = {}) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${o.dash ? `stroke-dasharray="${o.dash}"` : ''} ${o.op ? `opacity="${o.op}"` : ''}/>`;
+/** An S-bend from (x0,y0) to (x1,y1), level at both ends. */
+const S = (x0, y0, x1, y1) => `M${x0},${y0} C${(x0 + x1) / 2},${y0} ${(x0 + x1) / 2},${y1} ${x1},${y1}`;
+const C = (x, y, r, fill, o = {}) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="${o.sw ?? 2}"` : ''}/>`;
+/** A stop on a line with its name and date on a stem above (dir -1) or below (1). */
+function stop(x, y, name, date, dir, o = {}) {
+  const col = o.col ?? '#8fb8de', len = o.len ?? 46, ty = y + dir * len;
+  let s = `<line x1="${x}" y1="${y}" x2="${x}" y2="${ty}" stroke="${o.stem ?? 'rgba(255,255,255,0.28)'}" stroke-width="1"/>`;
+  s += C(x, y, o.r ?? 7, o.fill ?? '#10161d', { stroke: o.sel ? '#ffd166' : col, sw: 3 });
+  const a = o.anchor ?? 'middle';
+  s += T(x, ty + (dir < 0 ? -18 : 16), name, { anchor: a, bold: true, size: o.size ?? 13, fill: o.sel ? '#ffd166' : (o.text ?? '#e8eef4') });
+  s += T(x, ty + (dir < 0 ? -3 : 31), date, { anchor: a, size: 11, fill: o.muted ?? '#8a97a6' });
+  return s;
+}
+const badge = (x, y, n) => C(x, y, 10, '#ff8fa3') + T(x, y + 4, String(n), { anchor: 'middle', size: 12, bold: true, fill: '#1a0a0e' });
+const svg = (id, w, h, body, cls = '') => `<svg id="${id}" class="m ${cls}" xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const BLUE = '#6b9bd1', ORANGE = '#e0a458', TEAL = '#5fb3a3', PURPLE = '#b08be0';
+
+// ---------- A: the working view ----------
+function A() {
+  const W = 1800, H = 760, Y = 400;
+  let s = R(0, 0, W, H, '#10161d');
+  // head
+  s += R(0, 0, W, 44, '#18212b');
+  s += R(14, 8, 74, 28, '#18212b', { r: 5, stroke: '#3a4a5c' }) + T(51, 27, 'Tracks', { anchor: 'middle', fill: '#aab6c3' });
+  s += R(94, 8, 96, 28, '#2f6fb0', { r: 5 }) + T(142, 27, 'Story line', { anchor: 'middle', bold: true });
+  s += R(230, 8, 176, 28, '#18212b', { r: 5, stroke: '#3a4a5c' }) + T(242, 27, 'Split by:  Automatic  ▾');
+  s += R(416, 8, 150, 28, '#18212b', { r: 5, stroke: '#3a4a5c' }) + T(428, 27, 'Spacing:  Even  ▾');
+  s += R(576, 8, 82, 28, '#18212b', { r: 5, stroke: '#3a4a5c' }) + T(617, 27, 'Fold all', { anchor: 'middle' });
+  s += R(1560, 8, 226, 28, '#10161d', { r: 5, stroke: '#3a4a5c' }) + T(1572, 27, 'Find an event', { fill: '#6c7a89' });
+  // eras
+  const eras = [[30, 540, 'Age of Founding', '#3d5a80'], [540, 1300, 'Age of Kings', '#7d5a3a'], [1300, 1770, 'Age of Iron', '#4d5d53']];
+  for (const [a, b, n, c] of eras) { s += R(a, 58, b - a - 4, 22, c, { r: 4, op: 0.75 }) + T((a + b) / 2, 74, n, { anchor: 'middle', size: 12, bold: true }); }
+  // the war's ground
+  s += R(590, 205, 560, 345, 'rgba(255,255,255,0.035)', { r: 16, stroke: 'rgba(255,255,255,0.10)' });
+  s += T(606, 229, '▾  War of the Fords', { bold: true, size: 14 }) + T(752, 229, '1071 – 1079', { size: 12, fill: '#8a97a6' });
+  // trunk
+  s += L(`M40,${Y} L600,${Y}`, BLUE, 5);
+  s += L(`M1140,${Y} L1740,${Y}`, BLUE, 5);
+  s += `<path d="M1740,${Y - 9} L1760,${Y} L1740,${Y + 9} Z" fill="${BLUE}"/>`;
+  // gap mark
+  s += R(352, Y - 12, 36, 24, '#10161d') + L(`M356,${Y - 8} L366,${Y + 8} M374,${Y - 8} L384,${Y + 8}`, '#8a97a6', 2);
+  s += T(370, Y + 34, '210 quiet years', { anchor: 'middle', size: 11, fill: '#8a97a6', italic: true });
+  // strands
+  const yn = 320, ys = 480;
+  s += L(S(600, Y, 690, yn) + ` L1050,${yn} ` + S(1050, yn, 1140, Y).replace('M1050,' + yn, ''), ORANGE, 5);
+  s += L(S(600, Y, 690, ys) + ` L1050,${ys} ` + S(1050, ys, 1140, Y).replace('M1050,' + ys, ''), TEAL, 5);
+  s += T(840, yn + 26, 'Northern campaign', { size: 11, fill: ORANGE, bold: true });
+  s += T(760, ys - 16, 'Southern campaign', { size: 11, fill: TEAL, bold: true });
+  // playhead
+  s += L(`M812,48 L812,${H - 96}`, '#ff6b6b', 2) + R(787, 84, 50, 20, '#ff6b6b', { r: 4 }) + T(812, 99, '1072', { anchor: 'middle', size: 12, bold: true, fill: '#1a0a0a' });
+  // stops on the trunk
+  s += stop(110, Y, 'Founding of Sel', '812', -1, { col: BLUE });
+  s += stop(250, Y, 'The First Charter', '840', 1, { col: BLUE });
+  s += stop(480, Y, 'Crowning of Aldric', '1050', -1, { col: BLUE });
+  // stops on strands
+  s += stop(735, yn, 'Crossing at Harrow', '1072', -1, { col: ORANGE, len: 22 });
+  s += R(868, yn - 8, 110, 16, '#10161d', { r: 8, stroke: '#ffd166', sw: 3 });
+  s += `<line x1="923" y1="${yn - 8}" x2="923" y2="${yn - 24}" stroke="rgba(255,255,255,0.28)"/>` + T(980, yn - 42, 'Siege of Sel', { anchor: 'middle', bold: true, fill: '#ffd166' }) + T(980, yn - 27, '1074 – 1076', { anchor: 'middle', size: 11, fill: '#8a97a6' });
+  s += stop(716, ys, 'Burning of the fleet', '1071', 1, { col: TEAL, len: 22 });
+  s += stop(892, ys, 'Battle of Low Marsh', '1073', 1, { col: TEAL, len: 22 });
+  s += stop(1030, ys, 'Fall of Port Wend', '1077', 1, { col: TEAL, len: 22 });
+  s += stop(1200, Y, 'Treaty of the Fords', '1079', 1, { col: BLUE });
+  // folded
+  s += R(1280, Y - 17, 196, 34, '#22303f', { r: 17, stroke: BLUE, sw: 2 }) + T(1378, Y + 5, '▸  The Long Peace · 9 events', { anchor: 'middle', size: 12, bold: true });
+  s += T(1378, Y + 36, '1080 – 1140', { anchor: 'middle', size: 11, fill: '#8a97a6' });
+  // fork: an alternative timeline
+  s += L(S(1200, Y, 1300, 190) + ' L1700,190', PURPLE, 4, { dash: '9 8' });
+  s += T(1312, 172, '⑂  What if the treaty fails?', { size: 12, bold: true, fill: PURPLE });
+  s += stop(1450, 190, 'The Second War', '1081', 1, { col: PURPLE, len: 18 });
+  s += stop(1620, 190, 'Sel falls', '1090', 1, { col: PURPLE, len: 18 });
+  s += stop(1560, Y, 'Coronation of Mira', '1141', -1, { col: BLUE });
+  s += stop(1680, Y, 'The Great Fire', '1150', 1, { col: BLUE });
+  // notes
+  s += badge(180, Y - 22, 1) + badge(600, Y - 26, 2) + badge(1140, Y - 26, 3) + badge(1378, Y - 34, 4) + badge(1262, 300, 5) + badge(370, Y - 28, 6);
+  s += R(0, H - 84, W, 84, '#0b0f14');
+  const notes = ['1  Nothing overlaps: one line.', '2  Two things at once: the line splits by itself.', '3  They end: it joins again.', '4  A busy stretch folded into one stop.', '5  An alternative timeline forks off, dashed.', '6  A long quiet gap squeezed.'];
+  notes.forEach((n, i) => { s += T(40 + (i % 3) * 590, H - 52 + Math.floor(i / 3) * 28, n, { size: 15, fill: '#ffb3c1' }); });
+  return svg('a', W, H, s);
+}
+
+// ---------- B: split by groups ----------
+function B() {
+  const W = 1800, H = 640;
+  let s = R(0, 0, W, H, '#10161d') + R(0, 0, W, 44, '#18212b');
+  s += R(14, 8, 74, 28, '#18212b', { r: 5, stroke: '#3a4a5c' }) + T(51, 27, 'Tracks', { anchor: 'middle', fill: '#aab6c3' });
+  s += R(94, 8, 96, 28, '#2f6fb0', { r: 5 }) + T(142, 27, 'Story line', { anchor: 'middle', bold: true });
+  s += R(230, 8, 176, 28, '#18212b', { r: 5, stroke: '#ffd166', sw: 2 }) + T(242, 27, 'Split by:  Groups  ▾');
+  s += R(416, 8, 150, 28, '#18212b', { r: 5, stroke: '#3a4a5c' }) + T(428, 27, 'Spacing:  Even  ▾');
+  const y1 = 190, y2 = 340, y3 = 500, x0 = 200;
+  s += R(0, 44, 170, H - 44, '#141b23');
+  for (const [y, n, c] of [[y1, 'Kingdom of Sel', BLUE], [y2, 'The Ostmark', ORANGE], [y3, 'The Church', PURPLE]]) { s += R(18, y - 8, 14, 14, c, { r: 3 }) + T(40, y + 4, n, { bold: true }); }
+  // Sel: whole length; bends down to the shared war
+  const wy = 265;
+  s += L(`M${x0},${y1} L760,${y1} ` + S(760, y1, 840, wy - 6).slice(1 + `760,${y1}`.length) + ` L1120,${wy - 6} ` + S(1120, wy - 6, 1200, y1).slice(1 + `1120,${wy - 6}`.length) + ` L1740,${y1}`, BLUE, 5);
+  // Ostmark breaks away from Sel
+  s += L(S(430, y1, 520, y2) + ` L760,${y2} ` + S(760, y2, 840, wy + 6).slice(1 + `760,${y2}`.length) + ` L1120,${wy + 6} ` + S(1120, wy + 6, 1200, y2).slice(1 + `1120,${wy + 6}`.length) + ` L1500,${y2} ` + S(1500, y2, 1590, y1).slice(1 + `1500,${y2}`.length), ORANGE, 5);
+  // Church
+  s += L(`M${x0 + 110},${y3} L1740,${y3}`, PURPLE, 5);
+  // the shared war
+  s += R(850, wy - 22, 260, 44, 'rgba(255,255,255,0.05)', { r: 22, stroke: 'rgba(255,255,255,0.25)' });
+  s += T(980, wy - 32, 'War of the Fords · 1071 – 1079', { anchor: 'middle', bold: true });
+  s += C(900, wy, 6, '#10161d', { stroke: '#e8eef4', sw: 2 }) + C(980, wy, 6, '#10161d', { stroke: '#e8eef4', sw: 2 }) + C(1060, wy, 6, '#10161d', { stroke: '#e8eef4', sw: 2 });
+  // a council of all three
+  s += R(634, y1 - 14, 28, y3 - y1 + 28, 'rgba(255,255,255,0.05)', { r: 14, stroke: 'rgba(255,255,255,0.3)' });
+  s += C(648, y1, 6, '#10161d', { stroke: BLUE, sw: 3 }) + C(648, y2, 6, '#10161d', { stroke: ORANGE, sw: 3 }) + C(648, y3, 6, '#10161d', { stroke: PURPLE, sw: 3 });
+  s += T(648, y3 + 40, 'Council of Harrow', { anchor: 'middle', bold: true }) + T(648, y3 + 56, '1060 · all three', { anchor: 'middle', size: 11, fill: '#8a97a6' });
+  s += stop(280, y1, 'Founding of Sel', '812', -1, { col: BLUE, len: 26 });
+  s += stop(430, y1, 'The Ostmark breaks away', '1010', -1, { col: ORANGE, len: 26 });
+  s += stop(340, y3, 'First abbey', '850', 1, { col: PURPLE, len: 22 });
+  s += stop(500, y3, 'The Schism', '1021', 1, { col: PURPLE, len: 22 });
+  s += stop(1330, y1, 'Coronation of Mira', '1141', -1, { col: BLUE, len: 26 });
+  s += stop(1340, y2, 'Famine', '1120', 1, { col: ORANGE, len: 22 });
+  s += stop(1590, y1, 'Union of the Crowns', '1160', -1, { col: BLUE, len: 26 });
+  s += stop(1250, y3, 'Great Cathedral', '1099 – 1130', 1, { col: PURPLE, len: 22 });
+  s += stop(1640, y3, 'The Reform', '1170', 1, { col: PURPLE, len: 22 });
+  s += badge(476, y1 + 70, 1) + badge(800, wy, 2) + badge(690, y2 - 40, 3) + badge(1548, y2 - 60, 4);
+  s += R(0, H - 60, W, 60, '#0b0f14');
+  ['1  A line starts from another (a breakaway).', '2  Lines come together for what they share.', '3  One event on several lines.', '4  A line ends by joining another.'].forEach((n, i) => { s += T(40 + i * 440, H - 24, n, { size: 15, fill: '#ffb3c1' }); });
+  return svg('b', W, H, s);
+}
+
+// ---------- C: spacing ----------
+function Cc() {
+  const W = 1800, H = 560;
+  let s = R(0, 0, W, H, '#10161d');
+  const ev = [['Founding of Sel', 812], ['The First Charter', 840], ['Crowning of Aldric', 1050], ['Burning of the fleet', 1071], ['Crossing at Harrow', 1072], ['Battle of Low Marsh', 1073], ['Siege of Sel', 1074], ['Fall of Port Wend', 1077], ['Treaty of the Fords', 1079], ['Coronation of Mira', 1141]];
+  // by time
+  let Y = 150;
+  s += T(40, 44, 'Spacing: By time', { size: 20, bold: true }) + T(230, 44, 'true distances; busy years pile up, quiet centuries are empty', { size: 14, fill: '#8a97a6' });
+  s += L(`M60,${Y} L1740,${Y}`, BLUE, 5);
+  const xt = (y) => 80 + ((y - 800) / 360) * 1640;
+  for (let y = 800; y <= 1150; y += 50) { s += `<line x1="${xt(y)}" y1="${Y + 6}" x2="${xt(y)}" y2="${Y + 14}" stroke="#56677a"/>` + T(xt(y), Y + 28, String(y), { anchor: 'middle', size: 11, fill: '#56677a' }); }
+  ev.forEach(([n, y], i) => { s += stop(xt(y), Y, n, String(y), -1, { col: BLUE, len: 30 }); });
+  // even
+  Y = 420;
+  s += T(40, 300, 'Spacing: Even', { size: 20, bold: true }) + T(206, 300, 'in order, each with room; the dates are written; long gaps are marked', { size: 14, fill: '#8a97a6' });
+  s += L(`M60,${Y} L1740,${Y}`, BLUE, 5);
+  ev.forEach(([n, y], i) => {
+    const x = 130 + i * 170;
+    s += stop(x, Y, n, String(y), i % 2 ? 1 : -1, { col: BLUE, len: 30 });
+    if (i < ev.length - 1 && ev[i + 1][1] - y >= 50) { const gx = x + 85; s += R(gx - 16, Y - 12, 32, 24, '#10161d') + L(`M${gx - 12},${Y - 8} L${gx - 2},${Y + 8} M${gx + 4},${Y - 8} L${gx + 14},${Y + 8}`, '#8a97a6', 2) + T(gx, Y - 20, `${ev[i + 1][1] - y} years`, { anchor: 'middle', size: 10, fill: '#8a97a6', italic: true }); }
+  });
+  return svg('c', W, H, s);
+}
+
+// ---------- D: designs for publishing ----------
+function D() {
+  const W = 1800, H = 800;
+  let s = R(0, 0, W, H, '#0b0f14');
+  s += T(40, 40, 'Designs: styled copies made for publishing', { size: 20, bold: true }) + T(480, 40, 'the same events; change a date and every design follows', { size: 14, fill: '#8a97a6' });
+  // parchment
+  const px = 40, py = 64, pw = 850, ph = 700;
+  let p = R(px, py, pw, ph, '#ead9b5', { r: 4 }) + R(px + 10, py + 10, pw - 20, ph - 20, 'none', { stroke: '#6b4a2b', sw: 2 }) + R(px + 16, py + 16, pw - 32, ph - 32, 'none', { stroke: '#6b4a2b', sw: 0.7 });
+  const ink = '#3b2a1a', red = '#8c2f1b';
+  p += T(px + pw / 2, py + 70, 'A HISTORY OF SEL', { anchor: 'middle', size: 34, bold: true, fill: ink, extra: 'letter-spacing="4"' });
+  p += T(px + pw / 2, py + 98, 'from the Founding to the Great Fire', { anchor: 'middle', size: 16, italic: true, fill: '#6b4a2b' });
+  const Y = py + 380, a = px + 60, b = px + pw - 60;
+  p += R(a, Y - 14, b - a, 28, '#9db7c9', { op: 0.75 });
+  p += L(`M${a},${Y - 14} L${b},${Y - 14} M${a},${Y + 14} L${b},${Y + 14}`, ink, 1.5);
+  p += T(a + 120, Y - 26, 'Age of Founding', { anchor: 'middle', size: 15, fill: ink, extra: 'letter-spacing="2"' }) + T(a + 420, Y - 26, 'Age of Kings', { anchor: 'middle', size: 15, fill: ink, extra: 'letter-spacing="2"' }) + T(a + 636, Y - 26, 'Age of Iron', { anchor: 'middle', size: 15, fill: ink, extra: 'letter-spacing="2"' });
+  const pe = [[a + 50, 'Founding of Sel', '812', -1, 150, '“On the ford they raised a hall,\n and called it Sel.”'], [a + 170, 'The First Charter', '840', 1, 90, ''], [a + 300, 'Crowning of Aldric', '1050', -1, 80, ''], [a + 400, 'War of the Fords', '1071 – 1079', 1, 150, '“Two rivers ran red\n for eight years.”'], [a + 500, 'Treaty of the Fords', '1079', -1, 170, ''], [a + 610, 'Coronation of Mira', '1141', 1, 80, ''], [a + 700, 'The Great Fire', '1150', -1, 90, '“Ash fell as snow.”']];
+  for (const [x, n, d, dir, len, q] of pe) {
+    const ty = Y + dir * (14 + len);
+    p += `<line x1="${x}" y1="${Y + dir * 14}" x2="${x}" y2="${ty}" stroke="${ink}" stroke-width="1.5"/>` + `<path d="M${x - 6},${Y} L${x},${Y - 6} L${x + 6},${Y} L${x},${Y + 6} Z" fill="${ink}"/>`;
+    p += `<line x1="${x - 16}" y1="${ty}" x2="${x + 16}" y2="${ty}" stroke="${ink}" stroke-width="1.5"/>`;
+    p += T(x, ty + (dir < 0 ? -26 : 40), n, { anchor: 'middle', size: 17, bold: true, fill: ink }) + T(x, ty + (dir < 0 ? -8 : 20), d, { anchor: 'middle', size: 15, fill: red, bold: true });
+    q.split('\n').forEach((l, i) => { if (l) p += T(x, ty + (dir < 0 ? -64 + i * 16 - (q.includes('\n') ? 10 : 0) : 62 + i * 16), l.trim(), { anchor: 'middle', size: 12.5, italic: true, fill: '#5a4027' }); });
+  }
+  p += R(px + 60, py + ph - 110, 300, 70, 'none', { stroke: ink, sw: 1.2 }) + T(px + 76, py + ph - 84, 'KEY', { size: 13, bold: true, fill: ink, extra: 'letter-spacing="2"' });
+  p += `<path d="M${px + 82},${py + ph - 62} l6,-6 l6,6 l-6,6 Z" fill="${ink}"/>` + T(px + 104, py + ph - 57, 'an event', { size: 13, fill: ink }) + T(px + 190, py + ph - 57, '1079', { size: 13, bold: true, fill: red }) + T(px + 232, py + ph - 57, 'its year', { size: 13, fill: ink });
+  s += `<g class="serif">${p}</g>`;
+  s += T(px, py + ph + 24, 'Design 1 · Parchment, one line with callouts', { size: 14, fill: '#aab6c3' });
+  // metro
+  const mx = 930, mw = 830;
+  let m = R(mx, py, mw, ph, '#f4f1ea', { r: 4 });
+  m += T(mx + 40, py + 64, 'SEL', { size: 40, bold: true, fill: '#1c2530' }) + T(mx + 136, py + 64, 'lines of history', { size: 22, fill: '#56677a' });
+  const lw = 12, my1 = py + 250, my2 = py + 400, my3 = py + 560, A0 = mx + 60, B0 = mx + mw - 50;
+  const MB = '#2a6fb5', MO = '#e07b39', MP = '#7c5cbf';
+  m += L(`M${A0},${my1} L${B0},${my1}`, MB, lw);
+  m += L(S(A0 + 150, my1, A0 + 230, my2) + ` L${A0 + 560},${my2} ` + S(A0 + 560, my2, A0 + 640, my1).slice(1 + `${A0 + 560},${my2}`.length), MO, lw);
+  m += L(`M${A0 + 60},${my3} L${B0},${my3}`, MP, lw);
+  const st = (x, y, n, d, dir = 1) => C(x, y, 11, '#ffffff', { stroke: '#1c2530', sw: 4 }) + T(x, y + dir * 34 + (dir < 0 ? 0 : 6), n, { anchor: 'middle', size: 14, bold: true, fill: '#1c2530' }) + T(x, y + dir * 34 + (dir < 0 ? -18 : 24), d, { anchor: 'middle', size: 12, fill: '#56677a' });
+  m += st(A0 + 30, my1, 'Founding', '812', -1) + st(A0 + 150, my1, 'Breakaway', '1010', -1) + st(A0 + 470, my1, 'Treaty', '1079', -1) + st(A0 + 640, my1, 'Union', '1160', -1);
+  m += st(A0 + 300, my2, 'Low Marsh', '1073') + st(A0 + 480, my2, 'Famine', '1120');
+  m += st(A0 + 110, my3, 'First abbey', '850') + st(A0 + 300, my3, 'The Schism', '1021') + st(A0 + 520, my3, 'Cathedral', '1130') + st(A0 + 680, my3, 'The Reform', '1170');
+  // interchange
+  m += R(A0 + 378, my1 - 13, 26, my2 - my1 + 26, '#ffffff', { r: 13, stroke: '#1c2530', sw: 4 }) + T(A0 + 414, (my1 + my2) / 2 + 5, 'War of the Fords', { size: 14, bold: true, fill: '#1c2530' });
+  [[MB, 'Kingdom of Sel'], [MO, 'The Ostmark'], [MP, 'The Church']].forEach(([c, n], i) => { m += R(mx + 40 + i * 200, py + ph - 60, 36, 12, c, { r: 6 }) + T(mx + 84 + i * 200, py + ph - 49, n, { size: 14, fill: '#1c2530' }); });
+  s += m + T(mx, py + ph + 24, 'Design 2 · Metro, a line for each group', { size: 14, fill: '#aab6c3' });
+  return svg('d', W, H + 10, s);
+}
+document.getElementById('root').innerHTML = A() + B() + Cc() + D();
+</script>

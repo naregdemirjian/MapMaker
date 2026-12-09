@@ -5,12 +5,13 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 ## Where things stand
 
-- **The work is on the branch `claude/youthful-ride-mvbzzt`** (`claude/gallant-thompson-8dh80i` is behind it since
-  D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here. `claude/upbeat-ptolemy-6erec9`: the interface
-  (D370 to D374), started from it on 9 December.
+- **The work is on the branch `claude/upbeat-ptolemy-6erec9`**: on 9 December it joined the three copies
+  (`claude/youthful-ride-mvbzzt`: disasters and finer pattern, D362 to D369; this branch: the interface, D370 to D374;
+  `claude/new-features`: posters, timeline, story line, D375 to D379). `main` is old.
+  Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D370.**
+  trying a thing again. **The next number is D380.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -85,10 +86,13 @@ temperature; more hotspot groups; the supercontinent event's mark.
 
 - Interface, Earth maps, tools, presentation, export. Planet work only as the user asks (9 December: above).
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
-- Map Studio: own maps fit to print as posters (7 December; D354, D360).
+- Map Studio: own maps as posters (D354, D360); the picture alone, any size, zoomable to 10,000 million pixels (D375).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Disasters (D361)**: done (D362–D367), all checks green; pictures: `docs/research/disasters/`.
+- **Story line** (plan D377; `docs/research/storyline/`): step 1, the line (D378); step 2, its look in every part,
+  themes, pictures, notes, drawn lines, crowds gathered, saved as a picture (D379). Next: sections, who takes part,
+  lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
+- **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 
 ## The user
 
@@ -114,13 +118,10 @@ temperature; more hotspot groups; the supercontinent event's mark.
 
 - **Small steps; commit and push after each one.** Every step: tests, a decision entry in `docs/DECISIONS.md`
   (why, what, what was measured, what was tried and not kept), `docs/DEVELOPMENT.md` brought up to date.
-- **Fast checks on every part**: type check, `npm test`, build. **The long suites** (`sh scripts/check-all.sh`, about
-  an hour) only when a part changes the interface, and at the end of each step.
-- **One Windows build per step**, on its last part, and it must end green. Earlier parts are pushed with
-  `[skip ci]` in the commit's title. The build starts by itself on a push that touches code, or by hand:
-  `gh api -X POST repos/naregdemirjian/MapMaker/actions/workflows/windows.yml/dispatches -f ref=<branch>`.
-  A new push cancels a build that is running: **do not push code while one runs** (documents alone start none).
-  Watch it with `gh api "repos/naregdemirjian/MapMaker/actions/runs?branch=<branch>&per_page=3"`.
+- **Fast checks only** (the user's wish, 9 December): type check, `npm test`, build, and a look in the test browser
+  at what changed. **No Windows builds and no long suites** (`sh scripts/check-all.sh`) unless the user asks; push
+  with `[skip ci]` in the commit's title. (A build by hand: `gh api -X POST
+  repos/naregdemirjian/MapMaker/actions/workflows/windows.yml/dispatches -f ref=<branch>`.)
 - Only `gh api` works here (no `gh pr`, `gh run`).
 - Never commit `e2e/_*.e2e.ts` (scratch tests). Never use git commands that throw away uncommitted work.
 - Run long checks on a snapshot (`git archive HEAD | tar -x` into a scratch folder, `node_modules` linked,
@@ -135,7 +136,6 @@ Results must be worth what they cost.
   lines.
 - **Short records**: ten lines for a thing not kept, under forty for a thing kept.
 - **One run before, one after.** Fix the planet, the places and the sizes before photographing or measuring.
-- **Several small changes, one step**: one run of the long suites and one Windows build for them together.
 - **This file stays under 2,300 words.** The history is in `docs/DECISIONS.md`.
 - **A new session for each step.**
 - A change to looks alone (colours, lines on the map) needs the Earth test and one planet in the app, not 16

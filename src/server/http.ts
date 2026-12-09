@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
-import { PosterFile, type PosterSettings } from '../export/poster-file.ts';
+import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-file.ts';
 import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
@@ -118,7 +118,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   const registry = new ProjectRegistry(opts.projectsDir);
   const jobs = new Map<string, ExportJob>();
   // (D360) Posters being made, one for each project at most: a new one stops the one before.
-  const posters = new Map<string, { id: string; file: PosterFile }>();
+  const posters = new Map<string, { id: string; file: PosterFile | TileSetFile }>();
   const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
 
@@ -425,7 +425,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts.length === 4 && method === 'POST') {
         const settings = await json<PosterSettings>(req);
         posters.get(id)?.file.cancel();
-        const file = new PosterFile(db.dir, { ...settings, appVersion: opts.appVersion });
+        // (D375: or a zoomable picture, a folder of tiles.)
+        const file = settings.format === 'tiles' ? new TileSetFile(db.dir, { ...settings, appVersion: opts.appVersion }) : new PosterFile(db.dir, { ...settings, appVersion: opts.appVersion });
         const jobId = Math.random().toString(36).slice(2, 10);
         posters.set(id, { id: jobId, file });
         return send(res, 201, { jobId, file: file.file });

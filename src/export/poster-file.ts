@@ -2,13 +2,17 @@
 // time (left to right, bands top to bottom), each band's rows compressed into the file at once, so neither side ever
 // holds the whole picture (an A0 sheet at 300 dpi is 140 million pixels). A PNG (with its print size), or a PDF of
 // exactly the paper's size with the picture filling it (the same compressed rows: PDF reads PNG's row filters).
+// (D375) Or of a size in pixels alone (no paper: a PNG with no print size), up to 10,000 million pixels; or a zoomable
+// picture: a folder of tiles at every scale, made by the map engine, and a page that shows them in any web browser.
 import { createDeflate, type Deflate } from 'node:zlib';
-import { openSync, writeSync, closeSync, rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { openSync, writeSync, closeSync, rmSync, existsSync, mkdirSync, writeFileSync, statfsSync } from 'node:fs';
 import { join } from 'node:path';
 import { chunk } from './png.ts';
 import { exportRoot } from './writer.ts';
+import { POSTER_MOST_PIXELS, POSTER_MOST_SIDE, ZOOM_TILE, posterBytesGuess, type PosterFormat } from './poster-size.ts';
+import { zoomViewerPage } from './zoom-viewer.ts';
 
-export type PosterFormat = 'png' | 'pdf';
+export { POSTER_MOST_PIXELS, type PosterFormat };
 
 export interface PosterSettings {
   /** The map's name (the file is named for it, with the paper and the print's sharpness). */
@@ -17,10 +21,15 @@ export interface PosterSettings {
   width: number;
   height: number;
   format: PosterFormat;
-  /** Dots per inch, and the paper's name and size in millimetres (the PDF's page; the PNG's print size). */
-  dpi: number;
-  paper: string;
-  paperMm: [number, number];
+  /**
+   * Dots per inch, and the paper's name and size in millimetres (the PDF's page; the PNG's print size). None for a
+   * picture of a size in pixels alone (D375: a PNG without a print size, or a zoomable picture).
+   */
+  dpi?: number | null;
+  paper?: string | null;
+  paperMm?: [number, number] | null;
+  /** A zoomable picture's tiles: 'webp' or 'jpg' (what the map engine could write). */
+  tileType?: 'webp' | 'jpg';
   /** Credit lines for the data drawn: in the file's own information, and in a text file beside it. */
   credits?: string[];
   appVersion?: string;
@@ -28,11 +37,31 @@ export interface PosterSettings {
   exportDir?: string | null;
 }
 
-/** The most pixels a poster may have (an A0 sheet at 600 dpi is 560 million). */
-export const POSTER_MOST_PIXELS = 600e6;
-
 const safe = (s: string) => s.replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'map';
 const fail = (message: string, status = 400) => Object.assign(new Error(message), { status });
+
+const gb = (bytes: number) => (bytes >= 10e9 ? `${Math.round(bytes / 1e9)} GB` : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
+
+/** (D375) The checks every poster's settings pass: its size, its kind, its paper; and room on the disk for it. */
+function checkSettings(s: PosterSettings, root: string): void {
+  const { width, height, format } = s;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 16 || height < 16 || width > POSTER_MOST_SIDE || height > POSTER_MOST_SIDE || width * height > POSTER_MOST_PIXELS) throw fail('A poster of that size cannot be made.');
+  if (format !== 'png' && format !== 'pdf' && format !== 'tiles') throw fail('A poster is a PNG or a PDF file, or a zoomable picture.');
+  if (format === 'pdf' && (!(s.dpi! > 0) || !(s.paperMm?.[0]! > 0) || !(s.paperMm?.[1]! > 0))) throw fail('Choose the paper and the print\'s sharpness.');
+  if (s.dpi != null && !(s.dpi > 0)) throw fail('Choose the print\'s sharpness.');
+  // Room for it (a guess, a little over), checked before the drawing begins rather than failing hours into it.
+  const need = posterBytesGuess(width, height, format);
+  if (need < 200e6) return;
+  let free = Infinity;
+  try { mkdirSync(root, { recursive: true }); const st = statfsSync(root); free = Number(st.bavail) * Number(st.bsize); } catch { /* not known: go on */ }
+  if (free < need) throw fail(`This picture needs about ${gb(need)} of free space, and the export folder's disk has ${gb(free)}. Free some space, choose a smaller size, or choose another folder.`);
+}
+
+/** The name of a poster's file or folder: the map's, with the paper and sharpness, or the pixels; and the time. */
+function posterBase(s: PosterSettings): string {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  return s.paper && s.dpi ? `${safe(s.name)}_${safe(s.paper)}_${Math.round(s.dpi)}dpi_${stamp}` : `${safe(s.name)}_${s.width}x${s.height}px_${stamp}`;
+}
 
 /** A PDF string of any text (UTF-16, as hexadecimal). */
 const pdfText = (s: string) => `<FEFF${[...s].map((c) => { const n = c.codePointAt(0)!; return n > 0xffff ? String.fromCharCode(0xd800 + ((n - 0x10000) >> 10), 0xdc00 + ((n - 0x10000) & 0x3ff)) : c; }).join('').split('').map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase()}>`;
@@ -61,14 +90,12 @@ export class PosterFile {
   private closed = false;
 
   constructor(projectDir: string, settings: PosterSettings) {
-    const { width, height, format, dpi, paperMm } = settings;
-    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 16 || height < 16 || width * height > POSTER_MOST_PIXELS) throw fail('A poster of that size cannot be made.');
-    if (format !== 'png' && format !== 'pdf') throw fail('A poster is a PNG or a PDF file.');
-    if (!(dpi > 0) || !(paperMm?.[0] > 0) || !(paperMm?.[1] > 0)) throw fail('Choose the paper and the print\'s sharpness.');
-    this.settings = settings;
+    const { width, format } = settings;
+    if (format === 'tiles') throw fail('A zoomable picture is written as tiles.');
     const root = exportRoot(projectDir, settings.exportDir);
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const base = `${safe(settings.name)}_${safe(settings.paper)}_${Math.round(dpi)}dpi_${stamp}`;
+    checkSettings(settings, root);
+    this.settings = settings;
+    const base = posterBase(settings);
     let name = base;
     for (let n = 2; existsSync(join(root, `${name}.${format}`)); n++) name = `${base}_${n}`;
     this.file = join(root, `${name}.${format}`);
@@ -112,18 +139,20 @@ export class PosterFile {
       ihdr[8] = 8; ihdr[9] = 2; // 8 bits, RGB
       this.write(chunk('IHDR', ihdr));
       this.write(chunk('sRGB', new Uint8Array([0])));
-      // Its print size: pixels to the metre.
-      const phys = Buffer.alloc(9);
-      const perMetre = Math.round(dpi / 0.0254);
-      phys.writeUInt32BE(perMetre, 0); phys.writeUInt32BE(perMetre, 4); phys[8] = 1;
-      this.write(chunk('pHYs', phys));
+      // Its print size: pixels to the metre (none for a picture of a size in pixels alone).
+      if (dpi) {
+        const phys = Buffer.alloc(9);
+        const perMetre = Math.round(dpi / 0.0254);
+        phys.writeUInt32BE(perMetre, 0); phys.writeUInt32BE(perMetre, 4); phys[8] = 1;
+        this.write(chunk('pHYs', phys));
+      }
       const text = (key: string, value: string) => this.write(chunk('tEXt', Buffer.concat([Buffer.from(key, 'latin1'), Buffer.from([0]), latin1(value)])));
       text('Title', name);
       text('Software', `Map Maker${appVersion ? ` ${appVersion}` : ''}`);
       if (credits.length) text('Source', credits.join('\n'));
       return;
     }
-    const [wMm, hMm] = this.settings.paperMm;
+    const [wMm, hMm] = this.settings.paperMm!;
     const pt = (mm: number) => ((mm / 25.4) * 72).toFixed(2);
     this.write('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
     const obj = (n: number, body: string) => { this.offsets[n] = this.written; this.write(`${n} 0 obj\n${body}\nendobj\n`); };
@@ -196,7 +225,7 @@ export class PosterFile {
       const { name, credits = [], appVersion, paperMm } = this.settings;
       const pt = (mm: number) => ((mm / 25.4) * 72).toFixed(2);
       const obj = (n: number, body: string) => { this.offsets[n] = this.written; this.write(`${n} 0 obj\n${body}\nendobj\n`); };
-      const draw = `q ${pt(paperMm[0])} 0 0 ${pt(paperMm[1])} 0 0 cm /Map Do Q`;
+      const draw = `q ${pt(paperMm![0])} 0 0 ${pt(paperMm![1])} 0 0 cm /Map Do Q`;
       obj(5, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
       obj(6, String(length));
       obj(7, `<< /Title ${pdfText(name)} /Creator ${pdfText(`Map Maker${appVersion ? ` ${appVersion}` : ''}`)} /Producer ${pdfText('Map Maker')}${credits.length ? ` /Subject ${pdfText(credits.join('\n'))}` : ''} >>`);
@@ -217,5 +246,112 @@ export class PosterFile {
     try { closeSync(this.fd); } catch { /* closed */ }
     rmSync(this.file, { force: true });
     if (this.creditsFile) rmSync(this.creditsFile, { force: true });
+  }
+}
+
+/**
+ * (D375) A zoomable picture: a folder holding a page that shows it (`<name>.html`, opened in any web browser), its
+ * tiles at every scale in the Deep Zoom layout other viewers read too (`map.dzi`, `map_files/<level>/<col>_<row>`:
+ * level 0 one pixel, the last the picture's own; tiles of 256 pixels, none overlapping), and the data's credits. The
+ * map engine draws, shrinks and encodes the tiles; they come here packed, a piece's at a time, and are written as
+ * they come. Done once every pixel of the picture's own scale has come; stopped, the folder is taken away.
+ */
+export class TileSetFile {
+  readonly file: string;
+  readonly folder: string;
+  readonly creditsFile: string | null;
+  readonly settings: PosterSettings;
+  readonly levels: number;
+  private written = 0;
+  private covered = 0;
+  private made = new Set<string>();
+  private closed = false;
+
+  constructor(projectDir: string, settings: PosterSettings) {
+    if (settings.format !== 'tiles') throw fail('Not a zoomable picture.');
+    const root = exportRoot(projectDir, settings.exportDir);
+    checkSettings(settings, root);
+    if (settings.tileType !== 'webp' && settings.tileType !== 'jpg') throw fail('A zoomable picture\'s tiles are WebP or JPEG pictures.');
+    this.settings = settings;
+    this.levels = Math.ceil(Math.log2(Math.max(settings.width, settings.height))) + 1;
+    const base = posterBase(settings);
+    let name = base;
+    for (let n = 2; existsSync(join(root, name)); n++) name = `${base}_${n}`;
+    this.folder = join(root, name);
+    this.file = join(this.folder, `${safe(settings.name)}.html`);
+    const credits = settings.credits ?? [];
+    this.creditsFile = credits.length ? join(this.folder, 'credits.txt') : null;
+    try {
+      mkdirSync(join(this.folder, 'map_files'), { recursive: true });
+    } catch (e) {
+      throw fail(`Map Maker cannot write to ${root} (${(e as Error).message.split(':')[0]}). Choose another folder.`);
+    }
+  }
+
+  /** A level's size in pixels (level `levels − 1` is the picture's own). */
+  levelSize(level: number): [number, number] {
+    const k = 2 ** (this.levels - 1 - level);
+    return [Math.ceil(this.settings.width / k), Math.ceil(this.settings.height / k)];
+  }
+
+  /** How far the picture has come: rows of its own scale done (as a poster's file counts them, roughly). */
+  get rows(): number { return Math.floor(this.covered / this.settings.width); }
+
+  /**
+   * A piece's tiles, packed: their count (4 bytes), then each tile's level (1 byte), column, row and length (4 bytes
+   * each, little-endian) and its picture. `w` × `h` is the area of the picture's own scale the piece covers (0 × 0
+   * for the smaller scales' tiles made at the end).
+   */
+  async addPiece(x: number, y: number, w: number, h: number, pack: Uint8Array): Promise<void> {
+    if (this.closed) throw fail('This poster is no longer being made.', 409);
+    const { width, height } = this.settings;
+    if (!(Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(w) && Number.isInteger(h)) || w < 0 || h < 0 || x < 0 || y < 0 || x + w > width || y + h > height) throw fail('A piece outside the poster.');
+    const b = Buffer.from(pack.buffer, pack.byteOffset, pack.byteLength);
+    if (b.length < 4) throw fail('An empty piece.');
+    const n = b.readUInt32LE(0);
+    const tiles: Array<{ level: number; col: number; row: number; data: Buffer }> = [];
+    let at = 4;
+    for (let i = 0; i < n; i++) {
+      if (at + 13 > b.length) throw fail('A piece\'s tiles cut short.');
+      const level = b[at], col = b.readUInt32LE(at + 1), row = b.readUInt32LE(at + 5), len = b.readUInt32LE(at + 9);
+      at += 13;
+      if (at + len > b.length || len === 0) throw fail('A piece\'s tiles cut short.');
+      if (level >= this.levels) throw fail('A tile outside the picture.');
+      const [lw, lh] = this.levelSize(level);
+      if (col * ZOOM_TILE >= lw || row * ZOOM_TILE >= lh) throw fail('A tile outside the picture.');
+      tiles.push({ level, col, row, data: b.subarray(at, at + len) });
+      at += len;
+    }
+    if (at !== b.length) throw fail('A piece\'s tiles with more after them.');
+    for (const t of tiles) {
+      const dir = join(this.folder, 'map_files', String(t.level));
+      if (!this.made.has(dir)) { mkdirSync(dir, { recursive: true }); this.made.add(dir); }
+      writeFileSync(join(dir, `${t.col}_${t.row}.${this.settings.tileType}`), t.data);
+      this.written += t.data.length;
+    }
+    this.covered += w * h;
+  }
+
+  /** Finished once every pixel has come: the page and the Deep Zoom description written. */
+  async finish(): Promise<{ file: string; bytes: number; credits: string | null }> {
+    if (this.closed) throw fail('This poster is no longer being made.', 409);
+    const { width, height, name, credits = [], tileType, appVersion } = this.settings;
+    if (this.covered !== width * height) throw fail(`The poster is not complete (${this.covered.toLocaleString('en')} of ${(width * height).toLocaleString('en')} pixels).`, 409);
+    for (let level = 0; level < this.levels; level++) if (!existsSync(join(this.folder, 'map_files', String(level), `0_0.${tileType}`))) throw fail(`The poster is not complete (its scale ${level} is missing).`, 409);
+    const dzi = `<?xml version="1.0" encoding="UTF-8"?>\n<Image xmlns="http://schemas.microsoft.com/deepzoom/2008" TileSize="${ZOOM_TILE}" Overlap="0" Format="${tileType}"><Size Width="${width}" Height="${height}"/></Image>\n`;
+    const page = zoomViewerPage({ title: name, width, height, tile: ZOOM_TILE, levels: this.levels, type: tileType!, folder: 'map_files', credits, software: `Map Maker${appVersion ? ` ${appVersion}` : ''}` });
+    writeFileSync(join(this.folder, 'map.dzi'), dzi, 'utf8');
+    writeFileSync(this.file, page, 'utf8');
+    if (this.creditsFile) writeFileSync(this.creditsFile, `${name}: a zoomable picture made with Map Maker. The data drawn in it:\n\n${credits.map((c) => `- ${c}`).join('\n')}\n`, 'utf8');
+    this.written += dzi.length + Buffer.byteLength(page);
+    this.closed = true;
+    return { file: this.file, bytes: this.written, credits: this.creditsFile };
+  }
+
+  /** Stopped: the folder taken away. */
+  cancel(): void {
+    if (this.closed) return;
+    this.closed = true;
+    rmSync(this.folder, { recursive: true, force: true });
   }
 }

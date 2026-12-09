@@ -5,6 +5,7 @@ import { isSpaceMap } from '../../world-model/world-settings.ts';
 import { MapView } from '../components/MapView.tsx';
 import { SpaceView } from '../components/SpaceView.tsx';
 import { Timeline } from '../components/Timeline.tsx';
+import { StoryDesignPanel } from '../panels/StoryDesign.tsx';
 import { ShotsPanel, ShotEditor, ShotTimeline } from '../components/Presentation.tsx';
 import { ListPanel, type ListKind } from '../panels/Lists.tsx';
 import { Inspector } from '../panels/Properties.tsx';
@@ -72,6 +73,7 @@ export function PanelContent({ id }: { id: PanelId }) {
     case 'calendar': return <CalendarPanel />;
     case 'event-outline': return <EventOutlinePanel />;
     case 'parts': return <LookPartsPanel />;
+    case 'story-design': return <StoryDesignPanel />;
   }
   return null;
 }

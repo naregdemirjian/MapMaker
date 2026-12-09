@@ -61,6 +61,186 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D379. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
+
+**Why.** The user (9 December), after D378: "it looks too basic"; to customise everything about how it looks, down
+to how curved the lines are; pictures for reference; lines drawn out of things; pictures with descriptions; less
+weight on alternative timelines; hundreds of events collapsed so that zoomed out nothing overlaps; "as much detail,
+creative freedom and customisability … whilst extremely organised."
+
+**What.** A story line is now kept in the project (table `story`, schema 9: its name and settings; several per
+project, copied, renamed, deleted; each change one undo step; `src/domain/story.ts`). Its settings: the lines, the
+ruler, folded events, other versions (hidden by default, or faint), the look, each event's and line's own look, and
+what is placed on it.
+- **The look** (`src/ui/story-style.ts`): 65 settings in 8 sections (lines: thickness, bends smooth/metro/step/
+  straight, how round, corners, dash, ends, glow; stops: shape, size, fill, outline; names and dates: font, size,
+  colour, weight, side, stems; cards; grounds; spacing; gathering; the canvas), from 5 themes (Night, Paper,
+  Parchment, Metro, Blueprint). Own changes are kept over the theme, each marked, with ↺ and Reset per section.
+- **Each event**: its colour, mark, size, name on the line, side, card (picture and description under its name),
+  hidden; **each line**: colour, thickness, pattern, hidden.
+- **Placed things**: pictures (with a caption; or only for reference: faint, behind all, never saved out), notes
+  (title, text, picture), words, and drawn lines with arrows, bend and words, whose ends hold onto an event, a note
+  or a picture. Each moved, resized, locked, listed in **Added**, deleted (Delete key, menu).
+- **The panel** "Story line design" beside Looks, organised in three tabs: **Look** (themes, a find box, the
+  sections), **Chosen** (what is chosen: picture, note, words, line, event), **Added** (all placed things). A small
+  tool strip on the line: choose, note, words, line, picture, reference picture, references shown, the panel.
+- **Crowds**: zoomed out, events too close are gathered into one stop ("68 events", its years; a click zooms into
+  them), and longer events too short to show fold by themselves; the zoom now reaches 0.5 px a step.
+- **Saved as a picture** (PNG, at twice the size, up to 16,000 px a side) **or a drawing** (SVG), the whole line.
+- Names keep off each other across the whole line, a name crowded on both sides slides along its stem, and a
+  strand's bends keep off names before and after it.
+
+**Checked.** Type check; `npm test` (887 pass); build; in the test browser at 1,916 × 1,118: cards with pictures, a reference
+picture, a note with a drawn line held to an event, Parchment and Metro, thicker and rounder lines, undo, the PNG
+saved (4,114 × 1,342), 400 invented events gathered to 10 stops at Fit and 49 closer, none meeting
+(`docs/research/storyline/step2-*.png`). Ten layout tests (no two names or stops meet, on random histories).
+**Not kept.** Notes coloured by the theme of the moment they were made (they now follow the look until changed).
+**Known faults.** Placed things stay at their date and height: zoomed far out they can lie over the line. Choosing a
+theme replaces own changes (undo brings them back). A name hemmed in on both sides can still hang far off its stop.
+Sections, who takes part, lines meeting and story designs for publishing are later steps.
+
+### D378. The story line, step 1: the line in the app (lines, stops, the even ruler, splits, folding, a line a group)
+
+**Why.** The user (9 December): "ok make it", after D377's foundation. Step 1 of its steps: the working view, to read
+and choose from. Sections, what-ifs as forks, who takes part, lines that meet, changing things on the line, and
+designs are later steps.
+
+**What.** In the timeline's head, **Tracks | Story line** (`store.timelineView`); the tracks stay as they were.
+- **Layout** (`src/ui/storyline-layout.ts`, pure): each line's events as a tree (an event inside the shortest longer
+  one that holds it, D211's rule, **but only if they belong together**: share a group, or one has none; else two
+  campaigns of different sides nested by their dates alone). A sequence: events overlapping in time on lanes (the
+  first on the line, the others above and below in turn), strands leaving the line before their first and rejoining
+  after their last; an open longer event a ground holding its own sequence; folded, one stop ("8 events") and what
+  is inside takes no room. Names above and below in turn, a level further out where they would collide.
+- **The ruler**: even (each moment something starts a step apart; less after a moment only longer events open at,
+  more after a folded name; gaps eight times the usual marked "181 quiet years"; every place has a date) or by time.
+- **Lines**: one story, or a line for each group (an event in several groups on each, bridged, named once).
+- **The view** (`components/StoryLine.tsx`, SVG): a click chooses and goes to the start, Ctrl adds, a drag over empty
+  room is a box, the middle button drags along, the wheel changes the room, double-click empty for a new event, the
+  twisty or a double-click folds; the date viewed as a line; Find dims; the group filter and Delete as on the tracks.
+
+**Checked.** Type check, `npm test` (881; six new on the layout), build; in the test browser at 1,916 × 1,118 with
+an invented history of 20 events in three groups: one story, folded, groups (`docs/research/storyline/app-*.png`).
+**Known faults.** By time, close events pile up until zoomed in (true distances; gaps squeezed is step 2). A strand
+can cross a name. Lines do not yet meet at a shared stop (bridged only). No interface test in the long suite yet.
+
+### D377. A second timeline view, the story line: a plan (not built; the user's choices open)
+
+**Why.** The user (9 December), with seven pictures (a line with callouts; a branching chart of a game series;
+a parchment chart with ages; columns for each people; characters' lines through places; a metro map; lifespans):
+another way to organise the timeline, as one line that splits where things happen at once, tidy by itself; later the
+means to make it handsome and publish it alone. Plan only. Sketches: `docs/research/storyline/` (`sketches.html`).
+
+**The idea.** A tab **Story line** beside the tracks in the Timeline studio: the same events, selection, filter, date
+viewed. Nothing new to enter: it reads what there is (dates; events inside longer ones, D211; groups; types'
+colours; branches, D150; the calendar's eras).
+- **One line; events are stops on it** (a dot; a lasting one a long stop), name and date on a stem, above and below
+  in turn.
+- **It splits by itself** where events overlap in time, and joins again when they end; what lies inside a longer
+  event (a war's campaigns) splits inside it, on a soft ground named after it.
+- **Folding**: a longer event with what is in it folds to one stop ("9 events"); far out, folded by itself.
+- **Spacing: Even** (in order, each with room, long gaps marked and squeezed) or **By time** (true distances).
+- **Split by**: Automatic; Groups (a coloured line each, coming together for what they share, one event on several
+  lines); later the countries involved, types.
+- **Branches** fork off dashed and do not join again. **Eras** as a band along the top.
+- **Steady**: a strand keeps its side and colour; the longest runs straight; adding an event moves little.
+- **Designs** (for publishing): any number of styled copies of the line, each with its template (one line with
+  callouts, parchment, columns, branches, metro), title, key, pictures, quotes, labels nudged by hand; they follow the
+  events; exported by the poster export (D375).
+
+**Steps proposed.** 1 the line, automatic, to read and choose from (splits, folding, even spacing, eras, the date
+viewed); 2 Split by groups, branches, By time, downwards as well as across; 3 changing things on it (drag to
+another date or strand, a side story pulled out, an event put inside another); 4 designs and export; 5 later, each
+costly: the countries' own lines from the map's history (breakaways, unions, lifespans), characters' journeys
+through places.
+
+**Learned from others.** A study of 263 timelines (Brehmer and others, 2017): the choices are the shape (a line),
+the scale (by time, or in order: "sequential") and one line or several ("faceted"): hence Spacing and Split by.
+Story-line charts (xkcd 657; Tanahashi and Ma, 2012): few crossings, few bends, little empty room, and steadiness.
+Aeon Timeline's subway view (a track for each person, meeting at shared events); Plottr (a row for each plotline);
+World Anvil (timelines made to show to readers, apart from the working ones); Priestley's charts of 1765 and 1769
+(lives as bars, empires as streams); how programs draw the branches of a code history (a lane each, kept steady).
+
+**The foundation (the user's second wish, the same day: one system that makes all seven without forcing).** Four
+blocks: a **line** (something followed through time: the whole story, a group, who takes part, a what-if; it may
+start from another line and join one), a **stop** (an event, on every line it belongs to; short or lasting; its card:
+name, date, text, picture, quote, icons), a **section** (a named stretch across all lines: an age, a book), the
+**ruler** (even, by time, gaps squeezed; across, down, wrapped). A chart is four answers, in this order: Lines (and,
+where lines share a stop: meet, or stay apart and bridged), Ruler, Sections, Look (plain, callouts, columns, metro,
+bars; the working view always plain). Seven ready-made charts set the four answers (`5-foundation.png`,
+`6-seven-recipes.png`). Rules that never change: a stop on each of its lines; sharing lines meet; things at once on
+one line split and rejoin; a line runs from its first stop to its last unless told its dates; folding.
+**New things to keep** (small): on an event, who takes part (typed, beside what the map's changes say), a picture, a
+quote, "a section", "across all lines"; on a type, an icon; for a line, where it starts from and joins.
+
+**Open, the user's.** What splits the line by default; even spacing by default; designs apart from the working
+view; across or downwards; which of the seven pictures matter most (characters' journeys cost most).
+
+### D376. The timeline overhauled: a box by a plain drag, Delete without a question, a strip of every change
+
+**Why.** The user (9 December): box choosing without Ctrl; Ctrl+click to choose several; Delete with no question; a
+section showing every change, also those in no event, named after its event, so anything made long ago can be found,
+deleted or adjusted. Done quickly: quick checks and a look in the test browser, no Windows build, no long suites.
+
+**What.**
+- **Dragging over empty time draws the box** (events on the tracks; changes on the strip of changes); Ctrl adds to
+  those chosen. A click on empty time still moves the playhead; the ruler (the years) dragged moves it too. The
+  middle button (or right, or Shift) drags the timeline along anywhere. Ctrl+click on a bar or a change adds or takes
+  it out (`store.multi` now also holds changes).
+- **Delete asks nothing** (the key and Edit → Delete what is chosen): countries, events, or changes chosen
+  (`deleteChanges`, `cmd.deleteEffects`: with a change's border shifts, one undo step). The context menus still ask.
+- **All changes** (the strip under the events, open by default, folded by its head): every change of the timeline
+  viewed — its events', those at a date of their own, and the starting map's — as a mark at its date and a label,
+  "event · what it does" ("No event", "Starting map"), in three lanes; a tick where there is no room. A click chooses
+  it (Properties: Remove, its date, its animation) and goes to its date. Where the timeline is short (under the map)
+  the strip stays a line of ticks so the events keep their room.
+
+**Checked.** Type check, `npm test` (875), build; in the test browser at 1,916 × 1,118 (an event, a flood in it, a
+drought and a nuclear strike): five labelled changes, one clicked and deleted with no question, a box over the strip
+choosing all five, a box over the event choosing it. The changed steps of `workflows.e2e.ts` were not run (long suite).
+A disaster placed without an event gets an event of its own (as before), so it is named after it.
+
+### D375. Posters: the picture alone; any size in pixels, to 10,000 million; a zoomable picture any browser opens
+
+**Why.** The user (9 December): the picture of the map on its own and nothing else; the resolution chosen, up to
+1,000 to 5,000 million pixels, to zoom into. Few programs open a PNG that large, so it is also written as tiles with a
+page that shows them.
+
+**What.**
+- **The picture alone**: no title, no credits on it (taken from the window); the credits in the file's information
+  and a text file beside it.
+- **Size: a paper, or pixels.** Pixels: the screen's shape (exactly what is seen, nothing around it), 1,000 pixels
+  across up to 10,000 million pixels or 400,000 a side (`POSTER_MOST_*` in `export/poster-size.ts`); quick sizes of
+  25 to 10,000 million, or any width typed. Shown: the pixels, the ground a pixel shows at the middle, the file's
+  size at most (a guess, over), the Earth's heights to download; while drawn, the time left.
+- **A paper at any sharpness** (the user's wish, the same day): dots an inch typed (10 up to what the largest picture
+  allows on the paper, `mostDpi`; 150 and 300 a click away), or pixels across typed and the sharpness worked out
+  (`dpiForAcross`); the window shows both, and the pixels.
+- **The disk checked first** (`statfsSync`): refused before any drawing if the guessed size will not fit.
+- **A PNG of pixels**: no print size; wide ones in lower bands (`bandRows`: a band held is at most about 256 MB).
+- **Zoomable picture** (`format: 'tiles'`): pieces of 2,048 pixels on whole tiles (`alignedPieces`); each piece cut
+  into tiles of 256 pixels (WebP at 0.92, JPEG where the browser cannot write WebP) with its halves to an eighth; its
+  sixteenth gathered into one small picture (39 million pixels at 10,000 million), cut and halved down to one pixel at
+  the end. `TileSetFile` writes them as they come, in the Deep Zoom layout (`map.dzi`, `map_files/<level>/<col>_<row>`),
+  and at the end a page of its own (`export/zoom-viewer.ts`): the picture alone on a dark ground; wheel, pinch, double
+  click, + − 0 and arrows; to four screen pixels a picture pixel; only the tiles in view, coarser ones under them while
+  they come; nothing from the internet. Stopped: the folder taken away.
+
+**Measured** (test browser, drawing on the processor; the user's map size 1,916 × 1,118).
+- Europe at 96 million pixels (bundled heights): zoomable 119 s, 6.3 MB; PNG 133 s, 32.6 MB; tiles 0.7 of 255 from
+  the PNG (WebP); no seam seen at the pieces' edges (change across 2.1 against 1.0 to 1.6 elsewhere).
+- The Alps at 1,000 million (41,400 × 24,157, 29 m a pixel), the heights downloaded meanwhile (2.8 GB): 39 minutes,
+  177 MB (the window said "up to" 350). Sharp to the picture's own pixels, soft past them. `docs/research/posters/`.
+- About 1.2 s a million pixels here: 5,000 million in 1 h 45 min plus the heights (a guess: faster with a GPU).
+
+**Seen, not mended (an old fault, D360's posters too).** Along whole degrees (50° N; about 10° E) the heights'
+sources meet with a small step: on screen a hairline; in a poster lit as the screen (its slopes across 21 pixels here)
+a band 17 pixels wide, 6 of 255 lighter, across the whole picture, and faint lines in the whole view. Next, if wanted.
+**Not changed.** Labels, lines and light are the screen's, made larger; nothing finer than the data (heights about
+30 m, photographs 10 m, Natural Earth's coasts at 1:10 million).
+**Tests**: `poster.test.ts` (sizes in pixels, pieces on tiles, bands, a PNG without a print size, the tile set
+written, refused, stopped), `workflows` (a zoomable picture from the window).
+
 ### D374. The projects page: each project a card (the user's choice of the sketches)
 
 **Why.** The user (9 December), on D373's bigger tiles: "I don't think it looks good." Ten tile designs (design canvas,
@@ -411,7 +591,6 @@ the workflows suite through the interface (placed, changed, a stage, dragged, ch
 the long suites on the commit (vertical slice 25, workflows 128, render-compare 16, desktop 8 steps); pictures at the
 user's map size (`docs/research/disasters/figures/step2-one-thing.jpg`). Not checked: a kept project of the user's
 own with old disasters (the gathering is tested on disasters placed and stripped of their tags).
-
 ### D362. Disasters, step 1: shapes of their own, kept to land or sea, a natural wind, no boxes cutting plumes off
 
 **Why.** Step 1 of D361's plan; the user's choices of 9 December (the wind a natural drift that can be turned off, off

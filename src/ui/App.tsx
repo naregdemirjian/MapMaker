@@ -1,3 +1,4 @@
+import { removeItems } from './story-state.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { StatisticsDialog } from './components/StatisticsDialog.tsx';
 import { BranchesDialog } from './components/Branches.tsx';
@@ -37,7 +38,7 @@ import { MergeDialog } from './components/SplitMerge.tsx';
 import { GiveRegionsDialog } from './components/Regions.tsx';
 import { ZonesDialog } from './components/Reach.tsx';
 import { ProjectsPage } from './components/ProjectsPage.tsx';
-import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked } from './components/ContextMenu.tsx';
+import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
 
 export function App() {
@@ -78,8 +79,11 @@ export function App() {
         // (In the Looks studio, a drawing chosen of the country designed is what goes, D251.)
         const dn = store.pageNow() === 'looks' ? drawingNow() : null;
         if (dn) { e.preventDefault(); store.removeDrawing(dn.owner, dn.drawing.id); return; }
-        const ents = store.chosen('entity'), evs = store.chosen('event');
-        if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs); }
+        // (On the story line, D379: the thing placed that is chosen.)
+        if (store.timelineView === 'story' && store.storyItem && !store.storyItem.startsWith('line:')) { e.preventDefault(); removeItems([store.storyItem]); return; }
+        // (No question asked, D376: undo brings it back.)
+        const ents = store.chosen('entity'), evs = store.chosen('event'), chs = store.chosen('change');
+        if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); }
       }
     };
     window.addEventListener('keydown', key);

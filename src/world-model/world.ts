@@ -216,7 +216,7 @@ export class World {
     return s;
   }
 
-  nextSeq(table: 'entity' | 'event' | 'sequence' | 'event_group' | 'entity_group' | 'feature' | 'relation' | 'branch'): number {
+  nextSeq(table: 'entity' | 'event' | 'sequence' | 'event_group' | 'entity_group' | 'feature' | 'relation' | 'branch' | 'story'): number {
     let m = 0;
     for (const r of this.all(table)) m = Math.max(m, r.created_seq);
     return m + 1;

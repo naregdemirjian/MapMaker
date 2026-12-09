@@ -55,6 +55,7 @@ export const PANELS: PanelInfo[] = [
   { id: 'statistics', title: 'Statistics', pages: ['timeline'], hint: 'Numbers kept over time on the map viewed, shown counting in shots as {name}', minW: 200 },
   { id: 'calendar', title: 'Calendar', pages: ['timeline'], hint: 'The calendar the map viewed is dated in: the Gregorian, or one of its own (its months, leap years, eras, week and day)', minW: 240 },
   { id: 'event-outline', title: 'Outline', pages: ['timeline'], hint: 'The events as an outline, chapter by chapter: each under the longer one that holds it; folded, opened and gone through with the arrow keys', minW: 280 },
+  { id: 'story-design', title: 'Story line design', pages: WORLD, hint: 'The story line: its look in every part (themes, lines, stops, names, cards, collapsing, background), the event or line chosen, and the pictures, notes, words and lines placed on it', minW: 260 },
   { id: 'event-table', title: 'Table', pages: ['timeline'], hint: 'The events as a table: dates, names, types and groups changed in place; drawn or still to draw; a list read or written as a CSV file', minW: 320 },
   // (The Looks studio's own, D248.)
   { id: 'parts', title: 'Parts', pages: ['looks'], hint: 'The thing designed and its parts, top to bottom as they are drawn; a part chosen brings its settings forward in the Looks panel', minW: 200 },
@@ -78,7 +79,7 @@ export function defaultDock(page: Page): DockLayout {
       return { root: split('col', [historyTop(), stack(['timebar'], 84)]), floats: [] };
     case 'timeline':
       // (The timeline takes the room; a small map follows the date above the studio's own panels, D241.)
-      return { root: split('row', [split('col', [stack([VIEWER], 200), lists('groups', ['groups', 'types', 'branches', 'statistics', 'calendar'], 0)], 290), stack(['timeline', 'event-table', 'event-outline']), split('col', [stack(['properties']), stack(['looks'])], 320)]), floats: [] };
+      return { root: split('row', [split('col', [stack([VIEWER], 200), lists('groups', ['groups', 'types', 'branches', 'statistics', 'calendar'], 0)], 290), stack(['timeline', 'event-table', 'event-outline']), split('col', [stack(['properties']), stack(['looks', 'story-design'])], 320)]), floats: [] };
     case 'looks':
       // (As drawn, D248: the thing's parts at the left, before the lists; the stage; its Looks over the Effects panel.)
       return { root: split('row', [stack(['tools'], 44), lists('parts', ['parts', 'countries', 'layers', 'places', 'areas'], 250), stack([VIEWER]), split('col', [stack(['looks']), stack(['effects'], 300)], 380)]), floats: [] };

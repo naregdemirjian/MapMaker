@@ -12,8 +12,12 @@ import { layoutTracks, barAt, snap, LANE, BAR, type TLEvent, type TLTrack } from
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
 import { nameMatches } from '../name-match.ts';
-import { changesAt, changeTime } from './ChangePanel.tsx';
+import { changesAt, changeTime, changeShown, describeEffect } from './ChangePanel.tsx';
+import { isBaseEvent, baseEventOf, MAIN_BRANCH } from '../../world-model/schema.ts';
 import { typeColor } from '../../domain/event-types.ts';
+import { StoryLine, storyZoom, storyFoldAll, storyFit } from './StoryLine.tsx';
+import { storyNow, storyIdOf, changeStory } from '../story-state.ts';
+import { storiesOf } from '../../domain/story.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 
 /** Widths of event names on the timeline (one font), measured once each. */
@@ -154,7 +158,32 @@ function ticks(start: number, end: number, u: Unit, cal: Calendar = gregorian): 
   return out;
 }
 
-const HEADS = 150, OTHER_FOLDED = 12, OTHER_OPEN = 46;
+const HEADS = 150, OTHER_FOLDED = 12;
+/** The strip of every change (D376): its lanes of labelled marks, and a row for where branches split off. */
+const CH_LANE = 16, CH_LANES = 3, CH_TOP = 3, BRANCH_ROW = 18, OTHER_OPEN = CH_TOP + CH_LANES * CH_LANE + BRANCH_ROW;
+
+/** A change on the strip of changes (D376): where it lies, its lane (-1: no room, a tick only) and its label. */
+export interface ChangeMark { id: string; x: number; x1: number; lane: number; label: string }
+
+/** What a change is, shortly, for its mark (D376): its event's name (or "No event"), then what it does. */
+function changeLabel(world: NonNullable<typeof store.world>, f: { id: string; event_id: string; kind: string }): string {
+  const ev = world.get('event', f.event_id), row = world.get('effect', f.id)!;
+  const owner = !ev ? 'No event' : isBaseEvent(f.event_id) ? (row.at_day === null ? 'Starting map' : 'No event') : ev.name;
+  let what = '';
+  try { what = describeEffect(store, row); } catch { what = f.kind; }
+  what = what.replace(/ \(at [^)]*\)$/, '').replace(/^: /, '');
+  // (A shape: the name of what takes it, without its event's name again, D376.)
+  if (f.kind === 'shape') {
+    const i = (() => { try { return JSON.parse(row.intent) as { feature?: string; off?: boolean }; } catch { return {}; } })();
+    const ft = i.feature ? world.get('feature', i.feature) : undefined;
+    if (ft) {
+      const stem = owner.replace(/ \(.*\)$/, '');
+      what = `${ft.name.startsWith(`${stem}: `) ? ft.name.slice(stem.length + 2) : ft.name}${i.off ? ' ends' : ''}`;
+    }
+  }
+  const label = `${owner} · ${what || f.kind}`;
+  return label.length > 70 ? `${label.slice(0, 68)}…` : label;
+}
 const FONT = '11px "Segoe UI", Inter, Arial, sans-serif';
 let measurer: CanvasRenderingContext2D | null = null;
 /** The width of a name on the timeline. */
@@ -208,7 +237,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const [scroll, setScroll] = useState(0);
   /** Events being dragged (one, those chosen with it, those after them, D245): where they would be, in years. */
   const [preview, setPreview] = useState<null | { key: string; at: Map<string, { ys: number; ye: number | null }> }>(null);
-  /** A box being drawn with Ctrl to choose the events it touches (D245), in pixels. */
+  /** A box being drawn over empty time to choose the events (or changes) it touches (D245, D376), in pixels. */
   const [box, setBox] = useState<null | { x0: number; y0: number; x1: number; y1: number }>(null);
   /** The track an event is dragged onto (another group's), and a track's head being dragged to another place. */
   const [dropTrack, setDropTrack] = useState<string | null>(null);
@@ -216,13 +245,14 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const justDragged = useRef(false);
   type Drag = { kind: 'scrub' } | { kind: 'pan'; x: number; y: number; start: number; end: number; scroll: number }
     | { kind: 'bar'; id: string; mode: 'move' | 'start' | 'end'; x: number; y: number; ys: number; ye: number | null; moved: boolean; track: string; across: boolean; group: Span[]; after: Span[] }
-    | { kind: 'box'; x0: number; y0: number; base: string[] }
+    | { kind: 'box'; x0: number; y0: number; base: string[]; of: 'event' | 'change' }
     | { kind: 'stretch'; side: 'start' | 'end'; x: number; a: number; b: number; to: number; items: Span[]; after: Span[]; moved: boolean };
   const drag = useRef<Drag | null>(null);
 
   useEffect(() => {
     const el = wrap.current!;
-    const ro = new ResizeObserver(() => { setW(el.clientWidth); setH(el.clientHeight); });
+    // (Hidden behind the story line, D378: its size as it was.)
+    const ro = new ResizeObserver(() => { if (el.clientWidth) { setW(el.clientWidth); setH(el.clientHeight); } });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -231,7 +261,11 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const xOf = (y: number) => ((y - start) / (end - start)) * w;
   const yearAt = (x: number) => start + (x / w) * (end - start);
   const world = s.world!;
-  const otherOpen = s.collapsed.includes('tl:other');
+  const story = s.timelineView === 'story';
+  // (The strip of changes is open unless folded, D376.)
+  // (Where the timeline is short, as under the map, folded to a line of ticks: the events keep their room.)
+  const roomy = h >= RULER + OTHER_OPEN + 60;
+  const otherOpen = !s.collapsed.includes('tl:changes-shut') && roomy;
   const otherH = otherOpen ? OTHER_OPEN : OTHER_FOLDED;
   const tracksH = Math.max(0, h - RULER - otherH);
   const find = s.timelineFind.trim();
@@ -267,6 +301,39 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     return { ...laid, info, snaps };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layKey]);
+  /**
+   * Every change of the timeline viewed (D376): those of its events, those made without one (at a date of their own)
+   * and the starting map's; a border shift's steps stand for their change. Laid in lanes where their
+   * labels do not overlap; where there is no room, a tick.
+   */
+  const marksKey = [world.serial, world.tableRevision('effect'), world.tableRevision('event'), world.tableRevision('entity'), s.branch, start, end, w, s.engine?.revision ?? 0].join('|');
+  const marks = useMemo((): Array<ChangeMark & { count: number }> => {
+    const bases = new Set([MAIN_BRANCH, ...branchLine(world, s.branch)].map(baseEventOf));
+    const seen = new Set<string>(), all: Array<{ id: string; x: number }> = [];
+    for (const f0 of world.all('effect')) {
+      const f = changeShown(world, f0);
+      if (seen.has(f.id)) continue;
+      seen.add(f.id);
+      if (isBaseEvent(f.event_id)) { if (!bases.has(f.event_id)) continue; }
+      else { const ev = world.get('event', f.event_id); if (!ev || !listedHere(ev)) continue; }
+      const t = changeTime(world, f);
+      if (t) all.push({ id: f.id, x: xOf(toApproxYear(t)) });
+    }
+    all.sort((a, b) => a.x - b.x);
+    const ends: number[] = Array(CH_LANES).fill(-Infinity), out: Array<ChangeMark & { count: number }> = [];
+    for (const m of all) {
+      if (m.x < -400 || m.x > w + 4) { out.push({ ...m, x1: m.x, lane: -1, label: '', count: all.length }); continue; }
+      const f = world.get('effect', m.id)!;
+      const label = changeLabel(world, f), x1 = m.x + Math.min(nameWidth(label), 240) + 12;
+      const lane = ends.findIndex((e) => e <= m.x - 2);
+      if (lane >= 0) ends[lane] = x1;
+      out.push({ ...m, x1: lane >= 0 ? x1 : m.x, lane, label, count: all.length });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marksKey]);
+  const chosenChanges = s.chosen('change'), chosenChangeSet = new Set(chosenChanges);
+  store.timelineChanges = marks;
   const maxScroll = Math.max(0, lay.height - tracksH);
   const scrolled = Math.min(scroll, maxScroll);
 
@@ -284,7 +351,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     const dpr = window.devicePixelRatio || 1;
     const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    const key = [layKey, world.tableRevision('event_type'), world.tableRevision('map_space'), h, scrolled, otherOpen, find, s.selection?.kind === 'event' || s.selection?.kind === 'change' ? s.selection.id : '', chosenIds.join(','), world.tableRevision('effect'), s.recordEventId ?? ''].join('|');
+    const key = [layKey, world.tableRevision('event_type'), world.tableRevision('map_space'), h, scrolled, otherOpen, find, s.selection?.kind === 'event' || s.selection?.kind === 'change' ? s.selection.id : '', chosenIds.join(','), chosenChanges.join(','), marksKey, world.tableRevision('effect'), s.recordEventId ?? ''].join('|');
     if (!still.current || still.current.key !== key) {
       const canvas = still.current && still.current.canvas.width === W && still.current.canvas.height === H ? still.current.canvas : new OffscreenCanvas(W, H);
       const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
@@ -400,17 +467,32 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       ctx.fillRect(0, oy, w, otherH);
       ctx.fillStyle = 'rgba(255,255,255,0.14)';
       ctx.fillRect(0, oy, w, 1);
-      ctx.fillStyle = 'rgba(255,209,102,0.8)';
-      for (const t of s.engine!.changeInstants()) {
-        const x = xOf(toApproxYear(t));
-        if (x >= 0 && x <= w) ctx.fillRect(x - 0.5, oy + 3, 1.5, otherOpen ? 16 : otherH - 5);
-      }
-      // (The change chosen, brighter and wider: D210.)
-      const chosenAt = s.selection?.kind === 'change' ? (() => { const f = world.get('effect', (s.selection as { id: string }).id); return f ? changeTime(world, f) : null; })() : null;
-      if (chosenAt) {
-        const x = xOf(toApproxYear(chosenAt));
-        ctx.fillStyle = '#ffffff';
-        if (x >= -2 && x <= w + 2) ctx.fillRect(x - 1.5, oy + 2, 3, otherOpen ? 18 : otherH - 3);
+      if (!otherOpen) {
+        ctx.fillStyle = 'rgba(255,209,102,0.8)';
+        for (const m of marks) if (m.x >= 0 && m.x <= w) ctx.fillRect(m.x - 0.5, oy + 3, 1.5, otherH - 5);
+        for (const m of marks) if (chosenChangeSet.has(m.id) && m.x >= -2 && m.x <= w + 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(m.x - 1.5, oy + 2, 3, otherH - 3); }
+      } else {
+        // Every change, labelled with its event (D376): a mark at its date, its label after it, in lanes.
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, oy, w, otherH); ctx.clip();
+        for (const m of marks) {
+          if (m.x1 < -2 || m.x > w + 2) continue;
+          const sel = chosenChangeSet.has(m.id);
+          const f = world.get('effect', m.id);
+          const untracked = !!f && isBaseEvent(f.event_id);
+          const colour = sel ? '#ffd166' : untracked ? '#c7a0e8' : '#8fb8de';
+          if (m.lane < 0) { ctx.fillStyle = colour; ctx.globalAlpha = 0.6; ctx.fillRect(m.x - 0.5, oy + CH_TOP, 1.5, CH_LANES * CH_LANE - 2); ctx.globalAlpha = 1; continue; }
+          const y = oy + CH_TOP + m.lane * CH_LANE;
+          ctx.fillStyle = sel ? 'rgba(255,209,102,0.25)' : 'rgba(255,255,255,0.06)';
+          ctx.beginPath(); ctx.roundRect(m.x, y, m.x1 - m.x, CH_LANE - 2, 3); ctx.fill();
+          ctx.fillStyle = colour;
+          ctx.fillRect(m.x - 1, y, 3, CH_LANE - 2);
+          ctx.fillStyle = sel ? '#ffd166' : '#d6dee7';
+          ctx.save(); ctx.beginPath(); ctx.rect(m.x, y, m.x1 - m.x - 2, CH_LANE - 2); ctx.clip();
+          ctx.fillText(m.label, m.x + 5, y + (CH_LANE - 2) / 2 + 1);
+          ctx.restore();
+        }
+        ctx.restore();
       }
       // Where the branch viewed (and the branches it comes from) split off (D150): a line in its colour, its name below (on the ruler while the strip is folded).
       for (const id of branchLine(world, s.branch)) {
@@ -424,7 +506,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
         ctx.setLineDash([]);
         ctx.lineWidth = 1;
-        const label = `⑂ ${b.name}`, lw = nameWidth(label), ly = otherOpen ? oy + 24 : 2;
+        const label = `⑂ ${b.name}`, lw = nameWidth(label), ly = otherOpen ? oy + CH_TOP + CH_LANES * CH_LANE + 1 : 2;
         ctx.fillStyle = '#252525';
         ctx.fillRect(x + 2, ly, lw + 6, 16);
         ctx.fillStyle = b.color;
@@ -512,7 +594,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const x = localX(e), y = localY(e);
+    // Middle (or right) button, or Shift, anywhere: the timeline dragged along. (The left button on the ruler moves the playhead, D376.)
     if (e.button === 1 || e.button === 2 || e.shiftKey) { drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
+    if (e.button !== 0) return;
     // The ends of the span of several events chosen, on the ruler (D245): held to stretch them.
     if (span && y < RULER && span.b - span.a > 1e-6) {
       const side = Math.abs(x - xOf(span.b)) <= 7 ? 'end' : Math.abs(x - xOf(span.a)) <= 7 ? 'start' : null;
@@ -543,11 +627,39 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       drag.current = { kind: 'bar', id: ev.id, mode, x, y, ys, ye, moved: false, track: hit.track.id, across: false, group, after };
       return;
     }
-    // Ctrl on empty time: a box choosing the events it touches (D245).
-    if ((e.ctrlKey || e.metaKey) && y >= RULER && y < h - otherH) { drag.current = { kind: 'box', x0: x, y0: y, base: chosenIds }; setBox({ x0: x, y0: y, x1: x, y1: y }); return; }
-    if (y >= h - otherH && pickChange(x)) return;
-    drag.current = { kind: 'scrub' };
-    store.setTime(timeAtX(x, e));
+    const add = e.ctrlKey || e.metaKey;
+    // The strip of changes (D376): a change clicked is chosen (Ctrl: added to those chosen, or taken out).
+    if (y >= h - otherH) {
+      const m = otherOpen ? changeAt(x, y) : null;
+      if (m) { pickMark(m, add); return; }
+      if (!otherOpen) { if (pickChange(x)) return; drag.current = { kind: 'scrub' }; store.setTime(timeAtX(x, e)); return; }
+    }
+    // The ruler: the playhead dragged (D376).
+    if (y < RULER) { drag.current = { kind: 'scrub' }; store.setTime(timeAtX(x, e)); return; }
+    // Empty time, dragged: a box choosing what it touches, events or changes (D376: no key needed; Ctrl adds to those chosen). A click: the playhead there.
+    const of = y >= h - otherH ? 'change' : 'event';
+    drag.current = { kind: 'box', x0: x, y0: y, base: add ? (of === 'event' ? chosenIds : chosenChanges) : [], of };
+    setBox({ x0: x, y0: y, x1: x, y1: y });
+  }
+
+  /** The labelled change at a place on the open strip of changes (D376). */
+  function changeAt(x: number, y: number): ChangeMark | null {
+    const lane = Math.floor((y - (h - otherH) - CH_TOP) / CH_LANE);
+    if (lane < 0 || lane >= CH_LANES) return null;
+    let best: ChangeMark | null = null;
+    for (const m of marks) if (m.lane === lane && x >= m.x - 3 && x <= m.x1) best = m;
+    if (best) return best;
+    // (A tick without room for its label: the nearest within a few pixels.)
+    let bd = 5;
+    for (const m of marks) if (m.lane < 0 && Math.abs(m.x - x) < bd) { bd = Math.abs(m.x - x); best = m; }
+    return best;
+  }
+  /** A change on the strip chosen (D376): it alone, at its date; with Ctrl, added to those chosen or taken out. */
+  function pickMark(m: ChangeMark, add: boolean) {
+    if (add) { store.pick('change', m.id, { ctrlKey: true }, []); return; }
+    const f = store.world!.get('effect', m.id), t = f ? changeTime(store.world!, f) : null;
+    store.set({ selection: { kind: 'change', id: m.id }, multi: null });
+    if (t) store.setTime(t);
   }
 
   /** A change's tick in the strip under the events, clicked (D210): to its date, and the change chosen, in Properties. */
@@ -611,7 +723,19 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   function onUp(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
     drag.current = null;
-    if (d?.kind === 'box') { setBox(null); chooseInBox(d.base, d.x0, d.y0, localX(e), localY(e)); return; }
+    if (d?.kind === 'box') {
+      setBox(null);
+      const x1 = localX(e), y1 = localY(e);
+      // (Not dragged: a click on empty time, the playhead there, as before.)
+      if (Math.abs(x1 - d.x0) < 3 && Math.abs(y1 - d.y0) < 3) {
+        // (On the strip of changes, a change's date within a few pixels: that change, D210.)
+        if (d.of === 'change' && pickChange(d.x0)) return;
+        store.setTime(timeAtX(d.x0, e));
+        return;
+      }
+      if (d.of === 'change') chooseChangesInBox(d.base, d.x0, d.y0, x1, y1); else chooseInBox(d.base, d.x0, d.y0, x1, y1);
+      return;
+    }
     if (d?.kind === 'stretch') { if (d.moved) stretch(d); setPreview(null); return; }
     if (d?.kind !== 'bar') return;
     const ev = store.world!.get('event', d.id);
@@ -663,6 +787,19 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     }
     const list = [...ids];
     if (list.length) store.set({ multi: { kind: 'event', ids: list }, selection: { kind: 'event', id: list[list.length - 1] } });
+  }
+
+  /** The changes a box drawn on their strip touches (D376), with those chosen before (Ctrl). */
+  function chooseChangesInBox(base: string[], x0: number, y0: number, x1: number, y1: number) {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1), ya = Math.min(y0, y1), yb = Math.max(y0, y1), oy = h - otherH + CH_TOP;
+    const ids = new Set(base);
+    for (const m of marks) {
+      const top = m.lane < 0 ? oy : oy + m.lane * CH_LANE, bottom = m.lane < 0 ? oy + CH_LANES * CH_LANE : top + CH_LANE - 2;
+      if (m.x1 < xa || m.x > xb || bottom < ya || top > yb) continue;
+      ids.add(m.id);
+    }
+    const list = [...ids];
+    if (list.length) store.set({ multi: { kind: 'change', ids: list }, selection: { kind: 'change', id: list[list.length - 1] } });
   }
 
   /** The events chosen stretched about one end of their span (D245), exactly; those after them along. One undo step. */
@@ -720,7 +857,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     items.push('divider',
       { label: 'Show only this group', run: () => store.set({ eventFilter: [id] }) },
       { label: 'Show every group', disabled: !store.eventFilter, run: () => store.set({ eventFilter: null }) },
-      { label: 'Fold the other tracks', run: () => store.set({ collapsed: [...store.collapsed.filter((k) => !k.startsWith('tl:') || k === 'tl:other'), ...lay.tracks.filter((t) => t.id !== id).map((t) => `tl:${t.id}`)] }) });
+      { label: 'Fold the other tracks', run: () => store.set({ collapsed: [...store.collapsed.filter((k) => !k.startsWith('tl:') || k === 'tl:changes-shut'), ...lay.tracks.filter((t) => t.id !== id).map((t) => `tl:${t.id}`)] }) });
     return items;
   }
   /** Closer in or further out about a place along the timeline (its middle, from the buttons). */
@@ -737,19 +874,40 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       <div className="tl-head" data-testid="timeline-head">
         <HistoryPlayControls />
         {head}
+        <span className="tl-views" role="group" aria-label="How the timeline is shown">
+          <button className={`small ${story ? '' : 'on'}`} onClick={() => store.set({ timelineView: 'tracks' })} aria-pressed={!story} title="Events as bars on tracks, true to time" data-testid="timeline-view-tracks">Tracks</button>
+          <button className={`small ${story ? 'on' : ''}`} onClick={() => store.set({ timelineView: 'story' })} aria-pressed={story} title="Events as stops on a line that splits where things happen at once" data-testid="timeline-view-story">Story line</button>
+        </span>
+        {story && (() => {
+          const st = storyNow(s.world!), all = storiesOf(s.world!), id = storyIdOf(s.world!);
+          return <>
+            {all.length > 1 && <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="The story line viewed: each has its own look, and its own pictures, notes and lines" aria-label="Story line" data-testid="story-which">
+              {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>}
+            <select value={st.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'Story line: what a line is')} title="What a line is: the whole story on one line, or a line for each group of events" aria-label="Lines" data-testid="story-lines">
+              <option value="one">Lines: one story</option><option value="groups">Lines: groups</option>
+            </select>
+            <select value={st.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Story line: spacing')} title="How time is laid out: in order with the same room for each moment (long gaps squeezed), or true to time" aria-label="Spacing" data-testid="story-ruler">
+              <option value="even">Spacing: even</option><option value="time">Spacing: by time</option>
+            </select>
+            <button className="small" onClick={() => storyFoldAll(!st.folded.length)} title="Longer events with events inside them: each folded to one stop, or all opened" data-testid="story-fold">{st.folded.length ? 'Open all' : 'Fold all'}</button>
+            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line: its look in every part, themes, pictures, notes and lines" data-testid="story-design-open">Design…</button>
+          </>;
+        })()}
         <div className="spacer" />
         <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => store.set({ timelineFind: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); }}
           title="Events whose names hold what is typed stand out; the others are dimmed" aria-label="Find an event on the timeline" data-testid="timeline-find" />
-        <button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
+        {!story && <><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
           title="Snapping: the playhead and the events dragged are drawn to the starts and ends of events and the dates of changes nearby (hold Alt to go without)">Snap</button>
         <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"
-          title="Moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along">Move everything after: {s.timelineRipple ? 'on' : 'off'}</button>
+          title="Moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along">Move everything after: {s.timelineRipple ? 'on' : 'off'}</button></>}
         <GroupFilter />
-        <button className="small" onClick={() => zoomBy(1.6)} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out">−</button>
-        <button className="small" onClick={() => zoomBy(1 / 1.6)} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in">+</button>
-        <button className="small" onClick={() => { store.fitTimeline(); store.notify(); }} title="The whole history (double-click the ruler)" data-testid="timeline-fit">Fit</button>
+        <button className="small" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out">−</button>
+        <button className="small" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in">+</button>
+        <button className="small" onClick={() => { if (story) storyFit(); else { store.fitTimeline(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : 'The whole history (double-click the ruler)'} data-testid="timeline-fit">Fit</button>
       </div>
-      <div className="tl-body">
+      {story && <StoryLine />}
+      <div className="tl-body" style={story ? { display: 'none' } : undefined}>
         <div className="tl-heads" style={{ width: HEADS }} onWheel={(e) => setScroll((v) => Math.max(0, Math.min(maxScroll, v + e.deltaY)))} data-testid="timeline-tracks">
           <div className="tl-heads-ruler" style={{ height: RULER }}>{lay.tracks.length > 1 ? `${lay.tracks.length} tracks` : ''}</div>
           <div className="tl-heads-tracks" style={{ height: tracksH }}>
@@ -768,8 +926,8 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
               );
             })}
           </div>
-          <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => store.toggleCollapsed('tl:other')} title="The dates of changes and where branches split off" data-testid="track-other">
-            <span className="twisty" aria-hidden="true">{otherOpen ? '▾' : '▸'}</span>{otherOpen ? <span className="tl-other-names"><span>Changes</span><span>Branches</span></span> : <span>Changes, branches</span>}
+          <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) store.toggleCollapsed('tl:changes-shut'); else store.toast('Make the timeline taller (or open the Timeline studio) to see every change named.'); }} title="Every change, also those made without an event (disasters, drawing at a date…), named after its event; and where branches split off. Click one to choose it; Delete takes it out" data-testid="track-other">
+            <span className="twisty" aria-hidden="true">{otherOpen ? '▾' : '▸'}</span>{otherOpen ? <span className="tl-other-names"><span>All changes{marks.length ? ` (${marks.length})` : ''}</span><span>Branches</span></span> : <span>All changes, branches</span>}
           </button>
         </div>
         <div className="tl-canvas" ref={wrap}>

@@ -47,6 +47,7 @@ import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultD
 import { openPanel, removePanel, holderOf, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
+import type { StorySettings } from '../domain/story.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 export type Mode = 'world' | 'present';
@@ -272,6 +273,22 @@ export class AppStore {
   listFilters: Record<string, string> = {};
   /** The timeline (D201): whether dragging snaps, and what is looked for among its events. */
   timelineSnap = true;
+  /** The timeline shown as tracks, or as the story line (D378); the story line's room between moments (its zoom). */
+  timelineView: 'tracks' | 'story' = 'tracks';
+  story: { step: number } = { step: 150 };
+  /**
+   * The story line viewed (D379; null: the project's first, or a new one at the first change), its settings while a
+   * slider is dragged (not yet saved), the tool in hand on it, the thing placed on it that is chosen (or `line:<id>`),
+   * the design panel's page, and whether reference pictures are shown.
+   */
+  storyId: string | null = null;
+  storyDraft: StorySettings | null = null;
+  storyTool: 'select' | 'note' | 'text' | 'link' = 'select';
+  storyItem: string | null = null;
+  storyTab: 'look' | 'chosen' | 'added' = 'look';
+  storyRefs = true;
+  /** The story line as laid out (for the tests, to fit it in view and to bring an event into view). */
+  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number } } | null = null;
   /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
   timelineRipple = false;
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
@@ -287,6 +304,8 @@ export class AppStore {
   timelineFind = '';
   /** The timeline's tracks as last laid out (pixels from the left edge of its picture; `top`: where the first begins). Not watched. */
   timelineLaid: { tracks: TLTrack[]; top: number; span?: [number, number] | null } | null = null;
+  /** The marks of the timeline's strip of every change (D376), for the tests. */
+  timelineChanges: Array<{ id: string; x: number; x1: number; lane: number; label: string }> = [];
   spaceId = '';
   layerId = '';
   time: Instant = gregorian.fromCivil({ year: 2000 });
@@ -297,7 +316,7 @@ export class AppStore {
    * Several things chosen at once in the lists (Ctrl or Shift + click): countries, cities and
    * characters, or events. Right-click and the Delete key act on all of them.
    */
-  multi: { kind: 'entity' | 'event'; ids: string[] } | null = null;
+  multi: { kind: 'entity' | 'event' | 'change'; ids: string[] } | null = null;
   /** The right-click menu that is open. */
   /** A menu open at a place: a right-click menu, or one of the menu bar (`bar`: which). */
   menu: { x: number; y: number; title?: string; items: MenuItem[]; bar?: string } | null = null;
@@ -377,12 +396,12 @@ export class AppStore {
     return r.result;
   }
   /** The ids chosen now: the several chosen, else the one selected (of that kind). */
-  chosen(kind: 'entity' | 'event'): string[] {
+  chosen(kind: 'entity' | 'event' | 'change'): string[] {
     if (this.multi?.kind === kind && this.multi.ids.length) return this.multi.ids;
     return this.selection?.kind === kind ? [this.selection.id] : [];
   }
   /** A click on a row of a list: plain (select it), Ctrl (add or remove it), Shift (a run from the last one). */
-  pick(kind: 'entity' | 'event', id: string, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, order: string[]): void {
+  pick(kind: 'entity' | 'event' | 'change', id: string, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, order: string[]): void {
     if (e.shiftKey && this.pickAnchor && order.includes(this.pickAnchor)) {
       const a = order.indexOf(this.pickAnchor), b = order.indexOf(id);
       const run = order.slice(Math.min(a, b), Math.max(a, b) + 1);
