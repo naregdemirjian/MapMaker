@@ -16,6 +16,7 @@ import type { TileData } from './levels.ts';
 import type { ReliefWater } from './water.ts';
 import type { FrozenSea } from './ground.ts';
 import type { PlanetLakes } from './lakes.ts';
+import { finerRule, finerRestRow, finerLake, finerKind, type PlanetFiner } from './finer.ts';
 
 /** The relief as its map has it. */
 export interface ReliefMap {
@@ -56,6 +57,11 @@ export interface ReliefMap {
    */
   pattern?: Int8Array;
   groundBaseFine?: { width: number; height: number; pixels: Uint8Array };
+  /**
+   * (D369) Its land's finer pattern (detail/finer.ts: the Earth's photograph between its 10 km pixels and 2.44 km),
+   * for its pictures closer than the whole picture, laid with the fine pattern. Not kept in its file.
+   */
+  finer?: PlanetFiner;
 }
 
 /**
@@ -290,6 +296,30 @@ export function patternAdd(pattern: Int8Array, lon: number, lat: number, rgb: nu
   }
 }
 
+/**
+ * (D369) A picture's land (`has`) given the finer pattern (RGBA `colour`, cells `g`): the tie at each cell (`tie`, 3 a
+ * cell, the picture's own; or read smoothly from `over`, a grid of it at the relief's fineness) and the rest by
+ * example (from the pieces at half their fineness for pictures of about 4.9 km, `half`); none on lakes.
+ */
+export function finerOn(f: PlanetFiner, colour: Uint8Array, has: Uint8Array, g: { west: number; north: number; dLon: number; dLat: number; width: number; height: number }, tie: Float32Array | null, over: { add: (lon: number, lat: number, out: number[]) => void } | null, half: boolean): void {
+  const W = g.width, add = [0, 0, 0], want = new Uint8Array(W), rest = new Float32Array(3 * W);
+  for (let j = 0; j < g.height; j++) {
+    const lat = Math.max(-90, Math.min(90, g.north - (j + 0.5) * g.dLat));
+    // (Not on the sea, nor on the planet's lakes.)
+    let any = 0;
+    for (let i = 0; i < W; i++) { want[i] = has[j * W + i] && !finerLake(f, g.west + (i + 0.5) * g.dLon, lat) ? 1 : 0; any |= want[i]; }
+    if (!any) continue;
+    rest.fill(0);
+    finerRestRow(f, lat, g.west, g.dLon, W, half, want, 0, rest, 0);
+    for (let i = 0; i < W; i++) {
+      if (!want[i]) continue;
+      const k = j * W + i;
+      if (tie) { add[0] = tie[3 * k]; add[1] = tie[3 * k + 1]; add[2] = tie[3 * k + 2]; } else { add[0] = add[1] = add[2] = 0; over?.add(g.west + (i + 0.5) * g.dLon, lat, add); }
+      for (let c = 0; c < 3; c++) colour[4 * k + c] = Math.max(0, Math.min(255, Math.round(colour[4 * k + c] + add[c] + rest[3 * i + c])));
+    }
+  }
+}
+
 /** Metres across a relief cell at the middle of a face. */
 export const reliefCellMetres = (m: ReliefMap) => ((Math.PI / 2) * m.radiusKm * 1000) / m.N;
 
@@ -324,6 +354,8 @@ export function reliefDetail(m: ReliefMap, r: { west: number; south: number; eas
       }
     }
   }
+  // (D369) And its finer pattern, with the fine pattern: the tie on the picture's own heights, the rest by example.
+  if (grain && m.finer && finerKind(dLat) !== 'none') finerOn(m.finer, colour!, has!, { west: r.west, north: r.north, dLon, dLat, width, height }, finerRule(m.finer, { west: r.west, north: r.north, dLon, dLat, width, height }, data, m.radiusKm), null, finerKind(dLat) === 'half');
   if (colour) spreadColours(colour, has!, width, height, false);
   return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: reliefLevel(m), key: `relief:${key}:${colour ? 'ground:' : ''}${grain ? 'grain:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
 }

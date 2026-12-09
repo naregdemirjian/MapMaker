@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D368.**
+  trying a thing again. **The next number is D370.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -30,11 +30,12 @@ optimising.**
 4. Deserts: **measured, not built** (D349): no rule finds the Earth's salt flats; the winds do not say
    where sand lies.
 
-**The fine pattern learned from the Earth's photograph is in the app** (D352; 4.5): land pixels equal to their
+**The fine pattern from the Earth's photograph is in the app** (D352): land pixels equal to their
 neighbours 38 → 2.5 % (the Earth 3).
-Left of D351's plan: tied to rivers and valleys; a finer picture for closer than 2,000 km.
-**9 December: the user asked for all three: tied to rivers and valleys, the finer picture, then one pass of
-optimising (speed; the user's choice of 5 December).**
+**The finer pattern is in the app** (D369): the Earth's grain to 2.44 km close in, tied to the planet's relief
+(D368); `stage3/finer/build.sh` remakes its data.
+**9 December: the user asked for three: the tie and the finer picture (done: D368, D369), then one pass of
+optimising (speed, the user's choice of 5 December; D370).**
 After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
@@ -44,7 +45,7 @@ ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers
 **The planets beside the Earth** (16 planets; the Earth in brackets): land 30 % (29); islands for each 100 million
 km² of land 214 (332; 248 without the shapes its ice age made); the two greatest lands 72 % of the land (54);
 coasts smoother; rivers of 1,000 m³/s 736 km for each million km² of land (1,314); large lakes in the app about
-the Earth's away from its ice (count lakes the app's way, D338: the bench shows three times as many).
+the Earth's away from its ice (count lakes the app's way, D338).
 
 **Open, with what each needs** (none has a known cheap mend):
 

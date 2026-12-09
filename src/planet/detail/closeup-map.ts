@@ -2,7 +2,8 @@
 // the map's close-up heights (D101's layout: longitude and latitude cells from a region's north-west corner), with
 // their ground's colours and lakes where made, and the planet's relief (D277) wherever the close-up has no tile.
 import { T, faceCells, faceOf, faceAB, colOf, rowOf, dirOf, cellMetres, tileAt } from './cube.ts';
-import { reliefAt, groundAt, coverAt, rasterAt, spreadColours, reliefLevel, patternAdd, type ReliefMap, type CoverPicture } from './relief-map.ts';
+import { reliefAt, groundAt, coverAt, rasterAt, spreadColours, reliefLevel, patternAdd, finerOn, reliefCellMetres, type ReliefMap, type CoverPicture } from './relief-map.ts';
+import { finerRuleOver, gridAdd } from './finer.ts';
 import { CLOSEST, type ReliefTileId } from './relief.ts';
 import type { DetailGrid } from '../../terrain/detail.ts';
 
@@ -80,6 +81,11 @@ export function closeUpDetail(c: CloseTiles, m: ReliefMap, r: { west: number; so
         colour[o + 3] = Math.round(ice ? rasterAt(ice, lon, lat) : coverAt(cover!, lon, lat, cv)[3]);
       }
     }
+  }
+  // (D369) And its finer pattern, with the fine pattern: the tie at the relief's fineness, the rest by example.
+  if (grain && m.finer) {
+    const t = finerRuleOver(m.finer, (p) => reliefAt(m, p), m.radiusKm, r, reliefCellMetres(m));
+    finerOn(m.finer, colour!, has!, { west: r.west, north: r.north, dLon, dLat, width, height }, null, { add: (lon, lat, out) => gridAdd(t.grid, t.rgb, lon, lat, out) }, false);
   }
   if (colour) spreadColours(colour, has!, width, height, false);
   return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: Math.max(c.level, reliefLevel(m)), key: `closeup:${key}:${c.level}:${colour ? 'ground:' : ''}${grain ? 'grain:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };

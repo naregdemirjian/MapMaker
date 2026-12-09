@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D369. The finer pattern: what the Earth's photograph has between 10 km and 2.44 km, laid on planets closer in
+
+**Why.** D368's plan; the user's wish of 9 December 2026. **What a user could see:** a planet's land in views
+narrower than about 5,000 km no longer a blur of soft 10 km squares: grain at 2.4 km, snow along the planet's own
+ridges, a desert's streaks and specks, woodland's mottling.
+
+**What** (`detail/finer.ts`, `data/terrain/earth-finer.bin`, 3.5 MB; built by
+`docs/research/planet-realism/scripts/stage3/finer/build.sh`, which remakes the file exactly):
+- The photograph: the Blue Marble Next Generation at 16,384 × 8,192 (NASA GIBS; credited in `data/datasets.json`),
+  its band beyond its 4 × 4 blocks' means; learned and cut only on clean wild land (15 km from lakes and the
+  photograph's water, 20 km from the sea, 10 km from fields and towns, off rivers' belts, no ice, north of 60° S).
+- The tie (D368's rule), at 2.44 and 4.89 km: the fine height, slope and curvature × the 10 km colour, height and
+  latitude; on land it was not learned on r 0.23 and 0.29 (rough land 0.36 and 0.44). Laid on the planet's relief.
+- The rest by example: 64 × 64 pixel pieces (156 km) of the band less the rule; of 4,318, the speckled twentieth
+  (snow in the Pamirs) and the most linear fifth left out, specks held; 1,079 that overlap little, rarer kinds
+  first. A fixed lattice over the planet (every 117 km): each place one of the 12 pieces most like it at 10 km, by
+  lot, turned by lot, at the strength the Earth's pieces have in such land (held-out r 0.80) × 1.5; fades out from
+  72° to 80°. The same place gets the same pattern in every picture.
+- On the land of close-ups (Standard: every view under about 4,700 km) and of region pictures with cells up to
+  7.3 km (half-fine pieces at about 4.9 km); none on sea or lakes; only with the fine pattern ("What is shown").
+  The whole picture, kept planets and the ground's version unchanged.
+
+**Measured.** The Earth test (18 regions, pieces from over 1,500 km away): laid against true strength, median 1.11.
+A planet's woodland beyond its 10 km pixels 3.5 → 5.5 of 255 (six of the Earth's woodlands 3.5 to 5.6). Speed: a
+region picture of 2,048 × 1,195 cells 0.75 s → 1.06 s (it was 1.32 before the rows were worked whole). **In the
+app** (the test planet, Standard, views of 2,000, 1,000 and 500 km at the user's size, beside the Earth's photograph
+at 500 m): grain in place of the blur and the soft 10 km squares; at 500 km the pieces' 2.4 km pixels show as soft
+blobs. **A slip found there:** the pieces were first cut with every other row a copy (half rows rounded), and close
+views showed squares of 2.4 km; cut whole, they are gone, and the strength was set again on the Earth test (× 1.5
+for the same median).
+
+**Tried and not kept.** All pieces laid: crossed hatching in woodland (the Bolivian sub-Andes' ridges laid every
+way), so the most linear fifth is out (same strength, hatching gone). A rule of 55 terms: +0.01. River banks: the
+band beside the Earth's rivers is under 0.4 of 255, so none laid. Sentinel-2 at 2.44 km: seams and clouds (D368).
+The pieces enlarged smoothly close in (Catmull-Rom): hardly seen, twice the time.
+
+**Faults left.** The pieces' own valleys do not follow the planet's (only the tie does); exports of planets name no
+photograph in their credits (Sentinel-2 for D352's pattern, the Blue Marble now); at 500 km the 2.4 km pixels
+show (finer needs the photograph at 500 m: 16 times the data). Tests: `test/planet-finer.test.ts`.
+
 ### D368. The fine pattern tied to rivers, lakes and valleys: measured; at 10 km the tie is too faint to see, at 2.5 km it shows, and the finer pattern is built with it (no change to the app yet)
 
 **Why.** The user (9 December 2026) asked for the last three planet parts: the fine pattern (D352) tied to the
