@@ -1027,6 +1027,12 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-icon.on, .pp-icon.on:hover:not(:disabled) { background: #3a3a3a; color: #fff; border: none; }
 .pp-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 28px 24px 24px; }
 .pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 28px 22px; outline: none; }
+.pp-grid.some { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 34px 26px; }
+.pp-grid.few { grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 40px 34px; }
+.pp-grid.few .pp-name { font-size: 17px; }
+.pp-grid.some .pp-name, .pp-grid.few .pp-name { font-size: 15px; }
+.pp-when { text-align: center; color: var(--muted); font-size: 12px; margin-top: -6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-tile.drop .pp-thumb { outline: 2px dashed var(--accent-text); }
 .pp-tile { display: flex; flex-direction: column; gap: 8px; cursor: default; user-select: none; min-width: 0; }
 .pp-thumb { aspect-ratio: 16 / 9; background: #2a2a2a; outline: 1px solid #3a3a3a; outline-offset: 2px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .pp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }

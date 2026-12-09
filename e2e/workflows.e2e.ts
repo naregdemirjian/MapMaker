@@ -9772,7 +9772,17 @@ try {
     const tile = page.locator('.project-row', { hasText: 'Workflows Test' });
     await tile.waitFor();
     // The picture: the working view, kept in the project's folder (fetched again once taken).
-    await page.waitForFunction(() => [...document.querySelectorAll('.project-row img')].some((i) => (i as HTMLImageElement).naturalWidth === 384), null, { timeout: 30000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('.project-row img')].some((i) => (i as HTMLImageElement).naturalWidth === 640), null, { timeout: 30000 });
+    // A picture of one's own (D365): any picture file, cut to the tile's shape; then the map's own again.
+    const picture = () => page.evaluate(async () => { const i = document.querySelector('.project-row img') as HTMLImageElement; return [i.naturalWidth, i.naturalHeight]; });
+    await tile.click({ button: 'right' });
+    await page.getByTestId('pm-thumbnail').click();
+    await page.getByTestId('pp-thumbnail-file').setInputFiles(join(ROOT, 'data/solar-textures/2k_mars.jpg'));
+    await page.waitForFunction(() => (document.querySelector('.project-row img') as HTMLImageElement | null)?.naturalWidth === 1280, null, { timeout: 15000 });
+    assert.deepEqual(await picture(), [1280, 720], 'the 2:1 picture cut to 16:9');
+    await tile.click({ button: 'right' });
+    await page.getByTestId('pm-thumbnail-map').click();
+    await page.waitForFunction(() => (document.querySelector('.project-row img') as HTMLImageElement | null)?.naturalWidth === 640, null, { timeout: 15000 });
     // Right click: Duplicate.
     await tile.click({ button: 'right' });
     await page.getByTestId('pm-duplicate').click();

@@ -8,7 +8,7 @@ import { BASE_EVENT_ID } from '../world-model/schema.ts';
 import { World } from '../world-model/world.ts';
 import { seedProject } from '../domain/commands.ts';
 
-export interface ProjectInfo { id: string; name: string; dir: string; modified: string }
+export interface ProjectInfo { id: string; name: string; dir: string; modified: string; ownThumb?: boolean }
 /** A project in Recently deleted (D364): `key` is its folder's name there. */
 export interface DeletedProject { key: string; name: string; deleted: string; dir: string }
 /** What the projects page tells of a project (D364), read without opening it for work. */
@@ -22,6 +22,8 @@ const EXT = '.mapmaker';
 export const TRASH = 'Recently deleted';
 const KEEP_MS = 30 * 86_400_000;
 const THUMB = 'thumbnail.jpg';
+/** A picture the user chose for the project (D365): shown instead of the map's own while it is there. */
+const OWN_THUMB = 'thumbnail-own.jpg';
 
 const notFound = () => Object.assign(new Error('That project does not exist.'), { status: 404 });
 
@@ -56,7 +58,7 @@ export class ProjectRegistry {
       .map((f) => {
         const dir = join(this.root, f);
         const id = f.slice(0, -EXT.length);
-        return { id, name: id, dir, modified: statSync(join(dir, 'project.db')).mtime.toISOString() };
+        return { id, name: id, dir, modified: statSync(join(dir, 'project.db')).mtime.toISOString(), ownThumb: existsSync(join(dir, OWN_THUMB)) };
       })
       .sort((a, b) => b.modified.localeCompare(a.modified));
   }
@@ -158,7 +160,7 @@ export class ProjectRegistry {
     const db = new DatabaseSync(join(from, 'project.db'));
     try { db.prepare('VACUUM INTO ?').run(join(dir, 'project.db')); } finally { db.close(); }
     if (existsSync(join(from, 'versions'))) cpSync(join(from, 'versions'), join(dir, 'versions'), { recursive: true });
-    if (existsSync(join(from, THUMB))) copyFileSync(join(from, THUMB), join(dir, THUMB));
+    for (const f of [THUMB, OWN_THUMB]) if (existsSync(join(from, f))) copyFileSync(join(from, f), join(dir, f));
     return { id: copy, name: copy, dir, modified: statSync(join(dir, 'project.db')).mtime.toISOString() };
   }
 
@@ -231,16 +233,28 @@ export class ProjectRegistry {
     } finally { db.close(); }
   }
 
-  /** The small picture of a project, kept in its folder (taken by the app while it is open). */
+  /** The small picture of a project, kept in its folder: the one the user chose, else the one the app took while it was open. */
   thumbnail(id: string): Buffer | null {
-    const f = join(this.existing(id), THUMB);
-    return existsSync(f) ? readFileSync(f) : null;
+    const dir = this.existing(id);
+    for (const f of [OWN_THUMB, THUMB]) if (existsSync(join(dir, f))) return readFileSync(join(dir, f));
+    return null;
   }
 
-  saveThumbnail(id: string, bytes: Buffer): void {
-    const f = join(this.existing(id), THUMB);
+  /** Whether the user chose the project's picture. */
+  hasOwnThumbnail(id: string): boolean {
+    return existsSync(join(this.existing(id), OWN_THUMB));
+  }
+
+  /** `own`: the picture the user chose (kept until taken away); else the app's own of the working view. */
+  saveThumbnail(id: string, bytes: Buffer, own = false): void {
+    const f = join(this.existing(id), own ? OWN_THUMB : THUMB);
     writeFileSync(`${f}.tmp`, bytes);
     renameSync(`${f}.tmp`, f);
+  }
+
+  /** The chosen picture taken away: the map's own is shown again. */
+  removeOwnThumbnail(id: string): void {
+    rmSync(join(this.existing(id), OWN_THUMB), { force: true });
   }
 
   closeAll(): void {

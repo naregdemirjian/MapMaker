@@ -3,7 +3,7 @@ import type { RowDiff } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
 
 export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null }
-export interface ProjectInfo { id: string; name: string; dir: string; modified: string }
+export interface ProjectInfo { id: string; name: string; dir: string; modified: string; ownThumb?: boolean }
 export interface DeletedProject { key: string; name: string; deleted: string; dir: string }
 export interface ProjectDetails {
   id: string; dir: string; created: string | null; modified: string; bytes: number;
@@ -67,10 +67,11 @@ export const Api = {
   purgeProject: (key: string) => call<{ ok: boolean }>('DELETE', `/api/deleted/${encodeURIComponent(key)}`),
   /** The address of a project's small picture (`stamp` to fetch it anew); none kept answers 204. */
   thumbnailUrl: (id: string, stamp: string) => `${p(id)}/thumbnail?t=${encodeURIComponent(stamp)}`,
-  saveThumbnail: async (id: string, jpeg: Blob): Promise<void> => {
-    const res = await fetch(`${p(id)}/thumbnail`, { method: 'PUT', body: jpeg });
+  saveThumbnail: async (id: string, jpeg: Blob, own = false): Promise<void> => {
+    const res = await fetch(`${p(id)}/thumbnail${own ? '?own=1' : ''}`, { method: 'PUT', body: jpeg });
     if (!res.ok) throw new ApiError(res.status, `The project's picture was not kept (${res.status})`);
   },
+  removeOwnThumbnail: (id: string) => call<{ ok: boolean }>('DELETE', `${p(id)}/thumbnail?own=1`),
   open: (id: string) => call<{ id: string; snapshot: Snapshot; journal: JournalState; dir: string }>('GET', p(id)),
   recover: (id: string) => call<{ restoredFrom: string; damagedFolder: string }>('POST', `${p(id)}/recover`),
   commit: (id: string, label: string, diffs: RowDiff[], baseHead: number) => call<{ journal: JournalState }>('POST', `${p(id)}/commit`, { label, diffs, baseHead }),

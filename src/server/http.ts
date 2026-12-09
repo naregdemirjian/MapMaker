@@ -318,7 +318,10 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         res.end(bytes);
         return;
       }
-      if (method === 'PUT') { registry.saveThumbnail(id, await readBody(req, 2 * 1024 * 1024)); return send(res, 200, { ok: true }); }
+      // (`?own=1`: a picture the user chose, D365; made a JPEG of at most 1,280 × 720 by the app before it is sent.)
+      const own = url.searchParams.get('own') === '1';
+      if (method === 'PUT') { registry.saveThumbnail(id, await readBody(req, 8 * 1024 * 1024), own); return send(res, 200, { ok: true }); }
+      if (method === 'DELETE' && own) { registry.removeOwnThumbnail(id); return send(res, 200, { ok: true }); }
     }
     const db = registry.get(id);
 

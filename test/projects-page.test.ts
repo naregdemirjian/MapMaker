@@ -108,3 +108,18 @@ test('details tell what a project holds, without a backup taken; its picture is 
   assert.deepEqual([...reg.thumbnail(a)!], [0xff, 0xd8, 0xff]);
   assert.ok(existsSync(join(reg.duplicate(a).dir, 'thumbnail.jpg')), 'a copy has the picture too');
 }));
+
+test('a picture the user chose is shown instead of the map\'s own, goes with a copy, and can be taken away (D365)', () => withRoot((_root, reg) => {
+  const a = made(reg, 'Atlas');
+  reg.saveThumbnail(a, Buffer.from([1]));
+  reg.saveThumbnail(a, Buffer.from([2]), true);
+  assert.deepEqual([...reg.thumbnail(a)!], [2]);
+  assert.equal(reg.list()[0].ownThumb, true);
+  reg.saveThumbnail(a, Buffer.from([3])); // the app's next picture of the view does not replace it
+  assert.deepEqual([...reg.thumbnail(a)!], [2]);
+  const copy = reg.duplicate(a);
+  assert.deepEqual([...reg.thumbnail(copy.id)!], [2]);
+  reg.removeOwnThumbnail(a);
+  assert.deepEqual([...reg.thumbnail(a)!], [3]);
+  assert.equal(reg.list().find((p) => p.id === a)!.ownThumb, false);
+}));

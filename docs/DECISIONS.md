@@ -61,6 +61,25 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D365. The projects page: each project stands out; a picture of the user's own
+
+**Why.** The user (9 December), on D364: most people have only one or two projects, so each should be given
+emphasis; a right click should offer "Set thumbnail" with any file they like as the picture.
+
+**What.**
+- Tiles by how many projects there are: one or two, at least 560 pixels across (about 800 at the user's size); up to
+  six, 320; more, 210 as before. Under each name: "Last changed …".
+- Right click: **Set thumbnail…** opens the computer's file chooser for any picture (JPEG, PNG, WebP, GIF…); a
+  picture dropped on a tile does the same. It is cut to the tile's shape from its middle and kept as a JPEG of at
+  most 1,280 × 720 (`thumbnail-own.jpg` in the project's folder), shown instead of the map's picture, copied with a
+  duplicate. **Use the map as thumbnail** (shown only then) takes it away.
+- The map's own picture is now 640 × 360 (sharp on the bigger tiles); none is drawn while the user's own is in use.
+  It took up to 2 seconds on Orrun, so after the first one it is taken only when nothing was touched for 30 seconds.
+
+**Checked.** In the app at 1,916 × 1,118: five projects, two projects, the menu, a picture of Mars set and taken
+away (pictures). A unit test (own picture first, kept over the app's next one, copied, taken away) and a step in
+`workflows.e2e.ts`.
+
 ### D364. The projects page: tiles with pictures, rename, duplicate, delete (with Recently deleted), information
 
 **Why.** The user (9 December): the projects menu was poor; missing were deleting a project, seeing where its file

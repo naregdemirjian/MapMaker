@@ -21,6 +21,31 @@ const when = (iso: string | null) => {
 const size = (b: number) => (b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : b >= 2 ** 20 ? `${(b / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const daysLeft = (iso: string) => Math.max(0, 30 - Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 
+/**
+ * A picture file the user chose as a project's picture (D365): any the browser can read (JPEG, PNG, WebP, GIF, AVIF,
+ * BMP, SVG…), cut to the tiles' shape from its middle and made a JPEG of at most 1,280 × 720.
+ */
+export async function pictureForTile(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => { throw new Error(`“${file.name}” is not a picture Map Maker can read. Choose a JPEG, PNG or WebP picture.`); });
+    const iw = img.naturalWidth || 1280, ih = img.naturalHeight || 720;
+    const W = Math.min(1280, Math.max(320, Math.round(Math.min(iw, (ih * 16) / 9)))), H = Math.round((W * 9) / 16);
+    const k = Math.max(W / iw, H / ih), dw = iw * k, dh = ih * k;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#2a2a2a'; ctx.fillRect(0, 0, W, H);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.88));
+    if (!jpeg) throw new Error('The picture could not be made.');
+    return jpeg;
+  } finally { URL.revokeObjectURL(url); }
+}
+
 function Globe({ size: px = 18 }: { size?: number }) {
   return (
     <svg width={px} height={px} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
@@ -108,6 +133,20 @@ export function ProjectsPage() {
     setAsking(null);
     try { await Api.purgeProject(d.key); await refresh(); } catch (e) { fail(e); }
   };
+  // A picture of the user's own for a project (D365): from a file chosen, or dropped on its tile.
+  const picker = useRef<HTMLInputElement>(null);
+  const pictureFor = useRef<ProjectInfo | null>(null);
+  const setPicture = async (p: ProjectInfo, file: File) => {
+    try {
+      await Api.saveThumbnail(p.id, await pictureForTile(file), true);
+      await refresh();
+      store.set({ thumbsAt: Date.now() });
+    } catch (e) { fail(e); }
+  };
+  const choosePicture = (p: ProjectInfo) => { pictureFor.current = p; if (picker.current) { picker.current.value = ''; picker.current.click(); } };
+  const mapPicture = async (p: ProjectInfo) => {
+    try { await Api.removeOwnThumbnail(p.id); await refresh(); store.set({ thumbsAt: Date.now() }); } catch (e) { fail(e); }
+  };
   const reveal = (p: ProjectInfo) => { Api.revealProject(p.id).catch(fail); };
   const copyPath = (p: ProjectInfo) => {
     navigator.clipboard?.writeText(p.dir).then(() => s.toast('The location is copied.'), () => s.toast(p.dir));
@@ -123,6 +162,9 @@ export function ProjectsPage() {
     'divider',
     { label: 'Rename', shortcut: 'F2', run: () => startRename(p), testId: 'pm-rename' },
     { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => void duplicate(p), testId: 'pm-duplicate' },
+    'divider',
+    { label: 'Set thumbnail…', run: () => choosePicture(p), testId: 'pm-thumbnail' },
+    ...(p.ownThumb ? [{ label: 'Use the map as thumbnail', run: () => void mapPicture(p), testId: 'pm-thumbnail-map' }] : []),
     'divider',
     { label: 'Show in folder', run: () => reveal(p), testId: 'pm-reveal' },
     { label: 'Copy file location', run: () => copyPath(p), testId: 'pm-copy' },
@@ -206,11 +248,15 @@ export function ProjectsPage() {
             {view === 'home' && <>
               {!s.projects.length && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <a onClick={() => setView('examples')}>examples</a>.</div>}
               {s.projects.length > 0 && !projects.length && <div className="pp-empty">No project's name has “{filter}” in it.</div>}
-              <div className="pp-grid" ref={grid} data-testid="pp-grid">
+              {/* Few projects, bigger tiles: most people have one or two, and each should stand out. */}
+              <div className={`pp-grid${s.projects.length <= 2 ? ' few' : s.projects.length <= 6 ? ' some' : ''}`} ref={grid} data-testid="pp-grid">
                 {projects.map((p) => (
                   <div key={p.id} className={`project-row pp-tile${p.id === chosen ? ' on' : ''}`} data-testid={`project-${p.id}`} title={p.name}
                     onClick={() => setChosen(p.id)} onDoubleClick={() => open(p)}
-                    onContextMenu={(e) => { setChosen(p.id); openMenu(e, menuFor(p), p.name); }}>
+                    onContextMenu={(e) => { setChosen(p.id); openMenu(e, menuFor(p), p.name); }}
+                    onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }}
+                    onDragLeave={(e) => e.currentTarget.classList.remove('drop')}
+                    onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) void setPicture(p, f); }}>
                     <Thumb p={p} stamp={s.thumbsAt} />
                     {renaming === p.id
                       ? <input className="pp-rename" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onFocus={(e) => e.target.select()}
@@ -218,6 +264,7 @@ export function ProjectsPage() {
                           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void finishRename(p, true); if (e.key === 'Escape') { e.preventDefault(); void finishRename(p, false); } }}
                           onBlur={() => void finishRename(p, true)} aria-label="Project name" data-testid="pp-rename" />
                       : <span className="pp-name">{p.name}</span>}
+                    <span className="pp-when">Last changed {when(p.modified).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}</span>
                   </div>
                 ))}
               </div>
@@ -270,6 +317,8 @@ export function ProjectsPage() {
           </aside>
         )}
       </div>
+      <input ref={picker} type="file" accept="image/*" hidden data-testid="pp-thumbnail-file"
+        onChange={(e) => { const f = e.target.files?.[0], p = pictureFor.current; if (f && p) void setPicture(p, f); }} />
       {asking === 'new' && <NewProject onClose={() => setAsking(null)} />}
       {asking && typeof asking === 'object' && 'del' in asking && (
         <Modal title="Delete project" onClose={() => setAsking(null)}>
