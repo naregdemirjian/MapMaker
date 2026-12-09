@@ -5,8 +5,10 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 ## Where things stand
 
-- **The work is on the branch `claude/youthful-ride-mvbzzt`** (`claude/gallant-thompson-8dh80i` is behind it since
-  D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
+- **New work goes on the branch `claude/new-features`** (the user's wish of 9 December 2026), started from
+  `claude/youthful-ride-mvbzzt` at D362. `claude/youthful-ride-mvbzzt` holds everything up to then
+  (`claude/gallant-thompson-8dh80i` is behind it since D345; `main` is old). Base your work on
+  `claude/new-features`, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
   trying a thing again. **The next number is D363.**
