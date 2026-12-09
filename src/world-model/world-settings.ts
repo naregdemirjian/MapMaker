@@ -28,7 +28,7 @@ export const SHOW_ITEMS: Array<{ key: keyof ShowSet; name: string }> = [
   { key: 'coastline', name: 'Coastlines' },
   { key: 'graticule', name: 'Latitude and longitude lines' },
   { key: 'terrain', name: 'Terrain' },
-  { key: 'grain', name: 'The land\'s fine pattern from space (learned from photographs of the Earth: Sentinel-2 cloudless by EOX)' },
+  { key: 'grain', name: 'The land\'s fine pattern from space (learned from photographs of the Earth: Sentinel-2 cloudless by EOX; closer in, NASA\'s Blue Marble)' },
 ];
 /** While working, and in presentation and exports; lakes smaller than minLakeKm2 are not shown in either. */
 export interface ShowSettings { working?: ShowSet; export?: ShowSet; minLakeKm2?: number; cities?: unknown }

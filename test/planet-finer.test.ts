@@ -217,3 +217,30 @@ test('region pictures: the finer pattern on the land of those as fine as the rel
   assert.equal(finerKind(coarse.dLat), 'none');
   assert.deepEqual(coarse.colour, reliefDetail(m, wide, 'test', 512, cover).colour);
 });
+
+test('exports of a planet whose land shows its fine pattern credit the photographs it was learned from', async () => {
+  const { creditIdsFor } = await import('../src/presentation/export-driver.ts');
+  const { creditLine } = await import('../src/presentation/poster.ts');
+  const { World } = await import('../src/world-model/world.ts');
+  const cmd = await import('../src/domain/commands.ts');
+  const { defaultShot } = await import('../src/presentation/sequence.ts');
+  const { newDefinition } = await import('../src/planet/model/definition.ts');
+  const { gregorian } = await import('../src/core-time/index.ts');
+  const world = new World();
+  cmd.seedProject(world, 'Credits');
+  const space = cmd.createSimPlanet(world, 'Aster', newDefinition('earthlike', 4)).result;
+  const t = gregorian.fromCivil({ year: 2000 });
+  const shot = defaultShot(space, { lon: 0, lat: 0, zoom: 3, rotation: 0, projection: 'equirectangular' }, t, t, 25, 4);
+  const ground = (fine: boolean) => ({ grid: { width: 2, height: 1, data: new Int16Array(2) }, key: 'sim:test', relief: { groundBaseFine: fine ? { width: 1, height: 1, pixels: new Uint8ClampedArray(4) } : undefined } }) as never;
+  const ids = creditIdsFor(world, shot, ground(true), null);
+  assert.ok(ids.has('s2cloudless') && ids.has('blue-marble-ng'), [...ids].join(', '));
+  // (The poster's corner names them too: the records read as the app reads them.)
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(readFileSync('data/datasets.json'))) as typeof fetch;
+  try { assert.match(await creditLine(ids), /EOX.*Blue Marble/); } finally { globalThis.fetch = real; }
+  // Not when the planet's ground has no fine pattern, nor when the exports leave it out.
+  assert.ok(!creditIdsFor(world, shot, ground(false), null).has('blue-marble-ng'));
+  cmd.setWorldShow(world, space, { export: { grain: false } });
+  const hidden = creditIdsFor(world, shot, ground(true), null);
+  assert.ok(!hidden.has('s2cloudless') && !hidden.has('blue-marble-ng'));
+});

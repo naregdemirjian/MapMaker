@@ -81,7 +81,8 @@ ridges, a desert's streaks and specks, woodland's mottling.
   72° to 80°. The same place gets the same pattern in every picture.
 - On the land of close-ups (Standard: every view under about 4,700 km) and of region pictures with cells up to
   7.3 km (half-fine pieces at about 4.9 km); none on sea or lakes; only with the fine pattern ("What is shown").
-  The whole picture, kept planets and the ground's version unchanged.
+  The whole picture, kept planets and the ground's version unchanged. Exports and posters of a planet whose land
+  shows the fine pattern now credit both photographs (none was credited since D352).
 
 **Measured.** The Earth test (18 regions, pieces from over 1,500 km away): laid against true strength, median 1.11.
 A planet's woodland beyond its 10 km pixels 3.5 → 5.5 of 255 (six of the Earth's woodlands 3.5 to 5.6). Speed: a
@@ -97,8 +98,7 @@ way), so the most linear fifth is out (same strength, hatching gone). A rule of 
 band beside the Earth's rivers is under 0.4 of 255, so none laid. Sentinel-2 at 2.44 km: seams and clouds (D368).
 The pieces enlarged smoothly close in (Catmull-Rom): hardly seen, twice the time.
 
-**Faults left.** The pieces' own valleys do not follow the planet's (only the tie does); exports of planets name no
-photograph in their credits (Sentinel-2 for D352's pattern, the Blue Marble now); at 500 km the 2.4 km pixels
+**Faults left.** The pieces' own valleys do not follow the planet's (only the tie does); at 500 km the 2.4 km pixels
 show (finer needs the photograph at 500 m: 16 times the data). Tests: `test/planet-finer.test.ts`.
 
 ### D368. The fine pattern tied to rivers, lakes and valleys: measured; at 10 km the tie is too faint to see, at 2.5 km it shows, and the finer pattern is built with it (no change to the app yet)
