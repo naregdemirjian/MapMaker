@@ -8,6 +8,7 @@ import { NEG_INF } from '../../core-time/index.ts';
 import { fmt } from '../inputs.tsx';
 import { CityFilterControls, loadPlaces } from './Cities.tsx';
 import { pickPlaces, type CityFilter } from '../../domain/places.ts';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 let loading: Promise<CountryShape[]> | null = null;
 export const loadCountries = () => (loading ??= fetch('data/natural-earth/countries-50m.json').then(async (r) => decodeCountries(await r.json() as CountriesFile)));
@@ -90,6 +91,7 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
     }, 30);
   };
 
+  useEscapeCloses(onClose);
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal wide" role="dialog" aria-label="Add today's countries" data-testid="add-countries">

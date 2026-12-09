@@ -17,6 +17,7 @@ import { FieldTypeChoice } from './Fields.tsx';
 import { FIELD_TYPES, type FieldType } from '../../domain/fields.ts';
 import { PicturesSection } from './Pictures.tsx';
 import { Keyed } from './Keyed.tsx';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 const KIND_NAME: Record<FeatureKind, { one: string; many: string; example: string }> = {
   area: { one: 'area', many: 'Areas', example: 'claims, influence zones, occupied zones' },
@@ -455,6 +456,7 @@ export function NewLayerDialog() {
     { id: 'point', name: 'Points', hint: `${KIND_NAME.point.example[0].toUpperCase()}${KIND_NAME.point.example.slice(1)}.` },
     ...(round ? [{ id: 'field' as const, name: 'Conditions', hint: 'Radiation, fire, smoke and ash, floods, destruction or a heatmap: sources that rise, last and fade by themselves, coloured by strength.' }] : []),
   ];
+  useEscapeCloses(close);
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal" role="dialog" aria-label="New layer" data-testid="new-layer-dialog">

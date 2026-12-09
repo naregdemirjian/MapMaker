@@ -8,6 +8,7 @@ import { iconById } from '../../render-engine/icons.ts';
 import * as cmd from '../../domain/commands.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import { groupStyle, lookedEntity } from '../../domain/group-looks.ts';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 interface Flag { code: string; name: string }
 let flagList: Promise<Flag[]> | null = null;
@@ -37,6 +38,7 @@ function FlagPicker({ onPick, onClose, current }: { onPick: (code: string) => vo
   const [q, setQ] = useState('');
   useEffect(() => { loadFlags().then(setFlags, () => setFlags([])); }, []);
   const shown = (flags ?? []).filter((f) => !q.trim() || f.name.toLowerCase().includes(q.trim().toLowerCase()) || f.code === q.trim().toLowerCase());
+  useEscapeCloses(onClose);
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal wide" role="dialog" aria-label="Choose a flag" data-testid="flag-picker">

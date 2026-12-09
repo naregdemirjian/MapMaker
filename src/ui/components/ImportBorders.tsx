@@ -8,6 +8,7 @@ import * as cmd from '../../domain/commands.ts';
 import { readGeoJSON, guessNameKey, countriesOf, yearOfFileName, guessDateKeys, datedShapesOf, type ImportedFile } from '../../domain/geojson-import.ts';
 import { gregorian, NEG_INF, type Instant } from '../../core-time/index.ts';
 import { DateField, fmt } from '../inputs.tsx';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 interface Chosen { name: string; file: ImportedFile; t: Instant | null }
 
@@ -102,6 +103,7 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
+  useEscapeCloses(() => { if (!progress) onClose(); });
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && !progress && onClose()}>
       <div className="modal wide" role="dialog" aria-label="Import borders from files" data-testid="import-borders">

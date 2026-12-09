@@ -12,6 +12,7 @@ import { spaceScene } from '../../space/scene.ts';
 import { findStars, type Star } from '../../space/catalogue.ts';
 import { cameraToStar } from '../../space/space-view.ts';
 import { exoplanetsNow, planetSize } from '../../space/exoplanets.ts';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 /** Go to what was found: choose it, and bring the date and the view to where it can be seen. */
 export function goToResult(r: SearchResult): void {
@@ -183,6 +184,7 @@ export function DataExportDialog() {
   const box = (k: keyof typeof which, label: string, hint: string) => (
     <label className="check" title={hint}><input type="checkbox" checked={which[k]} onChange={(ev) => setWhich({ ...which, [k]: ev.target.checked })} data-testid={`data-${k}`} /> {label}</label>
   );
+  useEscapeCloses(close);
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal" role="dialog" aria-label="Export data" data-testid="data-export-dialog">

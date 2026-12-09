@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D362. The rest of the software, II: faults seen in the app (examples cut off, hidden tabs, Escape, cramped rows)
+
+**Why.** The user's wish of 6 December (the interface, not the planets), on the branch `claude/upbeat-ptolemy-6erec9`
+started from `claude/youthful-ride-mvbzzt`; disasters and the map's drawing left alone (worked on elsewhere). A look
+round the app at the user's size (1,916 × 1,118) with the "Greater Armenia" example, every studio, menu and dialog.
+
+**Found and mended.**
+- *The start page showed 2 of its 6 examples*, in a box of its own 220 pixels high with nothing to say more were
+  below. The examples' list now has no limit of its own; the card is wider (600 pixels) and scrolls as a whole when the
+  window is too small. More room above each heading ("No projects yet." touched "New project").
+- *Tabs cut off with no sign* (D235: tabs keep their width and the row scrolls by the wheel). In History the left
+  group showed "Layers, Countries, Places, Are…": Areas, Events, Maps and Effects could not be seen to exist. Now an
+  arrow (‹ or ›) shows at a side where tabs are cut off; a click scrolls to them. The wheel and the ≡ menu as before.
+- *Escape did not close a dialog* (Versions, the poster, shortcuts, label style, event types and the rest: only the
+  drawing prompts and the date picker knew it). Now Escape closes the dialog on top, as a click outside it already
+  did (one that refuses that while it works, the poster's export, the computer test, an import, refuses Escape too).
+  A dialog's own Escape goes first: a date picker open in a dialog shuts alone, the drawing prompts cancel as before.
+  The Planet Studio's window is not among them (closing it stops a planet being made).
+- *The Groups panel* (Timeline): its "+ Group" button was cut off by the box beside it, and each row's ✕ sat 10 pixels
+  lower than the other buttons (every "danger" button has a margin above it; none now inside a row's tools).
+- *The New event dialog's groups* stood 39 pixels apart (each tick box with the margins of a field): now 23.
+
+**Checked.** In the app, before and after (pictures): the start page at 1,916 × 1,118 and 1,280 × 720; the History
+group's tabs and their arrow; the Groups panel; Escape in seven dialogs, with the keyboard in a text box, and with the
+date picker open (first Escape shuts the picker, the second the dialog). Type check, `npm test`, build.
+
 ### D361. Disasters overhauled: what is wrong today, the ideas, a plan (not built)
 
 **Why.** The user (8 December): nuclear strikes need a big makeover; radiation too, with options, and a rare special

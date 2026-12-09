@@ -4,6 +4,7 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { runDetailTest, say, type DetailTestResult } from '../detail-test.ts';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 export function DetailTestDialog() {
   const s = useStore();
@@ -30,6 +31,7 @@ export function DetailTestDialog() {
   const copy = () => { if (result) navigator.clipboard.writeText(result.text).then(() => s.toast('The results are copied.'), () => s.toast('Select the text below and copy it.', 'error')); };
   const regions = result ? [...new Set(result.pictures.map((p) => p.region))] : [];
   const zooms = result ? [...new Set(result.pictures.map((p) => p.zoom))] : [];
+  useEscapeCloses(() => { if (state !== 'running') close(); });
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && state !== 'running' && close()}>
       <div className="modal detail-test" role="dialog" aria-label="Test this computer for detailed planet maps" data-testid="detail-test-dialog">

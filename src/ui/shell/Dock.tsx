@@ -5,7 +5,7 @@
 //
 // Each panel's contents are drawn once, into an element of their own that is moved to wherever the panel's tab is
 // (React portals): moving a panel, or opening another page, does not draw the map again from nothing.
-import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { dockPanel, floatPanel, placeFloat, resizeAt, activate, topStacks, visiblePanels, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
@@ -183,7 +183,8 @@ function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<st
 
 /**
  * A group's row of tabs. Tabs keep their width: more than fit, the row scrolls (the wheel scrolls it; the tab in front is
- * kept in view), and the group's menu lists them all.
+ * kept in view), and the group's menu lists them all. Where tabs are cut off, an arrow on that side says so and
+ * scrolls to them.
  */
 function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; page: Page; onEmptyPress?: (e: React.PointerEvent<HTMLDivElement>) => void }) {
   const lone = holder.panels.length === 1 && (panelInfo(holder.panels[0])?.minW ?? MIN_W) < 80;
@@ -195,6 +196,23 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
     if (l < el.scrollLeft) el.scrollLeft = l;
     else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth;
   }, [holder.active, holder.panels.length]);
+  // Tabs out of sight on either side: [left, right].
+  const [cut, setCut] = useState<[boolean, boolean]>([false, false]);
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const look = () => {
+      const l = el.scrollLeft > 1, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setCut((c) => (c[0] === l && c[1] === r ? c : [l, r]));
+    };
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(el);
+    for (const t of el.children) ro.observe(t);
+    el.addEventListener('scroll', look);
+    return () => { ro.disconnect(); el.removeEventListener('scroll', look); };
+  }, [holder.panels.length, holder.active]);
+  const slide = (dir: -1 | 1) => { const el = strip.current; if (el) el.scrollBy({ left: dir * Math.max(60, el.clientWidth * 0.7), behavior: 'smooth' }); };
   const menu = (e: React.MouseEvent) => {
     const p = holder.active;
     openMenu(e, [
@@ -210,6 +228,7 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
   const empty = (e: React.PointerEvent<HTMLDivElement>) => { if (e.target === e.currentTarget || e.target === strip.current) onEmptyPress?.(e); };
   return (
     <div className={`dock-tabs ${lone ? 'lone' : ''}`} onPointerDown={empty}>
+      {!lone && cut[0] && <button className="dock-tab-more" aria-label="Tabs to the left" title="More tabs this way" data-testid="dock-tabs-left" onPointerDown={(e) => e.stopPropagation()} onClick={() => slide(-1)}>‹</button>}
       <div className="dock-tab-strip" role="tablist" ref={strip} onWheel={(e) => { if (strip.current) strip.current.scrollLeft += e.deltaY || e.deltaX; }}>
         {holder.panels.map((p) => {
           const title = panelTitle(p, page), on = p === holder.active;
@@ -223,6 +242,7 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
           );
         })}
       </div>
+      {!lone && cut[1] && <button className="dock-tab-more" aria-label="Tabs to the right" title="More tabs this way" data-testid="dock-tabs-right" onPointerDown={(e) => e.stopPropagation()} onClick={() => slide(1)}>›</button>}
       {!lone && <button className="dock-menu-button" aria-label="Panel menu" title={holder.panels.length > 1 ? 'The panels of this group; float or close one' : 'Float or close this panel'} data-testid={`dock-menu-${holder.active}`} onPointerDown={(e) => e.stopPropagation()} onClick={menu}>≡</button>}
     </div>
   );

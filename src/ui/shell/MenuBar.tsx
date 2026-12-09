@@ -2,6 +2,7 @@
 import { useStore, store } from '../store.ts';
 import { TOOLS } from '../tools.ts';
 import { MENUS, COMMANDS, OTHER_SHORTCUTS, menuItems } from '../commands.ts';
+import { useEscapeCloses } from './DialogFrame.tsx';
 
 export function MenuBar() {
   const s = useStore();
@@ -30,6 +31,7 @@ export function ShortcutsDialog() {
     ...TOOLS.map((t): [string, string] => [t.key, `Tool: ${t.name}`]),
     ...OTHER_SHORTCUTS,
   ];
+  useEscapeCloses(close);
   return (
     <div className="modal-back" onClick={close}>
       <div className="modal" role="dialog" aria-label="Keyboard shortcuts" data-testid="shortcuts-dialog" onClick={(e) => e.stopPropagation()}>

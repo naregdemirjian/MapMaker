@@ -18,9 +18,11 @@ import { defaultEnd, typeSettings, type Spread } from '../../domain/event-types.
 import { PLANET_PRESETS, planetParamsOf, type PlanetParams, type PlanetPreset } from '../../terrain/planet.ts';
 import { planetPreview } from '../../terrain/planet-preview.ts';
 import { drawsOn } from '../shell/studios.ts';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 /** A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222). */
 function Modal({ title, children, onClose, wide, side }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean; side?: boolean }) {
+  useEscapeCloses(onClose);
   return (
     <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
@@ -487,7 +489,7 @@ export function ProjectPicker() {
         {examples.length > 0 && <>
           <h3>Examples</h3>
           <p className="muted small-note">Finished projects made from an outline, to explore and change: each is built anew in your projects folder (it takes a few seconds).</p>
-          <div className="list">
+          <div className="list examples">
             {examples.map((x) => (
               <div key={x.id} className="row example-row">
                 <div><b>{x.name}</b><div className="muted small-note">{x.about}</div></div>

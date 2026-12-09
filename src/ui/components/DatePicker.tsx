@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Instant, type Calendar, gregorian, stepDate } from '../../core-time/index.ts';
 import { useOverPanels } from '../over-panels.ts';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 export { stepDate } from '../../core-time/index.ts';
 
 export function CalendarPopover({ value, onPick, onClose, testId, cal = gregorian }: { value: Instant; onPick: (t: Instant) => void; onClose: () => void; testId?: string; cal?: Calendar }) {
@@ -15,6 +16,8 @@ export function CalendarPopover({ value, onPick, onClose, testId, cal = gregoria
   const box = useRef<HTMLDivElement | null>(null);
   // (Over the panels, not cut off by the one it opened in.)
   useOverPanels(box);
+  // Escape shuts the calendar first, not a dialog it is in (wherever the keyboard is).
+  useEscapeCloses(onClose);
   // Closed by a click elsewhere or by Escape.
   useEffect(() => {
     const down = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node) && !(e.target as HTMLElement)?.closest?.('.date-calendar-button')) onClose(); };

@@ -7,6 +7,7 @@ import * as cmd from '../../domain/commands.ts';
 import { resolveLabelStyle, labelFont, labelText, LABEL_FONTS, DEFAULT_LABEL_STYLE, DEFAULT_CITY_STYLE, type LabelStyle, type CountryLabel, type CityStyle } from '../../render-engine/label-style.ts';
 import { groupStyle, labelWithGroup } from '../../domain/group-looks.ts';
 import { Keyed, KeyPart } from './Keyed.tsx';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 /** A slider that previews while dragging and saves once, when let go (one undo step). */
 export function Slider({ value, min, max, step, onCommit, format, testId, def }: { value: number; min: number; max: number; step: number; onCommit: (v: number) => void; format?: (v: number) => string; testId?: string; def?: number }) {
@@ -75,6 +76,7 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
   const w = s.world!;
   const stored = cmd.generalLabelStyle(w);
   const style = resolveLabelStyle(stored);
+  useEscapeCloses(onClose);
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-label="Label style" data-testid="label-style-dialog">

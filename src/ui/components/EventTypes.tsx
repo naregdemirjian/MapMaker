@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useStore } from '../store.ts';
 import * as types from '../../domain/event-types.ts';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 /** The colour of a type as a small square (nothing when the type has no colour of its own). */
 export function TypeDot({ typeId }: { typeId: string }) {
@@ -97,6 +98,7 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
 export function EventTypesDialog() {
   const s = useStore();
   const close = () => s.set({ dialog: null });
+  useEscapeCloses(close);
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal wide types" role="dialog" aria-label="Event types" data-testid="event-types-dialog">

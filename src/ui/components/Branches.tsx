@@ -9,6 +9,7 @@ import { branchTree, branchName, branchStart, branchAndBelow } from '../../tempo
 import { fromStore, type Instant } from '../../core-time/index.ts';
 import { DateField } from '../inputs.tsx';
 import { calendarNow } from '../calendar-now.ts';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 const indent = (depth: number) => '   '.repeat(depth);
 
@@ -36,6 +37,7 @@ export function BranchSwitcher() {
 export function BranchesDialog() {
   const s = useStore();
   const close = () => s.set({ dialog: null });
+  useEscapeCloses(close);
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal wide branches-dialog" role="dialog" aria-label="Branches" data-testid="branches-dialog">

@@ -7,6 +7,7 @@ import { decodePlaces, pickPlaces, placeMetaOf, cityFilterOf, ECONOMIC_LEVELS, t
 import { cityFilterOfSpace, basemapSourceOf } from '../../world-model/world-settings.ts';
 import { NEG_INF } from '../../core-time/index.ts';
 import { fmt } from '../inputs.tsx';
+import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 
 let loading: Promise<TodayPlace[]> | null = null;
 export const loadPlaces = () => (loading ??= fetch('data/natural-earth/places-10m.json').then(async (r) => decodePlaces(await r.json() as PlacesFile)));
@@ -65,6 +66,7 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
       if (r) { s.toast(`Added ${r.length} ${r.length === 1 ? 'city' : 'cities'}.`); onClose(); }
     }, 30);
   };
+  useEscapeCloses(onClose);
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal wide" role="dialog" aria-label="Add today's cities" data-testid="add-cities">
