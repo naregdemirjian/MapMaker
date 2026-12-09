@@ -25,6 +25,46 @@ export const DISASTERS: DisasterTemplate[] = [
 ];
 export const isDisasterId = (v: unknown): v is DisasterId => DISASTERS.some((d) => d.id === v);
 
+/**
+ * How a disaster is drawn (D362): its wind (none, steady, or changing: a drift that bends), and where it lies (over
+ * land and sea, on land only, at sea only). Given, it takes the shapes of D362 (each its own, from its seed); absent,
+ * those before (what was placed before keeps its look; the examples and missile salvos keep theirs).
+ */
+export type DisasterWind = 'none' | 'steady' | 'changing';
+export type DisasterGround = 'all' | 'land' | 'sea';
+export interface DisasterLook { wind: DisasterWind; ground: DisasterGround }
+export const isDisasterWind = (v: unknown): v is DisasterWind => v === 'none' || v === 'steady' || v === 'changing';
+export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea';
+/**
+ * A disaster's look unless chosen (the user's choice, 9 December 2026): no wind, but for fallout and volcanic ash (a
+ * changing one); droughts, earthquakes and wildfires on land only.
+ */
+export function defaultLook(id: DisasterId): DisasterLook {
+  return { wind: id === 'nuclear' || id === 'volcano' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' ? 'land' : 'all' };
+}
+/** How far a changing wind bends a plume's path (D362: 0 to 1). */
+export const CHANGING_BEND = 0.7;
+/** How uneven a plume of the shapes of D362 is. */
+const PLUME_NOISE = 0.6;
+
+/**
+ * A plan's conditions in the shapes of D362: each of its own shape; those on the ground (destruction, fire, drought)
+ * where the look says (plumes in the air go over both); plumes carried by the wind chosen, or with none, spreading
+ * round their place as a cloud three times as wide.
+ */
+function withLook(plan: DisasterPlan, look: DisasterLook): DisasterPlan {
+  const sources = plan.sources.map((p) => {
+    const src: Partial<FieldSource> = { ...p.source, form: 2 };
+    if (look.ground !== 'all' && (p.type === 'damage' || p.type === 'fire' || p.type === 'drought')) src.ground = look.ground;
+    if (src.shape === 'plume') {
+      if (look.wind === 'none') Object.assign(src, { shape: 'circle', radiusKm: 3 * (src.radiusKm ?? 1), grow: (src.rise ?? 0) + (src.hold ?? 0), noise: PLUME_NOISE, windKmPerDay: 0 });
+      else Object.assign(src, { noise: PLUME_NOISE, ...(look.wind === 'changing' ? { bend: CHANGING_BEND } : {}) });
+    } else if (src.shape === 'spread' && src.windKmPerDay && look.wind === 'none') src.windKmPerDay = 0;
+    return { ...p, source: src };
+  });
+  return { ...plan, sources };
+}
+
 /** What a disaster leaves: its conditions (each on a layer of its kind) and, for an impact, a crater. */
 export interface DisasterPlan {
   name: string;
@@ -34,8 +74,16 @@ export interface DisasterPlan {
 
 const fmt = (v: number) => (v >= 1000 && v % 1000 === 0 ? `${v / 1000} Mt` : `${v} kt`);
 
-/** The conditions (and crater) of a disaster of a size, the wind carrying its plumes towards `windDeg`. */
-export function planDisaster(id: DisasterId, size: number, windDeg = 90): DisasterPlan {
+/**
+ * The conditions (and crater) of a disaster of a size, the wind carrying its plumes towards `windDeg`; drawn as `look`
+ * says (D362), or without it as before.
+ */
+export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: DisasterLook): DisasterPlan {
+  const plan = planOf(id, size, windDeg);
+  return look ? withLook(plan, look) : plan;
+}
+
+function planOf(id: DisasterId, size: number, windDeg: number): DisasterPlan {
   const t = DISASTERS.find((d) => d.id === id)!;
   const x = Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value));
   switch (id) {

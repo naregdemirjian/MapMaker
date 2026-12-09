@@ -141,3 +141,53 @@ test('drawn as some of them when there are too many (D233): each standing for se
   for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) { const lon = 6 + i * 0.2, lat = 42 + j * 0.15; a += fieldValueAt(all, lon, lat); b += fieldValueAt(some, lon, lat); }
   assert.ok(Math.abs(a - b) / a < 0.1, `the same on the whole (${a.toFixed(0)} and ${b.toFixed(0)})`);
 });
+
+test('a disaster\'s look (D362): its wind, where it lies, a shape of its own, another shape; without one, the look before', async () => {
+  const { defaultLook } = await import('../src/domain/disasters.ts');
+  // The user's choice: no wind, but for fallout and volcanic ash; droughts, earthquakes and wildfires on land.
+  assert.deepEqual(defaultLook('nuclear'), { wind: 'changing', ground: 'all' });
+  assert.deepEqual(defaultLook('volcano'), { wind: 'changing', ground: 'all' });
+  assert.deepEqual(defaultLook('meteor'), { wind: 'none', ground: 'all' });
+  assert.deepEqual(defaultLook('drought'), { wind: 'none', ground: 'land' });
+  assert.deepEqual(defaultLook('earthquake'), { wind: 'none', ground: 'land' });
+  const of = (id: Parameters<typeof planDisaster>[0], look?: Parameters<typeof planDisaster>[3]) => planDisaster(id, DISASTERS.find((d) => d.id === id)!.size.value, 45, look).sources;
+  // Without a look: as before (the examples, missile salvos, and what callers placed before).
+  assert.ok(of('nuclear').every((s) => s.source.form === undefined && s.source.ground === undefined));
+  // Changing: the fallout's path bends; steady: straight; none: a cloud round the place, three times as wide.
+  const fallout = (wind: 'none' | 'steady' | 'changing') => of('nuclear', { wind, ground: 'land' }).find((s) => s.type === 'radiation')!.source;
+  assert.equal(fallout('changing').shape, 'plume');
+  assert.ok(fallout('changing').bend! > 0 && fallout('changing').form === 2);
+  assert.equal(fallout('steady').bend, undefined);
+  assert.equal(fallout('none').shape, 'circle');
+  assert.ok(Math.abs(fallout('none').radiusKm! - 3 * of('nuclear').find((s) => s.type === 'radiation')!.source.radiusKm!) < 1e-9);
+  // Land only: what lies on the ground; the fallout in the air goes over both.
+  const strike = of('nuclear', { wind: 'changing', ground: 'land' });
+  assert.equal(strike.find((s) => s.type === 'damage')!.source.ground, 'land');
+  assert.equal(strike.find((s) => s.type === 'fire')!.source.ground, 'land');
+  assert.equal(strike.find((s) => s.type === 'radiation')!.source.ground, undefined);
+  assert.equal(of('drought', defaultLook('drought'))[0].source.ground, 'land', 'a drought does not go into the sea');
+  assert.equal(of('wildfire', { wind: 'none', ground: 'all' }).find((s) => s.type === 'fire')!.source.windKmPerDay, 0, 'a fire without wind spreads alike every way');
+
+  // Placed and kept; another shape in one undoable step.
+  const { World } = await import('../src/world-model/world.ts');
+  const cmd = await import('../src/domain/commands.ts');
+  const { invertDiffs } = await import('../src/world-model/schema.ts');
+  const world = new World();
+  const { spaceId } = cmd.seedProject(world, 'Looks').result;
+  const t = gregorian.fromCivil({ year: 2000 });
+  cmd.addDisaster(world, { spaceId, disaster: 'drought', size: 500, at: [-8, 39.5], t, seed: 4, look: { wind: 'none', ground: 'land' } });
+  const drought = world.all('feature')[0], stored = JSON.parse(drought.style).source;
+  assert.deepEqual([stored.form, stored.ground, stored.seed], [2, 'land', 4]);
+  cmd.addDisaster(world, { spaceId, disaster: 'drought', size: 500, at: [20, 39.5], t, seed: 4, look: { wind: 'gale', ground: 'land' } as never });
+  assert.equal(JSON.parse(world.all('feature')[1].style).source.form, undefined, 'an unknown look: the look before');
+  const r = cmd.reshapeSources(world, [drought.id], 777);
+  assert.equal(r.label, 'Another shape');
+  assert.equal(JSON.parse(world.get('feature', drought.id)!.style).source.seed, 777);
+  world.applyDiffs(invertDiffs(r.diffs));
+  assert.equal(JSON.parse(world.get('feature', drought.id)!.style).source.seed, 4, 'undone');
+  assert.throws(() => cmd.reshapeSources(world, ['nothing'], 1), /no longer exists/);
+  // Many with a brush: the look for each.
+  cmd.addDisasterScatter(world, { spaceId, disaster: 'earthquake', least: 6, most: 7, path: [[30, 39]], widthKm: 200, count: 50, spreadDays: 0, t, seed: 2, look: { wind: 'none', ground: 'land' } });
+  const quake = JSON.parse(world.all('feature').at(-1)!.style).source;
+  assert.deepEqual([quake.form, quake.ground, !!quake.scatter], [2, 'land', true]);
+});

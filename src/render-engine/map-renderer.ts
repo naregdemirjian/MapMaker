@@ -47,9 +47,9 @@ import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
-import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster } from './fields-gl.ts';
+import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
 import { spreadRaster, type SpreadRaster, type SpreadKind } from '../domain/spread.ts';
-import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, DEFAULT_SOURCES, type FieldSource } from '../domain/fields.ts';
+import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 
 type LabelEntity = { name: string; style?: string; color?: string; type_id?: string };
@@ -108,8 +108,8 @@ function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], g
 }
 /** A short name for the sources of a field picture: a hash of everything the shader is given (FNV-1a over the numbers). */
 function hashInstances(inst: FieldInstance[]): string {
-  const f = new Float32Array(inst.length * 16);
-  inst.forEach((s, i) => f.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.plume ? 1 : 0, s.plume?.dir ?? 0, s.plume?.length ?? 0, ...s.phases, 0], i * 16));
+  const f = new Float32Array(inst.length * 20);
+  inst.forEach((s, i) => f.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.plume ? 1 : 0, s.plume?.dir ?? 0, s.plume?.length ?? 0, ...s.phases, s.form?.wind ?? 0, s.form?.v2 ? 1 : 0, s.form?.seed ?? 0, s.form?.ground ?? 0, s.form?.bend ?? 0], i * 20));
   const u = new Uint32Array(f.buffer);
   let h = 0x811c9dc5;
   for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 0x01000193) >>> 0; }
@@ -160,6 +160,8 @@ const MOVING_UP_TO = 2 * SHARP_UP_TO;
 export const VIEW_QUALITY: RenderQuality = { tolerance: 0.35, margin: 0.6 };
 /** The most disasters of one scatter (D233) drawn, in the working view and in exports; beyond, every so many stand for the rest. */
 export const SCATTER_DRAWN_VIEW = 6000, SCATTER_DRAWN_EXPORT = 12000;
+/** The most pixels across of the land the fields are kept to (D362): a larger frame's at a smaller scale. */
+const FIELD_LAND_MOST = 4096;
 /** Exports: a tenth of a pixel, whatever the working view is set to. */
 export const EXPORT_QUALITY: RenderQuality = { tolerance: 0.1, margin: 0.3 };
 
@@ -2834,7 +2836,7 @@ export class MapRenderer {
     } else if (base) this.layered(base.name, ctx, base.key, at, base.draw, null, null, opens);
 
     // Fields (D102): radiation, fire, floods, heatmaps, over the territories and under the features.
-    if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null);
+    if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey });
     else this.lastFields = [];
     // One label per country: a country on several layers (its land, and its military control, say) is
     // labelled from the lowest layer it is on.
@@ -2912,7 +2914,7 @@ export class MapRenderer {
    * The field layers (D102), each a picture made on the graphics card from the sources in force at
    * `t`: every source drawn as a rectangle around its reach, in each copy of the planet the sheet shows.
    */
-  private drawFields(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], terrain: TerrainShown | null): void {
+  private drawFields(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], terrain: TerrainShown | null, land?: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }): void {
     this.lastFields = [];
     const space = world.get('map_space', spaceId);
     if (!space || space.kind !== 'sphere' || sheet.kind === 'flat') return;
@@ -2956,6 +2958,7 @@ export class MapRenderer {
         }
       }
       const inst: FieldInstance[] = [], spreads: FieldRaster[] = [];
+      let grounded = false;
       for (const a of active) {
         // Spreading over the terrain (D103), where there is terrain; elsewhere a circle.
         if (a.source.shape === 'spread' && terrain) {
@@ -2966,12 +2969,15 @@ export class MapRenderer {
           }
           continue;
         }
-        const reach = sourceReach(a.source, a.age), rho = reach / radiusKm, rhoDeg = (rho * 180) / Math.PI;
+        // (How strong it is over the least that shows, D362: a strong plume is seen farther out.)
+        const peak = a.source.intensity * a.strength * (a.weight ?? 1), ratio = peak / (0.0005 * (style.full ?? FIELD_TYPES[style.type].full));
+        const reach = sourceReach(a.source, a.age, ratio), rho = reach / radiusKm, rhoDeg = (rho * 180) / Math.PI;
         const south = Math.max(-maxLat, a.lat - rhoDeg), north = Math.min(maxLat, a.lat + rhoDeg);
         if (south >= north) continue;
         const half = Math.abs(a.lat) + rhoDeg >= 89.9 ? 180 : (Math.asin(Math.min(1, Math.sin(rho) / Math.cos((a.lat * Math.PI) / 180))) * 180) / Math.PI;
         // (A plume: the box fitted to it, long and narrow, D233.)
-        const box: [number, number, number, number] = plumeBounds(a.source, a.age, a.lon, a.lat, radiusKm) ?? [a.lon - half, south, a.lon + half, north];
+        const box: [number, number, number, number] = plumeBounds(a.source, a.age, a.lon, a.lat, radiusKm, ratio) ?? [a.lon - half, south, a.lon + half, north];
+        if (a.source.ground) grounded = true;
         const r = a.source.radiusKm * sizeAt(a.source, a.age);
         for (const { copy, rect: [x0, y0, x1, y1] } of rects(box)) {
           inst.push({
@@ -2979,6 +2985,7 @@ export class MapRenderer {
             radius: r, value: a.source.intensity * a.strength * (a.weight ?? 1), noise: a.source.noise,
             plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.windKmPerDay * a.age } : null,
             phases: edgePhases(a.source.seed),
+            ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
           });
         }
       }
@@ -2987,7 +2994,8 @@ export class MapRenderer {
       // (What the picture shows: every rectangle and setting, and where the sheet lies on it.)
       const spreadKey = spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}`).join(';');
       const key = `${hashInstances(inst)}|${spreadKey}|${style.type}|${style.opacity}|${style.full}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
-      const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full);
+      const mask = grounded && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null;
+      const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask);
       if (!image) continue;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2995,6 +3003,40 @@ export class MapRenderer {
       ctx.restore();
     }
   }
+
+  /**
+   * The land of the frame for the fields (D362), for sources on land only or at sea only: opaque where there is land
+   * (the coastline's, or the terrain's where it decides, D96; lakes as water), over the whole canvas, at most
+   * FIELD_LAND_MOST pixels across (larger canvases at a smaller scale). Kept while the frame stays.
+   */
+  private fieldLand(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, terrain: TerrainShown | null, land: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }): FieldMask | null {
+    const ground = land.terrainLand && terrain ? terrain : null;
+    if (!ground && !land.basemap) return null;
+    const W = ctx.canvas.width, H = ctx.canvas.height, k = Math.min(1, FIELD_LAND_MOST / Math.max(W, H));
+    const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+    const partial = this.region && !this.regionWhole ? `|part${JSON.stringify(this.region)}` : '';
+    const key = `${land.frameKey}|${w}x${h}|${ground ? `${ground.key}|${land.seaLevel}|${terrain?.detail?.key ?? ''}` : 'coast'}${partial}`;
+    let c = this.fieldLandCanvas;
+    if (!c || c.canvas.width !== w || c.canvas.height !== h) {
+      const canvas = new OffscreenCanvas(w, h);
+      c = this.fieldLandCanvas = { canvas, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D, key: '' };
+    }
+    if (c.key !== key) {
+      const g = c.ctx, at = new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(ctx.getTransform());
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, w, h);
+      g.setTransform(at);
+      const was = this.caching;
+      // (Not the frame's kept masks: this canvas is of its own size.)
+      this.caching = 'off';
+      try { this.trimToLand(g, view, sheet, land.basemap, land.frameKey, true, ground, land.seaLevel, at); } finally { this.caching = was; }
+      c.key = key;
+    }
+    return { canvas: c.canvas, key };
+  }
+  private fieldLandCanvas: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D; key: string } | null = null;
 
   private drawFeatures(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], u: number, clip: Path2D | null): void {
     this.featureWorld = world;

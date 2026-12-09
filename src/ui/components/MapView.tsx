@@ -13,6 +13,7 @@ import type { TerrainNest } from '../../render-engine/terrain-gl.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
 import { placementMode } from './Characters.tsx';
+import { placedSources, disasterLook } from './Fields.tsx';
 import { regionIndex } from './Regions.tsx';
 import { drawStateGuides } from '../guides.ts';
 import { bordersAt } from '../../domain/border-points.ts';
@@ -1356,7 +1357,8 @@ export function MapView() {
       if (!ll) return;
       const layer = s.world.get('layer', s.fieldLayerId);
       if (!layer || layer.kind !== 'field' || layer.space_id !== s.spaceId) { store.toast('Choose or make a field layer first (+ Layer, Conditions).', 'error'); return; }
-      store.execute((wd) => cmd.addFieldSource(wd, { layerId: layer.id, name: '', at: ll, mode: placementMode(), source: s.fieldSource }));
+      store.execute((wd) => cmd.addFieldSource(wd, { layerId: layer.id, name: '', at: ll, mode: placementMode(), source: { ...s.fieldSource, form: 2, seed: 1 + Math.floor(Math.random() * 999_983) } }));
+      // (D362: each of the shapes of D362, a shape of its own.)
       return;
     }
     // The Disasters tool (D104): a click places the whole disaster, as a new event (or in the one being recorded).
@@ -1366,8 +1368,9 @@ export function MapView() {
       const d = s.disaster;
       // Many with a brush (D233): scattered along the stroke when let go.
       if (d.many) { drag.current = { kind: 'scatter', points: [ll] }; force((n) => n + 1); return; }
-      const ev = store.execute((wd) => cmd.addDisaster(wd, { spaceId: s.spaceId, disaster: d.id, size: d.size, windDeg: d.windDeg, at: ll, t: s.time, eventId: s.recordEventId, seed: 1 + Math.floor(Math.random() * 9973) }));
-      if (ev) store.set({ selection: { kind: 'event', id: ev } });
+      let made: string[] = [];
+      const ev = store.execute((wd) => placedSources(cmd.addDisaster(wd, { spaceId: s.spaceId, disaster: d.id, size: d.size, windDeg: d.windDeg, at: ll, t: s.time, eventId: s.recordEventId, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook(d) }), (ids) => { made = ids; }));
+      if (ev) store.set({ selection: { kind: 'event', id: ev }, lastDisaster: made });
       return;
     }
     if (!presentation && e.button === 0 && s.tool === 'place') {
@@ -1618,8 +1621,9 @@ export function MapView() {
     // The Disasters tool's brush (D233): its stroke scattered with as many as asked, in a new event (or the one recorded).
     if (d.kind === 'scatter') {
       const ds = store.disaster, days = ds.over * ({ hours: 1 / 24, days: 1, months: 30.44, years: 365.25 } as const)[ds.overUnit];
-      const ev = store.execute((wd) => cmd.addDisasterScatter(wd, { spaceId: store.spaceId, disaster: ds.id, least: ds.least, most: ds.most, windDeg: ds.windDeg, path: d.points.map((q) => [q[0], q[1]] as [number, number]), widthKm: ds.brushKm, count: ds.count, spreadDays: days, t: store.time, eventId: store.recordEventId, seed: 1 + Math.floor(Math.random() * 9973) }));
-      if (ev) store.set({ selection: { kind: 'event', id: ev } });
+      let made: string[] = [];
+      const ev = store.execute((wd) => placedSources(cmd.addDisasterScatter(wd, { spaceId: store.spaceId, disaster: ds.id, least: ds.least, most: ds.most, windDeg: ds.windDeg, path: d.points.map((q) => [q[0], q[1]] as [number, number]), widthKm: ds.brushKm, count: ds.count, spreadDays: days, t: store.time, eventId: store.recordEventId, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook(ds) }), (ids) => { made = ids; }));
+      if (ev) store.set({ selection: { kind: 'event', id: ev }, lastDisaster: made });
       force((n) => n + 1);
       return;
     }

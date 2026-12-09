@@ -848,6 +848,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   **Disasters overhaul planned (D361)**: six steps, from uneven shapes kept to the land and a natural wind, to
   disasters as things of their own, nuclear strikes in stages, radiation, earthquakes and waves; concept pictures in
   `docs/research/disasters/`.
+  **Step 1 done (D362)**: each disaster an uneven shape of its own (a button for another); over land and sea, land
+  only or sea only (the frame's land sent to the graphics card); wind none, steady or changing (a path that bends);
+  plumes no longer cut off by their boxes. Stored with each source, so what was placed before keeps its look.
 
 - **Stage 8 done** (terrain and fictional worlds): Earth's heights and depths ship with the app, the ice of
   Greenland and Antarctica included (D94); maps of the Earth can show terrain, drawn by the graphics card: the land

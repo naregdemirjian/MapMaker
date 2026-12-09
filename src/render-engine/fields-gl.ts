@@ -6,7 +6,7 @@
 // by the field's ramp, see-through where there is little or nothing. The result is laid over the map
 // like the terrain's pictures (TerrainFrame: the sheet's plane and where it lies on the picture).
 import { INVERT_PLANE, PROJ, type TerrainFrame } from './terrain-gl.ts';
-import { FIELD_TYPES, type FieldType } from '../domain/fields.ts';
+import { FIELD_TYPES, PATH_STEPS, type FieldType } from '../domain/fields.ts';
 import type { SpreadRaster } from '../domain/spread.ts';
 
 /** One source as drawn: its rectangle on the picture and what the shader needs of it (see FieldGL). */
@@ -21,15 +21,23 @@ export interface FieldInstance {
   plume: { dir: number; length: number } | null;
   /** The phases of its uneven edge (radians). */
   phases: [number, number, number];
+  /**
+   * The shapes of D362 (absent, or `v2` false: those before): its seed (below 2^24), where it lies (0 over land and sea, 1 on land
+   * only, 2 at sea only), how far a plume's path bends, and the wind's speed (km a day).
+   */
+  form?: { v2: boolean; seed: number; ground: number; bend: number; wind: number };
 }
 
-const FLOATS = 16;
+const FLOATS = 20;
 
 /**
  * A source spreading over the terrain (D103) as drawn: its grid, its rectangle on the picture, and
  * its moment: its age and life (days), its value at the peak, and a flood's water level then (metres
  * above the ground at the source).
  */
+/** The land of a picture (D362): opaque where there is land, over the whole picture (perhaps at a smaller scale); what it shows. */
+export interface FieldMask { canvas: OffscreenCanvas | HTMLCanvasElement; key: string }
+
 export interface FieldRaster {
   raster: SpreadRaster; rect: [number, number, number, number];
   age: number; rise: number; hold: number; decay: number; value: number; level: number;
@@ -107,24 +115,112 @@ void main() {
 }`;
 
 const VERTEX = `#version 300 es
-in vec2 a_corner;
-in vec4 a_rect;
-in vec4 a_c;
-in vec4 a_s;
-in vec4 a_p;
+layout(location = 0) in vec2 a_corner;
+layout(location = 1) in vec4 a_rect;
+layout(location = 2) in vec4 a_c;
+layout(location = 3) in vec4 a_s;
+layout(location = 4) in vec4 a_p;
+layout(location = 5) in vec4 a_f;
 uniform vec2 u_size;
 uniform vec2 u_offset;
 out vec4 v_c;
 out vec4 v_s;
 out vec4 v_p;
+out vec4 v_f;
 void main() {
   vec2 px = mix(a_rect.xy, a_rect.zw, a_corner) - u_offset;
   vec2 clip = px / u_size * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
-  v_c = a_c; v_s = a_s; v_p = a_p;
+  v_c = a_c; v_s = a_s; v_p = a_p; v_f = a_f;
 }`;
 
-const ACCUMULATE = `#version 300 es
+/** The shapes of D362, as domain/fields.ts works them out (hashes, noise, a shape's settings, a plume's path). */
+const SHAPES = `
+uint hash32(uint x) { x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu; x ^= x >> 16u; return x; }
+uint seedHash(uint s, uint k) { return hash32(s * 747796405u + k * 2891336453u); }
+float seedNumber(uint s, uint k) { return float(seedHash(s, k)) / 4294967296.0; }
+float corner(uint ix, uint iy, uint sm) { return float(hash32((ix * 0x8da6b343u) ^ (iy * 0xd8163841u) ^ sm)) / 4294967295.0 * 2.0 - 1.0; }
+float valueNoise(vec2 p, uint sm) {
+  p += 4096.0;
+  vec2 i = floor(p), f = p - i, s = f * f * (3.0 - 2.0 * f);
+  uint ix = uint(i.x), iy = uint(i.y);
+  float a = corner(ix, iy, sm), b = corner(ix + 1u, iy, sm), c = corner(ix, iy + 1u, sm), d = corner(ix + 1u, iy + 1u, sm);
+  float ab = a + (b - a) * s.x, cd = c + (d - c) * s.x;
+  return ab + (cd - ab) * s.y;
+}
+float shapeNoise(vec2 p, uint sm) {
+  return 0.5 * valueNoise(p, sm) + 0.3 * valueNoise(2.0 * p + vec2(5.2, 1.3), sm ^ 0x68bc21ebu) + 0.2 * valueNoise(4.0 * p + vec2(9.7, 3.1), sm ^ 0x02e5be93u);
+}
+const int PATH_STEPS = ${PATH_STEPS};
+// Along a plume's path and across it (km), from a place x km east and y north of its start.
+vec2 alongAcross(float w, float bend, float v, uint n, float L, vec2 q) {
+  if (bend <= 0.0 || L <= 1.0e-6 || v <= 0.0) return vec2(q.x * sin(w) + q.y * cos(w), q.x * cos(w) - q.y * sin(w));
+  // (A changing wind's heading along the path, domain/fields.ts headingAt: its two swings worked out once.)
+  float l1 = v * (0.6 + 0.8 * seedNumber(n, 7u)), l2 = v * (0.25 + 0.3 * seedNumber(n, 8u));
+  float p1 = 2.0 * PI * seedNumber(n, 9u), p2 = 2.0 * PI * seedNumber(n, 10u), h0 = w - bend * 0.8 * (0.6 * sin(p1) + 0.4 * sin(p2));
+  float ds = L / float(PATH_STEPS), best = 1.0e30;
+  vec2 P = vec2(0.0), res = vec2(0.0);
+  for (int j = 0; j < PATH_STEPS; j++) {
+    float sj = (float(j) + 0.5) * ds, h = h0 + bend * 0.8 * (0.6 * sin(sj / l1 + p1) + 0.4 * sin(sj / l2 + p2));
+    vec2 V = ds * vec2(sin(h), cos(h)), D = q - P;
+    float t = dot(D, V) / (ds * ds);
+    if (j > 0) t = max(0.0, t);
+    if (j < PATH_STEPS - 1) t = min(1.0, t);
+    vec2 E = D - t * V;
+    float e = dot(E, E);
+    if (e < best) { best = e; res = vec2((float(j) + t) * ds, (V.y * D.x - V.x * D.y) / ds); }
+    P += V;
+  }
+  return res;
+}
+`;
+
+/** The sum at a pixel of a source of the shapes of D362 (domain/fields.ts blobAt, plumeAt). */
+const NEW_BODY = `
+  // The shapes of D362 (domain/fields.ts blobAt, plumeAt).
+  uint n = uint(v_f.y + 0.5);
+  vec2 q = d * vec2(sin(b), cos(b));
+  float noise = v_s.x, warp = 0.6 * noise, scale = 1.2 + 0.6 * seedNumber(n, 3u);
+  if (v_s.y > 0.5) {
+    float L = v_s.w;
+    vec2 ac = alongAcross(v_s.z, v_f.w, v_p.w, n, L, q);
+    float a = ac.x, c = ac.y;
+    float along = clamp(a, 0.0, L), width = r + 0.375 * along, front = r + 0.3 * L;
+    vec2 p = vec2(log(1.0 + max(0.0, a) / r) * 1.3 * scale, c / width * scale);
+    float c2 = c + warp * width * (0.7 * shapeNoise(vec2(p.x, 0.5), seedHash(n, 4u)) + 0.5 * shapeNoise(p, seedHash(n, 5u)));
+    float a2 = a + warp * front * shapeNoise(vec2(0.5 * p.x + 3.3, p.y), seedHash(n, 6u));
+    float ends = a2 < 0.0 ? exp(-2.0 * (a2 / r) * (a2 / r)) : a2 > L ? exp(-2.0 * ((a2 - L) / front) * ((a2 - L) / front)) : 1.0;
+    f = exp(-2.0 * (c2 / width) * (c2 / width)) * ends * (r / width) * max(0.0, 1.0 + 0.35 * noise * shapeNoise(vec2(2.0 * p.x + 7.1, 2.0 * p.y), seedHash(n, 7u)));
+  } else {
+    float turn = seedNumber(n, 1u) * PI, stretch = 1.0 + 0.8 * noise * seedNumber(n, 2u);
+    warp = 0.8 * noise;
+    float ct = cos(turn), st = sin(turn);
+    vec2 qq = vec2((q.x * ct + q.y * st) / r / stretch, (-q.x * st + q.y * ct) / r * stretch);
+    vec2 u = qq + warp * vec2(shapeNoise(qq * scale, seedHash(n, 4u)), shapeNoise(qq * scale + vec2(31.7, 11.3), seedHash(n, 5u)));
+    float u2 = dot(u, u);
+    f = u2 >= 1.0 ? 0.0 : (1.0 - u2) * (1.0 - u2) * max(0.0, 1.0 + 0.3 * noise * shapeNoise(qq * 2.7 * scale, seedHash(n, 6u)));
+  }`;
+/** The sum at a pixel of a source of the shapes before (domain/fields.ts sourceValue). */
+const OLD_BODY = `
+  if (v_s.y > 0.5) {
+    // A plume (domain/fields.ts sourceValue): along the wind and across it.
+    float a = d * cos(b - v_s.z), c = d * sin(b - v_s.z), L = v_s.w;
+    float along = clamp(a, 0.0, L), width = r + 0.375 * along;
+    float front = r + 0.3 * L;
+    float ends = a < 0.0 ? exp(-2.0 * (a / r) * (a / r)) : a > L ? exp(-2.0 * ((a - L) / front) * ((a - L) / front)) : 1.0;
+    f = exp(-2.0 * (c / width) * (c / width)) * ends * (r / width);
+  } else {
+    float edge = v_s.x > 0.0 ? max(0.2, 1.0 + 0.45 * v_s.x * (0.5 * sin(3.0 * b + v_p.x) + 0.3 * sin(5.0 * b + v_p.y) + 0.2 * sin(11.0 * b + v_p.z))) : 1.0;
+    float u = d / (r * edge);
+    f = u >= 1.0 ? 0.0 : (1.0 - u * u) * (1.0 - u * u);
+  }`;
+
+/**
+ * The sum of the sources at a pixel: the shapes before D362 (`shapes` false), or those of D362 (true). Two programs, not
+ * one with both, so that thousands of the old shapes (disasters scattered by a brush) do not carry the new ones' code
+ * (a graphics card drawn in software, as in the tests, may work through both sides of a choice).
+ */
+const accumulate = (shapes: boolean) => `#version 300 es
 precision highp float;
 precision highp int;
 uniform vec2 u_size;
@@ -139,11 +235,23 @@ uniform float u_scale;
 in vec4 v_c;
 in vec4 v_s;
 in vec4 v_p;
+in vec4 v_f;
+uniform sampler2D u_mask;
+uniform int u_masked;
+uniform vec2 u_whole;
 out vec4 outV;
 const float PI = 3.141592653589793;
 ${INVERT_PLANE}
+${shapes ? SHAPES : ''}
 void main() {
   vec2 dev = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) + u_offset;
+  // On land only, or at sea only (D362): the land of the picture.
+  float ground = 1.0;
+  if (v_f.z > 0.5 && u_masked == 1) {
+    float land = textureLod(u_mask, dev / u_whole, 0.0).a;
+    ground = v_f.z < 1.5 ? land : 1.0 - land;
+    if (ground <= 0.0) discard;
+  }
   vec2 sheet = (u_inv * vec3(dev, 1.0)).xy;
   vec2 plane = sheet / u_S + u_origin;
   vec2 ll;
@@ -155,19 +263,8 @@ void main() {
   float d = 2.0 * u_R * asin(min(1.0, sqrt(h)));
   float b = atan(sin(dl) * cos(phi), cos(p0) * sin(phi) - sin(p0) * cos(phi) * cos(dl));
   float r = v_c.z, f = 0.0;
-  if (v_s.y > 0.5) {
-    // A plume (domain/fields.ts sourceValue): along the wind and across it.
-    float a = d * cos(b - v_s.z), c = d * sin(b - v_s.z), L = v_s.w;
-    float along = clamp(a, 0.0, L), width = r + 0.375 * along;
-    float front = r + 0.3 * L;
-    float ends = a < 0.0 ? exp(-2.0 * (a / r) * (a / r)) : a > L ? exp(-2.0 * ((a - L) / front) * ((a - L) / front)) : 1.0;
-    f = exp(-2.0 * (c / width) * (c / width)) * ends * (r / width);
-  } else {
-    float edge = v_s.x > 0.0 ? max(0.2, 1.0 + 0.45 * v_s.x * (0.5 * sin(3.0 * b + v_p.x) + 0.3 * sin(5.0 * b + v_p.y) + 0.2 * sin(11.0 * b + v_p.z))) : 1.0;
-    float u = d / (r * edge);
-    f = u >= 1.0 ? 0.0 : (1.0 - u * u) * (1.0 - u * u);
-  }
-  outV = vec4(v_c.w * f * u_scale, 0.0, 0.0, 1.0);
+  ${shapes ? NEW_BODY : OLD_BODY}
+  outV = vec4(v_c.w * f * ground * u_scale, 0.0, 0.0, 1.0);
 }`;
 
 const COLOUR_VERTEX = `#version 300 es
@@ -203,7 +300,7 @@ class FieldGL {
   readonly max: number;
   /** Whether sums are kept as floats (else as bytes, the value as a share of the field's full value). */
   readonly floats: boolean;
-  private acc: WebGLProgram; private colour: WebGLProgram; private raster: WebGLProgram;
+  private acc: WebGLProgram; private acc2: WebGLProgram; private colour: WebGLProgram; private raster: WebGLProgram;
   private vaoRaster: WebGLVertexArrayObject;
   private ur: Record<string, WebGLUniformLocation | null> = {};
   private rasterTextures = new WeakMap<SpreadRaster, WebGLTexture>();
@@ -211,6 +308,7 @@ class FieldGL {
   private vaoAcc: WebGLVertexArrayObject; private vaoColour: WebGLVertexArrayObject;
   private fbo: WebGLFramebuffer; private tex: WebGLTexture; private size = [0, 0];
   private ua: Record<string, WebGLUniformLocation | null> = {};
+  private ua2: Record<string, WebGLUniformLocation | null> = {};
   private uc: Record<string, WebGLUniformLocation | null> = {};
 
   private constructor(canvas: OffscreenCanvas, gl: WebGL2RenderingContext) {
@@ -233,11 +331,12 @@ class FieldGL {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`Field shader: ${gl.getProgramInfoLog(p)}`);
       return p;
     };
-    this.acc = program(VERTEX, ACCUMULATE);
+    this.acc = program(VERTEX, accumulate(false));
+    this.acc2 = program(VERTEX, accumulate(true));
     this.colour = program(COLOUR_VERTEX, COLOUR);
     this.raster = program(RASTER_VERTEX, RASTER);
     for (const n of ['u_rect', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_scale', 'u_r', 'u_rsize', 'u_box', 'u_flood', 'u_life', 'u_value', 'u_level']) this.ur[n] = gl.getUniformLocation(this.raster, n);
-    for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale']) this.ua[n] = gl.getUniformLocation(this.acc, n);
+    for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale', 'u_mask', 'u_masked', 'u_whole']) { this.ua[n] = gl.getUniformLocation(this.acc, n); this.ua2[n] = gl.getUniformLocation(this.acc2, n); }
     for (const n of ['u_acc', 'u_full', 'u_opacity', 'u_stopC', 'u_stopT', 'u_stops']) this.uc[n] = gl.getUniformLocation(this.colour, n);
     // The sources: a unit square, drawn once for each (its rectangle and settings per instance).
     this.vaoAcc = gl.createVertexArray()!;
@@ -245,13 +344,13 @@ class FieldGL {
     this.quad = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]), gl.STATIC_DRAW);
-    const corner = gl.getAttribLocation(this.acc, 'a_corner');
-    gl.enableVertexAttribArray(corner);
-    gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+    // (Both programs' attributes at the places their shader names: one layout for both.)
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     this.inst = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-    ['a_rect', 'a_c', 'a_s', 'a_p'].forEach((n, i) => {
-      const loc = gl.getAttribLocation(this.acc, n);
+    ['a_rect', 'a_c', 'a_s', 'a_p', 'a_f'].forEach((_n, i) => {
+      const loc = i + 1;
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, FLOATS * 4, i * 16);
       gl.vertexAttribDivisor(loc, 1);
@@ -320,7 +419,25 @@ class FieldGL {
     return t;
   }
 
-  draw(type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null): void {
+  /** The land of the picture (D362) as a texture: kept while it shows the same. */
+  private maskTexture(mask: FieldMask): WebGLTexture {
+    const gl = this.gl;
+    if (!this.mask) this.mask = { tex: gl.createTexture()!, key: '' };
+    gl.bindTexture(gl.TEXTURE_2D, this.mask.tex);
+    if (this.mask.key !== mask.key) {
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask.canvas as TexImageSource);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.mask.key = mask.key;
+    }
+    return this.mask.tex;
+  }
+  private mask: { tex: WebGLTexture; key: string } | null = null;
+
+  draw(type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, whole: [number, number] = [w, h]): void {
     const gl = this.gl, def = { ...FIELD_TYPES[type], full: fullAt ?? FIELD_TYPES[type].full };
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     this.target(w, h);
@@ -329,28 +446,42 @@ class FieldGL {
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(this.acc);
     const { a, b, c, d, e, f: ty } = f.m, det = a * d - b * c;
     const ia = d / det, ib = -b / det, ic = -c / det, id = a / det, ie = (c * ty - d * e) / det, iff = (b * e - a * ty) / det;
-    gl.uniform2f(this.ua.u_size, w, h);
-    gl.uniform2f(this.ua.u_offset, offset[0], offset[1]);
-    gl.uniformMatrix3fv(this.ua.u_inv, false, [ia, ib, 0, ic, id, 0, ie, iff, 1]);
-    gl.uniform1f(this.ua.u_S, f.S);
-    gl.uniform2f(this.ua.u_origin, f.ox, f.oy);
-    gl.uniform1f(this.ua.u_lonRef, (f.lonRef * Math.PI) / 180);
-    gl.uniform1i(this.ua.u_proj, PROJ[f.kind] ?? 0);
-    gl.uniform1f(this.ua.u_R, radiusKm);
-    gl.uniform1f(this.ua.u_scale, this.floats ? 1 : 1 / def.full);
-    const data = new Float32Array(sources.length * FLOATS);
-    sources.forEach((s, i) => {
-      data.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.plume ? 1 : 0, s.plume?.dir ?? 0, s.plume?.length ?? 0, ...s.phases, 0], i * FLOATS);
-    });
     gl.bindVertexArray(this.vaoAcc);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
-    if (sources.length) gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, sources.length);
+    // The shapes before D362, then those of D362: each with its own program.
+    for (const shaped of [false, true]) {
+      const group = sources.filter((s) => !!s.form?.v2 === shaped);
+      if (!group.length) continue;
+      const ua = shaped ? this.ua2 : this.ua;
+      gl.useProgram(shaped ? this.acc2 : this.acc);
+      gl.uniform2f(ua.u_size, w, h);
+      gl.uniform2f(ua.u_offset, offset[0], offset[1]);
+      gl.uniformMatrix3fv(ua.u_inv, false, [ia, ib, 0, ic, id, 0, ie, iff, 1]);
+      gl.uniform1f(ua.u_S, f.S);
+      gl.uniform2f(ua.u_origin, f.ox, f.oy);
+      gl.uniform1f(ua.u_lonRef, (f.lonRef * Math.PI) / 180);
+      gl.uniform1i(ua.u_proj, PROJ[f.kind] ?? 0);
+      gl.uniform1f(ua.u_R, radiusKm);
+      gl.uniform1f(ua.u_scale, this.floats ? 1 : 1 / def.full);
+      // The land of the picture (D362), for sources on land only or at sea only.
+      gl.uniform1i(ua.u_masked, mask ? 1 : 0);
+      gl.uniform2f(ua.u_whole, whole[0], whole[1]);
+      gl.uniform1i(ua.u_mask, 2);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, mask ? this.maskTexture(mask) : null);
+      gl.activeTexture(gl.TEXTURE0);
+      const data = new Float32Array(group.length * FLOATS);
+      group.forEach((s, i) => {
+        const fm = s.form;
+        data.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.plume ? 1 : 0, s.plume?.dir ?? 0, s.plume?.length ?? 0, ...s.phases, fm?.wind ?? 0, fm?.v2 ? 1 : 0, fm?.seed ?? 0, fm?.ground ?? 0, fm?.bend ?? 0], i * FLOATS);
+      });
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, group.length);
+    }
     // The spreads (D103), one at a time, each with its grid.
     if (rasters.length) {
       gl.useProgram(this.raster);
@@ -426,22 +557,22 @@ export class FieldPictures {
   private kept = new Map<string, { key: string; image: ImageBitmap | OffscreenCanvas }>();
 
   /** The picture of a field layer for a frame (all of it), or null without WebGL2. `key`: what the picture shows. */
-  image(layerId: string, key: string, type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null): ImageBitmap | OffscreenCanvas | null {
+  image(layerId: string, key: string, type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null): ImageBitmap | OffscreenCanvas | null {
     const W = Math.max(1, Math.round(f.width)), H = Math.max(1, Math.round(f.height));
     const k = this.kept.get(layerId);
-    const full = `${key}|${W}x${H}`;
+    const full = `${key}|${W}x${H}|${mask?.key ?? ''}`;
     if (k && k.key === full) return k.image;
     const gl = fieldGL();
     if (!gl) return null;
     let image: ImageBitmap | OffscreenCanvas;
     if (W <= gl.max && H <= gl.max) {
-      gl.draw(type, opacity, sources, f, [0, 0], W, H, radiusKm, rasters, fullAt);
+      gl.draw(type, opacity, sources, f, [0, 0], W, H, radiusKm, rasters, fullAt, mask, [W, H]);
       image = gl.canvas.transferToImageBitmap();
     } else {
       const out = new OffscreenCanvas(W, H), ctx = out.getContext('2d')!;
       for (let y = 0; y < H; y += gl.max) for (let x = 0; x < W; x += gl.max) {
         const tw = Math.min(gl.max, W - x), th = Math.min(gl.max, H - y);
-        gl.draw(type, opacity, sources, f, [x, y], tw, th, radiusKm, rasters, fullAt);
+        gl.draw(type, opacity, sources, f, [x, y], tw, th, radiusKm, rasters, fullAt, mask, [W, H]);
         ctx.drawImage(gl.canvas, x, y);
       }
       image = out;

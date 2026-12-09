@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D362. Disasters, step 1: shapes of their own, kept to land or sea, a natural wind, no boxes cutting plumes off
+
+**Why.** Step 1 of D361's plan; the user's choices of 9 December (the wind a natural drift that can be turned off, off
+unless chosen but for fallout and volcanic ash).
+
+**What.**
+- *Shapes of their own.* A circle is now an uneven shape from its seed: turned, stretched up to 1.5 times, its edge
+  pushed about by noise of three scales, a little uneven inside (`blobAt`); not the old five-lobed edge turned. A plume
+  widens as before, but its edges meander, its front is ragged and it thickens and thins along it, its eddies larger
+  the farther it has gone (`plumeAt`). "Another shape" in the Disasters tool gives the disaster placed last a new seed
+  (one undoable step); every click gives a new one anyway. The Conditions tool's sources take the new shapes too.
+- *Over land and sea, land only, sea only.* A source may lie on land or at sea only (`ground`). The drawing keeps a
+  picture of the frame's land (the coastline for the Earth, lakes as water; the heights where they decide the coast:
+  another sea level, planets, close in), sent to the graphics card once per view, and the shader keeps each source to
+  it. Unless chosen: droughts, earthquakes and wildfires on land. Only what lies on the ground is kept (destruction,
+  fire, drought); smoke, ash, dust and fallout in the air go over both.
+- *Wind: none, steady, changing.* Changing: the plume's path bends as the wind turns, two swings of its own (about a
+  day and half a day of travel; up to some 45°), starting the way chosen. None: a plume becomes a cloud round its place,
+  three times as wide, growing while it lasts; a wildfire spreads alike every way. Unless chosen: changing for
+  nuclear strikes and volcanoes, none for the rest.
+- *The boxes mended.* A plume's box was a fixed 1.6 widths across and 1.5 behind, so a strong plume (a 50 Mt strike's
+  fallout, 1,400 mSv/h) was still seen at its edges: straight cuts. The box now reaches to where the value falls below
+  the least the colours show (`plumeSpan`), and follows a bent path.
+- *Kept as they were.* The new look is stored with each source (`form: 2`, `ground`, `bend`): sources placed before keep
+  theirs exactly (checked: the old and new arithmetic give the same values for them). The examples and missile salvos
+  place disasters without a look, so they keep theirs and their reference pictures. Only the boxes changed for old
+  plumes (the cuts are gone).
+- *Many with a brush.* Thousands at once keep the old shapes and a steady wind (each size step its own edge) and are
+  kept to land or sea: 70,000 strikes with bent, noisy plumes took minutes a frame in the test browser (software
+  drawing). The tool offers no "changing" for them. The old and new shapes are drawn by two programs, so the old do
+  not carry the new ones' code.
+
+**Measured** (the user's map size, the test browser): pictures before and after of fallout, four 50 Mt strikes, four
+earthquakes, droughts in Iberia, Greece and Australia, volcanic ash, an earthquake at sea off Japan, a drought on the
+Netherlands' coast with the sea 60 m lower (`docs/research/disasters/figures/step1-*.jpg`). 70,000 strikes over Europe the day after, a frame in the test browser
+(software drawing): before 3.8 s; after 6.0 s, the cost of drawing their plumes whole (with the old boxes 5.4 s; the
+boxes padded square instead of across the plume's way, 8.6 s, mended).
+
+**Not kept.** Bent plumes and the new shapes for scattered disasters (too slow, above). Circles pushed about by 0.6 of
+their noise setting at first: four earthquakes still looked alike (round); 0.8, and stretched more, kept.
+
 ### D361. Disasters overhauled: what is wrong today, the ideas, a plan (not built)
 
 **Why.** The user (8 December): nuclear strikes need a big makeover; radiation too, with options, and a rare special

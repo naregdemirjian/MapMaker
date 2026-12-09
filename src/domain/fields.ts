@@ -64,6 +64,15 @@ export interface FieldSource {
   windDeg: number; windKmPerDay: number;
   /** Many of it at once (D233): scattered by a brush, each of its own place, size and moment. */
   scatter?: Scatter;
+  /**
+   * The shapes of D362 (absent: those before, so that what was placed keeps its look): a circle an uneven shape of
+   * its own (its seed chooses it: stretched, turned, its edge and its inside uneven), a plume uneven along and across.
+   */
+  form?: 2;
+  /** Where it lies (D362): on land only, or at sea only (absent: over both). */
+  ground?: 'land' | 'sea';
+  /** A plume carried by a changing wind (D362): how far its path bends as the wind turns (0 to 1; absent: straight). */
+  bend?: number;
 }
 
 /** Each kind's usual source (what a click places before anything is changed). */
@@ -90,6 +99,9 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     noise: num(r.noise, d.noise, 0, 1), seed: Math.round(num(r.seed, d.seed, 0, 1e9)),
     windDeg: ((num(r.windDeg, d.windDeg, -1e6, 1e6) % 360) + 360) % 360, windKmPerDay: num(r.windKmPerDay, d.windKmPerDay, 0, 1e5),
     ...(scatterOf(r.scatter) ? { scatter: scatterOf(r.scatter)! } : {}),
+    ...(r.form === 2 ? { form: 2 as const } : {}),
+    ...(r.ground === 'land' || r.ground === 'sea' ? { ground: r.ground } : {}),
+    ...(typeof r.bend === 'number' && r.bend > 0 ? { bend: Math.min(1, r.bend) } : {}),
   };
 }
 
@@ -134,6 +146,113 @@ export function distanceBearing(from: [number, number], to: [number, number], ra
   return [d, b];
 }
 
+// ---- The shapes of D362: each its own, from its seed. The field shader (render-engine/fields-gl.ts) does the same
+// arithmetic, its integers exactly (its hashes are 32-bit integer arithmetic, alike in both), its decimals in single
+// precision.
+
+/** A 32-bit integer hash (as the shader's). */
+export function hash32(x: number): number {
+  x >>>= 0;
+  x = (x ^ (x >>> 16)) >>> 0; x = Math.imul(x, 0x7feb352d) >>> 0;
+  x = (x ^ (x >>> 15)) >>> 0; x = Math.imul(x, 0x846ca68b) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+/** The `k`th hash of a seed. */
+export const seedHash = (seed: number, k: number) => hash32((Math.imul(seed, 747796405) + Math.imul(k, -1403630843)) >>> 0);
+/** The `k`th number (0 to 1) drawn from a seed. */
+export const seedNumber = (seed: number, k: number) => seedHash(seed, k) / 4294967296;
+/** A source's seed as the shader takes it (a whole number below 2^24, exact in single precision). */
+export const shapeSeed = (s: FieldSource) => s.seed % 16777216;
+
+const corner = (ix: number, iy: number, sm: number) => hash32((Math.imul(ix, 0x8da6b343) ^ Math.imul(iy, 0xd8163841) ^ sm) >>> 0) / 4294967295 * 2 - 1;
+/** Smooth noise (-1 to 1) at a place of the plane, of whole-number cells. */
+function valueNoise(x: number, y: number, sm: number): number {
+  x += 4096; y += 4096;
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = corner(ix, iy, sm), b = corner(ix + 1, iy, sm), c = corner(ix, iy + 1, sm), d = corner(ix + 1, iy + 1, sm);
+  const ab = a + (b - a) * sx, cd = c + (d - c) * sx;
+  return ab + (cd - ab) * sy;
+}
+/** Noise of three scales (-1 to 1): the coarse half of it, finer a third, finest a fifth. */
+export function shapeNoise(x: number, y: number, sm: number): number {
+  return 0.5 * valueNoise(x, y, sm) + 0.3 * valueNoise(2 * x + 5.2, 2 * y + 1.3, (sm ^ 0x68bc21eb) >>> 0) + 0.2 * valueNoise(4 * x + 9.7, 4 * y + 3.1, (sm ^ 0x02e5be93) >>> 0);
+}
+
+/**
+ * A shape of its own (D362): how it is turned (radians), stretched, how far a circle's edge is pushed about (a share
+ * of its radius) and a plume's (a share of its width), and its noise's scale.
+ */
+export function shapeOf(s: FieldSource): { turn: number; stretch: number; warp: number; plumeWarp: number; scale: number } {
+  const n = shapeSeed(s);
+  return { turn: seedNumber(n, 1) * Math.PI, stretch: 1 + 0.8 * s.noise * seedNumber(n, 2), warp: 0.8 * s.noise, plumeWarp: 0.6 * s.noise, scale: 1.2 + 0.6 * seedNumber(n, 3) };
+}
+
+/** The value (0 to about 1.3) of a circle of the shapes of D362 at a place `x` km east and `y` km north of its middle, its radius `r`. */
+export function blobAt(s: FieldSource, x: number, y: number, r: number): number {
+  const { turn, stretch, warp, scale } = shapeOf(s), n = shapeSeed(s);
+  const ct = Math.cos(turn), st = Math.sin(turn);
+  const qx = ((x * ct + y * st) / r) / stretch, qy = ((-x * st + y * ct) / r) * stretch;
+  const ux = qx + warp * shapeNoise(qx * scale, qy * scale, seedHash(n, 4)), uy = qy + warp * shapeNoise(qx * scale + 31.7, qy * scale + 11.3, seedHash(n, 5));
+  const u2 = ux * ux + uy * uy;
+  if (u2 >= 1) return 0;
+  return (1 - u2) ** 2 * Math.max(0, 1 + 0.3 * s.noise * shapeNoise(qx * 2.7 * scale, qy * 2.7 * scale, seedHash(n, 6)));
+}
+
+/** Segments of a bent plume's path (D362). */
+export const PATH_STEPS = 16;
+/** A changing wind (D362): its heading (radians from north) `s` km along a plume's path. */
+function headingAt(src: FieldSource, sKm: number): number {
+  const w = (src.windDeg * Math.PI) / 180, bend = src.bend ?? 0;
+  if (!(bend > 0) || !(src.windKmPerDay > 0)) return w;
+  const n = shapeSeed(src), v = src.windKmPerDay;
+  const l1 = v * (0.6 + 0.8 * seedNumber(n, 7)), l2 = v * (0.25 + 0.3 * seedNumber(n, 8)), p1 = 2 * Math.PI * seedNumber(n, 9), p2 = 2 * Math.PI * seedNumber(n, 10);
+  return w + bend * 0.8 * (0.6 * (Math.sin(sKm / l1 + p1) - Math.sin(p1)) + 0.4 * (Math.sin(sKm / l2 + p2) - Math.sin(p2)));
+}
+/** A plume's path `L` km long, as PATH_STEPS + 1 places (km east and north of its start). */
+export function plumePath(src: FieldSource, L: number): Array<[number, number]> {
+  const out: Array<[number, number]> = [[0, 0]], ds = L / PATH_STEPS;
+  let x = 0, y = 0;
+  for (let i = 0; i < PATH_STEPS; i++) {
+    const h = headingAt(src, (i + 0.5) * ds);
+    x += ds * Math.sin(h); y += ds * Math.cos(h);
+    out.push([x, y]);
+  }
+  return out;
+}
+/** Where a place (`x` km east, `y` km north of a plume's start) lies along its path and across it (km; across: positive to the right of the wind). */
+export function alongAcross(src: FieldSource, L: number, x: number, y: number): [number, number] {
+  if (!((src.bend ?? 0) > 0) || !(L > 1e-6)) {
+    const w = (src.windDeg * Math.PI) / 180;
+    return [x * Math.sin(w) + y * Math.cos(w), x * Math.cos(w) - y * Math.sin(w)];
+  }
+  const P = plumePath(src, L), ds = L / PATH_STEPS;
+  let best = Infinity, a = 0, c = 0;
+  for (let j = 0; j < PATH_STEPS; j++) {
+    const vx = P[j + 1][0] - P[j][0], vy = P[j + 1][1] - P[j][1], dx = x - P[j][0], dy = y - P[j][1];
+    let t = (dx * vx + dy * vy) / (ds * ds);
+    if (j > 0) t = Math.max(0, t);
+    if (j < PATH_STEPS - 1) t = Math.min(1, t);
+    const ex = dx - t * vx, ey = dy - t * vy, e = ex * ex + ey * ey;
+    if (e < best) { best = e; a = (j + t) * ds; c = (vy * dx - vx * dy) / ds; }
+  }
+  return [a, c];
+}
+
+/**
+ * The value (0 to about 1.35) of a plume of the shapes of D362, at `a` km along its path and `c` across: widening as
+ * it goes, its edges and its front uneven, thicker and thinner along it; its eddies larger the farther it has gone.
+ */
+export function plumeAt(s: FieldSource, a: number, c: number, r: number, L: number): number {
+  const { plumeWarp: warp, scale } = shapeOf(s), n = shapeSeed(s);
+  const along = Math.max(0, Math.min(L, a)), width = r + 0.375 * along, front = r + 0.3 * L;
+  const px = Math.log(1 + Math.max(0, a) / r) * 1.3 * scale, py = (c / width) * scale;
+  const c2 = c + warp * width * (0.7 * shapeNoise(px, 0.5, seedHash(n, 4)) + 0.5 * shapeNoise(px, py, seedHash(n, 5)));
+  const a2 = a + warp * front * shapeNoise(0.5 * px + 3.3, py, seedHash(n, 6));
+  const ends = a2 < 0 ? Math.exp(-2 * (a2 / r) ** 2) : a2 > L ? Math.exp(-2 * ((a2 - L) / front) ** 2) : 1;
+  return Math.exp(-2 * (c2 / width) ** 2) * ends * (r / width) * Math.max(0, 1 + 0.35 * s.noise * shapeNoise(2 * px + 7.1, 2 * py, seedHash(n, 7)));
+}
+
 /**
  * The value of a source at a place (`d` km away, towards `bearing`), `age` days after it starts: its
  * strength times its footprint there. A circle: full at its middle, falling smoothly to nothing at
@@ -146,7 +265,13 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
   const r = s.radiusKm * sizeAt(s, age);
   if (r <= 0) return 0;
   let f: number;
-  if (s.shape === 'plume' && s.windKmPerDay > 0) {
+  if (s.form === 2) {
+    const x = d * Math.sin(bearing), y = d * Math.cos(bearing);
+    if (s.shape === 'plume' && s.windKmPerDay > 0) {
+      const L = s.windKmPerDay * age, [a, c] = alongAcross(s, L, x, y);
+      f = plumeAt(s, a, c, r, L);
+    } else f = blobAt(s, x, y, r);
+  } else if (s.shape === 'plume' && s.windKmPerDay > 0) {
     // Along the wind (a) and across it (c), in km on the ground near the source.
     const w = (s.windDeg * Math.PI) / 180, a = d * Math.cos(bearing - w), c = d * Math.sin(bearing - w);
     const L = s.windKmPerDay * age, along = Math.max(0, Math.min(L, a));
@@ -162,35 +287,56 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
   return s.intensity * k * f;
 }
 
-/** How far from its place a source can reach at `age` (km): beyond, its value is nothing. */
-export function sourceReach(s: FieldSource, age: number): number {
+/**
+ * How many widths out a plume's value is still seen (D362): where it has fallen to `1 / ratio` of its value in the
+ * middle, `ratio` its value there over the least that shows (at least 1.6, as before). A strong plume is seen farther
+ * out than a weak one: boxes cut to a fixed 1.6 cut strong plumes off in straight lines (D361).
+ */
+export const plumeSpan = (ratio = 0) => Math.max(1.6, Math.sqrt(Math.log(Math.max(1, 1.35 * ratio)) / 2));
+
+/** How far from its place a source can reach at `age` (km): beyond, its value is nothing (a plume: none seen, `ratio` as in plumeSpan). */
+export function sourceReach(s: FieldSource, age: number, ratio = 0): number {
   const r = s.radiusKm * sizeAt(s, age);
-  // (A plume: along the wind to its far end and a little beyond, and across it to its widest.)
-  if (s.shape === 'plume' && s.windKmPerDay > 0) return 1.6 * s.windKmPerDay * Math.max(0, age) + 3 * r;
+  if (s.shape === 'plume' && s.windKmPerDay > 0) {
+    const L = s.windKmPerDay * Math.max(0, age), k = plumeSpan(ratio), w = s.form === 2 ? shapeOf(s).plumeWarp : 0, front = r + 0.3 * L;
+    // (Along its path to its front and beyond it, and across it to its widest.)
+    return Math.max(1.6 * L + 3 * r, L + (k + w) * front + (r + 0.375 * L) * (k + 1.2 * w));
+  }
+  if (s.form === 2) { const { stretch, warp } = shapeOf(s); return r * stretch * (1 + 1.42 * warp); }
   return r * (1 + 0.45 * s.noise);
 }
 
 /**
  * The box (west, south, east, north, degrees) a plume's value lies in at `age` (D233), fitted to the plume, long and
- * narrow, where `sourceReach` gives a circle as wide as it is long: along the wind from a little behind its place to a
- * little beyond its front, and across it to where its value has all but gone. Null for a circle, or where a flat
- * reckoning will not do (a plume thousands of km long, or near a pole): then the circle's box.
+ * narrow, where `sourceReach` gives a circle as wide as it is long: along its path from a little behind its place to a
+ * little beyond its front, and across it to where its value has all but gone (`ratio` as in plumeSpan, D362: farther for
+ * a stronger plume). Null for a circle, or where a flat reckoning will not do (a plume thousands of km long, or near a
+ * pole): then the circle's box.
  */
-export function plumeBounds(s: FieldSource, age: number, lon: number, lat: number, radiusKm = R): [number, number, number, number] | null {
+export function plumeBounds(s: FieldSource, age: number, lon: number, lat: number, radiusKm = R, ratio = 0): [number, number, number, number] | null {
   if (s.shape !== 'plume' || !(s.windKmPerDay > 0)) return null;
   const r = s.radiusKm * sizeAt(s, age), L = s.windKmPerDay * Math.max(0, age);
-  const far = L + 1.5 * (r + 0.3 * L);
-  if (far + 1.6 * (r + 0.375 * L) > 2500 || Math.abs(lat) > 70) return null;
-  const w = (s.windDeg * Math.PI) / 180, k = 180 / Math.PI / radiusKm, cosLat = Math.cos((lat * Math.PI) / 180);
+  const k = plumeSpan(ratio), w = s.form === 2 ? shapeOf(s).plumeWarp : 0, front = r + 0.3 * L;
+  const behind = (k + w) * r + w * front, ahead = (k + w) * front, half = (along: number) => (r + 0.375 * along) * (k + 1.2 * w);
+  if (L + ahead + half(L) > 2500 || Math.abs(lat) > 70) return null;
+  const kDeg = 180 / Math.PI / radiusKm, cosLat = Math.cos((lat * Math.PI) / 180);
   let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
-  for (const a of [-1.5 * r, 0, L / 2, L, far]) {
-    const half = 1.6 * (r + 0.375 * Math.max(0, Math.min(L, a)));
-    for (const c of [-half, half]) {
-      const dx = a * Math.sin(w) + c * Math.cos(w), dy = a * Math.cos(w) - c * Math.sin(w);
-      const x = lon + (dx * k) / cosLat, y = lat + dy * k;
-      west = Math.min(west, x); east = Math.max(east, x); south = Math.min(south, y); north = Math.max(north, y);
+  // (Each place with room across the plume's way there, `h` its heading: as far either side as it is wide.)
+  const add = (x: number, y: number, pad: number, h: number) => {
+    for (const k2 of [-1, 1]) {
+      const X = lon + ((x + k2 * pad * Math.cos(h)) * kDeg) / cosLat, Y = lat + (y - k2 * pad * Math.sin(h)) * kDeg;
+      west = Math.min(west, X); east = Math.max(east, X); south = Math.min(south, Y); north = Math.max(north, Y);
     }
-  }
+  };
+  // Its path (straight, or bending with a changing wind).
+  const h0 = (s.windDeg * Math.PI) / 180;
+  const P = s.form === 2 && (s.bend ?? 0) > 0 && L > 1e-6 ? plumePath(s, L) : Array.from({ length: 5 }, (_, i) => { const a = (L * i) / 4; return [a * Math.sin(h0), a * Math.cos(h0)] as [number, number]; });
+  const heading = (i: number) => { const j = Math.min(i, P.length - 2); return P.length > 1 && (P[j + 1][0] !== P[j][0] || P[j + 1][1] !== P[j][1]) ? Math.atan2(P[j + 1][0] - P[j][0], P[j + 1][1] - P[j][1]) : h0; };
+  P.forEach(([x, y], i) => { const a = (L * i) / (P.length - 1); add(x, y, half(a), heading(Math.max(0, i - 1))); add(x, y, half(a), heading(i)); });
+  // Behind its start and beyond its front, along the first and the last of its path.
+  const [x1, y1] = P[P.length - 1], hl = heading(P.length - 2);
+  add(-behind * Math.sin(h0), -behind * Math.cos(h0), half(0), h0);
+  add(x1 + ahead * Math.sin(hl), y1 + ahead * Math.cos(hl), half(L), hl);
   return [west, south, east, north];
 }
 
@@ -228,7 +374,9 @@ function scatterSizes(src: FieldSource): FieldSource[] {
   const sc = src.scatter!, out: FieldSource[] = [];
   for (let k = 0; k < SIZE_STEPS; k++) {
     const f = sizeFactors(sc, k);
-    out.push({ ...src, scatter: undefined, shape: src.shape === 'spread' ? 'circle' : src.shape, radiusKm: src.radiusKm * f.reach, intensity: src.intensity * f.strength, seed: src.seed + k * 7919 });
+    // (In the shapes before D362, their wind steady: thousands at once draw fast enough only so. Each step of size still
+    // has an edge of its own, and they keep where they lie.)
+    out.push({ ...src, scatter: undefined, form: undefined, bend: undefined, shape: src.shape === 'spread' ? 'circle' : src.shape, radiusKm: src.radiusKm * f.reach, intensity: src.intensity * f.strength, seed: src.seed + k * 7919 });
   }
   return out;
 }
@@ -281,7 +429,7 @@ export function fieldValueAt(sources: ActiveSource[], lon: number, lat: number, 
   let v = 0;
   for (const s of sources) {
     const [d, b] = distanceBearing([s.lon, s.lat], [lon, lat], radiusKm);
-    if (d <= sourceReach(s.source, s.age)) v += sourceValue(s.source, d, b, s.age) * (s.weight ?? 1);
+    if (d <= sourceReach(s.source, s.age, 1e6)) v += sourceValue(s.source, d, b, s.age) * (s.weight ?? 1);
   }
   return v;
 }

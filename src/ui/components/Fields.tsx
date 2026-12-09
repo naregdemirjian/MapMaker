@@ -5,7 +5,8 @@ import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { DEFAULT_SOURCES, FIELD_TYPES, fieldLayerStyleOf, fieldSourceOf, lifespan, type FieldSource, type FieldType } from '../../domain/fields.ts';
 import { MOST_SCATTERED } from '../../domain/scatter.ts';
-import { DISASTERS, planDisaster, type DisasterId } from '../../domain/disasters.ts';
+import { DISASTERS, planDisaster, defaultLook, CHANGING_BEND, isDisasterWind, isDisasterGround, type DisasterId, type DisasterLook } from '../../domain/disasters.ts';
+import type { CommandResult } from '../../domain/commands.ts';
 import { terrainSourceOf } from '../../world-model/world-settings.ts';
 import { fieldsDrawable } from '../../render-engine/fields-gl.ts';
 import { fmt } from '../inputs.tsx';
@@ -95,6 +96,20 @@ export function FieldToolOptions() {
           : num('Strength', 'intensity', FIELD_TYPES[type].unit, `At its peak, in the middle (the colours are full at ${FIELD_TYPES[type].full} ${FIELD_TYPES[type].unit})`, 0, FIELD_TYPES[type].full / 20)}
         {num(spreading ? 'Reaches up to' : 'Size', 'radiusKm', 'km', spreading ? 'How far from where it starts it can spread' : 'How far it reaches from where it is placed', 0.01, 1)}
         {spreading && !flood && num('at the pace of', 'grow', 'days', 'The days it takes to spread that far over flat ground (faster uphill and downwind for a fire, down steep slopes for lava)', 0, 0.5)}
+        {!spreading && (
+          <label className="inline" title="Where it lies: over land and sea, on land only (it stops at the coast), or at sea only">Over
+            <select value={src.ground ?? 'all'} onChange={(e) => set({ ground: e.target.value === 'all' ? undefined : e.target.value as 'land' | 'sea' })} data-testid="field-ground">
+              <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
+            </select>
+          </label>
+        )}
+        {src.shape === 'plume' && (
+          <label className="inline" title="A steady wind carries it one way; a changing one is a natural drift that wavers and bends">Wind
+            <select value={(src.bend ?? 0) > 0 ? 'changing' : 'steady'} onChange={(e) => set({ bend: e.target.value === 'changing' ? CHANGING_BEND : 0 })} data-testid="field-wind-kind">
+              <option value="steady">steady</option><option value="changing">changing</option>
+            </select>
+          </label>
+        )}
         {(src.shape === 'plume' || (spreading && src.spread === 'fire')) && <>
           {num('Wind towards', 'windDeg', '°', 'The direction the wind carries it: 0 north, 90 east, 180 south, 270 west', 0, 15)}
           {num('at', 'windKmPerDay', 'km a day', 'How strong the wind is: how far it carries things in a day', 0, 10)}
@@ -115,6 +130,18 @@ export function FieldToolOptions() {
   );
 }
 
+/** The Disasters tool's look (D362): its wind and ground, or the kind's own where none is chosen. */
+export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unknown }): DisasterLook {
+  const def = defaultLook(d.id);
+  return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground };
+}
+
+/** A command placing a disaster, passing on the sources of fields it made (D362: for "Another shape"). */
+export function placedSources<T>(r: CommandResult<T>, made: (ids: string[]) => void): CommandResult<T> {
+  made(r.diffs.filter((x) => x.table === 'feature' && !x.before && x.after).map((x) => (x.after as { id: string }).id));
+  return r;
+}
+
 /**
  * The Disasters tool (D104): a template, its size and the wind; a click places the whole disaster
  * (its conditions on layers of their kinds, made where missing; an impact's crater) in a new event.
@@ -123,13 +150,16 @@ export function DisasterToolOptions() {
   const s = useStore();
   const d = s.disaster, t = DISASTERS.find((x) => x.id === d.id)!;
   const set = (patch: Partial<typeof d>) => s.set({ disaster: { ...d, ...patch } });
-  const plan = planDisaster(d.id, d.size, d.windDeg);
+  const look = disasterLook(d);
+  const plan = planDisaster(d.id, d.size, d.windDeg, look);
+  // The disaster last placed, while it is there (D362: another shape for it).
+  const last = (s.lastDisaster ?? []).filter((id) => s.world?.get('feature', id));
   const rec = s.recordEventId ? s.world?.get('event', s.recordEventId) : null;
   const terrain = !!terrainSourceOf(s.world?.get('map_space', s.spaceId));
   return (
     <div className="toolbar sub disaster-options" data-testid="disaster-options">
       <label className="inline" title={t.hint}>Disaster
-        <select value={d.id} onChange={(e) => { const n = DISASTERS.find((x) => x.id === e.target.value)!; set({ id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value }); }} data-testid="disaster-kind">
+        <select value={d.id} onChange={(e) => { const n = DISASTERS.find((x) => x.id === e.target.value)!; set({ id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, ...defaultLook(n.id) }); }} data-testid="disaster-kind">
           {DISASTERS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       </label>
@@ -159,11 +189,24 @@ export function DisasterToolOptions() {
           </select>
         </label>
       </>}
+      <label className="inline" title="Where it lies: over land and sea, on land only (it stops at the coast), or at sea only. Smoke, ash, dust and fallout in the air go over both.">Over
+        <select value={look.ground} onChange={(e) => set({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-ground">
+          <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
+        </select>
+      </label>
       {t.wind && (
-        <label className="inline" title="The direction the wind carries its plume: 0 north, 90 east, 180 south, 270 west">Wind towards
+        <label className="inline" title={d.many ? 'No wind: their smoke, ash or fallout spreads round each as a cloud. Steady: carried one way (many at once are drawn with a steady wind, to draw fast enough).' : 'No wind: its smoke, ash or fallout spreads round it as a cloud. Steady: carried one way. Changing: a natural drift that wavers and bends.'}>Wind
+          <select value={d.many && look.wind === 'changing' ? 'steady' : look.wind} onChange={(e) => set({ wind: e.target.value as DisasterLook['wind'] })} data-testid="disaster-wind-kind">
+            <option value="none">none</option><option value="steady">steady</option>{!d.many && <option value="changing">changing</option>}
+          </select>
+        </label>
+      )}
+      {t.wind && look.wind !== 'none' && (
+        <label className="inline" title="The direction the wind carries its plume: 0 north, 90 east, 180 south, 270 west (a changing wind starts this way, then drifts)">towards
           <input type="number" min={0} max={359} step={15} value={d.windDeg} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) set({ windDeg: ((v % 360) + 360) % 360 }); }} data-testid="disaster-wind" /> °
         </label>
       )}
+      <button className="link" disabled={!last.length} onClick={() => s.execute((wd) => cmd.reshapeSources(wd, last, 1 + Math.floor(Math.random() * 999_983)))} data-testid="disaster-reshape" title={last.length ? 'Give the disaster you placed last another shape of its own (one step, which can be undone)' : 'Place a disaster first: then this gives it another shape'}>Another shape</button>
       {d.many
         ? <span className="muted" data-testid="disaster-hint">Drag across the map (or click): {d.count.toLocaleString('en')} {t.name.toLowerCase()}{d.count === 1 ? '' : 's'} scattered within {d.brushKm} km of the stroke, {d.over > 0 ? `one by one over ${d.over} ${d.overUnit}` : 'all at once'}, {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}; spreading conditions as circles, no craters; one undo takes it all back.</span>
         : <span className="muted" data-testid="disaster-hint">{t.hint}. Click the map: {plan.name.toLowerCase()} {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}{plan.crater && !terrain ? ' (no crater: this map has no terrain)' : ''}; one undo takes it all back.</span>}

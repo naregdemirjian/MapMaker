@@ -32,7 +32,7 @@ import { relationKind, isRelationKind, type RelationKind } from './relations.ts'
 import { drawingOf, drawingsOf, shapeOf, nextDrawingName, NEW_DRAWING, MOST_DRAWINGS, MOST_SHAPES, type Drawing, type DrawShape } from './drawings.ts';
 import { groupStyle } from './group-looks.ts';
 import { DEFAULT_SOURCES, fieldLayerStyleOf, fieldSourceOf, isFieldType, FIELD_TYPES, type FieldSource, type FieldType } from './fields.ts';
-import { planDisaster, isDisasterId, DISASTERS, type DisasterId } from './disasters.ts';
+import { planDisaster, isDisasterId, isDisasterWind, isDisasterGround, DISASTERS, type DisasterId, type DisasterLook } from './disasters.ts';
 import { MOST_SCATTERED, SIZE_STEPS, sizeAtStep, type Scatter } from './scatter.ts';
 import { cleanIcon, type CharacterIcon, type RouteStyle } from '../render-engine/icons.ts';
 import type { TerritoryFill, FrontTeeth } from '../render-engine/map-renderer.ts';
@@ -3124,7 +3124,7 @@ export function addFieldSources(world: World, o: { layerId: string; sources: Arr
  * event named after it starting at `t`, or in the event being recorded (`eventId`); one undoable step.
  * Returns the event.
  */
-export function addDisaster(world: World, o: { spaceId: string; disaster: DisasterId; size: number; windDeg?: number; at: [number, number]; t: Instant; eventId?: string | null; seed?: number }): CommandResult<string> {
+export function addDisaster(world: World, o: { spaceId: string; disaster: DisasterId; size: number; windDeg?: number; at: [number, number]; t: Instant; eventId?: string | null; seed?: number; look?: DisasterLook }): CommandResult<string> {
   const space = world.get('map_space', o.spaceId);
   if (!space || space.kind !== 'sphere') throw new Error('Disasters are placed on round maps.');
   if (!isDisasterId(o.disaster)) throw new Error('Unknown kind of disaster.');
@@ -3133,7 +3133,7 @@ export function addDisaster(world: World, o: { spaceId: string; disaster: Disast
   const lon = ((lon0 + 540) % 360) - 180;
   const ev = o.eventId ? world.get('event', o.eventId) : null;
   if (o.eventId && !ev) throw new Error('That event no longer exists.');
-  const plan = planDisaster(o.disaster, o.size, o.windDeg ?? 90);
+  const plan = planDisaster(o.disaster, o.size, o.windDeg ?? 90, lookOf(o.look));
   return run(world, plan.name, (tx) => {
     const eventId = ev ? ev.id : insertEventIn(tx, { name: plan.name, start: o.t, end: null });
     const at = ev && compare(o.t, fromStore(ev.start_day, ev.start_ms)) > 0 ? o.t : null;
@@ -3149,7 +3149,7 @@ export function addDisaster(world: World, o: { spaceId: string; disaster: Disast
  * disaster's conditions, holding the recipe; laid out the same whenever drawn. Conditions that spread over the
  * terrain are circles here, and impacts leave no craters. One undoable step; returns the event.
  */
-export function addDisasterScatter(world: World, o: { spaceId: string; disaster: DisasterId; least: number; most: number; windDeg?: number; path: Array<[number, number]>; widthKm: number; count: number; spreadDays: number; t: Instant; eventId?: string | null; seed?: number }): CommandResult<string> {
+export function addDisasterScatter(world: World, o: { spaceId: string; disaster: DisasterId; least: number; most: number; windDeg?: number; path: Array<[number, number]>; widthKm: number; count: number; spreadDays: number; t: Instant; eventId?: string | null; seed?: number; look?: DisasterLook }): CommandResult<string> {
   const space = world.get('map_space', o.spaceId);
   if (!space || space.kind !== 'sphere') throw new Error('Disasters are placed on round maps.');
   if (!isDisasterId(o.disaster)) throw new Error('Unknown kind of disaster.');
@@ -3164,8 +3164,8 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
   const clamp = (v: number) => Math.max(t0.size.min, Math.min(t0.size.max, Number.isFinite(v) ? v : t0.size.value));
   const least = clamp(Math.min(o.least, o.most)), most = clamp(Math.max(o.least, o.most));
   const mid = sizeAtStep(least, most, (SIZE_STEPS - 1) / 2);
-  const wind = o.windDeg ?? 90;
-  const plan = planDisaster(o.disaster, mid, wind), lo = planDisaster(o.disaster, least, wind), hi = planDisaster(o.disaster, most, wind);
+  const wind = o.windDeg ?? 90, look = lookOf(o.look);
+  const plan = planDisaster(o.disaster, mid, wind, look), lo = planDisaster(o.disaster, least, wind, look), hi = planDisaster(o.disaster, most, wind, look);
   const sizes = least === most ? planDisaster(o.disaster, least, wind).name.replace(/^[^(]*\(|\)$/g, '') : `${lo.name.replace(/^[^(]*\(|\)$/g, '')} to ${hi.name.replace(/^[^(]*\(|\)$/g, '')}`;
   const name = `${count.toLocaleString('en')} × ${t0.name.toLowerCase()} (${sizes})`;
   const seed = Math.round(o.seed ?? 1);
@@ -3187,6 +3187,29 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
       writeShape(tx, id, { kind: 'new', eventId, at }, { parts: [[path[0][0], path[0][1]]], anim: null });
     });
     return eventId;
+  });
+}
+
+/** A disaster's look (D362) checked: undefined (the look before) unless both its wind and its ground are known. */
+function lookOf(look: DisasterLook | undefined): DisasterLook | undefined {
+  return look && isDisasterWind(look.wind) && isDisasterGround(look.ground) ? { wind: look.wind, ground: look.ground } : undefined;
+}
+
+/**
+ * Another shape (D362) for sources of fields (a disaster's conditions): each given seed `seed` (a scatter keeps its
+ * layout; each of its disasters takes another shape). One undoable step.
+ */
+export function reshapeSources(world: World, ids: string[], seed: number): CommandResult {
+  const rows = ids.map((id) => world.get('feature', id)).filter((f): f is NonNullable<typeof f> => !!f && world.get('layer', f.layer_id)?.kind === 'field');
+  if (!rows.length) throw new Error('That disaster no longer exists.');
+  const n = Math.max(1, Math.round(Math.abs(seed)) % 1_000_000_000);
+  return run(world, 'Another shape', (tx) => {
+    for (const f of rows) {
+      let own: Record<string, unknown> = {};
+      try { own = JSON.parse(f.style || '{}') ?? {}; } catch { own = {}; }
+      const src = (own.source && typeof own.source === 'object' ? own.source : {}) as Record<string, unknown>;
+      tx.patch('feature', f.id, { style: JSON.stringify({ ...own, source: { ...src, seed: n } }) });
+    }
   });
 }
 

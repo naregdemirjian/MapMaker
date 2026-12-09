@@ -24,7 +24,7 @@ import { planetTerrain } from '../terrain/planet-cache.ts';
 import { loadEarthCover, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
-import type { DisasterId } from '../domain/disasters.ts';
+import { defaultLook, type DisasterId, type DisasterWind, type DisasterGround } from '../domain/disasters.ts';
 import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
 import { ROUND_TIP } from '../terrain/sculpt.ts';
 import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
@@ -417,7 +417,10 @@ export class AppStore {
    * The Disasters tool: what and how large; one at a click, or many with a brush (D233): how many, how far from the
    * stroke, their sizes from the least to the most, and the time they happen over.
    */
-  disaster: { id: DisasterId; size: number; windDeg: number; many: boolean; count: number; brushKm: number; least: number; most: number; over: number; overUnit: 'hours' | 'days' | 'months' | 'years' } = { id: 'nuclear', size: 1000, windDeg: 90, many: false, count: 1000, brushKm: 300, least: 100, most: 1000, over: 6, overUnit: 'hours' };
+  /** Its look (D362): the wind (none, steady, changing) and where it lies (over land and sea, land only, sea only). */
+  disaster: { id: DisasterId; size: number; windDeg: number; many: boolean; count: number; brushKm: number; least: number; most: number; over: number; overUnit: 'hours' | 'days' | 'months' | 'years'; wind: DisasterWind; ground: DisasterGround } = { id: 'nuclear', size: 1000, windDeg: 90, many: false, count: 1000, brushKm: 300, least: 100, most: 1000, over: 6, overUnit: 'hours', ...defaultLook('nuclear') };
+  /** The conditions of the disaster last placed with the Disasters tool (D362: for "Another shape"); null: none. */
+  lastDisaster: string[] | null = null;
   /** The kind the New layer dialog starts with (null: territory). */
   newLayerKind: 'partition' | 'area' | 'line' | 'point' | 'field' | null = null;
   featureDraw: 'freehand' | 'clicks' = 'freehand';
