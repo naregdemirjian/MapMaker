@@ -99,6 +99,11 @@ Netherlands' coast with the sea 60 m lower (`docs/research/disasters/figures/ste
 (software drawing): before 3.8 s; after 6.0 s, the cost of drawing their plumes whole (with the old boxes 5.4 s; the
 boxes padded square instead of across the plume's way, 8.6 s, mended).
 
+**Checked.** Type check, 871 unit tests, build; the long suites on the commit (vertical slice 25, workflows 127,
+render-compare 16, desktop 8 steps); the globe view by eye (a drought kept to Iberia's land, a bent plume). Not
+checked: a generated planet (its land comes from the heights by the same path as the Earth's at another sea level,
+which was seen); the user's own graphics card (speeds are the test browser's, drawn in software).
+
 **Not kept.** Bent plumes and the new shapes for scattered disasters (too slow, above). Circles pushed about by 0.6 of
 their noise setting at first: four earthquakes still looked alike (round); 0.8, and stretched more, kept.
 
