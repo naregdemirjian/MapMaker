@@ -482,7 +482,7 @@ try {
     // Everything worked out from what was there before is also worked out afresh, and must be the same (see main.tsx).
     await page.waitForFunction(() => !!(window as any).__mapmaker);
     await page.evaluate(() => (window as any).__mapmaker.verify());
-    await page.getByText('Vertical Slice Test').click();
+    await page.getByText('Vertical Slice Test').dblclick();
     await page.getByTestId('map-canvas').waitFor();
     const after = await worldSummary();
     assert.deepEqual(after, before, 'everything came back exactly as it was');
@@ -570,7 +570,7 @@ try {
 
   await step('Export the same shot again after reloading: identical pixels', async () => {
     await page.reload();
-    await page.getByText('Vertical Slice Test').click();
+    await page.getByText('Vertical Slice Test').dblclick();
     await page.getByTestId('studio-present').click();
     await page.getByTestId('present-page-shots').click();
     await page.locator('.shots-panel .row', { hasText: 'Shot 1' }).click();
