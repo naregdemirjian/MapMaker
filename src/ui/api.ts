@@ -8,6 +8,7 @@ export interface DeletedProject { key: string; name: string; deleted: string; di
 export interface ProjectDetails {
   id: string; dir: string; created: string | null; modified: string; bytes: number;
   maps: string[]; events: number; places: number; shots: number; versions: number; backups: number;
+  kind: string | null; span: string | null;
 }
 export interface VersionInfo { id: number; label: string; kind: string; created_at: string; journal_seq: number }
 export interface BackupInfo { file: string; created_at: string; bytes: number }

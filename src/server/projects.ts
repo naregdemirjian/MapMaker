@@ -1,10 +1,12 @@
 // The folder of projects. Each project is a folder "<Name>.mapmaker" holding project.db,
 // versions/, backups/ and exports/. Copying the folder moves the whole project.
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ProjectDb, isHealthyDatabase, listBackups } from './db.ts';
-import { BASE_EVENT_ID } from '../world-model/schema.ts';
+import { BASE_EVENT_ID, type MapSpaceRow } from '../world-model/schema.ts';
+import { calendarOfSpace } from '../world-model/world-settings.ts';
+import { fromStore } from '../core-time/index.ts';
 import { World } from '../world-model/world.ts';
 import { seedProject } from '../domain/commands.ts';
 
@@ -15,6 +17,20 @@ export interface DeletedProject { key: string; name: string; deleted: string; di
 export interface ProjectDetails {
   id: string; dir: string; created: string | null; modified: string; bytes: number;
   maps: string[]; events: number; places: number; shots: number; versions: number; backups: number;
+  /** The first map's kind ('sphere', 'plane', 'space'), and the years from its first event to its last, in the first map's calendar (D366). */
+  kind: string | null; span: string | null;
+}
+
+/** "2039 – 2178", or within one year "2 April – 29 May 1453", in a calendar's own words. */
+function spanOf(space: Pick<MapSpaceRow, 'settings'> | undefined, first: [number, number] | null, last: [number, number] | null): string | null {
+  if (!first || !last) return null;
+  try {
+    const cal = calendarOfSpace(space), a = fromStore(first[0], first[1]), b = fromStore(last[0], last[1]);
+    const ya = cal.format(a, 'year'), yb = cal.format(b, 'year');
+    if (ya !== yb) return `${ya} – ${yb}`;
+    const da = cal.format(a, 'day'), db = cal.format(b, 'day');
+    return da === db ? da : `${da} – ${db}`;
+  } catch { return null; }
 }
 
 const EXT = '.mapmaker';
@@ -220,17 +236,28 @@ export class ProjectRegistry {
   /** What is in a project, read on a connection of its own (no backup taken, nothing written). */
   details(id: string): ProjectDetails {
     const dir = this.existing(id);
-    const db = new DatabaseSync(join(dir, 'project.db'));
+    // (Its time of last change kept: closing this connection can write the log's last pages into the file, which is no change.)
+    const file = join(dir, 'project.db'), was = statSync(file);
+    const db = new DatabaseSync(file);
     const count = (sql: string, ...a: string[]) => { try { return Number((db.prepare(sql).get(...a) as { n: number }).n); } catch { return 0; } };
     try {
       const created = (() => { try { return (db.prepare("SELECT value FROM meta WHERE key = 'created_at'").get() as { value: string } | undefined)?.value ?? null; } catch { return null; } })();
-      const maps = (() => { try { return (db.prepare('SELECT name FROM map_space ORDER BY sort_order, name').all() as Array<{ name: string }>).map((r) => r.name); } catch { return []; } })();
+      const spaces = (() => { try { return db.prepare('SELECT name, kind, settings FROM map_space ORDER BY sort_order, name').all() as Array<{ name: string; kind: string; settings: string }>; } catch { return []; } })();
+      const maps = spaces.map((r) => r.name);
+      // (Without the endless ones, before all time or for ever. Two rows read, not one number: a history of millions of years has more days than a number holds whole with its milliseconds.)
+      const one = (sql: string): [number, number] | null => { try { const r = db.prepare(sql).get(BASE_EVENT_ID) as { d: number; m: number } | undefined; return r ? [Number(r.d), Number(r.m)] : null; } catch { return null; } };
+      const first = one('SELECT start_day AS d, start_ms AS m FROM event WHERE id != ? AND start_day > -9007199254740991 ORDER BY start_day, start_ms LIMIT 1');
+      const last = one('SELECT coalesce(end_day, start_day) AS d, coalesce(end_ms, start_ms) AS m FROM event WHERE id != ? AND coalesce(end_day, start_day) < 9007199254740991 ORDER BY coalesce(end_day, start_day) DESC, coalesce(end_ms, start_ms) DESC LIMIT 1');
+      const span = spanOf(spaces[0] ? { settings: spaces[0].settings } as Pick<MapSpaceRow, 'settings'> : undefined, first, last);
       return {
-        id, dir, created, modified: statSync(join(dir, 'project.db')).mtime.toISOString(), bytes: folderBytes(dir), maps,
+        id, dir, created, modified: was.mtime.toISOString(), bytes: folderBytes(dir), maps, kind: spaces[0]?.kind ?? null, span,
         events: count('SELECT count(*) AS n FROM event WHERE id != ?', BASE_EVENT_ID), places: count('SELECT count(*) AS n FROM entity'),
         shots: count('SELECT count(*) AS n FROM sequence'), versions: count("SELECT count(*) AS n FROM version WHERE kind = 'named'"), backups: listBackups(dir).length,
       };
-    } finally { db.close(); }
+    } finally {
+      db.close();
+      try { if (statSync(file).mtimeMs !== was.mtimeMs) utimesSync(file, was.atime, was.mtime); } catch { /* the time is not worth a fault */ }
+    }
   }
 
   /** The small picture of a project, kept in its folder: the one the user chose, else the one the app took while it was open. */

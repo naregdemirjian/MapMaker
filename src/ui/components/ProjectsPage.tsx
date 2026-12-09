@@ -54,6 +54,17 @@ function Globe({ size: px = 18 }: { size?: number }) {
   );
 }
 
+/** The first map's kind: a globe, a flat map, the stars. */
+function KindIcon({ kind }: { kind: string | null }) {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      {kind === 'plane' ? <><rect x="3" y="5" width="18" height="14" /><path d="M3 12h18M12 5v14" /></>
+        : kind === 'space' ? <path d="M12 3l2.2 5.6L20 9l-4.5 3.8L17 19l-5-3.2L7 19l1.5-6.2L4 9l5.8-.4z" />
+        : <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></>}
+    </svg>
+  );
+}
+
 /** A project's small picture, or a plain frame until the app has taken one (it does while the project is open). */
 function Thumb({ p, stamp }: { p: ProjectInfo; stamp: number }) {
   const [missing, setMissing] = useState(false);
@@ -62,7 +73,7 @@ function Thumb({ p, stamp }: { p: ProjectInfo; stamp: number }) {
   return (
     <div className="pp-thumb">
       {missing ? <span className="pp-thumb-none"><Globe size={28} /></span>
-        : <img src={src} alt="" draggable={false} onError={() => setMissing(true)} onLoad={(e) => { if (!(e.target as HTMLImageElement).naturalWidth) setMissing(true); }} />}
+        : <img src={src} alt="" draggable={false} className={p.ownThumb ? 'own' : ''} onError={() => setMissing(true)} onLoad={(e) => { if (!(e.target as HTMLImageElement).naturalWidth) setMissing(true); }} />}
     </div>
   );
 }
@@ -96,6 +107,18 @@ export function ProjectsPage() {
   const match = (name: string) => !filter.trim() || name.toLowerCase().includes(filter.trim().toLowerCase());
   const projects = useMemo(() => s.projects.filter((p) => match(p.name)), [s.projects, filter]);
   const current = s.projects.find((p) => p.id === chosen) ?? null;
+
+  // What each card tells (D366), read once for each project as it was last changed.
+  const [cards, setCards] = useState<Record<string, ProjectDetails>>({});
+  useEffect(() => {
+    let gone = false;
+    for (const p of s.projects) {
+      const key = `${p.id}|${p.modified}`;
+      if (cards[key]) continue;
+      Api.projectDetails(p.id).then((d) => { if (!gone) setCards((f) => ({ ...f, [key]: d })); }, () => undefined);
+    }
+    return () => { gone = true; };
+  }, [s.projects]);
 
   // The chosen project's information (read again when it changes on disk).
   useEffect(() => {
@@ -181,7 +204,7 @@ export function ProjectsPage() {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
     const i = projects.findIndex((p) => p.id === chosen);
     const p = projects[i];
-    const across = grid.current ? Math.max(1, Math.round(grid.current.clientWidth / 232)) : 1;
+    const across = 4;
     const go = (j: number) => { const q = projects[Math.max(0, Math.min(projects.length - 1, j))]; if (q) { setChosen(q.id); e.preventDefault(); } };
     if (e.key === 'ArrowRight') go(i < 0 ? 0 : i + 1);
     else if (e.key === 'ArrowLeft') go(i < 0 ? 0 : i - 1);
@@ -249,24 +272,40 @@ export function ProjectsPage() {
               {!s.projects.length && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <a onClick={() => setView('examples')}>examples</a>.</div>}
               {s.projects.length > 0 && !projects.length && <div className="pp-empty">No project's name has “{filter}” in it.</div>}
               {/* Few projects, bigger tiles: most people have one or two, and each should stand out. */}
-              <div className={`pp-grid${s.projects.length <= 2 ? ' few' : s.projects.length <= 6 ? ' some' : ''}`} ref={grid} data-testid="pp-grid">
-                {projects.map((p) => (
+              {/* Each project a card (D366): a strip naming its world and years, its picture, its name and what is in it. */}
+              <div className="pp-grid" ref={grid} data-testid="pp-grid">
+                {projects.map((p) => {
+                  const d = cards[`${p.id}|${p.modified}`];
+                  return (
                   <div key={p.id} className={`project-row pp-tile${p.id === chosen ? ' on' : ''}`} data-testid={`project-${p.id}`} title={p.name}
                     onClick={() => setChosen(p.id)} onDoubleClick={() => open(p)}
                     onContextMenu={(e) => { setChosen(p.id); openMenu(e, menuFor(p), p.name); }}
                     onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }}
                     onDragLeave={(e) => e.currentTarget.classList.remove('drop')}
                     onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) void setPicture(p, f); }}>
+                    <div className="pp-card-head">
+                      <KindIcon kind={d?.kind ?? null} />
+                      <span className="pp-card-kind">{d ? (d.maps.length ? d.maps[0] + (d.maps.length > 1 ? ` +${d.maps.length - 1}` : '') : 'No map yet') : ''}</span>
+                      <span className="pp-card-span">{d?.span ?? ''}</span>
+                    </div>
                     <Thumb p={p} stamp={s.thumbsAt} />
-                    {renaming === p.id
-                      ? <input className="pp-rename" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onFocus={(e) => e.target.select()}
-                          onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
-                          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void finishRename(p, true); if (e.key === 'Escape') { e.preventDefault(); void finishRename(p, false); } }}
-                          onBlur={() => void finishRename(p, true)} aria-label="Project name" data-testid="pp-rename" />
-                      : <span className="pp-name">{p.name}</span>}
-                    <span className="pp-when">Last changed {when(p.modified).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}</span>
+                    <div className="pp-card-foot">
+                      <div className="pp-card-text">
+                        {renaming === p.id
+                          ? <input className="pp-rename" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onFocus={(e) => e.target.select()}
+                              onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void finishRename(p, true); if (e.key === 'Escape') { e.preventDefault(); void finishRename(p, false); } }}
+                              onBlur={() => void finishRename(p, true)} aria-label="Project name" data-testid="pp-rename" />
+                          : <span className="pp-name">{p.name}</span>}
+                        <span className="pp-meta">{d ? `${d.events} ${d.events === 1 ? 'event' : 'events'} · ${d.shots} ${d.shots === 1 ? 'shot' : 'shots'} · ` : ''}{when(p.modified)}</span>
+                      </div>
+                      <button className="pp-more" aria-label="More" title="More" data-testid={`pp-more-${p.id}`}
+                        onClick={(e) => { e.stopPropagation(); setChosen(p.id); const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, menuFor(p), p.name); }}
+                        onDoubleClick={(e) => e.stopPropagation()}>⋯</button>
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </>}
             {view === 'examples' && (

@@ -1026,22 +1026,8 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-icon { width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 0; background: none; color: #9a9a9a; }
 .pp-icon.on, .pp-icon.on:hover:not(:disabled) { background: #3a3a3a; color: #fff; border: none; }
 .pp-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 28px 24px 24px; }
-.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 28px 22px; outline: none; }
-.pp-grid.some { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 34px 26px; }
-.pp-grid.few { grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 40px 34px; }
-.pp-grid.few .pp-name { font-size: 17px; }
-.pp-grid.some .pp-name, .pp-grid.few .pp-name { font-size: 15px; }
-.pp-when { text-align: center; color: var(--muted); font-size: 12px; margin-top: -6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pp-tile.drop .pp-thumb { outline: 2px dashed var(--accent-text); }
-.pp-tile { display: flex; flex-direction: column; gap: 8px; cursor: default; user-select: none; min-width: 0; }
-.pp-thumb { aspect-ratio: 16 / 9; background: #2a2a2a; outline: 1px solid #3a3a3a; outline-offset: 2px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-.pp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pp-thumb-none { color: #555; display: flex; }
-.pp-tile:hover .pp-thumb { outline-color: #6a6a6a; }
-.pp-tile.on .pp-thumb { outline: 2px solid var(--accent); }
-.pp-name { text-align: center; color: #b8b8b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 24px; }
-.pp-tile.on .pp-name { color: #fff; font-weight: 600; }
-.pp-rename { height: 24px; padding: 0 6px; background: #121212; border: 1px solid var(--accent); border-radius: 0; color: #fff; text-align: center; }
 .pp-empty { color: var(--muted); padding: 10px 0 18px; }
 .pp-note { margin: 0 0 14px; max-width: 760px; }
 .pp-rows { display: flex; flex-direction: column; max-width: 900px; }
@@ -1068,3 +1054,22 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-links a:hover { color: #fff; }
 button.pp-danger { background: #b3394a; border-color: #b3394a; color: #fff; font-weight: 600; }
 button.pp-danger:hover:not(:disabled) { background: #c4485a; border-color: #c4485a; }
+/* The project as a card (D366): a strip naming its world and years, the picture, the name and what is in it. */
+.pp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 24px; }
+.pp-tile { display: flex; flex-direction: column; min-width: 0; background: #262626; border: 1px solid #353535; box-shadow: 0 6px 16px rgba(0,0,0,0.45); cursor: default; user-select: none; }
+.pp-tile:hover { border-color: #4a4a4a; }
+.pp-tile.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 24px rgba(0,0,0,0.55); }
+.pp-card-head { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 12px; border-bottom: 1px solid #1a1a1a; color: #a8a8a8; font-size: 11px; min-width: 0; }
+.pp-card-head svg { flex: none; }
+.pp-card-kind { letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-card-span { margin-left: auto; color: #8a8a8a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
+.pp-thumb { aspect-ratio: 16 / 9; background: #1e1e1e; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.pp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.16); }
+.pp-thumb img.own { transform: none; }
+.pp-card-foot { display: flex; align-items: center; gap: 8px; padding: 12px 6px 12px 14px; border-top: 1px solid #1a1a1a; min-width: 0; }
+.pp-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pp-name { font-size: 15px; font-weight: 600; color: #f2f2f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 20px; }
+.pp-meta { font-size: 12px; color: #9a9a9a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-rename { height: 22px; padding: 0 6px; background: #121212; border: 1px solid var(--accent); border-radius: 0; color: #fff; font-size: 14px; font-weight: 600; }
+button.pp-more { flex: none; width: 28px; height: 28px; padding: 0; border: none; background: none; color: #9a9a9a; font-size: 18px; letter-spacing: 1px; line-height: 1; }
+button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: none; }

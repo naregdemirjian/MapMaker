@@ -44,7 +44,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   The projects page (D364, `components/ProjectsPage.tsx`): tiles with pictures (`ui/thumbnail.ts`, kept in the project's
   folder), a right-click menu (open, rename, duplicate, show in folder, copy location, information, delete), Recently
   deleted for 30 days (`ProjectRegistry.remove`, `restore`, `purge`, `deleted`), information (`details`).
-  Bigger tiles for one or two projects; Set thumbnail… (any picture, `pictureForTile`, kept as `thumbnail-own.jpg`) (D365).
+  Set thumbnail… (any picture, `pictureForTile`, kept as `thumbnail-own.jpg`) (D365). Each project a card, four in a
+  row: its first map's kind and name, its years (`details().span`), picture, name, counts, a ⋯ menu (D366).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

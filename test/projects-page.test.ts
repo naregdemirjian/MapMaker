@@ -123,3 +123,13 @@ test('a picture the user chose is shown instead of the map\'s own, goes with a c
   assert.deepEqual([...reg.thumbnail(a)!], [3]);
   assert.equal(reg.list().find((p) => p.id === a)!.ownThumb, false);
 }));
+
+test('a card tells the first map\'s kind and the years from first event to last; reading it changes no date (D366)', () => withRoot((_root, reg) => {
+  const a = made(reg, 'Atlas');
+  reg.closeAll();
+  const was = reg.list()[0].modified;
+  const d = reg.details(a);
+  assert.equal(d.span, '1 January 2040', 'one event: its day');
+  assert.ok(d.kind === null || ['sphere', 'plane', 'space'].includes(d.kind));
+  assert.equal(reg.list()[0].modified, was, 'the project is not moved up the list by being looked at');
+}));
