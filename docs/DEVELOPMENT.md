@@ -445,6 +445,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   of land does not follow the land's shape (3 % of it by plain rules, 10 % by the freest fit), so no rule was added.
   **Deserts' sand and salt: measured, not built (D349)**: the Earth's salt flats are 0.1 % of its land and look as
   our flat desert does already; no rule finds them (1 to 4 % right); the engine's winds do not say where sand lies.
+  **The fine pattern tied to rivers and valleys: measured (D368)**: at the photograph's 10 km the Earth's grain
+  follows valleys, slopes and lake shores by 1 to 3 of 255 a standard step: too faint, not built. At 2.44 km it
+  follows the fine height (r -0.32 to +0.36 by land) and in flat land is mostly rivers, lakes and coasts; a rule
+  learned from the Earth predicts held-out regions (r 0.12 to 0.29), choosing pieces by their heights does not.
+  Built into the finer pattern (D369). Tools: `scripts/stage3/fine/`.
   **The land's fine pattern from space, in the app (D352; the ground's version 9)**: once a planet's ground is
   made, the Earth's own grain under 90 km is laid on its land by example (`detail/pattern.ts`,
   `data/terrain/earth-pattern.bin`): land pixels equal to their neighbours 38 → 2.5 % (the Earth 3.1), no coarser

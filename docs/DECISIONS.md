@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D368. The fine pattern tied to rivers, lakes and valleys: measured; at 10 km the tie is too faint to see, at 2.5 km it shows, and the finer pattern is built with it (no change to the app yet)
+
+**Why.** The user (9 December 2026) asked for the last three planet parts: the fine pattern (D352) tied to the
+planet's rivers and valleys, a finer picture for it (D351's part 3), then one pass of optimising (speed; the user's
+choice of 5 December). **What a user could see:** the grain of the land following the planet's own rivers, lakes and
+ridges, not the Earth's.
+
+**At the photograph's 10 km** (the Earth's land, wild, within 60°: what the photograph has under 90 km that our
+colours lack, against the fields; `measure-ground.ts --dump` now writes the river belts too): valleys and ridges, slope
+and lake shores move it by 1 to 3 of 255 for each standard step of the field (its own strength 14.5); the
+photograph's own sun on the mountains is under 1 % of it (r 0.06 to 0.08 on rough land). Too faint to see: not
+built at 10 km. Rivers through dry land: our belts are darker than the photograph's by 15 to 19 of 255 at 10 km (D293's
+caution, "somewhat too dark"; left as it is, told to the user). And a fault: on 1.1 % of the wild pixels our Earth
+lays a lake where the photograph shows land, so lake marks enter the pattern (mended with the finer pattern).
+
+**At 2.44 km** (ten regions of the Earth, 1,000 to 1,600 km each; Blue Marble Next Generation and Sentinel-2
+cloudless 2016 at four times the app's fineness; the Earth's heights from the Terrain Tiles at zoom 6): what each
+photograph has beyond its 10 km pixels is strong (4 to 28 of 255) and follows the land's fine height in eight
+regions (r from -0.32 in the Great Basin, where the ranges are wooded, to +0.36 in Alaska, where they are snowy);
+the photographs' own sun is 0.5 to 6 % of it. In flat land it is mostly the Earth's own rivers, lakes and coasts:
+laid on a planet they would be rivers it does not have. Sentinel-2 cloudless shows the seams of its passes, cloud
+and blocks there; the Blue Marble shows none.
+
+**Two trials** (each region laid from the other nine, by example as D352, against its true finer band):
+1. The pieces chosen also by how their fine heights fit the region's (the tie among the marks): no tie (the laid
+   band against the fine height r 0.00 where the truth has ±0.16 to 0.36). The pieces come from lands whose rule
+   differs (snow on ridges in one, forest in another), so their ties cancel.
+2. **Kept:** the tie as a rule learned from the Earth: how the finer band follows the fine height, slope and
+   curvature, its strength depending on the land's 10 km colour, height and latitude, learned on nine regions:
+   on the tenth it agrees with the true band at r 0.12 to 0.29 in eight of ten (none below 0), the valley-to-ridge
+   change right in seven; strongest in snowy mountains (12.6 of 255 in Alaska), 1 to 6 elsewhere.
+
+**The plan (D369):** the finer pattern from the Blue Marble at 2.44 km for region pictures and close-ups: the Earth's
+rivers, lakes and coasts left out of it; the rule laid on the planet's own fine shape (and its rivers' banks, if
+the Earth's show one); the rest by example from pieces of the Earth's wild land. Judged on the Earth and in the app.
+Tools: `docs/research/planet-realism/scripts/stage3/fine/` (fetch, band, synth, decomp).
+
 ### D367. Disasters, step 6: the others brought level, and famous disasters to start from
 
 **Why.** The last step of D361's plan: the volcano, a wildfire's burnt land, a flood without the circle; presets.
