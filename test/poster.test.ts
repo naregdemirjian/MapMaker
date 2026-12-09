@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { createAppServer } from '../src/server/http.ts';
-import { PAPERS, posterPixels, piecesOf, posterCamera, lookPxOf, sheetMm } from '../src/presentation/poster.ts';
+import { PAPERS, posterPixels, piecesOf, posterCamera, lookPxOf, sheetMm, alignedPieces, bandRows, requestPixels, widthFor, clampWidth, pixelHeight, packTiles, zoomLevels, PIECE } from '../src/presentation/poster.ts';
+import { POSTER_MOST_PIXELS, POSTER_MOST_SIDE } from '../src/export/poster-size.ts';
 import { makeView, screenToLonLat, type Camera } from '../src/render-engine/camera.ts';
 
 const listen = (s: Server) => new Promise<number>((resolve) => s.listen(0, '127.0.0.1', () => resolve((s.address() as { port: number }).port)));
@@ -22,6 +23,38 @@ test('a paper\'s pixels: A0 at 300 dots an inch is 9,933 × 14,043, lying across
   assert.deepEqual(posterPixels(paper('a4'), false, 150), [1240, 1754]);
   assert.deepEqual(sheetMm(paper('letter'), true), [279.4, 215.9]);
   assert.deepEqual(posterPixels(paper('24x36'), false, 150), [3600, 5400]);
+});
+
+test('(D363) a size in pixels: the screen\'s shape, 1,000 pixels across at least, never past 10,000 million pixels or 400,000 a side', () => {
+  const screen: [number, number] = [1916, 1118];
+  const w = widthFor(1000, screen), h = pixelHeight(w, screen);
+  assert.ok(Math.abs(w * h - 1e9) < 0.002e9 && Math.abs(w / h - 1916 / 1118) < 1e-3, `${w} × ${h}`);
+  assert.deepEqual(requestPixels({ paper: paper('a4'), landscape: false, dpi: 150, pixels: 4000, screen }), [4000, Math.round((4000 * 1118) / 1916)]);
+  assert.deepEqual(requestPixels({ paper: paper('a4'), landscape: false, dpi: 150, pixels: null, screen }), [1240, 1754]);
+  assert.equal(clampWidth(12, screen), 1000);
+  for (const sc of [screen, [4000, 100], [100, 4000]] as Array<[number, number]>) {
+    const most = clampWidth(1e9, sc), mh = pixelHeight(most, sc);
+    assert.ok(most * mh <= POSTER_MOST_PIXELS && most <= POSTER_MOST_SIDE && mh <= POSTER_MOST_SIDE, `${sc}: ${most} × ${mh}`);
+  }
+  // A zoomable picture's scales: down to one pixel.
+  assert.equal(zoomLevels(1, 1), 1); assert.equal(zoomLevels(256, 100), 9); assert.equal(zoomLevels(257, 100), 10);
+});
+
+test('(D363) a zoomable picture\'s pieces fall on whole tiles; a wide PNG\'s bands lower (256 rows at least), so the data service holds about a quarter of a gigabyte at most', () => {
+  for (const [w, h] of [[9000, 5000], [2048, 2048], [100, 3000]]) {
+    const pieces = alignedPieces(w, h);
+    const seen = new Uint8Array(w * h);
+    for (const [x, y, pw, ph] of pieces) {
+      assert.ok(x % PIECE === 0 && y % PIECE === 0 && pw <= PIECE && ph <= PIECE);
+      for (let r = y; r < y + ph; r++) seen.fill(seen[r * w + x] + 1, r * w + x, r * w + x + pw);
+    }
+    assert.ok(seen.every((n) => n === 1), `${w} × ${h}`);
+  }
+  assert.equal(bandRows(5000), PIECE);
+  assert.equal(bandRows(100000), 853);
+  assert.equal(bandRows(400000), 256, "never lower than 256 rows");
+  const pieces = piecesOf(100000, 3000, PIECE, bandRows(100000));
+  assert.ok(pieces.every((p) => p[3] <= 853 && p[2] <= PIECE));
 });
 
 test('the pieces: every pixel once, band by band from the top, each band left to right, none larger than asked', () => {
@@ -144,7 +177,62 @@ test('the poster\'s file: written as the pieces come, a PNG with its print size 
     assert.equal((await api(`/${s2.jobId}`, 'DELETE')).status, 200);
     assert.ok(!existsSync(s2.file) && !readdirSync(join(s2.file, '..')).some((f) => f.startsWith('Stopped')));
     // Sizes that cannot be made.
-    for (const bad of [{ width: 5, height: 5 }, { width: 30000, height: 30000 }, { width: 100, height: 100, format: 'gif' }]) assert.equal((await api('', 'POST', { name: 'x', format: 'png', dpi: 150, paper: 'A4', paperMm: [210, 297], ...bad })).status, 400, JSON.stringify(bad));
+    for (const bad of [{ width: 5, height: 5 }, { width: 120000, height: 100000 }, { width: 500000, height: 20 }, { width: 100, height: 100, format: 'gif' }]) assert.equal((await api('', 'POST', { name: 'x', format: 'png', dpi: 150, paper: 'A4', paperMm: [210, 297], ...bad })).status, 400, JSON.stringify(bad));
+  } finally {
+    registry.closeAll();
+    await close(server);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('(D363) a picture of pixels alone: a PNG with no print size; a zoomable picture: its tiles at every scale written as they come, a page and its Deep Zoom description; incomplete refused; stopped, nothing left', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mapmaker-zoom-'));
+  const { server, registry } = createAppServer({ projectsDir: join(dir, 'projects'), staticDir: dir, appVersion: 'test' });
+  const port = await listen(server);
+  const base = `http://127.0.0.1:${port}/api`;
+  try {
+    const project = await (await fetch(`${base}/projects`, { method: 'POST', body: JSON.stringify({ name: 'Zoom' }), headers: { 'content-type': 'application/json' } })).json() as { id: string };
+    const api = (path: string, method = 'GET', body?: unknown) => fetch(`${base}/projects/${encodeURIComponent(project.id)}/posters${path}`, { method, body: body instanceof Uint8Array ? (body as unknown as BodyInit) : body ? JSON.stringify(body) : undefined, headers: body instanceof Uint8Array ? { 'content-type': 'application/octet-stream' } : body ? { 'content-type': 'application/json' } : undefined });
+    // A PNG of a size in pixels: named for it, no print size.
+    const p = await (await api('', 'POST', { name: 'World', width: 20, height: 16, format: 'png', dpi: null, paper: null, paperMm: null })).json() as { jobId: string; file: string };
+    assert.match(p.file, /World_20x16px_.*\.png$/);
+    assert.equal((await api(`/${p.jobId}/pieces?x=0&y=0&w=20&h=16`, 'POST', new Uint8Array(20 * 16 * 4).fill(200))).status, 200);
+    const pf = await (await api(`/${p.jobId}/finish`, 'POST')).json() as { file: string };
+    assert.equal(readFileSync(pf.file).indexOf('pHYs', 0, 'latin1'), -1);
+    // A zoomable picture 600 × 300: scales 0 to 10; the top one 3 × 2 tiles.
+    const [W, H] = [600, 300], levels = zoomLevels(W, H);
+    assert.equal(levels, 11);
+    const start = await (await api('', 'POST', { name: 'The World', width: W, height: H, format: 'tiles', tileType: 'webp', credits: ['Natural Earth: public domain'] })).json() as { jobId: string; file: string };
+    assert.match(start.file, /The_World_600x300px_[^\\/]*[\\/]The_World\.html$/);
+    const folder = join(start.file, '..');
+    const tile = (level: number, col: number, row: number) => ({ level, col, row, data: new TextEncoder().encode(`${level}/${col}/${row}`) });
+    // A tile outside the picture: refused (and nothing written).
+    assert.equal((await api(`/${start.jobId}/pieces?x=0&y=0&w=0&h=0`, 'POST', packTiles([tile(10, 3, 0)]))).status, 400);
+    // The top scale's tiles in two pieces; finishing before the smaller scales have come: refused.
+    assert.equal((await api(`/${start.jobId}/pieces?x=0&y=0&w=512&h=300`, 'POST', packTiles([0, 1].flatMap((c) => [tile(10, c, 0), tile(10, c, 1)])))).status, 200);
+    assert.equal((await api(`/${start.jobId}/finish`, 'POST')).status, 409);
+    assert.ok(!existsSync(folder), 'refused: taken away');
+    const again = await (await api('', 'POST', { name: 'The World', width: W, height: H, format: 'tiles', tileType: 'webp', credits: ['Natural Earth: public domain'] })).json() as { jobId: string; file: string };
+    const f2 = join(again.file, '..');
+    assert.equal((await api(`/${again.jobId}/pieces?x=0&y=0&w=512&h=300`, 'POST', packTiles([0, 1].flatMap((c) => [tile(10, c, 0), tile(10, c, 1)])))).status, 200);
+    assert.equal((await api(`/${again.jobId}/pieces?x=512&y=0&w=88&h=300`, 'POST', packTiles([tile(10, 2, 0), tile(10, 2, 1)]))).status, 200);
+    const small: ReturnType<typeof tile>[] = [];
+    for (let l = 9; l >= 0; l--) { const k = 2 ** (10 - l); for (let r = 0; r * 256 < Math.ceil(H / k); r++) for (let c = 0; c * 256 < Math.ceil(W / k); c++) small.push(tile(l, c, r)); }
+    assert.equal((await api(`/${again.jobId}/pieces?x=0&y=0&w=0&h=0`, 'POST', packTiles(small))).status, 200);
+    const fin = await (await api(`/${again.jobId}/finish`, 'POST')).json() as { file: string; bytes: number; credits: string };
+    assert.equal(fin.file, again.file);
+    assert.equal(readFileSync(join(f2, 'map_files', '10', '2_1.webp'), 'utf8'), '10/2/1');
+    assert.equal(readFileSync(join(f2, 'map_files', '9', '1_0.webp'), 'utf8'), '9/1/0');
+    assert.equal(readdirSync(join(f2, 'map_files')).length, 11);
+    assert.match(readFileSync(join(f2, 'map.dzi'), 'utf8'), /TileSize="256" Overlap="0" Format="webp"><Size Width="600" Height="300"/);
+    const page = readFileSync(fin.file, 'utf8');
+    assert.ok(page.includes('<title>The World</title>') && page.includes('"levels":11') && !/<script[^>]+src=/.test(page), 'a page of its own, nothing from elsewhere');
+    assert.match(readFileSync(fin.credits, 'utf8'), /Natural Earth/);
+    // Stopped: the folder taken away.
+    const s = await (await api('', 'POST', { name: 'Stopped', width: W, height: H, format: 'tiles', tileType: 'jpg' })).json() as { jobId: string; file: string };
+    assert.equal((await api(`/${s.jobId}/pieces?x=0&y=0&w=256&h=256`, 'POST', packTiles([tile(10, 0, 0)]))).status, 200);
+    assert.equal((await api(`/${s.jobId}`, 'DELETE')).status, 200);
+    assert.ok(!existsSync(join(s.file, '..')));
   } finally {
     registry.closeAll();
     await close(server);

@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D363. Posters: the picture alone; any size in pixels, to 10,000 million; a zoomable picture any browser opens
+
+**Why.** The user (9 December): the picture of the map on its own and nothing else; the resolution chosen, up to
+1,000 to 5,000 million pixels, to zoom into. Few programs open a PNG that large, so it is also written as tiles with a
+page that shows them.
+
+**What.**
+- **The picture alone**: no title, no credits on it (taken from the window); the credits in the file's information
+  and a text file beside it.
+- **Size: a paper, or pixels.** Pixels: the screen's shape (exactly what is seen, nothing around it), 1,000 pixels
+  across up to 10,000 million pixels or 400,000 a side (`POSTER_MOST_*` in `export/poster-size.ts`); quick sizes of
+  25 to 10,000 million, or any width typed. Shown: the pixels, the ground a pixel shows at the middle, the file's
+  size at most (a guess, over), the Earth's heights to download; while drawn, the time left.
+- **The disk checked first** (`statfsSync`): refused before any drawing if the guessed size will not fit.
+- **A PNG of pixels**: no print size; wide ones in lower bands (`bandRows`: a band held is at most about 256 MB).
+- **Zoomable picture** (`format: 'tiles'`): pieces of 2,048 pixels on whole tiles (`alignedPieces`); each piece cut
+  into tiles of 256 pixels (WebP at 0.92, JPEG where the browser cannot write WebP) with its halves to an eighth; its
+  sixteenth gathered into one small picture (39 million pixels at 10,000 million), cut and halved down to one pixel at
+  the end. `TileSetFile` writes them as they come, in the Deep Zoom layout (`map.dzi`, `map_files/<level>/<col>_<row>`),
+  and at the end a page of its own (`export/zoom-viewer.ts`): the picture alone on a dark ground; wheel, pinch, double
+  click, + − 0 and arrows; to four screen pixels a picture pixel; only the tiles in view, coarser ones under them while
+  they come; nothing from the internet. Stopped: the folder taken away.
+
+**Measured** (test browser, drawing on the processor; the user's map size 1,916 × 1,118).
+- Europe at 96 million pixels (bundled heights): zoomable 119 s, 6.3 MB; PNG 133 s, 32.6 MB; tiles 0.7 of 255 from
+  the PNG (WebP); no seam seen at the pieces' edges (change across 2.1 against 1.0 to 1.6 elsewhere).
+- The Alps at 1,000 million (41,400 × 24,157, 29 m a pixel), the heights downloaded meanwhile (2.8 GB): 39 minutes,
+  177 MB (the window said "up to" 350). Sharp to the picture's own pixels, soft past them. `docs/research/posters/`.
+- About 1.2 s a million pixels here: 5,000 million in about 1 h 45 min plus the heights (faster with a graphics card:
+  a guess).
+
+**Seen, not mended (an old fault, D360's posters too).** Along whole degrees (50° N; about 10° E) the heights'
+sources meet with a small step: on screen a hairline; in a poster lit as the screen (its slopes across 21 pixels here)
+a band 17 pixels wide, 6 of 255 lighter, across the whole picture, and faint lines in the whole view. Next, if wanted.
+**Not changed.** Labels, lines and the relief's light are the screen's, made larger with the picture (as a poster's);
+nothing finer than the data: the Earth's heights at about 30 m, the photographs at 10 m, Natural Earth's coasts and
+borders at 1:10 million (smooth lines close in).
+**Tests**: `poster.test.ts` (sizes in pixels, pieces on tiles, bands, a PNG without a print size, the tile set
+written, refused, stopped), `workflows` (a zoomable picture from the window).
+
 ### D362. Disasters, step 1: shapes of their own, kept to land or sea, a natural wind, no boxes cutting plumes off
 
 **Why.** Step 1 of D361's plan; the user's choices of 9 December (the wind a natural drift that can be turned off, off

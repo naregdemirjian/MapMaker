@@ -36,6 +36,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   heights (`src/presentation/poster.ts`), written band by band by the data service (`src/export/poster-file.ts`);
   the relief lit as on the screen (`lookPx` in the shader). Terrain pictures over 33 million pixels drawn in parts
   (the browser gives no more at once).
+  (D363) The picture alone: no title or credits on it (the credits in the file's information and a text file beside
+  it). Or a size in pixels, the screen's shape, 1,000 pixels across to 10,000 million pixels (`PIXEL_SIZES`,
+  `widthFor` in `poster.ts`; limits and the rough file size in `src/export/poster-size.ts`; the disk checked first), as
+  a PNG (wide ones in lower bands, `bandRows`) or a zoomable picture: pieces on whole tiles (`alignedPieces`), each cut
+  into WebP tiles with its halves to an eighth, its sixteenths gathered and cut down to one pixel at the end; written
+  by `TileSetFile` as a Deep Zoom folder with a page of its own that shows it (`src/export/zoom-viewer.ts`).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

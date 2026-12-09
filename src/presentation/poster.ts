@@ -5,13 +5,16 @@
 // the file band by band. So neither side holds the whole picture: an A0 sheet at 300 dpi is 140 million pixels.
 // The relief is lit as the screen lit the same view (its larger shapes as bold), with the finer detail the sheet's
 // pixels hold besides (`lookPx`).
+// (D363) The picture alone: no title, no credits on it (they are in the file's information and a text file beside
+// it). Or of a size in pixels, the screen's shape, up to 10,000 million pixels; and as a zoomable picture: the pieces'
+// tiles at every scale, shrunk and encoded here, a folder that any web browser shows.
 import { Api } from '../ui/api.ts';
 import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
 import { MapRenderer, EXPORT_QUALITY } from '../render-engine/map-renderer.ts';
 import { makeView, viewBounds, metresPerPixel, DESIGN_WIDTH, type Camera } from '../render-engine/camera.ts';
-import { defaultShot, wrapText, DEFAULT_TEXT_BOX, type ShotSettings, type Overlay } from './sequence.ts';
+import { defaultShot, type ShotSettings } from './sequence.ts';
 import { PASS_DEFS, basemapFor, terrainFor, detailForFrame, renderFrame, creditsFor, creditIdsFor, preloadShot } from './export-driver.ts';
 import { prepareVideos } from '../render-engine/assets.ts';
 import { loadDatasetRecords, type Basemap } from '../render-engine/basemap.ts';
@@ -19,6 +22,9 @@ import type { Ground } from './export-driver.ts';
 import { detailNeed } from '../terrain/detail.ts';
 import { EARTH_TERRAIN_KEY } from '../terrain/grid.ts';
 import { terrainLook } from '../world-model/world-settings.ts';
+import { POSTER_MOST_PIXELS, POSTER_MOST_SIDE, ZOOM_TILE, type PosterFormat } from '../export/poster-size.ts';
+
+export { POSTER_MOST_PIXELS, type PosterFormat };
 
 export interface Paper { id: string; name: string; /** Millimetres across and down, upright. */ mm: [number, number] }
 
@@ -38,13 +44,31 @@ export const PAPERS: Paper[] = [
 /** The print's sharpness: 300 dots an inch for prints looked at closely, 150 for large ones seen from further. */
 export const PRINT_DPI = [150, 300] as const;
 
-export type PosterFormat = 'png' | 'pdf';
-
 /** A sheet's size in millimetres, turned to lie across (`landscape`) or stand. */
 export const sheetMm = (paper: Paper, landscape: boolean): [number, number] => {
   const [a, b] = paper.mm;
   return landscape ? [Math.max(a, b), Math.min(a, b)] : [Math.min(a, b), Math.max(a, b)];
 };
+
+/** (D363) Sizes in millions of pixels offered for a picture of a size in pixels (any width can be typed besides). */
+export const PIXEL_SIZES = [25, 100, 250, 500, 1000, 2000, 5000, 10000] as const;
+
+/** (D363) A picture `width` pixels across of a view of `screen`'s shape: its height (the screen's shape kept). */
+export const pixelHeight = (width: number, screen: readonly [number, number]) => Math.max(16, Math.round((width * screen[1]) / screen[0]));
+
+/** (D363) The width of a picture of about `megapixels` million pixels of the screen's shape (within what may be made). */
+export function widthFor(megapixels: number, screen: readonly [number, number]): number {
+  const w = Math.round(Math.sqrt((megapixels * 1e6 * screen[0]) / screen[1]));
+  return clampWidth(w, screen);
+}
+
+/** (D363) A width kept within what may be made: 1,000 pixels at least; no side or area beyond the most. */
+export function clampWidth(width: number, screen: readonly [number, number]): number {
+  let w = Math.max(1000, Math.round(width) || 1000);
+  w = Math.min(w, POSTER_MOST_SIDE, Math.floor((POSTER_MOST_SIDE * screen[0]) / screen[1]));
+  while (w * pixelHeight(w, screen) > POSTER_MOST_PIXELS) w--;
+  return w;
+}
 
 /** A sheet's pixels at a sharpness. */
 export function posterPixels(paper: Paper, landscape: boolean, dpi: number): [number, number] {
@@ -70,8 +94,8 @@ export function posterCamera(camera: Camera, screen: readonly [number, number], 
 export const lookPxOf = (screen: readonly [number, number], poster: readonly [number, number]): number => Math.max(1, Math.min(poster[0] / screen[0], poster[1] / screen[1]));
 
 /** The pieces a poster is drawn in ([x, y, width, height]), band by band from the top, each band left to right. */
-export function piecesOf(width: number, height: number, size = PIECE): Array<[number, number, number, number]> {
-  const cols = Math.ceil(width / size), rows = Math.ceil(height / size);
+export function piecesOf(width: number, height: number, size = PIECE, sizeDown = size): Array<[number, number, number, number]> {
+  const cols = Math.ceil(width / size), rows = Math.ceil(height / sizeDown);
   const out: Array<[number, number, number, number]> = [];
   for (let r = 0; r < rows; r++) {
     const y0 = Math.round((r * height) / rows), y1 = Math.round(((r + 1) * height) / rows);
@@ -85,6 +109,23 @@ export function piecesOf(width: number, height: number, size = PIECE): Array<[nu
 
 /** The most pixels a piece is across (its heights are then a few hundred tiles at most). */
 export const PIECE = 2048;
+
+/**
+ * (D363) A PNG's bands no larger than this many bytes in the data service (a band is held until its last piece has
+ * come): a picture 100,000 pixels across is drawn in bands of 853 rows.
+ */
+export const BAND_BYTES = 256e6;
+export const bandRows = (width: number) => Math.max(256, Math.min(PIECE, Math.floor(BAND_BYTES / (3 * width))));
+
+/**
+ * (D363) A zoomable picture's pieces: 2,048 pixels a side from the top left corner (the last of a row or column what is
+ * left), so that each piece's tiles, and their halves to a sixteenth, fall on whole tiles.
+ */
+export function alignedPieces(width: number, height: number, size = PIECE): Array<[number, number, number, number]> {
+  const out: Array<[number, number, number, number]> = [];
+  for (let y = 0; y < height; y += size) for (let x = 0; x < width; x += size) out.push([x, y, Math.min(size, width - x), Math.min(size, height - y)]);
+  return out;
+}
 
 /** The pixels of the map drawn round a piece, and not kept (blurs, shadows, the relief's reach meet without a seam). */
 export const pieceMargin = (lookPx: number) => Math.min(256, Math.ceil(Math.max(48, 12 * lookPx)));
@@ -130,10 +171,9 @@ export interface PosterRequest {
   paper: Paper;
   landscape: boolean;
   dpi: number;
+  /** (D363) A picture this many pixels across, the screen's shape (null: the paper's size at its sharpness). */
+  pixels?: number | null;
   format: PosterFormat;
-  /** A title across the top (empty: none), and whether the credits are written in the bottom corner. */
-  title: string;
-  credits: boolean;
   /** The file's name (the map's). */
   name: string;
 }
@@ -144,9 +184,11 @@ export interface PosterPlan {
   width: number;
   height: number;
   lookPx: number;
-  /** Every dataset's full credit (the file's own information and the text file beside it), and the corner's line. */
+  /** Every dataset's full credit (the file's own information and the text file beside it), and in one line. */
   credits: string[];
   line: string;
+  /** (D363) Metres of ground a pixel at the picture's middle shows (null: not known, a globe's edge). */
+  metresPerPixel: number | null;
   basemap: Basemap | null;
   terrain: Ground | null;
   /** The zoom of the Earth's heights its pieces are drawn with (null: none fetched). */
@@ -155,55 +197,34 @@ export interface PosterPlan {
   bounds: { west: number; south: number; east: number; north: number } | null;
 }
 
-/** A small point of a sheet in its pixels. */
-const ptPx = (dpi: number) => dpi / 72;
-
-/** The shot a poster is drawn as: one moment, the camera as framed, its title and the credits as texts on it. */
-function posterShot(r: PosterRequest, width: number, height: number, line: string): ShotSettings {
+/** The shot a poster is drawn as: one moment, the camera as framed; nothing on it but the map (D363). */
+function posterShot(r: PosterRequest, width: number, height: number): ShotSettings {
   const shot = defaultShot(r.spaceId, posterCamera(r.camera, r.screen, [width, height]), r.time, r.time, 24, 0);
   shot.width = width; shot.height = height; shot.overlays = [];
   if (r.branch) shot.branch = r.branch;
-  const unit = width / DESIGN_WIDTH, short = Math.min(width, height);
-  const overlays: Overlay[] = [];
-  const base = { inFrame: 0, outFrame: shot.frames - 1, fade: 0, datePrecision: 'day' as const };
-  if (r.title.trim()) {
-    const px = 0.035 * short, top = 0.03 * short;
-    overlays.push({ ...base, id: 'poster-title', kind: 'text', text: r.title.trim(), x: 0.5, y: (top + px * 0.75) / height, size: px / unit, color: '#f4efe6', background: 'rgba(8,14,22,0.55)', align: 'center' });
-  }
-  if (r.credits && line) {
-    // Six points high, in lines as wide as seven tenths of the sheet at most, four millimetres in from its corner.
-    const px = 6 * ptPx(r.dpi), pad = px * 0.5, edge = (4 / 25.4) * r.dpi, wrap = 0.7 * width - 2 * pad;
-    const font = `400 ${px}px "Segoe UI", Arial, sans-serif`;
-    const measure = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1).getContext('2d') : null;
-    if (measure) measure.font = font;
-    const lines = measure ? wrapText(line, wrap, (s) => measure.measureText(s).width).length : Math.ceil((line.length * px * 0.5) / wrap);
-    const h = lines * px * 1.25;
-    overlays.push({
-      ...base, id: 'poster-credits', kind: 'text', text: line, x: (width - edge - pad) / width, y: (height - edge - pad - h / 2) / height, size: px / unit,
-      color: '#2b2b2b', background: 'rgba(255,255,255,0.72)', align: 'right',
-      box: { ...DEFAULT_TEXT_BOX, font: 'Segoe UI', weight: 400, wrap: wrap / unit, padding: pad / unit, radius: (px * 0.3) / unit, seconds: 0, enter: 'none', exit: 'none' },
-    });
-  }
-  shot.overlays = overlays;
   return shot;
 }
 
+/** (D363) A request's pixels: the paper's at its sharpness, or the width asked and the screen's shape. */
+export const requestPixels = (r: Pick<PosterRequest, 'paper' | 'landscape' | 'dpi' | 'pixels' | 'screen'>): [number, number] =>
+  r.pixels ? [r.pixels, pixelHeight(r.pixels, r.screen)] : posterPixels(r.paper, r.landscape, r.dpi);
+
 /** What a poster of a request is drawn with: its shot, size, credits and the map's data (loaded). */
 export async function posterPlan(world: World, r: PosterRequest): Promise<PosterPlan> {
-  const [width, height] = posterPixels(r.paper, r.landscape, r.dpi);
-  const bare = posterShot({ ...r, title: '', credits: false }, width, height, '');
+  const [width, height] = requestPixels(r);
+  const shot = posterShot(r, width, height), bare = shot;
   const basemap = await basemapFor(world, r.spaceId);
   const terrain = await terrainFor(world, r.spaceId, bare);
   const credits = await creditsFor(world, bare, terrain, basemap);
   const view = makeView(bare.camera[0].camera, width, height);
   const bounds = viewBounds(view, 0.05);
   const line = await creditLine(creditIdsFor(world, bare, terrain, basemap), bounds);
-  const shot = posterShot(r, width, height, line);
   // The Earth's heights the pieces will want (for the size to download).
   const space = world.get('map_space', r.spaceId);
   const earthDetail = !!terrain?.key.startsWith(EARTH_TERRAIN_KEY) && !!terrainLook(space)?.detail;
-  const need = earthDetail && bounds ? detailNeed(bounds, metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000), Number.MAX_SAFE_INTEGER, null, true) : null;
-  return { request: r, shot, width, height, lookPx: lookPxOf(r.screen, [width, height]), credits, line, basemap, terrain, heightsZoom: need?.z ?? null, bounds };
+  const mpp = metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000);
+  const need = earthDetail && bounds ? detailNeed(bounds, mpp, Number.MAX_SAFE_INTEGER, null, true) : null;
+  return { request: r, shot, width, height, lookPx: lookPxOf(r.screen, [width, height]), credits, line, metresPerPixel: Number.isFinite(mpp) && mpp > 0 ? mpp : null, basemap, terrain, heightsZoom: need?.z ?? null, bounds };
 }
 
 /** A small picture of a poster (`width` pixels across), drawn as the sheet will be, onto `canvas`. */
@@ -220,6 +241,60 @@ export async function drawPosterPreview(canvas: HTMLCanvasElement | OffscreenCan
 
 export interface PosterResult { file: string; bytes: number; credits: string | null; seconds: number; pieces: number }
 
+/** (D363) What a zoomable picture's tiles are written as: WebP where the browser can write it (smaller, as sharp), else JPEG. */
+async function tileType(): Promise<'webp' | 'jpg'> {
+  const c = new OffscreenCanvas(2, 2);
+  c.getContext('2d')!.fillRect(0, 0, 2, 2);
+  const probe = await c.convertToBlob({ type: 'image/webp', quality: TILE_QUALITY });
+  return probe.type === 'image/webp' ? 'webp' : 'jpg';
+}
+const TILE_QUALITY = 0.92;
+
+/** (D363) A zoomable picture's scales (level 0 one pixel, the last the picture's own). */
+export const zoomLevels = (width: number, height: number) => Math.ceil(Math.log2(Math.max(width, height))) + 1;
+
+/**
+ * (D363) Tiles packed for the data service: their count, then each one's level, column, row, length and picture (see
+ * `TileSetFile.addPiece`).
+ */
+export function packTiles(tiles: Array<{ level: number; col: number; row: number; data: Uint8Array }>): Uint8Array {
+  const out = new Uint8Array(4 + tiles.reduce((n, t) => n + 13 + t.data.length, 0));
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, tiles.length, true);
+  let at = 4;
+  for (const t of tiles) {
+    dv.setUint8(at, t.level); dv.setUint32(at + 1, t.col, true); dv.setUint32(at + 5, t.row, true); dv.setUint32(at + 9, t.data.length, true);
+    out.set(t.data, at + 13);
+    at += 13 + t.data.length;
+  }
+  return out;
+}
+
+/** (D363) A picture cut into tiles of a level whose top left pixel is (`x0`, `y0`) of that level (multiples of the tile). */
+async function tilesOf(src: OffscreenCanvas, level: number, x0: number, y0: number, type: 'webp' | 'jpg'): Promise<Array<{ level: number; col: number; row: number; data: Uint8Array }>> {
+  const jobs: Array<Promise<{ level: number; col: number; row: number; data: Uint8Array }>> = [];
+  for (let ty = 0; ty < src.height; ty += ZOOM_TILE) for (let tx = 0; tx < src.width; tx += ZOOM_TILE) {
+    const w = Math.min(ZOOM_TILE, src.width - tx), h = Math.min(ZOOM_TILE, src.height - ty);
+    const c = new OffscreenCanvas(w, h);
+    c.getContext('2d')!.drawImage(src, tx, ty, w, h, 0, 0, w, h);
+    const col = (x0 + tx) / ZOOM_TILE, row = (y0 + ty) / ZOOM_TILE;
+    jobs.push(c.convertToBlob({ type: type === 'webp' ? 'image/webp' : 'image/jpeg', quality: TILE_QUALITY }).then(async (b) => ({ level, col, row, data: new Uint8Array(await b.arrayBuffer()) })));
+  }
+  return Promise.all(jobs);
+}
+
+/** (D363) A picture halved (its odd last row or column a half pixel), smoothly. */
+function halve(src: OffscreenCanvas, w = Math.ceil(src.width / 2), h = Math.ceil(src.height / 2)): OffscreenCanvas {
+  const c = new OffscreenCanvas(Math.max(1, w), Math.max(1, h));
+  const g = c.getContext('2d')!;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, src.width, src.height, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** (D363) Of a zoomable picture, the pieces' halves down to a sixteenth are cut into tiles; the sixteenths gathered whole. */
+const GATHERED = 4;
+
 /** A poster drawn in pieces and written to its file; `onProgress` after each piece. Stopped on `isCancelled` (the unfinished file taken away). */
 export async function makePoster(o: {
   projectId: string; world: World; engine: Engine; plan: PosterPlan;
@@ -227,20 +302,26 @@ export async function makePoster(o: {
 }): Promise<PosterResult> {
   const started = performance.now();
   const { plan, world, engine } = o, { width, height, shot, lookPx } = plan;
+  const r = plan.request, zoomable = r.format === 'tiles', byPixels = !!r.pixels;
   const all = PASS_DEFS.find((d) => d.name === 'all')!;
   const videoFills = await preloadShot(world, shot, 0);
+  const type = zoomable ? await tileType() : undefined;
   const job = await Api.startPoster(o.projectId, {
-    name: plan.request.name, width, height, format: plan.request.format, dpi: plan.request.dpi, paper: plan.request.paper.name,
-    paperMm: sheetMm(plan.request.paper, plan.request.landscape), credits: plan.credits,
+    name: r.name, width, height, format: r.format, credits: plan.credits, tileType: type,
+    ...(byPixels ? { dpi: null, paper: null, paperMm: null } : { dpi: r.dpi, paper: r.paper.name, paperMm: sheetMm(r.paper, r.landscape) }),
   });
   // A fresh renderer, at the exports' own finest quality, as for any export.
   const renderer = new MapRenderer();
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = 'always';
   const size = o.pieceSize ?? PIECE, margin = pieceMargin(lookPx);
-  const pieces = piecesOf(width, height, size);
+  // (A zoomable picture's pieces on whole tiles; a wide PNG's bands lower, the data service holding a band at a time.)
+  const pieces = zoomable ? alignedPieces(width, height, size) : piecesOf(width, height, size, Math.min(size, bandRows(width)));
   const canvas = new OffscreenCanvas(Math.max(...pieces.map((p) => p[2])) + 2 * margin, Math.max(...pieces.map((p) => p[3])) + 2 * margin);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
+  const ctx = canvas.getContext('2d', { willReadFrequently: !zoomable }) as unknown as CanvasRenderingContext2D;
+  // A zoomable picture's scales: the top one the picture's own; its sixteenths gathered whole (at 10,000 million pixels, 39 million).
+  const top = zoomable ? zoomLevels(width, height) - 1 : 0, k16 = 2 ** GATHERED;
+  const gathered = zoomable ? new OffscreenCanvas(Math.ceil(width / k16), Math.ceil(height / k16)) : null;
   let sending: Promise<unknown> = Promise.resolve();
   try {
     for (let i = 0; i < pieces.length; i++) {
@@ -254,12 +335,40 @@ export async function makePoster(o: {
       ctx.setTransform(1, 0, 0, 1, -part[0], -part[1]);
       renderFrame(ctx, renderer, world, engine, shot, 0, all, width, height, plan.basemap, plan.terrain, detail, lookPx);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const pixels = ctx.getImageData(margin, margin, w, h).data;
+      let body: Uint8Array;
+      if (zoomable) {
+        // The piece on an opaque ground (as the PNG's white paper), its tiles, and its halves' to an eighth.
+        let level = new OffscreenCanvas(w, h);
+        const g = level.getContext('2d')!;
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+        g.drawImage(canvas, margin, margin, w, h, 0, 0, w, h);
+        const tiles: Awaited<ReturnType<typeof tilesOf>> = [];
+        for (let k = 0; ; k++) {
+          if (k === GATHERED) { gathered!.getContext('2d')!.drawImage(level, x / k16, y / k16); break; }
+          tiles.push(...await tilesOf(level, top - k, x / 2 ** k, y / 2 ** k, type!));
+          const f = 2 ** (k + 1);
+          level = halve(level, Math.ceil((x + w) / f) - x / f, Math.ceil((y + h) / f) - y / f);
+        }
+        body = packTiles(tiles);
+      } else {
+        const pixels = ctx.getImageData(margin, margin, w, h).data;
+        body = new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+      }
       // (One piece on its way while the next is drawn; the file takes them in order.)
       await sending;
-      sending = Api.sendPosterPiece(o.projectId, job.jobId, x, y, w, h, new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength)).then(() => o.onProgress?.(i + 1, pieces.length));
+      sending = Api.sendPosterPiece(o.projectId, job.jobId, x, y, w, h, body).then(() => o.onProgress?.(i + 1, pieces.length));
     }
     await sending;
+    if (gathered) {
+      // The smaller scales, from the gathered sixteenths down to one pixel, sent a few hundred tiles at a time.
+      let level = gathered, batch: Awaited<ReturnType<typeof tilesOf>> = [];
+      for (let l = top - GATHERED; l >= 0; l--) {
+        if (o.isCancelled?.()) throw new Error('Poster stopped.');
+        batch.push(...await tilesOf(level, l, 0, 0, type!));
+        if (batch.length >= 256 || l === 0) { await Api.sendPosterPiece(o.projectId, job.jobId, 0, 0, 0, 0, packTiles(batch)); batch = []; }
+        if (l > 0) level = halve(level);
+      }
+    }
     const fin = await Api.finishPoster(o.projectId, job.jobId);
     return { ...fin, seconds: (performance.now() - started) / 1000, pieces: pieces.length };
   } catch (e) {

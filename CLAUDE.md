@@ -5,13 +5,11 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 ## Where things stand
 
-- **New work goes on the branch `claude/new-features`** (the user's wish of 9 December 2026), started from
-  `claude/youthful-ride-mvbzzt` at D362. `claude/youthful-ride-mvbzzt` holds everything up to then
-  (`claude/gallant-thompson-8dh80i` is behind it since D345; `main` is old). Base your work on
-  `claude/new-features`, or start the branch you were given from it and name it here.
+- **New work goes on the branch `claude/new-features`** (the user's wish, 9 December), started from
+  `claude/youthful-ride-mvbzzt` at D362 (older branches are behind it; `main` is old). Base work on it.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D363.**
+  trying a thing again. **The next number is D364.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
@@ -84,7 +82,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Planets paused: work on the interface, Earth maps, tools, presentation, export. **Never touch the planet
   engine or a planet's colours**; if a job needs it, stop and tell the user.
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
-- Map Studio: own maps fit to print as posters (7 December; D354, D360).
+- Map Studio: own maps as posters (D354, D360); the picture alone, any size, zoomable to 10,000 million pixels (D363).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
 - **Disasters (D361)**: six steps; step 1 done (D362), step 2 next; pictures: `docs/research/disasters/`.
