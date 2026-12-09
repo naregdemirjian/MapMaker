@@ -36,7 +36,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   heights (`src/presentation/poster.ts`), written band by band by the data service (`src/export/poster-file.ts`);
   the relief lit as on the screen (`lookPx` in the shader). Terrain pictures over 33 million pixels drawn in parts
   (the browser gives no more at once).
-  (D363) The picture alone: no title or credits on it (the credits in the file's information and a text file beside
+  (D363) A paper at any sharpness, typed or worked out from the pixels across typed (`dpiForAcross`, `mostDpi`).
+  The picture alone: no title or credits on it (the credits in the file's information and a text file beside
   it). Or a size in pixels, the screen's shape, 1,000 pixels across to 10,000 million pixels (`PIXEL_SIZES`,
   `widthFor` in `poster.ts`; limits and the rough file size in `src/export/poster-size.ts`; the disk checked first), as
   a PNG (wide ones in lower bands, `bandRows`) or a zoomable picture: pieces on whole tiles (`alignedPieces`), each cut

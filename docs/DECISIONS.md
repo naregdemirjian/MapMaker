@@ -74,6 +74,9 @@ page that shows them.
   across up to 10,000 million pixels or 400,000 a side (`POSTER_MOST_*` in `export/poster-size.ts`); quick sizes of
   25 to 10,000 million, or any width typed. Shown: the pixels, the ground a pixel shows at the middle, the file's
   size at most (a guess, over), the Earth's heights to download; while drawn, the time left.
+- **A paper at any sharpness** (the user's wish, the same day): dots an inch typed (10 up to what the largest picture
+  allows on the paper, `mostDpi`; 150 and 300 a click away), or pixels across typed and the sharpness worked out
+  (`dpiForAcross`); the window shows both, and the pixels.
 - **The disk checked first** (`statfsSync`): refused before any drawing if the guessed size will not fit.
 - **A PNG of pixels**: no print size; wide ones in lower bands (`bandRows`: a band held is at most about 256 MB).
 - **Zoomable picture** (`format: 'tiles'`): pieces of 2,048 pixels on whole tiles (`alignedPieces`); each piece cut
@@ -89,15 +92,13 @@ page that shows them.
   the PNG (WebP); no seam seen at the pieces' edges (change across 2.1 against 1.0 to 1.6 elsewhere).
 - The Alps at 1,000 million (41,400 × 24,157, 29 m a pixel), the heights downloaded meanwhile (2.8 GB): 39 minutes,
   177 MB (the window said "up to" 350). Sharp to the picture's own pixels, soft past them. `docs/research/posters/`.
-- About 1.2 s a million pixels here: 5,000 million in about 1 h 45 min plus the heights (faster with a graphics card:
-  a guess).
+- About 1.2 s a million pixels here: 5,000 million in 1 h 45 min plus the heights (a guess: faster with a GPU).
 
 **Seen, not mended (an old fault, D360's posters too).** Along whole degrees (50° N; about 10° E) the heights'
 sources meet with a small step: on screen a hairline; in a poster lit as the screen (its slopes across 21 pixels here)
 a band 17 pixels wide, 6 of 255 lighter, across the whole picture, and faint lines in the whole view. Next, if wanted.
-**Not changed.** Labels, lines and the relief's light are the screen's, made larger with the picture (as a poster's);
-nothing finer than the data: the Earth's heights at about 30 m, the photographs at 10 m, Natural Earth's coasts and
-borders at 1:10 million (smooth lines close in).
+**Not changed.** Labels, lines and light are the screen's, made larger; nothing finer than the data (heights about
+30 m, photographs 10 m, Natural Earth's coasts at 1:10 million).
 **Tests**: `poster.test.ts` (sizes in pixels, pieces on tiles, bands, a PNG without a print size, the tile set
 written, refused, stopped), `workflows` (a zoomable picture from the window).
 

@@ -2782,7 +2782,10 @@ try {
     await dialog.waitFor();
     await page.getByTestId('poster-paper').selectOption('a4');
     await page.getByTestId('poster-upright').check();
-    await page.getByTestId('poster-dpi').selectOption('150');
+    // (D363) Pixels across typed: the sharpness worked out from them (A4 upright, 2,480 across: 300 dots an inch).
+    await page.getByTestId('poster-paper-width').fill('2480');
+    assert.match(await page.getByTestId('poster-size').innerText(), /^2,480 × 3,507 pixels .* at 300 dots an inch/);
+    await page.getByTestId('poster-dpi').fill('150');
     await page.getByTestId('poster-format').selectOption('png');
     assert.match(await page.getByTestId('poster-size').innerText(), /^1,240 × 1,754 pixels \(2 million\), 210 mm × 297 mm/);
     // The small picture: drawn, the sheet's shape.
@@ -2811,7 +2814,7 @@ try {
     assert.ok(pdf.startsWith('%PDF-1.4') && pdf.includes('/MediaBox [0 0 841.89 595.28]') && pdf.includes('/Width 1754 /Height 1240') && pdf.trimEnd().endsWith('%%EOF'));
     // Stopped: nothing kept (an A0 sheet, stopped after its first piece).
     await page.getByTestId('poster-paper').selectOption('a0');
-    await page.getByTestId('poster-dpi').selectOption('300');
+    await page.getByTestId('poster-dpi-300').click();
     await page.waitForFunction(() => (document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement).style.opacity === '1', null, { timeout: 30000 });
     const exports = file.replace(/[\\/][^\\/]*$/, '');
     const had = readdirSync(exports).length;

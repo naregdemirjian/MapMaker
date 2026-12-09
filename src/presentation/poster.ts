@@ -44,6 +44,17 @@ export const PAPERS: Paper[] = [
 /** The print's sharpness: 300 dots an inch for prints looked at closely, 150 for large ones seen from further. */
 export const PRINT_DPI = [150, 300] as const;
 
+/** (D363) Any sharpness may be typed: from 10 dots an inch to what the largest picture allows on the paper. */
+export const LEAST_DPI = 10;
+export function mostDpi(paper: Paper, landscape: boolean): number {
+  const [w, h] = sheetMm(paper, landscape).map((mm) => mm / 25.4);
+  return Math.floor(Math.min(POSTER_MOST_SIDE / Math.max(w, h), Math.sqrt(POSTER_MOST_PIXELS / (w * h))) * 10) / 10;
+}
+export const clampDpi = (dpi: number, paper: Paper, landscape: boolean) => Math.min(mostDpi(paper, landscape), Math.max(LEAST_DPI, dpi));
+
+/** (D363) The sharpness that makes a sheet `across` pixels wide (pixels across typed instead of dots an inch). */
+export const dpiForAcross = (across: number, paper: Paper, landscape: boolean) => clampDpi((across * 25.4) / sheetMm(paper, landscape)[0], paper, landscape);
+
 /** A sheet's size in millimetres, turned to lie across (`landscape`) or stand. */
 export const sheetMm = (paper: Paper, landscape: boolean): [number, number] => {
   const [a, b] = paper.mm;

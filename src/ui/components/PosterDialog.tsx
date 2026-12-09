@@ -11,7 +11,7 @@ import { Api } from '../api.ts';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
 import { shownMapView } from './MapView.tsx';
 import { sizeText } from './PrepareHeights.tsx';
-import { PAPERS, PRINT_DPI, PIXEL_SIZES, sheetMm, posterPlan, drawPosterPreview, makePoster, requestPixels, widthFor, clampWidth, type PosterFormat, type PosterPlan, type PosterRequest } from '../../presentation/poster.ts';
+import { PAPERS, PRINT_DPI, PIXEL_SIZES, clampDpi, dpiForAcross, mostDpi, LEAST_DPI, sheetMm, posterPlan, drawPosterPreview, makePoster, requestPixels, widthFor, clampWidth, type PosterFormat, type PosterPlan, type PosterRequest } from '../../presentation/poster.ts';
 import { posterBytesGuess } from '../../export/poster-size.ts';
 import { estimatePreparing } from '../../terrain/prepared.ts';
 
@@ -29,7 +29,10 @@ export function PosterDialog() {
   const dpr = window.devicePixelRatio || 1;
   const screen: [number, number] = shown ? [Math.round(shown.width * dpr), Math.round(shown.height * dpr)] : [1600, 900];
   const [landscape, setLandscape] = useState(screen[0] >= screen[1]);
-  const [dpi, setDpi] = useState<number>(300);
+  const [dpiAsked, setDpi] = useState<number>(300);
+  // (D363) The sharpness typed, or the pixels across typed and the sharpness worked out from them; each shows the other.
+  const [dpiText, setDpiText] = useState<string | null>(null);
+  const [acrossText, setAcrossText] = useState<string | null>(null);
   const [paperFormat, setPaperFormat] = useState<PosterFormat>('pdf');
   // (D363) Or a size in pixels: the width typed (the height the screen's shape), and its file a zoomable picture or a PNG.
   const [byPixels, setByPixels] = useState(false);
@@ -44,6 +47,8 @@ export function PosterDialog() {
   const stop = useRef(false);
   const preview = useRef<HTMLCanvasElement>(null);
   const paper = PAPERS.find((p) => p.id === paperId) ?? PAPERS[0];
+  const dpi = clampDpi(dpiAsked, paper, landscape);
+  const dpiShown = (d: number) => String(Math.round(d * 10) / 10);
   const pixels = byPixels ? clampWidth(pixelsAsked, screen) : null;
   const format: PosterFormat = byPixels ? pixelFormat : paperFormat;
   const [w, h] = requestPixels({ paper, landscape, dpi, pixels, screen });
@@ -133,11 +138,18 @@ export function PosterDialog() {
               <label className="check"><input type="radio" name="poster-turn" checked={!landscape} disabled={running} onChange={() => setLandscape(false)} data-testid="poster-upright" /> Upright</label>
               <label className="check"><input type="radio" name="poster-turn" checked={landscape} disabled={running} onChange={() => setLandscape(true)} data-testid="poster-across" /> Lying across</label>
             </div>
-            <label className="range-row">Sharpness
-              <select value={dpi} disabled={running} onChange={(e) => setDpi(Number(e.target.value))} data-testid="poster-dpi">
-                {PRINT_DPI.map((d) => <option key={d} value={d}>{d} dots an inch{d === 300 ? ' (for looking at closely)' : ' (large prints seen from further)'}</option>)}
-              </select>
+            <div className="range-row">Sharpness
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <input value={dpiText ?? dpiShown(dpi)} disabled={running} inputMode="decimal" style={{ width: 80 }} data-testid="poster-dpi"
+                  onChange={(e) => { setDpiText(e.target.value); const n = Number(e.target.value.replace(',', '.')); if (n > 0) setDpi(n); }} onBlur={() => setDpiText(null)} /> dots an inch
+                {PRINT_DPI.map((d) => <button key={d} type="button" disabled={running} onClick={() => { setDpi(d); setDpiText(null); }} data-testid={`poster-dpi-${d}`} style={{ width: 'auto', padding: '2px 10px' }}>{d}</button>)}
+              </span>
+            </div>
+            <label className="range-row">Or pixels across
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input value={acrossText ?? String(w)} disabled={running} inputMode="numeric" style={{ width: 110 }} data-testid="poster-paper-width"
+                onChange={(e) => { setAcrossText(e.target.value); const n = Number(e.target.value.replace(/[^\d]/g, '')); if (n > 0) setDpi(dpiForAcross(n, paper, landscape)); }} onBlur={() => setAcrossText(null)} /> pixels; down: the paper's shape</span>
             </label>
+            <p className="muted" style={{ fontSize: '0.85em' }}>300 dots an inch for prints looked at closely, 150 for large ones seen from further; from {LEAST_DPI} to {mostDpi(paper, landscape).toLocaleString()} on this paper.</p>
             <label className="range-row">File
               <select value={paperFormat} disabled={running} onChange={(e) => setPaperFormat(e.target.value as PosterFormat)} data-testid="poster-format">
                 <option value="pdf">PDF, exactly the paper's size (for printing)</option>
@@ -145,7 +157,7 @@ export function PosterDialog() {
               </select>
             </label>
           </>)}
-          <p className="muted" data-testid="poster-size">{w.toLocaleString()} × {h.toLocaleString()} pixels ({Math.round((w * h) / 1e6).toLocaleString()} million){byPixels ? '' : `, ${mmText(wMm)} × ${mmText(hMm)}`}.</p>
+          <p className="muted" data-testid="poster-size">{w.toLocaleString()} × {h.toLocaleString()} pixels ({Math.round((w * h) / 1e6).toLocaleString()} million){byPixels ? '' : `, ${mmText(wMm)} × ${mmText(hMm)} at ${Number(dpiShown(dpi)).toLocaleString()} dots an inch`}.</p>
           {plan?.metresPerPixel && ready && <p className="muted" data-testid="poster-ground">A pixel shows about {groundText(plan.metresPerPixel)} of ground (at the middle).</p>}
           <p className="muted" data-testid="poster-bytes">The {format === 'tiles' ? 'folder' : 'file'}: up to about {sizeText(posterBytesGuess(w, h, format))}.</p>
           {format === 'png' && w * h > PNG_OPENS && <p className="muted" data-testid="poster-png-note">Few programs can open a PNG this large. The zoomable picture opens in any web browser.</p>}

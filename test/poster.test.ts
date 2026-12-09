@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { createAppServer } from '../src/server/http.ts';
-import { PAPERS, posterPixels, piecesOf, posterCamera, lookPxOf, sheetMm, alignedPieces, bandRows, requestPixels, widthFor, clampWidth, pixelHeight, packTiles, zoomLevels, PIECE } from '../src/presentation/poster.ts';
+import { mostDpi, clampDpi, dpiForAcross, PAPERS, posterPixels, piecesOf, posterCamera, lookPxOf, sheetMm, alignedPieces, bandRows, requestPixels, widthFor, clampWidth, pixelHeight, packTiles, zoomLevels, PIECE } from '../src/presentation/poster.ts';
 import { POSTER_MOST_PIXELS, POSTER_MOST_SIDE } from '../src/export/poster-size.ts';
 import { makeView, screenToLonLat, type Camera } from '../src/render-engine/camera.ts';
 
@@ -55,6 +55,16 @@ test('(D363) a zoomable picture\'s pieces fall on whole tiles; a wide PNG\'s ban
   assert.equal(bandRows(400000), 256, "never lower than 256 rows");
   const pieces = piecesOf(100000, 3000, PIECE, bandRows(100000));
   assert.ok(pieces.every((p) => p[3] <= 853 && p[2] <= PIECE));
+});
+
+test('(D363) any sharpness on a paper, or pixels across typed instead: A4 at 2,480 across is 300 dots an inch; never past the largest picture', () => {
+  assert.ok(Math.abs(dpiForAcross(2480, paper('a4'), false) - 300) < 0.1);
+  assert.deepEqual(posterPixels(paper('a4'), false, dpiForAcross(2480, paper('a4'), false)), [2480, 3507]);
+  assert.equal(clampDpi(1, paper('a0'), true), 10);
+  for (const id of ['a4', 'a0', '24x36']) {
+    const [w, h] = posterPixels(paper(id), true, mostDpi(paper(id), true));
+    assert.ok(w * h <= POSTER_MOST_PIXELS && w <= POSTER_MOST_SIDE, `${id}: ${w} × ${h}`);
+  }
 });
 
 test('the pieces: every pixel once, band by band from the top, each band left to right, none larger than asked', () => {
