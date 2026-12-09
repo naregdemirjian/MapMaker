@@ -2782,9 +2782,10 @@ try {
     await dialog.waitFor();
     await page.getByTestId('poster-paper').selectOption('a4');
     await page.getByTestId('poster-upright').check();
-    // (D363) Pixels across typed: the sharpness worked out from them (A4 upright, 2,480 across: 300 dots an inch).
-    await page.getByTestId('poster-paper-width').fill('2480');
-    assert.match(await page.getByTestId('poster-size').innerText(), /^2,480 × 3,507 pixels .* at 300 dots an inch/);
+    // (D363) Pixels across typed: the sharpness worked out from them (A4 upright, 3,000 across: 362.9 dots an inch).
+    await page.getByTestId('poster-paper-width').fill('3000');
+    assert.match(await page.getByTestId('poster-size').innerText(), /^3,000 × 4,243 pixels .* at 362\.9 dots an inch/);
+    assert.equal(await page.getByTestId('poster-dpi').inputValue(), '362.9');
     await page.getByTestId('poster-dpi').fill('150');
     await page.getByTestId('poster-format').selectOption('png');
     assert.match(await page.getByTestId('poster-size').innerText(), /^1,240 × 1,754 pixels \(2 million\), 210 mm × 297 mm/);
