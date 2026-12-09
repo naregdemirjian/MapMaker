@@ -39,6 +39,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   More faults seen in the app, mended (D362): the start page shows all six examples; an arrow where a group's tabs are
   cut off; Escape closes the dialog on top (a date picker in one first); the Groups panel's "+ Group" and ✕ in place;
   the New event dialog's groups closer together (`useEscapeCloses` in `shell/DialogFrame.tsx`).
+  The whole app plain grey with square corners (D363; the user's wish): the colours in `:root` of `styles.css`, blue only
+  for what is chosen (`--accent`) and for blue text (`--accent-text`); the timeline's canvases and the desktop window alike.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

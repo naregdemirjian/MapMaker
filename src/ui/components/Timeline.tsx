@@ -289,9 +289,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       const canvas = still.current && still.current.canvas.width === W && still.current.canvas.height === H ? still.current.canvas : new OffscreenCanvas(W, H);
       const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#10161d';
+      ctx.fillStyle = '#191919';
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#18212b';
+      ctx.fillStyle = '#252525';
       ctx.fillRect(0, 0, w, RULER);
       const u = chooseUnit((end - start) / w);
       ctx.font = FONT;
@@ -302,7 +302,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         ctx.beginPath(); ctx.moveTo(x + 0.5, RULER); ctx.lineTo(x + 0.5, h); ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,0.5)';
         ctx.beginPath(); ctx.moveTo(x + 0.5, RULER - 7); ctx.lineTo(x + 0.5, RULER); ctx.stroke();
-        ctx.fillStyle = '#aab6c3';
+        ctx.fillStyle = '#b0b0b0';
         ctx.fillText(tk.label, x + 4, 10);
       }
       // The events, track by track, in the room between the ruler and the strip below.
@@ -333,12 +333,12 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             // Events run together: a block that says how many.
             const hits = find ? b.ids.filter((id) => nameMatches(world.get('event', id)?.name ?? '', find)).length : b.ids.length;
             ctx.globalAlpha = find && !hits ? 0.25 : 1;
-            ctx.fillStyle = '#31475c';
+            ctx.fillStyle = '#404040';
             ctx.beginPath(); ctx.roundRect(b.x0, y, b.x1 - b.x0, BAR, 3); ctx.fill();
             ctx.fillStyle = color;
             ctx.fillRect(b.x0, y, b.x1 - b.x0, 3);
             const label = find && hits ? `${hits} of ${b.ids.length} events` : `${b.ids.length} events`;
-            ctx.fillStyle = '#e8eef4';
+            ctx.fillStyle = '#e6e6e6';
             if (b.x1 - b.x0 > nameWidth(label) + 8) ctx.fillText(label, Math.max(b.x0, 0) + 4, y + BAR / 2 + 1);
             else if (b.x1 - b.x0 > nameWidth(String(b.ids.length)) + 6) ctx.fillText(String(b.ids.length), b.x0 + 3, y + BAR / 2 + 1);
             ctx.globalAlpha = 1;
@@ -352,7 +352,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
           const colour = s.recordEventId === e.id ? '#d1495b' : selected ? '#ffd166' : typeColor(world, e.type_id) ?? '#4f7ca8';
           const planned = !drawn.has(e.id);
           if (planned) {
-            ctx.fillStyle = 'rgba(8,12,18,0.7)';
+            ctx.fillStyle = 'rgba(14,14,14,0.7)';
             ctx.beginPath(); ctx.roundRect(b.x0, y, b.x1 - b.x0, BAR, 3); ctx.fill();
             ctx.save(); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5; ctx.strokeStyle = colour;
             ctx.beginPath(); ctx.roundRect(b.x0 + 0.75, y + 0.75, Math.max(1, b.x1 - b.x0 - 1.5), BAR - 1.5, 3); ctx.stroke(); ctx.restore();
@@ -367,7 +367,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             // (Inside at its start where there is room before the first event within it; else after it.)
             const label = inactive ? `${e.name} (inactive alternative)` : e.name, tw = nameWidth(label);
             const inside = (b.kids?.[0]?.x0 ?? b.x1) - b.x0 > tw + 8;
-            ctx.fillStyle = planned ? (selected ? '#ffd166' : '#e8eef4') : selected && inside ? '#1d1603' : '#e8eef4';
+            ctx.fillStyle = planned ? (selected ? '#ffd166' : '#e6e6e6') : selected && inside ? '#1d1603' : '#e6e6e6';
             ctx.fillText(label, inside ? Math.max(b.x0, 0) + 4 : b.x1 + 4, y + BAR / 2 + 1);
           }
           // The events inside it (D211): narrower bars within it, in their own colours, named where they fit.
@@ -376,7 +376,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
             if (!ke || k.x1 < -2 || k.x0 > w + 2) continue;
             const kSel = chosenSet.has(ke.id);
             ctx.globalAlpha = (ke.variant_group && !ke.variant_active ? 0.4 : 1) * (find && !nameMatches(ke.name, find) ? 0.25 : 1);
-            ctx.fillStyle = 'rgba(8,12,18,0.55)';
+            ctx.fillStyle = 'rgba(14,14,14,0.55)';
             ctx.fillRect(k.x0, y + 3, k.x1 - k.x0, BAR - 5);
             const kColour = s.recordEventId === ke.id ? '#d1495b' : kSel ? '#ffd166' : typeColor(world, ke.type_id) ?? '#7aa0c8';
             const kPlanned = !drawn.has(ke.id);
@@ -396,7 +396,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       ctx.restore();
       // Under the events: the dates of changes and where branches split off (a line of ticks while folded).
       const oy = h - otherH;
-      ctx.fillStyle = '#18212b';
+      ctx.fillStyle = '#252525';
       ctx.fillRect(0, oy, w, otherH);
       ctx.fillStyle = 'rgba(255,255,255,0.14)';
       ctx.fillRect(0, oy, w, 1);
@@ -425,7 +425,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         ctx.setLineDash([]);
         ctx.lineWidth = 1;
         const label = `⑂ ${b.name}`, lw = nameWidth(label), ly = otherOpen ? oy + 24 : 2;
-        ctx.fillStyle = '#18212b';
+        ctx.fillStyle = '#252525';
         ctx.fillRect(x + 2, ly, lw + 6, 16);
         ctx.fillStyle = b.color;
         ctx.fillText(label, x + 5, ly + 8);
@@ -440,9 +440,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     const drop = dropTrack ? lay.tracks.find((t) => t.id === dropTrack) : null;
     if (drop) {
       const top = RULER - scrolled + drop.y;
-      ctx.fillStyle = 'rgba(79,155,217,0.18)';
+      ctx.fillStyle = 'rgba(64,140,232,0.18)';
       ctx.fillRect(0, Math.max(RULER, top), w, Math.min(drop.height, h - otherH - top));
-      ctx.strokeStyle = 'rgba(79,155,217,0.8)';
+      ctx.strokeStyle = 'rgba(64,140,232,0.8)';
       ctx.strokeRect(0.5, Math.max(RULER, top) + 0.5, w - 1, Math.min(drop.height, h - otherH - top) - 1);
     }
     // Several events chosen (D245): their span on the ruler, its ends held to stretch them.
@@ -458,9 +458,9 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     }
     if (box) {
       const bx = Math.min(box.x0, box.x1), by = Math.min(box.y0, box.y1), bw = Math.abs(box.x1 - box.x0), bh = Math.abs(box.y1 - box.y0);
-      ctx.fillStyle = 'rgba(79,155,217,0.15)';
+      ctx.fillStyle = 'rgba(64,140,232,0.15)';
       ctx.fillRect(bx, by, bw, bh);
-      ctx.strokeStyle = 'rgba(79,155,217,0.9)';
+      ctx.strokeStyle = 'rgba(64,140,232,0.9)';
       ctx.lineWidth = 1;
       ctx.strokeRect(bx + 0.5, by + 0.5, bw, bh);
     }

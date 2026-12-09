@@ -86,7 +86,7 @@ function TimeStrip() {
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(H * dpr); }
     const ctx = c.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#101820';
+    ctx.fillStyle = '#191919';
     ctx.fillRect(0, 0, w, H);
     ctx.font = FONT;
     ctx.textBaseline = 'middle';
@@ -105,14 +105,14 @@ function TimeStrip() {
         const planned = !eventFacts(world).has(ev.id);
         ctx.beginPath(); ctx.roundRect(a, 5, b - a, 16, 4);
         if (planned) {
-          ctx.fillStyle = 'rgba(8,12,18,0.75)'; ctx.fill();
+          ctx.fillStyle = 'rgba(14,14,14,0.75)'; ctx.fill();
           ctx.setLineDash([4, 3]); ctx.strokeStyle = colour; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
         } else { ctx.fillStyle = colour; ctx.fill(); }
         const x0 = Math.max(a, 0) + 6, room = Math.min(b, w) - x0 - 4;
         if (room > 24) {
           ctx.save();
           ctx.beginPath(); ctx.rect(x0, 5, room, 16); ctx.clip();
-          ctx.fillStyle = planned ? '#e8eef4' : '#06121e';
+          ctx.fillStyle = planned ? '#e6e6e6' : '#06121e';
           ctx.fillText(ev.name, x0, 13.5);
           ctx.restore();
         }
@@ -128,9 +128,9 @@ function TimeStrip() {
       ctx.fillRect(Math.round(hover), 0, 1, H);
       const label = calendarNow().format(timeAt(hover), unitOf() === 'day' ? 'day' : 'year');
       const tw = ctx.measureText(label).width + 10, lx = hover + 6 + tw > w ? hover - 6 - tw : hover + 6;
-      ctx.fillStyle = 'rgba(16,24,32,0.92)';
+      ctx.fillStyle = 'rgba(28,28,28,0.92)';
       ctx.beginPath(); ctx.roundRect(lx, 4, tw, 18, 3); ctx.fill();
-      ctx.fillStyle = '#e3e9ef';
+      ctx.fillStyle = '#e0e0e0';
       ctx.fillText(label, lx + 5, 13.5);
     }
   });

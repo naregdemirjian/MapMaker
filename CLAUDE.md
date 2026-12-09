@@ -7,10 +7,10 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 - **The work is on the branch `claude/youthful-ride-mvbzzt`** (`claude/gallant-thompson-8dh80i` is behind it since
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here. `claude/upbeat-ptolemy-6erec9`: the interface
-  (D362), started from it on 9 December.
+  (D362, D363), started from it on 9 December.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D363.**
+  trying a thing again. **The next number is D364.**
 - No pull requests unless the user asks.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.

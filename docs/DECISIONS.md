@@ -61,6 +61,26 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D363. The whole app in a plain grey look, square corners
+
+**Why.** The user (9 December), shown sketches of a new projects page: the blue-tinted colours and round corners
+looked "gimmicky and almost made for kids", not like software that costs $100; they like the plain grey of After
+Effects and DaVinci Resolve. "Yes, move the whole app to this grey look."
+
+**What.** Only the interface's own colours (`:root` in `styles.css` and the colours written out there; the timeline's
+and the time bar's canvas; the desktop window's background and title bar): neutral greys from #1d1d1d (the back) to
+#2b2b2b (raised parts), lines #3a3a3a, text #e0e0e0, muted #a0a0a0. Blue only for what is chosen or pressed
+(#1473e6, white text on it); blue text and links a lighter #5ea3f0 so they read on grey. Every corner 2 pixels (were
+3 to 10); round things (dots, knobs) stay round. Each tinted colour was turned to the grey of the same lightness, then
+a few lifted where they sank into the back.
+
+**Left alone.** The map's drawing, every map's and planet's colours, a country's or event's own colour, the label
+preview's sea, warnings' red and yellow.
+
+**Checked.** In the app at 1,916 × 1,118, pictures of the start page, a new map, History with Armenia chosen,
+Versions, the poster, Presentation, the timeline, menus: grey throughout, no blue tint left, text readable. Type check,
+`npm test`, build.
+
 ### D362. The rest of the software, II: faults seen in the app (examples cut off, hidden tabs, Escape, cramped rows)
 
 **Why.** The user's wish of 6 December (the interface, not the planets), on the branch `claude/upbeat-ptolemy-6erec9`
