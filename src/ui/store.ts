@@ -271,11 +271,11 @@ export class AppStore {
   listFilters: Record<string, string> = {};
   /** The timeline (D201): whether dragging snaps, and what is looked for among its events. */
   timelineSnap = true;
-  /** The timeline shown as tracks, or as the story line (D366); the story line's room between moments (its zoom). */
+  /** The timeline shown as tracks, or as the story line (D378); the story line's room between moments (its zoom). */
   timelineView: 'tracks' | 'story' = 'tracks';
   story: { step: number } = { step: 150 };
   /**
-   * The story line viewed (D367; null: the project's first, or a new one at the first change), its settings while a
+   * The story line viewed (D379; null: the project's first, or a new one at the first change), its settings while a
    * slider is dragged (not yet saved), the tool in hand on it, the thing placed on it that is chosen (or `line:<id>`),
    * the design panel's page, and whether reference pictures are shown.
    */
@@ -302,7 +302,7 @@ export class AppStore {
   timelineFind = '';
   /** The timeline's tracks as last laid out (pixels from the left edge of its picture; `top`: where the first begins). Not watched. */
   timelineLaid: { tracks: TLTrack[]; top: number; span?: [number, number] | null } | null = null;
-  /** The marks of the timeline's strip of every change (D364), for the tests. */
+  /** The marks of the timeline's strip of every change (D376), for the tests. */
   timelineChanges: Array<{ id: string; x: number; x1: number; lane: number; label: string }> = [];
   spaceId = '';
   layerId = '';

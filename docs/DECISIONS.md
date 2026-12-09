@@ -61,9 +61,9 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D367. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
+### D379. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
 
-**Why.** The user (9 December), after D366: "it looks too basic"; to customise everything about how it looks, down
+**Why.** The user (9 December), after D378: "it looks too basic"; to customise everything about how it looks, down
 to how curved the lines are; pictures for reference; lines drawn out of things; pictures with descriptions; less
 weight on alternative timelines; hundreds of events collapsed so that zoomed out nothing overlaps; "as much detail,
 creative freedom and customisability … whilst extremely organised."
@@ -99,9 +99,9 @@ saved (4,114 × 1,342), 400 invented events gathered to 10 stops at Fit and 49 c
 theme replaces own changes (undo brings them back). A name hemmed in on both sides can still hang far off its stop.
 Sections, who takes part, lines meeting and story designs for publishing are later steps.
 
-### D366. The story line, step 1: the line in the app (lines, stops, the even ruler, splits, folding, a line a group)
+### D378. The story line, step 1: the line in the app (lines, stops, the even ruler, splits, folding, a line a group)
 
-**Why.** The user (9 December): "ok make it", after D365's foundation. Step 1 of its steps: the working view, to read
+**Why.** The user (9 December): "ok make it", after D377's foundation. Step 1 of its steps: the working view, to read
 and choose from. Sections, what-ifs as forks, who takes part, lines that meet, changing things on the line, and
 designs are later steps.
 
@@ -124,7 +124,7 @@ an invented history of 20 events in three groups: one story, folded, groups (`do
 **Known faults.** By time, close events pile up until zoomed in (true distances; gaps squeezed is step 2). A strand
 can cross a name. Lines do not yet meet at a shared stop (bridged only). No interface test in the long suite yet.
 
-### D365. A second timeline view, the story line: a plan (not built; the user's choices open)
+### D377. A second timeline view, the story line: a plan (not built; the user's choices open)
 
 **Why.** The user (9 December), with seven pictures (a line with callouts; a branching chart of a game series;
 a parchment chart with ages; columns for each people; characters' lines through places; a metro map; lifespans):
@@ -146,7 +146,7 @@ colours; branches, D150; the calendar's eras).
 - **Steady**: a strand keeps its side and colour; the longest runs straight; adding an event moves little.
 - **Designs** (for publishing): any number of styled copies of the line, each with its template (one line with
   callouts, parchment, columns, branches, metro), title, key, pictures, quotes, labels nudged by hand; they follow the
-  events; exported by the poster export (D363).
+  events; exported by the poster export (D375).
 
 **Steps proposed.** 1 the line, automatic, to read and choose from (splits, folding, even spacing, eras, the date
 viewed); 2 Split by groups, branches, By time, downwards as well as across; 3 changing things on it (drag to
@@ -176,7 +176,7 @@ quote, "a section", "across all lines"; on a type, an icon; for a line, where it
 **Open, the user's.** What splits the line by default; even spacing by default; designs apart from the working
 view; across or downwards; which of the seven pictures matter most (characters' journeys cost most).
 
-### D364. The timeline overhauled: a box by a plain drag, Delete without a question, a strip of every change
+### D376. The timeline overhauled: a box by a plain drag, Delete without a question, a strip of every change
 
 **Why.** The user (9 December): box choosing without Ctrl; Ctrl+click to choose several; Delete with no question; a
 section showing every change, also those in no event, named after its event, so anything made long ago can be found,
@@ -200,7 +200,7 @@ drought and a nuclear strike): five labelled changes, one clicked and deleted wi
 choosing all five, a box over the event choosing it. The changed steps of `workflows.e2e.ts` were not run (long suite).
 A disaster placed without an event gets an event of its own (as before), so it is named after it.
 
-### D363. Posters: the picture alone; any size in pixels, to 10,000 million; a zoomable picture any browser opens
+### D375. Posters: the picture alone; any size in pixels, to 10,000 million; a zoomable picture any browser opens
 
 **Why.** The user (9 December): the picture of the map on its own and nothing else; the resolution chosen, up to
 1,000 to 5,000 million pixels, to zoom into. Few programs open a PNG that large, so it is also written as tiles with a

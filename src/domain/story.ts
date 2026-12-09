@@ -1,4 +1,4 @@
-// Story lines (D367): views of the events as lines, kept with the project. Each has what its lines are, how time
+// Story lines (D379): views of the events as lines, kept with the project. Each has what its lines are, how time
 // is laid out, its look (a theme with its own changes), looks of its own for single events and lines, and things
 // placed by hand: pictures (also reference pictures, only for working), notes, words and drawn lines.
 import { run, type CommandResult } from './commands.ts';

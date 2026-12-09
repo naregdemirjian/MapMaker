@@ -999,7 +999,7 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .detail-test-grid figcaption { font-size: 12px; margin-top: 3px; }
 .modal.detail-test textarea { width: 100%; font: 12px ui-monospace, monospace; }
 
-/* The story line (D366): the timeline as a line that splits where things happen at once. */
+/* The story line (D378): the timeline as a line that splits where things happen at once. */
 .tl-views { display: inline-flex; margin: 0 4px; }
 .tl-views button:first-child { border-radius: 4px 0 0 4px; }
 .tl-views button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }

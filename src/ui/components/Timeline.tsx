@@ -159,20 +159,20 @@ function ticks(start: number, end: number, u: Unit, cal: Calendar = gregorian): 
 }
 
 const HEADS = 150, OTHER_FOLDED = 12;
-/** The strip of every change (D364): its lanes of labelled marks, and a row for where branches split off. */
+/** The strip of every change (D376): its lanes of labelled marks, and a row for where branches split off. */
 const CH_LANE = 16, CH_LANES = 3, CH_TOP = 3, BRANCH_ROW = 18, OTHER_OPEN = CH_TOP + CH_LANES * CH_LANE + BRANCH_ROW;
 
-/** A change on the strip of changes (D364): where it lies, its lane (-1: no room, a tick only) and its label. */
+/** A change on the strip of changes (D376): where it lies, its lane (-1: no room, a tick only) and its label. */
 export interface ChangeMark { id: string; x: number; x1: number; lane: number; label: string }
 
-/** What a change is, shortly, for its mark (D364): its event's name (or "No event"), then what it does. */
+/** What a change is, shortly, for its mark (D376): its event's name (or "No event"), then what it does. */
 function changeLabel(world: NonNullable<typeof store.world>, f: { id: string; event_id: string; kind: string }): string {
   const ev = world.get('event', f.event_id), row = world.get('effect', f.id)!;
   const owner = !ev ? 'No event' : isBaseEvent(f.event_id) ? (row.at_day === null ? 'Starting map' : 'No event') : ev.name;
   let what = '';
   try { what = describeEffect(store, row); } catch { what = f.kind; }
   what = what.replace(/ \(at [^)]*\)$/, '').replace(/^: /, '');
-  // (A shape: the name of what takes it, without its event's name again, D364.)
+  // (A shape: the name of what takes it, without its event's name again, D376.)
   if (f.kind === 'shape') {
     const i = (() => { try { return JSON.parse(row.intent) as { feature?: string; off?: boolean }; } catch { return {}; } })();
     const ft = i.feature ? world.get('feature', i.feature) : undefined;
@@ -237,7 +237,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const [scroll, setScroll] = useState(0);
   /** Events being dragged (one, those chosen with it, those after them, D245): where they would be, in years. */
   const [preview, setPreview] = useState<null | { key: string; at: Map<string, { ys: number; ye: number | null }> }>(null);
-  /** A box being drawn over empty time to choose the events (or changes) it touches (D245, D364), in pixels. */
+  /** A box being drawn over empty time to choose the events (or changes) it touches (D245, D376), in pixels. */
   const [box, setBox] = useState<null | { x0: number; y0: number; x1: number; y1: number }>(null);
   /** The track an event is dragged onto (another group's), and a track's head being dragged to another place. */
   const [dropTrack, setDropTrack] = useState<string | null>(null);
@@ -251,7 +251,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
 
   useEffect(() => {
     const el = wrap.current!;
-    // (Hidden behind the story line, D366: its size as it was.)
+    // (Hidden behind the story line, D378: its size as it was.)
     const ro = new ResizeObserver(() => { if (el.clientWidth) { setW(el.clientWidth); setH(el.clientHeight); } });
     ro.observe(el);
     return () => ro.disconnect();
@@ -262,7 +262,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   const yearAt = (x: number) => start + (x / w) * (end - start);
   const world = s.world!;
   const story = s.timelineView === 'story';
-  // (The strip of changes is open unless folded, D364.)
+  // (The strip of changes is open unless folded, D376.)
   // (Where the timeline is short, as under the map, folded to a line of ticks: the events keep their room.)
   const roomy = h >= RULER + OTHER_OPEN + 60;
   const otherOpen = !s.collapsed.includes('tl:changes-shut') && roomy;
@@ -302,7 +302,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layKey]);
   /**
-   * Every change of the timeline viewed (D364): those of its events, those made without one (at a date of their own)
+   * Every change of the timeline viewed (D376): those of its events, those made without one (at a date of their own)
    * and the starting map's; a border shift's steps stand for their change. Laid in lanes where their
    * labels do not overlap; where there is no room, a tick.
    */
@@ -472,7 +472,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
         for (const m of marks) if (m.x >= 0 && m.x <= w) ctx.fillRect(m.x - 0.5, oy + 3, 1.5, otherH - 5);
         for (const m of marks) if (chosenChangeSet.has(m.id) && m.x >= -2 && m.x <= w + 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(m.x - 1.5, oy + 2, 3, otherH - 3); }
       } else {
-        // Every change, labelled with its event (D364): a mark at its date, its label after it, in lanes.
+        // Every change, labelled with its event (D376): a mark at its date, its label after it, in lanes.
         ctx.save();
         ctx.beginPath(); ctx.rect(0, oy, w, otherH); ctx.clip();
         for (const m of marks) {
@@ -594,7 +594,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const x = localX(e), y = localY(e);
-    // Middle (or right) button, or Shift, anywhere: the timeline dragged along. (The left button on the ruler moves the playhead, D364.)
+    // Middle (or right) button, or Shift, anywhere: the timeline dragged along. (The left button on the ruler moves the playhead, D376.)
     if (e.button === 1 || e.button === 2 || e.shiftKey) { drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
     if (e.button !== 0) return;
     // The ends of the span of several events chosen, on the ruler (D245): held to stretch them.
@@ -628,21 +628,21 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
       return;
     }
     const add = e.ctrlKey || e.metaKey;
-    // The strip of changes (D364): a change clicked is chosen (Ctrl: added to those chosen, or taken out).
+    // The strip of changes (D376): a change clicked is chosen (Ctrl: added to those chosen, or taken out).
     if (y >= h - otherH) {
       const m = otherOpen ? changeAt(x, y) : null;
       if (m) { pickMark(m, add); return; }
       if (!otherOpen) { if (pickChange(x)) return; drag.current = { kind: 'scrub' }; store.setTime(timeAtX(x, e)); return; }
     }
-    // The ruler: the playhead dragged (D364).
+    // The ruler: the playhead dragged (D376).
     if (y < RULER) { drag.current = { kind: 'scrub' }; store.setTime(timeAtX(x, e)); return; }
-    // Empty time, dragged: a box choosing what it touches, events or changes (D364: no key needed; Ctrl adds to those chosen). A click: the playhead there.
+    // Empty time, dragged: a box choosing what it touches, events or changes (D376: no key needed; Ctrl adds to those chosen). A click: the playhead there.
     const of = y >= h - otherH ? 'change' : 'event';
     drag.current = { kind: 'box', x0: x, y0: y, base: add ? (of === 'event' ? chosenIds : chosenChanges) : [], of };
     setBox({ x0: x, y0: y, x1: x, y1: y });
   }
 
-  /** The labelled change at a place on the open strip of changes (D364). */
+  /** The labelled change at a place on the open strip of changes (D376). */
   function changeAt(x: number, y: number): ChangeMark | null {
     const lane = Math.floor((y - (h - otherH) - CH_TOP) / CH_LANE);
     if (lane < 0 || lane >= CH_LANES) return null;
@@ -654,7 +654,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     for (const m of marks) if (m.lane < 0 && Math.abs(m.x - x) < bd) { bd = Math.abs(m.x - x); best = m; }
     return best;
   }
-  /** A change on the strip chosen (D364): it alone, at its date; with Ctrl, added to those chosen or taken out. */
+  /** A change on the strip chosen (D376): it alone, at its date; with Ctrl, added to those chosen or taken out. */
   function pickMark(m: ChangeMark, add: boolean) {
     if (add) { store.pick('change', m.id, { ctrlKey: true }, []); return; }
     const f = store.world!.get('effect', m.id), t = f ? changeTime(store.world!, f) : null;
@@ -789,7 +789,7 @@ export function Timeline({ head }: { head?: React.ReactNode }) {
     if (list.length) store.set({ multi: { kind: 'event', ids: list }, selection: { kind: 'event', id: list[list.length - 1] } });
   }
 
-  /** The changes a box drawn on their strip touches (D364), with those chosen before (Ctrl). */
+  /** The changes a box drawn on their strip touches (D376), with those chosen before (Ctrl). */
   function chooseChangesInBox(base: string[], x0: number, y0: number, x1: number, y1: number) {
     const xa = Math.min(x0, x1), xb = Math.max(x0, x1), ya = Math.min(y0, y1), yb = Math.max(y0, y1), oy = h - otherH + CH_TOP;
     const ids = new Set(base);

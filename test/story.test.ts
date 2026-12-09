@@ -1,4 +1,4 @@
-// Story lines kept with the project (D367): their settings, looks and placed things; every change one undo step.
+// Story lines kept with the project (D379): their settings, looks and placed things; every change one undo step.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/world-model/world.ts';

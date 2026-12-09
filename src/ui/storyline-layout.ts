@@ -1,9 +1,9 @@
-// The story line (D365 to D367): the timeline as lines that events are stops on. One line splits by itself where
+// The story line (D377 to D379): the timeline as lines that events are stops on. One line splits by itself where
 // things happen at once and joins again after; what lies inside a longer event is laid inside it, on a ground of
 // its own, which can be folded to one stop. Pure: given the events and the room each name takes, where everything is
 // drawn. Nothing overlaps: a name goes on the side and at the distance where it meets no other (its box may be any
 // size: a name over several lines, a card with a picture); zoomed out, crowded events are gathered into one stop and
-// longer events too short to open are folded (D367).
+// longer events too short to open are folded (D379).
 
 /** An event as the story line takes it: its dates in years, the lines it is on, the box its name takes. */
 export interface SLEvent {
@@ -20,7 +20,7 @@ export interface SLEvent {
   kin?: string[];
 }
 
-/** The sizes the look gives (D367): every distance the layout keeps. */
+/** The sizes the look gives (D379): every distance the layout keeps. */
 export interface SLMetrics {
   /** From a stop's edge to its name. */
   stem: number;

@@ -25,7 +25,7 @@ test('a paper\'s pixels: A0 at 300 dots an inch is 9,933 × 14,043, lying across
   assert.deepEqual(posterPixels(paper('24x36'), false, 150), [3600, 5400]);
 });
 
-test('(D363) a size in pixels: the screen\'s shape, 1,000 pixels across at least, never past 10,000 million pixels or 400,000 a side', () => {
+test('(D375) a size in pixels: the screen\'s shape, 1,000 pixels across at least, never past 10,000 million pixels or 400,000 a side', () => {
   const screen: [number, number] = [1916, 1118];
   const w = widthFor(1000, screen), h = pixelHeight(w, screen);
   assert.ok(Math.abs(w * h - 1e9) < 0.002e9 && Math.abs(w / h - 1916 / 1118) < 1e-3, `${w} × ${h}`);
@@ -40,7 +40,7 @@ test('(D363) a size in pixels: the screen\'s shape, 1,000 pixels across at least
   assert.equal(zoomLevels(1, 1), 1); assert.equal(zoomLevels(256, 100), 9); assert.equal(zoomLevels(257, 100), 10);
 });
 
-test('(D363) a zoomable picture\'s pieces fall on whole tiles; a wide PNG\'s bands lower (256 rows at least), so the data service holds about a quarter of a gigabyte at most', () => {
+test('(D375) a zoomable picture\'s pieces fall on whole tiles; a wide PNG\'s bands lower (256 rows at least), so the data service holds about a quarter of a gigabyte at most', () => {
   for (const [w, h] of [[9000, 5000], [2048, 2048], [100, 3000]]) {
     const pieces = alignedPieces(w, h);
     const seen = new Uint8Array(w * h);
@@ -57,7 +57,7 @@ test('(D363) a zoomable picture\'s pieces fall on whole tiles; a wide PNG\'s ban
   assert.ok(pieces.every((p) => p[3] <= 853 && p[2] <= PIECE));
 });
 
-test('(D363) any sharpness on a paper, or pixels across typed instead: A4 at 2,480 across is 300 dots an inch; never past the largest picture', () => {
+test('(D375) any sharpness on a paper, or pixels across typed instead: A4 at 2,480 across is 300 dots an inch; never past the largest picture', () => {
   assert.ok(Math.abs(dpiForAcross(2480, paper('a4'), false) - 300) < 0.1);
   assert.deepEqual(posterPixels(paper('a4'), false, dpiForAcross(2480, paper('a4'), false)), [2480, 3507]);
   assert.equal(clampDpi(1, paper('a0'), true), 10);
@@ -195,7 +195,7 @@ test('the poster\'s file: written as the pieces come, a PNG with its print size 
   }
 });
 
-test('(D363) a picture of pixels alone: a PNG with no print size; a zoomable picture: its tiles at every scale written as they come, a page and its Deep Zoom description; incomplete refused; stopped, nothing left', async () => {
+test('(D375) a picture of pixels alone: a PNG with no print size; a zoomable picture: its tiles at every scale written as they come, a page and its Deep Zoom description; incomplete refused; stopped, nothing left', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mapmaker-zoom-'));
   const { server, registry } = createAppServer({ projectsDir: join(dir, 'projects'), staticDir: dir, appVersion: 'test' });
   const port = await listen(server);

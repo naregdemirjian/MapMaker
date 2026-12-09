@@ -92,7 +92,7 @@ export function deleteEntitiesAsked(ids: string[], ask = true): void {
   store.set({ selection: null, multi: null });
 }
 
-/** The changes chosen (on the timeline's strip of changes, D364) taken out: one undo step, no question asked. */
+/** The changes chosen (on the timeline's strip of changes, D376) taken out: one undo step, no question asked. */
 export function deleteChanges(ids: string[]): void {
   const w = store.world!;
   const live = ids.filter((id) => w.get('effect', id));

@@ -130,7 +130,7 @@ export async function addStoryPictures(files: FileList | File[], at: { t: number
 }
 
 /**
- * The story line (D366, D367): the events as stops on a line that splits where things happen at once, drawn in a
+ * The story line (D378, D379): the events as stops on a line that splits where things happen at once, drawn in a
  * look that can be changed in every part; pictures, notes, words and lines placed on it by hand.
  */
 export function StoryLine() {

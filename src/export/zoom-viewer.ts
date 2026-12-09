@@ -1,4 +1,4 @@
-// (D363) The page that shows a zoomable picture: one file beside the picture's tiles, opened in any web browser, with
+// (D375) The page that shows a zoomable picture: one file beside the picture's tiles, opened in any web browser, with
 // nothing on it but the picture. It starts with the whole picture in the window; the wheel, a pinch, a double click or
 // the + and − keys zoom (as far as four screen pixels to a pixel of the picture), dragging or the arrow keys move it,
 // 0 shows it whole again. Only the tiles in view are loaded, at the scale the window shows; coarser ones are drawn

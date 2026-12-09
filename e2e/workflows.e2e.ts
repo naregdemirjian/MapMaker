@@ -1019,7 +1019,7 @@ try {
     await evRows.nth(0).click();
     await evRows.nth(2).click({ modifiers: ['Shift'] });
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.chosen('event').length), 3);
-    // (No question asked, D364: undo brings them back.)
+    // (No question asked, D376: undo brings them back.)
     await page.keyboard.press('Delete');
     await page.waitForFunction((n) => document.querySelectorAll('[data-testid^=event-row-]').length === n - 3, before);
     await h.saved();
@@ -2772,7 +2772,7 @@ try {
     assert.equal(await steps(), before, 'each change was one step');
   });
 
-  await h.step('A poster (D360): File → Export a poster; the paper\'s pixels, a small picture first, the file written in pieces (a PNG with its print size, a PDF of the paper\'s size); stopped, nothing kept; a size in pixels as a zoomable picture (D363); no step in the history', async () => {
+  await h.step('A poster (D360): File → Export a poster; the paper\'s pixels, a small picture first, the file written in pieces (a PNG with its print size, a PDF of the paper\'s size); stopped, nothing kept; a size in pixels as a zoomable picture (D375); no step in the history', async () => {
     const page = h.page;
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     const before = await steps();
@@ -2782,7 +2782,7 @@ try {
     await dialog.waitFor();
     await page.getByTestId('poster-paper').selectOption('a4');
     await page.getByTestId('poster-upright').check();
-    // (D363) Pixels across typed: the sharpness worked out from them (A4 upright, 3,000 across: 362.9 dots an inch).
+    // (D375) Pixels across typed: the sharpness worked out from them (A4 upright, 3,000 across: 362.9 dots an inch).
     await page.getByTestId('poster-paper-width').fill('3000');
     assert.match(await page.getByTestId('poster-size').innerText(), /^3,000 × 4,243 pixels .* at 362\.9 dots an inch/);
     assert.equal(await page.getByTestId('poster-dpi').inputValue(), '362.9');
@@ -2825,7 +2825,7 @@ try {
     await page.getByTestId('poster-error').waitFor({ timeout: 120000 });
     assert.equal(await page.getByTestId('poster-error').innerText(), 'Stopped: nothing was kept.');
     assert.equal(readdirSync(exports).length, had, 'no unfinished file left');
-    // (D363) A size in pixels, the screen's shape, as a zoomable picture: a folder with a page, its Deep Zoom
+    // (D375) A size in pixels, the screen's shape, as a zoomable picture: a folder with a page, its Deep Zoom
     // description and its tiles at every scale down to one pixel.
     await page.getByTestId('poster-by-pixels').check();
     await page.getByTestId('poster-width').fill('3000');
@@ -7726,7 +7726,7 @@ try {
     await page.getByTestId('undo').click();
     await h.saved();
     assert.deepEqual([await dates(A), await dates(B)], [a0, b0], 'one undo step');
-    // A box dragged over empty time (no key needed, D364) takes in all three; their span shows on the ruler.
+    // A box dragged over empty time (no key needed, D376) takes in all three; their span shows on the ruler.
     const pc = await barOf(C);
     await page.mouse.move(pa.x0 - 20, pa.y - 8);
     await page.mouse.down();
@@ -8970,7 +8970,7 @@ try {
     await head.click();
     mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.equal(mine.folded, false);
-    // Under the events: the strip of every change and branches, open at first (D364), folded and opened again.
+    // Under the events: the strip of every change and branches, open at first (D376), folded and opened again.
     assert.equal(await page.getByTestId('track-other').getAttribute('aria-expanded'), 'true');
     await h.screenshot('timeline-other-open');
     await page.getByTestId('track-other').click();

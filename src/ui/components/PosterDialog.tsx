@@ -2,7 +2,7 @@
 // upright or lying across, at 150 or 300 dots an inch, as a PDF of exactly the paper's size or a PNG picture. A small
 // picture of the sheet first, and what the Earth's heights for it would take to download. The sheet is drawn in
 // pieces (presentation/poster.ts), so any size works; it can be stopped (nothing is kept then).
-// (D363) The picture alone (no title, no credits on it). Or a size in pixels, the screen's shape, from 1,000 pixels
+// (D375) The picture alone (no title, no credits on it). Or a size in pixels, the screen's shape, from 1,000 pixels
 // across to 10,000 million pixels, as a PNG or a zoomable picture (a folder any web browser opens); the ground a pixel
 // shows, the file's rough size, and the time left while it is drawn.
 import { useEffect, useRef, useState } from 'react';
@@ -18,7 +18,7 @@ import { estimatePreparing } from '../../terrain/prepared.ts';
 const mmText = (mm: number) => `${Math.round(mm).toLocaleString()} mm`;
 const timeText = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
 const groundText = (m: number) => (m >= 1000 ? `${(m / 1000).toLocaleString(undefined, { maximumFractionDigits: m >= 10000 ? 0 : 1 })} km` : m >= 10 ? `${Math.round(m)} m` : `${m.toFixed(1)} m`);
-/** (D363) Past this, a PNG is more than most programs open. */
+/** (D375) Past this, a PNG is more than most programs open. */
 const PNG_OPENS = 500e6;
 
 export function PosterDialog() {
@@ -30,11 +30,11 @@ export function PosterDialog() {
   const screen: [number, number] = shown ? [Math.round(shown.width * dpr), Math.round(shown.height * dpr)] : [1600, 900];
   const [landscape, setLandscape] = useState(screen[0] >= screen[1]);
   const [dpiAsked, setDpi] = useState<number>(300);
-  // (D363) The sharpness typed, or the pixels across typed and the sharpness worked out from them; each shows the other.
+  // (D375) The sharpness typed, or the pixels across typed and the sharpness worked out from them; each shows the other.
   const [dpiText, setDpiText] = useState<string | null>(null);
   const [acrossText, setAcrossText] = useState<string | null>(null);
   const [paperFormat, setPaperFormat] = useState<PosterFormat>('pdf');
-  // (D363) Or a size in pixels: the width typed (the height the screen's shape), and its file a zoomable picture or a PNG.
+  // (D375) Or a size in pixels: the width typed (the height the screen's shape), and its file a zoomable picture or a PNG.
   const [byPixels, setByPixels] = useState(false);
   const [pixelsAsked, setPixelsAsked] = useState(() => widthFor(1000, screen));
   const [widthText, setWidthText] = useState(String(pixelsAsked));

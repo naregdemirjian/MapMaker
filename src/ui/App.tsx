@@ -78,9 +78,9 @@ export function App() {
         // (In the Looks studio, a drawing chosen of the country designed is what goes, D251.)
         const dn = store.pageNow() === 'looks' ? drawingNow() : null;
         if (dn) { e.preventDefault(); store.removeDrawing(dn.owner, dn.drawing.id); return; }
-        // (On the story line, D367: the thing placed that is chosen.)
+        // (On the story line, D379: the thing placed that is chosen.)
         if (store.timelineView === 'story' && store.storyItem && !store.storyItem.startsWith('line:')) { e.preventDefault(); removeItems([store.storyItem]); return; }
-        // (No question asked, D364: undo brings it back.)
+        // (No question asked, D376: undo brings it back.)
         const ents = store.chosen('entity'), evs = store.chosen('event'), chs = store.chosen('change');
         if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); }
       }

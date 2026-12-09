@@ -2,7 +2,7 @@
 // time (left to right, bands top to bottom), each band's rows compressed into the file at once, so neither side ever
 // holds the whole picture (an A0 sheet at 300 dpi is 140 million pixels). A PNG (with its print size), or a PDF of
 // exactly the paper's size with the picture filling it (the same compressed rows: PDF reads PNG's row filters).
-// (D363) Or of a size in pixels alone (no paper: a PNG with no print size), up to 10,000 million pixels; or a zoomable
+// (D375) Or of a size in pixels alone (no paper: a PNG with no print size), up to 10,000 million pixels; or a zoomable
 // picture: a folder of tiles at every scale, made by the map engine, and a page that shows them in any web browser.
 import { createDeflate, type Deflate } from 'node:zlib';
 import { openSync, writeSync, closeSync, rmSync, existsSync, mkdirSync, writeFileSync, statfsSync } from 'node:fs';
@@ -23,7 +23,7 @@ export interface PosterSettings {
   format: PosterFormat;
   /**
    * Dots per inch, and the paper's name and size in millimetres (the PDF's page; the PNG's print size). None for a
-   * picture of a size in pixels alone (D363: a PNG without a print size, or a zoomable picture).
+   * picture of a size in pixels alone (D375: a PNG without a print size, or a zoomable picture).
    */
   dpi?: number | null;
   paper?: string | null;
@@ -42,7 +42,7 @@ const fail = (message: string, status = 400) => Object.assign(new Error(message)
 
 const gb = (bytes: number) => (bytes >= 10e9 ? `${Math.round(bytes / 1e9)} GB` : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 
-/** (D363) The checks every poster's settings pass: its size, its kind, its paper; and room on the disk for it. */
+/** (D375) The checks every poster's settings pass: its size, its kind, its paper; and room on the disk for it. */
 function checkSettings(s: PosterSettings, root: string): void {
   const { width, height, format } = s;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 16 || height < 16 || width > POSTER_MOST_SIDE || height > POSTER_MOST_SIDE || width * height > POSTER_MOST_PIXELS) throw fail('A poster of that size cannot be made.');
@@ -250,7 +250,7 @@ export class PosterFile {
 }
 
 /**
- * (D363) A zoomable picture: a folder holding a page that shows it (`<name>.html`, opened in any web browser), its
+ * (D375) A zoomable picture: a folder holding a page that shows it (`<name>.html`, opened in any web browser), its
  * tiles at every scale in the Deep Zoom layout other viewers read too (`map.dzi`, `map_files/<level>/<col>_<row>`:
  * level 0 one pixel, the last the picture's own; tiles of 256 pixels, none overlapping), and the data's credits. The
  * map engine draws, shrinks and encodes the tiles; they come here packed, a piece's at a time, and are written as

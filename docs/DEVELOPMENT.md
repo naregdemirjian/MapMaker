@@ -36,20 +36,20 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   heights (`src/presentation/poster.ts`), written band by band by the data service (`src/export/poster-file.ts`);
   the relief lit as on the screen (`lookPx` in the shader). Terrain pictures over 33 million pixels drawn in parts
   (the browser gives no more at once).
-  (D363) A paper at any sharpness, typed or worked out from the pixels across typed (`dpiForAcross`, `mostDpi`).
+  (D375) A paper at any sharpness, typed or worked out from the pixels across typed (`dpiForAcross`, `mostDpi`).
   The picture alone: no title or credits on it (the credits in the file's information and a text file beside
   it). Or a size in pixels, the screen's shape, 1,000 pixels across to 10,000 million pixels (`PIXEL_SIZES`,
   `widthFor` in `poster.ts`; limits and the rough file size in `src/export/poster-size.ts`; the disk checked first), as
   a PNG (wide ones in lower bands, `bandRows`) or a zoomable picture: pieces on whole tiles (`alignedPieces`), each cut
   into WebP tiles with its halves to an eighth, its sixteenths gathered and cut down to one pixel at the end; written
   by `TileSetFile` as a Deep Zoom folder with a page of its own that shows it (`src/export/zoom-viewer.ts`).
-  (D364) The timeline: a plain drag over empty time draws the box (Ctrl adds); Ctrl+click adds one; the middle
+  (D376) The timeline: a plain drag over empty time draws the box (Ctrl adds); Ctrl+click adds one; the middle
   button drags along; Delete asks nothing (`deleteChanges`, `cmd.deleteEffects`); a strip of **All changes** under
   the events, each named after its event ("No event", "Starting map"), clicked, boxed and deleted like events.
-  (D366) The story line: **Tracks | Story line** in the timeline's head; events as stops on a line that splits where
+  (D378) The story line: **Tracks | Story line** in the timeline's head; events as stops on a line that splits where
   things overlap and joins again, longer events as grounds that fold, an even ruler with quiet gaps marked (or by
-  time), one story or a line a group (`src/ui/storyline-layout.ts`, pure; `components/StoryLine.tsx`). Plan: D365.
-  (D367) Story lines kept in the project (table `story`; `src/domain/story.ts`), several each; the panel **Story
+  time), one story or a line a group (`src/ui/storyline-layout.ts`, pure; `components/StoryLine.tsx`). Plan: D377.
+  (D379) Story lines kept in the project (table `story`; `src/domain/story.ts`), several each; the panel **Story
   line design** (Look: 5 themes and 65 settings in 8 sections, `src/ui/story-style.ts`; Chosen; Added); each event's
   and line's own look; cards with picture and description; placed pictures (or faint references), notes, words and
   drawn lines held to events; crowds gathered into one stop zoomed out; saved as PNG or SVG (`storyExport`).
@@ -1087,7 +1087,7 @@ Terminology: the interface calls them **maps** (DECISIONS D24); the code and old
 | `src/ui/guides.ts`, `shell/Reset.tsx` | Guides and reset buttons (D206, D207) | `drawStateGuides` (states and provinces over the working map, simplified by zoom, culled to the view); `ResetButton`, `RangeReset` (back to the default). |
 | `src/ui/tools.ts`, `shell/ToolIcon.tsx` | The tools (D198) | `TOOLS` (name, hint, key, group), `toolsFor` (the tools a map has), `toolForKey`; the icons. The strip and the options bar themselves are `ToolStrip` and `ToolOptions` in `shell/Tools.tsx`. |
 | `src/ui/commands.ts`, `shell/MenuBar.tsx`, `shell/shortcuts.ts` | Commands and the menu bar (D197) | `COMMANDS` (id, name, shortcut, enabled, checked, run), `MENUS` (which command in which menu), `menuItems`, `commandForKey`; the menu bar and the list of shortcuts drawn from them; `matches` (a key press against a written shortcut). A new command is one entry in `COMMANDS` and its id in a menu. |
-| `src/ui/timeline-layout.ts` | The timeline's tracks (D201) | `layoutTrack` (a track's events in lanes: named, bare, or run together into blocks), `layoutTracks` (tracks one under another, folded ones as marks), `barAt`, `snap`. Pure; drawn and driven by `components/Timeline.tsx` (head, track heads, canvas, dragging; several events chosen by Ctrl+click and a box dragged over empty time (D364), moved together, stretched by their span on the ruler, Move everything after: D245). |
+| `src/ui/timeline-layout.ts` | The timeline's tracks (D201) | `layoutTrack` (a track's events in lanes: named, bare, or run together into blocks), `layoutTracks` (tracks one under another, folded ones as marks), `barAt`, `snap`. Pure; drawn and driven by `components/Timeline.tsx` (head, track heads, canvas, dragging; several events chosen by Ctrl+click and a box dragged over empty time (D376), moved together, stretched by their span on the ruler, Move everything after: D245). |
 | `src/ui/inputs.tsx` | Inputs shared by every panel (D213) | `fmt` (a date as the map viewed writes it), `DateField` (typed, chosen on a calendar, stepped with the arrow keys; steady while history plays), `yearSizer`, `NumberField` (saved on Enter or leaving it; a button back to its default). |
 | `src/ui/shell/Bars.tsx`, `shell/Tools.tsx` | The bars and the tools (D213, from `Panels.tsx`) | `TopBar` (menu bar, project name), `MapChooser`, `DateBar` (the date viewed with its steps and comparing), `Toasts`; `ToolStrip`, `ToolOptions` and the options of each tool (pen, sculpting, biomes). |
 | `src/ui/panels/Lists.tsx`, `panels/Properties.tsx` | The lists and Properties (D213, from `Panels.tsx`) | `ListPanel` (one list as a panel of its own, D234: Maps, Layers, Countries, Places, Areas or Events, its filter in `store.listFilters`, rows kept fast with thousands); `Inspector` (Properties: `MapPanel` with nothing selected, `EntityPanel`, `EventPanel`, `LayerPanel`, `PointPanel`, the change's `ChangePanel`, the star's `StarPanel`), `QuickStart`. |

@@ -389,7 +389,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts.length === 4 && method === 'POST') {
         const settings = await json<PosterSettings>(req);
         posters.get(id)?.file.cancel();
-        // (D363: or a zoomable picture, a folder of tiles.)
+        // (D375: or a zoomable picture, a folder of tiles.)
         const file = settings.format === 'tiles' ? new TileSetFile(db.dir, { ...settings, appVersion: opts.appVersion }) : new PosterFile(db.dir, { ...settings, appVersion: opts.appVersion });
         const jobId = Math.random().toString(36).slice(2, 10);
         posters.set(id, { id: jobId, file });

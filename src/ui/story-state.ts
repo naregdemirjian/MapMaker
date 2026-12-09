@@ -1,4 +1,4 @@
-// The story line being viewed and changed (D367): which it is, its settings (as saved, or as a slider being dragged
+// The story line being viewed and changed (D379): which it is, its settings (as saved, or as a slider being dragged
 // shows them), its look, and the changes made to it, each one undo step.
 import { store } from './store.ts';
 import { storySettings, saveStory, storiesOf, type StorySettings, type StoryItem } from '../domain/story.ts';

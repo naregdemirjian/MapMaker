@@ -1,4 +1,4 @@
-// The story line's design panel (D367): everything about how a story line looks, and what is placed on it, kept in
+// The story line's design panel (D379): everything about how a story line looks, and what is placed on it, kept in
 // one order: which story line; then three pages. Look: a theme, what is shown, then each part of the look in its
 // section (lines, stops, names, cards, longer events, layout, collapsing, background), each field put back to the
 // theme's with one click, and a box to find a setting by name. Chosen: the event, line or thing placed that is

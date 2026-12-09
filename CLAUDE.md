@@ -82,11 +82,11 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Planets paused: work on the interface, Earth maps, tools, presentation, export. **Never touch the planet
   engine or a planet's colours**; if a job needs it, stop and tell the user.
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
-- Map Studio: own maps as posters (D354, D360); the picture alone, any size, zoomable to 10,000 million pixels (D363).
+- Map Studio: own maps as posters (D354, D360); the picture alone, any size, zoomable to 10,000 million pixels (D375).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Story line** (plan D365; `docs/research/storyline/`): step 1, the line (D366); step 2, its look in every part,
-  themes, pictures, notes, drawn lines, crowds gathered, saved as a picture (D367). Next: sections, who takes part,
+- **Story line** (plan D377; `docs/research/storyline/`): step 1, the line (D378); step 2, its look in every part,
+  themes, pictures, notes, drawn lines, crowds gathered, saved as a picture (D379). Next: sections, who takes part,
   lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: six steps; step 1 done (D362), step 2 next; pictures: `docs/research/disasters/`.
 

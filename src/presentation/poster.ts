@@ -5,7 +5,7 @@
 // the file band by band. So neither side holds the whole picture: an A0 sheet at 300 dpi is 140 million pixels.
 // The relief is lit as the screen lit the same view (its larger shapes as bold), with the finer detail the sheet's
 // pixels hold besides (`lookPx`).
-// (D363) The picture alone: no title, no credits on it (they are in the file's information and a text file beside
+// (D375) The picture alone: no title, no credits on it (they are in the file's information and a text file beside
 // it). Or of a size in pixels, the screen's shape, up to 10,000 million pixels; and as a zoomable picture: the pieces'
 // tiles at every scale, shrunk and encoded here, a folder that any web browser shows.
 import { Api } from '../ui/api.ts';
@@ -44,7 +44,7 @@ export const PAPERS: Paper[] = [
 /** The print's sharpness: 300 dots an inch for prints looked at closely, 150 for large ones seen from further. */
 export const PRINT_DPI = [150, 300] as const;
 
-/** (D363) Any sharpness may be typed: from 10 dots an inch to what the largest picture allows on the paper. */
+/** (D375) Any sharpness may be typed: from 10 dots an inch to what the largest picture allows on the paper. */
 export const LEAST_DPI = 10;
 export function mostDpi(paper: Paper, landscape: boolean): number {
   const [w, h] = sheetMm(paper, landscape).map((mm) => mm / 25.4);
@@ -52,7 +52,7 @@ export function mostDpi(paper: Paper, landscape: boolean): number {
 }
 export const clampDpi = (dpi: number, paper: Paper, landscape: boolean) => Math.min(mostDpi(paper, landscape), Math.max(LEAST_DPI, dpi));
 
-/** (D363) The sharpness that makes a sheet `across` pixels wide (pixels across typed instead of dots an inch). */
+/** (D375) The sharpness that makes a sheet `across` pixels wide (pixels across typed instead of dots an inch). */
 export const dpiForAcross = (across: number, paper: Paper, landscape: boolean) => clampDpi((across * 25.4) / sheetMm(paper, landscape)[0], paper, landscape);
 
 /** A sheet's size in millimetres, turned to lie across (`landscape`) or stand. */
@@ -61,19 +61,19 @@ export const sheetMm = (paper: Paper, landscape: boolean): [number, number] => {
   return landscape ? [Math.max(a, b), Math.min(a, b)] : [Math.min(a, b), Math.max(a, b)];
 };
 
-/** (D363) Sizes in millions of pixels offered for a picture of a size in pixels (any width can be typed besides). */
+/** (D375) Sizes in millions of pixels offered for a picture of a size in pixels (any width can be typed besides). */
 export const PIXEL_SIZES = [25, 100, 250, 500, 1000, 2000, 5000, 10000] as const;
 
-/** (D363) A picture `width` pixels across of a view of `screen`'s shape: its height (the screen's shape kept). */
+/** (D375) A picture `width` pixels across of a view of `screen`'s shape: its height (the screen's shape kept). */
 export const pixelHeight = (width: number, screen: readonly [number, number]) => Math.max(16, Math.round((width * screen[1]) / screen[0]));
 
-/** (D363) The width of a picture of about `megapixels` million pixels of the screen's shape (within what may be made). */
+/** (D375) The width of a picture of about `megapixels` million pixels of the screen's shape (within what may be made). */
 export function widthFor(megapixels: number, screen: readonly [number, number]): number {
   const w = Math.round(Math.sqrt((megapixels * 1e6 * screen[0]) / screen[1]));
   return clampWidth(w, screen);
 }
 
-/** (D363) A width kept within what may be made: 1,000 pixels at least; no side or area beyond the most. */
+/** (D375) A width kept within what may be made: 1,000 pixels at least; no side or area beyond the most. */
 export function clampWidth(width: number, screen: readonly [number, number]): number {
   let w = Math.max(1000, Math.round(width) || 1000);
   w = Math.min(w, POSTER_MOST_SIDE, Math.floor((POSTER_MOST_SIDE * screen[0]) / screen[1]));
@@ -122,14 +122,14 @@ export function piecesOf(width: number, height: number, size = PIECE, sizeDown =
 export const PIECE = 2048;
 
 /**
- * (D363) A PNG's bands no larger than this many bytes in the data service (a band is held until its last piece has
+ * (D375) A PNG's bands no larger than this many bytes in the data service (a band is held until its last piece has
  * come): a picture 100,000 pixels across is drawn in bands of 853 rows.
  */
 export const BAND_BYTES = 256e6;
 export const bandRows = (width: number) => Math.max(256, Math.min(PIECE, Math.floor(BAND_BYTES / (3 * width))));
 
 /**
- * (D363) A zoomable picture's pieces: 2,048 pixels a side from the top left corner (the last of a row or column what is
+ * (D375) A zoomable picture's pieces: 2,048 pixels a side from the top left corner (the last of a row or column what is
  * left), so that each piece's tiles, and their halves to a sixteenth, fall on whole tiles.
  */
 export function alignedPieces(width: number, height: number, size = PIECE): Array<[number, number, number, number]> {
@@ -182,7 +182,7 @@ export interface PosterRequest {
   paper: Paper;
   landscape: boolean;
   dpi: number;
-  /** (D363) A picture this many pixels across, the screen's shape (null: the paper's size at its sharpness). */
+  /** (D375) A picture this many pixels across, the screen's shape (null: the paper's size at its sharpness). */
   pixels?: number | null;
   format: PosterFormat;
   /** The file's name (the map's). */
@@ -198,7 +198,7 @@ export interface PosterPlan {
   /** Every dataset's full credit (the file's own information and the text file beside it), and in one line. */
   credits: string[];
   line: string;
-  /** (D363) Metres of ground a pixel at the picture's middle shows (null: not known, a globe's edge). */
+  /** (D375) Metres of ground a pixel at the picture's middle shows (null: not known, a globe's edge). */
   metresPerPixel: number | null;
   basemap: Basemap | null;
   terrain: Ground | null;
@@ -208,7 +208,7 @@ export interface PosterPlan {
   bounds: { west: number; south: number; east: number; north: number } | null;
 }
 
-/** The shot a poster is drawn as: one moment, the camera as framed; nothing on it but the map (D363). */
+/** The shot a poster is drawn as: one moment, the camera as framed; nothing on it but the map (D375). */
 function posterShot(r: PosterRequest, width: number, height: number): ShotSettings {
   const shot = defaultShot(r.spaceId, posterCamera(r.camera, r.screen, [width, height]), r.time, r.time, 24, 0);
   shot.width = width; shot.height = height; shot.overlays = [];
@@ -216,7 +216,7 @@ function posterShot(r: PosterRequest, width: number, height: number): ShotSettin
   return shot;
 }
 
-/** (D363) A request's pixels: the paper's at its sharpness, or the width asked and the screen's shape. */
+/** (D375) A request's pixels: the paper's at its sharpness, or the width asked and the screen's shape. */
 export const requestPixels = (r: Pick<PosterRequest, 'paper' | 'landscape' | 'dpi' | 'pixels' | 'screen'>): [number, number] =>
   r.pixels ? [r.pixels, pixelHeight(r.pixels, r.screen)] : posterPixels(r.paper, r.landscape, r.dpi);
 
@@ -252,7 +252,7 @@ export async function drawPosterPreview(canvas: HTMLCanvasElement | OffscreenCan
 
 export interface PosterResult { file: string; bytes: number; credits: string | null; seconds: number; pieces: number }
 
-/** (D363) What a zoomable picture's tiles are written as: WebP where the browser can write it (smaller, as sharp), else JPEG. */
+/** (D375) What a zoomable picture's tiles are written as: WebP where the browser can write it (smaller, as sharp), else JPEG. */
 async function tileType(): Promise<'webp' | 'jpg'> {
   const c = new OffscreenCanvas(2, 2);
   c.getContext('2d')!.fillRect(0, 0, 2, 2);
@@ -261,11 +261,11 @@ async function tileType(): Promise<'webp' | 'jpg'> {
 }
 const TILE_QUALITY = 0.92;
 
-/** (D363) A zoomable picture's scales (level 0 one pixel, the last the picture's own). */
+/** (D375) A zoomable picture's scales (level 0 one pixel, the last the picture's own). */
 export const zoomLevels = (width: number, height: number) => Math.ceil(Math.log2(Math.max(width, height))) + 1;
 
 /**
- * (D363) Tiles packed for the data service: their count, then each one's level, column, row, length and picture (see
+ * (D375) Tiles packed for the data service: their count, then each one's level, column, row, length and picture (see
  * `TileSetFile.addPiece`).
  */
 export function packTiles(tiles: Array<{ level: number; col: number; row: number; data: Uint8Array }>): Uint8Array {
@@ -281,7 +281,7 @@ export function packTiles(tiles: Array<{ level: number; col: number; row: number
   return out;
 }
 
-/** (D363) A picture cut into tiles of a level whose top left pixel is (`x0`, `y0`) of that level (multiples of the tile). */
+/** (D375) A picture cut into tiles of a level whose top left pixel is (`x0`, `y0`) of that level (multiples of the tile). */
 async function tilesOf(src: OffscreenCanvas, level: number, x0: number, y0: number, type: 'webp' | 'jpg'): Promise<Array<{ level: number; col: number; row: number; data: Uint8Array }>> {
   const jobs: Array<Promise<{ level: number; col: number; row: number; data: Uint8Array }>> = [];
   for (let ty = 0; ty < src.height; ty += ZOOM_TILE) for (let tx = 0; tx < src.width; tx += ZOOM_TILE) {
@@ -294,7 +294,7 @@ async function tilesOf(src: OffscreenCanvas, level: number, x0: number, y0: numb
   return Promise.all(jobs);
 }
 
-/** (D363) A picture halved (its odd last row or column a half pixel), smoothly. */
+/** (D375) A picture halved (its odd last row or column a half pixel), smoothly. */
 function halve(src: OffscreenCanvas, w = Math.ceil(src.width / 2), h = Math.ceil(src.height / 2)): OffscreenCanvas {
   const c = new OffscreenCanvas(Math.max(1, w), Math.max(1, h));
   const g = c.getContext('2d')!;
@@ -303,7 +303,7 @@ function halve(src: OffscreenCanvas, w = Math.ceil(src.width / 2), h = Math.ceil
   return c;
 }
 
-/** (D363) Of a zoomable picture, the pieces' halves down to a sixteenth are cut into tiles; the sixteenths gathered whole. */
+/** (D375) Of a zoomable picture, the pieces' halves down to a sixteenth are cut into tiles; the sixteenths gathered whole. */
 const GATHERED = 4;
 
 /** A poster drawn in pieces and written to its file; `onProgress` after each piece. Stopped on `isCancelled` (the unfinished file taken away). */

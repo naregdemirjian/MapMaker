@@ -1,4 +1,4 @@
-// Words on the story line (D367): how wide they are written, and split into lines no wider than asked, so that the
+// Words on the story line (D379): how wide they are written, and split into lines no wider than asked, so that the
 // layout knows the room each name, date and card takes before anything is drawn.
 import { FONTS, type FontId, type StoryStyle } from './story-style.ts';
 

@@ -3503,7 +3503,7 @@ export function deleteEffect(world: World, effectId: string): CommandResult {
   return run(world, 'Remove change', (tx) => tx.remove('effect', effectId));
 }
 
-/** Several changes taken out at once (the timeline's Delete key, D364), with the border shifts made from them: one undo step. */
+/** Several changes taken out at once (the timeline's Delete key, D376), with the border shifts made from them: one undo step. */
 export function deleteEffects(world: World, effectIds: string[]): CommandResult {
   const ids = new Set(effectIds.filter((id) => world.get('effect', id)));
   if (!ids.size) throw new Error('Those changes no longer exist.');

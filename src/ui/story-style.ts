@@ -1,4 +1,4 @@
-// The look of a story line (D367): every part of it adjustable, in a fixed order of sections, each a list of
+// The look of a story line (D379): every part of it adjustable, in a fixed order of sections, each a list of
 // fields (so the panel that changes them is drawn from this list, and every field has its place). Themes are whole
 // looks; a story line's own changes are kept over its theme. Also how a line's bends are drawn.
 
