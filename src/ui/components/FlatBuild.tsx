@@ -53,6 +53,7 @@ export function BuildBar() {
           {LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
       </label>
+      <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="flat-send">Send to…</button>
     </div>
   );
 }

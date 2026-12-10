@@ -71,5 +71,8 @@
       "deleteAppDataOnUninstall": false
     },
     "publish": null
+  },
+  "dependencies": {
+    "ag-psd": "^34.2.5"
   }
 }

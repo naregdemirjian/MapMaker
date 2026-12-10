@@ -3,7 +3,7 @@
 // behind Electron's internal messaging; nothing else changes.
 import { cpus as cpus_, totalmem } from 'node:os';
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
-import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, writeSync, closeSync } from 'node:fs';
 import { join, extname, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
@@ -119,6 +119,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   const jobs = new Map<string, ExportJob>();
   // (D360) Posters being made, one for each project at most: a new one stops the one before.
   const posters = new Map<string, { id: string; file: PosterFile | TileSetFile }>();
+  /** (D383) Sendings under way: the folder of each. */
+  const sends = new Map<string, string>();
   const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
 
@@ -413,6 +415,37 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       mkdirSync(dir, { recursive: true });
       for (const f of files) writeFileSync(join(dir, f.name), f.text, 'utf8');
       return send(res, 201, { dir, files: files.map((f) => f.name) });
+    }
+    // (D383) Send to…: a folder of the project's exports, then its files one by one (a layered picture or drawing,
+    // pictures of layers, scripts for other software, the where-file).
+    if (action === 'send') {
+      if (parts.length === 4 && method === 'POST') {
+        const body = await json<{ name?: string }>(req);
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        const base = `${(body.name ?? 'map').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'map'}_${stamp}`;
+        const root = join(db.dir, 'exports');
+        let dir = join(root, base);
+        for (let n = 2; existsSync(dir); n++) dir = join(root, `${base}_${n}`);
+        mkdirSync(dir, { recursive: true });
+        const job = Math.random().toString(36).slice(2, 10);
+        sends.set(`${id}/${job}`, dir);
+        return send(res, 201, { job, dir });
+      }
+      const dir = sends.get(`${id}/${parts[4]}`);
+      if (!dir) throw new HttpError(404, 'This sending is over.');
+      if (parts.length === 5 && method === 'POST') {
+        const name = url.searchParams.get('file') ?? '';
+        if (!/^(layers\/)?[\w\- .]{1,120}\.(psd|psb|svg|jsx|json|png)$/i.test(name) || name.includes('..') || /(^|\/)\./.test(name)) throw new HttpError(400, `Not a file name Map Maker writes: ${name.slice(0, 60)}`);
+        // (In pieces: `at` is where this piece goes; the first piece begins the file.)
+        const at = Math.max(0, Number(url.searchParams.get('at')) || 0);
+        const body = await readBody(req);
+        const file = join(dir, name);
+        mkdirSync(join(file, '..'), { recursive: true });
+        const fd = openSync(file, at === 0 ? 'w' : 'r+');
+        try { writeSync(fd, new Uint8Array(body.buffer, body.byteOffset, body.byteLength), 0, body.byteLength, at); } finally { closeSync(fd); }
+        return send(res, 201, { file });
+      }
+      if (parts.length === 5 && method === 'DELETE') { sends.delete(`${id}/${parts[4]}`); return send(res, 200, { dir }); }
     }
     // An SVG frame of a shot (D115): written into the export folder.
     if (action === 'svg-frame' && method === 'POST') {

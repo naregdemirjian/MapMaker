@@ -144,6 +144,16 @@ export const Api = {
   sendVideoBytes: (id: string, job: string, at: number, bytes: Blob) =>
     call<{ bytes: number }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/video?at=${at}`, undefined, bytes),
   finishExport: (id: string, job: string) => call<{ dir: string; manifest: string; guide: string; video?: string; checksums: Record<string, Record<number, string>> }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/finish`),
+  /** (D383) Send to…: a folder begun, a file written into it, the folder done with. */
+  startSend: (id: string, name: string) => call<{ job: string; dir: string }>('POST', `${p(id)}/send`, { name }),
+  sendFile: async (id: string, job: string, file: string, bytes: Uint8Array) => {
+    // (In pieces of 32 MB: a layered picture can be hundreds.)
+    const piece = 32 * 1024 * 1024;
+    let out: { file: string } = { file };
+    for (let at = 0; at === 0 || at < bytes.length; at += piece) out = await call<{ file: string }>('POST', `${p(id)}/send/${encodeURIComponent(job)}?file=${encodeURIComponent(file)}&at=${at}`, undefined, bytes.subarray(at, Math.min(bytes.length, at + piece)));
+    return out;
+  },
+  endSend: (id: string, job: string) => call<{ dir: string }>('DELETE', `${p(id)}/send/${encodeURIComponent(job)}`),
   /** (D360) A poster's file begun (a new one stops one being made), its pieces (RGBA, a band at a time, left to right), finished, or stopped. */
   startPoster: (id: string, settings: unknown) => call<{ jobId: string; file: string }>('POST', `${p(id)}/posters`, settings),
   sendPosterPiece: (id: string, job: string, x: number, y: number, w: number, h: number, rgba: Uint8Array | Blob) =>

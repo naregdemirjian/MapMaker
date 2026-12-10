@@ -1,6 +1,7 @@
 import { removeItems } from './story-state.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { StatisticsDialog } from './components/StatisticsDialog.tsx';
+import { FlatSendDialog } from './components/FlatSend.tsx';
 import { BranchesDialog } from './components/Branches.tsx';
 import { useEffect } from 'react';
 import { StudioBar, StatusBar } from './shell/Shell.tsx';
@@ -115,6 +116,7 @@ export function App() {
       {s.dialog === 'sea-level' && <SeaLevelDialog />}
       {s.dialog === 'calendar' && <CalendarDialog />}
       {s.dialog === 'statistics' && <StatisticsDialog />}
+      {s.dialog === 'flat-send' && <FlatSendDialog />}
       {s.dialog === 'branches' && <BranchesDialog />}
       {s.dialog === 'sky-look' && <SkyLookDialog />}
       {s.dialog === 'solar-row' && <SolarRowDialog />}

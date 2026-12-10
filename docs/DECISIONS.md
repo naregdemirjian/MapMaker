@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D383. Flat maps, step 3: Send to… Photoshop, Illustrator and Inkscape, After Effects
+
+**Why.** D380's step 3 (the user's choice 3: Photoshop, After Effects, Illustrator and Inkscape first).
+
+**What.** A **Send to…** button on the build bar opens a window: a target, a size (2,000, 4,000 or 8,000 pixels
+along the longer side), and the layers that will go. Every target gets **the same groups and names as the Layers
+panel**, bottom first: Ground (Paper, Colours by height, Hill shading on Multiply, Contours, Heights), each group's
+layers that have something on them, Districts and owners, names along roads and rivers, the sheet or the map's edge.
+Hidden layers go hidden. The files go into a new folder of the project's exports, with **a where-file** (which plan
+metres each pixel shows, the map, the date, the layers).
+- **Photoshop** (also Affinity Photo, Krita, GIMP): one PSD (`ag-psd`, MIT), a folder for each group, each layer
+  trimmed to what is on it, the whole picture inside for programs that show no layers (PSB past 30,000 pixels).
+- **Illustrator or Inkscape**: an SVG, each group a layer and each layer a sublayer (Inkscape); roads, houses (one
+  shape each), names, contours, symbols as shapes and text by the SVG pen of D115; the ground's colours and shading
+  and the districts as pictures. **make-layers.jsx** turns Illustrator's groups into layers.
+- **After Effects**: a see-through PNG for each layer and **build-composition.jsx**, which imports them and builds a
+  composition in order, Multiply and hidden set.
+
+How: the map's own painter draws one layer at a time (a layer, or a part of the ground or the sheet); names of other
+layers are placed unseen, so each name stands where the whole map has it. The hill shading is sent as the shade
+alone (multiplied over colours lit where the light falls): the two multiplied are the map's picture exactly.
+Files are written in pieces of 32 MB.
+
+**Checked** (test browser, a 6 × 3 km town with a district): 2,000 pixels in 4.6 s (PSD, 12 MB), 3.8 s (SVG), 3.1 s
+(After Effects); 8,000 pixels in 20 s (PSD, 111 MB), 8 s (SVG, 30 MB), 11 s. The PSD read back (folders, blends,
+trims) and its picture; the SVG shown by Chromium beside it; tests. Mended on the way: symbols missing from the SVG
+(their shapes were kept from the screen); houses as merged blocks in drawings. **Not checked**: the files in
+Photoshop, Illustrator, Inkscape and After Effects themselves (none here), so the two scripts are untried.
+**Left for later**: a marker for each shot in After Effects; Premiere, Tiled, PDF and the other targets of D380.
+
 ### D382. Flat maps, step 2: ground and water (lakes that fill hollows, rivers that find the valley)
 
 **Why.** D380's step 2. The ground's tools were built with step 1 (D381); this step checks them through the

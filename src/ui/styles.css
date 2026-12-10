@@ -1190,3 +1190,13 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-thing h3 { margin: 0 0 4px; }
 .own-unit { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
 .new-flat { display: flex; flex-direction: column; gap: 6px; }
+
+/* Send to… (D383) */
+.flat-send { min-width: 0; }
+.send-targets { display: grid; gap: 6px; margin-bottom: 12px; }
+.send-target { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; cursor: pointer; }
+.send-target input[type=radio] { grid-row: 1 / 4; width: auto; margin: 3px 0 0; }
+.send-target.on { border-color: var(--accent); background: rgba(76,138,220,0.12); }
+.send-target .small { font-size: 11px; }
+.send-done { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); }
+.send-done code { word-break: break-all; }
