@@ -19,7 +19,7 @@ import { eventShown, entityStyle } from '../domain/commands.ts';
 import { groupStyle } from '../domain/group-looks.ts';
 import { shotLooksAt } from './shot-looks.ts';
 import { isFeatureKind } from '../render-engine/feature-style.ts';
-import { preloadImages, prepareVideos } from '../render-engine/assets.ts';
+import { preloadImages, prepareVideos, imageNow } from '../render-engine/assets.ts';
 import { basemapSourceOf, loadBasemap, loadBasemapDetail, loadDatasetRecords, DEFAULT_BASEMAP_STYLE, type Basemap, type BasemapStyle } from '../render-engine/basemap.ts';
 import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isSpaceMap, spaceSettingsOf, isPaleoEarth, calendarOfSpace, simOf, statisticsOf } from '../world-model/world-settings.ts';
 import { simTerrain, simCovers, simRunoff, simCoverFrame, quickPlanetCover } from '../ui/planet-engine.ts';
@@ -30,6 +30,10 @@ import { loadNearbyStars } from '../space/catalogue.ts';
 import { loadExoplanets } from '../space/exoplanets.ts';
 import { spaceScene } from '../space/scene.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
+import { galaxyVolume } from '../space/galaxy-volume.ts';
+import { appearanceOf, currentRender } from '../space/galaxy-look.ts';
+import { isPictureCamera, pictureView } from '../space/galaxy-picture-view.ts';
+import type { GalaxySettings } from '../space/galaxy.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
 import { loadPaleo, paleoGridAt, ageOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
 import { loadBestRelief, reliefKey, reliefDetailNow, makeGround, makeLakes, coverPicture, GROUND_VERSION, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
@@ -406,6 +410,20 @@ export function overlayKeepOut(world: World, shot: ShotSettings, frame: number, 
   } finally { measuring.restore(); }
 }
 
+/** How many samples a frame of a galaxy in three dimensions takes in an export (D380). */
+const GALAXY_STILL_SAMPLES = 32;
+
+/**
+ * What a galaxy map's frames need before the first is drawn (D380): the render's picture where the shot looks at it
+ * flat; where the graphics card cannot draw the galaxy in three dimensions, its flat picture made at full detail.
+ */
+export async function galaxyFramesReady(galaxy: GalaxySettings | undefined, shot: ShotSettings): Promise<void> {
+  if (!galaxy) return;
+  const render = currentRender(galaxy);
+  if (render && isPictureCamera(cameraAt(shot, 0))) await preloadImages([render.file]);
+  else if (!galaxyVolume()) await galaxyImageReady(galaxy, true).catch(() => null);
+}
+
 /** One space renderer for exports (it keeps nothing between frames but where it drew). */
 let spaceRenderer: SpaceRenderer | null = null;
 
@@ -419,14 +437,22 @@ export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engi
   const settings = spaceSettingsOf(world.get('map_space', shot.spaceId));
   const scene = spaceScene(settings, t);
   const look = settings?.look;
-  const view = makeSpaceView(cameraAt(shot, frame), width, height, scene.radius, !!look?.chart || !!scene.row);
+  // A galaxy (D380): its render where the shot looks at it flat, else in three dimensions (its flat picture where the
+  // graphics card cannot draw that).
+  const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
+  const render = galaxy ? currentRender(galaxy) : null;
+  const flat = render && isPictureCamera(camera) ? render : null;
+  const view = flat ? pictureView(flat, camera, width, height, scene.radius) : makeSpaceView(camera, width, height, scene.radius, !!look?.chart || !!scene.row);
+  const photo = flat ? imageNow(flat.file) : null;
+  const volume = galaxy && !flat && galaxyVolume() ? { galaxy, look: appearanceOf(galaxy.appearance), still: GALAXY_STILL_SAMPLES } : undefined;
   const all = def.name === 'all', back = def.passes.includes('background'), names = def.passes.includes('labels');
   const realms = !all && def.passes.includes('fills'), lanes = !all && def.passes.includes('features');
   ctx.clearRect(0, 0, width, height);
   if (all || back || (names && shot.labels) || realms || lanes) {
     spaceRenderer ??= new SpaceRenderer();
     spaceRenderer.render(ctx, view, scene.cat, {
-      rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, dust: scene.dust, picture: scene.galaxy ? galaxyImageNow(scene.galaxy, true) : undefined, armNames: scene.armNames, planets: all ? scene.planets : undefined,
+      rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, atlas: scene.atlas, planets: all ? scene.planets : undefined,
+      photo, volume, dust: photo || volume ? undefined : scene.dust, picture: galaxy && !photo && !volume ? galaxyImageNow(galaxy, true) : undefined,
       transparent: all ? shot.transparent : !def.background, grid: !scene.row && shot.graticule && (all || back), dropLines: all && scene.dropLines !== false, names: shot.labels && (all || names) ? 'auto' : 'none', row: scene.row,
       only: all ? undefined : back ? 'background' : realms ? 'realms' : lanes ? 'lanes' : 'names',
       holdings: holdingsAt(world, engine, shot.spaceId, t, (t0) => screenSecondsSince(shot, frame, t0)), lanes: lanesFor(world, engine, shot.spaceId, t),
@@ -511,9 +537,9 @@ export async function runExport(o: {
   // (A solar system as photographed, D191: its pictures loaded before the first frame, and credited.)
   const solarPhotos = spaceMap && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'solar' && !!spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.look?.photo;
   if (solarPhotos) await preloadImages([...Object.values(PHOTO_TEXTURES), RING_TEXTURE]);
-  // (A galaxy's picture, D193: baked before the first frame, so every frame has it at full detail.)
+  // (A galaxy, D380: its render's picture loaded, or where the card cannot draw it, its flat picture made, before the first frame.)
   const galaxyDrawn = spaceMap ? spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.galaxy : undefined;
-  if (galaxyDrawn && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'galaxy') await galaxyImageReady(galaxyDrawn, true).catch(() => null);
+  if (galaxyDrawn && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'galaxy') await galaxyFramesReady(galaxyDrawn, o.shot);
   if (nearbyStars) { await loadNearbyStars(); await loadExoplanets(); }
   const basemap = await basemapFor(o.world, o.shot.spaceId);
   const terrain = await terrainFor(o.world, o.shot.spaceId, o.shot);

@@ -29,7 +29,9 @@ import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
 import { ROUND_TIP } from '../terrain/sculpt.ts';
 import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
-import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook } from '../world-model/world-settings.ts';
+import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf } from '../world-model/world-settings.ts';
+import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
+import { pictureCamera } from '../space/galaxy-picture-view.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject } from './planet-engine.ts';
 import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, makeLakes, bestLoaded, QUALITIES, GROUND_VERSION, type ReliefQuality } from './planet-relief.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
@@ -463,6 +465,34 @@ export class AppStore {
   /** What each change recorded into an event does: at once, or spreading for how long, and how (D86; kept on this computer). */
   recordLength: RecordLength = loadRecordLength();
   cameras = new Map<string, Camera>();
+  /**
+   * A galaxy map with a render (D380) shows it flat, as a map, or the galaxy in three dimensions to work in: per map,
+   * kept on this computer with the view. Its flat picture has a camera of its own (`<map>#picture`), so that each
+   * keeps where it was.
+   */
+  galaxyModes = new Map<string, 'picture' | '3d'>();
+  private renderSeen: { settings: string; render: GalaxyRender | null } = { settings: '', render: null };
+  /** A galaxy map's render, if it has one that shows the galaxy as it is (whichever way the map is seen). */
+  galaxyRenderOf(spaceId = this.spaceId): GalaxyRender | null {
+    const space = this.world?.get('map_space', spaceId);
+    if (!space || space.kind !== 'space') return null;
+    if (this.renderSeen.settings !== space.settings) this.renderSeen = { settings: space.settings, render: currentRender(spaceSettingsOf(space)?.galaxy) };
+    return this.renderSeen.render;
+  }
+  /** The render a galaxy map shows flat now (null: it is seen in three dimensions). */
+  galaxyPicture(spaceId = this.spaceId): GalaxyRender | null {
+    const r = this.galaxyRenderOf(spaceId);
+    return r && (this.galaxyModes.get(spaceId) ?? 'picture') === 'picture' ? r : null;
+  }
+  /** A galaxy map seen as its render or in three dimensions (D380). */
+  setGalaxyMode(spaceId: string, mode: 'picture' | '3d', fresh = false): void {
+    this.galaxyModes.set(spaceId, mode);
+    if (fresh) this.cameras.set(`${spaceId}#picture`, pictureCamera());
+    this.notifyLive();
+    this.saveViewSoon();
+  }
+  /** Where the camera of the map shown is kept: its own, or its render's flat picture's. */
+  private cameraKey(): string { return this.galaxyPicture() ? `${this.spaceId}#picture` : this.spaceId; }
   stroke: StrokeSettings = { ...DEFAULT_STROKE };
   /** The smart brushes (D148): whether lines drawn are adjusted, how, and how strongly each feature draws them (kept on this computer). */
   smart: SmartSettings = loadSmart();
@@ -613,7 +643,7 @@ export class AppStore {
     this.viewTimer = setTimeout(() => {
       if (this.projectId !== id) return;
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch }));
       } catch { /* storage may be unavailable */ }
     }, 500);
   }
@@ -621,19 +651,22 @@ export class AppStore {
   private restoreView(id: string) {
     const w = this.world!;
     this.cameras = new Map();
+    this.galaxyModes = new Map();
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
     this.collapsed = [];
     this.multi = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; eventFilter?: unknown; collapsed?: unknown; branch?: unknown } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; collapsed?: unknown; branch?: unknown } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
         const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n)) && (c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));
-        if (ok && w.get('map_space', k)) this.cameras.set(k, c);
+        // (A galaxy's render has a camera of its own, D380: `<map>#picture`.)
+        if (ok && typeof k === 'string' && w.get('map_space', k.endsWith('#picture') ? k.slice(0, -8) : k)) this.cameras.set(k, c);
       }
+      if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
       if (v.time) this.time = fromJSONValue(v.time as Parameters<typeof fromJSONValue>[0]);
       if (Array.isArray(v.collapsed)) this.collapsed = v.collapsed.filter((k): k is string => typeof k === 'string');
@@ -977,14 +1010,15 @@ export class AppStore {
   }
 
   get camera(): Camera {
-    let c = this.cameras.get(this.spaceId);
-    // A flat map is always seen in plan; a round map never is.
-    const flat = this.world?.get('map_space', this.spaceId)?.kind === 'plane';
+    const key = this.cameraKey(), picture = key !== this.spaceId;
+    let c = this.cameras.get(key);
+    // A flat map is always seen in plan; a round map never is (nor a galaxy in three dimensions; its render always is).
+    const flat = picture || this.world?.get('map_space', this.spaceId)?.kind === 'plane';
     if (c && (c.projection === 'flat') !== flat) c = undefined;
-    if (!c) { c = flat ? flatCamera() : defaultCamera(); this.cameras.set(this.spaceId, c); }
+    if (!c) { c = picture ? pictureCamera() : flat ? flatCamera() : defaultCamera(); this.cameras.set(key, c); }
     return c;
   }
-  setCamera(c: Camera) { this.cameras.set(this.spaceId, c); this.notifyLive(); }
+  setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.notifyLive(); }
 
   async loadApp() {
     loadBasemap().then((b) => {

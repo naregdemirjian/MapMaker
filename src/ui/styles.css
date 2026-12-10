@@ -339,7 +339,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .brush-settings .popover input[type=range] { width: 130px; }
 .map-wrap { position: relative; flex: 1; min-height: 0; background: #171717; overflow: hidden; }
 .map-canvas { display: block; touch-action: none; }
-.map-hud { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; }
+.map-hud { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; max-width: calc(100% - 20px); flex-wrap: wrap; }
+.map-hud .space-scale { white-space: nowrap; }
 .hud-buttons { display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
 /* (The HUD lets the pointer through to the map, except on its buttons, and on its notes that explain themselves when
    the mouse rests on them: let through, their pop-up text never showed, D346.) */
@@ -942,10 +943,19 @@ p.small { font-size: 11.5px; }
 /* The solar system side by side (D192): moons chosen by planet. */
 .solar-row-moons { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0; }
 .solar-row-planet { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
-/* Baking a galaxy's picture (D193). */
-.map-hud .galaxy-bake { display: inline-flex; align-items: center; gap: 6px; background: var(--panel2); border: 1px solid var(--line); padding: 2px 7px; border-radius: 2px; cursor: pointer; pointer-events: auto; color: var(--text); font-size: 12px; white-space: nowrap; margin: 0; }
-.map-hud .galaxy-bake.on { border-color: var(--accent); }
-.map-hud .galaxy-bake input { margin: 0; }
+/* A galaxy's render (D380): its progress, and the panel that starts it. */
+.galaxy-bar { position: absolute; top: 10px; left: 10px; z-index: 5; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 290px); min-width: 150px; }
+.galaxy-bar .seg button, .galaxy-render-button { background: rgba(20,20,20,0.78); white-space: nowrap; }
+.galaxy-bar .seg button.on { background: var(--accent); color: #fff; }
+.galaxy-render-button { border-color: var(--accent); }
+.galaxy-render-button.on { background: var(--accent); color: #fff; }
+.galaxy-rendering { display: inline-flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--accent); padding: 3px 8px; border-radius: 2px; color: var(--text); font-size: 12px; white-space: nowrap; }
+.galaxy-progress { display: inline-block; width: 120px; height: 5px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
+.galaxy-progress > span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.galaxy-render-panel { position: absolute; left: 0; top: calc(100% + 6px); width: 280px; display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 9px 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); pointer-events: auto; font-size: 12px; z-index: 6; }
+.galaxy-render-panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.galaxy-render-panel select { flex: 1; max-width: 170px; }
+.galaxy-render-panel .row-buttons { display: flex; gap: 6px; justify-content: flex-end; }
 
 /* Number boxes that can be dragged up and down (D228). */
 input[type=number]:not(:focus):not(:disabled) { cursor: ns-resize; }
@@ -1147,3 +1157,5 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .story-design .sd-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-design .sd-add { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
 .story-design textarea { width: 100%; resize: vertical; }
+/* A galaxy map's symbols, explained in its look (D380). */
+.galaxy-legend { display: block; margin: 6px 0 4px; border: 1px solid var(--line); border-radius: 2px; }

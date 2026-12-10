@@ -4853,7 +4853,7 @@ try {
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space')), false);
   });
 
-  await h.step('The Milky Way: the whole galaxy, its arms and places; its picture as a draft, baked at full detail and kept, drawn without the graphics card (D193); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
+  await h.step('The Milky Way: the whole galaxy in three dimensions, its arms and places; rendered until it looks like a photograph, kept, and seen flat as the map; back to three dimensions and to the render; its own look; drawn flat without the graphics card (D380); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
@@ -4862,54 +4862,67 @@ try {
     await page.getByTestId('new-map-galaxy-systems').fill('400');
     await page.getByRole('button', { name: 'Create map' }).click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
-    await page.waitForFunction(() => /The Milky Way · 400 star systems and 33 places · rings every 10,000 ly/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''));
-    // The galaxy's glow: its middle bright, the dark sky beyond its edge.
-    await page.waitForFunction(() => !!(window as any).__mapmaker.starToPage(1));
-    const mid = (await page.evaluate(() => (window as any).__mapmaker.starToPage(1))) as [number, number];
-    const glow = await page.evaluate(([x, y]) => {
-      const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement, r = c.getBoundingClientRect(), k = c.width / r.width;
-      const at = (px: number, py: number) => { const d = c.getContext('2d')!.getImageData(Math.round((px - r.left) * k), Math.round((py - r.top) * k), 1, 1).data; return d[0] + d[1] + d[2]; };
-      return { middle: at(x + 6, y + 6), sky: at(r.left + 12, r.top + 12) };
-    }, mid);
-    assert.ok(glow.middle > 300 && glow.sky < 60, `bright in the middle, dark sky (${glow.middle}, ${glow.sky})`);
-    // The galaxy as a picture (D193): a draft while working, painted in workers; the middle bright, old yellow
-    // stars round it, an arm by the Sun bluer than they are.
-    await page.waitForFunction(() => (window as any).__mapmaker.galaxyPicture()?.size === 1024, undefined, { timeout: 120000 });
-    assert.equal(await page.getByTestId('galaxy-bake').getAttribute('data-state'), 'draft');
-    const sunAt = (await page.evaluate(() => (window as any).__mapmaker.starToPage(0))) as [number, number];
-    const colours = () => page.evaluate(([mx, my, sx, sy]) => {
-      const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement, r = c.getBoundingClientRect(), k = c.width / r.width;
-      // (The mean colour of a small square, clear of the place's own dot.)
-      const at = (px: number, py: number) => { const d = c.getContext('2d')!.getImageData(Math.round((px - r.left) * k) - 4, Math.round((py - r.top) * k) - 4, 9, 9).data; const o = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { o[0] += d[i]; o[1] += d[i + 1]; o[2] += d[i + 2]; } return o.map((v) => v / 81); };
-      // (Round the middle: a quarter of the way from the middle to the Sun; the arms: half as far again beyond the Sun.)
-      return { middle: at(mx + 10, my + 10), bulge: at(mx + (sx - mx) * 0.2, my + (sy - my) * 0.2), sky: at(r.left + 14, r.top + 14) };
-    }, [mid[0], mid[1], sunAt[0], sunAt[1]]);
-    const draft = await colours();
-    assert.ok(draft.middle[0] > 200 && draft.bulge[0] > draft.bulge[2] * 1.15 && draft.sky[0] + draft.sky[1] + draft.sky[2] < 60, `a bright middle, yellow round it, dark sky (${JSON.stringify(draft)})`);
+    // (Waited for by the clock, not by frames: without a graphics card the browser's first frames of the galaxy are slow.)
+    const slow = { timeout: 180000, polling: 500 };
+    await page.waitForFunction(() => /The Milky Way · 400 star systems and 33 places · rings every 10,000 ly/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
+    // The galaxy in three dimensions (D380): drawn by the graphics card, a sample more each frame while the view rests.
+    await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 6, undefined, slow);
+    await page.waitForFunction(() => !!(window as any).__mapmaker.starToPage(1), undefined, slow);
+    const where = () => page.evaluate(() => [(window as any).__mapmaker.starToPage(1), (window as any).__mapmaker.starToPage(0)]) as Promise<Array<[number, number]>>;
+    const colours = async () => {
+      const [m, s] = await where();
+      return page.evaluate(([mx, my, sx, sy]) => {
+        const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement, r = c.getBoundingClientRect(), k = c.width / r.width;
+        // (The mean colour of a small square, clear of the place's own mark.)
+        const at = (px: number, py: number) => { const d = c.getContext('2d')!.getImageData(Math.round((px - r.left) * k) - 4, Math.round((py - r.top) * k) - 4, 9, 9).data; const o = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { o[0] += d[i]; o[1] += d[i + 1]; o[2] += d[i + 2]; } return o.map((v) => v / 81); };
+        // (Round the middle: a fifth of the way from the middle to the Sun; the sky: a corner below the buttons.)
+        return { middle: at(mx + 10, my + 10), bulge: at(mx + (sx - mx) * 0.2, my + (sy - my) * 0.2), sky: at(r.right - 14, r.top + 60) };
+      }, [m[0], m[1], s[0], s[1]]);
+    };
+    const working = await colours();
+    assert.ok(working.middle[0] > 200 && working.bulge[0] > working.bulge[2] * 1.1 && working.sky[0] + working.sky[1] + working.sky[2] < 60, `a bright middle, yellow round it, dark sky (${JSON.stringify(working)})`);
     await h.screenshot('milky-way');
-    // Baked: painted at full detail and kept; the same galaxy, only finer.
-    await page.getByTestId('galaxy-baked').check();
-    await page.waitForFunction(() => document.querySelector('[data-testid=galaxy-bake]')?.getAttribute('data-state') === 'done', undefined, { timeout: 600000 });
-    assert.deepEqual(await page.evaluate(() => { const p = (window as any).__mapmaker.galaxyPicture(); return [p.size, p.baked]; }), [4096, true]);
-    assert.match((await page.getByTestId('galaxy-bake').textContent()) ?? '', /Baked at full detail/);
-    await page.waitForTimeout(150);
-    const baked = await colours();
-    for (const part of ['middle', 'bulge'] as const) for (let c = 0; c < 3; c++) assert.ok(Math.abs(baked[part][c] - draft[part][c]) < 45, `baked, the same galaxy at ${part} (${JSON.stringify(baked)} against ${JSON.stringify(draft)})`);
-    await h.screenshot('milky-way-baked');
-    // Kept on this computer for the next time.
-    await page.waitForFunction(() => new Promise((resolve) => { const r = indexedDB.open('mapmaker-galaxies', 1); r.onsuccess = () => { try { const q = r.result.transaction('pictures').objectStore('pictures').count(); q.onsuccess = () => resolve(q.result >= 1); q.onerror = () => resolve(false); } catch { resolve(false); } }; r.onerror = () => resolve(false); }), undefined, { timeout: 120000 });
-    // Without the graphics card the picture is drawn in pieces: the same to the eye.
-    await page.evaluate(() => { const m = (window as any).__mapmaker; m.setGalaxyGL(false); m.store.setCamera({ ...m.store.camera, zoom: m.store.camera.zoom + 0.0001 }); });
+    // Rendered from this view (as large as the view, quickly): kept with the project and shown flat as the map.
+    await page.getByTestId('galaxy-render').click();
+    await page.getByTestId('galaxy-render-panel').waitFor();
+    await page.getByTestId('galaxy-render-size').selectOption('1');
+    await page.getByTestId('galaxy-render-quality').selectOption('48');
+    await page.getByTestId('galaxy-render-start').click();
+    await page.getByTestId('galaxy-rendering').waitFor({ timeout: 180000 });
+    await page.waitForFunction(() => !(window as any).__mapmaker.galaxyRenderJob() && (window as any).__mapmaker.galaxyVolume()?.picture, undefined, { timeout: 1800000, polling: 1000 });
+    const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.render; });
+    assert.ok(kept.file && kept.width > 100 && kept.samples === 48 && kept.shape === 'milkyway', `kept with the map (${JSON.stringify(kept)})`);
+    await page.waitForTimeout(300);
+    const rendered = await colours();
+    for (const part of ['middle', 'bulge'] as const) for (let c = 0; c < 3; c++) assert.ok(Math.abs(rendered[part][c] - working[part][c]) < 60, `rendered, the same galaxy at ${part} (${JSON.stringify(rendered)} against ${JSON.stringify(working)})`);
+    await h.screenshot('milky-way-render');
+    // Back to three dimensions, and to the render again.
+    await page.getByTestId('galaxy-to-3d').click();
+    await page.waitForFunction(() => !(window as any).__mapmaker.galaxyVolume()?.picture, undefined, slow);
+    await page.getByTestId('galaxy-to-picture').click();
+    await page.waitForFunction(() => (window as any).__mapmaker.galaxyVolume()?.picture, undefined, slow);
+    // Its own look: the atlas's symbols explained; the lines as rings; the galaxy dustier, which the render does not show until rendered again; undone.
+    await page.getByTestId('space-look').click();
+    await page.getByTestId('galaxy-look-dialog').waitFor();
+    await page.getByTestId('galaxy-legend').waitFor();
+    await page.getByTestId('galaxy-look-galaxyGrid').selectOption('rings');
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look?.galaxyGrid === 'rings'; }, undefined, slow);
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setGalaxyAppearance(w, s.spaceId, { dust: 2 })); });
+    await page.getByTestId('galaxy-look-stale').waitFor({ timeout: 60000 });
+    await page.getByTestId('undo').click();
+    await page.getByTestId('undo').click();
+    await page.getByTestId('galaxy-look-stale').waitFor({ state: 'detached', timeout: 60000 });
+    // (Each undo goes to the project in turn: the lines are as at first once the second is done.)
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return (JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look?.galaxyGrid ?? 'atlas') === 'atlas'; }, undefined, slow);
+    await page.getByTestId('galaxy-look-close').click();
+    // Without the graphics card's galaxy in three dimensions: its flat picture (D193), painted in workers.
+    await page.getByTestId('galaxy-to-3d').click();
+    await page.evaluate(() => { const m = (window as any).__mapmaker; m.setGalaxyVolume(false); m.store.setCamera({ ...m.store.camera, zoom: m.store.camera.zoom + 0.0001 }); });
+    await page.waitForFunction(() => (window as any).__mapmaker.galaxyPicture()?.size === 1024, undefined, slow);
     await page.waitForTimeout(250);
-    const pieces = await colours();
-    await page.evaluate(() => { const m = (window as any).__mapmaker; m.setGalaxyGL(true); m.store.setCamera({ ...m.store.camera, zoom: 0 }); });
-    for (const part of ['middle', 'bulge'] as const) for (let c = 0; c < 3; c++) assert.ok(Math.abs(pieces[part][c] - baked[part][c]) < 30, `in pieces, the same picture at ${part} (${JSON.stringify(pieces)} against ${JSON.stringify(baked)})`);
-    assert.ok(pieces.sky[0] + pieces.sky[1] + pieces.sky[2] < 60);
-    // A draft again (the baked picture stays kept), and baked again at once.
-    await page.getByTestId('galaxy-baked').uncheck();
-    await page.waitForFunction(() => (window as any).__mapmaker.galaxyPicture()?.size === 1024);
-    await page.getByTestId('galaxy-baked').check();
-    await page.waitForFunction(() => (window as any).__mapmaker.galaxyPicture()?.baked === true);
+    const flat = await colours();
+    assert.ok(flat.middle[0] > 200 && flat.bulge[0] > flat.bulge[2] * 1.15 && flat.sky[0] + flat.sky[1] + flat.sky[2] < 60, `drawn flat: a bright middle, yellow round it, dark sky (${JSON.stringify(flat)})`);
+    await page.evaluate(() => { const m = (window as any).__mapmaker; m.setGalaxyVolume(true); m.store.setCamera({ ...m.store.camera, zoom: 0 }); });
     // A place found by search: its kind and distances.
     await page.getByTestId('search').fill('orion nebula');
     await page.getByTestId('search-result').filter({ hasText: 'Orion Nebula' }).first().click();

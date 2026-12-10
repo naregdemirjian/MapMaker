@@ -5,13 +5,12 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 ## Where things stand
 
-- **The work is on the branch `claude/upbeat-ptolemy-6erec9`**: on 9 December it joined the three copies
-  (`claude/youthful-ride-mvbzzt`: disasters and finer pattern, D362 to D369; this branch: the interface, D370 to D374;
-  `claude/new-features`: posters, timeline, story line, D375 to D379). `main` is old.
+- **The work is on the branch `claude/epic-hawking-sii9jx`**, started from
+  `claude/upbeat-ptolemy-6erec9`, which on 9 December joined the three copies (D362 to D379). `main` is old.
   Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D380.**
+  trying a thing again. **The next number is D381.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -93,6 +92,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   themes, pictures, notes, drawn lines, crowds gathered, saved as a picture (D379). Next: sections, who takes part,
   lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
+- **Galaxy maps (D380)**: in 3D, rendered as photographs; an atlas look.
 
 ## The user
 

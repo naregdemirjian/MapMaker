@@ -2,6 +2,9 @@ import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
+import { galaxyVolume, setGalaxyVolume } from '../space/galaxy-volume.ts';
+import { galaxyRenderJob } from './galaxy-render-job.ts';
+import { lastMeter } from '../space/galaxy-content.ts';
 import { spaceSettingsOf as galaxySettingsOf } from '../world-model/world-settings.ts';
 import { App } from './App.tsx';
 import { installNumberScrub } from './number-scrub.ts';
@@ -54,6 +57,10 @@ function shown(width: number, height: number) {
 (window as unknown as { __mapmaker: unknown }).__mapmaker = {
   // (Galaxy pictures, D193: for the tests, drawing without the graphics card, and forgetting what was baked.)
   setGalaxyGL, forgetBakedGalaxies,
+  // (The galaxy in three dimensions, D380: for the tests, drawing without it; how it stands; the render being made.)
+  setGalaxyVolume,
+  galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false } : null; },
+  galaxyRenderJob() { const j = galaxyRenderJob(); return j ? { spaceId: j.spaceId, progress: j.progress, stage: j.stage, width: j.width, height: j.height } : null; },
   /** The picture the galaxy map shown draws now: how large, and whether it is the baked one. */
   galaxyPicture() {
     const g = galaxySettingsOf(store.world?.get('map_space', store.spaceId) ?? null)?.galaxy;

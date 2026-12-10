@@ -5,7 +5,8 @@ import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore, add } from '../../core-time/index.ts';
 import { listedHere } from '../events-here.ts';
-import { basemapSourceOf, worldSettings, isSpaceMap } from '../../world-model/world-settings.ts';
+import { basemapSourceOf, worldSettings, isSpaceMap, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import type { MapSpaceRow } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { eventVisible } from '../components/EventGroups.tsx';
@@ -251,7 +252,7 @@ export function ListPanel({ list }: { list: ListKind }) {
       {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map">
         {w.all('map_space').sort((a, b) => a.sort_order - b.sort_order).map((sp) => (
           <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}`} data-testid={`map-row-${sp.name}`} title="View this map, and show it in Properties" onClick={() => { const before = s.spaceId; s.set({ selection: null, spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); }}>
-            {sp.name}<span className="muted"> · {sp.kind === 'plane' ? `flat, ${(worldSettings(sp) as { widthKm?: number }).widthKm?.toLocaleString() ?? '?'} km wide` : `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</span>
+            {sp.name}<span className="muted"> · {mapKindNote(sp)}</span>
           </div>
         ))}
         <button className="link pad-link" onClick={() => s.set({ dialog: 'data-export' })} data-testid="open-data-export" title="The map at a date as GeoJSON; events, countries, relationships and features as CSV">Export data (GeoJSON, CSV)…</button>
@@ -308,4 +309,16 @@ export function ListPanel({ list }: { list: ListKind }) {
       </div>
     </div>
   );
+}
+
+/** What kind of map a row of the Maps list is: a globe's radius, a flat map's width, or what a map of space shows. */
+function mapKindNote(sp: MapSpaceRow): string {
+  if (sp.kind === 'plane') return `flat, ${(worldSettings(sp) as { widthKm?: number }).widthKm?.toLocaleString() ?? '?'} km wide`;
+  const space = spaceSettingsOf(sp);
+  if (space) {
+    if (space.catalogue === 'galaxy') return space.galaxy?.kind === 'invented' ? 'a galaxy of its own' : 'a galaxy';
+    if (space.catalogue === 'solar') return 'the solar system';
+    return `stars within ${Math.round(space.radiusLy).toLocaleString()} light years`;
+  }
+  return `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`;
 }

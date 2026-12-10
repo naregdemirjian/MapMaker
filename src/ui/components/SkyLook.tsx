@@ -2,7 +2,7 @@
 // drawn as the map would draw them, a look made up by chance, and every part of the look to change: the
 // stars, the sky, the lines and names, whether the map is seen in three dimensions or as a flat chart,
 // and how realms are drawn. Docked at the side, so the map changes in view as the look does.
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
@@ -14,6 +14,7 @@ import { seeded } from '../../presentation/looks.ts';
 import { PHOTO_CREDIT } from '../../space/planet-photos.ts';
 import { Slider } from './LabelStyles.tsx';
 import { NumberField } from '../inputs.tsx';
+import { GalaxyLookDialog } from './GalaxyLook.tsx';
 
 /** A small patch of sky for the presets' pictures: stars of every kind, and two realms meeting. */
 const SAMPLE = (() => {
@@ -64,8 +65,11 @@ export function SkyLookDialog() {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
+  // (A galaxy map has a look of its own, D380; its stars' look only when its places are drawn as stars.)
+  const [stars, setStars] = useState(false);
   const close = () => s.set({ dialog: null });
   if (!space || !settings) return null;
+  if (settings.catalogue === 'galaxy' && !stars) return <GalaxyLookDialog onStars={() => setStars(true)} />;
   const look = settings.look ?? DEFAULT_SKY;
   const save = (next: SkyLook, label?: string) => s.execute((w) => cmd.setSkyLook(w, space.id, next, label));
   const set = (patch: Partial<SkyLook>) => save({ ...look, ...patch });
@@ -92,6 +96,7 @@ export function SkyLookDialog() {
     <div className="modal-back see-through">
       <div className="modal sky-look" role="dialog" aria-label="How the stars look" data-testid="sky-look-dialog">
         <div className="modal-head"><h2>How the stars look</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        {settings.catalogue === 'galaxy' && <div className="sky-actions"><button onClick={() => setStars(false)} data-testid="sky-to-galaxy" title="Back to how the galaxy looks">← How the galaxy looks</button></div>}
         <p className="muted">Start from a look, then change any part of it. The map shows each change as you make it; shots and exports of this map draw it the same way.</p>
         {/* The looks by kind (D217): drawn for the story, illustrated charts, or as photographed. */}
         {SKY_KINDS.map((k) => (

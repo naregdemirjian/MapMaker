@@ -27,7 +27,9 @@ export interface SpaceScene {
   dust?: GalaxyDust;
   /** The galaxy drawn (D193: its picture is asked for with galaxyImageNow). */
   galaxy?: GalaxySettings;
-  armNames?: Array<{ name: string; at: Vec3 }>;
+  armNames?: Array<{ name: string; at: Vec3; path?: Vec3[] }>;
+  /** A galaxy map's atlas (D380): where the Sun (or home) is, for the lines of longitude, and its name. */
+  atlas?: { home: Vec3; homeName: string };
   /** Lines from each star down to the plane (not on a galaxy: it is flat). */
   dropLines?: boolean;
   /** Where the middle of the galaxy is, for the panel (D116). */
@@ -61,7 +63,7 @@ export function spaceScene(settings: SpaceSettings | null, t: Instant, onLoad?: 
     const rings = Array.from({ length: Math.floor(R / step + 1e-9) }, (_, i) => ({ r: step * (i + 1), label: `${(step * (i + 1)).toLocaleString('en-GB')} ly` }));
     // (A held system's realm reaches about half way to its neighbours.)
     const systems = Math.max(1, g.cat.stars.filter((s) => s.minor).length);
-    return { cat: g.cat, radius: R, rings, axisLabel: null, unit: 'ly', dust: g.dust, galaxy: settings.galaxy, armNames: g.arms, dropLines: false, realmReach: Math.max(R / 200, (0.9 * R) / Math.sqrt(systems)), middle: [0, 0, 0] };
+    return { cat: g.cat, radius: R, rings, axisLabel: null, unit: 'ly', dust: g.dust, galaxy: settings.galaxy, armNames: g.arms, dropLines: false, realmReach: Math.max(R / 200, (0.9 * R) / Math.sqrt(systems)), middle: [0, 0, 0], atlas: { home: g.model.home, homeName: g.cat.byId.get(0)?.name ?? 'Sun' } };
   }
   const planets = exoplanetsNow(onLoad);
   return { cat: nearbyStarsNow(onLoad), radius: settings?.radiusLy ?? 50, unit: 'ly', planets: planets ? hostsOf(planets) : undefined };

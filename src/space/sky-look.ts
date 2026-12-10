@@ -70,6 +70,13 @@ export interface SkyLook {
   realmGlow: number;
   /** The Sun, the planets and the Moon as photographed (D191): spheres wrapped in pictures of them, lit from the Sun. */
   photo: boolean;
+  // A galaxy map (D380).
+  /** Its places and star systems as an atlas's symbols for their kinds, or as stars (as a map of the stars draws them). */
+  galaxyMarks: 'atlas' | 'stars';
+  /** Its lines: rings round the middle and lines of longitude from the Sun, the rings alone (as before D380), or none. */
+  galaxyGrid: 'atlas' | 'rings' | 'none';
+  /** Which of its star systems are drawn: all, only those held, or none. */
+  galaxySystems: 'all' | 'held' | 'none';
   /** The Sun seen as a star (D217): a blazing point of light with rays, as a telescope sees it from far off, not a disc. */
   sunAsStar: boolean;
 }
@@ -83,6 +90,7 @@ export const DEFAULT_SKY: SkyLook = {
   grid: '#8cafdc', gridOpacity: 0.32, names: '#e1e8f5', nameFont: 'sans', dropLines: true,
   chart: false, chartGrid: 'rings', chartSpacing: 0, heights: 'numbers',
   realms: 'borders', realmFill: 0.22, realmBorder: 1.6, realmGlow: 0.5, photo: false, sunAsStar: false,
+  galaxyMarks: 'atlas', galaxyGrid: 'atlas', galaxySystems: 'all',
 };
 
 /** The kinds of looks (D217): drawn for the story (basic), as an illustrated chart, or as photographed. */
@@ -160,6 +168,8 @@ export function skyLookOf(o: unknown): SkyLook {
     heights: pick(x.heights, ['numbers', 'symbols', 'none'] as const, d.heights),
     realms: pick(x.realms, ['borders', 'glow', 'none'] as const, d.realms),
     realmFill: num(x.realmFill, 0, 1, d.realmFill), realmBorder: num(x.realmBorder, 0, 8, d.realmBorder), realmGlow: num(x.realmGlow, 0, 2, d.realmGlow),
+    galaxyMarks: pick(x.galaxyMarks, ['atlas', 'stars'] as const, d.galaxyMarks), galaxyGrid: pick(x.galaxyGrid, ['atlas', 'rings', 'none'] as const, d.galaxyGrid),
+    galaxySystems: pick(x.galaxySystems, ['all', 'held', 'none'] as const, d.galaxySystems),
   };
 }
 

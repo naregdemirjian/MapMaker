@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D380. The Milky Way overhauled: a galaxy in three dimensions, rendered as a photograph, seen flat as the map
+
+**Why.** The user (10 December): "complete overhaul of the milky way thing": in three dimensions; "render" instead of
+bake, worked on until it looks like a real photograph of the galaxy; that render saved, opened at any time, and the
+map then works on it in two dimensions; the three-dimensional working view always to go back to; appearance first,
+then speed while working; and a look of the galaxy map's own, not the star map's.
+
+**What.**
+- **The galaxy in three dimensions** (`galaxy-volume.ts`, WebGL2 with float targets): face-on maps of the galaxy made
+  once on the card (young stars, glowing gas, dust, the old disc's grain; from the painter of D193), then the volume
+  marched along each pixel's ray: thin and thick old discs, young stars and gas in thin layers, dust thicker than them
+  that dims and reddens (more for blue light), lifted dust filaments and clumps from a 3D noise, the bulge, bar and
+  core, a halo; 200,000 single stars as points dimmed by the dust before them; far galaxies behind. Each frame adds a
+  jittered sample; the exposure is metered from the light (half the galaxy's light at a key, the brightest pixels held
+  below white), shown with an asinh curve that keeps colours. Working view: 2048 maps, 40 steps, up to 40 samples
+  while resting, half resolution while moving, fewer pixels on cards too slow for the size.
+- **Render…** (top left of the map): size (as the view to four times it, up to 12,000 px) and quality (48, 128 or 320
+  samples); made in tiles from the middle out at full detail (4096 maps, 96 steps), its progress shown, stoppable; kept
+  as a PNG among the project's files and in the map's settings (`galaxy.render`: file, size, camera, shape, look,
+  exposure, samples; one undo step). The map is then **the render, flat**: dragged, zoomed about the pointer, turned;
+  the stars, places, realms and names drawn over it from the camera it was taken from. **3D view** / **The render**
+  switch; each map remembers which. A render of another galaxy's shape is not shown (one's own galaxy from another
+  seed); other star systems keep it.
+- **The map's own look**: an atlas of the galaxy, not a chart of stars: rings round the middle and lines of galactic
+  longitude from the Sun (degrees at the edge), places by the symbols star atlases give their kinds (nebulae squares,
+  planetary nebulae rayed rings, open clusters dotted rings, globular clusters crossed rings, supernova remains bursts,
+  pulsars beams, black holes dark rings, galaxies ellipses, the Sun ☉), star systems as small points, the arms' names
+  in spaced capitals along the arms, fewer names when the whole galaxy is in view. **Look…** on a galaxy map opens
+  its own panel: the eight parts of the galaxy's look (brightness, dust, young stars, glowing gas, bulge and bar,
+  single stars, far galaxies, glow), places as symbols (a legend) or as stars, lines, which systems, colours,
+  lettering, realms. The star map's look stays available ("How the stars are drawn…").
+- **Exports**: a shot looking flat at a render draws it; otherwise the galaxy in 3D (32 samples). Without WebGL2,
+  the painted picture of D193, as before.
+
+**Checked.** Type check; `npm test` (915 pass, 6 new); build; in the test browser: 3D from above, tilted, edge on,
+near the Sun; a render made, kept, seen flat, zoomed, 3D and back; the look panel; the workflow's Milky Way step alone.
+**Not kept.** A log curve metered on the mean light (edge on, burnt white); dust as thin as the young stars (the lane
+a bright orange line). **Known faults.** Close in the galaxy is soft (maps of 70 light-years a pixel at work, 35 in a
+render). A render takes minutes in the test browser (no graphics card); on a card it should take seconds (not
+measured).
+
 ### D379. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
 
 **Why.** The user (9 December), after D378: "it looks too basic"; to customise everything about how it looks, down

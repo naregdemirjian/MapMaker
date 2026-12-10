@@ -1,0 +1,543 @@
+// The shaders of a galaxy seen in three dimensions (D380). A galaxy is a volume of light and dust: the graphics card
+// first paints its face-on maps once (where its young stars, glowing gas and dust lie in the plane, from the same
+// arms, bar and bulge its star systems follow), then for every pixel follows the ray from the camera through the
+// galaxy, adding the light of its parts (bulge, bar, thin and thick discs, arms, gas, a faint halo) as the dust in
+// front dims and reddens it. Single stars are points in space, dimmed by the dust between them and the camera.
+
+/** Hashing and gradient noise (Perlin's improved noise, from a seed), shared by the shaders. */
+const NOISE = /* glsl */ `
+uint hsh(uint x) { x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu; x ^= x >> 16u; return x; }
+uint hsh3(ivec3 c, uint s) { return hsh(uint(c.x) * 0x8da6b343u ^ hsh(uint(c.y) * 0xd8163841u ^ hsh(uint(c.z) * 0xcb1ab31fu ^ s))); }
+uint hsh2(ivec2 c, uint s) { return hsh(uint(c.x) * 0x8da6b343u ^ hsh(uint(c.y) * 0xd8163841u ^ s)); }
+float g3(uint h, vec3 f) {
+  h &= 15u;
+  float u = h < 8u ? f.x : f.y;
+  float v = h < 4u ? f.y : (h == 12u || h == 14u ? f.x : f.z);
+  return ((h & 1u) == 0u ? u : -u) + ((h & 2u) == 0u ? v : -v);
+}
+float g2(uint h, vec2 f) {
+  h &= 7u;
+  float u = h < 4u ? f.x : f.y, v = h < 4u ? f.y : f.x;
+  return ((h & 1u) == 0u ? u : -u) + ((h & 2u) == 0u ? 0.5 * v : -0.5 * v);
+}
+float noise3(vec3 p, uint s) {
+  vec3 i = floor(p), f = p - i;
+  ivec3 c = ivec3(i);
+  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float a0 = g3(hsh3(c, s), f), a1 = g3(hsh3(c + ivec3(1, 0, 0), s), f - vec3(1, 0, 0));
+  float a2 = g3(hsh3(c + ivec3(0, 1, 0), s), f - vec3(0, 1, 0)), a3 = g3(hsh3(c + ivec3(1, 1, 0), s), f - vec3(1, 1, 0));
+  float b0 = g3(hsh3(c + ivec3(0, 0, 1), s), f - vec3(0, 0, 1)), b1 = g3(hsh3(c + ivec3(1, 0, 1), s), f - vec3(1, 0, 1));
+  float b2 = g3(hsh3(c + ivec3(0, 1, 1), s), f - vec3(0, 1, 1)), b3 = g3(hsh3(c + ivec3(1, 1, 1), s), f - vec3(1, 1, 1));
+  return mix(mix(mix(a0, a1, u.x), mix(a2, a3, u.x), u.y), mix(mix(b0, b1, u.x), mix(b2, b3, u.x), u.y), u.z);
+}
+float noise2(vec2 p, uint s) {
+  vec2 i = floor(p), f = p - i;
+  ivec2 c = ivec2(i);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float a = g2(hsh2(c, s), f), b = g2(hsh2(c + ivec2(1, 0), s), f - vec2(1, 0));
+  float d = g2(hsh2(c + ivec2(0, 1), s), f - vec2(0, 1)), e = g2(hsh2(c + ivec2(1, 1), s), f - vec2(1, 1));
+  return mix(mix(a, b, u.x), mix(d, e, u.x), u.y) * 1.2;
+}
+float rand(uvec3 v) { return float(hsh(v.x * 0x9e3779b9u ^ hsh(v.y * 0x85ebca6bu ^ hsh(v.z)))) / 4294967296.0; }
+`;
+
+/** A triangle covering the whole target: every pixel is drawn once. */
+export const FULLSCREEN_VS = /* glsl */ `#version 300 es
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  gl_Position = vec4(p, 0.0, 1.0);
+}`;
+
+/** Most arms a galaxy can have in the shaders (its own and the ones only painted). */
+export const MAX_ARMS = 12;
+
+/**
+ * The face-on maps (rendered once for a galaxy): red, its young stars' light; green, its glowing gas; blue, its dust
+ * (how much it dims light seen straight through the disc); alpha, how its old disc's light varies from place to
+ * place. All from the place in light-years: a map of any size is the same galaxy, with less or more of its detail.
+ */
+export const MAP_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec2 u_size;
+uniform float u_E, u_R, u_S, u_px, u_bulge, u_disc, u_inner;
+uniform int u_nArms;
+uniform vec4 u_armA[${MAX_ARMS}];
+uniform vec4 u_armB[${MAX_ARMS}];
+uniform vec4 u_bar;
+uniform vec2 u_cot;
+uniform uint u_seed;
+out vec4 o;
+${NOISE}
+const float PI = 3.14159265358979;
+const float RAD = PI / 180.0;
+float sm(float a, float b, float x) { return smoothstep(a, b, x); }
+float streaks(uint seed, float c, float s, float lr, float around, float along, int oct, bool ridged) {
+  float sum = 0.0, amp = 1.0, norm = 0.0, f = 1.0;
+  for (int i = 0; i < 5; i++) {
+    if (i >= oct) break;
+    float fo = float(i);
+    float v = noise3(vec3(c * around * f + fo * 17.3, s * around * f - fo * 9.1, lr * along * f + fo * 31.7), seed);
+    sum += amp * (ridged ? 1.0 - abs(v) * 2.0 : v);
+    norm += amp; amp *= 0.55; f *= 2.0;
+  }
+  return sum / norm;
+}
+float cloudy(uint seed, vec2 p, float len, int oct, bool ridged) {
+  float sum = 0.0, amp = 1.0, norm = 0.0, l = len * u_S;
+  for (int i = 0; i < 7; i++) {
+    if (i >= oct || l <= u_px * 2.2) break;
+    float fo = float(i);
+    float v = noise2(p / l + vec2(fo * 13.7, -fo * 7.9), seed);
+    sum += amp * (ridged ? 1.0 - abs(v) * 2.0 : v);
+    norm += amp; amp *= 0.55; l *= 0.5;
+  }
+  return norm > 0.0 ? sum / norm : 0.0;
+}
+void main() {
+  vec2 q = gl_FragCoord.xy / u_size;
+  float x = (q.x * 2.0 - 1.0) * u_E, y = (q.y * 2.0 - 1.0) * u_E;
+  float S = u_S, R = u_R;
+  uint sWarp = u_seed * 7u + 1u, sStreak = u_seed * 7u + 2u, sDust = u_seed * 7u + 3u, sFine = u_seed * 7u + 4u;
+  float r0 = length(vec2(x, y));
+  if (r0 > R * 1.17) { o = vec4(0.0); return; }
+  // The place, pushed about a little so that nothing is a perfect spiral.
+  float w1x = noise2(vec2(x, y) / (13000.0 * S), sWarp), w1y = noise2(vec2(x, y) / (13000.0 * S) + vec2(37.7, -11.3), sWarp);
+  float w2x = noise2(vec2(x, y) / (2600.0 * S) + vec2(5.1, 8.7), sWarp), w2y = noise2(vec2(x, y) / (2600.0 * S) + vec2(-21.4, 44.2), sWarp);
+  float push = sm(0.05, 0.3, r0 / R);
+  float wx = x + (w1x * 2300.0 + w2x * 260.0) * S * push, wy = y + (w1y * 2300.0 + w2y * 260.0) * S * push;
+  float r = max(1.0, length(vec2(wx, wy))), lnr = log(r), rho = r / R, lr = lnr - log(R * 0.1);
+  float betaRad = PI - atan(wy, wx), beta = betaRad / RAD;
+  int octA = int(clamp(floor(log2(r * 0.11 / u_px)) + 1.0, 1.0, 5.0));
+  int octF = int(clamp(floor(log2(r * 0.055 / u_px)) + 1.0, 1.0, 5.0));
+  // The arms: how near each is, on its inner side (toward the middle) or its outer.
+  float armLight = 0.0, armBroad = 0.0, lane = 0.0, glowBand = 0.0;
+  for (int k = 0; k < ${MAX_ARMS}; k++) {
+    if (k >= u_nArms) break;
+    vec4 A = u_armA[k], B = u_armB[k];
+    for (int turn = -1; turn <= 1; turn++) {
+      float b = beta + 360.0 * float(turn);
+      if (b < B.x - 25.0 || b > B.y + 25.0) continue;
+      float lnRa = A.x - (b - A.y) * RAD * A.z;
+      float d = r * (lnr - lnRa) * A.w;
+      float w = B.z * (0.6 + 0.5 * min(1.0, r / (R * 0.5))) * (0.8 + 0.55 * B.w);
+      if (abs(d) > w * 5.0) continue;
+      float strong = pow(B.w, 1.6);
+      float ends = sm(B.x - 25.0, B.x + 45.0, b) * (1.0 - sm(B.y - 50.0, B.y + 25.0, b));
+      float qq = d / w;
+      float ridge = qq < 0.0 ? exp(-qq * qq / 0.85) : exp(-qq * qq / 3.4);
+      armLight += strong * ends * ridge;
+      armBroad += strong * ends * exp(-qq * qq / 7.0);
+      float ql = (d + 0.8 * w) / (0.32 * w);
+      lane += strong * ends * exp(-ql * ql);
+      float qp = (d + 0.45 * w) / (0.5 * w);
+      glowBand += strong * ends * exp(-qp * qp);
+    }
+  }
+  float inner = u_inner;
+  float insideBar = sm(inner * 0.55, inner * 1.7, r);
+  armLight = min(1.5, armLight) * insideBar;
+  armBroad = min(1.6, armBroad) * insideBar;
+  lane = min(1.5, lane) * sm(inner * 0.45, inner * 1.2, r) * (0.15 + 0.85 * sm(-0.2, 0.3, cloudy(sWarp, vec2(wx + 31000.0 * S, wy), 6500.0, 2, false)));
+  // Clouds: drawn out along the arms, feathers more open than they are, and round ones of every size.
+  float phiA = lr * u_cot.x + betaRad, phiF = lr * u_cot.y + betaRad;
+  float cA = cos(phiA), sA0 = sin(phiA), cF = cos(phiF), sF0 = sin(phiF);
+  float calm = sm(0.03, 0.16, rho);
+  float sA = streaks(sStreak, cA, sA0, lr, 2.6, 9.0, min(3, octA), false) * calm;
+  float sF = streaks(sStreak, cF, sF0, lr + 3.1, 5.2, 5.0, min(3, octF), false) * calm;
+  float puff = cloudy(sFine, vec2(wx, wy), 3200.0, 5, false);
+  float mottle = cloudy(sFine, vec2(wx + 1234.0 * S, wy + 4321.0 * S), 420.0, 4, false);
+  float wisps = cloudy(sDust, vec2(wx - 2345.0 * S, wy + 987.0 * S), 520.0, 4, false);
+  float flock = max(0.0, 0.5 + 0.7 * sA + 0.3 * sF + 0.6 * puff);
+  float clump = max(0.0, 0.5 + 0.45 * sA + 0.25 * sF + 0.8 * puff + 0.4 * mottle);
+  // The edge of the disc: ragged, and further out where an arm reaches it.
+  float edge = 1.0 - sm(0.84, 1.07, r0 / R * (1.0 + 0.035 * w2x) - 0.05 * min(1.0, armBroad));
+  float mid = exp(-r / (u_disc * 3.5)) * edge;
+  // Dust: lanes along the arms' inner edges, threads and blots between and across them, swirls into the middle.
+  float dR = streaks(sDust, cF, sF0, lr, 6.5, 8.0, min(4, octF), true) * calm;
+  float dA = streaks(sDust, cA, sA0, lr + 1.7, 4.2, 20.0, min(4, octA), true) * calm;
+  float blot = cloudy(sDust, vec2(wx + 7000.0 * S, wy - 3000.0 * S), 2400.0, 5, true);
+  float threads = pow(max(0.0, dR), 3.0) * 0.6 + pow(max(0.0, dA), 3.0) * 0.35 + pow(max(0.0, blot + 0.05), 4.0) * 0.4;
+  float dustEnv = sm(0.02, 0.1, rho) * (1.0 - sm(0.7, 1.12, rho));
+  float swirlN = streaks(sDust, cF, sF0, lr * 0.6 + 9.2, 2.2, 2.4, 3, true);
+  float barLight = 0.0;
+  if (u_bar.x > 0.0) {
+    float bx = x * u_bar.z + y * u_bar.w, by = -x * u_bar.w + y * u_bar.z;
+    float mm = pow(pow(abs(bx) / (u_bar.x * 0.78), 2.2) + pow(abs(by) / (u_bar.y * 0.95), 2.2), 1.0 / 2.2);
+    barLight = exp(-mm * mm * 1.15);
+  }
+  float swirl = (1.0 - sm(inner * 0.5, inner * 1.5, r)) * sm(u_bulge * 0.2, u_bulge * 1.3, r0) * pow(max(0.0, swirlN * 0.8 + blot * 0.5 + 0.1), 2.0) * 2.4 * (1.0 - 0.85 * min(1.0, barLight * 1.6));
+  float gap = max(0.0, 1.0 - armBroad * 1.3);
+  float tau = dustEnv * (lane * (0.5 + 1.1 * max(0.0, dA) + 0.5 * max(0.0, dR) + 0.5 * max(0.0, blot)) * (1.5 + 1.3 * (1.0 - sm(0.25, 0.6, rho)))
+    + threads * (0.3 + 0.8 * min(1.2, armBroad)) + gap * 0.5 * (0.75 - 0.5 * puff)
+    + pow(max(0.0, wisps + 0.05), 2.0) * 1.6 * (0.12 + min(1.0, lane) + 0.25 * min(1.0, armBroad))) + swirl;
+  // Light: young blue-white stars along the arms, in clumps; glowing gas along the arms' inner edges, in ragged patches.
+  float young = (armLight * (0.3 + 0.9 * clump * clump) + armBroad * 0.05 * flock) * mid * 1.6 + mid * flock * flock * 0.03;
+  float pinkN = cloudy(sFine, vec2(wx - 9100.0 * S, wy + 4700.0 * S), 1700.0, 4, false);
+  float pink = min(1.3, glowBand) * insideBar * pow(max(0.0, pinkN - 0.05), 3.0) * mid * 5.0;
+  // The old disc's own grain: brighter in its clouds and along the arms.
+  float oldMod = (0.62 + 0.3 * puff + 0.2 * sA) * 0.95 + armBroad * 0.35;
+  o = vec4(young, pink, tau, max(0.0, oldMod));
+}`;
+
+/**
+ * Glowing clouds and young clusters laid onto the face-on maps (additively): each a soft ragged blob. Glowing gas
+ * (kind 0) goes into the gas, its white-hot heart into the young stars; a cluster (kind 1) into the young stars.
+ */
+export const CLOUD_VS = /* glsl */ `#version 300 es
+in vec2 a_corner;
+in vec4 a_cloud;   // x, y, radius (ly), brightness
+in vec2 a_more;    // kind, turn
+uniform float u_E, u_px;
+out vec2 v_d;
+out float v_r, v_lum, v_kind, v_turn, v_keep;
+void main() {
+  float rr = max(a_cloud.z, u_px * 0.6), reach = max(a_cloud.z * 2.6, u_px * 1.5);
+  vec2 p = a_cloud.xy + a_corner * reach;
+  v_d = a_corner * reach;
+  v_r = rr; v_lum = a_cloud.w; v_kind = a_more.x; v_turn = a_more.y;
+  // (A cloud smaller than a texel keeps its light: as bright, spread over the texel.)
+  v_keep = (a_cloud.z * a_cloud.z) / (rr * rr);
+  gl_Position = vec4(p / u_E, 0.0, 1.0);
+}`;
+export const CLOUD_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 v_d;
+in float v_r, v_lum, v_kind, v_turn, v_keep;
+uniform float u_px;
+uniform uint u_seed;
+out vec4 o;
+${NOISE}
+void main() {
+  float rag = v_r > u_px * 1.5 ? 1.0 + 0.45 * noise2(v_d / v_r * 1.6 + vec2(v_turn, -v_turn), u_seed * 7u + 4u) : 1.0;
+  float d2 = dot(v_d, v_d) / (v_r * v_r * rag * rag);
+  if (d2 > 6.5) discard;
+  float v = exp(-d2 * 1.1) * v_lum * v_keep, heart = exp(-d2 * 5.0) * v_lum * v_keep;
+  // (Young stars, glowing gas: as the face-on maps hold them.)
+  o = v_kind < 0.5 ? vec4(heart * 0.8 + v * 0.1, v * 0.5 + heart * 0.25, 0.0, 0.0) : vec4(v * 0.85 + heart * 0.7, 0.0, 0.0, 0.0);
+}`;
+
+/** The camera's uniforms and how a pixel of the picture becomes a ray (the same as SpaceView's projection). */
+const CAMERA = /* glsl */ `
+uniform vec2 u_tile;        // this tile's size (px)
+uniform vec2 u_offset;      // where it starts in the whole picture (px, from the top left)
+uniform vec2 u_jitter;      // where in its pixel this sample is taken (0..1)
+uniform vec3 u_eye, u_right, u_up, u_fwd;
+uniform float u_focal;      // px
+uniform vec2 u_centre;      // px
+uniform vec2 u_rot;         // the picture's turn: cos, sin
+uniform vec4 u_ortho;       // a chart (x > 0.5): rays straight down; yz the point in the middle, w px per light-year
+void rayOf(vec2 s, out vec3 ro, out vec3 rd) {
+  vec2 d = s - u_centre;
+  vec2 c = vec2(d.x * u_rot.x + d.y * u_rot.y, -d.x * u_rot.y + d.y * u_rot.x);
+  if (u_ortho.x > 0.5) { ro = vec3(u_ortho.y + c.x / u_ortho.w, u_ortho.z - c.y / u_ortho.w, 1.0e6); rd = vec3(0.0, 0.0, -1.0); }
+  else { ro = u_eye; rd = normalize(u_fwd + u_right * (c.x / u_focal) - u_up * (c.y / u_focal)); }
+}
+`;
+
+/** The galaxy's parts as they lie in space (shared by the volume and the stars' dimming). */
+const GALAXY = /* glsl */ `
+uniform sampler2D u_map;
+uniform highp sampler3D u_noise;
+uniform float u_E, u_R, u_texel;
+uniform vec4 u_h;           // scale heights: old thin disc, young stars, glowing gas, dust
+uniform vec4 u_dust;        // amount, how clumpy, the clumps' size (ly), the share lifted above the plane
+uniform vec3 u_kappa;       // how much dust dims red, green and blue
+float sech2n(float z, float h) { float e = exp(-2.0 * abs(z) / h); return 4.0 * e / ((1.0 + e) * (1.0 + e)) / (2.0 * h); }
+vec4 mapAt(vec2 xy, float lod) {
+  vec2 uv = xy / (2.0 * u_E) + 0.5;
+  if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return vec4(0.0);
+  return textureLod(u_map, uv, lod);
+}
+/** The dust's density at a point (per light-year, as it dims green light), from the face-on map's dust there. */
+float dustAt(vec3 p, float sigma, float detail) {
+  if (sigma <= 0.0) return 0.0;
+  float n = texture(u_noise, p / u_dust.z).r;
+  if (detail > 0.5) n = n * 0.62 + texture(u_noise, p / (u_dust.z * 0.27) + 0.37).g * 0.38;
+  float clump = mix(1.0, max(0.0, 0.25 + 1.5 * n), u_dust.y);
+  float lifted = u_dust.w * sech2n(p.z, u_h.w * 3.5) * smoothstep(0.55, 0.85, texture(u_noise, p / (u_dust.z * 2.3) + 0.71).g);
+  return u_dust.x * sigma * (sech2n(p.z, u_h.w) * clump + lifted);
+}
+`;
+
+/**
+ * The volume: for each pixel, its ray through the galaxy, its light added up as the dust in front dims it. Writes
+ * the light (linear) and how much of the background shows through.
+ */
+export const VOLUME_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+${CAMERA}
+${GALAXY}
+uniform float u_Zmax, u_Rmax;
+uniform vec4 u_thick;       // thick disc's share and height; halo's brightness and size
+uniform vec4 u_disc;        // old disc's scale length; the radius inside which the bar has swept it; the edge
+uniform vec4 u_bulge;       // bulge: size, flattening, brightness, the core's size
+uniform vec4 u_bar;         // half length, half width, cos, sin of its angle (0 length: none)
+uniform vec4 u_barI;        // bar's brightness and height; the core's brightness
+uniform vec3 u_cOld, u_cOldOut, u_cYoung, u_cHii, u_cBulge, u_cBar, u_cCore, u_cHalo;
+uniform vec4 u_gain;        // young stars, glowing gas, old stars, the middle
+uniform float u_detail;     // 1: the finer dust (renders)
+uniform int u_steps;
+uniform uint u_sample;
+uniform float u_bg;         // the far galaxies and stars behind (0: none)
+out vec4 o;
+${NOISE}
+float sm(float a, float b, float x) { return smoothstep(a, b, x); }
+/** Far beyond the galaxy: a few faint stars and small distant galaxies, fixed to the sky. */
+vec3 deepSky(vec3 rd, float pix) {
+  vec3 a = abs(rd);
+  vec2 uv; float face;
+  if (a.x >= a.y && a.x >= a.z) { uv = rd.yz / a.x; face = rd.x > 0.0 ? 0.0 : 1.0; }
+  else if (a.y >= a.z) { uv = rd.xz / a.y; face = rd.y > 0.0 ? 2.0 : 3.0; }
+  else { uv = rd.xy / a.z; face = rd.z > 0.0 ? 4.0 : 5.0; }
+  const float N = 420.0;
+  vec2 g = (uv * 0.5 + 0.5) * N;
+  vec2 cell = floor(g);
+  vec3 sum = vec3(0.0);
+  float px = pix * N * 0.5;  // a pixel, in cells
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = cell + vec2(i, j);
+    uvec3 key = uvec3(uvec2(ivec2(c) + 4096), uint(face) + 17u);
+    float h = rand(key);
+    vec2 at = c + vec2(rand(key + 11u), rand(key + 23u));
+    vec2 d = g - at;
+    if (h < 0.022) {
+      // A distant galaxy: a small soft oval, yellowish, at any slant.
+      float ang = rand(key + 31u) * 6.2832, ax = 0.25 + 0.75 * rand(key + 41u), size = 0.12 + 0.32 * pow(rand(key + 53u), 3.0);
+      vec2 e = vec2(cos(ang) * d.x + sin(ang) * d.y, (-sin(ang) * d.x + cos(ang) * d.y) / ax);
+      float s2 = size * size + px * px * 0.36;
+      float b = 0.0016 * (0.3 + rand(key + 67u)) * size * size / s2;
+      sum += b * exp(-dot(e, e) / s2) * mix(vec3(1.0, 0.86, 0.66), vec3(0.8, 0.85, 1.0), rand(key + 79u) * 0.5);
+    } else if (h < 0.09) {
+      // A faint star.
+      float s2 = px * px * 0.36 + 0.0004;
+      float b = 0.0009 * pow(rand(key + 97u), 6.0) * 0.0004 / s2 * 3.0;
+      vec3 col = mix(vec3(1.0, 0.82, 0.62), vec3(0.75, 0.85, 1.0), rand(key + 101u));
+      sum += b * exp(-dot(d, d) / s2) * col;
+    }
+  }
+  return sum;
+}
+void main() {
+  vec2 s = vec2(gl_FragCoord.x - 0.5, u_tile.y - gl_FragCoord.y - 0.5) + u_offset + u_jitter;
+  vec3 ro, rd;
+  rayOf(s, ro, rd);
+  uvec3 pk = uvec3(uvec2(s * 7.0 + 1000.0), u_sample);
+  float xi = rand(pk);
+  float t0 = 0.0, t1 = 1.0e12;
+  if (abs(rd.z) > 1.0e-7) { float a = (-u_Zmax - ro.z) / rd.z, b = (u_Zmax - ro.z) / rd.z; t0 = max(t0, min(a, b)); t1 = min(t1, max(a, b)); }
+  else if (abs(ro.z) > u_Zmax) t1 = -1.0;
+  float A = dot(rd.xy, rd.xy), B = dot(ro.xy, rd.xy), C = dot(ro.xy, ro.xy) - u_Rmax * u_Rmax;
+  if (A > 1.0e-12) { float disc = B * B - A * C; if (disc < 0.0) t1 = -1.0; else { float q = sqrt(disc); t0 = max(t0, (-B - q) / A); t1 = min(t1, (-B + q) / A); } }
+  else if (C > 0.0) t1 = -1.0;
+  vec3 L = vec3(0.0), T = vec3(1.0);
+  // (A pixel, in radians of the camera's view: for how much of the maps' detail a step can hold.)
+  float pix = u_ortho.x > 0.5 ? 0.0 : 1.0 / u_focal;
+  if (t1 > t0) {
+    // Steps: as long as the part of the ray in the disc allows, and finer near the plane and near the middle.
+    float zd = u_h.x * 3.0, s0 = t0, s1 = t1;
+    if (abs(rd.z) > 1.0e-7) { float a = (-zd - ro.z) / rd.z, b = (zd - ro.z) / rd.z; s0 = max(t0, min(a, b)); s1 = min(t1, max(a, b)); }
+    float inDisc = max(0.0, s1 - s0);
+    float dtMax = max(inDisc / (0.7 * float(u_steps)), 12.0);
+    float rz = max(abs(rd.z), 1.0e-5);
+    float t = t0;
+    vec3 cOld;
+    for (int i = 0; i < 4096; i++) {
+      if (i >= u_steps * 2 || t >= t1) break;
+      vec3 p0 = ro + rd * t;
+      float dt = min(dtMax, (u_h.w * 0.7 + abs(p0.z) * 0.35) / rz);
+      dt = min(dt, max(0.22 * length(p0), 40.0));
+      dt = clamp(dt, 6.0, t1 - t + 1.0e-3);
+      float tm = t + dt * xi;
+      vec3 p = ro + rd * tm;
+      float foot = u_ortho.x > 0.5 ? 1.0 / u_ortho.w : tm * pix;
+      vec4 m = mapAt(p.xy, max(0.0, log2(max(foot, dt * 0.25) / u_texel)));
+      float r = length(p.xy), rho = r / u_R;
+      // The old stars: a thin disc and a thick one, swept clear inside the bar, bluer far out.
+      float edge = 1.0 - sm(0.84, 1.07, rho);
+      float sweep = u_bar.x > 0.0 ? 0.45 + 0.55 * sm(u_disc.y * 0.4, u_disc.y * 1.6, r) : 1.0;
+      float discS = exp(-r / u_disc.x) * edge * sweep;
+      float oldD = discS * m.a * ((1.0 - u_thick.x) * sech2n(p.z, u_h.x) + u_thick.x * sech2n(p.z, u_thick.y));
+      vec3 e = mix(u_cOld, u_cOldOut, sm(0.15, 0.6, rho)) * oldD * u_gain.z;
+      // Young stars and glowing gas, in thin layers.
+      e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * u_gain.x);
+      e += u_cHii * (m.g * sech2n(p.z, u_h.z) * u_gain.y);
+      // A faint wide glow round it all.
+      e += u_cHalo * (u_thick.z * exp(-length(vec3(p.xy, p.z * 1.6)) / u_thick.w) / (2.0 * u_thick.w));
+      // The bulge, the bar and the bright middle.
+      float pr = length(p);
+      if (pr < u_bulge.x * 9.0 || (u_bar.x > 0.0 && r < u_bar.x * 1.6)) {
+        vec2 b = vec2(p.x * u_bar.z + p.y * u_bar.w, -p.x * u_bar.w + p.y * u_bar.z);
+        float mb = length(vec3(b.x * 0.8, b.y * 1.15, p.z / u_bulge.y));
+        float bul = exp(-pow(mb / (u_bulge.x * 0.8), 0.9)) * u_bulge.z;
+        float core = exp(-pr / u_bulge.w) * u_barI.z;
+        float barL = 0.0;
+        if (u_bar.x > 0.0) {
+          float mm = pow(pow(abs(b.x) / (u_bar.x * 0.78), 2.2) + pow(abs(b.y) / (u_bar.y * 0.95), 2.2), 1.0 / 2.2);
+          barL = exp(-mm * mm * 1.15) * exp(-(p.z * p.z) / (u_barI.y * u_barI.y)) * u_barI.x;
+        }
+        e += (u_cBulge * bul + u_cBar * barL + u_cCore * core) * u_gain.w;
+      }
+      // Dust in front dims what is behind it, the blue most.
+      float dd = dustAt(p, m.b, u_detail);
+      vec3 ext = u_kappa * dd;
+      vec3 tau = ext * dt;
+      vec3 Ts = exp(-tau);
+      vec3 w = vec3(tau.r > 1.0e-5 ? (1.0 - Ts.r) / ext.r : dt, tau.g > 1.0e-5 ? (1.0 - Ts.g) / ext.g : dt, tau.b > 1.0e-5 ? (1.0 - Ts.b) / ext.b : dt);
+      L += T * e * w;
+      T *= Ts;
+      t += dt;
+      if (max(T.r, max(T.g, T.b)) < 0.002) break;
+    }
+  }
+  if (u_bg > 0.0 && max(T.r, max(T.g, T.b)) > 0.01 && u_ortho.x < 0.5) L += T * deepSky(rd, pix) * u_bg;
+  o = vec4(L, (T.r + T.g + T.b) / 3.0);
+}`;
+
+/**
+ * Single stars: points in space, each as bright as its light at the camera's distance spread over a pixel's patch
+ * of the galaxy, dimmed by the dust between it and the camera; a soft round spot a little over a pixel wide.
+ */
+export const STARS_VS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+in vec3 a_pos;
+in vec3 a_col;
+${CAMERA}
+${GALAXY}
+uniform float u_psf;        // the spot's width (px)
+uniform float u_flux;       // how bright the stars are, all told
+uniform float u_detail;
+out vec3 v_col;
+out float v_size;
+void main() {
+  vec3 v = a_pos - u_eye;
+  float depth = u_ortho.x > 0.5 ? 1.0 : dot(v, u_fwd);
+  vec2 c;
+  float scale;
+  if (u_ortho.x > 0.5) { c = vec2(a_pos.x - u_ortho.y, -(a_pos.y - u_ortho.z)) * u_ortho.w; scale = u_ortho.w; }
+  else { if (depth < 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; v_col = vec3(0.0); v_size = 1.0; return; } c = vec2(dot(v, u_right), -dot(v, u_up)) * (u_focal / depth); scale = u_focal / depth; }
+  vec2 s = u_centre + vec2(c.x * u_rot.x - c.y * u_rot.y, c.x * u_rot.y + c.y * u_rot.x) - u_offset;
+  float size = ceil(u_psf * 7.0) + 1.0;
+  if (s.x < -size || s.y < -size || s.x > u_tile.x + size || s.y > u_tile.y + size) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; v_col = vec3(0.0); v_size = 1.0; return; }
+  gl_Position = vec4(s.x / u_tile.x * 2.0 - 1.0, 1.0 - s.y / u_tile.y * 2.0, 0.0, 1.0);
+  gl_PointSize = size;
+  v_size = size;
+  // The dust between the star and the camera.
+  vec3 to = u_ortho.x > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-v);
+  float zd = u_h.w * 4.0;
+  float a0 = 0.0, a1 = u_ortho.x > 0.5 ? zd * 2.0 : length(v);
+  if (abs(to.z) > 1.0e-6) { float ta = (-zd - a_pos.z) / to.z, tb = (zd - a_pos.z) / to.z; a0 = max(a0, min(ta, tb)); a1 = min(a1, max(ta, tb)); }
+  a1 = min(a1, a0 + u_R * 2.5);
+  vec3 tau = vec3(0.0);
+  if (a1 > a0) {
+    float ds = (a1 - a0) / 10.0;
+    for (int i = 0; i < 10; i++) {
+      vec3 p = a_pos + to * (a0 + (float(i) + 0.5) * ds);
+      tau += u_kappa * dustAt(p, mapAt(p.xy, 1.0).b, u_detail) * ds;
+    }
+  }
+  // (Light per pixel: the star's light over the patch of the galaxy a pixel covers there.)
+  v_col = a_col * u_flux * scale * scale * exp(-tau);
+}`;
+export const STARS_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec3 v_col;
+in float v_size;
+uniform float u_psf;
+out vec4 o;
+void main() {
+  vec2 d = (gl_PointCoord - 0.5) * v_size;
+  float s2 = u_psf * u_psf;
+  float g = exp(-dot(d, d) / (2.0 * s2)) / (6.2831853 * s2);
+  o = vec4(v_col * g, 0.0);
+}`;
+
+/** One sample more into the running mean of a view's light. */
+export const ACCUM_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D u_prev, u_sample;
+uniform float u_n;
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(u_prev, p, 0), s = texelFetch(u_sample, p, 0);
+  o = u_n <= 1.0 ? s : a + (s - a) / u_n;
+}`;
+
+/** Halving a picture of light (for the glow round bright parts). */
+export const DOWN_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D u_src;
+uniform vec2 u_texel;   // the source's texel
+out vec4 o;
+void main() {
+  vec2 uv = gl_FragCoord.xy * 2.0 * u_texel;
+  vec4 c = texture(u_src, uv) * 0.5;
+  c += texture(u_src, uv + vec2(-1.0, -1.0) * u_texel) * 0.125;
+  c += texture(u_src, uv + vec2(1.0, -1.0) * u_texel) * 0.125;
+  c += texture(u_src, uv + vec2(-1.0, 1.0) * u_texel) * 0.125;
+  c += texture(u_src, uv + vec2(1.0, 1.0) * u_texel) * 0.125;
+  o = c;
+}`;
+
+/** A soft blur one way (for the glow). */
+export const BLUR_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D u_src;
+uniform vec2 u_dir;     // a texel along the way blurred
+out vec4 o;
+void main() {
+  vec2 uv = gl_FragCoord.xy / vec2(textureSize(u_src, 0));
+  vec4 c = texture(u_src, uv) * 0.2270270;
+  c += (texture(u_src, uv + u_dir * 1.3846154) + texture(u_src, uv - u_dir * 1.3846154)) * 0.3162162;
+  c += (texture(u_src, uv + u_dir * 3.2307692) + texture(u_src, uv - u_dir * 3.2307692)) * 0.0702703;
+  o = c;
+}`;
+
+/**
+ * From light to a picture, as an astronomer stretches a photograph of a galaxy: the exposure (the galaxy's middle tone
+ * at 1); the glow of the bright parts added, as a camera's optics spread it; then a stretch that keeps faint parts in
+ * view and lets bright ones roll off (the inverse hyperbolic sine of the brightness, its colour kept), the brightest
+ * turning white as film does; a little more colour; and a fine grain against banding. With `u_alpha` the light is the
+ * opacity (as bright over black, clear where there is none).
+ */
+export const DISPLAY_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D u_acc;
+uniform sampler2D u_glow;
+uniform vec2 u_tile, u_offset, u_size;
+uniform float u_exposure, u_glowAmount, u_grain, u_sat;
+uniform vec2 u_stretch;     // the softening (where the stretch turns from straight to logarithmic) and the white
+uniform int u_alpha;
+uniform uint u_seed;
+out vec4 o;
+${NOISE}
+float asinh_(float x) { return log(x + sqrt(x * x + 1.0)); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec3 v = texelFetch(u_acc, p, 0).rgb;
+  if (u_glowAmount > 0.0) {
+    vec2 s = vec2(gl_FragCoord.x, u_tile.y - gl_FragCoord.y) + u_offset;
+    v += texture(u_glow, vec2(s.x / u_size.x, 1.0 - s.y / u_size.y)).rgb * u_glowAmount;
+  }
+  v = max(v * u_exposure, 0.0);
+  float L = dot(v, vec3(0.2126, 0.7152, 0.0722));
+  float y = asinh_(L / u_stretch.x) / asinh_(u_stretch.y / u_stretch.x);
+  vec3 c = L > 1.0e-9 ? v * (y / L) : vec3(0.0);
+  // (More colour, then the brightest parts whiter, and nothing beyond white.)
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = max(mix(vec3(l), c, u_sat), 0.0);
+  c = mix(c, vec3(l), smoothstep(0.7, 1.05, l) * 0.55);
+  float top = max(c.r, max(c.g, c.b));
+  if (top > 1.0) c = mix(c / top, vec3(1.0), clamp((top - 1.0) * 0.6, 0.0, 1.0));
+  if (u_grain > 0.0) {
+    vec2 s = vec2(gl_FragCoord.x, u_tile.y - gl_FragCoord.y) + u_offset;
+    float n = rand(uvec3(uvec2(s), u_seed)) + rand(uvec3(uvec2(s), u_seed + 1u)) - 1.0;
+    c = clamp(c + n * u_grain * (0.35 + 0.65 * sqrt(l)), 0.0, 1.0);
+  }
+  o = u_alpha == 1 ? vec4(c, max(c.r, max(c.g, c.b))) : vec4(c, 1.0);
+}`;

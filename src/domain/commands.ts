@@ -1,5 +1,6 @@
 // Domain commands: every user action is one of these. Each runs inside a transaction against the
 // in-memory world and returns the exact row diffs to save (and to undo). Commands never draw anything.
+import { appearanceOf, galaxyRenderOf, galaxyShapeKey, type GalaxyAppearance, type GalaxyRender } from '../space/galaxy-look.ts';
 import { layerBordersOf, COAST_BORDERS, type LayerBorders, type CoastBorder } from '../render-engine/border-look.ts';
 import { countryLookOf, layerLookOf, lookPresetsOf, type CountryLook, type LayerLook, type LookPreset } from '../render-engine/country-look.ts';
 import { calendarProblems, type CalendarDef } from '../core-time/index.ts';
@@ -10,7 +11,7 @@ import {
 import { type Instant, type Calendar, toStore, fromStore, NEG_INF, compare, isFiniteInstant, add, addMs, diff, stepDate, MS_PER_DAY } from '../core-time/index.ts';
 import { branchAt, branchCuts, seenAt, branchName, branchAndBelow, branchLine } from '../temporal-engine/branches.ts';
 import {
-  BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, baseEventOf, isBaseEvent, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind, type FeatureRow, type RelationRow,
+  BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, baseEventOf, isBaseEvent, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind, type FeatureRow, type RelationRow, type MapSpaceRow,
 } from '../world-model/schema.ts';
 import { type Vec3, vecToLonLat, normalize, lonLatToVec, angle, arcDirectionAtEnd } from '../geo-kernel/vec.ts';
 import { TopologyError, type PathStep } from '../geo-kernel/arrangement.ts';
@@ -320,7 +321,44 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice): 
   const o = space ? (worldSettings(space) as { space?: Record<string, unknown> }) : null;
   if (!space || space.kind !== 'space' || o?.space?.catalogue !== 'galaxy') throw new Error('Only a galaxy map can be made again.');
   checkGalaxy(galaxy);
-  return run(world, 'Make the galaxy again', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, radiusLy: galaxy.kind === 'milkyway' ? 60000 : Math.round(galaxy.radiusLy * 1.2), galaxy: { ...galaxy, seed: Math.round(galaxy.seed), systems: Math.round(galaxy.systems), arms: Math.round(galaxy.arms) } } }) }));
+  const before = (o.space.galaxy ?? {}) as Record<string, unknown>;
+  const next: Record<string, unknown> = { ...galaxy, seed: Math.round(galaxy.seed), systems: Math.round(galaxy.systems), arms: Math.round(galaxy.arms) };
+  // (Its look in three dimensions stays; its render too while it still shows the galaxy's shape, D380.)
+  if (before.appearance) next.appearance = before.appearance;
+  const render = galaxyRenderOf(before.render);
+  if (render && render.shape === galaxyShapeKey(next as unknown as GalaxyChoice)) next.render = before.render;
+  return run(world, 'Make the galaxy again', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, radiusLy: galaxy.kind === 'milkyway' ? 60000 : Math.round(galaxy.radiusLy * 1.2), galaxy: next } }) }));
+}
+
+/** A galaxy map's settings as kept, or an error for any other map. */
+function galaxyMap(world: World, spaceId: string): { space: MapSpaceRow; o: { space: Record<string, unknown> } & Record<string, unknown>; galaxy: Record<string, unknown> } {
+  const space = world.get('map_space', spaceId);
+  const o = space ? (worldSettings(space) as { space?: Record<string, unknown> }) : null;
+  if (!space || space.kind !== 'space' || o?.space?.catalogue !== 'galaxy') throw new Error('Only a galaxy map has a galaxy to draw.');
+  return { space, o: o as { space: Record<string, unknown> } & Record<string, unknown>, galaxy: { ...(o.space.galaxy as Record<string, unknown>) } };
+}
+
+/**
+ * A galaxy map's render (D380): the picture made from the working view, kept with the project, that the map shows
+ * flat; or none (the map is seen in three dimensions again). The picture's file stays in the project, so undo brings
+ * the render back.
+ */
+export function setGalaxyRender(world: World, spaceId: string, render: GalaxyRender | null): CommandResult {
+  const { space, o, galaxy } = galaxyMap(world, spaceId);
+  if (render) {
+    const r = galaxyRenderOf(render);
+    if (!r) throw new Error('That is not a render of the galaxy.');
+    galaxy.render = r;
+  } else delete galaxy.render;
+  delete galaxy.baked;
+  return run(world, render ? 'Render the galaxy' : 'Remove the galaxy\'s render', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, galaxy } }) }));
+}
+
+/** How a galaxy map's galaxy looks in three dimensions (D380): its brightness, dust, gas, stars, glow. */
+export function setGalaxyAppearance(world: World, spaceId: string, appearance: Partial<GalaxyAppearance>, label = 'Change how the galaxy looks'): CommandResult {
+  const { space, o, galaxy } = galaxyMap(world, spaceId);
+  galaxy.appearance = appearanceOf({ ...appearanceOf(galaxy.appearance), ...appearance });
+  return run(world, label, (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, galaxy } }) }));
 }
 
 /**

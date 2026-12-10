@@ -1,0 +1,193 @@
+// What the graphics card needs to draw a galaxy in three dimensions (D380): its arms as numbers for the shaders, its
+// glowing clouds and young clusters (laid onto its face-on maps), its single stars as points in space, how thick and
+// how bright each of its parts is, and a block of noise that makes its dust clumpy. Pure arithmetic from a seed: the
+// same in Node and the browser.
+import { seeded } from '../presentation/looks.ts';
+import { samplePoint, type GalaxyModel } from './galaxy.ts';
+import { cloudsOf, pictureExtent } from './galaxy-picture.ts';
+import { MAX_ARMS } from './galaxy-glsl.ts';
+import { DEFAULT_APPEARANCE, type GalaxyAppearance } from './galaxy-look.ts';
+
+const RAD = Math.PI / 180;
+
+export { appearanceOf, DEFAULT_APPEARANCE, type GalaxyAppearance } from './galaxy-look.ts';
+/** A galaxy's arms (its own, then those only painted) as the shaders read them: ln of the reference radius, its angle, tan and cos of the pitch; where it starts and ends, how wide and how strong. */
+export function armUniforms(m: GalaxyModel): { a: Float32Array; b: Float32Array; n: number } {
+  const arms = [...m.arms, ...(m.paintArms ?? [])].slice(0, MAX_ARMS);
+  const a = new Float32Array(MAX_ARMS * 4), b = new Float32Array(MAX_ARMS * 4);
+  arms.forEach((arm, i) => {
+    a.set([Math.log(arm.rRef), arm.betaRef, Math.tan(arm.pitch * RAD), Math.cos(arm.pitch * RAD)], i * 4);
+    b.set([arm.from, arm.to, arm.width, arm.weight], i * 4);
+  });
+  return { a, b, n: arms.length };
+}
+
+/** How the spiral streaks of a galaxy's clouds and feathers are wound (cotangents of their pitches). */
+export function streakWinding(m: GalaxyModel): [number, number] {
+  const meanPitch = m.arms.length ? m.arms.reduce((s, a) => s + a.pitch * a.weight, 0) / m.arms.reduce((s, a) => s + a.weight, 0) : 14;
+  return [1 / Math.tan(Math.max(6, meanPitch) * RAD), 1 / Math.tan(Math.min(40, meanPitch * 2 + 4) * RAD)];
+}
+
+/** Where the arms begin (inside it, the bar or the bulge has the disc to itself), light-years. */
+export const innerOf = (m: GalaxyModel): number => (m.bar ? m.bar.half * 0.8 : m.bulge * 2.2);
+
+/** A galaxy's glowing clouds and young clusters: x, y, radius, brightness, kind (0 gas, 1 cluster), turn of its ragged edge. */
+export function cloudData(m: GalaxyModel, seed: number): Float32Array {
+  const clouds = cloudsOf(m, seed);
+  const out = new Float32Array(clouds.length * 6);
+  clouds.forEach((c, i) => out.set([c.x, c.y, c.r, c.lum, c.kind, c.turn], i * 6));
+  return out;
+}
+
+/**
+ * A galaxy's single stars as points in space: x, y, z (light-years) and the light of each in red, green and blue
+ * (brightness times area, in light-years squared: what spreads over a pixel's patch of the galaxy). Most are faint
+ * and a few bright; in the arms mostly blue-white, in the middle yellow and orange, a red giant now and then. The
+ * light of `count` stars together is the same whatever the count.
+ */
+export function starData(m: GalaxyModel, seed: number, count: number): Float32Array {
+  const rnd = seeded(seed * 15485863 + 29);
+  const S = m.radiusLy / 60000;
+  const out = new Float32Array(count * 6);
+  // (60,000 stars of about 33 light-years' light each were the painted picture's; more stars share as much light.)
+  const share = (60000 / count) * 1.31 * (33 * S) ** 2;
+  for (let i = 0; i < count; i++) {
+    const { p, part } = samplePoint(m, rnd, { bulge: 0.08, arms: 0.6 });
+    const b = Math.pow(rnd(), 7) * 1.5 + 0.06, t = rnd();
+    const warm = part === 0 ? 0.75 : part === 1 ? 0.18 : 0.4;
+    const col = t < warm * 0.25 ? [1, 0.55, 0.38] : t < warm ? [1, 0.86, 0.62] : t < warm + 0.25 ? [1, 0.98, 0.95] : [0.72, 0.82, 1];
+    out.set([p[0], p[1], p[2], b * col[0] * share, b * col[1] * share, b * col[2] * share], i * 6);
+  }
+  return out;
+}
+
+/** The numbers of a galaxy's parts in space: how thick, how large and how bright, and their colours. */
+export interface VolumeParams {
+  E: number; R: number; S: number; zMax: number; rMax: number;
+  /** Scale heights: old thin disc, young stars, glowing gas, dust (light-years). */
+  h: [number, number, number, number];
+  /** Thick disc's share and height; the faint halo's brightness and size. */
+  thick: [number, number, number, number];
+  /** Old disc's scale length; the radius the bar has swept; unused; unused. */
+  disc: [number, number, number, number];
+  /** Bulge: size, flattening, brightness (per light-year), the core's size. */
+  bulge: [number, number, number, number];
+  /** Bar: half length, half width, cos and sin of its angle (no bar: all 0). */
+  bar: [number, number, number, number];
+  /** Bar's brightness (per light-year) and height; the core's brightness (per light-year). */
+  barI: [number, number, number, number];
+  /** Dust: amount, how clumpy, the clumps' size, the share lifted out of the plane. */
+  dust: [number, number, number, number];
+  /** How much dust dims red, green and blue (green 1). */
+  kappa: [number, number, number];
+  colours: { old: number[]; oldOut: number[]; young: number[]; hii: number[]; bulge: number[]; bar: number[]; core: number[]; halo: number[] };
+  inner: number; bulgeSize: number; discSize: number;
+}
+
+/** The numbers of a galaxy's parts in space, from its model and how it looks. */
+export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_APPEARANCE): VolumeParams {
+  const R = m.radiusLy, S = R / 60000, E = pictureExtent(m);
+  // (Thicknesses as the Milky Way's: an old thin disc a thousand light-years thick, a thick one three times that, young
+  // stars and gas in a layer a third and a fifth as thick, the dust thinner still, so that seen edge on a dark lane
+  // runs along the middle of the light.)
+  const th = m.thickness;
+  const h: [number, number, number, number] = [th * 0.9, th * 0.24, th * 0.2, th * 0.38];
+  const bulge = m.bulge, q = 0.58;
+  // (Brightnesses per light-year chosen so that, seen face on, each part is as bright as the painted picture's.)
+  const bulgeI = 1 / (2 * 1.05 * q * bulge * 0.8), coreR = bulge * 0.14, coreI = 1 / (2 * coreR);
+  const bar = m.bar;
+  const barH = bar ? Math.max(th * 1.1, bar.width * 0.38) : 1;
+  const barAngle = bar ? Math.PI - bar.angle * RAD : 0;
+  return {
+    E, R, S, zMax: Math.max(th * 4.5, bulge * 3.2), rMax: R * 1.18,
+    h,
+    thick: [0.14, th * 3, 0.16 * look.core, m.disc * 2.2],
+    disc: [m.disc * 1.6, innerOf(m), 0, 0],
+    bulge: [bulge, q, bulgeI * look.core, coreR],
+    bar: bar ? [bar.half, bar.width, Math.cos(barAngle), Math.sin(barAngle)] : [0, 0, 1, 0],
+    barI: [bar ? (1 / (Math.sqrt(Math.PI) * barH)) * look.core : 0, barH, coreI * look.core, 0],
+    dust: [look.dust, 0.85, 4200 * S, 0.12],
+    kappa: [0.75, 1, 1.3],
+    colours: {
+      old: [1.0, 0.86, 0.68], oldOut: [0.92, 0.88, 0.84], young: [0.62, 0.76, 1.0], hii: [1.0, 0.34, 0.5],
+      bulge: [1.12, 1.0, 0.8], bar: [1.6, 1.42, 1.1], core: [3.3, 3.2, 2.85], halo: [0.86, 0.84, 0.8],
+    },
+    inner: innerOf(m), bulgeSize: bulge, discSize: m.disc,
+  };
+}
+
+/** Gradient noise that wraps every `period` cells (for a block of noise that tiles in every direction). */
+function periodicNoise(seed: number, period: number): (x: number, y: number, z: number) => number {
+  const rnd = seeded(seed);
+  const n = period;
+  const grads = new Float32Array(n * n * n * 3);
+  for (let i = 0; i < n * n * n; i++) {
+    // (A direction at random, evenly over the sphere.)
+    const z = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+    grads.set([r * Math.cos(a), r * Math.sin(a), z], i * 3);
+  }
+  const g = (i: number, j: number, k: number, x: number, y: number, z: number) => {
+    const q = ((((k % n) + n) % n) * n * n + (((j % n) + n) % n) * n + (((i % n) + n) % n)) * 3;
+    return grads[q] * x + grads[q + 1] * y + grads[q + 2] * z;
+  };
+  const f = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+  return (x, y, z) => {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = x - i, v = y - j, w = z - k;
+    const a = f(u), b = f(v), c = f(w);
+    const l = (t0: number, t1: number, s: number) => t0 + (t1 - t0) * s;
+    return l(
+      l(l(g(i, j, k, u, v, w), g(i + 1, j, k, u - 1, v, w), a), l(g(i, j + 1, k, u, v - 1, w), g(i + 1, j + 1, k, u - 1, v - 1, w), a), b),
+      l(l(g(i, j, k + 1, u, v, w - 1), g(i + 1, j, k + 1, u - 1, v, w - 1), a), l(g(i, j + 1, k + 1, u, v - 1, w - 1), g(i + 1, j + 1, k + 1, u - 1, v - 1, w - 1), a), b),
+      c,
+    );
+  };
+}
+
+/**
+ * A block of noise that tiles in every direction (`size` cubed, two bytes each): in the first, clouds of one size
+ * with a second octave; in the second, finer ones. About 0.5 on average.
+ */
+export function noiseVolume(size = 64, seed = 5): Uint8Array {
+  const coarse = periodicNoise(seed, 8), finer = periodicNoise(seed + 1, 16), fine2 = periodicNoise(seed + 2, 32);
+  const out = new Uint8Array(size * size * size * 2);
+  for (let k = 0; k < size; k++) for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const x = i / size, y = j / size, z = k / size;
+    const a = coarse(x * 8, y * 8, z * 8) * 0.7 + finer(x * 16, y * 16, z * 16) * 0.3;
+    const b = finer(x * 16 + 0.5, y * 16 + 0.5, z * 16 + 0.5) * 0.65 + fine2(x * 32, y * 32, z * 32) * 0.35;
+    const q = ((k * size + j) * size + i) * 2;
+    out[q] = Math.max(0, Math.min(255, Math.round((0.5 + a * 0.75) * 255)));
+    out[q + 1] = Math.max(0, Math.min(255, Math.round((0.5 + b * 0.75) * 255)));
+  }
+  return out;
+}
+
+/**
+ * How a picture's exposure is set from its light, as a photographer would: the light below `floor` is the sky, not
+ * the galaxy; the brightness above which half of the galaxy's light lies (its arms seen face on, its disc seen edge on;
+ * never its small bright middle) is brought to `key`; and the brightest `share` of the whole picture no higher than
+ * `white`.
+ */
+export const METER = { floor: 0.003, key: 3.2, white: 60, share: 0.002, least: 0.05, most: 400 };
+/** Debugging: what the last metering found. */
+export const lastMeter = { half: 0, top: 0, exposure: 1, galaxy: 0 };
+
+/** The exposure a picture's light calls for (linear light, RGBA floats, as the card holds it). */
+export function meterLight(px: Float32Array): number {
+  const n = Math.floor(px.length / 4);
+  const lum = new Float32Array(n);
+  let m = 0, total = 0;
+  for (let i = 0; i < n; i++) {
+    const L = 0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2];
+    if (L > METER.floor && Number.isFinite(L)) { lum[m++] = L; total += L; }
+  }
+  lastMeter.galaxy = m / Math.max(1, n);
+  if (m < Math.max(16, n * 0.002)) { lastMeter.exposure = 1; return 1; }
+  const sorted = lum.subarray(0, m).sort();
+  // (From the brightest down, until half the light is counted.)
+  let acc = 0, half = sorted[m - 1];
+  for (let i = m - 1; i >= 0; i--) { acc += sorted[i]; if (acc >= total / 2) { half = sorted[i]; break; } }
+  const top = sorted[Math.max(0, m - 1 - Math.floor(n * METER.share))];
+  const exposure = Math.max(METER.least, Math.min(METER.most, METER.key / half, METER.white / Math.max(top, 1e-6)));
+  Object.assign(lastMeter, { half, top, exposure });
+  return exposure;
+}

@@ -15,7 +15,7 @@ import type { Engine } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
 import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, FRONT_COLOR, FRONT_SIDE, mediaBox, drawTeeth, warsAt, type PassName, type TerritoryFill, type RenderOptions, type FrontTeeth } from '../render-engine/map-renderer.ts';
 import { SvgPen, SvgPath, withSvgPaths, esc, num } from '../export/svg-pen.ts';
-import { frameSetup, basemapFor, terrainFor, detailForFrame, drawShotOverlays, drawSpaceFrame, lookStyles, PASS_DEFS, type ExportPassDef } from './export-driver.ts';
+import { frameSetup, basemapFor, terrainFor, detailForFrame, drawShotOverlays, drawSpaceFrame, galaxyFramesReady, lookStyles, PASS_DEFS, type ExportPassDef } from './export-driver.ts';
 import { territoryPolygons, facesPolygons } from '../domain/data-export.ts';
 import { parcelGeometry } from '../render-engine/parcel-geometry.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
@@ -181,6 +181,7 @@ export async function svgFrame(o: SvgFrameOptions): Promise<SvgFrame> {
   if (isSpaceMap(space)) {
     // A space map (D110): the stars, realms, lanes and names through the pen (realms come as a picture: they are joined offscreen).
     if (spaceSettingsOf(space)?.catalogue === 'nearby') { await loadNearbyStars(); await loadExoplanets(); }
+    if (spaceSettingsOf(space)?.catalogue === 'galaxy') await galaxyFramesReady(spaceSettingsOf(space)?.galaxy, shot);
     const pen = new SvgPen(W, H, 's');
     withSvgPaths(() => drawSpaceFrame(pen.asContext(), world, engine, shot, frame, { ...all, overlays: false }, W, H, false));
     note(pen);
