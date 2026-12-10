@@ -1,7 +1,8 @@
 # Flat maps: the plan (D380, 10 December 2026)
 
-A plan, not built. The user's choices are open (at the end). Concept pictures: `docs/research/flat-maps/`
-(drawn from one invented harbour town, Aldermouth, generated for the pictures; they are not the app).
+A plan, not built yet; the user took all six recommendations (10 December, at the end). Concept pictures:
+`docs/research/flat-maps/` (drawn from one invented harbour town, Aldermouth, generated for the pictures; they are
+not the app).
 
 ## In short
 
@@ -75,7 +76,7 @@ Picture: `1-today`. A City made from the gallery (Map Studio's Flat family, D354
 
 ## The workspace
 
-Picture: `2-workspace`. Recommended: a page of Map Studio that appears when a flat map is viewed (the five studios
+Picture: `2-workspace`. The user's choice: a page of Map Studio that appears when a flat map is viewed (the five studios
 stay five). Its parts:
 
 - **The build bar**, the steps in making order: Ground, Water, Land, Roads, Buildings, Symbols, Names, Pictures,
@@ -101,7 +102,8 @@ stay five). Its parts:
   the user's own ("a league is 4.8 km", "a day's march") shown on the scale bar and in measurements.
 - **Starts** in the gallery's Flat family (all empty or generated; all editable): Blank; Landscape (hills and a
   river); Island; Coast town; Market town; City; Battlefield (open ground, woods, a river crossing); Estate or park;
-  From a height picture; From a scan or sketch (to trace); and, if the user chooses it, From a real place.
+  From a height picture; From a scan or sketch (to trace). Not From a real place: invented places only (the user's
+  choice 4).
 - A generated start is a **recipe** (a seed and a few settings shown in Properties). Changing the seed or a setting
   makes it again; once the user changes a thing by hand, that thing stays as it is.
 
@@ -153,7 +155,7 @@ Picture: `3-step-by-step`.
 
 - From the Library: churches, castles, mills, harbours, viewpoints, battles, camps… **By meaning**, not by picture:
   a symbol is "a church"; each look decides how a church is drawn, and the user can give their own picture for it.
-- A starter set (if the user chooses it): about 200 free symbols (Maki, CC0; Temaki, public domain), recorded with
+- A starter set (the user's choice): about 200 free symbols (Maki, CC0; Temaki, public domain), recorded with
   their licences.
 
 ### 7. Names
@@ -229,7 +231,7 @@ metres each pixel shows, the map, the date, the layers) so anything can come bac
 | Height pictures | The ground |
 | Fonts, palettes | The Library |
 | Packs (symbols, patterns, looks, starts) | The Library; packs are data only, never programs |
-| A real place (if chosen) | Heights and streets from public data, with their credit |
+| A real place (not planned: invented places only, the user's choice 4) | Heights and streets from public data, with their credit |
 
 ### The round trip
 
@@ -294,19 +296,16 @@ Plug-ins inside other apps (the round trip goes through files); live links to Ad
 - Fonts in exports: some fonts' licences forbid embedding.
 - How good generated roads, houses and names look on real use; hachures and old looks may look mechanical at first.
 
-## The user's choices (with a recommendation)
+## The user's choices (10 December 2026: "go with the recommendations")
 
-1. **Where flat maps are made**: a page of Map Studio when a flat map is viewed (recommended), a sixth studio, or a
-   window of its own.
-2. **What comes first**: landscape first (ground and water under roads and towns; recommended), or towns and
-   streets first.
+1. **Where flat maps are made**: a page of Map Studio when a flat map is viewed; the five studios stay five (step 1).
+2. **What comes first**: landscape first, ground and water under roads and towns (the order of the steps below).
 3. **Which other apps first** in Send to…: Photoshop, After Effects, Illustrator and Inkscape, Premiere and Resolve
-   (recommended); web, games and GIS later. Which apps does the user use?
-4. **Start from a real place**: heights and streets from public data (internet once; OpenStreetMap's credit on the
-   map), or invented places only (recommended at first; D354 took ready-made places out).
-5. **A starter set of symbols** (about 200 free ones, replaceable; recommended) or only the user's own.
-6. **Words on flat maps**: "Districts and owners" instead of "Countries and factions" on flat maps only
-   (recommended), or the same words everywhere.
+   (step 4); web, games and GIS later (step 12).
+4. **Invented places only** at first: no start from a real place (D354 took ready-made places out).
+5. **A starter set of symbols**: about 200 free ones (Maki, CC0; Temaki, public domain), replaceable, each recorded
+   with its licence (step 5).
+6. **Words on flat maps**: "Districts and owners" instead of "Countries and factions", on flat maps only (step 1).
 
 ## The steps
 
@@ -315,7 +314,7 @@ size; maps already made unchanged. L about two sessions, M about one.
 
 | # | Step | After it, the user can | Size |
 |---|---|---|---|
-| 1 | A real flat map | Make a 6 × 3 km map in their own units; layers by kind; the build bar; GeoJSON in metres; measured: speed with 30,000 things | L |
+| 1 | A real flat map | Make a 6 × 3 km map in their own units; the Map Studio page with the build bar; layers by kind; "Districts and owners"; GeoJSON in metres; measured: speed with 30,000 things | L |
 | 2 | The ground | Sculpt, generate or bring in heights; see contours, colours, shading; set the sea | L |
 | 3 | Water | Draw rivers that run downhill and widen; lakes, streams, sea depths | M |
 | 4 | Send to… (first apps) | Send to Photoshop, Illustrator, Inkscape, After Effects, Premiere, Resolve; keep in sync | L |

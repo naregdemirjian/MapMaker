@@ -65,7 +65,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   drawn lines held to events; crowds gathered into one stop zoomed out; saved as PNG or SVG (`storyExport`).
   (D380) Flat maps overhauled: a plan, not built (`docs/FLAT_MAPS_PLAN.md`; pictures in `docs/research/flat-maps/`):
   a page of Map Studio with a build bar (Ground to Sheet), layers grouped by kind, a Library, looks as styles; Send
-  to… other software and back by the same layer names; twelve steps; six choices open for the user.
+  to… other software and back by the same layer names; twelve steps; the user took the six recommendations.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

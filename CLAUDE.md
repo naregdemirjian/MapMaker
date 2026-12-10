@@ -92,8 +92,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
   it, crowds gathered (D379). Next: sections, who takes part, lines meeting, designs for publishing. **Little weight on
   alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
-- **Flat maps: planned, not built** (D380; `docs/FLAT_MAPS_PLAN.md`); six choices are the user's; build only when
-  the user says.
+- **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): the user took all six recommendations (10 December). Next:
+  step 1, a real flat map.
 
 ## The user
 

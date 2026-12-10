@@ -61,7 +61,7 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D380. Flat maps overhauled, a workspace open to other software: a plan (not built; the user's choices open)
+### D380. Flat maps overhauled, a workspace open to other software: a plan (not built yet; the user's choices made)
 
 **Why.** The user (10 December): on flat maps "so far you can't really do anything"; "a full plugin sized thing", not
 limited to the app (much graphic design on them goes on to other software); a clear, quick workflow; "the central
@@ -97,9 +97,9 @@ APNG and Lottie frames; fonts' embedding licences.
 **Learned from others.** Wonderdraft, Inkarnate (stamps; pictures without scale or layers); Dungeondraft (packs);
 Campaign Cartographer (hard to learn); Watabou's towns (a start from a seed); QGIS print layouts; Tiled.
 
-**Open, the user's** (recommended first): a page of Map Studio, a sixth studio or a window; landscape or towns first;
-which apps first (Photoshop, After Effects, Illustrator and Inkscape, Premiere and Resolve); invented places only or
-also real ones from public data; a starter set of about 200 free symbols; "Districts and owners" on flat maps.
+**The user's choices** (10 December, "go with the recommendations"): a page of Map Studio (not a sixth studio or a
+window); landscape first; Photoshop, After Effects, Illustrator and Inkscape, Premiere and Resolve first; invented
+places only; a starter set of about 200 free symbols; "Districts and owners" on flat maps. Next: step 1.
 
 ### D379. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
 
