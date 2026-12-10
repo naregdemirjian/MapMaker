@@ -230,10 +230,10 @@ SCENES.f1 = (C) => {
   el('div', 'menubar', '<b>Map Maker</b><span>File</span><span>Edit</span><span>View</span><span>Map</span><span>City</span><span>History</span><span>Window</span><span>Help</span><span class="r">Halvern · saved</span>', app);
   el('div', 'tabsbar', `<span class="tab on">Map Studio</span><span class="tab">History</span><span class="tab">Timeline</span><span class="tab">Looks</span><span class="tab">Presentation</span><span class="sel" style="margin-left:10px;min-width:150px">Halvern · city map</span>
     <span style="margin-left:auto" class="inp"><span style="color:#808080">Search... (Ctrl+F)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="btn" style="margin-left:8px">Undo</span><span class="btn ghost" style="color:#777">Redo</span><span class="btn accent" style="margin-left:10px">Send to…</span>`, app);
-  const steps = [['Ground & water', 'done'], ['Plan', 'done'], ['Main roads', 'done'], ['Districts', 'on'], ['Streets', 'done'], ['Lots', 'done'], ['Buildings', 'done'], ['Places', 'done'], ['Names', 'done'], ['Sheet', '']];
-  el('div', 'buildbar', `<span class="lbl">BUILD</span>` + steps.map(([n, c], i) => `<span class="step ${c}"><span class="n">${c === 'done' ? '✓' : i + 1}</span>${n}</span>`).join('') + `<span style="margin-left:auto;color:#a0a0a0">Look</span><span class="sel" style="min-width:90px">Atlas</span><span class="btn">Check the city (1)</span>`, app);
-  el('div', 'optbar', `<span class="t">Districts</span><span class="btn">Select</span><span class="btn on">Lasso: new district</span><span class="btn">Split</span><span class="btn">Merge</span><span class="sep"></span>
-    <span class="m">Keep</span><span class="chk"><i>✓</i>Main roads</span><span class="chk"><i>✓</i>Locked (1)</span><span class="chk"><i>✓</i>Drawn by hand</span><span class="sep"></span>
+  const steps = [['Ground', 'done'], ['Water', 'done'], ['Land', 'done'], ['Roads', 'done'], ['Buildings', 'done'], ['Symbols', 'done'], ['Names', 'done'], ['Pictures', ''], ['Sheet', '']];
+  el('div', 'buildbar', `<span class="lbl">BUILD</span>` + steps.map(([n, c], i) => `<span class="step ${c}"><span class="n">${c === 'done' ? '✓' : i + 1}</span>${n}</span>`).join('') + `<span style="margin-left:auto;color:#a0a0a0">Look</span><span class="sel" style="min-width:90px">Atlas</span><span class="btn">Find…</span>`, app);
+  el('div', 'optbar', `<span class="t">Fill</span><span class="btn on">Draw round an area</span><span class="btn">Like there…</span><span class="m">with your recipe</span><span class="sel" style="min-width:128px">Towers in a park</span><span class="sep"></span>
+    <span class="m">Keep</span><span class="chk"><i>✓</i>Roads and rail</span><span class="chk"><i>✓</i>Locked (1)</span><span class="chk"><i>✓</i>Drawn by hand</span><span class="sep"></span>
     <span class="btn">${ico('dice').replace('<svg', '<svg style="width:14px;height:14px;stroke:#e0e0e0;fill:none;stroke-width:1.5"')} Try another</span><span class="m">2 of 3</span><span class="btn">◀</span><span class="btn">▶</span><span class="btn accent">Keep this</span><span class="btn ghost">Cancel</span>`, app);
   const main = el('div', 'main', null, app), tools = el('div', 'tools', null, main);
   for (const [k, on] of [['select', 0], ['hand', 0], ['lasso', 1], ['brush', 0], ['road', 0], ['street', 0], ['building', 0], ['height', 0], ['stamp', 0], ['text', 0], ['lock', 0], ['check', 0]]) el('div', 'tool' + (on ? ' on' : ''), ico(k), tools);
@@ -243,16 +243,17 @@ SCENES.f1 = (C) => {
   const cnt = (ks) => fmt(now.filter((b) => ks.includes(b.k)).length);
   const kmOf = (cls) => fmt(Math.round(C.roads.filter((r) => cls.includes(r.cls) && r.year <= 2026).reduce((t, r) => t + lengthOf(r.line), 0) / 1000));
   const left = el('div', 'panel', null, main);
-  el('div', 'ptabs', '<span class="ptab on">Layers</span><span class="ptab">Districts</span><span class="ptab">Library</span>', left);
+  el('div', 'ptabs', '<span class="ptab on">Layers</span><span class="ptab">Your library</span><span class="ptab">Find</span>', left);
   const grp = (name, k, open) => el('div', 'grp', `<span class="c">${open ? '▾' : '▸'}</span>${EYE}${name}<span class="k">${k}</span>`, left);
   const row = (name, k, col, sel) => el('div', 'row' + (sel ? ' sel2' : ''), `${EYE}<span class="sw" style="background:${col};border:1px solid #555"></span>${name}<span class="k">${k}</span>`, left);
-  grp('Names', '412', 0); grp('Places', '6', 0);
-  grp('Buildings', fmt(now.length), 1); for (const [n, ks] of Object.entries(kinds)) row(n, cnt(ks), '#d8cfc4');
+  const newKind = () => el('div', 'row', '<span style="color:#5ea3f0;padding-left:21px">+ New kind…</span>', left);
+  grp('Names', '412', 0); grp('Symbols', '6', 0);
+  grp('Buildings', fmt(now.length), 1); for (const [n, ks] of Object.entries(kinds)) row(n, cnt(ks), '#d8cfc4'); newKind();
   grp('Roads and rail', kmOf(['motorway', 'arterial', 'secondary', 'local', 'close', 'bulb']) + ' km', 1);
-  row('Motorways', kmOf(['motorway']) + ' km', '#f2a35c'); row('Main roads', kmOf(['arterial']) + ' km', '#fde6a6'); row('Roads', kmOf(['secondary']) + ' km', '#ffffff'); row('Streets and closes', kmOf(['local', 'close', 'bulb']) + ' km', '#ffffff'); row('Rail and metro', (C.rail.length + C.metro.length) + ' lines', '#615c58');
+  row('Motorways', kmOf(['motorway']) + ' km', '#f2a35c'); row('Main roads', kmOf(['arterial']) + ' km', '#fde6a6'); row('Roads', kmOf(['secondary']) + ' km', '#ffffff'); row('Streets and closes', kmOf(['local', 'close', 'bulb']) + ' km', '#ffffff'); row('Rail and metro', (C.rail.length + C.metro.length) + ' lines', '#615c58'); newKind();
   grp('Lots and blocks', fmt(C.blocks.length) + ' blocks', 0);
-  grp('Districts', '24', 1); row('Station Quarter', 'mixed', '#eee4d9'); row('Station Yards', 'new · 2031', '#cbe2b0', true); row('The Point', 'centre', '#ebe1d8');
-  grp('Plan', '5 paints', 1); for (const [n, c] of [['Density', '#e2625a'], ['Age', '#b88a5a'], ['Street pattern', '#f2c446'], ['Height limit', '#7a5aa8'], ['Kind', '#85b3df']]) row(n, '', c);
+  grp('Areas', '24', 1); row('Station Quarter', 'filled', '#eee4d9'); row('Station Yards', 'filling · 2031', '#cbe2b0', true); row('The Point', 'by hand', '#ebe1d8');
+  grp('Painted numbers', '3', 1); for (const [n, c] of [['Height', '#7a5aa8'], ['How dense', '#e2625a'], ['Years', '#b88a5a']]) row(n, '', c);
   grp('Ground and water', '', 0);
   // the map
   const mw = el('div', 'mapwrap', null, main); el('div', 'ptabs', '<span class="ptab on">Map</span><span class="ptab">3D view</span>', mw);
@@ -264,20 +265,21 @@ SCENES.f1 = (C) => {
   scaleBar(ctx, 18, Hh - 22, V.s, 500);
   const bb = Y.poly.map((p) => V.P(p)), bx = Math.max(...bb.map((p) => p[0])), by = Math.min(...bb.map((p) => p[1]));
   const v = Y.variants[1], nB = v.M.bld.length, nS = v.M.streets.length;
-  const tip = el('div', 'float', `<b>Station Yards</b> <span class="m">· new district · ${(Y.mask.area / 1e6).toFixed(2)} km²</span><br>Towers in a park <span class="m">· ${nB} buildings · ${nS} streets</span><br><span class="m">Kept: 4 main roads, the rail, the goods shed</span>`, mw);
+  const tip = el('div', 'float', `<b>Station Yards</b> <span class="m">· ${(Y.mask.area / 1e6).toFixed(2)} km² · filled with your recipe</span><br>Towers in a park <span class="m">· ${nB} buildings · ${nS} streets</span><br><span class="m">Kept: 4 main roads, the rail, 1 locked building</span>`, mw);
   const lx = Math.min(...bb.map((p) => p[0])); tip.style.left = Math.round(lx - 40) + 'px'; tip.style.top = Math.round(by + 22 - 66) + 'px';
   // properties: the district, its versions, its time and its checks
   const right = el('div', 'panel right', null, main);
   el('div', 'ptabs', '<span class="ptab on">Properties</span><span class="ptab">Look</span>', right);
-  el('div', null, '<div style="padding:9px 10px 2px;font:600 15px Inter;display:flex;align-items:center;gap:8px"><span class="sw" style="background:#cbe2b0;width:14px;height:14px"></span>Station Yards<span class="btn" style="margin-left:auto;font-size:11px">District</span></div>', right);
-  el('div', 'sect', `<h4>DISTRICT</h4><div class="fld">Kind<span class="sel">New quarter</span></div><div class="fld">Pattern<span class="sel">Towers in a park</span></div><div class="fld">Height<span><span class="inp">90</span> to <span class="inp">260</span> m</span></div><div class="fld">Ground floors<span class="sel">Shops and cafés</span></div><div class="fld" style="padding-bottom:7px">Parking<span class="sel">Under ground</span></div>`, right);
-  const vs = el('div', 'sect', '<h4>VERSIONS · TRY ANOTHER</h4>', right); const vr = el('div', null, null, vs); vr.style.cssText = 'display:flex;gap:6px;padding:2px 9px 4px';
+  el('div', null, '<div style="padding:9px 10px 2px;font:600 15px Inter;display:flex;align-items:center;gap:8px"><span class="sw" style="background:#cbe2b0;width:14px;height:14px"></span>Station Yards<span class="btn" style="margin-left:auto;font-size:11px">Area</span></div>', right);
+  el('div', 'sect', `<h4>FILLED WITH · YOUR RECIPE</h4><div class="fld">Recipe<span class="sel">Towers in a park</span></div><div class="fld">Streets<span><span class="inp">230</span> to <span class="inp">270</span> m apart</span></div><div class="fld">Buildings<span class="sel">Tower</span></div><div class="fld">Height<span><span class="inp">90</span> to <span class="inp">260</span> m</span></div><div class="fld" style="padding-bottom:7px">Open ground<span class="sel">Trees</span></div>`, right);
+  const vs = el('div', 'sect', '<h4>YOUR RECIPES · CLICK TO TRY</h4>', right); const vr = el('div', null, null, vs); vr.style.cssText = 'display:flex;gap:6px;padding:2px 9px 4px';
   const bbm = Y.poly, xs = bbm.map((p) => p[0]), ys = bbm.map((p) => p[1]), cx0 = (Math.min(...xs) + Math.max(...xs)) / 2, cy0 = (Math.min(...ys) + Math.max(...ys)) / 2, span = Math.max(...xs) - Math.min(...xs) + 120;
   Y.variants.forEach((vv, i) => { const box = el('div', null, null, vr); box.style.cssText = `border:2px solid ${i === 1 ? '#1473e6' : '#3a3a3a'};background:#151515`; const t = canvas(82, 70, box); const Vt = viewAround([cx0, cy0], span, 82, 70); drawCity(t.ctx, C, Vt, LOOKS.atlas, { year: YEAR, labels: false }); drawYards(t.ctx, C, Vt, Y, i, { lock: false }); el('div', null, `<span style="font-size:10.5px;color:${i === 1 ? '#fff' : '#a8a8a8'};padding:2px 4px;display:block">${vv.key} · ${vv.name.split(' ')[0]}${i === 1 ? ' …' : ''}</span>`, box); });
-  el('div', 'note', 'Each version keeps the main roads, the rail and what is locked. Space: try another. The seed is kept, so the same version comes back.', vs);
+  el('div', 'note', 'Space: another version of the same recipe. Roads, rail and what is locked stay. Each version keeps its number, so any comes back.', vs);
   el('div', 'sect', `<h4>IN TIME</h4><div class="fld">Was<span style="color:#a8a8a8">Rail yards and sheds, 1872–2031</span></div><div class="fld" style="padding-bottom:7px">Built<span><span class="inp">2031</span> to <span class="inp">2046</span> <span style="color:#a8a8a8">in stages</span></span></div>`, right);
   const railEnds = v.M.streets.filter((st) => [st.line[0], st.line[st.line.length - 1]].some((p) => C.rail.some((rl) => polyDist(p, rl.line) < 30))).length;
-  el('div', 'sect', `<h4>CHECK</h4><div class="note" style="color:#c8c8c8;padding-top:2px">✓ Every building on a street<br>✓ Blocks 230–270 m, like Midtown's long blocks<br><span style="color:#f0b45a">⚠</span> ${railEnds} street${railEnds === 1 ? '' : 's'} end at the rail: a bridge? · <span class="link">Show</span></div>`, right);
+  const tall = v.M.bld.filter((b) => b.h > 200).length;
+  el('div', 'sect', `<h4>FIND · ASKED BY YOU</h4><div class="note" style="color:#c8c8c8;padding-top:2px">Streets that end at the rail: ${railEnds} · <span class="link">Show</span><br>Buildings over 200 m: ${tall} · <span class="link">Show</span><br><span style="color:#8f8f8f">The app never warns by itself.</span></div>`, right);
   // time and status
   const time = el('div', 'time', null, app);
   el('div', 'bar', `<span class="ptab on" style="padding:2px 8px">Timeline</span><span class="btn">▶ Play</span><span class="inp">${YEAR}</span><span style="color:#a0a0a0">Everything has a year built and a year gone: the city grows, changes and is rebuilt as you play.</span>`, time);
@@ -286,7 +288,7 @@ SCENES.f1 = (C) => {
   tl.innerHTML = [1850, 1875, 1900, 1925, 1950, 1975, 2000, 2025, 2050, 2075, 2100].map((y) => `<span style="position:absolute;left:${X(y)}px;top:0;height:4px;width:1px;background:#555"></span><span style="position:absolute;left:${X(y) + 4}px;top:1px;color:#808080;font-size:10px">${y}</span>`).join('') +
     [[1888, 'Station'], [1932, 'Metro'], [1964, 'Motorways'], [1998, 'Stadium'], [2031, 'Yards']].map(([y, t]) => `<span style="position:absolute;left:${X(y) - 3}px;top:14px;width:6px;height:6px;border-radius:50%;background:#5ea3f0"></span><span style="position:absolute;left:${X(y) + 6}px;top:10px;color:#9ab;font-size:10px">${t}</span>`).join('') +
     `<span style="position:absolute;left:${X(YEAR)}px;top:0;bottom:0;width:2px;background:#ff5a4f"></span>`;
-  el('div', 'status', '<b>Lasso (L)</b> · Draw round an area to make it a district. Main roads, rail, locked things and anything drawn by hand stay; the rest is made again from the district\'s kind. <b>Space</b>: try another.', app);
+  el('div', 'status', '<b>Fill (F)</b> · Draw round an area and choose one of your recipes, or click a place to fill “like there”. Roads, rail, locked things and anything drawn by hand stay. <b>Space</b>: try another.', app);
 };
 
 // ------------------------------------------------------------------ helpers for the levels
@@ -358,40 +360,40 @@ function blockAt(C, p, year = 2026, half = 300, r = 2) {
 }
 
 // ------------------------------------------------------------------ figure 2: how a city is made
-function levelsBar(parent, on = []) {
-  const L = ['Ground & water', 'Plan', 'Main roads', 'Districts', 'Streets', 'Blocks & lots', 'Buildings', 'Places', 'Names'];
+function levelsBar(parent) {
+  const L = [['You', 'the ground'], ['You', 'paint your recipes'], ['You', 'the big lines'], ['The app', 'streets'], ['The app', 'lots'], ['The app', 'buildings'], ['You', 'change anything, any time']];
   const bar = el('div', null, null, parent); bar.style.cssText = 'display:flex;align-items:center;gap:6px;margin:2px 0 16px;flex-wrap:wrap';
-  L.forEach((n, i) => { const c = el('span', null, `<b style="display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:${on.includes(i + 1) ? '#1473e6' : '#d9d3ca'};color:${on.includes(i + 1) ? '#fff' : '#4a433c'};font-size:11px;margin-right:6px">${i + 1}</b>${n}`, bar); c.style.cssText = 'display:inline-flex;align-items:center;font:600 13px Inter;color:#2b2622;background:#fff;border:1px solid #ddd8d0;padding:4px 10px 4px 5px;border-radius:14px'; if (i < L.length - 1) el('span', null, '→', bar).style.cssText = 'color:#a39a90;font-size:14px'; });
+  L.forEach(([who, n], i) => { const c = el('span', null, `<b style="display:inline-block;padding:1px 8px;border-radius:9px;background:${who === 'You' ? '#b7791f' : '#1473e6'};color:#fff;font-size:11px;margin-right:6px">${who}</b>${n}`, bar); c.style.cssText = 'display:inline-flex;align-items:center;font:600 13px Inter;color:#2b2622;background:#fff;border:1px solid #ddd8d0;padding:4px 10px 4px 5px;border-radius:14px'; if (i < L.length - 1) el('span', null, '→', bar).style.cssText = 'color:#a39a90;font-size:14px'; });
 }
 SCENES.f2 = (C) => {
   const s = scene('f2', 'fig', 1440);
-  el('h2', null, 'How a city is made: nine levels, from the ground up', s);
-  el('div', 'sub', 'The app makes each level from the ones before it; you can change any level by hand. Change one, and the levels after it are made again, keeping what you locked or drew yourself.', s);
-  levelsBar(s, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  el('h2', null, 'How a city is made: you block it out, the app fills it in', s);
+  el('div', 'sub', 'No fixed order: start anywhere, change anything at any time. The app fills only what you outline, in the manner you chose, and keeps what you locked or drew yourself.', s);
+  levelsBar(s);
   const g = el('div', 'grid3', null, s), W = 448, H = 280;
   const panel = (num, title, text, draw) => { const card = el('div', 'card', null, g); card.style.position = 'relative'; const { ctx } = canvas(W, H, card); draw(ctx); el('div', 'panelcap', `<div class="h"><span class="num" style="${num.length > 1 ? 'width:auto;padding:0 7px;border-radius:11px' : ''}">${num}</span>${title}</div><div class="cap">${text}</div>`, card); return ctx; };
   const Vw = View(0, 0, W, H, W / 24000);
-  panel('1', 'Ground and water', 'Hills, coast, rivers and lakes: a flat map of your planet, sculpted, or a height picture brought in. <span class="appdoes">24 × 15 km.</span>', (ctx) => { drawGround(ctx, C, Vw); chip(ctx.canvas.parentNode, '24 km', 10, 10); });
-  panel('2', 'The plan', '<b>You paint</b> how dense, how old, which street pattern, how tall, what kind. Broad strokes are enough; <span class="appdoes">the app does the rest.</span>', (ctx) => {
+  panel('1', 'Ground and water', '<b>You</b> sculpt hills, coast, rivers and lakes, or bring in a height picture. <span class="appdoes">24 × 15 km here.</span>', (ctx) => { drawGround(ctx, C, Vw); chip(ctx.canvas.parentNode, '24 km', 10, 10); });
+  panel('2', 'Paint your recipes', '<b>You</b> paint where each of your recipes goes, in broad strokes. A recipe is your own mix of streets and buildings. <span class="appdoes">Nothing is made yet.</span>', (ctx) => {
     drawGround(ctx, C, Vw, { contours: false }); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, W, H); drawPlan(ctx, C, Vw);
     const stroke = spline([[16900, 5600], [17900, 6300], [19000, 6700], [20200, 6800]], 20).map((p) => Vw.P(p));
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(214,48,49,0.45)'; ctx.lineWidth = 18; ctx.beginPath(); stroke.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
     const [ex, ey] = stroke[stroke.length - 1]; ctx.strokeStyle = '#1d1a17'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.arc(ex, ey, 9, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
-    haloText(ctx, 'Density: very dense', ex - 8, ey + 22, '600 11px Inter', '#1d1a17', 'rgba(255,255,255,0.9)', 0, 3);
+    haloText(ctx, 'Your recipe “Very dense”', ex - 34, ey + 22, '600 11px Inter', '#1d1a17', 'rgba(255,255,255,0.9)', 0, 3);
     const leg = [['#d63031', 'Very dense'], ['#ee7834', 'Dense'], ['#f6aa46', 'Houses, grid'], ['#f2c446', 'Houses, curving'], ['#8264be', 'Industry, port'], ['#46a050', 'Parks']];
     ctx.font = '600 10.5px Inter'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; let x = 10; const y = H - 10; ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.fillRect(4, H - 24, W - 8, 20);
     ctx.font = '600 10px Inter'; for (const [c, t] of leg) { ctx.fillStyle = c; ctx.fillRect(x, y - 8, 9, 9); ctx.fillStyle = '#2b2622'; ctx.fillText(t, x + 12, y + 0.5); x += 12 + ctx.measureText(t).width + 9; }
   });
-  panel('3', 'Main roads and rail', 'Motorways, main roads and rail, laid over the ground: round the hills, over the river on bridges, joined at real junctions.', (ctx) => { drawCity(ctx, C, Vw, PLAIN, { only: ['land', 'water', 'rail'], labels: false }); drawMainRoads(ctx, C, Vw); });
+  panel('3', 'The big lines', '<b>You</b> draw motorways, main roads and rail, of kinds you define. Or click two places and <span class="appdoes">the app finds the way: round the hills, over the river.</span>', (ctx) => { drawCity(ctx, C, Vw, PLAIN, { only: ['land', 'water', 'rail'], labels: false }); drawMainRoads(ctx, C, Vw); });
   const V3 = viewAround([13200, 8650], 3000, W, H), V12 = viewAround([13330, 8930], 1200, W, H);
-  panel('4', 'Districts', 'Areas of one kind, from the plan, split by the main roads: centre, shops and flats, houses, industry, parks. Draw, split, merge or change any of them.', (ctx) => { drawDistricts(ctx, C, V3, LOOKS.zoning, true, () => frameBox(ctx, V3, V12)); chip(ctx.canvas.parentNode, '3 km', 10, 10); });
-  panel('5–6', 'Streets, blocks and lots', 'Streets in the pattern you chose (grid, curving, radial…), the blocks between them, and each block split into lots facing a street.', (ctx) => {
+  panel('4', 'Areas', 'Your paint becomes areas, cut by your big lines. Draw round, split, join or repaint any of them. <span class="appdoes">Nothing is filled until you say.</span>', (ctx) => { drawDistricts(ctx, C, V3, LOOKS.zoning, true, () => frameBox(ctx, V3, V12)); chip(ctx.canvas.parentNode, '3 km', 10, 10); });
+  panel('5', 'The app fills: streets and lots', '<b>The app</b> lays streets in each recipe’s pattern, the blocks between them, and lots facing a street. <span class="appdoes">This whole city: about 7 seconds in the concept.</span>', (ctx) => {
     drawCity(ctx, C, V12, LOTS, { only: ['land', 'water', 'rail', 'roads'], labels: false }); const L = drawLots(ctx, C, V12);
     // one block picked out, with its numbers (as drawn)
     const BKc = blockAt(C, [13395, 8985]); if (BKc) { const P2 = prepCity(C); const lots = standing(C, 2026).filter((b) => pointInPoly(b.c, BKc.poly)).length; dashedPoly(ctx, V12, BKc.poly, '#1473e6', 'rgba(20,115,230,0.14)'); const m = centroidOf(BKc.poly), [x, y] = V12.P(m); haloText(ctx, `This block: ${(BKc.area / 1e4).toFixed(1)} ha · ${lots} lots`, x, y, '700 11.5px Inter', '#1473e6', 'rgba(255,255,255,0.92)', 0, 3.5); }
     chip(ctx.canvas.parentNode, '1.2 km', 10, 10);
   });
-  panel('7–9', 'Buildings, places and names', 'Buildings on their lots (floors, use, year built), places (stations, stadium, campus, port), and names that keep out of each other\'s way.', (ctx) => { drawCity(ctx, C, V12, LOOKS.atlas); chip(ctx.canvas.parentNode, '1.2 km', 10, 10); });
+  panel('6', 'The app fills: buildings. You finish', 'Buildings of your kinds on their lots (floors, year built). Then your own marks and names; change, lock or redo anything, any time.', (ctx) => { drawCity(ctx, C, V12, LOOKS.atlas); chip(ctx.canvas.parentNode, '1.2 km', 10, 10); });
 };
 
 // ------------------------------------------------------------------ figure 3: one city at every scale
@@ -420,10 +422,10 @@ SCENES.f3 = (C) => {
 // ------------------------------------------------------------------ figure 5: looks
 SCENES.f5 = (C) => {
   const s = scene('f5', 'fig', 1440);
-  el('h2', null, 'Nine looks for the same city', s);
-  el('div', 'sub', 'Every thing on the map has a kind (motorway, tower, park, metro line…); a look decides how each kind is drawn. Change a colour once and the whole city follows; make looks of your own.', s);
+  el('h2', null, 'One city, any look', s);
+  el('div', 'sub', 'A look decides how each kind of thing is drawn; it changes nothing on the map. A few plain looks to start. Change a colour once and the whole city follows; keep looks of your own (the eighth here).', s);
   const W = 448, H = 300, V = viewAround([12450, 9950], 3400, W, H);
-  const L = [['atlas', 'Atlas'], ['clean', 'Clean web'], ['heights', 'Heights'], ['zoning', 'Planning'], ['figure', 'Figure-ground'], ['transit', 'Transit'], ['night', 'Night'], ['neon', 'Neon future · 2080'], ['blueprint', 'Blueprint']];
+  const L = [['atlas', 'Atlas'], ['clean', 'Clean web'], ['heights', 'Heights'], ['zoning', 'Planning'], ['figure', 'Figure-ground'], ['transit', 'Transit'], ['night', 'Night'], ['neon', 'A look of your own · 2080'], ['blueprint', 'Blueprint']];
   figGrid(s, 3, W, H, L.map(([k, t]) => ({ chip: t, chipBottom: true, dark: !!LOOKS[k].dark, draw: (ctx) => drawCity(ctx, C, V, LOOKS[k], { year: k === 'neon' ? 2080 : 2026, districts: k !== 'figure' }) })));
 };
 
@@ -431,9 +433,9 @@ SCENES.f5 = (C) => {
 SCENES.f6 = (C) => {
   const s = scene('f6', 'fig', 1440);
   el('h2', null, 'Through time: everything has a year built and a year gone', s);
-  el('div', 'sub', 'Move the timeline and the city grows, changes and is rebuilt: streets, buildings, rail, motorways, made land. The same city in four years.', s);
+  el('div', 'sub', 'Move the timeline and the city grows, changes and is rebuilt. The years are yours: typed, painted, or spread between outlines you draw. The same city in four years.', s);
   const W = 681, H = 426, V = View(0, 0, W, H, W / 24000);
-  const T = [[1920, 'The old town by the harbour, the first rail lines, piers and tram-era streets; fields beyond.'], [1970, 'Motorways cut through, estates and post-war towns, the airport on made land.'], [2026, 'The city now: the ring road, the new port, towers in the centre, suburbs in the hills.'], [2080, 'The future kit: Reach (made land), a sea wall with gates, the maglev, a floating quarter, marsh where the sea rose.']];
+  const T = [[1920, 'The old town by the harbour, the first rail lines, piers and tram-era streets; fields beyond.'], [1970, 'Motorways cut through, estates and post-war towns, the airport on made land.'], [2026, 'The city now: the ring road, the new port, towers in the centre, suburbs in the hills.'], [2080, 'Whatever you make of it. Here: made land, a wall with gates, a raised line, a quarter on the water, marsh where the sea rose.']];
   figGrid(s, 2, W, H, T.map(([y, t]) => ({ chip: String(y), draw: (ctx) => drawCity(ctx, C, V, LOOKS.atlas, { year: y }), cap: `<div class="cap"><b>${y}</b> · ${fmt(standing(C, y).length)} buildings · ${t}</div>` })));
 };
 
@@ -462,38 +464,38 @@ function patternSwatch(ctx, W, H, p) {
 function motorwayCrossings(C) { const P = prepCity(C); if (P.cross) return P.cross; const out = [], M = C.motorways; for (let a = 0; a < M.length; a++) for (let b = a + 1; b < M.length; b++) { const A = M[a].line, B = M[b].line; for (let i = 1; i < A.length; i++) for (let j = 1; j < B.length; j++) { const p = segInter(A[i - 1], A[i], B[j - 1], B[j]); if (!p || out.some((q) => dist(q.p, p) < 300) || C.watAt(p[0], p[1])) continue; out.push({ p, a: M[a].name, b: M[b].name }); } } P.cross = out; return out; }
 SCENES.f4 = (C) => {
   const s = scene('f4', 'fig', 1440), P = prepCity(C);
-  el('h2', null, 'The tools: the app does the slow part, you keep the final say', s);
-  el('div', 'sub', 'Making tools steer the generators (paint, patterns, redo an area, try another); hand tools place exact things (roads, buildings, stamps); checks compare the city with real ones. Everything the app makes can be edited, locked or made again.', s);
+  el('h2', null, 'The tools: you decide, the app does the slow part', s);
+  el('div', 'sub', 'Draw it, save it, repeat it. Nothing appears unless you ask, and everything the app makes is yours to change, lock or make again. The names in these pictures are examples of what a city’s maker defined: the app brings none of its own.', s);
   const g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(3,448px);gap:18px';
   const W = 448, H = 260;
-  const card = (tag, title, text, wide = false) => { const c = el('div', 'card', null, g); c.style.position = 'relative'; if (wide) c.style.gridColumn = 'span 2'; const cv = canvas(wide ? 914 : W, H, c); el('div', 'panelcap', `<div class="h"><span class="tag ${tag === 'By hand' ? 'amber' : tag === 'Check' ? 'green' : ''}">${tag}</span>${title}</div><div class="cap">${text}</div>`, c); return { c, ctx: cv.ctx }; };
+  const card = (tag, title, text, wide = false) => { const c = el('div', 'card', null, g); c.style.position = 'relative'; if (wide) c.style.gridColumn = 'span 2'; const cv = canvas(wide ? 914 : W, H, c); el('div', 'panelcap', `<div class="h"><span class="tag ${tag === 'You' ? 'amber' : tag === 'Find' ? 'green' : ''}">${tag}</span>${title}</div><div class="cap">${text}</div>`, c); return { c, ctx: cv.ctx }; };
   // 1. paint the plan
-  { const { c, ctx } = card('Making', 'Paint the plan', 'Five paints: <b>density, age, street pattern, height limit, kind</b>. Soft brushes; the app reads them as wishes, not walls. Here: the street-pattern paint.');
+  { const { c, ctx } = card('You', 'Paint where things go', 'Paint your own recipes over the map in broad strokes, and any number (height, how dense, years) with a soft brush. The colours here are six recipes of this city’s maker.');
     const V = View(0, 650, W, H, W / 24000); drawGround(ctx, C, V, { contours: false }); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(0, 0, W, H); drawPaint(ctx, C, V, 'pattern');
     const st = spline([[17300, 2700], [18500, 3500], [19900, 3700], [21300, 3200]], 20).map((p) => V.P(p)); ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(242,196,70,0.75)'; ctx.lineWidth = 16; ctx.beginPath(); st.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
     const [ex, ey] = st[st.length - 1]; ctx.strokeStyle = '#1d1a17'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.arc(ex, ey, 9, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     haloText(ctx, 'Curving', ex - 6, ey + 20, '700 11px Inter', '#1d1a17', 'rgba(255,255,255,0.9)', 0, 3);
     const leg = [['#3d7bd9', 'Long blocks'], ['#8ab6ef', 'Grid'], ['#e46aa7', 'Radial'], ['#f2c446', 'Curving'], ['#9a6fd1', 'Towers in a park'], ['#9c9a94', 'Sheds']];
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(4, H - 24, W - 8, 20); ctx.font = '600 10px Inter'; ctx.textAlign = 'left'; let x = 10; for (const [col, t] of leg) { ctx.fillStyle = col; ctx.fillRect(x, H - 18, 9, 9); ctx.fillStyle = '#2b2622'; ctx.fillText(t, x + 12, H - 9.5); x += 12 + ctx.measureText(t).width + 10; }
-    const tabs = el('div', null, ['Density', 'Age', 'Pattern', 'Height', 'Kind'].map((t, i) => `<span style="padding:3px 8px;border-radius:2px;${i === 2 ? 'background:#1473e6;color:#fff' : 'background:rgba(255,255,255,.9);color:#333'}">${t}</span>`).join(''), c);
+    const tabs = el('div', null, ['Recipes', 'Height', 'How dense', 'Years'].map((t, i) => `<span style="padding:3px 8px;border-radius:2px;${i === 0 ? 'background:#1473e6;color:#fff' : 'background:rgba(255,255,255,.9);color:#333'}">${t}</span>`).join(''), c);
     tabs.style.cssText = 'position:absolute;left:10px;top:10px;display:flex;gap:4px;font:600 11.5px Inter;box-shadow:0 1px 3px rgba(0,0,0,.2)'; }
   // 2. street patterns
-  { const { c, ctx } = card('Making', 'Street patterns', 'Each pattern is a brush with real sizes: long blocks like Manhattan’s (80 × 270 m), square ones like Barcelona’s (113 m), radial, curving with closes, sheds, towers in a park.');
+  { const { c, ctx } = card('You', 'A street pattern of your own', 'A pattern is a few numbers: how long and wide the blocks are, which way the streets run, how regular, how many dead ends. Set them, or draw a few streets and let the app measure them.');
     const A = LOOKS.atlas.zone, TOW = { w: [26, 40], d: [24, 34], set: [12, 22], gap: [30, 50], h: [80, 220] };
     const radial = (x, y, fam) => { const d = norm2([x - 5, y - 3]); return fam ? perp(d) : d; };
     const PATS = [
-      ['Long blocks', { opts: { seed: 21, dir: lineDir(0.02, 0, 500), sep: [80, 270], kind: { w: [14, 30], d: [12, 18], set: [0, 1], gap: [0, 0], h: [20, 70] } }, ground: A.CBD }],
-      ['Square blocks', { opts: { seed: 22, dir: lineDir(Math.PI / 4, 0, 500), sep: [113, 113], kind: { w: [12, 24], d: [12, 16], set: [0, 0.5], gap: [0, 0], h: [18, 28] } }, ground: A.MIXED }],
-      ['Radial', { opts: { seed: 23, dir: radial, sep: [95, 120], kind: { w: [8, 14], d: [10, 14], set: [1, 3], gap: [0, 1], h: [10, 20] } }, ground: A.MIXED }],
-      ['Curving, closes', { opts: { seed: 24, dir: lineDir(0.3, 1.3, 230, 9), sep: [120, 260], closes: true, kind: { w: [11, 16], d: [9, 13], set: [6, 9], gap: [6, 10], h: [5, 8] } }, ground: A.SUBURB }],
-      ['Sheds', { opts: { seed: 25, dir: lineDir(0.1, 0.05, 500), sep: [230, 300], kind: { w: [40, 90], d: [30, 70], set: [10, 20], gap: [14, 30], h: [8, 14] } }, ground: A.INDUSTRY }],
-      ['Towers in a park', { opts: { seed: 26, dir: lineDir(0.5, 0.1, 500), sep: [230, 260], kind: TOW, trees: 1600 }, ground: A.PARK }],
+      ['80 × 270 m, straight', { opts: { seed: 21, dir: lineDir(0.02, 0, 500), sep: [80, 270], kind: { w: [14, 30], d: [12, 18], set: [0, 1], gap: [0, 0], h: [20, 70] } }, ground: A.CBD }],
+      ['113 m squares, turned', { opts: { seed: 22, dir: lineDir(Math.PI / 4, 0, 500), sep: [113, 113], kind: { w: [12, 24], d: [12, 16], set: [0, 0.5], gap: [0, 0], h: [18, 28] } }, ground: A.MIXED }],
+      ['Round a point', { opts: { seed: 23, dir: radial, sep: [95, 120], kind: { w: [8, 14], d: [10, 14], set: [1, 3], gap: [0, 1], h: [10, 20] } }, ground: A.MIXED }],
+      ['Curving, dead ends', { opts: { seed: 24, dir: lineDir(0.3, 1.3, 230, 9), sep: [120, 260], closes: true, kind: { w: [11, 16], d: [9, 13], set: [6, 9], gap: [6, 10], h: [5, 8] } }, ground: A.SUBURB }],
+      ['Wide apart, large', { opts: { seed: 25, dir: lineDir(0.1, 0.05, 500), sep: [230, 300], kind: { w: [40, 90], d: [30, 70], set: [10, 20], gap: [14, 30], h: [8, 14] } }, ground: A.INDUSTRY }],
+      ['Open, with trees', { opts: { seed: 26, dir: lineDir(0.5, 0.1, 500), sep: [230, 260], kind: TOW, trees: 1600 }, ground: A.PARK }],
     ];
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     const sw = 140, sh = 104;
     PATS.forEach(([name, p], i) => { const x = 8 + (i % 3) * (sw + 6), y = 8 + Math.floor(i / 3) * (sh + 22); const off = document.createElement('canvas'); off.width = sw * DPR; off.height = sh * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); patternSwatch(o, sw, sh, p); ctx.drawImage(off, x, y, sw, sh); ctx.strokeStyle = '#d8d2c8'; ctx.strokeRect(x + 0.5, y + 0.5, sw - 1, sh - 1); ctx.font = '600 11px Inter'; ctx.fillStyle = '#2b2622'; ctx.textAlign = 'left'; ctx.fillText(name, x + 1, y + sh + 14); }); }
   // 3. draw a main road
-  { const { c, ctx } = card('By hand', 'Draw a main road', 'The pen snaps to roads, makes the junctions, and a bridge or tunnel by itself; the streets around the new road are made again to meet it.');
+  { const { c, ctx } = card('You', 'Draw a line of any kind', 'The pen joins what it meets and makes the bridge or tunnel by itself, as the line’s kind says. Or click two places and the app finds the way between them.');
     const V = viewAround([13650, 6950], 2600, W, H); drawCity(ctx, C, V, LOOKS.atlas, { districts: false });
     const pts = [[12450, 6420], [13150, 6760], [13700, 7000], [14250, 7130], [14900, 7480]], line = spline(pts, 20);
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(20,115,230,0.35)'; ctx.lineWidth = 9; ctx.beginPath(); linePath(ctx, V, line); ctx.stroke(); ctx.strokeStyle = '#1473e6'; ctx.lineWidth = 2.5; ctx.beginPath(); linePath(ctx, V, line); ctx.stroke();
@@ -504,24 +506,24 @@ SCENES.f4 = (C) => {
     let nj = 0; for (const r of C.roads) { if (r.year > 2026 || r.cls === 'motorway') continue; let hit = false; for (let i = 1; i < r.line.length && !hit; i++) for (let j = 1; j < line.length && !hit; j++) if (segInter(r.line[i - 1], r.line[i], line[j - 1], line[j])) hit = true; if (hit) nj++; }
     const f = el('div', 'float', `<b>Main road</b> <span class="m">· 4 lanes · 24 m</span><br><span class="m">${(lengthOf(line) / 1000).toFixed(1)} km · ${wet.length ? 1 : 0} bridge · ${nj} junctions</span>`, c); f.style.cssText += ';right:10px;top:10px;font-size:11.5px'; }
   // 4. redo an area, try another (wide)
-  { const Y = stationYards(C); const { c, ctx } = card('Making', 'Redo an area, try another', 'Draw round an area and choose a kind; the app makes it again. Here, three tries for the old rail yards by Central Station: the main roads, the rail and the locked goods shed (padlock) stay. Each try is kept by its number, so you can go back to it.', true);
+  { const Y = stationYards(C); const { c, ctx } = card('The app', 'Fill an area, try another', 'Draw round an area and choose one of your recipes, or point at a place to fill “like there”. Here the old rail yards filled with three recipes in turn: the main roads, the rail and the locked building (padlock) stay. Each try keeps its number, so any can come back.', true);
     const xs = Y.poly.map((p) => p[0]), ys = Y.poly.map((p) => p[1]), cc = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], span = Math.max(...xs) - Math.min(...xs) + 260;
     Y.variants.forEach((v, i) => { const off = document.createElement('canvas'); off.width = 298 * DPR; off.height = H * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); const V = viewAround(cc, span, 298, H); drawCity(o, C, V, LOOKS.atlas, { year: 2050, labels: false }); drawYards(o, C, V, Y, i); ctx.drawImage(off, i * 308, 0, 298, H);
       const ch = el('div', 'mapchip' + (i === 1 ? '' : ''), `${v.key} · ${v.name} <span style="color:#6b645c;font-weight:500">· ${v.M.bld.length} buildings</span>`, c); ch.style.left = i * 308 + 10 + 'px'; ch.style.top = '10px'; if (i === 1) ch.style.boxShadow = '0 0 0 2px #1473e6'; }); }
   // 5. grow over time
-  { const { c, ctx } = card('Making', 'Grow it over time', 'Let the city grow from one year to another: new streets at the edge, older blocks rebuilt, by the rules of each period. Here Kestrel Vale, a post-war town, in 1955, 1975 and 2026.');
+  { const { c, ctx } = card('You', 'Years on everything', 'Give years by typing, by painting, or by drawing the city’s edge at a few dates; the app spreads the years in between. Here one district in 1955, 1975 and 2026.');
     const ys = [1955, 1975, 2026], cw = (W - 16) / 3, cc = [16800, 4400];
     ys.forEach((y, i) => { const off = document.createElement('canvas'); off.width = Math.round(cw * DPR); off.height = H * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); drawCity(o, C, viewAround(cc, 2600, cw, H), LOOKS.atlas, { year: y, labels: false }); ctx.drawImage(off, i * (cw + 8), 0, cw, H); chip(c, String(y), i * (cw + 8) + 8, 8); });
     ctx.fillStyle = '#fff'; ctx.fillRect(cw, 0, 8, H); ctx.fillRect(2 * cw + 8, 0, 8, H);
     for (let i = 0; i < 2; i++) { const x = (i + 1) * (cw + 8) - 4; ctx.fillStyle = '#1473e6'; ctx.beginPath(); ctx.arc(x, H / 2, 11, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 13px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('→', x, H / 2 + 0.5); } }
   // 6. stamps
-  { const { c, ctx } = card('By hand', 'Stamps', 'Whole places in one go (airport, port, stadium, motorway junction, station, campus), then fitted to the ground and joined to the roads. Your own places can be stamps too.');
+  { const { c, ctx } = card('You', 'Save anything as a stamp', 'Draw a thing once, a junction or a whole quarter, and save it. Place it again anywhere: it is fitted to the ground and joined to the roads. These six were drawn by this city’s maker.');
     const X = motorwayCrossings(C); const ix = X.find((q) => q.a === 'Ring Road' || q.b === 'Ring Road') ?? X[0];
     const ST = [['Airport', C.airport.c, 6200], ['Port', centroidOf(C.port.poly), 3200], ['Stadium', C.civic[1].c, 700], ['Motorway junction', ix.p, 800], ['Station', add(C.station.c, [-150, 0]), 1000], ['Campus', centroidOf(C.civic[0].poly), 1300]];
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); const sw = 140, sh = 104;
     ST.forEach(([name, p, span], i) => { const x = 8 + (i % 3) * (sw + 6), y = 8 + Math.floor(i / 3) * (sh + 22); const off = document.createElement('canvas'); off.width = sw * DPR; off.height = sh * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); drawCity(o, C, viewAround(p, span, sw, sh), LOOKS.atlas, { labels: false }); ctx.drawImage(off, x, y, sw, sh); ctx.strokeStyle = '#d8d2c8'; ctx.strokeRect(x + 0.5, y + 0.5, sw - 1, sh - 1); ctx.font = '600 11px Inter'; ctx.fillStyle = '#2b2622'; ctx.textAlign = 'left'; ctx.fillText(name, x + 1, y + sh + 14); }); }
   // 7. the building pen
-  { const { c, ctx } = card('By hand', 'Draw a building', 'Outline, floors or height, use, year built and gone; squared to the street. Or paint heights and let the app choose. 3D exports use the same numbers.');
+  { const { c, ctx } = card('You', 'Draw a building', 'Any outline, any height; on the ground, on water or raised. Squared to the street if you like. Save it as a kind and the app can repeat it; 3D exports use the same numbers.');
     const Y = stationYards(C), base = add(Y.c, [-60, 160]), V = viewAround(base, 300, W, H); drawCity(ctx, C, V, LOOKS.atlas, { year: 2050, labels: false }); drawYards(ctx, C, V, Y, 1, { outline: false, lock: false });
     const d0 = C.dirAt(base[0], base[1], 0), u = norm2(d0), v = perp(u), O = add(base, mul(u, -10));
     const fp = [[0, 0], [46, 0], [46, 18], [24, 18], [24, 40], [0, 40]].map(([a, b]) => add(add(O, mul(u, a - 23)), mul(v, b - 20)));
@@ -534,9 +536,9 @@ SCENES.f4 = (C) => {
     const top = fp.map((p) => iso(p, 122)), bot = fp.map((p) => iso(p, 0));
     for (let i = 0; i < fp.length; i++) { const j = (i + 1) % fp.length; ctx.beginPath(); ctx.moveTo(...bot[i]); ctx.lineTo(...bot[j]); ctx.lineTo(...top[j]); ctx.lineTo(...top[i]); ctx.closePath(); const e = sub(fp[j], fp[i]), lit = 0.5 + 0.5 * Math.abs((e[0] * u[0] + e[1] * u[1]) / (Math.hypot(...e) || 1)); ctx.fillStyle = `rgba(20,115,230,${0.18 + 0.25 * lit})`; ctx.fill(); ctx.strokeStyle = 'rgba(20,80,160,0.6)'; ctx.lineWidth = 0.8; ctx.stroke(); }
     ctx.beginPath(); top.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fillStyle = 'rgba(20,115,230,0.55)'; ctx.fill(); ctx.stroke(); ctx.restore();
-    const f = el('div', 'float', '<b>Offices</b> <span class="m">· 34 floors · 122 m</span><br><span class="m">built 2033 · still there</span>', c); f.style.cssText += ';left:10px;top:10px;font-size:11.5px'; }
+    const f = el('div', 'float', '<b>Your building</b> <span class="m">· 34 floors · 122 m</span><br><span class="m">built 2033 · </span><span class="link">Save as a kind…</span>', c); f.style.cssText += ';left:10px;top:10px;font-size:11.5px'; }
   // 8. check the city
-  { const { c, ctx } = card('Check', 'Check the city', 'Sizes against real cities (blocks, streets, junctions), dead ends, steep streets, flood risk as the sea rises; each with Show and a suggested fix. Left: steep streets in the hills; right: buildings the sea reaches in 2080.');
+  { const { c, ctx } = card('Find', 'Find and change', 'Ask the city anything: steeper than, taller than, built before, lower than… Then change everything found at once. The app never warns by itself. Left: streets steeper than 10 %; right: buildings on ground under 2.6 m.');
     const steep = C.roads.filter((r) => r.year <= 2026 && (r.cls === 'local' || r.cls === 'secondary' || r.cls === 'close')).map((r) => { let m = 0; for (let i = 1; i < r.line.length; i++) { const a = r.line[i - 1], b = r.line[i], L = dist(a, b); if (L > 5) m = Math.max(m, Math.abs(C.hAt(b[0], b[1]) - C.hAt(a[0], a[1])) / L); } return { r, m, c: r.line[Math.floor(r.line.length / 2)] }; }).filter((o) => o.m > 0.1);
     const low = standing(C, 2026).filter((b) => !b.reach && C.hAt(b.c[0], b.c[1]) < 2.6);
     const densest = (pts, span) => { let best = null, bn = -1; for (let x = 1500; x <= 22500; x += 250) for (let y = 1000; y <= 14000; y += 250) { let n = 0; for (const p of pts) if (Math.abs(p[0] - x) < span / 2 && Math.abs(p[1] - y) < span * 0.6) n++; if (n > bn) { bn = n; best = [x, y]; } } return best; };
@@ -547,15 +549,15 @@ SCENES.f4 = (C) => {
       if (i === 0) { o.strokeStyle = '#e03b2f'; o.lineWidth = 4; for (const s2 of steep) if (inV(s2.c)) { n++; o.beginPath(); linePath(o, V, s2.r.line); o.stroke(); } }
       else { o.fillStyle = 'rgba(30,110,220,0.9)'; for (const b of low) if (inV(b.c)) { n++; o.beginPath(); polyPath(o, V, b.corners); o.fill(); } }
       o.restore(); ctx.drawImage(off, i * (HW + 8), 0, HW, H);
-      const t = el('div', 'float', i === 0 ? `<span style="color:#ff7a6e">⚠</span> ${n} streets steeper than 10 % · <span class="link">Show</span>` : `<span style="color:#7fb4ff">⚠</span> ${n} buildings on ground under 2.6 m · <span class="link">Show</span>`, c); t.style.cssText += `;left:${i * (HW + 8) + 8}px;top:8px;font-size:11px;padding:4px 7px`; });
+      const t = el('div', 'float', i === 0 ? `<b>Found: ${n} streets</b><br><span class="m">steeper than 10 % · </span><span class="link">Change all…</span>` : `<b>Found: ${n} buildings</b><br><span class="m">on ground under 2.6 m · </span><span class="link">Change all…</span>`, c); t.style.cssText += `;left:${i * (HW + 8) + 8}px;top:8px;font-size:11px;padding:4px 7px`; });
     ctx.fillStyle = '#fff'; ctx.fillRect(HW, 0, 8, H); }
 };
 
-// ------------------------------------------------------------------ figure 7: the future kit
+// ------------------------------------------------------------------ figure 7: kinds of your own (no ready-made future)
 SCENES.f7 = (C) => {
   const s = scene('f7', 'fig', 1440), P = prepCity(C);
-  el('h2', null, 'The future kit: for cities in 2050, 2100 and after', s);
-  el('div', 'sub', 'Future parts are ordinary map things with years, made by the same tools: they can be stamped, drawn, generated and timed. Halvern in 2080, with what the city added after 2030.', s);
+  el('h2', null, 'The future is yours: no ready-made parts, only tools that can build any', s);
+  el('div', 'sub', 'The app brings no future of its own. This city in 2080 is one example of what the general tools make: each numbered thing is a kind its maker defined, then drew or filled like any other, with its years.', s);
   const W = 1380, H = 560, card = el('div', 'card', null, s); card.style.position = 'relative';
   const { ctx } = canvas(W, H, card), V = viewAround([15900, 11150], 11600, W, H);
   drawCity(ctx, C, V, LOOKS.atlas, { year: 2080 });
@@ -564,24 +566,28 @@ SCENES.f7 = (C) => {
   const marsh = mp.filter((p) => { const [x, y] = V.P(p); return x > 200 && y > 60 && x < W - 300 && y < H - 120; }).sort((a, b) => a[0] - b[0]);
   const wall = P.wall ?? [], ml = C.maglev.line;
   const calls = [
-    [C.reach.c, 'Reach: new land, 2041', [0, -150]], [reachT.c, `Supertall: ${Math.round(reachT.h)} m`, [80, -95]], [wall[Math.floor(wall.length * 0.62)] ?? C.C0, 'Sea wall and gates, 2052', [170, 70]],
-    [ml[Math.floor(ml.length * 0.82)], 'Maglev to the airport, 2048', [60, -110]], [[18600, 12950], 'Floating quarter, 2066', [150, 40]],
+    [C.reach.c, 'Ground you add, from a year', [0, -150]], [reachT.c, `Any height: here ${Math.round(reachT.h)} m`, [80, -95]], [wall[Math.floor(wall.length * 0.62)] ?? C.C0, 'Your own kind of line: a wall', [170, 70]],
+    [ml[Math.floor(ml.length * 0.82)], 'Your own kind of line, raised', [60, -110]], [[18600, 12950], 'Buildings on water', [150, 40]],
   ];
-  if (marsh.length) calls.push([marsh[Math.floor(marsh.length / 2)], 'Marsh where the sea rose', [-20, 150]]);
+  if (marsh.length) calls.push([marsh[Math.floor(marsh.length / 2)], 'The sea, set by year', [-20, 150]]);
   calls.forEach(([p, t, d], i) => { const [x, y] = V.P(p), lx = x + d[0], ly = y + d[1]; ctx.save(); ctx.strokeStyle = '#1d1a17'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(lx, ly); ctx.stroke(); ctx.fillStyle = '#1d1a17'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
     ctx.font = '700 12.5px Inter'; const w = ctx.measureText(t).width + 30; ctx.fillStyle = '#fff'; ctx.fillRect(lx - w / 2, ly - 12, w, 24); ctx.strokeStyle = '#1d1a17'; ctx.lineWidth = 1; ctx.strokeRect(lx - w / 2 + 0.5, ly - 11.5, w - 1, 23);
     ctx.fillStyle = '#6b3f99'; ctx.beginPath(); ctx.arc(lx - w / 2 + 12, ly, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 10.5px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), lx - w / 2 + 12, ly + 0.5);
     ctx.fillStyle = '#1d1a17'; ctx.font = '700 12.5px Inter'; ctx.textAlign = 'left'; ctx.fillText(t, lx - w / 2 + 24, ly + 0.5); ctx.restore(); });
   scaleBar(ctx, 16, H - 16, V.s, 2000); chip(card, '2080', 10, 10);
   const kit = [
-    ['New land and islands', 'Fill the sea by a shape and a year; districts and streets follow.', 1], ['Sea walls and flood gates', 'Along a shore; gates where rivers meet the sea.', 3], ['Rising seas', 'Marsh, flooded streets and new shores, by year and by how much.', 6],
-    ['Maglev and fast rail', 'On viaducts or in tunnels; stations as stamps.', 4], ['Floating quarters', 'Modules on the water, anchored to a shore.', 5], ['Supertall towers', '300 to 800 m; skybridges between towers.', 2],
-    ['Megablocks', 'A district in one building, with courtyards and gardens.', 0], ['Car-free streets', 'Streets for walking, robot delivery lanes, no parking.', 0], ['Air taxis and drones', 'Pads on roofs, ports at stations, flight lanes.', 0],
-    ['Vertical farms, energy', 'Farm towers, solar roofs and fields, wind at sea.', 0], ['Levels under ground', 'Deep metro, freight tunnels, underground streets.', 0], ['Your own parts', 'Any building, place or style as a stamp of your own.', 0],
+    ['Kinds of your own', 'Name it; give it a look, a size, and how it meets other things. From nothing, or by changing a copy.', '3 · 4'],
+    ['Any size, any height', 'A building of 10 m or of 3 km; one house, or a whole district in one piece.', '2'],
+    ['Above, below, on water', 'Anything at any height: raised, under ground, floating; levels you name yourself.', '5'],
+    ['Ground and sea by year', 'Raise land or let the sea in, from a year you choose.', '1 · 6'],
+    ['Save anything as a stamp', 'One building or a whole quarter: place it again, fitted to the ground.', ''],
+    ['Repeat anything', 'Along a line, across an area, in a grid or a ring; as often and as varied as you say.', ''],
+    ['Fill “like there”', 'Point at what you made; the app goes on in the same manner, anywhere.', ''],
+    ['Years on everything', 'Built and gone: your world’s own history.', ''],
   ];
   const kg = el('div', null, null, s); kg.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px';
-  for (const [t, d, n] of kit) el('div', 'card', `<div style="padding:9px 12px 10px"><div style="font:700 14px Inter;display:flex;align-items:center;gap:7px">${n ? `<span style="width:18px;height:18px;border-radius:50%;background:#6b3f99;color:#fff;display:inline-grid;place-items:center;font-size:10.5px">${n}</span>` : '<span style="width:18px;height:18px;border-radius:50%;border:1.5px dashed #b8a9cc;display:inline-block;box-sizing:border-box"></span>'}${t}</div><div class="cap" style="margin-top:3px">${d}</div></div>`, kg);
-  el('div', 'cap', 'Numbered: in the picture above. Dashed: in the design, not drawn in this concept.', s).style.marginTop = '8px';
+  for (const [t, d, n] of kit) el('div', 'card', `<div style="padding:9px 12px 10px"><div style="font:700 14px Inter;display:flex;align-items:center;gap:7px">${n ? `<span style="height:18px;min-width:18px;padding:0 5px;border-radius:9px;background:#6b3f99;color:#fff;display:inline-grid;place-items:center;font-size:10.5px;white-space:nowrap">${n}</span>` : ''}${t}</div><div class="cap" style="margin-top:3px">${d}</div></div>`, kg);
+  el('div', 'cap', 'Numbered: shown in the picture above. The app ships none of these things, only the tools that make them.', s).style.marginTop = '8px';
 };
 
 // ------------------------------------------------------------------ figure 8: works with everything
@@ -605,12 +611,12 @@ function isoCity(ctx, C, W, H, centre, half, year = 2026) {
 SCENES.f8 = (C) => {
   const s = scene('f8', 'fig', 1440), P = prepCity(C);
   el('h2', null, 'Works with everything: the same city, sent to other software', s);
-  el('div', 'sub', 'Layers keep the same names everywhere (Motorways, Towers, Metro…). Flat pictures go out through the flat maps’ “Send to…”; the city adds 3D and map (GIS) formats, with every building’s floors, height and years.', s);
+  el('div', 'sub', 'Every layer carries the name of one of your kinds, the same in every program (here this city’s: Motorways, Towers, Metro…). Flat pictures go out through the flat maps’ “Send to…”; the city adds 3D and map (GIS) formats, with every building’s floors, height and years.', s);
   const W = 448, H = 250, g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(3,448px);gap:18px';
   const card = (title, apps, text) => { const c = el('div', 'card', null, g); c.style.position = 'relative'; const cv = canvas(W, H, c); el('div', 'panelcap', `<div class="h">${title}</div><div class="cap" style="color:#1473e6;font-weight:600;margin-bottom:3px">${apps}</div><div class="cap">${text}</div>`, c); return { c, ctx: cv.ctx }; };
   const area = add(C.station.c, [350, 420]), Va = viewAround(area, 900, 300, 200);
   // 1. Photoshop: layers
-  { const { c, ctx } = card('Layered pictures', 'Photoshop · Affinity · Krita', 'A PSD with one layer per kind of thing, at any size, plus a where-file. Paint over it and bring it back.');
+  { const { c, ctx } = card('Layered pictures', 'Photoshop · Affinity · Krita', 'A PSD with one layer for each of your kinds, at any size, plus a where-file. Paint over it and bring it back.');
     ctx.fillStyle = '#f7f5f1'; ctx.fillRect(0, 0, W, H);
     const layers = [['Ground, water', (o) => drawCity(o, C, Va, LOOKS.atlas, { only: ['land', 'water'], labels: false })], ['Roads and rail', (o) => { drawRail(o, C, Va, LOOKS.atlas, 2026, false, true); drawRoads(o, C, Va, LOOKS.atlas, 2026, false, true); }], ['Buildings', (o) => drawBuildings(o, C, Va, LOOKS.atlas, 2026, false, true, {})], ['Names', (o) => drawLabels(o, C, Va, LOOKS.atlas, 2026, false, true, {})]];
     layers.forEach(([name, draw], i) => { const off = document.createElement('canvas'); off.width = 300 * DPR; off.height = 200 * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); draw(o); ctx.save(); ctx.setTransform(DPR * 0.62, DPR * 0.21, DPR * -0.62, DPR * 0.21, DPR * (165), DPR * (178 - i * 44)); ctx.globalAlpha = 0.96; ctx.drawImage(off, 0, 0, 300, 200); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(0, 0, 300, 200); ctx.restore();
@@ -646,7 +652,7 @@ SCENES.f8 = (C) => {
     t.style.cssText = `position:absolute;right:8px;top:${H - 8 - 6 * 18 - 4}px;box-shadow:0 1px 4px rgba(0,0,0,.2)`;
     const lg = el('div', null, 'Built: <span style="display:inline-block;width:80px;height:8px;background:linear-gradient(90deg,#5b2c75,#b03f68,#e2684f,#f3ad5f,#f7d891)"></span> 1850 → 2030', c); lg.style.cssText = 'position:absolute;left:8px;top:8px;font:600 10.5px Inter;background:rgba(255,255,255,.9);padding:3px 7px'; }
   // 6. web and games
-  { const { c, ctx } = card('Web and games', 'Web maps · game engines · Tiled', 'GeoJSON and map tiles for a web page; a tile map for 2D games; the same names and kinds.');
+  { const { c, ctx } = card('Web and games', 'Web maps · game engines · Tiled', 'GeoJSON and map tiles for a web page; a tile map for 2D games; your kinds’ own names.');
     const V = viewAround(area, 1800, W, H); drawCity(ctx, C, V, LOOKS.clean); const T = 512 * V.s * 0.5; ctx.strokeStyle = 'rgba(20,115,230,0.7)'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
     for (let x = ((-V.x0 * V.s) % T + T) % T; x < W; x += T) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); } for (let y = ((-V.y0 * V.s) % T + T) % T; y < H; y += T) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); } ctx.setLineDash([]);
     chip(c, 'tile 14 / 8123 / 5402', 10, 10); }
@@ -656,35 +662,74 @@ SCENES.f8 = (C) => {
 // ------------------------------------------------------------------ figure 9: the steps
 SCENES.f9 = (C) => {
   const s = scene('f9', 'fig', 1440);
-  el('h2', null, 'The steps: five city steps after the flat maps’ five, about eleven sessions', s);
-  el('div', 'sub', 'A city is a flat map with the city tools. The flat maps are being built now (steps 1 and 2 done); the city steps then take over their ground, roads, buildings, names, looks and Send to…, so nothing is built twice.', s);
+  el('h2', null, 'The steps: five city steps on the finished flat maps, about eleven sessions', s);
+  el('div', 'sub', 'A city is a flat map with the city tools. The flat maps’ five steps are built; the city steps take over their ground, roads, buildings, names, looks and Send to…, so nothing is built twice.', s);
   const card = (g, k, t, d, colour, status, statusColour) => {
     const c = el('div', 'card', `<div style="padding:10px 12px 12px;border-top:5px solid ${colour}"><div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="font:700 11px Inter;color:#fff;background:${colour};padding:2px 6px;border-radius:2px">${k}</span><span style="font:600 11px Inter;color:${statusColour}">${status}</span></div><div style="font:700 15px Inter;margin-bottom:4px">${t}</div><div class="cap">${d}</div></div>`, g);
     c.style.minHeight = '118px';
   };
   const row = (label, sub) => { const h = el('div', null, `<b>${label}</b> <span style="color:#6b645c">${sub}</span>`, s); h.style.cssText = 'font:14px Inter;margin:14px 0 8px'; const g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:12px'; return g; };
   const flat = [
-    ['F1', 'A real flat map', 'Any size and unit; the build bar; layers by kind; measured with 30,000 buildings', '✓ done (D381)', '#2e7d32'],
-    ['F2', 'Ground and water', 'Hills, coast, rivers and lakes for the city to sit on', '✓ done (D382)', '#2e7d32'],
-    ['F3', 'Send to…', 'Photoshop, Illustrator and Inkscape, After Effects', 'to come', '#6b645c'],
-    ['F4', 'Land, roads, buildings, names', 'Woods and fields; roads and streets; buildings; symbols; names', 'to come', '#6b645c'],
-    ['F5', 'Your pictures, the sheet', 'Photos and videos on the map; frame, legend, scale bar', 'to come', '#6b645c'],
+    ['F1', 'A real flat map', 'Any size and unit; the build bar; layers by kind; measured with 30,000 buildings', 'D381'],
+    ['F2', 'Ground and water', 'Hills, coast, rivers and lakes for the city to sit on', 'D382'],
+    ['F3', 'Send to…', 'Photoshop, Illustrator and Inkscape, After Effects', 'D384'],
+    ['F4', 'Land, roads, buildings, names', 'Woods and fields; roads and streets; buildings; symbols; names', 'D385'],
+    ['F5', 'Your pictures, the sheet', 'Photos and videos on the map; frame, legend, scale bar', 'D386'],
   ];
-  const g1 = row('Flat maps', '(plan D380): five steps, about nine sessions, being built now');
-  for (const [k, t, d, st, sc] of flat) card(g1, k, t, d, '#8f877d', st, sc);
+  const g1 = row('Flat maps', '(plan D380): five steps, built on 10 December');
+  for (const [k, t, d, e] of flat) card(g1, k, t, d, '#8f877d', `✓ done (${e})`, '#2e7d32');
   const city = [
-    ['C1', 'City-size, the plan, main roads', 'A flat map made city-size: <b>2 million buildings</b>, measured first; paint the plan; motorways, main roads, rail, junctions; lock; same seed, same city', 3],
-    ['C2', 'Districts and streets', 'Districts from the plan; street patterns; blocks; redo an area, try another, keeping what is locked or drawn', 2],
-    ['C3', 'Lots, buildings, places', 'Lots; buildings with floors, use and years; stamps; the building pen; check the city', 2],
-    ['C4', 'Names, looks, 3D and GIS', 'Street and district names; the nine looks; glTF, OSM and GeoPackage', 2],
-    ['C5', 'Time and the future', 'Grow over time; years on everything; the future kit', 2],
+    ['C1', 'City-size, kinds of your own', 'A flat map made city-size: <b>2 million buildings</b>, measured first. Your own kinds of lines, areas and buildings; any height, above or below ground; years on everything', 3],
+    ['C2', 'Draw, connect, repeat', 'The pen joins what it meets, bridges and tunnels by itself; click two places and the app finds the way; save anything as a stamp; repeat anything', 2],
+    ['C3', 'Fill', 'Your recipes; fill an area with streets, lots and buildings; try another; lock; paint numbers over the map', 2],
+    ['C4', 'Like there, find and change', 'Fill “like there” from what you drew; find anything by a rule and change it all at once; names from your own lists; looks of your own', 2],
+    ['C5', '3D, map software, time', 'Blender and the others, QGIS, with your kinds’ own names; years spread between outlines; ground and sea by year', 2],
   ];
   let total = 0;
-  const g2 = row('City maps', 'after them: five steps');
+  const g2 = row('City maps', 'next: five steps');
   for (const [k, t, d, n] of city) { total += n; card(g2, k, t, d, '#1473e6', `about ${n} sessions`, '#6b645c'); }
   el('div', null, `<div style="display:flex;gap:28px;align-items:center;margin-top:18px;font:14px Inter">
-    <span><span style="display:inline-block;width:12px;height:12px;background:#8f877d;margin-right:6px"></span><b>Flat maps</b>: the foundation, built first</span>
-    <span><span style="display:inline-block;width:12px;height:12px;background:#1473e6;margin-right:6px"></span><b>City maps</b>: about ${total} sessions after them</span>
-    <span style="margin-left:auto"><b>A city you can make, change and lock: after C3, about 7 sessions</b></span></div>
+    <span><span style="display:inline-block;width:12px;height:12px;background:#8f877d;margin-right:6px"></span><b>Flat maps</b>: the foundation, built</span>
+    <span><span style="display:inline-block;width:12px;height:12px;background:#1473e6;margin-right:6px"></span><b>City maps</b>: about ${total} sessions</span>
+    <span style="margin-left:auto"><b>A city you can draw, fill and lock: after C3, about 7 sessions</b></span></div>
     <div class="cap" style="margin-top:10px">Each step ends in something used in the app; tests, a decision entry and one look in the test browser at the user’s map size. Kept maps and planets never change, and nothing else in the app gets slower.</div>`, s);
 };
+
+// ------------------------------------------------------------------ figure 0: the rule (draw it, save it, repeat it)
+SCENES.f0 = (C) => {
+  const s = scene('f0', 'fig', 1440), Y = stationYards(C), v = Y.variants[0];
+  el('h2', null, 'You invent; the app builds', s);
+  el('div', 'sub', 'The app has abilities, not ideas of its own. Three moves make a city of any size: draw it, save it, repeat it.', s);
+  const g = el('div', 'grid3', null, s), W = 448, H = 300;
+  const xs = Y.poly.map((p) => p[0]), ys = Y.poly.map((p) => p[1]), cc = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], span = Math.max(...xs) - Math.min(...xs) + 220;
+  const panel = (num, title, text, draw) => { const card = el('div', 'card', null, g); card.style.position = 'relative'; const { ctx } = canvas(W, H, card); draw(ctx, card); el('div', 'panelcap', `<div class="h"><span class="num">${num}</span>${title}</div><div class="cap">${text}</div>`, card); };
+  // what the maker drew by hand: a few streets and buildings in the empty yards
+  const sc = add(Y.c, F0.at), R0 = F0.r;
+  // (a part of the filled area, so that what was drawn is still there, untouched, when the app has filled round it)
+  const clip = (line) => { let best = [], cur = []; for (const q of line) { if (dist(q, sc) < R0) cur.push(q); else { if (cur.length > best.length) best = cur; cur = []; } } return cur.length > best.length ? cur : best; };
+  const S = { streets: v.M.streets.map((st) => ({ ...st, line: clip(st.line) })).filter((st) => st.line.length > 1 && lengthOf(st.line) > 60), bld: v.M.bld.filter((b) => dist(b.c, sc) < R0 * 0.8), trees: [] };
+  const t0 = performance.now(); miniDistrict(Y.mask, { ...v.opts, start: Y.c, locked: [Y.lockB] }); const secs = (performance.now() - t0) / 1000;
+  console.log('the yards filled in', secs.toFixed(2), 's;', 'sample:', S.streets.length, 'streets,', S.bld.length, 'buildings');
+  const K = v.opts.kind, fl = (h) => Math.round(h / 3.4);
+  const nodes = (ctx, V) => { ctx.save(); for (const st of S.streets) for (const p of [st.line[0], st.line[st.line.length - 1]]) { const [x, y] = V.P(p); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1473e6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } ctx.restore(); };
+  panel('1', 'Draw it', '<b>You</b> draw a few streets and buildings the way you want them: any shape, any size, any height. Here on the empty rail yards.', (ctx, card) => {
+    const V = viewAround(cc, span, W, H); drawCity(ctx, C, V, LOOKS.atlas, { year: 2050, labels: false }); drawRedo(ctx, V, Y.mask, S, LOOKS.atlas, v.ground); nodes(ctx, V); chip(card, 'Drawn by you', 10, 10); });
+  panel('2', 'Save it', 'The app measures what you drew. Every number is shown and yours to change; give it a name of your own. <span class="appdoes">Now it is one of your recipes.</span>', (ctx, card) => {
+    const V = viewAround(sc, R0 * 2.9, W, H); drawCity(ctx, C, V, LOOKS.atlas, { year: 2050, labels: false }); drawRedo(ctx, V, Y.mask, S, LOOKS.atlas, v.ground);
+    const pts = S.bld.flatMap((b) => obbCorners(b)).map((p) => V.P(p)), x0 = Math.min(...pts.map((p) => p[0])) - 8, y0 = Math.min(...pts.map((p) => p[1])) - 8, x1 = Math.max(...pts.map((p) => p[0])) + 8, y1 = Math.max(...pts.map((p) => p[1])) + 8;
+    ctx.save(); ctx.strokeStyle = '#1473e6'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
+    const f = el('div', 'float', `<b>Saved as yours</b> <span class="m">· you name it</span><br><span class="m">Streets ${v.opts.sep[0]} to ${v.opts.sep[1]} m apart, straight<br>Buildings ${K.w[0]} to ${K.w[1]} m wide, ${fl(K.h[0])} to ${fl(K.h[1])} floors,<br>at the street, side by side</span>`, card); f.style.cssText += `;left:10px;top:${H - 88}px;font-size:11.5px`; });
+  panel('3', 'Repeat it', '<b>The app</b> fills the area you outline in the same manner, round what you locked (padlock). Not right? Change a number, or try another.', (ctx, card) => {
+    const V = viewAround(cc, span, W, H); drawCity(ctx, C, V, LOOKS.atlas, { year: 2050, labels: false }); drawYards(ctx, C, V, Y, 0); nodes(ctx, V);
+    const f = el('div', 'float', `<b>Filled like your example</b><br><span class="m">${v.M.bld.length} buildings · ${v.M.streets.length} streets · ${secs < 0.095 ? secs.toFixed(2) : secs.toFixed(1)} s in this concept</span>`, card); f.style.cssText += `;left:10px;top:${H - 56}px;font-size:11.5px`; });
+  el('div', null, 'What the app never does', s).style.cssText = 'font:700 15px Inter;margin:20px 0 8px';
+  const ng = el('div', null, null, s); ng.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:12px';
+  for (const [t, d] of [
+    ['Invent', 'No ready-made future, places, history or names. What exists in your world is yours to say.'],
+    ['Add what you did not ask for', 'Nothing appears on the map unless you asked for it, where you asked.'],
+    ['Overrule you', 'No fixed order, no refused shapes, no forced realism, no warnings unless you ask. Every help can be switched off.'],
+    ['Touch your work', 'What you drew or locked stays when anything around it is made again.'],
+  ]) el('div', 'card', `<div style="padding:10px 12px 12px;border-top:4px solid #b7791f"><div style="font:700 14px Inter;margin-bottom:3px">${t}</div><div class="cap">${d}</div></div>`, ng);
+  el('div', 'cap', 'What it always does: shows the result at once; undoes anything; keeps every version, and the same seed gives the same result; works on large areas in the background while you carry on.', s).style.marginTop = '10px';
+};
+const F0 = { at: [-250, -150], r: 150 };

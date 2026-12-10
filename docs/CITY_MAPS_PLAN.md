@@ -1,31 +1,35 @@
-# City maps: the design (D383, 10 December 2026)
+# City maps: the design (D383, rethought in D387, 10 December 2026)
 
-A design, not built. Concept pictures: `docs/research/city-maps/` (drawn from one invented metropolis, Halvern,
-24 × 15 km, generated for the pictures by the scripts there; they are not the app).
+A design, not built. It replaces the first design of the same day (D383), in which the app invented parts of the
+city; the user corrected that (below). Concept pictures: `docs/research/city-maps/` (one invented city, Halvern,
+24 × 15 km, drawn by the scripts there; they are not the app, and every name and thing in them is an example of what
+a city's maker defined).
 
 ## In short
 
-- **A city is a flat map with the city tools** (plan D380; its steps 1 and 2 are built, D381, D382): the same Map
-  Studio page, layers, looks and Send to…, plus tools made for **modern and future cities at the size of a real
-  metropolis** (aim: up to 50 × 50 km and about 2 million buildings; New York has about 1.1 million).
-- **Steer, don't place.** You paint a plan (how dense, how old, which street pattern, how tall, what kind); the app
-  makes the city in nine levels: ground and water, plan, main roads, districts, streets, blocks and lots,
-  buildings, places, names. You can change any level by hand; the levels after it are made again around what you
-  locked or drew.
-- **Redo an area, try another.** Draw round any area, choose a kind, and the app makes it again, as often as you
-  like; main roads, rail, locked things and hand-made things stay. The same seed always gives the same city.
-- **Modern first, the future as a kit**: motorways and junctions, rail and metro, airports and ports, towers,
-  estates, post-war towns, suburbs with closes, big stores and car parks; then new land, sea walls, rising seas,
-  maglev, floating quarters, supertall towers, megablocks, drones.
-- **Time is built in**: everything has a year built and a year gone, so the timeline shows the city growing,
-  changing and being rebuilt.
-- **Real sizes**: streets, blocks and buildings in metres, checked against real cities.
-- **Works with everything**: the flat maps' Photoshop, Illustrator, Inkscape and After Effects, plus 3D (Blender,
-  Houdini, Unreal, Unity) and map software (QGIS), with every building's floors, height and years.
-- **Five steps, about eleven sessions, after the flat maps' five** (being built now): the city steps take over their
-  ground, roads, buildings, names, looks and Send to…, so nothing is built twice. A working city maker after three
-  steps, about seven sessions.
-- **Nothing else gets slower**: the user's condition for city maps (D38, D44).
+- **You invent; the app builds.** The app has abilities, not ideas. It brings no future, no catalogue of places, no
+  periods of history, no kinds of district, no names. What exists in your world is yours to say; the app's part is
+  to build it fast, as widely as you ask, and to stay out of the way.
+- **Three moves make a city of any size: draw it, save it, repeat it.** Draw a thing once, in any shape, size and
+  height. Save it under a name of your own. Let the app repeat it: along a line, across an area, on everything a
+  question finds, or "like there".
+- **Four building blocks, every setting open**: lines, areas, buildings, marks and names. A *kind* is a named set of
+  settings, and the kinds are yours.
+- **The app works only where and when you ask.** What it makes is ordinary things you can change, lock or have made
+  again. What you drew or locked is never touched.
+- **No fixed order, no refused shapes, no forced realism, no warnings unless you ask.** Real sizes are a ruler,
+  never a limit.
+- **Fast**: every tool shows its result while you drag (the concept filled the 0.58 km² rail yards in 0.3 to 0.4
+  seconds); large areas are made in the background while you carry on.
+- **Massive**: one map up to 50 × 50 km with about 2 million buildings (New York has about 1.1 million); measured
+  first.
+- **Any height, any level, any year**: things above and below ground and on water, on levels you name; ground and
+  sea that change by year; a year built and a year gone on everything, all set by you.
+- **Works with everything**: the flat maps' Photoshop, Illustrator, Inkscape and After Effects, plus 3D and map
+  software; every layer carries the name of one of your kinds.
+- **Five steps, about eleven sessions**, on the finished flat maps (D381 to D386). A city you can draw, fill and
+  lock after three steps, about seven sessions.
+- **Nothing else gets slower** (the user's condition for city maps, D38, D44).
 
 ## What the user asked (10 December 2026)
 
@@ -33,204 +37,263 @@ A design, not built. Concept pictures: `docs/research/city-maps/` (drawn from on
 > and sometimes in the future. And a few tools to actually make it work with procedural generation and also manual
 > tools and stuff like that. Don't work on it, I just need you to design this perfect system."
 
-## The rules this design keeps
+After the first design (which had a "future kit" with drone ports and car-free streets):
 
-1. **Steer, don't place**: broad wishes from the user, the slow detail from the app.
-2. **Everything made is an ordinary map thing**: a road, a block, a building can be selected, changed, moved, deleted.
-3. **Your work is never overwritten**: what you lock or draw stays when anything around it is made again.
-4. **Same seed, same city; a kept city never changes by itself** (everything made is stored, not only the recipe).
-5. **Real sizes and real proportions**, and a check against real cities.
-6. **One city, every scale**: the whole metropolis in one map, detail appearing as you zoom in.
-7. **Time in everything**: a year built and a year gone on every thing.
-8. **Open**: the same layer names in every program it goes to.
-9. **Nothing else gets slower** (the user's condition for city maps, D38, D44): the city's tools and data load only on
-   a city map, and making runs in the background.
+> "I don't want there to be things like "drone ports" or "car-free streets" The entire purpose of this thing is to
+> let the user to come up with that sort of stuff on their own, and the software just is capable of building it for
+> them- or having the right tools for the vision to come true without the software just coming up with / interfeering
+> with the users creativity. This is the entire point of the software. The process as frictionless and fast and
+> efficient as possible, while allowing the user to make it however they want, while also never getting in the way
+> of their creative freedom. So every aspect should coincide with this belief."
+
+## The rule, and its seven tests
+
+Picture `0-you-invent-the-app-builds`. Every tool here, and every step when it is built, is judged by these:
+
+| | Question | It passes when |
+|---|---|---|
+| 1 | Whose idea is it? | the app brings tools and at most plain basics: nothing with an idea of its own in it |
+| 2 | Did the user ask? | nothing appears on the map unasked, and only where it was asked |
+| 3 | Can it be anything? | no tool refuses a shape, a size, a height or a place |
+| 4 | Is the result the user's? | it is ordinary things; every number is shown and can be changed |
+| 5 | Is the user's work safe? | what was drawn or locked stays; everything undoes; a kept map never changes |
+| 6 | Does it judge? | no warnings, fixes or realism checks unless asked |
+| 7 | Is it the shortest way? | few actions, no fixed order, the result seen while dragging, no waiting |
+
+## What a city is made of
+
+Four building blocks; there is nothing else.
+
+| Block | It is | It can be |
+|---|---|---|
+| **Lines** | anything that runs | a road, a rail, a wall, a canal, a pipe, a route in the air: whatever you name |
+| **Areas** | anything that covers | a district, a park, water, made land, a zone of your own |
+| **Buildings** | anything that stands: an outline and a height | a shed, a tower 2 km high, a deck, a dome, a whole quarter in one piece |
+| **Marks and names** | anything at a point; any text | a symbol or a picture of yours; a name along a line, across an area, at a place |
+
+**Kinds.** Each block has kinds, and a kind is a named set of settings, nothing more:
+
+| A kind holds | Meaning |
+|---|---|
+| Name | yours; it is the layer's name in every program the map is sent to |
+| Look | colours, widths, patterns, lettering (each look may draw it differently) |
+| Sizes | width, outline, height, floors: a number or a range |
+| Level | on the ground, raised, under ground, on water; or on a level you named |
+| How it meets others | for each other kind: join, pass over, pass under, stop, ignore; at water and hills: bridge, tunnel, follow, nothing |
+| For the makers | whether buildings face it, whether a fill stops at it, what repeats along it or inside it |
+
+A kind is made in three ways: draw a thing, set it as you like, "Save as a kind…" (the short way: three actions);
+copy a kind and change it; or from nothing. Change a kind and everything of that kind follows. One thing may differ
+from its kind (its own settings win). Kinds are renamed, joined and deleted freely (the things keep their settings).
+
+## Your library
+
+Everything you save, kept in the project: **kinds**; **stamps** (any selection, from a bench to a whole quarter);
+**recipes** (for Fill, below); **looks**; **lists of names**. A library goes out as a pack (one file) and into another
+map or project, so a world's parts are made once. It starts with plain present-day basics or empty (choice 4).
+
+## The makers: the app does the slow part of what you decided
+
+Picture `4-tools`. No maker runs unasked; each works inside the area or along the line you gave, and nowhere else.
+
+| Maker | You give | The app does |
+|---|---|---|
+| **Fill** | an area, and one of your recipes or a place to be "like" | streets, lots, buildings and open ground inside the area |
+| **Connect** | two or more places and a kind of line | finds the way: round hills, over or under what the kind says, joined at both ends |
+| **Repeat** | a thing or a stamp, and where: along a line, in an area, a grid, a ring, on everything found | places it as often and as varied as you say, fitted to the ground |
+| **Divide** | an area and sizes | lots along its streets; or any area cut along lines you draw |
+| **Names** | a list or samples of yours, and what to name | names from them, kept out of each other's way |
+| **Years** | outlines at dates, a brush, or a number | a year for everything inside, spread in between |
+
+Every maker alike: the result shows while you drag or change a number; **Try another** draws the lot again (each
+version keeps its number, so any comes back); Keep, or Cancel with nothing changed; one undo for the whole result.
+What it made is ordinary things, and remembers how it was made, so it can be made again with one number changed. A
+maker can do one part only (streets only, lots only, buildings only) and works on anybody's streets, yours or its
+own. Whether a fill refits itself when its edge or a line through it moves is a switch on the fill, off at first.
+
+**A recipe** is what Fill follows, and every part of it is a number or a choice among your own kinds: the streets
+(how far apart; which way they run: along a line, along the slope, round a point, at an angle; how regular; how many
+dead ends; which of your kinds of line), the lots (sizes, or none), the buildings (which of your kinds, in what
+shares; how they stand: at the street, set back, round a court, free; how high), the open ground (what covers the
+rest and what is scattered in it). A number may follow something you painted: brush "how dense", "how high" or any
+number of your own over the map in broad strokes, and the recipes read it (picture `2-how-a-city-is-made`: you block
+the city out, the app fills it in).
+
+**"Like there"** is the heart of the design. Point at a place you made by hand: the app measures it (how far apart
+the streets and which way, the lots, which buildings in what shares, how they stand, how high, what lies between),
+shows every number, and that is a recipe. So the app's filling follows your invention and not its own. Research has
+done this from real cities' maps (Aliaga and others 2008; Nishida and others 2016: read, not tried); how close the
+eye finds it here is not known yet.
+
+## By hand
+
+- **Pens**, one for each block. The line pen joins what it meets as its kind says and makes the bridge or tunnel by
+  itself; a key held down draws free of all help. The building pen: any outline, any height, parts on top of each
+  other. The pen keeps the last kind used; a key picks up the kind of the thing under the mouse.
+- **Select, move, turn, scale, copy, split, join, reshape**: one thing or a hundred thousand.
+- **Stamps**: place anything saved; fitted to the ground and joined to the lines it meets, if you wish.
+- **Find and change**: ask by rule and see the count and the places: steeper than, taller than, wider than, built
+  before, on ground lower than, inside an area, within so many metres of a kind, made by a certain fill, drawn by
+  hand. Then do one thing to all that was found: change the kind or any setting, set years, lock, name, place a
+  stamp on each, delete. A question can be kept and stays up to date (a counter of your own: "streets that end at
+  the rail: 6"). The app asks no such question by itself.
+- **Lock**: a thing, a layer, an area. What is locked is fixed for every maker.
+- **Rulers**: a tape, a scale bar, and outlines of real sizes to lay beside your work; for reference only.
+
+## Any height, any level; time; looks
+
+Pictures `7-your-own-kinds`, `6-through-time`, `5-looks`, `3-every-scale`.
+
+- **Levels are yours**: name them (as many as you like); everything lies on a level or runs between levels (a line
+  climbs, a building spans). The map shows one level in front and the others faint or hidden; 3D gets true heights.
+- **Ground and sea by year**: land you raise or dig, and the sea's height, can each have a year (your numbers). The
+  app redraws the shore and changes nothing else.
+- **Years on everything**: a year built and a year gone, typed, brushed on, spread between outlines you draw, or set
+  through Find. **Working in a year**: with the timeline at a year and "from this year" on, what you draw is built
+  that year, what you delete is gone that year (not erased), and a fill replaces what stood. So history is made by
+  working, not by typing dates. The app has no periods of its own.
+- **Looks**: a look says how each kind is drawn and changes nothing on the map. A few plain ones to start (the flat
+  maps' five, and for cities such as heights by colour, figure-ground and night); change a colour once and the whole
+  city follows; keep looks of your own.
+- **Every scale**: the same things from 50 km to one street; far out, streets become a fine texture and buildings a
+  grain.
 
 ## The workspace
 
-Picture `1-city-workspace`. A city map opens on its Map Studio page (as every flat map, D380) with the city's build
-bar: Ground and water, Plan, Main roads, Districts, Streets, Lots, Buildings, Places, Names, Sheet. The picture shows
-the Districts level: the old rail yards by Central Station lassoed into a new district, "Station Yards"; its
-properties (kind, pattern, heights, ground floors, parking); three versions to choose from; its years (yards until
-2031, built 2031 to 2046); a check. The layers show the city's real counts (155,347 buildings, 2,203 km of roads,
-7,194 blocks in the concept city). The timeline at the bottom stands at 2050.
+Picture `1-city-workspace`. A city is a flat map on its Map Studio page, with the flat maps' build bar (Ground,
+Water, Land, Roads, Buildings, Symbols, Names, Pictures, Sheet): a shelf of tools, not an order. Under each group
+stand your kinds, with "+ New kind…". The picture shows Fill at work on the old rail yards: the area outlined, one of
+the maker's recipes chosen, version 2 of 3, the main roads, the rail and a locked building kept; on the right the
+recipe's numbers and the maker's own two questions under Find; the timeline at 2050.
 
-## How a city is made: nine levels
+## What the app decides by itself, and what was left out
 
-Picture `2-how-a-city-is-made`.
+The app decides three things, each within your numbers and each overruled by hand: exactly where each street, lot
+and building of a fill lies (by lot; Try another draws again); the way a connected line runs between your points;
+how things are drawn when they are small.
 
-| Level | The app makes | You can |
-|---|---|---|
-| 1 Ground and water | from the flat map: hills, coast, rivers, lakes | sculpt, bring in a height picture |
-| 2 Plan | nothing: it is yours | paint density, age, street pattern, height limit, kind |
-| 3 Main roads | motorways, main roads, rail and metro between centres, round hills, over water, with junctions | draw, move, change class, lock |
-| 4 Districts | areas of one kind from the plan, split by the main roads | lasso, split, merge, change kind |
-| 5 Streets | streets in the chosen pattern, joined to the main roads | draw, delete, redo an area |
-| 6 Blocks and lots | blocks between streets; lots facing a street | split and merge lots |
-| 7 Buildings | buildings on lots by kind, period and height paint (floors, use, years) | draw, change floors and use, lock |
-| 8 Places | airport, port, stations, stadium, campus, parks, car parks | stamp, move, change |
-| 9 Names | streets, districts, places, water; kept out of each other's way | rename, move, lock |
+| Left out on purpose (the first design had it) | Instead |
+|---|---|
+| A "future kit" (maglev, sea walls, drone ports…) | kinds of your own; any height, level and place; ground and sea by year |
+| A catalogue of places and junctions (airport, stadium, cloverleaf…) | stamps saved from what you drew |
+| Periods of history with rules of growth | the years you give |
+| Street patterns named after real cities; kinds of district | patterns as numbers; "like there" |
+| The app laying out main roads, centres and districts | you draw or connect them |
+| Nine levels in a fixed order | any tool at any time |
+| "Check the city" with suggested fixes | Find and change, asked by you |
+| A button that makes a whole city | Fill, on the area you give (a whole city, if you outline one) |
 
-A change at one level makes the levels after it again in that area only, keeping what is locked or drawn by hand.
+**The user's two examples, made with these tools.** *Drone ports* (yours, not the app's): draw one, say a raised
+deck (a building), pads (marks) and a kind of line for the routes on a level in the air; save it as a stamp; Find
+"buildings taller than 150 m" and place the stamp on each; Connect the routes. The app never learns what a drone
+port is. *Car-free streets*: copy your kind "Street", name the copy, give it a look; Find "streets narrower than 8 m
+in this area" and change their kind.
 
-## The tools
-
-Picture `4-tools`.
-
-**Making (the app works, you steer)**
-- **Paint the plan**: five paints (density, age, street pattern, height limit, kind), soft brushes read as wishes.
-- **Street patterns**: brushes with real sizes: long blocks like Manhattan's (about 80 × 270 m), square ones like
-  Barcelona's (about 113 m), radial, curving with closes, sheds, towers in a park; mixed where they meet.
-- **Make the city / make this level**: the whole city, or one level again.
-- **Redo an area, try another**: lasso, choose a kind, see versions (each kept by its number, so any can come back).
-- **Grow it over time**: from one year to another by the rules of each period (old grid by the harbour, rail
-  suburbs, post-war estates and motorways, towers, renewal).
-- **Change a district**: a new kind, height limit or year; the district is rebuilt in its own time.
-
-**By hand (exact things)**
-- **Road pen**: classes (motorway to lane), lanes and width; snaps to roads and makes the junction; bridges and
-  tunnels by itself; raised or sunk roads; the streets around are made again to meet it.
-- **Junction stamps**: cloverleaf, roundabout, diamond, stack.
-- **Place stamps**: airport, port, station, stadium, campus, hospital, mall, power station; your own places as stamps.
-- **Building pen**: outline (squared to the street), floors or height, use, roof, year built and gone.
-- **Height brush**, **lot tool** (split, merge), **district lasso**, **names**, **lock**, **eraser**.
-
-**Checks**
-- **Check the city**: blocks, streets and junctions against real sizes; dead ends; streets that end at a rail line
-  or river; steep streets; buildings the sea reaches in a chosen year; each with Show and a suggested fix.
-
-## Every scale, and how big
-
-Picture `3-every-scale`. The same data at 24 km, 6 km, 1.5 km and 640 m. Far out, streets are drawn as a fine texture
-and buildings as grain; close in, every building with its shadow, trees, car parks, lanes. **Massive**: the aim is
-up to 50 × 50 km and about 2 million buildings in one map. The concept city (24 × 15 km, 155,347 buildings) was made
-in about 7 seconds in a browser here, on one thread; drawing one view took about a second in a plain canvas. A
-real-size city is about ten times more: so it is made in the background, area by area, and drawn in tiles (see
-Not known yet).
-
-## Looks
-
-Picture `5-looks`. Every thing has a kind; a look says how each kind is drawn. Nine to start: Atlas, Clean web,
-Heights, Planning, Figure-ground, Transit (metro lines), Night, Neon future, Blueprint. Own looks by changing any
-colour, width or font; the flat maps' looks (Topographic and the others) work on cities too.
-
-## Time and the future
-
-Pictures `6-through-time` and `7-future-kit`. The concept city in 1920 (24,294 buildings), 1970 (138,203), 2026
-(155,347) and 2080 (154,848: towers replace some older buildings). **The future kit** is made of ordinary map
-things with years, made by the same tools: new land and islands; sea walls and flood gates; rising seas (marsh,
-flooded streets, new shores, by year and by how much); maglev and fast rail; floating quarters; supertall towers
-(300 to 800 m) and skybridges; megablocks; car-free streets; air-taxi and drone ports; vertical farms and energy;
-levels under ground; your own parts. The concept draws the first six (without skybridges).
-
-## Works with everything
+## Works with everything, and with the rest of Map Maker
 
 Picture `8-works-with-everything`.
 
 | Program | What it gets | How |
 |---|---|---|
-| Photoshop, Affinity, Krita | one layer per kind, any size | PSD from the flat maps' Send to… (their step 3) |
+| Photoshop, Affinity, Krita | one layer for each of your kinds, any size | PSD from the flat maps' Send to… (D384) |
 | Illustrator, Inkscape, Figma | lines stay lines, names stay text | layered SVG (the same) |
 | After Effects (Premiere, Resolve as pictures) | passes by kind; paths to draw on; buildings by year | the flat maps' script and passes |
-| Blender, Houdini, Unreal, Unity | buildings raised to their height, roads, ground | glTF; OSM files for their city importers |
-| QGIS, ArcGIS | roads, blocks, lots, buildings with kind, floors, height, years | GeoPackage in metres |
-| Web maps, games | the same kinds and names | GeoJSON and map tiles; Tiled (later) |
+| Blender, Houdini, Unreal, Unity | buildings raised to their height, on their levels; lines; ground | glTF; OSM files for their city importers |
+| QGIS, ArcGIS | every thing with its kind, floors, height, level, years | GeoPackage in metres |
+| Web maps, games | your kinds' names | GeoJSON and map tiles; Tiled (later) |
 
-Read about, not tried: Blender's Blosm add-on imports OSM buildings (its free version without textures);
-Houdini's SideFX Labs has OSM Import and OSM Buildings nodes; Unreal's old Street Map plugin is not kept up (paid
-plugins exist for Unreal 5), so glTF is the safe way in. Buildings without a height in OSM are commonly raised by
-their floors (about 3 m a floor).
+Read about, not tried: Blender's Blosm add-on and Houdini's SideFX Labs read OSM files; Unreal's old Street Map
+plugin is not kept up, so glTF is the safe way in. For those importers a kind says what it counts as (a road, a
+building, water).
 
-## With the rest of Map Maker
-
-- **History**: districts and owners (D380's words on flat maps); a district can change hands.
-- **The timeline**: built and gone years on everything; growth over time.
-- **Disasters** (D361): a flood uses the ground's heights; a fire or a quake removes buildings at a year.
-- **Story line** (D377): events placed at streets and buildings.
-- **Posters** (D354): the city as a picture of any size; **maps inside maps**: the city pinned to its region and planet.
+In Map Maker: districts and owners in the history (D380); the timeline; disasters (D361: a flood uses the ground's
+heights, a fire or quake sets "gone" years); the story line (D377: events at streets and buildings); posters (D354);
+the city pinned into its region and planet.
 
 ## Under the hood (for the developer)
 
-- **On the flat maps' store** (built in D381: things in plan metres in `flat_thing`, heights in tiles in `flat_tile`;
-  road classes from main road to path, and rail). Added: an index by 1 km tile; a **road network** (shared junctions;
-  class, with motorway and metro added; lanes, width, bridge or tunnel, level, years), **areas**
-  (districts, blocks, lots: kind, years), **buildings** (footprint, floors, height, roof, use, years built and gone),
-  **places**, **names**; the **plan's paints** as rasters (about 25 m). Each thing records whether the app or the user
-  made it, the recipe and seed that made it, and a lock.
-- **Recipes by level**, seeded: main roads by least effort over the ground between centres; streets traced along
-  direction fields (grids, radials, along coasts, rivers and slopes) blended by the pattern paint (the method of
-  Chen and others, 2008; the concept does this); blocks as the faces of the road network; lots by splitting blocks
-  along their streets (Vanegas and others, 2012); buildings by kind, period and height paint (frontage, setbacks,
-  courtyards, towers on podiums); growth by period (Weber and others, 2009).
-- **Redo keeps your work**: what is locked or hand-made becomes a fixed part the recipes work round (the idea of
-  Lipp and others, 2011, whose edits survive remaking).
+- **On the flat maps' store as built** (D381: things in plan metres in `flat_thing`, heights in `flat_tile`). A
+  thing's properties are open, so its kind, height, level, years, lock and "made by" need no new place. The fixed
+  lists in `src/domain/flat-things.ts` (9 kinds of line from main road to hedge, 13 land covers, 12 building classes,
+  7 kinds of name) become **starter kinds** in a table of kinds kept in the project: a kept flat map looks as before.
+- **A network of lines** (shared junctions) for joining, Connect and Fill; an index by 1 km tile for Find.
+- **What a maker made records** the maker, the recipe and its numbers, the lot and the area, so it can be made again
+  and measured; a thing changed by hand is marked so and counts as locked for that maker.
+- **Fill**: streets traced along direction fields (Chen and others 2008; the concept does this), blocks as the faces
+  of the network, lots by splitting blocks along their streets (Vanegas and others 2012), buildings placed by the
+  recipe. **"Like there"**: first the example's measures as a recipe; copying whole patches of the example (Aliaga
+  2008) only if the measures alone do not look like it.
+- **Connect**: the cheapest way over the ground's heights, by the kind's own costs (slope, water, built ground).
 - **Big**: 1 km tiles; making in background workers (WebAssembly if needed, as for the planets, D345); detail by
-  zoom; WebGL for the buildings if the canvas is too slow (measure first); storage by tile.
-- **Kept cities never change**: everything made is stored (not only the recipe); the recipe is stored too, so any
-  part can be made again; generator versions as for the planets (D269).
-- **Exports**: the flat maps' writers; glTF (buildings extruded, one mesh per tile and kind); OSM XML (ways with
-  highway, building, building:levels, height, start and end dates); GeoPackage written with the app's SQLite.
+  zoom; WebGL for the buildings if the canvas is too slow (measure first).
+- **Kept cities never change**: everything made is stored, not only its recipe; makers carry versions (D269).
+- **Exports**: the flat maps' writers with the kinds' names as layer names; glTF (one mesh per tile and kind); OSM
+  XML; GeoPackage written with the app's SQLite.
 
-## Not known yet (to measure before building)
+## Not known yet (to measure or try before building on it)
 
 - Drawing 2 million buildings smoothly at the user's map size (pass: 30 frames a second when panning, on the user's
-  computer). The flat maps drag at 60 frames a second with 30,000 buildings (D381, measured without a graphics card);
-  the concept draws a whole view in about a second in a plain canvas: WebGL is likely needed.
-- Making a 50 × 50 km city: the concept made 24 × 15 km in about 7 seconds on one thread; ten times more is a guess
-  of one to two minutes, in the background.
-- The size of a saved city: a guess of 100 to 200 MB for 2 million buildings; to measure.
-- How the streets look across many seeds and grounds: the concept was tuned on one city in one day.
-- Whether Blender, Houdini and Unreal read our OSM and glTF as expected (read about, not tried).
-- Street names that sound like one place (word lists by language and period).
+  computer). The flat maps drag at 60 frames a second with 30,000 buildings (D381, measured without a graphics card).
+- Fill at size: the concept filled 0.58 km² in 0.3 to 0.4 seconds and made its whole 24 × 15 km in about 7 seconds
+  (one thread, a browser here); 50 × 50 km at once is a guess of one to two minutes, in the background.
+- How close "like there" comes to the eye; and how odd an example it can follow.
+- Whether making a kind is truly three actions, and whether the list of settings is short enough to be read at a
+  glance (to try with the user on the first kinds).
+- How a flat picture reads with many levels over each other.
+- The size of a saved city: a guess of 100 to 200 MB for 2 million buildings.
+- Whether Blender, Houdini and Unreal read our OSM and glTF as expected.
 
 ## The steps
 
-Picture `9-the-steps`. The city steps come after the flat maps' five steps (D380), which are being built now at the
-user's wish (10 December: all five without stopping; steps 1 and 2 done, D381 and D382). They take over the flat
-maps' ground, roads, buildings, names, looks and Send to…, so nothing is built twice. Each step: tests, a decision
-entry, the docs, one look in the test browser at the user's map size; kept maps and planets unchanged.
+Picture `9-the-steps`. The flat maps' five steps are built (D381, D382, D384 to D386, 10 December). The city steps
+take over their ground, roads, buildings, names, looks and Send to…, so nothing is built twice. Each step: tests, a
+decision entry, the docs, one look in the test browser at the user's map size, the seven tests above; kept maps and
+planets unchanged.
 
 | # | Step | After it, the user can | Sessions |
 |---|---|---|---|
-| C1 | City-size, the plan, main roads | a flat map of 50 × 50 km with 2 million buildings, measured first (tiles, making in the background, WebGL if needed); switch on the city tools; paint the plan; make motorways, main roads, rail with junctions; the road pen's new classes; lock; same seed, same city; years on everything | about 3 |
-| C2 | Districts and streets | districts from the plan; street patterns; blocks; redo an area, try another, keeping what is locked or drawn | about 2 |
-| C3 | Lots, buildings, places | lots; buildings with floors, use and years; stamps; the building pen; check the city | about 2 |
-| C4 | Names, looks, 3D and GIS | street and district names; the nine looks; glTF, OSM and GeoPackage | about 2 |
-| C5 | Time and the future | grow over time; the future kit | about 2 |
+| C1 | City-size, kinds of your own | a flat map of 50 × 50 km with 2 million buildings, measured first (tiles, WebGL if needed); make, copy and change kinds of lines, areas, buildings and names (the fixed lists become starter kinds); any height and level; a year built and gone on everything; the library and packs | about 3 |
+| C2 | Draw, connect, repeat | pens that join by kind, bridges and tunnels by themselves; Connect; stamps; Repeat along a line, in an area, on what was found; lock | about 2 |
+| C3 | Fill | recipes; fill an area with streets, lots and buildings, or one part only; try another; made again round what is locked or drawn; numbers painted over the map; Divide | about 2 |
+| C4 | Like there, find and change | fill "like there"; Find and change, with kept questions; names from your lists; looks of your own | about 2 |
+| C5 | 3D, map software, time | glTF, OSM and GeoPackage under your kinds' names; years spread between outlines; ground and sea by year; working in a year | about 2 |
 
-About eleven sessions after the flat maps. The shortest way to a city you can make, change and lock: C1 to C3, about
-seven. (First written the same day as ten steps woven into the flat maps', about seventeen sessions in all, with the
-flat map made city-size in its step 1; changed when flat-map steps 1 and 2 were found built, measured at 30,000
-buildings, so the city-size work moved to C1.)
+About eleven sessions (a guess from the flat maps' pace). A city you can draw, fill and lock: C1 to C3, about seven.
 
 **Not planned unless asked**: starting from a real city's streets (D354 took ready-made places out; OSM's licence
 asks for credit, and share-alike for its data); traffic, people or a city simulation; interiors; textured 3D.
 
 ## Choices for the user (recommendations first)
 
-1. **Where cities are made**: a flat map with the city tools switched on (recommended: one place to learn, the same
-   layers and exports); or a sixth studio.
-2. **How big**: build for 50 × 50 km and 2 million buildings in the first city step (recommended: the store and the
-   drawing are made city-size once, before the city tools fill them); or start at 10 × 10 km and grow later.
-3. **3D first**: Blender first (recommended if the film needs 3D shots: glTF and OSM); or map software first.
-
-(The order is settled: the city steps follow the flat maps' five, which the user asked to be built without
-stopping.)
+1. **Where cities are made**: on a flat map, with the city tools (recommended: one place to learn, the same layers
+   and exports); or a sixth studio.
+2. **How big**: built for 50 × 50 km and 2 million buildings from the first city step (recommended: made city-size
+   once, before the tools fill it); or 10 × 10 km first and larger later.
+3. **3D first**: Blender first (recommended if the film needs 3D shots); or map software first.
+4. **What the library starts with**: plain present-day basics, all yours to change or delete (recommended: a road,
+   a street, a railway, a house, a tower, a park, water, so the first line can be drawn at once); or quite empty.
 
 ## Learned from others (read, not tried)
 
-- Parish and Müller 2001, *Procedural Modeling of Cities*: roads grown by rules over a map of density; became
-  CityEngine (Esri), whose rule-made buildings and street patterns are the industry's reference.
+- Aliaga, Vanegas, Beneš 2008, *Interactive Example-Based Urban Layout Synthesis* (ACM Transactions on Graphics
+  27(5), article 160): a new layout made in the manner of an example. Nishida, Garcia-Dorado, Aliaga 2016,
+  *Example-Driven Procedural Urban Roads* (Computer Graphics Forum 35(6)): roads grown from examples, up to 200 km².
+  The source of "like there".
 - Chen, Esch, Wonka, Müller, Zhang 2008, *Interactive Procedural Street Modeling*: streets traced along direction
   fields the user edits; the concept's streets follow this idea.
-- Weber, Müller, Wonka, Gross 2009, *Interactive Geometric Simulation of 4D Cities* (Computer Graphics Forum 28(2)):
-  a city growing over time, streets, lots and buildings.
 - Lipp, Scherzer, Wonka, Wimmer 2011, *Interactive Modeling of City Layouts using Layers of Procedural Content*
   (Computer Graphics Forum 30(2)): edits kept when the city is made again.
 - Vanegas and others 2012, *Procedural Generation of Parcels in Urban Modeling* (Computer Graphics Forum 31(2)): lots
   along streets.
-- ProbableTrain's map generator (streets along direction fields, in TypeScript): licensed GPL-3.0, so ideas only,
-  no code taken. Watabou's town generator: a whole town from a seed, then edited (medieval; the idea only).
-- City-building games: the road pen with snapping and junctions made for you, and painting zones.
-- Sizes: Manhattan's blocks about 80 × 274 m, Barcelona's about 113 m, Portland's about 61 m (commonly cited);
-  New York City: about 1.1 million buildings (its Department of Buildings).
+- Parish and Müller 2001, *Procedural Modeling of Cities* (it became CityEngine); Weber and others 2009, a city
+  growing over time by rules: the whole-city makers this design steps away from, kept as methods inside Fill.
+- ProbableTrain's map generator (TypeScript): GPL-3.0, so ideas only, no code taken.
+- City-building games: the pen that snaps and makes the junction for you.
+
+## What changed from the first design (D383)
+
+The first design had the app make the city in nine levels from a painted plan, with a future kit of twelve parts,
+stamps of ready-made places, street patterns named after real cities, growth by the rules of periods, and a check
+that judged the city. The user's correction turned it round: the abilities stayed (filling an area, trying another,
+keeping what is locked, years, looks, exports, the size), every ready-made idea went, and three things were added so
+that nothing is lost by it: kinds of your own, "like there", and Find and change.

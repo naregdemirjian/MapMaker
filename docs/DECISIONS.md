@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D387. City maps rethought: the user invents, the app builds (a design; a standing wish for all the software)
+
+**Why.** The user, on D383's design (10 December): "I don't want there to be things like "drone ports" or "car-free
+streets" The entire purpose of this thing is to let the user to come up with that sort of stuff on their own, and
+the software just is capable of building it … This is the entire point of the software. The process as frictionless
+and fast and efficient as possible … never getting in the way of their creative freedom. So every aspect should
+coincide with this belief." Said of the software, so it stands in `CLAUDE.md` as a wish for every feature.
+
+**The design now** (`docs/CITY_MAPS_PLAN.md` rewritten; the pictures redrawn, `docs/research/city-maps/`).
+- The app has abilities, not ideas. Three moves: draw it, save it, repeat it.
+- Four building blocks: lines, areas, buildings, marks and names. A kind is a named set of settings and is the
+  user's (name, look, sizes, level, how it meets other kinds, what the makers do with it): made from a drawn thing,
+  by copying, or from nothing. A library in the project (kinds, stamps, recipes, looks, lists of names), shared as
+  packs.
+- Makers, only where and when asked: Fill (an area by a recipe of the user's, or "like there": the app measures a
+  place the user made and shows every number), Connect, Repeat, Divide, Names (from the user's lists), Years. Each:
+  seen while dragging, Try another, ordinary things made, what is locked or hand-made kept.
+- By hand: pens, stamps, lock, Find and change (ask by rule, change all that is found). Any height and level;
+  ground and sea by year; years on everything; a few plain looks and the user's own; exports under the kinds' names.
+- Seven tests for every tool: whose idea; was it asked; can it be anything; is the result the user's; is the user's
+  work safe; does it judge; is it the shortest way.
+
+**Not kept from D383**: the future kit; the catalogue of places and junctions; periods with rules of growth; street
+patterns named after real cities, kinds of district; main roads and centres laid out by the app; the nine levels as
+a fixed order; "Check the city" with suggested fixes; a whole city from one button. **Kept**: filling an area with
+Try another round what is locked, years, looks, exports, the size. **The app still decides**, within the user's
+numbers and overruled by hand: where each thing of a fill lies; a connected line's way; how small things are drawn.
+
+**Measured in the concept** (Chromium here, one thread): the rail yards (0.58 km²) filled in 0.3 to 0.4 s, the whole
+24 × 15 km in about 7 s. **Not known**: 2 million buildings at 30 frames a second; how close "like there" comes to
+the eye (done from real cities' maps by Aliaga and others 2008, Nishida and others 2016: read, not tried); whether
+making a kind is truly three actions; many levels on a flat picture.
+
+**Steps**, on the finished flat maps (whose fixed lists of 9 lines, 13 covers, 12 building classes and 7 kinds of
+name become starter kinds): C1 city-size and kinds of your own (about 3 sessions); C2 draw, connect, repeat; C3
+fill; C4 like there, find and change; C5 3D, map software, time (about 2 each): about eleven, a guess. **For the user
+to choose**: on a flat map, not a sixth studio; 50 × 50 km and 2 million buildings from C1; Blender first; the
+library starts with plain present-day basics, or empty. **Checked**: the ten pictures drawn again and looked at; no
+app code touched.
+
 ### D386. Flat maps, step 5: your pictures and the sheet, tried as a user would
 
 **Why.** D380's step 5, the last. Pictures, photo pins, scans and the sheet were built with step 1 (D381); this step
@@ -147,7 +187,7 @@ trims) and its picture; the SVG shown by Chromium beside it; tests. Mended on th
 Photoshop, Illustrator, Inkscape and After Effects themselves (none here), so the two scripts are untried.
 **Left for later**: a marker for each shot in After Effects; Premiere, Tiled, PDF and the other targets of D380.
 
-### D383. City maps for modern and future cities, made by the app and by hand: a design (not built yet)
+### D383. City maps for modern and future cities, made by the app and by hand: a design (not built; rethought in D387)
 
 **Why.** The user (10 December): "Design a system for making massive city maps … not medieval, it is modern and
 sometimes in the future", with "a few tools" for "procedural generation and also manual tools"; "Don't work on it".

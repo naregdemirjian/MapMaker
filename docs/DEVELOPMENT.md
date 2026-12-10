@@ -92,6 +92,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   changed by hand; redo an area with Try another, keeping what is locked; years on everything and a future kit;
   glTF, OSM and GeoPackage besides the flat maps' exports; five steps after the flat maps' five, about eleven
   sessions, the first making a flat map city-size (2 million buildings); three choices left to the user.
+  Rethought in D387 (below): the plan and its pictures now describe that design, not this one.
   (D384) **Flat maps, step 3: Send to…** (`src/presentation/flat-send.ts`, `ui/components/FlatSend.tsx`): the layers
   of the Layers panel (`sendLayers`, bottom first, the ground in parts) drawn one at a time by the painter
   (`FlatPainter.only`: a layer, or a part of the ground or the sheet; names of other layers placed unseen) at 2,000
@@ -112,6 +113,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   turn from two pairs of points; `store.flatLineup`); the sheet's box (`sheetBox`, `flatFit`, `domain/flat.ts`) used
   by Whole map, the first view, posters of the whole map (`flatWholeCamera`) and Send to… (the where-file's corner is
   the paper's).
+  (D387) **City maps rethought: the user invents, the app builds** (a design, not built; a standing wish in
+  `CLAUDE.md`): no ready-made parts, periods or places of the app's own; four building blocks (lines, areas,
+  buildings, marks and names) with kinds made by the user; a library (kinds, stamps, recipes, looks, name lists);
+  makers only where asked (Fill by a recipe or "like there", Connect, Repeat, Divide, Names, Years); Find and change;
+  any height and level; years, ground and sea set by the user; seven tests for every tool; steps C1 to C5 (about
+  eleven sessions), the first turning the flat maps' fixed lists of kinds (`src/domain/flat-things.ts`) into starter
+  kinds the user can change; four choices left to the user.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

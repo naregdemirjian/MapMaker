@@ -1,7 +1,7 @@
 # Map Maker: how to work here
 
-This file is read at the start of every session. It holds the user's standing wishes and the working routine, so
-the user never has to repeat them. Keep it short and true; change it when the user changes a wish.
+Read at the start of every session: the user's standing wishes and the working routine. Keep it short and true;
+change it when the user changes a wish.
 
 ## Where things stand
 
@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   (D362 to D379). `main` is old. Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D387.**
+  trying a thing again. **The next number is D388.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -19,8 +19,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
 `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
 `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`).
 
-**Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through; then one pass of
-optimising.**
+**Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through.**
 
 1. Plain faults: **done** (D346).
 2. Mountains: **colours done** (D347); **the too-high land mended** (D350): peaks 6 to 9 km (were 15 to 24), land
@@ -68,8 +67,8 @@ continents (D332); wetter interiors (D339); nineteen settings and four structure
 `rain-trials.patch`); rifts on land (D329: adds little). The patches are in `docs/research/planet-realism/scripts/`.
 
 **Lessons that cost much to learn**: a rule of the plate history that looks right at the cells can break the
-plain view (D305); a number can like a wrong look (D312): **the user's eye outranks it**; what is seen in the app is the judge, and looking there found three
-plain faults in an hour (D337, D338, D341) where long studies of the foundation found none to mend.
+plain view (D305); a number can like a wrong look (D312): **the user's eye outranks it**; what is seen in the app
+is the judge: looking there found three plain faults in an hour (D337, D338, D341), long studies none.
 
 **The user's choices**: phase 3 before phase 2 (1 December 2026); the smoother coasts of D313 (2 December);
 islands and coasts next (3 December); **results must be worth their usage (4 December: see "Usage")**; **5 December: the gulf
@@ -82,6 +81,9 @@ temperature; more hotspot groups; the supercontinent event's mark.
 
 ## The rest of the software (the user's wish of 6 December 2026)
 
+- **The point of the software (the user, 10 December): the user invents, the software builds.** Tools for whatever
+  the user imagines, fast and frictionless; no ideas of the software's own (no "drone ports"), nothing made unasked,
+  never in the user's way. Judge every feature by this (D387).
 - Interface, Earth maps, tools, presentation, export. Planet work only as the user asks (9 December: above).
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
@@ -91,9 +93,9 @@ temperature; more hotspot groups; the supercontinent event's mark.
   it, crowds gathered (D379). Next: sections, who takes part, lines meeting, designs for publishing. **Little weight on
   alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
-- **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386; 10 December).
+- **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386).
   The plan's "later" waits for the user.
-- **City maps** (design D383, `docs/CITY_MAPS_PLAN.md`): not built; three choices await the user.
+- **City maps** (design D387, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user.
 
 ## The user
 
@@ -162,7 +164,7 @@ Results must be worth what they cost.
   history are for the second calculation's worlds with water only (`weldOf`, `graded`): every other world keeps
   the laws before, and a pinned history proves it.
 - **A rule of the plate history is judged on the plain view through the whole chain** (16 planets, `chain.sh`,
-  `measure.py`), not at the cells alone: D305 looked right at the cells and broke the continents up again.
+  `measure.py`), not at the cells alone (D305).
 - **Sixteen planets are too few to tell two rules of the plate history apart** (their middles wander by a land
   mass): use 64 at the foundation's cells (`scripts/phase1/p1.sh`, 2 minutes), then 16 through the whole chain.
 - Do not edit `src/` while bench runs are queued (each run reads the sources when it starts).
@@ -179,7 +181,7 @@ Results must be worth what they cost.
   maps draw a planet's rivers by their own routine (D337) and its lakes from the water at 20 km (D338: a third
   of the bench's).
 - **The measuring bench** is rebuilt in a scratch folder with
-  `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` (about half a minute; see the kit's README for
-  what each tool does), and the Earth's mapped rivers, lakes and plates for the yardstick with
+  `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` (see the kit's README), and the
+  Earth's mapped rivers, lakes and plates for the yardstick with
   `kit/fetch-earth.sh <scratch folder>`. The quick interface run of the planet steps: `python3
   docs/research/planet-realism/kit/make-quick.py`, then run `e2e/_quick.e2e.ts`.
