@@ -662,7 +662,7 @@ SCENES.f8 = (C) => {
 // ------------------------------------------------------------------ figure 9: the steps
 SCENES.f9 = (C) => {
   const s = scene('f9', 'fig', 1440);
-  el('h2', null, 'The steps: five city steps on the finished flat maps, about eleven sessions', s);
+  el('h2', null, 'The steps: five city steps on the finished flat maps, about thirteen sessions', s);
   el('div', 'sub', 'A city is a flat map with the city tools. The flat maps’ five steps are built; the city steps take over their ground, roads, buildings, names, looks and Send to…, so nothing is built twice.', s);
   const card = (g, k, t, d, colour, status, statusColour) => {
     const c = el('div', 'card', `<div style="padding:10px 12px 12px;border-top:5px solid ${colour}"><div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="font:700 11px Inter;color:#fff;background:${colour};padding:2px 6px;border-radius:2px">${k}</span><span style="font:600 11px Inter;color:${statusColour}">${status}</span></div><div style="font:700 15px Inter;margin-bottom:4px">${t}</div><div class="cap">${d}</div></div>`, g);
@@ -681,8 +681,8 @@ SCENES.f9 = (C) => {
   const city = [
     ['C1', 'City-size, kinds of your own', 'A flat map made city-size: <b>2 million buildings</b>, measured first. Your own kinds of lines, areas and buildings; any height, above or below ground; years on everything', 3],
     ['C2', 'Draw, connect, repeat', 'The pen joins what it meets, bridges and tunnels by itself; click two places and the app finds the way; save anything as a stamp; repeat anything', 2],
-    ['C3', 'Fill', 'Your recipes; fill an area with streets, lots and buildings; try another; lock; paint numbers over the map', 2],
-    ['C4', 'Like there, find and change', 'Fill “like there” from what you drew; find anything by a rule and change it all at once; names from your own lists; looks of your own', 2],
+    ['C3', 'Fill, with the first templates', 'Outline a place and choose what goes there: your recipes, and templates of <b>real city parts</b> (row houses, blocks round courtyards…), each tested beside real cities; try another; lock', 3],
+    ['C4', 'Shores and sites; like there; find', 'Templates along a shore, a river or a road (beach, coast walk, quay…) and for parks and squares; fill “like there” from what you drew; find anything by a rule and change it all at once', 3],
     ['C5', '3D, map software, time', 'Blender and the others, QGIS, with your kinds’ own names; years spread between outlines; ground and sea by year', 2],
   ];
   let total = 0;
@@ -691,7 +691,7 @@ SCENES.f9 = (C) => {
   el('div', null, `<div style="display:flex;gap:28px;align-items:center;margin-top:18px;font:14px Inter">
     <span><span style="display:inline-block;width:12px;height:12px;background:#8f877d;margin-right:6px"></span><b>Flat maps</b>: the foundation, built</span>
     <span><span style="display:inline-block;width:12px;height:12px;background:#1473e6;margin-right:6px"></span><b>City maps</b>: about ${total} sessions</span>
-    <span style="margin-left:auto"><b>A city you can draw, fill and lock: after C3, about 7 sessions</b></span></div>
+    <span style="margin-left:auto"><b>A city you can draw, fill and lock: after C3, about 8 sessions</b></span></div>
     <div class="cap" style="margin-top:10px">Each step ends in something used in the app; tests, a decision entry and one look in the test browser at the user’s map size. Kept maps and planets never change, and nothing else in the app gets slower.</div>`, s);
 };
 
@@ -725,7 +725,7 @@ SCENES.f0 = (C) => {
   el('div', null, 'What the app never does', s).style.cssText = 'font:700 15px Inter;margin:20px 0 8px';
   const ng = el('div', null, null, s); ng.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:12px';
   for (const [t, d] of [
-    ['Invent', 'No ready-made future, places, history or names. What exists in your world is yours to say.'],
+    ['Invent your world', 'No ready-made future, history or names: those are yours. Its templates are only common parts of real cities, used when you ask.'],
     ['Add what you did not ask for', 'Nothing appears on the map unless you asked for it, where you asked.'],
     ['Overrule you', 'No fixed order, no refused shapes, no forced realism, no warnings unless you ask. Every help can be switched off.'],
     ['Touch your work', 'What you drew or locked stays when anything around it is made again.'],
@@ -733,3 +733,148 @@ SCENES.f0 = (C) => {
   el('div', 'cap', 'What it always does: shows the result at once; undoes anything; keeps every version, and the same seed gives the same result; works on large areas in the background while you carry on.', s).style.marginTop = '10px';
 };
 const F0 = { at: [-250, -150], r: 150 };
+// ------------------------------------------------------------------ pick a place, choose what goes there, make it yours (D388)
+const SHORE = { sand: '#f6e6a9', foam: 'rgba(255,255,255,0.85)', walk: '#f6f1e8', walkEdge: '#c9bba4', wall: '#9a8d78', grass: '#cfe2b3', grassEdge: '#b4c596', path: '#f8f3e9', quay: '#e6e1d9', rail: '#b9afa0', pier: '#dbd1c1', pierEdge: '#a59985', ground: '#efeae1', hull: '#7b8793', deck: '#f5f4f0' };
+/** A stretch of the bay's north shore: the kerb of the street behind it, the water's edge, and the outline drawn round both with the pen. */
+function shoreGeom(C) {
+  const P = prepCity(C); if (P.shore) return P.shore;
+  const street = C.roads.find((r) => r.cls === 'local' && Math.abs(r.line[0][0] - 15401) < 4 && Math.abs(r.line[0][1] - 9090) < 4);
+  const yOn = (line, x) => { for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return line[0][1]; };
+  const X0 = 15940, X1 = 16770, st = 5, n = Math.round((X1 - X0) / st) + 1, xs = Array.from({ length: n }, (_, i) => X0 + i * st);
+  const edge = (x) => { let a = 8700, b = 9700; for (let k = 0; k < 28; k++) { const m = (a + b) / 2; if (C.landF(x, m) > 0) a = m; else b = m; } return a; };
+  const avg = (v, k) => v.map((_, i) => { let q = 0, c = 0; for (let j = Math.max(0, i - k); j <= Math.min(v.length - 1, i + k); j++) { q += v[j]; c++; } return q / c; });
+  const yS = xs.map(edge), ySm = avg(yS, 14), yL = xs.map((x) => yOn(street.line, x) + street.w / 2 + 2.5), yW = avg(yS, 8).map((y) => y + 62), t = xs.map((x) => (x - X0) / (X1 - X0));
+  // the water's edge of a made beach: a smooth bow that meets the old shore at both ends
+  const bow = (extra = () => 0) => xs.map((_, i) => lerp(yS[i], ySm[i] + 22 * Math.sin(Math.PI * t[i]) ** 1.3 + extra(t[i]), smoothstep(0, 0.07, Math.min(t[i], 1 - t[i]))));
+  const snap = [...xs.map((x, i) => [x, yL[i]]), ...xs.map((x, i) => [x, yW[i]]).reverse()];
+  const N = perlin(31), ev = xs.map((_, i) => i).filter((i) => i % 6 === 0 || i === n - 1);
+  const pen = chaikin([[X0 - 5, yL[0] - 1], ...ev.map((i) => [xs[i], yL[i] - 1.5 + 2 * N(xs[i] / 70, 1.3)]), [X1 + 6, yL[n - 1] - 1], [X1 + 4, yW[n - 1] + 3], ...ev.map((i) => [xs[i], yW[i] + 2 + 5 * N(xs[i] / 110, 7.7)]).reverse(), [X0 - 4, yW[0] + 2]], 2, true);
+  const standing = P.all.filter((b) => b.y0 <= 2026 && b.y1 > 2026 && !b.reach && b.c[0] > X0 - 80 && b.c[0] < X1 + 80 && b.c[1] > 8800 && b.c[1] < 9200);
+  const gone = standing.filter((b) => pointInPoly(b.c, snap)), cut = standing.filter((b) => !pointInPoly(b.c, snap) && b.corners.some((q) => pointInPoly(q, snap)));
+  const idx = (x) => clamp(Math.round((x - X0) / st), 0, n - 1), depth = yS.map((y, i) => y - yL[i]);
+  return (P.shore = { X0, X1, st, n, xs, yS, ySm, yL, yW, t, bow, yN: bow(), snap, pen, gone, cut, idx, depth, street });
+}
+/** One template (or several, each on its part) made inside the outline, drawn over the city and cut to the outline. */
+function shoreLayer(ctx, C, V, parts, o = {}) {
+  const G = shoreGeom(C), { xs, yL, yS, ySm, n, idx } = G, s = V.s, look = LOOKS.atlas, yN = o.yN ?? G.yN, W = o.walk ?? 12;
+  const off = document.createElement('canvas'); off.width = Math.round(V.w * DPR); off.height = Math.round(V.h * DPR);
+  const c = off.getContext('2d'); c.scale(DPR, DPR); c.lineJoin = 'round'; c.lineCap = 'butt';
+  const X = (i, y) => V.P([xs[i], y]), tr = [], bl = [], later = [];
+  const band = (f0, f1, fill, a, b) => { c.beginPath(); for (let i = a; i <= b; i++) { const [x, y] = X(i, f0(i)); i === a ? c.moveTo(x, y) : c.lineTo(x, y); } for (let i = b; i >= a; i--) { const [x, y] = X(i, f1(i)); c.lineTo(x, y); } c.closePath(); c.fillStyle = fill; c.fill(); };
+  const line = (f, col, w, a, b) => { c.beginPath(); for (let i = a; i <= b; i++) { const [x, y] = X(i, f(i)); i === a ? c.moveTo(x, y) : c.lineTo(x, y); } c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+  const row = (f, every, a, b, r = 2.6, skip = null) => { for (let x = xs[a] + every / 2; x < xs[b]; x += every) { if (skip && skip(x)) continue; const i = idx(x); tr.push([[x, f(i)], r]); } };
+  const gauss = (R) => Math.sqrt(-2 * Math.log(R() + 1e-9)) * Math.cos(2 * Math.PI * R());
+  const dirAt = (f, i) => norm2([xs[Math.min(n - 1, i + 3)] - xs[Math.max(0, i - 3)], f(Math.min(n - 1, i + 3)) - f(Math.max(0, i - 3))]);
+  const foam = (a, b) => line((i) => yN[i], SHORE.foam, Math.max(1.2, 2.4 * s), a, b);
+  const inSq = (x) => o.square && Math.abs(x - o.square.x) < o.square.w / 2 + 2;
+  c.fillStyle = look.sea; c.fillRect(0, 0, V.w, V.h);
+  const K = {
+    beach(a, b) { band((i) => yL[i], (i) => yN[i], SHORE.sand, a, b); foam(a, b); line((i) => yL[i] + 1, SHORE.wall, Math.max(1, 1.5 * s), a, b); },
+    beachwalk(a, b) {
+      band((i) => yL[i], (i) => yL[i] + W, SHORE.walk, a, b); band((i) => yL[i] + W, (i) => yN[i], SHORE.sand, a, b); foam(a, b);
+      line((i) => yL[i] + W, SHORE.wall, Math.max(1, 1.5 * s), a, b);
+      for (let x = xs[a] + 45; x < xs[b] - 20; x += 90) { if (inSq(x)) continue; const i = idx(x), [px, py] = V.P([x - 4, yL[i] + W - 0.5]); c.fillStyle = SHORE.walk; c.strokeStyle = SHORE.wall; c.lineWidth = 0.8; c.fillRect(px, py, 8 * s, 4.5 * s); c.strokeRect(px, py, 8 * s, 4.5 * s); }
+      row((i) => yL[i] + 3, 10, a, b, 2.6, inSq); if (o.rows2) row((i) => yL[i] + W - 3.4, 10, a, b, 2.6, inSq);
+    },
+    walk(a, b) {
+      const yQ = (i) => ySm[i] + 2;
+      band((i) => yL[i], yQ, SHORE.ground, a, b); band((i) => yQ(i) - W, yQ, SHORE.walk, a, b);
+      line((i) => yQ(i) - W, SHORE.walkEdge, 0.8, a, b); line(yQ, SHORE.wall, Math.max(1.3, 2 * s), a, b);
+      row((i) => yQ(i) - W + 2.8, 10, a, b);
+      // the first row: bigger than the houses behind and unequal; fronts on one line, side by side or a few metres apart
+      const R = mulberry32(77); let x = xs[a] + 5;
+      while (x < xs[b] - 16) { const w = clamp(Math.exp(Math.log(25) + 0.42 * gauss(R)), 13, 54), d = 20 + R() * 9; if (x + w > xs[b] - 3) break; const i = idx(x + w / 2); bl.push({ c: [x + w / 2, yQ(i) - W - 5 - d / 2], u: dirAt(yQ, i), a: w / 2, b: d / 2, h: 14 + R() * 18 }); x += w + (R() < 0.5 ? 0 : 4 + R() * 6); }
+      for (let x2 = xs[a] + 4; x2 < xs[b]; x2 += 9) { const i = idx(x2); if (hash2(x2, 3, 8) < 0.4) tr.push([[x2, lerp(yL[i] + 5, yQ(i) - W - 40, hash2(x2, 1, 8))], 2.3 + hash2(x2, 2, 8) * 1.8]); }
+    },
+    park(a, b) {
+      const yB = (i) => ySm[i] - 33, seam = o.seam ?? -99;
+      band((i) => yL[i], yB, SHORE.grass, a, b); band(yB, (i) => yN[i], SHORE.sand, a, b); foam(a, b); line(yB, SHORE.grassEdge, 1, a, b);
+      const yP = (i) => lerp((yL[i] + yB(i)) / 2 + 8 * Math.sin(xs[i] / 37), yL[i] + W / 2, smoothstep(seam - 16, seam, i));
+      line(yP, SHORE.walkEdge, Math.max(2.4, 4.8 * s), a, b); line(yP, SHORE.path, Math.max(1.5, 3.4 * s), a, b);
+      for (let i = a; i <= b; i += 2) for (let k = 0; k < 4; k++) { if (hash2(xs[i], k, 5) > 0.4) continue; const y = lerp(yL[i] + 4, yB(i) - 4, hash2(xs[i], k, 9)); if (Math.abs(y - yP(i)) < 5.5) continue; tr.push([[xs[i] + (hash2(xs[i], k, 3) - 0.5) * 8, y], 2.4 + hash2(xs[i], k, 4) * 2.2]); }
+    },
+    quay(a, b) {
+      const ks = [0, Math.round((n - 1) * 0.36), Math.round((n - 1) * 0.7), n - 1], yK = ks.map((k) => ySm[k] + 7);
+      const yQ = (i) => { for (let q = 1; q < ks.length; q++) if (i <= ks[q]) return lerp(yK[q - 1], yK[q], (i - ks[q - 1]) / (ks[q] - ks[q - 1])); return yK[3]; };
+      band((i) => yL[i], yQ, SHORE.quay, a, b); line((i) => yQ(i) - 6, SHORE.rail, 0.8, a, b); line((i) => yQ(i) - 12, SHORE.rail, 0.8, a, b); line(yQ, '#7d7263', Math.max(1.5, 2.4 * s), a, b);
+      c.fillStyle = '#6b6257'; for (let x = xs[a] + 9; x < xs[b]; x += 18) { const [px, py] = V.P([x, yQ(idx(x)) - 2.2]); c.beginPath(); c.arc(px, py, Math.max(0.9, 1 * s), 0, Math.PI * 2); c.fill(); }
+      const R = mulberry32(5); let x = xs[a] + 12;
+      while (x + 50 < xs[b]) { const w = 50 + R() * 30, d = 19 + R() * 6, i = idx(x + w / 2); if (x + w > xs[b] - 4) break; bl.push({ c: [x + w / 2, yQ(i) - 24 - d / 2], u: dirAt(yQ, i), a: w / 2, b: d / 2, h: 9 }); x += w + 14 + R() * 12; }
+      for (const [xc, L, B] of [[16085, 96, 15], [16455, 124, 18], [16660, 70, 12]]) { if (xc < xs[a] || xc > xs[b]) continue; const i = idx(xc), u = dirAt(yQ, i), v = perp(u), cc = [xc, yQ(i) + 3.5 + B / 2];
+        const pt = (p, q) => V.P([cc[0] + u[0] * p + v[0] * q, cc[1] + u[1] * p + v[1] * q]), poly = (pts, fill) => { c.beginPath(); pts.forEach(([p, q], k) => { const [px, py] = pt(p, q); k ? c.lineTo(px, py) : c.moveTo(px, py); }); c.closePath(); c.fillStyle = fill; c.fill(); };
+        poly([[-L / 2, -B / 2], [L / 2 - B * 1.1, -B / 2], [L / 2, 0], [L / 2 - B * 1.1, B / 2], [-L / 2, B / 2]], SHORE.hull); poly([[-L / 2 + 2, -B / 2 + 1.8], [L / 2 - B * 1.2, -B / 2 + 1.8], [L / 2 - 5, 0], [L / 2 - B * 1.2, B / 2 - 1.8], [-L / 2 + 2, B / 2 - 1.8]], '#a9b2bb'); poly([[-L / 2 + 5, -B / 2 + 3], [-L / 2 + 5 + L * 0.16, -B / 2 + 3], [-L / 2 + 5 + L * 0.16, B / 2 - 3], [-L / 2 + 5, B / 2 - 3]], SHORE.deck); }
+    },
+    marina(a, b) {
+      const yQ = (i) => ySm[i] + 3;
+      band((i) => yL[i], yQ, SHORE.ground, a, b); band((i) => yQ(i) - 9, yQ, SHORE.walk, a, b); line((i) => yQ(i) - 9, SHORE.walkEdge, 0.8, a, b); line(yQ, SHORE.wall, Math.max(1.3, 2 * s), a, b);
+      row((i) => yL[i] + 3, 12, a, b, 2.5);
+      for (let x = xs[a] + 60; x + 40 < xs[b]; x += 172) { const i = idx(x), d = 15; bl.push({ c: [x, yQ(i) - 9 - 10 - d / 2], u: dirAt(yQ, i), a: 19, b: d / 2, h: 7 }); }
+      for (let x = xs[a] + 34; x < xs[b] - 14; x += 62) { const i = idx(x), y0 = yQ(i), [px, py] = V.P([x - 1.6, y0]);
+        c.fillStyle = SHORE.pier; c.fillRect(px, py, 3.2 * s, 50 * s);
+        for (let d = 9; d <= 46; d += 8) { const [fx, fy] = V.P([x - 10, y0 + d]); c.fillRect(fx, fy, 20 * s, Math.max(0.8, 0.9 * s));
+          for (const sd of [-1, 1]) { if (hash2(x, d * sd, 6) > 0.74) continue; const [bx, by] = V.P([x + sd * 6 - 3.9, y0 + d + 1.5]); c.fillStyle = '#ffffff'; c.strokeStyle = '#8b96a1'; c.lineWidth = 0.5; c.beginPath(); c.roundRect(bx, by, 7.8 * s, 2.7 * s, 1.2 * s); c.fill(); c.stroke(); c.fillStyle = SHORE.pier; } } }
+      line((i) => ySm[i] + 57, '#b3a995', Math.max(2.4, 5.4 * s), Math.max(a, 3), Math.min(b, n - 13)); line((i) => ySm[i] + 57, '#cfc6b6', Math.max(1.6, 4 * s), Math.max(a, 3), Math.min(b, n - 13));
+    },
+  };
+  for (const [kind, a, b] of parts) K[kind](a ?? 0, b ?? n - 1);
+  if (o.square) { const q = o.square, i = idx(q.x), [px, py] = V.P([q.x - q.w / 2, yL[i]]); c.fillStyle = SHORE.walk; c.fillRect(px, py - 1, q.w * s, q.d * s + 1); c.strokeStyle = SHORE.wall; c.lineWidth = Math.max(1, 1.5 * s); c.beginPath(); c.moveTo(px, py + W * s); c.lineTo(px, py + q.d * s); c.lineTo(px + q.w * s, py + q.d * s); c.lineTo(px + q.w * s, py + W * s); c.stroke();
+    for (const dx of [-q.w / 2 + 6, q.w / 2 - 6]) for (let dy = 8; dy < q.d - 4; dy += 10) tr.push([[q.x + dx, yL[i] + dy], 2.6]); }
+  if (tr.length) { c.fillStyle = look.tree[0]; c.strokeStyle = look.tree[1]; c.lineWidth = 0.7; for (const [p, r] of tr) { const [x, y] = V.P(p); c.beginPath(); c.arc(x, y, Math.max(1.2, r * s), 0, Math.PI * 2); c.fill(); c.stroke(); } }
+  if (bl.length) paintBuildings(c, V, bl, look);
+  c.globalCompositeOperation = 'destination-in'; c.beginPath(); G.snap.forEach((p, k) => { const [x, y] = V.P(p); k ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fillStyle = '#000'; c.fill();
+  ctx.drawImage(off, 0, 0, V.w, V.h);
+  if (G.cut.length) paintBuildings(ctx, V, G.cut, look);
+  return { made: bl.length, trees: tr.length };
+}
+SCENES.f10 = (C) => {
+  const s = scene('f10', 'fig', 1440), G = shoreGeom(C), look = LOOKS.atlas, { n, xs, yL, yS } = G;
+  el('h2', null, 'Pick a place, choose what goes there, make it yours', s);
+  el('div', 'sub', 'Ready-made templates are for the makers only, and only of common parts of real cities. Each is a starting point: every number and every line stays yours to change.', s);
+  const g = el('div', 'grid2', null, s), W = 681, H = 318, cen = [(G.X0 + G.X1) / 2, 9004], span = 960;
+  const r5 = (v) => Math.round(v / 5) * 5, mid = (f) => { const v = []; for (let i = Math.round(n * 0.08); i < n * 0.92; i++) v.push(f(i)); return [r5(Math.min(...v)), r5(Math.max(...v))]; };
+  const city = (ctx, V, cleared) => { if (cleared) for (const b of G.gone) { b._y1 = b.y1; b.y1 = 0; } drawCity(ctx, C, V, look, { labels: false }); if (cleared) for (const b of G.gone) b.y1 = b._y1; };
+  const outline = (ctx, V) => { ctx.save(); ctx.beginPath(); G.pen.forEach((p, k) => { const [x, y] = V.P(p); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); ctx.strokeStyle = 'rgba(20,115,230,0.6)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.restore(); };
+  const node = (ctx, V, p) => { const [x, y] = V.P(p); ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1473e6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); };
+  const cap = (card, num, title, text) => el('div', 'panelcap', `<div class="h"><span class="num">${num}</span>${title}</div><div class="cap">${text}</div>`, card);
+  const mapPanel = (num, title, text, draw) => { const card = el('div', 'card', null, g); card.style.position = 'relative'; const { ctx } = canvas(W, H, card); draw(ctx, card, viewAround(cen, span, W, H)); cap(card, num, title, text); };
+  const dep = mid((i) => G.depth[i]);
+  // 1 select
+  mapPanel('1', 'Outline the place', '<b>You</b> draw round the stretch you want different, with the pen: land, water, or both. Here a row of houses by the bay.', (ctx, card, V) => {
+    city(ctx, V, false); dashedPoly(ctx, V, G.pen); chip(card, 'Outlined with the pen', 10, 10);
+    const f = el('div', 'float', `<b>The app reads the place</b><br><span class="m">${G.X1 - G.X0} m of shore · ${dep[0]} to ${dep[1]} m deep · a street behind · water in front</span>`, card); f.style.cssText += `;left:10px;top:${H - 56}px;font-size:11.5px`; });
+  // 2 choose: what fits here, each drawn for this very stretch
+  { const card = el('div', 'card', null, g); card.style.position = 'relative';
+    const box = el('div', null, null, card); box.style.cssText = `height:${H}px;box-sizing:border-box;padding:10px 12px 0;background:#faf8f4`;
+    const head = el('div', null, `<b style="font:700 13.5px Inter">What can go here</b><span style="color:#6b645c;font-size:12px;margin-left:8px">it touches the sea, so shore parts come first</span><span style="margin-left:auto;display:flex;gap:5px"><span class="tag">Fits here</span><span class="tag dark" style="background:#8a8278">Yours</span><span class="tag dark" style="background:#8a8278">All</span></span>`, box); head.style.cssText = 'display:flex;align-items:center;height:24px;margin-bottom:8px';
+    const tg = el('div', null, null, box); tg.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px';
+    const tw = 212, th = 96, sand = mid((i) => G.yN[i] - yL[i]);
+    const notes = { beach: `sand ${sand[0]} to ${sand[1]} m · a low wall`, beachwalk: `walk 12 m, trees · sand ${sand[0] - 10} to ${sand[1] - 10} m`, walk: 'sea wall · walk 12 m · a first row', park: 'sand 35 to 55 m · grass, a path', quay: 'straight edge · apron 22 m · sheds', marina: 'piers 50 m · berths · a quay walk' };
+    for (const [kind, name] of [['beach', 'Beach'], ['beachwalk', 'Beach and coast walk'], ['walk', 'Coast walk'], ['park', 'Beach and park'], ['quay', 'Quay'], ['marina', 'Marina']]) {
+      const on = kind === 'beachwalk', it = el('div', null, null, tg); it.style.cssText = `position:relative;background:#fff;border:${on ? '2px solid #1473e6' : '1px solid #d9d3ca'};margin:${on ? '-1px' : '0'}`;
+      const { ctx } = canvas(tw - (on ? 2 : 0) + (on ? 2 : 0), th, it, ';width:100%'); const V = viewAround([16470, 9006], 300, tw, th); city(ctx, V, true); shoreLayer(ctx, C, V, [[kind]]);
+      el('div', null, `<div style="font:600 12.5px Inter">${name}</div><div style="font-size:11px;color:#6b645c;white-space:nowrap;overflow:hidden">${notes[kind]}</div>`, it).style.cssText = 'padding:4px 7px 5px';
+      if (on) { const tk = el('div', 'tag', 'Chosen', it); tk.style.cssText += ';position:absolute;right:5px;top:5px'; } }
+    cap(card, '2', 'Choose what goes there', '<b>The app</b> offers what fits this place, each drawn for this very stretch: common parts of real cities, nothing invented. Your own templates come first; all the others are one click away.'); }
+  // 3 made
+  const sandW = mid((i) => G.yN[i] - yL[i] - 12);
+  mapPanel('3', 'It is built there', '<b>The app</b> builds it inside your outline, fitted to this shore and to the street behind. Nothing outside the outline changes.', (ctx, card, V) => {
+    city(ctx, V, true); shoreLayer(ctx, C, V, [['beachwalk']]); outline(ctx, V); chip(card, 'Beach and coast walk', 10, 10);
+    const f = el('div', 'float', `<b>Its numbers, yours to change</b><br><span class="m">walk 12 m · trees every 10 m · steps every 90 m · sand ${sandW[0]} to ${sandW[1]} m<br>real beaches measured: sand 35 to 204 m wide</span>`, card); f.style.cssText += `;left:10px;top:${H - 72}px;font-size:11.5px`; });
+  // 4 make it yours
+  mapPanel('4', 'Make it yours', '<b>You</b> carry on any way you like: change a number, pull an edge, draw over it, give one part another template. Then save it as a template of your own.', (ctx, card, V) => {
+    const seam = Math.round(n * 0.27), yN = G.bow((t) => 26 * Math.exp(-(((t - 0.8) / 0.13) ** 2))), sq = { x: 16236, w: 66, d: 46 }, iq = G.idx(sq.x);
+    city(ctx, V, true); shoreLayer(ctx, C, V, [['park', 0, seam + 1], ['beachwalk', seam, n - 1]], { yN, walk: 18, rows2: true, square: sq, seam });
+    // a pier drawn by hand: it may leave the outline, as anything drawn by hand may
+    const y0 = yL[iq] + sq.d, y1 = yN[iq] + 78, [px, py] = V.P([sq.x - 3.5, y0]); ctx.fillStyle = SHORE.pier; ctx.strokeStyle = SHORE.pierEdge; ctx.lineWidth = 0.8; ctx.fillRect(px, py, 7 * V.s, (y1 - y0) * V.s); ctx.strokeRect(px, py, 7 * V.s, (y1 - y0) * V.s);
+    const [ex, ey] = V.P([sq.x - 10, y1 - 4]); ctx.fillRect(ex, ey, 20 * V.s, 20 * V.s); ctx.strokeRect(ex, ey, 20 * V.s, 20 * V.s);
+    outline(ctx, V);
+    for (const t of [0.68, 0.76, 0.84, 0.92]) { const i = Math.round(t * (n - 1)); node(ctx, V, [xs[i], yN[i]]); }
+    for (const p of [[sq.x - sq.w / 2, y0], [sq.x + sq.w / 2, y0], [sq.x, y1 + 16]]) node(ctx, V, p);
+    const lab = (text, p, dx, dy, lead = true) => { const [x, y] = V.P(p); const c2 = chip(card, text, x + dx, y + dy); c2.style.fontSize = '11.5px'; c2.style.padding = '3px 7px';
+      if (lead) { ctx.save(); ctx.strokeStyle = 'rgba(30,30,30,0.75)'; ctx.fillStyle = 'rgba(30,30,30,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx + 14, y + dy + 4); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } };
+    const im = Math.round(seam / 2), ie = Math.round(0.8 * (n - 1));
+    lab('This part: Beach and park instead', [xs[im], (yL[im] + G.ySm[im] - 33) / 2 + 6], -112, 62);
+    lab('Square and pier: drawn by you', [sq.x + 3.5, (y0 + y1) / 2 + 20], 16, -4, false);
+    lab('Sand pulled wider by hand', [xs[ie], yN[ie] - 8], -40, 44);
+    const f = el('div', 'float', `<b>Changed by you</b> <span class="m">· walk 12 → 18 m, two rows of trees</span><br><span style="color:#8ec0ff;font-weight:600">Save as my template…</span>`, card); f.style.cssText += `;left:10px;top:10px;font-size:11.5px`; });
+};

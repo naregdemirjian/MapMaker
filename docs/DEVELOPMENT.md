@@ -120,6 +120,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   any height and level; years, ground and sea set by the user; seven tests for every tool; steps C1 to C5 (about
   eleven sessions), the first turning the flat maps' fixed lists of kinds (`src/domain/flat-things.ts`) into starter
   kinds the user can change; four choices left to the user.
+  (D388) **City maps: templates of real city parts** (a design, not built): for the makers only, templates of
+  common real parts in three forms (fabric, strip, site), picked for an outlined place from what fits there, then
+  changed freely; their starting numbers measured from 31 real neighbourhoods and 14 seafronts
+  (`docs/research/city-maps/real/`, OpenStreetMap), which also give each template its test; steps C3 and C4 grow
+  (about thirteen sessions in all).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

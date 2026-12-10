@@ -1,4 +1,4 @@
-# City maps: concept pictures (D383, redrawn for D387)
+# City maps: concept pictures (D383, redrawn for D387), and real cities measured (D388)
 
 Mock-ups of the design in `docs/CITY_MAPS_PLAN.md`, drawn before anything is built. They are not the app: an invented
 modern metropolis, Halvern (24 × 15 km: a coast and a bay, hills, two rivers, an old centre, motorways, rail and
@@ -31,7 +31,15 @@ brings none of them. (The scripts make the whole city by themselves only so that
    parts.
 8. `8-works-with-everything` — layers for Photoshop, SVG for Illustrator and Inkscape, After Effects, 3D (an
    isometric drawing of the buildings raised to their heights), a GeoPackage table for QGIS, map tiles.
-9. `9-the-steps` — the flat maps' five steps (built) and the five city steps (about eleven sessions).
+9. `9-the-steps` — the flat maps' five steps (built) and the five city steps (about thirteen sessions).
+10. `10-what-can-go-here` — the user's coast example (D388) in four steps: a stretch of shore outlined with the pen;
+    what fits there, each drawn for that very stretch (beach, beach and coast walk, coast walk, beach and park,
+    quay, marina); the chosen one built inside the outline; the same after its maker changed it (a number, an edge
+    pulled, a square and a pier drawn by hand, one part given another template).
+11. `11-real-cities-1`, 12. `12-real-cities-2` — 31 real neighbourhoods at one scale (squares of 600 m, buildings
+    black) with their numbers. 13. `13-real-seafronts` — 14 real seafronts with their cross-sections. These three
+    are not concept art: `real/draw.py` draws them from OpenStreetMap (© OpenStreetMap contributors); see
+    `real/README.md`.
 
 What the concept measured (in Chromium on a cloud computer, one thread): the city is made in about 7 seconds; the
 rail yards (0.58 km²) are filled in 0.3 to 0.4 seconds; a view is drawn in about a second or less. These are not the
@@ -44,7 +52,7 @@ cd docs/research/city-maps/concept && npm install
 ```
 
 ```bash
-node docs/research/city-maps/concept/capture.mjs f0,f1,f2,f3,f4,f5,f6,f7,f8,f9 2
+node docs/research/city-maps/concept/capture.mjs f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10 2
 ```
 
 ```bash
@@ -57,6 +65,7 @@ figures from them (1,800 pixels wide, JPEG quality 84). Test views of the city a
 What is where: `cgen.js` makes the city from a seed (coast, rivers, heights, the plan's fields of density, age and
 curving streets, centres by period, rail, motorways, a field of street directions and streets traced along it,
 blocks, buildings along the streets by zone, towers and their years, estates, metro, the airport, the port, the
-future: Reach, the raised line); `cdraw.js` draws it in a look and a year; `cfigs.js` lays out the ten pictures (with
-a small version of the generator to fill an area, the lots as a Voronoi of the buildings, the isometric 3D);
+future: Reach, the raised line); `cdraw.js` draws it in a look and a year; `cfigs.js` lays out the eleven pictures (with
+a small version of the generator to fill an area, the lots as a Voronoi of the buildings, the isometric 3D, the
+bands along a shore for picture 10);
 `cscenes.js` runs the scenes; `page.html` loads them all.

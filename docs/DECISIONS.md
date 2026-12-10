@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D388. City maps: templates of real city parts, picked for a place; real cities measured (a design)
+
+**Why.** The user, on D387's design (10 December): "Maybe some things will be like defaulty set templates just for
+the procedural generators. But mostly just common things in cities, like actually proper parts of a city … I select
+the area in pen, and there is a assortment of things we can generate it through and one maybe being a coastline walk
+or path or even a beach area. And then after we generate that part we can customize it in other ways. Plus, look
+through actual city layouts in real life and see how buildings are positioned the size disparity and stuff".
+
+**The rule, amended** (`CLAUDE.md`): the app knows how real cities are built; what is new in the user's world is the
+user's. Templates: for the makers only, of common real parts, named by what they are, starting points with open
+numbers; the user's own first; none on the map unless chosen.
+
+**The design** (`docs/CITY_MAPS_PLAN.md`, a new section; pictures 10 to 13).
+- Three forms: fabric (an area: row houses, houses on lots on a grid or in closes, blocks round courtyards, towers
+  on a grid, slabs in open ground, old centre, small houses on lanes, sheds, big stores), strip (along a shore, a
+  river, a road: beach, coast walk, both, beach and park, quay, marina), site (park, square, sports ground).
+- Pick, choose, make it yours: outline a place; the app reads it (size, slope, what it touches) and offers what
+  fits, each drawn for that very place; the chosen one is built inside the outline only; then numbers, Try another,
+  another template on a part, an edge pulled, drawing over it, Save as my template.
+
+**Measured** (`docs/research/city-maps/real/`: scripts and numbers; OpenStreetMap, credited, its data not kept): 31
+neighbourhoods in ten families, 14 seafronts. The tool reads sizes known from books rightly (Manhattan's streets
+18.6 and 30.5 m, its lots 7.7 m; Barcelona's blocks 132 × 136 m).
+- Sizes are unequal by the kind of place: the big footprints against the small 2× in row houses, 2 to 5× in house
+  suburbs, 2 to 8× round courtyards, 7 to 12× in centres, 13 to 47× among slabs, 88× among sheds; the biggest
+  building of a place 7 to 150 times the usual one.
+- Buildings stand square to their street (85 to 100 %; old centres and closes 68 to 81 %); walls are shared by the
+  kind (94 to 99 %, or 1 to 8 %); fronts 12 to 22 m apart in row-house streets, 25 to 35 m in house suburbs; ground
+  built on 46 to 60 % in most centres, 22 to 30 % in house suburbs, 12 to 22 % among slabs.
+- By the sea: sand 35 to 204 m, then 39 to 128 m of walk and road to the first fronts; the first row bigger (11/14).
+
+**A template's test when built**: its result, measured by the same tool, inside its real examples' range, and
+looked at beside them at one scale. **Not known**: whether results pass for real (none is built); quays, marinas,
+riversides, parks, squares, street cross-sections, lots and heights are not measured. **Not kept**: nine places
+half empty on the map or of another kind (the research README); one number for the usual street width.
+
+**Steps**: C3 Fill with the ten fabric templates, C4 shores and sites, like there, find and change (about 3
+sessions each): about thirteen in all, a guess. **For the user**: on a flat map; 50 × 50 km from C1; Blender first;
+which templates first. **Checked**: the pictures; the kept scripts redraw the sheets alike; no app code touched.
+
 ### D387. City maps rethought: the user invents, the app builds (a design; a standing wish for all the software)
 
 **Why.** The user, on D383's design (10 December): "I don't want there to be things like "drone ports" or "car-free

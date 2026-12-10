@@ -9,7 +9,7 @@ change it when the user changes a wish.
   (D362 to D379). `main` is old. Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D388.**
+  trying a thing again. **The next number is D389.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -33,8 +33,7 @@ change it when the user changes a wish.
 neighbours 38 → 2.5 % (the Earth 3).
 **The finer pattern is in the app** (D369): the Earth's grain to 2.44 km close in, tied to the planet's relief
 (D368); `stage3/finer/build.sh` remakes its data.
-**9 December: the user asked for three: the tie and the finer picture (done: D368, D369), then one pass of
-optimising (speed, the user's choice of 5 December; D370).**
+**9 December: the tie and the finer picture done (D368, D369); one pass of optimising (speed; D370).**
 After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
@@ -72,9 +71,9 @@ is the judge: looking there found three plain faults in an hour (D337, D338, D34
 
 **The user's choices**: phase 3 before phase 2 (1 December 2026); the smoother coasts of D313 (2 December);
 islands and coasts next (3 December); **results must be worth their usage (4 December: see "Usage")**; **5 December: the gulf
-rule left out; rivers on the map get small bends drawn by lot** (the user's choice, knowing they are made-up
-shapes against D194: a change to how rivers are drawn only, so kept planets show them too); **6 December: the
-too-high land mended, then the learned fine pattern (4.5), proof first**.
+rule left out; rivers on the map get small bends drawn by lot** (made-up shapes against D194, knowingly; drawn
+only, so kept planets show them too); **6 December: the too-high land mended, then the learned fine pattern (4.5),
+proof first**.
 
 **Dropped, knowingly**: the ice age's shapes; a new rain model; great river basins; trenches at sea; the seas'
 temperature; more hotspot groups; the supercontinent event's mark.
@@ -83,7 +82,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
 
 - **The point of the software (the user, 10 December): the user invents, the software builds.** Tools for whatever
   the user imagines, fast and frictionless; no ideas of the software's own (no "drone ports"), nothing made unasked,
-  never in the user's way. Judge every feature by this (D387).
+  never in the user's way. Templates only for the makers, of common real parts (a beach, row houses), as starting
+  points (D388). Judge every feature by this (D387).
 - Interface, Earth maps, tools, presentation, export. Planet work only as the user asks (9 December: above).
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
@@ -95,7 +95,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386).
   The plan's "later" waits for the user.
-- **City maps** (design D387, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user.
+- **City maps** (design D387, D388, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user. Real cities
+  measured: `docs/research/city-maps/real/`.
 
 ## The user
 

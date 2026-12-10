@@ -1,4 +1,4 @@
-# City maps: the design (D383, rethought in D387, 10 December 2026)
+# City maps: the design (D383, rethought in D387, templates in D388; 10 December 2026)
 
 A design, not built. It replaces the first design of the same day (D383), in which the app invented parts of the
 city; the user corrected that (below). Concept pictures: `docs/research/city-maps/` (one invented city, Halvern,
@@ -7,9 +7,12 @@ a city's maker defined).
 
 ## In short
 
-- **You invent; the app builds.** The app has abilities, not ideas. It brings no future, no catalogue of places, no
-  periods of history, no kinds of district, no names. What exists in your world is yours to say; the app's part is
-  to build it fast, as widely as you ask, and to stay out of the way.
+- **You invent; the app builds.** The app has abilities, not ideas. It brings no future, no periods of history, no
+  names. What exists in your world is yours to say; the app's part is to build it fast, as widely as you ask, and
+  to stay out of the way.
+- **The app knows how real cities are built** (D388). For its makers only, it brings templates of common, real
+  parts of a city (row houses, blocks round courtyards, a beach, a coast walk), measured from real cities. Outline
+  a place, choose from what fits there, then change it any way you like.
 - **Three moves make a city of any size: draw it, save it, repeat it.** Draw a thing once, in any shape, size and
   height. Save it under a name of your own. Let the app repeat it: along a line, across an area, on everything a
   question finds, or "like there".
@@ -27,8 +30,8 @@ a city's maker defined).
   sea that change by year; a year built and a year gone on everything, all set by you.
 - **Works with everything**: the flat maps' Photoshop, Illustrator, Inkscape and After Effects, plus 3D and map
   software; every layer carries the name of one of your kinds.
-- **Five steps, about eleven sessions**, on the finished flat maps (D381 to D386). A city you can draw, fill and
-  lock after three steps, about seven sessions.
+- **Five steps, about thirteen sessions**, on the finished flat maps (D381 to D386). A city you can draw, fill and
+  lock after three steps, about eight sessions.
 - **Nothing else gets slower** (the user's condition for city maps, D38, D44).
 
 ## What the user asked (10 December 2026)
@@ -46,13 +49,22 @@ After the first design (which had a "future kit" with drone ports and car-free s
 > efficient as possible, while allowing the user to make it however they want, while also never getting in the way
 > of their creative freedom. So every aspect should coincide with this belief."
 
+After the second design (D387), which brought nothing ready-made at all:
+
+> "Maybe some things will be like defaulty set templates just for the procedural generators. But mostly just common
+> things in cities, like actually proper parts of a city. Like for instance, maybe I want the coastline at one point
+> to be a bit different, so I select the area in pen, and there is a assortment of things we can generate it through
+> and one maybe being a coastline walk or path or even a beach area. And then after we generate that part we can
+> customize it in other ways. Plus, look through actual city layouts in real life and see how buildings are
+> positioned the size disparity and stuff in the buildings and roads and everything like that."
+
 ## The rule, and its seven tests
 
 Picture `0-you-invent-the-app-builds`. Every tool here, and every step when it is built, is judged by these:
 
 | | Question | It passes when |
 |---|---|---|
-| 1 | Whose idea is it? | the app brings tools and at most plain basics: nothing with an idea of its own in it |
+| 1 | Whose idea is it? | the app brings tools, and for its makers templates of common real city parts: nothing invented, no future, no names |
 | 2 | Did the user ask? | nothing appears on the map unasked, and only where it was asked |
 | 3 | Can it be anything? | no tool refuses a shape, a size, a height or a place |
 | 4 | Is the result the user's? | it is ordinary things; every number is shown and can be changed |
@@ -90,7 +102,8 @@ from its kind (its own settings win). Kinds are renamed, joined and deleted free
 
 Everything you save, kept in the project: **kinds**; **stamps** (any selection, from a bench to a whole quarter);
 **recipes** (for Fill, below); **looks**; **lists of names**. A library goes out as a pack (one file) and into another
-map or project, so a world's parts are made once. It starts with plain present-day basics or empty (choice 4).
+map or project, so a world's parts are made once. It starts with plain present-day basics and the templates below
+(the user, D388); "Mine only" hides whatever came with the app.
 
 ## The makers: the app does the slow part of what you decided
 
@@ -124,6 +137,60 @@ the streets and which way, the lots, which buildings in what shares, how they st
 shows every number, and that is a recipe. So the app's filling follows your invention and not its own. Research has
 done this from real cities' maps (Aliaga and others 2008; Nishida and others 2016: read, not tried); how close the
 eye finds it here is not known yet.
+
+## Templates: common parts of real cities (D388)
+
+Pictures `10-what-can-go-here`, `11-real-cities-1`, `12-real-cities-2`, `13-real-seafronts`. The rule now reads:
+**the app knows how real cities are built; what is new in your world is yours.**
+
+**What a template is.** A recipe that comes with the app, in the same list as the recipes you save and made of the
+same numbers. It is named by what it is ("Row houses"), never after a place, a style or a time to come. It is a
+starting point: every number shows and changes; it can be copied, changed, hidden or deleted; yours come first in
+every list. Nothing of it is on the map until you choose it for a place you gave.
+
+| Form | It fills | Starter templates (✓: measured from real cities) |
+|---|---|---|
+| **Fabric** | an area, with streets, lots and buildings | Row houses ✓ · Houses on lots, on a grid ✓ and in closes ✓ · Blocks round courtyards ✓ · Towers on a grid ✓ · Slabs and towers in open ground ✓ · Old centre ✓ · Small houses on narrow lanes ✓ · Sheds and yards ✓ · Big stores and car parks ✓ |
+| **Strip** | bands along a shore, a river, a road or a railway | Beach ✓ · Coast walk ✓ · Beach and coast walk ✓ · Beach and park ✓ · Quay · Marina · Riverside walk · Boulevard · Main street |
+| **Site** | one bounded thing | Park · Square · Sports ground · School · Cemetery · Car park · Market |
+
+Big single places (an airport, a stadium, a motorway junction) stay stamps you draw, unless the user asks for them.
+
+**Pick, choose, make it yours** (picture `10`, the user's coast example):
+
+1. **You outline the place**, with any selection tool: the pen round an area, a click in a block, a line.
+2. **The app reads the place**, facts only: how long and deep, its slope, what it touches (sea, river, road,
+   railway), what is inside and beside it. It offers what fits, best fit first, **each drawn for that very place**;
+   yours first; "All" shows every template. Pointing at one shows it on the map.
+3. **You choose one.** It is built inside the outline and joined to the streets around. Nothing outside changes;
+   what you drew or locked inside stays. One undo.
+4. **You make it yours**: change a number (the result follows), Try another, swap the template and keep the place,
+   give one part another template, pull an edge, draw over it. **Save as my template** keeps the lot under your
+   name.
+
+**What real cities do.** Measured from the map (below); every fabric template follows these until you change its
+numbers.
+
+| Real cities | Measured |
+|---|---|
+| Sizes are unequal, by the kind of place | the big footprints against the small (9 in 10 are smaller; 9 in 10 are bigger): 2× in row houses, 2 to 5× in house suburbs, 2 to 8× in blocks round courtyards, 7 to 12× in centres and among towers, 13 to 47× among slabs, 88× among sheds. The biggest building of a place is 7 to 150 times the usual one (a school, a church, a store) |
+| Buildings follow their street | 85 to 100 % stand square to it on grids and in blocks; 68 to 81 % in old centres and closes; 39 % in Kibera |
+| Walls are shared or not, by the kind | 94 to 99 % share a wall in rows, courtyard blocks and old centres; 1 to 8 % in house suburbs (48 % in the one near Paris) |
+| Streets come in a few widths | front to front: 7 to 15 m in Rome, Paris and Madrid; 12 to 22 m in row-house streets; 19 to 21 m in New York and Barcelona; 25 to 35 m in house suburbs; main streets 16 to 65 m |
+| Much ground is not built on | built on: 46 to 60 % in most centres and city blocks (29 to 37 % in three), 20 to 49 % in rows, 22 to 30 % in house suburbs, 12 to 22 % among slabs |
+| Blocks are long where houses stand in rows, square round a court | 49 × 136 m (Philadelphia), 81 × 155 (New York), 80 × 325 (Lakewood); 132 × 136 (Barcelona), 110 × 140 (Madrid) |
+| By the sea | sand 35 to 204 m wide; then 39 to 128 m of walk and road to the first fronts (47 and 58 m where a sea wall stands for the sand); the first row bigger than the rows behind at 11 of 14 and, where floors are mapped (9), never lower |
+
+**The measurements**: 31 neighbourhoods (squares of 600 m to 1.4 km) in ten families and 14 seafronts, from
+OpenStreetMap (© OpenStreetMap contributors), with a tool of ours: `docs/research/city-maps/real/` (scripts and
+every number; the map data itself is not kept). The tool was checked on sizes known from books: Manhattan's 60 ft
+streets and 100 ft avenues read 18.6 and 30.5 m, its 25 ft lots 7.7 m, Barcelona's blocks 132 × 136 m from centre
+to centre (133.3). Each place was checked by its picture; nine first picks were dropped and six moved.
+
+**The test of a template when it is built** (as the Earth is the test of the planets): what it makes, measured by
+the same tool, must fall inside the range of its real examples (buildings a hectare, ground built on, the usual
+footprint, the big against the small, walls shared, fronts apart, the size of blocks), and it is looked at beside
+the real squares at one scale.
 
 ## By hand
 
@@ -175,9 +242,9 @@ how things are drawn when they are small.
 | Left out on purpose (the first design had it) | Instead |
 |---|---|
 | A "future kit" (maglev, sea walls, drone ports…) | kinds of your own; any height, level and place; ground and sea by year |
-| A catalogue of places and junctions (airport, stadium, cloverleaf…) | stamps saved from what you drew |
+| A catalogue of places and junctions (airport, stadium, cloverleaf…) | stamps saved from what you drew; common real parts came back as templates for the makers (D388) |
 | Periods of history with rules of growth | the years you give |
-| Street patterns named after real cities; kinds of district | patterns as numbers; "like there" |
+| Street patterns named after real cities; kinds of district | patterns as numbers; "like there"; templates named by what they are (D388) |
 | The app laying out main roads, centres and districts | you draw or connect them |
 | Nine levels in a fixed order | any tool at any time |
 | "Check the city" with suggested fixes | Find and change, asked by you |
@@ -242,6 +309,10 @@ the city pinned into its region and planet.
 - How a flat picture reads with many levels over each other.
 - The size of a saved city: a guess of 100 to 200 MB for 2 million buildings.
 - Whether Blender, Houdini and Unreal read our OSM and glTF as expected.
+- Whether a template's result passes for the real thing: none is built; the test above will say.
+- Templates not measured yet: quays, marinas, riversides, parks, squares, sports grounds; the lanes, pavements and
+  trees of a street; lots; heights (floors are mapped for under a tenth of the buildings in half the places). Two to
+  five places a family (one for sheds) give starting numbers, not statistics.
 
 ## The steps
 
@@ -254,11 +325,12 @@ planets unchanged.
 |---|---|---|---|
 | C1 | City-size, kinds of your own | a flat map of 50 × 50 km with 2 million buildings, measured first (tiles, WebGL if needed); make, copy and change kinds of lines, areas, buildings and names (the fixed lists become starter kinds); any height and level; a year built and gone on everything; the library and packs | about 3 |
 | C2 | Draw, connect, repeat | pens that join by kind, bridges and tunnels by themselves; Connect; stamps; Repeat along a line, in an area, on what was found; lock | about 2 |
-| C3 | Fill | recipes; fill an area with streets, lots and buildings, or one part only; try another; made again round what is locked or drawn; numbers painted over the map; Divide | about 2 |
-| C4 | Like there, find and change | fill "like there"; Find and change, with kept questions; names from your lists; looks of your own | about 2 |
+| C3 | Fill, with the first templates | recipes; fill an area with streets, lots and buildings, or one part only; **pick, choose, make it yours** with the ten fabric templates, each passing its test beside the real places; try another; made again round what is locked or drawn; numbers painted over the map; Divide | about 3 |
+| C4 | Shores and sites; like there; find and change | the strip templates (measured first where they are not) and the sites; fill "like there"; Find and change, with kept questions; names from your lists; looks of your own | about 3 |
 | C5 | 3D, map software, time | glTF, OSM and GeoPackage under your kinds' names; years spread between outlines; ground and sea by year; working in a year | about 2 |
 
-About eleven sessions (a guess from the flat maps' pace). A city you can draw, fill and lock: C1 to C3, about seven.
+About thirteen sessions (a guess from the flat maps' pace; the templates add two). A city you can draw, fill and
+lock: C1 to C3, about eight.
 
 **Not planned unless asked**: starting from a real city's streets (D354 took ready-made places out; OSM's licence
 asks for credit, and share-alike for its data); traffic, people or a city simulation; interiors; textured 3D.
@@ -270,8 +342,9 @@ asks for credit, and share-alike for its data); traffic, people or a city simula
 2. **How big**: built for 50 × 50 km and 2 million buildings from the first city step (recommended: made city-size
    once, before the tools fill it); or 10 × 10 km first and larger later.
 3. **3D first**: Blender first (recommended if the film needs 3D shots); or map software first.
-4. **What the library starts with**: plain present-day basics, all yours to change or delete (recommended: a road,
-   a street, a railway, a house, a tower, a park, water, so the first line can be drawn at once); or quite empty.
+4. **Which templates first** (D388; the user settled that the library starts with templates of real parts): the ten
+   fabrics, then the shore (recommended: they fill most of any city); or the parts the film's cities need most,
+   named by the user.
 
 ## Learned from others (read, not tried)
 
@@ -297,3 +370,6 @@ stamps of ready-made places, street patterns named after real cities, growth by 
 that judged the city. The user's correction turned it round: the abilities stayed (filling an area, trying another,
 keeping what is locked, years, looks, exports, the size), every ready-made idea went, and three things were added so
 that nothing is lost by it: kinds of your own, "like there", and Find and change.
+
+**D388** brought one thing back, on the user's word and inside the rule: templates of common real city parts, for
+the makers only, each a starting point, with numbers measured from real cities.
