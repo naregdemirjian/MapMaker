@@ -74,11 +74,14 @@ export function readTerrainHeader(bytes: Uint8Array): { width: number; height: n
   return { width, height, step };
 }
 
-/** Rebuilds a grid from its residual planes (the inverse of terrainPlanes). */
-export function gridFromPlanes(width: number, height: number, step: number, planes: Uint8Array): ElevationGrid {
+/**
+ * Rebuilds a grid from its residual planes (the inverse of terrainPlanes). (D389: `cells`, the array its `n` heights
+ * are laid in, made once the planes are found whole: a planet's relief's in memory shared with the workers.)
+ */
+export function gridFromPlanes(width: number, height: number, step: number, planes: Uint8Array, cells: (n: number) => Int16Array = (n) => new Int16Array(n)): ElevationGrid {
   const n = width * height;
   if (planes.length !== 2 * n) throw new Error('Damaged terrain file');
-  const g = new Int16Array(n);
+  const g = cells(n);
   for (let y = 0, k = 0; y < height; y++) for (let x = 0; x < width; x++, k++) {
     const z = planes[k] | (planes[n + k] << 8);
     const r = (z >>> 1) ^ -(z & 1);

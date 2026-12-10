@@ -125,18 +125,23 @@ export interface Place {
  */
 export const BARE_DESERT_AI = 0.1;
 
+/** A place's year as biomeOf reads it: its mean temperature (°C), its warmest month (°C) and its rain (mm). */
+export interface BiomeYear { mat: number; hot: number; map: number }
+
 /**
  * The biome of a place by the Earth's rules. `coldDeserts` (D267, the second calculation): cold land too dry even
  * for scrub is desert, as the Gobi and the Taklamakan are, where the rules as first made had steppe and scrub
- * wherever it is cold and dry.
+ * wherever it is cold and dry. `year`: the place's year as this reads it, where it is read already (D389: kind.ts
+ * kindsNear reads it once for each rain and each warmth it tries); else it is read here.
  */
-export function biomeOf(p: Place, coldDeserts = false): BiomeId {
+export function biomeOf(p: Place, coldDeserts = false, year?: BiomeYear): BiomeId {
   if (p.water === WATER.sea) return 'sea';
   if (p.ice > 50 || p.water === WATER.ice) return 'ice';
   if (p.water === WATER.lake || p.water === WATER.saltLake) return 'lake';
   if (p.water === WATER.saltFlat) return 'saltFlat';
   let mat = 0, hot = -Infinity, map = 0;
-  for (let m = 0; m < p.temp.length; m++) { mat += p.temp[m] / p.temp.length; hot = Math.max(hot, p.temp[m]); map += p.precip[m]; }
+  if (year) { mat = year.mat; hot = year.hot; map = year.map; }
+  else for (let m = 0; m < p.temp.length; m++) { mat += p.temp[m] / p.temp.length; hot = Math.max(hot, p.temp[m]); map += p.precip[m]; }
   // Above the trees (the warmest month under 10 °C): tundra, alpine tundra on high ground, polar desert, ice.
   if (hot < 0) return 'ice';
   if (hot < 10) return p.height > 1500 && Math.abs(mat) < 40 && mat > -12 ? 'alpine' : map < 150 ? 'polarDesert' : 'tundra';

@@ -288,6 +288,86 @@ its edge as the Sun view (the air's ring too thin to see; now a crescent beside 
 **For the user to choose** (recommendations first): a Globe tab of its own; the pictures (about 30 MB) downloaded on
 first use; built whenever the user says.
 
+### D390. A planet's close-ups drawn nested, as the Earth's: zooming out keeps the detail
+
+**Why.** The user, 10 December 2026, with two pictures: close in a planet looks good, "zoom out a tiny bit more and it
+looks awful": blobs. The detail is to stay at every zoom, as in the Earth's terrain view; while a picture is being
+made, "almost pixelated" will do, never blobs; with High, by itself. **What a user could see:** zooming out of a
+close-up, the land as sharp at once as when finished.
+
+**Cause** (reproduced: High, the user's map size). A close-up covered the view and a tenth more. At every second turn
+of the wheel out (1.19 times the view each) it no longer did, and the map drew the relief's own picture alone: cells of
+2.44 km magnified 8 to 22 times, the blobs, until the view's own close-up was made (40 to 60 s here).
+
+**What** (no law changed: the same land; kept planets as they were).
+- **Nested, as the Earth's (D357)** (`closeUpStack`, `planet-closeups.ts`): the finest picture that covers the view;
+  while not as fine as wanted, over it the finer ones kept that show part of it (what was sharp stays sharp); under
+  them, while one fades in (0.3 s), what was drawn before. The shader draws each grid's own colours
+  (`u_underColour`, `u_under2Colour`). The relief's picture only where no close-up covers the view.
+- **Pictures of more around each close-up** (`CLOSEUP_ROOM`): a level coarser over 1.6 times the view, two over 2.6,
+  three over 4.2 (where finer than the relief): two, five and eight turns of the wheel out. Made from the coarser
+  levels as they are blended (`makeCloseUp`'s `onLevel`), whose tiles reach that far anyway (1.7, 2.7, 4.4 times at
+  least, six views measured): they cost colours and pictures alone. The last grid, where it covers the view, is
+  drawn to its edge (`u_nestHard`): soft edges only where a grid ends inside the view.
+- **A making the view no longer wants is given up softly** (`stop`): tiles being made finish and are kept.
+- **Pictures laid out a little at a time** (`closeUpDetailGently`, 16 ms pieces): the same to the bit, 15 % longer in
+  all; the window's thread had stopped 0.6 to 1.8 s for each. Eight pictures kept (were three).
+
+**Measured** (High test planet at 7.3, 17.4, from 150 km; 14 turns out, each let finish; the picture 0.25 s after).
+- At once: before, the relief alone at 7 turns of 14 (2, 4, 6, 8, 10, 12, 14); now never: a close-up always, at once
+  as when finished (`docs/research/zoom/`). Close-ups made: 5, not 7 (at 6, 9 and 14 one around was fine enough).
+- Eight turns at once, as a wheel spun fast (to 600 km): before, the relief alone; now at once the close-up of before
+  over those made around it (cells of 0.6 and 1.2 km, two to four pixels), no soft frame at the view's edge (a first
+  try faded the outermost grid into the whole picture there: now drawn to its edge). A making here: 42 to 150 s.
+
+**A fault on the way.** Grids as fine ordered as kept: the map drew afresh each time and never rested; now one order.
+
+**Left.** Flat land close in soft (no colour finer than 2.44 km, D369); straight colour seams inside some close-ups
+(there before); the window's thread stops while a making plans its tiles (1.5 s here at 150 m).
+
+**Tests.** `planet-closeup` (levels handed over as their own close-ups', to the bit; in hand; stopped, continued),
+`planet-closeup-map` (a little at a time the same; given up), `workflows` (two turns out: close-ups only).
+
+### D389. A planet's land in detail made faster again: twelve changes, the same land to the last bit
+
+**Why.** The user's choice of 5 December 2026 (speed), the third of the three asked for on 9 December. **What a user
+could see:** Standard, High and the first close-up after them ready sooner; less memory at High's peak. Where the
+time goes measured first (CPU profiles); each change proved alone, byte for byte, and read by a second hand.
+
+**What** (no law changed, no version: kept planets as they were):
+- Standard's tiles blended at their joins as they come, as High's are (`detail/whole.ts`): the 7 s of joins after
+  the last tile gone; the window's thread holds 230 MB at most, not 350. Cells along a face looked up, not raised to
+  a power each time (`cube.ts`): the joins on the window's thread 4.8 → 2.8 s (Standard), 18.1 → 11.7 s (High).
+- The whole planet at the coarsest level as WebAssembly in a memory of its own, let go after (`lem-kernel.ts`): a
+  third less of its time; its worker peaks some 150 MB higher meanwhile (D345 had left it in JavaScript).
+- The first close-up after a making starts from the making's own coarsest level (kept, 5 MB), not one made again.
+- High's lakes take the water worked out with Standard's (the same heights, the same climate: checked to the bit).
+- A relief and its ground in memory shared with the workers from the start (`reliefArray`): no copy for each
+  picture or the lakes (High's peaks 0.4 to 0.9 GB lower); Blob, TextDecoder, crypto.subtle, storage want a copy.
+- After the lakes are laid, the heights picture made again only where they reach (`markPicture`, `pictureReach`;
+  every place checked); the frozen sea begun beside the lakes.
+- A High window's start worked out alone; a tile's groups numbered in an array; the ground's sea cells skipped where
+  their colour is replaced anyway; kinds tried without their colours (`life/kind.ts`); the fine pattern's box means
+  64 columns at a time (the same order of sums).
+
+**Measured.** The same land: the kit's fingerprints (Standard and High through Node workers, tiles at 5 and 2.5 km,
+the ground, seed 7's tiles); in the app (`kit/same.e2e.ts`, `same.py`; four runs each) every array of the test
+planet's Standard and High (55 and 56) and the map's pictures (Standard, a close-up of 500 km, High), pixel for
+pixel (only the map's buttons differ). Times in the app (three workers; before and after in turn; this machine
+wanders by a tenth from run to run; the look-up came after): Standard until the map shows it 180 → 168 s (its ground
+33 → 29); the first close-up after it 103 → 93 s; High after it 455 → 424 s (its ground 80 → 63). Every pair faster;
+the tiles' erosion, most of the time, is as it was.
+
+**Tried and not kept.** High's windows handed the start kept from the relief at 5 km: 29 cells beyond a face differ
+by up to 35 m. The shared kernel large enough for the top: 180 MB of a worker held for good. A worker's water graph
+kept between makings, the box's rows in blocks: no gain.
+
+**Left.** The tiles' erosion and a fine tile's reading of the foundation (D345). Copies still made: the fine
+pattern's (48 MB), the colours' spread (32), the rivers' corridor (16); the model's JavaScript arrays (60 at the top).
+
+**Tests.** `test/planet-speed.test.ts` (each faster way against the slow way, bit for bit), `planet-ground`,
+`planet-colours`, `planet-relief-water`, `planet-relief-map`, `planet-pattern`.
+
 ### D388. City maps: templates of real city parts, picked for a place; real cities measured (a design)
 
 **Why.** The user, on D387's design (10 December): "Maybe some things will be like defaulty set templates just for

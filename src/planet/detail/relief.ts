@@ -331,15 +331,23 @@ function nearestSegments(segs: Seg[], cells: Cells, blocks: Array<{ ids: Int32Ar
   return { dist, along, side, line };
 }
 
-/** What each of `cells` is (see the file's head). */
-export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: Int32Array; c: V3; rad: number }>): Fields {
+/**
+ * What each of `cells` is (see the file's head). (D389) `startOnly`: the start alone (a finer level's window,
+ * `windowStart`), the same to the last bit as with all the rest; nothing else is worked out, and the rest comes back
+ * empty.
+ */
+export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: Int32Array; c: V3; rad: number }>, startOnly = false): Fields {
   const mesh = meshAt(src.meshLevel), n = cells.n, R = src.radiusKm * 1000, pos = cells.pos;
   const spacing = Math.sqrt((4 * Math.PI) / mesh.n), sigma = 0.6 * spacing;
-  const base = new Float32Array(n), start = new Float32Array(n), runoff = new Float32Array(n), K = new Float32Array(n), belt = new Float32Array(n);
-  const cont = new Float32Array(n), grainAmp = new Float32Array(n), group = new Int32Array(n), block = new Float32Array(n);
-  const spreadIdx = new Int32Array(SPREAD * n), spreadW = new Float32Array(SPREAD * n);
-  const local = new Map<number, number>(), groupCell: number[] = [];
-  const localOf = (m: number) => { let g = local.get(m); if (g === undefined) { g = groupCell.length; local.set(m, g); groupCell.push(m); } return g; };
+  // (For the start alone, no room for what only the rest needs.)
+  const all = !startOnly, na = all ? n : 0;
+  const base = new Float32Array(n), start = new Float32Array(n), runoff = new Float32Array(na), K = new Float32Array(na), belt = new Float32Array(na);
+  const cont = new Float32Array(n), grainAmp = new Float32Array(n), group = new Int32Array(na), block = new Float32Array(na);
+  const spreadIdx = new Int32Array(SPREAD * na), spreadW = new Float32Array(SPREAD * na);
+  // (D389) Each foundation cell's group, numbered as they are first met, kept by the cell's index in the mesh
+  // (−1: not met yet): a Map before, the same numbers more slowly. (None for the start alone, which has no groups.)
+  const local = new Int32Array(all ? mesh.n : 0).fill(-1), groupCell: number[] = [];
+  const localOf = (m: number) => { let g = local[m]; if (g < 0) { g = groupCell.length; local[m] = g; groupCell.push(m); } return g; };
   // The foundation read smoothly: each cell's nearest foundation cell and the two rings round it, by Gaussian weights
   // (also how a foundation cell's value is spread to the cells round it).
   const { start: rs, list: rl } = ringsOf(mesh), inv = 1 / (sigma * sigma);
@@ -347,6 +355,18 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
   for (let c = 0; c < n; c++) {
     const x = pos[3 * c], y = pos[3 * c + 1], z = pos[3 * c + 2];
     hint = walkNearest(mesh, x, y, z, hint);
+    if (!all) {
+      // (D389) For the start alone: the same weights, without what only the rest needs. (A loop of its own: one
+      // loop for both made all the rest slower.)
+      let sw = 0, sh = 0, sc = 0, sg = 0;
+      for (let e = rs[hint]; e < rs[hint + 1]; e++) {
+        const m = rl[e], d = Math.acos(Math.max(-1, Math.min(1, x * mesh.xyz[3 * m] + y * mesh.xyz[3 * m + 1] + z * mesh.xyz[3 * m + 2])));
+        const w = Math.exp(-d * d * inv);
+        sw += w; sh += w * src.heights[m]; sc += w * (src.continental[m] ? 1 : 0); sg += w * (GRAIN[src.rock[m]] ?? 80);
+      }
+      base[c] = sh / sw; cont[c] = sc / sw; grainAmp[c] = sg / sw;
+      continue;
+    }
     group[c] = localOf(hint);
     let sw = 0, sh = 0, sc = 0, sk = 0, sg = 0, q = 0;
     for (let e = rs[hint]; e < rs[hint + 1]; e++, q++) {
@@ -365,18 +385,20 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
   // Today's plate boundaries: collision belts, trenches with their arcs, rifts.
   const col = nearestSegments(segmentsOf(src, LINE.collision), cells, blocks, 300e3, R);
   const tre = nearestSegments(segmentsOf(src, LINE.trench), cells, blocks, 450e3, R);
-  const rif = nearestSegments(segmentsOf(src, LINE.rift), cells, blocks, 150e3, R);
-  const lineSide = src.lines.side, slabAge = src.lines.slabAge, active = new Float32Array(n), ridge = new Float32Array(n);
+  const rif = all ? nearestSegments(segmentsOf(src, LINE.rift), cells, blocks, 150e3, R) : null;
+  const lineSide = src.lines.side, slabAge = src.lines.slabAge, active = new Float32Array(na), ridge = new Float32Array(n);
   // (How much more the blocks move where the plates meet: over an arc, in a collision belt.)
   for (let c = 0; c < n; c++) {
     // A collision belt's uplift in ridges along it (fold and thrust sheets some tens of kilometres apart), stronger
     // and weaker along its length.
     let b = 0;
     if (col.line[c] >= 0 && col.dist[c] < 300e3) {
-      const across = col.side[c] * col.dist[c];
-      const fine = Math.max(0.1, 1 + 0.9 * fbm2(col.along[c] / 250e3, across / 32e3, 11)), along = 0.65 + 0.35 * noise2(col.along[c] / 600e3, 0.5, 12);
-      b += Math.exp(-((col.dist[c] / 90e3) ** 2)) * fine * along;
-      active[c] = TRIAL.blockCol * Math.exp(-((col.dist[c] / 150e3) ** 2));
+      const across = col.side[c] * col.dist[c], along = 0.65 + 0.35 * noise2(col.along[c] / 600e3, 0.5, 12);
+      if (all) {
+        const fine = Math.max(0.1, 1 + 0.9 * fbm2(col.along[c] / 250e3, across / 32e3, 11));
+        b += Math.exp(-((col.dist[c] / 90e3) ** 2)) * fine * along;
+        active[c] = TRIAL.blockCol * Math.exp(-((col.dist[c] / 150e3) ** 2));
+      }
       // (Under the sea the belt stands as a ridge, higher and lower along it, with a trough each side that holds as
       // much: see the start.)
       const peaks = Math.max(0, 1 + 1.2 * fbm2(col.along[c] / 90e3, across / 40e3, 13));
@@ -386,12 +408,16 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
     const tl = tre.line[c];
     if (tl >= 0 && lineSide[tl] && tre.side[c] === lineSide[tl] && tre.dist[c] < 450e3) {
       const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = TRIAL.arcGap > 0 ? arcGapAt(tre.along[c]) : (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
-      const fine = Math.max(0.1, 1 + 0.9 * fbm2(tre.along[c] / 200e3, across / 30e3, 21)), along = 0.65 + 0.35 * noise2(tre.along[c] / 500e3, 0.5, 22);
-      b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * fine * along;
-      active[c] = Math.max(active[c], TRIAL.blockArc * Math.exp(-((across / 150e3) ** 2)));
+      const along = 0.65 + 0.35 * noise2(tre.along[c] / 500e3, 0.5, 22);
+      if (all) {
+        const fine = Math.max(0.1, 1 + 0.9 * fbm2(tre.along[c] / 200e3, across / 30e3, 21));
+        b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * fine * along;
+        active[c] = Math.max(active[c], TRIAL.blockArc * Math.exp(-((across / 150e3) ** 2)));
+      }
       const peaks = Math.max(0, 1 + 1.6 * fbm2(tre.along[c] / 60e3, across / 40e3, 23));
       ridge[c] += TRIAL.arcRidge * along * (Math.exp(-((across / 50e3) ** 2)) * peaks - 0.5 * Math.exp(-((across / 100e3) ** 2)));
     }
+    if (!rif) continue;
     // A rift: its floor sinks, its shoulders rise.
     if (rif.line[c] >= 0 && rif.dist[c] < 150e3) b += -0.6 * Math.exp(-((rif.dist[c] / 25e3) ** 2)) + 0.4 * Math.exp(-(((rif.dist[c] - 60e3) / 30e3) ** 2));
     belt[c] = b;
@@ -417,7 +443,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
       h += 2 * amp * (g / tot);
       // (The blocks' movement: on the land's crust, by the rock's grain against the strongest rock's; more on high
       // ground and where the plates meet: there the crust is moving most.)
-      block[c] = (g / tot) * (grainAmp[c] / 300) * c01 * 2 * (1 + Math.min(TRIAL.blockCap, (Math.max(0, d) / TRIAL.blockHigh) ** TRIAL.blockPow)) * (1 + active[c]);
+      if (all) block[c] = (g / tot) * (grainAmp[c] / 300) * c01 * 2 * (1 + Math.min(TRIAL.blockCap, (Math.max(0, d) / TRIAL.blockHigh) ** TRIAL.blockPow)) * (1 + active[c]);
     }
     start[c] = h;
   }
@@ -758,7 +784,7 @@ export function parentWindowOf(level: number, face: number, x: number, y: number
 /**
  * A window's start at its cells (D283), as the tiles of its level had it there: what each place is (`fieldsOf`) is
  * a matter of its place alone, and only the start is needed (with the plate boundaries near: the ridges they make
- * under the sea are part of it, D296).
+ * under the sea are part of it, D296). (D389) Only the start is worked out, not the rest of what each place is.
  */
 function windowStart(src: ReliefSource, win: TopWindow, face: number, level: number): Float32Array {
   const Np = faceCells(level), W = win.pw, n = W * W, R = src.radiusKm * 1000, cellM = cellMetres(level, src.radiusKm), pos = new Float32Array(3 * n), p: V3 = [0, 0, 0];
@@ -774,7 +800,7 @@ function windowStart(src: ReliefSource, win: TopWindow, face: number, level: num
       }
     },
   };
-  return fieldsOf(src, cells, faceBlocks(pos, (i, j) => j * W + i, W, 16)).start;
+  return fieldsOf(src, cells, faceBlocks(pos, (i, j) => j * W + i, W, 16), true).start;
 }
 
 /** Catmull-Rom weights at t. */

@@ -9,15 +9,16 @@ change it when the user changes a wish.
   (D362 to D379). `main` is old. Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D389.**
+  trying a thing again. **The next number is D393** (D400 to D405 are the globe's: after D399 go on from D406).
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
 
-**Speed (D345)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly: **change
-`lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
-`scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`).
+**Speed (D345, D389)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly:
+**change `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
+`scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`); prove the same land there
+(`kit/same.e2e.ts`).
 
 **Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through.**
 
@@ -33,7 +34,7 @@ change it when the user changes a wish.
 neighbours 38 → 2.5 % (the Earth 3).
 **The finer pattern is in the app** (D369): the Earth's grain to 2.44 km close in, tied to the planet's relief
 (D368); `stage3/finer/build.sh` remakes its data.
-**9 December: the tie and the finer picture done (D368, D369); one pass of optimising (speed; D370).**
+**9 December: the user asked for three: the tie, the finer picture, one pass of optimising (all done: D368, D369, D389).**
 After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
@@ -87,7 +88,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Interface, Earth maps, tools, presentation, export. Planet work only as the user asks (9 December: above).
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
-- **The Earth's terrain view matters most to the user** (D355 to D360). Judge
+- **The terrain view matters most to the user** (the Earth's: D355 to D360; planets' close-ups: D390). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
 - **Story line** (plan D377; `docs/research/storyline/`): steps 1 and 2 done (D378, D379). Next: sections, who takes
   part, lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
@@ -96,7 +97,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   The plan's "later" waits for the user.
 - **City maps** (design D387, D388, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user. Real cities
   measured: `docs/research/city-maps/real/`.
-- **The globe** (D400; branch `claude/side-17968754092507`, `docs/GLOBE_PLAN.md`): done, five steps (D401–D405); next D406. 60 fps first.
+- **The globe** (D400 to D405, `docs/GLOBE_PLAN.md`): done, five steps. 60 fps first.
 
 ## The user
 

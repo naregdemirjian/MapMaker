@@ -1,10 +1,12 @@
 // The landscape model's heavy parts run as WebAssembly (D345; wasm/lem.c: where water runs, and one step of the
-// model), for a model small enough (a tile). The same numbers to the last bit as lem.ts and erode.ts, which stay the
-// reference and are used wherever WebAssembly cannot be (a browser's main thread, a model too large, `LEM_KERNEL.on`
-// false). In the app's own engine the model's loops over typed arrays ran no faster for being rewritten; as
-// WebAssembly they take two thirds of the time.
+// model): a tile's, and the whole planet's at the coarsest level (D389). The same numbers to the last bit as lem.ts
+// and erode.ts, which stay the reference and are used wherever WebAssembly cannot be (a browser's main thread, a
+// model too large, `LEM_KERNEL.on` false). In the app's own engine the model's loops over typed arrays ran no faster
+// for being rewritten; as WebAssembly they take two thirds of the time.
 //
-// One model at a time holds the kernel's memory: one that finds another has used it since lays its arrays in again.
+// One model at a time holds the worker's kernel's memory: one that finds another has used it since lays its arrays in
+// again. A model too large for it has a kernel of its own, with a memory of its own that goes when the model goes
+// (D389): the worker's memory, once grown, would keep that size for good.
 import { LEM_WASM } from './wasm/lem-wasm.ts';
 import type { LemInput, LemParams } from './lem.ts';
 
@@ -12,8 +14,12 @@ import type { LemInput, LemParams } from './lem.ts';
 const BINS = 32768;
 /** `on`: false keeps every model in JavaScript (the tests that hold the two together; and the way out if they ever part). */
 export const LEM_KERNEL = { on: true };
-/** The most memory a model may take in the kernel (bytes): a tile's takes some 50 MB; the whole planet at the coarsest level, 180 MB, is left to JavaScript. */
-const MOST_BYTES = 96 * 1024 * 1024;
+/**
+ * The most memory a model may take in the worker's kernel (bytes): a tile's takes some 50 MB. (D389) A larger model
+ * (the whole planet at the coarsest level, 180 MB) has a kernel of its own, up to OWN_BYTES; one larger still is left
+ * to JavaScript.
+ */
+const MOST_BYTES = 96 * 1024 * 1024, OWN_BYTES = 512 * 1024 * 1024;
 
 interface Wasm {
   memory: WebAssembly.Memory; heapBase: number;
@@ -22,18 +28,29 @@ interface Wasm {
   step(dt: number, m: number, G: number, Sc: number, channelCells: number, D: number, iso: number, iters: number, sea: number, dry: number, fill: number, drown: number, drown0: number, drown1: number, top: number): void;
   owner: object | null;
 }
+/** The kernel's code, compiled once (null where it cannot be). */
+let code: WebAssembly.Module | null | undefined;
+/** The worker's kernel, which the models small enough for it take in turn. */
 let wasm: Wasm | null | undefined;
+/** A kernel with a memory of its own of `pages` pages (64 KiB each); null where there is no WebAssembly. */
+function kernelOf(pages: number): Wasm | null {
+  if (code === undefined) {
+    try {
+      const text = atob(LEM_WASM), bytes = new Uint8Array(text.length);
+      for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+      // (Compiled at once: allowed in a worker and in Node; a browser's main thread refuses and keeps JavaScript.)
+      code = new WebAssembly.Module(bytes);
+    } catch { code = null; }
+  }
+  if (!code) return null;
+  const memory = new WebAssembly.Memory({ initial: pages });
+  const inst = new WebAssembly.Instance(code, { env: { memory, log: Math.log, pow: Math.pow } });
+  const ex = inst.exports as unknown as { lem_set: Wasm['set']; lem_flow: Wasm['flow']; lem_step: Wasm['step']; __heap_base: WebAssembly.Global };
+  return { memory, heapBase: Number(ex.__heap_base.value), set: ex.lem_set, flow: ex.lem_flow, step: ex.lem_step, owner: null };
+}
 function load(): Wasm | null {
   if (wasm !== undefined) return wasm;
-  try {
-    const text = atob(LEM_WASM), bytes = new Uint8Array(text.length);
-    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
-    const memory = new WebAssembly.Memory({ initial: 4 });
-    // (Compiled at once: allowed in a worker and in Node; a browser's main thread refuses and keeps JavaScript.)
-    const inst = new WebAssembly.Instance(new WebAssembly.Module(bytes), { env: { memory, log: Math.log, pow: Math.pow } });
-    const ex = inst.exports as unknown as { lem_set: Wasm['set']; lem_flow: Wasm['flow']; lem_step: Wasm['step']; __heap_base: WebAssembly.Global };
-    wasm = { memory, heapBase: Number(ex.__heap_base.value), set: ex.lem_set, flow: ex.lem_flow, step: ex.lem_step, owner: null };
-  } catch { wasm = null; }
+  try { wasm = kernelOf(4); } catch { wasm = null; }
   return wasm;
 }
 
@@ -57,7 +74,7 @@ export class LemKernel {
   }
 
   private constructor(w: Wasm, inp: LemInput) {
-    this.w = w; this.inp = inp;
+    this.inp = inp;
     const n = (this.n = inp.graph.n), E = inp.graph.nbr.length, G = Math.max(1, inp.groups), S = n * inp.spreadK;
     const size: Record<ArrayName, number> = {
       nbrStart: 4 * (n + 1), nbr: 4 * E, dist: 4 * E, dist2: 8 * E, drop: 8 * E, h: 4 * n, area: 4 * n, runoff: 4 * n, inject: 4 * n, U: 4 * n, K: 4 * n, held: n, pick: 4 * n,
@@ -67,7 +84,15 @@ export class LemKernel {
     let p = (w.heapBase + 15) & ~15;
     this.table = p; p += 4 * ARRAYS.length; p = (p + 15) & ~15;
     for (const name of ARRAYS) { this.at[name] = p; p = (p + size[name] + 15) & ~15; }
-    if (p - w.heapBase > MOST_BYTES) throw new Error('too large for the kernel');
+    if (p - w.heapBase > MOST_BYTES) {
+      // (D389) Too large for the worker's kernel: a kernel of its own, as large as the model needs, which goes when the
+      // model goes. (The same code: its arrays lie where they would in the worker's.)
+      if (p - w.heapBase > OWN_BYTES) throw new Error('too large for a kernel');
+      const own = kernelOf(Math.ceil(p / 65536));
+      if (!own || own.heapBase !== w.heapBase) throw new Error('no kernel of its own');
+      w = own;
+    }
+    this.w = w;
     const have = w.memory.buffer.byteLength;
     if (p > have) w.memory.grow(Math.ceil((p - have) / 65536));
     this.lay();

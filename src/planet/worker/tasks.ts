@@ -7,7 +7,7 @@ import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../det
 import { reliefBase, groundBase, groundBaseRows, spreadColours, type CoverPicture } from '../detail/relief-map.ts';
 import { groundTile, frozenSea, type GroundJob, type FrozenSea } from '../detail/ground.ts';
 import { finePattern, type EarthPattern } from '../detail/pattern.ts';
-import { reliefWater, waterHeights } from '../detail/water.ts';
+import { reliefWater, waterHeights, type ReliefWater } from '../detail/water.ts';
 import { lakeCells, lakeShapes } from '../detail/lakes.ts';
 import { faceCells } from '../detail/cube.ts';
 import type { GroundSource } from '../detail/ground.ts';
@@ -33,18 +33,20 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   reliefTile: (job: ReliefJob) => { const t0 = performance.now(); const r = reliefTile(job); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
   /** The whole planet's relief at the detailed map's coarsest level (D276), and how long it took here. */
   reliefTop: (args: { src: ReliefSource; steps?: number }) => { const t0 = performance.now(); const r = reliefTop(args.src, args.steps); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
-  /** The whole planet's picture of its relief for its map (D277). */
-  reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean; rows?: [number, number]; width?: number; height?: number }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }, args.width, args.height, args.rows),
+  /** The whole planet's picture of its relief for its map (D277); (D389) of its pixels in `only` alone, where given. */
+  reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean; rows?: [number, number]; width?: number; height?: number; only?: Uint8Array }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }, args.width, args.height, args.rows, args.only ?? null),
   /** A relief tile's ground (D278): its land colours (D279: for the map). */
   groundTile: (job: GroundJob) => groundTile(job),
   /** The relief's water (D281): its lakes at about 20 km, from the relief's heights (its faces at `level`), or from the heights at the water's level given (High's, D284). */
   reliefWater: (args: { src: GroundSource; data?: Int16Array; level?: number; heights?: ArrayLike<number> }) => reliefWater(args.src, args.heights ?? waterHeights(args.data!, args.level!)),
   /**
    * (D338) The relief's water as `reliefWater` gives it, and with it its lakes as shapes for its map: the cells of the
-   * relief (`data`, at `level`, before any lake is laid into them) that its ground lays as lakes, outlined.
+   * relief (`data`, at `level`, before any lake is laid into them) that its ground lays as lakes, outlined. (D389)
+   * `water`: the water itself where it is worked out already (High's, refined from the relief at 5 km made this
+   * session: that relief's), only its lakes' shapes made here.
    */
-  reliefLakes: (args: { src: GroundSource; data: Int16Array; level: number; heights?: ArrayLike<number> }) => {
-    const water = reliefWater(args.src, args.heights ?? waterHeights(args.data, args.level));
+  reliefLakes: (args: { src: GroundSource; data: Int16Array; level: number; heights?: ArrayLike<number>; water?: ReliefWater }) => {
+    const water = args.water ?? reliefWater(args.src, args.heights ?? waterHeights(args.data, args.level));
     return { water, shapes: lakeShapes(lakeCells(args.src, args.data, args.level, water), faceCells(args.level), args.src.radiusKm) };
   },
   /** The whole planet's picture of its ground for its map (D279). */

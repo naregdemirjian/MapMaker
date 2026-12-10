@@ -20,6 +20,7 @@ import { measuredLandColour } from '../src/planet/life/kind.ts';
 import { colourInputs, steepGroundColour } from '../src/planet/life/earth-colours.ts';
 import { BARE_GROUND } from '../src/planet/life/rock-colours.data.ts';
 import { EARTH_COLOURS } from '../src/planet/life/earth-colours.data.ts';
+import { WATER } from '../src/planet/water/hydrology.ts';
 
 /** An Earth-like planet's foundation (small: level 4), its ground's source and its heights against the sea. */
 async function planet(vegetation: 'earth' | 'none' = 'earth') {
@@ -353,4 +354,32 @@ test('no painted edges between kinds of land (D341): where two kinds decided by 
   assert.ok(pairs >= 100, `${pairs} pairs of neighbours of two kinds`);
   // (Measured: a step of 3.7 on average and 25 at most where the kinds' colours are 159 apart; with hard limits 79 and 221.)
   assert.ok(step / pairs < 0.06 * (apart / pairs) && most < 0.3 * (apart / pairs), `a step of ${(step / pairs).toFixed(1)} on average (${most} at most) where the kinds' own colours are ${(apart / pairs).toFixed(1)} apart`);
+});
+
+test('(D389) the ground as the map asks for it, its sea\'s cells left out, is the ground with every cell worked out: the same colours and lakes to the last bit (coasts, frozen sea, lakes, rivers\' belts, a world with no sea)', async () => {
+  const { src, heights } = await planet();
+  const bits = (a: Uint8Array | Float32Array | undefined, b: Uint8Array | Float32Array | undefined) =>
+    !a || !b ? a === b : Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0;
+  const W = 360, H = 180, belts = { width: W, height: H, data: Uint8Array.from({ length: W * H }, (_, k) => (k * 37) & 255) };
+  const SEA_ICE = BIOME_IDS.indexOf('seaIce');
+  let sea = 0, land = 0, lakes = 0, iced = 0;
+  // (A tile half land in low latitudes, and one by the north pole where the sea lies frozen beside land; their heights
+  // speckled by up to 150 m, so their coasts are ragged, with single cells of sea among the land.)
+  for (const [face, x, y] of [[1, 1, 1], [4, 0, 1]]) {
+    const level = 1, { h } = smoothTile(src, heights, level, face, x, y);
+    for (let k = 0; k < T * T; k++) h[k] += 150 * (((Math.imul(k, 2654435761) >>> 0) % 1001) / 500 - 1);
+    // (A lake laid over part of the land, a salt lake and a marsh beside it.)
+    const kind = new Uint8Array(T * T), surface = new Float32Array(T * T);
+    for (let k = 0; k < T * T; k++) if ((k % T) % 64 < 24 && h[k] >= 0) { kind[k] = [WATER.lake, WATER.saltLake, WATER.wetland][(k >> 12) % 3]; surface[k] = h[k] + 30; }
+    const job = { face, x, y, level, src, h, rain: null, water: { shift: 0, size: T, kind, surface }, corridor: corridorPatch(belts, face, level, x, y) };
+    for (const s of [src, { ...src, noSea: true }]) {
+      const quick = groundTile({ ...job, src: s }), full = groundTile({ ...job, src: s }, { kinds: true }), climate = groundTile({ ...job, src: s }, { climate: true });
+      assert.ok(bits(quick.rgb, full.rgb) && bits(quick.rgb, climate.rgb), 'the same colours');
+      assert.ok(bits(quick.surface, full.surface) && bits(quick.surface, climate.surface), 'the same lakes');
+      if (s !== src) continue;
+      for (let k = 0; k < T * T; k++) { if (h[k] < 0) sea++; else land++; if (full.kind![k] === SEA_ICE) iced++; }
+      lakes += quick.surface ? quick.surface.filter((v) => v === v).length : 0;
+    }
+  }
+  assert.ok(sea > 5000 && land > 5000 && lakes > 1000 && iced > 1000, `${sea} cells of sea (${iced} frozen), ${land} of land, ${lakes} under lakes`);
 });
