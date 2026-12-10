@@ -175,3 +175,38 @@ test('the galaxy map\'s own look (D380): an atlas by default, every choice withi
   assert.equal(planeFacing(makeSpaceView({ ...camera, lat: 89 }, 800, 600, 60000)), 1, 'from above: all');
   assert.equal(planeFacing(makeSpaceView({ ...camera, lat: 2 }, 800, 600, 60000)), 0, 'edge on: none');
 });
+
+test('close maps (D381): a finer map of the disc in view close in, none for the whole galaxy or edge on; each pixel\'s ray as the view projects it', async () => {
+  const { rayAt, closeWanted, discFootprint, shotOf } = await import('../src/space/galaxy-volume.ts');
+  const { volumeParams } = await import('../src/space/galaxy-content.ts');
+  const q = volumeParams(galaxyModel(MW)), whole = (2 * q.E) / 4096;
+  const sun: [number, number, number] = [-26000, 0, 0];
+  // A point drawn at a pixel lies on that pixel's ray (turned view, perspective).
+  const view = makeSpaceView({ lon: -100, lat: 50, zoom: 5.5, rotation: 20, projection: 'equirectangular', target: sun }, 900, 560, 60000);
+  const s = shotOf(view, 1);
+  for (const P of [[-25000, 800, 40], [-27500, -1500, -300], sun] as Array<[number, number, number]>) {
+    const [x, y] = view.project(P)!;
+    const { ro, rd } = rayAt(s, x, y);
+    const v = [P[0] - ro[0], P[1] - ro[1], P[2] - ro[2]], along = v[0] * rd[0] + v[1] * rd[1] + v[2] * rd[2];
+    const off = Math.hypot(v[0] - rd[0] * along, v[1] - rd[1] * along, v[2] - rd[2] * along);
+    assert.ok(off < along * 1e-5, `on its pixel's ray (${off} ly off at ${along})`);
+  }
+  // Close in: a close map round the Sun, much finer than the whole galaxy's; the part in view inside it.
+  const want = closeWanted(s, 0, 0, s.width, s.height, q, whole)!;
+  assert.ok(want && want.texel * 1.6 <= whole, `finer (${want?.texel} against ${whole})`);
+  const f = discFootprint(s, 0, 0, s.width, s.height, q.h[0] * 3, q.rMax)!;
+  assert.ok(want.rect[0] <= f.x && want.rect[1] <= f.y && want.rect[0] + want.rect[2] >= f.x + f.side && want.rect[1] + want.rect[2] >= f.y + f.side, 'the part in view inside it');
+  assert.ok(want.rect[0] < sun[0] && want.rect[0] + want.rect[2] > sun[0] && want.rect[1] < 0 && want.rect[1] + want.rect[2] > 0, 'round the Sun');
+  assert.ok(f.foot > 0 && near(want.texel, Math.max(f.foot * 0.75, f.side / 2048), 1e-9), `as fine as a pixel there (${f.foot} ly)`);
+  // A tile of the picture wants less of the disc than the whole picture.
+  const tile = discFootprint(s, 0, 0, 256, 256, q.h[0] * 3, q.rMax)!;
+  assert.ok(tile.side < f.side, 'a tile, a smaller part');
+  // The whole galaxy in view, or close in but edge on: the whole galaxy's map will do.
+  const far = shotOf(makeSpaceView({ lon: -30, lat: 30, zoom: 0, rotation: 0, projection: 'equirectangular' }, 900, 560, 60000), 1);
+  assert.equal(closeWanted(far, 0, 0, far.width, far.height, q, whole), null);
+  const edge = shotOf(makeSpaceView({ lon: -100, lat: 1, zoom: 5.5, rotation: 0, projection: 'equirectangular', target: sun }, 900, 560, 60000), 1);
+  assert.equal(closeWanted(edge, 0, 0, edge.width, edge.height, q, whole), null);
+  // Looking away from the disc: none of it in view.
+  const away = shotOf(makeSpaceView({ lon: -100, lat: -89, zoom: 8, rotation: 0, projection: 'equirectangular', target: [-26000, 0, 200000] }, 900, 560, 60000), 1);
+  assert.equal(discFootprint(away, 0, 0, away.width, away.height, q.h[0] * 3, q.rMax), null);
+});

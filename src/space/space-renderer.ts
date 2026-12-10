@@ -639,8 +639,8 @@ export class SpaceRenderer {
     ctx.restore();
   }
 
-  /** How the galaxy in three dimensions stands after the last frame (null: not drawn so): samples taken, and whether it rests. */
-  lastVolume: { samples: number; done: boolean; ready: boolean } | null = null;
+  /** How the galaxy in three dimensions stands after the last frame (null: not drawn so): samples taken, whether it rests, and the texel of its close map (D381; 0 none). */
+  lastVolume: { samples: number; done: boolean; ready: boolean; close?: number } | null = null;
   /**
    * A galaxy in three dimensions (D380): its light from the graphics card, added to the sky (on a transparent frame or
    * a light sky, its light as the opacity instead). False where the card cannot draw it (the caller draws its flat
@@ -661,7 +661,8 @@ export class SpaceRenderer {
     }
     const r = vol.view(v.galaxy, v.look, view, k, alpha);
     if (!r) { this.lastVolume = vol.ok ? { samples: 0, done: false, ready: false } : null; return false; }
-    this.lastVolume = { samples: r.samples, done: r.done, ready: true };
+    // (close: the texel of the close map in use, light-years, D381; 0 none.)
+    this.lastVolume = { samples: r.samples, done: r.done, ready: true, close: r.close };
     this.lay(ctx, r.canvas, view, alpha);
     return true;
   }

@@ -4861,12 +4861,17 @@ try {
     assert.match((await page.getByTestId('new-map-galaxy-note').textContent()) ?? '', /33 places/);
     await page.getByTestId('new-map-galaxy-systems').fill('400');
     await page.getByRole('button', { name: 'Create map' }).click();
-    await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
+    // (Made in Map Studio, D235; drawn on in History. Without a graphics card the galaxy's first frames there hold the
+    // page for half a minute or more, and the click waits on them.)
+    await page.getByTestId('studio-history').click({ timeout: 300000 });
     // (Waited for by the clock, not by frames: without a graphics card the browser's first frames of the galaxy are slow.)
     const slow = { timeout: 180000, polling: 500 };
     await page.waitForFunction(() => /The Milky Way · 400 star systems and 33 places · rings every 10,000 ly/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
     // The galaxy in three dimensions (D380): drawn by the graphics card, a sample more each frame while the view rests.
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 6, undefined, slow);
+    // (Without a graphics card the first frames at full size take half a minute, and a click then waits on them: so
+    // the view is left to rest, all its samples taken, before it is looked at and its buttons used.)
+    await page.waitForFunction(() => !!(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 600000, polling: 1000 });
     await page.waitForFunction(() => !!(window as any).__mapmaker.starToPage(1), undefined, slow);
     const where = () => page.evaluate(() => [(window as any).__mapmaker.starToPage(1), (window as any).__mapmaker.starToPage(0)]) as Promise<Array<[number, number]>>;
     const colours = async () => {
@@ -4923,6 +4928,9 @@ try {
     const flat = await colours();
     assert.ok(flat.middle[0] > 200 && flat.bulge[0] > flat.bulge[2] * 1.15 && flat.sky[0] + flat.sky[1] + flat.sky[2] < 60, `drawn flat: a bright middle, yellow round it, dark sky (${JSON.stringify(flat)})`);
     await page.evaluate(() => { const m = (window as any).__mapmaker; m.setGalaxyVolume(true); m.store.setCamera({ ...m.store.camera, zoom: 0 }); });
+    // (The galaxy in three dimensions set up again: its first frames as slow, so it too is left to rest first.)
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await page.waitForFunction(() => !!(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 600000, polling: 1000 });
     // A place found by search: its kind and distances.
     await page.getByTestId('search').fill('orion nebula');
     await page.getByTestId('search-result').filter({ hasText: 'Orion Nebula' }).first().click();
