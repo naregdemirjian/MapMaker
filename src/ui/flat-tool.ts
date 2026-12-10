@@ -287,7 +287,7 @@ function makeLake(q: Pt): void {
   const here = flatHere()!, hs = heightsOf(store.world!, store.spaceId);
   if (!hs || !here.f.ground) { store.toast('Lakes fill hollows in the ground: give the map its ground first, or draw a lake by hand.', 'info'); return; }
   // The water rises as far as asked, or to the hollow's brim if that is lower (D382).
-  const h0 = heightAt(hs, q[0], q[1]), level = Math.min(h0 + store.flatTool.water.rise, spillLevel(hs, q[0], q[1], store.flatTool.water.rise) - 0.02);
+  const h0 = heightAt(hs, q[0], q[1]), level = Math.min(h0 + store.flatTool.water.rise, spillLevel(hs, q[0], q[1], store.flatTool.water.rise, here.f.ground.sea) - 0.02);
   const ring = level > h0 + 0.05 ? lakeOutline(hs, q[0], q[1], level) : null;
   if (!ring || ring.length < 6) { store.toast('No hollow here: water would run away downhill. Click in a hollow (dig one with Ground → Brushes → Lower), or draw a lake by hand.', 'info'); return; }
   const ids = store.execute((w) => addThings(w, store.spaceId, [{ kind: 'lake', props: { level }, geom: ring }], 'Add a lake'));

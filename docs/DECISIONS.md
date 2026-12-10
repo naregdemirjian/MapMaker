@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D382. Flat maps, step 2: ground and water (lakes that fill hollows, rivers that find the valley)
+
+**Why.** D380's step 2. The ground's tools were built with step 1 (D381); this step checks them through the
+interface at the user's map size and mends what the looking found.
+
+**What** (all in the build bar's Ground and Water steps): ground made from a recipe (seed, relief) or from a height
+picture (dark low, light high, the heights asked), and sculpted with brushes (raise, lower, smooth, flatten, one undo
+for each stroke); a sea level; contours (every 1 to 500 m, or chosen by the relief), colours by height, hill shading,
+spot heights, each shown or hidden; rivers that run downhill and widen to their mouth, cutting their valley as asked;
+lakes that fill a hollow; lakes drawn by hand.
+
+**Mended, found by looking:**
+- **A lake in a dug hollow was refused** ("no hollow here"): the water rose from the clicked place, and a dimple of
+  the hollow's floor below it counted as a way out. Now the water runs to the hollow's bottom and rises from there,
+  and runs away only at the map's edge or into the sea, so the hollow fills to its lowest rim.
+- **A river from a hillside ran sideways to the map's edge** along the slope: all ground below its source counted
+  alike, and the nearest edge won. Now the whole ground is flooded inwards from the edge and the sea, the lowest
+  first, and each cell's way out is the neighbour the water came from: the river runs down to the valley floor and
+  along it (1.2 km sideways before; 3.7 km down and along now). 90 ms for 4 × 3 km, 170 ms for the largest grid.
+- **A flat hilltop had some forty "260" labels**: now one height for each summit (a lower top within 3 % of the
+  relief of a higher one is the same hill's).
+- **Height pictures came out in steps** (256 grey levels): one gentle smoothing, stretched back to the heights asked.
+- **The options bar grew by 9 px** with the ground's Make options (a margin on the picture button) and covered the
+  top of the map's tabs.
+
+**Checked:** tests (lake from a click off the bottom, the brim, the river to the floor, one height on a mesa); the
+test browser at 1,916 × 1,118 (`docs/research/flat-maps/step2/`: valley, hollow, lake and river, sea and contours,
+height picture, layers).
+
 ### D381. Flat maps, step 1: a real flat map (any rectangle, own units, the build bar, layers by kind, metres)
 
 **Why.** D380's step 1; the user (10 December): "automatically do every step … I want this to be complete".

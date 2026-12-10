@@ -6,7 +6,7 @@ import { invertDiffs } from '../src/world-model/schema.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import { planOf, lonLatOfPlan, UNITS, unitOf, roundLength, formatLength, createFlatPlan, flatOf, flatSizeText, setFlat, addThings, updateThing, removeThings, thingsOf, addLayer, changeLayer, deleteLayer, groundCellFor } from '../src/domain/flat.ts';
-import { heightsOf, sculptGround, applyRecipe, contourLines, downhill, lakeOutline, carveAlong, heightAt, autoInterval, heightsFromPicture } from '../src/domain/flat-ground.ts';
+import { heightsOf, sculptGround, applyRecipe, contourLines, downhill, lakeOutline, carveAlong, heightAt, autoInterval, heightsFromPicture, spillLevel, spotHeights } from '../src/domain/flat-ground.ts';
 import { streetGrid, housesAlong, fillBlock, riverOutline, waterIndex, isWaterAt, scatterInArea, ringArea, snapToRoad } from '../src/domain/flat-things.ts';
 import { mapGeoJSON } from '../src/domain/data-export.ts';
 import { SYMBOLS, symbolPaths } from '../src/render-engine/flat-symbols.ts';
@@ -124,12 +124,37 @@ test('ground: made, sculpted, from a picture; contours; water runs downhill; a h
   const ring = lakeOutline(g, 1500, -600, low + 4);
   assert.ok(ring && ring.length >= 8, 'a shore');
   assert.ok(ringArea(ring!) > 1000 && ringArea(ring!) < 600000, `lake area ${ringArea(ring!)}`);
+  // Clicked off its bottom, on a bumpy floor, the water still rises from the bottom, as far as asked (D382).
+  const off = heightAt(g, 1540, -600);
+  assert.ok(Math.abs(spillLevel(g, 1540, -600, 3) - (off + 3)) < 1e-6, 'rises as asked inside the hollow');
+  // Too much water spills at the rim, never above it.
+  const brim = spillLevel(g, 1500, -600, 500);
+  assert.ok(brim > low + 5 && brim < low + 200, `brim ${brim}`);
   // A height picture: black low, white high.
   const grey = new Float32Array(4 * 2).map((_, i) => (i % 4) / 3);
   heightsFromPicture(w, id, grey, 4, 2, 10, 310);
   const p = heightsOf(w, id)!;
   assert.ok(Math.abs(p.min - 10) < 1 && Math.abs(p.max - 310) < 1);
   assert.ok(heightAt(p, 2900, 0) > heightAt(p, -2900, 0) + 250, 'high in the east');
+});
+
+test('water finds the valley floor; a flat hilltop has one height (D382)', () => {
+  const w = fresh();
+  const id = createFlatPlan(w, { name: 'Vale', width: 4000, height: 3000, ground: true }).result;
+  applyRecipe(w, id, 'valley', 4, 120);
+  const hs = heightsOf(w, id)!;
+  // From high on the valley's side the river runs down to its floor, then along it to the edge, not sideways.
+  const line = downhill(hs, -1200, 1100, 0);
+  const hEnd = heightAt(hs, line[line.length - 2], line[line.length - 1]);
+  assert.ok(hEnd < hs.min + 10, `ends on the floor: ${hEnd.toFixed(1)} (floor ${hs.min.toFixed(1)})`);
+  assert.ok(Math.abs(Math.abs(line[line.length - 2]) - 2000) < 20 || Math.abs(Math.abs(line[line.length - 1]) - 1500) < 20, 'at the edge');
+  // A picture with a flat top (a mesa): one spot height for it, not dozens.
+  const W = 64, H = 48, grey = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) grey[y * W + x] = Math.min(1, Math.max(0, 1.6 - Math.hypot(x - 32, y - 24) / 10));
+  heightsFromPicture(w, id, grey, W, H, 0, 200);
+  const p = heightsOf(w, id)!;
+  const tops = spotHeights(p, Math.max(4, Math.min(p.cols, p.rows) / 12)).filter((t) => t.h > 190);
+  assert.equal(tops.length, 1, `tops on the mesa: ${tops.length}`);
 });
 
 test('roads, houses along them, a block filled, woods kept off roads and water', () => {

@@ -247,6 +247,18 @@ export function applyRecipe(world: World, spaceId: string, recipe: GroundRecipe,
 export function heightsFromPicture(world: World, spaceId: string, grey: Float32Array, w: number, ht: number, low: number, high: number) {
   const hs = heightsOf(world, spaceId);
   if (!hs) throw new Error('This map has no ground yet.');
+  // One gentle pass of smoothing first: a picture's 256 grey levels would make steps of ground (D382).
+  const src = grey;
+  grey = new Float32Array(w * ht);
+  for (let y = 0; y < ht; y++) for (let x = 0; x < w; x++) {
+    let sum = 0, k = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy < 0 || xx < 0 || yy >= ht || xx >= w) continue; const wt = dx || dy ? (dx && dy ? 1 : 2) : 4; sum += src[yy * w + xx] * wt; k += wt; }
+    grey[y * w + x] = sum / k;
+  }
+  // …stretched back to the picture's own darkest and lightest, so the heights span what was asked.
+  let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+  for (let i = 0; i < src.length; i++) { a0 = Math.min(a0, src[i]); a1 = Math.max(a1, src[i]); b0 = Math.min(b0, grey[i]); b1 = Math.max(b1, grey[i]); }
+  if (b1 > b0) for (let i = 0; i < grey.length; i++) grey[i] = a0 + ((grey[i] - b0) / (b1 - b0)) * (a1 - a0);
   const h = new Float32Array(hs.cols * hs.rows);
   for (let r = 0; r < hs.rows; r++) for (let c = 0; c < hs.cols; c++) {
     const fx = (c / Math.max(1, hs.cols - 1)) * (w - 1), fy = (r / Math.max(1, hs.rows - 1)) * (ht - 1);
@@ -346,26 +358,52 @@ export function spotHeights(hs: Heights, reach: number, most = 60): Array<{ x: n
     for (let dr = -R; dr <= R && top; dr++) for (let dc = -R; dc <= R; dc++) { const rr = br + dr, cc = bc + dc; if (rr < 0 || cc < 0 || rr >= hs.rows || cc >= n) continue; if (hs.h[rr * n + cc] > v) { top = false; break; } }
     if (top && !out.some((p) => Math.abs(p.x - planX(hs, bc)) < hs.cell * R && Math.abs(p.y - planY(hs, br)) < hs.cell * R)) out.push({ x: planX(hs, bc), y: planY(hs, br), h: v });
   }
-  return out.sort((a, b) => b.h - a.h).slice(0, most);
+  out.sort((a, b) => b.h - a.h);
+  // One height for each summit: the ground a little below a top (a flat hilltop, a ridge) is flooded from it, and a
+  // lower top met in that ground is the same hill's (D382).
+  const drop = Math.max(1, 0.03 * (hs.max - hs.min)), owner = new Int32Array(n * hs.rows), far = 8 * R, kept: typeof out = [];
+  for (let t = 0; t < out.length; t++) {
+    const p = out[t], me = t + 1;
+    const c0 = Math.round(cellX(hs, p.x)), r0 = Math.round(cellY(hs, p.y)), i0 = r0 * n + c0;
+    if (owner[i0]) continue;
+    let mine = true;
+    const queue = [i0];
+    owner[i0] = me;
+    for (let k = 0; k < queue.length; k++) {
+      const i = queue[k], ci = i % n, ri = (i - ci) / n;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const cc = ci + dc, rr = ri + dr;
+        if (cc < 0 || rr < 0 || cc >= n || rr >= hs.rows || Math.abs(cc - c0) > far || Math.abs(rr - r0) > far) continue;
+        const j = rr * n + cc;
+        if (hs.h[j] < p.h - drop) continue;
+        if (owner[j]) { if (owner[j] !== me) mine = false; continue; }
+        owner[j] = me; queue.push(j);
+      }
+    }
+    if (mine) kept.push(p);
+    if (kept.length >= most) break;
+  }
+  return kept;
 }
 
 // ------------------------------------------------------------------------------------------------ water on the ground
 
 /**
- * The way water runs from a place to the sea or the map's edge (plan metres): the land flooded from the place, the
- * lowest ground first, so that a hollow fills to its lowest rim and spills over it (a priority flood); the way is
- * traced back from where it first reaches the sea or the edge. Smoothed and thinned.
+ * The way water runs from a place to the sea or the map's edge (plan metres). The whole ground is flooded inwards from
+ * the edge and the sea, the lowest first (a priority flood): each cell learns the neighbour the water reached it
+ * from, which is its lowest way out, so water runs straight downhill, fills a hollow to its lowest rim and spills
+ * over it, and crosses a flat by the shortest way. The way is then followed from the place. Smoothed and thinned.
  */
-export function downhill(hs: Heights, x: number, y: number, sea: number, most = 4_000_000): number[] {
+export function downhill(hs: Heights, x: number, y: number, sea: number): number[] {
   const n = hs.cols, rows = hs.rows, N = n * rows;
   let c = Math.round(cellX(hs, x)), r = Math.round(cellY(hs, y));
   c = Math.max(0, Math.min(n - 1, c)); r = Math.max(0, Math.min(rows - 1, r));
   const start = r * n + c;
   if (hs.h[start] < sea) return [];
-  const parent = new Int32Array(N).fill(-1), seen = new Uint8Array(N);
+  const next = new Int32Array(N).fill(-1), seen = new Uint8Array(N);
   // A binary heap of cells by water level, the first come first where levels are equal (across a flat the way is short).
   let size = 0, seq = 0;
-  let heapI = new Int32Array(1024), heapK = new Float64Array(1024), heapS = new Float64Array(1024);
+  let heapI = new Int32Array(4096), heapK = new Float64Array(4096), heapS = new Float64Array(4096);
   const less = (a: number, b: number) => heapK[a] < heapK[b] || (heapK[a] === heapK[b] && heapS[a] < heapS[b]);
   const swap = (a: number, b: number) => { const i = heapI[a], k = heapK[a], q = heapS[a]; heapI[a] = heapI[b]; heapK[a] = heapK[b]; heapS[a] = heapS[b]; heapI[b] = i; heapK[b] = k; heapS[b] = q; };
   const push = (i: number, k: number) => {
@@ -379,28 +417,31 @@ export function downhill(hs: Heights, x: number, y: number, sea: number, most = 
     if (size > 0) { heapI[0] = heapI[size]; heapK[0] = heapK[size]; heapS[0] = heapS[size]; let j = 0; for (;;) { const a = 2 * j + 1, b = a + 1; let m = j; if (a < size && less(a, m)) m = a; if (b < size && less(b, m)) m = b; if (m === j) break; swap(j, m); j = m; } }
     return [top, k] as const;
   };
-  seen[start] = 1; push(start, hs.h[start]);
-  let end = -1;
-  for (let k = 0; size > 0 && k < most; k++) {
+  // The outlets: the sea and the map's edge.
+  for (let i = 0; i < N; i++) {
+    const ci = i % n, ri = (i - ci) / n;
+    if (hs.h[i] < sea || ci === 0 || ri === 0 || ci === n - 1 || ri === rows - 1) { seen[i] = 1; push(i, hs.h[i]); }
+  }
+  while (size > 0 && !seen[start]) {
     const [i, level] = pop();
     const ci = i % n, ri = (i - ci) / n;
-    if (i !== start && (hs.h[i] < sea || ci === 0 || ri === 0 || ci === n - 1 || ri === rows - 1)) { end = i; break; }
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
       if (!dr && !dc) continue;
       const cc = ci + dc, rr = ri + dr;
       if (cc < 0 || rr < 0 || cc >= n || rr >= rows) continue;
       const j = rr * n + cc;
       if (seen[j]) continue;
-      seen[j] = 1; parent[j] = i;
+      seen[j] = 1; next[j] = i;
       push(j, Math.max(level, hs.h[j]));
     }
   }
-  if (end < 0) return [];
-  const cells: number[] = [];
-  for (let i = end; i >= 0; i = parent[i]) cells.push(i);
-  cells.reverse();
   const path: number[] = [];
-  for (const i of cells) { const ci = i % n; path.push(planX(hs, ci), planY(hs, (i - ci) / n)); }
+  for (let i = start, k = 0; i >= 0 && k < N; i = next[i], k++) {
+    const ci = i % n;
+    path.push(planX(hs, ci), planY(hs, (i - ci) / n));
+    if (i !== start && hs.h[i] < sea) break;
+  }
+  if (path.length < 4) return [];
   return simplify(smoothLine(path, 4), hs.cell * 0.5);
 }
 
@@ -433,16 +474,27 @@ export function simplify(p: number[], tol: number): number[] {
 }
 
 /**
- * How high water can stand at a place before it runs away (its hollow's lowest rim, or where the flood reaches the
- * map's edge), at most `most` metres above the ground there: a priority flood from the place.
+ * How high water can stand at a place before it runs away to the map's edge or the sea (its hollow's lowest rim on
+ * the way there), at most `most` metres above the ground there: a priority flood from the hollow's bottom. Smaller
+ * hollows within reach fill with it, as a real lake's would.
  */
-export function spillLevel(hs: Heights, x: number, y: number, most: number): number {
+export function spillLevel(hs: Heights, x: number, y: number, most: number, sea = -Infinity): number {
   const n = hs.cols, rows = hs.rows;
   const c0 = Math.max(0, Math.min(n - 1, Math.round(cellX(hs, x)))), r0 = Math.max(0, Math.min(rows - 1, Math.round(cellY(hs, y))));
-  const start = r0 * n + c0, h0 = hs.h[start], top = h0 + most;
+  const top = heightAt(hs, x, y) + most;
+  // The water first runs down to the hollow's bottom, and rises from there.
+  let start = r0 * n + c0;
+  for (let k = 0; k < n * rows; k++) {
+    const ci = start % n, ri = (start - ci) / n;
+    let best = start;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const cc = ci + dc, rr = ri + dr; if (cc >= 0 && rr >= 0 && cc < n && rr < rows && hs.h[rr * n + cc] < hs.h[best]) best = rr * n + cc; }
+    if (best === start) break;
+    start = best;
+  }
+  const h0 = hs.h[start];
   const seen = new Uint8Array(n * rows);
-  // A heap of (level, cell): levels never fall as the water spreads, so the first cell lower than the water reached
-  // lies beyond the rim, and the water then stood at the rim.
+  // A heap of (level, cell): levels never fall as the water spreads, so when it first reaches the edge or the sea it
+  // stands at the lowest rim on the way.
   const lev: number[] = [], cell: number[] = [];
   const push = (l: number, i: number) => { let j = lev.length; lev.push(l); cell.push(i); while (j > 0) { const p = (j - 1) >> 1; if (lev[p] <= lev[j]) break; [lev[p], lev[j]] = [lev[j], lev[p]]; [cell[p], cell[j]] = [cell[j], cell[p]]; j = p; } };
   const pop = () => { const l = lev[0], i = cell[0], ll = lev.pop()!, ii = cell.pop()!; if (lev.length) { lev[0] = ll; cell[0] = ii; let j = 0; for (;;) { const a = 2 * j + 1, b = a + 1; let m = j; if (a < lev.length && lev[a] < lev[m]) m = a; if (b < lev.length && lev[b] < lev[m]) m = b; if (m === j) break; [lev[m], lev[j]] = [lev[j], lev[m]]; [cell[m], cell[j]] = [cell[j], cell[m]]; j = m; } } return [l, i] as const; };
@@ -450,7 +502,7 @@ export function spillLevel(hs: Heights, x: number, y: number, most: number): num
   while (lev.length) {
     const [l, i] = pop();
     if (l >= top) return top;
-    if (hs.h[i] < l - 1e-4) return l;
+    if (hs.h[i] < sea) return l;
     const ci = i % n, ri = (i - ci) / n;
     if (ci === 0 || ri === 0 || ci === n - 1 || ri === rows - 1) return l;
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
