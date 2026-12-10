@@ -1,0 +1,681 @@
+'use strict';
+/* global SCENES, scene, canvas, el, drawCity, LOOKS, View, viewAround, prepCity, landuseCanvas, Z, ZNAME, WX, WY, d3 */
+// The design's pictures (concept art, not the app).
+
+// ------------------------------------------------------------------ small pictures for the mock-ups
+const ICO = {
+  select: '<path d="M4 2l10 6-4.6 1.3L12 15l-2.1 1-2.5-5.6L4 13z"/>',
+  road: '<path d="M4 16.5L7.6 1.5M14 16.5L10.4 1.5M9 4v2M9 8.5v2M9 13v2"/>',
+  street: '<path d="M1.5 6h15M1.5 12h15M6 1.5v15M12 1.5v15"/>',
+  brush: '<path d="M14.5 2.5l1 1-7.5 8-1.8-.8.8-1.7zM6.2 10.7c-2.2.3-2.7 2.7-4.2 4.8 2.6.3 5.3-.3 5.6-3z"/>',
+  lasso: '<path d="M4.5 7.5c-1-3 2.5-5.5 6-5s5.5 3 4.5 5.5-5 4-8 3.2M6 10.7c-2 .8-2.4 2.8-.8 3.6 1.4.7.6 2.2-.6 2.7"/>',
+  dice: '<rect x="2.5" y="2.5" width="13" height="13" rx="2.5"/><circle cx="6" cy="6" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="9" cy="9" r=".9"/><circle cx="12" cy="6" r=".9"/><circle cx="6" cy="12" r=".9"/>',
+  lock: '<rect x="3.5" y="8" width="11" height="8" rx="1.5"/><path d="M6 8V5.5a3 3 0 0 1 6 0V8"/>',
+  building: '<path d="M3 16V5l6-3v14M9 16V7h6v9M2 16h14M5 7h2M5 10h2M5 13h2M11 10h2M11 13h2"/>',
+  height: '<path d="M9 2v14M5.5 5.5L9 2l3.5 3.5M5.5 12.5L9 16l3.5-3.5"/>',
+  zone: '<rect x="2" y="2" width="6" height="6"/><rect x="10" y="2" width="6" height="6"/><rect x="2" y="10" width="6" height="6"/><rect x="10" y="10" width="6" height="6"/>',
+  stamp: '<path d="M6.5 2h5v5l3 3v2.5h-11V10l3-3zM3 15.5h12"/>',
+  check: '<path d="M9 2l7.5 13.5h-15zM9 7v4.2M9 13.2v.4"/>',
+  text: '<path d="M4 4h10M9 4v11"/>',
+  hand: '<path d="M6 9V4.2a1.2 1.2 0 0 1 2.4 0V8M8.4 8V3a1.2 1.2 0 0 1 2.4 0v5M10.8 8V4a1.2 1.2 0 0 1 2.4 0v6c0 3.5-2 6-5 6-2.5 0-3.6-1.4-5-4L1.9 9.7a1.1 1.1 0 0 1 1.8-1.2L6 11"/>',
+  rail: '<path d="M3 15L15 3M2.5 11.5l4 4M5.5 8.5l4 4M8.5 5.5l4 4M11.5 2.5l4 4"/>',
+  clover: '<circle cx="5.5" cy="5.5" r="3"/><circle cx="12.5" cy="12.5" r="3"/><path d="M9 1v16M1 9h16"/>',
+  time: '<circle cx="9" cy="9" r="7"/><path d="M9 4.5V9l3 2"/>',
+};
+const ico = (k) => `<svg viewBox="0 0 18 18">${ICO[k]}</svg>`;
+const EYE = '<span class="eye"><svg viewBox="0 0 13 9"><path d="M1 4.5C3 1.5 10 1.5 12 4.5 10 7.5 3 7.5 1 4.5z"/><circle cx="6.5" cy="4.5" r="1.5"/></svg></span>';
+const fmt = (n) => n.toLocaleString('en-GB');
+function lockGlyph(ctx, x, y, col = '#1473e6') {
+  ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#fff'; ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.roundRect(-9, -9, 18, 18, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = col; ctx.fillRect(-4.5, -1, 9, 6.5); ctx.beginPath(); ctx.arc(0, -1.5, 3.2, Math.PI, 0); ctx.lineWidth = 1.7; ctx.stroke(); ctx.restore();
+}
+function scaleBar(ctx, x, y, s, metres, ink = '#222', bg = 'rgba(255,255,255,0.85)') {
+  const w = metres * s; ctx.save(); ctx.fillStyle = bg; ctx.fillRect(x - 8, y - 19, w + 58, 28);
+  ctx.fillStyle = ink; ctx.fillRect(x, y, w, 4); ctx.fillStyle = '#fff'; ctx.fillRect(x + w / 4, y + 1, w / 4, 2); ctx.fillRect(x + (3 * w) / 4, y + 1, w / 4, 2);
+  ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, 4);
+  ctx.font = '600 10.5px Inter'; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const lab = (m) => (m >= 1000 ? m / 1000 + ' km' : m + ' m');
+  ctx.fillText('0', x, y - 5); ctx.textAlign = 'left'; ctx.fillText(lab(metres), x + w - 8, y - 5); ctx.restore();
+}
+function dashedPoly(ctx, V, poly, col = '#1473e6', fill = 'rgba(20,115,230,0.10)') {
+  ctx.save(); ctx.beginPath(); poly.forEach((p, i) => { const [x, y] = V.P(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.stroke(); ctx.restore();
+}
+function chip(parent, text, x, y, dark = false) { const c = el('div', 'mapchip' + (dark ? ' d' : ''), text, parent); c.style.left = x + 'px'; c.style.top = y + 'px'; return c; }
+function frameBox(ctx, V, V2, col = '#1473e6') { const [x0, y0] = V.P([V2.x0, V2.y0]), [x1, y1] = V.P([V2.x0 + V2.w / V2.s, V2.y0 + V2.h / V2.s]); ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.restore(); return [x0, y0, x1, y1]; }
+
+// ------------------------------------------------------------------ the ground alone: heights by colour, shading, contours
+function groundPrep(C) {
+  const P = prepCity(C); if (P.ground) return P.ground;
+  const { H, NX5, NY5, G5 } = C, cv = document.createElement('canvas'); cv.width = NX5; cv.height = NY5;
+  const cx = cv.getContext('2d'), img = cx.createImageData(NX5, NY5);
+  const tint = (h) => { const S = [[0, [214, 228, 196]], [40, [228, 230, 196]], [120, [226, 214, 176]], [250, [210, 188, 150]], [450, [186, 160, 126]]]; if (h <= 0) return S[0][1]; for (let i = 1; i < S.length; i++) if (h <= S[i][0]) { const t = (h - S[i - 1][0]) / (S[i][0] - S[i - 1][0]); return S[i - 1][1].map((c, k) => c + (S[i][1][k] - c) * t); } return S[S.length - 1][1]; };
+  for (let k = 0; k < NX5 * NY5; k++) { const c = tint(H[k]); img.data[k * 4] = c[0]; img.data[k * 4 + 1] = c[1]; img.data[k * 4 + 2] = c[2]; img.data[k * 4 + 3] = 255; }
+  cx.putImageData(img, 0, 0);
+  const gen = d3.contours().size([NX5, NY5]);
+  const lines = []; for (let l = 20; l < 480; l += 20) { const mp = gen.thresholds([l])(H)[0]; for (const poly of mp.coordinates) for (const ring of poly) lines.push({ l, pts: ring.map(([x, y]) => [x * G5, y * G5]) }); }
+  P.ground = { tint: cv, lines };
+  return P.ground;
+}
+function drawGround(ctx, C, V, opts = {}) {
+  const P = prepCity(C), G = groundPrep(C), s = V.s;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, V.w, V.h); ctx.clip();
+  ctx.fillStyle = '#a9cce3'; ctx.fillRect(0, 0, V.w, V.h);
+  ctx.beginPath(); for (const poly of C.landPolys) for (const ring of poly) { ring.forEach((p, i) => { const x = (p[0] - V.x0) * s, y = (p[1] - V.y0) * s; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); }
+  ctx.save(); ctx.clip('evenodd');
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(G.tint, -V.x0 * s - C.G5 * s / 2, -V.y0 * s - C.G5 * s / 2, C.NX5 * C.G5 * s, C.NY5 * C.G5 * s);
+  ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.55; ctx.drawImage(P.shade, -V.x0 * s - C.G5 * s / 2, -V.y0 * s - C.G5 * s / 2, C.NX5 * C.G5 * s, C.NY5 * C.G5 * s); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (opts.contours !== false) { for (const c of G.lines) { ctx.strokeStyle = c.l % 100 === 0 ? 'rgba(130,95,60,0.55)' : 'rgba(150,115,80,0.28)'; ctx.lineWidth = c.l % 100 === 0 ? 0.9 : 0.5; ctx.beginPath(); c.pts.forEach((p, i) => { const x = (p[0] - V.x0) * s, y = (p[1] - V.y0) * s; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
+  ctx.restore();
+  ctx.strokeStyle = '#a9cce3'; ctx.lineCap = 'round';
+  for (const rv of C.rivers) for (let i = 3; i < rv.line.length; i += 3) { ctx.lineWidth = Math.max(1, rv.w(rv.cum[i]) * s); ctx.beginPath(); ctx.moveTo(...V.P(rv.line[i - 3])); ctx.lineTo(...V.P(rv.line[i])); ctx.stroke(); }
+  ctx.restore();
+}
+/** The plan a user paints: how dense, how old, which pattern; drawn over the ground. */
+function drawPlan(ctx, C, V) {
+  const P = prepCity(C);
+  if (!P.planImg) {
+    const n = 240, m = 150, cv = document.createElement('canvas'); cv.width = n; cv.height = m; const cx = cv.getContext('2d'), img = cx.createImageData(n, m);
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * 100, y = (j + 0.5) * 100, k = (j * n + i) * 4; if (C.watAt(x, y) === 1) continue; const z = C.zoneG(x, y);
+      if (z === Z.FOREST || z === Z.FARM) continue;
+      const d = C.density(x, y), cv2 = C.curvy(x, y);
+      const col = d > 0.8 ? [214, 48, 49] : d > 0.45 ? [238, 120, 52] : cv2 > 0.5 ? [242, 196, 70] : [246, 170, 70];
+      img.data[k] = col[0]; img.data[k + 1] = col[1]; img.data[k + 2] = col[2]; img.data[k + 3] = Math.round(70 + 120 * Math.min(1, d * 1.3));
+      if (z === Z.PARK || z === Z.CEMETERY) { img.data[k] = 70; img.data[k + 1] = 160; img.data[k + 2] = 80; img.data[k + 3] = 150; }
+      if (z === Z.INDUSTRY || z === Z.PORT || z === Z.AIRPORT || z === Z.RAIL) { img.data[k] = 130; img.data[k + 1] = 100; img.data[k + 2] = 190; img.data[k + 3] = 150; }
+    }
+    cx.putImageData(img, 0, 0); P.planImg = cv;
+  }
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.85; ctx.drawImage(P.planImg, -V.x0 * V.s, -V.y0 * V.s, WX * V.s, WY * V.s); ctx.restore();
+}
+
+// ------------------------------------------------------------------ a picking aid (not a figure): zones and a 500 m grid
+function gridOver(ctx, V, step = 500) { ctx.save(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.6; ctx.font = '600 10px Inter'; ctx.fillStyle = '#000';
+  for (let x = Math.ceil(V.x0 / step) * step; x < V.x0 + V.w / V.s; x += step) { const [X] = V.P([x, 0]); ctx.beginPath(); ctx.moveTo(X, 0); ctx.lineTo(X, V.h); ctx.stroke(); ctx.fillText(x, X + 2, 12); }
+  for (let y = Math.ceil(V.y0 / step) * step; y < V.y0 + V.h / V.s; y += step) { const [, Y] = V.P([0, y]); ctx.beginPath(); ctx.moveTo(0, Y); ctx.lineTo(V.w, Y); ctx.stroke(); ctx.fillText(y, 2, Y - 2); } ctx.restore(); }
+SCENES.pick = (C) => { const s = scene('pick', '', 1440, 1800); for (const [c, w] of [[[12600, 9700], 3600], [[13200, 8600], 3000]]) { const { ctx } = canvas(1440, 900, s); const V = viewAround(c, w, 1440, 900); drawCity(ctx, C, V, LOOKS.zoning, { labels: true }); gridOver(ctx, V); } };
+
+// ------------------------------------------------------------------ an area made again (the lasso), with what is kept
+/** The ground inside a lasso, less the main roads, rail and rivers that are kept: a raster at r metres. */
+function areaMask(C, poly, year = 2026, r = 4, keep = ['motorway', 'arterial', 'secondary']) {
+  prepCity(C);
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+  const x0 = Math.min(...xs) - 20, y0 = Math.min(...ys) - 20, x1 = Math.max(...xs) + 20, y1 = Math.max(...ys) + 20;
+  const nx = Math.ceil((x1 - x0) / r), ny = Math.ceil((y1 - y0) / r);
+  const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny; const c = cv.getContext('2d', { willReadFrequently: true });
+  const path = (pts, close) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); if (close) c.closePath(); };
+  c.setTransform(1 / r, 0, 0, 1 / r, -x0 / r, -y0 / r);
+  c.fillStyle = '#fff'; c.beginPath(); for (const pl of C.landPolys) for (const ring of pl) { ring.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); } c.fill('evenodd');
+  c.globalCompositeOperation = 'destination-in'; path(poly, true); c.fill();
+  c.globalCompositeOperation = 'destination-out'; c.lineCap = 'round'; c.lineJoin = 'round';
+  const kept = [];
+  for (const rd of C.roads) { if (!keep.includes(rd.cls) || rd.year > year) continue; if (rd.bb[2] < x0 || rd.bb[0] > x1 || rd.bb[3] < y0 || rd.bb[1] > y1) continue; c.lineWidth = rd.w + 6; path(rd.line); c.stroke(); kept.push({ line: rd.line, hw: rd.w / 2 }); }
+  for (const rv of C.rivers) for (let i = 3; i < rv.line.length; i += 3) { c.lineWidth = rv.w(rv.cum[i]) + 30; path([rv.line[i - 3], rv.line[i]]); c.stroke(); }
+  c.lineWidth = 34; for (const rl of C.rail) { path(rl.line); c.stroke(); }
+  c.globalCompositeOperation = 'source-over'; c.setTransform(1, 0, 0, 1, 0, 0);
+  const d = c.getImageData(0, 0, nx, ny).data, M = new Uint8Array(nx * ny); for (let k = 0; k < nx * ny; k++) M[k] = d[k * 4 + 3] > 128 ? 1 : 0;
+  const inside = (x, y) => { const i = Math.floor((x - x0) / r), j = Math.floor((y - y0) / r); return i >= 0 && j >= 0 && i < nx && j < ny && M[j * nx + i] === 1; };
+  let area = 0; for (let k = 0; k < nx * ny; k++) area += M[k]; area *= r * r;
+  return { inside, x0, y0, r, nx, ny, canvas: cv, kept, poly, area };
+}
+/** Streets and buildings made inside a mask: a small version of the city's own rules, for the pictures. */
+function miniDistrict(mask, opts) {
+  const R = mulberry32(opts.seed), { inside } = mask, h = 8, [d0, d1] = opts.sep, locked = opts.locked ?? [];
+  const nearLocked = (x, y, m) => locked.some((o) => obbOverlap({ c: [x, y], u: [1, 0], a: 0.5, b: 0.5 }, o, m));
+  const ok = (x, y, m = 6) => inside(x, y) && inside(x + m, y) && inside(x - m, y) && inside(x, y + m) && inside(x, y - m) && !nearLocked(x, y, 10);
+  const hash = [new Map(), new Map()], HC = 40;
+  const near = (fam, x, y, r) => { const n = Math.ceil(r / HC); for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const l = hash[fam].get((Math.floor(x / HC) + a) * 100003 + Math.floor(y / HC) + b); if (!l) continue; for (let q = 0; q < l.length; q += 2) if ((l[q] - x) ** 2 + (l[q + 1] - y) ** 2 < r * r) return true; } return false; };
+  const streets = [];
+  const trace = (seed, fam) => {
+    const sep = fam ? d1 : d0; if (!ok(seed[0], seed[1]) || near(fam, seed[0], seed[1], sep * 0.85)) return null;
+    const halves = [];
+    for (const sg of [1, -1]) { const pts = []; let p = seed, d = mul(opts.dir(p[0], p[1], fam), sg); for (let i = 0; i < 500; i++) { let dd = opts.dir(p[0], p[1], fam); if (dd[0] * d[0] + dd[1] * d[1] < 0) dd = mul(dd, -1); const np = add(p, mul(dd, h)); if (!inside(np[0], np[1]) || nearLocked(np[0], np[1], 8)) { pts.push(np); break; } if (near(fam, np[0], np[1], sep * 0.5)) break; pts.push(np); p = np; d = dd; } halves.push(pts); }
+    const line = [...halves[1].reverse(), seed, ...halves[0]]; if (lengthOf(line) < 50) return null;
+    for (const q of line) { const k = Math.floor(q[0] / HC) * 100003 + Math.floor(q[1] / HC); const l = hash[fam].get(k); if (l) l.push(q[0], q[1]); else hash[fam].set(k, [q[0], q[1]]); }
+    streets.push({ line, fam }); return line;
+  };
+  for (const fam of opts.families ?? [0, 1]) {
+    const q = [opts.start]; for (let i = 0; i < 80; i++) q.push([opts.start[0] + (R() - 0.5) * 1600, opts.start[1] + (R() - 0.5) * 1600]);
+    let qi = 0; while (qi < q.length && qi < 5000) { const sd = q[qi++]; const line = trace(sd, fam); if (!line) continue; const cum = cumLen(line), L = cum[cum.length - 1], sep = fam ? d1 : d0; for (let s2 = 0; s2 < L; s2 += 40) { const a = atLen(line, cum, s2), n = perp(a.dir); q.push(add(a.p, mul(n, sep)), add(a.p, mul(n, -sep))); } }
+  }
+  if (opts.closes) for (const st of streets.slice()) { const cum = cumLen(st.line), L = cum[cum.length - 1]; for (let s2 = 50 + R() * 60; s2 < L - 40; s2 += 120 + R() * 90) { const a = atLen(st.line, cum, s2), n = mul(perp(a.dir), R() < 0.5 ? 1 : -1); let e = 0; for (let k = 14; k <= 96; k += 6) { const p = add(a.p, mul(n, k)); if (!ok(p[0], p[1], 4) || streets.some((o) => o !== st && polyDist(p, o.line) < 26)) break; e = k; } if (e >= 50) streets.push({ line: [a.p, add(a.p, mul(n, e))], fam: 2, bulb: true }); } }
+  // buildings along both sides of every street, and along the kept roads
+  const bld = [], hc = new Map(), key = (c) => Math.floor(c[0] / 50) * 100003 + Math.floor(c[1] / 50);
+  const hits = (o, m) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hc.get((Math.floor(o.c[0] / 50) + a) * 100003 + Math.floor(o.c[1] / 50) + b); if (l) for (const q of l) if (obbOverlap(o, q, m)) return true; } return locked.some((q) => obbOverlap(o, q, m + 4)); };
+  const put = (o) => { (hc.get(key(o.c)) ?? hc.set(key(o.c), []).get(key(o.c))).push(o); bld.push(o); };
+  const edges = streets.map((st) => ({ line: st.line, hw: 5.5 })).concat(mask.kept);
+  const segs = []; for (const e of edges) for (let i = 1; i < e.line.length; i++) segs.push([e.line[i - 1], e.line[i], e.hw]);
+  const clear = (p) => { let m = 1e9; for (const [a, b, hw] of segs) { if ((a[0] - p[0]) ** 2 + (a[1] - p[1]) ** 2 > 90000 && (b[0] - p[0]) ** 2 + (b[1] - p[1]) ** 2 > 90000) continue; m = Math.min(m, segDist(p[0], p[1], a[0], a[1], b[0], b[1]) - hw); } return m; };
+  const K = opts.kind, rr = (r) => r[0] + R() * (r[1] - r[0]);
+  for (const e of edges) {
+    const cum = cumLen(e.line), L = cum[cum.length - 1];
+    for (const side of [1, -1]) for (let s2 = 4; s2 < L - 4;) {
+      const w = rr(K.w), d = rr(K.d), set = rr(K.set);
+      const a = atLen(e.line, cum, s2 + w / 2), n = mul(perp(a.dir), side), o = { c: add(a.p, mul(n, e.hw + set + d / 2)), u: a.dir, a: w / 2, b: d / 2, h: rr(K.h) };
+      const cs = obbCorners(o);
+      if (cs.concat([o.c]).every((p) => ok(p[0], p[1], 1) && clear(p) > set * 0.7) && !hits(o, rr(K.gap) / 2)) { put(o); s2 += w + rr(K.gap); } else s2 += 3;
+    }
+  }
+  // trees on open ground (towers in a park)
+  const trees = [];
+  if (opts.trees) for (let i = 0; i < opts.trees; i++) { const p = [mask.x0 + R() * mask.nx * mask.r, mask.y0 + R() * mask.ny * mask.r]; if (!ok(p[0], p[1], 4) || clear(p) < 6) continue; const o = { c: p, u: [1, 0], a: 1, b: 1 }; if (hits(o, 6)) continue; trees.push([p, 3.5 + R() * 3.5]); }
+  return { streets, bld, trees };
+}
+/** Buildings drawn as the Atlas look draws them close in: soft shadows, colour by height, a roof step on towers. */
+function paintBuildings(ctx, V, list, look = LOOKS.atlas, edge = true) {
+  const s = V.s, path = (b, dx = 0, dy = 0) => { const c = obbCorners(b); ctx.moveTo((c[0][0] - V.x0) * s + dx, (c[0][1] - V.y0) * s + dy); for (let q = 1; q < 4; q++) ctx.lineTo((c[q][0] - V.x0) * s + dx, (c[q][1] - V.y0) * s + dy); ctx.closePath(); };
+  ctx.fillStyle = 'rgba(70,60,50,0.26)'; ctx.beginPath();
+  for (const b of list) { const k = Math.min(b.h, 400) * 0.16 * s; shadowOf(ctx, V, obbCorners(b), k * 0.75, k, b.h >= 30); }
+  ctx.fill('nonzero');
+  const b0 = hexRGB(look.bld ?? '#ddd5cb'), tall = hexRGB('#c4b6a6');
+  for (const b of list) { const t = clamp((b.h - 12) / 90, 0, 1); ctx.fillStyle = rgb(b0.map((x, i) => Math.round(x + (tall[i] - x) * t))); ctx.beginPath(); path(b); ctx.fill(); }
+  if (edge) { ctx.strokeStyle = look.bldEdge ?? '#b9ad9e'; ctx.lineWidth = Math.max(0.5, 0.35 * s); ctx.beginPath(); for (const b of list) path(b); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(120,100,80,0.10)'; ctx.beginPath(); for (const b of list) if (b.h > 40) { const c = obbCorners(b).map((p) => add(b.c, mul(sub(p, b.c), 0.6))); ctx.moveTo(...V.P(c[0])); for (let q = 1; q < 4; q++) ctx.lineTo(...V.P(c[q])); ctx.closePath(); } ctx.fill();
+}
+/** The area made again, drawn over the city: the new ground, streets, trees and buildings, cut to the mask. */
+function drawRedo(ctx, V, mask, M, look = LOOKS.atlas, ground = null) {
+  const off = document.createElement('canvas'); off.width = Math.round(V.w * DPR); off.height = Math.round(V.h * DPR);
+  const o = off.getContext('2d'); o.scale(DPR, DPR); const s = V.s;
+  o.fillStyle = ground ?? look.pave; o.fillRect(0, 0, V.w, V.h);
+  o.lineCap = 'round'; o.lineJoin = 'round';
+  for (const pass of [1, 0]) { const col = look.roads.local[pass] ?? look.roads.local[0]; o.strokeStyle = col; o.fillStyle = col; for (const st of M.streets) { o.lineWidth = Math.max(0.8, 11 * s) + (pass ? Math.max(1, 1.6 * s) * 2 : 0); o.beginPath(); st.line.forEach((p, i) => { const [x, y] = V.P(p); i ? o.lineTo(x, y) : o.moveTo(x, y); }); o.stroke(); if (st.bulb) { const [x, y] = V.P(st.line[1]); o.beginPath(); o.arc(x, y, 12 * s + (pass ? Math.max(1, 1.6 * s) : 0), 0, Math.PI * 2); o.fill(); } } }
+  if (M.trees.length && look.tree) { o.fillStyle = look.tree[0]; o.strokeStyle = look.tree[1]; o.lineWidth = 0.7; for (const [p, r] of M.trees) { const [x, y] = V.P(p); o.beginPath(); o.arc(x, y, r * s, 0, Math.PI * 2); o.fill(); o.stroke(); } }
+  paintBuildings(o, V, M.bld, look);
+  o.globalCompositeOperation = 'destination-in'; o.imageSmoothingEnabled = true;
+  o.drawImage(mask.canvas, (mask.x0 - V.x0) * s, (mask.y0 - V.y0) * s, mask.nx * mask.r * s, mask.ny * mask.r * s);
+  ctx.drawImage(off, 0, 0, V.w, V.h);
+}
+/** An outline round the blocks of one zone inside a window, smoothed to look drawn by hand. */
+function zoneOutline(C, zone, box, r = 10) {
+  const [x0, y0, x1, y1] = box, nx = Math.ceil((x1 - x0) / r), ny = Math.ceil((y1 - y0) / r);
+  let v = new Float64Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[j * nx + i] = C.zoneB(x0 + (i + 0.5) * r, y0 + (j + 0.5) * r) === zone ? 1 : 0;
+  for (let pass = 0; pass < 2; pass++) { const w = new Float64Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let t = 0, n = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const I = i + a, J = j + b; if (I < 0 || J < 0 || I >= nx || J >= ny) continue; t += v[J * nx + I]; n++; } w[j * nx + i] = t / n; } v = w; }
+  const polys = d3.contours().size([nx, ny]).thresholds([0.35])(v)[0].coordinates;
+  let best = null, ba = 0; for (const poly of polys) { const ring = poly[0]; let a = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; a += p[0] * q[1] - q[0] * p[1]; } if (Math.abs(a) > ba) { ba = Math.abs(a); best = ring; } }
+  return chaikin(simplify(best.map(([x, y]) => [x0 + x * r, y0 + y * r]), 9), 3, true);
+}
+const lineDir = (th, noise = 0, wave = 400, seed = 5) => { const N = perlin(seed); return (x, y, fam) => { const t = th + noise * N(x / wave, y / wave) + (fam ? Math.PI / 2 : 0); return [Math.cos(t), Math.sin(t)]; }; };
+
+// ------------------------------------------------------------------ the example area: old rail yards by Central Station, made again
+function stationYards(C) {
+  if (C._yards) return C._yards;
+  const poly = chaikin([[11940, 8930], [12120, 8800], [12380, 8770], [12560, 8700], [12780, 8760], [12990, 8880], [13010, 9080], [12900, 9230], [12950, 9380], [12700, 9500], [12420, 9470], [12200, 9540], [11990, 9440], [11900, 9260], [11960, 9120]], 2, true);
+  const mask = areaMask(C, poly, 2026), P = prepCity(C);
+  let lockB = null; for (const b of P.all) { if (b.y0 > 2026 || b.y1 <= 2026 || b.reach || !mask.inside(b.c[0], b.c[1])) continue; if (!lockB || b.a * b.b > lockB.a * lockB.b) lockB = b; }
+  const c = centroidOf(poly), d0 = C.dirAt(c[0], c[1], 0), th = Math.atan2(d0[1], d0[0]);
+  const A = LOOKS.atlas.zone;
+  const V = [
+    { key: 'A', name: 'Blocks round courtyards', opts: { seed: 11, dir: lineDir(th, 0.04, 500, 3), sep: [92, 150], kind: { w: [14, 30], d: [12, 16], set: [0, 1], gap: [0, 0], h: [18, 34] } }, ground: A.MIXED },
+    { key: 'B', name: 'Towers in a park', opts: { seed: 12, dir: lineDir(th + 0.3, 0.1, 600, 4), sep: [230, 270], kind: { w: [32, 50], d: [28, 42], set: [16, 28], gap: [34, 60], h: [90, 260] }, trees: 5200 }, ground: A.PARK },
+    { key: 'C', name: 'Curving streets, terraces', opts: { seed: 13, dir: lineDir(th, 0.9, 260, 6), sep: [110, 190], closes: true, kind: { w: [6, 8], d: [9, 12], set: [3, 5], gap: [0, 0.4], h: [8, 12] } }, ground: A.ROW },
+  ];
+  for (const v of V) v.M = miniDistrict(mask, { ...v.opts, start: c, locked: [lockB] });
+  C._yards = { poly, mask, lockB, c, variants: V };
+  return C._yards;
+}
+function drawYards(ctx, C, V, Y, vi, opts = {}) {
+  const v = Y.variants[vi];
+  drawRedo(ctx, V, Y.mask, v.M, LOOKS.atlas, v.ground);
+  paintBuildings(ctx, V, [Y.lockB]);
+  if (opts.outline !== false) dashedPoly(ctx, V, Y.poly, '#1473e6', null);
+  if (opts.lock !== false) { const [x, y] = V.P(Y.lockB.c); lockGlyph(ctx, x, y); }
+}
+
+// ------------------------------------------------------------------ figure 1: the city page of Map Studio
+SCENES.f1 = (C) => {
+  const s = scene('f1', '', 1440, 900), app = el('div', 'app', null, s), YEAR = 2050, Y = stationYards(C), P = prepCity(C);
+  el('div', 'menubar', '<b>Map Maker</b><span>File</span><span>Edit</span><span>View</span><span>Map</span><span>City</span><span>History</span><span>Window</span><span>Help</span><span class="r">Halvern · saved</span>', app);
+  el('div', 'tabsbar', `<span class="tab on">Map Studio</span><span class="tab">History</span><span class="tab">Timeline</span><span class="tab">Looks</span><span class="tab">Presentation</span><span class="sel" style="margin-left:10px;min-width:150px">Halvern · city map</span>
+    <span style="margin-left:auto" class="inp"><span style="color:#808080">Search... (Ctrl+F)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="btn" style="margin-left:8px">Undo</span><span class="btn ghost" style="color:#777">Redo</span><span class="btn accent" style="margin-left:10px">Send to…</span>`, app);
+  const steps = [['Ground & water', 'done'], ['Plan', 'done'], ['Main roads', 'done'], ['Districts', 'on'], ['Streets', 'done'], ['Lots', 'done'], ['Buildings', 'done'], ['Places', 'done'], ['Names', 'done'], ['Sheet', '']];
+  el('div', 'buildbar', `<span class="lbl">BUILD</span>` + steps.map(([n, c], i) => `<span class="step ${c}"><span class="n">${c === 'done' ? '✓' : i + 1}</span>${n}</span>`).join('') + `<span style="margin-left:auto;color:#a0a0a0">Look</span><span class="sel" style="min-width:90px">Atlas</span><span class="btn">Check the city (1)</span>`, app);
+  el('div', 'optbar', `<span class="t">Districts</span><span class="btn">Select</span><span class="btn on">Lasso: new district</span><span class="btn">Split</span><span class="btn">Merge</span><span class="sep"></span>
+    <span class="m">Keep</span><span class="chk"><i>✓</i>Main roads</span><span class="chk"><i>✓</i>Locked (1)</span><span class="chk"><i>✓</i>Drawn by hand</span><span class="sep"></span>
+    <span class="btn">${ico('dice').replace('<svg', '<svg style="width:14px;height:14px;stroke:#e0e0e0;fill:none;stroke-width:1.5"')} Try another</span><span class="m">2 of 3</span><span class="btn">◀</span><span class="btn">▶</span><span class="btn accent">Keep this</span><span class="btn ghost">Cancel</span>`, app);
+  const main = el('div', 'main', null, app), tools = el('div', 'tools', null, main);
+  for (const [k, on] of [['select', 0], ['hand', 0], ['lasso', 1], ['brush', 0], ['road', 0], ['street', 0], ['building', 0], ['height', 0], ['stamp', 0], ['text', 0], ['lock', 0], ['check', 0]]) el('div', 'tool' + (on ? ' on' : ''), ico(k), tools);
+  // layers with the city's own counts (2026)
+  const now = P.all.filter((b) => b.y0 <= 2026 && b.y1 > 2026 && !b.reach && b.k !== 'park');
+  const kinds = { Houses: ['house'], 'Rows of houses': ['row'], 'Blocks and flats': ['block'], Towers: ['tower'], 'Sheds and big stores': ['shed', 'box'], 'Stations, stadium, campus': ['station', 'stadium', 'civic', 'terminal'] };
+  const cnt = (ks) => fmt(now.filter((b) => ks.includes(b.k)).length);
+  const kmOf = (cls) => fmt(Math.round(C.roads.filter((r) => cls.includes(r.cls) && r.year <= 2026).reduce((t, r) => t + lengthOf(r.line), 0) / 1000));
+  const left = el('div', 'panel', null, main);
+  el('div', 'ptabs', '<span class="ptab on">Layers</span><span class="ptab">Districts</span><span class="ptab">Library</span>', left);
+  const grp = (name, k, open) => el('div', 'grp', `<span class="c">${open ? '▾' : '▸'}</span>${EYE}${name}<span class="k">${k}</span>`, left);
+  const row = (name, k, col, sel) => el('div', 'row' + (sel ? ' sel2' : ''), `${EYE}<span class="sw" style="background:${col};border:1px solid #555"></span>${name}<span class="k">${k}</span>`, left);
+  grp('Names', '412', 0); grp('Places', '6', 0);
+  grp('Buildings', fmt(now.length), 1); for (const [n, ks] of Object.entries(kinds)) row(n, cnt(ks), '#d8cfc4');
+  grp('Roads and rail', kmOf(['motorway', 'arterial', 'secondary', 'local', 'close', 'bulb']) + ' km', 1);
+  row('Motorways', kmOf(['motorway']) + ' km', '#f2a35c'); row('Main roads', kmOf(['arterial']) + ' km', '#fde6a6'); row('Roads', kmOf(['secondary']) + ' km', '#ffffff'); row('Streets and closes', kmOf(['local', 'close', 'bulb']) + ' km', '#ffffff'); row('Rail and metro', (C.rail.length + C.metro.length) + ' lines', '#615c58');
+  grp('Lots and blocks', fmt(C.blocks.length) + ' blocks', 0);
+  grp('Districts', '24', 1); row('Station Quarter', 'mixed', '#eee4d9'); row('Station Yards', 'new · 2031', '#cbe2b0', true); row('The Point', 'centre', '#ebe1d8');
+  grp('Plan', '5 paints', 1); for (const [n, c] of [['Density', '#e2625a'], ['Age', '#b88a5a'], ['Street pattern', '#f2c446'], ['Height limit', '#7a5aa8'], ['Kind', '#85b3df']]) row(n, '', c);
+  grp('Ground and water', '', 0);
+  // the map
+  const mw = el('div', 'mapwrap', null, main); el('div', 'ptabs', '<span class="ptab on">Map</span><span class="ptab">3D view</span>', mw);
+  const W = 1440 - 38 - 252 - 292, Hh = 900 - 24 - 32 - 40 - 34 - 46 - 22 - 22;
+  const { ctx } = canvas(W, Hh, mw), V = viewAround([12330, 9140], 2100, W, Hh);
+  drawCity(ctx, C, V, LOOKS.atlas, { year: YEAR, districts: false });
+  drawYards(ctx, C, V, Y, 1);
+  { const st = P.all.find((b) => b.k === 'station'); const [x, y] = V.P(st.c); lockGlyph(ctx, x + 30, y - 4); }
+  scaleBar(ctx, 18, Hh - 22, V.s, 500);
+  const bb = Y.poly.map((p) => V.P(p)), bx = Math.max(...bb.map((p) => p[0])), by = Math.min(...bb.map((p) => p[1]));
+  const v = Y.variants[1], nB = v.M.bld.length, nS = v.M.streets.length;
+  const tip = el('div', 'float', `<b>Station Yards</b> <span class="m">· new district · ${(Y.mask.area / 1e6).toFixed(2)} km²</span><br>Towers in a park <span class="m">· ${nB} buildings · ${nS} streets</span><br><span class="m">Kept: 4 main roads, the rail, the goods shed</span>`, mw);
+  const lx = Math.min(...bb.map((p) => p[0])); tip.style.left = Math.round(lx - 40) + 'px'; tip.style.top = Math.round(by + 22 - 66) + 'px';
+  // properties: the district, its versions, its time and its checks
+  const right = el('div', 'panel right', null, main);
+  el('div', 'ptabs', '<span class="ptab on">Properties</span><span class="ptab">Look</span>', right);
+  el('div', null, '<div style="padding:9px 10px 2px;font:600 15px Inter;display:flex;align-items:center;gap:8px"><span class="sw" style="background:#cbe2b0;width:14px;height:14px"></span>Station Yards<span class="btn" style="margin-left:auto;font-size:11px">District</span></div>', right);
+  el('div', 'sect', `<h4>DISTRICT</h4><div class="fld">Kind<span class="sel">New quarter</span></div><div class="fld">Pattern<span class="sel">Towers in a park</span></div><div class="fld">Height<span><span class="inp">90</span> to <span class="inp">260</span> m</span></div><div class="fld">Ground floors<span class="sel">Shops and cafés</span></div><div class="fld" style="padding-bottom:7px">Parking<span class="sel">Under ground</span></div>`, right);
+  const vs = el('div', 'sect', '<h4>VERSIONS · TRY ANOTHER</h4>', right); const vr = el('div', null, null, vs); vr.style.cssText = 'display:flex;gap:6px;padding:2px 9px 4px';
+  const bbm = Y.poly, xs = bbm.map((p) => p[0]), ys = bbm.map((p) => p[1]), cx0 = (Math.min(...xs) + Math.max(...xs)) / 2, cy0 = (Math.min(...ys) + Math.max(...ys)) / 2, span = Math.max(...xs) - Math.min(...xs) + 120;
+  Y.variants.forEach((vv, i) => { const box = el('div', null, null, vr); box.style.cssText = `border:2px solid ${i === 1 ? '#1473e6' : '#3a3a3a'};background:#151515`; const t = canvas(82, 70, box); const Vt = viewAround([cx0, cy0], span, 82, 70); drawCity(t.ctx, C, Vt, LOOKS.atlas, { year: YEAR, labels: false }); drawYards(t.ctx, C, Vt, Y, i, { lock: false }); el('div', null, `<span style="font-size:10.5px;color:${i === 1 ? '#fff' : '#a8a8a8'};padding:2px 4px;display:block">${vv.key} · ${vv.name.split(' ')[0]}${i === 1 ? ' …' : ''}</span>`, box); });
+  el('div', 'note', 'Each version keeps the main roads, the rail and what is locked. Space: try another. The seed is kept, so the same version comes back.', vs);
+  el('div', 'sect', `<h4>IN TIME</h4><div class="fld">Was<span style="color:#a8a8a8">Rail yards and sheds, 1872–2031</span></div><div class="fld" style="padding-bottom:7px">Built<span><span class="inp">2031</span> to <span class="inp">2046</span> <span style="color:#a8a8a8">in stages</span></span></div>`, right);
+  const railEnds = v.M.streets.filter((st) => [st.line[0], st.line[st.line.length - 1]].some((p) => C.rail.some((rl) => polyDist(p, rl.line) < 30))).length;
+  el('div', 'sect', `<h4>CHECK</h4><div class="note" style="color:#c8c8c8;padding-top:2px">✓ Every building on a street<br>✓ Blocks 230–270 m, like Midtown's long blocks<br><span style="color:#f0b45a">⚠</span> ${railEnds} street${railEnds === 1 ? '' : 's'} end at the rail: a bridge? · <span class="link">Show</span></div>`, right);
+  // time and status
+  const time = el('div', 'time', null, app);
+  el('div', 'bar', `<span class="ptab on" style="padding:2px 8px">Timeline</span><span class="btn">▶ Play</span><span class="inp">${YEAR}</span><span style="color:#a0a0a0">Everything has a year built and a year gone: the city grows, changes and is rebuilt as you play.</span>`, time);
+  const tl = el('div', null, null, time); tl.style.cssText = 'position:relative;margin:0 9px;border-top:1px solid #333;background:linear-gradient(90deg,#232323,#262626)';
+  const X = (y) => 40 + ((y - 1850) / 250) * 1330;
+  tl.innerHTML = [1850, 1875, 1900, 1925, 1950, 1975, 2000, 2025, 2050, 2075, 2100].map((y) => `<span style="position:absolute;left:${X(y)}px;top:0;height:4px;width:1px;background:#555"></span><span style="position:absolute;left:${X(y) + 4}px;top:1px;color:#808080;font-size:10px">${y}</span>`).join('') +
+    [[1888, 'Station'], [1932, 'Metro'], [1964, 'Motorways'], [1998, 'Stadium'], [2031, 'Yards']].map(([y, t]) => `<span style="position:absolute;left:${X(y) - 3}px;top:14px;width:6px;height:6px;border-radius:50%;background:#5ea3f0"></span><span style="position:absolute;left:${X(y) + 6}px;top:10px;color:#9ab;font-size:10px">${t}</span>`).join('') +
+    `<span style="position:absolute;left:${X(YEAR)}px;top:0;bottom:0;width:2px;background:#ff5a4f"></span>`;
+  el('div', 'status', '<b>Lasso (L)</b> · Draw round an area to make it a district. Main roads, rail, locked things and anything drawn by hand stay; the rest is made again from the district\'s kind. <b>Space</b>: try another.', app);
+};
+
+// ------------------------------------------------------------------ helpers for the levels
+const PLAIN = { ...LOOKS.atlas, title: 'Plain', pave: LOOKS.atlas.land, zone: Object.fromEntries(Object.keys(Z).map((k) => [k, k === 'FOREST' ? '#bdd59f' : k === 'FARM' ? '#ebe8d3' : '#f1ede4'])) };
+const LOTS = { ...LOOKS.atlas, title: 'Lots', pave: '#ffffff', land: '#ffffff', shade: 0, zone: Object.fromEntries(Object.entries(LOOKS.zoning.zone).map(([k, v]) => [k, '#' + hexRGB(v).map((c) => Math.round(c + (255 - c) * 0.72).toString(16).padStart(2, '0')).join('')])), roads: Object.fromEntries(Object.keys(LOOKS.atlas.roads).map((k) => [k, ['#ffffff', '#b9b0a4']])), tree: null };
+function drawMainRoads(ctx, C, V, year = 2026, look = LOOKS.atlas, kk = 50) {
+  const s = V.s, R = look.roads, by = (c) => C.roads.filter((r) => r.cls === c && r.year <= year);
+  const pass = (list, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; for (const r of list) { ctx.beginPath(); linePath(ctx, V, r.line); ctx.stroke(); } };
+  const k = Math.max(1, s * kk);
+  pass(by('secondary'), '#cdb98f', 0.7 * k); pass(by('arterial'), R.arterial[1], 1.9 * k); pass(by('arterial'), R.arterial[0], 1.2 * k); pass(by('motorway'), R.motorway[1], 3.2 * k); pass(by('motorway'), R.motorway[0], 2.2 * k);
+}
+const ZLABEL = { CBD: 'Centre: offices and towers', SUBCENTRE: 'Town centre', MIXED: 'Shops and flats', ROW: 'Rows of houses', ESTATE: 'Estate', SUBURB: 'Houses and gardens', NEWTOWER: 'New towers', INDUSTRY: 'Industry and yards', PORT: 'Port', AIRPORT: 'Airport', PARK: 'Park', CIVIC: 'Campus', CEMETERY: 'Cemetery', FOREST: 'Woods', FARM: 'Fields', RAIL: 'Rail yards', FUTURE: 'New land' };
+/** The districts as the plan gives them: areas of one kind, before any street. */
+function drawDistricts(ctx, C, V, look = LOOKS.zoning, labels = true, beforeLabels = null) {
+  const r = 10, nx = Math.ceil(V.w / V.s / r), ny = Math.ceil(V.h / V.s / r);
+  const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny; const c = cv.getContext('2d'), img = c.createImageData(nx, ny), zs = new Int8Array(nx * ny);
+  const colOf = Array.from({ length: ZN }, (_, z) => hexRGB(look.zone[ZNAME[z]] ?? look.land)), sea = hexRGB(look.sea);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = V.x0 + (i + 0.5) * r, y = V.y0 + (j + 0.5) * r, k = j * nx + i; let z; if (C.watAt(x, y)) z = -1; else { z = C.zoneB(x, y); if (z < 0) z = C.zoneG(x, y); } zs[k] = z; const col = z < 0 ? sea : colOf[z]; img.data[k * 4] = col[0]; img.data[k * 4 + 1] = col[1]; img.data[k * 4 + 2] = col[2]; img.data[k * 4 + 3] = 255; }
+  c.putImageData(img, 0, 0); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, 0, nx * r * V.s, ny * r * V.s); ctx.restore();
+  // the river as drawn
+  ctx.strokeStyle = look.river; ctx.lineCap = 'round'; for (const rv of C.rivers) for (let i = 2; i < rv.line.length; i += 2) { ctx.lineWidth = Math.max(1, rv.w(rv.cum[i]) * V.s); ctx.beginPath(); ctx.moveTo(...V.P(rv.line[i - 2])); ctx.lineTo(...V.P(rv.line[i])); ctx.stroke(); }
+  drawMainRoads(ctx, C, V, 2026, { roads: { arterial: ['#ffffff', 'rgba(0,0,0,0.25)'], motorway: ['#ffffff', 'rgba(0,0,0,0.35)'] } }, 13);
+  if (beforeLabels) beforeLabels();
+  if (!labels) return;
+  // a name in the widest part of each district
+  const g = 30, gx = Math.ceil(V.w / V.s / g), gy = Math.ceil(V.h / V.s / g), zg = new Int8Array(gx * gy);
+  for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) { const ii = Math.min(nx - 1, Math.floor(((i + 0.5) * g) / r)), jj = Math.min(ny - 1, Math.floor(((j + 0.5) * g) / r)); zg[j * gx + i] = zs[jj * nx + ii]; }
+  const seen = new Set(zg), boxes = [];
+  for (const z of seen) { if (z < 0) continue; const D = new Float32Array(gx * gy).fill(1e9), q = []; for (let k = 0; k < gx * gy; k++) { const i = k % gx, j = (k / gx) | 0; if (zg[k] !== z || i === 0 || j === 0 || i === gx - 1 || j === gy - 1) { D[k] = 0; q.push(k); } }
+    for (let h = 0; h < q.length; h++) { const k = q[h], i = k % gx, j = (k / gx) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b; if (I < 0 || J < 0 || I >= gx || J >= gy) continue; const m = J * gx + I; if (D[m] > D[k] + 1) { D[m] = D[k] + 1; q.push(m); } } }
+    let best = -1, bd = 0; for (let k = 0; k < gx * gy; k++) if (zg[k] === z && D[k] > bd) { bd = D[k]; best = k; }
+    if (bd < 3) continue; const p = [V.x0 + ((best % gx) + 0.5) * g, V.y0 + (((best / gx) | 0) + 0.5) * g], [X, Y] = V.P(p);
+    const t = ZLABEL[ZNAME[z]] ?? ZNAME[z]; ctx.font = '600 11px Inter'; const w = ctx.measureText(t).width; const bx = [X - w / 2 - 4, Y - 8, X + w / 2 + 4, Y + 8]; if (bx[0] < 4 || bx[2] > V.w - 4 || bx[1] < 4 || bx[3] > V.h - 4) continue; if (boxes.some((o) => bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1])) continue; boxes.push(bx);
+    haloText(ctx, t, X, Y, '600 11px Inter', '#2a2320', 'rgba(255,255,255,0.85)', 0, 3);
+  }
+}
+/** Lot lines: between neighbouring buildings of the same block (a Voronoi of the buildings), cut away from the streets. */
+function drawLots(ctx, C, V, year = 2026, col = '#8f8272') {
+  const P = prepCity(C), pad = 120, x1 = V.x0 + V.w / V.s, y1 = V.y0 + V.h / V.s;
+  const B = P.all.filter((b) => !b.reach && b.k !== 'park' && b.y0 <= year && b.y1 > year && b.c[0] > V.x0 - pad && b.c[0] < x1 + pad && b.c[1] > V.y0 - pad && b.c[1] < y1 + pad);
+  const blk = (p) => { const i = Math.floor(p[0] / C.R10), j = Math.floor(p[1] / C.R10); return i < 0 || j < 0 || i >= C.NX || j >= C.NY ? -1 : C.BLK[j * C.NX + i]; };
+  const ids = B.map((b) => blk(b.c)), D = d3.Delaunay.from(B.map((b) => b.c)), Vo = D.voronoi([V.x0 - pad, V.y0 - pad, x1 + pad, y1 + pad]), cc = Vo.circumcenters;
+  const off = document.createElement('canvas'); off.width = Math.round(V.w * DPR); off.height = Math.round(V.h * DPR); const o = off.getContext('2d'); o.scale(DPR, DPR);
+  o.strokeStyle = col; o.lineWidth = 0.7; o.beginPath();
+  const { triangles: T, halfedges: HE } = D;
+  for (let e = 0; e < HE.length; e++) { const f = HE[e]; if (f < e) continue; const a = T[e], b = T[e % 3 === 2 ? e - 2 : e + 1]; if (ids[a] < 0 || ids[a] !== ids[b]) continue; const t1 = Math.floor(e / 3), t2 = Math.floor(f / 3); const p = [cc[2 * t1], cc[2 * t1 + 1]], q = [cc[2 * t2], cc[2 * t2 + 1]]; if (dist(p, q) > 260) continue; o.moveTo(...V.P(p)); o.lineTo(...V.P(q)); }
+  o.stroke();
+  o.globalCompositeOperation = 'destination-out'; o.lineCap = 'round'; o.lineJoin = 'round';
+  for (const rd of C.roads) { if (rd.year > year || !inBox(V, rd.bb, 60)) continue; o.lineWidth = (rd.w + 5) * V.s; o.beginPath(); linePath(o, V, rd.line); o.stroke(); }
+  o.lineWidth = 30 * V.s; for (const rl of C.rail) { o.beginPath(); linePath(o, V, rl.line); o.stroke(); }
+  ctx.drawImage(off, 0, 0, V.w, V.h);
+  return { B, ids };
+}
+
+/** The street block drawn round a point: land less roads, rail and water, filled from the point (2 m). */
+function blockAt(C, p, year = 2026, half = 300, r = 2) {
+  prepCity(C); const n = Math.round((2 * half) / r), x0 = p[0] - half, y0 = p[1] - half;
+  const cv = document.createElement('canvas'); cv.width = n; cv.height = n; const c = cv.getContext('2d', { willReadFrequently: true });
+  c.setTransform(1 / r, 0, 0, 1 / r, -x0 / r, -y0 / r); c.fillStyle = '#fff'; c.beginPath(); for (const pl of C.landPolys) for (const ring of pl) { ring.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); } c.fill('evenodd');
+  c.strokeStyle = '#000'; c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const rd of C.roads) { if (rd.year > year || rd.bb[2] < x0 || rd.bb[0] > x0 + 2 * half || rd.bb[3] < y0 || rd.bb[1] > y0 + 2 * half) continue; c.lineWidth = rd.w + 2; c.beginPath(); rd.line.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+  c.lineWidth = 20; for (const rl of C.rail) { c.beginPath(); rl.line.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const d = c.getImageData(0, 0, n, n).data, M = new Float64Array(n * n), st = [Math.floor(n / 2) * n + Math.floor(n / 2)]; if (d[st[0] * 4] < 128) return null;
+  M[st[0]] = 1; let cnt = 0; while (st.length) { const k = st.pop(); cnt++; const x = k % n, y = (k / n) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= n || Y >= n) continue; const q = Y * n + X; if (!M[q] && d[q * 4] >= 128) { M[q] = 1; st.push(q); } } }
+  const polys = d3.contours().size([n, n]).thresholds([0.5])(M)[0].coordinates; let best = null, ba = 0; for (const poly of polys) { const ring = poly[0]; if (ring.length > ba) { ba = ring.length; best = ring; } }
+  const poly = chaikin(simplify(best.map(([x, y]) => [x0 + x * r, y0 + y * r]), 2), 2, true);
+  return { poly, area: cnt * r * r };
+}
+
+// ------------------------------------------------------------------ figure 2: how a city is made
+function levelsBar(parent, on = []) {
+  const L = ['Ground & water', 'Plan', 'Main roads', 'Districts', 'Streets', 'Blocks & lots', 'Buildings', 'Places', 'Names'];
+  const bar = el('div', null, null, parent); bar.style.cssText = 'display:flex;align-items:center;gap:6px;margin:2px 0 16px;flex-wrap:wrap';
+  L.forEach((n, i) => { const c = el('span', null, `<b style="display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:${on.includes(i + 1) ? '#1473e6' : '#d9d3ca'};color:${on.includes(i + 1) ? '#fff' : '#4a433c'};font-size:11px;margin-right:6px">${i + 1}</b>${n}`, bar); c.style.cssText = 'display:inline-flex;align-items:center;font:600 13px Inter;color:#2b2622;background:#fff;border:1px solid #ddd8d0;padding:4px 10px 4px 5px;border-radius:14px'; if (i < L.length - 1) el('span', null, '→', bar).style.cssText = 'color:#a39a90;font-size:14px'; });
+}
+SCENES.f2 = (C) => {
+  const s = scene('f2', 'fig', 1440);
+  el('h2', null, 'How a city is made: nine levels, from the ground up', s);
+  el('div', 'sub', 'The app makes each level from the ones before it; you can change any level by hand. Change one, and the levels after it are made again, keeping what you locked or drew yourself.', s);
+  levelsBar(s, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const g = el('div', 'grid3', null, s), W = 448, H = 280;
+  const panel = (num, title, text, draw) => { const card = el('div', 'card', null, g); card.style.position = 'relative'; const { ctx } = canvas(W, H, card); draw(ctx); el('div', 'panelcap', `<div class="h"><span class="num" style="${num.length > 1 ? 'width:auto;padding:0 7px;border-radius:11px' : ''}">${num}</span>${title}</div><div class="cap">${text}</div>`, card); return ctx; };
+  const Vw = View(0, 0, W, H, W / 24000);
+  panel('1', 'Ground and water', 'Hills, coast, rivers and lakes: a flat map of your planet, sculpted, or a height picture brought in. <span class="appdoes">24 × 15 km.</span>', (ctx) => { drawGround(ctx, C, Vw); chip(ctx.canvas.parentNode, '24 km', 10, 10); });
+  panel('2', 'The plan', '<b>You paint</b> how dense, how old, which street pattern, how tall, what kind. Broad strokes are enough; <span class="appdoes">the app does the rest.</span>', (ctx) => {
+    drawGround(ctx, C, Vw, { contours: false }); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, W, H); drawPlan(ctx, C, Vw);
+    const stroke = spline([[16900, 5600], [17900, 6300], [19000, 6700], [20200, 6800]], 20).map((p) => Vw.P(p));
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(214,48,49,0.45)'; ctx.lineWidth = 18; ctx.beginPath(); stroke.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    const [ex, ey] = stroke[stroke.length - 1]; ctx.strokeStyle = '#1d1a17'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.arc(ex, ey, 9, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+    haloText(ctx, 'Density: very dense', ex - 8, ey + 22, '600 11px Inter', '#1d1a17', 'rgba(255,255,255,0.9)', 0, 3);
+    const leg = [['#d63031', 'Very dense'], ['#ee7834', 'Dense'], ['#f6aa46', 'Houses, grid'], ['#f2c446', 'Houses, curving'], ['#8264be', 'Industry, port'], ['#46a050', 'Parks']];
+    ctx.font = '600 10.5px Inter'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; let x = 10; const y = H - 10; ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.fillRect(4, H - 24, W - 8, 20);
+    ctx.font = '600 10px Inter'; for (const [c, t] of leg) { ctx.fillStyle = c; ctx.fillRect(x, y - 8, 9, 9); ctx.fillStyle = '#2b2622'; ctx.fillText(t, x + 12, y + 0.5); x += 12 + ctx.measureText(t).width + 9; }
+  });
+  panel('3', 'Main roads and rail', 'Motorways, main roads and rail, laid over the ground: round the hills, over the river on bridges, joined at real junctions.', (ctx) => { drawCity(ctx, C, Vw, PLAIN, { only: ['land', 'water', 'rail'], labels: false }); drawMainRoads(ctx, C, Vw); });
+  const V3 = viewAround([13200, 8650], 3000, W, H), V12 = viewAround([13330, 8930], 1200, W, H);
+  panel('4', 'Districts', 'Areas of one kind, from the plan, split by the main roads: centre, shops and flats, houses, industry, parks. Draw, split, merge or change any of them.', (ctx) => { drawDistricts(ctx, C, V3, LOOKS.zoning, true, () => frameBox(ctx, V3, V12)); chip(ctx.canvas.parentNode, '3 km', 10, 10); });
+  panel('5–6', 'Streets, blocks and lots', 'Streets in the pattern you chose (grid, curving, radial…), the blocks between them, and each block split into lots facing a street.', (ctx) => {
+    drawCity(ctx, C, V12, LOTS, { only: ['land', 'water', 'rail', 'roads'], labels: false }); const L = drawLots(ctx, C, V12);
+    // one block picked out, with its numbers (as drawn)
+    const BKc = blockAt(C, [13395, 8985]); if (BKc) { const P2 = prepCity(C); const lots = standing(C, 2026).filter((b) => pointInPoly(b.c, BKc.poly)).length; dashedPoly(ctx, V12, BKc.poly, '#1473e6', 'rgba(20,115,230,0.14)'); const m = centroidOf(BKc.poly), [x, y] = V12.P(m); haloText(ctx, `This block: ${(BKc.area / 1e4).toFixed(1)} ha · ${lots} lots`, x, y, '700 11.5px Inter', '#1473e6', 'rgba(255,255,255,0.92)', 0, 3.5); }
+    chip(ctx.canvas.parentNode, '1.2 km', 10, 10);
+  });
+  panel('7–9', 'Buildings, places and names', 'Buildings on their lots (floors, use, year built), places (stations, stadium, campus, port), and names that keep out of each other\'s way.', (ctx) => { drawCity(ctx, C, V12, LOOKS.atlas); chip(ctx.canvas.parentNode, '1.2 km', 10, 10); });
+};
+
+// ------------------------------------------------------------------ figure 3: one city at every scale
+const standing = (C, year) => prepCity(C).all.filter((b) => b.y0 <= year && b.y1 > year && b.k !== 'park' && (!b.reach || year >= 2044));
+function figGrid(s, cols, W, H, items) {
+  const g = el('div', null, null, s); g.style.cssText = `display:grid;grid-template-columns:repeat(${cols},${W}px);gap:18px`;
+  return items.map((it) => { const card = el('div', 'card', null, g); card.style.position = 'relative'; const { ctx } = canvas(W, H, card); it.draw(ctx); if (it.chip) chip(card, it.chip, 10, it.chipBottom ? H - 34 : 10, it.dark); if (it.cap) el('div', 'panelcap', it.cap, card); return ctx; });
+}
+SCENES.f3 = (C) => {
+  const s = scene('f3', 'fig', 1440), P = prepCity(C);
+  el('h2', null, 'One city, every scale: from the whole metropolis to a single street', s);
+  const now = standing(C, 2026), km = Math.round(C.roads.filter((r) => r.year <= 2026).reduce((t, r) => t + lengthOf(r.line), 0) / 1000);
+  el('div', 'sub', `The same data at every zoom: far out, the city is drawn as a whole; close in, every lot, tree and lane appears. This concept city: 24 × 15 km, ${fmt(now.length)} buildings, ${fmt(km)} km of roads.`, s);
+  // the tallest cluster, for the closest views
+  const cell = 300, m = new Map(); for (const b of now) if (b.h > 110 && !b.reach) { const k = Math.floor(b.c[0] / cell) + ',' + Math.floor(b.c[1] / cell); m.set(k, (m.get(k) ?? 0) + b.h); }
+  let bk = null, bv = 0; for (const [k, v] of m) if (v > bv) { bv = v; bk = k; } const [ci, cj] = bk.split(',').map(Number), c4 = [(ci + 0.5) * cell, (cj + 0.5) * cell];
+  const W = 681, H = 426, V1 = View(0, 0, W, H, W / 24000), V2 = viewAround(add(c4, [0, -500]), 6000, W, H), V3 = viewAround(c4, 1500, W, H), V4 = viewAround(add(c4, [60, 40]), 640, W, H);
+  figGrid(s, 2, W, H, [
+    { chip: '24 km', draw: (ctx) => { drawCity(ctx, C, V1, LOOKS.atlas); frameBox(ctx, V1, V2); scaleBar(ctx, 16, H - 16, V1.s, 5000); }, cap: `<div class="cap"><b>The whole city.</b> ${fmt(now.length)} buildings and ${fmt(C.blocks.length)} blocks, drawn as a whole: streets as a fine texture, buildings as grain, names of districts and motorways.</div>` },
+    { chip: '6 km', draw: (ctx) => { drawCity(ctx, C, V2, LOOKS.atlas); frameBox(ctx, V2, V3); scaleBar(ctx, 16, H - 16, V2.s, 1000); }, cap: '<div class="cap"><b>Districts.</b> Main roads with their names, rail, the port, the old harbour, parks; every building still there, small.</div>' },
+    { chip: '1.5 km', draw: (ctx) => { drawCity(ctx, C, V3, LOOKS.atlas); frameBox(ctx, V3, V4); scaleBar(ctx, 16, H - 16, V3.s, 200); }, cap: '<div class="cap"><b>Streets.</b> Every street, block and building, with its shadow; street names along the lines.</div>' },
+    { chip: '640 m', draw: (ctx) => { drawCity(ctx, C, V4, LOOKS.atlas); scaleBar(ctx, 16, H - 16, V4.s, 100); }, cap: '<div class="cap"><b>A few streets.</b> Towers and their shadows, street trees, car parks, lanes: the same city data, no picture stretched.</div>' },
+  ]);
+};
+
+// ------------------------------------------------------------------ figure 5: looks
+SCENES.f5 = (C) => {
+  const s = scene('f5', 'fig', 1440);
+  el('h2', null, 'Nine looks for the same city', s);
+  el('div', 'sub', 'Every thing on the map has a kind (motorway, tower, park, metro line…); a look decides how each kind is drawn. Change a colour once and the whole city follows; make looks of your own.', s);
+  const W = 448, H = 300, V = viewAround([12450, 9950], 3400, W, H);
+  const L = [['atlas', 'Atlas'], ['clean', 'Clean web'], ['heights', 'Heights'], ['zoning', 'Planning'], ['figure', 'Figure-ground'], ['transit', 'Transit'], ['night', 'Night'], ['neon', 'Neon future · 2080'], ['blueprint', 'Blueprint']];
+  figGrid(s, 3, W, H, L.map(([k, t]) => ({ chip: t, chipBottom: true, dark: !!LOOKS[k].dark, draw: (ctx) => drawCity(ctx, C, V, LOOKS[k], { year: k === 'neon' ? 2080 : 2026, districts: k !== 'figure' }) })));
+};
+
+// ------------------------------------------------------------------ figure 6: through time
+SCENES.f6 = (C) => {
+  const s = scene('f6', 'fig', 1440);
+  el('h2', null, 'Through time: everything has a year built and a year gone', s);
+  el('div', 'sub', 'Move the timeline and the city grows, changes and is rebuilt: streets, buildings, rail, motorways, made land. The same city in four years.', s);
+  const W = 681, H = 426, V = View(0, 0, W, H, W / 24000);
+  const T = [[1920, 'The old town by the harbour, the first rail lines, piers and tram-era streets; fields beyond.'], [1970, 'Motorways cut through, estates and post-war towns, the airport on made land.'], [2026, 'The city now: the ring road, the new port, towers in the centre, suburbs in the hills.'], [2080, 'The future kit: Reach (made land), a sea wall with gates, the maglev, a floating quarter, marsh where the sea rose.']];
+  figGrid(s, 2, W, H, T.map(([y, t]) => ({ chip: String(y), draw: (ctx) => drawCity(ctx, C, V, LOOKS.atlas, { year: y }), cap: `<div class="cap"><b>${y}</b> · ${fmt(standing(C, y).length)} buildings · ${t}</div>` })));
+};
+
+/** One of the plan's paints, as the user would see it: here the street pattern. */
+function drawPaint(ctx, C, V, kind) {
+  const n = 240, m = 150, cv = document.createElement('canvas'); cv.width = n; cv.height = m; const cx = cv.getContext('2d'), img = cx.createImageData(n, m);
+  const col = { long: [61, 123, 217], grid: [138, 182, 239], radial: [228, 106, 167], curving: [242, 196, 70], towers: [154, 111, 209], sheds: [156, 154, 148] };
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * 100, y = (j + 0.5) * 100, k = (j * n + i) * 4; if (C.watAt(x, y) === 1) continue; const z = C.zoneG(x, y); let c = null;
+    if (z === Z.CBD || z === Z.SUBCENTRE) c = col.long; else if (z === Z.MIXED || z === Z.ROW || z === Z.SUBURB) c = dist([x, y], C.circus) < 900 ? col.radial : C.curvy(x, y) > 0.5 ? col.curving : col.grid; else if (z === Z.ESTATE || z === Z.NEWTOWER) c = col.towers; else if (z === Z.INDUSTRY || z === Z.PORT) c = col.sheds;
+    if (!c) continue; img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 170;
+  }
+  cx.putImageData(img, 0, 0); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, -V.x0 * V.s, -V.y0 * V.s, WX * V.s, WY * V.s); ctx.restore();
+}
+
+// ------------------------------------------------------------------ figure 4: the tools
+function patternSwatch(ctx, W, H, p) {
+  const half = 330, c = [0, 0], mask = { inside: (x, y) => Math.abs(x) < half && Math.abs(y) < half, x0: -half, y0: -half, r: 4, nx: 165, ny: 165, kept: [] };
+  const M = miniDistrict(mask, { ...p.opts, start: [5, 3], locked: [] }), V = viewAround(c, 520, W, H), s = V.s, L = LOOKS.atlas;
+  ctx.fillStyle = p.ground; ctx.fillRect(0, 0, W, H);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const pass of [1, 0]) { ctx.strokeStyle = L.roads.local[pass]; ctx.fillStyle = L.roads.local[pass]; for (const st of M.streets) { ctx.lineWidth = Math.max(1.2, 11 * s) + (pass ? 1.6 : 0); ctx.beginPath(); st.line.forEach((q, i) => { const [x, y] = V.P(q); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); if (st.bulb) { const [x, y] = V.P(st.line[1]); ctx.beginPath(); ctx.arc(x, y, 12 * s + (pass ? 0.8 : 0), 0, Math.PI * 2); ctx.fill(); } } }
+  if (M.trees.length) { ctx.fillStyle = L.tree[0]; ctx.strokeStyle = L.tree[1]; ctx.lineWidth = 0.5; for (const [q, r] of M.trees) { const [x, y] = V.P(q); ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, r * s), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } }
+  paintBuildings(ctx, V, M.bld, L, false);
+}
+function motorwayCrossings(C) { const P = prepCity(C); if (P.cross) return P.cross; const out = [], M = C.motorways; for (let a = 0; a < M.length; a++) for (let b = a + 1; b < M.length; b++) { const A = M[a].line, B = M[b].line; for (let i = 1; i < A.length; i++) for (let j = 1; j < B.length; j++) { const p = segInter(A[i - 1], A[i], B[j - 1], B[j]); if (!p || out.some((q) => dist(q.p, p) < 300) || C.watAt(p[0], p[1])) continue; out.push({ p, a: M[a].name, b: M[b].name }); } } P.cross = out; return out; }
+SCENES.f4 = (C) => {
+  const s = scene('f4', 'fig', 1440), P = prepCity(C);
+  el('h2', null, 'The tools: the app does the slow part, you keep the final say', s);
+  el('div', 'sub', 'Making tools steer the generators (paint, patterns, redo an area, try another); hand tools place exact things (roads, buildings, stamps); checks compare the city with real ones. Everything the app makes can be edited, locked or made again.', s);
+  const g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(3,448px);gap:18px';
+  const W = 448, H = 260;
+  const card = (tag, title, text, wide = false) => { const c = el('div', 'card', null, g); c.style.position = 'relative'; if (wide) c.style.gridColumn = 'span 2'; const cv = canvas(wide ? 914 : W, H, c); el('div', 'panelcap', `<div class="h"><span class="tag ${tag === 'By hand' ? 'amber' : tag === 'Check' ? 'green' : ''}">${tag}</span>${title}</div><div class="cap">${text}</div>`, c); return { c, ctx: cv.ctx }; };
+  // 1. paint the plan
+  { const { c, ctx } = card('Making', 'Paint the plan', 'Five paints: <b>density, age, street pattern, height limit, kind</b>. Soft brushes; the app reads them as wishes, not walls. Here: the street-pattern paint.');
+    const V = View(0, 650, W, H, W / 24000); drawGround(ctx, C, V, { contours: false }); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(0, 0, W, H); drawPaint(ctx, C, V, 'pattern');
+    const st = spline([[17300, 2700], [18500, 3500], [19900, 3700], [21300, 3200]], 20).map((p) => V.P(p)); ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(242,196,70,0.75)'; ctx.lineWidth = 16; ctx.beginPath(); st.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    const [ex, ey] = st[st.length - 1]; ctx.strokeStyle = '#1d1a17'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.arc(ex, ey, 9, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    haloText(ctx, 'Curving', ex - 6, ey + 20, '700 11px Inter', '#1d1a17', 'rgba(255,255,255,0.9)', 0, 3);
+    const leg = [['#3d7bd9', 'Long blocks'], ['#8ab6ef', 'Grid'], ['#e46aa7', 'Radial'], ['#f2c446', 'Curving'], ['#9a6fd1', 'Towers in a park'], ['#9c9a94', 'Sheds']];
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(4, H - 24, W - 8, 20); ctx.font = '600 10px Inter'; ctx.textAlign = 'left'; let x = 10; for (const [col, t] of leg) { ctx.fillStyle = col; ctx.fillRect(x, H - 18, 9, 9); ctx.fillStyle = '#2b2622'; ctx.fillText(t, x + 12, H - 9.5); x += 12 + ctx.measureText(t).width + 10; }
+    const tabs = el('div', null, ['Density', 'Age', 'Pattern', 'Height', 'Kind'].map((t, i) => `<span style="padding:3px 8px;border-radius:2px;${i === 2 ? 'background:#1473e6;color:#fff' : 'background:rgba(255,255,255,.9);color:#333'}">${t}</span>`).join(''), c);
+    tabs.style.cssText = 'position:absolute;left:10px;top:10px;display:flex;gap:4px;font:600 11.5px Inter;box-shadow:0 1px 3px rgba(0,0,0,.2)'; }
+  // 2. street patterns
+  { const { c, ctx } = card('Making', 'Street patterns', 'Each pattern is a brush with real sizes: long blocks like Manhattan’s (80 × 270 m), square ones like Barcelona’s (113 m), radial, curving with closes, sheds, towers in a park.');
+    const A = LOOKS.atlas.zone, TOW = { w: [26, 40], d: [24, 34], set: [12, 22], gap: [30, 50], h: [80, 220] };
+    const radial = (x, y, fam) => { const d = norm2([x - 5, y - 3]); return fam ? perp(d) : d; };
+    const PATS = [
+      ['Long blocks', { opts: { seed: 21, dir: lineDir(0.02, 0, 500), sep: [80, 270], kind: { w: [14, 30], d: [12, 18], set: [0, 1], gap: [0, 0], h: [20, 70] } }, ground: A.CBD }],
+      ['Square blocks', { opts: { seed: 22, dir: lineDir(Math.PI / 4, 0, 500), sep: [113, 113], kind: { w: [12, 24], d: [12, 16], set: [0, 0.5], gap: [0, 0], h: [18, 28] } }, ground: A.MIXED }],
+      ['Radial', { opts: { seed: 23, dir: radial, sep: [95, 120], kind: { w: [8, 14], d: [10, 14], set: [1, 3], gap: [0, 1], h: [10, 20] } }, ground: A.MIXED }],
+      ['Curving, closes', { opts: { seed: 24, dir: lineDir(0.3, 1.3, 230, 9), sep: [120, 260], closes: true, kind: { w: [11, 16], d: [9, 13], set: [6, 9], gap: [6, 10], h: [5, 8] } }, ground: A.SUBURB }],
+      ['Sheds', { opts: { seed: 25, dir: lineDir(0.1, 0.05, 500), sep: [230, 300], kind: { w: [40, 90], d: [30, 70], set: [10, 20], gap: [14, 30], h: [8, 14] } }, ground: A.INDUSTRY }],
+      ['Towers in a park', { opts: { seed: 26, dir: lineDir(0.5, 0.1, 500), sep: [230, 260], kind: TOW, trees: 1600 }, ground: A.PARK }],
+    ];
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    const sw = 140, sh = 104;
+    PATS.forEach(([name, p], i) => { const x = 8 + (i % 3) * (sw + 6), y = 8 + Math.floor(i / 3) * (sh + 22); const off = document.createElement('canvas'); off.width = sw * DPR; off.height = sh * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); patternSwatch(o, sw, sh, p); ctx.drawImage(off, x, y, sw, sh); ctx.strokeStyle = '#d8d2c8'; ctx.strokeRect(x + 0.5, y + 0.5, sw - 1, sh - 1); ctx.font = '600 11px Inter'; ctx.fillStyle = '#2b2622'; ctx.textAlign = 'left'; ctx.fillText(name, x + 1, y + sh + 14); }); }
+  // 3. draw a main road
+  { const { c, ctx } = card('By hand', 'Draw a main road', 'The pen snaps to roads, makes the junctions, and a bridge or tunnel by itself; the streets around the new road are made again to meet it.');
+    const V = viewAround([13650, 6950], 2600, W, H); drawCity(ctx, C, V, LOOKS.atlas, { districts: false });
+    const pts = [[12450, 6420], [13150, 6760], [13700, 7000], [14250, 7130], [14900, 7480]], line = spline(pts, 20);
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(20,115,230,0.35)'; ctx.lineWidth = 9; ctx.beginPath(); linePath(ctx, V, line); ctx.stroke(); ctx.strokeStyle = '#1473e6'; ctx.lineWidth = 2.5; ctx.beginPath(); linePath(ctx, V, line); ctx.stroke();
+    // where it crosses water: a bridge
+    const wet = line.filter((p) => C.watAt(p[0], p[1])); if (wet.length) { const a = V.P(wet[0]), b = V.P(wet[wet.length - 1]); ctx.strokeStyle = '#4a4440'; ctx.lineWidth = 2; ctx.setLineDash([]); for (const sd of [-6, 6]) { const n = perp(norm2(sub(b, a))); ctx.beginPath(); ctx.moveTo(a[0] + n[0] * sd, a[1] + n[1] * sd); ctx.lineTo(b[0] + n[0] * sd, b[1] + n[1] * sd); ctx.stroke(); } haloText(ctx, `bridge · ${Math.round(dist(wet[0], wet[wet.length - 1]) + 40)} m`, (a[0] + b[0]) / 2 + 4, (a[1] + b[1]) / 2 - 16, '700 11px Inter', '#1473e6', 'rgba(255,255,255,0.92)', 0, 3); }
+    for (const p of pts) { const [x, y] = V.P(p); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1473e6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    const [sx, sy] = V.P(pts[0]); ctx.strokeStyle = '#f08a24'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(sx, sy, 10, 0, Math.PI * 2); ctx.stroke(); haloText(ctx, 'snaps to the road it meets', sx + 6, sy + 22, '600 10.5px Inter', '#b35f12', 'rgba(255,255,255,0.92)', 0, 3, 'left'); ctx.restore();
+    let nj = 0; for (const r of C.roads) { if (r.year > 2026 || r.cls === 'motorway') continue; let hit = false; for (let i = 1; i < r.line.length && !hit; i++) for (let j = 1; j < line.length && !hit; j++) if (segInter(r.line[i - 1], r.line[i], line[j - 1], line[j])) hit = true; if (hit) nj++; }
+    const f = el('div', 'float', `<b>Main road</b> <span class="m">· 4 lanes · 24 m</span><br><span class="m">${(lengthOf(line) / 1000).toFixed(1)} km · ${wet.length ? 1 : 0} bridge · ${nj} junctions</span>`, c); f.style.cssText += ';right:10px;top:10px;font-size:11.5px'; }
+  // 4. redo an area, try another (wide)
+  { const Y = stationYards(C); const { c, ctx } = card('Making', 'Redo an area, try another', 'Draw round an area and choose a kind; the app makes it again. Here, three tries for the old rail yards by Central Station: the main roads, the rail and the locked goods shed (padlock) stay. Each try is kept by its number, so you can go back to it.', true);
+    const xs = Y.poly.map((p) => p[0]), ys = Y.poly.map((p) => p[1]), cc = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], span = Math.max(...xs) - Math.min(...xs) + 260;
+    Y.variants.forEach((v, i) => { const off = document.createElement('canvas'); off.width = 298 * DPR; off.height = H * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); const V = viewAround(cc, span, 298, H); drawCity(o, C, V, LOOKS.atlas, { year: 2050, labels: false }); drawYards(o, C, V, Y, i); ctx.drawImage(off, i * 308, 0, 298, H);
+      const ch = el('div', 'mapchip' + (i === 1 ? '' : ''), `${v.key} · ${v.name} <span style="color:#6b645c;font-weight:500">· ${v.M.bld.length} buildings</span>`, c); ch.style.left = i * 308 + 10 + 'px'; ch.style.top = '10px'; if (i === 1) ch.style.boxShadow = '0 0 0 2px #1473e6'; }); }
+  // 5. grow over time
+  { const { c, ctx } = card('Making', 'Grow it over time', 'Let the city grow from one year to another: new streets at the edge, older blocks rebuilt, by the rules of each period. Here Kestrel Vale, a post-war town, in 1955, 1975 and 2026.');
+    const ys = [1955, 1975, 2026], cw = (W - 16) / 3, cc = [16800, 4400];
+    ys.forEach((y, i) => { const off = document.createElement('canvas'); off.width = Math.round(cw * DPR); off.height = H * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); drawCity(o, C, viewAround(cc, 2600, cw, H), LOOKS.atlas, { year: y, labels: false }); ctx.drawImage(off, i * (cw + 8), 0, cw, H); chip(c, String(y), i * (cw + 8) + 8, 8); });
+    ctx.fillStyle = '#fff'; ctx.fillRect(cw, 0, 8, H); ctx.fillRect(2 * cw + 8, 0, 8, H);
+    for (let i = 0; i < 2; i++) { const x = (i + 1) * (cw + 8) - 4; ctx.fillStyle = '#1473e6'; ctx.beginPath(); ctx.arc(x, H / 2, 11, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 13px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('→', x, H / 2 + 0.5); } }
+  // 6. stamps
+  { const { c, ctx } = card('By hand', 'Stamps', 'Whole places in one go (airport, port, stadium, motorway junction, station, campus), then fitted to the ground and joined to the roads. Your own places can be stamps too.');
+    const X = motorwayCrossings(C); const ix = X.find((q) => q.a === 'Ring Road' || q.b === 'Ring Road') ?? X[0];
+    const ST = [['Airport', C.airport.c, 6200], ['Port', centroidOf(C.port.poly), 3200], ['Stadium', C.civic[1].c, 700], ['Motorway junction', ix.p, 800], ['Station', add(C.station.c, [-150, 0]), 1000], ['Campus', centroidOf(C.civic[0].poly), 1300]];
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); const sw = 140, sh = 104;
+    ST.forEach(([name, p, span], i) => { const x = 8 + (i % 3) * (sw + 6), y = 8 + Math.floor(i / 3) * (sh + 22); const off = document.createElement('canvas'); off.width = sw * DPR; off.height = sh * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); drawCity(o, C, viewAround(p, span, sw, sh), LOOKS.atlas, { labels: false }); ctx.drawImage(off, x, y, sw, sh); ctx.strokeStyle = '#d8d2c8'; ctx.strokeRect(x + 0.5, y + 0.5, sw - 1, sh - 1); ctx.font = '600 11px Inter'; ctx.fillStyle = '#2b2622'; ctx.textAlign = 'left'; ctx.fillText(name, x + 1, y + sh + 14); }); }
+  // 7. the building pen
+  { const { c, ctx } = card('By hand', 'Draw a building', 'Outline, floors or height, use, year built and gone; squared to the street. Or paint heights and let the app choose. 3D exports use the same numbers.');
+    const Y = stationYards(C), base = add(Y.c, [-60, 160]), V = viewAround(base, 300, W, H); drawCity(ctx, C, V, LOOKS.atlas, { year: 2050, labels: false }); drawYards(ctx, C, V, Y, 1, { outline: false, lock: false });
+    const d0 = C.dirAt(base[0], base[1], 0), u = norm2(d0), v = perp(u), O = add(base, mul(u, -10));
+    const fp = [[0, 0], [46, 0], [46, 18], [24, 18], [24, 40], [0, 40]].map(([a, b]) => add(add(O, mul(u, a - 23)), mul(v, b - 20)));
+    ctx.save(); ctx.beginPath(); fp.forEach((p, i) => { const [x, y] = V.P(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); ctx.fillStyle = 'rgba(20,115,230,0.22)'; ctx.fill(); ctx.strokeStyle = '#1473e6'; ctx.lineWidth = 2; ctx.stroke();
+    for (const p of fp) { const [x, y] = V.P(p); ctx.fillStyle = '#fff'; ctx.fillRect(x - 3.5, y - 3.5, 7, 7); ctx.strokeRect(x - 3.5, y - 3.5, 7, 7); }
+    const edgeLab = (a, b, t) => { const m = V.P(mul(add(a, b), 0.5)); haloText(ctx, t, m[0], m[1] - 9, '700 10.5px Inter', '#1473e6', 'rgba(255,255,255,0.9)', 0, 3); }; edgeLab(fp[0], fp[1], '46 m'); edgeLab(fp[5], fp[0], '40 m'); ctx.restore();
+    // a small 3D preview of the same outline, 34 floors
+    const iso = (p, z) => { const q = sub(p, O); const a = q[0] * u[0] + q[1] * u[1], b = q[0] * v[0] + q[1] * v[1]; return [W - 70 + (a - b) * 0.62, 196 + (a + b) * 0.36 - z * 0.42]; };
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fillRect(W - 140, 10, 130, 214); ctx.strokeStyle = '#ddd8d0'; ctx.strokeRect(W - 140 + 0.5, 10.5, 129, 213);
+    const top = fp.map((p) => iso(p, 122)), bot = fp.map((p) => iso(p, 0));
+    for (let i = 0; i < fp.length; i++) { const j = (i + 1) % fp.length; ctx.beginPath(); ctx.moveTo(...bot[i]); ctx.lineTo(...bot[j]); ctx.lineTo(...top[j]); ctx.lineTo(...top[i]); ctx.closePath(); const e = sub(fp[j], fp[i]), lit = 0.5 + 0.5 * Math.abs((e[0] * u[0] + e[1] * u[1]) / (Math.hypot(...e) || 1)); ctx.fillStyle = `rgba(20,115,230,${0.18 + 0.25 * lit})`; ctx.fill(); ctx.strokeStyle = 'rgba(20,80,160,0.6)'; ctx.lineWidth = 0.8; ctx.stroke(); }
+    ctx.beginPath(); top.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fillStyle = 'rgba(20,115,230,0.55)'; ctx.fill(); ctx.stroke(); ctx.restore();
+    const f = el('div', 'float', '<b>Offices</b> <span class="m">· 34 floors · 122 m</span><br><span class="m">built 2033 · still there</span>', c); f.style.cssText += ';left:10px;top:10px;font-size:11.5px'; }
+  // 8. check the city
+  { const { c, ctx } = card('Check', 'Check the city', 'Sizes against real cities (blocks, streets, junctions), dead ends, steep streets, flood risk as the sea rises; each with Show and a suggested fix. Left: steep streets in the hills; right: buildings the sea reaches in 2080.');
+    const steep = C.roads.filter((r) => r.year <= 2026 && (r.cls === 'local' || r.cls === 'secondary' || r.cls === 'close')).map((r) => { let m = 0; for (let i = 1; i < r.line.length; i++) { const a = r.line[i - 1], b = r.line[i], L = dist(a, b); if (L > 5) m = Math.max(m, Math.abs(C.hAt(b[0], b[1]) - C.hAt(a[0], a[1])) / L); } return { r, m, c: r.line[Math.floor(r.line.length / 2)] }; }).filter((o) => o.m > 0.1);
+    const low = standing(C, 2026).filter((b) => !b.reach && C.hAt(b.c[0], b.c[1]) < 2.6);
+    const densest = (pts, span) => { let best = null, bn = -1; for (let x = 1500; x <= 22500; x += 250) for (let y = 1000; y <= 14000; y += 250) { let n = 0; for (const p of pts) if (Math.abs(p[0] - x) < span / 2 && Math.abs(p[1] - y) < span * 0.6) n++; if (n > bn) { bn = n; best = [x, y]; } } return best; };
+    const HW = 220, halves = [[steep.map((o) => o.c), 1600], [low.map((b) => b.c), 1600]];
+    halves.forEach(([pts, span], i) => { const cc = densest(pts, span), off = document.createElement('canvas'); off.width = HW * DPR; off.height = H * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); const V = viewAround(cc, span, HW, H); drawCity(o, C, V, LOOKS.atlas, { districts: false, labels: false, year: 2026 });
+      const x1 = V.x0 + V.w / V.s, y1 = V.y0 + V.h / V.s, inV = (p) => p[0] > V.x0 && p[0] < x1 && p[1] > V.y0 && p[1] < y1; let n = 0;
+      o.save(); o.lineCap = 'round';
+      if (i === 0) { o.strokeStyle = '#e03b2f'; o.lineWidth = 4; for (const s2 of steep) if (inV(s2.c)) { n++; o.beginPath(); linePath(o, V, s2.r.line); o.stroke(); } }
+      else { o.fillStyle = 'rgba(30,110,220,0.9)'; for (const b of low) if (inV(b.c)) { n++; o.beginPath(); polyPath(o, V, b.corners); o.fill(); } }
+      o.restore(); ctx.drawImage(off, i * (HW + 8), 0, HW, H);
+      const t = el('div', 'float', i === 0 ? `<span style="color:#ff7a6e">⚠</span> ${n} streets steeper than 10 % · <span class="link">Show</span>` : `<span style="color:#7fb4ff">⚠</span> ${n} buildings on ground under 2.6 m · <span class="link">Show</span>`, c); t.style.cssText += `;left:${i * (HW + 8) + 8}px;top:8px;font-size:11px;padding:4px 7px`; });
+    ctx.fillStyle = '#fff'; ctx.fillRect(HW, 0, 8, H); }
+};
+
+// ------------------------------------------------------------------ figure 7: the future kit
+SCENES.f7 = (C) => {
+  const s = scene('f7', 'fig', 1440), P = prepCity(C);
+  el('h2', null, 'The future kit: for cities in 2050, 2100 and after', s);
+  el('div', 'sub', 'Future parts are ordinary map things with years, made by the same tools: they can be stamped, drawn, generated and timed. Halvern in 2080, with what the city added after 2030.', s);
+  const W = 1380, H = 560, card = el('div', 'card', null, s); card.style.position = 'relative';
+  const { ctx } = canvas(W, H, card), V = viewAround([15900, 11150], 11600, W, H);
+  drawCity(ctx, C, V, LOOKS.atlas, { year: 2080 });
+  const reachT = P.all.filter((b) => b.reach && b.k !== 'park').sort((a, b) => b.h - a.h)[0];
+  const mp = []; for (let q = 0; q < (P.marsh ?? []).length; q += 2) mp.push([P.marsh[q], P.marsh[q + 1]]);
+  const marsh = mp.filter((p) => { const [x, y] = V.P(p); return x > 200 && y > 60 && x < W - 300 && y < H - 120; }).sort((a, b) => a[0] - b[0]);
+  const wall = P.wall ?? [], ml = C.maglev.line;
+  const calls = [
+    [C.reach.c, 'Reach: new land, 2041', [0, -150]], [reachT.c, `Supertall: ${Math.round(reachT.h)} m`, [80, -95]], [wall[Math.floor(wall.length * 0.62)] ?? C.C0, 'Sea wall and gates, 2052', [170, 70]],
+    [ml[Math.floor(ml.length * 0.82)], 'Maglev to the airport, 2048', [60, -110]], [[18600, 12950], 'Floating quarter, 2066', [150, 40]],
+  ];
+  if (marsh.length) calls.push([marsh[Math.floor(marsh.length / 2)], 'Marsh where the sea rose', [-20, 150]]);
+  calls.forEach(([p, t, d], i) => { const [x, y] = V.P(p), lx = x + d[0], ly = y + d[1]; ctx.save(); ctx.strokeStyle = '#1d1a17'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(lx, ly); ctx.stroke(); ctx.fillStyle = '#1d1a17'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '700 12.5px Inter'; const w = ctx.measureText(t).width + 30; ctx.fillStyle = '#fff'; ctx.fillRect(lx - w / 2, ly - 12, w, 24); ctx.strokeStyle = '#1d1a17'; ctx.lineWidth = 1; ctx.strokeRect(lx - w / 2 + 0.5, ly - 11.5, w - 1, 23);
+    ctx.fillStyle = '#6b3f99'; ctx.beginPath(); ctx.arc(lx - w / 2 + 12, ly, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 10.5px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), lx - w / 2 + 12, ly + 0.5);
+    ctx.fillStyle = '#1d1a17'; ctx.font = '700 12.5px Inter'; ctx.textAlign = 'left'; ctx.fillText(t, lx - w / 2 + 24, ly + 0.5); ctx.restore(); });
+  scaleBar(ctx, 16, H - 16, V.s, 2000); chip(card, '2080', 10, 10);
+  const kit = [
+    ['New land and islands', 'Fill the sea by a shape and a year; districts and streets follow.', 1], ['Sea walls and flood gates', 'Along a shore; gates where rivers meet the sea.', 3], ['Rising seas', 'Marsh, flooded streets and new shores, by year and by how much.', 6],
+    ['Maglev and fast rail', 'On viaducts or in tunnels; stations as stamps.', 4], ['Floating quarters', 'Modules on the water, anchored to a shore.', 5], ['Supertall towers', '300 to 800 m; skybridges between towers.', 2],
+    ['Megablocks', 'A district in one building, with courtyards and gardens.', 0], ['Car-free streets', 'Streets for walking, robot delivery lanes, no parking.', 0], ['Air taxis and drones', 'Pads on roofs, ports at stations, flight lanes.', 0],
+    ['Vertical farms, energy', 'Farm towers, solar roofs and fields, wind at sea.', 0], ['Levels under ground', 'Deep metro, freight tunnels, underground streets.', 0], ['Your own parts', 'Any building, place or style as a stamp of your own.', 0],
+  ];
+  const kg = el('div', null, null, s); kg.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px';
+  for (const [t, d, n] of kit) el('div', 'card', `<div style="padding:9px 12px 10px"><div style="font:700 14px Inter;display:flex;align-items:center;gap:7px">${n ? `<span style="width:18px;height:18px;border-radius:50%;background:#6b3f99;color:#fff;display:inline-grid;place-items:center;font-size:10.5px">${n}</span>` : '<span style="width:18px;height:18px;border-radius:50%;border:1.5px dashed #b8a9cc;display:inline-block;box-sizing:border-box"></span>'}${t}</div><div class="cap" style="margin-top:3px">${d}</div></div>`, kg);
+  el('div', 'cap', 'Numbered: in the picture above. Dashed: in the design, not drawn in this concept.', s).style.marginTop = '8px';
+};
+
+// ------------------------------------------------------------------ figure 8: works with everything
+function isoCity(ctx, C, W, H, centre, half, year = 2026) {
+  const P = prepCity(C), k = W / (2 * half * 2 * 0.72) * 0.98, cx = W / 2, cy = H * 0.62;
+  const pr = (p, z = 0) => { const a = p[0] - centre[0], b = p[1] - centre[1]; return [cx + (a - b) * 0.72 * k, cy + (a + b) * 0.30 * k - z * 0.75 * k]; };
+  const inside = (p) => Math.abs(p[0] - centre[0]) < half && Math.abs(p[1] - centre[1]) < half;
+  const sq = [[-half, -half], [half, -half], [half, half], [-half, half]].map(([a, b]) => pr([centre[0] + a, centre[1] + b]));
+  ctx.fillStyle = '#ece7de'; ctx.beginPath(); sq.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.clip(); ctx.strokeStyle = '#ffffff'; ctx.lineCap = 'round';
+  for (const r of C.roads) { if (r.year > year || r.bb[2] < centre[0] - half - 50 || r.bb[0] > centre[0] + half + 50 || r.bb[3] < centre[1] - half - 50 || r.bb[1] > centre[1] + half + 50) continue; ctx.lineWidth = Math.max(1, r.w * 0.6 * k); ctx.beginPath(); r.line.forEach((p, i) => { const q = pr(p); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.stroke(); }
+  ctx.restore();
+  const B = P.all.filter((b) => b.y0 <= year && b.y1 > year && !b.reach && b.k !== 'park' && inside(b.c)).sort((a, b) => a.c[0] + a.c[1] - (b.c[0] + b.c[1]));
+  for (const b of B) {
+    const c = obbCorners(b), h = Math.min(b.h, 230), t = clamp((b.h - 10) / 120, 0, 1);
+    const faces = c.map((p, i) => [p, c[(i + 1) % 4]]).sort((f, g) => f[0][0] + f[0][1] + f[1][0] + f[1][1] - (g[0][0] + g[0][1] + g[1][0] + g[1][1]));
+    for (const [p, q] of faces) { const e = sub(q, p), n = [e[1], -e[0]], lit = (n[0] - n[1]) / (Math.hypot(...n) || 1); const base = [218 - 40 * t, 210 - 45 * t, 200 - 40 * t].map((v) => Math.round(v * (0.78 + 0.16 * lit))); ctx.fillStyle = `rgb(${base})`; ctx.beginPath(); ctx.moveTo(...pr(p)); ctx.lineTo(...pr(q)); ctx.lineTo(...pr(q, h)); ctx.lineTo(...pr(p, h)); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = `rgb(${[240 - 30 * t, 236 - 34 * t, 228 - 30 * t].map(Math.round)})`; ctx.strokeStyle = 'rgba(80,70,60,0.35)'; ctx.lineWidth = 0.5; ctx.beginPath(); c.forEach((p, i) => { const q = pr(p, h); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+}
+SCENES.f8 = (C) => {
+  const s = scene('f8', 'fig', 1440), P = prepCity(C);
+  el('h2', null, 'Works with everything: the same city, sent to other software', s);
+  el('div', 'sub', 'Layers keep the same names everywhere (Motorways, Towers, Metro…). Flat pictures go out through the flat maps’ “Send to…”; the city adds 3D and map (GIS) formats, with every building’s floors, height and years.', s);
+  const W = 448, H = 250, g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(3,448px);gap:18px';
+  const card = (title, apps, text) => { const c = el('div', 'card', null, g); c.style.position = 'relative'; const cv = canvas(W, H, c); el('div', 'panelcap', `<div class="h">${title}</div><div class="cap" style="color:#1473e6;font-weight:600;margin-bottom:3px">${apps}</div><div class="cap">${text}</div>`, c); return { c, ctx: cv.ctx }; };
+  const area = add(C.station.c, [350, 420]), Va = viewAround(area, 900, 300, 200);
+  // 1. Photoshop: layers
+  { const { c, ctx } = card('Layered pictures', 'Photoshop · Affinity · Krita', 'A PSD with one layer per kind of thing, at any size, plus a where-file. Paint over it and bring it back.');
+    ctx.fillStyle = '#f7f5f1'; ctx.fillRect(0, 0, W, H);
+    const layers = [['Ground, water', (o) => drawCity(o, C, Va, LOOKS.atlas, { only: ['land', 'water'], labels: false })], ['Roads and rail', (o) => { drawRail(o, C, Va, LOOKS.atlas, 2026, false, true); drawRoads(o, C, Va, LOOKS.atlas, 2026, false, true); }], ['Buildings', (o) => drawBuildings(o, C, Va, LOOKS.atlas, 2026, false, true, {})], ['Names', (o) => drawLabels(o, C, Va, LOOKS.atlas, 2026, false, true, {})]];
+    layers.forEach(([name, draw], i) => { const off = document.createElement('canvas'); off.width = 300 * DPR; off.height = 200 * DPR; const o = off.getContext('2d'); o.scale(DPR, DPR); draw(o); ctx.save(); ctx.setTransform(DPR * 0.62, DPR * 0.21, DPR * -0.62, DPR * 0.21, DPR * (165), DPR * (178 - i * 44)); ctx.globalAlpha = 0.96; ctx.drawImage(off, 0, 0, 300, 200); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(0, 0, 300, 200); ctx.restore();
+      ctx.font = '600 11.5px Inter'; ctx.fillStyle = '#2b2622'; ctx.textAlign = 'left'; ctx.fillText(name, 352, 214 - i * 44); ctx.strokeStyle = '#b8afa4'; ctx.beginPath(); ctx.moveTo(300, 210 - i * 44); ctx.lineTo(346, 210 - i * 44); ctx.stroke(); }); }
+  // 2. vector
+  { const { c, ctx } = card('Vector drawings', 'Illustrator · Inkscape · Figma · Affinity', 'An SVG with named layers: roads stay lines, buildings stay shapes, names stay text, so they can be restyled.');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); const V = viewAround(area, 700, 300, H);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 300, H); ctx.clip(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const r of C.roads) { if (r.year > 2026 || !inBox(V, r.bb, 50)) continue; ctx.strokeStyle = r.cls === 'arterial' || r.cls === 'motorway' ? '#e08a2c' : '#9aa3ad'; ctx.lineWidth = r.cls === 'arterial' || r.cls === 'motorway' ? 1.4 : 0.8; ctx.beginPath(); linePath(ctx, V, r.line); ctx.stroke(); }
+    ctx.strokeStyle = '#3b3b3b'; ctx.lineWidth = 0.6; ctx.beginPath(); for (const b of standing(C, 2026)) { if (!inBox(V, [b.c[0] - 30, b.c[1] - 30, b.c[0] + 30, b.c[1] + 30], 0)) continue; polyPath(ctx, V, b.corners); } ctx.stroke();
+    const sel = C.roads.filter((r) => r.cls === 'arterial' && inBox(V, r.bb, 0))[0]; if (sel) { ctx.strokeStyle = '#1e7bff'; ctx.lineWidth = 1.6; ctx.beginPath(); linePath(ctx, V, sel.line); ctx.stroke(); for (let i = 0; i < sel.line.length; i += 6) { const [x, y] = V.P(sel.line[i]); ctx.fillStyle = '#fff'; ctx.fillRect(x - 2.5, y - 2.5, 5, 5); ctx.strokeRect(x - 2.5, y - 2.5, 5, 5); } }
+    ctx.restore();
+    const panel = el('div', null, ['▾ Names', '▾ Buildings', '&nbsp;&nbsp;&nbsp;Towers', '&nbsp;&nbsp;&nbsp;Blocks and flats', '&nbsp;&nbsp;&nbsp;Houses', '▾ Roads', '&nbsp;&nbsp;&nbsp;Motorways', '&nbsp;&nbsp;&nbsp;<b style="color:#1e7bff">Main roads</b>', '&nbsp;&nbsp;&nbsp;Streets', '▸ Rail and metro', '▸ Water', '▸ Ground'].map((t) => `<div style="padding:1.5px 8px;border-bottom:1px solid #eee">${t}</div>`).join(''), c);
+    panel.style.cssText = 'position:absolute;left:306px;top:8px;width:134px;font:11px Inter;color:#333;background:#fafafa;border:1px solid #ddd'; }
+  // 3. After Effects
+  { const { c, ctx } = card('Animation', 'After Effects · Premiere · Resolve (as pictures)', 'Passes by kind, and paths for lines drawn on: a route along the streets, the metro, the city growing year by year.');
+    const V = viewAround(add(area, [200, -300]), 2400, W, H - 46); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H - 46); ctx.clip(); drawCity(ctx, C, V, LOOKS.night, { labels: false });
+    const mt = C.metro[1]; const pts = mt.line.map((p) => V.P(p)).filter(([x, y]) => x > -20 && y > -20 && x < W + 20 && y < H); const cut = Math.floor(pts.length * 0.62);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowColor = '#5ee7ff'; ctx.shadowBlur = 12; ctx.strokeStyle = '#7ff0ff'; ctx.lineWidth = 4; ctx.beginPath(); pts.slice(0, cut).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.shadowBlur = 0; const [hx, hy] = pts[cut - 1]; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#232323'; ctx.fillRect(0, H - 46, W, 46); ctx.font = '600 10.5px Inter'; ctx.textAlign = 'left';
+    [['Route (path)', 40, 300, '#3b8bd9'], ['Buildings by year', 0, 420, '#8a6bd1']].forEach(([n, x0, x1, col], i) => { ctx.fillStyle = '#bbb'; ctx.fillText(n, 8, H - 30 + i * 18); ctx.fillStyle = col; ctx.fillRect(120 + x0 * 0.7, H - 39 + i * 18, (x1 - x0) * 0.7, 11); });
+    ctx.fillStyle = '#ff5a4f'; ctx.fillRect(120 + 0.62 * 300 * 0.7 + 28, H - 46, 2, 46);
+    for (const x of [120 + 28, 120 + 238]) { ctx.save(); ctx.translate(x, H - 33.5); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#ffd36a'; ctx.fillRect(-3.5, -3.5, 7, 7); ctx.restore(); } }
+  // 4. 3D
+  { const { c, ctx } = card('3D', 'Blender · Houdini · Unreal · Unity', 'glTF with every building raised to its height; OSM files for the city importers those programs already have (read about, not tried).');
+    ctx.fillStyle = '#dfe7ee'; ctx.fillRect(0, 0, W, H); isoCity(ctx, C, W, H, add(C.station.c, [420, 380]), 230); }
+  // 5. GIS
+  { const { c, ctx } = card('Maps (GIS)', 'QGIS · ArcGIS', 'A GeoPackage: every road, block and building with its kind, floors, height, year built and year gone, in metres.');
+    const V = viewAround(area, 900, W, H); drawCity(ctx, C, V, LOOKS.clean, { labels: false, hideBuildings: true });
+    const ramp = rampOf([[1850, '#5b2c75'], [1900, '#b03f68'], [1950, '#e2684f'], [1990, '#f3ad5f'], [2030, '#f7d891']]); ctx.beginPath(); const B = standing(C, 2026).filter((b) => inBox(V, [b.c[0] - 40, b.c[1] - 40, b.c[0] + 40, b.c[1] + 40], 0)); for (const b of B) { ctx.fillStyle = rgb(ramp(b.y0)); ctx.beginPath(); polyPath(ctx, V, b.corners); ctx.fill(); }
+    const rows = B.filter((b) => b.h > 8).slice(0, 5); const kinds = { block: 'flats', row: 'house', house: 'house', tower: 'tower', shed: 'shed', box: 'store', civic: 'civic', station: 'station' };
+    const t = el('div', null, `<table style="border-collapse:collapse;font:10.5px Inter;background:#fff"><tr style="background:#eef1f4;font-weight:700">${['id', 'kind', 'floors', 'height', 'built', 'gone'].map((h) => `<td style="padding:2px 6px;border:1px solid #d9dee3">${h}</td>`).join('')}</tr>${rows.map((b, i) => `<tr>${[1040 + i * 17, kinds[b.k] ?? b.k, Math.max(1, Math.round(b.h / 3.2)), b.h.toFixed(0) + ' m', b.y0, b.y1 > 3000 ? '' : b.y1].map((v) => `<td style="padding:2px 6px;border:1px solid #d9dee3">${v}</td>`).join('')}</tr>`).join('')}</table>`, c);
+    t.style.cssText = `position:absolute;right:8px;top:${H - 8 - 6 * 18 - 4}px;box-shadow:0 1px 4px rgba(0,0,0,.2)`;
+    const lg = el('div', null, 'Built: <span style="display:inline-block;width:80px;height:8px;background:linear-gradient(90deg,#5b2c75,#b03f68,#e2684f,#f3ad5f,#f7d891)"></span> 1850 → 2030', c); lg.style.cssText = 'position:absolute;left:8px;top:8px;font:600 10.5px Inter;background:rgba(255,255,255,.9);padding:3px 7px'; }
+  // 6. web and games
+  { const { c, ctx } = card('Web and games', 'Web maps · game engines · Tiled', 'GeoJSON and map tiles for a web page; a tile map for 2D games; the same names and kinds.');
+    const V = viewAround(area, 1800, W, H); drawCity(ctx, C, V, LOOKS.clean); const T = 512 * V.s * 0.5; ctx.strokeStyle = 'rgba(20,115,230,0.7)'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+    for (let x = ((-V.x0 * V.s) % T + T) % T; x < W; x += T) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); } for (let y = ((-V.y0 * V.s) % T + T) % T; y < H; y += T) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); } ctx.setLineDash([]);
+    chip(c, 'tile 14 / 8123 / 5402', 10, 10); }
+  el('div', 'cap', 'Read about, not tried: Blender’s Blosm add-on and Houdini’s SideFX Labs read OSM files; Unreal’s old Street Map plugin is not kept up, so glTF is the safe way in. Photoshop, Illustrator, Inkscape and After Effects come with the flat maps (their step 3).', s).style.marginTop = '12px';
+};
+
+// ------------------------------------------------------------------ figure 9: the steps
+SCENES.f9 = (C) => {
+  const s = scene('f9', 'fig', 1440);
+  el('h2', null, 'The steps: cities built on the flat maps, about seventeen sessions in all', s);
+  el('div', 'sub', 'A city is a flat map with the city tools. So the flat maps’ first three steps come first (made big enough for a city), then the city steps take over the flat maps’ roads, buildings and names (their step 4), which saves building them twice.', s);
+  const steps = [
+    ['F1', 'A real flat map', 'Its page in Map Studio, layers by kind; <b>made city-size</b>: measured with 2 million buildings, not 30,000', 2, 'flat'],
+    ['F2', 'Ground and water', 'Hills, coast, rivers and lakes for the city to sit on', 2, 'flat'],
+    ['F3', 'Send to…', 'Photoshop, Illustrator and Inkscape, After Effects', 1, 'flat'],
+    ['C1', 'The plan and main roads', 'The city tools on a flat map; paint the plan; motorways, main roads, rail; the road pen; lock; same seed, same city', 2, 'city'],
+    ['C2', 'Districts and streets', 'Districts from the plan; street patterns; blocks; redo an area, try another, keeping what is locked or drawn', 2, 'city'],
+    ['C3', 'Lots, buildings, places', 'Lots; buildings with floors, use and years; stamps; the building pen; check the city', 2, 'city'],
+    ['C4', 'Names, looks, 3D and GIS', 'Street and district names; the nine looks; glTF, OSM and GeoPackage', 2, 'city'],
+    ['F4', 'Land and symbols', 'Woods, fields, parks and symbols (what is left of the flat maps’ step 4)', 1, 'flat'],
+    ['F5', 'Your pictures, the sheet', 'Photos and videos on the map; frame, legend, scale bar', 1, 'flat'],
+    ['C5', 'Time and the future', 'Grow over time; years on everything; the future kit', 2, 'city'],
+  ];
+  const g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:12px';
+  let total = 0;
+  steps.forEach(([k, t, d, n, kind], i) => { total += n; const city = kind === 'city'; const c = el('div', 'card', `<div style="padding:10px 12px 12px;border-top:5px solid ${city ? '#1473e6' : '#8f877d'}"><div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="font:700 11px Inter;color:#fff;background:${city ? '#1473e6' : '#8f877d'};padding:2px 6px;border-radius:2px">${k}</span><span style="font:600 11px Inter;color:#6b645c">${i + 1} of 10 · about ${n} session${n > 1 ? 's' : ''}</span></div><div style="font:700 15px Inter;margin-bottom:4px">${t}</div><div class="cap">${d}</div></div>`, g); c.style.minHeight = '138px'; });
+  const sum = el('div', null, `<div style="display:flex;gap:28px;align-items:center;margin-top:18px;font:14px Inter">
+    <span><span style="display:inline-block;width:12px;height:12px;background:#8f877d;margin-right:6px"></span><b>Flat maps</b> (plan D380): 7 sessions here (it was 9: roads, buildings and names move to the city steps)</span>
+    <span><span style="display:inline-block;width:12px;height:12px;background:#1473e6;margin-right:6px"></span><b>City maps</b>: 10 sessions</span>
+    <span style="margin-left:auto"><b>About ${total} sessions</b></span></div>
+    <div class="cap" style="margin-top:10px">Shortest way to a city you can make, change and lock: F1, F2, C1, C2, C3 (about 10 sessions). Each step ends in something used in the app; tests, a decision entry and one look in the test browser at the user’s map size. Kept maps and planets never change.</div>`, s);
+};

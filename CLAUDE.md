@@ -5,12 +5,11 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 ## Where things stand
 
-- **The work is on the branch `claude/blissful-ride-vlwibx`** (the flat-maps plan, D380), started from
-  `claude/upbeat-ptolemy-6erec9`, which joined the three copies on 9 December (D362 to D379). `main` is old.
-  Base work on it, or start yours from it and name it here.
+- **The work is on the branch `claude/blissful-ride-vlwibx`** (D380, D381), from `claude/upbeat-ptolemy-6erec9`
+  (D362 to D379). `main` is old. Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D381.**
+  trying a thing again. **The next number is D382.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -62,8 +61,8 @@ the Earth's away from its ice (count lakes the app's way, D338).
 | Seas 2 to 5 °C too cold in the northern subtropics; the ice age hardly grows ice | the temperature model | D340, D327 |
 
 **Tried and not kept** (do not try again without a new idea): ranges squeezed up along trenches (D305); the sea
-behind an arc, four forms (D322, D329); rivers filling gulfs (D326, `gulf-final.patch`: a more solid look, offered
-to the user, no answer yet); a truer shelf, sharper cells (D324, D326); ice carving, three ways (D327); more
+behind an arc, four forms (D322, D329); rivers filling gulfs (D326, `gulf-final.patch`: a more solid look; the
+user left it out); a truer shelf, sharper cells (D324, D326); ice carving, three ways (D327); more
 plumes (D334); unclaimed cells as sea floor (D331, `holes-final.patch`: true, no gain); more arc crust on
 continents (D332); wetter interiors (D339); nineteen settings and four structures of the rain model (D340,
 `rain-trials.patch`); rifts on land (D329: adds little). The patches are in `docs/research/planet-realism/scripts/`.
@@ -94,6 +93,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): the six recommendations taken; five steps, shortened at the
   user's wish (10 December). Next: step 1, a real flat map.
+- **City maps** (design D381, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user.
 
 ## The user
 

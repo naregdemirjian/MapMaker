@@ -67,6 +67,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   a page of Map Studio with a build bar (Ground to Sheet), layers grouped by kind, a Library, looks as styles; Send
   to… other software and back by the same layer names; the user took the six recommendations and asked for fewer
   steps: five, about nine sessions.
+  (D381) City maps for modern and future cities: a design, not built (`docs/CITY_MAPS_PLAN.md`; pictures in
+  `docs/research/city-maps/`): a flat map with the city tools; a painted plan and nine levels made by the app and
+  changed by hand; redo an area with Try another, keeping what is locked; years on everything and a future kit;
+  glTF, OSM and GeoPackage besides the flat maps' exports; ten steps shared with the flat maps, about seventeen
+  sessions; four choices left to the user.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

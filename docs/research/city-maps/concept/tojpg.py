@@ -1,0 +1,20 @@
+"""Turns the captured scenes (concept/out/f1.png ... f9.png) into the figures: 1,800 pixels wide, JPEG quality 84.
+
+python3 tojpg.py [out folder] [figures folder]
+"""
+import sys
+from pathlib import Path
+from PIL import Image
+
+here = Path(__file__).parent
+src = Path(sys.argv[1]) if len(sys.argv) > 1 else here / 'out'
+dst = Path(sys.argv[2]) if len(sys.argv) > 2 else here.parent / 'figures'
+NAMES = {'f1': '1-city-workspace', 'f2': '2-how-a-city-is-made', 'f3': '3-every-scale', 'f4': '4-tools', 'f5': '5-looks',
+         'f6': '6-through-time', 'f7': '7-future-kit', 'f8': '8-works-with-everything', 'f9': '9-the-steps'}
+dst.mkdir(parents=True, exist_ok=True)
+for key, name in NAMES.items():
+    im = Image.open(src / f'{key}.png').convert('RGB')
+    w, h = im.size
+    im = im.resize((1800, round(h * 1800 / w)), Image.LANCZOS)
+    im.save(dst / f'{name}.jpg', quality=84, optimize=True, progressive=True)
+    print(name, im.size)

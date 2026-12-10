@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D381. City maps for modern and future cities, made by the app and by hand: a design (not built yet)
+
+**Why.** The user (10 December): "Design a system for making massive city maps … not medieval, it is modern and
+sometimes in the future", with "a few tools" for "procedural generation and also manual tools"; "Don't work on it".
+Design: `docs/CITY_MAPS_PLAN.md`; pictures: `docs/research/city-maps/`.
+
+**The idea.**
+- A city is a flat map (D380) with the city tools: the same page, layers, looks and Send to…; aimed at up to
+  50 × 50 km and about 2 million buildings (New York about 1.1 million).
+- Steer, don't place: the user paints a plan (density, age, street pattern, height limit, kind); the app makes nine
+  levels (ground and water, plan, main roads, districts, streets, blocks and lots, buildings, places, names); any
+  level can be changed by hand; later levels are made again round what is locked or hand-made.
+- Tools: plan brushes; street-pattern brushes with real sizes; redo an area with "Try another" (versions kept by
+  seed); grow over time; the road pen (junctions, bridges, tunnels by itself); junction and place stamps; the
+  building pen; height brush; lots; names; lock; check the city (sizes, dead ends, steep streets, flood risk).
+- Years built and gone on everything; a future kit (new land, sea walls, rising seas, maglev, floating quarters,
+  supertall towers, megablocks, car-free streets, drones); nine looks; exports adding glTF, OSM and GeoPackage.
+- Underneath: the flat maps' store plus a road network, areas, buildings with floors, height and years, the plan's
+  paints as rasters; each thing knows who made it and its seed; everything made is stored, so a kept city never
+  changes; 1 km tiles, background making, WebGL if needed.
+
+**The concept** (scripts in the research folder): Halvern, 24 × 15 km, made from a seed in about 7 s in Chromium
+here (one thread): 155,347 buildings in 2026, 2,203 km of roads, 7,194 blocks; 24,294 buildings in 1920; streets
+traced along direction fields (as Chen and others, 2008); lots as a Voronoi of the buildings; redo an area by a small
+generator inside a lasso, a locked building kept.
+
+**Steps**, shared with the flat maps (city steps take over D380's roads, buildings and names): F1 (made city-size:
+speed measured with 2 million buildings, not 30,000), F2, F3, C1 plan and main roads, C2 districts and streets, C3
+lots, buildings, places, C4 names, looks, 3D and GIS, F4 land and symbols, F5, C5 time and the future: about
+seventeen sessions (nineteen apart); the shortest way to a working city maker about ten. **Not known**: drawing 2
+million buildings at 30 frames a second; making time and file size at full size; the streets' look across seeds;
+how Blender, Houdini and Unreal read our files (read about, not tried).
+
+**Learned from others** (read, not tried): Parish and Müller 2001 (CityEngine); Chen and others 2008 (street fields);
+Weber and others 2009 (cities over time); Lipp and others 2011 (edits kept through remaking); Vanegas and others 2012
+(lots); ProbableTrain's generator (GPL-3.0: ideas only); Blosm, SideFX Labs' OSM nodes; Unreal's old Street Map plugin.
+
+**For the user to choose** (recommendations first): city tools on a flat map, not a sixth studio; after flat-map
+steps 1 to 3, taking over their roads, buildings and names; city-size from flat-map step 1; Blender first for 3D.
+
 ### D380. Flat maps overhauled, a workspace open to other software: a plan (not built yet; the user's choices made)
 
 **Why.** The user (10 December): on flat maps "so far you can't really do anything"; "a full plugin sized thing", not
