@@ -6,9 +6,9 @@ import { rotatePoint } from '../render-engine/camera.ts';
 import { planXform, symbolPx } from '../render-engine/flat-draw.ts';
 import { flatOf, thingsOf, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
-import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
+import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
-import { imageNow } from '../render-engine/assets.ts';
+import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 
 type Pt = [number, number];
 let redraw: () => void = () => {};
@@ -64,7 +64,8 @@ export function flatThingAt(view: View, p: Pt): string | null {
   return null;
 }
 function insidePicture(t: Thing, q: Pt): boolean {
-  const a = (-Number(t.props.rot ?? 0) * Math.PI) / 180, dx = q[0] - t.geom[0], dy = q[1] - t.geom[1];
+  // (Turned clockwise as the map shows it, D386: on the plan, whose y runs north, that is the other way round.)
+  const a = (Number(t.props.rot ?? 0) * Math.PI) / 180, dx = q[0] - t.geom[0], dy = q[1] - t.geom[1];
   const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
   return Math.abs(lx) <= Number(t.props.w ?? 100) / 2 && Math.abs(ly) <= Number(t.props.h ?? 100) / 2;
 }
@@ -91,6 +92,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
   const q = toPlan(view, p);
   if (!q) return false;
   const mpp = metresPerPx(view);
+  // A picture being lined up (D386): a point on it, where it belongs; a second pair; then it is moved, scaled, turned.
+  if (store.flatLineup) { lineUpClick(q); return true; }
   // Select: a chosen thing's point, or the thing itself, is picked up and moved.
   if (store.tool === 'select') {
     const t = chosen();
@@ -132,7 +135,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       return true;
     case 'symbols': placeSymbol(q); return true;
     case 'names': void placeName(q); return true;
-    case 'pictures': placePicture(view, p, q); return true;
+    case 'pictures': void placePicture(view, p, q); return true;
     default: return true;
   }
 }
@@ -205,6 +208,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   if (!flatHere() || store.pageNow() !== 'map') return false;
   const tag = (e.target as HTMLElement | null)?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
+  if (store.flatLineup && e.key === 'Escape') { store.set({ flatLineup: null }); redraw(); return true; }
   if (store.tool === 'build' && store.flatDraft.length) {
     if (e.key === 'Enter') { finishDraft(); return true; }
     if (e.key === 'Escape') { store.set({ flatDraft: [] }); redraw(); return true; }
@@ -306,6 +310,18 @@ function fillBlockAt(q: Pt): boolean {
   return true;
 }
 
+function lineUpClick(q: Pt): void {
+  const l = store.flatLineup!, t = thingById(store.world!, l.id);
+  if (!t) { store.set({ flatLineup: null }); return; }
+  const pts = [...l.pts, q[0], q[1]];
+  if (pts.length < 8) { store.set({ flatLineup: { ...l, pts } }); redraw(); return; }
+  store.set({ flatLineup: null });
+  const n = lineUp({ x: t.geom[0], y: t.geom[1], w: Number(t.props.w ?? 100), h: Number(t.props.h ?? 100), rot: Number(t.props.rot ?? 0) }, [pts[0], pts[1]], [pts[4], pts[5]], [pts[2], pts[3]], [pts[6], pts[7]]);
+  if (!n) { store.toast('The two points must be apart: line it up again.', 'info'); redraw(); return; }
+  store.execute((w) => updateThing(w, t.id, { geom: [n.x, n.y], props: { w: n.w, h: n.h, rot: n.rot } }, 'Line up the picture'));
+  redraw();
+}
+
 function housesAlongNear(q: Pt, mpp: number): void {
   const road = thingsOf(store.world!, store.spaceId).filter((t) => t.kind === 'road').map((t) => ({ t, d: nearestOnLine(smoothRoad(t), q[0], q[1]).d })).sort((a, b) => a.d - b.d)[0];
   if (!road || road.d > Math.max(30, 20 * mpp)) { store.toast('Click a road or street: houses are built along both sides of it.', 'info'); return; }
@@ -331,20 +347,26 @@ async function placeName(q: Pt): Promise<void> {
   if (ids?.length) store.set({ selection: { kind: 'flat', id: ids[0] } });
 }
 
-function placePicture(view: View, p: Pt, q: Pt): void {
+async function placePicture(view: View, p: Pt, q: Pt): Promise<void> {
   const pic = store.flatTool.pictures;
   if (!pic.file) { store.toast('Choose a picture first (Add a picture… above).', 'info'); return; }
+  if (/\.(mp4|webm|mov)$/i.test(pic.file)) await prepareVideos([{ file: pic.file, play: {} }], 0).catch(() => undefined);
+  else await preloadImages([pic.file]);
   const here = flatHere()!;
   const long = Math.max(here.f.width, here.f.height);
   let thing: NewThing;
   if (pic.mode === 'screen') {
     const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
-    thing = { kind: 'picture', props: { file: pic.file, on: 'screen', w: 0.25, opacity: pic.opacity, blend: pic.blend }, geom: [ux / view.width, uy / view.height] };
+    // (A quarter of the frame across, or less: a small picture at its own size, D386.)
+    const img = imageNow(pic.file), w = img?.naturalWidth ? Math.min(0.25, Math.max(0.03, img.naturalWidth / view.width)) : 0.25;
+    thing = { kind: 'picture', props: { file: pic.file, on: 'screen', w, opacity: pic.opacity, blend: pic.blend }, geom: [ux / view.width, uy / view.height] };
   } else if (pic.mode === 'pin') thing = { kind: 'picture', props: { file: pic.file, pin: true }, geom: q };
   else {
     // On the ground: a fifth of the view across (a scan to trace: most of the map, half see-through).
     const w = pic.mode === 'trace' ? Math.min(here.f.width, here.f.height * 1.5) : Math.min(long / 3, view.width * metresPerPx(view) / 5);
-    const img = imageNow(pic.file), ratio = img && img.naturalWidth ? img.naturalHeight / img.naturalWidth : 0.66;
+    // (Its own shape: the picture or the video is loaded by now, D386; a shape guessed only if it never loads.)
+    const img = imageNow(pic.file), vid = /\.(mp4|webm|mov)$/i.test(pic.file) ? videoNow(pic.file, 0, {}, 'export') : null;
+    const ratio = img && img.naturalWidth ? img.naturalHeight / img.naturalWidth : vid && vid.videoWidth ? vid.videoHeight / vid.videoWidth : 0.66;
     thing = { kind: 'picture', props: { file: pic.file, on: 'ground', w, h: w * ratio, rot: 0, opacity: pic.mode === 'trace' ? 0.5 : pic.opacity, blend: pic.blend, trace: pic.mode === 'trace' }, geom: q };
   }
   const ids = store.execute((w) => addThings(w, store.spaceId, [thing], pic.mode === 'pin' ? 'Pin a photo' : pic.mode === 'trace' ? 'Put a scan to trace' : 'Add a picture'));
@@ -359,6 +381,18 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   if (!here || store.pageNow() !== 'map') return;
   const mpp = metresPerPx(view);
   ctx.save();
+  // A picture being lined up: each point on it (orange) joined to where it belongs (green).
+  const lu = store.flatLineup;
+  if (lu) {
+    ctx.lineWidth = 2;
+    for (let i = 0; i < lu.pts.length; i += 2) {
+      const p = toScreen(view, lu.pts[i], lu.pts[i + 1]), onPicture = (i / 2) % 2 === 0;
+      if (!onPicture) { const a = toScreen(view, lu.pts[i - 2], lu.pts[i - 1]); ctx.strokeStyle = '#2b2620'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.fillStyle = onPicture ? '#e8710a' : '#188038'; ctx.strokeStyle = '#fff';
+      ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '600 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.floor(i / 4) + 1), p[0], p[1] + 0.5);
+    }
+  }
   const line = (g: number[], close: boolean, colour: string, width: number, dash: number[] = []) => {
     if (g.length < 2) return;
     ctx.beginPath();
@@ -405,7 +439,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       ctx.setLineDash([]);
     } else if (t.kind === 'picture') {
       if (t.props.on !== 'screen') {
-        const w = Number(t.props.w ?? 100), h = Number(t.props.h ?? 100), a = (Number(t.props.rot ?? 0) * Math.PI) / 180, c = Math.cos(a), s2 = Math.sin(a);
+        const w = Number(t.props.w ?? 100), h = Number(t.props.h ?? 100), a = (-Number(t.props.rot ?? 0) * Math.PI) / 180, c = Math.cos(a), s2 = Math.sin(a);
         const corner = (x: number, y: number) => [g[0] + x * c - y * s2, g[1] + x * s2 + y * c];
         line([...corner(-w / 2, -h / 2), ...corner(w / 2, -h / 2), ...corner(w / 2, h / 2), ...corner(-w / 2, h / 2)], true, '#1a73e8', 2, [6, 4]);
       }

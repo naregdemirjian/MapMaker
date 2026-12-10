@@ -5,9 +5,9 @@ import { World } from '../src/world-model/world.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
-import { planOf, lonLatOfPlan, UNITS, unitOf, roundLength, formatLength, createFlatPlan, flatOf, flatSizeText, setFlat, addThings, updateThing, removeThings, thingsOf, addLayer, changeLayer, deleteLayer, groundCellFor } from '../src/domain/flat.ts';
+import { planOf, lonLatOfPlan, UNITS, unitOf, roundLength, formatLength, createFlatPlan, flatOf, flatSizeText, setFlat, addThings, updateThing, removeThings, thingsOf, addLayer, changeLayer, deleteLayer, groundCellFor, sheetBox, flatFit, radiusOf } from '../src/domain/flat.ts';
 import { heightsOf, sculptGround, applyRecipe, contourLines, downhill, lakeOutline, carveAlong, heightAt, autoInterval, heightsFromPicture, spillLevel, spotHeights } from '../src/domain/flat-ground.ts';
-import { streetGrid, housesAlong, fillBlock, riverOutline, waterIndex, isWaterAt, scatterInArea, ringArea, snapToRoad, blockAt, ringsOverlap } from '../src/domain/flat-things.ts';
+import { streetGrid, housesAlong, fillBlock, riverOutline, waterIndex, isWaterAt, scatterInArea, ringArea, snapToRoad, blockAt, ringsOverlap, lineUp } from '../src/domain/flat-things.ts';
 import { mapGeoJSON } from '../src/domain/data-export.ts';
 import { SYMBOLS, symbolPaths } from '../src/render-engine/flat-symbols.ts';
 
@@ -232,4 +232,26 @@ test('a click in a block of streets finds the block; its houses face all four st
   // Two squares 1 m apart: apart; with half a metre's gap asked: still apart; with 2 m asked: too close.
   const sq = (x: number) => [x, 0, x + 10, 0, x + 10, 10, x, 10];
   assert.ok(!ringsOverlap(sq(0), sq(11)) && !ringsOverlap(sq(0), sq(11), 0.5) && ringsOverlap(sq(0), sq(11), 2) && ringsOverlap(sq(0), sq(5)));
+});
+
+test('the sheet: the whole map with its paper in view; a picture lined up by two points (D386)', () => {
+  const w = fresh();
+  const id = town(w, false);
+  // 6 × 3 km: without its sheet, the rectangle; with it, 420 m of paper at the sides, 672 m above, 546 m below.
+  const f0 = flatOf(w.get('map_space', id))!;
+  assert.deepEqual(sheetBox(f0), [-3000, -1500, 3000, 1500]);
+  setFlat(w, id, { sheet: { on: true } });
+  const f = flatOf(w.get('map_space', id))!, R = radiusOf(w.get('map_space', id));
+  assert.deepEqual(sheetBox(f).map(Math.round), [-3420, -2046, 3420, 2172]);
+  // The whole of it in a 1,916 × 1,118 view: its middle 63 m north of the map's; it fits, the tighter way by 90 %.
+  const fit = flatFit(f, R, 1916, 1118), [, my] = planOf(fit.lon, fit.lat, R);
+  assert.ok(Math.abs(my - 63) < 1, `${my}`);
+  const a = (1916 * 0.96) / (2 * Math.tan((5 * Math.PI) / 180)) * 2 ** fit.zoom / R;
+  // (Within a hair: the hidden sphere's radius is the map's own, rounded, so zoom 0 is near the map's width, D381.)
+  assert.ok(Math.abs(a * 4218 / (0.9 * 1118) - 1) < 0.005, `the sheet's height in 90 % of the view: ${a * 4218}`);
+  assert.ok(a * 6840 < 0.94 * 1916, 'and its width in the view');
+  // Two points of a picture to two places: moved, twice as large, turned a quarter clockwise.
+  const n = lineUp({ x: 0, y: 0, w: 100, h: 50, rot: 0 }, [-50, 0], [50, 0], [1000, 100], [1000, -100])!;
+  assert.deepEqual([n.x, n.y, n.w, n.h, n.rot].map((v) => Math.round(v * 1000) / 1000), [1000, 0, 200, 100, 90]);
+  assert.equal(lineUp({ x: 0, y: 0, w: 1, h: 1, rot: 0 }, [0, 0], [0, 0], [1, 1], [2, 2]), null);
 });

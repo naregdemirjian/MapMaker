@@ -8,8 +8,9 @@ import { writePsd, type Psd, type Layer as PsdLayer } from 'ag-psd';
 import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
-import { flatOf, thingsOf, radiusOf, groupName, unitOf, type FlatGroup, type FlatSettings } from '../domain/flat.ts';
+import { flatOf, thingsOf, radiusOf, groupName, unitOf, sheetBox, lonLatOfPlan, type FlatGroup, type FlatSettings } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, type FlatOnly } from '../render-engine/flat-draw.ts';
+import { preloadImages, prepareVideos } from '../render-engine/assets.ts';
 import { MapRenderer, EXPORT_QUALITY, type PassName } from '../render-engine/map-renderer.ts';
 import { makeView, FLAT_EXTENT_DEG, type Camera, type View } from '../render-engine/camera.ts';
 import { renderFrame, type ExportPassDef } from './export-driver.ts';
@@ -66,22 +67,26 @@ export function sendLayers(world: World, spaceId: string): SendLayer[] {
   return out;
 }
 
-/** The picture's size for `across` pixels along the map's longer side. */
-export function sendSize(f: Pick<FlatSettings, 'width' | 'height'>, across: number): [number, number] {
-  const k = across / Math.max(f.width, f.height);
-  return [Math.max(16, Math.round(f.width * k)), Math.max(16, Math.round(f.height * k))];
+type Sized = Pick<FlatSettings, 'width' | 'height'> & Partial<Pick<FlatSettings, 'look' | 'sheet'>>;
+const boxOf = (f: Sized) => sheetBox(f as Pick<FlatSettings, 'width' | 'height' | 'look' | 'sheet'>);
+
+/** The picture's size for `across` pixels along its longer side: the map, with its sheet when that is on (D386). */
+export function sendSize(f: Sized, across: number): [number, number] {
+  const b = boxOf(f), bw = b[2] - b[0], bh = b[3] - b[1], k = across / Math.max(bw, bh);
+  return [Math.max(16, Math.round(bw * k)), Math.max(16, Math.round(bh * k))];
 }
 
-/** A camera that shows the whole map edge to edge in a `w` × `h` picture. */
-export function sendCamera(f: Pick<FlatSettings, 'width' | 'height'>, radiusM: number, w: number): Camera {
-  const base = (w * 0.96) / (2 * Math.tan((FLAT_EXTENT_DEG * Math.PI) / 180));
-  return { lon: 0, lat: 0, rotation: 0, projection: 'flat', zoom: Math.log2((w * radiusM) / f.width / base) };
+/** A camera that shows the whole map (and its sheet) edge to edge in a picture `w` pixels wide. */
+export function sendCamera(f: Sized, radiusM: number, w: number): Camera {
+  const base = (w * 0.96) / (2 * Math.tan((FLAT_EXTENT_DEG * Math.PI) / 180)), b = boxOf(f);
+  const [lon, lat] = lonLatOfPlan((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, radiusM);
+  return { lon, lat, rotation: 0, projection: 'flat', zoom: Math.log2((w * radiusM) / (b[2] - b[0]) / base) };
 }
 
 /** The where-file: which plan metres each pixel shows, and what was sent (JSON). */
 export function whereFile(world: World, spaceId: string, w: number, h: number, layers: Array<Pick<SendLayer, 'group' | 'name' | 'blend' | 'hidden'> & { file?: string }>, target: SendTarget, made = new Date()): string {
-  const sp = world.get('map_space', spaceId)!, f = flatOf(sp)!, u = unitOf(f);
-  const mpp = f.width / w;
+  const sp = world.get('map_space', spaceId)!, f = flatOf(sp)!, u = unitOf(f), b = sheetBox(f);
+  const mpp = (b[2] - b[0]) / w;
   return JSON.stringify({
     made_with: 'Map Maker',
     map: sp.name,
@@ -91,8 +96,8 @@ export function whereFile(world: World, spaceId: string, w: number, h: number, l
     unit: { name: u.name, metres: u.metres },
     pixels: [w, h],
     metres_per_pixel: mpp,
-    how: 'Plan metres are east (x) and north (y) of the map\'s middle. A pixel\'s middle at column c, row r (from the top left, from 0) is at x = (c + 0.5) * metres_per_pixel - map_size_m[0] / 2, y = map_size_m[1] / 2 - (r + 0.5) * metres_per_pixel.',
-    top_left_corner_m: [-f.width / 2, f.height / 2],
+    how: 'Plan metres are east (x) and north (y) of the map\'s middle. A pixel\'s middle at column c, row r (from the top left, from 0) is at x = top_left_corner_m[0] + (c + 0.5) * metres_per_pixel, y = top_left_corner_m[1] - (r + 0.5) * metres_per_pixel.' + (f.sheet.on ? ' The picture shows the sheet round the map too.' : ''),
+    top_left_corner_m: [b[0], b[3]],
     layers: layers.map((l) => ({ group: l.group, name: l.name, blend: l.blend, hidden: l.hidden, ...(l.file ? { file: l.file } : {}) })),
   }, null, 2) + '\n';
 }
@@ -117,6 +122,7 @@ export function drawSendLayer(c: CanvasRenderingContext2D, l: SendLayer, job: Se
   const view: View = makeView(camera, job.width, job.height);
   const p = new FlatPainter();
   p.only = l.only;
+  p.mediaChannel = 'export';
   const passes = new Set<string>(FLAT_PASSES);
   p.under(c, view, job.world, job.spaceId, passes, false);
   p.overShapes(c, view, job.world, job.spaceId, passes);
@@ -285,6 +291,10 @@ export async function sendFiles(job: SendJob, target: SendTarget, progress: (don
   const name = fileSafe(sp.name), layers = sendLayers(job.world, job.spaceId), W = job.width, H = job.height;
   const files: SendFile[] = [];
   const tell = (i: number) => { progress(i, layers.length); return new Promise((r) => setTimeout(r, 0)); };
+  // (Every picture loaded first, so none goes out as an empty frame; D386.)
+  const media = thingsOf(job.world, job.spaceId).filter((t) => (t.kind === 'picture' || t.kind === 'symbol') && t.props.file).map((t) => String(t.props.file));
+  await preloadImages(media.filter((f) => !/\.(mp4|webm|mov)$/i.test(f)));
+  await prepareVideos(media.filter((f) => /\.(mp4|webm|mov)$/i.test(f)).map((file) => ({ file, play: { play: 'loop' as const } })), 0);
   if (target === 'photoshop') {
     const comp = new OffscreenCanvas(W, H), cc = comp.getContext('2d')!;
     const drawn: Parameters<typeof psdOf>[2] = [];

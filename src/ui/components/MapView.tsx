@@ -10,7 +10,7 @@ import {
 } from '../../render-engine/camera.ts';
 import { DEFAULT_STYLE, frontsMindLand, type PassName } from '../../render-engine/map-renderer.ts';
 import { FLAT_PASSES } from '../../render-engine/flat-draw.ts';
-import { flatOf, roundLength, flatFitZoom } from '../../domain/flat.ts';
+import { flatOf, roundLength, flatFit, radiusOf } from '../../domain/flat.ts';
 import { flatTakes, flatDown, flatMove, flatUp, flatDouble, flatKey, flatThingAt, drawFlatOverlay, setFlatRedraw } from '../flat-tool.ts';
 import type { TerrainNest } from '../../render-engine/terrain-gl.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
@@ -2173,7 +2173,7 @@ function MapHud({ view }: { view: View }) {
       <div className="hud-buttons">
         <button title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
         <button title="Zoom out" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
-        <button title="Whole map" onClick={() => { const f = flatOf(space); s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: f && f.width !== f.height ? flatFitZoom(f, s.mapSize[0], s.mapSize[1]) : 0, rotation: 0 }); }}>⌂</button>
+        <button title="Whole map" onClick={() => { const f = flatOf(space); s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, ...(f ? flatFit(f, radiusOf(space), s.mapSize[0], s.mapSize[1]) : {}), rotation: 0 }); }}>⌂</button>
       </div>
     </div>
   );

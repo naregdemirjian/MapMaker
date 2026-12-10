@@ -13,7 +13,8 @@ import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
 import { MapRenderer, EXPORT_QUALITY } from '../render-engine/map-renderer.ts';
-import { makeView, viewBounds, metresPerPixel, DESIGN_WIDTH, type Camera } from '../render-engine/camera.ts';
+import { makeView, viewBounds, metresPerPixel, DESIGN_WIDTH, FLAT_EXTENT_DEG, type Camera } from '../render-engine/camera.ts';
+import { flatOf, flatFit, sheetBox, planOf, radiusOf } from '../domain/flat.ts';
 import { defaultShot, type ShotSettings } from './sequence.ts';
 import { PASS_DEFS, basemapFor, terrainFor, detailForFrame, renderFrame, creditsFor, creditIdsFor, preloadShot } from './export-driver.ts';
 import { prepareVideos } from '../render-engine/assets.ts';
@@ -209,8 +210,26 @@ export interface PosterPlan {
 }
 
 /** The shot a poster is drawn as: one moment, the camera as framed; nothing on it but the map (D375). */
-function posterShot(r: PosterRequest, width: number, height: number): ShotSettings {
-  const shot = defaultShot(r.spaceId, posterCamera(r.camera, r.screen, [width, height]), r.time, r.time, 24, 0);
+/**
+ * A flat map seen whole on the screen (its "Whole map" view) is seen whole on the poster, its sheet filling the
+ * paper (D386); null for any other view, which the poster shows as the screen does.
+ */
+export function flatWholeCamera(world: World, r: Pick<PosterRequest, 'spaceId' | 'camera' | 'screen'>, poster: readonly [number, number]): Camera | null {
+  const sp = world.get('map_space', r.spaceId), f = flatOf(sp);
+  if (!sp || !f || r.camera.projection !== 'flat' || r.camera.rotation) return null;
+  const R = radiusOf(sp), fit = flatFit(f, R, r.screen[0], r.screen[1]);
+  const [cx, cy] = planOf(r.camera.lon, r.camera.lat, R), [fx, fy] = planOf(fit.lon, fit.lat, R), long = Math.max(f.width, f.height);
+  if (Math.abs(r.camera.zoom - fit.zoom) > 0.05 || Math.hypot(cx - fx, cy - fy) > long * 0.01) return null;
+  const box = sheetBox(f), [wp, hp] = poster;
+  const base = (wp * 0.96) / (2 * Math.tan((FLAT_EXTENT_DEG * Math.PI) / 180));
+  // (A hair of paper round the sheet: 1.5 % at its tighter side.)
+  const a = 0.985 * Math.min(wp / (box[2] - box[0]), hp / (box[3] - box[1]));
+  const { meridian: _held, ...rest } = r.camera;
+  return { ...rest, lon: fit.lon, lat: fit.lat, zoom: Math.log2((a * R) / base) };
+}
+
+function posterShot(world: World, r: PosterRequest, width: number, height: number): ShotSettings {
+  const shot = defaultShot(r.spaceId, flatWholeCamera(world, r, [width, height]) ?? posterCamera(r.camera, r.screen, [width, height]), r.time, r.time, 24, 0);
   shot.width = width; shot.height = height; shot.overlays = [];
   if (r.branch) shot.branch = r.branch;
   return shot;
@@ -223,7 +242,7 @@ export const requestPixels = (r: Pick<PosterRequest, 'paper' | 'landscape' | 'dp
 /** What a poster of a request is drawn with: its shot, size, credits and the map's data (loaded). */
 export async function posterPlan(world: World, r: PosterRequest): Promise<PosterPlan> {
   const [width, height] = requestPixels(r);
-  const shot = posterShot(r, width, height), bare = shot;
+  const shot = posterShot(world, r, width, height), bare = shot;
   const basemap = await basemapFor(world, r.spaceId);
   const terrain = await terrainFor(world, r.spaceId, bare);
   const credits = await creditsFor(world, bare, terrain, basemap);

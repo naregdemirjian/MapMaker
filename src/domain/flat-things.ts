@@ -373,6 +373,22 @@ export function ringsOverlap(a: number[], b: number[], gap = 0): boolean {
   return true;
 }
 
+/**
+ * A picture on the ground lined up by two points (D386): the points `a` and `b` on it (plan metres, as it lies now)
+ * go to `a2` and `b2`; it is moved, scaled and turned as one (its middle, width, height and turn, clockwise in
+ * degrees as the map shows it). Null when the two points are the same.
+ */
+export function lineUp(p: { x: number; y: number; w: number; h: number; rot: number }, a: [number, number], b: [number, number], a2: [number, number], b2: [number, number]): { x: number; y: number; w: number; h: number; rot: number } | null {
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]), d2 = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]);
+  if (d < 1e-6 || d2 < 1e-6) return null;
+  const k = d2 / d, turn = Math.atan2(b2[1] - a2[1], b2[0] - a2[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const c = Math.cos(turn), s = Math.sin(turn), mx = p.x - a[0], my = p.y - a[1];
+  // (The plan turns anticlockwise for a positive angle, y running north; the picture's turn is clockwise.)
+  let rot = p.rot - (turn * 180) / Math.PI;
+  rot = ((((rot + 180) % 360) + 360) % 360) - 180;
+  return { x: a2[0] + k * (mx * c - my * s), y: a2[1] + k * (mx * s + my * c), w: p.w * k, h: p.h * k, rot };
+}
+
 /** A block (a ring drawn round it) filled with houses along its edges, yards behind them. */
 export function fillBlock(world: World, spaceId: string, ring: number[], o: { frontage: number; depth: number; gap: number; seed: number }): NewThing[] {
   // Inside the block, houses face its edges: the ring walked so that the inside is on the left.

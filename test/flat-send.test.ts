@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import { readPsd, initializeCanvas } from 'ag-psd';
 import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
-import { createFlatPlan, addThings, addLayer, flatOf, setFlat, radiusOf } from '../src/domain/flat.ts';
+import { createFlatPlan, addThings, addLayer, flatOf, setFlat, radiusOf, flatFit } from '../src/domain/flat.ts';
+import { flatWholeCamera } from '../src/presentation/poster.ts';
 import { applyRecipe } from '../src/domain/flat-ground.ts';
-import { makeView } from '../src/render-engine/camera.ts';
+import { makeView, flatCamera } from '../src/render-engine/camera.ts';
 import { planXform } from '../src/render-engine/flat-draw.ts';
 import { sendLayers, sendSize, sendCamera, whereFile, psdOf, svgOf, opaqueBox, afterEffectsScript, ILLUSTRATOR_SCRIPT } from '../src/presentation/flat-send.ts';
 
@@ -58,6 +59,28 @@ test('the size, the camera that shows the map edge to edge, and the where-file',
   assert.deepEqual(where.top_left_corner_m, [-3000, 1500]);
   assert.deepEqual(where.pixels, [4000, 2000]);
   assert.equal(where.layers[2].blend, 'multiply');
+  // With the sheet on (D386): the picture takes in its paper, title, scale bar and legend; the where-file says so.
+  setFlat(w, id, { sheet: { on: true } });
+  const fs = flatOf(w.get('map_space', id))!, [W2, H2] = sendSize(fs, 4000);
+  assert.deepEqual([W2, H2], [4000, Math.round((4218 / 6840) * 4000)]);
+  const x2 = planXform(makeView(sendCamera(fs, R, W2), W2, H2), R);
+  assert.ok(Math.abs(x2.e - 3420 * x2.a) < 0.01 && Math.abs(x2.f - 2172 * x2.a) < 0.5, `the sheet's top left corner at the picture's: ${JSON.stringify(x2)}`);
+  const where2 = JSON.parse(whereFile(w, id, W2, H2, sendLayers(w, id), 'photoshop', new Date(0)));
+  assert.deepEqual(where2.top_left_corner_m.map(Math.round), [-3420, 2172]);
+  assert.equal(where2.metres_per_pixel, 6840 / 4000);
+});
+
+test('a poster of the whole flat map: its sheet fills the paper; any other view as on the screen (D386)', () => {
+  const { w, id } = town();
+  setFlat(w, id, { sheet: { on: true } });
+  const sp = w.get('map_space', id)!, f = flatOf(sp)!, R = radiusOf(sp);
+  const whole = { ...flatCamera(), ...flatFit(f, R, 1916, 1118) };
+  const cam = flatWholeCamera(w, { spaceId: id, camera: whole, screen: [1916, 1118] }, [3508, 2480])!;
+  assert.ok(cam, 'seen whole');
+  const x = planXform(makeView(cam, 3508, 2480), R);
+  // (The sheet 6,840 × 4,218 m: its width the tighter, 98.5 % of 3,508 pixels.)
+  assert.ok(Math.abs(6840 * x.a - 0.985 * 3508) < 0.5, `${6840 * x.a}`);
+  assert.equal(flatWholeCamera(w, { spaceId: id, camera: { ...whole, zoom: whole.zoom + 1 }, screen: [1916, 1118] }, [3508, 2480]), null, 'zoomed in: as on the screen');
 });
 
 test('the PSD: a folder for each group, layers trimmed in place, blends and hidden kept, read back', () => {

@@ -5,11 +5,11 @@
 // projection times the hidden sphere's radius, D44).
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
-import { flatOf, thingsOf, shownThing, radiusOf, roundLength, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { flatOf, thingsOf, shownThing, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { symbolPaths } from './flat-symbols.ts';
-import { imageNow, videoNow } from './assets.ts';
+import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
 
 /** The passes of a flat map, bottom first (export passes and layers use these). */
 export type FlatPass = 'flat-ground' | 'flat-water' | 'flat-land' | 'flat-pictures' | 'flat-roads' | 'flat-buildings' | 'flat-symbols' | 'flat-names' | 'flat-sheet';
@@ -61,6 +61,15 @@ export function flatContentKey(world: World, spaceId: string): string {
   const sp = world.get('map_space', spaceId);
   return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
 }
+/** Whether a flat map has a video or an animation on the ground (its kept picture changes with the moment, D386). */
+export function flatMoves(world: World, spaceId: string): boolean {
+  for (const t of thingsOf(world, spaceId)) {
+    if (t.kind !== 'picture' || t.props.on === 'screen' || t.props.pin) continue;
+    const file = String(t.props.file ?? '');
+    if (/\.(mp4|webm|mov)$/i.test(file) || (mayAnimate(file) && isAnimation(file))) return true;
+  }
+  return false;
+}
 function hashText(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
 
 /** A part of a flat map drawn alone, for sending to other software (D384): one layer, or a part of the ground or the sheet. */
@@ -83,6 +92,8 @@ export class FlatPainter {
   private ground = new Map<string, GroundPicture>();
   /** Set while sending to other software (D384): only this layer or part is drawn (hidden layers too). */
   only: FlatOnly | null = null;
+  /** Whose videos are drawn: the working view's or an export's (each seeks its own, D386). */
+  mediaChannel: MediaChannel = 'live';
   /** Whether a thing is drawn now. */
   private draws(t: Thing): boolean { return !this.only || (!!this.only.layer && t.layer === this.only.layer); }
   /** Whether a part of the map (not a layer's things) is drawn now. */
@@ -110,8 +121,9 @@ export class FlatPainter {
     c.save();
     if (passes.has('flat-ground')) {
       if (background && f.look !== 'plain' && !this.only) {
-        // The desk round the map, and the paper of the map itself.
-        c.fillStyle = pal.desk;
+        // The desk round the map, and the paper of the map itself. (In a picture made of the map, D386: the sheet's
+        // paper, so that a poster or a film has no dark desk at its edges.)
+        c.fillStyle = this.mediaChannel === 'export' ? (f.sheet.on ? sheetPaper(pal) : pal.paper) : pal.desk;
         c.fillRect(-view.width, -view.height, view.width * 3, view.height * 3);
         c.fillStyle = pal.paper;
         c.fillRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a);
@@ -381,7 +393,7 @@ export class FlatPainter {
       if (t.kind !== 'picture' || (t.props.on === 'screen') !== (on === 'screen')) continue;
       const file = String(t.props.file ?? '');
       const video = /\.(mp4|webm|mov)$/i.test(file);
-      const img = video ? videoNow(file, seconds, { play: 'loop' }) : imageNow(file);
+      const img = video ? videoNow(file, seconds, { play: 'loop' }, this.mediaChannel) : animationNow(file, seconds) ?? imageNow(file);
       c.save();
       c.globalAlpha = Math.max(0, Math.min(1, Number(t.props.opacity ?? 1)));
       const blend = String(t.props.blend ?? 'source-over');
@@ -407,7 +419,7 @@ export class FlatPainter {
       } else {
         // On the screen: geom is where its middle sits as fractions of the frame; w as a fraction of its width.
         const fw = Number(t.props.w ?? 0.25) * view.width;
-        const ratio = img ? ((img as HTMLImageElement).naturalHeight || (img as HTMLVideoElement).videoHeight || 1) / ((img as HTMLImageElement).naturalWidth || (img as HTMLVideoElement).videoWidth || 1) : Number(t.props.ratio ?? 0.66);
+        const ratio = img ? ((img as HTMLImageElement).naturalHeight || (img as HTMLVideoElement).videoHeight || (img as ImageBitmap).height || 1) / ((img as HTMLImageElement).naturalWidth || (img as HTMLVideoElement).videoWidth || (img as ImageBitmap).width || 1) : Number(t.props.ratio ?? 0.66);
         const fh = fw * ratio, px = t.geom[0] * view.width, py = t.geom[1] * view.height;
         if (img) c.drawImage(img as CanvasImageSource, px - fw / 2, py - fh / 2, fw, fh);
       }
@@ -455,13 +467,14 @@ export class FlatPainter {
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
     if (passes.has('flat-names') && (!this.only || this.only.layer || this.only.part === 'along')) this.drawNames(c, view, world, spaceId, things, pal, x, vb);
-    if (passes.has('flat-pictures')) this.drawPictures(c, things.filter((t) => this.draws(t)), x, vb, 'screen', view, seconds);
     c.restore();
     if (passes.has('flat-sheet') && f.sheet.on) { if (this.drawsPart('sheet')) this.drawSheet(c, view, world, spaceId, f, things, pal, x); }
     else if (passes.has('flat-ground') && f.look !== 'plain' && this.drawsPart('sheet')) {
       // The map's edge.
       c.save(); c.strokeStyle = pal.frame; c.lineWidth = 1.2; c.strokeRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.restore();
     }
+    // Pictures on the screen: over everything, the sheet too, and not cut at the map's edge (D386).
+    if (passes.has('flat-pictures')) this.drawPictures(c, things.filter((t) => this.draws(t)), x, vb, 'screen', view, seconds);
     this.topMs = performance.now() - t0;
   }
 
@@ -658,15 +671,16 @@ export class FlatPainter {
 
   private drawSheet(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, things: readonly Thing[], pal: FlatPalette, x: PlanXform): void {
     const sh = f.sheet, W = f.width / 2, H = f.height / 2, long = Math.max(f.width, f.height);
-    const m = long * 0.07 * x.a; // the margin, px
+    const m = long * SHEET_MARGIN * x.a; // the margin, px
     const L = x.e - W * x.a, T = x.f - H * x.a, Rr = x.e + W * x.a, B = x.f + H * x.a;
     c.save();
-    // The margin of paper round the map, the neat line and the outer frame.
-    c.fillStyle = pal.paper === '#1f3b57' ? '#f4f0e4' : pal.paper;
-    c.beginPath(); c.rect(L - m, T - m * 1.6, Rr - L + 2 * m, B - T + m * 2.6); c.rect(L, T, Rr - L, B - T); c.fill('evenodd');
+    // The margin of paper round the map (sheetBox), the neat line and the outer frame; the title above the map, the
+    // scale bar and the legend below it, inside the frame (D386).
+    c.fillStyle = sheetPaper(pal);
+    c.beginPath(); c.rect(L - m, T - m * SHEET_TOP, Rr - L + 2 * m, B - T + m * (SHEET_TOP + SHEET_BOTTOM)); c.rect(L, T, Rr - L, B - T); c.fill('evenodd');
     if (sh.frame) {
       c.strokeStyle = pal.frame; c.lineWidth = Math.max(1, m * 0.02); c.strokeRect(L, T, Rr - L, B - T);
-      c.lineWidth = Math.max(1.5, m * 0.05); c.strokeRect(L - m * 0.5, T - m * 1.1, Rr - L + m, B - T + m * 1.6);
+      c.lineWidth = Math.max(1.5, m * 0.05); c.strokeRect(L - m * 0.5, T - m * 1.1, Rr - L + m, B - T + m * 2.1);
     }
     const ink = pal.paper === '#1f3b57' ? '#2b2620' : pal.ink;
     // A grid of letters and numbers along the edges.
@@ -689,7 +703,7 @@ export class FlatPainter {
     }
     // The scale bar under the map, in the map's unit.
     if (sh.scale) {
-      const len = roundLength(long / 5, f.unit), bw = len.metres * x.a, bx = L + m * 0.1, by = B + m * 0.45, bh = Math.max(3, m * 0.1);
+      const len = roundLength(long / 5, f.unit), bw = len.metres * x.a, bx = L + m * 0.1, by = B + m * 0.35, bh = Math.max(3, m * 0.1);
       c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 1;
       for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#fff' : ink; c.fillRect(bx + (bw * i) / 4, by, bw / 4, bh); }
       c.strokeRect(bx, by, bw, bh);
@@ -710,7 +724,7 @@ export class FlatPainter {
     if (sh.legend) {
       const items = legendItems(things, f);
       const fs = Math.max(8, m * 0.2), row = fs * 1.5, colW = fs * 11;
-      const perCol = Math.max(1, Math.floor((m * 0.95) / row)), cols = Math.ceil(items.length / perCol);
+      const perCol = Math.max(1, Math.floor((m * 0.8) / row)), cols = Math.ceil(items.length / perCol);
       let lx = Rr - cols * colW, ly = B + m * 0.12;
       c.font = `${fs}px "Inter", system-ui, sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'left';
       items.forEach((it, i) => {
@@ -729,6 +743,8 @@ export class FlatPainter {
 // ------------------------------------------------------------------------------------------------ helpers
 
 const f2 = (pal: FlatPalette) => pal === PALETTES.film;
+/** The sheet's paper: the look's, but light on the plain look (whose map paper is the sea's blue). */
+const sheetPaper = (pal: FlatPalette) => (pal.paper === '#1f3b57' ? '#f4f0e4' : pal.paper);
 
 function ringPath(g: number[], x: PlanXform): Path2D {
   const p = new Path2D();

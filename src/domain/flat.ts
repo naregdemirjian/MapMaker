@@ -196,12 +196,33 @@ export function flatSizeText(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'nam
 
 /**
  * The zoom that shows the whole rectangle in a view of `w` × `h` pixels (D381; zoom 0 shows the longer side across
- * 96% of the view's width, D44).
+ * 96% of the view's width, D44). With a box (plan metres), the zoom that shows that box (the sheet, D386).
  */
-export function flatFitZoom(f: Pick<FlatSettings, 'width' | 'height'>, w: number, h: number): number {
+export function flatFitZoom(f: Pick<FlatSettings, 'width' | 'height'>, w: number, h: number, box?: readonly [number, number, number, number]): number {
   const long = Math.max(f.width, f.height), across = 0.96 * w;
-  const k = Math.min(1, (0.94 * w) / (across * (f.width / long)), (0.9 * h) / (across * (f.height / long)));
+  const bw = box ? box[2] - box[0] : f.width, bh = box ? box[3] - box[1] : f.height;
+  const k = Math.min(box ? Infinity : 1, (0.94 * w) / (across * (bw / long)), (0.9 * h) / (across * (bh / long)));
   return Math.log2(k);
+}
+
+/** The sheet's margins, as shares of the map's longer side: at the sides; above (the title) and below (scale, legend). */
+export const SHEET_MARGIN = 0.07, SHEET_TOP = 1.6, SHEET_BOTTOM = 1.3;
+/**
+ * What the whole of a flat map shows, plan metres [west, south, east, north]: its rectangle, and with the sheet on,
+ * the paper round it with the title, the scale bar and the legend (D386).
+ */
+export function sheetBox(f: Pick<FlatSettings, 'width' | 'height' | 'look' | 'sheet'>): [number, number, number, number] {
+  const W = f.width / 2, H = f.height / 2;
+  if (!f.sheet?.on) return [-W, -H, W, H];
+  const m = SHEET_MARGIN * Math.max(f.width, f.height);
+  return [-W - m, -H - SHEET_BOTTOM * m, W + m, H + SHEET_TOP * m];
+}
+/** The camera's middle and zoom that show the whole map (and its sheet) in a view of `w` × `h` pixels. */
+export function flatFit(f: FlatSettings, radiusM: number, w: number, h: number): { lon: number; lat: number; zoom: number } {
+  // (A square map without its sheet keeps the view it always had.)
+  if (!f.sheet.on && f.width === f.height) return { lon: 0, lat: 0, zoom: 0 };
+  const box = sheetBox(f), [lon, lat] = lonLatOfPlan((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, radiusM);
+  return { lon, lat, zoom: flatFitZoom(f, w, h, f.sheet.on ? box : undefined) };
 }
 
 /** The radius of the hidden sphere of a flat map, metres. */

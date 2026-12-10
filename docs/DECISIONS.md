@@ -61,6 +61,34 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D386. Flat maps, step 5: your pictures and the sheet, tried as a user would
+
+**Why.** D380's step 5, the last. Pictures, photo pins, scans and the sheet were built with step 1 (D381); this step
+uses each with the mouse in the test browser at the user's map size (the 3 × 2 km Ashford) and mends what is wrong.
+Pictures: `docs/research/flat-maps/step5/`.
+
+**Tried and working as they were**: a photo on the ground, moved and resized; a photo pin whose properties show
+the photo and its note; the sheet's title, frame, legend, scale bar and north arrow switched on and off.
+
+**Mended**:
+- **Animations stood still** (a GIF or WebP showed its first frame everywhere): they are now read frame by frame
+  and **play in shots and exports**, frame-exact, like videos on the ground (13 frames of a shot all different).
+  The working view shows their first frame, so that dragging the map stays quick.
+- **A turned picture was chosen by the wrong place** (its mirror image); a screen picture filled a quarter of the
+  view whatever its size: it now comes at its own size, over everything, the sheet too.
+- **A scan came in the wrong shape** until it had loaded; now it waits for its own size. **Line up by two points**:
+  click a point on the scan, then where it belongs, twice; the scan is moved, scaled and turned to fit (an undo
+  step). The plan said three points; two fix a scan's place, size and turn, which is all a fair scan needs.
+- **The sheet was cut off**: Whole map, the first view and a poster of the whole map now take in the paper with
+  its title, scale bar and legend; Send to… sends the whole sheet, its where-file giving the paper's corner; the
+  paper, not the dark desk, round a poster.
+
+**Checked**: the browser run of 9 steps passes (above, and the scan's two marks land within a few metres); two new
+tests (the sheet's box, the line-up, the poster of the whole sheet); type check, `npm test` (925), build.
+**Not checked**: the frames in After Effects or Photoshop. **Left for later** (the plan's "later"): Lottie and
+picture sequences, masks, Edit in…, a pin's photo in shots and on a web page, the sheet's grid letters and street
+index, a print PDF.
+
 ### D385. Flat maps, step 4: land, roads, buildings, symbols and names, tried as a user would
 
 **Why.** D380's step 4. The tools were built with step 1 (D381); this step uses each one with the mouse in the test

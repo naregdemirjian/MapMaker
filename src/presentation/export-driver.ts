@@ -20,7 +20,8 @@ import { eventShown, entityStyle } from '../domain/commands.ts';
 import { groupStyle } from '../domain/group-looks.ts';
 import { shotLooksAt } from './shot-looks.ts';
 import { isFeatureKind } from '../render-engine/feature-style.ts';
-import { preloadImages, prepareVideos } from '../render-engine/assets.ts';
+import { preloadImages, prepareVideos, preloadAnimations } from '../render-engine/assets.ts';
+import { thingsOf } from '../domain/flat.ts';
 import { basemapSourceOf, loadBasemap, loadBasemapDetail, loadDatasetRecords, DEFAULT_BASEMAP_STYLE, type Basemap, type BasemapStyle } from '../render-engine/basemap.ts';
 import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isSpaceMap, spaceSettingsOf, isPaleoEarth, calendarOfSpace, simOf, statisticsOf } from '../world-model/world-settings.ts';
 import { simTerrain, simCovers, simRunoff, simCoverFrame, quickPlanetCover } from '../ui/planet-engine.ts';
@@ -480,8 +481,12 @@ export async function preloadShot(world: World, shot: ShotSettings, frame: numbe
   const looked = shotLooksAt(world, shot, frame);
   const fills = [...looked.all('entity').map((e) => entityStyle(e).fill), ...looked.all('entity_group').map((g) => groupStyle(g).fill)].filter((f): f is NonNullable<typeof f> => !!f?.asset);
   const iconPictures = looked.all('entity').map((e) => entityStyle(e).icon?.asset);
-  await preloadImages([eventsBoxOf(shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures]);
-  return fills.filter((f) => f.kind === 'video').map((f) => ({ file: f.asset!, play: f }));
+  // A flat map's own pictures, animations, videos and symbols' pictures (D386).
+  const flat = world.get('map_space', shot.spaceId)?.kind === 'plane' ? thingsOf(world, shot.spaceId).filter((t) => (t.kind === 'picture' || t.kind === 'symbol') && t.props.file).map((t) => String(t.props.file)) : [];
+  const flatVideos = flat.filter((f) => /\.(mp4|webm|mov)$/i.test(f));
+  await preloadImages([eventsBoxOf(shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures, ...flat.filter((f) => !flatVideos.includes(f))]);
+  await preloadAnimations(flat);
+  return [...fills.filter((f) => f.kind === 'video').map((f) => ({ file: f.asset!, play: f })), ...[...new Set(flatVideos)].map((file) => ({ file, play: { play: 'loop' as const } }))];
 }
 
 export interface ExportResult { dir: string; checksums: Record<string, Record<number, string>>; frames: number; seconds: number; file?: string; bytes?: number }

@@ -7,7 +7,7 @@ import { BUILD_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingById, setFlat, updat
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
 import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
-import { assetUrl } from '../../render-engine/assets.ts';
+import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 
 export const LOOKS: Array<{ id: FlatLookId; name: string }> = [
@@ -212,16 +212,23 @@ function PictureOptions() {
   const upload = async (file: File | undefined) => {
     if (!file || !s.projectId) return;
     setBusy(true);
-    try { const r = await Api.uploadAsset(s.projectId, file); set({ file: r.file }); } catch (e) { s.toast((e as Error).message, 'error'); } finally { setBusy(false); }
+    // (Loaded at once, so that the picture placed next has its own shape and size.)
+    try { const r = await Api.uploadAsset(s.projectId, file); set({ file: r.file }); imageNow(r.file); animationNow(r.file, 0); } catch (e) { s.toast((e as Error).message, 'error'); } finally { setBusy(false); }
   };
   return <>
     <span className="seg">{([['ground', 'On the ground'], ['screen', 'On the screen'], ['pin', 'Photo pin'], ['trace', 'Scan to trace']] as const).map(([id, name]) => <button key={id} className={`small ${t.mode === id ? 'on' : ''}`} onClick={() => set({ mode: id })} data-testid={`pictures-${id}`}>{name}</button>)}</span>
     <label className="file-button small">{busy ? 'Adding…' : t.file ? 'Another picture…' : 'Add a picture…'}<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} data-testid="flat-picture-upload" /></label>
-    {t.file && <img className="flat-thumb" src={assetUrl(t.file)} alt="" />}
+    {t.file && <Thumb file={t.file} />}
     {t.mode !== 'pin' && <label className="inline">Opacity <input type="range" min={0} max={1} step={0.05} value={t.opacity} onChange={(e) => set({ opacity: Number(e.target.value) })} /></label>}
     {t.mode !== 'pin' && <label className="inline">Blend<select value={t.blend} onChange={(e) => set({ blend: e.target.value })}>{[['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['darken', 'Darken'], ['lighten', 'Lighten']].map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}
-    <span className="muted">{t.file ? 'Click the map to place it.' : 'Photos, pictures, GIF or WebP animations, videos.'}</span>
+    <span className="muted">{t.mode === 'trace' && t.file ? 'Click the map to place the scan; then line it up (its properties: Line up by two points).' : t.file ? 'Click the map to place it.' : 'Photos, pictures, GIF or WebP animations, videos.'}{t.file && /\.(gif|webp|mp4|webm|mov)$/i.test(t.file) ? ' Animations and videos play in shots and exports (Presentation); here, their first frame.' : ''}</span>
   </>;
+}
+
+/** A picture's or a video's small view (a video plays in it, muted). */
+function Thumb({ file, big = false }: { file: string; big?: boolean }) {
+  const cls = `flat-thumb${big ? ' big' : ''}`;
+  return /\.(mp4|webm|mov)$/i.test(file) ? <video className={cls} src={assetUrl(file)} autoPlay loop muted playsInline /> : <img className={cls} src={assetUrl(file)} alt="" />;
 }
 
 function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
@@ -386,13 +393,17 @@ export function FlatThingProperties({ id }: { id: string }) {
         <label className="check"><input type="checkbox" checked={!!t.props.fixed} onChange={(e) => up({ fixed: e.target.checked }, e.target.checked ? 'Keep it where it is' : 'Let it move out of the way')} /> Stays where put</label>
       </>}
       {t.kind === 'picture' && <>
-        {t.props.file ? <img className="flat-thumb big" src={assetUrl(String(t.props.file))} alt="" /> : null}
+        {t.props.file ? <Thumb file={String(t.props.file)} big /> : null}
         {!t.props.pin && <>
           {t.props.on !== 'screen' ? <div className="two">
-            <label>Width (m)<input type="number" min={0.1} value={Number(t.props.w ?? 100)} onChange={(e) => { const w = num(e.target.value, 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} data-testid="flat-picture-width" /></label>
+            <label>Width (m)<input type="number" min={0.1} value={Math.round(Number(t.props.w ?? 100) * 10) / 10} onChange={(e) => { const w = num(e.target.value, 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} data-testid="flat-picture-width" /></label>
             <label>Turned (°)<input type="number" value={Number(t.props.rot ?? 0)} onChange={(e) => up({ rot: num(e.target.value, -360, 360, 0) }, 'Turn the picture')} /></label>
           </div> : <label>Width (share of the frame)<input type="number" min={0.02} max={1} step={0.01} value={Number(t.props.w ?? 0.25)} onChange={(e) => up({ w: num(e.target.value, 0.02, 1, 0.25) }, 'Resize the picture')} /></label>}
-          <label>Opacity<input type="range" min={0} max={1} step={0.05} value={Number(t.props.opacity ?? 1)} onChange={(e) => up({ opacity: Number(e.target.value) }, 'Change the opacity')} /></label>
+          <label>Opacity<input type="range" min={0} max={1} step={0.05} value={Number(t.props.opacity ?? 1)} onChange={(e) => up({ opacity: Number(e.target.value) }, 'Change the opacity')} data-testid="flat-picture-opacity" /></label>
+          {t.props.on !== 'screen' && <>
+            <button className="small" onClick={() => s.set({ flatLineup: s.flatLineup?.id === t.id ? null : { id: t.id, pts: [] } })} data-testid="flat-picture-lineup" title="Move, scale and turn it so that two of its points fall where they belong">{s.flatLineup?.id === t.id ? 'Stop lining up' : 'Line up by two points'}</button>
+            {s.flatLineup?.id === t.id && <div className="muted small-hint" data-testid="flat-lineup-hint">{['Click a point on the picture (a crossroads, a church)…', '…then where it belongs on the map.', 'Now a second point on the picture, far from the first…', '…and where that belongs.'][Math.min(3, s.flatLineup.pts.length / 2)]} Esc gives up.</div>}
+          </>}
         </>}
         {t.props.pin ? <label>Note<textarea value={String(t.props.note ?? '')} onChange={(e) => up({ note: e.target.value }, 'Change the note')} /></label> : null}
       </>}

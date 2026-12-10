@@ -2,7 +2,7 @@
 // Commands run locally first (so the map updates immediately), then are saved in order; if saving
 // fails, the local change is reversed and the project reloaded from disk.
 import { DEFAULT_FLAT_TOOL, type FlatToolState } from './flat-tool-state.ts';
-import { flatOf, flatFitZoom } from '../domain/flat.ts';
+import { flatOf, flatFit, radiusOf } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
 import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } from './api.ts';
@@ -483,6 +483,8 @@ export class AppStore {
   /** The Build tool of a flat map (D381): its step and each step's options; the points of what is being drawn (plan metres). */
   flatTool: FlatToolState = DEFAULT_FLAT_TOOL;
   flatDraft: number[] = [];
+  /** A picture on a flat map being lined up (D386): the points clicked so far, a point on the picture and where it belongs, twice. */
+  flatLineup: { id: string; pts: number[] } | null = null;
   /** Makes the river being drawn with the pen through its points (set by the map view). */
   finishRiver: () => void = () => {};
   pending: PendingEdit | null = null;
@@ -991,8 +993,8 @@ export class AppStore {
     if (c && (c.projection === 'flat') !== flat) c = undefined;
     if (!c) {
       // (D381) A flat map of its own rectangle opens with the whole of it in view.
-      const f = flat ? flatOf(this.world?.get('map_space', this.spaceId)) : null;
-      c = flat ? { ...flatCamera(), zoom: f && f.width !== f.height ? flatFitZoom(f, this.mapSize[0], this.mapSize[1]) : 0 } : defaultCamera();
+      const sp = flat ? this.world?.get('map_space', this.spaceId) : null, f = flatOf(sp);
+      c = flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : defaultCamera();
       this.cameras.set(this.spaceId, c);
     }
     return c;
