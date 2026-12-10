@@ -1,9 +1,9 @@
-// A galaxy drawn in three dimensions by the graphics card (D380). Its face-on maps (young stars, glowing gas, dust,
+// A galaxy drawn in three dimensions by the graphics card (D391). Its face-on maps (young stars, glowing gas, dust,
 // the old disc's grain) are painted once on the card; then each picture of it is made of samples: for every pixel the
 // ray from the camera through the galaxy, its light added up as the dust in front dims and reddens it, and its single
 // stars as points. Each sample is taken a little differently (where in the pixel, where along the ray), and their mean
 // grows smooth: the working view adds a sample a frame while the camera rests, and a render takes many, in tiles, for
-// a picture as large as wanted. Close in, a finer map of the part of the disc in view is painted besides (D381), so
+// a picture as large as wanted. Close in, a finer map of the part of the disc in view is painted besides (D392), so
 // that a close view is as sharp as a far one. Where WebGL2 or float targets are missing there is no volume (the
 // caller draws the galaxy's flat picture instead).
 import type { SpaceView, Vec3 } from './space-view.ts';
@@ -22,7 +22,7 @@ export const DETAIL = {
 /** How much of the working view's resolution is used while resting: on cards fast enough for it, and on slower ones. */
 const PACE_LEVELS = [1, 0.72, 0.5, 0.36];
 /**
- * A close map (D381): texels across; how much finer than the whole galaxy's it must be to be worth painting; how much
+ * A close map (D392): texels across; how much finer than the whole galaxy's it must be to be worth painting; how much
  * further than the part in view it reaches while working (so that a little moving keeps it).
  */
 const CLOSE_SIZE = 2048, CLOSE_GAIN = 1.6, CLOSE_ROOM = 1.3;
@@ -75,7 +75,7 @@ export function rayAt(s: GalaxyShot, x: number, y: number): { ro: Vec3; rd: Vec3
 }
 
 /**
- * The part of the disc a shot's tile (x0, y0, w by h px) shows (D381): the square round where its rays cross the disc
+ * The part of the disc a shot's tile (x0, y0, w by h px) shows (D392): the square round where its rays cross the disc
  * (within `zd` of the plane and `rMax` of the middle) and the fewest light-years a pixel spans there. Null when the
  * tile shows none of the disc.
  */
@@ -104,7 +104,7 @@ export function discFootprint(s: GalaxyShot, x0: number, y0: number, w: number, 
 }
 
 /**
- * The close map a shot's tile wants (D381): its square and texel, `room` times the part in view; or null when the
+ * The close map a shot's tile wants (D392): its square and texel, `room` times the part in view; or null when the
  * whole galaxy's map (of texel `whole`) is nearly as fine.
  */
 export function closeWanted(s: GalaxyShot, x0: number, y0: number, w: number, h: number, q: VolumeParams, whole: number, room = 1): { rect: [number, number, number]; texel: number } | null {
@@ -134,7 +134,7 @@ interface Accumulator { sample: Target; acc: [Target, Target]; out: Target | nul
 interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; exposure: number; metered: number; fence: WebGLSync | null; pbo: WebGLBuffer | null; pending: string }
 
 /**
- * A face-on map on the card: the whole galaxy's, or a close one of a square of its disc (D381): its texels across, the
+ * A face-on map on the card: the whole galaxy's, or a close one of a square of its disc (D392): its texels across, the
  * square (corner x, y and side, light-years), its texel, and the rows painted so far (then its clouds laid on).
  */
 interface Painted { tex: WebGLTexture; fb: WebGLFramebuffer; size: number; rect: [number, number, number]; texel: number; rows: number; done: boolean }
@@ -164,7 +164,7 @@ export class GalaxyVolume {
   private cloudVao: WebGLVertexArrayObject;
   private cloudBuf: WebGLBuffer;
   private prepared: Prepared | null = null;
-  /** Close maps (D381): the working view's (the one in use, and the next being painted), a render's, a still's. */
+  /** Close maps (D392): the working view's (the one in use, and the next being painted), a render's, a still's. */
   private closes: { work: CloseMap | null; next: CloseMap | null; render: CloseMap | null; still: CloseMap | null } = { work: null, next: null, render: null, still: null };
   private closeIds = 0;
   private aniso: { key: number; most: number } | null;
@@ -180,7 +180,7 @@ export class GalaxyVolume {
     if (!gl) throw new Error('WebGL2 is not available');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('float targets are not available');
     gl.getExtension('OES_texture_float_linear');
-    // (Maps read at a slant: sharp across the way the ray goes, smooth along it, D381. Not where the card is drawn by
+    // (Maps read at a slant: sharp across the way the ray goes, smooth along it, D392. Not where the card is drawn by
     // the processor, for which it is many times slower.)
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     const info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -295,7 +295,7 @@ export class GalaxyVolume {
     if (p && (p.key !== key || p.size < size)) {
       // (Another galaxy, or finer maps wanted: the card holds one galaxy's at a time.)
       gl.deleteTexture(p.tex); gl.deleteFramebuffer(p.fb); gl.deleteBuffer(p.starBuf); gl.deleteVertexArray(p.stars);
-      // (Close maps are of one galaxy too: D381.)
+      // (Close maps are of one galaxy too: D392.)
       if (p.key !== key) this.freeCloses();
       p = this.prepared = null;
     }
@@ -351,7 +351,7 @@ export class GalaxyVolume {
     }
   }
 
-  /** A close map of a square of a galaxy's disc (D381), to paint. */
+  /** A close map of a square of a galaxy's disc (D392), to paint. */
   private closeMap(p: Prepared, rect: [number, number, number], size: number): CloseMap | null {
     const gl = this.gl;
     const tex = gl.createTexture()!;
@@ -380,7 +380,7 @@ export class GalaxyVolume {
   }
 
   /**
-   * The working view's close map (D381): the one to draw with now (painted), if any. While the view rests, one for what
+   * The working view's close map (D392): the one to draw with now (painted), if any. While the view rests, one for what
    * it shows now is painted a few strips a frame when the one in use does not hold it (fewer rows on a card too slow
    * for the view's size, `level`); then it is used instead.
    */
@@ -404,7 +404,7 @@ export class GalaxyVolume {
     return c.work;
   }
 
-  /** A render's close map for a tile (D381), painted at once (with pauses): null where the whole galaxy's map will do. */
+  /** A render's close map for a tile (D392), painted at once (with pauses): null where the whole galaxy's map will do. */
   private async renderClose(p: Prepared, s: GalaxyShot, x0: number, y0: number, w: number, h: number, pause: () => Promise<void>, check: () => void): Promise<CloseMap | null> {
     const want = closeWanted(s, x0, y0, w, h, p.params, p.texel);
     if (!want) return null;
@@ -520,7 +520,7 @@ export class GalaxyVolume {
     gl.uniform1i(P.u('u_steps'), DETAIL[detail].steps);
     gl.uniform1ui(P.u('u_sample'), i);
     gl.uniform1f(P.u('u_bg'), background ? look.background : 0);
-    // (Single stars in the plane, D381: each class a 4.5 % share of the disc's light, the brightest a star to 400
+    // (Single stars in the plane, D392: each class a 4.5 % share of the disc's light, the brightest a star to 400
     // light-years' cell; the disc's brightness at the Sun's distance.)
     gl.uniform4f(P.u('u_plane'), 0.045, 400 * q.S, Math.exp((-0.43 * q.R) / q.disc[0]), look.stars);
     gl.bindVertexArray(this.empty);
@@ -666,7 +666,7 @@ export class GalaxyVolume {
     const moving = now - wk.changed < 140;
     // (A card too slow for this size: frames far apart three times running while resting, and the resting view is
     // made with fewer pixels, so that the map still answers at once. Only frames asked for at once count, while the view
-    // is still being drawn, however far apart: without a graphics card they are seconds apart, D381. A pause after it
+    // is still being drawn, however far apart: without a graphics card they are seconds apart, D392. A pause after it
     // was done is not the card's.)
     const gap = now - wk.last;
     wk.last = now;
@@ -677,7 +677,7 @@ export class GalaxyVolume {
     }
     const cap = Math.min(1, Math.sqrt(4.2e6 / (full.width * full.height)));
     const shot = scaledShot(full, moving ? cap * 0.5 * Math.min(1, PACE_LEVELS[wk.level] * 1.4) : cap * PACE_LEVELS[wk.level]);
-    // Close in, a close map (D381): a new one starts the samples again.
+    // Close in, a close map (D392): a new one starts the samples again.
     const close = this.workClose(p, full, moving, wk.level);
     const keyed = `${key}|${close?.id ?? 0}`;
     let acc = wk.accs.find((a) => a.sample.w === shot.width && a.sample.h === shot.height);
@@ -733,7 +733,7 @@ export class GalaxyVolume {
     gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, light);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const exposure = meterLight(light);
-    // (Close in, a close map, painted at once: D381.)
+    // (Close in, a close map, painted at once: D392.)
     const want = closeWanted(shot, 0, 0, shot.width, shot.height, p.params, p.texel);
     let close: CloseMap | null = null;
     if (want) {
@@ -794,7 +794,7 @@ export class GalaxyVolume {
         const x0 = i * T, y0 = j * T, w = Math.min(T, shot.width - x0), h = Math.min(T, shot.height - y0);
         if (!a || a.sample.w !== w || a.sample.h !== h) { this.freeAccumulator(a); a = this.accumulator(w, h, true); }
         a.n = 0;
-        // (Close in, the tile's own close map: D381.)
+        // (Close in, the tile's own close map: D392.)
         const close = await this.renderClose(p, shot, x0, y0, w, h, pause, check);
         for (let sIdx = 0; sIdx < samples; sIdx++) {
           check();

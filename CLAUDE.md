@@ -92,7 +92,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   themes, pictures, notes, drawn lines, crowds gathered, saved as a picture (D379). Next: sections, who takes part,
   lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
-- **Galaxy maps (D380, D381)**: in 3D, rendered as photographs, sharp close in; an atlas look.
+- **Galaxy maps (D391, D392)**: in 3D, rendered as photographs, sharp close in; an atlas look.
 
 ## The user
 

@@ -70,10 +70,10 @@ export interface SkyLook {
   realmGlow: number;
   /** The Sun, the planets and the Moon as photographed (D191): spheres wrapped in pictures of them, lit from the Sun. */
   photo: boolean;
-  // A galaxy map (D380).
+  // A galaxy map (D391).
   /** Its places and star systems as an atlas's symbols for their kinds, or as stars (as a map of the stars draws them). */
   galaxyMarks: 'atlas' | 'stars';
-  /** Its lines: rings round the middle and lines of longitude from the Sun, the rings alone (as before D380), or none. */
+  /** Its lines: rings round the middle and lines of longitude from the Sun, the rings alone (as before D391), or none. */
   galaxyGrid: 'atlas' | 'rings' | 'none';
   /** Which of its star systems are drawn: all, only those held, or none. */
   galaxySystems: 'all' | 'held' | 'none';

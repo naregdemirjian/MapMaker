@@ -1,4 +1,4 @@
-// How a galaxy map looks (D380): the galaxy as photographed (its brightness, dust, young stars, glowing gas, bulge,
+// How a galaxy map looks (D391): the galaxy as photographed (its brightness, dust, young stars, glowing gas, bulge,
 // single stars, far galaxies and glow), and the map drawn over it as an atlas of the galaxy: its lines, its places'
 // symbols, its star systems and names, and its realms. Docked at the side, so the map changes in view as the look does.
 import { useLayoutEffect, useRef } from 'react';

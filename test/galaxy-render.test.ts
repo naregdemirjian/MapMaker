@@ -1,4 +1,4 @@
-// The galaxy in three dimensions and its render (D380): the render kept with the map (checked, undone, dropped when
+// The galaxy in three dimensions and its render (D391): the render kept with the map (checked, undone, dropped when
 // the galaxy's shape changes), its look, the render seen flat as the map (moved, zoomed, turned), the exposure a
 // picture's light calls for, and the map's own look as an atlas of the galaxy.
 import { test } from 'node:test';
@@ -148,7 +148,7 @@ test('exposure from the picture\'s light: half its light at the key; a few very 
   assert.equal(meterLight(new Float32Array(n * 4)), 1);
 });
 
-test('the galaxy map\'s own look (D380): an atlas by default, every choice within bounds; the arms\' names along them; the plane\'s marks fade edge on', () => {
+test('the galaxy map\'s own look (D391): an atlas by default, every choice within bounds; the arms\' names along them; the plane\'s marks fade edge on', () => {
   assert.equal(DEFAULT_SKY.galaxyMarks, 'atlas');
   assert.equal(DEFAULT_SKY.galaxyGrid, 'atlas');
   assert.equal(DEFAULT_SKY.galaxySystems, 'all');
@@ -176,7 +176,7 @@ test('the galaxy map\'s own look (D380): an atlas by default, every choice withi
   assert.equal(planeFacing(makeSpaceView({ ...camera, lat: 2 }, 800, 600, 60000)), 0, 'edge on: none');
 });
 
-test('close maps (D381): a finer map of the disc in view close in, none for the whole galaxy or edge on; each pixel\'s ray as the view projects it', async () => {
+test('close maps (D392): a finer map of the disc in view close in, none for the whole galaxy or edge on; each pixel\'s ray as the view projects it', async () => {
   const { rayAt, closeWanted, discFootprint, shotOf } = await import('../src/space/galaxy-volume.ts');
   const { volumeParams } = await import('../src/space/galaxy-content.ts');
   const q = volumeParams(galaxyModel(MW)), whole = (2 * q.E) / 4096;

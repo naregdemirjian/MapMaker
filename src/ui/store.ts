@@ -466,7 +466,7 @@ export class AppStore {
   recordLength: RecordLength = loadRecordLength();
   cameras = new Map<string, Camera>();
   /**
-   * A galaxy map with a render (D380) shows it flat, as a map, or the galaxy in three dimensions to work in: per map,
+   * A galaxy map with a render (D391) shows it flat, as a map, or the galaxy in three dimensions to work in: per map,
    * kept on this computer with the view. Its flat picture has a camera of its own (`<map>#picture`), so that each
    * keeps where it was.
    */
@@ -484,7 +484,7 @@ export class AppStore {
     const r = this.galaxyRenderOf(spaceId);
     return r && (this.galaxyModes.get(spaceId) ?? 'picture') === 'picture' ? r : null;
   }
-  /** A galaxy map seen as its render or in three dimensions (D380). */
+  /** A galaxy map seen as its render or in three dimensions (D391). */
   setGalaxyMode(spaceId: string, mode: 'picture' | '3d', fresh = false): void {
     this.galaxyModes.set(spaceId, mode);
     if (fresh) this.cameras.set(`${spaceId}#picture`, pictureCamera());
@@ -663,7 +663,7 @@ export class AppStore {
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
         const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n)) && (c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));
-        // (A galaxy's render has a camera of its own, D380: `<map>#picture`.)
+        // (A galaxy's render has a camera of its own, D391: `<map>#picture`.)
         if (ok && typeof k === 'string' && w.get('map_space', k.endsWith('#picture') ? k.slice(0, -8) : k)) this.cameras.set(k, c);
       }
       if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);

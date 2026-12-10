@@ -4853,7 +4853,7 @@ try {
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space')), false);
   });
 
-  await h.step('The Milky Way: the whole galaxy in three dimensions, its arms and places; rendered until it looks like a photograph, kept, and seen flat as the map; back to three dimensions and to the render; its own look; drawn flat without the graphics card (D380); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
+  await h.step('The Milky Way: the whole galaxy in three dimensions, its arms and places; rendered until it looks like a photograph, kept, and seen flat as the map; back to three dimensions and to the render; its own look; drawn flat without the graphics card (D391); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
@@ -4867,7 +4867,7 @@ try {
     // (Waited for by the clock, not by frames: without a graphics card the browser's first frames of the galaxy are slow.)
     const slow = { timeout: 180000, polling: 500 };
     await page.waitForFunction(() => /The Milky Way · 400 star systems and 33 places · rings every 10,000 ly/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
-    // The galaxy in three dimensions (D380): drawn by the graphics card, a sample more each frame while the view rests.
+    // The galaxy in three dimensions (D391): drawn by the graphics card, a sample more each frame while the view rests.
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 6, undefined, slow);
     // (Without a graphics card the first frames at full size take half a minute, and a click then waits on them: so
     // the view is left to rest, all its samples taken, before it is looked at and its buttons used.)

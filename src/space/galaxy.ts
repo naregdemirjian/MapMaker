@@ -24,11 +24,11 @@ export interface GalaxySettings {
   systems: number;
   /** A galaxy of one's own: how many arms, how tightly wound (degrees), its size (light-years) and whether it has a bar. */
   arms: number; pitch: number; radiusLy: number; bar: boolean;
-  /** Its picture painted at full detail and kept, instead of the draft made while working (D193; before D380). */
+  /** Its picture painted at full detail and kept, instead of the draft made while working (D193; before D391). */
   baked?: boolean;
-  /** How it looks in three dimensions (D380). */
+  /** How it looks in three dimensions (D391). */
   appearance?: GalaxyAppearance;
-  /** Its render (D380): the picture the map shows, flat, once made. */
+  /** Its render (D391): the picture the map shows, flat, once made. */
   render?: GalaxyRender;
 }
 export const DEFAULT_GALAXY: GalaxySettings = { kind: 'milkyway', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
@@ -205,7 +205,7 @@ export function galaxyDust(m: GalaxyModel, count = 18000, seed = 11): GalaxyDust
 }
 
 /**
- * Where an arm's name is written: on the arm, part way out; with the arm's line on either side of it (D380: an atlas
+ * Where an arm's name is written: on the arm, part way out; with the arm's line on either side of it (D391: an atlas
  * writes the name along the arm).
  */
 export function armLabels(m: GalaxyModel): Array<{ name: string; at: Vec3; path: Vec3[] }> {

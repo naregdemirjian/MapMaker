@@ -1,4 +1,4 @@
-// What the graphics card needs to draw a galaxy in three dimensions (D380): its arms as numbers for the shaders, its
+// What the graphics card needs to draw a galaxy in three dimensions (D391): its arms as numbers for the shaders, its
 // glowing clouds and young clusters (laid onto its face-on maps), its single stars as points in space, how thick and
 // how bright each of its parts is, and a block of noise that makes its dust clumpy. Pure arithmetic from a seed: the
 // same in Node and the browser.

@@ -410,11 +410,11 @@ export function overlayKeepOut(world: World, shot: ShotSettings, frame: number, 
   } finally { measuring.restore(); }
 }
 
-/** How many samples a frame of a galaxy in three dimensions takes in an export (D380). */
+/** How many samples a frame of a galaxy in three dimensions takes in an export (D391). */
 const GALAXY_STILL_SAMPLES = 32;
 
 /**
- * What a galaxy map's frames need before the first is drawn (D380): the render's picture where the shot looks at it
+ * What a galaxy map's frames need before the first is drawn (D391): the render's picture where the shot looks at it
  * flat; where the graphics card cannot draw the galaxy in three dimensions, its flat picture made at full detail.
  */
 export async function galaxyFramesReady(galaxy: GalaxySettings | undefined, shot: ShotSettings): Promise<void> {
@@ -437,7 +437,7 @@ export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engi
   const settings = spaceSettingsOf(world.get('map_space', shot.spaceId));
   const scene = spaceScene(settings, t);
   const look = settings?.look;
-  // A galaxy (D380): its render where the shot looks at it flat, else in three dimensions (its flat picture where the
+  // A galaxy (D391): its render where the shot looks at it flat, else in three dimensions (its flat picture where the
   // graphics card cannot draw that).
   const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
   const render = galaxy ? currentRender(galaxy) : null;
@@ -537,7 +537,7 @@ export async function runExport(o: {
   // (A solar system as photographed, D191: its pictures loaded before the first frame, and credited.)
   const solarPhotos = spaceMap && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'solar' && !!spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.look?.photo;
   if (solarPhotos) await preloadImages([...Object.values(PHOTO_TEXTURES), RING_TEXTURE]);
-  // (A galaxy, D380: its render's picture loaded, or where the card cannot draw it, its flat picture made, before the first frame.)
+  // (A galaxy, D391: its render's picture loaded, or where the card cannot draw it, its flat picture made, before the first frame.)
   const galaxyDrawn = spaceMap ? spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.galaxy : undefined;
   if (galaxyDrawn && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'galaxy') await galaxyFramesReady(galaxyDrawn, o.shot);
   if (nearbyStars) { await loadNearbyStars(); await loadExoplanets(); }

@@ -65,7 +65,7 @@ export function SkyLookDialog() {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
-  // (A galaxy map has a look of its own, D380; its stars' look only when its places are drawn as stars.)
+  // (A galaxy map has a look of its own, D391; its stars' look only when its places are drawn as stars.)
   const [stars, setStars] = useState(false);
   const close = () => s.set({ dialog: null });
   if (!space || !settings) return null;

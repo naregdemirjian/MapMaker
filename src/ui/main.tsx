@@ -57,7 +57,7 @@ function shown(width: number, height: number) {
 (window as unknown as { __mapmaker: unknown }).__mapmaker = {
   // (Galaxy pictures, D193: for the tests, drawing without the graphics card, and forgetting what was baked.)
   setGalaxyGL, forgetBakedGalaxies,
-  // (The galaxy in three dimensions, D380: for the tests, drawing without it; how it stands; the render being made.)
+  // (The galaxy in three dimensions, D391: for the tests, drawing without it; how it stands; the render being made.)
   setGalaxyVolume,
   galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false } : null; },
   galaxyRenderJob() { const j = galaxyRenderJob(); return j ? { spaceId: j.spaceId, progress: j.progress, stage: j.stage, width: j.width, height: j.height } : null; },

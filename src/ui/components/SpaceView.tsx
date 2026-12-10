@@ -58,7 +58,7 @@ export function SpaceView() {
   }, []);
   // (A galaxy's picture, D193: drawn again when its draft or its bake is ready.)
   useEffect(() => onGalaxyPictures(() => force((n) => n + 1)), []);
-  // (A galaxy being rendered, D380: drawn again as it fills in.)
+  // (A galaxy being rendered, D391: drawn again as it fills in.)
   useEffect(() => onGalaxyRender(() => force((n) => n + 1)), []);
   // (The galaxy in three dimensions takes a sample more each frame while the view rests, until it has enough.)
   const frameAsked = useRef(0);
@@ -75,7 +75,7 @@ export function SpaceView() {
   const cat = scene.cat;
   // How the map looks (D130), seen as a flat chart or not (D131).
   const look = settings?.look;
-  // A galaxy map (D380): its render, shown flat when the map is set to be seen so (a shot: when its camera is the
+  // A galaxy map (D391): its render, shown flat when the map is set to be seen so (a shot: when its camera is the
   // picture's); else the galaxy in three dimensions. A render being made is shown as it fills in.
   const galaxy = settings?.catalogue === 'galaxy' ? settings.galaxy : undefined;
   const render = currentRender(galaxy);
@@ -190,7 +190,7 @@ export function SpaceView() {
     const other = e.button === 2 || e.shiftKey;
     if (e.button === 1) e.preventDefault();
     if (rendering) return;
-    // (A galaxy's render, D380: a drag moves the picture and a right-drag turns it, as on a flat map.)
+    // (A galaxy's render, D391: a drag moves the picture and a right-drag turns it, as on a flat map.)
     if (picture) { drag.current = { kind: other ? 'turn' : 'slide', x: p[0], y: p[1], moved: 0, start: stored }; return; }
     drag.current = { kind: chart ? (other ? 'orbit' : 'pan') : e.button === 1 ? 'dolly' : other ? 'pan' : 'orbit', x: p[0], y: p[1], moved: 0, start: camera };
   }
@@ -326,7 +326,7 @@ export function SpaceView() {
 }
 
 /**
- * A galaxy map's own buttons (D380): its render made from the view (how large, how fine), its progress and a way to
+ * A galaxy map's own buttons (D391): its render made from the view (how large, how fine), its progress and a way to
  * stop it; and between the render, seen flat as the map, and the galaxy in three dimensions to work in.
  */
 function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolean; rendering: boolean; job: ReturnType<typeof galaxyRenderJob>; canRender: boolean; open: boolean; setOpen: (v: boolean) => void; start: (scale: number, samples: number) => void; viewSize: [number, number] }) {

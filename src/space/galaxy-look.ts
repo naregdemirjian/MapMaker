@@ -1,4 +1,4 @@
-// How a galaxy map looks in three dimensions and what its render keeps (D380): pure data, checked when read, shared
+// How a galaxy map looks in three dimensions and what its render keeps (D391): pure data, checked when read, shared
 // by the map's settings, its commands, the graphics card's drawing and the exports.
 import type { Camera } from '../render-engine/camera.ts';
 import type { GalaxySettings } from './galaxy.ts';
@@ -39,7 +39,7 @@ export function galaxyShapeKey(g: Pick<GalaxySettings, 'kind' | 'seed' | 'arms' 
 }
 
 /**
- * A galaxy map's render (D380): the galaxy seen from the working view's camera, worked on until it looks like a
+ * A galaxy map's render (D391): the galaxy seen from the working view's camera, worked on until it looks like a
  * photograph, kept with the project as a picture; the map is then that picture, flat, with the stars, places and
  * realms drawn over it from the same camera.
  */

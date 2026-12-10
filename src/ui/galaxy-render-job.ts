@@ -1,4 +1,4 @@
-// Rendering a galaxy map (D380): the working view's galaxy taken again at full detail, larger and with many samples a
+// Rendering a galaxy map (D391): the working view's galaxy taken again at full detail, larger and with many samples a
 // pixel, tile by tile on the graphics card, until it looks like a photograph; then kept with the project as a picture
 // (one of its files) and made the map's render, which the map then shows flat. One render at a time; it can be
 // stopped, and nothing is kept until it is done.

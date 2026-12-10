@@ -943,7 +943,7 @@ p.small { font-size: 11.5px; }
 /* The solar system side by side (D192): moons chosen by planet. */
 .solar-row-moons { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0; }
 .solar-row-planet { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
-/* A galaxy's render (D380): its progress, and the panel that starts it. */
+/* A galaxy's render (D391): its progress, and the panel that starts it. */
 .galaxy-bar { position: absolute; top: 10px; left: 10px; z-index: 5; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 290px); min-width: 150px; }
 .galaxy-bar .seg button, .galaxy-render-button { background: rgba(20,20,20,0.78); white-space: nowrap; }
 .galaxy-bar .seg button.on { background: var(--accent); color: #fff; }
@@ -1157,5 +1157,5 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .story-design .sd-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-design .sd-add { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
 .story-design textarea { width: 100%; resize: vertical; }
-/* A galaxy map's symbols, explained in its look (D380). */
+/* A galaxy map's symbols, explained in its look (D391). */
 .galaxy-legend { display: block; margin: 6px 0 4px; border: 1px solid var(--line); border-radius: 2px; }

@@ -28,7 +28,7 @@ export interface SpaceScene {
   /** The galaxy drawn (D193: its picture is asked for with galaxyImageNow). */
   galaxy?: GalaxySettings;
   armNames?: Array<{ name: string; at: Vec3; path?: Vec3[] }>;
-  /** A galaxy map's atlas (D380): where the Sun (or home) is, for the lines of longitude, and its name. */
+  /** A galaxy map's atlas (D391): where the Sun (or home) is, for the lines of longitude, and its name. */
   atlas?: { home: Vec3; homeName: string };
   /** Lines from each star down to the plane (not on a galaxy: it is flat). */
   dropLines?: boolean;

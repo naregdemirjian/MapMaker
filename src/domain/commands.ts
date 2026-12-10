@@ -323,7 +323,7 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice): 
   checkGalaxy(galaxy);
   const before = (o.space.galaxy ?? {}) as Record<string, unknown>;
   const next: Record<string, unknown> = { ...galaxy, seed: Math.round(galaxy.seed), systems: Math.round(galaxy.systems), arms: Math.round(galaxy.arms) };
-  // (Its look in three dimensions stays; its render too while it still shows the galaxy's shape, D380.)
+  // (Its look in three dimensions stays; its render too while it still shows the galaxy's shape, D391.)
   if (before.appearance) next.appearance = before.appearance;
   const render = galaxyRenderOf(before.render);
   if (render && render.shape === galaxyShapeKey(next as unknown as GalaxyChoice)) next.render = before.render;
@@ -339,7 +339,7 @@ function galaxyMap(world: World, spaceId: string): { space: MapSpaceRow; o: { sp
 }
 
 /**
- * A galaxy map's render (D380): the picture made from the working view, kept with the project, that the map shows
+ * A galaxy map's render (D391): the picture made from the working view, kept with the project, that the map shows
  * flat; or none (the map is seen in three dimensions again). The picture's file stays in the project, so undo brings
  * the render back.
  */
@@ -354,7 +354,7 @@ export function setGalaxyRender(world: World, spaceId: string, render: GalaxyRen
   return run(world, render ? 'Render the galaxy' : 'Remove the galaxy\'s render', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, galaxy } }) }));
 }
 
-/** How a galaxy map's galaxy looks in three dimensions (D380): its brightness, dust, gas, stars, glow. */
+/** How a galaxy map's galaxy looks in three dimensions (D391): its brightness, dust, gas, stars, glow. */
 export function setGalaxyAppearance(world: World, spaceId: string, appearance: Partial<GalaxyAppearance>, label = 'Change how the galaxy looks'): CommandResult {
   const { space, o, galaxy } = galaxyMap(world, spaceId);
   galaxy.appearance = appearanceOf({ ...appearanceOf(galaxy.appearance), ...appearance });

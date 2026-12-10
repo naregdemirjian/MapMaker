@@ -1,4 +1,4 @@
-// A galaxy map seen as its render (D380): the picture made from the working view, laid flat and moved about as a map
+// A galaxy map seen as its render (D391): the picture made from the working view, laid flat and moved about as a map
 // is (dragged, zoomed, turned), with the stars, places and realms drawn over it from the camera it was taken from.
 // The flat picture's camera keeps where its middle is as a share of the picture's width and height, so it fits a
 // render of any size.

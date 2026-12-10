@@ -20,7 +20,7 @@ export interface SpaceView {
   target: Vec3;
   /** Seen as a flat chart (D131). */
   chart?: boolean;
-  /** Where the camera is (light-years) and how many pixels a radian spans at the middle of the picture (not on a chart): for drawing the galaxy in three dimensions (D380). */
+  /** Where the camera is (light-years) and how many pixels a radian spans at the middle of the picture (not on a chart): for drawing the galaxy in three dimensions (D391). */
   eye?: Vec3;
   focal?: number;
 }

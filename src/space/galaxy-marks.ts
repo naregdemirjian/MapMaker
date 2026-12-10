@@ -1,4 +1,4 @@
-// A galaxy map's own markings (D380): drawn as an atlas of the galaxy, not as a chart of the stars. Rings round
+// A galaxy map's own markings (D391): drawn as an atlas of the galaxy, not as a chart of the stars. Rings round
 // the middle and lines of galactic longitude from the Sun; places by the symbols star atlases give their kinds
 // (nebulae squares, open clusters dotted rings, globular clusters crossed rings, galaxies ellipses…); star systems
 // as small points; the arms' names in spaced capitals along the arms.

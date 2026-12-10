@@ -61,9 +61,9 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D381. The galaxy close in: close maps, a thin sheet in the plane, single stars, dark clouds
+### D392. The galaxy close in: close maps, a thin sheet in the plane, single stars, dark clouds
 
-**Why.** D380's known fault: close in, the galaxy was soft (its maps hold 70 light-years a texel while working, 35 in
+**Why.** D391's known fault: close in, the galaxy was soft (its maps hold 70 light-years a texel while working, 35 in
 a render), and at a slant each speck of the maps, carried up through the layers, showed as a streak.
 
 **What.**
@@ -82,7 +82,7 @@ a render), and at a slant each speck of the maps, carried up through the layers,
   times brighter; a class comes in as its cells grow from 2 to 7 pixels apart, so the closer the view the more stars.
   Where the disc is bright, more; blue-white in the arms, yellow-white elsewhere, some orange; dimmed by the dust in
   front. The glow gives up the light they take (4.5 % a class), so the galaxy is as bright from afar as before.
-- **Mended (D380)**: on a card too slow for the view (frames seconds apart, as without a graphics card) the working
+- **Mended (D391)**: on a card too slow for the view (frames seconds apart, as without a graphics card) the working
   view stayed at full size, its rule counting only frames under 2 s apart; it now counts every frame asked for while
   the view is being drawn, and paints a close map in fewer rows a frame there.
 
@@ -101,7 +101,7 @@ alike and many orange (glitter).
 **Known faults.** Close in, dark clouds let more light through than the same dust spread evenly, so a lane is a
 little lighter there than from afar. The flat render is still a picture: zoomed past its pixels it shows them.
 
-### D380. The Milky Way overhauled: a galaxy in three dimensions, rendered as a photograph, seen flat as the map
+### D391. The Milky Way overhauled: a galaxy in three dimensions, rendered as a photograph, seen flat as the map
 
 **Why.** The user (10 December): "complete overhaul of the milky way thing": in three dimensions; "render" instead of
 bake, worked on until it looks like a real photograph of the galaxy; that render saved, opened at any time, and the
@@ -139,7 +139,7 @@ then speed while working; and a look of the galaxy map's own, not the star map's
 near the Sun; a render made, kept, seen flat, zoomed, 3D and back; the look panel; the workflow's Milky Way step alone.
 **Not kept.** A log curve metered on the mean light (edge on, burnt white); dust as thin as the young stars (the lane
 a bright orange line). **Known faults.** Close in the galaxy is soft (maps of 70 light-years a pixel at work, 35 in a
-render; mended in D381). A render takes minutes in the test browser (no graphics card); on a card it should take seconds (not
+render; mended in D392). A render takes minutes in the test browser (no graphics card); on a card it should take seconds (not
 measured).
 
 ### D379. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
