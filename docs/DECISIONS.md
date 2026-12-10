@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D401. The globe, step 1 (G1): a Globe studio, the Earth in space with the real Sun for any date and time
+
+(On the side branch, as D400.) **Why.** The user (10 December): "Ok lets build it", every step in this session.
+D400's three choices were not answered: its recommendations are taken, as near as the app allows.
+
+**What.** A sixth studio, **Globe** (Alt+6; a studio rather than D400's tab: the app's pages are studios), its own
+panels: the globe, Look, Speed and pictures, Time. Nothing of a project is read or written; a session never opens
+in it; away from it nothing is drawn; Space, arrows and Delete there never reach the map. Its code (110 KB) loads on
+first opening. The **pictures ship with the app** (`data/globe`, 16 MB, not 30: WebP, and the stars split): there is
+no place to download them from. Four views (Whole Earth; Station, 420 km up with the afternoon below and the Sun
+just over the horizon; Looking down; Night side), glided between; drag turns the globe under the pointer, right-drag
+looks, the wheel comes closer, W A S D R F fly. Time: now, played at 1 to 3,600 times, any date and hour, the Sun's
+overhead point and the Moon's age said. Quick while moving, sharp when still; a frame meter; a speed test at the
+size shown, full HD and 2,560 × 1,440; pictures to 3,840 × 2,160 at full quality. Its settings are kept in the
+browser, never the time.
+
+**The stars, made again**: the Milky Way's glow as a picture (2,048 × 1,024) and 333,292 stars as points drawn
+each frame, sharp at any zoom. Gaia's terms allow no use that is sold (CC BY-NC 3.0 IGO): were the app ever sold,
+the stars need ESA's leave or another source.
+
+**Checked.** Tests: six studios and the Globe's layout; the camera (the ground grabbed stays under the pointer, the
+glide stays looking down, the station's Sun 3 to 9° up at the upper left); the Sun by the date; the files' readers.
+In the test browser (in software, no graphics card): every view reaches its sharp frame, a drag, the map's date
+unchanged by the keys, away and back, the speed test (1.2 to 2.9 s a frame in software: says nothing of a card), a
+picture saved; no page errors. **Mended on the way**: bright stars drawn twice (Canopus, Alpha Centauri, Capella,
+Procyon; of the brightest 50, 8 had a twin, now none: the glow taken away had made a saturated top uneven);
+near the poles a star broke into a row of points (2 to 3 times the stars a square degree at the same distance from
+the Milky Way, now 1.25: the climb looks along a row as far as a texel is high); the city lights lost every town
+below a fifth of full brightness (now only the picture's moonlit land, at most 43 of 255, is taken away, and the
+lights are twice as bright: the towns between the cities show, as in NASA's picture).
+
+**Not known**: the speed on the user's card (Speed and pictures, Test the speed); the colours on the user's screen.
+**Seen, not mended**: close in (Looking down) the clouds and the sea are soft: the pictures hold 5 km a texel.
+**Tried and not kept**: the stars from the 4,096 picture alone (close in, a grid of dots in square glows); at the
+poles, a wider box alone (still twice the stars).
+
 ### D400. The globe: the Earth and any planet as a sphere, with the real Sun and Moon: a plan (not built yet)
 
 (Numbered D400 because it was made on a side branch, `claude/side-17968754092507`, beside the main line's D384 onward;

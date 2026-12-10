@@ -19,8 +19,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
 `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
 `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`).
 
-**Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through; then one pass of
-optimising.**
+**Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through.**
 
 1. Plain faults: **done** (D346).
 2. Mountains: **colours done** (D347); **the too-high land mended** (D350): peaks 6 to 9 km (were 15 to 24), land
@@ -93,7 +92,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps, without stopping, taking the recommendations
   (10 December). Steps 1 and 2 done (D381, D382).
 - **City maps** (design D383, `docs/CITY_MAPS_PLAN.md`): not built; three choices await the user.
-- **The globe** (D400, `docs/GLOBE_PLAN.md`, branch `claude/side-17968754092507`): not built; 60 fps first.
+- **The globe** (D400; branch `claude/side-17968754092507`, `docs/GLOBE_PLAN.md`): step 1 done (D401); next D402. 60 fps first.
 
 ## The user
 
@@ -138,7 +137,7 @@ Results must be worth what they cost.
 - **Short records**: ten lines for a thing not kept, under forty for a thing kept.
 - **One run before, one after.** Fix the planet, the places and the sizes before photographing or measuring.
 - **This file stays under 2,300 words.** The history is in `docs/DECISIONS.md`.
-- **A new session for each step.**
+- **One session carries on through the steps** (the user, 10 December).
 - A change to looks alone (colours, lines on the map) needs the Earth test and one planet in the app, not 16
   planets through the chain. The bench is rebuilt only when something must be measured.
 - Not worth doing: hours for a difference a user would hardly see.
@@ -148,8 +147,7 @@ Results must be worth what they cost.
 - Long runs go in the background; carry on meanwhile and wait with one `until ...; do sleep 60; done` loop.
 - Measure before changing, and set the pass marks from the Earth before trying anything. Then one change at a
   time. No long rounds of tuning: if a few tries do not move the mark, stop, record it, and think again.
-- Delete old snapshots and bench outputs from the scratch folder (it filled the disk once); give `rm -rf` plain
-  paths, not shell variables.
+- Delete old snapshots and bench outputs from the scratch folder; give `rm -rf` plain paths, not shell variables.
 - Heavy test files one at a time (`--test-concurrency=1`) if memory is short.
 
 ## Planet work

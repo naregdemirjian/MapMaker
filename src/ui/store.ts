@@ -228,14 +228,16 @@ export class AppStore {
   private toolOf: Record<'map' | 'history' | 'looks', Tool> = { map: 'select', history: 'select', looks: 'select' };
   setPage(p: Page) {
     const from = this.pageNow();
-    if (!presents(p)) savePage(p);
+    // (A session opens on the page last worked in on the world: never in Presentation, nor in the Globe, D401, whose
+    // pictures are loaded only when it is chosen.)
+    if (!presents(p) && p !== 'globe') savePage(p);
     // (In pages that do not draw on the map, the map only chooses and inspects: Select. Each page that draws takes
     // up again the tool last in hand there.)
     if (from === 'map' || from === 'history' || from === 'looks') this.toolOf[from] = this.tool;
     const tool: Tool = (p === 'map' || p === 'history' || p === 'looks') && toolOnPage(this.toolOf[p], p) ? this.toolOf[p] : 'select';
     const shots = presents(p) ? { presentPage: p as 'shots' | 'export' } : {};
     if (presents(p)) this.set({ page: p, ...shots, tool, ...(this.mode === 'present' ? {} : { mode: 'present' as const, historyPlay: { ...this.historyPlay, on: false } }) });
-    else this.set({ page: p, tool, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }) });
+    else this.set({ page: p, tool, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }), ...(p === 'globe' && this.historyPlay.on ? { historyPlay: { ...this.historyPlay, on: false } } : {}) });
   }
   /** A studio opened: its page (Presentation: the one of its two last used). */
   setStudio(st: Studio) { this.setPage(st === 'present' ? this.presentPage : st); }

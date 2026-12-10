@@ -132,7 +132,7 @@
     "source": "https://visibleearth.nasa.gov/collection/1484/blue-marble (through https://gibs.earthdata.nasa.gov)",
     "licence": "NASA imagery, not under copyright in the United States; free to use with the credit NASA asks for",
     "credit": "NASA Earth Observatory (Reto Stöckli), Blue Marble: Next Generation; served by NASA GIBS",
-    "usedFor": "The finer pattern of simulated planets' land seen from space, closer than about 2,000 km (data/terrain/earth-finer.bin: what the photograph has between the 10 km pixels of the planets' whole pictures and 2.4 km, on wild land: a rule tying it to the land's fine shape, and about a thousand pieces of 156 km laid on a planet by example; D369; shown with the fine pattern, and turned off with it per map).",
+    "usedFor": "The finer pattern of simulated planets' land seen from space, closer than about 2,000 km (data/terrain/earth-finer.bin: what the photograph has between the 10 km pixels of the planets' whole pictures and 2.4 km, on wild land: a rule tying it to the land's fine shape, and about a thousand pieces of 156 km laid on a planet by example; D369; shown with the fine pattern, and turned off with it per map). Also the Earth by day on the Globe (data/globe/earth-day-8k.webp, D401: the August 2004 picture from NASA GIBS at 500 m, as 20 × 10 tiles of 512 pixels, made 8,192 × 4,096).",
     "retrieved": "2026-12-09",
     "converted": "32 pieces of 45° (2,048 × 2,048 PNG) laid side by side; what each pixel has beyond the means of its 4 × 4 block (the app's 4,096 grid) kept, on land away from rivers, lakes, coasts, ice, fields and towns (Natural Earth 1:10m; the land cover; the Earth's heights from the terrain tiles at zoom 6); the rule fitted to the heights' fine shape; the pieces stored as brightness and half-fine colour (docs/research/planet-realism/scripts/stage3/finer/build.sh).",
     "sources": [
@@ -264,5 +264,81 @@
     "credit": "Pictures of the Sun, the planets and the Moon: Solar System Scope (solarsystemscope.com), CC BY 4.0.",
     "usedFor": "The Sun, the planets and the Moon as photographed on solar system maps (D191)",
     "retrieved": "2026-11-21"
+  },
+  {
+    "id": "black-marble-2016",
+    "name": "Black Marble 2016: the Earth at night (NASA Earth Observatory, VIIRS)",
+    "version": "2016 composite, as NASA GIBS serves it (layer VIIRS_Black_Marble, 2016-01-01), level 4 (20 × 10 tiles of 512 pixels)",
+    "source": "https://earthobservatory.nasa.gov/features/NightLights (through https://gibs.earthdata.nasa.gov)",
+    "licence": "NASA imagery, not under copyright in the United States; free to use with the credit NASA asks for",
+    "credit": "NASA Earth Observatory, Black Marble 2016 (Suomi NPP VIIRS); served by NASA GIBS",
+    "usedFor": "The city lights on the night side of the Globe (D401)",
+    "retrieved": "2026-12-10",
+    "converted": "The tiles joined and made 8,192 × 4,096; the red channel kept alone (the lights; the picture's moonlit land, blue, falls away), WebP quality 85 (docs/research/globe/pack.py)",
+    "sources": [
+      {
+        "file": "earth-night-8k.webp",
+        "sha256": "86277c3cba35150d54f383e8cb5fc78e1f07f7047b44b5fdc1c718f7c33b821d"
+      }
+    ]
+  },
+  {
+    "id": "earth-clouds-sss",
+    "name": "Solar System Scope: the Earth's clouds (8k)",
+    "version": "8k_earth_clouds.jpg",
+    "source": "https://www.solarsystemscope.com/textures/",
+    "licence": "CC BY 4.0",
+    "credit": "The Earth's clouds: Solar System Scope (solarsystemscope.com), from NASA's pictures, CC BY 4.0.",
+    "usedFor": "The clouds of the Globe and their shadows (D401)",
+    "retrieved": "2026-12-10",
+    "converted": "Grey, WebP quality 75 (docs/research/globe/pack.py)",
+    "sources": [
+      {
+        "file": "earth-clouds-8k.webp",
+        "sha256": "e2d5a918d67cb8481c02a0a39cca39f60c84509dac026299657db121678026a3"
+      }
+    ]
+  },
+  {
+    "id": "lro-moon",
+    "name": "CGI Moon Kit: the Moon's colour (LROC) and heights (LOLA), NASA Scientific Visualization Studio",
+    "version": "lroc_color_poles_4k.tif and ldem_16.tif (SVS 4720)",
+    "source": "https://svs.gsfc.nasa.gov/4720",
+    "licence": "NASA imagery, not under copyright in the United States; free to use with credit",
+    "credit": "NASA's Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter: LROC colour, LOLA heights)",
+    "usedFor": "The Moon of the Globe: its colours and its relief in low light (D401)",
+    "retrieved": "2026-12-10",
+    "converted": "The colours 4,096 × 2,048 WebP; the heights 2,048 × 1,024 in steps of 2 m, each row as differences, deflated (moon-heights-2k.bin; docs/research/globe/pack.py)",
+    "sources": [
+      {
+        "file": "moon-4k.webp",
+        "sha256": "00549a5588747286999ff083fd3117019ff004d817e4999c43a6ed06bb670a0c"
+      },
+      {
+        "file": "moon-heights-2k.bin",
+        "sha256": "14686039b9af2506acfd54d341e35f44125a2ea8de936eec3d72d484cf48c42f"
+      }
+    ]
+  },
+  {
+    "id": "svs-deep-star-maps-2020",
+    "name": "Deep Star Maps 2020, NASA Scientific Visualization Studio (from Gaia DR2, Hipparcos-2 and Tycho-2)",
+    "version": "starmap_2020_4k.exr (SVS 4851), linear light, 4,096 × 2,048",
+    "source": "https://svs.gsfc.nasa.gov/4851",
+    "licence": "NASA's picture is free to use with credit; the Gaia data it is made from are ESA's, under CC BY-NC 3.0 IGO: use that is not sold, with credit (for an app that is sold, ESA's permission is needed, or another star map)",
+    "credit": "NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.",
+    "usedFor": "The stars and the Milky Way behind the Globe (D401)",
+    "retrieved": "2026-12-10",
+    "converted": "Split in two (docs/research/globe/pack.py): the sky's glow without its stars, 2,048 × 1,024 WebP (stars-glow-2k.webp); and the 333,292 stars that stand above it, each made one point where its light is centred, its light summed from the texels it was drawn over (stars-points.bin). The app draws the glow as a picture and each star as a point of light.",
+    "sources": [
+      {
+        "file": "stars-glow-2k.webp",
+        "sha256": "76b81b8392032825e5675f7a6897d4c2fb9e14f8c1e7cac559682df848912004"
+      },
+      {
+        "file": "stars-points.bin",
+        "sha256": "b847cb38f80df430f3adf4fdbd2bf60f9e1622b88fa0ea3ead988f6c18e97a98"
+      }
+    ]
   }
 ]

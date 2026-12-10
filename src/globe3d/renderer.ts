@@ -1,0 +1,649 @@
+// The globe's renderer (D401): draws a frame description (scene.ts) with the shaders of shaders.ts on a WebGL2 canvas of
+// its own. Ported from the concept (docs/research/globe/concept/globe.js), made for moving pictures:
+//
+//   - shaders prepared in the background where the card can (KHR_parallel_shader_compile, P9): `ready()` says when;
+//   - no waiting on the card while drawing (the concept read a pixel back after each part to time it): times come
+//     from the card's own clock where it offers one (EXT_disjoint_timer_query_webgl2), a few frames late;
+//   - the air at half size while moving (P3) or for every pixel, steps where they count (P4), a smaller picture
+//     scaled up while the size gives way (P6), four samples a pixel for stills;
+//   - pictures sent to the card in slices across frames (P8, assets.ts calls `uploadSlices`).
+import {
+  FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
+  STARS_VS, STARS_FS, airShader, compositeShader, type SceneOptions,
+} from './shaders.ts';
+import { starLight } from './assets.ts';
+
+export type Vec3 = [number, number, number];
+/** A 3 x 3 matrix, row by row. */
+export type Mat3 = number[];
+
+export interface Atmosphere {
+  on: boolean; Rg: number; Rt: number;
+  rayleigh: Vec3; rayleighH: number; mieScat: Vec3; mieAbs: Vec3; mieH: number; mieG: number;
+  ozone: Vec3; ozoneC: number; ozoneW: number; groundAlbedo: number; sunAng: number;
+}
+
+export interface Look {
+  relief: number; glintRough: number; glint: number; lights: number; cloudGain: number; cloudH: number; cloudShadow: number;
+  albedoGain: number; saturation: number; ovMode: number; ovOpacity: number; starGain: number; coronaGain: number;
+  fill: number; cloudCover: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
+  lightTint: Vec3; oceanTint: Vec3; landTint: Vec3; airglow: Vec3; palette: Vec3[];
+  ring: { inner: number; outer: number; opacity: number; color: Vec3 } | null;
+  /** AgX's look: power and saturation (1, 1 plain). */
+  power: number; sat: number;
+}
+
+/** The pictures a frame can use, by the shader's name for them. */
+export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail';
+const SLOTS: Slot[] = ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_moonCol', 'u_moonNrm', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail'];
+
+/** One frame: what is drawn and how (scene.ts makes them). Positions are relative to the camera, kilometres. */
+export interface Frame {
+  width: number; height: number;
+  atmosphere: Atmosphere;
+  camera: { right: Vec3; up: Vec3; fwd: Vec3; fov: number };
+  planet: { c: Vec3; frame: Mat3; pole: Vec3; kind: number };
+  sun: { c: Vec3; p: Vec3; m: Vec3; R: number; E: Vec3; L: Vec3 };
+  moon: { c: Vec3; p: Vec3; pm: Vec3; R: number; frame: Mat3; albedo: number; relief: number; solarEclipse: boolean; lunarEclipse: boolean } | null;
+  look: Look;
+  celestial: Mat3;
+  textures: Partial<Record<Slot, WebGLTexture>>;
+  exposure: number; bloom: number; bloomClamp: number; vignette: number; grain: number;
+  curve: 'agx' | 'punchy'; sunScreen: Vec3; spikes: number;
+  detail: { box: [number, number, number, number]; night: boolean } | null;
+}
+
+/** How a frame is drawn: the quick one while moving, the sharp one when still, or a still for export. */
+export interface Quality {
+  /** The air at half size (2), at full size (1), or marched in the composite pass for every pixel (0). */
+  air: 0 | 1 | 2;
+  /** Steps along a ray through the air: at most, and at least (P4). */
+  steps: number; stepsMin: number;
+  /** The scene's size against the picture's: below 1 while the size gives way (P6); 2 for four samples a pixel. */
+  scale: number;
+}
+
+export const QUICK: Quality = { air: 2, steps: 24, stepsMin: 8, scale: 1 };
+export const SHARP: Quality = { air: 0, steps: 40, stepsMin: 12, scale: 1 };
+export const STILL: Quality = { air: 0, steps: 64, stepsMin: 16, scale: 2 };
+
+interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
+interface Program { p: WebGLProgram; vs: WebGLShader; fs: WebGLShader; name: string; u: (n: string) => WebGLUniformLocation | null }
+
+/** Why this computer cannot show the globe (null: it can). */
+export function unsupportedReason(gl: WebGL2RenderingContext | null): string | null {
+  if (!gl) return 'This computer’s graphics do not offer WebGL 2, which the globe needs.';
+  if (!gl.getExtension('EXT_color_buffer_float')) return 'This computer’s graphics cannot draw into floating-point pictures, which the globe needs.';
+  return null;
+}
+
+export class GlobeRenderer {
+  readonly gl: WebGL2RenderingContext;
+  readonly canvas: HTMLCanvasElement | OffscreenCanvas;
+  /** The card's name as the browser gives it, and whether it draws in software (no graphics card). */
+  readonly card: string;
+  readonly software: boolean;
+  private aniso: { TEXTURE_MAX_ANISOTROPY_EXT: number } | null;
+  private parallel: { COMPLETION_STATUS_KHR: number } | null;
+  private timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+  private vao: WebGLVertexArrayObject;
+  private progs: Record<'trans' | 'ms' | 'normals' | 'air' | 'comp' | 'down' | 'up' | 'final' | 'stars', Program>;
+  /** The stars as points (starField), and the picture of the scene's size they are drawn into each frame. */
+  private stars: { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number; texelSr: number } | null = null;
+  private starLayer: Target | null = null;
+  private maxPoint = 64;
+  private linked = false;
+  readonly tex: Record<string, WebGLTexture> = {};
+  private blank: WebGLTexture;
+  private lutKey = '';
+  private trans: Target | null = null;
+  private msT: Target | null = null;
+  private hdr: Target | null = null;
+  private airFb: { fb: WebGLFramebuffer; s: WebGLTexture; t: WebGLTexture; w: number; h: number } | null = null;
+  private blooms: Target[] = [];
+  private queries: Array<{ q: WebGLQuery; at: number }> = [];
+  /** The card's time for the last frame it has reported (ms), or null where it keeps no clock. */
+  gpuMs: number | null = null;
+
+  constructor(canvas: HTMLCanvasElement | OffscreenCanvas, options: SceneOptions = {}) {
+    const gl = canvas.getContext('webgl2', {
+      antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false,
+      preserveDrawingBuffer: false, powerPreference: 'high-performance',
+    }) as WebGL2RenderingContext | null;
+    const why = unsupportedReason(gl);
+    if (why) throw new Error(why);
+    this.gl = gl!;
+    this.canvas = canvas;
+    gl!.getExtension('OES_texture_float_linear');
+    this.aniso = gl!.getExtension('EXT_texture_filter_anisotropic');
+    this.parallel = gl!.getExtension('KHR_parallel_shader_compile');
+    this.timer = gl!.getExtension('EXT_disjoint_timer_query_webgl2');
+    const info = gl!.getExtension('WEBGL_debug_renderer_info');
+    this.card = String((info ? gl!.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl!.getParameter(gl!.RENDERER)) ?? '');
+    this.software = /swiftshader|llvmpipe|software|basic render/i.test(this.card);
+    this.vao = gl!.createVertexArray()!;
+    // (All nine programs are given to the card at once; with the parallel extension it prepares them on its own
+    // threads while the page goes on, and `ready()` asks without waiting.)
+    this.progs = {
+      trans: this.program('trans', TRANSMITTANCE_FS), ms: this.program('ms', MULTISCAT_FS), normals: this.program('normals', NORMALS_FS),
+      air: this.program('air', airShader(options)), comp: this.program('comp', compositeShader(options)),
+      down: this.program('down', DOWN_FS), up: this.program('up', UP_FS), final: this.program('final', FINAL_FS),
+      stars: this.program('stars', STARS_FS, STARS_VS),
+    };
+    this.maxPoint = (gl!.getParameter(gl!.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] || 1;
+    this.blank = this.texture2D(1, 1, gl!.RGBA8, gl!.RGBA, gl!.UNSIGNED_BYTE, new Uint8Array([128, 128, 0, 128]), false);
+  }
+
+  private program(name: string, fs: string, vsSource: string = FULLSCREEN_VS): Program {
+    const gl = this.gl;
+    const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const vs = sh(gl.VERTEX_SHADER, vsSource), f = sh(gl.FRAGMENT_SHADER, fs);
+    const p = gl.createProgram()!;
+    gl.attachShader(p, vs); gl.attachShader(p, f);
+    gl.linkProgram(p);
+    const locs = new Map<string, WebGLUniformLocation | null>();
+    return { p, vs, fs: f, name, u: (n) => { if (!locs.has(n)) locs.set(n, gl.getUniformLocation(p, n)); return locs.get(n)!; } };
+  }
+
+  /** Whether the shaders are prepared (asks without waiting where the card can say; else waits once). */
+  ready(): boolean {
+    if (this.linked) return true;
+    const gl = this.gl;
+    const all = Object.values(this.progs);
+    if (this.parallel && !all.every((P) => gl.getProgramParameter(P.p, this.parallel!.COMPLETION_STATUS_KHR))) return false;
+    for (const P of all) {
+      if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) {
+        const log = gl.getShaderInfoLog(P.fs) || gl.getShaderInfoLog(P.vs) || gl.getProgramInfoLog(P.p);
+        throw new Error(`The globe's ${P.name} shader: ${log}`);
+      }
+    }
+    this.linked = true;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- pictures
+  texture2D(w: number, h: number, internal: number, format: number, type: number, data: ArrayBufferView | null, mips = true, wrapS: number | null = null): WebGLTexture {
+    const gl = this.gl, t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapS ?? gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (mips) this.mips(t);
+    return t;
+  }
+
+  private mips(t: WebGLTexture) {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  }
+
+  private keep(name: string, t: WebGLTexture) {
+    if (this.tex[name] && this.tex[name] !== t) this.gl.deleteTexture(this.tex[name]);
+    this.tex[name] = t;
+  }
+  /** Lets go of a picture no longer needed. */
+  drop(name: string): void {
+    if (this.tex[name]) { this.gl.deleteTexture(this.tex[name]); delete this.tex[name]; }
+  }
+
+  /**
+   * A picture sent to the card in slices of rows (P8): the texture is made at once, its rows filled one slice per
+   * call of the returned step (the caller spreads the calls over frames), its smaller levels made after the last.
+   * `channels`: 'rgb' (sRGB colours) or 'r' (one channel, linear: the clouds, the lights).
+   */
+  uploadSlices(name: string, img: ImageBitmap, channels: 'rgb' | 'r', rowsPerSlice = 512, wrap: 'repeat' | 'clamp' = 'repeat'): () => Promise<boolean> {
+    const gl = this.gl, w = img.width, h = img.height;
+    const t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    const levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
+    gl.texStorage2D(gl.TEXTURE_2D, levels, channels === 'rgb' ? gl.SRGB8_ALPHA8 : gl.R8, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    let y = 0;
+    return async () => {
+      if (y >= h) return true;
+      const rows = Math.min(rowsPerSlice, h - y);
+      const slice = await createImageBitmap(img, 0, y, w, rows, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, rows, channels === 'rgb' ? gl.RGBA : gl.RED, gl.UNSIGNED_BYTE, slice);
+      slice.close();
+      y += rows;
+      if (y < h) return false;
+      this.mips(t);
+      this.keep(name, t);
+      return true;
+    };
+  }
+
+  /** A small picture at once (ImageBitmap or canvas). */
+  imageTexture(name: string, img: TexImageSource, srgb = true, wrap: 'repeat' | 'clamp' = 'repeat'): WebGLTexture {
+    const gl = this.gl, t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.mips(t);
+    this.keep(name, t);
+    return t;
+  }
+
+  /** A height map (km, w x h, rows from the north) and an optional water mask → the relief's normals. */
+  heightNormals(name: string, w: number, h: number, heightsKm: Float32Array, radiusKm: number, water: WebGLTexture | null = null): void {
+    const gl = this.gl;
+    const hTex = this.texture2D(w, h, gl.R32F, gl.RED, gl.FLOAT, heightsKm, false);
+    gl.bindTexture(gl.TEXTURE_2D, hTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    const out = this.texture2D(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, false);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
+    gl.viewport(0, 0, w, h);
+    const P = this.progs.normals;
+    gl.useProgram(P.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hTex); gl.uniform1i(P.u('u_height'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, water ?? this.blank); gl.uniform1i(P.u('u_water'), 1);
+    gl.uniform2f(P.u('u_size'), w, h); gl.uniform1f(P.u('u_radius'), radiusKm); gl.uniform1f(P.u('u_hasWater'), water ? 1 : 0);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb); gl.deleteTexture(hTex);
+    this.mips(out);
+    this.keep(name, out);
+  }
+
+    /**
+   * The sky behind everything (D401): its glow (the Milky Way and the stars too faint to stand out) as a picture, its
+   * light made linear on the card; and the stars, each a point of light kept on the card, drawn every frame where it
+   * is (so that a star stays a sharp point however close the camera looks, and moves smoothly).
+   */
+  starField(name: string, glow: ImageBitmap, stars: { w: number; h: number; x: Float32Array; y: Float32Array; light: Uint8Array }): void {
+    const gl = this.gl;
+    const w = glow.width, h = glow.height;
+    const out = this.texture2D(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, false);
+    const glowTex = this.texture2D(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, false);
+    gl.bindTexture(gl.TEXTURE_2D, glowTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, glow);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
+    gl.viewport(0, 0, w, h);
+    // (pack.py: the log2 of the light, 2^-16 to 1, in a byte.)
+    const glowP = this.oneOff(`#version 300 es
+precision highp float;
+uniform sampler2D u_glow; uniform vec2 u_size;
+out vec4 o;
+float lin(float b) { return exp2(16.0 * b - 16.0); }
+void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = vec4(lin(b.r), lin(b.g), lin(b.b), 1.0); }`);
+    gl.useProgram(glowP.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, glowTex); gl.uniform1i(glowP.u('u_glow'), 0);
+    gl.uniform2f(glowP.u('u_size'), w, h);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb); gl.deleteTexture(glowTex); gl.deleteProgram(glowP.p);
+    this.mips(out);
+    this.keep(name, out);
+    // The stars: a direction on the sky's own axes (as the shader reads the star map) and a light each.
+    const n = stars.x.length;
+    const dir = new Float32Array(n * 3), light = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const ra = (0.5 - stars.x[i] / stars.w) * 2 * Math.PI, dec = (0.5 - stars.y[i] / stars.h) * Math.PI;
+      dir[3 * i] = Math.cos(dec) * Math.cos(ra); dir[3 * i + 1] = Math.cos(dec) * Math.sin(ra); dir[3 * i + 2] = Math.sin(dec);
+      for (let c = 0; c < 3; c++) light[3 * i + c] = starLight(stars.light[3 * i + c]);
+    }
+    this.dropStars();
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    const bDir = gl.createBuffer()!, bLight = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, bDir); gl.bufferData(gl.ARRAY_BUFFER, dir, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bLight); gl.bufferData(gl.ARRAY_BUFFER, light, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(this.vao);
+    this.stars = { vao, buffers: [bDir, bLight], count: n, texelSr: ((2 * Math.PI) / stars.w) * (Math.PI / stars.h) };
+  }
+
+  private dropStars() {
+    const s = this.stars;
+    if (!s) return;
+    this.gl.deleteVertexArray(s.vao);
+    s.buffers.forEach((b) => this.gl.deleteBuffer(b));
+    this.stars = null;
+  }
+
+  /** The stars drawn as points of light into a picture of the scene's size, for the scene pass to read (D401). */
+  private drawStars(f: Frame, IW: number, IH: number): boolean {
+    const st = this.stars, gl = this.gl;
+    if (!st || !f.textures.u_stars || f.look.starGain <= 0) return false;
+    if (!this.starLayer || this.starLayer.w !== IW || this.starLayer.h !== IH) { this.freeTarget(this.starLayer); this.starLayer = this.target(IW, IH); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.starLayer.fb);
+    gl.viewport(0, 0, IW, IH);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const P = this.progs.stars, u = P.u, c = f.camera;
+    gl.useProgram(P.p);
+    gl.uniformMatrix3fv(u('u_celestial'), false, colMajor(f.celestial));
+    gl.uniform3fv(u('u_right'), c.right); gl.uniform3fv(u('u_up'), c.up); gl.uniform3fv(u('u_fwd'), c.fwd);
+    gl.uniform1f(u('u_tanHalf'), Math.tan((c.fov * Math.PI) / 360));
+    gl.uniform2f(u('u_res'), IW, IH);
+    // (Each star a little round spot, the same size on the screen whatever size the scene is drawn at; never so small
+    // that it flickers as it moves.)
+    const sigma = Math.max(0.55, 0.7 * (IW / f.width));
+    gl.uniform1f(u('u_sigma'), sigma);
+    gl.uniform1f(u('u_size'), Math.min(this.maxPoint, Math.ceil(6 * sigma) + 1));
+    gl.uniform1f(u('u_texelSr'), st.texelSr);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.bindVertexArray(st.vao);
+    gl.drawArrays(gl.POINTS, 0, st.count);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vao);
+    return true;
+  }
+
+  /** A small program used once, prepared at once (waits for the card). */
+  private oneOff(fs: string, vs: string = FULLSCREEN_VS): Program {
+    const gl = this.gl;
+    const sh = (type: number, src: string) => {
+      const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`The globe's shader: ${gl.getShaderInfoLog(s)}`);
+      return s;
+    };
+    const p = gl.createProgram()!;
+    const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(p, v); gl.attachShader(p, f);
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`The globe's program: ${gl.getProgramInfoLog(p)}`);
+    gl.deleteShader(v); gl.deleteShader(f);
+    return { p, vs: v, fs: f, name: 'one-off', u: (n) => gl.getUniformLocation(p, n) };
+  }
+
+  // ---------------------------------------------------------------- targets
+  private target(w: number, h: number, internal: number = this.gl.RGBA16F): Target {
+    const gl = this.gl;
+    const tex = this.texture2D(w, h, internal, gl.RGBA, internal === gl.RGBA8 ? gl.UNSIGNED_BYTE : gl.HALF_FLOAT, null, false, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { tex, fb, w, h };
+  }
+  private freeTarget(t: Target | null) { if (t) { this.gl.deleteTexture(t.tex); this.gl.deleteFramebuffer(t.fb); } }
+
+  private airTarget(w: number, h: number) {
+    if (this.airFb && this.airFb.w === w && this.airFb.h === h) return this.airFb;
+    const gl = this.gl;
+    if (this.airFb) { gl.deleteTexture(this.airFb.s); gl.deleteTexture(this.airFb.t); gl.deleteFramebuffer(this.airFb.fb); }
+    const mk = () => { const t = this.texture2D(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, false, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return t; };
+    const s = mk(), t = mk();
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t, 0);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.airFb = { fb, s, t, w, h };
+    return this.airFb;
+  }
+
+  private sizeTargets(IW: number, IH: number) {
+    if (this.hdr && this.hdr.w === IW && this.hdr.h === IH) return;
+    this.freeTarget(this.hdr); this.hdr = this.target(IW, IH);
+    this.blooms.forEach((b) => this.freeTarget(b));
+    this.blooms = [];
+    let w = IW, h = IH;
+    for (let i = 0; i < 7 && w > 8 && h > 8; i++) { w = Math.ceil(w / 2); h = Math.ceil(h / 2); this.blooms.push(this.target(w, h)); }
+  }
+
+  private setAtmosphere(P: Program, a: Atmosphere) {
+    const gl = this.gl, u = P.u;
+    gl.uniform1f(u('u_Rg'), a.Rg); gl.uniform1f(u('u_Rt'), a.Rt);
+    gl.uniform3fv(u('u_rayleigh'), a.rayleigh); gl.uniform1f(u('u_rayleighH'), a.rayleighH);
+    gl.uniform3fv(u('u_mieScat'), a.mieScat); gl.uniform3fv(u('u_mieAbs'), a.mieAbs);
+    gl.uniform1f(u('u_mieH'), a.mieH); gl.uniform1f(u('u_mieG'), a.mieG);
+    gl.uniform3fv(u('u_ozone'), a.ozone); gl.uniform1f(u('u_ozoneC'), a.ozoneC); gl.uniform1f(u('u_ozoneW'), a.ozoneW);
+    gl.uniform1f(u('u_sunAng'), a.sunAng);
+  }
+
+  /** The air's two tables (made again only when the air changes, P2). */
+  private prepareAtmosphere(a: Atmosphere) {
+    const key = JSON.stringify([a.Rg, a.Rt, a.rayleigh, a.rayleighH, a.mieScat, a.mieAbs, a.mieH, a.mieG, a.ozone, a.ozoneC, a.ozoneW, a.groundAlbedo, Math.round(a.sunAng * 1e5)]);
+    if (key === this.lutKey && this.trans && this.msT) return;
+    const gl = this.gl;
+    this.trans ??= this.target(TRANS_LUT_W, TRANS_LUT_H);
+    this.msT ??= this.target(MS_LUT, MS_LUT);
+    gl.bindVertexArray(this.vao);
+    let P = this.progs.trans;
+    gl.useProgram(P.p); this.setAtmosphere(P, a);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.trans.fb); gl.viewport(0, 0, TRANS_LUT_W, TRANS_LUT_H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    P = this.progs.ms;
+    gl.useProgram(P.p); this.setAtmosphere(P, a);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.trans.tex); gl.uniform1i(P.u('u_transLUT'), 0);
+    gl.uniform1f(P.u('u_groundAlbedo'), a.groundAlbedo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.lutKey = key;
+  }
+
+  /** Everything the two scene passes share. */
+  private sceneUniforms(P: Program, f: Frame, q: Quality, IW: number, IH: number) {
+    const gl = this.gl, u = P.u;
+    gl.useProgram(P.p);
+    this.setAtmosphere(P, f.atmosphere);
+    const texOf: Record<string, WebGLTexture | undefined> = { u_transLUT: this.trans!.tex, u_msLUT: this.msT!.tex, ...f.textures };
+    ['u_transLUT', 'u_msLUT', ...SLOTS].forEach((name, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, texOf[name] ?? this.blank);
+      gl.uniform1i(u(name), i);
+    });
+    const has = (n: Slot) => (f.textures[n] ? 1 : 0);
+    gl.uniform1f(u('u_hasDay'), has('u_day')); gl.uniform1f(u('u_hasNight'), has('u_night'));
+    gl.uniform1f(u('u_hasClouds'), has('u_clouds')); gl.uniform1f(u('u_hasNrm'), has('u_nrm'));
+    gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
+    gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
+    gl.uniform3fv(u('u_airglow'), f.look.airglow);
+    const db = f.detail?.box ?? [0, 0, 1, 1];
+    gl.uniform1f(u('u_hasDetail'), has('u_detail')); gl.uniform1f(u('u_detNight'), f.detail?.night ? 1 : 0);
+    gl.uniform4f(u('u_detBox'), (db[0] * Math.PI) / 180, (db[1] * Math.PI) / 180, (db[2] * Math.PI) / 180, (db[3] * Math.PI) / 180);
+    gl.uniform2f(u('u_res'), IW, IH); gl.uniform2f(u('u_jit'), 0, 0);
+    const c = f.camera;
+    gl.uniform3fv(u('u_right'), c.right); gl.uniform3fv(u('u_up'), c.up); gl.uniform3fv(u('u_fwd'), c.fwd);
+    gl.uniform1f(u('u_tanHalf'), Math.tan((c.fov * Math.PI) / 360));
+    gl.uniform1i(u('u_steps'), Math.max(1, Math.min(128, Math.round(q.steps))));
+    gl.uniform1i(u('u_stepsMin'), Math.max(1, Math.min(q.steps, Math.round(q.stepsMin))));
+    const p = f.planet;
+    gl.uniform3fv(u('u_pC'), p.c); gl.uniformMatrix3fv(u('u_pFrame'), false, colMajor(p.frame)); gl.uniform3fv(u('u_pole'), p.pole);
+    gl.uniform1i(u('u_kind'), p.kind); gl.uniform1f(u('u_atmo'), f.atmosphere.on ? 1 : 0);
+    gl.uniform3fv(u('u_sC'), f.sun.c); gl.uniform3fv(u('u_sP'), f.sun.p); gl.uniform3fv(u('u_sM'), f.sun.m);
+    gl.uniform1f(u('u_Rs'), f.sun.R); gl.uniform3fv(u('u_sunE'), f.sun.E); gl.uniform3fv(u('u_sunL'), f.sun.L);
+    const m = f.moon;
+    gl.uniform1f(u('u_hasMoon'), m ? 1 : 0);
+    gl.uniform1f(u('u_solarEcl'), m?.solarEclipse ? 1 : 0); gl.uniform1f(u('u_lunarEcl'), m?.lunarEclipse ? 1 : 0);
+    if (m) {
+      gl.uniform3fv(u('u_mC'), m.c); gl.uniform3fv(u('u_mP'), m.p); gl.uniform3fv(u('u_pM'), m.pm);
+      gl.uniform1f(u('u_Rm'), m.R); gl.uniformMatrix3fv(u('u_mFrame'), false, colMajor(m.frame));
+      gl.uniform1f(u('u_moonAlbedo'), m.albedo); gl.uniform1f(u('u_moonRelief'), m.relief);
+    }
+    const L = f.look;
+    const ones: Array<[string, number]> = [
+      ['u_relief', L.relief], ['u_glintRough', L.glintRough], ['u_glint', L.glint], ['u_lights', L.lights], ['u_cloudGain', L.cloudGain],
+      ['u_cloudH', L.cloudH], ['u_cloudShadow', L.cloudShadow], ['u_albedoGain', L.albedoGain], ['u_saturation', L.saturation],
+      ['u_ovOpacity', L.ovOpacity], ['u_starGain', L.starGain], ['u_coronaGain', L.coronaGain], ['u_fill', L.fill],
+      ['u_cloudCover', L.cloudCover], ['u_seed', L.seed], ['u_sea', L.sea], ['u_ice', L.ice], ['u_moist', L.moist],
+      ['u_bands', L.bands], ['u_glow', L.glow],
+    ];
+    for (const [k, v] of ones) gl.uniform1f(u(k), v);
+    gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform3fv(u('u_oceanTint'), L.oceanTint); gl.uniform3fv(u('u_landTint'), L.landTint);
+    gl.uniform1i(u('u_ovMode'), L.ovMode);
+    for (let i = 0; i < 7; i++) gl.uniform3fv(u(`u_c${i}`), L.palette[i] ?? [0.5, 0.5, 0.5]);
+    gl.uniform4fv(u('u_ring'), L.ring ? [L.ring.inner, L.ring.outer, L.ring.opacity, 1] : [0, 0, 0, 0]);
+    gl.uniform3fv(u('u_ringCol'), L.ring?.color ?? [0.8, 0.75, 0.65]);
+    gl.uniformMatrix3fv(u('u_celestial'), false, colMajor(f.celestial));
+  }
+
+  /** The size the scene is drawn at for a frame and a quality. */
+  static sceneSize(f: Pick<Frame, 'width' | 'height'>, q: Pick<Quality, 'scale'>): [number, number] {
+    const s = q.scale >= 2 ? Math.floor(q.scale) : Math.max(0.25, Math.min(1, q.scale));
+    return [Math.max(8, Math.round(f.width * s)), Math.max(8, Math.round(f.height * s))];
+  }
+
+  /**
+   * Draws a frame onto the canvas (or into `into`, a framebuffer of the frame's size, for pictures out). Does not wait
+   * for the card. `bands` > 1 splits the scene into strips of rows (for drawing in software without a long stall).
+   */
+  render(f: Frame, q: Quality, bands = 1): void {
+    if (!this.ready()) return;
+    const gl = this.gl;
+    const W = f.width, H = f.height;
+    const [IW, IH] = GlobeRenderer.sceneSize(f, q);
+    const ss = q.scale >= 2 ? Math.floor(q.scale) : 1;
+    this.prepareAtmosphere(f.atmosphere);
+    this.sizeTargets(IW, IH);
+    const query = this.beginTiming();
+    // ---- the stars, as points of light, for the scene pass to add where it sees the sky
+    const starsDrawn = this.drawStars(f, IW, IH);
+    gl.bindVertexArray(this.vao);
+    const strips = (w: number, h: number) => {
+      if (bands > 1) gl.enable(gl.SCISSOR_TEST);
+      for (let i = 0; i < bands; i++) {
+        const y0 = Math.floor((h * i) / bands), y1 = Math.floor((h * (i + 1)) / bands);
+        if (bands > 1) gl.scissor(0, y0, w, y1 - y0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (bands > 1) gl.flush();
+      }
+      gl.disable(gl.SCISSOR_TEST);
+    };
+    // ---- the air, at half size (or full)
+    const airMode = q.air === 0 || !f.atmosphere.on ? 1 : 0;
+    let air = this.airFb;
+    if (!airMode) {
+      const s = q.air;
+      air = this.airTarget(Math.ceil(IW / s), Math.ceil(IH / s));
+      const A = this.progs.air;
+      this.sceneUniforms(A, f, q, IW, IH);
+      gl.uniform1f(A.u('u_airScale'), s);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, air.fb);
+      gl.viewport(0, 0, air.w, air.h);
+      strips(air.w, air.h);
+    }
+    // ---- the scene
+    const C = this.progs.comp;
+    this.sceneUniforms(C, f, q, IW, IH);
+    gl.uniform1i(C.u('u_airMode'), airMode);
+    gl.uniform1f(C.u('u_airScale'), q.air || 1);
+    gl.uniform2f(C.u('u_airSize'), air?.w ?? 1, air?.h ?? 1);
+    gl.uniform1f(C.u('u_keyH'), 4.0); gl.uniform1f(C.u('u_keyL'), 0.12); gl.uniform1f(C.u('u_keyMin'), 0.2);
+    const unitS = 2 + SLOTS.length, unitT = unitS + 1, unitP = unitT + 1;
+    gl.activeTexture(gl.TEXTURE0 + unitS); gl.bindTexture(gl.TEXTURE_2D, air && !airMode ? air.s : this.blank); gl.uniform1i(C.u('u_airS'), unitS);
+    gl.activeTexture(gl.TEXTURE0 + unitT); gl.bindTexture(gl.TEXTURE_2D, air && !airMode ? air.t : this.blank); gl.uniform1i(C.u('u_airT'), unitT);
+    gl.activeTexture(gl.TEXTURE0 + unitP); gl.bindTexture(gl.TEXTURE_2D, starsDrawn ? this.starLayer!.tex : this.blank); gl.uniform1i(C.u('u_starPts'), unitP);
+    gl.uniform1f(C.u('u_hasStarPts'), starsDrawn ? 1 : 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr!.fb);
+    gl.viewport(0, 0, IW, IH);
+    strips(IW, IH);
+    // (The air's and the stars' pictures are unbound, so that the next frame's passes do not read what they write.)
+    gl.activeTexture(gl.TEXTURE0 + unitS); gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0 + unitT); gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0 + unitP); gl.bindTexture(gl.TEXTURE_2D, null);
+    // ---- glow: down the chain, then back up adding each level
+    const D = this.progs.down;
+    gl.useProgram(D.p);
+    let src: Target = this.hdr!;
+    for (const b of this.blooms) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, b.fb); gl.viewport(0, 0, b.w, b.h);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex);
+      gl.uniform1i(D.u('u_src'), 0); gl.uniform2f(D.u('u_texel'), 1 / src.w, 1 / src.h);
+      gl.uniform1f(D.u('u_clampMax'), src === this.hdr ? f.bloomClamp : 65000);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      src = b;
+    }
+    const U = this.progs.up;
+    gl.useProgram(U.p);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = this.blooms.length - 1; i > 0; i--) {
+      const from = this.blooms[i], to = this.blooms[i - 1];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb); gl.viewport(0, 0, to.w, to.h);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from.tex);
+      gl.uniform1i(U.u('u_src'), 0); gl.uniform2f(U.u('u_texel'), 1 / from.w, 1 / from.h); gl.uniform1f(U.u('u_radius'), 1.0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.disable(gl.BLEND);
+    // ---- exposure, film curve, to the screen's size
+    const F = this.progs.final;
+    gl.useProgram(F.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hdr!.tex); gl.uniform1i(F.u('u_hdr'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.blooms[0]?.tex ?? this.blank); gl.uniform1i(F.u('u_bloom'), 1);
+    gl.uniform2f(F.u('u_outRes'), W, H); gl.uniform1f(F.u('u_ss'), ss);
+    gl.uniform1f(F.u('u_exposure'), f.exposure); gl.uniform1f(F.u('u_bloomK'), f.bloom);
+    gl.uniform1f(F.u('u_vignette'), f.vignette); gl.uniform1f(F.u('u_grain'), f.grain);
+    gl.uniform1i(F.u('u_curve'), f.curve === 'punchy' ? 1 : 0);
+    gl.uniform3fv(F.u('u_sunScreen'), f.sunScreen); gl.uniform1f(F.u('u_spikes'), f.spikes);
+    gl.uniform1f(F.u('u_lookPower'), f.look.power); gl.uniform1f(F.u('u_lookSat'), f.look.sat);
+    if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.endTiming(query);
+  }
+
+  // ---------------------------------------------------------------- the card's clock (P12)
+  private beginTiming(): WebGLQuery | null {
+    this.collectTimings();
+    if (!this.timer || this.queries.length > 4) return null;
+    const q = this.gl.createQuery()!;
+    this.gl.beginQuery(this.timer.TIME_ELAPSED_EXT, q);
+    return q;
+  }
+  private endTiming(q: WebGLQuery | null) {
+    if (!q || !this.timer) return;
+    this.gl.endQuery(this.timer.TIME_ELAPSED_EXT);
+    this.queries.push({ q, at: performance.now() });
+  }
+  /** Takes in the card's times that have come back. */
+  pollTimings(): void { this.collectTimings(); }
+  private collectTimings() {
+    if (!this.timer) return;
+    const gl = this.gl;
+    const disjoint = gl.getParameter(this.timer.GPU_DISJOINT_EXT);
+    while (this.queries.length && gl.getQueryParameter(this.queries[0].q, gl.QUERY_RESULT_AVAILABLE)) {
+      const { q } = this.queries.shift()!;
+      if (!disjoint) this.gpuMs = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+      gl.deleteQuery(q);
+    }
+  }
+
+  /** Waits until the card has done all it was given (for measuring only: a read waits, `finish` does not). */
+  sync(): void { const px = new Uint8Array(4); this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, px); }
+
+  /** Lets go of everything on the card. */
+  dispose(): void {
+    const gl = this.gl;
+    for (const t of Object.values(this.tex)) gl.deleteTexture(t);
+    for (const P of Object.values(this.progs)) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
+    [this.trans, this.msT, this.hdr, this.starLayer, ...this.blooms].forEach((t) => this.freeTarget(t));
+    this.dropStars();
+    if (this.airFb) { gl.deleteTexture(this.airFb.s); gl.deleteTexture(this.airFb.t); gl.deleteFramebuffer(this.airFb.fb); }
+    gl.deleteTexture(this.blank);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+}
+
+/** A row-major 3 x 3 matrix in the column-major order WebGL takes. */
+export function colMajor(m: Mat3): Float32Array {
+  return new Float32Array([m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
+}

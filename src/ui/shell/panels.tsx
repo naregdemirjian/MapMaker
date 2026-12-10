@@ -21,6 +21,7 @@ import { EventOutlinePanel } from '../panels/EventOutline.tsx';
 import { LookPartsPanel } from '../panels/LookParts.tsx';
 import { StageBar } from '../components/StageBar.tsx';
 import { TimeBar } from '../components/TimeBar.tsx';
+import { GlobePanel, GlobeLookPanel, GlobeSpeedPanel, GlobeTimePanel } from '../components/Globe.tsx';
 import { presents } from './studios.ts';
 import { VIEWER, type PanelId } from './dock.ts';
 import { panelInfo } from './studios.ts';
@@ -74,6 +75,10 @@ export function PanelContent({ id }: { id: PanelId }) {
     case 'event-outline': return <EventOutlinePanel />;
     case 'parts': return <LookPartsPanel />;
     case 'story-design': return <StoryDesignPanel />;
+    case 'globe': return <GlobePanel />;
+    case 'globe-look': return <GlobeLookPanel />;
+    case 'globe-speed': return <GlobeSpeedPanel />;
+    case 'globe-time': return <GlobeTimePanel />;
   }
   return null;
 }

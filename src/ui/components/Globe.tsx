@@ -1,0 +1,275 @@
+// The Globe studio's panels (D401): the globe itself with its overlays (views to go to, where the camera is, the
+// frame meter, the loading), its look, its time, and its speed and pictures. The globe is drawn by its own bundle
+// (src/globe3d/), loaded the first time the studio opens; these panels only set and show (globe-state.ts).
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
+import { useGlobe, showGlobe, hideGlobe, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture } from '../globe-state.ts';
+import { ResetButton } from '../shell/Reset.tsx';
+
+const FRAME_MS = 1000 / 60;
+
+const deg = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(0)}° ${v >= 0 ? pos : neg}`;
+const place = (lon: number, lat: number) => `${deg(lat, 'N', 'S')}, ${deg(lon, 'E', 'W')}`;
+const km = (v: number) => (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(1));
+
+/** The globe, with its overlays. */
+export function GlobePanel() {
+  const g = useGlobe();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current!;
+    showGlobe(el);
+    return () => hideGlobe(el);
+  }, []);
+  const st = g.stats;
+  return (
+    <div className="globe-panel" data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0}>
+      <div className="globe-box" ref={box} />
+      <div className="globe-hud globe-top-left">
+        <div className="globe-presets" role="group" aria-label="Go to a view">
+          {PRESETS.map((p) => <button key={p.id} className="small" title={p.hint} disabled={!g.ready} onClick={() => goToPreset(p.id)} data-testid={`globe-preset-${p.id}`}>{p.name}</button>)}
+        </div>
+        <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
+      </div>
+      {st && g.ready && <div className="globe-hud globe-top-right" data-testid="globe-where">{km(st.altitude)} km up · over {place(st.lon, st.lat)}</div>}
+      {g.meter && st && g.ready && <Meter st={st} />}
+      {g.progress && !g.error && (
+        <div className="globe-loading" data-testid="globe-loading">
+          <div>{g.progress.what}…</div>
+          <div className="globe-bar"><div style={{ width: `${Math.round((100 * g.progress.done) / Math.max(1, g.progress.total))}%` }} /></div>
+          <div className="muted">The Earth’s pictures (15 MB) are read once a visit; the app goes on meanwhile.</div>
+        </div>
+      )}
+      {g.error && (
+        <div className="globe-loading globe-error" data-testid="globe-error">
+          <div>The globe cannot be shown.</div>
+          <div className="muted">{g.error}</div>
+          <button className="small" onClick={retryGlobe}>Try again</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The frame meter (P12): how fast the globe is drawn while it moves, and the slowest frame. */
+function Meter({ st }: { st: Stats }) {
+  const moving = st.fps !== null;
+  const good = !moving || ((st.fps ?? 0) >= 57 && (st.longest ?? 0) < 2.2 * FRAME_MS);
+  const fair = !moving || (st.fps ?? 0) >= 45;
+  const parts: string[] = [];
+  if (moving) {
+    parts.push(`${st.fps} frames a second`, `slowest ${st.longest} ms`);
+    if (st.scale < 0.995) parts.push(`drawn at ${Math.round(st.scale * 100)} % size`);
+  } else parts.push(st.kind === 'sharp' ? 'Still: the sharp frame' : 'Still');
+  if (st.gpuMs !== null) parts.push(`card ${st.gpuMs.toFixed(1)} ms a frame`);
+  return (
+    <div className={`globe-hud globe-meter ${good ? 'good' : fair ? 'fair' : 'slow'}`} data-testid="globe-meter" title="The frame meter: frames drawn a second while the globe moves (60 is the aim), the slowest of the last few, and the graphics card's own time for a frame where it keeps one. Nothing is drawn while nothing moves.">
+      <span className="dot" />{parts.join(' · ')}{st.software && ' · no graphics card in use: drawn in software, slowly'}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- settings
+/** A slider that changes the globe at once (it is drawn again as it moves). */
+function Range({ label, value, def, min, max, step, format, onChange, testId, hint }: {
+  label: string; value: number; def: number; min: number; max: number; step: number; format: (v: number) => string;
+  onChange: (v: number) => void; testId: string; hint?: string;
+}) {
+  return (
+    <label className="globe-row" title={hint}>
+      <span className="globe-row-name">{label}</span>
+      <span className="slider">
+        <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} data-testid={testId} />
+        <span className="slider-value">{format(value)}</span>
+        <ResetButton def={format(def)} at={value === def} onReset={() => onChange(def)} />
+      </span>
+    </label>
+  );
+}
+
+function Check({ label, value, onChange, testId, hint }: { label: string; value: boolean; onChange: (v: boolean) => void; testId: string; hint?: string }) {
+  return (
+    <label className="check globe-check" title={hint}>
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />{label}
+    </label>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="section">
+      <div className="section-head">{title}</div>
+      <div className="section-body globe-section">{children}</div>
+    </div>
+  );
+}
+
+const pct = (v: number) => `${Math.round(v * 100)} %`;
+const times = (v: number) => `× ${v.toFixed(2).replace(/\.?0+$/, '')}`;
+const stops = (v: number) => (v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`);
+
+/** How the globe looks. */
+export function GlobeLookPanel() {
+  const { settings: s } = useGlobe();
+  const d = DEFAULT_SETTINGS;
+  const set = (patch: Partial<GlobeSettings>) => setGlobe(patch);
+  const atDefault = (Object.keys(d) as Array<keyof GlobeSettings>).every((k) => k === 'time' || k === 'speed' || k === 'quality' || s[k] === d[k]);
+  return (
+    <div className="globe-settings" data-testid="globe-look">
+      <Section title="The Earth">
+        <Check label="Clouds" value={s.clouds} onChange={(v) => set({ clouds: v })} testId="globe-clouds" hint="A picture of the clouds above the ground (Solar System Scope, from NASA's pictures)" />
+        <Range label="Amount" value={s.cloudAmount} def={d.cloudAmount} min={0} max={1.5} step={0.05} format={pct} onChange={(v) => set({ cloudAmount: v })} testId="globe-cloud-amount" />
+        <Check label="Clouds' shadows" value={s.cloudShadows} onChange={(v) => set({ cloudShadows: v })} testId="globe-cloud-shadows" hint="The clouds' shadows on the ground, moving with the Sun" />
+        <Range label="City lights" value={s.lights} def={d.lights} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ lights: v })} testId="globe-lights" hint="The lights at night (NASA's Black Marble), coming on through dusk" />
+        <Range label="Relief" value={s.relief} def={d.relief} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ relief: v })} testId="globe-relief" hint="Mountains lit and shaded from the app's own heights of the Earth" />
+        <Check label="The Sun on the sea" value={s.sunOnSea} onChange={(v) => set({ sunOnSea: v })} testId="globe-glint" hint="The bright glint of the Sun on water; land does not shine" />
+      </Section>
+      <Section title="The air">
+        <Check label="Air" value={s.air} onChange={(v) => set({ air: v })} testId="globe-air" hint="The blue edge, red sunsets and the band of twilight, from how air scatters light" />
+        <Range label="Thickness" value={s.airThickness} def={d.airThickness} min={0.25} max={3} step={0.05} format={times} onChange={(v) => set({ airThickness: v })} testId="globe-air-thickness" />
+        <Range label="Haze" value={s.haze} def={d.haze} min={0} max={4} step={0.05} format={times} onChange={(v) => set({ haze: v })} testId="globe-haze" hint="Dust and droplets in the air: a paler, whiter edge" />
+        <Check label="Glow of the upper air at night" value={s.airglow} onChange={(v) => set({ airglow: v })} testId="globe-airglow" hint="The faint green line about 95 km up, seen over the night side's edge" />
+      </Section>
+      <Section title="The sky">
+        <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (NASA's star map, from ESA's Gaia)" />
+        <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />
+      </Section>
+      <Section title="The camera">
+        <Range label="Exposure" value={s.exposure} def={d.exposure} min={-3} max={3} step={0.1} format={stops} onChange={(v) => set({ exposure: v })} testId="globe-exposure" hint="Brighter or darker, in stops (each doubles the light)" />
+        <Range label="Glow" value={s.glow} def={d.glow} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ glow: v })} testId="globe-glow" hint="The soft glow around bright things, as in a camera's lens" />
+        <Range label="Grain" value={s.grain} def={d.grain} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ grain: v })} testId="globe-grain" />
+      </Section>
+      <div className="globe-foot">
+        <button className="small" disabled={atDefault} onClick={() => set({ ...d, time: s.time, speed: s.speed, quality: s.quality })} data-testid="globe-look-reset">Back to the photo’s look</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- time
+const SPEEDS: Array<{ v: number; name: string; hint: string }> = [
+  { v: 1, name: '× 1', hint: 'Real time' },
+  { v: 60, name: '× 60', hint: 'A minute a second' },
+  { v: 600, name: '× 600', hint: 'Ten minutes a second' },
+  { v: 3600, name: '× 3,600', hint: 'An hour a second: a day in 24 seconds' },
+];
+const DAY = 86400000;
+/** The Moon's age in words (29.5 days from new to new). */
+function moonText(days: number): string {
+  const d = Math.round(days);
+  if (d === 0 || d >= 30) return 'a new Moon';
+  if (d === 15) return 'a full Moon';
+  return `the Moon ${d === 1 ? 'a day' : `${d} days`} old`;
+}
+const pad = (n: number) => String(n).padStart(2, '0');
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** The date and time shown, and the clock. */
+export function GlobeTimePanel() {
+  const { settings: s, stats } = useGlobe();
+  const [pick, setPick] = useState(60);
+  const d = new Date(s.time);
+  const dayStart = Math.floor(s.time / DAY) * DAY;
+  const minutes = Math.floor((s.time - dayStart) / 60000);
+  const play = (v: number) => { setPick(v || pick); setGlobe({ speed: v }); };
+  const isoDate = `${String(d.getUTCFullYear()).padStart(4, '0')}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  return (
+    <div className="globe-time" data-testid="globe-time">
+      <button className={`small ${s.speed ? 'on' : ''}`} onClick={() => play(s.speed ? 0 : pick)} title={s.speed ? 'Stop the clock (Space on the globe)' : 'Run the clock (Space on the globe)'} data-testid="globe-play">{s.speed ? '❚❚' : '▶'}</button>
+      {SPEEDS.map((x) => <button key={x.v} className={`small ${s.speed === x.v ? 'on' : ''}`} title={x.hint} onClick={() => play(x.v)} data-testid={`globe-speed-${x.v}`}>{x.name}</button>)}
+      <span className="globe-date" data-testid="globe-date">{d.getUTCDate()} {MONTHS[d.getUTCMonth()]} {d.getUTCFullYear()} · {pad(d.getUTCHours())}:{pad(d.getUTCMinutes())} UTC</span>
+      <input type="date" value={isoDate} onChange={(e) => {
+        const m = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(e.target.value);
+        if (m) setGlobeTime(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + (s.time - dayStart));
+      }} title="The day (UTC)" data-testid="globe-day" />
+      <input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title="The time of day (UTC): drag to sweep day and night round the Earth" data-testid="globe-time-of-day" />
+      <button className="small" onClick={() => setGlobeTime(Date.now())} title="The moment now" data-testid="globe-now">Now</button>
+      {stats && <span className="muted globe-sun">The Sun overhead at {place(stats.sunLon, stats.sunLat)} · {moonText(stats.moonDays)}</span>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- speed and pictures
+const PICTURES: Array<{ id: string; name: string; size: [number, number] | null }> = [
+  { id: 'shown', name: 'As shown', size: null },
+  { id: 'hd', name: '1,920 × 1,080', size: [1920, 1080] },
+  { id: '4k', name: '3,840 × 2,160', size: [3840, 2160] },
+];
+
+/** How the globe is drawn, the frame meter, the speed test and pictures saved. */
+export function GlobeSpeedPanel() {
+  const g = useGlobe();
+  const s = g.settings;
+  const [pic, setPic] = useState('hd');
+  const rows = g.speed.rows;
+  const at = (size: string) => rows.filter((r) => r.size === size);
+  // (The first size is the globe's own, as shown here.)
+  const shown = rows[0]?.size;
+  const mine = shown ? at(shown) : [];
+  const slowest = mine.length ? Math.max(...mine.map((r) => r.quickMs)) : 0;
+  const verdict = !g.speed.running && mine.length
+    ? (g.stats?.software
+      ? 'No graphics card is in use here: the browser draws in software, far more slowly than any card, so these times do not tell how your computer would do with its card.'
+      : slowest < FRAME_MS
+      ? `At the size shown here (${shown}), every view moves at 60 frames a second (the slowest takes ${slowest.toFixed(1)} ms of the 16.7 a frame may take).`
+      : `At the size shown here (${shown}), the slowest view takes ${slowest.toFixed(1)} ms while moving (60 frames a second needs under 16.7): it is drawn a little smaller while it moves, so that it stays smooth, and sharp again when still.`)
+    : null;
+  return (
+    <div className="globe-settings" data-testid="globe-speed">
+      <Section title="Drawing">
+        <label className="globe-row">
+          <span className="globe-row-name">Quality</span>
+          <select value={s.quality} onChange={(e) => setGlobe({ quality: e.target.value as GlobeSettings['quality'] })} data-testid="globe-quality">
+            <option value="auto">Quick while moving, sharp when still</option>
+            <option value="quick">Always quick</option>
+            <option value="sharp">Always sharp</option>
+          </select>
+        </label>
+        <Check label="The frame meter on the globe" value={g.meter} onChange={setMeter} testId="globe-meter-on" />
+        {g.stats && <div className="muted globe-card">Graphics: {g.stats.card || 'not named by the browser'}{g.stats.software ? ' (software: no graphics card in use)' : ''}</div>}
+      </Section>
+      <Section title="Speed test">
+        <div className="muted">Draws each view at the size shown here, at full HD and at 2,560 × 1,440, quick (as while moving) and sharp (as when still), and times them. 16.7 ms or less a frame is 60 frames a second. Takes about half a minute.</div>
+        <button className="small" disabled={!g.ready || g.speed.running} onClick={() => void runSpeedTest()} data-testid="globe-speed-test">{g.speed.running ? 'Testing…' : 'Test the speed'}</button>
+        {rows.length > 0 && (
+          <table className="globe-speed-table" data-testid="globe-speed-rows">
+            <thead><tr><th>View</th><th>Size</th><th title="Milliseconds a frame while moving">Moving</th><th title="Milliseconds for the sharp frame drawn once still">Still</th></tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className={r.quickMs < FRAME_MS ? 'good' : 'slow'}>
+                  <td>{r.view}</td><td>{r.size}</td><td>{r.quickMs.toFixed(1)} ms</td><td>{r.sharpMs.toFixed(1)} ms</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {verdict && <div className="globe-verdict" data-testid="globe-verdict">{verdict}</div>}
+      </Section>
+      <Section title="A picture">
+        <label className="globe-row">
+          <span className="globe-row-name">Size</span>
+          <select value={pic} onChange={(e) => setPic(e.target.value)} data-testid="globe-picture-size">
+            {PICTURES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <button className="small" disabled={!g.ready || g.saving} data-testid="globe-picture" onClick={() => {
+          const p = PICTURES.find((x) => x.id === pic)!;
+          const box = document.querySelector('.globe-box') as HTMLElement | null;
+          const r = box?.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const size: [number, number] = p.size ?? [Math.round((r?.width ?? 1280) * dpr), Math.round((r?.height ?? 720) * dpr)];
+          void saveGlobePicture(size[0], size[1]);
+        }}>{g.saving ? 'Making the picture…' : 'Save a picture'}</button>
+        <div className="muted">Drawn at full quality: four samples a pixel and the air followed closely.</div>
+      </Section>
+      <Section title="Credits">
+        <div className="muted globe-credits" data-testid="globe-credits">
+          The Earth by day: NASA Earth Observatory, Blue Marble: Next Generation. The lights at night: NASA Earth Observatory, Black Marble 2016.
+          The clouds: Solar System Scope (CC BY 4.0). The Moon: NASA's Scientific Visualization Studio, from the Lunar Reconnaissance Orbiter.
+          The stars: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC (for use that is not sold).
+          The heights: the app's own (Help, Data sources).
+        </div>
+      </Section>
+    </div>
+  );
+}
