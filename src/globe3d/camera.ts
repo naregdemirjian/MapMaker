@@ -212,11 +212,12 @@ export function look(v: View, W: number, dx: number, dy: number): View {
 
 /**
  * Closer or further, by a share of the height (`steps` > 0 closer; a wheel notch is about 1). Moves along the line
- * from the Earth's centre, so the view's direction is kept.
+ * from the Earth's centre, so the view's direction is kept. (D405) No further than `top` (km): beyond the Moon's
+ * distance (MAX_ALT), out to the galaxy where the world allows, nearly twice as far a notch.
  */
-export function zoom(v: View, steps: number): View {
+export function zoom(v: View, steps: number, top = MAX_ALT): View {
   const alt = altitude(v);
-  const next = Math.max(MIN_ALT, Math.min(MAX_ALT, alt * Math.pow(0.85, steps)));
+  const next = Math.max(MIN_ALT, Math.min(Math.max(top, MIN_ALT), alt * Math.pow(alt >= MAX_ALT ? 0.55 : 0.85, steps)));
   return { ...v, pos: scale(normalize(v.pos), R_EARTH + next) };
 }
 
@@ -235,7 +236,8 @@ export function fly(v: View, move: Vec3, dt: number, fast = false): View {
   if (len(d) < 1e-9) return v;
   let pos = add(v.pos, scale(normalize(d), speed * dt));
   const r = len(pos);
-  pos = scale(pos, Math.max(R_EARTH + MIN_ALT, Math.min(R_EARTH + MAX_ALT, r)) / r);
+  // (No further out than the Moon's distance, or than it is when the wheel took it further, D405.)
+  pos = scale(pos, Math.max(R_EARTH + MIN_ALT, Math.min(R_EARTH + Math.max(MAX_ALT, alt), r)) / r);
   // (The view turns with the ground under it, so that flying round the Earth keeps the horizon level.)
   const axis = cross(normalize(v.pos), normalize(pos)), s = len(axis);
   const turned = s > 1e-12 ? rotateView({ ...v, pos: v.pos }, scale(axis, 1 / s), Math.asin(Math.min(1, s))) : v;
@@ -249,7 +251,8 @@ export function between(a: View, b: View, t: number): View {
   const ha = altitude(a), hb = altitude(b);
   const arc = Math.acos(Math.max(-1, Math.min(1, dot(pa, pb))));
   // (A long way round climbs, so the globe is seen turning rather than the ground rushing by.)
-  const lift = Math.min(1, arc / 1.2) * Math.max(ha, hb, 4000) * 0.8 * Math.sin(Math.PI * e);
+  // (No higher than the Moon's distance: from far out, D405, the height falls smoothly as it is.)
+  const lift = Math.min(1, arc / 1.2) * Math.min(MAX_ALT, Math.max(ha, hb, 4000)) * 0.8 * Math.sin(Math.PI * e);
   const h = Math.exp(Math.log(Math.max(ha, MIN_ALT)) * (1 - e) + Math.log(Math.max(hb, MIN_ALT)) * e) + lift;
   const slerp = (u: Vec3, w: Vec3) => {
     const om = Math.acos(Math.max(-1, Math.min(1, dot(u, w))));

@@ -42,7 +42,7 @@ export const DEFAULT_LOOK: Look = {
   relief: 2.5, glintRough: 0.25, glint: 1, lights: 0.14, cloudGain: 1, cloudH: 8, cloudShadow: 0.5, albedoGain: 1, saturation: 1.05,
   ovMode: 0, ovOpacity: 0.5, starGain: 0.12, coronaGain: 0, fill: 0, cloudCover: 0, seed: 1, sea: 0, ice: 0.25, moist: 0, bands: 14,
   glow: 0, lightTint: [1.0, 0.72, 0.42], oceanTint: [1, 1, 1, 0], landTint: [1, 1, 1, 0], airglow: [0, 0, 0], palette: [], ring: null,
-  power: 1.12, sat: 1.12,
+  power: 1.12, sat: 1.12, starPoints: 1,
 };
 
 // ---------------------------------------------------------------- frames of reference
@@ -128,6 +128,8 @@ export interface FrameOptions {
   ovDetail?: { box: [number, number, number, number] } | null;
   /** (D404) The world drawn: its size, axes, Sun and kind (the Earth when left out). */
   world?: World;
+  /** (D405) Far out: the Sun gives no light (the world and its Sun are the Space maps' to draw, smaller than a pixel). */
+  sunHidden?: boolean;
 }
 
 /** The Earth's frame for the renderer at a moment, seen by a camera (world coordinates, km). */
@@ -156,11 +158,11 @@ export function makeFrame(o: FrameOptions): Frame {
   // from Jupiter on, it would be brighter still and drawn black. The Earth's Sun (1.5e4) is as it was.
   const camDist = len(sub(Sun, cam.eye)), Rs = earth ? A.R_SUN : Math.max(A.R_SUN, 1.2 * ((cam.fov * RAD) / W) * camDist);
   const Ls = Math.min((1 / omega) * (A.R_SUN / Rs) ** 2, 3e4);
-  const E: Vec3 = [1, 1, 1], L: Vec3 = [Ls, Ls, Ls];
+  const E: Vec3 = o.sunHidden ? [0, 0, 0] : [1, 1, 1], L: Vec3 = o.sunHidden ? [0, 0, 0] : [Ls, Ls, Ls];
   // The Sun on the screen, and how much of it shows (for the lens's spikes).
   let sunScreen: Vec3 = [0, 0, 0], corona = 0, filter = 1;
   const sp = project(cam, W, H, Sun);
-  if (sp && sp[0] > -W * 0.2 && sp[0] < W * 1.2 && sp[1] > -H * 0.2 && sp[1] < H * 1.2) {
+  if (!o.sunHidden && sp && sp[0] > -W * 0.2 && sp[0] < W * 1.2 && sp[1] > -H * 0.2 && sp[1] < H * 1.2) {
     const toS = sub(Sun, cam.eye), rs = A.R_SUN / len(toS);
     const toP = sub(P, cam.eye);
     let vis = 1 - cover(rs, Math.asin(Math.min(1, (Rg + (atmosphere.on ? 15 : 0)) / len(toP))), angle(toS, toP));

@@ -22,6 +22,8 @@ export interface World {
   id: WorldId; name: string;
   /** Mean radius, km. */
   R: number;
+  /** (D405) The gravity at its surface (m/s²): how fast a low orbit goes round. */
+  gravity: number;
   /** The shader's kind: 0 the Earth's pictures (the sea, city lights, clouds), 5 one picture without water. */
   kind: 0 | 5;
   /** The world's picture (longitude 0 in the middle, east to the right), and its ring's (across, inside out). */
@@ -82,8 +84,8 @@ export function planetFromSun(id: PlanetId | 'earth', jdTT: number): Vec3 {
 }
 
 const SOLAR = 'data/solar-textures/';
-const planet = (id: PlanetId, name: string, R: number, air: AirSettings | null, exposure: number, more: Partial<World> = {}): World => ({
-  id, name, R, kind: 5, picture: `${SOLAR}2k_${id === 'venus' ? 'venus_atmosphere' : id}.jpg`, ring: null, air, exposure, saturation: 1,
+const planet = (id: PlanetId, name: string, R: number, gravity: number, air: AirSettings | null, exposure: number, more: Partial<World> = {}): World => ({
+  id, name, R, gravity, kind: 5, picture: `${SOLAR}2k_${id === 'venus' ? 'venus_atmosphere' : id}.jpg`, ring: null, air, exposure, saturation: 1,
   moon: false,
   axes: (jdTT) => { const d = jdTT - 2451545; const [ra, dec, w] = TURNING[id](d, d / 36525); return iauAxes(ra, dec, w); },
   sun: (jdTT) => { const p = planetFromSun(id, jdTT); return [-p[0], -p[1], -p[2]]; },
@@ -92,7 +94,7 @@ const planet = (id: PlanetId, name: string, R: number, air: AirSettings | null, 
 
 /** The Earth: its axes by sidereal time, its Sun and Moon by Meeus (astro.ts), as the globe has drawn it since G1. */
 export const EARTH: World = {
-  id: 'earth', name: 'Earth', R: A.R_EARTH, kind: 0, picture: null, ring: null, air: {}, exposure: 5.5, saturation: 1, moon: true,
+  id: 'earth', name: 'Earth', R: A.R_EARTH, gravity: 9.81, kind: 0, picture: null, ring: null, air: {}, exposure: 5.5, saturation: 1, moon: true,
   axes: (jdTT) => {
     const g = A.gmst(jdTT - A.deltaT(2000 + (jdTT - 2451545) / 365.25) / 86400);
     const c = Math.cos(g), s = Math.sin(g);
@@ -101,17 +103,17 @@ export const EARTH: World = {
   sun: (jdTT) => A.sunPosition(jdTT),
 };
 
-/** The planets (radii: the IAU's mean; air as the concept drew them, D400). */
+/** The planets (radii: the IAU's mean; gravity: NASA's fact sheets; air as the concept drew them, D400). */
 export const PLANETS: World[] = [
-  planet('mercury', 'Mercury', 2439.7, null, 5.5),
-  planet('venus', 'Venus', 6051.8, { k: 1.5, dust: 6, H: 15, top: 120, haze: [1.0, 0.9, 0.7], hazeAbs: [0.4, 0.8, 2.0], g: 0.75, ozone: 0 }, 3.2),
-  planet('mars', 'Mars', 3389.5, { k: 0.02, dust: 2.2, H: 11, top: 90, haze: [1.0, 0.62, 0.38], hazeAbs: [0.5, 1.4, 3.0], g: 0.65, ozone: 0 }, 5.5),
-  planet('jupiter', 'Jupiter', 69911, { k: 0.12, dust: 0.2, H: 27, top: 600, ozone: 0 }, 3.6, { saturation: 1.15 }),
-  planet('saturn', 'Saturn', 58232, { k: 0.1, dust: 0.2, H: 60, top: 700, ozone: 0 }, 3.8, {
+  planet('mercury', 'Mercury', 2439.7, 3.7, null, 5.5),
+  planet('venus', 'Venus', 6051.8, 8.87, { k: 1.5, dust: 6, H: 15, top: 120, haze: [1.0, 0.9, 0.7], hazeAbs: [0.4, 0.8, 2.0], g: 0.75, ozone: 0 }, 3.2),
+  planet('mars', 'Mars', 3389.5, 3.71, { k: 0.02, dust: 2.2, H: 11, top: 90, haze: [1.0, 0.62, 0.38], hazeAbs: [0.5, 1.4, 3.0], g: 0.65, ozone: 0 }, 5.5),
+  planet('jupiter', 'Jupiter', 69911, 24.79, { k: 0.12, dust: 0.2, H: 27, top: 600, ozone: 0 }, 3.6, { saturation: 1.15 }),
+  planet('saturn', 'Saturn', 58232, 10.44, { k: 0.1, dust: 0.2, H: 60, top: 700, ozone: 0 }, 3.8, {
     ring: { inner: 1.24, outer: 2.27, opacity: 0.95, picture: `${SOLAR}2k_saturn_ring_alpha.png`, color: [0.85, 0.78, 0.66] },
   }),
-  planet('uranus', 'Uranus', 25362, { k: 0.1, dust: 0.3, H: 28, top: 400, ozone: 0 }, 4),
-  planet('neptune', 'Neptune', 24622, { k: 0.1, dust: 0.3, H: 20, top: 400, ozone: 0 }, 4),
+  planet('uranus', 'Uranus', 25362, 8.87, { k: 0.1, dust: 0.3, H: 28, top: 400, ozone: 0 }, 4),
+  planet('neptune', 'Neptune', 24622, 11.15, { k: 0.1, dust: 0.3, H: 20, top: 400, ozone: 0 }, 4),
 ];
 
 export const WORLDS: World[] = [EARTH, ...PLANETS];
@@ -146,7 +148,7 @@ export function inventedWorld(s: InventedSpec): World {
     return iauAxes(90, 90 - tilt, Math.atan2(own[1], own[0]) / RAD);
   };
   return {
-    id: 'invented', name: s.name, R: s.R, kind: 0, picture: null, ring: null, air: inventedAir(s.pressureBar, s.gravityEarth, s.scaleHeightKm),
+    id: 'invented', name: s.name, R: s.R, gravity: 9.81 * Math.max(0.01, s.gravityEarth || 1), kind: 0, picture: null, ring: null, air: inventedAir(s.pressureBar, s.gravityEarth, s.scaleHeightKm),
     exposure: 5.5, saturation: 1, moon: false,
     axes, sun: sunAt,
   };

@@ -32,6 +32,8 @@ export interface Look {
   ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean } | null;
   /** AgX's look: power and saturation (1, 1 plain). */
   power: number; sat: number;
+  /** (D405) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */
+  starPoints: number;
 }
 
 /** The pictures a frame can use, by the shader's name for them. */
@@ -339,7 +341,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   /** The stars drawn as points of light into a picture of the scene's size, for the scene pass to read (D401). */
   private drawStars(f: Frame, IW: number, IH: number): boolean {
     const st = this.stars, gl = this.gl;
-    if (!st || !f.textures.u_stars || f.look.starGain <= 0) return false;
+    const pts = f.look.starPoints ?? 1;
+    if (!st || !f.textures.u_stars || f.look.starGain <= 0 || pts <= 0) return false;
     if (!this.starLayer || this.starLayer.w !== IW || this.starLayer.h !== IH) { this.freeTarget(this.starLayer); this.starLayer = this.target(IW, IH); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.starLayer.fb);
     gl.viewport(0, 0, IW, IH);
@@ -356,7 +359,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1f(u('u_sigma'), sigma);
     gl.uniform1f(u('u_size'), Math.min(this.maxPoint, Math.ceil(6 * sigma) + 1));
     gl.uniform1f(u('u_texelSr'), st.texelSr);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    // (Their light added up, as much of it as shows.)
+    gl.enable(gl.BLEND); gl.blendColor(pts, pts, pts, pts); gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE);
     gl.bindVertexArray(st.vao);
     gl.drawArrays(gl.POINTS, 0, st.count);
     gl.disable(gl.BLEND);

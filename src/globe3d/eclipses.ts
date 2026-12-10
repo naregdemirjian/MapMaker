@@ -83,6 +83,20 @@ function axis(t: number): { u: Vec3; near: Vec3; gamma: number; along: number; d
   return { u, near, gamma: len(near), along: k, dSM, m };
 }
 
+/**
+ * (D405) Where the Moon's shadow falls at a moment (longitude, latitude): where its axis meets the Earth, or, while the
+ * axis passes beside it, the place nearest the axis (the edge of the day side the shadow grazes).
+ */
+export function shadowPlace(t: number): [number, number] {
+  const { u, near, gamma, m } = axis(t);
+  let at: Vec3 = gamma > 1e-6 ? [near[0] * R_EARTH / gamma, near[1] * R_EARTH / gamma, near[2] * R_EARTH / gamma] : near;
+  if (gamma < R_EARTH) {
+    const back = Math.sqrt(R_EARTH * R_EARTH - gamma * gamma);
+    at = [near[0] - u[0] * back, near[1] - u[1] * back, near[2] - u[2] * back];
+  }
+  return lonLatOf(at, m.gmst);
+}
+
 /** The eclipse of the Sun at the new Moon near `t`, if there is one. */
 export function solarEclipseAt(newMoon: number): Eclipse | null {
   const time = least((t) => axis(t).gamma, newMoon - 0.3 * DAY, newMoon + 0.3 * DAY);

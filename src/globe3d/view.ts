@@ -9,6 +9,8 @@ import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moo
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import * as C from './camera.ts';
+import { startPath, pathView, movesAlone, lookOn, outDone, outTop, type PathKind, type PathStart } from './paths.ts';
+import { farWeights, SKY_ONLY_KM, type FarCamera } from './far.ts';
 import { DEFAULT_SETTINGS, PRESETS, EARTH_SKY, hexLinear, lampLit, mapPictureOf, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture } from './settings.ts';
 
 export { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats, type SpeedRow, type Preset };
@@ -65,6 +67,13 @@ interface MapSlot {
   pending: { key: string; kind: MapPicture | ''; box: [number, number, number, number] | null; cancel: () => void } | null;
 }
 
+/**
+ * (D405) A film: the path it follows from where it began, the clock's moment at its first frame and its speed (the
+ * clock's seconds a second of film), its frames a second and size; `decade`, the seconds of film each ten-fold takes
+ * on the way out.
+ */
+export interface FilmPlan { start: PathStart; time0: number; speed: number; fps: number; W: number; H: number; decade?: number }
+
 export interface GlobeViewOptions {
   settings?: Partial<GlobeSettings>;
   view?: C.View | null;
@@ -79,7 +88,9 @@ export interface GlobeViewOptions {
   /** Called if the graphics card lets go of the drawing (a driver reset): the studio makes the globe again. */
   onLost?: () => void;
   /** Called after each frame drawn on the screen, with where places are on it (D402: the names drawn over it). */
-  onFrame?: (at: C.Projector, W: number, H: number) => void;
+  onFrame?: (at: C.Projector, W: number, H: number, far: FarCamera) => void;
+  /** (D405) The camera's path stopped (the camera moved by hand, or another world shown). */
+  onPathChange?: (kind: PathKind) => void;
 }
 
 export class GlobeView {
@@ -122,6 +133,10 @@ export class GlobeView {
   /** (D404) The project's invented planet, once its pictures are on the card, and what they show. */
   private invented: World | null = null;
   private inventedKey = '';
+  /** (D405) The camera's path, where it began and the seconds of the screen it has run. */
+  private path: { start: PathStart; seconds: number } | null = null;
+  /** (D405) A film is being made: nothing else is drawn meanwhile. */
+  private filming = false;
 
   constructor(host: HTMLElement, o: GlobeViewOptions = {}) {
     this.host = host;
@@ -179,6 +194,8 @@ export class GlobeView {
   /** Changes settings; the globe is drawn again. */
   set(s: Partial<GlobeSettings>): void {
     const was = this.settings.world, ringsWere = this.settings.rings;
+    // (A path belongs to the world it began on.)
+    if (s.world !== undefined && s.world !== was) this.stopPath();
     this.settings = { ...this.settings, ...s };
     if (s.time !== undefined) this.timeReported = s.time;
     if (this.settings.world !== was || (this.settings.rings && !ringsWere)) void this.worldPictures();
@@ -222,6 +239,30 @@ export class GlobeView {
   inventedShown(): string { return this.inventedKey; }
 
   /** (D404) The camera for a view (on the world's own axes, in the Earth's units) at a moment: the world's axes and size. */
+  /**
+   * (D405) Far out the globe's own sky gives way to the Space maps drawn over it (far.ts): its stars as points to the
+   * nearby stars drawn where they are, its picture of the Milky Way to the galaxy's; beyond SKY_ONLY_KM it draws only
+   * the sky (the camera brought in along its line, the Sun dark: the world, its Moon and its Sun are the maps').
+   */
+  private far(cam: Camera): { cam: Camera; hidden: boolean; gain: number; points: number } {
+    const d = A.len(cam.eye), w = farWeights(d), hidden = d > SKY_ONLY_KM;
+    return { cam: hidden ? { ...cam, eye: A.scale(cam.eye, SKY_ONLY_KM / d) } : cam, hidden, gain: 1 - w.galaxyIn, points: 1 - w.starsIn };
+  }
+
+  /** (D405) Where the camera is among the stars (the world's axes, true km), for the Space maps drawn over the globe. */
+  farCamera(view: C.View = this.view, time = this.settings.time): FarCamera {
+    const date = new Date(time), w = this.world(), m = A.moment(date), cam = this.cameraFor(view, date, w), earth = w.id === 'earth';
+    const moon = earth ? m.moon : null;
+    const pole = moon ? A.normalize(A.cross(moon, A.moonPosition(m.jdTT + 1 / 24))) : null;
+    return { eye: cam.eye, right: cam.right, up: cam.up, fwd: cam.fwd, fov: cam.fov, world: w.id, R: w.R, sun: earth ? m.sun : w.sun(m.jdTT), moon, moonPole: pole, time };
+  }
+
+  /** (D405) Whether the camera may go on out past the Moon to the galaxy: round the Earth and the planets, not the project's invented one. */
+  goesFar(): boolean { return this.world().id !== 'invented'; }
+
+  /** (D405) Drawn again (the Space maps over it have what they waited for). */
+  redraw(): void { this.touch(); }
+
   private cameraFor(view: C.View, date: Date, w: World): Camera {
     if (w.id === 'earth') {
       const g = A.moment(date).gmst;
@@ -243,8 +284,30 @@ export class GlobeView {
     this.touch();
   }
 
+  /**
+   * (D405) The camera carried along a path from the view and the moment now ('still': where it is, as it is put).
+   * Moving the camera by hand, or going to a view, stops it.
+   */
+  setPath(kind: PathKind): void {
+    if (kind === 'still') { this.stopPath(false); this.touch(); return; }
+    if (kind === 'out' && !this.goesFar()) return;
+    this.anim = null;
+    this.path = { start: startPath(kind, this.view, this.settings.time, this.world()), seconds: 0 };
+    this.cameraMoves();
+    this.touch();
+  }
+  /** (D405) The path the camera is on ('still': none). */
+  get pathKind(): PathKind { return this.path?.start.kind ?? 'still'; }
+  private stopPath(tell = true): void {
+    if (!this.path) return;
+    this.path = null;
+    this.viewMoved();
+    if (tell) this.o.onPathChange?.('still');
+  }
+
   /** Goes to a view, smoothly unless `now`. */
   goTo(v: C.View, now = false, ms = 1600): void {
+    this.stopPath();
     if (now) { this.anim = null; this.view = v; this.viewMoved(); } else { this.anim = { from: this.view, to: v, t0: performance.now(), ms }; this.cameraMoves(); }
     this.touch();
   }
@@ -333,7 +396,7 @@ export class GlobeView {
     const w = this.world(), earth = w.id === 'earth';
     if (!earth && w.id !== 'invented') return this.planetFrame(W, H, view, date, w);
     // (D404) The Earth, or the project's invented planet drawn as the Earth is: its own size, axes, Sun and air.
-    const cam = this.cameraFor(view, date, w);
+    const far = this.far(this.cameraFor(view, date, w)), cam = far.cam;
     const wa = earth ? {} : w.air;
     // (D404) The invented planet's look: the colour its air scatters, its sea's and land's colours, its rings.
     const sky = !earth && s.skyColour !== EARTH_SKY ? hexLinear(s.skyColour) : null, top = sky ? Math.max(...sky, 1e-6) : 1;
@@ -350,19 +413,19 @@ export class GlobeView {
       const glass = look === 'glass';
       return makeFrame({
         // (Half the air: a thin halo, and the map's colours clear through it.)
-        W, H, cam, date, sunAt: lampAt(cam), moon: false, textures, ovDetail, world: w,
+        W, H, cam, date, sunAt: lampAt(cam), moon: false, textures, ovDetail, world: w, sunHidden: far.hidden,
         air: glass || !s.air ? null : airOf(0.5),
         look: glass
-          ? { ovMode, ovOpacity: 2.4 * k, fill: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars }
-          : { ovMode, ovOpacity: k, fill: 0.32, relief: (look === 'atlas' ? 5 : 2.5) * s.relief, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars, power: 1.05, sat: 1.05, ring },
+          ? { ovMode, ovOpacity: 2.4 * k, fill: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars * far.gain, starPoints: far.points }
+          : { ovMode, ovOpacity: k, fill: 0.32, relief: (look === 'atlas' ? 5 : 2.5) * s.relief, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars * far.gain, starPoints: far.points, power: 1.05, sat: 1.05, ring },
         exposure: (glass ? 7 : 4.4) * ev, bloom: (glass ? 0.06 : 0.03) * s.glow, grain: 0.004 * s.grain,
       });
     }
     return makeFrame({
-      W, H, cam, date, air: atmosphere, moon: earth && s.moon, textures, ovDetail, world: w,
+      W, H, cam, date, air: atmosphere, moon: earth && s.moon && !far.hidden, textures, ovDetail, world: w, sunHidden: far.hidden,
       look: {
         lights: 0.28 * s.lights * (look === 'night' ? 0.6 : 1), relief: 2.5 * s.relief, glint: s.sunOnSea ? 1 : 0, cloudGain: s.clouds ? s.cloudAmount : 0,
-        cloudShadow: s.clouds && s.cloudShadows ? 0.5 : 0, starGain: 0.12 * s.stars, airglow: s.airglow ? AIRGLOW : [0, 0, 0],
+        cloudShadow: s.clouds && s.cloudShadows ? 0.5 : 0, starGain: 0.12 * s.stars * far.gain, starPoints: far.points, airglow: s.airglow ? AIRGLOW : [0, 0, 0],
         ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k, ring, ...tints,
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
@@ -374,14 +437,14 @@ export class GlobeView {
    * share of its size), on its own turning axes; its picture lit by its Sun, its air and ring as it has them.
    */
   private planetFrame(W: number, H: number, view: C.View, date: Date, w: World): Frame {
-    const s = this.settings, cam = this.cameraFor(view, date, w);
+    const s = this.settings, far = this.far(this.cameraFor(view, date, w)), cam = far.cam;
     const a = w.air;
     const atmosphere = s.air && a ? makeAir(w.R, { ...a, k: (a.k ?? 1) * s.airThickness, dust: (a.dust ?? 1) * s.haze }) : null;
     const ring = w.ring ? { inner: w.ring.inner, outer: w.ring.outer, opacity: w.ring.opacity, color: w.ring.color } : null;
     return makeFrame({
-      W, H, cam, date, world: w, air: atmosphere, moon: false, textures: this.textures(),
+      W, H, cam, date, world: w, air: atmosphere, moon: false, textures: this.textures(), sunHidden: far.hidden,
       look: {
-        lights: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, starGain: 0.12 * s.stars, airglow: [0, 0, 0], ovMode: 0,
+        lights: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, starGain: 0.12 * s.stars * far.gain, starPoints: far.points, airglow: [0, 0, 0], ovMode: 0,
         saturation: w.saturation, ring,
       },
       exposure: w.exposure * Math.pow(2, s.exposure), bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
@@ -389,7 +452,7 @@ export class GlobeView {
   }
 
   private tick(now: number) {
-    if (this.disposed) return;
+    if (this.disposed || this.filming) return;
     const dt = this.lastFrameAt ? Math.min(0.1, (now - this.lastFrameAt) / 1000) : 1 / 60;
     let changed = false;
     // The time runs on.
@@ -397,6 +460,15 @@ export class GlobeView {
       this.settings = { ...this.settings, time: this.settings.time + this.settings.speed * dt * 1000 };
       changed = true;
       if (performance.now() - this.lastReportAt > 200) this.reportTime();
+    }
+    // (D405) The camera on its path: by the clock, and by the seconds of the screen.
+    if (this.path) {
+      this.path.seconds += dt;
+      this.view = pathView(this.path.start, this.settings.time, this.path.seconds, this.world());
+      this.cameraMoves();
+      changed = true;
+      // (Out as far as it goes: the camera stays there, free again.)
+      if (this.path.start.kind === 'out' && outDone(this.path.start, this.path.seconds)) this.stopPath();
     }
     // The camera: a smooth move to a view, or flying with keys held.
     if (this.anim) {
@@ -422,11 +494,11 @@ export class GlobeView {
     this.renderer.render(this.frame(W, H), quality, this.renderer.software && sharp ? 8 : 1);
     this.kind = sharp ? 'sharp' : 'quick';
     this.drawn++;
-    this.o.onFrame?.(C.projector(this.view, W, H), W, H);
+    this.o.onFrame?.(C.projector(this.view, W, H), W, H, this.farCamera());
     if (sharp) { this.lastSharp = performance.now(); this.moving = false; }
     this.lastFrameAt = now;
     // Keep drawing while anything moves; once still, one more frame (the sharp one) after a pause.
-    if (this.settings.speed || this.anim || this.keyMove()) this.invalidate();
+    if (this.settings.speed || this.anim || this.keyMove() || (this.path && movesAlone(this.path.start.kind))) this.invalidate();
     else if (!sharp && q !== 'quick') window.setTimeout(() => this.invalidate(), 480);
   }
 
@@ -455,7 +527,10 @@ export class GlobeView {
       c.setPointerCapture(e.pointerId);
       const [x, y] = at(e);
       this.anim = null;
-      this.pointer = { id: e.pointerId, x, y, look: e.button === 2 || e.shiftKey };
+      const look = e.button === 2 || e.shiftKey;
+      // (On the station's orbit, looking around turns the way the camera looks, and the station flies on.)
+      if (!(look && this.path?.start.station)) this.stopPath();
+      this.pointer = { id: e.pointerId, x, y, look };
       c.style.cursor = this.pointer.look ? 'move' : 'grabbing';
       this.touch();
     });
@@ -464,6 +539,8 @@ export class GlobeView {
       const [x, y] = at(e);
       const p = this.pointer;
       this.view = p.look ? C.look(this.view, c.width, x - p.x, y - p.y) : C.drag(this.view, c.width, c.height, p.x, p.y, x, y);
+      const st = this.path?.start.station;
+      if (this.path && st) this.path.start = { ...this.path.start, station: { ...st, look: lookOn(st, this.view, this.settings.time, this.world()) } };
       p.x = x; p.y = y;
       this.cameraMoves();
       this.touch();
@@ -480,8 +557,10 @@ export class GlobeView {
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.anim = null;
+      this.stopPath();
       const steps = -e.deltaY / (e.deltaMode === 1 ? 3 : 100);
-      this.view = C.zoom(this.view, Math.max(-4, Math.min(4, steps)));
+      // (D405) Out past the Moon to the galaxy, round the Earth and the planets.
+      this.view = C.zoom(this.view, Math.max(-4, Math.min(4, steps)), this.goesFar() ? outTop(this.world().R / A.R_EARTH) : C.MAX_ALT);
       this.viewMoved();
       this.touch();
     }, { passive: false });
@@ -494,6 +573,7 @@ export class GlobeView {
         e.preventDefault(); e.stopPropagation();
         this.keys.add(k);
         this.anim = null;
+        if (k !== 'shift') this.stopPath();
         this.touch();
       } else if (k === ' ') {
         e.preventDefault(); e.stopPropagation();
@@ -595,7 +675,7 @@ export class GlobeView {
   }
 
   /** A still at full quality (four samples a pixel, more steps through the air), as a PNG; `over` draws on it (the names). */
-  async picture(W: number, H: number, over?: (ctx: CanvasRenderingContext2D, at: C.Projector, W: number, H: number) => void): Promise<Blob> {
+  async picture(W: number, H: number, over?: (ctx: CanvasRenderingContext2D, at: C.Projector, W: number, H: number, far: FarCamera) => void): Promise<Blob> {
     const f = this.frame(W, H);
     const off = document.createElement('canvas');
     const r = this.renderer;
@@ -608,9 +688,44 @@ export class GlobeView {
     off.width = W; off.height = H;
     const ctx = off.getContext('2d')!;
     ctx.drawImage(this.canvas, 0, 0);
-    over?.(ctx, C.projector(this.view, W, H), W, H);
+    over?.(ctx, C.projector(this.view, W, H), W, H, this.farCamera());
     this.touch();
     return await new Promise<Blob>((res, rej) => off.toBlob((b) => (b ? res(b) : rej(new Error('The picture could not be made.'))), 'image/png'));
+  }
+
+  // ---------------------------------------------------------------- films (D405)
+  /**
+   * A film begins: the path it follows starts from the view and the moment now (`time0`: its first frame's, for a film
+   * round a moment), and nothing else is drawn until it ends. Null while the globe is busy or not yet loaded.
+   */
+  beginFilm(kind: PathKind, time0 = this.settings.time): PathStart | null {
+    if (this.busy || !this.loaded || this.filming) return null;
+    this.busy = this.filming = true;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    // (A film of the station's orbit the camera is on goes on along it, looking as it looks.)
+    const live = this.path?.start;
+    return kind === 'station' && live?.station && time0 === this.settings.time ? live : startPath(kind, this.view, time0, this.world());
+  }
+
+  /**
+   * The film's frame `i`, drawn at full quality at its size into the globe's canvas (to be copied out at once): the
+   * view and the moment its path and clock give, and where places are on it.
+   */
+  filmFrame(f: FilmPlan, i: number): { view: C.View; time: number; at: C.Projector; far: FarCamera } {
+    const time = f.time0 + (i / f.fps) * f.speed * 1000;
+    const view = pathView(f.start, time, i / f.fps, this.world(), f.decade);
+    const r = this.renderer, q: Quality = f.W * f.H > 4.2e6 ? { ...STILL, scale: 1 } : STILL;
+    r.render(this.frame(f.W, f.H, view, time), q, Math.max(1, Math.ceil((f.W * f.H * q.scale * q.scale) / (r.software ? 0.25e6 : 2e6))));
+    return { view, time, at: C.projector(view, f.W, f.H), far: this.farCamera(view, time) };
+  }
+
+  /** The film has ended (made or stopped): the globe is drawn again as it was. */
+  endFilm(): void {
+    if (!this.filming) return;
+    this.busy = this.filming = false;
+    this.lastFrameAt = 0;
+    this.touch();
   }
 
   dispose(): void {

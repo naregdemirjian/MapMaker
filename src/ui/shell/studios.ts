@@ -69,7 +69,7 @@ export const PANELS: PanelInfo[] = [
   // (The Globe studio's own, D401: it takes nothing from the others, and they nothing from it.)
   { id: 'globe', title: 'Globe', pages: ['globe'], hint: 'The Earth as a globe in space: day and night, the air, clouds, city lights and stars for the date and time', minW: 200, minH: 120, closable: false },
   { id: 'globe-look', title: 'Look', pages: ['globe'], hint: 'How the globe looks: clouds, city lights, relief, the air, the stars, the camera', minW: 240 },
-  { id: 'globe-speed', title: 'Speed and pictures', pages: ['globe'], hint: 'How the globe is drawn, the frame meter, a test of its speed on this computer, pictures saved', minW: 240 },
+  { id: 'globe-speed', title: 'Pictures and films', pages: ['globe'], hint: 'Pictures and films saved (D405: along the camera’s paths, the clock running), how the globe is drawn, the frame meter, a test of its speed on this computer', minW: 240 },
   { id: 'globe-time', title: 'Time', pages: ['globe'], hint: 'The date and time shown, and the clock running', minH: 40 },
 ];
 export const panelInfo = (id: PanelId): PanelInfo | undefined => PANELS.find((p) => p.id === id);

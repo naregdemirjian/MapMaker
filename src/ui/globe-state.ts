@@ -7,12 +7,19 @@ import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, SPEED
 import type { GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
+import type { PathKind } from '../globe3d/paths.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
 import { drawFlatMap, globeMapProblem, mapContentKey, type FlatMap } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { inventedNow } from './globe-planet.ts';
+import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
+import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-codecs.ts';
+import { MemoryFile } from '../export/memory-file.ts';
+import { drawSpaceOn } from './globe-space.ts';
+import { onGalaxyPictures } from '../space/galaxy-pictures.ts';
+import { OUT_KM, FAR_KM, type FarCamera } from '../globe3d/far.ts';
 
 type GlobeApi = typeof import('../globe3d/entry.ts');
 
@@ -38,6 +45,10 @@ export interface GlobeUi {
   invented: { name: string; air: boolean; problem: string | null; waiting: string | null };
   /** (D404) Looks of the invented planet kept by name (on this computer, for any planet). */
   looks: KeptLook[];
+  /** (D405) The camera's path ('still': where it is put). Never kept: each visit starts still. */
+  path: PathKind;
+  /** (D405) A film being made (frames done of all, when it began, in performance.now's ms), and what was last said of one. */
+  film: { running: boolean; done: number; total: number; started: number; note: string | null };
 }
 
 const KEY = 'mapmaker.globe';
@@ -57,6 +68,8 @@ let state: GlobeUi = {
   eclipse: null, eclipseNone: null,
   invented: { name: '', air: true, problem: null, waiting: null },
   looks: cleanLooks(first.looks),
+  path: 'still',
+  film: { running: false, done: 0, total: 0, started: 0, note: null },
 };
 let keptView: unknown = first.view;
 const subs = new Set<() => void>();
@@ -100,6 +113,7 @@ export function showGlobe(box: HTMLElement): void {
   host = box;
   if (view) {
     view.attach(box);
+    if (space) box.appendChild(space);
     if (names) box.appendChild(names);
     // (The map may have changed meanwhile, in another studio; and with it the invented planet shown.)
     void refreshInvented().then(() => refreshMap());
@@ -113,6 +127,7 @@ export function hideGlobe(box: HTMLElement): void {
   if (host !== box) return;
   host = null;
   view?.detach();
+  space?.remove();
   names?.remove();
 }
 
@@ -129,9 +144,10 @@ async function start(): Promise<void> {
       onStats: (s) => set({ stats: s }),
       onProgress: (p) => set({ progress: p }),
       onViewChange: (v: View) => { keptView = v; save(); void refreshDetail(mapJob); },
-      onFrame: (at, W, H) => drawNames(at, W, H),
+      onFrame: (at, W, H, far) => { drawSpace(far, W, H); drawNames(at, W, H, far); },
       onTimeChange: (t) => set({ settings: { ...state.settings, time: t } }),
       onSpeedChange: (speed) => setGlobe({ speed }),
+      onPathChange: (path) => set({ path }),
       onLost: () => {
         // (The graphics card let go of the drawing, as after a driver reset: the globe is made again.)
         const v = view;
@@ -144,7 +160,14 @@ async function start(): Promise<void> {
     // (For the app's tests, as window.__mapmaker is: the globe itself, to read.)
     (window as unknown as { __globe?: GlobeView }).__globe = view;
     (window as unknown as { __globeMap?: typeof globeMapInfo }).__globeMap = globeMapInfo;
+    (window as unknown as { __globeFilm?: typeof makeFilm }).__globeFilm = makeFilm;
     set({ settings: { ...state.settings, time: view.settings.time } });
+    // (D405) Far out, the Space maps are drawn over the globe, on a canvas of their own that lets the pointer through.
+    space ??= Object.assign(document.createElement('canvas'), { className: 'globe-space' });
+    space.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
+    space.dataset.testid = 'globe-space';
+    host.appendChild(space);
+    galaxyWatch ??= onGalaxyPictures(() => view?.redraw());
     // (The map's names are drawn over the globe, on a canvas of their own that lets the pointer through.)
     names ??= Object.assign(document.createElement('canvas'), { className: 'globe-names' });
     names.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
@@ -167,6 +190,20 @@ async function start(): Promise<void> {
     starting = false;
   }
 }
+
+/**
+ * (D405) The camera carried along a path from where it is: round the world, along the station's orbit, over the Moon's
+ * shadow, or out to the galaxy ('still' stops it). A path the clock carries starts the clock if it is stopped (the
+ * station at a minute a second, the shadow at ten).
+ */
+export function setGlobePath(kind: PathKind, clock = PATH_CLOCK[kind]): void {
+  if (!view) return;
+  view.setPath(kind);
+  set({ path: view.pathKind });
+  if (kind !== 'still' && clock && !state.settings.speed) setGlobe({ speed: clock });
+}
+/** (D405) The clock's speed a path starts when the clock is stopped (as paths.ts's PATH_SPEED; kept here, as the main bundle does not load the globe's). */
+const PATH_CLOCK: Record<PathKind, number> = { still: 0, orbit: 0, station: 60, shadow: 600, out: 0 };
 
 /** Tries again after a failure. */
 export function retryGlobe(): void {
@@ -214,6 +251,9 @@ export function forgetLook(name: string): void {
 const flat: { base: FlatMap | null; detail: FlatMap | null } = { base: null, detail: null };
 /** The canvas the names are drawn on, over the globe. */
 let names: HTMLCanvasElement | null = null;
+/** (D405) The Space maps over the globe far out, and the watch on the galaxy's picture being made. */
+let space: HTMLCanvasElement | null = null;
+let galaxyWatch: (() => void) | null = null;
 /** The newest drawing of the map asked for: an older one still under way gives way to it. */
 let mapJob = 0;
 /** The whole world's picture: 4,096 by 2,048. */
@@ -403,12 +443,28 @@ function hudBoxes(c: HTMLCanvasElement): Array<[number, number, number, number]>
 }
 
 let namesMs = 0;
-function drawNames(at: Projector, W: number, H: number): void {
+/** (D405) The Space maps over the globe for the camera (nothing near the world: the layer hidden). */
+function drawSpace(far: FarCamera, W: number, H: number): void {
+  const c = space;
+  if (!c) return;
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const ctx = c.getContext('2d')!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const on = drawSpaceOn(ctx, far, W, H, () => view?.redraw());
+  c.style.display = on ? '' : 'none';
+  c.dataset.on = on ? '1' : '0';
+}
+
+/** (D405) Past the Moon the world is too small for its places' names: the Space maps name what is out there. */
+const tooFar = (far: FarCamera) => Math.hypot(far.eye[0], far.eye[1], far.eye[2]) > FAR_KM;
+
+function drawNames(at: Projector, W: number, H: number, far: FarCamera): void {
   const c = names;
   if (!c) return;
   // (No names wanted, as in the photograph's look: the layer hidden, nothing done a frame.)
   const s = state.settings;
-  if (!s.names || !mapPictureOf(s.mapLook) || state.map.problem || !flat.base || !mapOnWorld()) {
+  if (!s.names || !mapPictureOf(s.mapLook) || state.map.problem || !flat.base || !mapOnWorld() || tooFar(far)) {
     if (c.style.display !== 'none') { c.style.display = 'none'; c.dataset.names = '0'; }
     return;
   }
@@ -488,23 +544,98 @@ export async function runSpeedTest(): Promise<void> {
   }
 }
 
+/** A file's name for the world shown and a moment: "globe 2026-12-10 18.00 UTC", "Mars …", or the planet's name. */
+function fileStem(time: number): string {
+  const d = new Date(time);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const who = state.settings.world === 'earth' ? 'globe' : state.settings.world === 'invented' ? (state.invented.name || 'planet').replace(/[\\/:*?"<>|]/g, '') : state.settings.world.replace(/^./, (c) => c.toUpperCase());
+  return `${who} ${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())} UTC`;
+}
+
+/** A file handed to the browser to save (in the app: the system's dialog). */
+function download(blob: Blob, name: string): void {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
 /** A still at full quality, saved as a PNG. */
 export async function saveGlobePicture(W: number, H: number): Promise<void> {
   if (!view || state.saving) return;
   set({ saving: true });
   try {
-    const blob = await view.picture(W, H, (ctx, at, w) => { drawNamesOn(ctx, at, w); });
-    const d = new Date(state.settings.time);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const who = state.settings.world === 'earth' ? 'globe' : state.settings.world === 'invented' ? (state.invented.name || 'planet').replace(/[\\/:*?"<>|]/g, '') : state.settings.world.replace(/^./, (c) => c.toUpperCase());
-    const name = `${who} ${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())} UTC.png`;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const blob = await view.picture(W, H, (ctx, at, w, h, far) => { drawSpaceOn(ctx, far, w, h); if (!tooFar(far)) drawNamesOn(ctx, at, w); });
+    download(blob, `${fileStem(state.settings.time)}.png`);
   } finally {
     set({ saving: false });
+  }
+}
+
+// ---------------------------------------------------------------- films (D405)
+/** What a film is: its camera's path, length (seconds), frames a second, the clock's speed in it, size, file and quality. */
+export interface FilmOptions { path: PathKind; seconds: number; fps: number; speed: number; size: [number, number]; format: VideoFormat; quality: VideoQuality }
+
+let filmStop = false;
+/** Stops the film being made (nothing is saved). */
+export function stopFilm(): void { filmStop = true; }
+const filmNote = (patch: Partial<GlobeUi['film']>) => set({ film: { ...state.film, ...patch } });
+const megabytes = (n: number) => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`;
+
+/**
+ * (D405) A film from the camera and the moment shown: each frame drawn at full quality along its path, the clock run
+ * at its speed (over the Moon's shadow, the moment shown in the film's middle), the map's names on it as on the
+ * globe, encoded by the computer's own video encoder (the shots' export's, D121) and saved as an MP4 or WebM file.
+ * Where the format chosen cannot be made, the other is.
+ */
+export async function makeFilm(o: FilmOptions): Promise<void> {
+  if (!view || state.film.running || state.saving) return;
+  const [w, h] = videoSize(o.size[0], o.size[1]);
+  let plan = await planVideo(o.format, w, h, o.fps, o.quality);
+  let note: string | null = null;
+  if ('error' in plan) {
+    const other: VideoFormat = o.format === 'mp4' ? 'webm' : 'mp4', alt = await planVideo(other, w, h, o.fps, o.quality);
+    if ('error' in alt) { filmNote({ note: plan.error }); return; }
+    note = `${o.format === 'mp4' ? 'MP4' : 'WebM'} cannot be made on this computer: the film was made as ${other === 'mp4' ? 'MP4 (H.264)' : 'WebM (VP9)'}.`;
+    plan = alt;
+  }
+  const total = Math.max(1, Math.round(o.seconds * o.fps));
+  const time0 = o.path === 'shadow' ? state.settings.time - (o.seconds * o.speed * 1000) / 2 : state.settings.time;
+  const v = view, start = v.beginFilm(o.path, time0);
+  if (!start) return;
+  const file = new MemoryFile();
+  const encoder = new VideoFileEncoder(plan, file.write);
+  const canvas = Object.assign(document.createElement('canvas'), { width: plan.width, height: plan.height });
+  const ctx = canvas.getContext('2d')!;
+  filmStop = false;
+  set({ film: { running: true, done: 0, total, started: performance.now(), note: null } });
+  try {
+    // (Out to the galaxy: as far as it goes at 85 % of the film, and held there to its end.)
+    const far0 = v.farCamera(), alt0 = Math.max(1, Math.hypot(far0.eye[0], far0.eye[1], far0.eye[2]) - far0.R);
+    const decade = o.path === 'out' ? (0.85 * o.seconds) / Math.max(0.5, Math.log10(OUT_KM / alt0)) : undefined;
+    const f = { start, time0, speed: o.speed, fps: o.fps, W: plan.width, H: plan.height, decade };
+    for (let i = 0; i < total; i++) {
+      if (filmStop || view !== v) throw new Error('Stopped: no film was saved.');
+      const { at, far } = v.filmFrame(f, i);
+      // (Copied out at once, while the drawing is there to read; the names drawn over it as over the globe.)
+      ctx.drawImage(v.canvas, 0, 0);
+      drawSpaceOn(ctx, far, plan.width, plan.height);
+      if (!tooFar(far)) drawNamesOn(ctx, at, plan.width);
+      await encoder.add(canvas);
+      filmNote({ done: i + 1 });
+      // (The page answers between frames: the progress shown, Stop pressed.)
+      await new Promise((r) => window.setTimeout(r, 0));
+    }
+    await encoder.finish();
+    const blob = file.blob(plan.format === 'mp4' ? 'video/mp4' : 'video/webm');
+    download(blob, `${fileStem(time0)} film.${plan.format}`);
+    filmNote({ running: false, note: `${note ? `${note} ` : ''}Saved: ${o.seconds} seconds, ${plan.width.toLocaleString('en-GB')} × ${plan.height.toLocaleString('en-GB')}, ${megabytes(blob.size)}.` });
+  } catch (e) {
+    encoder.close();
+    filmNote({ running: false, note: e instanceof Error ? e.message : String(e) });
+  } finally {
+    v.endFilm();
   }
 }
 

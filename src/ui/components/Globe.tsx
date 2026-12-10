@@ -3,7 +3,9 @@
 // (src/globe3d/), loaded the first time the studio opens; these panels only set and show (globe-state.ts).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, presetsFor, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
-import { useGlobe, showGlobe, hideGlobe, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, type GlobeUi } from '../globe-state.ts';
+import { useGlobe, showGlobe, hideGlobe, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi } from '../globe-state.ts';
+import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
+import type { PathKind } from '../../globe3d/paths.ts';
 import { ResetButton } from '../shell/Reset.tsx';
 
 const FRAME_MS = 1000 / 60;
@@ -12,6 +14,28 @@ const FRAME_MS = 1000 / 60;
 const deg = (v: number, pos: string, neg: string) => { const r = Math.round(Math.abs(v)); return r === 0 || r === 180 ? `${r}°` : `${r}° ${v >= 0 ? pos : neg}`; };
 const place = (lon: number, lat: number) => `${deg(lat, 'N', 'S')}, ${deg(lon, 'E', 'W')}`;
 const km = (v: number) => (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(1));
+/** A number with a sensible few figures (2.4, 24, 240, 2,400). */
+const fig = (v: number) => (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-GB'));
+const LY = 9.4607304725808e12;
+/**
+ * (D405) Where the camera is: near, its height and the place under it; far out (past the Moon), how far it is from the
+ * world, in millions or billions of km, then light-years.
+ */
+function whereText(alt: number, lon: number, lat: number, world: string): string {
+  const from = world === 'earth' ? 'the Earth' : world === 'invented' ? 'the planet' : world[0].toUpperCase() + world.slice(1);
+  if (alt < 2e6) return `${km(alt)} km up · over ${place(lon, lat)}`;
+  if (alt < 1e9) return `${fig(alt / 1e6)} million km from ${from}`;
+  if (alt < 0.05 * LY) return `${fig(alt / 1e9)} billion km from ${from}`;
+  return `${alt < 0.95 * LY ? (alt / LY).toFixed(2) : fig(alt / LY)} light-years from ${from}`;
+}
+
+/** (D405) The camera's paths: each started from where the camera is; the one running clicked again, or the camera moved, stops it. */
+const PATHS: Array<{ id: Exclude<PathKind, 'still'>; name: string; hint: string; earth?: boolean; far?: boolean }> = [
+  { id: 'orbit', name: 'Round the world', hint: 'The camera goes round the world, one turn in 48 seconds (click again, or move the camera, to stop)' },
+  { id: 'station', name: 'Station’s orbit', hint: 'The camera rides a space station’s orbit from the place under it: 420 km up, round in 93 minutes by the clock, looking the way the camera looked (from further, ahead to the horizon; right-drag looks around without stopping it; the clock runs at a minute a second if it was stopped)' },
+  { id: 'shadow', name: 'Over the shadow', earth: true, hint: 'Over the Moon’s shadow, from 9,000 km, as it crosses the Earth by the clock (ten minutes a second if it was stopped): go to an eclipse of the Sun first' },
+  { id: 'out', name: 'Out to the galaxy', far: true, hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets, the nearby stars and the whole Milky Way, half a minute away (scroll out to go there by hand)' },
+];
 
 /** The globe, with its overlays. */
 export function GlobePanel() {
@@ -31,6 +55,13 @@ export function GlobePanel() {
         <div className="globe-presets" role="group" aria-label="Go to a view">
           {presetsFor(g.settings.world, g.settings.world === 'invented' ? g.invented.name || 'your planet' : undefined, g.settings.world === 'invented' ? g.invented.air : undefined).map((p) => <button key={p.id} className="small" title={p.hint} disabled={!g.ready} onClick={() => goToPreset(p.id)} data-testid={`globe-preset-${p.id}`}>{p.name}</button>)}
         </div>
+        <div className="globe-presets" role="group" aria-label="The camera's path">
+          <span className="globe-ecl-name">Camera</span>
+          {PATHS.filter((p) => (earth || !p.earth) && (!p.far || g.settings.world !== 'invented')).map((p) => (
+            <button key={p.id} className={`small ${g.path === p.id ? 'on' : ''}`} title={p.hint} disabled={!g.ready || (p.id === 'shadow' && g.eclipse?.kind !== 'solar')}
+              onClick={() => setGlobePath(g.path === p.id ? 'still' : p.id)} data-testid={`globe-path-${p.id}`}>{p.name}</button>
+          ))}
+        </div>
         {earth && <div className="globe-presets" role="group" aria-label="Eclipses">
           <span className="globe-ecl-name">Eclipse of the Sun</span>
           <button className="small" title="The eclipse of the Sun before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', -1)} data-testid="globe-eclipse-solar-prev">◀</button>
@@ -41,9 +72,9 @@ export function GlobePanel() {
         </div>}
         {earth && g.eclipse && <EclipseNote e={g.eclipse} />}
         {earth && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
-        <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
+        <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer (or out to the stars) · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
       </div>
-      {st && g.ready && <div className="globe-hud globe-top-right" data-testid="globe-where">{km(st.altitude)} km up · over {place(st.lon, st.lat)}</div>}
+      {st && g.ready && <div className="globe-hud globe-top-right" data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world)}</div>}
       {g.meter && st && g.ready && <Meter st={st} />}
       {g.progress && !g.error && (
         <div className="globe-loading" data-testid="globe-loading">
@@ -309,6 +340,112 @@ const PICTURES: Array<{ id: string; name: string; size: [number, number] | null 
   { id: '4k', name: '3,840 × 2,160', size: [3840, 2160] },
 ];
 
+// ---------------------------------------------------------------- films (D405)
+const FILM_PATHS: Array<{ id: PathKind; name: string; earth?: boolean; far?: boolean }> = [
+  { id: 'still', name: 'Still, where it is' },
+  { id: 'orbit', name: 'Round the world' },
+  { id: 'station', name: 'Along the station’s orbit' },
+  { id: 'shadow', name: 'Over the Moon’s shadow', earth: true },
+  { id: 'out', name: 'Out to the galaxy', far: true },
+];
+/** The clock in a film: the clock's seconds a second of film. */
+const FILM_CLOCKS: Array<{ v: number; name: string }> = [
+  { v: 0, name: 'Stopped' }, { v: 1, name: 'Real time' }, { v: 60, name: 'A minute a second' }, { v: 600, name: 'Ten minutes a second' },
+  { v: 3600, name: 'An hour a second' }, { v: 86400, name: 'A day a second' },
+];
+/** The clock a path is filmed at unless another is chosen: the station's minute a second, the shadow's ten, a still camera's hour (a day's light sweeping round in 24 seconds). */
+const FILM_CLOCK_FOR: Record<PathKind, number> = { still: 3600, orbit: 0, station: 60, shadow: 600, out: 0 };
+const FILM_SIZES: Array<{ id: string; name: string; size: [number, number] }> = [
+  { id: '720', name: '1,280 × 720', size: [1280, 720] },
+  { id: 'hd', name: '1,920 × 1,080', size: [1920, 1080] },
+  { id: '4k', name: '3,840 × 2,160', size: [3840, 2160] },
+];
+const LENGTHS = [5, 10, 20, 30, 60];
+
+/** How long is left, in words. */
+function timeLeft(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${Math.max(1, s)} seconds`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} minute${m === 1 ? '' : 's'}` : `${(m / 60).toFixed(1)} hours`;
+}
+
+/** (D405) A film from the camera and the moment shown: along a path, the clock running, drawn frame by frame at full quality. */
+function FilmSection() {
+  const g = useGlobe();
+  const earth = g.settings.world === 'earth';
+  const [path, setPath] = useState<PathKind>(g.path);
+  const [clock, setClock] = useState(FILM_CLOCK_FOR[g.path]);
+  const [seconds, setSeconds] = useState(20);
+  const [size, setSize] = useState('hd');
+  const [fps, setFps] = useState(30);
+  const [format, setFormat] = useState<VideoFormat>('mp4');
+  const [quality, setQuality] = useState<VideoQuality>('good');
+  // (The path the camera is put on is the film's, until another is chosen here.)
+  useEffect(() => { if (g.path !== 'still') { setPath(g.path); setClock(FILM_CLOCK_FOR[g.path]); } }, [g.path]);
+  const f = g.film;
+  const noShadow = path === 'shadow' && g.eclipse?.kind !== 'solar';
+  const choose = (p: PathKind) => { setPath(p); setClock(FILM_CLOCK_FOR[p]); };
+  const left = f.running && f.done > 0 ? ((performance.now() - f.started) / f.done) * (f.total - f.done) : null;
+  return (
+    <Section title="A film">
+      <label className="globe-row">
+        <span className="globe-row-name">Camera</span>
+        <select value={path} onChange={(e) => choose(e.target.value as PathKind)} disabled={f.running} data-testid="globe-film-path">
+          {FILM_PATHS.filter((p) => (earth || !p.earth) && (!p.far || g.settings.world !== 'invented')).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <label className="globe-row">
+        <span className="globe-row-name">The clock</span>
+        <select value={clock} onChange={(e) => setClock(Number(e.target.value))} disabled={f.running} data-testid="globe-film-clock">
+          {FILM_CLOCKS.map((c) => <option key={c.v} value={c.v}>{c.name}</option>)}
+        </select>
+      </label>
+      <label className="globe-row">
+        <span className="globe-row-name">Length</span>
+        <select value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} disabled={f.running} data-testid="globe-film-length">
+          {LENGTHS.map((n) => <option key={n} value={n}>{n} seconds</option>)}
+        </select>
+      </label>
+      <label className="globe-row">
+        <span className="globe-row-name">Size</span>
+        <select value={size} onChange={(e) => setSize(e.target.value)} disabled={f.running} data-testid="globe-film-size">
+          {FILM_SIZES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <label className="globe-row">
+        <span className="globe-row-name">Frames a second</span>
+        <select value={fps} onChange={(e) => setFps(Number(e.target.value))} disabled={f.running} data-testid="globe-film-fps">
+          {[24, 30, 60].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <label className="globe-row">
+        <span className="globe-row-name">File</span>
+        <select value={format} onChange={(e) => setFormat(e.target.value as VideoFormat)} disabled={f.running} data-testid="globe-film-format">
+          <option value="mp4">MP4 (H.264): plays everywhere</option>
+          <option value="webm">WebM (VP9)</option>
+        </select>
+      </label>
+      <label className="globe-row">
+        <span className="globe-row-name">Quality</span>
+        <select value={quality} onChange={(e) => setQuality(e.target.value as VideoQuality)} disabled={f.running} data-testid="globe-film-quality">
+          {VIDEO_QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
+        </select>
+      </label>
+      {!f.running && <button className="small" disabled={!g.ready || g.saving || noShadow} data-testid="globe-film-make"
+        title={noShadow ? 'Go to an eclipse of the Sun first' : 'Draws the film frame by frame at full quality from the camera and the moment shown, then saves it'}
+        onClick={() => void makeFilm({ path, seconds, fps, speed: clock, size: FILM_SIZES.find((x) => x.id === size)!.size, format, quality })}>Make the film</button>}
+      {f.running && <div className="globe-film-progress" data-testid="globe-film-progress">
+        <div className="globe-bar"><div style={{ width: `${Math.round((100 * f.done) / Math.max(1, f.total))}%` }} /></div>
+        <span className="muted">Frame {f.done.toLocaleString('en-GB')} of {f.total.toLocaleString('en-GB')}{left !== null ? ` · about ${timeLeft(left)} left` : ''}</span>
+        <button className="small" onClick={stopFilm} data-testid="globe-film-stop">Stop</button>
+      </div>}
+      {f.note && !f.running && <div className="muted" data-testid="globe-film-note">{f.note}</div>}
+      <div className="muted">From the camera and the moment shown{path === 'shadow' ? ' (the moment shown in the film’s middle)' : ''}. Each frame is drawn at full quality, so a film takes longer to make than to watch.</div>
+    </Section>
+  );
+}
+
 /** How the globe is drawn, the frame meter, the speed test and pictures saved. */
 export function GlobeSpeedPanel() {
   const g = useGlobe();
@@ -329,6 +466,24 @@ export function GlobeSpeedPanel() {
     : null;
   return (
     <div className="globe-settings" data-testid="globe-speed">
+      <FilmSection />
+      <Section title="A picture">
+        <label className="globe-row">
+          <span className="globe-row-name">Size</span>
+          <select value={pic} onChange={(e) => setPic(e.target.value)} data-testid="globe-picture-size">
+            {PICTURES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <button className="small" disabled={!g.ready || g.saving} data-testid="globe-picture" onClick={() => {
+          const p = PICTURES.find((x) => x.id === pic)!;
+          const box = document.querySelector('.globe-box') as HTMLElement | null;
+          const r = box?.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const size: [number, number] = p.size ?? [Math.round((r?.width ?? 1280) * dpr), Math.round((r?.height ?? 720) * dpr)];
+          void saveGlobePicture(size[0], size[1]);
+        }}>{g.saving ? 'Making the picture…' : 'Save a picture'}</button>
+        <div className="muted">Drawn at full quality: four samples a pixel and the air followed closely.</div>
+      </Section>
       <Section title="Drawing">
         <label className="globe-row">
           <span className="globe-row-name">Quality</span>
@@ -357,23 +512,6 @@ export function GlobeSpeedPanel() {
           </table>
         )}
         {verdict && <div className="globe-verdict" data-testid="globe-verdict">{verdict}</div>}
-      </Section>
-      <Section title="A picture">
-        <label className="globe-row">
-          <span className="globe-row-name">Size</span>
-          <select value={pic} onChange={(e) => setPic(e.target.value)} data-testid="globe-picture-size">
-            {PICTURES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
-        <button className="small" disabled={!g.ready || g.saving} data-testid="globe-picture" onClick={() => {
-          const p = PICTURES.find((x) => x.id === pic)!;
-          const box = document.querySelector('.globe-box') as HTMLElement | null;
-          const r = box?.getBoundingClientRect();
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          const size: [number, number] = p.size ?? [Math.round((r?.width ?? 1280) * dpr), Math.round((r?.height ?? 720) * dpr)];
-          void saveGlobePicture(size[0], size[1]);
-        }}>{g.saving ? 'Making the picture…' : 'Save a picture'}</button>
-        <div className="muted">Drawn at full quality: four samples a pixel and the air followed closely.</div>
       </Section>
       <Section title="Credits">
         <div className="muted globe-credits" data-testid="globe-credits">
