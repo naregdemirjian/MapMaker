@@ -622,7 +622,9 @@ export class FlatPainter {
         continue;
       }
       // A point's name: where it was put, or beside it (right, left, above, below) where that is free.
-      const tries: Array<[number, number]> = t.props.fixed || k.centred ? [[0, 0]] : [[0, 0], [w / 2 + size * 0.6, 0], [-w / 2 - size * 0.6, 0], [0, -size * 1.1], [0, size * 1.1]];
+      // (A name centred on its place moves only up or down; one put by hand stays; D385.)
+      const up = size * 1.2, side = w / 2 + size * 0.6;
+      const tries: Array<[number, number]> = t.props.fixed ? [[0, 0]] : k.centred ? [[0, 0], [0, -up], [0, up], [0, -2 * up], [0, 2 * up]] : [[0, 0], [side, 0], [-side, 0], [0, -up], [0, up], [side, -up], [-side, -up], [side, up], [-side, up]];
       for (const [dx, dy] of tries) {
         const b: [number, number, number, number] = [ax + dx - w / 2 - 2, ay + dy - size * 0.6, ax + dx + w / 2 + 2, ay + dy + size * 0.6];
         if (!free(b)) continue;

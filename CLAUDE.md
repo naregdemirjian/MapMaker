@@ -9,7 +9,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   (D362 to D379). `main` is old. Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D385.**
+  trying a thing again. **The next number is D386.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -92,7 +92,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps, without stopping, taking the recommendations
-  (10 December). Steps 1 to 3 done (D381, D382, D384).
+  (10 December). Steps 1 to 4 done (D381, D382, D384, D385).
 - **City maps** (design D383, `docs/CITY_MAPS_PLAN.md`): not built; three choices await the user.
 
 ## The user

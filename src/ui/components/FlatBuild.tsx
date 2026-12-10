@@ -114,7 +114,7 @@ export function FlatToolOptions() {
           <label className="inline" title="How deep the houses are">Deep <input type="number" min={2} max={200} value={t.buildings.depth} onChange={(e) => set('buildings', { depth: num(e.target.value, 2, 200, 11) })} /> m</label>
           <label className="inline" title="The gap between houses (0: a terrace)">Gaps <input type="number" min={0} max={200} value={t.buildings.gap} onChange={(e) => set('buildings', { gap: num(e.target.value, 0, 200, 3) })} /> m</label>
         </>}
-        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street: houses along both sides.' : t.buildings.mode === 'block' ? 'Click round a block: houses along its edges, yards behind.' : 'Drag out a building: it is squared to the nearest street.'}</span>{drafting}
+        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street: houses along both sides.' : t.buildings.mode === 'block' ? 'Click in a block of streets: houses along its edges, yards behind. Or click round any block, Enter to finish.' : 'Drag out a building: it is squared to the nearest street.'}</span>{drafting}
       </>}
       {t.step === 'symbols' && <>
         <SymbolPicker value={t.symbols.sym} onChange={(sym) => set('symbols', { sym })} />
@@ -282,7 +282,7 @@ export function FlatLayers() {
                     <button className={`small link ${l.locked ? 'on' : ''}`} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { locked: !l.locked }))} title={l.locked ? 'Locked: click to unlock' : 'Lock it (nothing on it can be chosen or drawn)'}>{l.locked ? '🔒' : '🔓'}</button>
                     <button className="small link" disabled={i === 0} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: -1 }))} title="Up">↑</button>
                     <button className="small link" disabled={i === layers.length - 1} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: 1 }))} title="Down">↓</button>
-                    {layers.length > 1 && <button className="small link" onClick={() => { if (confirm(`Delete the layer "${l.name}" and the ${count(l.id)} things on it?`)) s.execute((w) => deleteLayer(w, spaceId, l.id)); }} title="Delete the layer and what is on it">×</button>}
+                    {layers.length > 1 && <button className="small link" onClick={() => { if (confirm(`Delete the layer "${l.name}" and ${count(l.id) === 1 ? 'the one thing' : `the ${count(l.id)} things`} on it?`)) s.execute((w) => deleteLayer(w, spaceId, l.id)); }} title="Delete the layer and what is on it">×</button>}
                   </div>
                 ))}
               </div>
@@ -317,7 +317,7 @@ export function FlatMapProperties() {
         <option value="own">{u.id === 'own' ? `${u.name} (${formatLength(u.metres, UNITS[0])})` : 'A unit of my own…'}</option>
       </select></label>
       {own && <OwnUnit value={own} onChange={setOwn} onDone={(unit) => { setOwn(null); if (unit) s.execute((w) => setFlat(w, spaceId, { unit }, `Measure in ${unit.name}`)); }} />}
-      <div className="muted">{formatLength(f.width, u)} × {formatLength(f.height, u)}{f.ground ? ` · ground in cells of ${f.ground.cell} m` : ''} · {things.length.toLocaleString('en')} things</div>
+      <div className="muted">{formatLength(f.width, u)} × {formatLength(f.height, u)}{f.ground ? ` · ground in cells of ${f.ground.cell} m` : ''} · {things.length.toLocaleString('en')} {things.length === 1 ? 'thing' : 'things'}</div>
     </div>
   );
 }

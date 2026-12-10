@@ -61,6 +61,34 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D385. Flat maps, step 4: land, roads, buildings, symbols and names, tried as a user would
+
+**Why.** D380's step 4. The tools were built with step 1 (D381); this step uses each one with the mouse in the test
+browser at the user's map size (a 2 × 1.5 km valley town) and mends what is wrong. Pictures:
+`docs/research/flat-maps/step4/`.
+
+**Tried and working as they were**: a wood and a field drawn by clicks, Enter finishing, trees from a seed kept off
+water; a main road by clicks, a double-click finishing it, a **bridge by itself** where it crosses the river, its
+name along it; a street grid dragged out; houses along both sides of a road (280 on 1.6 km, none in the river); a
+church drawn and squared to the road, with its symbol; a windmill and a castle from the picker, the windmill given a
+picture of one's own; the river's name along it; Select, Delete, undo.
+
+**Mended**:
+- **Fill a block with one click** (the plan's "blocks come from the streets around them"): a click inside a block
+  of streets finds the block (closed by roads, rivers and lakes, up to about 600 m across) and fills it at once.
+  Before, the block had to be clicked round point by point; that still works where no streets close it.
+- **Houses touched at a block's corners**: a new house was refused only if its middle fell inside another. Now no
+  two houses come closer than half a metre (a true test of the two outlines), also against buildings already there.
+- **A district's name vanished** when it fell on the town's: names centred on their place now move up or down out
+  of the way, other names also to the four corners, before they are left out.
+- "1 things" under the map's size; the starter symbols' two sets are in **Data sources** with their licence (Maki
+  and Temaki, CC0).
+
+**Checked**: the browser run of 9 steps passes (no two houses touch; the one-click block has houses on all four
+sides; three names close together do not overlap); a new test of the block finder and the spacing; type check,
+`npm test`, build. **Left for later** (the plan's "later"): roads that go round hills by themselves, fields from
+the road network, tunnels, ring roads and squares.
+
 ### D384. Flat maps, step 3: Send to… Photoshop, Illustrator and Inkscape, After Effects
 
 **Why.** D380's step 3 (the user's choice 3: Photoshop, After Effects, Illustrator and Inkscape first).

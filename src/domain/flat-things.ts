@@ -4,7 +4,7 @@
 // generators that save the slow part: a street grid, houses along a road, a block filled with houses.
 import type { World } from '../world-model/world.ts';
 import { flatOf, thingsOf, type Thing, type NewThing } from './flat.ts';
-import { heightsOf, heightAt, type Heights } from './flat-ground.ts';
+import { heightsOf, heightAt, lakeOutline, type Heights } from './flat-ground.ts';
 
 export type BBox = [number, number, number, number];
 
@@ -320,13 +320,16 @@ export function housesAlong(world: World, spaceId: string, line: number[], o: { 
   const g = line, rings: number[][] = [];
   const clear = (ring: number[]) => {
     for (let i = 0; i < ring.length; i += 2) if (isWaterAt(water, ring[i], ring[i + 1])) return false;
-    const cx = (ring[0] + ring[4]) / 2, cy = (ring[1] + ring[5]) / 2;
+    const box = ringBox(ring);
     for (const t of others) {
-      if (t.kind === 'building') { const b = bboxOf(t); if (cx >= b[0] - 3 && cx <= b[2] + 3 && cy >= b[1] - 3 && cy <= b[3] + 3) return false; continue; }
+      const b = bboxOf(t);
+      if (b[0] > box[2] + 30 || b[2] < box[0] - 30 || b[1] > box[3] + 30 || b[3] < box[1] - 30) continue;
+      // (Not touching another building: a gap of half a metre at least, D385.)
+      if (t.kind === 'building') { if (ringsOverlap(ring, t.geom, 0.5)) return false; continue; }
       const rg = smoothRoad(t), hw = Number(t.props.width ?? roadClass(t.props.cls).width) / 2 + 1;
       for (let i = 0; i < ring.length; i += 2) if (nearestOnLine(rg, ring[i], ring[i + 1]).d < hw) return false;
     }
-    for (const r of rings) if (pointInRing(r, cx, cy)) return false;
+    for (const r of rings) if (ringsOverlap(ring, r, 0.5)) return false;
     return true;
   };
   for (const side of o.sides === 'both' ? [1, -1] : o.sides === 'left' ? [1] : [-1]) {
@@ -349,6 +352,27 @@ export function housesAlong(world: World, spaceId: string, line: number[], o: { 
   return out;
 }
 
+function ringBox(g: number[]): BBox {
+  const b: BBox = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < g.length; i += 2) { b[0] = Math.min(b[0], g[i]); b[1] = Math.min(b[1], g[i + 1]); b[2] = Math.max(b[2], g[i]); b[3] = Math.max(b[3], g[i + 1]); }
+  return b;
+}
+/** Whether two outlines (taken as convex) come closer than `gap` metres: no line between them keeps them apart. */
+export function ringsOverlap(a: number[], b: number[], gap = 0): boolean {
+  for (const g of [a, b]) {
+    for (let i = 0; i < g.length; i += 2) {
+      const j = (i + 2) % g.length, ex = g[j] - g[i], ey = g[j + 1] - g[i + 1], L = Math.hypot(ex, ey);
+      if (L < 1e-9) continue;
+      const nx = -ey / L, ny = ex / L;
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (let k = 0; k < a.length; k += 2) { const p = a[k] * nx + a[k + 1] * ny; a0 = Math.min(a0, p); a1 = Math.max(a1, p); }
+      for (let k = 0; k < b.length; k += 2) { const p = b[k] * nx + b[k + 1] * ny; b0 = Math.min(b0, p); b1 = Math.max(b1, p); }
+      if (a1 + gap <= b0 || b1 + gap <= a0) return false;
+    }
+  }
+  return true;
+}
+
 /** A block (a ring drawn round it) filled with houses along its edges, yards behind them. */
 export function fillBlock(world: World, spaceId: string, ring: number[], o: { frontage: number; depth: number; gap: number; seed: number }): NewThing[] {
   // Inside the block, houses face its edges: the ring walked so that the inside is on the left.
@@ -362,6 +386,46 @@ export function fillBlock(world: World, spaceId: string, ring: number[], o: { fr
   });
 }
 function reverseRing(r: number[]): number[] { const out: number[] = []; for (let i = r.length - 2; i >= 0; i -= 2) out.push(r[i], r[i + 1]); return out; }
+
+/**
+ * The block of land round a place, closed in by roads, rivers and lakes (D385): its outline along the roads' edges,
+ * or null when the place is on a road or the land round it is open (no block within `reach` metres).
+ */
+export function blockAt(world: World, spaceId: string, x: number, y: number, reach = 320): number[] | null {
+  const cell = Math.max(0.5, reach / 400), n = Math.ceil((2 * reach) / cell);
+  const hs: Heights = { cols: n, rows: n, cell, x0: x - (n * cell) / 2, y0: y + (n * cell) / 2, h: new Float32Array(n * n), key: '', min: 0, max: 1 };
+  // (A road or river closes the block along its edge; a lake fills its cells.)
+  const line = (g: number[], half: number) => {
+    // (The block's edge a pavement's width from the road's: houses there are clear of it, as housesAlong asks.)
+    const r = half + Math.max(1.5, cell * 1.5);
+    for (let i = 0; i + 3 < g.length; i += 2) {
+      const ax = g[i], ay = g[i + 1], bx = g[i + 2], by = g[i + 3];
+      const c0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - hs.x0) / cell)), c1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + r - hs.x0) / cell));
+      const r0 = Math.max(0, Math.floor((hs.y0 - Math.max(ay, by) - r) / cell)), r1 = Math.min(n - 1, Math.ceil((hs.y0 - Math.min(ay, by) + r) / cell));
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) {
+        const px = hs.x0 + (cc + 0.5) * cell, py = hs.y0 - (rr + 0.5) * cell;
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
+        if (Math.hypot(px - ax - t * dx, py - ay - t * dy) <= r) hs.h[rr * n + cc] = 1;
+      }
+    }
+  };
+  const box: BBox = [hs.x0, hs.y0 - n * cell, hs.x0 + n * cell, hs.y0];
+  for (const t of thingsOf(world, spaceId)) {
+    const b = bboxOf(t);
+    if (b[2] < box[0] || b[0] > box[2] || b[3] < box[1] || b[1] > box[3]) continue;
+    if (t.kind === 'road') line(smoothRoad(t), Number(t.props.width ?? roadClass(t.props.cls).width) / 2);
+    else if (t.kind === 'river') line(t.geom, Number(t.props.mouth ?? 12) / 2);
+    else if (t.kind === 'lake') {
+      for (let rr = 0; rr < n; rr++) for (let cc = 0; cc < n; cc++) {
+        const px = hs.x0 + (cc + 0.5) * cell, py = hs.y0 - (rr + 0.5) * cell;
+        if (px >= b[0] && px <= b[2] && py >= b[1] && py <= b[3] && pointInRing(t.geom, px, py)) hs.h[rr * n + cc] = 1;
+      }
+    }
+  }
+  const ring = lakeOutline(hs, x, y, 0.5);
+  return ring && ring.length >= 6 ? ring : null;
+}
 
 /** The direction (radians) of the road nearest a place, within `reach` metres; null when none is that close. */
 export function streetDirection(world: World, spaceId: string, x: number, y: number, reach: number): number | null {

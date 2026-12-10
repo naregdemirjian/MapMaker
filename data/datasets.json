@@ -264,5 +264,25 @@
     "credit": "Pictures of the Sun, the planets and the Moon: Solar System Scope (solarsystemscope.com), CC BY 4.0.",
     "usedFor": "The Sun, the planets and the Moon as photographed on solar system maps (D191)",
     "retrieved": "2026-11-21"
+  },
+  {
+    "id": "maki",
+    "name": "Maki symbols (Mapbox)",
+    "version": "npm package @mapbox/maki, December 2026",
+    "source": "https://github.com/mapbox/maki",
+    "licence": "CC0 1.0 (public domain)",
+    "credit": "Symbols: Maki by Mapbox, CC0 1.0 (no credit needed).",
+    "usedFor": "184 of the flat maps' starter symbols (D381, D385)",
+    "retrieved": "2026-12-10"
+  },
+  {
+    "id": "temaki",
+    "name": "Temaki symbols (Rapid editor)",
+    "version": "npm package @rapideditor/temaki, December 2026",
+    "source": "https://github.com/rapideditor/temaki",
+    "licence": "CC0 1.0 (public domain)",
+    "credit": "Symbols: Temaki by the Rapid editor's makers, CC0 1.0 (no credit needed).",
+    "usedFor": "37 of the flat maps' starter symbols (D381, D385): towers, ruins, tents, trees, windmills…",
+    "retrieved": "2026-12-10"
   }
 ]

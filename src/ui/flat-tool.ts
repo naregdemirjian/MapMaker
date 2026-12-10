@@ -6,7 +6,7 @@ import { rotatePoint } from '../render-engine/camera.ts';
 import { planXform, symbolPx } from '../render-engine/flat-draw.ts';
 import { flatOf, thingsOf, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
-import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
+import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
 import { imageNow } from '../render-engine/assets.ts';
 
@@ -126,6 +126,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'buildings':
       if (tool.buildings.mode === 'draw') { drag = { kind: 'box', from: q, to: q }; return true; }
       if (tool.buildings.mode === 'along') { housesAlongNear(q, mpp); return true; }
+      // A click inside a block of streets fills it at once (D385); elsewhere the block is clicked round.
+      if (!store.flatDraft.length && fillBlockAt(q)) return true;
       addDraftPoint(q);
       return true;
     case 'symbols': placeSymbol(q); return true;
@@ -292,6 +294,16 @@ function makeLake(q: Pt): void {
   if (!ring || ring.length < 6) { store.toast('No hollow here: water would run away downhill. Click in a hollow (dig one with Ground → Brushes → Lower), or draw a lake by hand.', 'info'); return; }
   const ids = store.execute((w) => addThings(w, store.spaceId, [{ kind: 'lake', props: { level }, geom: ring }], 'Add a lake'));
   if (ids?.length) store.set({ selection: { kind: 'flat', id: ids[0] } });
+}
+
+function fillBlockAt(q: Pt): boolean {
+  const ring = blockAt(store.world!, store.spaceId, q[0], q[1]);
+  if (!ring) return false;
+  const b = store.flatTool.buildings;
+  const made = fillBlock(store.world!, store.spaceId, ring, { frontage: b.frontage, depth: b.depth, gap: b.gap, seed: seedOf(ring.join(',')) });
+  if (!made.length) { store.toast('No house fits in that block: make the houses smaller.', 'info'); return true; }
+  store.execute((w) => addThings(w, store.spaceId, made, `Fill a block with ${made.length} houses`));
+  return true;
 }
 
 function housesAlongNear(q: Pt, mpp: number): void {

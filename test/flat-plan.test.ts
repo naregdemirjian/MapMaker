@@ -7,7 +7,7 @@ import * as cmd from '../src/domain/commands.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import { planOf, lonLatOfPlan, UNITS, unitOf, roundLength, formatLength, createFlatPlan, flatOf, flatSizeText, setFlat, addThings, updateThing, removeThings, thingsOf, addLayer, changeLayer, deleteLayer, groundCellFor } from '../src/domain/flat.ts';
 import { heightsOf, sculptGround, applyRecipe, contourLines, downhill, lakeOutline, carveAlong, heightAt, autoInterval, heightsFromPicture, spillLevel, spotHeights } from '../src/domain/flat-ground.ts';
-import { streetGrid, housesAlong, fillBlock, riverOutline, waterIndex, isWaterAt, scatterInArea, ringArea, snapToRoad } from '../src/domain/flat-things.ts';
+import { streetGrid, housesAlong, fillBlock, riverOutline, waterIndex, isWaterAt, scatterInArea, ringArea, snapToRoad, blockAt, ringsOverlap } from '../src/domain/flat-things.ts';
 import { mapGeoJSON } from '../src/domain/data-export.ts';
 import { SYMBOLS, symbolPaths } from '../src/render-engine/flat-symbols.ts';
 
@@ -204,4 +204,32 @@ test('the starter symbols: some 220 free ones, each drawn by paths', () => {
   assert.ok(SYMBOLS.length >= 200, `${SYMBOLS.length}`);
   for (const s of SYMBOLS) assert.ok(symbolPaths(s.id).length > 0, s.id);
   assert.ok(SYMBOLS.every((s) => s.source === 'Maki' || s.source === 'Temaki'));
+});
+
+test('a click in a block of streets finds the block; its houses face all four streets and touch nothing (D385)', () => {
+  const w = fresh();
+  const id = town(w, false);
+  addThings(w, id, streetGrid([-250, 200], [150, 450], 70, 0, 'street'));
+  // A block of the grid: 400 m by 250 m in 6 × 4 blocks of 66.7 × 62.5 m.
+  const ring = blockAt(w, id, -83, 294)!;
+  assert.ok(ring, 'a block');
+  const xs = ring.filter((_, i) => i % 2 === 0), ys = ring.filter((_, i) => i % 2 === 1);
+  assert.ok(Math.min(...xs) > -117 && Math.max(...xs) < -50 && Math.min(...ys) > 262 && Math.max(...ys) < 325, 'inside its four streets');
+  assert.ok(ringArea(ring) > 2500, `${Math.round(ringArea(ring))} m²`);
+  assert.equal(blockAt(w, id, -83, 600), null, 'open land is no block');
+  assert.equal(blockAt(w, id, -117, 294), null, 'on a street');
+  const houses = fillBlock(w, id, ring, { frontage: 9, depth: 11, gap: 3, seed: 5 });
+  const mid = (g: number[]) => [(g[0] + g[4]) / 2, (g[1] + g[5]) / 2];
+  const sides = { w: 0, e: 0, s: 0, n: 0 };
+  for (const h of houses) {
+    const [x, y] = mid(h.geom);
+    const d = { w: x - Math.min(...xs), e: Math.max(...xs) - x, s: y - Math.min(...ys), n: Math.max(...ys) - y };
+    const k = (Object.keys(d) as Array<keyof typeof d>).sort((a, b) => d[a] - d[b])[0];
+    sides[k]++;
+  }
+  assert.ok(sides.w && sides.e && sides.s && sides.n, `houses on every side: ${JSON.stringify(sides)}`);
+  for (let i = 0; i < houses.length; i++) for (let j = i + 1; j < houses.length; j++) assert.ok(!ringsOverlap(houses[i].geom, houses[j].geom), 'no two touch');
+  // Two squares 1 m apart: apart; with half a metre's gap asked: still apart; with 2 m asked: too close.
+  const sq = (x: number) => [x, 0, x + 10, 0, x + 10, 10, x, 10];
+  assert.ok(!ringsOverlap(sq(0), sq(11)) && !ringsOverlap(sq(0), sq(11), 0.5) && ringsOverlap(sq(0), sq(11), 2) && ringsOverlap(sq(0), sq(5)));
 });
