@@ -3,7 +3,7 @@
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
 import { useSyncExternalStore } from 'react';
-import { cleanSettings, mapPictureOf, paleNames, SPEED_SIZES, type GlobeSettings, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
+import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import type { GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
@@ -12,6 +12,7 @@ import { drawFlatMap, globeMapProblem, mapContentKey, type FlatMap } from './glo
 import { flatToLonLat, pictureSize, holds, inBox } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
+import { inventedNow } from './globe-planet.ts';
 
 type GlobeApi = typeof import('../globe3d/entry.ts');
 
@@ -33,12 +34,16 @@ export interface GlobeUi {
   /** (D403) The eclipse last gone to, and from where it is seen; null when none was found (said in `eclipseNone`). */
   eclipse: (Eclipse & { from: 'space' | 'ground' }) | null;
   eclipseNone: string | null;
+  /** (D404) The project's invented planet: its name, whether it has air, why it cannot be shown, or what it waits for. */
+  invented: { name: string; air: boolean; problem: string | null; waiting: string | null };
+  /** (D404) Looks of the invented planet kept by name (on this computer, for any planet). */
+  looks: KeptLook[];
 }
 
 const KEY = 'mapmaker.globe';
 
-function kept(): { settings: unknown; view: unknown; meter: unknown } {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {}; } catch { return { settings: null, view: null, meter: null }; }
+function kept(): { settings: unknown; view: unknown; meter: unknown; looks: unknown } {
+  try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {}; } catch { return { settings: null, view: null, meter: null, looks: null }; }
 }
 
 const first = kept();
@@ -50,6 +55,8 @@ let state: GlobeUi = {
   saving: false,
   map: { problem: null, drawing: false, date: '' },
   eclipse: null, eclipseNone: null,
+  invented: { name: '', air: true, problem: null, waiting: null },
+  looks: cleanLooks(first.looks),
 };
 let keptView: unknown = first.view;
 const subs = new Set<() => void>();
@@ -70,7 +77,7 @@ function save(): void {
   saveTimer = window.setTimeout(() => {
     // (The time is not kept: each visit starts at the moment it is opened.)
     const { time: _t, speed: _s, ...settings } = state.settings;
-    try { localStorage.setItem(KEY, JSON.stringify({ settings, view: keptView, meter: state.meter })); } catch { /* storage may be unavailable */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ settings, view: keptView, meter: state.meter, looks: state.looks })); } catch { /* storage may be unavailable */ }
   }, 300);
 }
 
@@ -94,8 +101,8 @@ export function showGlobe(box: HTMLElement): void {
   if (view) {
     view.attach(box);
     if (names) box.appendChild(names);
-    // (The map may have changed meanwhile, in another studio.)
-    void refreshMap();
+    // (The map may have changed meanwhile, in another studio; and with it the invented planet shown.)
+    void refreshInvented().then(() => refreshMap());
     return;
   }
   void start();
@@ -145,7 +152,12 @@ async function start(): Promise<void> {
     host.appendChild(names);
     await view.load();
     set({ ready: true, progress: null });
-    void refreshMap();
+    void refreshInvented().then(() => refreshMap());
+    // (D404) The invented planet's pictures follow the project: its relief and ground arrive while the studio is open.
+    storeWatch ??= store.subscribe(() => {
+      window.clearTimeout(storeTimer);
+      storeTimer = window.setTimeout(() => { if (host && state.settings.world === 'invented') void refreshInvented().then((changed) => { if (changed) void refreshMap(); }); }, 400);
+    });
   } catch (e) {
     const v = view;
     view = null;
@@ -164,13 +176,37 @@ export function retryGlobe(): void {
 // ---------------------------------------------------------------- what the studio does
 /** Settings changed (kept on this computer, except the time). */
 export function setGlobe(patch: Partial<GlobeSettings>): void {
-  const look = state.settings.mapLook, speed = Math.abs(state.settings.speed);
+  const look = state.settings.mapLook, speed = Math.abs(state.settings.speed), world = state.settings.world;
   set({ settings: { ...state.settings, ...patch } });
   view?.set(patch);
   save();
-  if (patch.mapLook !== undefined && patch.mapLook !== look) void refreshMap();
+  if (patch.world !== undefined && patch.world !== world) {
+    // (D404) Another world: seen whole, at once; the eclipse noted was the Earth's.
+    view?.goToPreset('photo', true);
+    set({ eclipse: null, eclipseNone: null });
+    void refreshInvented().then(() => refreshMap());
+  } else if (patch.mapLook !== undefined && patch.mapLook !== look) void refreshMap();
   // (The clock slowed: the sharper picture it waited for.)
   else if (patch.speed !== undefined && speed > CLOCK_SEEN && Math.abs(patch.speed) <= CLOCK_SEEN) void refreshDetail(mapJob);
+}
+
+/** (D404) The invented planet's look now, kept by a name (one of the same name is replaced). */
+export function keepLook(name: string): void {
+  const n = name.trim().slice(0, 40);
+  if (!n) return;
+  const looks = cleanLooks([{ name: n, look: planetLookOf(state.settings) }, ...state.looks.filter((l) => l.name !== n)]);
+  set({ looks });
+  save();
+}
+/** (D404) A kept look shown again. */
+export function showLook(name: string): void {
+  const l = state.looks.find((x) => x.name === name);
+  if (l) setGlobe({ ...l.look });
+}
+/** (D404) A kept look let go. */
+export function forgetLook(name: string): void {
+  set({ looks: state.looks.filter((l) => l.name !== name) });
+  save();
 }
 
 // ---------------------------------------------------------------- the project's map on the globe (D402)
@@ -185,6 +221,46 @@ const BASE_PER_RAD = 4096 / (2 * Math.PI);
 
 function setMap(patch: Partial<GlobeUi['map']>): void { set({ map: { ...state.map, ...patch } }); }
 
+/** (D404) Whether the world shown carries the project's map: the Earth, or the invented planet (the other planets have none). */
+const mapOnWorld = (): boolean => state.settings.world === 'earth' || state.settings.world === 'invented';
+
+// ---------------------------------------------------------------- the project's invented planet (D404)
+let storeWatch: (() => void) | null = null;
+let storeTimer = 0;
+let inventedJob = 0;
+function setInvented(patch: Partial<GlobeUi['invented']>): void {
+  const next = { ...state.invented, ...patch };
+  if (Object.keys(next).some((k) => next[k as keyof typeof next] !== state.invented[k as keyof typeof next])) set({ invented: next });
+}
+
+/**
+ * The invented planet's pictures for the globe, made again where the map open, its heights or its colours have
+ * changed (a simulated planet's relief and ground arrive in the background; drawn as soon as each is there). True
+ * when new pictures were put on the globe.
+ */
+async function refreshInvented(): Promise<boolean> {
+  const v = view;
+  if (!v || !state.ready || state.settings.world !== 'invented') return false;
+  const now = inventedNow();
+  if (!now.ready) {
+    setInvented({ problem: now.problem, waiting: now.waiting, ...(now.problem ? { name: '' } : {}) });
+    if (now.problem) v.setInvented(null);
+    return false;
+  }
+  if (v.inventedShown() === now.key) { setInvented({ name: now.name, problem: null, waiting: null }); return false; }
+  const job = ++inventedJob, first = !v.inventedShown();
+  setInvented({ name: now.name, problem: null, waiting: 'Laying its pictures on the globe…' });
+  await new Promise((r) => setTimeout(r, 30));
+  if (job !== inventedJob) return false;
+  const p = await now.make();
+  if (job !== inventedJob || view !== v || state.settings.world !== 'invented') return false;
+  v.setInvented(p);
+  setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, problem: null, waiting: null });
+  // (The first time, the whole planet seen as its own Sun lights it: the view was placed by the Earth's meanwhile.)
+  if (first) v.goToPreset('photo', true);
+  return true;
+}
+
 /** The date the map is shown at: History's, in the map's own calendar. */
 function mapDate(): string {
   try { return calendarNow().format(store.time, 'day'); } catch { return ''; }
@@ -197,6 +273,8 @@ function mapDate(): string {
 async function refreshMap(): Promise<void> {
   const v = view;
   if (!v || !state.ready) return;
+  // (Another planet: the map's pictures wait on the card for the Earth's return.)
+  if (!mapOnWorld()) { ++mapJob; clearNames(); setMap({ drawing: false }); return; }
   const kind = mapPictureOf(state.settings.mapLook);
   const job = ++mapJob;
   if (!kind) {
@@ -207,7 +285,7 @@ async function refreshMap(): Promise<void> {
     setMap({ drawing: false });
     return;
   }
-  const problem = globeMapProblem();
+  const problem = globeMapProblem(state.settings.world === 'invented' ? 'invented' : 'earth');
   setMap({ problem, date: problem ? '' : mapDate() });
   if (problem) {
     flat.base = flat.detail = null;
@@ -245,7 +323,7 @@ async function refreshDetail(job: number): Promise<void> {
   const v = view;
   const kind = mapPictureOf(state.settings.mapLook);
   const base = flat.base;
-  if (!v || !kind || !base || job !== mapJob || state.map.problem) return;
+  if (!v || !kind || !base || job !== mapJob || state.map.problem || !mapOnWorld()) return;
   const fp = v.footprintNow();
   if (!fp) return;
   // (The same picture serves while the globe turns a little: what is in view and a share round it, on a grid of 2°.)
@@ -299,7 +377,7 @@ function clearNames(): void {
 function drawNamesOn(ctx: CanvasRenderingContext2D, at: Projector, W: number, keepOut: Array<[number, number, number, number]> = []): number {
   const s = state.settings;
   const kind = mapPictureOf(s.mapLook);
-  if (!s.names || !kind || state.map.problem) return 0;
+  if (!s.names || !kind || state.map.problem || !mapOnWorld()) return 0;
   const b = flat.base, d = flat.detail;
   if (!b) return 0;
   const unit = W / 1920;
@@ -330,7 +408,7 @@ function drawNames(at: Projector, W: number, H: number): void {
   if (!c) return;
   // (No names wanted, as in the photograph's look: the layer hidden, nothing done a frame.)
   const s = state.settings;
-  if (!s.names || !mapPictureOf(s.mapLook) || state.map.problem || !flat.base) {
+  if (!s.names || !mapPictureOf(s.mapLook) || state.map.problem || !flat.base || !mapOnWorld()) {
     if (c.style.display !== 'none') { c.style.display = 'none'; c.dataset.names = '0'; }
     return;
   }
@@ -418,7 +496,8 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
     const blob = await view.picture(W, H, (ctx, at, w) => { drawNamesOn(ctx, at, w); });
     const d = new Date(state.settings.time);
     const pad = (n: number) => String(n).padStart(2, '0');
-    const name = `globe ${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())} UTC.png`;
+    const who = state.settings.world === 'earth' ? 'globe' : state.settings.world === 'invented' ? (state.invented.name || 'planet').replace(/[\\/:*?"<>|]/g, '') : state.settings.world.replace(/^./, (c) => c.toUpperCase());
+    const name = `${who} ${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())} UTC.png`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;

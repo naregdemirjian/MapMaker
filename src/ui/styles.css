@@ -1221,7 +1221,13 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .globe-section { padding: 2px 10px 8px; display: flex; flex-direction: column; }
 .globe-section > .muted { line-height: 1.45; }
 .globe-section > button { align-self: flex-start; margin-top: 8px; }
-label.globe-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; color: var(--text); }
+label.globe-row, div.globe-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; color: var(--text); }
+input[type=color].globe-colour { flex: none; width: 34px; height: 20px; padding: 0 2px; border: 1px solid var(--line); background: none; cursor: pointer; }
+.globe-colour-fill { flex: 1; }
+.globe-kept { display: inline-flex; }
+.globe-kept button + button { margin-left: -1px; padding: 0 6px; }
+.globe-keep { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.globe-keep input { flex: 1; min-width: 0; }
 .globe-row-name { flex: 0 0 96px; color: var(--muted); }
 .globe-row .slider, .globe-row select { flex: 1; min-width: 0; width: auto; margin-top: 0; }
 label.globe-check { margin: 5px 0; }

@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D404. The globe, step 4 (G4): any world: the planets, your invented planet, rings, and a look editor
+
+(On the side branch, as D400.) **Why.** D400's step G4: "the project's invented planets, the real planets, rings;
+the planet look editor".
+
+**What.** A row **The world** heads the Look panel: Earth, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and
+**Your planet**. The planets stand where they are for the date (the Space maps' orbits) and turn as the IAU's models
+say, so their seasons are right; drawn from Solar System Scope's pictures (CC BY 4.0, from NASA's), their air as the
+Earth's scaled, Saturn's rings from its picture, lit on the side the Sun lights and glowing through on the other.
+**Your planet** is the map open, if it is of an invented planet: its relief and its ground's colours as the map shows
+them (a simulated planet's land in detail once made), its sea coloured by its depth, frozen sea white; its size, day,
+year, tilt (a locked one's star fixed over longitude 0) and air from its settings; grey until made, made again when the
+map changes. Views elsewhere: Whole planet, Low orbit, Looking down (from 2,500 km: closer, the pictures' pixels show),
+and Sunrise where there is air. **The look editor** (your planet): the sea's and the land's colour and how strongly
+(light and shade kept, snow and ice white), the sky's colour (the colour the air scatters; sunsets its opposite, blue
+under a red sky, as on Mars), rings (inner and outer edge, density, colour; Saturn's bands), and looks kept by name.
+
+**Seen in the test browser and mended.** The planets grey (their picture came after the frame and no redraw was asked).
+A black dot in the Sun from Jupiter out (its light past what the picture's half floats hold: capped). No Sun at Neptune
+(less than a pixel across: drawn at least 1.2 pixels, as much light). A sunrise on airless Mercury (a glare over a black
+rim: not offered). **Your planet blue-grey**: its colours are measured on Sentinel-2 cloudless (D273), the map's
+photograph, brighter and bluer than the Blue Marble the globe's light is set by (land 1.8 times, sea 6 times): mapped
+channel by channel in linear light, fitted on the Earth's land (bytes' error 12, 13, 29 → 10, 8, 11), snow kept, the sea
+as the deep seas compare. From afar it changed little: the air's blue rules a cloudless world (the Earth's air alike).
+**Rings in front of a planet hidden** by the haze of its rim (Saturn's too): rings outside the air are laid over it now.
+
+**Checked.** Oppositions of Mars, Jupiter (two), Saturn, Uranus and Neptune within 1° of 180°; the equinoxes of Mars
+(1.5°), Saturn (2009 and 2025, 0.5°) and Uranus (1°); the Earth turned as before (1e-5); the fitted colours on the
+Earth's forest, desert and deep sea; an invented planet's seasons, day and locked star; its air (none below 0.5 mbar,
+the Earth's like the Earth's, a thick one capped); the look's settings made valid; looks kept. In the test browser at
+1,916 × 1,118: the seven planets' views; a generated planet and a simulated one with its land in detail (history 40 s,
+relief 3 min, ground 45 s), each view and map look, rings, a red sky, colours, a look kept and shown again; no page errors.
+The pictures are made a few rows at a time (0.3 s spread over frames for 4,096 × 2,048).
+
+**Seen, not mended.** Close in (below about 1,500 km) your planet shows its ground's 10 km pixels and its coasts'
+steps: the finer pattern (D369) is the map's alone, and the Earth's 500 m pictures have no planet's. No clouds: from afar
+it looks hazier than the Earth. A generated planet (D97) takes the Earth's day, year, tilt and air. One look is shown for
+all your planets (kept looks by name). A small lit sliver of ring beside a planet's rim, between it and its shadow on the
+rings, is true. Not measured on a graphics card.
+
 ### D403. The globe, step 3 (G3): the Moon and the shadows: eclipses found and seen, both ways
 
 (On the side branch, as D400.) **Why.** D400's step G3: "the Moon; eclipses both ways; the corona; earthshine; the Sun

@@ -2,13 +2,14 @@
 // frame meter, the loading), its look, its time, and its speed and pictures. The globe is drawn by its own bundle
 // (src/globe3d/), loaded the first time the studio opens; these panels only set and show (globe-state.ts).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_SETTINGS, PRESETS, MAP_LOOKS, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
-import { useGlobe, showGlobe, hideGlobe, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, type GlobeUi } from '../globe-state.ts';
+import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, presetsFor, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
+import { useGlobe, showGlobe, hideGlobe, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, type GlobeUi } from '../globe-state.ts';
 import { ResetButton } from '../shell/Reset.tsx';
 
 const FRAME_MS = 1000 / 60;
 
-const deg = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(0)}° ${v >= 0 ? pos : neg}`;
+// (No side for 0° and 180°: "0° S" was shown for the Sun a little south of the equator.)
+const deg = (v: number, pos: string, neg: string) => { const r = Math.round(Math.abs(v)); return r === 0 || r === 180 ? `${r}°` : `${r}° ${v >= 0 ? pos : neg}`; };
 const place = (lon: number, lat: number) => `${deg(lat, 'N', 'S')}, ${deg(lon, 'E', 'W')}`;
 const km = (v: number) => (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(1));
 
@@ -22,23 +23,24 @@ export function GlobePanel() {
     return () => hideGlobe(el);
   }, []);
   const st = g.stats;
+  const earth = g.settings.world === 'earth';
   return (
     <div className="globe-panel" data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0}>
       <div className="globe-box" ref={box} />
       <div className="globe-hud globe-top-left">
         <div className="globe-presets" role="group" aria-label="Go to a view">
-          {PRESETS.map((p) => <button key={p.id} className="small" title={p.hint} disabled={!g.ready} onClick={() => goToPreset(p.id)} data-testid={`globe-preset-${p.id}`}>{p.name}</button>)}
+          {presetsFor(g.settings.world, g.settings.world === 'invented' ? g.invented.name || 'your planet' : undefined, g.settings.world === 'invented' ? g.invented.air : undefined).map((p) => <button key={p.id} className="small" title={p.hint} disabled={!g.ready} onClick={() => goToPreset(p.id)} data-testid={`globe-preset-${p.id}`}>{p.name}</button>)}
         </div>
-        <div className="globe-presets" role="group" aria-label="Eclipses">
+        {earth && <div className="globe-presets" role="group" aria-label="Eclipses">
           <span className="globe-ecl-name">Eclipse of the Sun</span>
           <button className="small" title="The eclipse of the Sun before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', -1)} data-testid="globe-eclipse-solar-prev">◀</button>
           <button className="small" title="The next eclipse of the Sun after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', 1)} data-testid="globe-eclipse-solar-next">▶</button>
           <span className="globe-ecl-name">of the Moon</span>
           <button className="small" title="The eclipse of the Moon before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', -1)} data-testid="globe-eclipse-lunar-prev">◀</button>
           <button className="small" title="The next eclipse of the Moon after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', 1)} data-testid="globe-eclipse-lunar-next">▶</button>
-        </div>
-        {g.eclipse && <EclipseNote e={g.eclipse} />}
-        {g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
+        </div>}
+        {earth && g.eclipse && <EclipseNote e={g.eclipse} />}
+        {earth && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
         <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
       </div>
       {st && g.ready && <div className="globe-hud globe-top-right" data-testid="globe-where">{km(st.altitude)} km up · over {place(st.lon, st.lat)}</div>}
@@ -125,6 +127,48 @@ function Check({ label, value, onChange, testId, hint }: { label: string; value:
   );
 }
 
+/** (D404) A colour chosen, and how strongly it is laid on where it has a strength (0: as made). */
+function Colour({ label, value, def, onChange, testId, hint, amount }: {
+  label: string; value: string; def: string; onChange: (v: string) => void; testId: string; hint?: string;
+  amount?: { value: number; def: number; onChange: (v: number) => void; testId: string };
+}) {
+  return (
+    <div className="globe-row" title={hint}>
+      <span className="globe-row-name">{label}</span>
+      <span className="slider">
+        <input type="color" className="globe-colour" value={value} aria-label={label}
+          onChange={(e) => { onChange(e.target.value); if (amount && amount.value === 0) amount.onChange(0.8); }} data-testid={testId} />
+        {amount && <input type="range" min={0} max={1} step={0.05} value={amount.value} aria-label={`${label}: how strongly`} onChange={(e) => amount.onChange(Number(e.target.value))} data-testid={amount.testId} />}
+        {amount && <span className="slider-value">{pct(amount.value)}</span>}
+        {!amount && <span className="globe-colour-fill" />}
+        <ResetButton def={amount ? 'as made' : def} at={amount ? amount.value === amount.def : value === def} onReset={() => (amount ? amount.onChange(amount.def) : onChange(def))} />
+      </span>
+    </div>
+  );
+}
+
+/** (D404) The invented planet's looks kept by name: shown again, or let go; the look now kept. */
+function KeptLooks({ looks }: { looks: GlobeUi['looks'] }) {
+  const [name, setName] = useState('');
+  const keep = () => { if (name.trim()) { keepLook(name); setName(''); } };
+  return (
+    <>
+      {looks.length > 0 && <div className="globe-looks" role="group" aria-label="Looks kept">
+        {looks.map((l) => (
+          <span key={l.name} className="globe-kept">
+            <button className="small" title={`Show ${l.name} again`} onClick={() => showLook(l.name)} data-testid={`globe-kept-${l.name}`}>{l.name}</button>
+            <button className="small" title={`Forget ${l.name}`} aria-label={`Forget ${l.name}`} onClick={() => forgetLook(l.name)}>×</button>
+          </span>
+        ))}
+      </div>}
+      <div className="globe-keep">
+        <input type="text" placeholder="A name for this look" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') keep(); }} data-testid="globe-keep-name" />
+        <button className="small" disabled={!name.trim()} onClick={keep} title="Keep the colours, rings, air and camera settings now under this name, for any of your planets" data-testid="globe-keep">Keep</button>
+      </div>
+    </>
+  );
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="section">
@@ -140,46 +184,76 @@ const stops = (v: number) => (v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(
 
 /** How the globe looks. */
 export function GlobeLookPanel() {
-  const { settings: s, map } = useGlobe();
+  const { settings: s, map, invented, looks } = useGlobe();
   const d = DEFAULT_SETTINGS;
   const set = (patch: Partial<GlobeSettings>) => setGlobe(patch);
-  const atDefault = (Object.keys(d) as Array<keyof GlobeSettings>).every((k) => k === 'time' || k === 'speed' || k === 'quality' || s[k] === d[k]);
+  const atDefault = (Object.keys(d) as Array<keyof GlobeSettings>).every((k) => k === 'time' || k === 'speed' || k === 'quality' || k === 'world' || s[k] === d[k]);
   const onMap = s.mapLook !== 'photo';
+  const earth = s.world === 'earth', own = s.world === 'invented';
+  const hasAir = own ? invented.air : GLOBE_WORLDS.find((w) => w.id === s.world)?.air ?? true;
   return (
     <div className="globe-settings" data-testid="globe-look">
-      <Section title="Your map">
+      <Section title="The world">
+        <div className="globe-looks" role="group" aria-label="The world shown">
+          {GLOBE_WORLDS.map((w) => <button key={w.id} className={`small ${s.world === w.id ? 'on' : ''}`} title={w.id === 'earth' ? 'The Earth, from NASA’s pictures of the day and of the night' : `${w.name} where it really is for the date, turning as it does, lit by the Sun (Solar System Scope’s picture, from NASA’s)`} onClick={() => set({ world: w.id })} data-testid={`globe-world-${w.id}`}>{w.name}</button>)}
+          <button className={`small ${own ? 'on' : ''}`} title="The invented planet of the map open: its own land, seas and relief as the map has them, its day, year, tilt and air from its settings" onClick={() => set({ world: 'invented' })} data-testid="globe-world-invented">Your planet</button>
+        </div>
+        {own && <div className="muted" data-testid="globe-invented-note">{invented.problem ?? invented.waiting ?? `${invented.name}: its land as the map shows it${map.date ? ` on ${map.date}` : ''}.`}</div>}
+      </Section>
+      {(earth || own) && <Section title="Your map">
         <div className="globe-looks" role="group" aria-label="How your map lies on the globe">
           {MAP_LOOKS.map((l) => <button key={l.id} className={`small ${s.mapLook === l.id ? 'on' : ''}`} title={l.hint} onClick={() => set({ mapLook: l.id })} data-testid={`globe-look-${l.id}`}>{l.name}</button>)}
         </div>
         {onMap && <Range label="Strength" value={s.mapStrength} def={d.mapStrength} min={0} max={2} step={0.05} format={times} onChange={(v) => set({ mapStrength: v })} testId="globe-map-strength" hint="How strongly your map shows" />}
         {onMap && <Check label="Names" value={s.names} onChange={(v) => set({ names: v })} testId="globe-names-on" hint="Your map's country and city names, upright over the globe, placed so that none overlap" />}
         {onMap && <div className="muted" data-testid="globe-map-note">{map.problem ?? `Your map as on ${map.date}, the date History shows${map.drawing ? ' · drawing it…' : ''}`}</div>}
-      </Section>
-      <Section title="The Earth">
+      </Section>}
+      {earth && <Section title="The Earth">
         <Check label="Clouds" value={s.clouds} onChange={(v) => set({ clouds: v })} testId="globe-clouds" hint="A picture of the clouds above the ground (Solar System Scope, from NASA's pictures)" />
         <Range label="Amount" value={s.cloudAmount} def={d.cloudAmount} min={0} max={1.5} step={0.05} format={pct} onChange={(v) => set({ cloudAmount: v })} testId="globe-cloud-amount" />
         <Check label="Clouds' shadows" value={s.cloudShadows} onChange={(v) => set({ cloudShadows: v })} testId="globe-cloud-shadows" hint="The clouds' shadows on the ground, moving with the Sun" />
         <Range label="City lights" value={s.lights} def={d.lights} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ lights: v })} testId="globe-lights" hint="The lights at night (NASA's Black Marble), coming on through dusk" />
         <Range label="Relief" value={s.relief} def={d.relief} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ relief: v })} testId="globe-relief" hint="Mountains lit and shaded from the app's own heights of the Earth" />
         <Check label="The Sun on the sea" value={s.sunOnSea} onChange={(v) => set({ sunOnSea: v })} testId="globe-glint" hint="The bright glint of the Sun on water; land does not shine" />
-      </Section>
-      <Section title="The air">
+      </Section>}
+      {own && <Section title="The ground">
+        <Range label="Relief" value={s.relief} def={d.relief} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ relief: v })} testId="globe-relief" hint="The planet's mountains lit and shaded from its own heights" />
+        <Check label="The Sun on the sea" value={s.sunOnSea} onChange={(v) => set({ sunOnSea: v })} testId="globe-glint" hint="The bright glint of the Sun on water; land does not shine" />
+        <Colour label="Sea" value={s.seaColour} def={d.seaColour} onChange={(v) => set({ seaColour: v })} testId="globe-sea-colour" hint="The sea in another colour, its depths still showing (the strength: none is the sea as made)"
+          amount={{ value: s.seaStrength, def: d.seaStrength, onChange: (v) => set({ seaStrength: v }), testId: 'globe-sea-strength' }} />
+        <Colour label="Land" value={s.landColour} def={d.landColour} onChange={(v) => set({ landColour: v })} testId="globe-land-colour" hint="The land in another colour, its light and shade still showing; snow and ice stay white (the strength: none is the land as made)"
+          amount={{ value: s.landStrength, def: d.landStrength, onChange: (v) => set({ landStrength: v }), testId: 'globe-land-strength' }} />
+      </Section>}
+      {own && <Section title="Rings">
+        <Check label="Rings" value={s.rings} onChange={(v) => set({ rings: v })} testId="globe-rings" hint="Rings round the planet's equator, their bands from Saturn's, casting their shadow on it and its shadow on them" />
+        {s.rings && <>
+          <Range label="Inner edge" value={s.ringInner} def={d.ringInner} min={1.05} max={3.5} step={0.05} format={times} onChange={(v) => set({ ringInner: v, ringOuter: Math.max(s.ringOuter, Math.min(4, v + 0.05)) })} testId="globe-ring-inner" hint="Where the rings begin, in the planet's radii from its centre" />
+          <Range label="Outer edge" value={s.ringOuter} def={d.ringOuter} min={1.1} max={4} step={0.05} format={times} onChange={(v) => set({ ringOuter: v, ringInner: Math.min(s.ringInner, v - 0.05) })} testId="globe-ring-outer" hint="Where the rings end, in the planet's radii from its centre" />
+          <Range label="Density" value={s.ringOpacity} def={d.ringOpacity} min={0} max={1} step={0.05} format={pct} onChange={(v) => set({ ringOpacity: v })} testId="globe-ring-density" hint="How much of the light behind the rings they hide" />
+          <Colour label="Colour" value={s.ringColour} def={d.ringColour} onChange={(v) => set({ ringColour: v })} testId="globe-ring-colour" hint="The rings' colour (their bands as Saturn's)" />
+        </>}
+      </Section>}
+      {hasAir && <Section title="The air">
         <Check label="Air" value={s.air} onChange={(v) => set({ air: v })} testId="globe-air" hint="The blue edge, red sunsets and the band of twilight, from how air scatters light" />
         <Range label="Thickness" value={s.airThickness} def={d.airThickness} min={0.25} max={3} step={0.05} format={times} onChange={(v) => set({ airThickness: v })} testId="globe-air-thickness" />
         <Range label="Haze" value={s.haze} def={d.haze} min={0} max={4} step={0.05} format={times} onChange={(v) => set({ haze: v })} testId="globe-haze" hint="Dust and droplets in the air: a paler, whiter edge" />
-        <Check label="Glow of the upper air at night" value={s.airglow} onChange={(v) => set({ airglow: v })} testId="globe-airglow" hint="The faint green line about 95 km up, seen over the night side's edge" />
-      </Section>
+        {earth && <Check label="Glow of the upper air at night" value={s.airglow} onChange={(v) => set({ airglow: v })} testId="globe-airglow" hint="The faint green line about 95 km up, seen over the night side's edge" />}
+        {own && <Colour label="Sky" value={s.skyColour} def={d.skyColour} onChange={(v) => set({ skyColour: v })} testId="globe-sky-colour" hint="The colour the air scatters, which is the sky's and the rim's; the sunsets are its opposite (blue for a red sky, as on Mars)" />}
+      </Section>}
       <Section title="The sky">
         <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (NASA's star map, from ESA's Gaia)" />
-        <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />
+        {earth && <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />}
       </Section>
       <Section title="The camera">
         <Range label="Exposure" value={s.exposure} def={d.exposure} min={-3} max={3} step={0.1} format={stops} onChange={(v) => set({ exposure: v })} testId="globe-exposure" hint="Brighter or darker, in stops (each doubles the light)" />
         <Range label="Glow" value={s.glow} def={d.glow} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ glow: v })} testId="globe-glow" hint="The soft glow around bright things, as in a camera's lens" />
         <Range label="Grain" value={s.grain} def={d.grain} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ grain: v })} testId="globe-grain" />
       </Section>
+      {own && <Section title="Looks kept">
+        <KeptLooks looks={looks} />
+      </Section>}
       <div className="globe-foot">
-        <button className="small" disabled={atDefault} onClick={() => set({ ...d, time: s.time, speed: s.speed, quality: s.quality })} data-testid="globe-look-reset">Back to the photo’s look</button>
+        <button className="small" disabled={atDefault} onClick={() => set({ ...d, time: s.time, speed: s.speed, quality: s.quality, world: s.world })} data-testid="globe-look-reset">{own ? 'Back to the planet as made' : 'Back to the photo’s look'}</button>
       </div>
     </div>
   );
@@ -223,7 +297,7 @@ export function GlobeTimePanel() {
       }} title="The day (UTC)" data-testid="globe-day" />
       <input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title="The time of day (UTC): drag to sweep day and night round the Earth" data-testid="globe-time-of-day" />
       <button className="small" onClick={() => setGlobeTime(Date.now())} title="The moment now" data-testid="globe-now">Now</button>
-      {stats && <span className="muted globe-sun">The Sun overhead at {place(stats.sunLon, stats.sunLat)} · {moonText(stats.moonDays)}</span>}
+      {stats && <span className="muted globe-sun">The Sun overhead at {place(stats.sunLon, stats.sunLat)}{Number.isFinite(stats.moonDays) ? ` · ${moonText(stats.moonDays)}` : ''}</span>}
     </div>
   );
 }
@@ -307,6 +381,7 @@ export function GlobeSpeedPanel() {
           The clouds: Solar System Scope (CC BY 4.0). The Moon: NASA's Scientific Visualization Studio, from the Lunar Reconnaissance Orbiter.
           The stars: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC (for use that is not sold).
           The heights: the app's own (Help, Data sources).
+          The other planets and Saturn's rings: Solar System Scope (CC BY 4.0), from NASA's pictures.
         </div>
       </Section>
     </div>

@@ -211,7 +211,7 @@ size. Kept maps and planets unchanged; no other part of the app changes.
 | G1 | The globe and the real Sun (**done**, D401: a Globe studio) | open a Globe tab; see the Earth as a photo for any date and time (day and night, air, clouds, city lights, stars); move freely. **First: the frame meter and a test of speed on the user's PC**; then the savings P3 to P12 as the measurements ask | 2 to 3 |
 | G2 | Your map on the globe (**done**, D402) | see the map, atlas, tint, night and glass looks made from their own map, names upright; change a look and keep it | 2 |
 | G3 | The Moon and the shadows (**done**, D403) | the Moon; eclipses both ways; the corona; earthshine; the Sun and Moon views | 2 |
-| G4 | Any world | the project's invented planets (after their cells are mended for close views), the real planets, rings; the planet look editor | 2 |
+| G4 | Any world (**done**, D404) | the project's invented planets (their cells' pixels show below about 1,500 km: not mended), the real planets, rings; the planet look editor | 2 |
 | G5 | Films | camera paths (orbit, station, following the shadow); the zoom out to the Space maps; pictures and video out | 2 to 3 |
 
 About ten to twelve sessions' work, all in one session (the user, 10 December). The shortest way to a beautiful,

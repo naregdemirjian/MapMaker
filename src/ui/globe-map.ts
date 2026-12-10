@@ -1,7 +1,8 @@
 // The project's map for the globe (D402): drawn flat by the app's own map renderer as pictures for the globe's looks
 // (the whole world, and when the globe rests, what is in view, sharper, as D127's globe draws it), with their names
-// placed but not drawn: the globe draws them upright over the sphere. Maps of the Earth only (the globe's shape, its
-// relief and its coasts are the real Earth's). In the app's own bundle: the globe's knows nothing of the app.
+// placed but not drawn: the globe draws them upright over the sphere. Maps of the Earth on the Earth (its shape, relief
+// and coasts are the real Earth's); (D404) maps of an invented planet on that planet. In the app's own bundle: the
+// globe's knows nothing of the app.
 import { store } from './store.ts';
 import { MapRenderer, EXPORT_QUALITY, type PassName } from '../render-engine/map-renderer.ts';
 import type { Camera } from '../render-engine/camera.ts';
@@ -10,6 +11,7 @@ import { basemapFor, terrainFor, frameSetup, preloadShot, type ExportPassDef } f
 import { terrainSourceOf } from '../world-model/world-settings.ts';
 import type { MapPicture } from '../globe3d/settings.ts';
 import { pictureSize } from './globe-boxes.ts';
+import { isInventedMap } from './globe-planet.ts';
 
 export { flatToLonLat, pictureSize } from './globe-boxes.ts';
 
@@ -20,13 +22,16 @@ export const PICTURE_PASSES: Record<MapPicture, PassName[]> = {
   lines: ['borders', 'cities', 'labels'],
 };
 
-/** Why the project's map cannot be laid on the globe now (null: it can). */
-export function globeMapProblem(): string | null {
+/** Why the project's map cannot be laid on the globe's world now (null: it can): the Earth, or (D404) the invented planet. */
+export function globeMapProblem(world: 'earth' | 'invented' = 'earth'): string | null {
   const w = store.world;
   if (!w) return 'Open a project to lay its map on the globe.';
   const space = w.get('map_space', store.spaceId);
   if (!space) return 'The project has no map open.';
-  if (space.kind !== 'sphere' || terrainSourceOf(space) !== 'earth') return 'The map open is not of the Earth: only maps of the Earth go on the globe for now (other worlds come with a later step).';
+  if (world === 'invented') return isInventedMap(space) ? null : 'The map open is not of an invented planet: it goes on the Earth.';
+  if (space.kind !== 'sphere' || terrainSourceOf(space) !== 'earth') {
+    return isInventedMap(space) ? 'The map open is of an invented planet: choose Your planet (The world, above) to see it on its own globe.' : 'The map open is not of a world the globe shows.';
+  }
   return null;
 }
 
@@ -54,7 +59,7 @@ export interface FlatMap {
  * Null when the map cannot go on the globe.
  */
 export async function drawFlatMap(kind: MapPicture, box: [number, number, number, number], round: boolean, perRad: number, unit: number, most = 16e6, renderer = new MapRenderer()): Promise<FlatMap | null> {
-  if (globeMapProblem()) return null;
+  if (globeMapProblem('earth') && globeMapProblem('invented')) return null;
   const t0 = performance.now();
   const key = mapContentKey();
   const world = store.world!, engine = store.engine!, spaceId = store.spaceId, time = store.time;

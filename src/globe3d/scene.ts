@@ -4,6 +4,7 @@
 import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
+import { EARTH, type World } from './worlds.ts';
 
 const RAD = Math.PI / 180;
 const { add, sub, scale, dot, cross, len, normalize } = A;
@@ -17,13 +18,17 @@ export const EARTH_AIR: Atmosphere = {
   ozone: [0.65e-3, 1.881e-3, 0.085e-3], ozoneC: 25, ozoneW: 15, groundAlbedo: 0.3, sunAng: 0.00465,
 };
 
-export interface AirSettings { k?: number; dust?: number; H?: number; top?: number; haze?: Vec3; hazeAbs?: Vec3; g?: number; ozone?: number }
+export interface AirSettings {
+  k?: number; dust?: number; H?: number; top?: number; haze?: Vec3; hazeAbs?: Vec3; g?: number; ozone?: number;
+  /** (D404) The colour its clear air scatters, linear, the strongest 1 (the Earth's own when not given). */
+  sky?: Vec3;
+}
 /** An atmosphere like the Earth's on a world of radius R: `k` times the air, `dust` times the haze, tinted haze. */
-export function air(R: number, { k = 1, dust = 1, H = 8, top = 100, haze = [1, 1, 1], hazeAbs = [1, 1, 1], g = 0.8, ozone = 1 }: AirSettings = {}): Atmosphere {
+export function air(R: number, { k = 1, dust = 1, H = 8, top = 100, haze = [1, 1, 1], hazeAbs = [1, 1, 1], g = 0.8, ozone = 1, sky }: AirSettings = {}): Atmosphere {
   const m = (v: Vec3, f: (x: number, i: number) => number): Vec3 => [f(v[0], 0), f(v[1], 1), f(v[2], 2)];
   return {
     on: true, Rg: R, Rt: R + top,
-    rayleigh: m(EARTH_AIR.rayleigh, (v) => v * k), rayleighH: H,
+    rayleigh: sky ? m(sky, (v) => Math.max(1e-3, v) * EARTH_AIR.rayleigh[2] * k) : m(EARTH_AIR.rayleigh, (v) => v * k), rayleighH: H,
     mieScat: m(haze, (v) => v * 3.996e-3 * dust), mieAbs: m(hazeAbs, (v) => v * 0.444e-3 * dust), mieH: (1.2 * H) / 8, mieG: g,
     ozone: m(EARTH_AIR.ozone, (v) => v * ozone), ozoneC: (25 * H) / 8, ozoneW: (15 * H) / 8, groundAlbedo: 0.3, sunAng: 0.00465,
   };
@@ -36,7 +41,7 @@ export const AIRGLOW: Vec3 = [1.6e-6, 6.5e-6, 2.0e-6];
 export const DEFAULT_LOOK: Look = {
   relief: 2.5, glintRough: 0.25, glint: 1, lights: 0.14, cloudGain: 1, cloudH: 8, cloudShadow: 0.5, albedoGain: 1, saturation: 1.05,
   ovMode: 0, ovOpacity: 0.5, starGain: 0.12, coronaGain: 0, fill: 0, cloudCover: 0, seed: 1, sea: 0, ice: 0.25, moist: 0, bands: 14,
-  glow: 0, lightTint: [1.0, 0.72, 0.42], oceanTint: [1, 1, 1], landTint: [1, 1, 1], airglow: [0, 0, 0], palette: [], ring: null,
+  glow: 0, lightTint: [1.0, 0.72, 0.42], oceanTint: [1, 1, 1, 0], landTint: [1, 1, 1, 0], airglow: [0, 0, 0], palette: [], ring: null,
   power: 1.12, sat: 1.12,
 };
 
@@ -121,23 +126,37 @@ export interface FrameOptions {
   sunAt?: Vec3;
   /** (D402) The box of the map's sharper picture of what is in view (degrees), when `textures.u_ovDetail` is given. */
   ovDetail?: { box: [number, number, number, number] } | null;
+  /** (D404) The world drawn: its size, axes, Sun and kind (the Earth when left out). */
+  world?: World;
 }
 
 /** The Earth's frame for the renderer at a moment, seen by a camera (world coordinates, km). */
 export function makeFrame(o: FrameOptions): Frame {
   const { W, H, cam } = o;
   const m = A.moment(o.date);
-  const P: Vec3 = [0, 0, 0], Rg = A.R_EARTH;
-  const Sun: Vec3 = o.sunAt ? scale(normalize(o.sunAt), len(m.sun)) : m.sun;
-  const M = o.moon === false ? null : m.moon;
-  const atmosphere: Atmosphere = o.air === null ? { ...EARTH_AIR, on: false } : (o.air ?? EARTH_AIR);
+  // (D404) Any world: the Earth as since G1 (its Sun and Moon by Meeus, its turning by sidereal time); another, as
+  // its own model says.
+  const w = o.world ?? EARTH, earth = w.id === 'earth';
+  const P: Vec3 = [0, 0, 0], Rg = w.R;
+  const sunReal = earth ? m.sun : w.sun(m.jdTT);
+  const Sun: Vec3 = o.sunAt ? scale(normalize(o.sunAt), len(sunReal)) : sunReal;
+  const M = o.moon === false || !w.moon ? null : m.moon;
+  const axes = earth ? { frame: earthAxes(m.gmst), pole: [0, 0, 1] as Vec3 } : w.axes(m.jdTT);
+  // (The planet's radius reaches the shader with its air: a world without air keeps its own.)
+  const atmosphere: Atmosphere = o.air === null || (o.air === undefined && !earth) ? { ...EARTH_AIR, on: false, Rg, Rt: Rg + 100 } : (o.air ?? EARTH_AIR);
   const t = o.textures;
   const textures: Frame['textures'] = {};
   for (const k of ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail', 'u_ovDetail'] as Slot[]) if (t[k]) textures[k] = t[k];
   if (M && t.u_moonCol) { textures.u_moonCol = t.u_moonCol; if (t.u_moonNrm) textures.u_moonNrm = t.u_moonNrm; }
   // The Sun's light at the planet: 1 (the exposure sets the brightness); its surface's light from its size in the sky.
   const sunDist = len(sub(Sun, P)), sunAng = A.R_SUN / sunDist, omega = Math.PI * sunAng * sunAng;
-  const E: Vec3 = [1, 1, 1], L: Vec3 = [1 / omega, 1 / omega, 1 / omega];
+  // (D404) Seen from far planets the Sun's disc is less than a pixel (at Neptune a quarter of one) and falls between
+  // them: drawn at least 1.2 pixels round, as bright in all (not the Earth's: 13 pixels round at its widest view, and
+  // its eclipses reckon with its true size). And no brighter than the picture's numbers hold (half floats, to 65,504):
+  // from Jupiter on, it would be brighter still and drawn black. The Earth's Sun (1.5e4) is as it was.
+  const camDist = len(sub(Sun, cam.eye)), Rs = earth ? A.R_SUN : Math.max(A.R_SUN, 1.2 * ((cam.fov * RAD) / W) * camDist);
+  const Ls = Math.min((1 / omega) * (A.R_SUN / Rs) ** 2, 3e4);
+  const E: Vec3 = [1, 1, 1], L: Vec3 = [Ls, Ls, Ls];
   // The Sun on the screen, and how much of it shows (for the lens's spikes).
   let sunScreen: Vec3 = [0, 0, 0], corona = 0, filter = 1;
   const sp = project(cam, W, H, Sun);
@@ -164,8 +183,8 @@ export function makeFrame(o: FrameOptions): Frame {
     width: W, height: H,
     atmosphere: { ...atmosphere, sunAng },
     camera: { right: cam.right, up: cam.up, fwd: cam.fwd, fov: cam.fov },
-    planet: { c: sub(P, cam.eye), frame: earthAxes(m.gmst), pole: [0, 0, 1], kind: 0 },
-    sun: { c: sub(Sun, cam.eye), p: sub(Sun, P), m: M ? sub(Sun, M) : [0, 0, 0], R: A.R_SUN, E, L },
+    planet: { c: sub(P, cam.eye), frame: axes.frame, pole: axes.pole, kind: w.kind },
+    sun: { c: sub(Sun, cam.eye), p: sub(Sun, P), m: M ? sub(Sun, M) : [0, 0, 0], R: Rs, E, L },
     moon: M ? {
       c: sub(M, cam.eye), p: sub(M, P), pm: sub(P, M), R: A.R_MOON, frame: moonAxes(M, P, m.jdTT), albedo: 0.45, relief: 1.5,
       solarEclipse: ecl.solar, lunarEclipse: ecl.lunar,

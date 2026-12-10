@@ -319,7 +319,11 @@ export function moonView(time: number): View {
 export function sunriseView(time: number): View {
   const { sun } = skyAt(time);
   const s = normalize(sun);
-  const sLon = Math.atan2(s[1], s[0]) / RAD, sLat = Math.asin(s[2]) / RAD;
+  return sunriseOver(Math.atan2(s[1], s[0]) / RAD, Math.asin(s[2]) / RAD);
+}
+
+/** (D404) A sunrise over any world's rim, given where its Sun stands overhead (the camera in the Earth's units). */
+export function sunriseOver(sLon: number, sLat: number): View {
   const alt = 420, dip = Math.acos(R_EARTH / (R_EARTH + alt)) / RAD;
   // (West of the place under the Sun lies the morning: there the Sun is about to rise. It stands 0.6° over the rim.)
   const [lon, lat] = travel(sLon, sLat, 270, 90 + dip - 0.6);

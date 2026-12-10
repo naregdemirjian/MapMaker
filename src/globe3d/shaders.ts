@@ -208,11 +208,14 @@ uniform sampler2D u_ovDetail; uniform vec4 u_ovBox; uniform float u_hasOvDet;
 
 // The look.
 uniform float u_relief, u_glintRough, u_glint, u_lights, u_cloudGain, u_cloudH, u_cloudShadow, u_albedoGain, u_saturation;
-uniform vec3 u_lightTint, u_oceanTint, u_landTint;
+uniform vec3 u_lightTint;
+// (D404) An invented planet's sea and land coloured over (rgb: linear; a: how strongly; 0: as made).
+uniform vec4 u_oceanTint, u_landTint;
 uniform int u_ovMode; uniform float u_ovOpacity;
 uniform float u_starGain, u_coronaGain, u_fill, u_cloudCover;
 uniform mat3 u_celestial;
 uniform vec4 u_ring; uniform vec3 u_ringCol;   // inner, outer (planet radii), opacity, on
+uniform float u_ringTint;                        // (D404) the ring's picture coloured as u_ringCol (its light as its mean)
 // A made-up world's palette and shape.
 uniform float u_seed, u_sea, u_ice, u_moist, u_bands, u_glow;
 uniform vec3 u_c0, u_c1, u_c2, u_c3, u_c4, u_c5, u_c6;
@@ -323,6 +326,12 @@ vec4 boxTex(sampler2D t, vec3 b, vec4 box, out float inside) {
 }
 
 vec3 saturate3(vec3 c, float s) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(vec3(0.0), mix(vec3(l), c, s)); }
+// (D404) A colour laid over the ground's, keeping its light and shade: snow and ice, the brightest, stay white.
+vec3 colourOver(vec3 c, vec4 t) {
+  if (t.a <= 0.0) return c;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), lt = max(1e-4, dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  return mix(c, t.rgb * (l / lt), t.a * (1.0 - smoothstep(0.55, 0.8, l)));
+}
 
 #ifdef MADE_UP
 // ---- the surface of a made-up world, from its own noise (stands in for the planet generator's pictures)
@@ -427,7 +436,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     }
     wRaw = water;
     albedo = saturate3(albedo * u_albedoGain, u_saturation);
-    albedo *= water > 0.5 ? u_oceanTint : u_landTint;
+    albedo = colourOver(albedo, water > 0.5 ? u_oceanTint : u_landTint);
   } else {
 #ifdef MADE_UP
     madeUpSurface(b, n, east, north, albedo, nrm, water, emit);
@@ -703,6 +712,31 @@ vec2 airKey(Hit h, vec3 rd) {
 /** What the planet looks like where its ray meets it, with its clouds and rings: the light before the air. */
 const SHADE_HIT = `
 uniform sampler2D u_starPts; uniform float u_hasStarPts;
+// Rings where the ray crosses them before what it meets (a 0: not crossed): their light and how much they hide; tr,
+// how far along the ray.
+vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
+  tr = -1.0;
+  if (u_ring.w < 0.5) return vec4(0.0);
+  float den = dot(rd, u_pole);
+  tr = abs(den) > 1e-6 ? dot(u_pC, u_pole) / den : -1.0;
+  if (!(tr > 0.0 && tr < h.tO)) return vec4(0.0);
+  vec3 xr = tr * rd - u_pC; float rr = length(xr) / u_Rg;
+  if (!(rr > u_ring.x && rr < u_ring.y)) return vec4(0.0);
+  float a = clamp(u_ring.z * ringDensity(rr), 0.0, 1.0);
+  vec3 cp; vec2 sh = sphere(-xr, l, u_Rg, cp);           // the planet's shadow on the rings
+  float lit = sh.x > 0.0 ? 0.0 : 1.0;
+  float back = pow(max(dot(rd, l), 0.0), 6.0);
+  vec3 ringCol = u_hasRingTex > 0.5 ? texture(u_ringTex, vec2((rr - u_ring.x) / (u_ring.y - u_ring.x), 0.5)).rgb : u_ringCol;
+  // (D404) Saturn's picture of its rings, as another colour: its light and shade (0.124 its mean), the colour chosen.
+  if (u_hasRingTex > 0.5 && u_ringTint > 0.5) ringCol = u_ringCol * dot(ringCol, vec3(0.2126, 0.7152, 0.0722)) / 0.124;
+  float mu0 = abs(dot(l, u_pole)), muV = abs(den);
+  // (D404) Seen from the side the Sun does not light, the rings show only the light that comes through them: the
+  // thin parts glow, the dense ones are dark, as in Cassini's pictures.
+  float face = dot(l, u_pole) * den < 0.0 ? 1.0 : 0.8 * (1.0 - a);
+  vec3 rc = ringCol * u_sunE * lit * face * (2.0 * mu0 / (mu0 + muV + 1e-3) + 1.5 * back) / PI;   // (Lommel-Seeliger: a layer of particles)
+  rc += ringCol / PI * u_sunE * u_fill * 0.5;
+  return vec4(rc, a);
+}
 vec3 lightOf(Hit h, vec3 rd) {
   vec3 l = normalize(u_sP);
   vec3 Lb;
@@ -715,25 +749,10 @@ vec3 lightOf(Hit h, vec3 rd) {
     // (The stars as points, where nothing stands before the sky.)
     if (u_hasStarPts > 0.5) Lb += texelFetch(u_starPts, ivec2(gl_FragCoord.xy), 0).rgb * u_starGain;
   }
-  // Rings (between the camera and whatever is behind them).
-  if (u_ring.w > 0.5) {
-    float den = dot(rd, u_pole);
-    float tr = abs(den) > 1e-6 ? dot(u_pC, u_pole) / den : -1.0;
-    if (tr > 0.0 && tr < h.tO) {
-      vec3 xr = tr * rd - u_pC; float rr = length(xr) / u_Rg;
-      if (rr > u_ring.x && rr < u_ring.y) {
-        float a = clamp(u_ring.z * ringDensity(rr), 0.0, 1.0);
-        vec3 cp; vec2 sh = sphere(-xr, l, u_Rg, cp);           // the planet's shadow on the rings
-        float lit = sh.x > 0.0 ? 0.0 : 1.0;
-        float back = pow(max(dot(rd, l), 0.0), 6.0);
-        vec3 ringCol = u_hasRingTex > 0.5 ? texture(u_ringTex, vec2((rr - u_ring.x) / (u_ring.y - u_ring.x), 0.5)).rgb : u_ringCol;
-        float mu0 = abs(dot(l, u_pole)), muV = abs(den);
-        vec3 rc = ringCol * u_sunE * lit * (2.0 * mu0 / (mu0 + muV + 1e-3) + 1.5 * back) / PI;   // (Lommel-Seeliger: a layer of particles)
-        rc += ringCol / PI * u_sunE * u_fill * 0.5;
-        Lb = mix(Lb, rc, a);
-      }
-    }
-  }
+  // Rings (between the camera and whatever is behind them): here those seen through the air (at the limb); those in
+  // front of it are laid over the air after (D404: else the haze of the limb hid them where they cross the planet).
+  float tr; vec4 ring = ringAt(h, rd, l, tr);
+  if (ring.a > 0.0 && !(inAir(h) && tr < h.ta.x)) Lb = mix(Lb, ring.rgb, ring.a);
   // Clouds over the ground (and over space, at the limb).
   if (u_atmo > 0.5 && u_cloudGain > 0.0) {
     vec3 cpC2; vec2 tc = sphere(u_pC, rd, u_Rg + u_cloudH, cpC2);
@@ -822,7 +841,10 @@ void main() {
     }
     if (march) marchAir(h, rd, p, S, T);
   }
-  o = vec4(S + T * Lb, 1.0);
+  vec3 col = S + T * Lb;
+  // (D404) Rings in front of the air, over it.
+  if (inAir(h)) { float tr; vec4 ring = ringAt(h, rd, normalize(u_sP), tr); if (ring.a > 0.0 && tr < h.ta.x) col = mix(col, ring.rgb, ring.a); }
+  o = vec4(col, 1.0);
 }`;
 }
 

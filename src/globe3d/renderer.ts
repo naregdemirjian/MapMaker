@@ -14,6 +14,7 @@ import {
 import { starLight } from './assets.ts';
 
 export type Vec3 = [number, number, number];
+export type Vec4 = [number, number, number, number];
 /** A 3 x 3 matrix, row by row. */
 export type Mat3 = number[];
 
@@ -27,8 +28,8 @@ export interface Look {
   relief: number; glintRough: number; glint: number; lights: number; cloudGain: number; cloudH: number; cloudShadow: number;
   albedoGain: number; saturation: number; ovMode: number; ovOpacity: number; starGain: number; coronaGain: number;
   fill: number; cloudCover: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
-  lightTint: Vec3; oceanTint: Vec3; landTint: Vec3; airglow: Vec3; palette: Vec3[];
-  ring: { inner: number; outer: number; opacity: number; color: Vec3 } | null;
+  lightTint: Vec3; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
+  ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean } | null;
   /** AgX's look: power and saturation (1, 1 plain). */
   power: number; sat: number;
 }
@@ -500,11 +501,11 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       ['u_bands', L.bands], ['u_glow', L.glow],
     ];
     for (const [k, v] of ones) gl.uniform1f(u(k), v);
-    gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform3fv(u('u_oceanTint'), L.oceanTint); gl.uniform3fv(u('u_landTint'), L.landTint);
+    gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform4fv(u('u_oceanTint'), L.oceanTint); gl.uniform4fv(u('u_landTint'), L.landTint);
     gl.uniform1i(u('u_ovMode'), L.ovMode);
     for (let i = 0; i < 7; i++) gl.uniform3fv(u(`u_c${i}`), L.palette[i] ?? [0.5, 0.5, 0.5]);
     gl.uniform4fv(u('u_ring'), L.ring ? [L.ring.inner, L.ring.outer, L.ring.opacity, 1] : [0, 0, 0, 0]);
-    gl.uniform3fv(u('u_ringCol'), L.ring?.color ?? [0.8, 0.75, 0.65]);
+    gl.uniform3fv(u('u_ringCol'), L.ring?.color ?? [0.8, 0.75, 0.65]); gl.uniform1f(u('u_ringTint'), L.ring?.tint ? 1 : 0);
     gl.uniformMatrix3fv(u('u_celestial'), false, colMajor(f.celestial));
   }
 

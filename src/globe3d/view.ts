@@ -4,11 +4,12 @@
 // pictures out. Knows nothing of the app: the Globe studio drives it (entry.ts, src/ui/components/Globe*.tsx).
 import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
-import { GlobeRenderer, QUICK, SHARP, STILL, type Frame, type Quality, type Slot } from './renderer.ts';
+import { GlobeRenderer, QUICK, SHARP, STILL, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
 import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera } from './scene.ts';
-import { loadEarth, type Progress } from './assets.ts';
+import { loadEarth, loadWorld, type Progress } from './assets.ts';
+import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import * as C from './camera.ts';
-import { DEFAULT_SETTINGS, PRESETS, lampLit, mapPictureOf, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture } from './settings.ts';
+import { DEFAULT_SETTINGS, PRESETS, EARTH_SKY, hexLinear, lampLit, mapPictureOf, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture } from './settings.ts';
 
 export { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats, type SpeedRow, type Preset };
 
@@ -24,22 +25,38 @@ export const lampAt = (cam: Camera): Vec3 => A.add(A.add(A.scale(cam.right, -0.3
 
 const RAD = Math.PI / 180;
 
+/** (D404) A project's invented planet for the globe: its pictures (made by the app) and its numbers. */
+export interface InventedPictures {
+  key: string; spec: InventedSpec; colour: ImageData; water: ImageData;
+  heights: { width: number; height: number; km: Float32Array };
+}
+/** (D404) The invented planet shown while its pictures are being made: the Earth's size, day and year, grey. */
+/** (D404) Rings given to the invented planet: Saturn's picture of its own, coloured as the look says. */
+const RING_PICTURE = worldOf('saturn').ring!.picture;
+const PENDING: World = inventedWorld({ name: 'Your planet', R: A.R_EARTH, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5 });
+
 /** A preset's view for a moment: placed against where the Sun is, so it is always well lit. */
-export function presetView(p: Preset, time: number): C.View {
-  const [sLon, sLat] = subSolar(new Date(time));
+export function presetView(p: Preset, time: number, w: World = EARTH): C.View {
+  // (D404) On another world, placed by where its own Sun stands (the camera in the Earth's units: its sizes alike).
+  const [sLon, sLat] = w.id === 'earth' ? subSolar(new Date(time)) : subSolarOn(w, A.moment(new Date(time)).jdTT);
   const wrap = (x: number) => ((x + 540) % 360) - 180;
   switch (p) {
-    case 'photo': return C.overPlace(wrap(sLon + 62), Math.max(-35, Math.min(35, sLat + 18)), 2.6 * A.R_EARTH, 0, -90, 58);
+    case 'photo': {
+      // (D404) A ringed world: far enough for the rings to be whole, from the side the Sun lights them.
+      if (w.ring) return C.overPlace(wrap(sLon + 50), (sLat < 0 ? -1 : 1) * Math.min(40, Math.abs(sLat) + 22), (2.6 * w.ring.outer - 1) * A.R_EARTH, 0, -90, 58);
+      return C.overPlace(wrap(sLon + 62), Math.max(-35, Math.min(35, sLat + 18)), 2.6 * A.R_EARTH, 0, -90, 58);
+    }
     case 'station': {
       // Late afternoon below (the Sun 6° up), looking back toward it from a little to its right: the Sun high in the
       // picture's left, over the horizon, its glint on the sea between.
       const [lon, lat] = C.travel(sLon, sLat, 75, 84);
       return C.overPlace(lon, lat, 420, C.bearingTo(lon, lat, sLon, sLat) + 16, -10, 74);
     }
-    case 'down': return C.overPlace(wrap(sLon + 35), Math.max(-50, Math.min(50, sLat + 10)), 420, 0, -90, 74);
+    // (D404) Elsewhere from 2,500 km: closer, the pictures' pixels (10 km and more) show.
+    case 'down': return C.overPlace(wrap(sLon + 35), Math.max(-50, Math.min(50, sLat + 10)), w.id === 'earth' ? 420 : 2500, 0, -90, 74);
     case 'night': return C.overPlace(wrap(sLon + 180 - 20), Math.max(-40, Math.min(40, -sLat + 25)), 9000, 0, -90, 58);
-    case 'moon': return C.moonView(time);
-    case 'sun': return C.sunriseView(time);
+    case 'moon': return w.moon ? C.moonView(time) : presetView('photo', time, w);
+    case 'sun': return w.id === 'earth' ? C.sunriseView(time) : C.sunriseOver(sLon, sLat);
   }
 }
 
@@ -102,12 +119,15 @@ export class GlobeView {
    * the one being sent in its place.
    */
   private maps: Record<'base' | 'detail', MapSlot> = { base: { key: '', kind: '', box: null, pending: null }, detail: { key: '', kind: '', box: null, pending: null } };
+  /** (D404) The project's invented planet, once its pictures are on the card, and what they show. */
+  private invented: World | null = null;
+  private inventedKey = '';
 
   constructor(host: HTMLElement, o: GlobeViewOptions = {}) {
     this.host = host;
     this.o = o;
     this.settings = { ...DEFAULT_SETTINGS, time: Date.now(), ...o.settings };
-    this.view = o.view && C.sound(o.view) ? o.view : presetView('photo', this.settings.time);
+    this.view = o.view && C.sound(o.view) ? o.view : presetView('photo', this.settings.time, this.world());
     const canvas = document.createElement('canvas');
     canvas.className = 'globe-canvas';
     canvas.tabIndex = 0;
@@ -149,6 +169,7 @@ export class GlobeView {
   async load(): Promise<void> {
     const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
     await loadEarth(this.renderer, frame, (p) => this.o.onProgress?.(p));
+    await this.worldPictures();
     // (The shaders were given to the card first; they may still be preparing.)
     while (!this.disposed && !this.renderer.ready()) await frame();
     this.loaded = true;
@@ -157,8 +178,68 @@ export class GlobeView {
 
   /** Changes settings; the globe is drawn again. */
   set(s: Partial<GlobeSettings>): void {
+    const was = this.settings.world, ringsWere = this.settings.rings;
     this.settings = { ...this.settings, ...s };
     if (s.time !== undefined) this.timeReported = s.time;
+    if (this.settings.world !== was || (this.settings.rings && !ringsWere)) void this.worldPictures();
+    this.touch();
+  }
+
+  /**
+   * (D404) The world shown (the invented planet grey, as large as the Earth, while its pictures are being made; with
+   * the rings its look gives it).
+   */
+  world(): World {
+    const s = this.settings;
+    if (s.world !== 'invented') return worldOf(s.world);
+    const w = this.invented ?? PENDING;
+    return s.rings ? { ...w, ring: { inner: s.ringInner, outer: s.ringOuter, opacity: s.ringOpacity, picture: RING_PICTURE, color: hexLinear(s.ringColour) } } : w;
+  }
+
+  /**
+   * (D404) The project's invented planet: its colours and its relief (from its heights, with where water stands) put
+   * on the card, its size, day, year, tilt and air taken; null lets them go.
+   */
+  setInvented(p: InventedPictures | null): void {
+    const r = this.renderer;
+    if (!p) {
+      if (!this.inventedKey) return;
+      r.drop('world:invented'); r.drop('nrm:invented');
+      this.invented = null; this.inventedKey = '';
+      this.touch();
+      return;
+    }
+    if (p.key === this.inventedKey) return;
+    r.imageTexture('world:invented', p.colour, true, 'repeat');
+    const water = r.imageTexture('water:invented', p.water, false, 'repeat');
+    r.heightNormals('nrm:invented', p.heights.width, p.heights.height, p.heights.km, p.spec.R, water);
+    r.drop('water:invented');
+    this.invented = inventedWorld(p.spec);
+    this.inventedKey = p.key;
+    this.touch();
+  }
+  /** (D404) What the invented planet's pictures on the card show ('' none). */
+  inventedShown(): string { return this.inventedKey; }
+
+  /** (D404) The camera for a view (on the world's own axes, in the Earth's units) at a moment: the world's axes and size. */
+  private cameraFor(view: C.View, date: Date, w: World): Camera {
+    if (w.id === 'earth') {
+      const g = A.moment(date).gmst;
+      return { eye: fromEarth(view.pos, g), fwd: fromEarth(view.fwd, g), up: fromEarth(view.up, g), right: fromEarth(C.rightOf(view), g), fov: view.fov };
+    }
+    const f = w.axes(A.moment(date).jdTT).frame, k = w.R / A.R_EARTH;
+    return { eye: A.scale(toWorld(f, view.pos), k), fwd: toWorld(f, view.fwd), up: toWorld(f, view.up), right: toWorld(f, C.rightOf(view)), fov: view.fov };
+  }
+
+  /** (D404) A planet's pictures, read the first time it is shown; drawn again once they are on the card. */
+  private async worldPictures(): Promise<void> {
+    const w = this.world();
+    if (w.id === 'earth') return;
+    // (The invented planet's own pictures are made by the app: only its rings' picture is read, Saturn's.)
+    const what = w.id !== 'invented' ? w : w.ring ? { id: 'saturn', picture: null, ring: w.ring } : null;
+    if (!what) return;
+    try { await loadWorld(this.renderer, what); } catch (e) { console.error(e); }
+    // (Drawn again: the frame drawn meanwhile was without them.)
     this.touch();
   }
 
@@ -167,7 +248,7 @@ export class GlobeView {
     if (now) { this.anim = null; this.view = v; this.viewMoved(); } else { this.anim = { from: this.view, to: v, t0: performance.now(), ms }; this.cameraMoves(); }
     this.touch();
   }
-  goToPreset(p: Preset, now = false): void { this.goTo(presetView(p, this.settings.time), now); }
+  goToPreset(p: Preset, now = false): void { this.goTo(presetView(p, this.settings.time, this.world()), now); }
 
   /**
    * One of the map's pictures laid over the globe (D402): the whole world's ('base': longitude -180 to 180 across,
@@ -222,12 +303,23 @@ export class GlobeView {
   }
 
   private textures(): Frame['textures'] & Record<string, WebGLTexture> {
-    const t = this.renderer.tex, look = this.settings.mapLook, photo = look === 'photo' || look === 'tint' || look === 'night';
-    const out: Partial<Record<Slot, WebGLTexture>> = { u_day: t.day, u_nrm: t.nrm, u_stars: t.stars, u_sunTex: t.sun };
+    const t = this.renderer.tex, w = this.world(), own = w.id === 'invented';
+    if (w.id !== 'earth' && !own) {
+      // (D404) Another planet: its picture (grey until it is on the card) and its ring's.
+      const own: Partial<Record<Slot, WebGLTexture>> = { u_stars: t.stars, u_sunTex: t.sun };
+      if (t[`world:${w.id}`]) own.u_day = t[`world:${w.id}`];
+      if (t[`ring:${w.id}`]) own.u_ringTex = t[`ring:${w.id}`];
+      return own as Frame['textures'] & Record<string, WebGLTexture>;
+    }
+    const look = this.settings.mapLook, photo = look === 'photo' || look === 'tint' || look === 'night';
+    // (D404) The invented planet: its own colours and relief (none until made), no clouds, lights or Moon.
+    const out: Partial<Record<Slot, WebGLTexture>> = own ? { u_stars: t.stars, u_sunTex: t.sun } : { u_day: t.day, u_nrm: t.nrm, u_stars: t.stars, u_sunTex: t.sun };
+    if (own && t['world:invented'] && this.invented) { out.u_day = t['world:invented']; out.u_nrm = t['nrm:invented']; }
+    if (own && w.ring && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
     // (The looks lit by a lamp have no clouds and no night: their pictures are not read.)
-    if (this.settings.clouds && photo) out.u_clouds = t.clouds;
-    if (t.night && photo) out.u_night = t.night;
-    if (t.moon) { out.u_moonCol = t.moon; out.u_moonNrm = t.moonNrm; }
+    if (!own && this.settings.clouds && photo) out.u_clouds = t.clouds;
+    if (!own && t.night && photo) out.u_night = t.night;
+    if (!own && t.moon) { out.u_moonCol = t.moon; out.u_moonNrm = t.moonNrm; }
     const need = mapPictureOf(look);
     if (need && this.maps.base.kind === need && t.overlay) out.u_overlay = t.overlay;
     if (need && this.maps.detail.kind === need && t.ovDetail) out.u_ovDetail = t.ovDetail;
@@ -238,12 +330,17 @@ export class GlobeView {
   frame(W: number, H: number, view: C.View = this.view, time = this.settings.time): Frame {
     const s = this.settings;
     const date = new Date(time);
-    const g = A.moment(date).gmst;
-    const cam: Camera = {
-      eye: fromEarth(view.pos, g), fwd: fromEarth(view.fwd, g), up: fromEarth(view.up, g),
-      right: fromEarth(C.rightOf(view), g), fov: view.fov,
-    };
-    const atmosphere = s.air ? (s.airThickness === 1 && s.haze === 1 ? EARTH_AIR : makeAir(A.R_EARTH, { k: s.airThickness, dust: s.haze })) : null;
+    const w = this.world(), earth = w.id === 'earth';
+    if (!earth && w.id !== 'invented') return this.planetFrame(W, H, view, date, w);
+    // (D404) The Earth, or the project's invented planet drawn as the Earth is: its own size, axes, Sun and air.
+    const cam = this.cameraFor(view, date, w);
+    const wa = earth ? {} : w.air;
+    // (D404) The invented planet's look: the colour its air scatters, its sea's and land's colours, its rings.
+    const sky = !earth && s.skyColour !== EARTH_SKY ? hexLinear(s.skyColour) : null, top = sky ? Math.max(...sky, 1e-6) : 1;
+    const airOf = (f: number) => (!wa ? null : makeAir(w.R, { ...wa, k: (wa.k ?? 1) * f * s.airThickness, dust: (wa.dust ?? 1) * f * s.haze, sky: sky ? [sky[0] / top, sky[1] / top, sky[2] / top] : undefined }));
+    const atmosphere = !s.air ? null : earth && s.airThickness === 1 && s.haze === 1 ? EARTH_AIR : airOf(1);
+    const tints = earth ? {} : { oceanTint: [...hexLinear(s.seaColour), s.seaStrength] as Vec4, landTint: [...hexLinear(s.landColour), s.landStrength] as Vec4 };
+    const ring = w.ring ? { inner: w.ring.inner, outer: w.ring.outer, opacity: w.ring.opacity, color: w.ring.color, tint: !earth } : null;
     const look = s.mapLook, k = s.mapStrength, textures = this.textures();
     const ovMode = textures.u_overlay || textures.u_ovDetail ? OV_MODE[look] : 0;
     const ovDetail = textures.u_ovDetail && this.maps.detail.box ? { box: this.maps.detail.box } : null;
@@ -253,22 +350,41 @@ export class GlobeView {
       const glass = look === 'glass';
       return makeFrame({
         // (Half the air: a thin halo, and the map's colours clear through it.)
-        W, H, cam, date, sunAt: lampAt(cam), moon: false, textures, ovDetail,
-        air: glass || !s.air ? null : makeAir(A.R_EARTH, { k: 0.5 * s.airThickness, dust: 0.5 * s.haze }),
+        W, H, cam, date, sunAt: lampAt(cam), moon: false, textures, ovDetail, world: w,
+        air: glass || !s.air ? null : airOf(0.5),
         look: glass
           ? { ovMode, ovOpacity: 2.4 * k, fill: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars }
-          : { ovMode, ovOpacity: k, fill: 0.32, relief: (look === 'atlas' ? 5 : 2.5) * s.relief, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars, power: 1.05, sat: 1.05 },
+          : { ovMode, ovOpacity: k, fill: 0.32, relief: (look === 'atlas' ? 5 : 2.5) * s.relief, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars, power: 1.05, sat: 1.05, ring },
         exposure: (glass ? 7 : 4.4) * ev, bloom: (glass ? 0.06 : 0.03) * s.glow, grain: 0.004 * s.grain,
       });
     }
     return makeFrame({
-      W, H, cam, date, air: atmosphere, moon: s.moon, textures, ovDetail,
+      W, H, cam, date, air: atmosphere, moon: earth && s.moon, textures, ovDetail, world: w,
       look: {
         lights: 0.28 * s.lights * (look === 'night' ? 0.6 : 1), relief: 2.5 * s.relief, glint: s.sunOnSea ? 1 : 0, cloudGain: s.clouds ? s.cloudAmount : 0,
         cloudShadow: s.clouds && s.cloudShadows ? 0.5 : 0, starGain: 0.12 * s.stars, airglow: s.airglow ? AIRGLOW : [0, 0, 0],
-        ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k,
+        ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k, ring, ...tints,
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
+    });
+  }
+
+  /**
+   * (D404) Another planet's frame: the camera in the Earth's units made the planet's (the same views at the same
+   * share of its size), on its own turning axes; its picture lit by its Sun, its air and ring as it has them.
+   */
+  private planetFrame(W: number, H: number, view: C.View, date: Date, w: World): Frame {
+    const s = this.settings, cam = this.cameraFor(view, date, w);
+    const a = w.air;
+    const atmosphere = s.air && a ? makeAir(w.R, { ...a, k: (a.k ?? 1) * s.airThickness, dust: (a.dust ?? 1) * s.haze }) : null;
+    const ring = w.ring ? { inner: w.ring.inner, outer: w.ring.outer, opacity: w.ring.opacity, color: w.ring.color } : null;
+    return makeFrame({
+      W, H, cam, date, world: w, air: atmosphere, moon: false, textures: this.textures(),
+      look: {
+        lights: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, starGain: 0.12 * s.stars, airglow: [0, 0, 0], ovMode: 0,
+        saturation: w.saturation, ring,
+      },
+      exposure: w.exposure * Math.pow(2, s.exposure), bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
     });
   }
 
@@ -426,12 +542,13 @@ export class GlobeView {
     const moving = this.kind === 'quick' && gaps.length > 1;
     const [lon, lat] = C.under(this.view);
     const date = new Date(this.settings.time);
-    const [sunLon, sunLat] = subSolar(date);
+    const w = this.world(), earth = w.id === 'earth';
+    const [sunLon, sunLat] = earth ? subSolar(date) : subSolarOn(w, A.moment(date).jdTT);
     this.o.onStats({
       fps: moving ? Math.round(1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)) : null,
       longest: moving ? Math.round(Math.max(...gaps)) : null,
       gpuMs: this.renderer.gpuMs, scale: this.scale, kind: this.kind,
-      altitude: C.altitude(this.view), lon, lat, sunLon, sunLat, moonDays: moonAge(date),
+      altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
     });
   }
@@ -449,7 +566,7 @@ export class GlobeView {
     try {
       for (const [W, H] of sizes) {
         for (const p of ['photo', 'station', 'down'] as Preset[]) {
-          const f = this.frame(W, H, presetView(p, this.settings.time));
+          const f = this.frame(W, H, presetView(p, this.settings.time, this.world()));
           const run = (q: Quality, n: number) => {
             this.renderer.render(f, q); this.renderer.sync();       // (the first prepares the targets)
             const t0 = performance.now();

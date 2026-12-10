@@ -106,3 +106,9 @@ export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>
   r.drop('water');
   step('Ready');
 }
+
+/** (D404) A planet's picture and its ring's, read the first time it is shown (2,048 across: a moment). */
+export async function loadWorld(r: GlobeRenderer, w: { id: string; picture: string | null; ring: { picture: string | null } | null }): Promise<void> {
+  if (w.picture && !r.tex[`world:${w.id}`]) r.imageTexture(`world:${w.id}`, await bitmap(w.picture), true, 'repeat');
+  if (w.ring?.picture && !r.tex[`ring:${w.id}`]) r.imageTexture(`ring:${w.id}`, await bitmap(w.ring.picture), true, 'clamp');
+}

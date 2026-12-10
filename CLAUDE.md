@@ -92,7 +92,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps, without stopping, taking the recommendations
   (10 December). Steps 1 and 2 done (D381, D382).
 - **City maps** (design D383, `docs/CITY_MAPS_PLAN.md`): not built; three choices await the user.
-- **The globe** (D400; branch `claude/side-17968754092507`, `docs/GLOBE_PLAN.md`): step 3 done (D403); next D404. 60 fps first.
+- **The globe** (D400; branch `claude/side-17968754092507`, `docs/GLOBE_PLAN.md`): step 4 done (D404); next D405. 60 fps first.
 
 ## The user
 
