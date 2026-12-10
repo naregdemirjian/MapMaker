@@ -5,13 +5,12 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 ## Where things stand
 
-- **The work is on the branch `claude/upbeat-ptolemy-6erec9`**: on 9 December it joined the three copies
-  (`claude/youthful-ride-mvbzzt`: disasters and finer pattern, D362 to D369; this branch: the interface, D370 to D374;
-  `claude/new-features`: posters, timeline, story line, D375 to D379). `main` is old.
+- **The work is on the branch `claude/blissful-ride-vlwibx`** (the flat-maps plan, D380), started from
+  `claude/upbeat-ptolemy-6erec9`, which joined the three copies on 9 December (D362 to D379). `main` is old.
   Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D380.**
+  trying a thing again. **The next number is D381.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -86,13 +85,15 @@ temperature; more hotspot groups; the supercontinent event's mark.
 
 - Interface, Earth maps, tools, presentation, export. Planet work only as the user asks (9 December: above).
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
-- Map Studio: own maps as posters (D354, D360); the picture alone, any size, zoomable to 10,000 million pixels (D375).
+- Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Story line** (plan D377; `docs/research/storyline/`): step 1, the line (D378); step 2, its look in every part,
-  themes, pictures, notes, drawn lines, crowds gathered, saved as a picture (D379). Next: sections, who takes part,
-  lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
+- **Story line** (plan D377; `docs/research/storyline/`): step 1, the line (D378); step 2, its look, things placed on
+  it, crowds gathered (D379). Next: sections, who takes part, lines meeting, designs for publishing. **Little weight on
+  alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
+- **Flat maps: planned, not built** (D380; `docs/FLAT_MAPS_PLAN.md`); six choices are the user's; build only when
+  the user says.
 
 ## The user
 

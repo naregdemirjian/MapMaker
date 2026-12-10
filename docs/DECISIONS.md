@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D380. Flat maps overhauled, a workspace open to other software: a plan (not built; the user's choices open)
+
+**Why.** The user (10 December): on flat maps "so far you can't really do anything"; "a full plugin sized thing", not
+limited to the app (much graphic design on them goes on to other software); a clear, quick workflow; "the central
+workspace … without the software being the limitation"; own photos and animations, but not the emphasis; "a
+topographic/birds eye view map". Plan: `docs/FLAT_MAPS_PLAN.md`; pictures: `docs/research/flat-maps/`.
+
+**Seen today** (a City from the gallery, D354): an empty square; Map Studio offers only Select (`terrainSourceOf`
+gives no ground for a flat map); only History draws on it, as countries; features (file format 5) with widths in
+screen pixels, seven symbols, straight names; drawings belong to a country (40 each); pictures never placed freely; no
+map inside another (`parent_space_id` unused); its GeoJSON is degrees on the hidden sphere, wrong in QGIS.
+
+**The idea.**
+- A page of Map Studio for flat maps: a **build bar** in making order (Ground, Water, Land, Roads, Buildings, Symbols,
+  Names, Pictures, Sheet); Layers grouped by kind, whose names every export uses; a Library panel with a shared
+  library folder; looks as styles (Topographic, Old map, Blueprint, Film).
+- The app does the slow part (contours, rivers downhill, trees from a seed, roads round the hills, rows of houses,
+  names along lines); every result stays the user's to change.
+- **Open both ways**: Send to… (PSD, SVG and PDF, passes with an After Effects script, ProRes 4444, a web page, Tiled,
+  GeoPackage in metres, print PDF, palettes); a where-file beside each export; Keep in sync; paint over and bring
+  back; Edit in…; bring in SVG, PSD, GeoJSON, DXF, height pictures, packs (data only).
+- The user's own pictures, videos and animations (on the ground or the screen, photo pins, scans to trace); with the
+  rest: districts and owners, lifespans in the timeline, fires and floods, shots, posters, maps inside maps.
+- Underneath: D44 kept; plan metres are the gnomonic projection times the radius; a new store of map things with a
+  road network and a spatial index; heights in tiles; file format 10.
+
+**Steps proposed** (about nineteen sessions): 1 a real flat map (any rectangle, own units, layers by kind, GeoJSON in
+metres; speed with 30,000 things measured); 2 the ground; 3 water; 4 Send to…, first apps; 5 land and the Library; 6
+roads and streets; 7 buildings; 8 looks; 9 the user's pictures; 10 the sheet; 11 bring anything in; 12 time, shots,
+maps inside maps, web, game and GIS exports. **Not known** (measure first): 30,000 buildings drawn smoothly at the
+user's map size; memory for a large layered PSD; whether Premiere places picture sequences; Illustrator's SVG layers;
+APNG and Lottie frames; fonts' embedding licences.
+
+**Learned from others.** Wonderdraft, Inkarnate (stamps; pictures without scale or layers); Dungeondraft (packs);
+Campaign Cartographer (hard to learn); Watabou's towns (a start from a seed); QGIS print layouts; Tiled.
+
+**Open, the user's** (recommended first): a page of Map Studio, a sixth studio or a window; landscape or towns first;
+which apps first (Photoshop, After Effects, Illustrator and Inkscape, Premiere and Resolve); invented places only or
+also real ones from public data; a starter set of about 200 free symbols; "Districts and owners" on flat maps.
+
 ### D379. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
 
 **Why.** The user (9 December), after D378: "it looks too basic"; to customise everything about how it looks, down
