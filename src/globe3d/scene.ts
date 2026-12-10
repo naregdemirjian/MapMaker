@@ -116,18 +116,23 @@ export interface FrameOptions {
   moon?: boolean;
   textures: Partial<Record<Slot | 'moon' | 'moonNrm', WebGLTexture>>;
   exposure?: number; bloom?: number; bloomClamp?: number; vignette?: number; grain?: number; spikes?: number;
+  /** A light of the Sun's strength from this direction (world axes) in place of the Sun of the date: a lamp (D402). */
+  sunAt?: Vec3;
+  /** (D402) The box of the map's sharper picture of what is in view (degrees), when `textures.u_ovDetail` is given. */
+  ovDetail?: { box: [number, number, number, number] } | null;
 }
 
 /** The Earth's frame for the renderer at a moment, seen by a camera (world coordinates, km). */
 export function makeFrame(o: FrameOptions): Frame {
   const { W, H, cam } = o;
   const m = A.moment(o.date);
-  const P: Vec3 = [0, 0, 0], Sun = m.sun, Rg = A.R_EARTH;
+  const P: Vec3 = [0, 0, 0], Rg = A.R_EARTH;
+  const Sun: Vec3 = o.sunAt ? scale(normalize(o.sunAt), len(m.sun)) : m.sun;
   const M = o.moon === false ? null : m.moon;
   const atmosphere: Atmosphere = o.air === null ? { ...EARTH_AIR, on: false } : (o.air ?? EARTH_AIR);
   const t = o.textures;
   const textures: Frame['textures'] = {};
-  for (const k of ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail'] as Slot[]) if (t[k]) textures[k] = t[k];
+  for (const k of ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail', 'u_ovDetail'] as Slot[]) if (t[k]) textures[k] = t[k];
   if (M && t.u_moonCol) { textures.u_moonCol = t.u_moonCol; if (t.u_moonNrm) textures.u_moonNrm = t.u_moonNrm; }
   // The Sun's light at the planet: 1 (the exposure sets the brightness); its surface's light from its size in the sky.
   const sunDist = len(sub(Sun, P)), sunAng = A.R_SUN / sunDist, omega = Math.PI * sunAng * sunAng;
@@ -157,7 +162,7 @@ export function makeFrame(o: FrameOptions): Frame {
     celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1],
     textures,
     exposure: o.exposure ?? 5.5, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
-    curve: 'agx', sunScreen, spikes: o.spikes ?? 0, detail: null,
+    curve: 'agx', sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
   };
 }
 

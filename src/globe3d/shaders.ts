@@ -203,6 +203,8 @@ uniform float u_hasDay, u_hasNight, u_hasClouds, u_hasNrm, u_hasOverlay, u_hasMo
 uniform vec3 u_airglow;          // the upper air's own faint light (green, about 95 km up)
 // A sharper picture of one place (its box: west, south, east, north in radians), by day or of the lights at night.
 uniform sampler2D u_detail; uniform vec4 u_detBox; uniform float u_hasDetail, u_detNight;
+// The map's picture of what is in view, sharper than its whole-world one (D402): its box (radians: west, south, east, north).
+uniform sampler2D u_ovDetail; uniform vec4 u_ovBox; uniform float u_hasOvDet;
 
 // The look.
 uniform float u_relief, u_glintRough, u_glint, u_lights, u_cloudGain, u_cloudH, u_cloudShadow, u_albedoGain, u_saturation;
@@ -300,6 +302,22 @@ vec4 sphereTex(sampler2D t, vec2 uv) {
   return second ? textureGrad(t, uv2, dx2, dy2) : textureGrad(t, uv, dx1, dy1);
 }
 
+// A picture of a box of longitudes and latitudes (radians: west, south, east, north; west may be below -pi), and how far
+// inside it a point is (0 outside, 1 well within: its sides fade). All the way round, without a seam where it wraps.
+vec4 boxTex(sampler2D t, vec3 b, vec4 box, out float inside) {
+  float lon = atan(b.y, b.x), lat = asin(clamp(b.z, -1.0, 1.0));
+  float w = box.z - box.x;
+  float dl = lon - box.x; dl -= 2.0 * PI * floor(dl / (2.0 * PI));
+  vec2 p = vec2(dl / w, (box.w - lat) / (box.w - box.y));
+  float fy = (box.w < 1.5707 ? smoothstep(0.0, 0.02, p.y) : step(0.0, p.y)) * (box.y > -1.5707 ? smoothstep(1.0, 0.98, p.y) : step(p.y, 1.0));
+  if (w > 6.2831) {
+    inside = fy;
+    return sphereTex(t, p);
+  }
+  inside = smoothstep(0.0, 0.02, p.x) * smoothstep(1.0, 0.98, p.x) * fy;
+  return textureGrad(t, p, dFdx(p), dFdy(p));
+}
+
 vec3 saturate3(vec3 c, float s) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(vec3(0.0), mix(vec3(l), c, s)); }
 
 #ifdef MADE_UP
@@ -392,7 +410,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   vec2 ddx = dFdx(duv), ddy = dFdy(duv);
   float inDet = u_hasDetail > 0.5 ? smoothstep(0.0, 0.04, duv.x) * smoothstep(1.0, 0.96, duv.x) * smoothstep(0.0, 0.04, duv.y) * smoothstep(1.0, 0.96, duv.y) : 0.0;
   vec3 albedo, nrm = n, emit = vec3(0.0);
-  float water = 0.0, hNorm = 0.5;
+  float water = 0.0, hNorm = 0.5, wRaw = 0.0;
   if (u_kind == 0 || u_kind == 5) {
     albedo = u_hasDay > 0.5 ? sphereTex(u_day, uv).rgb : vec3(0.3);
     if (inDet > 0.0 && u_detNight < 0.5) albedo = mix(albedo, textureGrad(u_detail, duv, ddx, ddy).rgb, inDet);
@@ -403,6 +421,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
       water = u_kind == 0 ? nt.b : 0.0;
       hNorm = nt.a;
     }
+    wRaw = water;
     albedo = saturate3(albedo * u_albedoGain, u_saturation);
     albedo *= water > 0.5 ? u_oceanTint : u_landTint;
   } else {
@@ -412,25 +431,43 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     albedo = vec3(0.3);
 #endif
   }
-  // The map laid over the ground.
-  if (u_hasOverlay > 0.5 && u_ovMode > 0) {
-    vec4 ov = sphereTex(u_overlay, uv);     // premultiplied, linear
-    if (u_ovMode == 1) {                    // atlas globe: the map's colours, the sea by its depth
+  vec2 wGrad = vec2(dFdx(wRaw), dFdy(wRaw));
+  // The map laid over the ground (D402): its picture as drawn (sRGB bytes, their colours multiplied by how opaque
+  // they are), made linear here. The coasts are drawn from where the water is, a pixel or so wide at any distance.
+  if ((u_hasOverlay > 0.5 || u_hasOvDet > 0.5) && u_ovMode > 0) {
+    vec4 ovS = u_hasOverlay > 0.5 ? sphereTex(u_overlay, uv) : vec4(0.0);
+    if (u_hasOvDet > 0.5) {
+      float inside;
+      vec4 det = boxTex(u_ovDetail, b, u_ovBox, inside);
+      ovS = mix(ovS, det, inside);
+    }
+    float ovA = ovS.a;
+    vec3 ovC = pow(ovS.rgb / max(ovA, 1e-4), vec3(2.2));
+    float coast = 1.0 - smoothstep(0.6, 1.6, abs(wRaw - 0.5) / max(length(wGrad), 1e-4));
+    if (u_ovMode == 1) {                    // atlas: the map's colours on the land, the sea by its depth
+      // (Its fills are drawn see-through over the land on the map: here they stand alone, so made solid. The colours
+      // are albedos lit by the lamp: a deep sea as dark as the map's own.)
       float depth = clamp((0.55 - hNorm) / 0.25, 0.0, 1.0);
-      vec3 sea = mix(vec3(0.42, 0.62, 0.78), vec3(0.06, 0.16, 0.36), pow(depth, 0.6));
-      vec3 bare = vec3(0.62, 0.6, 0.52);
-      albedo = water > 0.5 ? sea : mix(bare, ov.rgb / max(ov.a, 1e-4), ov.a);
+      vec3 sea = mix(vec3(0.05, 0.15, 0.24), vec3(0.004, 0.018, 0.05), pow(depth, 0.55));
+      vec3 bare = vec3(0.2, 0.18, 0.13);
+      albedo = mix(water > 0.5 ? sea : bare, ovC, min(ovA * 2.5, 1.0) * min(u_ovOpacity, 1.0));
       water = 0.0;
     } else if (u_ovMode == 2) {             // the photograph washed with the map's colours
-      vec3 tint = ov.rgb / max(ov.a, 1e-4);
       float lum = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
-      albedo = mix(albedo, tint * (0.35 + 1.6 * lum), ov.a * u_ovOpacity);
-    } else if (u_ovMode == 3) {             // night: the map's colours glow faintly on the dark side
-      emit += ov.rgb * u_ovOpacity * 0.01;
-    } else if (u_ovMode == 4) {             // a glass globe: dark, the map's lines glowing, its rim lit
+      albedo = mix(albedo, ovC * (0.35 + 1.6 * lum), ovA * u_ovOpacity);
+    } else if (u_ovMode == 3) {             // night: the map's borders glowing on the dark side, the coasts faintly
+      emit += (vec3(1.0, 0.62, 0.3) * ovA + vec3(0.45, 0.75, 1.0) * coast * 0.25) * u_ovOpacity * 0.01;
+    } else if (u_ovMode == 4) {             // a glass globe: dark, the borders, the coasts and a grid glowing, its rim lit
+      vec2 ll = vec2(atan(b.y, b.x), asin(clamp(b.z, -1.0, 1.0))) / (PI / 12.0);
+      vec2 dl = abs(fract(ll + 0.5) - 0.5) / max(fwidth(ll), vec2(1e-5));
+      float grid = max((1.0 - smoothstep(0.5, 1.5, dl.x)) * smoothstep(0.985, 0.95, abs(b.z)), (1.0 - smoothstep(0.5, 1.5, dl.y)) * step(abs(ll.y), 5.5));
       float rim = pow(1.0 - max(dot(n, -rd), 0.0), 2.5);
       albedo = vec3(0.004, 0.012, 0.02);
-      emit += ov.rgb * u_ovOpacity * 0.03 + vec3(0.1, 0.55, 0.8) * rim * 0.012;
+      emit += (vec3(1.0, 0.72, 0.42) * ovA + vec3(0.55, 0.9, 1.0) * coast * 0.8 + vec3(0.3, 0.7, 1.0) * grid * 0.3) * u_ovOpacity * 0.03
+            + vec3(0.1, 0.55, 0.8) * rim * 0.012;
+      water = 0.0;
+    } else if (u_ovMode == 5) {             // the map as drawn, over the photograph as much as it is opaque
+      albedo = mix(albedo, ovC, ovA * min(u_ovOpacity, 1.0));
       water = 0.0;
     }
   }

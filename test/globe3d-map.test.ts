@@ -1,0 +1,107 @@
+// The project's map on the globe (D402): its looks as kept, where places fall on the globe's picture, what a view shows
+// of the Earth, and where the map's flat pictures lie.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from '../src/globe3d/camera.ts';
+import { R_EARTH, dot, normalize, sub } from '../src/globe3d/astro.ts';
+import { cleanSettings, DEFAULT_SETTINGS, MAP_LOOKS, mapPictureOf, lampLit, paleNames } from '../src/globe3d/settings.ts';
+import { flatToLonLat, pictureSize, holds, inBox } from '../src/ui/globe-boxes.ts';
+
+const RAD = Math.PI / 180;
+
+test('the map looks: kept as chosen, made valid, each with the picture it needs', () => {
+  assert.equal(DEFAULT_SETTINGS.mapLook, 'photo', 'the photograph first, as before');
+  assert.deepEqual(MAP_LOOKS.map((l) => l.id), ['photo', 'map', 'atlas', 'tint', 'night', 'glass']);
+  const s = cleanSettings({ mapLook: 'glass', mapStrength: 7, names: false }, 0);
+  assert.equal(s.mapLook, 'glass');
+  assert.equal(s.mapStrength, 2, 'the strength kept within its range');
+  assert.equal(s.names, false);
+  const bad = cleanSettings({ mapLook: 'sepia', mapStrength: 'lots', names: 'yes' }, 0);
+  assert.equal(bad.mapLook, 'photo');
+  assert.equal(bad.mapStrength, 1);
+  assert.equal(bad.names, true);
+  assert.equal(mapPictureOf('photo'), null, 'the photograph needs no picture of the map');
+  assert.equal(mapPictureOf('map'), 'map');
+  assert.equal(mapPictureOf('atlas'), 'fills');
+  assert.equal(mapPictureOf('tint'), 'fills');
+  assert.equal(mapPictureOf('night'), 'lines');
+  assert.equal(mapPictureOf('glass'), 'lines');
+  assert.deepEqual(MAP_LOOKS.filter((l) => lampLit(l.id)).map((l) => l.id), ['map', 'atlas', 'glass'], 'lit by a lamp, no night side');
+  assert.deepEqual(MAP_LOOKS.filter((l) => paleNames(l.id)).map((l) => l.id), ['tint', 'night', 'glass'], 'pale names on dark ground');
+});
+
+test('places on the picture: the inverse of the rays the shader casts, and which way the ground faces', () => {
+  const W = 1600, H = 900;
+  const v = C.overPlace(20, 35, 3000, 40, -70, 58);
+  const at = C.projector(v, W, H);
+  for (const [lon, lat] of [[20, 35], [25, 30], [10, 42], [33, 38]] as Array<[number, number]>) {
+    const p = at(lon, lat);
+    assert.ok(p, `${lon}, ${lat} in front of the camera`);
+    const ray = C.rayThrough(v, W, H, p[0], p[1]);
+    const to = normalize(sub(C.placePoint(lon, lat, 0), v.pos));
+    assert.ok(dot(ray, to) > 1 - 1e-9, `${lon}, ${lat}: the ray through its point goes to it`);
+    assert.ok(p[2] > 0, 'facing the camera');
+  }
+  // The point straight below a camera looking straight down is in the middle, facing it squarely.
+  const down = C.overPlace(-60, -10, 800, 0, -90, 60);
+  const mid = C.projector(down, W, H)(-60, -10)!;
+  assert.ok(Math.abs(mid[0] - W / 2) < 1e-6 && Math.abs(mid[1] - H / 2) < 1e-6);
+  assert.ok(Math.abs(mid[2] - 1) < 1e-9);
+  // The far side of the Earth faces away; a place behind the camera is not on the picture.
+  const far = C.projector(C.overPlace(0, 0, 20000, 0, -90, 40), W, H)(180, 0);
+  assert.ok(far && far[2] < 0, 'the far side turned away');
+  assert.equal(C.projector(C.overPlace(0, 0, 400, 0, 90, 60), W, H)(0, 0), null, 'looking up: the ground below is behind');
+  // Which points of the picture show the globe and which the sky (names are kept off the sky).
+  const whole = C.projector(C.overPlace(0, 0, 20000, 0, -90, 40), W, H);
+  assert.ok(whole.on(W / 2, H / 2), 'the middle: the globe');
+  assert.ok(!whole.on(5, 5), 'a corner: the sky');
+  // (The rim: the places where the ground is seen edge-on, acos(R / distance) from the place below.)
+  const rim = whole(Math.acos(R_EARTH / (R_EARTH + 20000)) / RAD - 0.5, 0)!;
+  assert.ok(rim[2] > 0 && rim[2] < 0.05, 'a place just inside the rim, nearly edge-on');
+  assert.ok(whole.on(rim[0] - (rim[0] - W / 2) * 0.02, rim[1]) && !whole.on(rim[0] + (rim[0] - W / 2) * 0.02, rim[1]), 'just inside and just outside the rim');
+  assert.ok(!C.projector(C.overPlace(0, 0, 400, 0, 90, 60), W, H).on(W / 2, H / 2), 'looking up: the sky');
+});
+
+test('what a view shows of the Earth: its box, all the way round when a pole is in view, and how sharp', () => {
+  const W = 1600, H = 900;
+  // Straight down from the station's height: a box about the place below, a few degrees across.
+  const down = C.footprint(C.overPlace(30, 40, 420, 0, -90, 74), W, H)!;
+  assert.ok(down && !down.round);
+  assert.ok(down.west < 30 && down.east > 30 && down.south < 40 && down.north > 40);
+  assert.ok(down.east - down.west < 20 && down.north - down.south < 12, JSON.stringify(down));
+  const f = W / 2 / Math.tan((74 * RAD) / 2);
+  assert.ok(Math.abs(down.perRad - (R_EARTH * f) / 420) / ((R_EARTH * f) / 420) < 0.02, 'pixels a radian where the ground is nearest');
+  // Over the date line: longitudes run on past 180.
+  const dateLine = C.footprint(C.overPlace(179, -15, 600, 90, -90, 70), W, H)!;
+  assert.ok(dateLine.west < 179 && dateLine.east > 180, JSON.stringify(dateLine));
+  // The whole Earth from far, the north pole in view: all the way round.
+  const whole = C.footprint(C.overPlace(10, 35, 16000, 0, -90, 58), W, H)!;
+  assert.ok(whole.round && whole.west === -180 && whole.east === 180 && whole.north === 90);
+  assert.ok(whole.perRad < down.perRad / 20, 'far: far fewer pixels a radian');
+  // Further away, fewer pixels a radian; looking away from the Earth, none of it.
+  assert.ok(C.footprint(C.overPlace(10, 35, 40000, 0, -90, 58), W, H)!.perRad < whole.perRad);
+  assert.equal(C.footprint(C.overPlace(10, 35, 9000, 0, 90, 40), W, H), null);
+});
+
+test('the flat pictures: their places, their sizes within what the card takes, and what they hold', () => {
+  const world = { box: [-180, -90, 180, 90] as [number, number, number, number], round: true, perRad: 4096 / (2 * Math.PI), canvas: { width: 4096, height: 2048 } };
+  assert.deepEqual(flatToLonLat(world, 0, 0), [-180, 90]);
+  const mid = flatToLonLat(world, 2048, 1024);
+  assert.ok(Math.abs(mid[0]) < 1e-9 && Math.abs(mid[1]) < 1e-9);
+  const s = pictureSize([-180, -90, 180, 90], true, 4096 / (2 * Math.PI), 9e6);
+  assert.deepEqual([s.width, s.height], [4096, 2048]);
+  assert.ok(Math.abs(s.perRad - 4096 / (2 * Math.PI)) < 1e-9);
+  // Sharper than the card or the budget allows: held to them.
+  const big = pictureSize([0, 0, 90, 60], false, 1e6, 12e6);
+  assert.ok(big.width <= 8192 && big.height <= 8192 && big.width * big.height <= 12.1e6, JSON.stringify(big));
+  assert.ok(Math.abs(big.width / big.height - 1.5) < 0.01, 'its shape kept');
+  // A box across the date line holds a view on either side of it.
+  const across = { box: [170, -30, 200, 0] as [number, number, number, number], round: false };
+  assert.ok(holds(across, { west: -175, east: -165, south: -20, north: -10, round: false }));
+  assert.ok(holds(across, { west: 172, east: 195, south: -20, north: -10, round: false }));
+  assert.ok(!holds(across, { west: 160, east: 175, south: -20, north: -10, round: false }));
+  assert.ok(!holds(across, { west: 175, east: 185, south: -40, north: -10, round: false }), 'beyond its south');
+  assert.ok(!holds(across, { west: -180, east: 180, south: -20, north: -10, round: true }));
+  assert.ok(holds({ box: [-180, -50, 180, 90], round: true }, { west: 10, east: 20, south: 0, north: 80, round: false }));
+  assert.ok(inBox(across, -170, -5) && inBox(across, 175, -5) && !inBox(across, 160, -5) && !inBox(across, 175, 5));
+});

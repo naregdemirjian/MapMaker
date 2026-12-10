@@ -34,8 +34,8 @@ export interface Look {
 }
 
 /** The pictures a frame can use, by the shader's name for them. */
-export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail';
-const SLOTS: Slot[] = ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_moonCol', 'u_moonNrm', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail'];
+export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail';
+const SLOTS: Slot[] = ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_moonCol', 'u_moonNrm', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail', 'u_ovDetail'];
 
 /** One frame: what is drawn and how (scene.ts makes them). Positions are relative to the camera, kilometres. */
 export interface Frame {
@@ -51,6 +51,8 @@ export interface Frame {
   exposure: number; bloom: number; bloomClamp: number; vignette: number; grain: number;
   curve: 'agx' | 'punchy'; sunScreen: Vec3; spikes: number;
   detail: { box: [number, number, number, number]; night: boolean } | null;
+  /** (D402) The box of the map's sharper picture of what is in view (degrees: west, south, east, north). */
+  ovDetail?: { box: [number, number, number, number] } | null;
 }
 
 /** How a frame is drawn: the quick one while moving, the sharp one when still, or a still for export. */
@@ -196,34 +198,41 @@ export class GlobeRenderer {
   /**
    * A picture sent to the card in slices of rows (P8): the texture is made at once, its rows filled one slice per
    * call of the returned step (the caller spreads the calls over frames), its smaller levels made after the last.
-   * `channels`: 'rgb' (sRGB colours) or 'r' (one channel, linear: the clouds, the lights).
+   * `channels`: 'rgb' (sRGB colours), 'r' (one channel, linear: the clouds, the lights) or 'rgba' (a picture with
+   * clear parts, kept as its bytes with their colours multiplied by how opaque they are, so that its edges blend
+   * cleanly: the map laid over the globe, D402; the shader divides and makes them linear).
    */
-  uploadSlices(name: string, img: ImageBitmap, channels: 'rgb' | 'r', rowsPerSlice = 512, wrap: 'repeat' | 'clamp' = 'repeat'): () => Promise<boolean> {
+  uploadSlices(name: string, img: ImageBitmap, channels: 'rgb' | 'r' | 'rgba', rowsPerSlice = 512, wrap: 'repeat' | 'clamp' = 'repeat'): (() => Promise<boolean>) & { cancel: () => void } {
     const gl = this.gl, w = img.width, h = img.height;
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
     const levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
-    gl.texStorage2D(gl.TEXTURE_2D, levels, channels === 'rgb' ? gl.SRGB8_ALPHA8 : gl.R8, w, h);
+    gl.texStorage2D(gl.TEXTURE_2D, levels, channels === 'rgb' ? gl.SRGB8_ALPHA8 : channels === 'rgba' ? gl.RGBA8 : gl.R8, w, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    let y = 0;
-    return async () => {
+    let y = 0, done = false;
+    const step = async () => {
       if (y >= h) return true;
       const rows = Math.min(rowsPerSlice, h - y);
-      const slice = await createImageBitmap(img, 0, y, w, rows, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      const slice = await createImageBitmap(img, 0, y, w, rows, { colorSpaceConversion: 'none', premultiplyAlpha: channels === 'rgba' ? 'premultiply' : 'none' });
+      // (The picture may have been let go meanwhile: a newer one took its place.)
+      if (!gl.isTexture(t)) { slice.close(); return true; }
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, rows, channels === 'rgb' ? gl.RGBA : gl.RED, gl.UNSIGNED_BYTE, slice);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, rows, channels === 'r' ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, slice);
       slice.close();
       y += rows;
       if (y < h) return false;
       this.mips(t);
       this.keep(name, t);
+      done = true;
       return true;
     };
+    // (Stopped part way, as when a newer picture takes its place: the half-sent one is let go.)
+    return Object.assign(step, { cancel: () => { if (!done) { y = h; gl.deleteTexture(t); } } });
   }
 
   /** A small picture at once (ImageBitmap or canvas). */
@@ -460,6 +469,9 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const db = f.detail?.box ?? [0, 0, 1, 1];
     gl.uniform1f(u('u_hasDetail'), has('u_detail')); gl.uniform1f(u('u_detNight'), f.detail?.night ? 1 : 0);
     gl.uniform4f(u('u_detBox'), (db[0] * Math.PI) / 180, (db[1] * Math.PI) / 180, (db[2] * Math.PI) / 180, (db[3] * Math.PI) / 180);
+    const ob = f.ovDetail?.box ?? [0, 0, 1, 1];
+    gl.uniform1f(u('u_hasOvDet'), f.ovDetail ? has('u_ovDetail') : 0);
+    gl.uniform4f(u('u_ovBox'), (ob[0] * Math.PI) / 180, (ob[1] * Math.PI) / 180, (ob[2] * Math.PI) / 180, (ob[3] * Math.PI) / 180);
     gl.uniform2f(u('u_res'), IW, IH); gl.uniform2f(u('u_jit'), 0, 0);
     const c = f.camera;
     gl.uniform3fv(u('u_right'), c.right); gl.uniform3fv(u('u_up'), c.up); gl.uniform3fv(u('u_fwd'), c.fwd);

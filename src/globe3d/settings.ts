@@ -12,7 +12,28 @@ export interface GlobeSettings {
   /** Exposure in stops from the photo's (0: as the concept's pictures). */
   exposure: number; glow: number; grain: number;
   quality: 'auto' | 'quick' | 'sharp';
+  /** How the project's map is laid on the globe (D402), how strongly, and whether its names are drawn over it. */
+  mapLook: MapLook; mapStrength: number; names: boolean;
 }
+
+/** The project's map on the globe (D402): none (the photograph), as drawn, or four looks made from it. */
+export type MapLook = 'photo' | 'map' | 'atlas' | 'tint' | 'night' | 'glass';
+export const MAP_LOOKS: Array<{ id: MapLook; name: string; hint: string }> = [
+  { id: 'photo', name: 'Photo', hint: 'The real Earth, as photographed from space, for the date and time' },
+  { id: 'map', name: 'Map', hint: 'Your map as you drew it, on the sphere, lit like a globe under a lamp' },
+  { id: 'atlas', name: 'Atlas', hint: 'Your map’s countries in their colours, the sea shaded by its true depth, the mountains raised: a globe for a desk' },
+  { id: 'tint', name: 'Tint', hint: 'The real Earth, its land washed with your map’s colours' },
+  { id: 'night', name: 'Night lines', hint: 'Your map’s borders glowing on the night side among the city lights' },
+  { id: 'glass', name: 'Glass', hint: 'A dark glass globe, your map’s borders, the coasts and a grid glowing' },
+];
+/** What a look draws of the map: the whole map, its territories' colours and borders, or its borders alone. */
+export type MapPicture = 'map' | 'fills' | 'lines';
+export const mapPictureOf = (look: MapLook): MapPicture | null =>
+  look === 'map' ? 'map' : look === 'atlas' || look === 'tint' ? 'fills' : look === 'night' || look === 'glass' ? 'lines' : null;
+/** Looks lit by a lamp near the viewer rather than by the Sun of the date (no night side). */
+export const lampLit = (look: MapLook): boolean => look === 'map' || look === 'atlas' || look === 'glass';
+/** Looks whose names are drawn pale with a dark edge (on a dark or photographed ground); the others as the map's. */
+export const paleNames = (look: MapLook): boolean => look === 'tint' || look === 'night' || look === 'glass';
 
 export const DEFAULT_SETTINGS: GlobeSettings = {
   time: 0, speed: 0,
@@ -22,6 +43,7 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   stars: 1, moon: true,
   exposure: 0, glow: 1, grain: 1,
   quality: 'auto',
+  mapLook: 'photo', mapStrength: 1, names: true,
 };
 
 /** Settings as kept (whatever was stored, made valid; the time is not kept: each visit starts now). */
@@ -33,10 +55,12 @@ export function cleanSettings(raw: unknown, now: number): GlobeSettings {
     if (typeof v === 'number' && Number.isFinite(v)) (out as unknown as Record<string, unknown>)[k] = Math.max(lo, Math.min(hi, v));
   };
   const bool = (k: keyof GlobeSettings) => { if (typeof r[k] === 'boolean') (out as unknown as Record<string, unknown>)[k] = r[k]; };
-  for (const k of ['clouds', 'cloudShadows', 'sunOnSea', 'air', 'airglow', 'moon'] as const) bool(k);
+  for (const k of ['clouds', 'cloudShadows', 'sunOnSea', 'air', 'airglow', 'moon', 'names'] as const) bool(k);
   num('cloudAmount', 0, 1.5); num('lights', 0, 3); num('relief', 0, 3); num('airThickness', 0.25, 3); num('haze', 0, 4);
   num('stars', 0, 3); num('exposure', -3, 3); num('glow', 0, 3); num('grain', 0, 3);
   if (r.quality === 'auto' || r.quality === 'quick' || r.quality === 'sharp') out.quality = r.quality;
+  num('mapStrength', 0, 2);
+  if (MAP_LOOKS.some((l) => l.id === r.mapLook)) out.mapLook = r.mapLook as MapLook;
   return out;
 }
 

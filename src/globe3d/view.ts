@@ -8,9 +8,19 @@ import { GlobeRenderer, QUICK, SHARP, STILL, type Frame, type Quality, type Slot
 import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera } from './scene.ts';
 import { loadEarth, type Progress } from './assets.ts';
 import * as C from './camera.ts';
-import { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats, type SpeedRow, type Preset } from './settings.ts';
+import { DEFAULT_SETTINGS, PRESETS, lampLit, mapPictureOf, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture } from './settings.ts';
 
 export { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats, type SpeedRow, type Preset };
+
+/** The shader's way of laying the map over the ground, for each look (D402). */
+const OV_MODE: Record<MapLook, number> = { photo: 0, atlas: 1, tint: 2, night: 3, glass: 4, map: 5 };
+
+/**
+ * A lamp for the looks lit like a globe on a desk (D402): from over the viewer's left shoulder, 29° off the line of
+ * sight (world axes). Further round (53° was tried), the edge of the light crosses the globe's face and the air there
+ * glows red like a sunset.
+ */
+export const lampAt = (cam: Camera): Vec3 => A.add(A.add(A.scale(cam.right, -0.38), A.scale(cam.up, 0.3)), A.scale(cam.fwd, -0.875));
 
 const RAD = Math.PI / 180;
 
@@ -31,6 +41,11 @@ export function presetView(p: Preset, time: number): C.View {
   }
 }
 
+interface MapSlot {
+  key: string; kind: MapPicture | ''; box: [number, number, number, number] | null;
+  pending: { key: string; kind: MapPicture | ''; box: [number, number, number, number] | null; cancel: () => void } | null;
+}
+
 export interface GlobeViewOptions {
   settings?: Partial<GlobeSettings>;
   view?: C.View | null;
@@ -40,8 +55,12 @@ export interface GlobeViewOptions {
   onViewChange?: (v: C.View) => void;
   /** Called when the time has run on (while playing, a few times a second). */
   onTimeChange?: (t: number) => void;
+  /** The clock started or stopped by Space on the globe. */
+  onSpeedChange?: (speed: number) => void;
   /** Called if the graphics card lets go of the drawing (a driver reset): the studio makes the globe again. */
   onLost?: () => void;
+  /** Called after each frame drawn on the screen, with where places are on it (D402: the names drawn over it). */
+  onFrame?: (at: C.Projector, W: number, H: number) => void;
 }
 
 export class GlobeView {
@@ -71,9 +90,16 @@ export class GlobeView {
   private resizeObs: ResizeObserver;
   private statsTimer = 0;
   private viewTimer = 0;
+  /** Counts the camera's moves (D402): work begun at rest is given up if the camera has moved since. */
+  private moveCount = 0;
   private timeReported = 0;
   private busy = false;
   private attached = true;
+  /**
+   * The map's pictures on the card (D402): what each shows, of what kind, where (the sharper one's box, degrees), and
+   * the one being sent in its place.
+   */
+  private maps: Record<'base' | 'detail', MapSlot> = { base: { key: '', kind: '', box: null, pending: null }, detail: { key: '', kind: '', box: null, pending: null } };
 
   constructor(host: HTMLElement, o: GlobeViewOptions = {}) {
     this.host = host;
@@ -136,10 +162,45 @@ export class GlobeView {
 
   /** Goes to a view, smoothly unless `now`. */
   goTo(v: C.View, now = false, ms = 1600): void {
-    if (now) { this.anim = null; this.view = v; } else this.anim = { from: this.view, to: v, t0: performance.now(), ms };
+    if (now) { this.anim = null; this.view = v; this.viewMoved(); } else { this.anim = { from: this.view, to: v, t0: performance.now(), ms }; this.cameraMoves(); }
     this.touch();
   }
   goToPreset(p: Preset, now = false): void { this.goTo(presetView(p, this.settings.time), now); }
+
+  /**
+   * One of the map's pictures laid over the globe (D402): the whole world's ('base': longitude -180 to 180 across,
+   * north at the top) or a sharper one of what is in view ('detail', its box in degrees: west, south, east, north;
+   * all the way round when 360 wide). Sent to the card a slice a frame; the picture before stays in use until this one
+   * is all there. `key` says what it shows (the same key again sends nothing), `kind` what of the map it draws: a look
+   * uses only pictures of its own kind. Null takes the picture away.
+   */
+  async setMapPicture(slot: 'base' | 'detail', img: ImageBitmap | null, key: string, kind: MapPicture | '', box: [number, number, number, number] | null = null): Promise<void> {
+    const m = this.maps[slot], name = slot === 'base' ? 'overlay' : 'ovDetail';
+    if (img && (key === m.key || key === m.pending?.key)) return;
+    m.pending?.cancel();
+    m.pending = null;
+    if (!img) { this.renderer.drop(name); this.maps[slot] = { key: '', kind: '', box: null, pending: null }; this.touch(); return; }
+    const round = !box || box[2] - box[0] >= 359.999;
+    const step = this.renderer.uploadSlices(name, img, 'rgba', 256, round ? 'repeat' : 'clamp');
+    const mine = { key, kind, box, cancel: step.cancel };
+    m.pending = mine;
+    const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+    while (!(await step())) {
+      if (m.pending !== mine || this.disposed) return;
+      await frame();
+    }
+    if (this.maps[slot] !== m || m.pending !== mine || this.disposed) return;
+    this.maps[slot] = { key, kind, box, pending: null };
+    this.touch();
+  }
+  /** What a picture of the map on the card shows ('' none yet), and its kind. */
+  mapShown(slot: 'base' | 'detail'): { key: string; kind: MapPicture | '' } { const m = this.maps[slot]; return { key: m.key, kind: m.kind }; }
+
+  /** What the globe shows of the Earth now (D402): for the map's sharper picture of it. */
+  footprintNow(): C.Footprint | null { const [W, H] = this.size(); return C.footprint(this.view, W, H); }
+
+  /** Where places are on the globe as drawn now, for drawing over it. */
+  projectorNow(): [C.Projector, number, number] { const [W, H] = this.size(); return [C.projector(this.view, W, H), W, H]; }
 
   // ---------------------------------------------------------------- drawing
   /** Something changed: draw a quick frame now and a sharp one when still. */
@@ -159,11 +220,15 @@ export class GlobeView {
   }
 
   private textures(): Frame['textures'] & Record<string, WebGLTexture> {
-    const t = this.renderer.tex;
+    const t = this.renderer.tex, look = this.settings.mapLook, photo = look === 'photo' || look === 'tint' || look === 'night';
     const out: Partial<Record<Slot, WebGLTexture>> = { u_day: t.day, u_nrm: t.nrm, u_stars: t.stars, u_sunTex: t.sun };
-    if (this.settings.clouds) out.u_clouds = t.clouds;
-    if (t.night) out.u_night = t.night;
+    // (The looks lit by a lamp have no clouds and no night: their pictures are not read.)
+    if (this.settings.clouds && photo) out.u_clouds = t.clouds;
+    if (t.night && photo) out.u_night = t.night;
     if (t.moon) { out.u_moonCol = t.moon; out.u_moonNrm = t.moonNrm; }
+    const need = mapPictureOf(look);
+    if (need && this.maps.base.kind === need && t.overlay) out.u_overlay = t.overlay;
+    if (need && this.maps.detail.kind === need && t.ovDetail) out.u_ovDetail = t.ovDetail;
     return out as Frame['textures'] & Record<string, WebGLTexture>;
   }
 
@@ -177,13 +242,31 @@ export class GlobeView {
       right: fromEarth(C.rightOf(view), g), fov: view.fov,
     };
     const atmosphere = s.air ? (s.airThickness === 1 && s.haze === 1 ? EARTH_AIR : makeAir(A.R_EARTH, { k: s.airThickness, dust: s.haze })) : null;
+    const look = s.mapLook, k = s.mapStrength, textures = this.textures();
+    const ovMode = textures.u_overlay || textures.u_ovDetail ? OV_MODE[look] : 0;
+    const ovDetail = textures.u_ovDetail && this.maps.detail.box ? { box: this.maps.detail.box } : null;
+    const ev = Math.pow(2, s.exposure);
+    // (D402) The looks lit by a lamp: the map as drawn and the atlas, a globe on a desk; glass, dark and glowing.
+    if (lampLit(look)) {
+      const glass = look === 'glass';
+      return makeFrame({
+        // (Half the air: a thin halo, and the map's colours clear through it.)
+        W, H, cam, date, sunAt: lampAt(cam), moon: false, textures, ovDetail,
+        air: glass || !s.air ? null : makeAir(A.R_EARTH, { k: 0.5 * s.airThickness, dust: 0.5 * s.haze }),
+        look: glass
+          ? { ovMode, ovOpacity: 2.4 * k, fill: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars }
+          : { ovMode, ovOpacity: k, fill: 0.32, relief: (look === 'atlas' ? 5 : 2.5) * s.relief, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars, power: 1.05, sat: 1.05 },
+        exposure: (glass ? 7 : 4.4) * ev, bloom: (glass ? 0.06 : 0.03) * s.glow, grain: 0.004 * s.grain,
+      });
+    }
     return makeFrame({
-      W, H, cam, date, air: atmosphere, moon: s.moon, textures: this.textures(),
+      W, H, cam, date, air: atmosphere, moon: s.moon, textures, ovDetail,
       look: {
-        lights: 0.28 * s.lights, relief: 2.5 * s.relief, glint: s.sunOnSea ? 1 : 0, cloudGain: s.clouds ? s.cloudAmount : 0,
+        lights: 0.28 * s.lights * (look === 'night' ? 0.6 : 1), relief: 2.5 * s.relief, glint: s.sunOnSea ? 1 : 0, cloudGain: s.clouds ? s.cloudAmount : 0,
         cloudShadow: s.clouds && s.cloudShadows ? 0.5 : 0, starGain: 0.12 * s.stars, airglow: s.airglow ? AIRGLOW : [0, 0, 0],
+        ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k,
       },
-      exposure: 5.5 * Math.pow(2, s.exposure), bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
+      exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
     });
   }
 
@@ -201,7 +284,7 @@ export class GlobeView {
     if (this.anim) {
       const t = Math.min(1, (now - this.anim.t0) / this.anim.ms);
       this.view = C.between(this.anim.from, this.anim.to, t);
-      if (t >= 1) { this.view = this.anim.to; this.anim = null; this.viewMoved(); }
+      if (t >= 1) { this.view = this.anim.to; this.anim = null; this.viewMoved(); } else this.cameraMoves();
       changed = true;
     }
     const move = this.keyMove();
@@ -221,6 +304,7 @@ export class GlobeView {
     this.renderer.render(this.frame(W, H), quality, this.renderer.software && sharp ? 8 : 1);
     this.kind = sharp ? 'sharp' : 'quick';
     this.drawn++;
+    this.o.onFrame?.(C.projector(this.view, W, H), W, H);
     if (sharp) { this.lastSharp = performance.now(); this.moving = false; }
     this.lastFrameAt = now;
     // Keep drawing while anything moves; once still, one more frame (the sharp one) after a pause.
@@ -263,6 +347,7 @@ export class GlobeView {
       const p = this.pointer;
       this.view = p.look ? C.look(this.view, c.width, x - p.x, y - p.y) : C.drag(this.view, c.width, c.height, p.x, p.y, x, y);
       p.x = x; p.y = y;
+      this.cameraMoves();
       this.touch();
     });
     const up = (e: PointerEvent) => {
@@ -296,6 +381,7 @@ export class GlobeView {
         e.preventDefault(); e.stopPropagation();
         this.set({ speed: this.settings.speed ? 0 : 60 });
         this.reportTime();
+        this.o.onSpeedChange?.(this.settings.speed);
       }
     });
     c.addEventListener('keyup', (e) => { this.keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') this.keys.delete('shift'); this.touch(); });
@@ -310,10 +396,21 @@ export class GlobeView {
     return f || r || u ? [f, r, u] : null;
   }
 
-  private viewMoved() {
+  /** The camera moves: no word of a new view until it has rested. */
+  private cameraMoves() {
+    this.moveCount++;
     window.clearTimeout(this.viewTimer);
+  }
+
+  /** The camera has moved: a word of the new view once it has rested 0.4 s. */
+  private viewMoved() {
+    this.cameraMoves();
     this.viewTimer = window.setTimeout(() => this.o.onViewChange?.(this.view), 400);
   }
+
+  /** How many times the camera has moved (D402), and whether it is at rest: not held, gliding or flown by keys. */
+  get moves(): number { return this.moveCount; }
+  get resting(): boolean { return !this.pointer && !this.anim && !this.keyMove(); }
 
   private reportTime() {
     this.timeReported = this.settings.time;
@@ -378,8 +475,8 @@ export class GlobeView {
     return rows;
   }
 
-  /** A still at full quality (four samples a pixel, more steps through the air), as a PNG. */
-  async picture(W: number, H: number): Promise<Blob> {
+  /** A still at full quality (four samples a pixel, more steps through the air), as a PNG; `over` draws on it (the names). */
+  async picture(W: number, H: number, over?: (ctx: CanvasRenderingContext2D, at: C.Projector, W: number, H: number) => void): Promise<Blob> {
     const f = this.frame(W, H);
     const off = document.createElement('canvas');
     const r = this.renderer;
@@ -390,7 +487,9 @@ export class GlobeView {
     r.render(f, q, Math.max(1, Math.ceil(px / (r.software ? 0.25e6 : 2e6))));
     // (Copied out at once, while the drawing is still there to read.)
     off.width = W; off.height = H;
-    off.getContext('2d')!.drawImage(this.canvas, 0, 0);
+    const ctx = off.getContext('2d')!;
+    ctx.drawImage(this.canvas, 0, 0);
+    over?.(ctx, C.projector(this.view, W, H), W, H);
     this.touch();
     return await new Promise<Blob>((res, rej) => off.toBlob((b) => (b ? res(b) : rej(new Error('The picture could not be made.'))), 'image/png'));
   }

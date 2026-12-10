@@ -95,6 +95,88 @@ export function rayThrough(v: View, W: number, H: number, x: number, y: number):
 }
 
 /**
+ * Where places are on a picture of a view `W` by `H` (rayThrough's inverse, D402): for a place (degrees, km above the
+ * ground) its point (pixels from the top left) and how squarely the ground there faces the camera (1 straight on, 0
+ * edge-on, below 0 turned away: on the far side of the sphere), or null when it is behind the camera. `on` says
+ * whether a point of the picture shows the globe (rather than the sky).
+ */
+export type Projector = ((lonDeg: number, latDeg: number, altKm?: number) => [number, number, number] | null) & { on: (x: number, y: number) => boolean };
+export function projector(v: View, W: number, H: number): Projector {
+  const right = rightOf(v), t = Math.tan((v.fov * RAD) / 2), half = W / 2;
+  const at = ((lonDeg: number, latDeg: number, altKm = 0) => {
+    const p = placePoint(lonDeg, latDeg, altKm);
+    const d = sub(p, v.pos);
+    const z = dot(d, v.fwd);
+    if (z <= 1e-6) return null;
+    const x = half + (dot(d, right) / z / t) * half, y = H / 2 - (dot(d, v.up) / z / t) * half;
+    return [x, y, -dot(normalize(p), d) / len(d)];
+  }) as Projector;
+  const c = dot(v.pos, v.pos) - R_EARTH * R_EARTH;
+  at.on = (x, y) => {
+    const d = rayThrough(v, W, H, x, y), b = dot(v.pos, d);
+    return b < 0 && b * b - c >= 0;
+  };
+  return at;
+}
+
+/** What a view shows of the Earth (D402): see `footprint`. */
+export interface Footprint {
+  /** Degrees: west may be below -180 and east above 180 (longitudes run on round the camera's). */
+  west: number; east: number; south: number; north: number;
+  /** All the way round (a pole in view, or more than a turn): west -180, east 180. */
+  round: boolean;
+  /** The most pixels a radian of the ground takes on the picture (where the ground is nearest, as if faced). */
+  perRad: number;
+}
+
+/**
+ * What a view `W` by `H` shows of the Earth (D402), for drawing the map's sharper picture of it: the box of longitudes
+ * and latitudes in view, read where rays across the picture meet the ground (with all that faces the camera where the
+ * rim is in view), and how many pixels a radian of the ground takes there at most. Null when the Earth is not in view.
+ */
+export function footprint(v: View, W: number, H: number, n = 12): Footprint | null {
+  const f = W / 2 / Math.tan((v.fov * RAD) / 2), R = R_EARTH, d = len(v.pos);
+  const [lon0, lat0] = under(v);
+  let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity, perRad = 0, misses = 0;
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+    const dir = rayThrough(v, W, H, (i / n) * W, (j / n) * H);
+    const b = dot(v.pos, dir), disc = b * b - (d * d - R * R), t = -b - Math.sqrt(Math.max(0, disc));
+    if (disc < 0 || t <= 0) { misses++; continue; }
+    const p = add(v.pos, scale(dir, t));
+    const lon = Math.atan2(p[1], p[0]) / RAD, lat = Math.asin(Math.max(-1, Math.min(1, p[2] / R))) / RAD;
+    const ul = lon0 + ((((lon - lon0 + 540) % 360) + 360) % 360) - 180;
+    west = Math.min(west, ul); east = Math.max(east, ul); south = Math.min(south, lat); north = Math.max(north, lat);
+    perRad = Math.max(perRad, (R * f) / t);
+  }
+  if (misses > (n + 1) * (n + 1) - 1 && !Number.isFinite(west)) {
+    // (No ray met the ground: the Earth may still be in view, small, between them.)
+    const p = projector(v, W, H)(lon0, lat0);
+    if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) return null;
+    west = east = lon0; south = north = lat0;
+    perRad = (R * f) / Math.max(1, d - R);
+  }
+  let round = false;
+  if (misses) {
+    // The rim is in view: the cap of all that faces the camera may be.
+    const cap = Math.acos(Math.min(1, R / d)) / RAD;
+    south = Math.max(-90, Math.min(south, lat0 - cap)); north = Math.min(90, Math.max(north, lat0 + cap));
+    if (lat0 + cap >= 89.999 || lat0 - cap <= -89.999) round = true;
+    else {
+      const half = Math.asin(Math.min(1, Math.sin(cap * RAD) / Math.cos(lat0 * RAD))) / RAD;
+      west = Math.min(west, lon0 - half); east = Math.max(east, lon0 + half);
+    }
+  }
+  // (A pole in view: all the way round.)
+  const at = projector(v, W, H);
+  for (const lat of [90, -90]) {
+    const p = at(0, lat);
+    if (p && p[2] > 0 && p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H) { round = true; if (lat > 0) north = 90; else south = -90; }
+  }
+  if (round || east - west >= 360) return { west: -180, east: 180, south, north, round: true, perRad };
+  return { west, east, south, north, round: false, perRad };
+}
+
+/**
  * Where a ray meets the Earth's sphere (radius R), as a unit vector from the centre; where it misses, the point on
  * the globe's rim nearest to it (so that dragging past the edge still turns the globe).
  */

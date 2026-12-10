@@ -1198,6 +1198,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .globe-hud button { pointer-events: auto; }
 .globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: calc(100% - 260px); }
 .globe-presets { display: flex; gap: 4px; flex-wrap: wrap; }
+.globe-looks { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
 .globe-presets button { background: rgba(28,28,28,0.75); border-color: rgba(255,255,255,0.16); text-shadow: none; }
 .globe-hint, .globe-top-right, .globe-meter { background: rgba(0,0,0,0.5); padding: 3px 8px; border-radius: 2px; }
 .globe-hint { color: #c8c8c8; }

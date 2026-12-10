@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D402. The globe, step 2 (G2): your map on the globe, in six looks, its names upright
+
+(On the side branch, as D400.) **Why.** D400's step G2: "see the map, atlas, tint, night and glass looks made from
+their own map, names upright; change a look and keep it".
+
+**What.** "Your map" heads the Look panel: six looks (Photo, as before; **Map**, as drawn, under a lamp; **Atlas**,
+the countries' colours, the sea by its depth, the relief raised; **Tint**, the photograph tinted; **Night lines**,
+borders glowing on the night side; **Glass**, a dark globe of glowing borders, coasts and a grid), a strength (0 to 2)
+and names on or off, kept with the globe's other settings. For maps of the Earth (a sphere whose ground is the
+Earth's; other maps say why, G4); the map as on History's date, on the timeline viewed; nothing of the project is
+written. The app's own map drawing makes a flat picture of the whole world (4,096 × 2,048: the whole map, or its
+fills and borders, or its borders alone, as the look needs) and, when the camera rests close in, a sharper one of
+what is in view (at most 12 million pixels); each goes to the card a slice a frame, the one before kept until it is
+whole. Names are placed on the flat pictures and drawn upright over the globe after each frame, and on pictures
+saved: kept off the sky, clear of the globe's buttons, faded towards the rim.
+
+**The lamp** (Map, Atlas, Glass): from over the viewer's left shoulder, 29° off the line of sight, with half the air
+(a thin halo; the colours clear through it). **Tried and not kept**: 53° off, as a desk lamp: the edge of the light
+crossed the globe and the air there glowed red as at sunset. The Atlas at first was pale: its fills are see-through
+on the map (here made solid), its sea and bare land too light under the lamp (now as dark as the map's own sea).
+
+**Speed.** A frame costs the names alone (1 to 3 ms in software; in the photograph's look nothing). Drawing the map
+holds the page: the whole world 1 to 1.9 s in software, once for a look or a change of map; the sharper picture 0.3 to
+1.4 s, only with the camera at rest and the clock slower than 60 times (then when it slows), given up if the camera
+moves first. **Not known**: these times on the user's computer (its card draws maps faster than software; not
+measured).
+
+**Checked.** Tests: the looks kept and made valid; places on the picture, the rays' inverse, the globe told from the
+sky; what a view shows (its box across the date line, a pole, how sharp); the flat pictures' boxes. In the test
+browser at 1,916 × 1,118: each look's sharp frame; close views over land (Europe from 1,500 km, the Alps from 300 km
+looking ahead, India from 4,000 km) with the sharper picture; a picture saved with its names; no page errors.
+**Mended on the way**: a jump to a view never asked for the sharper picture; one could start in the middle of a drag;
+Space on the globe ran the clock without the panel knowing (G1); names hung over the rim and under the buttons.
+**Seen, not mended**: looking ahead from low, the near ground is softer than straight down (one picture serves
+the whole view, to the horizon).
+
 ### D401. The globe, step 1 (G1): a Globe studio, the Earth in space with the real Sun for any date and time
 
 (On the side branch, as D400.) **Why.** The user (10 December): "Ok lets build it", every step in this session.

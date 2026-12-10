@@ -2,7 +2,7 @@
 // frame meter, the loading), its look, its time, and its speed and pictures. The globe is drawn by its own bundle
 // (src/globe3d/), loaded the first time the studio opens; these panels only set and show (globe-state.ts).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
+import { DEFAULT_SETTINGS, PRESETS, MAP_LOOKS, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
 import { useGlobe, showGlobe, hideGlobe, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture } from '../globe-state.ts';
 import { ResetButton } from '../shell/Reset.tsx';
 
@@ -110,12 +110,21 @@ const stops = (v: number) => (v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(
 
 /** How the globe looks. */
 export function GlobeLookPanel() {
-  const { settings: s } = useGlobe();
+  const { settings: s, map } = useGlobe();
   const d = DEFAULT_SETTINGS;
   const set = (patch: Partial<GlobeSettings>) => setGlobe(patch);
   const atDefault = (Object.keys(d) as Array<keyof GlobeSettings>).every((k) => k === 'time' || k === 'speed' || k === 'quality' || s[k] === d[k]);
+  const onMap = s.mapLook !== 'photo';
   return (
     <div className="globe-settings" data-testid="globe-look">
+      <Section title="Your map">
+        <div className="globe-looks" role="group" aria-label="How your map lies on the globe">
+          {MAP_LOOKS.map((l) => <button key={l.id} className={`small ${s.mapLook === l.id ? 'on' : ''}`} title={l.hint} onClick={() => set({ mapLook: l.id })} data-testid={`globe-look-${l.id}`}>{l.name}</button>)}
+        </div>
+        {onMap && <Range label="Strength" value={s.mapStrength} def={d.mapStrength} min={0} max={2} step={0.05} format={times} onChange={(v) => set({ mapStrength: v })} testId="globe-map-strength" hint="How strongly your map shows" />}
+        {onMap && <Check label="Names" value={s.names} onChange={(v) => set({ names: v })} testId="globe-names-on" hint="Your map's country and city names, upright over the globe, placed so that none overlap" />}
+        {onMap && <div className="muted" data-testid="globe-map-note">{map.problem ?? `Your map as on ${map.date}, the date History shows${map.drawing ? ' · drawing it…' : ''}`}</div>}
+      </Section>
       <Section title="The Earth">
         <Check label="Clouds" value={s.clouds} onChange={(v) => set({ clouds: v })} testId="globe-clouds" hint="A picture of the clouds above the ground (Solar System Scope, from NASA's pictures)" />
         <Range label="Amount" value={s.cloudAmount} def={d.cloudAmount} min={0} max={1.5} step={0.05} format={pct} onChange={(v) => set({ cloudAmount: v })} testId="globe-cloud-amount" />
