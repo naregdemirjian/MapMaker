@@ -37,6 +37,36 @@ test('the box mean runs on round the world and keeps a level surface level', () 
   assert.ok(Math.abs(m[5 * W + W - 1] - 1) < 1e-5 && Math.abs(m[5 * W + 4] - 1) < 1e-5 && m[5 * W + 5] === 0, 'across the edge of the picture');
 });
 
+test('the box mean down many columns at once: the same bytes as one column at a time, also written over its input (D370)', () => {
+  // (As it was before D370.)
+  const before = (a: Float32Array, W: number, H: number, r: number) => {
+    const n = 2 * r + 1, t = new Float32Array(W * H), o = new Float32Array(W * H), col = new Float64Array(H);
+    for (let y = 0; y < H; y++) {
+      const row = y * W; let s = 0;
+      for (let d = -r; d <= r; d++) s += a[row + ((d + W) % W)];
+      for (let x = 0; x < W; x++) { t[row + x] = s / n; s += a[row + ((x + r + 1) % W)] - a[row + ((x - r + W) % W)]; }
+    }
+    for (let x = 0; x < W; x++) {
+      for (let y = 0; y < H; y++) col[y] = t[y * W + x];
+      let s = 0;
+      for (let d = -r; d <= r; d++) s += col[Math.max(0, Math.min(H - 1, d))];
+      for (let y = 0; y < H; y++) { o[y * W + x] = s / n; s += col[Math.min(H - 1, y + r + 1)] - col[Math.max(0, y - r)]; }
+    }
+    return o;
+  };
+  const r0 = random(5), bytes = (x: Float32Array) => Buffer.from(x.buffer, x.byteOffset, x.byteLength);
+  // (Values of very different sizes, about 1e-12 to 1e12: a change in the order of the sums shows in the bytes. Values
+  // of like sizes, as colours are, add up to the same in any order, and a picture of them would not see it.)
+  for (const [w, h] of [[200, 37], [64, 3], [30, 1], [256, 128]]) for (const r of [1, 2, 4]) {
+    const a = Float32Array.from({ length: w * h }, () => (r0() - 0.3) * 2 ** Math.floor(r0() * 80 - 40)), want = before(a, w, h, r), c = a.slice();
+    assert.ok(bytes(box(a, w, h, r)).equals(bytes(want)), `${w} x ${h}, ${r} each way`);
+    assert.ok(bytes(box(c, w, h, r, new Float32Array(w * h), c)).equals(bytes(want)), 'written over its input');
+    let three = want;
+    for (let k = 1; k < PATTERN.passes; k++) three = before(three, w, h, r);
+    assert.ok(bytes(soft(a, w, h, r)).equals(bytes(three)), 'taken three times');
+  }
+});
+
 test('the Earth\'s pattern: what the photograph has over our colours, on wild land only, specks held; its patches\' features; kept and read back', () => {
   const e = earth(), p = e.pattern;
   assert.ok(p.n > 50 && p.feat.length === p.n * FEATURES && p.pos.length === 2 * p.n, `${p.n} patches`);

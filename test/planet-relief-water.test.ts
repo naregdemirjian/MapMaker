@@ -3,7 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reliefWater, waterHeights, waterPatch } from '../src/planet/detail/water.ts';
-import { cubeGraph, topGraph } from '../src/planet/detail/relief.ts';
+import { cubeGraph, topGraph, RELIEF } from '../src/planet/detail/relief.ts';
+import { waterBaseOf } from '../src/planet/detail/whole.ts';
+import { lakeCells, lakeShapes } from '../src/planet/detail/lakes.ts';
+import { TASKS } from '../src/planet/worker/tasks.ts';
 import { groundTile, type GroundSource } from '../src/planet/detail/ground.ts';
 import { T, faceCells, faceDir, cellA, cellB, type V3 } from '../src/planet/detail/cube.ts';
 import { WATER } from '../src/planet/water/hydrology.ts';
@@ -141,4 +144,33 @@ test('a lake as it lies in summer, as the Earth is photographed: open water thou
     assert.equal(g.kind![middle], frozen ? ice : lake, `${temp} °C`);
     if (!frozen) assert.deepEqual([...g.rgb.subarray(3 * middle, 3 * middle + 3)], [...INLAND_WATER]);
   }
+});
+
+test('(D370) High\'s water is that of the relief at 5 km it is refined from: worked out from the same numbers, whole metres, the same water to the last bit; its lakes made with that water given', () => {
+  // A relief at 5 km as made (whole metres): the plain, the bowl and the sea above at the relief's level, with hills
+  // and hollows of some tens of metres.
+  const N = faceCells(RELIEF), N0 = faceCells(0), r = N / N0, data = new Int16Array(6 * N * N);
+  for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    data[(f * N + j) * N + i] = Math.round(level0[(f * N0 + Math.floor(j / r)) * N0 + Math.floor(i / r)]) + ((i * 7919 + j * 104729 + f * 31) % 61) - 30;
+  }
+  // Its heights at the water's level as its own water is worked out from them (detail/water.ts), and as High's are
+  // kept with High's relief (detail/whole.ts): the same numbers.
+  const own = waterHeights(data, RELIEF), high = waterBaseOf(data);
+  assert.equal(high.length, own.length);
+  let differ = 0;
+  for (let c = 0; c < own.length; c++) if (own[c] !== high[c]) differ++;
+  assert.equal(differ, 0);
+  // The water from either: the same to the last bit (here at the coarsest level; the steps are those of any level).
+  const src = evenSource(15, 40), coarse = waterHeights(data, RELIEF, 0), a = reliefWater(src, coarse, 0), b = reliefWater(src, Int16Array.from(coarse), 0);
+  const bytes = (v: ArrayBufferView) => Buffer.from(v.buffer, v.byteOffset, v.byteLength);
+  for (const k of ['kind', 'surface', 'flow'] as const) assert.equal(Buffer.compare(bytes(a[k]), bytes(b[k])), 0, k);
+  assert.ok(a.kind.includes(WATER.lake) || a.kind.includes(WATER.saltLake), 'lakes in it');
+  // Its lakes with that water given (the workers' task, as for High after the relief at 5 km): the water as given, the
+  // lakes made from it (here of a relief at level 1).
+  const d1 = Int16Array.from(waterHeights(data, RELIEF, 1));
+  const given = TASKS.reliefLakes(structuredClone({ src, data: d1, level: 1, water: a }) as never, () => {}) as { water: typeof a; shapes: ReturnType<typeof lakeShapes> };
+  for (const k of ['kind', 'surface', 'flow'] as const) assert.equal(Buffer.compare(bytes(given.water[k]), bytes(a[k])), 0, k);
+  assert.equal(given.water.level, a.level);
+  assert.deepEqual(given.shapes, lakeShapes(lakeCells(src, d1, 1, a), faceCells(1), src.radiusKm));
+  assert.ok(given.shapes.areaKm2.length > 0, 'lakes drawn');
 });

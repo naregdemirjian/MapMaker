@@ -8,11 +8,11 @@ import { foundationKey } from '../planet/foundation.ts';
 import { keyOf } from '../planet/state/hash.ts';
 import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
 import { reliefSourceOf, groundSourceOf } from '../planet/detail/source.ts';
-import { RELIEF, HIGH } from '../planet/detail/relief.ts';
+import { RELIEF, HIGH, type ReliefTop } from '../planet/detail/relief.ts';
 import { makeStandardRelief, makeHighRelief, type ReliefKept } from '../planet/detail/whole.ts';
-import { heightsPicture, groundPicture } from '../planet/detail/pictures.ts';
-import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, reliefLevel, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
-import { corridorPatch, type GroundJob, type GroundTile, type FrozenSea } from '../planet/detail/ground.ts';
+import { heightsPicture, heightsPictureAgain, groundPicture } from '../planet/detail/pictures.ts';
+import { reliefMapOf, encodeRelief, decodeRelief, reliefDetail, reliefCellMetres, reliefLevel, reliefArray, markPicture, type ReliefMap, type CoverPicture } from '../planet/detail/relief-map.ts';
+import { corridorPatch, type GroundJob, type GroundTile, type FrozenSea, type GroundSource } from '../planet/detail/ground.ts';
 import { waterPatch, type ReliefWater } from '../planet/detail/water.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
 import { T, faceDir, cellA, cellB, lonLatOf } from '../planet/detail/cube.ts';
@@ -95,14 +95,14 @@ export async function loadBestRelief(def: PlanetDefinition): Promise<{ relief: R
  * About how long each part of making a relief of a quality takes (s) with `workers` workers, on the computer these
  * were measured on (D345, after it was made faster, in the app: on one core a tile at 5 km takes 1.25 s and one at
  * 2.5 km 0.95 s on an Earth-like planet, less with more sea; the whole planet at the coarsest level 11 s; the joins
- * 7 s on the interface's own thread). `fromKept`: High refined from the relief at 5 km made this session, not from one made
- * again. `ground`: what follows before the map shows it (its lakes' water by one worker, its ground's tiles, its
- * whole pictures).
+ * no time of their own, D370: blended on the interface's own thread while the workers make the tiles, not in 7 s after
+ * the last). `fromKept`: High refined from the relief at 5 km made this session, not from one made again. `ground`:
+ * what follows before the map shows it (its lakes' water by one worker, its ground's tiles, its whole pictures).
  */
 export function reliefParts(quality: ReliefQuality, workers: number, fromKept = false): { top: number; tiles: number; joins: number; finer: number; picture: number; ground: number } {
   const w = Math.max(1, workers), high = quality === 'high', again = !(high && fromKept);
   return {
-    top: again ? 11 : 0, tiles: again ? (384 * 1.25) / w : 0, joins: again ? 7 : 0, finer: high ? (1536 * 0.95) / w : 0, picture: 1 + (high ? 14 : 4) / w,
+    top: again ? 11 : 0, tiles: again ? (384 * 1.25) / w : 0, joins: 0, finer: high ? (1536 * 0.95) / w : 0, picture: 1 + (high ? 14 : 4) / w,
     ground: 10 + (high ? 1536 * 0.17 + 20 : 384 * 0.13 + 6) / w,
   };
 }
@@ -166,7 +166,8 @@ export async function keptRelief(def: PlanetDefinition, quality: ReliefQuality =
   for (const key of reliefKeysKept(def, quality)) {
     const bytes = await Api.relief(project, key).catch(() => null);
     if (!bytes) continue;
-    try { return await decodeRelief(bytes, inflateInBrowser); } catch { /* (kept in another layout: the next) */ }
+    // (D370: in memory shared with the workers, as a relief made here.)
+    try { return await decodeRelief(bytes, inflateInBrowser, true); } catch { /* (kept in another layout: the next) */ }
   }
   return null;
 }
@@ -184,7 +185,9 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
   await simFoundation(def, { signal });
   const src = await reliefSourceOf(p, def, params, { signal });
   opts.onProgress?.(0.02);
-  const steps = quickSteps ?? undefined, more = { signal, ...(steps !== undefined ? { steps } : {}), breathe: () => new Promise<void>((ok) => setTimeout(ok, 0)) };
+  // (D370) Its heights in memory shared with the workers from the start, where it can be: its whole pictures and its
+  // lakes are made from them as they are, not from a copy each (High's: 200 MB a time).
+  const steps = quickSteps ?? undefined, more = { signal, ...(steps !== undefined ? { steps } : {}), shared: true };
   // (D345) High after the relief at 5 km was made this session: refined from that as it was made, not from one made
   // again (the same relief to the last bit).
   let kept = high ? keptFor(def, steps) : null;
@@ -202,13 +205,25 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
     map = made.map; kept = made.kept;
     // (Kept for a finer making later this session: one planet's, some 180 MB.)
     if (!high) { keptFlows.clear(); keptFlows.set(reliefKey(def, 'standard'), { kept, steps }); }
+    // (D370) And the whole planet at the coarsest level it was made from, for the planet's close-ups: some 5 MB.
+    keepTop(def, steps, made.top);
   }
-  if (high) map = await makeHighRelief(kept, src, exec, { ...more, onProgress: at, onTile });
+  if (high) {
+    // (D370) Refined from the relief at 5 km made this session: its water is that relief's, not worked out again.
+    const water = keptWater.get(kept);
+    map = await makeHighRelief(kept, src, exec, { ...more, onProgress: at, onTile });
+    if (water) givenWater.set(map, water);
+  }
   if (!map) throw new Error('No relief was made');
   // (D345) Its lakes' water is begun at once, by one worker, beside its whole picture (its ground waits for both).
-  void makeLakes(def, map, { signal }).catch(() => undefined);
+  const lakes = makeLakes(def, map, { signal });
+  lakes.catch(() => undefined);
+  // (D370) The relief at 5 km's water, for a finer relief refined from it later this session.
+  if (!high) keptWater.set(kept, lakes.then((m) => m.water, () => undefined));
   // The whole planet's picture, by the workers in bands (some seconds of reading the relief).
   map.base = await heightsPicture(exec, map, { signal });
+  // (D370) Made of its heights as they are now: when its ground lays its lakes into them, made again where they reach alone.
+  pictureMarks.set(map, { base: map.base, pixels: null });
   remember(reliefKey(def, quality), map);
   // (What it took against what was expected: this computer's pace, for the next estimate. Not the tests' quick ones.)
   const took = (performance.now() - t0) / 1000;
@@ -234,6 +249,45 @@ const keptFor = (def: PlanetDefinition, steps: number | undefined): ReliefKept |
 };
 /** Whether making a planet's relief finer now would be refined from the relief at 5 km made this session (D345: no making it again). */
 export const finerFromKept = (def: PlanetDefinition): boolean => !!keptFor(def, quickSteps ?? undefined);
+/**
+ * (D370) The water of the relief at 5 km made this session, by what a finer relief is refined from (once worked out
+ * with its lakes); and, for a finer relief refined from it, that water until the finer relief's own lakes are made.
+ * High's water is worked out from the relief at 5 km's own heights at the water's level (D284), in whole metres as
+ * they are: with the planet's climate as it was (`waterSource`), the same water to the last bit. Given, it is not
+ * worked out again (some seconds of a worker).
+ */
+const keptWater = new WeakMap<ReliefKept, Promise<ReliefWater | undefined>>();
+const givenWater = new WeakMap<ReliefMap, Promise<ReliefWater | undefined>>();
+/** (D370) What each relief's water was worked out with: the planet's ground source (its climate, as the water reads it). */
+const waterSource = new WeakMap<ReliefWater, GroundSource>();
+/** (D370) Whether two values are the same to the last bit: typed arrays by their bytes, arrays and objects by their parts. */
+function sameBits(a: unknown, b: unknown): boolean {
+  if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
+    if (a.constructor !== b.constructor || a.byteLength !== b.byteLength) return false;
+    const x = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), y = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    return true;
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !ArrayBuffer.isView(a) && !ArrayBuffer.isView(b) && Array.isArray(a) === Array.isArray(b)) {
+    const ka = Object.keys(a), kb = Object.keys(b);
+    return ka.length === kb.length && ka.every((k) => k in b && sameBits((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+  }
+  return Object.is(a, b);
+}
+
+/**
+ * (D370) The whole planet at the coarsest level that the relief made last this session was made from (relief.ts
+ * `ReliefTop`: 393,216 cells, some 5 MB), by the relief's key and the steps it was made with: one planet's at a time.
+ * The planet's close-ups start from it (ui/planet-closeups.ts) and do not make it again (7 to 11 s): it is the same
+ * to the last bit, made by the same task from the same planet. Another planet, the planet changed, or other steps:
+ * none (`topMade` null).
+ */
+let keptTop: { key: string; steps: number | undefined; top: ReliefTop } | null = null;
+/** Keeps a planet's whole planet at the coarsest level, made with `steps` (exported for the tests). */
+export const keepTop = (def: PlanetDefinition, steps: number | undefined, top: ReliefTop): void => { keptTop = { key: reliefKey(def, 'standard'), steps, top }; };
+/** A planet's whole planet at the coarsest level made this session with `steps`, if it is kept (null if not). */
+export const topMade = (def: PlanetDefinition, steps: number | undefined): ReliefTop | null =>
+  keptTop && keptTop.steps === steps && keptTop.key === reliefKey(def, 'standard') ? keptTop.top : null;
 
 /**
  * The ground's own version (D279; 2, D280: bare ground by its slope and rock; 3, D282: lakes; 4, D291: nothing read of
@@ -297,6 +351,13 @@ export function makeGround(def: PlanetDefinition, relief: ReliefMap, opts: { onP
   return run;
 }
 const groundRuns = new WeakMap<ReliefMap, Promise<ReliefMap>>();
+/**
+ * (D370) A relief's whole picture of its heights made here of its heights as they were (`base`), and the pixels of it
+ * that the cells changed since can reach (`pixels`, detail/relief-map.ts markPicture): its lakes laid into its
+ * heights, the picture is made again in those pixels alone. Kept until then; none for a relief read back from the
+ * project (its picture is made again whole, as before).
+ */
+const pictureMarks = new WeakMap<ReliefMap, { base: ElevationGrid; pixels: Uint8Array | null }>();
 
 /** Runs `work` on each item, at most `limit` at once, in order of the items; the first failure stops the rest. */
 async function inTurn<I>(items: I[], limit: number, work: (item: I) => Promise<void>): Promise<void> {
@@ -316,6 +377,10 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   // before any lake is laid into its heights.)
   const L = reliefLevel(relief), lakes = makeLakes(def, relief, { signal });
   lakes.catch(() => undefined);
+  // (D291) Where the sea lies frozen, read smoothly of the foundation's climate in a worker: (D370) begun beside the
+  // lakes, for it needs nothing of them nor of the ground (it was begun after the ground's tiles, the other workers idle).
+  const freezing = exec.run('frozenSea', { meshLevel: src.meshLevel, frozen: src.frozen, height: src.height, noSea: src.noSea, thin: src.world.thin }, { signal }) as Promise<FrozenSea>;
+  freezing.catch(() => undefined);
   // (D293) The land its rivers water: the rivers its map draws (down the relief's whole picture, by the water that runs
   // off its land), each with a belt as wide as the water it carries makes it. Only where plants colour the land.
   const corridor = src.measured && relief.base && !relief.noSea
@@ -325,9 +390,14 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
   await lakes;
   const water = relief.water!;
   opts.onProgress?.(0.1);
-  const N = relief.N, k = 2 ** L, ground = new Uint8Array(3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
+  // (D370: its colours in memory shared with the workers, where it can be: its whole picture is made from them as they are.)
+  const N = relief.N, k = 2 ** L, ground = reliefArray(Uint8Array, 3 * 6 * N * N), all: Array<{ face: number; x: number; y: number }> = [];
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
   let done = 0, raised = 0;
+  // (D370) Where its whole picture of the heights was made here of its heights as they are, the pixels of it each cell
+  // raised can reach, marked as the lakes are laid: the picture is then made again in those pixels alone.
+  const marks = pictureMarks.get(relief), before = marks && relief.base && marks.base === relief.base ? relief.base : null;
+  const again = before ? (marks!.pixels ??= new Uint8Array(before.width * before.height)) : null;
   // (D352) Where the ground lays a lake, on the whole picture's pixels: no fine pattern of the land there.
   const earth = src.measured && !relief.noSea ? await loadEarthPattern() : null, PW = earth?.width ?? 0, PH = earth?.height ?? 0;
   const lakePixels = earth ? new Uint8Array(PW * PH) : null, dir: [number, number, number] = [0, 0, 0];
@@ -348,19 +418,20 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
     // (D282) Where it lays a lake, the map's ground is the water's flat surface, not the lake's bed.
     if (r.surface) for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
       const v = r.surface[j * T + i], at = (t.face * N + t.y * T + j) * N + t.x * T + i;
-      if (v === v && Math.round(v) > relief.data[at]) { relief.data[at] = Math.round(v); raised++; }
+      if (v === v && Math.round(v) > relief.data[at]) { relief.data[at] = Math.round(v); raised++; if (again) markPicture(N, t.face, t.x * T + i, t.y * T + j, again, before!.width, before!.height); }
       if (v === v && lakePixels) lakeAt(t.face, t.x * T + i, t.y * T + j);
     }
     opts.onProgress?.(0.1 + (0.8 * ++done) / all.length);
   });
-  // (D282) With its lakes laid, the whole planet's picture of the heights made again (its key marks them).
+  // (D282) With its lakes laid, the whole planet's picture of the heights made again (its key marks them). (D370) Only
+  // in the pixels they reach where it was made here of the heights before (the same picture, a fraction of the time).
   if (raised && !relief.lakes) {
-    relief.base = await heightsPicture(exec, relief, { signal });
+    relief.base = before && again && relief.base === before ? await heightsPictureAgain(exec, relief, before, again, { signal }) : await heightsPicture(exec, relief, { signal });
     relief.lakes = true;
   }
-  // (D291) Where the sea lies frozen, read smoothly of the foundation's climate; then the whole planet's picture, both
-  // in a worker.
-  const frozen = (await exec.run('frozenSea', { meshLevel: src.meshLevel, frozen: src.frozen, height: src.height, noSea: src.noSea, thin: src.world.thin }, { signal })) as FrozenSea;
+  pictureMarks.delete(relief);
+  // Then the whole planet's picture of the ground, with where the sea lies frozen.
+  const frozen = await freezing;
   const base = await groundPicture(exec, relief, ground, frozen, { signal });
   // (D352) The land's fine pattern seen from space, where the colours measured from the Earth colour the land: what
   // the Earth's photograph has under about 90 km that the rules lack, laid by example on the whole picture (a few
@@ -404,9 +475,14 @@ async function lakesNow(def: PlanetDefinition, relief: ReliefMap, opts: { signal
   const p = planetPipeline(), params = simParams(def), signal = opts.signal;
   await simFoundation(def, { signal });
   const src = await groundSourceOf(p, def, params, { signal });
-  const r = (await p.executor.run('reliefLakes', { src, data: relief.data, level: reliefLevel(relief), ...(relief.waterBase ? { heights: relief.waterBase } : {}) }, { signal })) as { water: ReliefWater; shapes: PlanetLakes };
+  // (D370) A finer relief refined from the relief at 5 km made this session: that relief's water given (where the
+  // planet's climate is as it was worked out with), only its lakes' shapes made.
+  const given = givenWater.get(relief), had = given ? await given : undefined, water = had && sameBits(waterSource.get(had), src) ? had : undefined;
+  const r = (await p.executor.run('reliefLakes', { src, data: relief.data, level: reliefLevel(relief), ...(water ? { water } : relief.waterBase ? { heights: relief.waterBase } : {}) }, { signal })) as { water: ReliefWater; shapes: PlanetLakes };
   relief.water = r.water;
   relief.lakeShapes = r.shapes;
+  waterSource.set(r.water, src);
+  givenWater.delete(relief);
   return relief;
 }
 

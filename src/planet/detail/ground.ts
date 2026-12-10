@@ -242,6 +242,10 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
   const rgb = new Uint8Array(3 * T * T), kinds = opts.kinds ? new Uint8Array(T * T) : null;
   let surface: Float32Array | null = null;
   const warmest = opts.climate ? new Float32Array(T * T) : null, yearRain = opts.climate ? new Float32Array(T * T) : null;
+  // (D370) A cell of the sea has no colour here (the map draws the sea from its own pictures): unless its kind or its
+  // climate is asked for, nothing is worked out for it. (Nothing a cell works out is carried to the next: every other
+  // cell comes out the same.)
+  const skipSea = !kinds && !warmest;
   const inputs = opts.climate ? new Float32Array((COLOUR_INPUT_COUNT + 1) * T * T).fill(NaN) : null;
   const temp = new Float64Array(12), precip = new Float64Array(12), v = new Float64Array(READ), x7 = new Float64Array(COLOUR_INPUT_COUNT);
   const frozenA = new Float64Array(1), petA = new Float64Array(1), iceA = new Float64Array(1), shifted = [0, 0, 0], wetted = [0, 0, 0];
@@ -290,12 +294,13 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
     const ry = rain ? Math.max(0, Math.min(rain.h - 1, ((y * T + j + 0.5) / factor - 0.5) - rain.y0)) : 0;
     const rj0 = rain ? Math.min(rain.h - 2 < 0 ? 0 : rain.h - 2, Math.floor(ry)) : 0, rty = rain ? Math.min(1, ry - rj0) : 0;
     for (let i = 0; i < T; i++) {
+      const cell = j * T + i, h = job.h[cell];
+      const wet = !src.noSea && h < 0;
+      if (wet && skipSea) continue;
       const fx = i / SUB, i0 = Math.min(S - 2, Math.floor(fx)), tx = fx - i0;
       const a = (j0 * S + i0) * READ, b = a + READ, c = a + S * READ, e = c + READ;
       const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
       for (let k = 0; k < READ; k++) v[k] = at[a + k] * w00 + at[b + k] * w10 + at[c + k] * w01 + at[e + k] * w11;
-      const cell = j * T + i, h = job.h[cell];
-      const wet = !src.noSea && h < 0;
       // The year here: the foundation's, cooler with height above its ground (warmer below it); its rain the
       // foundation's, or moved by the mountains where their share is given.
       const drop = wet ? 0 : lapse * (h - v[36]);

@@ -2,7 +2,7 @@
 // planet's foundation (D160; the second calculation's D258 to D268), and the measured colours of the palette stage
 // (D273), as functions of one place. The planet's ground at 5 km (D278) applies the same to each cell of its relief, so
 // both say the same of the same climate.
-import { BIOME, SEA_ICE_FROM, biomeColour, biomeOf, customBiomeOf, hotSurface, rockColour, vegetationColour, withoutPlants, type BiomeId, type Place } from './biomes.ts';
+import { BIOME, SEA_ICE_FROM, biomeColour, biomeOf, customBiomeOf, hotSurface, rockColour, vegetationColour, withoutPlants, type BiomeId, type BiomeYear, type Place } from './biomes.ts';
 import { measuredColour } from './earth-colours.ts';
 import { CRUST } from '../tectonics/plates.ts';
 import { WATER } from '../water/hydrology.ts';
@@ -41,15 +41,30 @@ export interface KindPlace {
 export interface Kind { biome: BiomeId; rgb: [number, number, number]; custom: number }
 
 /**
- * The kind of land `place` is and its colour, by the Earth's rules or the planet's own (D160); on a planet of the
- * second calculation with heat, air and water deciding first (D258 to D268).
+ * A place's year as kindOf reads it, where it is read already (D370: kindsNear reads it once for each rain and each
+ * warmth it tries): as biomeOf reads it, and its warmest month as kindOf finds it (the first of the warmest months
+ * that are numbers; biomeOf's `hot` is not a number where a month is not).
  */
-export function kindOf(place: Place, w: KindWorld, at: KindPlace): Kind {
+export interface KindYear extends BiomeYear { warmest: number }
+
+/**
+ * What the rules make of a place (rule): its kind, the kind before a planet with no plants loses them, the planet's
+ * own biome it is (or none), and how hot it is with its days' high; all its colour needs.
+ */
+const ruled = { biome: 'sea' as BiomeId, iced: 'sea' as BiomeId, own: null as CustomBiome | null, hot: 0 };
+
+/**
+ * The kind of land `place` is, by the Earth's rules or the planet's own (D160); on a planet of the second calculation
+ * with heat, air and water deciding first (D258 to D268): into `ruled`, without its colour (D370: kindsNear asks most
+ * kinds only whether they are alike). `year`: as kindOf's.
+ */
+function rule(place: Place, w: KindWorld, at: KindPlace, year?: KindYear): void {
   const T = place.temp, P = place.precip;
   // (A world with no water, D258: bare rock everywhere. Where the sea follows from the water, D259, heat alone
   // decides first: molten rock, rock scorched dry, bare ground too hot for anything to grow.)
   let hot = -Infinity;
-  for (let m = 0; m < T.length; m++) if (T[m] > hot) hot = T[m];
+  if (year) hot = year.warmest;
+  else for (let m = 0; m < T.length; m++) if (T[m] > hot) hot = T[m];
   // (With little or no air the ground is as hot as its days make it, D262: its days' high decides with it.)
   const warmest = hot;
   if (at.dayHigh > hot) hot = at.dayHigh;
@@ -57,8 +72,9 @@ export function kindOf(place: Place, w: KindWorld, at: KindPlace): Kind {
   // ice where the planet's vapour froze out. And on a planet with air, D261: ground whose warmest month is below
   // freezing is under ice only where some snow falls; where next to none does, it is bare.)
   let wet = 0;
-  for (let m = 0; m < P.length; m++) wet += P[m];
-  const told: BiomeId = w.dry ? (at.caps ? 'ice' : 'barren') : biomeOf(place, w.second);
+  if (year) wet = year.map;
+  else for (let m = 0; m < P.length; m++) wet += P[m];
+  const told: BiomeId = w.dry ? (at.caps ? 'ice' : 'barren') : biomeOf(place, w.second, year);
   const first: BiomeId = !w.second || w.dry ? told
     : w.thin ? (told === 'sea' ? 'seaIce' : 'barren')
       : told === 'ice' && place.ice <= 50 && place.water !== WATER.ice && wet < DRY_SNOW_MM ? 'barren' : told;
@@ -68,7 +84,18 @@ export function kindOf(place: Place, w: KindWorld, at: KindPlace): Kind {
   // (D267) A planet with no plants has none of the kinds of land plants make: its dry land is desert, the rest bare
   // ground, coloured by what the climate would have grown there (the wetter, the more weathered).
   const b: BiomeId = w.second && w.life.vegetation === 'none' ? withoutPlants(iced) : iced;
-  const own = w.rules.length && b !== 'sea' && b !== 'seaIce' && b !== 'lake' && !heat ? customBiomeOf(place, w.rules) : null;
+  ruled.own = w.rules.length && b !== 'sea' && b !== 'seaIce' && b !== 'lake' && !heat ? customBiomeOf(place, w.rules) : null;
+  ruled.biome = b; ruled.iced = iced; ruled.hot = hot;
+}
+
+/**
+ * The kind of land `place` is and its colour, by the Earth's rules or the planet's own (D160); on a planet of the
+ * second calculation with heat, air and water deciding first (D258 to D268). `year`: the place's year, where it is
+ * read already (KindYear); else it is read here.
+ */
+export function kindOf(place: Place, w: KindWorld, at: KindPlace, year?: KindYear): Kind {
+  rule(place, w, at, year);
+  const b = ruled.biome, iced = ruled.iced, own = ruled.own, hot = ruled.hot;
   // (Bare rock by the air over it, D268: dark grey under none.)
   let rgb: [number, number, number] = own ? [own.color[0], own.color[1], own.color[2]]
     : b === 'scorched' || b === 'lava' ? rockColour(hot) : w.second && iced === 'barren' ? [w.bareRock![0], w.bareRock![1], w.bareRock![2]] : biomeColour(iced, w.life);
@@ -99,25 +126,69 @@ export const SOFT_TEMP = 1.5;
 export interface KindShares { count: number; kinds: Kind[]; share: number[] }
 
 const SOFT_AT = [-1, -0.5, 0, 0.5, 1];
-const softRain = new Float64Array(12), softTemp = new Float64Array(12);
-const softPlace: Place = { temp: softTemp, precip: softRain, pet: 0, height: 0, water: 0, ice: 0 };
-const sameKind = (a: Kind, b: Kind) => a.biome === b.biome && a.custom === b.custom;
-function addKind(out: KindShares, k: Kind, share: number): void {
+const softPlace: Place = { temp: new Float64Array(12), precip: new Float64Array(12), pet: 0, height: 0, water: 0, ice: 0 };
+/**
+ * A kind the place would be (kindAt): which kind of land and which of the planet's own biomes, and with what rain and
+ * warmth (D370: it is made a Kind, with its colour, only where it is kept; most are only asked whether they are alike).
+ */
+interface Tried { biome: BiomeId; custom: number; s: number; tau: number }
+const sameKind = (a: Kind | Tried, b: Kind | Tried) => a.biome === b.biome && a.custom === b.custom;
+function addKind(out: KindShares, k: Tried, share: number): void {
   for (let i = 0; i < out.count; i++) if (sameKind(out.kinds[i], k)) { out.share[i] += share; return; }
-  out.kinds[out.count] = k; out.share[out.count] = share; out.count++;
+  out.kinds[out.count] = k.s === 0 && k.tau === 0 ? soft.own : kindOf(triedAt(k.s, k.tau), soft.w, soft.at, softYear);
+  out.share[out.count] = share; out.count++;
 }
 /** What is asked of one place (kindsNear), for its helpers. */
 interface Soft { place: Place; w: KindWorld; at: KindPlace; own: Kind; spread: number; warm: number }
 const soft: Soft = { place: softPlace, w: null as unknown as KindWorld, at: null as unknown as KindPlace, own: null as unknown as Kind, spread: 0, warm: 0 };
+/**
+ * (D370) The place's year with its rain e^(s·spread) times what it is, and with its months tau·warm degrees warmer,
+ * each read once for each place (`reads` counts kindsNear's places): for each `s` of SOFT_AT and each `tau` of −1, 0
+ * and 1, and for the one in hand between them (the last of each). A place's kinds take the same three rains and the
+ * same three warmths over and over.
+ */
+interface Rain { s: number; read: number; months: Float64Array; map: number }
+interface Warmth { tau: number; read: number; months: Float64Array; warmest: number; hot: number; mat: number }
+const rains: Rain[] = [...SOFT_AT, NaN].map((s) => ({ s, read: -1, months: new Float64Array(12), map: 0 }));
+const warmths: Warmth[] = [-1, 0, 1, NaN].map((tau) => ({ tau, read: -1, months: new Float64Array(12), warmest: 0, hot: 0, mat: 0 }));
+let reads = 0;
+/** e^(s·spread) for each `s` of SOFT_AT, the same for every place while the spread is `factorsFor`. */
+const factors = new Float64Array(SOFT_AT.length);
+let factorsFor = NaN;
+const softYear: KindYear = { mat: 0, hot: 0, map: 0, warmest: 0 };
+/** The place with its rain e^(s·spread) times what it is and its months `tau`·warm degrees warmer, its year in `softYear`. */
+function triedAt(s: number, tau: number): Place {
+  const i = s === -1 ? 0 : s === -0.5 ? 1 : s === 0 ? 2 : s === 0.5 ? 3 : s === 1 ? 4 : 5, r = rains[i];
+  if (r.read !== reads || r.s !== s) {
+    if (i < SOFT_AT.length && factorsFor !== soft.spread) {
+      for (let j = 0; j < SOFT_AT.length; j++) factors[j] = Math.exp(SOFT_AT[j] * soft.spread);
+      factorsFor = soft.spread;
+    }
+    const P = soft.place.precip, R = r.months, f = i < SOFT_AT.length ? factors[i] : Math.exp(s * soft.spread);
+    let map = 0;
+    for (let m = 0; m < 12; m++) { R[m] = P[m] * f; map += R[m]; }
+    r.s = s; r.read = reads; r.map = map;
+  }
+  const t = warmths[tau === -1 ? 0 : tau === 0 ? 1 : tau === 1 ? 2 : 3];
+  if (t.read !== reads || t.tau !== tau) {
+    const M = soft.place.temp, W = t.months, d = tau * soft.warm;
+    // (Its warmest month as kindOf finds it; its mean and its warmest as biomeOf reads them.)
+    let warmest = -Infinity, hot = -Infinity, mat = 0;
+    for (let m = 0; m < 12; m++) { W[m] = M[m] + d; if (W[m] > warmest) warmest = W[m]; mat += W[m] / 12; hot = Math.max(hot, W[m]); }
+    t.tau = tau; t.read = reads; t.warmest = warmest; t.hot = hot; t.mat = mat;
+  }
+  softPlace.precip = r.months; softPlace.temp = t.months;
+  softYear.map = r.map; softYear.mat = t.mat; softYear.hot = t.hot; softYear.warmest = t.warmest;
+  return softPlace;
+}
 /** The place's kind with its rain e^(s·spread) times what it is and its months `tau`·warm degrees warmer. */
-function kindAt(s: number, tau: number): Kind {
-  if (s === 0 && tau === 0) return soft.own;
-  const P = soft.place.precip, M = soft.place.temp, f = Math.exp(s * soft.spread), d = tau * soft.warm;
-  for (let m = 0; m < 12; m++) { softRain[m] = P[m] * f; softTemp[m] = M[m] + d; }
-  return kindOf(softPlace, soft.w, soft.at);
+function kindAt(s: number, tau: number): Tried {
+  if (s === 0 && tau === 0) return { biome: soft.own.biome, custom: soft.own.custom, s, tau };
+  rule(triedAt(s, tau), soft.w, soft.at, softYear);
+  return { biome: ruled.biome, custom: ruled.own ? soft.w.rules.indexOf(ruled.own) : -1, s, tau };
 }
 /** Adds to `out`, `weight` in all, the kinds along the rain's span at temperature `tau`, given its two ends and middle. */
-function addSpan(out: KindShares, weight: number, tau: number, low: Kind, mid: Kind, high: Kind): void {
+function addSpan(out: KindShares, weight: number, tau: number, low: Tried, mid: Tried, high: Tried): void {
   // (Most places are far from every limit: the same kind with the least rain and the most.)
   if (sameKind(low, mid) && sameKind(high, mid)) { addKind(out, mid, weight); return; }
   let k0 = low, s0 = -1;
@@ -144,8 +215,10 @@ function addSpan(out: KindShares, weight: number, tau: number, low: Kind, mid: K
 export function kindsNear(place: Place, w: KindWorld, at: KindPlace, own: Kind, out: KindShares, spread = SOFT_RAIN, warm = SOFT_TEMP): KindShares {
   softPlace.pet = place.pet; softPlace.height = place.height; softPlace.water = place.water; softPlace.ice = place.ice;
   soft.place = place; soft.w = w; soft.at = at; soft.own = own; soft.spread = spread; soft.warm = warm;
+  reads++;
+  const asIs = kindAt(0, 0);
   out.count = 0;
-  addKind(out, own, 0);
+  addKind(out, asIs, 0);
   // The rain's span as it is, colder and warmer: where all three are alike no limit of temperature is near.
   const l0 = kindAt(-1, 0), h0 = kindAt(1, 0);
   const lc = kindAt(-1, -1), mc = kindAt(0, -1), hc = kindAt(1, -1), lw = kindAt(-1, 1), mw = kindAt(0, 1), hw = kindAt(1, 1);
@@ -164,7 +237,7 @@ export function kindsNear(place: Place, w: KindWorld, at: KindPlace, own: Kind, 
     b = (lo + hi) / 2;
     addSpan(out, (1 - b) / 2, 1, lw, mw, hw);
   }
-  addSpan(out, (b - a) / 2, 0, l0, own, h0);
+  addSpan(out, (b - a) / 2, 0, l0, asIs, h0);
   return out;
 }
 

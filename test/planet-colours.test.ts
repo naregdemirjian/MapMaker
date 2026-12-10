@@ -220,6 +220,42 @@ test('near a limit between kinds of land a place is coloured by both (D341): far
   }
 });
 
+test('(D370) the kinds near a place are the kinds kindOf gives the years tried, to the last bit: on either side of a limit itself', () => {
+  // (kindsNear reads each rain and each warmth it tries once for all the kinds it asks of them, and must read them as
+  // kindOf and biomeOf read a year. Here a year tried, with its rain e^±0.5 times or its months 1.5 °C warmer or
+  // colder, lies on a limit to the neighbouring floating-point numbers; its months unlike one another, so that the order
+  // of adding them shows.)
+  const tried = (p: Place, s: number, tau: number): Place => ({ ...p, temp: Float64Array.from(p.temp, (t) => t + tau * SOFT_TEMP), precip: Float64Array.from(p.precip, (r) => r * Math.exp(s * SOFT_RAIN)) });
+  const near = (p: Place) => {
+    const n = kindsNear(p, EARTHLIKE, NOWHERE, kindOf(p, EARTHLIKE, NOWHERE), { count: 0, kinds: [], share: [] });
+    return [...new Set(n.kinds.slice(0, n.count).map((k) => k.biome))].sort().join(' ');
+  };
+  const triedKinds = (p: Place) => [...new Set([-1, 0, 1].flatMap((s) => [-1, 0, 1].map((tau) => kindOf(tried(p, s, tau), EARTHLIKE, NOWHERE).biome)))].sort().join(' ');
+  // What lies on its limit: the year's mean (°C) or, with `hot`, its warmest month's; its rain against what could
+  // evaporate; the year tried (s, tau).
+  const limits: Array<[string, number, boolean, number, number, number]> = [
+    ['the warm lands\' mean, colder', 18 + SOFT_TEMP, false, 5, 0, -1],
+    ['forest\'s rain, drier', 12, false, 0.75 * Math.exp(SOFT_RAIN), -1, 0],
+    ['the temperate rainforest\'s rain, wetter', 12, false, 2 * Math.exp(-SOFT_RAIN), 1, 0],
+    ['trees\' warmest month, warmer', 10 - SOFT_TEMP, true, 1.5, 0, 1],
+    ['plants\' warmest month, warmer', 50 - SOFT_TEMP, true, 0.05, 0, 1],
+  ];
+  for (const [what, limit, hot, aridity, s, tau] of limits) for (let i = 0; i < 12; i++) {
+    const cycle = Array.from({ length: 12 }, (_, m) => (3 + (i % 4)) * Math.cos((Math.PI * m) / 6 + i));
+    const mean = limit - (hot ? Math.max(...cycle) : 0), pet = 900;
+    // (The place's months moved by x degrees, its rain by k times, near the limit's own.)
+    const place = (x: number, k: number): Place => ({
+      temp: Float64Array.from(cycle, (c) => mean + x + c), precip: Float64Array.from(cycle, (_, m) => ((aridity * pet) / 12) * k * (1 + 0.6 * Math.sin((Math.PI * m) / 6 + 2 * i))),
+      pet, height: 200, water: WATER.land, ice: 0,
+    });
+    const warmth = s === 0, placeAt = (v: number) => (warmth ? place(v, 1) : place(0, v)), kind = (v: number) => kindOf(tried(placeAt(v), s, tau), EARTHLIKE, NOWHERE).biome;
+    let lo = warmth ? -0.5 : 0.9, hi = warmth ? 0.5 : 1.1;
+    assert.notEqual(kind(lo), kind(hi), `${what}: a limit between`);
+    for (let mid = (lo + hi) / 2; mid !== lo && mid !== hi; mid = (lo + hi) / 2) if (kind(mid) === kind(lo)) lo = mid; else hi = mid;
+    for (const v of [lo, hi]) assert.equal(near(placeAt(v)), triedKinds(placeAt(v)), `${what} (${i}): at ${v} the kinds near are those of the years tried`);
+  }
+});
+
 test('the Earth\'s held-out places with the kinds\' colours mixed near their limits (D341): nearer the photograph on all the wild land, within a point and a half where the land cover agrees', () => {
   // (The kinds each place would be with less or more rain, colder or warmer, are read from what the model reads of it: its warmest and
   // coldest months for its year's mean, its rain against what could evaporate; the rules as life/biomes.ts biomeOf.)

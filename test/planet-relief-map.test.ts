@@ -147,6 +147,25 @@ test('the relief\'s file: read back as it was kept; another layout read as none 
   const back2 = (await decodeRelief(withWater, (b) => inflateSync(b)))!;
   assert.ok(back2.data.every((v, i) => v === m.data[i]) && back2.base!.data.every((v, i) => v === m.base!.data[i]), 'the same heights and picture');
   assert.ok(back2.waterBase && back2.waterBase.length === waterBase.length && back2.waterBase.every((v, i) => v === waterBase[i]), 'the same heights for its water');
+  // (D370) Read back in memory shared with the workers, as the app reads it: its heights and its water's there, the
+  // same; its picture plain; none shared unless asked. The same file again from either.
+  const shared = (await decodeRelief(withWater, (b) => inflateSync(b), true))!;
+  assert.ok(shared.data.buffer instanceof SharedArrayBuffer && shared.waterBase!.buffer instanceof SharedArrayBuffer, 'in shared memory');
+  assert.ok(!(shared.base!.data.buffer instanceof SharedArrayBuffer) && !(back2.data.buffer instanceof SharedArrayBuffer) && !(back2.waterBase!.buffer instanceof SharedArrayBuffer));
+  assert.ok(shared.data.every((v, i) => v === m.data[i]) && shared.waterBase!.every((v, i) => v === waterBase[i]) && shared.base!.data.every((v, i) => v === m.base!.data[i]), 'the same heights, water\'s heights and picture');
+  assert.deepEqual(await encodeRelief(shared, (b) => deflateSync(b)), withWater, 'the same file');
+});
+
+test('(D370) a relief laid in memory shared with the workers: the same heights as a plain one; its file the same', async () => {
+  const plain = smoothRelief(), N = faceCells(RELIEF), q = [0, 0, 0] as [number, number, number];
+  const shared = reliefMapOf((f, x, y) => {
+    const h = new Float32Array(T * T);
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { faceDir(f, cellA(x * T + i, N), cellB(y * T + j, N), q); h[j * T + i] = field(q); }
+    return { h, Q: new Float32Array(0), dir: new Int8Array(0) };
+  }, 6371, false, true);
+  assert.ok(shared.data.buffer instanceof SharedArrayBuffer && !(plain.data.buffer instanceof SharedArrayBuffer));
+  assert.ok(shared.data.every((v, i) => v === plain.data[i]), 'the same heights');
+  assert.deepEqual(await encodeRelief(shared, (b) => deflateSync(b)), await encodeRelief(plain, (b) => deflateSync(b)), 'the same file');
 });
 
 test('reliefs kept with a project: by their key; only relief files; the last four used', async () => {

@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D370. A planet's land in detail made faster again: twelve changes, the same land to the last bit
+
+**Why.** The user's choice of 5 December 2026 (speed), the third of the three asked for on 9 December. **What a user
+could see:** Standard, High and the first close-up after them ready sooner; less memory at High's peak. Where the
+time goes measured first (CPU profiles); each change proved alone, byte for byte, and read by a second hand.
+
+**What** (no law changed, no version: kept planets as they were):
+- Standard's tiles blended at their joins as they come, as High's are (`detail/whole.ts`): the 7 s of joins after
+  the last tile gone; the window's thread holds 230 MB at most, not 350. Cells along a face looked up, not raised to
+  a power each time (`cube.ts`): the joins on the window's thread 4.8 → 2.8 s (Standard), 18.1 → 11.7 s (High).
+- The whole planet at the coarsest level as WebAssembly in a memory of its own, let go after (`lem-kernel.ts`): a
+  third less of its time; its worker peaks some 150 MB higher meanwhile (D345 had left it in JavaScript).
+- The first close-up after a making starts from the making's own coarsest level (kept, 5 MB), not one made again.
+- High's lakes take the water worked out with Standard's (the same heights, the same climate: checked to the bit).
+- A relief and its ground in memory shared with the workers from the start (`reliefArray`): no copy for each
+  picture or the lakes (High's peaks 0.4 to 0.9 GB lower); Blob, TextDecoder, crypto.subtle, storage want a copy.
+- After the lakes are laid, the heights picture made again only where they reach (`markPicture`, `pictureReach`;
+  every place checked); the frozen sea begun beside the lakes.
+- A High window's start worked out alone; a tile's groups numbered in an array; the ground's sea cells skipped where
+  their colour is replaced anyway; kinds tried without their colours (`life/kind.ts`); the fine pattern's box means
+  64 columns at a time (the same order of sums).
+
+**Measured.** The same land: the kit's fingerprints (Standard and High through Node workers, tiles at 5 and 2.5 km,
+the ground, seed 7's tiles); in the app (`kit/same.e2e.ts`, `same.py`; four runs each) every array of the test
+planet's Standard and High (55 and 56) and the map's pictures (Standard, a close-up of 500 km, High), pixel for
+pixel (only the map's buttons differ). Times in the app (three workers; before and after in turn; this machine
+wanders by a tenth from run to run; the look-up came after): Standard until the map shows it 180 → 168 s (its ground
+33 → 29); the first close-up after it 103 → 93 s; High after it 455 → 424 s (its ground 80 → 63). Every pair faster;
+the tiles' erosion, most of the time, is as it was.
+
+**Tried and not kept.** High's windows handed the start kept from the relief at 5 km: 29 cells beyond a face differ
+by up to 35 m. The shared kernel large enough for the top: 180 MB of a worker held for good. A worker's water graph
+kept between makings, the box's rows in blocks: no gain.
+
+**Left.** The tiles' erosion and a fine tile's reading of the foundation (D345). Copies still made: the fine
+pattern's (48 MB), the colours' spread (32), the rivers' corridor (16); the model's JavaScript arrays (60 at the top).
+
+**Tests.** `test/planet-speed.test.ts` (each faster way against the slow way, bit for bit), `planet-ground`,
+`planet-colours`, `planet-relief-water`, `planet-relief-map`, `planet-pattern`.
+
 ### D369. The finer pattern: what the Earth's photograph has between 10 km and 2.44 km, laid on planets closer in
 
 **Why.** D368's plan; the user's wish of 9 December 2026. **What a user could see:** a planet's land in views

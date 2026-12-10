@@ -9,15 +9,16 @@ the user never has to repeat them. Keep it short and true; change it when the us
   D345; `main` is old). Base your work on it, or start the branch you were given from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D370.**
+  trying a thing again. **The next number is D371.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
 
-**Speed (D345)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly: **change
-`lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
-`scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`).
+**Speed (D345, D370)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly:
+**change `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
+`scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`); prove the same land there
+(`kit/same.e2e.ts`).
 
 **Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through; then one pass of
 optimising.**
@@ -34,8 +35,8 @@ optimising.**
 neighbours 38 → 2.5 % (the Earth 3).
 **The finer pattern is in the app** (D369): the Earth's grain to 2.44 km close in, tied to the planet's relief
 (D368); `stage3/finer/build.sh` remakes its data.
-**9 December: the user asked for three: the tie and the finer picture (done: D368, D369), then one pass of
-optimising (speed, the user's choice of 5 December; D370).**
+**9 December: the user asked for three: the tie, the finer picture, one pass of optimising (all done: D368 to
+D370).**
 After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's

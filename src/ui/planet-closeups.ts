@@ -17,7 +17,7 @@ import { keyOf } from '../planet/state/hash.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import { planetPipeline, simParams, simFoundation } from './planet-engine.ts';
-import { RELIEF_VERSION, reliefQuickSteps } from './planet-relief.ts';
+import { RELIEF_VERSION, reliefQuickSteps, topMade } from './planet-relief.ts';
 import { Api } from './api.ts';
 
 /** A planet's close-ups (`key`: the planet's, D287): in memory, and kept by the service. */
@@ -73,7 +73,9 @@ function contextOf(def: PlanetDefinition, key: string): Promise<Context> {
       const p = planetPipeline(), params = simParams(def), steps = reliefQuickSteps();
       await simFoundation(def);
       const src = await reliefSourceOf(p, def, params);
-      const top = (await p.executor.run('reliefTop', { src, ...(steps !== null ? { steps } : {}) })) as ReliefTop;
+      // (D370) The whole planet at the coarsest level: the one the planet's relief was made from this session, if it
+      // was (the same to the last bit), else made here.
+      const top = topMade(def, steps ?? undefined) ?? ((await p.executor.run('reliefTop', { src, ...(steps !== null ? { steps } : {}) })) as ReliefTop);
       const ground = await groundSourceOf(p, def, params);
       return { src, top, ground, store: serviceStore(key, memoryStore(300)) };
     })();

@@ -20,8 +20,10 @@ const FACES: Array<{ c: V3; r: V3; u: V3 }> = [
   { c: [0, 0, -1], r: [0, 1, 0], u: [1, 0, 0] },
 ];
 
-/** Cells along a face's side at a level. */
-export const faceCells = (level: number) => T * 2 ** level;
+/** Cells along a face's side at levels 0 to 20, looked up (D370: raising 2 to a power each time was a third of the joins' time). */
+const FACE_CELLS = Array.from({ length: 21 }, (_, l) => T * 2 ** l);
+/** Cells along a face's side at a level (the same numbers as `T * 2 ** level`). */
+export const faceCells = (level: number) => FACE_CELLS[level] ?? T * 2 ** level;
 
 /** The unit vector of face coordinates (a, b) on face `f` (a, b may run past ±1 onto the faces around). */
 export function faceDir(f: number, a: number, b: number, out: V3 = [0, 0, 0]): V3 {

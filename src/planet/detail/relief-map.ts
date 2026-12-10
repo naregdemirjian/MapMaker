@@ -8,7 +8,7 @@
 // base: [width, height], faces: its part's bytes; and for High's relief, D284, baseBytes and water: the parts' bytes}),
 // then the relief's faces as a terrain file ("MMT1", terrain/grid.ts: the six faces one under another, N wide and 6 N
 // high), then the whole planet's picture as another, then (High's) the heights its water is worked out from as a third.
-import { T, faceCells, faceOf, faceAB, colOf, rowOf, dirOf, type V3 } from './cube.ts';
+import { T, faceCells, faceOf, faceAB, colOf, rowOf, dirOf, faceDir, cellA, cellB, type V3 } from './cube.ts';
 import { RELIEF } from './relief.ts';
 import { terrainHeader, terrainPlanes, gridFromPlanes, readTerrainHeader, type ElevationGrid } from '../../terrain/grid.ts';
 import type { DetailGrid } from '../../terrain/detail.ts';
@@ -21,7 +21,11 @@ import { finerRule, finerRestRow, finerLake, finerKind, type PlanetFiner } from 
 /** The relief as its map has it. */
 export interface ReliefMap {
   radiusKm: number;
-  /** Cells along a face's side (the relief's level), and the heights (whole metres), face by face, row by row. */
+  /**
+   * Cells along a face's side (the relief's level), and the heights (whole metres), face by face, row by row. (D370)
+   * In the app the heights, `ground` and `waterBase` may lie in memory shared with the workers (`reliefArray`):
+   * Blob, TextDecoder, crypto.subtle and storage refuse such arrays, so hand those a copy (`.slice()`).
+   */
   N: number;
   data: Int16Array;
   /** A world with no sea (its heights against its lowest ground). */
@@ -226,9 +230,24 @@ export const reliefLevel = (m: { N: number }): number => Math.round(Math.log2(m.
 /** How the relief's file is laid out (a change to it is read as no relief kept). */
 export const RELIEF_FILE_VERSION = 1;
 
-/** The relief as its map has it, from the relief's tiles (each T × T heights of its face's columns and rows). */
-export function reliefMapOf(tile: (face: number, x: number, y: number) => TileData, radiusKm: number, noSea = false): ReliefMap {
-  const N = faceCells(RELIEF), k = 2 ** RELIEF, data = new Int16Array(6 * N * N);
+/** (D370) Whether memory can be shared with the background workers here: the app's window (served so that it may, D345) and Node. */
+export const canShare = (): boolean => typeof SharedArrayBuffer !== 'undefined' && (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated !== false;
+/**
+ * (D370) A new array of `n` values for a relief (its heights, its ground's colours): in memory shared with the
+ * background workers if `shared` and memory can be shared here, else a plain one. The workers then read the relief
+ * itself, where its whole pictures and its lakes were made from a copy of it each (High's: 200 to 500 MB a time).
+ */
+export function reliefArray<A extends Int16Array | Uint8Array>(Of: { new (n: number): A; new (b: SharedArrayBuffer): A; readonly BYTES_PER_ELEMENT: number }, n: number, shared = true): A {
+  if (shared && canShare()) try { return new Of(new SharedArrayBuffer(n * Of.BYTES_PER_ELEMENT)); } catch { /* (more than can be shared here: a plain one) */ }
+  return new Of(n);
+}
+
+/**
+ * The relief as its map has it, from the relief's tiles (each T × T heights of its face's columns and rows). (D370:
+ * `shared`, its heights in memory shared with the workers where it can be.)
+ */
+export function reliefMapOf(tile: (face: number, x: number, y: number) => TileData, radiusKm: number, noSea = false, shared = false): ReliefMap {
+  const N = faceCells(RELIEF), k = 2 ** RELIEF, data = reliefArray(Int16Array, 6 * N * N, shared);
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) {
     const h = tile(f, x, y).h;
     for (let j = 0; j < T; j++) {
@@ -263,14 +282,16 @@ export function reliefAt(m: ReliefMap, p: ArrayLike<number>): number {
 /**
  * The whole planet's picture for its map: longitude-latitude cells (`width` × `height`), each the mean of the relief
  * at places within it, two by two for the relief at 5 km and four by four at 2.5 km (D283), about one to a relief's
- * cell at the equator (so the relief's valleys, finer than the picture, are not drawn as a moiré).
+ * cell at the equator (so the relief's valleys, finer than the picture, are not drawn as a moiré). (D370) `only`: the
+ * pixels to make, one to each of the whole picture's (the rest left 0), where it is made again after some cells changed.
  */
-export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGHT, rows: [number, number] = [0, height]): ElevationGrid {
+export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGHT, rows: [number, number] = [0, height], only: ArrayLike<number> | null = null): ElevationGrid {
   const [y0, y1] = rows, data = new Int16Array(width * (y1 - y0)), p: V3 = [0, 0, 0], S = Math.max(2, 2 ** (reliefLevel(m) - 2)), inv = 1 / (S * S);
   const cols = subColumns(width, S), cosLa = new Float64Array(S), sinLa = new Float64Array(S);
   for (let j = y0; j < y1; j++) {
     subRows(j, height, S, cosLa, sinLa);
     for (let i = 0; i < width; i++) {
+      if (only && !only[j * width + i]) continue;
       let s = 0;
       for (let b = 0; b < S; b++) for (let a = 0; a < S; a++) {
         p[0] = cosLa[b] * cols.cos[i * S + a]; p[1] = cosLa[b] * cols.sin[i * S + a]; p[2] = sinLa[b];
@@ -280,6 +301,36 @@ export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGH
     }
   }
   return { width, height: y1 - y0, step: 1, data, ...(m.noSea ? { noSea: true } : {}) };
+}
+
+const centre: V3 = [0, 0, 0];
+/**
+ * (D370) The pixels of a whole picture of a relief's heights (`width` × `height`, reliefBase) whose places can read
+ * one of its cells (column `gi`, row `gj` of face `face`, `N` cells a side): rows `out[0]` to `out[1]` and columns
+ * `out[2]` to `out[3]` (past either side round the planet; every column near a pole). A place reads the four cells
+ * round it on its own face (reliefAt), so it lies within a column and a row of the centre of each; a step along a
+ * face's columns or rows turns it by at most a quarter of π for each unit of the face's coordinates (the faces are
+ * equal-angle; their coordinates run from −1 to 1, 2 / N to a cell), so it lies within π / N of the cell's centre:
+ * its latitude so far at most from the centre's, its longitude asin(sin(π / N) / cos(latitude)). A pixel more each way.
+ */
+export function pictureReach(N: number, face: number, gi: number, gj: number, width: number, height: number, out: Int32Array): Int32Array {
+  const p = faceDir(face, cellA(gi, N), cellB(gj, N), centre), r = Math.PI / N, deg = 180 / Math.PI;
+  const lat = Math.asin(Math.max(-1, Math.min(1, p[2]))), lon = Math.atan2(p[1], p[0]), s = Math.sin(r) / Math.cos(lat);
+  out[0] = Math.max(0, Math.floor(((90 - (lat + r) * deg) * height) / 180) - 1);
+  out[1] = Math.min(height - 1, Math.floor(((90 - (lat - r) * deg) * height) / 180) + 1);
+  if (Math.abs(lat) + 2 * r < Math.PI / 2 && s < 1) {
+    const d = Math.asin(s);
+    out[2] = Math.floor((((lon - d) * deg + 180) * width) / 360) - 1;
+    out[3] = Math.floor((((lon + d) * deg + 180) * width) / 360) + 1;
+  } else { out[2] = 0; out[3] = width - 1; }
+  return out;
+}
+const reach = new Int32Array(4);
+/** (D370) Marks in `mask` (one to each pixel of a whole picture, `width` × `height`) the pixels that can read a relief's cell (`pictureReach`). */
+export function markPicture(N: number, face: number, gi: number, gj: number, mask: Uint8Array, width: number, height: number): void {
+  pictureReach(N, face, gi, gj, width, height, reach);
+  const i0 = reach[2], n = Math.min(width, reach[3] - i0 + 1);
+  for (let j = reach[0]; j <= reach[1]; j++) for (let k = 0; k < n; k++) mask[j * width + ((((i0 + k) % width) + width) % width)] = 1;
 }
 
 /**
@@ -379,18 +430,22 @@ export async function encodeRelief(m: ReliefMap, deflate: Zip): Promise<Uint8Arr
   return out;
 }
 
-/** Reads a relief's file (null for one of another layout). */
-export async function decodeRelief(bytes: Uint8Array, inflate: Zip): Promise<ReliefMap | null> {
+/**
+ * Reads a relief's file (null for one of another layout). (D370: `shared`, its heights and those its water is worked
+ * out from in memory shared with the workers where it can be; its picture not.)
+ */
+export async function decodeRelief(bytes: Uint8Array, inflate: Zip, shared = false): Promise<ReliefMap | null> {
   if (bytes.length < 8 || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'MMR1') throw new Error('Not a planet\'s relief');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), len = view.getUint32(4, true);
   const meta = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + len))) as { radiusKm: number; N: number; noSea: boolean; version: number; faces: number; baseBytes?: number; water?: number };
   if (meta.version !== RELIEF_FILE_VERSION) return null;
-  const read = async (part: Uint8Array) => { const { width, height, step } = readTerrainHeader(part); return gridFromPlanes(width, height, step, await inflate(part.subarray(16))); };
+  const read = async (part: Uint8Array, cells?: (n: number) => Int16Array) => { const { width, height, step } = readTerrainHeader(part); return gridFromPlanes(width, height, step, await inflate(part.subarray(16)), cells); };
+  const cells = shared ? (n: number) => reliefArray(Int16Array, n) : undefined;
   const o = 8 + len + meta.faces, a = bytes.subarray(8 + len, o), b = meta.water ? bytes.subarray(o, o + meta.baseBytes!) : bytes.subarray(o);
-  const faces = await read(a), base = await read(b);
+  const faces = await read(a, cells), base = await read(b);
   if (faces.width !== meta.N || faces.height !== 6 * meta.N) throw new Error('Damaged relief file');
   // (D284) The heights its water is worked out from, where kept apart.
-  const water = meta.water ? await read(bytes.subarray(o + meta.baseBytes!, o + meta.baseBytes! + meta.water)) : null;
+  const water = meta.water ? await read(bytes.subarray(o + meta.baseBytes!, o + meta.baseBytes! + meta.water), cells) : null;
   if (water && water.height !== 6 * water.width) throw new Error('Damaged relief file');
   return { radiusKm: meta.radiusKm, N: meta.N, data: faces.data, ...(meta.noSea ? { noSea: true, base: { ...base, noSea: true } } : { base }), ...(water ? { waterBase: water.data } : {}) };
 }

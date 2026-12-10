@@ -8,7 +8,7 @@
 // few hundred are in hand at once (the face's edges wait for the next faces).
 import { T, faceCells } from './cube.ts';
 import { HIGH, KEPT, bakeTile, parentWindowOf, reliefNeighbours, type ReliefJob, type ReliefSource, type ReliefTile, type ReliefTileId } from './relief.ts';
-import type { ReliefMap } from './relief-map.ts';
+import { reliefArray, type ReliefMap } from './relief-map.ts';
 import type { Executor } from '../worker/pool.ts';
 
 /** What a refinement needs of the coarser relief besides its heights: the water through each cell (m³ a year) and its way (D276's `dir`), whole faces. */
@@ -25,6 +25,8 @@ export interface RefineOptions {
   tiles?: ReliefTileId[];
   /** How many tiles are sent at once (twice the workers if not given). */
   inFlight?: number;
+  /** (D370) Its heights in memory shared with the workers where it can be (the app's: relief-map.ts reliefArray). */
+  shared?: boolean;
 }
 
 /**
@@ -32,7 +34,7 @@ export interface RefineOptions {
  * it; and the most tiles held at once while it was made.
  */
 export async function refineRelief(coarse: ReliefMap, src: ReliefSource, flow: ReliefFlow, exec: Executor, opts: RefineOptions = {}): Promise<{ map: ReliefMap; held: number }> {
-  const L = HIGH, k = 2 ** L, N = faceCells(L), Np = coarse.N, data = new Int16Array(6 * N * N), signal = opts.signal;
+  const L = HIGH, k = 2 ** L, N = faceCells(L), Np = coarse.N, data = reliefArray(Int16Array, 6 * N * N, !!opts.shared), signal = opts.signal;
   if (Np !== faceCells(L - 1)) throw new Error('A High relief is refined from the relief at 5 km');
   const key = (t: ReliefTileId) => `${t.face}/${t.x}/${t.y}`;
   const all: ReliefTileId[] = opts.tiles ?? [];

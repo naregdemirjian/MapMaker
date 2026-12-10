@@ -39,28 +39,37 @@ export interface EarthPattern {
   n: number; pos: Uint16Array; feat: Float32Array;
 }
 
-/** The mean over a box of `r` pixels each way: round the world from east to west, the edge's own value beyond the poles. */
-export function box(a: Float32Array, W: number, H: number, r: number): Float32Array {
-  const n = 2 * r + 1, t = new Float32Array(W * H), o = new Float32Array(W * H);
+/**
+ * The mean over a box of `r` pixels each way: round the world from east to west, the edge's own value beyond the poles.
+ * `t` holds the rows' means on the way (not `a` or `o`); `o` is written last and may be `a` itself (D370).
+ */
+export function box(a: Float32Array, W: number, H: number, r: number, t: Float32Array = new Float32Array(W * H), o: Float32Array = new Float32Array(W * H)): Float32Array {
+  const n = 2 * r + 1;
   for (let y = 0; y < H; y++) {
     const row = y * W; let s = 0;
     for (let d = -r; d <= r; d++) s += a[row + ((d + W) % W)];
     for (let x = 0; x < W; x++) { t[row + x] = s / n; s += a[row + ((x + r + 1) % W)] - a[row + ((x - r + W) % W)]; }
   }
-  const col = new Float64Array(H);
-  for (let x = 0; x < W; x++) {
-    for (let y = 0; y < H; y++) col[y] = t[y * W + x];
-    let s = 0;
-    for (let d = -r; d <= r; d++) s += col[Math.max(0, Math.min(H - 1, d))];
-    for (let y = 0; y < H; y++) { o[y * W + x] = s / n; s += col[Math.min(H - 1, y + r + 1)] - col[Math.max(0, y - r)]; }
+  // (D370) Down the columns 64 at a time, each with its own sum, added in the same order as one column at a time: the
+  // same means to the last bit, read along the rows as they lie in memory (in less than half the time one column took).
+  const B = 64, sums = new Float64Array(B);
+  for (let x0 = 0; x0 < W; x0 += B) {
+    const nb = Math.min(B, W - x0);
+    sums.fill(0);
+    for (let d = -r; d <= r; d++) { const at = Math.max(0, Math.min(H - 1, d)) * W + x0; for (let b = 0; b < nb; b++) sums[b] += t[at + b]; }
+    for (let y = 0; y < H; y++) {
+      const at = y * W + x0, add = Math.min(H - 1, y + r + 1) * W + x0, sub = Math.max(0, y - r) * W + x0;
+      for (let b = 0; b < nb; b++) { o[at + b] = sums[b] / n; sums[b] += t[add + b] - t[sub + b]; }
+    }
   }
   return o;
 }
 
 /** The box mean taken `PATTERN.passes` times (three: nearly a bell's, without a box's ripples). */
 export function soft(a: Float32Array, W: number, H: number, r: number): Float32Array {
-  let o = box(a, W, H, r);
-  for (let k = 1; k < PATTERN.passes; k++) o = box(o, W, H, r);
+  // (D370) All its passes in the same two pictures (six before, two a pass): the same means in a third of the memory.
+  const t = new Float32Array(W * H), o = box(a, W, H, r, t);
+  for (let k = 1; k < PATTERN.passes; k++) box(o, W, H, r, t, o);
   return o;
 }
 
