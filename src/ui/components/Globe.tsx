@@ -437,7 +437,7 @@ function FilmSection() {
         onClick={() => void makeFilm({ path, seconds, fps, speed: clock, size: FILM_SIZES.find((x) => x.id === size)!.size, format, quality })}>Make the film</button>}
       {f.running && <div className="globe-film-progress" data-testid="globe-film-progress">
         <div className="globe-bar"><div style={{ width: `${Math.round((100 * f.done) / Math.max(1, f.total))}%` }} /></div>
-        <span className="muted">Frame {f.done.toLocaleString('en-GB')} of {f.total.toLocaleString('en-GB')}{left !== null ? ` · about ${timeLeft(left)} left` : ''}</span>
+        <span className="muted">{f.prep ?? `Frame ${f.done.toLocaleString('en-GB')} of ${f.total.toLocaleString('en-GB')}${left !== null ? ` · about ${timeLeft(left)} left` : ''}`}</span>
         <button className="small" onClick={stopFilm} data-testid="globe-film-stop">Stop</button>
       </div>}
       {f.note && !f.running && <div className="muted" data-testid="globe-film-note">{f.note}</div>}

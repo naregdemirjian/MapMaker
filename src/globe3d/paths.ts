@@ -18,7 +18,7 @@ import * as C from './camera.ts';
 import { toWorld, toOwn, type World } from './worlds.ts';
 import type { Mat3 } from './renderer.ts';
 import { shadowPlace } from './eclipses.ts';
-import { OUT_KM, LY_KM, GALACTIC, SUN_FROM_CENTRE_LY } from './far.ts';
+import { OUT_KM, FAR_KM, LY_KM, GALACTIC, SUN_FROM_CENTRE_LY } from './far.ts';
 
 export { OUT_KM };
 
@@ -57,12 +57,23 @@ export interface Galaxy { centre: Vec3; pole: Vec3; k: number }
 /** Where a path began: its kind, the view and the moment, the world's axes then; for the station its orbit, out the galaxy. */
 export interface PathStart { kind: PathKind; view: C.View; time: number; f0: Mat3; station?: StationOrbit; galaxy?: Galaxy }
 
-const axesAt = (w: World, time: number): Mat3 => w.axes(moment(new Date(time)).jdTT).frame;
+/** A world's axes at a moment (ms). */
+export const axesAt = (w: World, time: number): Mat3 => w.axes(moment(new Date(time)).jdTT).frame;
 
 /** A view on the world's axes at one moment (`f0`) carried to its axes at another (`f`): kept still among the stars. */
 export function carry(v: C.View, f0: Mat3, f: Mat3): C.View {
   const m = (x: Vec3) => toOwn(f, toWorld(f0, x));
   return { pos: m(v.pos), fwd: m(v.fwd), up: m(v.up), fov: v.fov };
+}
+
+/**
+ * A view as the clock moves from `t0` to `t1` (ms): near the world it turns with it, as ever (the world still, the sky
+ * going round); past the Moon it stays where it is among the stars and the world turns under it. From there the world
+ * is a speck, and the sky, the galaxy too, would otherwise wheel round once a day (D405).
+ */
+export function amongStars(v: C.View, w: World, t0: number, t1: number): C.View {
+  if (t0 === t1 || len(v.pos) * (w.R / R_EARTH) <= FAR_KM) return v;
+  return C.orthonormal(carry(v, axesAt(w, t0), axesAt(w, t1)));
 }
 
 /** A view turned about the world's axis by `a` radians (its own z). */
@@ -175,7 +186,7 @@ export function outView(v: C.View, seconds: number, decade = OUT_DECADE, g?: Gal
   const where = slerp(r, normalize(add(scale(g.pole, Math.sin(60 * RAD)), scale(g.centre, -Math.cos(60 * RAD)))), a);
   const pos = scale(where, R_EARTH + h);
   // Looking at the world (and the Sun beside it), then at the galaxy's middle.
-  const b = smooth(L, 16.3, 17.9), at = scale(g.centre, (b * SUN_FROM_CENTRE_LY * LY_KM) / g.k);
+  const b = smooth(L, 16.5, 18), at = scale(g.centre, (b * SUN_FROM_CENTRE_LY * LY_KM) / g.k);
   const fwd = normalize(sub(at, pos));
   // (Its up turned from the camera's to the galaxy's north, about the way it looks.)
   const flat = (x: Vec3) => { const y = sub(x, scale(fwd, dot(x, fwd))); return len(y) < 1e-9 ? null : normalize(y); };
@@ -202,7 +213,8 @@ export function pathView(p: PathStart, time: number, seconds: number, w: World, 
     case 'station': return stationView(p.station ?? stationOrbit(p.view, p.time, w), time, w);
     case 'shadow': return shadowView(time);
     case 'out': return carry(outView(p.view, seconds, decade, p.galaxy), p.f0, axesAt(w, time));
-    default: return p.view;
+    // (Still: as the camera is on the screen, past the Moon kept among the stars.)
+    default: return amongStars(p.view, w, p.time, time);
   }
 }
 

@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D405. The globe, step 5 (G5): camera paths, films, and out past the Moon to the stars and the galaxy
+
+(On the side branch, as D400.) **Why.** D400's step G5: camera paths, the zoom out to the Space maps, films.
+
+**What.** A row **Camera** under the views: **Round the world** (a turn in 48 seconds, westward, so the world is seen
+turning its own way); **Station's orbit** (420 km up, 51.6° to the equator, eastward, round in the time the world's
+gravity gives so low an orbit, the Earth's 93 minutes; the camera's look kept, ahead or back along the track as the
+station's cameras look; right-drag turns it and keeps the orbit); **Over the shadow** (9,000 km over the Moon's shadow
+in an eclipse of the Sun); **Out to the galaxy** (ten times further every 2 seconds). **Past the Moon** the wheel goes
+on out (not round the invented planet, whose place among the stars is not known), and from 2 million km the Space maps
+are laid over the globe where its camera sees them: the solar system to scale (orbits, planets named), the nearby stars
+named (from 300 times the Sun's distance), the Milky Way's picture (from 8,000 light-years), each faded into the next;
+the readout says how far ("15 million km", "32 light-years from the Earth"). Out there the camera stays still among
+the stars as the clock runs (near the world it turns with it, as before). The path out swings, from a tenth of a
+light-year, to 60° over the galaxy's plane behind the Sun, turns to its middle, north up, and ends 211,000 light-years
+out with the whole Milky Way in view. **A film** (panel Pictures and films): a path or the camera still; the clock from
+stopped to a day a second; 5 to 60 seconds; 1,280 × 720 to 3,840 × 2,160; 24, 30 or 60 frames a second; MP4 (H.264) or
+WebM (VP9) by the shots' encoder (D121). Each frame drawn at full quality and fixed by where the path began, so a slow
+frame changes nothing; progress, time left, Stop (nothing saved).
+
+**Seen in the test browser and mended.** The station's path forgot the camera's look. The galaxy's picture a grey haze
+from 1,000 to 8,000 light-years (its texels 34 to 137 light-years) and cut off at 105,700: it comes in from 8,000, and
+the path goes to 211,000. **A black screen from 2,000 to 8,000 light-years** (the nearby stars a speck, the galaxy not
+in yet): the globe's own stars come back as the nearby ones go (tested: never less than half a sky). The wheel slowed
+at exactly the Moon's distance (a rounding). Films and pictures far out used the galaxy's rough draft: they wait for
+its full picture, as the Space maps' films do (D193; painted once on a computer, about 15 seconds). **Far out a running
+clock turned the camera with the Earth**: the galaxy wheeled round once a day and was painted again every frame.
+
+**Checked.** In Node: the maps' shares by distance; the wheel, flying and gliding in from far; the path out (the near
+part as before, 60° over the plane at its end, no jumps, Mars's too); the maps where the sky has things (the Sun on one
+pixel in all three, Alpha Centauri within 19 px, Sagittarius A* within 3); the camera still among the stars far out,
+turning with the world near it. In the test browser at 1,916 × 1,118: the readout and the maps at 13 distances; films in
+MP4 and WebM (read back with ffprobe), progress and Stop; a film out to the galaxy; no page errors. **Speed** there (no
+graphics card): the maps cost nothing near the world (0.1 ms a frame), 2.4 ms for the solar system, 4 to 5 for the
+nearby stars, 6 for the galaxy with the camera still and the clock running (56 before the mend), 55 while the camera
+moves (as in the Space maps, whose galaxy the graphics card lays: here drawn in software).
+
+**Not done.** Close to the galaxy's plane its picture would blur, so it is not shown there; the sky between is the
+Earth's (right in its directions, its stars as seen from here). Not measured on a graphics card.
+
 ### D404. The globe, step 4 (G4): any world: the planets, your invented planet, rings, and a look editor
 
 (On the side branch, as D400.) **Why.** D400's step G4: "the project's invented planets, the real planets, rings;

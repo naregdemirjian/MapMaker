@@ -7,8 +7,8 @@ export type Vec3 = [number, number, number];
 
 /** A light-year and the Earth's distance from the Sun (km). */
 export const LY_KM = 9.4607304725808e12, AU_KM = 149597870.7;
-/** How far out the camera goes (km from the world's ground): about 105,700 light-years, the whole galaxy in view. */
-export const OUT_KM = 1e18;
+/** How far out the camera goes (km from the world's ground): about 211,000 light-years, the whole galaxy in view (top to bottom on a wide screen). */
+export const OUT_KM = 2e18;
 /** Where the Space maps begin to show (km from the world's middle): beyond the Moon. */
 export const FAR_KM = 2e6;
 /**
@@ -28,13 +28,26 @@ const ramp = (d: number, a: number, b: number): number => {
 
 /**
  * The maps by distance: the solar system from beyond the Moon (2 to 15 million km), the nearby stars from 300 times the
- * Earth's distance from the Sun to a light-year, the Milky Way from 300 to 3,000 light-years (where the nearby stars'
- * 50 light-years are a speck). `starsIn` and `galaxyIn` say how far each has come in: the globe's own stars (as seen from
- * the Earth) give way to the first, its picture of the Milky Way to the second.
+ * Earth's distance from the Sun to a light-year (gone again from 200 to 2,000 light-years, where their 50 light-years
+ * are a speck), the Milky Way from 8,000 to 40,000 light-years (its picture is a blur seen closer: from 4,000 it was a
+ * grey haze). `starsIn` and `galaxyIn` say how far the nearby stars and the galaxy have come in: the globe's own stars
+ * (as seen from the Earth) give way to the nearby stars while they show (and come back as they go, so that the sky is
+ * not black before the galaxy comes in), its sky as a whole to the galaxy.
  */
 export function farWeights(d: number): FarWeights {
-  const solarIn = ramp(d, FAR_KM, 1.5e7), starsIn = ramp(d, 300 * AU_KM, LY_KM), galaxyIn = ramp(d, 300 * LY_KM, 3000 * LY_KM);
-  return { solar: solarIn * (1 - starsIn), stars: starsIn * (1 - galaxyIn), galaxy: galaxyIn, starsIn, galaxyIn };
+  const solarIn = ramp(d, FAR_KM, 1.5e7), starsIn = ramp(d, 300 * AU_KM, LY_KM), starsOut = ramp(d, 200 * LY_KM, 2000 * LY_KM);
+  const galaxyIn = ramp(d, 8000 * LY_KM, 40000 * LY_KM);
+  return { solar: solarIn * (1 - starsIn), stars: starsIn * (1 - starsOut), galaxy: galaxyIn, starsIn, galaxyIn };
+}
+
+/**
+ * How much of the globe's own sky shows at a distance from the world's middle (km): its stars as points while the
+ * nearby stars do not show (near the world, and again once they are a speck: never a black sky before the galaxy comes
+ * in), the whole of it until the galaxy comes in.
+ */
+export function ownSky(d: number): { points: number; gain: number } {
+  const w = farWeights(d);
+  return { points: 1 - w.stars, gain: 1 - w.galaxyIn };
 }
 
 /**

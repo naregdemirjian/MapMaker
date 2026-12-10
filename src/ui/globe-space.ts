@@ -6,9 +6,9 @@ import { SpaceRenderer } from '../space/space-renderer.ts';
 import type { SpaceView } from '../space/space-view.ts';
 import type { Camera } from '../render-engine/camera.ts';
 import { solarCatalogue, solarOrbits, MOONS, RADIUS_KM } from '../space/solar.ts';
-import { nearbyStarsNow, type Star, type StarCatalogue } from '../space/catalogue.ts';
+import { nearbyStarsNow, loadNearbyStars, type Star, type StarCatalogue } from '../space/catalogue.ts';
 import { galaxyCached, DEFAULT_GALAXY } from '../space/galaxy.ts';
-import { galaxyImageNow } from '../space/galaxy-pictures.ts';
+import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { presetLook, type SkyLook } from '../space/sky-look.ts';
 import { instant } from '../core-time/index.ts';
 import { farWeights, FAR_KM, LY_KM, AU_KM, GALACTIC, SUN_FROM_CENTRE_LY, type FarCamera, type Vec3 } from '../globe3d/far.ts';
@@ -46,8 +46,10 @@ function pinhole(c: FarCamera, W: number, H: number, toCam: (p: Vec3) => Vec3, a
     if (q[2] <= 1e-9 * near) return null;
     return [W / 2 + (q[0] / q[2]) * f, H / 2 - (q[1] / q[2]) * f, Math.max(0.3, Math.min(2, near / q[2]))];
   };
-  // (The renderer keeps a galaxy's picture while its camera is the same: this one says where the globe's camera is.)
-  const camera: Camera = { lon: Math.atan2(axes[2][1], axes[2][0]), lat: Math.asin(Math.max(-1, Math.min(1, axes[2][2]))), zoom: 0, rotation: Math.atan2(axes[1][0], axes[1][1]), projection: 'equirectangular', target: key };
+  // (The renderer keeps a galaxy's picture while its camera is the same: this one says where the globe's camera is,
+  // rounded far below a pixel, so that the same view in the numbers' last digits is the same.)
+  const ang = (x: number) => Math.round(x * 1e6) / 1e6, q = Math.hypot(key[0], key[1], key[2]) * 1e-9 || 1, at = (x: number) => Math.round(x / q);
+  const camera: Camera = { lon: ang(Math.atan2(axes[2][1], axes[2][0])), lat: ang(Math.asin(Math.max(-1, Math.min(1, axes[2][2])))), zoom: 0, rotation: ang(Math.atan2(axes[1][0], axes[1][1])), projection: 'equirectangular', target: [at(key[0]), at(key[1]), at(key[2])] };
   return { camera, width: W, height: H, unit: W / 1920, scale: (f * unitKm) / near, project, right: axes[0], up: axes[1], forward: axes[2], target: [0, 0, 0] };
 }
 
@@ -79,7 +81,7 @@ function instantAt(time: number) {
  * (the world itself at its middle, the Earth's Moon where the globe has it), their orbits; the world, its Moon and its
  * Sun only once the globe draws them smaller than a pixel and a half.
  */
-function solarLayer(c: FarCamera, W: number, H: number): { cat: StarCatalogue; orbits: Array<{ color: string; points: Vec3[]; small?: boolean }>; view: SpaceView } {
+export function solarLayer(c: FarCamera, W: number, H: number): { cat: StarCatalogue; orbits: Array<{ color: string; points: Vec3[]; small?: boolean }>; view: SpaceView } {
   const t = instantAt(c.time), f = focal(c, W);
   const own = BODY_OF[c.world] ?? 3;
   // (Heliocentric, ecliptic au to the camera's axes: to the equator, from the Sun to the world, from the world to the camera.)
@@ -117,7 +119,7 @@ function solarLayer(c: FarCamera, W: number, H: number): { cat: StarCatalogue; o
 }
 
 /** A map on the galactic axes (light-years; `origin` added makes a point's place from the Sun) seen from the camera. */
-function galacticView(c: FarCamera, W: number, H: number, origin: Vec3, near: number): SpaceView {
+export function galacticView(c: FarCamera, W: number, H: number, origin: Vec3, near: number): SpaceView {
   // (The camera's axes on the galactic ones: rows of the map from the galactic axes onto the camera's.)
   const r = eqToGal(c.right), u = eqToGal(c.up), w = eqToGal(c.fwd);
   // The Sun from the camera (km, galactic axes), and the map's origin from the Sun (km).
@@ -169,4 +171,13 @@ export function drawSpaceOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: numb
     r.render(g, view, gx.cat, { transparent: true, grid: false, dropLines: false, names: 'auto', dust: gx.dust, picture: pic, armNames: gx.arms, look: sky });
   });
   return drawn;
+}
+
+/**
+ * What the maps over the globe need before a film's first frame, for a film that goes out among the stars: the nearby
+ * stars loaded and the galaxy's picture in full detail (painted once on this computer and kept, as for the Space maps'
+ * films: a film is never made from the draft, D193). What cannot be had is left out, as on the screen.
+ */
+export async function spaceReady(): Promise<void> {
+  await Promise.all([loadNearbyStars().catch(() => null), galaxyImageReady(DEFAULT_GALAXY, true).catch(() => null)]);
 }

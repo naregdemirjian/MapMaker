@@ -199,7 +199,7 @@ packed). Detail regions: about 3 MB each.
   large download.
 - **Real clouds of a chosen day**: NASA has a picture of every day, but separating cloud from ground was not tried.
 - **Aurora**: not tried.
-- **The handover to the Space maps** (matching scale and brightness): designed, not built.
+- **The handover to the Space maps** (matching scale and brightness): built (D405); not measured on a graphics card.
 
 ## The steps
 
@@ -212,7 +212,7 @@ size. Kept maps and planets unchanged; no other part of the app changes.
 | G2 | Your map on the globe (**done**, D402) | see the map, atlas, tint, night and glass looks made from their own map, names upright; change a look and keep it | 2 |
 | G3 | The Moon and the shadows (**done**, D403) | the Moon; eclipses both ways; the corona; earthshine; the Sun and Moon views | 2 |
 | G4 | Any world (**done**, D404) | the project's invented planets (their cells' pixels show below about 1,500 km: not mended), the real planets, rings; the planet look editor | 2 |
-| G5 | Films | camera paths (orbit, station, following the shadow); the zoom out to the Space maps; pictures and video out | 2 to 3 |
+| G5 | Films (**done**, D405) | camera paths (orbit, station, following the shadow, out to the galaxy); the zoom out to the Space maps (the galaxy's picture not shown close to its plane, where it blurs); pictures and video out | 2 to 3 |
 
 About ten to twelve sessions' work, all in one session (the user, 10 December). The shortest way to a beautiful,
 fast Earth: G1 alone.

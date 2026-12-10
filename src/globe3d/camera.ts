@@ -217,7 +217,7 @@ export function look(v: View, W: number, dx: number, dy: number): View {
  */
 export function zoom(v: View, steps: number, top = MAX_ALT): View {
   const alt = altitude(v);
-  const next = Math.max(MIN_ALT, Math.min(Math.max(top, MIN_ALT), alt * Math.pow(alt >= MAX_ALT ? 0.55 : 0.85, steps)));
+  const next = Math.max(MIN_ALT, Math.min(Math.max(top, MIN_ALT), alt * Math.pow(alt >= MAX_ALT * 0.999 ? 0.55 : 0.85, steps)));
   return { ...v, pos: scale(normalize(v.pos), R_EARTH + next) };
 }
 

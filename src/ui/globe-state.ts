@@ -17,7 +17,7 @@ import { inventedNow } from './globe-planet.ts';
 import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
 import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-codecs.ts';
 import { MemoryFile } from '../export/memory-file.ts';
-import { drawSpaceOn } from './globe-space.ts';
+import { drawSpaceOn, spaceReady } from './globe-space.ts';
 import { onGalaxyPictures } from '../space/galaxy-pictures.ts';
 import { OUT_KM, FAR_KM, type FarCamera } from '../globe3d/far.ts';
 
@@ -48,7 +48,7 @@ export interface GlobeUi {
   /** (D405) The camera's path ('still': where it is put). Never kept: each visit starts still. */
   path: PathKind;
   /** (D405) A film being made (frames done of all, when it began, in performance.now's ms), and what was last said of one. */
-  film: { running: boolean; done: number; total: number; started: number; note: string | null };
+  film: { running: boolean; done: number; total: number; started: number; note: string | null; prep?: string | null };
 }
 
 const KEY = 'mapmaker.globe';
@@ -566,6 +566,9 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
   if (!view || state.saving) return;
   set({ saving: true });
   try {
+    // (Out among the stars: the galaxy's picture in full detail, as for a film.)
+    if (tooFar(view.farCamera())) await spaceReady();
+    if (!view) return;
     const blob = await view.picture(W, H, (ctx, at, w, h, far) => { drawSpaceOn(ctx, far, w, h); if (!tooFar(far)) drawNamesOn(ctx, at, w); });
     download(blob, `${fileStem(state.settings.time)}.png`);
   } finally {
@@ -614,6 +617,13 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     // (Out to the galaxy: as far as it goes at 85 % of the film, and held there to its end.)
     const far0 = v.farCamera(), alt0 = Math.max(1, Math.hypot(far0.eye[0], far0.eye[1], far0.eye[2]) - far0.R);
     const decade = o.path === 'out' ? (0.85 * o.seconds) / Math.max(0.5, Math.log10(OUT_KM / alt0)) : undefined;
+    // (Going out among the stars: the stars and the galaxy's picture in full detail first, the galaxy painted once on
+    // this computer.)
+    if (o.path === 'out' || tooFar(far0)) {
+      filmNote({ prep: 'Painting the galaxy in full detail first (once on this computer)…' });
+      await spaceReady();
+      filmNote({ prep: null, started: performance.now() });
+    }
     const f = { start, time0, speed: o.speed, fps: o.fps, W: plan.width, H: plan.height, decade };
     for (let i = 0; i < total; i++) {
       if (filmStop || view !== v) throw new Error('Stopped: no film was saved.');
@@ -633,7 +643,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     filmNote({ running: false, note: `${note ? `${note} ` : ''}Saved: ${o.seconds} seconds, ${plan.width.toLocaleString('en-GB')} × ${plan.height.toLocaleString('en-GB')}, ${megabytes(blob.size)}.` });
   } catch (e) {
     encoder.close();
-    filmNote({ running: false, note: e instanceof Error ? e.message : String(e) });
+    filmNote({ running: false, prep: null, note: e instanceof Error ? e.message : String(e) });
   } finally {
     v.endFilm();
   }

@@ -9,8 +9,8 @@ import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moo
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import * as C from './camera.ts';
-import { startPath, pathView, movesAlone, lookOn, outDone, outTop, type PathKind, type PathStart } from './paths.ts';
-import { farWeights, SKY_ONLY_KM, type FarCamera } from './far.ts';
+import { startPath, pathView, movesAlone, lookOn, outDone, outTop, amongStars, type PathKind, type PathStart } from './paths.ts';
+import { ownSky, SKY_ONLY_KM, type FarCamera } from './far.ts';
 import { DEFAULT_SETTINGS, PRESETS, EARTH_SKY, hexLinear, lampLit, mapPictureOf, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture } from './settings.ts';
 
 export { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats, type SpeedRow, type Preset };
@@ -196,7 +196,10 @@ export class GlobeView {
     const was = this.settings.world, ringsWere = this.settings.rings;
     // (A path belongs to the world it began on.)
     if (s.world !== undefined && s.world !== was) this.stopPath();
+    const t0 = this.settings.time;
     this.settings = { ...this.settings, ...s };
+    // (D405) A moment chosen: past the Moon the camera stays where it is among the stars.
+    if (s.time !== undefined && this.settings.world === was && !this.path && !this.anim) this.view = amongStars(this.view, this.world(), t0, this.settings.time);
     if (s.time !== undefined) this.timeReported = s.time;
     if (this.settings.world !== was || (this.settings.rings && !ringsWere)) void this.worldPictures();
     this.touch();
@@ -241,12 +244,13 @@ export class GlobeView {
   /** (D404) The camera for a view (on the world's own axes, in the Earth's units) at a moment: the world's axes and size. */
   /**
    * (D405) Far out the globe's own sky gives way to the Space maps drawn over it (far.ts): its stars as points to the
-   * nearby stars drawn where they are, its picture of the Milky Way to the galaxy's; beyond SKY_ONLY_KM it draws only
-   * the sky (the camera brought in along its line, the Sun dark: the world, its Moon and its Sun are the maps').
+   * nearby stars drawn where they are (and back as those dwindle to a speck: a sky of stars until the galaxy comes
+   * in), its sky as a whole to the galaxy's picture; beyond SKY_ONLY_KM it draws only the sky (the camera brought in
+   * along its line, the Sun dark: the world, its Moon and its Sun are the maps').
    */
   private far(cam: Camera): { cam: Camera; hidden: boolean; gain: number; points: number } {
-    const d = A.len(cam.eye), w = farWeights(d), hidden = d > SKY_ONLY_KM;
-    return { cam: hidden ? { ...cam, eye: A.scale(cam.eye, SKY_ONLY_KM / d) } : cam, hidden, gain: 1 - w.galaxyIn, points: 1 - w.starsIn };
+    const d = A.len(cam.eye), sky = ownSky(d), hidden = d > SKY_ONLY_KM;
+    return { cam: hidden ? { ...cam, eye: A.scale(cam.eye, SKY_ONLY_KM / d) } : cam, hidden, ...sky };
   }
 
   /** (D405) Where the camera is among the stars (the world's axes, true km), for the Space maps drawn over the globe. */
@@ -457,7 +461,10 @@ export class GlobeView {
     let changed = false;
     // The time runs on.
     if (this.settings.speed) {
-      this.settings = { ...this.settings, time: this.settings.time + this.settings.speed * dt * 1000 };
+      const t0 = this.settings.time;
+      this.settings = { ...this.settings, time: t0 + this.settings.speed * dt * 1000 };
+      // (D405) Past the Moon the camera stays where it is among the stars as the clock runs.
+      if (!this.path && !this.anim) this.view = amongStars(this.view, this.world(), t0, this.settings.time);
       changed = true;
       if (performance.now() - this.lastReportAt > 200) this.reportTime();
     }
