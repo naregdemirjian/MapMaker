@@ -1,4 +1,4 @@
-// Send to… (D383): the layers a flat map sends, its size and camera, the where-file, the PSD read back, the SVG's
+// Send to… (D384): the layers a flat map sends, its size and camera, the where-file, the PSD read back, the SVG's
 // layers and the scripts for Illustrator and After Effects.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

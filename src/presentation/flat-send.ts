@@ -1,4 +1,4 @@
-// Send to… (D380 step 3, D383): a flat map for other software, by the same layer groups and names everywhere.
+// Send to… (D380 step 3, D384): a flat map for other software, by the same layer groups and names everywhere.
 // Photoshop (and Affinity Photo, Krita): a layered picture, PSD, a folder for each group and a layer for each layer.
 // Illustrator and Inkscape (and Affinity Designer): a layered drawing, SVG, with real shapes and text, the ground as
 // pictures; and a small script that makes Illustrator's layers of its groups. After Effects: a see-through picture for

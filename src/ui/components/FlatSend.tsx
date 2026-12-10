@@ -1,4 +1,4 @@
-// Send to… (D380 step 3, D383): a flat map for Photoshop, Illustrator or Inkscape, or After Effects, by the same
+// Send to… (D380 step 3, D384): a flat map for Photoshop, Illustrator or Inkscape, or After Effects, by the same
 // layer groups and names as the Layers panel; written into a folder of the project's exports.
 import { useState } from 'react';
 import { DialogFrame } from '../shell/DialogFrame.tsx';

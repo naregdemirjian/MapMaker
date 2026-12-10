@@ -1191,7 +1191,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .own-unit { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
 .new-flat { display: flex; flex-direction: column; gap: 6px; }
 
-/* Send to… (D383) */
+/* Send to… (D384) */
 .flat-send { min-width: 0; }
 .send-targets { display: grid; gap: 6px; margin-bottom: 12px; }
 .send-target { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; cursor: pointer; }

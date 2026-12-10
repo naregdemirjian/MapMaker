@@ -119,7 +119,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   const jobs = new Map<string, ExportJob>();
   // (D360) Posters being made, one for each project at most: a new one stops the one before.
   const posters = new Map<string, { id: string; file: PosterFile | TileSetFile }>();
-  /** (D383) Sendings under way: the folder of each. */
+  /** (D384) Sendings under way: the folder of each. */
   const sends = new Map<string, string>();
   const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
   const tileSource = opts.tileSource ?? TERRAIN_TILES;
@@ -416,7 +416,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       for (const f of files) writeFileSync(join(dir, f.name), f.text, 'utf8');
       return send(res, 201, { dir, files: files.map((f) => f.name) });
     }
-    // (D383) Send to…: a folder of the project's exports, then its files one by one (a layered picture or drawing,
+    // (D384) Send to…: a folder of the project's exports, then its files one by one (a layered picture or drawing,
     // pictures of layers, scripts for other software, the where-file).
     if (action === 'send') {
       if (parts.length === 4 && method === 'POST') {

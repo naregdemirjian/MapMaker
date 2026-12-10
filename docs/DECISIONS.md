@@ -61,7 +61,7 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D383. Flat maps, step 3: Send to… Photoshop, Illustrator and Inkscape, After Effects
+### D384. Flat maps, step 3: Send to… Photoshop, Illustrator and Inkscape, After Effects
 
 **Why.** D380's step 3 (the user's choice 3: Photoshop, After Effects, Illustrator and Inkscape first).
 
@@ -90,6 +90,46 @@ trims) and its picture; the SVG shown by Chromium beside it; tests. Mended on th
 (their shapes were kept from the screen); houses as merged blocks in drawings. **Not checked**: the files in
 Photoshop, Illustrator, Inkscape and After Effects themselves (none here), so the two scripts are untried.
 **Left for later**: a marker for each shot in After Effects; Premiere, Tiled, PDF and the other targets of D380.
+
+### D383. City maps for modern and future cities, made by the app and by hand: a design (not built yet)
+
+**Why.** The user (10 December): "Design a system for making massive city maps … not medieval, it is modern and
+sometimes in the future", with "a few tools" for "procedural generation and also manual tools"; "Don't work on it".
+Design: `docs/CITY_MAPS_PLAN.md`; pictures: `docs/research/city-maps/`. Kept: city maps must slow nothing (D38, D44).
+
+**The idea.**
+- A city is a flat map (D380; steps 1 and 2 built, D381, D382) with the city tools: the same page, layers, looks and
+  Send to…; aimed at up to 50 × 50 km and about 2 million buildings (New York about 1.1 million).
+- Steer, don't place: the user paints a plan (density, age, street pattern, height limit, kind); the app makes nine
+  levels (ground and water, plan, main roads, districts, streets, blocks and lots, buildings, places, names); any
+  level can be changed by hand; later levels are made again round what is locked or hand-made.
+- Tools: plan brushes; street-pattern brushes with real sizes; redo an area with "Try another" (versions kept by
+  seed); grow over time; the road pen (junctions, bridges, tunnels by itself); junction and place stamps; the
+  building pen; height brush; lots; names; lock; check the city (sizes, dead ends, steep streets, flood risk).
+- Years built and gone on everything; a future kit (new land, sea walls, rising seas, maglev, floating quarters,
+  supertall towers, megablocks, car-free streets, drones); nine looks; exports adding glTF, OSM and GeoPackage.
+- Underneath: the flat maps' store (`flat_thing`, `flat_tile`) plus a road network, areas, buildings with floors,
+  height and years, the plan's paints as rasters; each thing knows who made it and its seed; everything made is
+  stored, so a kept city never changes; 1 km tiles, making in the background, WebGL if needed.
+
+**The concept** (scripts in the research folder): Halvern, 24 × 15 km, made from a seed in about 7 s in Chromium
+here (one thread): 155,347 buildings in 2026, 2,203 km of roads, 7,194 blocks; 24,294 buildings in 1920; streets
+traced along direction fields (as Chen and others, 2008); lots as a Voronoi of the buildings; redo an area by a small
+generator inside a lasso, a locked building kept.
+
+**Steps**, after the flat maps' five (being built at the user's wish), taking over their ground, roads, buildings,
+names, looks and Send to…: C1 city-size (2 million buildings; the flat maps were measured with 30,000), the plan,
+main roads (about 3 sessions); C2 districts and streets; C3 lots, buildings, places; C4 names, looks, 3D and GIS; C5
+time and the future (about 2 each): about eleven sessions; a working city maker (C1 to C3) about seven. First
+written as ten steps woven into the flat maps' (seventeen sessions); changed the same day, flat-map steps 1 and 2
+being built. **Not known**: drawing 2 million buildings at 30 frames a second; making time and file size at full
+size; the streets' look across seeds; how Blender, Houdini and Unreal read our files.
+
+**Learned from others** (read, not tried): Parish and Müller 2001 (CityEngine); Chen and others 2008; Weber and
+others 2009 (growth); Lipp and others 2011 (edits kept); Vanegas and others 2012 (lots); ProbableTrain (GPL: ideas).
+
+**For the user to choose** (recommendations first): city tools on a flat map, not a sixth studio; built for
+50 × 50 km and 2 million buildings from the first city step; Blender first for 3D.
 
 ### D382. Flat maps, step 2: ground and water (lakes that fill hollows, rivers that find the valley)
 

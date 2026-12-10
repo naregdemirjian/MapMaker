@@ -144,7 +144,7 @@ export const Api = {
   sendVideoBytes: (id: string, job: string, at: number, bytes: Blob) =>
     call<{ bytes: number }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/video?at=${at}`, undefined, bytes),
   finishExport: (id: string, job: string) => call<{ dir: string; manifest: string; guide: string; video?: string; checksums: Record<string, Record<number, string>> }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/finish`),
-  /** (D383) Send to…: a folder begun, a file written into it, the folder done with. */
+  /** (D384) Send to…: a folder begun, a file written into it, the folder done with. */
   startSend: (id: string, name: string) => call<{ job: string; dir: string }>('POST', `${p(id)}/send`, { name }),
   sendFile: async (id: string, job: string, file: string, bytes: Uint8Array) => {
     // (In pieces of 32 MB: a layered picture can be hundreds.)

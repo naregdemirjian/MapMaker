@@ -87,7 +87,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   sea, the lowest first (`downhill`: each cell's way out is the neighbour the water came from, 90 to 170 ms); one
   spot height for each summit; height pictures smoothed once (no steps from 256 grey levels) and stretched back to
   the heights asked; the options bar no taller with the picture button.
-  (D383) **Flat maps, step 3: Send to…** (`src/presentation/flat-send.ts`, `ui/components/FlatSend.tsx`): the layers
+  (D383) City maps for modern and future cities: a design, not built (`docs/CITY_MAPS_PLAN.md`; pictures in
+  `docs/research/city-maps/`): a flat map with the city tools; a painted plan and nine levels made by the app and
+  changed by hand; redo an area with Try another, keeping what is locked; years on everything and a future kit;
+  glTF, OSM and GeoPackage besides the flat maps' exports; five steps after the flat maps' five, about eleven
+  sessions, the first making a flat map city-size (2 million buildings); three choices left to the user.
+  (D384) **Flat maps, step 3: Send to…** (`src/presentation/flat-send.ts`, `ui/components/FlatSend.tsx`): the layers
   of the Layers panel (`sendLayers`, bottom first, the ground in parts) drawn one at a time by the painter
   (`FlatPainter.only`: a layer, or a part of the ground or the sheet; names of other layers placed unseen) at 2,000
   to 8,000 pixels (`sendCamera`), packed as a PSD (`psdOf`, `ag-psd`), a layered SVG (`svgOf`, the SVG pen of D115)
@@ -1385,7 +1390,7 @@ worked out afresh, and any difference stops the test.
 | `test/names.test.ts` | 1 | Names over time: before and after, renamed again at the same moment, in an event, from the beginning, reload, deleted with the thing, undo |
 | `test/flat-maps.test.ts` | 3 | Flat maps: plan view, the width on screen, exact screen conversions, straight borders, panning stops at the edge; true to scale within 1%; labels |
 | `test/flat-plan.test.ts` | 9 | Flat maps as real maps (D381, D382): plan metres to degrees and back; lengths in the map's unit (round steps, own units); a rectangle with its unit, look and ground, an old flat map unchanged, a size it cannot outgrow; things added, changed, removed in one undo step each, layers by kind; ground made, sculpted, from a picture, contours, water running downhill, a hollow holding a lake (from a click off its bottom, to its brim at most); a river from a hillside to the valley floor; one spot height on a flat hilltop; roads, houses along them, a block filled, woods kept off roads and water; GeoJSON in plan metres; the starter symbols |
-| `test/flat-send.test.ts` | 4 | Send to… (D383): the layers sent (groups bottom first, the ground in parts, hidden ones hidden, empty ones left out); the size and the camera that shows the map edge to edge; the where-file; the PSD read back (folders, trims, blends, hidden); the SVG's layers and sublayers; the two scripts |
+| `test/flat-send.test.ts` | 4 | Send to… (D384): the layers sent (groups bottom first, the ground in parts, hidden ones hidden, empty ones left out); the size and the camera that shows the map edge to edge; the where-file; the PSD read back (folders, trims, blends, hidden); the SVG's layers and sublayers; the two scripts |
 | `test/label-place.test.ts` | 8 | Labels: every large country of today's 242 gets a place inside it in four projections; 24 countries labelled near their middle; across 180° and around the pole; lines for long names; all 242 placed quickly; the part on screen when zoomed in; the gridded distance to an outline; searches cut short (no place acceptable, too small) find the same place |
 | `test/land-mask.test.ts` | 1 | "Any land in this box?" against looking at every cell, for 6,000 random boxes (across the 180° line too) |
 | `test/kept.test.ts` | 2 | Things kept up to a total weight: what was used longest ago goes first, the newest always stays, the total stays within its limit over 20,000 random steps |

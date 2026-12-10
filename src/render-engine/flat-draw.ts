@@ -63,7 +63,7 @@ export function flatContentKey(world: World, spaceId: string): string {
 }
 function hashText(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
 
-/** A part of a flat map drawn alone, for sending to other software (D383): one layer, or a part of the ground or the sheet. */
+/** A part of a flat map drawn alone, for sending to other software (D384): one layer, or a part of the ground or the sheet. */
 export type FlatPart = 'paper' | 'colours' | 'shading' | 'contours' | 'heights' | 'along' | 'districts' | 'sheet';
 export interface FlatOnly { layer?: string; part?: FlatPart }
 
@@ -81,7 +81,7 @@ function ghostOf(c: CanvasRenderingContext2D): CanvasRenderingContext2D {
 
 export class FlatPainter {
   private ground = new Map<string, GroundPicture>();
-  /** Set while sending to other software (D383): only this layer or part is drawn (hidden layers too). */
+  /** Set while sending to other software (D384): only this layer or part is drawn (hidden layers too). */
   only: FlatOnly | null = null;
   /** Whether a thing is drawn now. */
   private draws(t: Thing): boolean { return !this.only || (!!this.only.layer && t.layer === this.only.layer); }
@@ -130,7 +130,7 @@ export class FlatPainter {
   }
 
   /**
-   * The ground's picture, a pixel a cell: colours by height times the hill shading; or, sent to other software (D383),
+   * The ground's picture, a pixel a cell: colours by height times the hill shading; or, sent to other software (D384),
    * the colours lit where the light falls (`colours`) and the shade alone, white where none (`shading`, to multiply
    * over them): the two multiplied are the picture.
    */
@@ -218,7 +218,7 @@ export class FlatPainter {
     c.save();
     c.transform(x.a, 0, 0, -x.a, x.e, x.f);
     c.lineJoin = 'round';
-    // (Sent apart, D383: the contours whether shown or not, so that the other software can show them.)
+    // (Sent apart, D384: the contours whether shown or not, so that the other software can show them.)
     const contoursOn = g.contours || part === 'contours';
     if (part !== 'heights') for (const l of lines) {
       const k = Math.round(l.level / interval);
@@ -515,7 +515,7 @@ export class FlatPainter {
     // Zoomed out (a house a few pixels across), houses merge into blocks as printed maps draw them: each one a
     // block a little larger than itself, drawn straight (one path of 30,000 overlapping shapes, stroked, took
     // seconds; D381).
-    // (Sent to other software, D383: each house its own shape, to edit.)
+    // (Sent to other software, D384: each house its own shape, to edit.)
     if (mpp > 1.5 && !this.only) {
       const grow = Math.min(1.1, 1.6 / mpp + 0.35);
       const byColour = new Map<string, number[]>();
@@ -760,7 +760,7 @@ export function symbolPx(t: Thing, x: PlanXform): number {
   return Math.max(13, Math.min(44, m));
 }
 
-// (Kept for each kind of path: a drawing written as SVG has paths of its own, D383.)
+// (Kept for each kind of path: a drawing written as SVG has paths of its own, D384.)
 const symbolCache = new Map<unknown, Map<string, Path2D[]>>();
 /** Draw a symbol: its shape (or the user's own picture) on a halo. */
 export function drawSymbol(c: CanvasRenderingContext2D, id: string, px: number, py: number, size: number, colour: string, halo: string, rot = 0, file: string | null = null): void {
