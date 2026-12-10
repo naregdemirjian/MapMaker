@@ -349,3 +349,26 @@ test('real H.264 and VP9 written by the writers: FFmpeg reads every frame, at th
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('(D405) a video file kept in memory, for the globe\'s films: the same bytes as one written where the writers write, sizes written again included', async () => {
+  const { MemoryFile } = await import('../src/export/memory-file.ts');
+  for (const Writer of [Mp4Writer, WebmWriter]) {
+    const disk = fileOf(), mem = new MemoryFile();
+    const a = new Writer({ width: 640, height: 360, fps: 30, write: disk.write }), b = new Writer({ width: 640, height: 360, fps: 30, write: mem.write });
+    for (let i = 0; i < 75; i++) {
+      const cfg = i === 0 ? { description: new Uint8Array([1, 100, 0, 31, 255, 225, 0, 4, 103, 100, 0, 31, 1, 0, 2, 104, 238]), colour: { primaries: 1, transfer: 1, matrix: 1, fullRange: false } } : undefined;
+      a.add(fakeFrame(i), i % 30 === 0, Math.round((i * 1e6) / 30), cfg);
+      b.add(fakeFrame(i), i % 30 === 0, Math.round((i * 1e6) / 30), cfg);
+    }
+    assert.equal(b.finish(), a.finish());
+    assert.equal(mem.size, disk.bytes().length);
+    assert.deepEqual(mem.bytes(), disk.bytes());
+    const blob = mem.blob('video/mp4');
+    assert.equal(blob.size, disk.bytes().length);
+    assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), disk.bytes());
+  }
+  // (Bytes written past the end are refused, not lost.)
+  const m = new MemoryFile();
+  m.write(0, new Uint8Array(10));
+  assert.throws(() => m.write(20, new Uint8Array(2)));
+});

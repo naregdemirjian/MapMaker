@@ -1,0 +1,163 @@
+// What the Globe studio sets and shows (D401), apart from the drawing itself: the app's own bundle reads this small
+// file, while the renderer is loaded only when the studio first opens (P11). No drawing, no data.
+
+/** What the Globe studio sets: the time, how the Earth looks, how it is drawn. */
+export interface GlobeSettings {
+  /** The moment shown (ms since 1970, UTC) and how fast it runs (0: still; 60: a minute a second). */
+  time: number; speed: number;
+  clouds: boolean; cloudAmount: number; cloudShadows: boolean;
+  lights: number; relief: number; sunOnSea: boolean;
+  air: boolean; airThickness: number; haze: number; airglow: boolean;
+  stars: number; moon: boolean;
+  /** Exposure in stops from the photo's (0: as the concept's pictures). */
+  exposure: number; glow: number; grain: number;
+  quality: 'auto' | 'quick' | 'sharp';
+  /** How the project's map is laid on the globe (D402), how strongly, and whether its names are drawn over it. */
+  mapLook: MapLook; mapStrength: number; names: boolean;
+  /** (D404) The world shown: the Earth, another planet, or the project's invented planet. */
+  world: GlobeWorld;
+  /**
+   * (D404) Your planet's look: its sea's and its land's colours and how strongly they are laid over its own (0: as
+   * made), the colour its air scatters (its sky's), and rings: from where to where (its radii), how dense, what colour.
+   */
+  seaColour: string; seaStrength: number; landColour: string; landStrength: number; skyColour: string;
+  rings: boolean; ringInner: number; ringOuter: number; ringOpacity: number; ringColour: string;
+}
+
+/** (D404) The worlds the globe shows: the Earth, the other planets (as the Space maps' pictures show them), or one invented. */
+export type GlobeWorld = 'earth' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'invented';
+/** (The worlds' names, and whether each has air: for the panels, which do not load the worlds themselves.) */
+export const GLOBE_WORLDS: Array<{ id: GlobeWorld; name: string; air: boolean }> = [
+  { id: 'earth', name: 'Earth', air: true }, { id: 'mercury', name: 'Mercury', air: false }, { id: 'venus', name: 'Venus', air: true },
+  { id: 'mars', name: 'Mars', air: true }, { id: 'jupiter', name: 'Jupiter', air: true }, { id: 'saturn', name: 'Saturn', air: true },
+  { id: 'uranus', name: 'Uranus', air: true }, { id: 'neptune', name: 'Neptune', air: true },
+];
+
+/** The project's map on the globe (D402): none (the photograph), as drawn, or four looks made from it. */
+export type MapLook = 'photo' | 'map' | 'atlas' | 'tint' | 'night' | 'glass';
+export const MAP_LOOKS: Array<{ id: MapLook; name: string; hint: string }> = [
+  { id: 'photo', name: 'Photo', hint: 'The real Earth, as photographed from space, for the date and time' },
+  { id: 'map', name: 'Map', hint: 'Your map as you drew it, on the sphere, lit like a globe under a lamp' },
+  { id: 'atlas', name: 'Atlas', hint: 'Your map’s countries in their colours, the sea shaded by its true depth, the mountains raised: a globe for a desk' },
+  { id: 'tint', name: 'Tint', hint: 'The real Earth, its land washed with your map’s colours' },
+  { id: 'night', name: 'Night lines', hint: 'Your map’s borders glowing on the night side among the city lights' },
+  { id: 'glass', name: 'Glass', hint: 'A dark glass globe, your map’s borders, the coasts and a grid glowing' },
+];
+/** What a look draws of the map: the whole map, its territories' colours and borders, or its borders alone. */
+export type MapPicture = 'map' | 'fills' | 'lines';
+export const mapPictureOf = (look: MapLook): MapPicture | null =>
+  look === 'map' ? 'map' : look === 'atlas' || look === 'tint' ? 'fills' : look === 'night' || look === 'glass' ? 'lines' : null;
+/** Looks lit by a lamp near the viewer rather than by the Sun of the date (no night side). */
+export const lampLit = (look: MapLook): boolean => look === 'map' || look === 'atlas' || look === 'glass';
+/** Looks whose names are drawn pale with a dark edge (on a dark or photographed ground); the others as the map's. */
+export const paleNames = (look: MapLook): boolean => look === 'tint' || look === 'night' || look === 'glass';
+
+/** (D404) The colour of the Earth's clear air (its scattering, the bluest 1): any other sky is scattered as its colour says. */
+export const EARTH_SKY = '#74abff';
+export const DEFAULT_SETTINGS: GlobeSettings = {
+  time: 0, speed: 0,
+  clouds: true, cloudAmount: 1, cloudShadows: true,
+  lights: 1, relief: 1, sunOnSea: true,
+  air: true, airThickness: 1, haze: 1, airglow: false,
+  stars: 1, moon: true,
+  exposure: 0, glow: 1, grain: 1,
+  quality: 'auto',
+  mapLook: 'photo', mapStrength: 1, names: true,
+  world: 'earth',
+  seaColour: '#1f6fa3', seaStrength: 0, landColour: '#a86a43', landStrength: 0, skyColour: EARTH_SKY,
+  rings: false, ringInner: 1.4, ringOuter: 2.3, ringOpacity: 0.85, ringColour: '#c9b99b',
+};
+
+/** (D404) Your planet's look, kept and chosen again by name: these settings and no others. */
+export const PLANET_LOOK_KEYS = ['seaColour', 'seaStrength', 'landColour', 'landStrength', 'skyColour', 'rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour',
+  'air', 'airThickness', 'haze', 'relief', 'sunOnSea', 'stars', 'exposure', 'glow', 'grain'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
+export type PlanetLook = Pick<GlobeSettings, (typeof PLANET_LOOK_KEYS)[number]>;
+export interface KeptLook { name: string; look: PlanetLook }
+export const planetLookOf = (s: GlobeSettings): PlanetLook => Object.fromEntries(PLANET_LOOK_KEYS.map((k) => [k, s[k]])) as PlanetLook;
+/** Looks as kept (whatever was stored, made valid; at most 24, names unique and short). */
+export function cleanLooks(raw: unknown): KeptLook[] {
+  const out: KeptLook[] = [];
+  for (const r of Array.isArray(raw) ? raw : []) {
+    const name = typeof r?.name === 'string' ? r.name.trim().slice(0, 40) : '';
+    if (!name || out.some((l) => l.name === name) || out.length >= 24) continue;
+    out.push({ name, look: planetLookOf(cleanSettings(r.look, 0)) });
+  }
+  return out;
+}
+
+/** Settings as kept (whatever was stored, made valid; the time is not kept: each visit starts now). */
+export function cleanSettings(raw: unknown, now: number): GlobeSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out: GlobeSettings = { ...DEFAULT_SETTINGS, time: now };
+  const num = (k: keyof GlobeSettings, lo: number, hi: number) => {
+    const v = r[k];
+    if (typeof v === 'number' && Number.isFinite(v)) (out as unknown as Record<string, unknown>)[k] = Math.max(lo, Math.min(hi, v));
+  };
+  const bool = (k: keyof GlobeSettings) => { if (typeof r[k] === 'boolean') (out as unknown as Record<string, unknown>)[k] = r[k]; };
+  for (const k of ['clouds', 'cloudShadows', 'sunOnSea', 'air', 'airglow', 'moon', 'names'] as const) bool(k);
+  num('cloudAmount', 0, 1.5); num('lights', 0, 3); num('relief', 0, 3); num('airThickness', 0.25, 3); num('haze', 0, 4);
+  num('stars', 0, 3); num('exposure', -3, 3); num('glow', 0, 3); num('grain', 0, 3);
+  if (r.quality === 'auto' || r.quality === 'quick' || r.quality === 'sharp') out.quality = r.quality;
+  num('mapStrength', 0, 2);
+  if (MAP_LOOKS.some((l) => l.id === r.mapLook)) out.mapLook = r.mapLook as MapLook;
+  if (GLOBE_WORLDS.some((w) => w.id === r.world) || r.world === 'invented') out.world = r.world as GlobeWorld;
+  const colour = (k: 'seaColour' | 'landColour' | 'skyColour' | 'ringColour') => { const v = r[k]; if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) out[k] = v.toLowerCase(); };
+  for (const k of ['seaColour', 'landColour', 'skyColour', 'ringColour'] as const) colour(k);
+  num('seaStrength', 0, 1); num('landStrength', 0, 1); bool('rings');
+  num('ringInner', 1.05, 3.5); num('ringOuter', 1.1, 4); num('ringOpacity', 0, 1);
+  if (out.ringOuter < out.ringInner + 0.05) out.ringOuter = Math.min(4, out.ringInner + 0.05);
+  return out;
+}
+
+/** A colour (#rrggbb, sRGB) as linear light. */
+export function hexLinear(hex: string): [number, number, number] {
+  const c = (i: number) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return [c(1), c(3), c(5)];
+}
+
+/** What the frame meter shows. */
+export interface Stats {
+  /** Frames drawn in the last second while moving, and the longest wait between two (ms). */
+  fps: number | null; longest: number | null;
+  /** The card's time for a frame (ms) where it keeps a clock. */
+  gpuMs: number | null;
+  /** The share of the full size the picture is drawn at (P6), and the last frame's kind. */
+  scale: number; kind: 'quick' | 'sharp' | 'none';
+  /** Where the camera is: km above the ground, and the place under it. */
+  altitude: number; lon: number; lat: number;
+  /** Where the Sun stands overhead and the Moon's age (days). */
+  sunLon: number; sunLat: number; moonDays: number;
+  software: boolean; card: string;
+  /** Frames drawn so far (for tests: a new one has been drawn when this has grown). */
+  drawn: number;
+}
+
+export interface SpeedRow { view: string; size: string; quickMs: number; sharpMs: number; gpuQuickMs: number | null }
+
+export type Preset = 'photo' | 'station' | 'night' | 'down' | 'moon' | 'sun';
+export const PRESETS: Array<{ id: Preset; name: string; hint: string }> = [
+  { id: 'photo', name: 'Whole Earth', hint: 'The whole Earth from about 16,000 km, day and night beside each other' },
+  { id: 'station', name: 'Station', hint: 'From the height of the Space Station (420 km): the afternoon below, the Sun over the horizon' },
+  { id: 'down', name: 'Looking down', hint: 'From the Space Station’s height, looking straight down on the afternoon side' },
+  { id: 'night', name: 'Night side', hint: 'The night side and its city lights, from about 9,000 km' },
+  { id: 'moon', name: 'Earth and Moon', hint: 'The Earth and the Moon side by side, lit as they are at this moment' },
+  { id: 'sun', name: 'Sunrise', hint: 'A sunrise from the Space Station’s height: the Sun coming up over the Earth’s rim' },
+];
+
+/**
+ * (D404) The views offered on a world: the Earth's six; elsewhere those with something to see (no Moon, no city lights;
+ * no sunrise without air to colour it: the bare Sun over a black rim).
+ */
+export function presetsFor(world: GlobeWorld, name = GLOBE_WORLDS.find((w) => w.id === world)?.name ?? 'the planet', air = GLOBE_WORLDS.find((w) => w.id === world)?.air ?? true): Array<{ id: Preset; name: string; hint: string }> {
+  if (world === 'earth') return PRESETS;
+  const out: Array<{ id: Preset; name: string; hint: string }> = [
+    { id: 'photo', name: 'Whole planet', hint: `The whole of ${name}, lit as it is at this moment` },
+    { id: 'station', name: 'Low orbit', hint: 'From a low orbit: the afternoon below, the Sun over the horizon' },
+    { id: 'down', name: 'Looking down', hint: 'From high above (as the Earth’s 2,500 km), looking straight down on the afternoon side: as close as its pictures stay sharp' },
+  ];
+  if (air) out.push({ id: 'sun', name: 'Sunrise', hint: `The Sun coming up over ${name}’s rim, through its air` });
+  return out;
+}
+
+/** The sizes the speed test draws at besides the globe's own: full HD and a large screen. */
+export const SPEED_SIZES: Array<[number, number]> = [[1920, 1080], [2560, 1440]];

@@ -1,0 +1,121 @@
+// The project's invented planet's pictures for the globe (D404), the part that needs no store (and so is tested):
+// whether a map is of an invented planet, its size, day, year, tilt and air from its settings, and its sea painted in
+// by depth as the Earth's photograph has it (SEA_FROM_SPACE), frozen sea white.
+import { terrainSourceOf, simOf } from '../world-model/world-settings.ts';
+import { noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
+import { SEA_FROM_SPACE, type Stop } from '../terrain/look.ts';
+import type { MapSpaceRow } from '../world-model/schema.ts';
+import { derive } from '../planet/model/physics.ts';
+import type { InventedSpec } from '../globe3d/worlds.ts';
+
+/** Whether a map is of an invented planet (a simulated one, D156, or a generated one, D97). */
+export const isInventedMap = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): boolean => {
+  const s = space ? terrainSourceOf(space) : null;
+  return !!space && space.kind === 'sphere' && (s === 'sim' || s === 'planet');
+};
+
+/** The planet's size, day, year, tilt and air from its settings; a generated planet (which has only a size) the Earth's. */
+export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind' | 'name'>): InventedSpec {
+  const def = simOf(space);
+  const R = def?.body.radiusKm ?? (space.radius_m ?? 6371008.8) / 1000;
+  if (!def) return { name: space.name, R, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5 };
+  const d = derive(def);
+  return {
+    name: def.name || space.name, R, tiltDeg: def.body.tiltDeg, dayHours: def.body.dayHours, yearDays: d.yearDays, au: def.orbit.semiMajorAu,
+    locked: d.tidallyLocked, pressureBar: def.atmosphere.pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: d.air.scaleHeightKm,
+  };
+}
+
+const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+/** A colour along stops of depth (metres; sRGB bytes, straight between stops, as the map's ramps). */
+export function rampAt(stops: Stop[], m: number): [number, number, number] {
+  if (m <= stops[0][0]) return hex(stops[0][1]);
+  for (let i = 1; i < stops.length; i++) {
+    if (m <= stops[i][0]) {
+      const [m0, c0] = stops[i - 1], [m1, c1] = stops[i], t = (m - m0) / (m1 - m0), a = hex(c0), b = hex(c1);
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    }
+  }
+  return hex(stops[stops.length - 1][1]);
+}
+
+/** The sea ice's colour from space (as the map's satellite look, terrain-gl.ts), sRGB bytes. */
+const ICE: [number, number, number] = [224, 233, 240];
+
+/**
+ * (D404) The map's colours as the globe's photograph has them. A planet's land is coloured as the Earth's is in
+ * Sentinel-2 cloudless (D273), the photograph of the map's satellite look; the globe's light is set by NASA's Blue
+ * Marble, darker and less blue (the land 0.55 times as bright, the sea a sixth). Fitted on the Earth's land below 62°
+ * (scripts in D404), channel by channel in linear light: a·c^g (the bytes' error 12, 13, 29 → 10, 8, 11); snow and
+ * ice, the brightest, as they are. The sea scaled as the two photographs' deep seas are (their colours alike).
+ */
+export const LAND_FIT: ReadonlyArray<readonly [number, number]> = [[0.4079, 0.7812], [0.4019, 0.8039], [0.3975, 1.1092]];
+export const SEA_FIT: readonly [number, number, number] = [0.186, 0.147, 0.236];
+const linear = (v: number) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+const srgb = (x: number) => { const v = Math.max(0, Math.min(1, x)); return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055); };
+const LIN = Float64Array.from({ length: 256 }, (_, v) => linear(v));
+const FIT = LAND_FIT.map(([a, g]) => Float64Array.from({ length: 256 }, (_, v) => a * LIN[v] ** g));
+/** (Linear light to sRGB bytes, by the square root of the light: fine where it is dark.) */
+const SRGB = Uint8Array.from({ length: 4096 }, (_, i) => Math.round(srgb((i / 4095) ** 2)));
+const toByte = (x: number) => SRGB[Math.round(Math.sqrt(Math.max(0, Math.min(1, x))) * 4095)];
+/** (The same as bytes, for the most of the land, which is darker than snow.) */
+const FIT_BYTES = FIT.map((f) => Uint8Array.from(f, (x) => toByte(x)));
+/** A land colour (sRGB bytes at `o` in `px`) made as the globe's photograph would have it, in place. */
+function landInPlace(px: Uint8ClampedArray, o: number): void {
+  const r = px[o], g = px[o + 1], b = px[o + 2], l = 0.2126 * LIN[r] + 0.7152 * LIN[g] + 0.0722 * LIN[b];
+  if (l <= 0.45) { px[o] = FIT_BYTES[0][r]; px[o + 1] = FIT_BYTES[1][g]; px[o + 2] = FIT_BYTES[2][b]; return; }
+  const keep = l >= 0.7 ? 1 : ((l - 0.45) / 0.25) ** 2 * (3 - (2 * (l - 0.45)) / 0.25);
+  px[o] = toByte(FIT[0][r] + (LIN[r] - FIT[0][r]) * keep);
+  px[o + 1] = toByte(FIT[1][g] + (LIN[g] - FIT[1][g]) * keep);
+  px[o + 2] = toByte(FIT[2][b] + (LIN[b] - FIT[2][b]) * keep);
+}
+/** A land colour (sRGB bytes) as the globe's photograph would have it. */
+export function globeLand(r: number, g: number, b: number): [number, number, number] {
+  const px = Uint8ClampedArray.of(r, g, b, 255);
+  landInPlace(px, 0);
+  return [px[0], px[1], px[2]];
+}
+/** The sea's colour at a depth (metres below its surface) as the globe's photograph would have it (sRGB bytes). */
+export function globeSea(m: number): [number, number, number] {
+  const c = rampAt(SEA_FROM_SPACE, m);
+  return [0, 1, 2].map((k) => Math.round(srgb(linear(c[k]) * SEA_FIT[k]))) as [number, number, number];
+}
+
+/**
+ * The colours made the globe's (above), with the sea painted in by its depth, frozen sea white; where water stands;
+ * and the heights (km above the sea): pure, for the tests. Rows `y0` to `y1` of the colours only, when given (the
+ * heights and the water's picture are made whole; the app does the rows a few at a time, between frames).
+ */
+export function forGlobe(grid: ElevationGrid, cover: { width: number; height: number; pixels: Uint8ClampedArray<ArrayBuffer>; ice?: boolean }, seaM: number,
+  made?: { water: Uint8ClampedArray<ArrayBuffer>; km: Float32Array }, y0 = 0, y1 = cover.height): { water: Uint8ClampedArray<ArrayBuffer>; km: Float32Array } {
+  const gw = grid.width, gh = grid.height, step = grid.step, dry = noSeaAt(grid, seaM);
+  const W = cover.width, H = cover.height, px = cover.pixels;
+  let km = made?.km, water = made?.water;
+  if (!km || !water) {
+    km = new Float32Array(gw * gh);
+    for (let i = 0; i < km.length; i++) km[i] = (grid.data[i] * step - seaM) / 1000;
+    water = new Uint8ClampedArray(W * H * 4);
+  }
+  const table = seaTable(), gx = Int32Array.from({ length: W }, (_, x) => Math.min(gw - 1, Math.floor(((x + 0.5) * gw) / W)));
+  for (let y = y0; y < Math.min(H, y1); y++) {
+    const gy = Math.min(gh - 1, Math.floor(((y + 0.5) * gh) / H)) * gw;
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x, o = 4 * i, h = km[gy + gx[x]] * 1000;
+      water[o + 3] = 255;
+      if (dry || h >= 0) { landInPlace(px, o); px[o + 3] = 255; continue; }
+      const t = 3 * Math.min(1100, Math.round(-h / 10));
+      // (Frozen where the cover's alpha says so, D271: white, and no water's shine.)
+      const a = cover.ice ? px[o + 3] / 255 : 0;
+      if (a <= 0.35) { px[o] = table[t]; px[o + 1] = table[t + 1]; px[o + 2] = table[t + 2]; px[o + 3] = 255; water[o] = 255; continue; }
+      const ice = a >= 0.65 ? 1 : ((a - 0.35) / 0.3) ** 2 * (3 - (2 * (a - 0.35)) / 0.3);
+      for (let k = 0; k < 3; k++) px[o + k] = Math.round(table[t + k] + (ICE[k] - table[t + k]) * ice);
+      px[o + 3] = 255;
+      water[o] = ice < 0.5 ? 255 : 0;
+    }
+  }
+  return { water, km };
+}
+
+/** (The sea's colours every 10 m down to 11 km, three bytes each.) */
+let SEA_TABLE: Uint8Array | null = null;
+const seaTable = (): Uint8Array => (SEA_TABLE ??= Uint8Array.from({ length: 1101 * 3 }, (_, j) => globeSea(-10 * Math.floor(j / 3))[j % 3]));

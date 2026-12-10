@@ -1,0 +1,988 @@
+// The globe's shaders (D400, D401): a planet seen from space, drawn by the graphics card. Ported from the concept
+// renderer (docs/research/globe/concept/globe.js), then split for speed:
+//
+//   - the air's two tables, made once per look (after S. Hillaire, "A Scalable and Production Ready Sky and
+//     Atmosphere Rendering Technique", 2020): how much light gets through, and the light scattered many times;
+//   - the AIR pass: each ray's march through the air (what it scatters toward the camera, how much it lets through),
+//     at half size while the camera moves (P3), with fewer steps where the path is short or high (P4);
+//   - the COMPOSITE pass, at full size: what each ray meets (the ground, its clouds, the Moon, the Sun, the stars),
+//     the air laid over it from the half-size picture, taken only from neighbours whose rays cross the air alike
+//     (their lowest height and their length through it), and marched again for the pixel itself where none is
+//     alike (the planet's rim, the horizon);
+//   - glow (dual-filter bloom), exposure, the film curve (AgX), vignette and grain.
+//
+// Nothing is a mesh: every pixel's ray is met with spheres, so a world's edge is exact at any distance and the cost
+// follows the pixels, not the detail. Units are kilometres; every position given to the card is relative to the
+// camera, worked out in double precision first (P10), so nothing shimmers at any scale.
+
+export const TRANS_LUT_W = 256, TRANS_LUT_H = 64, MS_LUT = 32;
+
+export const FULLSCREEN_VS = `#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+// ---------------------------------------------------------------- the atmosphere's medium, shared by every pass
+const MEDIUM = `
+#define PI 3.14159265358979
+uniform float u_Rg, u_Rt;
+uniform vec3 u_rayleigh; uniform float u_rayleighH;
+uniform vec3 u_mieScat; uniform vec3 u_mieAbs; uniform float u_mieH, u_mieG;
+uniform vec3 u_ozone; uniform float u_ozoneC, u_ozoneW;
+void medium(float h, out vec3 sR, out vec3 sM, out vec3 ext) {
+  h = max(h, 0.0);
+  float dR = exp(-h / u_rayleighH), dM = exp(-h / u_mieH);
+  float dO = max(0.0, 1.0 - abs(h - u_ozoneC) / u_ozoneW);
+  sR = u_rayleigh * dR;
+  sM = u_mieScat * dM;
+  ext = sR + (u_mieScat + u_mieAbs) * dM + u_ozone * dO;
+}
+// Distance from radius r along direction cosine mu to the atmosphere's top.
+float toTop(float r, float mu) {
+  float disc = r * r * (mu * mu - 1.0) + u_Rt * u_Rt;
+  return max(0.0, -r * mu + sqrt(max(disc, 0.0)));
+}
+float toGround(float r, float mu) {
+  float disc = r * r * (mu * mu - 1.0) + u_Rg * u_Rg;
+  return disc < 0.0 || mu > 0.0 ? -1.0 : -r * mu - sqrt(disc);
+}
+`;
+
+export const TRANSMITTANCE_FS = `#version 300 es
+precision highp float;
+${MEDIUM}
+out vec4 o;
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5) / vec2(${TRANS_LUT_W - 1}.0, ${TRANS_LUT_H - 1}.0);
+  float H = sqrt(u_Rt * u_Rt - u_Rg * u_Rg);
+  float rho = H * uv.y;
+  float r = sqrt(rho * rho + u_Rg * u_Rg);
+  float dMin = u_Rt - r, dMax = rho + H;
+  float d = dMin + uv.x * (dMax - dMin);
+  float mu = d == 0.0 ? 1.0 : clamp((H * H - rho * rho - d * d) / (2.0 * r * d), -1.0, 1.0);
+  float dist = toTop(r, mu);
+  const int N = 48;
+  float dt = dist / float(N);
+  vec3 od = vec3(0.0);
+  for (int i = 0; i < N; i++) {
+    float t = (float(i) + 0.5) * dt;
+    float rr = sqrt(r * r + t * t + 2.0 * r * mu * t);
+    vec3 sR, sM, ext; medium(rr - u_Rg, sR, sM, ext);
+    od += ext * dt;
+  }
+  o = vec4(exp(-od), 1.0);
+}`;
+
+// Shared lookups of the two tables.
+const LUTS = `
+uniform sampler2D u_transLUT;
+uniform sampler2D u_msLUT;
+vec3 transmittance(float r, float mu) {
+  r = clamp(r, u_Rg, u_Rt);
+  float H = sqrt(u_Rt * u_Rt - u_Rg * u_Rg);
+  float rho = sqrt(max(0.0, r * r - u_Rg * u_Rg));
+  float d = toTop(r, mu);
+  float dMin = u_Rt - r, dMax = rho + H;
+  vec2 uv = vec2((d - dMin) / max(dMax - dMin, 1e-6), rho / H);
+  uv = (uv * vec2(${TRANS_LUT_W - 1}.0, ${TRANS_LUT_H - 1}.0) + 0.5) / vec2(${TRANS_LUT_W}.0, ${TRANS_LUT_H}.0);
+  return texture(u_transLUT, uv).rgb;
+}
+vec3 multiScat(float r, float mu) {
+  vec2 uv = vec2(mu * 0.5 + 0.5, clamp((r - u_Rg) / (u_Rt - u_Rg), 0.0, 1.0));
+  uv = (uv * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0;
+  return texture(u_msLUT, uv).rgb;
+}
+// How much of the Sun's disc stands above the planet's horizon at radius r, Sun direction cosine mu (soft over the disc).
+uniform float u_sunAng;
+float aboveHorizon(float r, float mu) {
+  float s = clamp(u_Rg / r, 0.0, 1.0);
+  float muH = -sqrt(max(0.0, 1.0 - s * s));
+  float elev = asin(clamp(mu, -1.0, 1.0)) - asin(clamp(muH, -1.0, 1.0));
+  return smoothstep(-u_sunAng, u_sunAng, elev);
+}
+`;
+
+export const MULTISCAT_FS = `#version 300 es
+precision highp float;
+${MEDIUM}
+${LUTS}
+uniform float u_groundAlbedo;
+out vec4 o;
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5) / ${MS_LUT - 1}.0;
+  float mu = uv.x * 2.0 - 1.0;
+  float r = u_Rg + clamp(uv.y, 0.002, 1.0) * (u_Rt - u_Rg);
+  vec3 pos = vec3(0.0, 0.0, r);
+  vec3 sun = vec3(sqrt(max(0.0, 1.0 - mu * mu)), 0.0, mu);
+  const int SQ = 8;
+  const int STEPS = 20;
+  vec3 lum = vec3(0.0), fms = vec3(0.0);
+  for (int i = 0; i < SQ; i++) for (int j = 0; j < SQ; j++) {
+    float th = 2.0 * PI * (float(i) + 0.5) / float(SQ);
+    float ph = acos(1.0 - 2.0 * (float(j) + 0.5) / float(SQ));
+    vec3 dir = vec3(cos(th) * sin(ph), sin(th) * sin(ph), cos(ph));
+    float dmu = dir.z;
+    float tG = toGround(r, dmu);
+    float tMax = tG > 0.0 ? tG : toTop(r, dmu);
+    float dt = tMax / float(STEPS);
+    vec3 T = vec3(1.0), L = vec3(0.0), F = vec3(0.0);
+    for (int k = 0; k < STEPS; k++) {
+      float t = (float(k) + 0.5) * dt;
+      vec3 p = pos + dir * t;
+      float rr = length(p);
+      vec3 sR, sM, ext; medium(rr - u_Rg, sR, sM, ext);
+      vec3 sc = sR + sM;
+      float muS = dot(p, sun) / rr;
+      vec3 sunT = transmittance(rr, muS) * aboveHorizon(rr, muS);
+      vec3 st = exp(-ext * dt);
+      vec3 S = sc * sunT / (4.0 * PI);
+      L += T * (S - S * st) / max(ext, vec3(1e-9));
+      F += T * (sc - sc * st) / max(ext, vec3(1e-9));
+      T *= st;
+    }
+    if (tG > 0.0) {
+      vec3 p = pos + dir * tG; vec3 n = normalize(p);
+      float muS = dot(n, sun);
+      L += T * transmittance(u_Rg, muS) * aboveHorizon(u_Rg + 0.01, muS) * max(muS, 0.0) * u_groundAlbedo / PI;
+    }
+    lum += L / float(SQ * SQ);
+    fms += F / float(SQ * SQ);
+  }
+  o = vec4(lum / (1.0 - fms), 1.0);
+}`;
+
+// Normals for relief, from a height map (km) on a longitude/latitude grid: east and north slopes as a tangent-space
+// normal, plus the water mask and the height for the atlas colours.
+export const NORMALS_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_height;
+uniform sampler2D u_water;
+uniform vec2 u_size;
+uniform float u_radius;
+uniform float u_hasWater;
+out vec4 o;
+void main() {
+  vec2 px = gl_FragCoord.xy;
+  vec2 uv = px / u_size;
+  float lat = (0.5 - uv.y) * 3.14159265;
+  float h = texture(u_height, uv).r;
+  float hE = texture(u_height, uv + vec2(1.0 / u_size.x, 0.0)).r;
+  float hW = texture(u_height, uv - vec2(1.0 / u_size.x, 0.0)).r;
+  float hN = texture(u_height, uv - vec2(0.0, 1.0 / u_size.y)).r;
+  float hS = texture(u_height, uv + vec2(0.0, 1.0 / u_size.y)).r;
+  float dx = 2.0 * 3.14159265 * u_radius * max(cos(lat), 0.02) / u_size.x;
+  float dy = 3.14159265 * u_radius / u_size.y;
+  vec2 slope = vec2((hE - hW) / (2.0 * dx), (hN - hS) / (2.0 * dy));
+  float w = u_hasWater > 0.5 ? texture(u_water, uv).r : 0.0;
+  // Slopes kept as they are (scaled to fit a byte); the shader exaggerates them as the look asks.
+  o = vec4(clamp(slope * 4.0 * 0.5 + 0.5, 0.0, 1.0), w, clamp((h + 11.0) / 20.0, 0.0, 1.0));
+}`;
+
+// ---------------------------------------------------------------- the scene: what every scene pass shares
+const SCENE_COMMON = `
+precision highp sampler2D;
+${MEDIUM}
+${LUTS}
+uniform vec2 u_res; uniform vec2 u_jit;
+uniform vec3 u_right, u_up, u_fwd; uniform float u_tanHalf;
+uniform int u_steps, u_stepsMin;
+
+// The planet (centre relative to the camera; frame: world to the planet's own axes; pole in the world).
+uniform vec3 u_pC; uniform mat3 u_pFrame; uniform vec3 u_pole;
+uniform int u_kind;            // 0 textures, 1 terrestrial (made up), 2 giant, 3 lava, 4 ice, 5 textures without water
+uniform float u_atmo;          // 1: has an atmosphere
+// The Sun: centre relative to camera, relative to the planet and to the moon; its light at the planet; its surface's light.
+uniform vec3 u_sC, u_sP, u_sM; uniform float u_Rs; uniform vec3 u_sunE; uniform vec3 u_sunL;
+// The moon; whether its shadow can fall on the planet now, or the planet's on it (worked out on the CPU: eclipses are rare).
+uniform float u_hasMoon; uniform vec3 u_mC, u_mP, u_pM; uniform float u_Rm; uniform mat3 u_mFrame; uniform float u_moonAlbedo;
+uniform float u_moonRelief, u_solarEcl, u_lunarEcl;
+
+uniform sampler2D u_day, u_night, u_clouds, u_nrm, u_overlay, u_moonCol, u_moonNrm, u_stars, u_sunTex, u_ringTex;
+uniform float u_hasDay, u_hasNight, u_hasClouds, u_hasNrm, u_hasOverlay, u_hasMoonTex, u_hasStars, u_hasRingTex;
+uniform vec3 u_airglow;          // the upper air's own faint light (green, about 95 km up)
+// A sharper picture of one place (its box: west, south, east, north in radians), by day or of the lights at night.
+uniform sampler2D u_detail; uniform vec4 u_detBox; uniform float u_hasDetail, u_detNight;
+// The map's picture of what is in view, sharper than its whole-world one (D402): its box (radians: west, south, east, north).
+uniform sampler2D u_ovDetail; uniform vec4 u_ovBox; uniform float u_hasOvDet;
+
+// The look.
+uniform float u_relief, u_glintRough, u_glint, u_lights, u_cloudGain, u_cloudH, u_cloudShadow, u_albedoGain, u_saturation;
+uniform vec3 u_lightTint;
+// (D404) An invented planet's sea and land coloured over (rgb: linear; a: how strongly; 0: as made).
+uniform vec4 u_oceanTint, u_landTint;
+uniform int u_ovMode; uniform float u_ovOpacity;
+uniform float u_starGain, u_coronaGain, u_fill, u_cloudCover;
+uniform mat3 u_celestial;
+uniform vec4 u_ring; uniform vec3 u_ringCol;   // inner, outer (planet radii), opacity, on
+uniform float u_ringTint;                        // (D404) the ring's picture coloured as u_ringCol (its light as its mean)
+// A made-up world's palette and shape.
+uniform float u_seed, u_sea, u_ice, u_moist, u_bands, u_glow;
+uniform vec3 u_c0, u_c1, u_c2, u_c3, u_c4, u_c5, u_c6;
+
+// ---- noise (gradient noise on an integer hash; seamless on the sphere because it is sampled in 3D)
+uint hash(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
+vec3 grad(ivec3 p) {
+  uint h = hash(uint(p.x) * 73856093u ^ hash(uint(p.y) * 19349663u ^ hash(uint(p.z) * 83492791u + uint(u_seed))));
+  vec3 g = vec3(float(h & 1023u), float((h >> 10) & 1023u), float((h >> 20) & 1023u)) / 511.5 - 1.0;
+  return normalize(g + 1e-4);
+}
+float gnoise(vec3 p) {
+  ivec3 i = ivec3(floor(p)); vec3 f = fract(p);
+  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float n000 = dot(grad(i), f), n100 = dot(grad(i + ivec3(1,0,0)), f - vec3(1,0,0));
+  float n010 = dot(grad(i + ivec3(0,1,0)), f - vec3(0,1,0)), n110 = dot(grad(i + ivec3(1,1,0)), f - vec3(1,1,0));
+  float n001 = dot(grad(i + ivec3(0,0,1)), f - vec3(0,0,1)), n101 = dot(grad(i + ivec3(1,0,1)), f - vec3(1,0,1));
+  float n011 = dot(grad(i + ivec3(0,1,1)), f - vec3(0,1,1)), n111 = dot(grad(i + ivec3(1,1,1)), f - vec3(1,1,1));
+  return mix(mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y), mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y), u.z);
+}
+float fbm(vec3 p, int oct) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 10; i++) { if (i >= oct) break; s += a * gnoise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
+  return s;
+}
+float ridged(vec3 p, int oct) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 10; i++) { if (i >= oct) break; float n = 1.0 - abs(gnoise(p)); s += a * n * n; p = p * 2.07 + vec3(4.1, 1.3, 7.7); a *= 0.5; }
+  return s;
+}
+
+// ---- spheres
+vec2 sphere(vec3 c, vec3 rd, float R, out vec3 cpOut) {
+  float b = dot(c, rd);
+  vec3 cp = b * rd - c;          // from the centre to the ray's closest point
+  cpOut = cp;
+  float h = R * R - dot(cp, cp);
+  if (h < 0.0) return vec2(-1.0);
+  h = sqrt(h);
+  return vec2(b - h, b + h);
+}
+
+// Share of the Sun's disc (angular radius rs) hidden by a disc of angular radius rm whose centre is d away.
+float discCover(float rs, float rm, float d) {
+  if (d >= rs + rm) return 0.0;
+  if (d <= abs(rm - rs)) return rm >= rs ? 1.0 : (rm * rm) / (rs * rs);
+  float rs2 = rs * rs, rm2 = rm * rm, d2 = d * d;
+  float a1 = rs2 * acos(clamp((d2 + rs2 - rm2) / (2.0 * d * rs), -1.0, 1.0));
+  float a2 = rm2 * acos(clamp((d2 + rm2 - rs2) / (2.0 * d * rm), -1.0, 1.0));
+  float a3 = 0.5 * sqrt(max(0.0, (-d + rs + rm) * (d + rs - rm) * (d - rs + rm) * (d + rs + rm)));
+  return clamp((a1 + a2 - a3) / (PI * rs2), 0.0, 1.0);
+}
+float angleBetween(vec3 a, vec3 b) { return atan(length(cross(a, b)), dot(a, b)); }
+// Sunlight left at a planet-centred point x with the moon in the way (a solar eclipse).
+float moonEclipse(vec3 x) {
+  if (u_solarEcl < 0.5) return 1.0;
+  vec3 toS = u_sP - x, toM = u_mP - x;
+  if (dot(toS, toM) <= 0.0) return 1.0;
+  float ds = length(toS), dm = length(toM);
+  return 1.0 - discCover(u_Rs / ds, u_Rm / dm, angleBetween(toS / ds, toM / dm));
+}
+// Sunlight left at a moon-centred point y with the planet in the way (a lunar eclipse); red light bent through the
+// planet's air reaches into the shadow.
+vec3 planetEclipse(vec3 y) {
+  if (u_lunarEcl < 0.5) return vec3(1.0);
+  vec3 toS = u_sM - y, toE = u_pM - y;
+  if (dot(toS, toE) <= 0.0) return vec3(1.0);
+  float ds = length(toS), de = length(toE);
+  float rs = u_Rs / ds, re = (u_Rg + 40.0 * u_atmo) / de, d = angleBetween(toS / ds, toE / de);
+  float vis = 1.0 - discCover(rs, re, d);
+  vec3 red = vec3(0.0);
+  if (u_atmo > 0.5 && d < re + rs) {
+    float depth = clamp(1.0 - d / max(re - rs, 1e-6), 0.0, 1.0);
+    red = vec3(1.0, 0.32, 0.09) * 6e-4 * (0.35 + 0.65 * (1.0 - depth * depth));
+  }
+  // (D403) The eye adapts as the Moon falls ten thousand times dimmer in the shadow: the light it gets is shown on a
+  // squeezed scale (its fourth root; its colour kept), so the shadowed Moon is seen dark red, not black.
+  vec3 light = vec3(vis) + red;
+  float l = max(dot(light, vec3(0.2126, 0.7152, 0.0722)), 1e-7);
+  return l < 1.0 ? light * (pow(l, 0.25) / l) : light;
+}
+
+vec2 lonlatUV(vec3 b) {
+  return vec2(atan(b.y, b.x) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(b.z, -1.0, 1.0)) / PI);
+}
+// A texture on a longitude/latitude grid without a seam where it wraps (Tarini's two parameterisations).
+vec4 sphereTex(sampler2D t, vec2 uv) {
+  vec2 uv2 = vec2(fract(uv.x + 0.5) - 0.5, uv.y);
+  vec2 dx1 = dFdx(uv), dy1 = dFdy(uv), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+  bool second = abs(dx2.x) + abs(dy2.x) < abs(dx1.x) + abs(dy1.x);
+  return second ? textureGrad(t, uv2, dx2, dy2) : textureGrad(t, uv, dx1, dy1);
+}
+
+// A picture of a box of longitudes and latitudes (radians: west, south, east, north; west may be below -pi), and how far
+// inside it a point is (0 outside, 1 well within: its sides fade). All the way round, without a seam where it wraps.
+vec4 boxTex(sampler2D t, vec3 b, vec4 box, out float inside) {
+  float lon = atan(b.y, b.x), lat = asin(clamp(b.z, -1.0, 1.0));
+  float w = box.z - box.x;
+  float dl = lon - box.x; dl -= 2.0 * PI * floor(dl / (2.0 * PI));
+  vec2 p = vec2(dl / w, (box.w - lat) / (box.w - box.y));
+  float fy = (box.w < 1.5707 ? smoothstep(0.0, 0.02, p.y) : step(0.0, p.y)) * (box.y > -1.5707 ? smoothstep(1.0, 0.98, p.y) : step(p.y, 1.0));
+  if (w > 6.2831) {
+    inside = fy;
+    return sphereTex(t, p);
+  }
+  inside = smoothstep(0.0, 0.02, p.x) * smoothstep(1.0, 0.98, p.x) * fy;
+  return textureGrad(t, p, dFdx(p), dFdy(p));
+}
+
+vec3 saturate3(vec3 c, float s) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(vec3(0.0), mix(vec3(l), c, s)); }
+// (D404) A colour laid over the ground's, keeping its light and shade: snow and ice, the brightest, stay white.
+vec3 colourOver(vec3 c, vec4 t) {
+  if (t.a <= 0.0) return c;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), lt = max(1e-4, dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  return mix(c, t.rgb * (l / lt), t.a * (1.0 - smoothstep(0.55, 0.8, l)));
+}
+
+#ifdef MADE_UP
+// ---- the surface of a made-up world, from its own noise (stands in for the planet generator's pictures)
+float worldHeight(vec3 b) {
+  vec3 w = b + 0.35 * vec3(fbm(b * 1.7 + 11.0, 4), fbm(b * 1.7 + 23.0, 4), fbm(b * 1.7 + 37.0, 4));
+  return fbm(w * 1.6, 8) + 0.35 * ridged(w * 3.0, 6) - 0.17;
+}
+void madeUpSurface(vec3 b, vec3 n, vec3 east, vec3 north, out vec3 albedo, out vec3 nrm, out float water, out vec3 emit) {
+  emit = vec3(0.0);
+  float lat = asin(clamp(b.z, -1.0, 1.0));
+  if (u_kind == 2) {                         // a giant: bands of cloud, stretched eddies, a great storm
+    float wob = fbm(vec3(b.xy * 2.5, b.z * 9.0) + 3.0, 6);
+    float y = b.z * u_bands + 1.3 * wob + 0.25 * fbm(b * vec3(14.0, 14.0, 40.0), 5);
+    float band = 0.5 + 0.5 * sin(y * PI);
+    vec3 col = mix(u_c0, u_c1, smoothstep(0.15, 0.85, band));
+    col = mix(col, u_c2, smoothstep(0.55, 0.95, fbm(vec3(b.xy * 6.0, b.z * 30.0) + 9.0, 5) + 0.5));
+    vec3 spot = normalize(vec3(0.8, 0.45, -0.38));
+    float s = length((b - spot) * vec3(1.0, 1.0, 1.9));
+    col = mix(col, u_c3, smoothstep(0.16, 0.08, s + 0.03 * fbm(b * 30.0, 4)));
+    albedo = col; nrm = n; water = 0.0; return;
+  }
+  float h = worldHeight(b);
+  float e = 0.004;
+  float hx = worldHeight(normalize(b + e * (u_pFrame * east)));
+  float hy = worldHeight(normalize(b + e * (u_pFrame * north)));
+  float land = h - u_sea;
+  water = land < 0.0 ? 1.0 : 0.0;
+  vec2 slope = vec2(hx - h, hy - h) / e * 0.6 * step(0.0, land);
+  nrm = normalize(n - u_relief * 0.5 * (slope.x * east + slope.y * north));
+  float moist = fbm(b * 2.2 + 41.0, 5) * 1.2 + u_moist - 0.6 * abs(lat) + 0.2;
+  float temp = cos(lat) - 1.6 * max(land, 0.0);
+  if (u_kind == 3) {                         // lava: dark crust, glowing cracks and lakes
+    float crack = pow(1.0 - abs(gnoise(b * 18.0) + 0.5 * gnoise(b * 37.0)), 14.0);
+    albedo = mix(u_c0, u_c1, smoothstep(-0.2, 0.4, fbm(b * 6.0, 5)));
+    emit = u_c3 * (crack * u_glow + (land < 0.0 ? 2.5 * u_glow * smoothstep(0.0, -0.06, land) : 0.0));
+    water = 0.0; return;
+  }
+  if (u_kind == 4) {                         // ice: white plains, brown lines across them
+    float lines = pow(1.0 - abs(gnoise(b * vec3(9.0, 9.0, 4.0) + 3.0)), 22.0) + 0.6 * pow(1.0 - abs(gnoise(b * 23.0 + 9.0)), 30.0);
+    albedo = mix(u_c0, u_c1, smoothstep(-0.2, 0.3, fbm(b * 5.0, 5)));
+    albedo = mix(albedo, u_c2, clamp(lines, 0.0, 1.0));
+    water = 0.0; return;
+  }
+  if (water > 0.5) {
+    albedo = mix(u_c1, u_c0, smoothstep(-0.0, -0.12, land));
+  } else {
+    vec3 low = mix(u_c3, u_c2, smoothstep(-0.1, 0.25, moist));         // dry ground to green
+    vec3 rock = mix(low, u_c4, smoothstep(0.08, 0.25, land));
+    albedo = mix(rock, u_c5, smoothstep(0.0, 0.015, land) * (1.0 - smoothstep(0.0, 0.03, land)) * 0.4);
+  }
+  float ice = smoothstep(u_ice + 0.04, u_ice - 0.04, temp + 0.04 * gnoise(b * 20.0));
+  albedo = mix(albedo, u_c6, ice);
+  if (ice > 0.5) water = 0.0;
+}
+// ---- clouds of a made-up world: banded by latitude, swirled
+float madeUpClouds(vec3 b) {
+  float lat = asin(clamp(b.z, -1.0, 1.0));
+  vec3 q = b + 0.25 * vec3(fbm(b * 3.0 + 5.0, 4), fbm(b * 3.0 + 15.0, 4), 0.0);
+  float c = fbm(q * vec3(5.0, 5.0, 9.0), 7) + 0.25 * cos(lat * 6.0) - 0.1;
+  return smoothstep(0.55 - u_cloudCover, 0.95 - u_cloudCover, c + 0.45);
+}
+#endif
+
+float cloudAt(vec3 b) {
+  if (u_kind == 0 || u_kind == 5) {
+    if (u_hasClouds < 0.5) return 0.0;
+    float c = sphereTex(u_clouds, lonlatUV(b)).r;
+    return clamp((c - 0.06) * 1.15, 0.0, 1.0) * u_cloudGain;
+  }
+#ifdef MADE_UP
+  if (u_cloudCover <= 0.0) return 0.0;
+  return madeUpClouds(b) * u_cloudGain;
+#else
+  return 0.0;
+#endif
+}
+
+float ggx(float NdotH, float a) { float a2 = a * a; float d = NdotH * NdotH * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
+float ringDensity(float r);
+
+// The ground (or a giant's cloud tops) at planet-centred point x; also returns the cloud cover over it.
+vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
+  vec3 n = normalize(x);
+  vec3 b = u_pFrame * n;
+  vec3 east = normalize(cross(u_pole, n) + 1e-6);
+  vec3 north = cross(n, east);
+  vec2 uv = lonlatUV(b);
+  vec2 duv = vec2((atan(b.y, b.x) - u_detBox.x) / (u_detBox.z - u_detBox.x), (u_detBox.w - asin(clamp(b.z, -1.0, 1.0))) / (u_detBox.w - u_detBox.y));
+  vec2 ddx = dFdx(duv), ddy = dFdy(duv);
+  float inDet = u_hasDetail > 0.5 ? smoothstep(0.0, 0.04, duv.x) * smoothstep(1.0, 0.96, duv.x) * smoothstep(0.0, 0.04, duv.y) * smoothstep(1.0, 0.96, duv.y) : 0.0;
+  vec3 albedo, nrm = n, emit = vec3(0.0);
+  float water = 0.0, hNorm = 0.5, wRaw = 0.0;
+  if (u_kind == 0 || u_kind == 5) {
+    albedo = u_hasDay > 0.5 ? sphereTex(u_day, uv).rgb : vec3(0.3);
+    if (inDet > 0.0 && u_detNight < 0.5) albedo = mix(albedo, textureGrad(u_detail, duv, ddx, ddy).rgb, inDet);
+    if (u_hasNrm > 0.5) {
+      vec4 nt = sphereTex(u_nrm, uv);
+      vec2 slope = (nt.rg * 2.0 - 1.0) / 4.0;
+      nrm = normalize(n - u_relief * (slope.x * east + slope.y * north));
+      water = u_kind == 0 ? nt.b : 0.0;
+      hNorm = nt.a;
+    }
+    wRaw = water;
+    albedo = saturate3(albedo * u_albedoGain, u_saturation);
+    albedo = colourOver(albedo, water > 0.5 ? u_oceanTint : u_landTint);
+  } else {
+#ifdef MADE_UP
+    madeUpSurface(b, n, east, north, albedo, nrm, water, emit);
+#else
+    albedo = vec3(0.3);
+#endif
+  }
+  vec2 wGrad = vec2(dFdx(wRaw), dFdy(wRaw));
+  // The map laid over the ground (D402): its picture as drawn (sRGB bytes, their colours multiplied by how opaque
+  // they are), made linear here. The coasts are drawn from where the water is, a pixel or so wide at any distance.
+  if ((u_hasOverlay > 0.5 || u_hasOvDet > 0.5) && u_ovMode > 0) {
+    vec4 ovS = u_hasOverlay > 0.5 ? sphereTex(u_overlay, uv) : vec4(0.0);
+    if (u_hasOvDet > 0.5) {
+      float inside;
+      vec4 det = boxTex(u_ovDetail, b, u_ovBox, inside);
+      ovS = mix(ovS, det, inside);
+    }
+    float ovA = ovS.a;
+    vec3 ovC = pow(ovS.rgb / max(ovA, 1e-4), vec3(2.2));
+    float coast = 1.0 - smoothstep(0.6, 1.6, abs(wRaw - 0.5) / max(length(wGrad), 1e-4));
+    if (u_ovMode == 1) {                    // atlas: the map's colours on the land, the sea by its depth
+      // (Its fills are drawn see-through over the land on the map: here they stand alone, so made solid. The colours
+      // are albedos lit by the lamp: a deep sea as dark as the map's own.)
+      float depth = clamp((0.55 - hNorm) / 0.25, 0.0, 1.0);
+      vec3 sea = mix(vec3(0.05, 0.15, 0.24), vec3(0.004, 0.018, 0.05), pow(depth, 0.55));
+      vec3 bare = vec3(0.2, 0.18, 0.13);
+      albedo = mix(water > 0.5 ? sea : bare, ovC, min(ovA * 2.5, 1.0) * min(u_ovOpacity, 1.0));
+      water = 0.0;
+    } else if (u_ovMode == 2) {             // the photograph washed with the map's colours
+      float lum = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+      albedo = mix(albedo, ovC * (0.35 + 1.6 * lum), ovA * u_ovOpacity);
+    } else if (u_ovMode == 3) {             // night: the map's borders glowing on the dark side, the coasts faintly
+      emit += (vec3(1.0, 0.62, 0.3) * ovA + vec3(0.45, 0.75, 1.0) * coast * 0.25) * u_ovOpacity * 0.01;
+    } else if (u_ovMode == 4) {             // a glass globe: dark, the borders, the coasts and a grid glowing, its rim lit
+      vec2 ll = vec2(atan(b.y, b.x), asin(clamp(b.z, -1.0, 1.0))) / (PI / 12.0);
+      vec2 dl = abs(fract(ll + 0.5) - 0.5) / max(fwidth(ll), vec2(1e-5));
+      float grid = max((1.0 - smoothstep(0.5, 1.5, dl.x)) * smoothstep(0.985, 0.95, abs(b.z)), (1.0 - smoothstep(0.5, 1.5, dl.y)) * step(abs(ll.y), 5.5));
+      float rim = pow(1.0 - max(dot(n, -rd), 0.0), 2.5);
+      albedo = vec3(0.004, 0.012, 0.02);
+      emit += (vec3(1.0, 0.72, 0.42) * ovA + vec3(0.55, 0.9, 1.0) * coast * 0.8 + vec3(0.3, 0.7, 1.0) * grid * 0.3) * u_ovOpacity * 0.03
+            + vec3(0.1, 0.55, 0.8) * rim * 0.012;
+      water = 0.0;
+    } else if (u_ovMode == 5) {             // the map as drawn, over the photograph as much as it is opaque
+      albedo = mix(albedo, ovC, ovA * min(u_ovOpacity, 1.0));
+      water = 0.0;
+    }
+  }
+  float muS = dot(n, l), muN = dot(nrm, l);
+  float r = length(x);
+  vec3 sunT = u_atmo > 0.5 ? transmittance(r, muS) : vec3(1.0);
+  float vis = aboveHorizon(r + 0.01, muS) * moonEclipse(x);
+  // Ring shadow on the planet.
+  if (u_ring.w > 0.5) {
+    float tr = -dot(x, u_pole) / dot(l, u_pole);
+    if (tr > 0.0) { float rr = length(x + l * tr) / u_Rg; if (rr > u_ring.x && rr < u_ring.y) vis *= 1.0 - u_ring.z * ringDensity(rr); }
+  }
+  // Cloud cover over this point, and its shadow (the cloud the sunlight passes through on its way down).
+  cloudOver = cloudAt(b);
+  float shadow = 1.0;
+  if (u_cloudShadow > 0.0 && muS > -0.2) {
+    vec3 xs = x + l * (u_cloudH / max(muS, 0.08));
+    shadow = 1.0 - u_cloudShadow * cloudAt(u_pFrame * normalize(xs));
+  }
+  vec3 E = u_sunE * sunT * vis * shadow;
+  vec3 diffuse = albedo / PI * E * max(muN, 0.0);
+  // Sky light (a share of the scattered light) and a fill for stylised looks.
+  float day = smoothstep(-0.25, 0.35, muS);
+  vec3 sky = u_atmo > 0.5 ? albedo * u_sunE * multiScat(r, muS) * 4.0 * PI * 0.25 * vis : vec3(0.0);
+  vec3 fill = albedo / PI * u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0));
+  vec3 col = diffuse + sky + fill;
+  // Water: Fresnel and the Sun's glint.
+  if (water > 0.5) {
+    vec3 v = -rd; vec3 h = normalize(l + v);
+    float NdotL = max(dot(n, l), 0.0), NdotV = max(dot(n, v), 1e-3), NdotH = max(dot(n, h), 0.0), VdotH = max(dot(v, h), 0.0);
+    float F = 0.02 + 0.98 * pow(1.0 - VdotH, 5.0);
+    float a = u_glintRough;
+    float k = a * 0.5, G = NdotL / (NdotL * (1.0 - k) + k) * NdotV / (NdotV * (1.0 - k) + k);
+    col += u_glint * u_sunE * sunT * vis * shadow * F * ggx(NdotH, a) * G / (4.0 * NdotV) ;
+    col += (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * vec3(0.05, 0.09, 0.16) * u_sunE * day * vis;
+  }
+  // Lights on the night side.
+  float night = smoothstep(0.03, -0.12, muS);
+  if (u_hasNight > 0.5 && u_lights > 0.0 && u_kind == 0 && night > 0.0) {
+    // (One channel, its bytes sRGB-encoded as photographed: made linear here. The picture's moonlit land is left out.)
+    vec3 lights = vec3(pow(sphereTex(u_night, uv).r, 2.2));
+    if (inDet > 0.0 && u_detNight > 0.5) lights = mix(lights, textureGrad(u_detail, duv, ddx, ddy).rgb, inDet);
+    // (The picture's land and ice by moonlight stand up to about 43 of 255, a linear 0.021: taken away, and what
+    // stands above kept whole, so that the small towns between the cities stay.)
+    float city = max(lights.r - 0.022, 0.0) * smoothstep(0.022, 0.042, lights.r);
+    col += city * u_lightTint * u_lights * night * (1.0 - 0.7 * cloudOver);
+  }
+  col += emit * mix(1.0, 0.15, day);
+  return col;
+}
+
+// Ring particles' density at r (planet radii): bands and gaps.
+float ringDensity(float r) {
+  float t = (r - u_ring.x) / (u_ring.y - u_ring.x);
+  if (u_hasRingTex > 0.5) return texture(u_ringTex, vec2(t, 0.5)).a;
+  float d = 0.55 + 0.25 * sin(t * 61.0) + 0.2 * sin(t * 173.0 + 1.0) + 0.15 * gnoise(vec3(t * 90.0, 0.5, 0.5));
+  d *= smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.93, t);
+  d *= 1.0 - 0.9 * smoothstep(0.62, 0.635, t) * smoothstep(0.69, 0.675, t);   // a dark gap
+  return clamp(d, 0.0, 1.0);
+}
+
+vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c) {
+  vec3 n = normalize(xc);
+  float r = length(xc), mu = dot(n, l);
+  vec3 sunT = u_atmo > 0.5 ? transmittance(r, mu) : vec3(1.0);
+  float vis = aboveHorizon(r, mu) * moonEclipse(xc);
+  float wrap = clamp((mu + 0.12) / 1.12, 0.0, 1.0);
+  float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
+  vec3 E = u_sunE * sunT * vis;
+  vec3 col = E * 0.82 / PI * (wrap * (0.75 + 0.25 * c) + fwd);
+  col += (u_atmo > 0.5 ? u_sunE * multiScat(r, mu) * PI * 0.5 * vis : vec3(0.0));
+  col += vec3(0.85) / PI * u_sunE * u_fill * 0.6;
+  return col;
+}
+
+vec3 shadeMoon(vec3 y, vec3 rd) {
+  vec3 n = normalize(y);
+  vec3 b = u_mFrame * n;
+  vec2 uv = lonlatUV(b);
+  vec3 albedo = u_hasMoonTex > 0.5 ? sphereTex(u_moonCol, uv).rgb * u_moonAlbedo : vec3(0.12);
+  vec3 nrm = n;
+  if (u_hasMoonTex > 0.5 && u_moonRelief > 0.0) {
+    vec3 east = normalize(cross(vec3(u_mFrame[0][2], u_mFrame[1][2], u_mFrame[2][2]), n) + 1e-6);
+    vec3 north = cross(n, east);
+    vec2 slope = (sphereTex(u_moonNrm, uv).rg * 2.0 - 1.0) / 4.0;
+    nrm = normalize(n - u_moonRelief * (slope.x * east + slope.y * north));
+  }
+  vec3 l = normalize(u_sM - y);
+  vec3 v = -rd;
+  float mu0 = max(dot(nrm, l), 0.0), mu = max(dot(nrm, v), 1e-3);
+  float phase = acos(clamp(dot(l, v), -1.0, 1.0));
+  float Lw = clamp(1.0 - 0.9 * phase / PI, 0.0, 1.0);          // McEwen's lunar-Lambert weight
+  float brdf = (2.0 * Lw * mu0 / (mu0 + mu) + (1.0 - Lw) * mu0) / PI;
+  vec3 col = albedo * u_sunE * planetEclipse(y) * brdf;
+  // Earthshine: the planet's day side lights the moon's night side.
+  vec3 toE = u_pM - y; float dE = length(toE); vec3 e = toE / dE;
+  float alpha = acos(clamp(dot(normalize(u_sP - u_pM), -e), -1.0, 1.0));   // the planet's phase angle seen from here
+  float phi = (sin(alpha) + (PI - alpha) * cos(alpha)) / PI;
+  col += albedo / PI * u_sunE * 0.3 * phi * (u_Rg * u_Rg) / (dE * dE) * max(dot(nrm, e), 0.0) * 2.0 / 3.0;
+  return col;
+}
+
+vec3 shadeSun(vec3 s, vec3 rd) {
+  vec3 n = normalize(s);
+  float mu = max(dot(n, -rd), 0.0);
+  float ld = (1.0 - 0.6 * (1.0 - mu)) / 0.8;
+  vec3 limb = mix(vec3(1.0, 0.78, 0.55), vec3(1.0), pow(mu, 0.4));
+  float g = dot(texture(u_sunTex, lonlatUV(n)).rgb, vec3(0.333));
+  return u_sunL * ld * limb * mix(0.82, 1.18, g);
+}
+
+// The stars: the sky's picture where it has about a pixel a texel or more; zoomed in further, each texel's light is
+// drawn as a small round dot at its middle, so that stars stay points (their light kept) instead of squares.
+// The sky's glow (the Milky Way, the stars too faint to stand out); the stars themselves are points (STARS_VS), drawn
+// before the scene and added where the sky is seen (lightOf).
+vec3 starsAt(vec3 rd) {
+  vec3 c = u_celestial * rd;
+  float ra = atan(c.y, c.x), dec = asin(clamp(c.z, -1.0, 1.0));
+  return sphereTex(u_stars, vec2(fract(0.5 - ra / (2.0 * PI)), 0.5 - dec / PI)).rgb;
+}
+
+vec3 background(vec3 rd) {
+  vec3 col = vec3(0.0);
+  if (u_hasStars > 0.5 && u_starGain > 0.0) col += starsAt(rd) * u_starGain;
+  if (u_coronaGain > 0.0) {
+    vec3 s = normalize(u_sC);
+    float ang = angleBetween(rd, s) / u_sunAng;
+    if (ang > 0.98) {
+      vec3 sx = normalize(cross(s, abs(s.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0))), sy = cross(s, sx);
+      float phi = atan(dot(rd, sy), dot(rd, sx));
+      float str = 0.35 + 0.65 * pow(abs(cos(phi - 0.4)), 3.0) + 0.4 * gnoise(vec3(cos(phi) * 7.0, sin(phi) * 7.0, ang * 0.4));
+      // (D403) As the eye sees it at totality: bright at the rim, its streamers out to two or three of the Sun's radii;
+      // and the pink prominences, small flames just over the rim.
+      float k = pow(ang, -3.2) * mix(1.0, max(str, 0.1), smoothstep(1.0, 1.8, ang));
+      col += u_sunL * 4e-6 * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
+      float prom = smoothstep(1.09, 1.0, ang) * pow(max(gnoise(vec3(cos(phi) * 14.0, sin(phi) * 14.0, 3.0)) * 1.6 - 0.35, 0.0), 2.0);
+      col += u_sunL * 3e-4 * u_coronaGain * prom * vec3(1.0, 0.32, 0.45);
+    }
+  }
+  return col;
+}
+
+// ---- a pixel's ray, and what it meets
+// (Pixel coordinates are those of the full-size picture: the half-size air pass passes its own times two.)
+vec3 rayOf(vec2 p) {
+  vec2 ndc = (p + u_jit - 0.5 * u_res) / (0.5 * u_res.x);
+  return normalize(u_fwd + ndc.x * u_tanHalf * u_right + ndc.y * u_tanHalf * u_up);
+}
+const float FAR = 1e30;
+struct Hit { float tO; int what; vec2 ta; vec3 cpA, cpG, cpM, cpS; };   // what: 0 nothing, 1 ground, 2 moon, 3 Sun
+Hit trace(vec3 rd) {
+  Hit h;
+  h.cpA = vec3(0.0); h.cpM = vec3(0.0);
+  vec2 tg = sphere(u_pC, rd, u_Rg, h.cpG);
+  h.ta = u_atmo > 0.5 ? sphere(u_pC, rd, u_Rt, h.cpA) : vec2(-1.0);
+  vec2 tm = u_hasMoon > 0.5 ? sphere(u_mC, rd, u_Rm, h.cpM) : vec2(-1.0);
+  vec2 ts = sphere(u_sC, rd, u_Rs, h.cpS);
+  float tG = tg.x > 0.0 ? tg.x : FAR, tM = tm.x > 0.0 ? tm.x : FAR, tS = ts.x > 0.0 ? ts.x : FAR;
+  h.tO = min(tG, min(tM, tS));
+  h.what = h.tO >= FAR ? 0 : (h.tO == tG ? 1 : (h.tO == tM ? 2 : 3));
+  return h;
+}
+bool inAir(Hit h) { return u_atmo > 0.5 && h.ta.y > 0.0 && h.ta.x < h.tO; }
+
+// The stretch of a ray in the air: from t0 to t1, its lowest point at tc (km above the ground: hmin).
+void airSpan(Hit h, vec3 rd, out float t0, out float t1, out float tc, out float hmin) {
+  float b = dot(u_pC, rd);
+  t0 = max(h.ta.x, 0.0); t1 = min(h.ta.y, h.tO);
+  tc = clamp(b, t0, t1);
+  hmin = length(h.cpA + (tc - b) * rd) - u_Rg;
+}
+// Steps where they count (P4): long, low paths take them all; a short path (straight down from space) or one high in
+// thin air fewer, crowded toward the lowest point.
+int stepsFor(float len, float hmin) {
+  float f = clamp(len / 600.0, 0.35, 1.0) * mix(1.0, 0.5, smoothstep(25.0, 60.0, hmin));
+  return clamp(int(float(u_steps) * f + 0.5), u_stepsMin, u_steps);
+}
+// The air along a ray: the light it scatters toward the camera (times the Sun's light, plus the airglow) and how much
+// of what lies behind it gets through.
+void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
+  vec3 l = normalize(u_sP);
+  float t0, t1, tc, hmin; airSpan(h, rd, t0, t1, tc, hmin);
+  float b = dot(u_pC, rd);
+  int N = stepsFor(t1 - t0, hmin);
+  int NA = tc - t0 <= 1e-3 ? 0 : (t1 - tc <= 1e-3 ? N : N / 2);
+  int NB = N - NA;
+  float jitter = fract(52.9829189 * fract(dot(pix, vec2(0.06711056, 0.00583715))));
+  float cosT = dot(rd, l);
+  float pR = 3.0 / (16.0 * PI) * (1.0 + cosT * cosT);
+  float g = u_mieG;
+  float pM = 3.0 / (8.0 * PI) * (1.0 - g * g) * (1.0 + cosT * cosT) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * cosT, 1.5));
+  T = vec3(1.0);
+  vec3 S = vec3(0.0), E = vec3(0.0);
+  bool glow = dot(u_airglow, u_airglow) > 0.0;
+  for (int i = 0; i < 128; i++) {
+    if (i >= N) break;
+    float ta_, tb_;
+    if (i < NA) {
+      float s0 = 1.0 - float(i) / float(NA), s1 = 1.0 - float(i + 1) / float(NA);
+      ta_ = t0 + (tc - t0) * (1.0 - s0 * s0); tb_ = t0 + (tc - t0) * (1.0 - s1 * s1);
+    } else {
+      float s0 = float(i - NA) / float(NB), s1 = float(i - NA + 1) / float(NB);
+      ta_ = tc + (t1 - tc) * s0 * s0; tb_ = tc + (t1 - tc) * s1 * s1;
+    }
+    float dt = tb_ - ta_;
+    float t = mix(ta_, tb_, jitter);
+    vec3 x = h.cpA + (t - b) * rd;                 // planet-centred, precise
+    float r = length(x);
+    vec3 sR, sM, ext; medium(r - u_Rg, sR, sM, ext);
+    float muS = dot(x, l) / r;
+    vec3 sunT = transmittance(r, muS) * aboveHorizon(r, muS);
+    vec3 ms = multiScat(r, muS);
+    vec3 inSc = ((sR * pR + sM * pM) * sunT + (sR + sM) * ms) * moonEclipse(x);
+    vec3 st = exp(-ext * dt);
+    S += T * (inSc - inSc * st) / max(ext, vec3(1e-9));
+    if (glow) { float q = (r - u_Rg - 95.0) / 4.5; E += T * u_airglow * exp(-q * q) * dt; }
+    T *= st;
+  }
+  inS = S * u_sunE + E;
+}
+// How alike two rays' air is: their lowest height (km) and the logarithm of their length through the air.
+vec2 airKey(Hit h, vec3 rd) {
+  if (!inAir(h)) return vec2(1e4, 0.0);
+  float t0, t1, tc, hmin; airSpan(h, rd, t0, t1, tc, hmin);
+  return vec2(hmin, log2(1.0 + t1 - t0));
+}
+`;
+
+/** What the planet looks like where its ray meets it, with its clouds and rings: the light before the air. */
+const SHADE_HIT = `
+uniform sampler2D u_starPts; uniform float u_hasStarPts;
+// Rings where the ray crosses them before what it meets (a 0: not crossed): their light and how much they hide; tr,
+// how far along the ray.
+vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
+  tr = -1.0;
+  if (u_ring.w < 0.5) return vec4(0.0);
+  float den = dot(rd, u_pole);
+  tr = abs(den) > 1e-6 ? dot(u_pC, u_pole) / den : -1.0;
+  if (!(tr > 0.0 && tr < h.tO)) return vec4(0.0);
+  vec3 xr = tr * rd - u_pC; float rr = length(xr) / u_Rg;
+  if (!(rr > u_ring.x && rr < u_ring.y)) return vec4(0.0);
+  float a = clamp(u_ring.z * ringDensity(rr), 0.0, 1.0);
+  vec3 cp; vec2 sh = sphere(-xr, l, u_Rg, cp);           // the planet's shadow on the rings
+  float lit = sh.x > 0.0 ? 0.0 : 1.0;
+  float back = pow(max(dot(rd, l), 0.0), 6.0);
+  vec3 ringCol = u_hasRingTex > 0.5 ? texture(u_ringTex, vec2((rr - u_ring.x) / (u_ring.y - u_ring.x), 0.5)).rgb : u_ringCol;
+  // (D404) Saturn's picture of its rings, as another colour: its light and shade (0.124 its mean), the colour chosen.
+  if (u_hasRingTex > 0.5 && u_ringTint > 0.5) ringCol = u_ringCol * dot(ringCol, vec3(0.2126, 0.7152, 0.0722)) / 0.124;
+  float mu0 = abs(dot(l, u_pole)), muV = abs(den);
+  // (D404) Seen from the side the Sun does not light, the rings show only the light that comes through them: the
+  // thin parts glow, the dense ones are dark, as in Cassini's pictures.
+  float face = dot(l, u_pole) * den < 0.0 ? 1.0 : 0.8 * (1.0 - a);
+  vec3 rc = ringCol * u_sunE * lit * face * (2.0 * mu0 / (mu0 + muV + 1e-3) + 1.5 * back) / PI;   // (Lommel-Seeliger: a layer of particles)
+  rc += ringCol / PI * u_sunE * u_fill * 0.5;
+  return vec4(rc, a);
+}
+vec3 lightOf(Hit h, vec3 rd) {
+  vec3 l = normalize(u_sP);
+  vec3 Lb;
+  float cloudOver = 0.0;
+  if (h.what == 1) Lb = shadeGround(h.cpG - sqrt(max(0.0, u_Rg * u_Rg - dot(h.cpG, h.cpG))) * rd, rd, l, cloudOver);
+  else if (h.what == 2) Lb = shadeMoon(h.cpM - sqrt(max(0.0, u_Rm * u_Rm - dot(h.cpM, h.cpM))) * rd, rd);
+  else if (h.what == 3) Lb = shadeSun(h.cpS - sqrt(max(0.0, u_Rs * u_Rs - dot(h.cpS, h.cpS))) * rd, rd);
+  else {
+    Lb = background(rd);
+    // (The stars as points, where nothing stands before the sky.)
+    if (u_hasStarPts > 0.5) Lb += texelFetch(u_starPts, ivec2(gl_FragCoord.xy), 0).rgb * u_starGain;
+  }
+  // Rings (between the camera and whatever is behind them): here those seen through the air (at the limb); those in
+  // front of it are laid over the air after (D404: else the haze of the limb hid them where they cross the planet).
+  float tr; vec4 ring = ringAt(h, rd, l, tr);
+  if (ring.a > 0.0 && !(inAir(h) && tr < h.ta.x)) Lb = mix(Lb, ring.rgb, ring.a);
+  // Clouds over the ground (and over space, at the limb).
+  if (u_atmo > 0.5 && u_cloudGain > 0.0) {
+    vec3 cpC2; vec2 tc = sphere(u_pC, rd, u_Rg + u_cloudH, cpC2);
+    if (tc.x > 0.0 && tc.x < h.tO) {
+      vec3 xc = cpC2 - sqrt(max(0.0, (u_Rg + u_cloudH) * (u_Rg + u_cloudH) - dot(cpC2, cpC2))) * rd;
+      float c = h.what == 1 ? cloudOver : cloudAt(u_pFrame * normalize(xc));
+      float cosv = abs(dot(rd, normalize(xc)));
+      float a = 1.0 - pow(1.0 - clamp(c, 0.0, 0.999), 1.0 / max(cosv, 0.12));
+      Lb = mix(Lb, shadeCloud(xc, rd, l, c), a);
+    }
+  }
+  return Lb;
+}
+`;
+
+export interface SceneOptions {
+  /** The made-up worlds' surfaces (G4); left out, the shader is smaller and quicker to prepare. */
+  madeUp?: boolean;
+}
+
+const defines = (o: SceneOptions): string => (o.madeUp ? '#define MADE_UP\n' : '');
+
+/**
+ * The air pass: each pixel's ray through the air, into two pictures (half size while moving): the light the air
+ * scatters toward the camera with the ray's lowest height, and how much light gets through with the logarithm of
+ * its length in the air. Pixels whose ray misses the air get none and a key that matches no ray in it.
+ */
+export function airShader(o: SceneOptions = {}): string {
+  return `#version 300 es
+${defines(o)}precision highp float;
+${SCENE_COMMON}
+uniform float u_airScale;
+layout(location = 0) out vec4 oS;
+layout(location = 1) out vec4 oT;
+void main() {
+  vec2 p = gl_FragCoord.xy * u_airScale;
+  vec3 rd = rayOf(p);
+  Hit h = trace(rd);
+  vec3 S = vec3(0.0), T = vec3(1.0);
+  vec2 key = airKey(h, rd);
+  if (inAir(h)) marchAir(h, rd, gl_FragCoord.xy, S, T);
+  oS = vec4(S, key.x);
+  oT = vec4(T, key.y);
+}`;
+}
+
+/**
+ * The composite pass, at full size: the light of what each ray meets, then the air over it, from the air picture
+ * (u_airMode 0: neighbours alike in their keys, weighted as a bilinear lookup; where none is alike, marched for the
+ * pixel itself) or marched for every pixel (u_airMode 1: the sharp frame and the reference).
+ */
+export function compositeShader(o: SceneOptions = {}): string {
+  return `#version 300 es
+${defines(o)}precision highp float;
+${SCENE_COMMON}
+${SHADE_HIT}
+uniform sampler2D u_airS, u_airT;
+uniform float u_airScale; uniform int u_airMode;
+uniform vec2 u_airSize;
+uniform float u_keyH, u_keyL, u_keyMin;
+out vec4 o;
+void main() {
+  vec2 p = gl_FragCoord.xy;
+  vec3 rd = rayOf(p);
+  Hit h = trace(rd);
+  vec3 Lb = lightOf(h, rd);
+  vec3 S = vec3(0.0), T = vec3(1.0);
+  if (inAir(h)) {
+    bool march = u_airMode == 1;
+    if (!march) {
+      vec2 key = airKey(h, rd);
+      vec2 q = p / u_airScale - 0.5;
+      vec2 base = floor(q), f = q - base;
+      ivec2 hi = ivec2(u_airSize) - 1;
+      vec3 sS = vec3(0.0), sT = vec3(0.0);
+      float sw = 0.0;
+      for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+        ivec2 c = clamp(ivec2(base) + ivec2(i, j), ivec2(0), hi);
+        vec4 a = texelFetch(u_airS, c, 0), t = texelFetch(u_airT, c, 0);
+        float wb = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y);
+        float dh = (a.a - key.x) / u_keyH, dl = (t.a - key.y) / u_keyL;
+        float w = wb * exp(-(dh * dh + dl * dl));
+        sS += a.rgb * w; sT += t.rgb * w; sw += w;
+      }
+      if (sw >= u_keyMin) { S = sS / sw; T = sT / sw; } else march = true;
+    }
+    if (march) marchAir(h, rd, p, S, T);
+  }
+  vec3 col = S + T * Lb;
+  // (D404) Rings in front of the air, over it.
+  if (inAir(h)) { float tr; vec4 ring = ringAt(h, rd, normalize(u_sP), tr); if (ring.a > 0.0 && tr < h.ta.x) col = mix(col, ring.rgb, ring.a); }
+  o = vec4(col, 1.0);
+}`;
+}
+
+// ---------------------------------------------------------------- the stars as points (D401)
+/**
+ * Each star a point of light where it is on the screen (as rayOf places the rays), its light spread over a small round
+ * spot whose sum is the star's: its light on the star map (the map's units, summed over the texels it was drawn over)
+ * times a texel's share of the sky there over a pixel's. Drawn added, into a picture of the scene's size.
+ */
+export const STARS_VS = `#version 300 es
+layout(location = 0) in vec3 a_dir;
+layout(location = 1) in vec3 a_light;
+uniform mat3 u_celestial;
+uniform vec3 u_right, u_up, u_fwd;
+uniform float u_tanHalf, u_sigma, u_size, u_texelSr;
+uniform vec2 u_res;
+out vec3 v_light; out vec2 v_at;
+const float PI = 3.14159265358979;
+void main() {
+  vec3 d = a_dir * u_celestial;                    // (the sky's axes to the scene's: c = u_celestial * rd, turned back)
+  float z = dot(d, u_fwd);
+  if (z < 1e-3) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_light = vec3(0.0); v_at = vec2(0.0); return; }
+  vec2 ndc = vec2(dot(d, u_right), dot(d, u_up)) / (z * u_tanHalf);
+  vec2 p = ndc * 0.5 * u_res.x + 0.5 * u_res;
+  float k = 2.0 * u_tanHalf / u_res.x;
+  float pixelSr = k * k * z * z * z;               // (a pixel's share of the sky, smaller away from the middle)
+  float texelSr = u_texelSr * max(sqrt(max(0.0, 1.0 - a_dir.z * a_dir.z)), 1e-3);
+  v_light = a_light * (texelSr / pixelSr) / (2.0 * PI * u_sigma * u_sigma);
+  v_at = p;
+  gl_Position = vec4(p / u_res * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = u_size;
+}`;
+export const STARS_FS = `#version 300 es
+precision highp float;
+in vec3 v_light; in vec2 v_at;
+uniform float u_sigma;
+out vec4 o;
+void main() {
+  vec2 d = gl_FragCoord.xy - v_at;
+  o = vec4(v_light * exp(-dot(d, d) / (2.0 * u_sigma * u_sigma)), 1.0);
+}`;
+
+// ---------------------------------------------------------------- glow, exposure and the film curve
+export const DOWN_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_src; uniform vec2 u_texel; uniform float u_clampMax;
+out vec4 o;
+vec3 s(vec2 uv) { return min(texture(u_src, uv).rgb, vec3(u_clampMax)); }
+void main() {
+  vec2 uv = gl_FragCoord.xy * 2.0 * u_texel;
+  vec2 t = u_texel;
+  vec3 a = s(uv + t * vec2(-2, -2)), b = s(uv + t * vec2(0, -2)), c = s(uv + t * vec2(2, -2));
+  vec3 d = s(uv + t * vec2(-1, -1)), e = s(uv + t * vec2(1, -1));
+  vec3 f = s(uv + t * vec2(-2, 0)), g = s(uv), h = s(uv + t * vec2(2, 0));
+  vec3 i = s(uv + t * vec2(-1, 1)), j = s(uv + t * vec2(1, 1));
+  vec3 k = s(uv + t * vec2(-2, 2)), l = s(uv + t * vec2(0, 2)), m = s(uv + t * vec2(2, 2));
+  vec3 r = (d + e + i + j) * 0.125 + (a + c + k + m) * 0.03125 + (b + f + h + l) * 0.0625 + g * 0.125;
+  o = vec4(r, 1.0);
+}`;
+export const UP_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_src; uniform vec2 u_texel; uniform float u_radius;
+out vec4 o;
+void main() {
+  vec2 uv = gl_FragCoord.xy * u_texel * 0.5;
+  vec2 t = u_texel * u_radius;
+  vec3 r = texture(u_src, uv).rgb * 4.0;
+  r += (texture(u_src, uv + vec2(t.x, 0)).rgb + texture(u_src, uv - vec2(t.x, 0)).rgb + texture(u_src, uv + vec2(0, t.y)).rgb + texture(u_src, uv - vec2(0, t.y)).rgb) * 2.0;
+  r += texture(u_src, uv + t).rgb + texture(u_src, uv - t).rgb + texture(u_src, uv + vec2(t.x, -t.y)).rgb + texture(u_src, uv + vec2(-t.x, t.y)).rgb;
+  o = vec4(r / 16.0, 1.0);
+}`;
+/**
+ * Exposure, glow, the film curve, back to the screen's size: `u_ss` whole pixels of the scene per screen pixel
+ * (2: four to a pixel, for stills), or below 1.5 one bilinear look (the same size, or a smaller picture scaled up
+ * while it gives way, P6).
+ */
+export const FINAL_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_hdr; uniform sampler2D u_bloom;
+uniform vec2 u_outRes; uniform float u_ss;
+uniform float u_exposure, u_bloomK, u_vignette, u_grain;
+uniform int u_curve;
+uniform vec3 u_sunScreen; uniform float u_spikes;
+uniform float u_lookPower, u_lookSat;   // AgX's 'look' (Punchy: 1.35, 1.4)
+out vec4 o;
+// AgX (T. Sobotka's display transform, in the widely used polynomial form).
+vec3 agx(vec3 c) {
+  const mat3 inset = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+                          0.0784335999999992, 0.878468636469772, 0.0784336,
+                          0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+  const mat3 outset = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+                           -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+                           -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+  c = inset * max(c, vec3(1e-10));
+  c = clamp((log2(c) + 12.47393) / 16.5, 0.0, 1.0);
+  vec3 x2 = c * c, x4 = x2 * x2;
+  c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
+  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = pow(max(c, vec3(0.0)), vec3(u_lookPower));
+  c = luma + u_lookSat * (c - luma);
+  c = outset * c;
+  return clamp(pow(max(c, vec3(0.0)), vec3(2.2)), 0.0, 1.0);   // to linear, for the sRGB encoding below
+}
+vec3 punchy(vec3 x) {   // a contrasty filmic curve (Narkowicz's fit of the ACES curve)
+  x *= 0.6;
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+vec3 graded(vec3 c) { c *= u_exposure; return u_curve == 1 ? punchy(c) : agx(c); }
+void main() {
+  vec2 p = gl_FragCoord.xy;
+  vec3 bl = texture(u_bloom, p / u_outRes).rgb;
+  // Spikes of a camera's aperture round the Sun (only where it shows).
+  vec3 spike = vec3(0.0);
+  if (u_spikes > 0.0 && u_sunScreen.z > 0.0) {
+    vec2 d = p - u_sunScreen.xy; float r = length(d) / u_outRes.x + 1e-4;
+    float a = atan(d.y, d.x);
+    float s6 = pow(abs(cos(3.0 * a + 0.3)), 400.0) + 0.5 * pow(abs(cos(3.0 * a + 0.3 + 1.5708)), 900.0);
+    spike = vec3(1.0, 0.95, 0.88) * u_spikes * u_sunScreen.z * s6 * 0.002 / (r * r * 60.0 + r);
+  }
+  vec3 c;
+  if (u_ss < 1.5) {
+    c = graded(texture(u_hdr, p / u_outRes).rgb + bl * u_bloomK + spike);
+  } else {
+    vec2 inRes = u_outRes * u_ss;
+    vec3 acc = vec3(0.0);
+    int n = int(u_ss);
+    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+      if (i >= n || j >= n) continue;
+      vec2 q = (floor(p) * u_ss + vec2(float(i), float(j)) + 0.5) / inRes;
+      acc += graded(texture(u_hdr, q).rgb + bl * u_bloomK + spike);
+    }
+    c = acc / float(n * n);
+  }
+  vec2 v = p / u_outRes - 0.5;
+  c *= 1.0 - u_vignette * dot(v, v) * 1.6;
+  vec3 s = toSRGB(c);
+  s += (ign(p) - 0.5) / 255.0 + u_grain * (fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - 0.5);
+  o = vec4(s, 1.0);
+}`;

@@ -359,6 +359,9 @@ export interface LabelInfo {
   box?: [number, number, number, number];
 }
 
+/** (D402) Names drawn pale on a dark or photographed globe: their colour and their edge. */
+const PALE_TEXT = '#f6f2ea', PALE_HALO = 'rgba(6, 9, 14, 0.78)';
+
 /** Labels keep this share of the frame's width and height clear of its edges. */
 const LABEL_MARGIN = 0.04;
 /** A label placed in the part of a country in view is at least this large (design pixels); smaller, the country goes without. */
@@ -4378,6 +4381,67 @@ export class MapRenderer {
     this.lastGlobe = { picture: [pw, ph], perRad, round: reuse && last ? last.round : area.round, ms: performance.now() - started, reused: reuse || !upload };
   }
 
+  /**
+   * (D402) Names placed on flat pictures drawn with `textsApart` (each by a renderer of its own: `from`), drawn upright
+   * over a sphere drawn elsewhere (the Globe studio), as renderGlobe draws them over its own. For each source,
+   * `toLonLat` turns a point of its picture into a place (degrees), `k` its sizes into the canvas's, and `keep` may
+   * leave some places to other sources (the first source's names come first: a country or a city named by one is not
+   * named again by the next). `at` gives a place's point on `ctx` and how squarely the ground there faces the viewer
+   * (those turned away fade and go); `unit` is the canvas's scale (1 at 1,920 wide); `pale` draws them light with a dark
+   * edge, for a dark or photographed ground; `on` says whether a point of the canvas shows the sphere (a name that would
+   * reach over its rim onto the sky is moved or left out); `keepOut` boxes (left, top, right, bottom) hold something
+   * else, as buttons over the sphere: names move aside from them or are left out. They are placed again so that none
+   * overlap. Returns how many were drawn.
+   */
+  drawTextsOnSphere(
+    ctx: CanvasRenderingContext2D,
+    sources: Array<{ from: MapRenderer; toLonLat: (x: number, y: number) => [number, number]; k: number; keep?: (lon: number, lat: number) => boolean }>,
+    at: (lon: number, lat: number) => [number, number, number] | null, unit: number,
+    o: { labels: boolean; cities: boolean; pale?: boolean; on?: (x: number, y: number) => boolean; keepOut?: Array<[number, number, number, number]> },
+  ): number {
+    const W = ctx.canvas.width, H = ctx.canvas.height;
+    const near = (p: [number, number, number] | null, least: number): p is [number, number, number] => !!p && p[2] >= least && p[0] > -W && p[0] < 2 * W && p[1] > -H && p[1] < 2 * H;
+    const labels: LabelInfo[] = [], cities: CityItem[] = [];
+    const named = new Set<string>(), cityNamed = new Set<string>();
+    for (const src of sources) {
+      if (o.labels) for (const l of src.from.lastLabels) {
+        if (named.has(l.entityId)) continue;
+        const [lon, lat] = src.toLonLat(l.x, l.y);
+        if (src.keep && !src.keep(lon, lat)) continue;
+        named.add(l.entityId);
+        const p = at(lon, lat);
+        // (Further in from the rim than on the app's own globe: on a globe in space a name centred by the rim
+        // hangs over the sky.)
+        if (!near(p, 0.3)) continue;
+        const fade = Math.min(1, (p[2] - 0.3) / 0.25);
+        let style = o.pale ? { ...l.style, color: PALE_TEXT, haloColor: PALE_HALO, haloWidth: Math.max(l.style.haloWidth, 0.14) } : l.style;
+        if (fade < 1) style = { ...style, opacity: style.opacity * fade };
+        labels.push({ ...l, x: p[0], y: p[1], size: l.size * src.k, drawn: false, box: undefined, style });
+      }
+      if (o.cities) for (const c of src.from.lastCityItems) {
+        if (cityNamed.has(c.entity) || (src.keep && !src.keep(c.lon, c.lat))) continue;
+        cityNamed.add(c.entity);
+        const p = at(c.lon, c.lat);
+        if (!near(p, 0.2)) continue;
+        const fade = Math.min(1, (p[2] - 0.2) / 0.25);
+        cities.push({ ...c, x: p[0], y: p[1], tx: p[0], ty: p[1], r: c.r * src.k, size: c.size * src.k, alpha: c.alpha * fade, drawn: false, box: undefined });
+      }
+    }
+    if (!labels.length && !cities.length) return 0;
+    const on = o.on;
+    this.placeTexts(ctx, labels, cities, [W, H], o.keepOut ?? [], on && ((b) => on(b[0], b[1]) && on(b[2], b[1]) && on(b[0], b[3]) && on(b[2], b[3])));
+    const kept = this.cityStyle;
+    if (o.pale) this.cityStyle = { ...kept, color: PALE_TEXT, haloColor: PALE_HALO, haloWidth: Math.max(kept.haloWidth, 2.5) };
+    try {
+      this.drawCities(ctx, cities, unit);
+      this.drawLabels(ctx, labels, DEFAULT_STYLE, unit);
+    } finally { this.cityStyle = kept; }
+    let n = 0;
+    for (const l of labels) if (l.drawn) n++;
+    for (const c of cities) if (c.drawn) n++;
+    return n;
+  }
+
   private timeMovesKey = '';
   private timeMovesValue = false;
   /** Whether anything of a map changes from moment to moment apart from its changes: conditions, or video fills. */
@@ -5901,7 +5965,7 @@ export class MapRenderer {
    * label its centre, then a little above, below or to the side; a city name right of its dot, then
    * left, above or below. One that finds no free place is hidden.
    */
-  private placeTexts(ctx: CanvasRenderingContext2D, labels: LabelInfo[], cities: CityItem[], frame: [number, number] | null = null, keepOut: Array<[number, number, number, number]> = []): void {
+  private placeTexts(ctx: CanvasRenderingContext2D, labels: LabelInfo[], cities: CityItem[], frame: [number, number] | null = null, keepOut: Array<[number, number, number, number]> = [], fits?: (b: [number, number, number, number]) => boolean): void {
     type Box = [number, number, number, number];
     // (Boxes are kept by the squares of the frame they reach into: with hundreds of names, looking
     // through all of them for each place tried took longer than drawing them.)
@@ -5939,7 +6003,7 @@ export class MapRenderer {
           const into = intoFrame(at(dx0, dy0), w, h);
           if (!into) continue;
           const dx = dx0 + into[0], dy = dy0 + into[1], b = at(dx, dy);
-          if (!hits(b, placed) && (!avoidDots || !hits(b, dotGrid))) { found = [dx, dy]; break; }
+          if (!hits(b, placed) && (!avoidDots || !hits(b, dotGrid)) && (!fits || fits(b))) { found = [dx, dy]; break; }
         }
         if (found) break;
       }
@@ -5964,7 +6028,7 @@ export class MapRenderer {
         { tx: c.x - gap * 0.6, ty: c.y - h * 0.8, align: 'right', box: [c.x - gap * 0.6 - w, c.y - h * 1.3, c.x - gap * 0.6, c.y - h * 0.3] },
         { tx: c.x - gap * 0.6, ty: c.y + h * 0.8, align: 'right', box: [c.x - gap * 0.6 - w, c.y + h * 0.3, c.x - gap * 0.6, c.y + h * 1.3] },
       ];
-      const ok = options.find((o) => inFrame(o.box) && !hits(o.box, placed) && !hits(o.box, dotGrid, own));
+      const ok = options.find((o) => inFrame(o.box) && !hits(o.box, placed) && !hits(o.box, dotGrid, own) && (!fits || fits(o.box)));
       c.drawn = !!ok;
       if (!ok) continue;
       c.tx = ok.tx; c.ty = ok.ty; c.align = ok.align; c.box = ok.box;

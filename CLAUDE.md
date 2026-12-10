@@ -89,14 +89,14 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Story line** (plan D377; `docs/research/storyline/`): step 1, the line (D378); step 2, its look, things placed on
-  it, crowds gathered (D379). Next: sections, who takes part, lines meeting, designs for publishing. **Little weight on
-  alternative timelines** (the user, 9 December).
+- **Story line** (plan D377; `docs/research/storyline/`): steps 1 and 2 done (D378, D379). Next: sections, who takes
+  part, lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386).
   The plan's "later" waits for the user.
 - **City maps** (design D387, D388, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user. Real cities
   measured: `docs/research/city-maps/real/`.
+- **The globe** (D400; branch `claude/side-17968754092507`, `docs/GLOBE_PLAN.md`): done, five steps (D401–D405); next D406. 60 fps first.
 
 ## The user
 
@@ -141,7 +141,7 @@ Results must be worth what they cost.
 - **Short records**: ten lines for a thing not kept, under forty for a thing kept.
 - **One run before, one after.** Fix the planet, the places and the sizes before photographing or measuring.
 - **This file stays under 2,300 words.** The history is in `docs/DECISIONS.md`.
-- **A new session for each step.**
+- **One session carries on through the steps** (the user, 10 December).
 - A change to looks alone (colours, lines on the map) needs the Earth test and one planet in the app, not 16
   planets through the chain. The bench is rebuilt only when something must be measured.
 - Not worth doing: hours for a difference a user would hardly see.
@@ -151,8 +151,7 @@ Results must be worth what they cost.
 - Long runs go in the background; carry on meanwhile and wait with one `until ...; do sleep 60; done` loop.
 - Measure before changing, and set the pass marks from the Earth before trying anything. Then one change at a
   time. No long rounds of tuning: if a few tries do not move the mark, stop, record it, and think again.
-- Delete old snapshots and bench outputs from the scratch folder (it filled the disk once); give `rm -rf` plain
-  paths, not shell variables.
+- Delete old snapshots and bench outputs from the scratch folder; give `rm -rf` plain paths, not shell variables.
 - Heavy test files one at a time (`--test-concurrency=1`) if memory is short.
 
 ## Planet work

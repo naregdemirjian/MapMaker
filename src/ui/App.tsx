@@ -61,6 +61,8 @@ export function App() {
           if (t) { e.preventDefault(); store.set({ tool: t.id }); return; }
         }
       }
+      // (In the Globe studio, D401, the other keys are the globe's own: none reaches the map, its date or its lists.)
+      if (store.pageNow() === 'globe') return;
       // Space: history plays or pauses (world-building), or the shot (presentation).
       if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !store.pending && !(e.target as HTMLElement)?.isContentEditable && tag !== 'BUTTON') {
         e.preventDefault();

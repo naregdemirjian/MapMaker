@@ -61,6 +61,233 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D405. The globe, step 5 (G5): camera paths, films, and out past the Moon to the stars and the galaxy
+
+(On the side branch, as D400.) **Why.** D400's step G5: camera paths, the zoom out to the Space maps, films.
+
+**What.** A row **Camera** under the views: **Round the world** (a turn in 48 seconds, westward, so the world is seen
+turning its own way); **Station's orbit** (420 km up, 51.6° to the equator, eastward, round in the time the world's
+gravity gives so low an orbit, the Earth's 93 minutes; the camera's look kept, ahead or back along the track as the
+station's cameras look; right-drag turns it and keeps the orbit); **Over the shadow** (9,000 km over the Moon's shadow
+in an eclipse of the Sun); **Out to the galaxy** (ten times further every 2 seconds). **Past the Moon** the wheel goes
+on out (not round the invented planet, whose place among the stars is not known), and from 2 million km the Space maps
+are laid over the globe where its camera sees them: the solar system to scale (orbits, planets named), the nearby stars
+named (from 300 times the Sun's distance), the Milky Way's picture (from 8,000 light-years), each faded into the next;
+the readout says how far ("15 million km", "32 light-years from the Earth"). Out there the camera stays still among
+the stars as the clock runs (near the world it turns with it, as before). The path out swings, from a tenth of a
+light-year, to 60° over the galaxy's plane behind the Sun, turns to its middle, north up, and ends 211,000 light-years
+out with the whole Milky Way in view. **A film** (panel Pictures and films): a path or the camera still; the clock from
+stopped to a day a second; 5 to 60 seconds; 1,280 × 720 to 3,840 × 2,160; 24, 30 or 60 frames a second; MP4 (H.264) or
+WebM (VP9) by the shots' encoder (D121). Each frame drawn at full quality and fixed by where the path began, so a slow
+frame changes nothing; progress, time left, Stop (nothing saved).
+
+**Seen in the test browser and mended.** The station's path forgot the camera's look. The galaxy's picture a grey haze
+from 1,000 to 8,000 light-years (its texels 34 to 137 light-years) and cut off at 105,700: it comes in from 8,000, and
+the path goes to 211,000. **A black screen from 2,000 to 8,000 light-years** (the nearby stars a speck, the galaxy not
+in yet): the globe's own stars come back as the nearby ones go (tested: never less than half a sky). The wheel slowed
+at exactly the Moon's distance (a rounding). Films and pictures far out used the galaxy's rough draft: they wait for
+its full picture, as the Space maps' films do (D193; painted once on a computer, about 15 seconds). **Far out a running
+clock turned the camera with the Earth**: the galaxy wheeled round once a day and was painted again every frame.
+
+**Checked.** In Node: the maps' shares by distance; the wheel, flying and gliding in from far; the path out (the near
+part as before, 60° over the plane at its end, no jumps, Mars's too); the maps where the sky has things (the Sun on one
+pixel in all three, Alpha Centauri within 19 px, Sagittarius A* within 3); the camera still among the stars far out,
+turning with the world near it. In the test browser at 1,916 × 1,118: the readout and the maps at 13 distances; films in
+MP4 and WebM (read back with ffprobe), progress and Stop; a film out to the galaxy; no page errors. **Speed** there (no
+graphics card): the maps cost nothing near the world (0.1 ms a frame), 2.4 ms for the solar system, 4 to 5 for the
+nearby stars, 6 for the galaxy with the camera still and the clock running (56 before the mend), 55 while the camera
+moves (as in the Space maps, whose galaxy the graphics card lays: here drawn in software).
+
+**Not done.** Close to the galaxy's plane its picture would blur, so it is not shown there; the sky between is the
+Earth's (right in its directions, its stars as seen from here). Not measured on a graphics card.
+
+### D404. The globe, step 4 (G4): any world: the planets, your invented planet, rings, and a look editor
+
+(On the side branch, as D400.) **Why.** D400's step G4: "the project's invented planets, the real planets, rings;
+the planet look editor".
+
+**What.** A row **The world** heads the Look panel: Earth, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and
+**Your planet**. The planets stand where they are for the date (the Space maps' orbits) and turn as the IAU's models
+say, so their seasons are right; drawn from Solar System Scope's pictures (CC BY 4.0, from NASA's), their air as the
+Earth's scaled, Saturn's rings from its picture, lit on the side the Sun lights and glowing through on the other.
+**Your planet** is the map open, if it is of an invented planet: its relief and its ground's colours as the map shows
+them (a simulated planet's land in detail once made), its sea coloured by its depth, frozen sea white; its size, day,
+year, tilt (a locked one's star fixed over longitude 0) and air from its settings; grey until made, made again when the
+map changes. Views elsewhere: Whole planet, Low orbit, Looking down (from 2,500 km: closer, the pictures' pixels show),
+and Sunrise where there is air. **The look editor** (your planet): the sea's and the land's colour and how strongly
+(light and shade kept, snow and ice white), the sky's colour (the colour the air scatters; sunsets its opposite, blue
+under a red sky, as on Mars), rings (inner and outer edge, density, colour; Saturn's bands), and looks kept by name.
+
+**Seen in the test browser and mended.** The planets grey (their picture came after the frame and no redraw was asked).
+A black dot in the Sun from Jupiter out (its light past what the picture's half floats hold: capped). No Sun at Neptune
+(less than a pixel across: drawn at least 1.2 pixels, as much light). A sunrise on airless Mercury (a glare over a black
+rim: not offered). **Your planet blue-grey**: its colours are measured on Sentinel-2 cloudless (D273), the map's
+photograph, brighter and bluer than the Blue Marble the globe's light is set by (land 1.8 times, sea 6 times): mapped
+channel by channel in linear light, fitted on the Earth's land (bytes' error 12, 13, 29 → 10, 8, 11), snow kept, the sea
+as the deep seas compare. From afar it changed little: the air's blue rules a cloudless world (the Earth's air alike).
+**Rings in front of a planet hidden** by the haze of its rim (Saturn's too): rings outside the air are laid over it now.
+
+**Checked.** Oppositions of Mars, Jupiter (two), Saturn, Uranus and Neptune within 1° of 180°; the equinoxes of Mars
+(1.5°), Saturn (2009 and 2025, 0.5°) and Uranus (1°); the Earth turned as before (1e-5); the fitted colours on the
+Earth's forest, desert and deep sea; an invented planet's seasons, day and locked star; its air (none below 0.5 mbar,
+the Earth's like the Earth's, a thick one capped); the look's settings made valid; looks kept. In the test browser at
+1,916 × 1,118: the seven planets' views; a generated planet and a simulated one with its land in detail (history 40 s,
+relief 3 min, ground 45 s), each view and map look, rings, a red sky, colours, a look kept and shown again; no page errors.
+The pictures are made a few rows at a time (0.3 s spread over frames for 4,096 × 2,048).
+
+**Seen, not mended.** Close in (below about 1,500 km) your planet shows its ground's 10 km pixels and its coasts'
+steps: the finer pattern (D369) is the map's alone, and the Earth's 500 m pictures have no planet's. No clouds: from afar
+it looks hazier than the Earth. A generated planet (D97) takes the Earth's day, year, tilt and air. One look is shown for
+all your planets (kept looks by name). A small lit sliver of ring beside a planet's rim, between it and its shadow on the
+rings, is true. Not measured on a graphics card.
+
+### D403. The globe, step 3 (G3): the Moon and the shadows: eclipses found and seen, both ways
+
+(On the side branch, as D400.) **Why.** D400's step G3: "the Moon; eclipses both ways; the corona; earthshine; the Sun
+and Moon views". The Moon, both shadows and earthshine were drawn since G1; nothing found an eclipse or showed one.
+
+**What.** Two views more: **Earth and Moon** (side by side, lit as they are at that moment: seen from beyond the one
+nearer the Sun, far enough that the Moon looks smaller than the Earth) and **Sunrise** (from the Space Station's
+height, the Sun just over the Earth's rim). A row **Eclipse of the Sun ◀ ▶, of the Moon ◀ ▶** goes to the one before
+or after the moment shown (within five years) and stops the clock; a note names it ("Total eclipse of the Sun ·
+2 August 2027, 10:07 UTC · greatest over 25° N, 33° E") with **From space** (the Moon's shadow on the Earth from
+12,000 km; the Moon in the Earth's shadow from 40,000 km) and **From the ground** (where it is greatest, through a
+long lens: the Sun or the Moon a fifth of the picture across). Found as NASA finds them: the new or full Moon, then
+the moment the shadow's axis passes nearest the Earth's centre (the Sun's) or the Moon nearest the shadow's axis (the
+Moon's); the kind from the shadows' sizes (Danjon's rule for the Earth's). Faint (penumbral) eclipses of the Moon are
+left out of the buttons.
+
+**Seen in the test browser and mended** (each was wrong at first): the Moon in the Earth's shadow was black (the red
+light bent through the air was there, ten thousand times too faint for the camera): now shown as the eye adapts, the
+light it gets on a squeezed scale (its fourth root, its colour kept): dark red, the shadow's edge clear. The ring
+eclipse was lost in glare: looking at the Sun close (its disc over 1.5 % of the picture across) while it shows, the
+camera takes it through a Sun filter (the exposure set for its disc), so the bite or the ring is seen; the filter
+comes off as totality comes. The corona was a thin ring: now bright at the rim, streamers out to two or three of the
+Sun's radii, small pink prominences (seen in the short eclipse of 12 August 2026; the long one of 2027 hides them, as
+the real Moon does); only when the Moon hides the Sun (at first also when the Earth's rim did). The Moon looked bigger
+than the Earth (the camera 120,000 km beyond it; now 300,000). The note's time was cut to the minute (17:45:57
+showed 17:45): now rounded. Kept views may be as narrow as 1° (were 5°: the long lens's would not have come back).
+
+**Checked.** Against NASA's catalogues (Espenak): the eleven eclipses of 2024 to 2026 one after another, greatest
+moments within 1.5 minutes (solar −93 to +47 s, lunar −20 to +43 s), kinds, places within 100 km, the shadow axis's
+distance and the umbral magnitude within 0.003; those of 2027 and 2028 the app showed have NASA's dates, kinds and
+places; eleven found in 0.11 s. Back as well as on, never the eclipse at the moment itself; new and full Moons to the minute. Tests also:
+both bodies in the Earth and Moon view and lit, the Moon the smaller; the Sun 0.2 to 1.2° over the rim at sunrise;
+from the ground the Sun hidden (over 99.9 %), the corona on, no filter; an hour before and at a ring, the filter on.
+In the test browser at 1,916 × 1,118: both views and the buttons through seven eclipses, no page errors.
+**Seen, not mended**: at totality the sky is black and starry (the air's light is reckoned once scattered, so the
+shadowed air gives none; the true sky is deep blue with a few stars); city lights close in are soft blots (G1).
+
+### D402. The globe, step 2 (G2): your map on the globe, in six looks, its names upright
+
+(On the side branch, as D400.) **Why.** D400's step G2: "see the map, atlas, tint, night and glass looks made from
+their own map, names upright; change a look and keep it".
+
+**What.** "Your map" heads the Look panel: six looks (Photo, as before; **Map**, as drawn, under a lamp; **Atlas**,
+the countries' colours, the sea by its depth, the relief raised; **Tint**, the photograph tinted; **Night lines**,
+borders glowing on the night side; **Glass**, a dark globe of glowing borders, coasts and a grid), a strength (0 to 2)
+and names on or off, kept with the globe's other settings. For maps of the Earth (a sphere whose ground is the
+Earth's; other maps say why, G4); the map as on History's date, on the timeline viewed; nothing of the project is
+written. The app's own map drawing makes a flat picture of the whole world (4,096 × 2,048: the whole map, or its
+fills and borders, or its borders alone, as the look needs) and, when the camera rests close in, a sharper one of
+what is in view (at most 12 million pixels); each goes to the card a slice a frame, the one before kept until it is
+whole. Names are placed on the flat pictures and drawn upright over the globe after each frame, and on pictures
+saved: kept off the sky, clear of the globe's buttons, faded towards the rim.
+
+**The lamp** (Map, Atlas, Glass): from over the viewer's left shoulder, 29° off the line of sight, with half the air
+(a thin halo; the colours clear through it). **Tried and not kept**: 53° off, as a desk lamp: the edge of the light
+crossed the globe and the air there glowed red as at sunset. The Atlas at first was pale: its fills are see-through
+on the map (here made solid), its sea and bare land too light under the lamp (now as dark as the map's own sea).
+
+**Speed.** A frame costs the names alone (1 to 3 ms in software; in the photograph's look nothing). Drawing the map
+holds the page: the whole world 1 to 1.9 s in software, once for a look or a change of map; the sharper picture 0.3 to
+1.4 s, only with the camera at rest and the clock slower than 60 times (then when it slows), given up if the camera
+moves first. **Not known**: these times on the user's computer (its card draws maps faster than software; not
+measured).
+
+**Checked.** Tests: the looks kept and made valid; places on the picture, the rays' inverse, the globe told from the
+sky; what a view shows (its box across the date line, a pole, how sharp); the flat pictures' boxes. In the test
+browser at 1,916 × 1,118: each look's sharp frame; close views over land (Europe from 1,500 km, the Alps from 300 km
+looking ahead, India from 4,000 km) with the sharper picture; a picture saved with its names; no page errors.
+**Mended on the way**: a jump to a view never asked for the sharper picture; one could start in the middle of a drag;
+Space on the globe ran the clock without the panel knowing (G1); names hung over the rim and under the buttons.
+**Seen, not mended**: looking ahead from low, the near ground is softer than straight down (one picture serves
+the whole view, to the horizon).
+
+### D401. The globe, step 1 (G1): a Globe studio, the Earth in space with the real Sun for any date and time
+
+(On the side branch, as D400.) **Why.** The user (10 December): "Ok lets build it", every step in this session.
+D400's three choices were not answered: its recommendations are taken, as near as the app allows.
+
+**What.** A sixth studio, **Globe** (Alt+6; a studio rather than D400's tab: the app's pages are studios), its own
+panels: the globe, Look, Speed and pictures, Time. Nothing of a project is read or written; a session never opens
+in it; away from it nothing is drawn; Space, arrows and Delete there never reach the map. Its code (110 KB) loads on
+first opening. The **pictures ship with the app** (`data/globe`, 16 MB, not 30: WebP, and the stars split): there is
+no place to download them from. Four views (Whole Earth; Station, 420 km up with the afternoon below and the Sun
+just over the horizon; Looking down; Night side), glided between; drag turns the globe under the pointer, right-drag
+looks, the wheel comes closer, W A S D R F fly. Time: now, played at 1 to 3,600 times, any date and hour, the Sun's
+overhead point and the Moon's age said. Quick while moving, sharp when still; a frame meter; a speed test at the
+size shown, full HD and 2,560 × 1,440; pictures to 3,840 × 2,160 at full quality. Its settings are kept in the
+browser, never the time.
+
+**The stars, made again**: the Milky Way's glow as a picture (2,048 × 1,024) and 333,292 stars as points drawn
+each frame, sharp at any zoom. Gaia's terms allow no use that is sold (CC BY-NC 3.0 IGO): were the app ever sold,
+the stars need ESA's leave or another source.
+
+**Checked.** Tests: six studios and the Globe's layout; the camera (the ground grabbed stays under the pointer, the
+glide stays looking down, the station's Sun 3 to 9° up at the upper left); the Sun by the date; the files' readers.
+In the test browser (in software, no graphics card): every view reaches its sharp frame, a drag, the map's date
+unchanged by the keys, away and back, the speed test (1.2 to 2.9 s a frame in software: says nothing of a card), a
+picture saved; no page errors. **Mended on the way**: bright stars drawn twice (Canopus, Alpha Centauri, Capella,
+Procyon; of the brightest 50, 8 had a twin, now none: the glow taken away had made a saturated top uneven);
+near the poles a star broke into a row of points (2 to 3 times the stars a square degree at the same distance from
+the Milky Way, now 1.25: the climb looks along a row as far as a texel is high); the city lights lost every town
+below a fifth of full brightness (now only the picture's moonlit land, at most 43 of 255, is taken away, and the
+lights are twice as bright: the towns between the cities show, as in NASA's picture).
+
+**Not known**: the speed on the user's card (Speed and pictures, Test the speed); the colours on the user's screen.
+**Seen, not mended**: close in (Looking down) the clouds and the sea are soft: the pictures hold 5 km a texel.
+**Tried and not kept**: the stars from the 4,096 picture alone (close in, a grid of dots in square glows); at the
+poles, a wider box alone (still twice the stars).
+
+### D400. The globe: the Earth and any planet as a sphere, with the real Sun and Moon: a plan (not built yet)
+
+(Numbered D400 because it was made on a side branch, `claude/side-17968754092507`, beside the main line's D384 onward;
+renumber it if the lines are joined.)
+
+**Why.** The user (10 December): a map of the Earth as a sphere for space maps, with a photographic view, the Sun in
+its place, the Moon, a free camera, films as from the Space Station, the shadows of the Sun and of the Moon, a zoom
+out to the solar system and the galaxy; "the top priority ... is performance", 60 frames a second; beauty second;
+"this feature shouldn't interfeer with anything else". Plan: `docs/GLOBE_PLAN.md`; pictures: `docs/research/globe/`.
+
+**The idea.** A Globe tab: five views (Map, Photo, Sun, Moon, Station); 18 ideas for beauty (air from physics, the
+real Sun and Moon by the date, eclipses both ways, city lights at dusk, cloud shadows, glint, relief, detail where
+close, real stars, airglow, a photographer's camera, camera rigs, your map in four looks, a look editor, the zoom out
+to the Space maps, time-lapse, pictures and films out) and 12 for speed (spheres by maths, the air's tables once, the
+air at half size, steps where they count, drawing only on change, a size that gives way, quick moving and sharp when
+still, pictures in slices, shaders prepared in the background, camera-relative positions, loaded only when opened,
+a frame meter). Apart from the rest: its own folder, bundle and drawing surface; reads maps (D127's flat picture)
+and planets, never writes them.
+
+**The concept** (`docs/research/globe/concept/`): a WebGL2 renderer drawing 32 frames from NASA's pictures and the
+app's data, in software here. Checked: the 2024 eclipse's shadow within 19 to 46 km of NASA's path (Meeus); the
+air's share of a frame, 58 % (whole Earth) to 74 % (station looking down). Estimated on a card like the user's
+(software times divided by 1,000 to 300) at 1,920 × 1,080: 1.7 to 9.8 ms a frame with the air at half size and at
+most 32 steps; up to 26 ms as the concept draws. Found: close in, an invented planet's mountains show their cells
+(the planets' own fault, D344).
+
+**Steps**: G1 the globe and the real Sun, first measuring speed on the user's PC (2 to 3 sessions); G2 your map on
+the globe; G3 the Moon and the shadows; G4 any world; G5 films (2 each; G5 2 to 3): about ten to twelve.
+**Not known**: any speed on a graphics card; stutters when shaders and pictures are prepared; colours on the user's
+screen; real clouds of a chosen day; aurora; the handover to the Space maps.
+
+**Tried and not kept** (in the concept): the upper air's glow at full strength (everything green; now a thin line);
+the night look's map colours glowing (a muddy mosaic; now borders and coasts); a backlit Earth with the Sun behind
+its edge as the Sun view (the air's ring too thin to see; now a crescent beside the Sun).
+
+**For the user to choose** (recommendations first): a Globe tab of its own; the pictures (about 30 MB) downloaded on
+first use; built whenever the user says.
+
 ### D388. City maps: templates of real city parts, picked for a place; real cities measured (a design)
 
 **Why.** The user, on D387's design (10 December): "Maybe some things will be like defaulty set templates just for

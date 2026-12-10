@@ -1200,3 +1200,59 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .send-target .small { font-size: 11px; }
 .send-done { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); }
 .send-done code { word-break: break-all; }
+
+/* The Globe studio (D401): the globe fills its panel, black; its overlays let the pointer through but for buttons. */
+.dock-panel-host > .globe-panel, .dock-panel-host > .globe-time { flex: 1 1 0; min-height: 0; }
+.globe-panel { position: relative; background: #000; overflow: hidden; }
+.globe-box { position: absolute; inset: 0; }
+.globe-hud { position: absolute; pointer-events: none; color: #e6e6e6; font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,0.85); }
+.globe-hud button { pointer-events: auto; }
+.globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: calc(100% - 260px); }
+.globe-presets { display: flex; gap: 4px; flex-wrap: wrap; }
+.globe-looks { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
+.globe-presets button { background: rgba(28,28,28,0.75); border-color: rgba(255,255,255,0.16); text-shadow: none; }
+.globe-ecl-name { align-self: center; margin: 0 2px 0 4px; }
+.globe-ecl-name:first-child { margin-left: 0; }
+.globe-eclipse { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #e6e6e6; }
+.globe-ecl-from { display: inline-flex; gap: 4px; }
+.globe-ecl-from button.on { border-color: var(--accent); }
+.globe-hint, .globe-top-right, .globe-meter { background: rgba(0,0,0,0.5); padding: 3px 8px; border-radius: 2px; }
+.globe-hint { color: #c8c8c8; }
+.globe-top-right { right: 10px; top: 10px; font-variant-numeric: tabular-nums; }
+.globe-meter { right: 10px; bottom: 10px; font-variant-numeric: tabular-nums; pointer-events: auto; display: flex; align-items: center; gap: 6px; }
+.globe-meter .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.globe-meter.fair .dot { background: var(--accent2); }
+.globe-meter.slow .dot { background: var(--danger); }
+.globe-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, 80%); background: rgba(22,22,22,0.9); border: 1px solid var(--line); border-radius: 2px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.globe-loading button { align-self: center; }
+.globe-bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.globe-bar > div { height: 100%; background: var(--accent); transition: width 0.25s; }
+.globe-film-progress { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; }
+.globe-film-progress button { align-self: flex-start; }
+.globe-error { border-color: var(--danger-line); }
+.globe-settings { padding-bottom: 10px; }
+.globe-section { padding: 2px 10px 8px; display: flex; flex-direction: column; }
+.globe-section > .muted { line-height: 1.45; }
+.globe-section > button { align-self: flex-start; margin-top: 8px; }
+label.globe-row, div.globe-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; color: var(--text); }
+input[type=color].globe-colour { flex: none; width: 34px; height: 20px; padding: 0 2px; border: 1px solid var(--line); background: none; cursor: pointer; }
+.globe-colour-fill { flex: 1; }
+.globe-kept { display: inline-flex; }
+.globe-kept button + button { margin-left: -1px; padding: 0 6px; }
+.globe-keep { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.globe-keep input { flex: 1; min-width: 0; }
+.globe-row-name { flex: 0 0 96px; color: var(--muted); }
+.globe-row .slider, .globe-row select { flex: 1; min-width: 0; width: auto; margin-top: 0; }
+label.globe-check { margin: 5px 0; }
+.globe-foot { padding: 10px; }
+.globe-time { display: flex; align-items: center; gap: 6px; padding: 6px 10px; flex-wrap: wrap; align-content: center; }
+.globe-date { font-weight: 600; font-variant-numeric: tabular-nums; margin: 0 4px 0 8px; white-space: nowrap; }
+.globe-time input[type=date] { padding: 2px 5px; }
+input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; }
+.globe-sun { white-space: nowrap; font-size: 12px; }
+.globe-speed-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.globe-speed-table th, .globe-speed-table td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--line2); }
+.globe-speed-table th { color: var(--muted); font-weight: normal; }
+.globe-speed-table tr.slow td:nth-child(3) { color: var(--accent2); }
+.globe-verdict { margin-top: 8px; color: var(--text); line-height: 1.45; }
+.globe-card, .globe-credits { margin-top: 6px; line-height: 1.45; }
