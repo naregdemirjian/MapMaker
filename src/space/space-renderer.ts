@@ -9,8 +9,13 @@ import { seeded } from '../presentation/looks.ts';
 import type { GalaxyDust } from './galaxy.ts';
 import type { GalaxyImage } from './galaxy-pictures.ts';
 import { galaxyGL } from './galaxy-gl.ts';
+import type { GalaxySettings } from './galaxy.ts';
+import type { GalaxyAppearance } from './galaxy-look.ts';
+import { galaxyVolume } from './galaxy-volume.ts';
+import type { PictureView } from './galaxy-picture-view.ts';
 import { DEFAULT_SKY, NAME_FONTS, hexRgb, mix, starColourIn, type SkyLook } from './sky-look.ts';
 import { territoryField, paintTerritory, territoryBorders, realmLabels, type TerritorySite } from './territory.ts';
+import { atlasGrid, armTitle, placeMark, ATLAS_COLOURS } from './galaxy-marks.ts';
 import { PHOTO_TEXTURES, RING_TEXTURE, sphereImage, ringImage, photoSize, type Pixels } from './planet-photos.ts';
 import { imageNow } from '../render-engine/assets.ts';
 
@@ -53,7 +58,20 @@ export interface SpaceDrawOptions {
   dust?: GalaxyDust;
   /** A galaxy's picture (D193), drawn on the galactic plane instead of the glow of points once there is one. */
   picture?: GalaxyImage | null;
-  armNames?: Array<{ name: string; at: Vec3 }>;
+  /**
+   * A galaxy in three dimensions (D391), drawn by the graphics card instead of its flat picture (which stays the way
+   * where the card cannot): a sample more each frame while the view rests, or with `still`, that many at once (an
+   * export's frame).
+   */
+  volume?: { galaxy: GalaxySettings; look: GalaxyAppearance; still?: number };
+  /** A galaxy map's render (D391), under everything else: the view is then its picture view. */
+  photo?: CanvasImageSource | null;
+  armNames?: Array<{ name: string; at: Vec3; path?: Vec3[] }>;
+  /**
+   * A galaxy map (D391): drawn as an atlas of the galaxy (as its look says): lines of longitude from the Sun (or home),
+   * places by their kinds' symbols, the arms' names along them.
+   */
+  atlas?: { home: Vec3; homeName: string };
   /** How the map looks (D130, D131, D132); absent: the natural look. */
   look?: SkyLook;
   /** Screen seconds into a shot (stars twinkle with it); absent: still. */
@@ -144,19 +162,34 @@ export class SpaceRenderer {
       ctx.restore();
       return;
     }
+    // A galaxy as photographed (D391): its render, or in three dimensions by the graphics card (each with its own far
+    // galaxies behind it); else its flat picture or its glow of points.
+    this.lastVolume = null;
+    const photo = o.photo && 'picture' in view && o.only !== 'names' ? (view as PictureView) : null;
+    const drawn = o.only === 'names' ? false : photo ? (this.photo(ctx, photo, o.photo!, look, !!o.transparent), true) : o.volume ? this.volume(ctx, view, o.volume, look, !!o.transparent) : false;
     // (Round a galaxy's picture: the faint stars and galaxies far beyond it, fewer than round a star map.)
-    if (!o.transparent && (o.picture ? true : !o.dust) && look.farStars > 0) this.farStars(ctx, view, o.picture ? look.farStars * 0.6 : look.farStars);
-    if (o.picture && o.only !== 'names') this.galaxyPicture(ctx, view, o.picture, look, !!o.transparent);
+    if (!drawn && !(o.volume && this.lastVolume) && !o.transparent && (o.picture ? true : !o.dust) && look.farStars > 0) this.farStars(ctx, view, o.picture ? look.farStars * 0.6 : look.farStars);
+    if (drawn || (o.volume && this.lastVolume)) { /* (drawn above, or being made: nothing in its place meanwhile) */ }
+    else if (o.picture && o.only !== 'names') this.galaxyPicture(ctx, view, o.picture, look, !!o.transparent);
     else if (o.dust && o.only !== 'names') this.dust(ctx, view, o.dust);
-    if (o.grid && o.only !== 'names') {
-      if (view.chart && look.chartGrid !== 'rings') this.chartGrid(ctx, view, cat?.radiusLy ?? 50, look, o.rings);
+    // (A galaxy map, D391: an atlas's lines, the rings alone as before, or none.)
+    const atlas = o.atlas && look.galaxyMarks === 'atlas' ? o.atlas : null;
+    if (o.grid && o.only !== 'names' && !(o.atlas && look.galaxyGrid === 'none')) {
+      if (o.atlas && look.galaxyGrid === 'atlas' && o.rings) atlasGrid(ctx, view, { home: o.atlas.home, rings: o.rings, homeName: o.atlas.homeName }, (a) => rgba(look.grid, a), (a) => rgba(mix(look.grid, '#ffffff', 0.35), a), NAME_FONTS[look.nameFont], Math.min(1, look.gridOpacity * 1.6));
+      else if (view.chart && look.chartGrid !== 'rings') this.chartGrid(ctx, view, cat?.radiusLy ?? 50, look, o.rings);
       else this.grid(ctx, view, cat?.radiusLy ?? 50, o.rings, o.axisLabel);
     }
-    if (o.armNames && o.names !== 'none' && (!o.only || o.only === 'names')) this.armNames(ctx, view, o.armNames);
+    if (o.armNames && o.names !== 'none' && (!o.only || o.only === 'names')) {
+      if (atlas) for (const a of o.armNames) armTitle(ctx, view, a.name, a.at, a.path, rgba(mix(look.names, '#c4d4ff', 0.35), 0.8), NAME_FONTS[look.nameFont]);
+      else this.armNames(ctx, view, o.armNames);
+    }
     if (o.orbits && o.only !== 'names') this.orbits(ctx, view, o.orbits);
     if (!cat || o.only === 'background') { ctx.restore(); return; }
     const placed: Array<{ s: Star; x: number; y: number; k: number }> = [];
+    // (A galaxy map's star systems, D391: all of them, only those held, or none; the one chosen always.)
+    const systems = o.atlas ? look.galaxySystems : 'all';
     for (const s of cat.stars) {
+      if (systems !== 'all' && s.minor && s.id !== o.selected && (systems === 'none' || !heldBy(o.holdings, s.id))) continue;
       const p = view.project([s.x, s.y, s.z]);
       if (p && p[0] > -60 && p[0] < W + 60 && p[1] > -60 && p[1] < H + 60) placed.push({ s, x: p[0], y: p[1], k: p[2] });
     }
@@ -214,7 +247,9 @@ export class SpaceRenderer {
       const weight = s.color ? 0.55 : s.id === 0 ? 1 : Math.max(0.15, Math.min(1, (9 - s.absmag) / 6));
       const flicker = look.twinkle > 0 && o.seconds !== undefined ? 1 - look.twinkle * 0.55 * (0.5 + 0.5 * Math.sin(o.seconds * (2.2 + 2.6 * hashOf(s.id)) * Math.PI + hashOf(s.id + 7) * 40)) : 1;
       // (The Sun seen as a star, D217: a blazing point of light with rays; not at the edge of a poster row.)
-      if (s.id === 0 && s.size && look.sunAsStar && !s.limb) { r = this.sunStar(ctx, x, y, look, u, flicker); }
+      // (A galaxy map as an atlas, D391: each place by its kind's symbol, star systems as small points.)
+      if (atlas) { const kind = s.kind ?? 'star system'; r = (s.minor ? 1.2 : s.id === 0 ? 4.8 : 4.3) * u * Math.min(1.6, grow); placeMark(ctx, kind, s.name, x, y, r, s.minor && held && look.colours === 'owner' ? held.color : ATLAS_COLOURS[kind] ?? '#ffffff', u); }
+      else if (s.id === 0 && s.size && look.sunAsStar && !s.limb) { r = this.sunStar(ctx, x, y, look, u, flicker); }
       else if (!(look.photo && s.size && PHOTO_TEXTURES[s.id] && this.photoBody(ctx, s.id, x, y, r * 1.25, sunAt ? [sunAt.x, sunAt.y] : null, look, u))) this.star(ctx, x, y, r, colour, look, weight, flicker, u);
       if (o.planets?.has(s.id)) { ctx.strokeStyle = 'rgba(120,220,200,0.7)'; ctx.lineWidth = Math.max(0.8, 1.1 * u); ctx.setLineDash([2 * u, 2 * u]); ctx.beginPath(); ctx.arc(x, y, r + 4.5 * u, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       if (held && look.colours !== 'owner') { ctx.strokeStyle = held.color; ctx.lineWidth = Math.max(1, 1.6 * u); ctx.beginPath(); ctx.arc(x, y, r + 3 * u, 0, Math.PI * 2); ctx.stroke(); }
@@ -601,6 +636,76 @@ export class SpaceRenderer {
       ctx.fillStyle = n.colour;
       ctx.fillText(n.text, n.x, n.y);
     }
+    ctx.restore();
+  }
+
+  /** How the galaxy in three dimensions stands after the last frame (null: not drawn so): samples taken, whether it rests, and the texel of its close map (D392; 0 none). */
+  lastVolume: { samples: number; done: boolean; ready: boolean; close?: number } | null = null;
+  /**
+   * A galaxy in three dimensions (D391): its light from the graphics card, added to the sky (on a transparent frame or
+   * a light sky, its light as the opacity instead). False where the card cannot draw it (the caller draws its flat
+   * picture); while its maps are being made, nothing yet (`lastVolume.ready` false).
+   */
+  private volume(ctx: CanvasRenderingContext2D, view: SpaceView, v: NonNullable<SpaceDrawOptions['volume']>, look: SkyLook, transparent: boolean): boolean {
+    const vol = galaxyVolume();
+    if (!vol) return false;
+    const m = ctx.getTransform(), k = Math.max(0.25, Math.hypot(m.a, m.b));
+    const [br, bg, bb] = hexRgb(look.background);
+    const alpha = transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
+    if (v.still) {
+      const c = vol.still(v.galaxy, v.look, view, k, alpha, v.still);
+      if (!c) return false;
+      this.lastVolume = { samples: v.still, done: true, ready: true };
+      this.lay(ctx, c, view, alpha);
+      return true;
+    }
+    const r = vol.view(v.galaxy, v.look, view, k, alpha);
+    if (!r) { this.lastVolume = vol.ok ? { samples: 0, done: false, ready: false } : null; return false; }
+    // (close: the texel of the close map in use, light-years, D392; 0 none.)
+    this.lastVolume = { samples: r.samples, done: r.done, ready: true, close: r.close };
+    this.lay(ctx, r.canvas, view, alpha);
+    return true;
+  }
+  private lay(ctx: CanvasRenderingContext2D, c: CanvasImageSource, view: SpaceView, alpha: boolean): void {
+    ctx.save();
+    if (!alpha) ctx.globalCompositeOperation = 'screen';
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(c, 0, 0, view.width, view.height);
+    ctx.restore();
+  }
+  private photoKept = new WeakMap<object, OffscreenCanvas>();
+  /** A render's picture with its light as its opacity (for a transparent frame or a light sky), made once. */
+  private photoAlpha(img: CanvasImageSource & { width: number; height: number }): OffscreenCanvas {
+    let c = this.photoKept.get(img);
+    if (c) return c;
+    c = new OffscreenCanvas(img.width, img.height);
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const id = g.getImageData(0, 0, img.width, img.height), px = id.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const a = Math.max(px[i], px[i + 1], px[i + 2]);
+      if (!a) { px[i + 3] = 0; continue; }
+      px[i] = (px[i] * 255) / a; px[i + 1] = (px[i + 1] * 255) / a; px[i + 2] = (px[i + 2] * 255) / a; px[i + 3] = a;
+    }
+    g.putImageData(id, 0, 0);
+    this.photoKept.set(img, c);
+    return c;
+  }
+  /** A galaxy map's render (D391), laid flat where its picture view puts it. */
+  private photo(ctx: CanvasRenderingContext2D, view: PictureView, img: CanvasImageSource, look: SkyLook, transparent: boolean): void {
+    const f = view.picture.fit;
+    const [br, bg, bb] = hexRgb(look.background);
+    const alpha = transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, view.width, view.height); ctx.clip();
+    if (!alpha) ctx.globalCompositeOperation = 'screen';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.translate(f.w / 2, f.h / 2);
+    ctx.transform(f.cos, f.sin, -f.sin, f.cos, 0, 0);
+    ctx.scale(f.s, f.s);
+    ctx.translate(-f.cx, -f.cy);
+    ctx.drawImage(alpha && 'width' in img ? this.photoAlpha(img as CanvasImageSource & { width: number; height: number }) : img, 0, 0);
     ctx.restore();
   }
 
@@ -1034,8 +1139,16 @@ export class SpaceRenderer {
     // hundreds fill it, their names say whose they are, and the systems are named only close in, like the rest.)
     const manyHeld = !!o.holdings && placed.reduce((n, p) => n + (p.s.minor && heldBy(o.holdings, p.s.id) ? 1 : 0), 0) > 40;
     const want = (s: Star) => o.names === 'all' || s.id === 0 || s.id === o.selected || (!!heldBy(o.holdings, s.id) && !(s.minor && manyHeld)) || (s.minor ? zoom > 1.6 : (!s.system && (!catalogueName(s.name) || zoom > 1.2 || s.absmag < 9)) || zoom > 2.2);
-    const order = placed.filter((p) => want(p.s)).sort((a, b) => rank(a.s) - rank(b.s));
-    function rank(s: Star): number { return s.id === o.selected ? -1e9 : s.id === 0 ? -1e8 : heldBy(o.holdings, s.id) ? -1e7 + s.absmag : s.size ? -s.size : catalogueName(s.name) ? s.absmag + 100 : s.absmag; }
+    // (A galaxy map as an atlas, D391: its places in the order they are listed, the best known first, and fewer of them
+    // named when the whole galaxy is in view.)
+    const atlasMap = !!o.atlas && look.galaxyMarks === 'atlas';
+    let order = placed.filter((p) => want(p.s)).sort((a, b) => rank(a.s) - rank(b.s));
+    function rank(s: Star): number { return s.id === o.selected ? -1e9 : s.id === 0 ? -1e8 : heldBy(o.holdings, s.id) ? -1e7 + s.absmag : atlasMap && !s.minor ? -1e6 + s.id : s.size ? -s.size : catalogueName(s.name) ? s.absmag + 100 : s.absmag; }
+    if (atlasMap && o.names !== 'all') {
+      let places = 0;
+      const few = zoom < 0.35 ? 14 : zoom < 1 ? 22 : Infinity;
+      order = order.filter((p) => p.s.minor || p.s.id === 0 || p.s.id === o.selected || heldBy(o.holdings, p.s.id) || ++places <= few);
+    }
     // (Realms' names are written over the stars: star names keep out of their way.)
     const boxes: Array<[number, number, number, number]> = this.realmNames.map((n) => n.box);
     // On a chart (D131), a star's height above or below the plane beside its name.
@@ -1043,9 +1156,11 @@ export class SpaceRenderer {
     // (No more than about a hundred names on a full frame, the most important first.)
     const most = Math.round(110 * Math.max(0.3, (view.width * view.height) / (1920 * 1080)));
     let written = 0;
+    // (A galaxy map as an atlas, D391: names clear of the places' symbols, tinted as their kinds.)
+    const atlas = !!o.atlas && look.galaxyMarks === 'atlas';
     for (const { s, x, y } of order) {
       const z = heights && !s.minor && s.around === undefined && Math.abs(s.z) >= 0.05 ? s.z : null;
-      const w0 = ctx.measureText(s.name).width, gap = 6 * u;
+      const w0 = ctx.measureText(s.name).width, gap = (atlas ? (s.minor ? 5 : 9.5) : 6) * u;
       const w = w0 + (z === null ? 0 : 3 * u + this.heightWidth(ctx, z, size, look));
       // Right of the star, else left, above or below: the first place no name has taken.
       const places: Array<[number, number]> = [[x + gap, y], [x - gap - w, y], [x - w / 2, y - size], [x - w / 2, y + size]];
@@ -1060,7 +1175,7 @@ export class SpaceRenderer {
       ctx.strokeStyle = rgba(look.background, 0.85);
       ctx.lineWidth = 3 * u;
       ctx.strokeText(s.name, bx, by);
-      ctx.fillStyle = s.id === o.selected ? '#ffe9a6' : heldBy(o.holdings, s.id)?.color ?? rgba(look.names, 0.92);
+      ctx.fillStyle = s.id === o.selected ? '#ffe9a6' : heldBy(o.holdings, s.id)?.color ?? (atlas && !s.minor ? rgba(mix(look.names, ATLAS_COLOURS[s.kind ?? ''] ?? look.names, 0.45), 0.95) : rgba(look.names, 0.92));
       ctx.fillText(s.name, bx, by);
       if (z !== null) this.height(ctx, bx + w0 + 3 * u, by, size, z, look, u);
       this.lastNames.push(s.name);

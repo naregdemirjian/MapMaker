@@ -10,6 +10,7 @@
 // et al. 2014 (ApJ 783, 130), scaled to that distance, carried on round the far side of the galaxy
 // (where they are less well known); the long bar points 27° from the line to the Sun. Places are
 // placed from their galactic longitude, latitude and distance (rounded values from the literature).
+import type { GalaxyAppearance, GalaxyRender } from './galaxy-look.ts';
 import { seeded } from '../presentation/looks.ts';
 import type { Star, StarCatalogue } from './catalogue.ts';
 import type { Vec3 } from './space-view.ts';
@@ -23,8 +24,12 @@ export interface GalaxySettings {
   systems: number;
   /** A galaxy of one's own: how many arms, how tightly wound (degrees), its size (light-years) and whether it has a bar. */
   arms: number; pitch: number; radiusLy: number; bar: boolean;
-  /** Its picture painted at full detail and kept, instead of the draft made while working (D193). */
+  /** Its picture painted at full detail and kept, instead of the draft made while working (D193; before D391). */
   baked?: boolean;
+  /** How it looks in three dimensions (D391). */
+  appearance?: GalaxyAppearance;
+  /** Its render (D391): the picture the map shows, flat, once made. */
+  render?: GalaxyRender;
 }
 export const DEFAULT_GALAXY: GalaxySettings = { kind: 'milkyway', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 
@@ -199,14 +204,22 @@ export function galaxyDust(m: GalaxyModel, count = 18000, seed = 11): GalaxyDust
   return { points, count, colors: ['#ffcf94', '#9dbcff', '#c9d2ee', '#ff8fc0'], size: m.radiusLy / 190 };
 }
 
-/** Where an arm's name is written: on the arm, part way out. */
-export function armLabels(m: GalaxyModel): Array<{ name: string; at: Vec3 }> {
+/**
+ * Where an arm's name is written: on the arm, part way out; with the arm's line on either side of it (D391: an atlas
+ * writes the name along the arm).
+ */
+export function armLabels(m: GalaxyModel): Array<{ name: string; at: Vec3; path: Vec3[] }> {
   return m.arms.map((a) => {
     const target = Math.min(m.radiusLy * 0.72, Math.max(m.bulge * 4, a.rRef * 1.15));
     let beta = a.betaRef - Math.log(target / a.rRef) / Math.tan(a.pitch * RAD) / RAD;
     beta = Math.max(a.from + 10, Math.min(a.to - 10, beta));
     const [x, y] = armPoint(a, beta);
-    return { name: a.name, at: [x, y, 0] as Vec3 };
+    const path: Vec3[] = [];
+    for (let b = Math.max(a.from, beta - 70); b <= Math.min(a.to, beta + 70) + 1e-9; b += 2) {
+      const [px, py] = armPoint(a, b);
+      if (Math.hypot(px, py) <= m.radiusLy) path.push([px, py, 0]);
+    }
+    return { name: a.name, at: [x, y, 0] as Vec3, path };
   });
 }
 
@@ -245,8 +258,8 @@ export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
 }
 
 /** Galaxy catalogues once made (by their settings). */
-const made = new Map<string, { cat: StarCatalogue; dust: GalaxyDust; arms: Array<{ name: string; at: Vec3 }>; model: GalaxyModel }>();
-export function galaxyCached(g: GalaxySettings): { cat: StarCatalogue; dust: GalaxyDust; arms: Array<{ name: string; at: Vec3 }>; model: GalaxyModel } {
+const made = new Map<string, { cat: StarCatalogue; dust: GalaxyDust; arms: Array<{ name: string; at: Vec3; path: Vec3[] }>; model: GalaxyModel }>();
+export function galaxyCached(g: GalaxySettings): { cat: StarCatalogue; dust: GalaxyDust; arms: Array<{ name: string; at: Vec3; path: Vec3[] }>; model: GalaxyModel } {
   const key = JSON.stringify(g.kind === 'milkyway' ? [g.kind, g.seed, g.systems] : [g.kind, g.seed, g.systems, g.arms, g.pitch, g.radiusLy, g.bar]);
   let c = made.get(key);
   if (!c) {

@@ -20,6 +20,9 @@ export interface SpaceView {
   target: Vec3;
   /** Seen as a flat chart (D131). */
   chart?: boolean;
+  /** Where the camera is (light-years) and how many pixels a radian spans at the middle of the picture (not on a chart): for drawing the galaxy in three dimensions (D391). */
+  eye?: Vec3;
+  focal?: number;
 }
 
 /** How far the camera stands from what it circles, in radii of the space shown. */
@@ -66,7 +69,7 @@ export function makeSpaceView(cam: Camera, width: number, height: number, radius
     const y = -(vx * up[0] + vy * up[1] + vz * up[2]) * scale * k;
     return [cx + x * cr - y * sr, cy + x * sr + y * cr, k];
   };
-  return { camera: cam, width, height, unit: width / 1920, scale, project, right, up, forward, target };
+  return { camera: cam, width, height, unit: width / 1920, scale, project, right, up, forward, target, eye, focal: scale * D };
 }
 
 /**

@@ -5,8 +5,9 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **The work is on the branch `claude/blissful-ride-vlwibx`** (since D380), from `claude/upbeat-ptolemy-6erec9`
-  (D362 to D379). `main` is old. Base work on it, or start yours from it and name it here.
+- **The work is on the branch `claude/nifty-pascal-tkzcet`**: on 10 December the main line (`claude/blissful-ride-vlwibx`)
+  joined with the globe, the planets' close-ups and the galaxy. `main` is old. Base work on it, or start yours from it
+  and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
   trying a thing again. **The next number is D393** (D400 to D405 are the globe's: after D399 go on from D406).
@@ -23,15 +24,11 @@ change it when the user changes a wish.
 **Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through.**
 
 1. Plain faults: **done** (D346).
-2. Mountains: **colours done** (D347); **the too-high land mended** (D350): peaks 6 to 9 km (were 15 to 24), land
-   above 6 km 0.13 % (was 0.75; the Earth 0.003 to 0.018).
-3. Grain from the land's shape: **measured, not built** (D348): the Earth's fine pattern of colour does not follow
-   its shape (3 to 10 %).
-4. Deserts: **measured, not built** (D349): no rule finds the Earth's salt flats; the winds do not say
-   where sand lies.
+2. Mountains: **colours done** (D347); **the too-high land mended** (D350): peaks 6 to 9 km (were 15 to 24).
+3. Grain from the land's shape: **measured, not built** (D348).
+4. Deserts: **measured, not built** (D349).
 
-**The fine pattern from the Earth's photograph is in the app** (D352): land pixels equal to their
-neighbours 38 → 2.5 % (the Earth 3).
+**The fine pattern from the Earth's photograph is in the app** (D352).
 **The finer pattern is in the app** (D369): the Earth's grain to 2.44 km close in, tied to the planet's relief
 (D368); `stage3/finer/build.sh` remakes its data.
 **9 December: the user asked for three: the tie, the finer picture, one pass of optimising (all done: D368, D369, D389).**
@@ -98,6 +95,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **City maps** (design D387, D388, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user. Real cities
   measured: `docs/research/city-maps/real/`.
 - **The globe** (D400 to D405, `docs/GLOBE_PLAN.md`): done, five steps. 60 fps first.
+- **Galaxy maps (D391, D392)**: in 3D, rendered as photographs, sharp close in; an atlas look.
 
 ## The user
 
@@ -179,10 +177,9 @@ Results must be worth what they cost.
   (The Earth test overstates lakes: its cells' means hide the true gorges, D308.)
 - **Looks are judged in the app itself too**: `kit/looks.e2e.ts` makes a planet there and photographs its three
   looks at three sizes beside the app's Earth (8 minutes). The bench's pictures draw the engine's water; the app's
-  maps draw a planet's rivers by their own routine (D337) and its lakes from the water at 20 km (D338: a third
-  of the bench's).
+  maps draw a planet's rivers by their own routine (D337) and its lakes from the water at 20 km (D338).
 - **The measuring bench** is rebuilt in a scratch folder with
-  `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` (see the kit's README), and the
+  `sh docs/research/planet-realism/kit/setup.sh <scratch folder>` and the
   Earth's mapped rivers, lakes and plates for the yardstick with
   `kit/fetch-earth.sh <scratch folder>`. The quick interface run of the planet steps: `python3
   docs/research/planet-realism/kit/make-quick.py`, then run `e2e/_quick.e2e.ts`.

@@ -288,6 +288,87 @@ its edge as the Sun view (the air's ring too thin to see; now a crescent beside 
 **For the user to choose** (recommendations first): a Globe tab of its own; the pictures (about 30 MB) downloaded on
 first use; built whenever the user says.
 
+### D392. The galaxy close in: close maps, a thin sheet in the plane, single stars, dark clouds
+
+**Why.** D391's known fault: close in, the galaxy was soft (its maps hold 70 light-years a texel while working, 35 in
+a render), and at a slant each speck of the maps, carried up through the layers, showed as a streak.
+
+**What.**
+- **Close maps**: where a view (or a render's tile) shows the disc 1.6 times finer than the whole galaxy's map holds,
+  a second map of just that square is painted on the card (2,048 texels, as fine as a pixel there), with detail only
+  it can hold: dark clouds in the dust (soft lumps, the finer inside the coarser), knots in the young stars and inside
+  the glowing clouds. The working view paints it a few strips a frame while it rests, then uses it (its samples start
+  again); a render paints one for each tile that wants one; a still (exports) too.
+- **A thin sheet in the plane**: 70 % of the young stars and the glowing gas lie in a sheet met once where each ray
+  crosses the plane, read as finely as the pixel there (with the card's anisotropic filtering, up to 8 times, where it
+  has it): sharp at any slant. 70 % of the dust is read there too, but spread up and down as thick as before, so it
+  dims as much of the old stars' light. The rest stays in thick layers, smoothed close in as far as their thickness
+  shows at that slant (else streaks), as before from afar. Below 17 degrees less in the sheet; below 6, none.
+- **Single stars in the plane**: classes of stars from rare bright ones (one to a 400 light-year cell) down, each a
+  quarter as bright and four times as many, in clusters and loose groups, most a little fainter and a few several
+  times brighter; a class comes in as its cells grow from 2 to 7 pixels apart, so the closer the view the more stars.
+  Where the disc is bright, more; blue-white in the arms, yellow-white elsewhere, some orange; dimmed by the dust in
+  front. The glow gives up the light they take (4.5 % a class), so the galaxy is as bright from afar as before.
+- **Mended (D391)**: on a card too slow for the view (frames seconds apart, as without a graphics card) the working
+  view stayed at full size, its rule counting only frames under 2 s apart; it now counts every frame asked for while
+  the view is being drawn, and paints a close map in fewer rows a frame there.
+
+**Checked.** Type check; `npm test` (916 pass, 1 new: close maps wanted close in and not from afar, edge on or
+looking away; a point on its pixel's ray); build; the shaders compiled in the test browser. Pictures there before and
+after, at fixed views: close in near the Sun at a slant and from above (sharp, no streaks; single stars; knotted
+clouds; dark clouds; a lane from above 13 % darker than beside it, 14 before); the whole galaxy tilted (lanes as
+dark, fine detail 10 % more) and edge on (the same). Time in the test browser, small views one at a time: the whole
+galaxy 100 → 104 s, close in 115 → 122 s. In the app (test browser): the close map painted while the view rests; the
+page answers in 1 to 2 s while the view is drawn (5 to 7 before the mend); the workflow's Milky Way step passes, now
+waiting for the view to rest before using its buttons (its first frames take half a minute there).
+**Not kept.** Smoothing the thick layers the way the ray goes at every distance (the whole galaxy 8 % softer; with
+anisotropic filtering in software, over 20 minutes a picture); the dust's sheet dimming only what lies behind the
+plane (lanes from above fainter); dust gathered into thin threads (a network like cracked mud); single stars all
+alike and many orange (glitter).
+**Known faults.** Close in, dark clouds let more light through than the same dust spread evenly, so a lane is a
+little lighter there than from afar. The flat render is still a picture: zoomed past its pixels it shows them.
+
+### D391. The Milky Way overhauled: a galaxy in three dimensions, rendered as a photograph, seen flat as the map
+
+**Why.** The user (10 December): "complete overhaul of the milky way thing": in three dimensions; "render" instead of
+bake, worked on until it looks like a real photograph of the galaxy; that render saved, opened at any time, and the
+map then works on it in two dimensions; the three-dimensional working view always to go back to; appearance first,
+then speed while working; and a look of the galaxy map's own, not the star map's.
+
+**What.**
+- **The galaxy in three dimensions** (`galaxy-volume.ts`, WebGL2 with float targets): face-on maps of the galaxy made
+  once on the card (young stars, glowing gas, dust, the old disc's grain; from the painter of D193), then the volume
+  marched along each pixel's ray: thin and thick old discs, young stars and gas in thin layers, dust thicker than them
+  that dims and reddens (more for blue light), lifted dust filaments and clumps from a 3D noise, the bulge, bar and
+  core, a halo; 200,000 single stars as points dimmed by the dust before them; far galaxies behind. Each frame adds a
+  jittered sample; the exposure is metered from the light (half the galaxy's light at a key, the brightest pixels held
+  below white), shown with an asinh curve that keeps colours. Working view: 2048 maps, 40 steps, up to 40 samples
+  while resting, half resolution while moving, fewer pixels on cards too slow for the size.
+- **Render…** (top left of the map): size (as the view to four times it, up to 12,000 px) and quality (48, 128 or 320
+  samples); made in tiles from the middle out at full detail (4096 maps, 96 steps), its progress shown, stoppable; kept
+  as a PNG among the project's files and in the map's settings (`galaxy.render`: file, size, camera, shape, look,
+  exposure, samples; one undo step). The map is then **the render, flat**: dragged, zoomed about the pointer, turned;
+  the stars, places, realms and names drawn over it from the camera it was taken from. **3D view** / **The render**
+  switch; each map remembers which. A render of another galaxy's shape is not shown (one's own galaxy from another
+  seed); other star systems keep it.
+- **The map's own look**: an atlas of the galaxy, not a chart of stars: rings round the middle and lines of galactic
+  longitude from the Sun (degrees at the edge), places by the symbols star atlases give their kinds (nebulae squares,
+  planetary nebulae rayed rings, open clusters dotted rings, globular clusters crossed rings, supernova remains bursts,
+  pulsars beams, black holes dark rings, galaxies ellipses, the Sun ☉), star systems as small points, the arms' names
+  in spaced capitals along the arms, fewer names when the whole galaxy is in view. **Look…** on a galaxy map opens
+  its own panel: the eight parts of the galaxy's look (brightness, dust, young stars, glowing gas, bulge and bar,
+  single stars, far galaxies, glow), places as symbols (a legend) or as stars, lines, which systems, colours,
+  lettering, realms. The star map's look stays available ("How the stars are drawn…").
+- **Exports**: a shot looking flat at a render draws it; otherwise the galaxy in 3D (32 samples). Without WebGL2,
+  the painted picture of D193, as before.
+
+**Checked.** Type check; `npm test` (915 pass, 6 new); build; in the test browser: 3D from above, tilted, edge on,
+near the Sun; a render made, kept, seen flat, zoomed, 3D and back; the look panel; the workflow's Milky Way step alone.
+**Not kept.** A log curve metered on the mean light (edge on, burnt white); dust as thin as the young stars (the lane
+a bright orange line). **Known faults.** Close in the galaxy is soft (maps of 70 light-years a pixel at work, 35 in a
+render; mended in D392). A render takes minutes in the test browser (no graphics card); on a card it should take seconds (not
+measured).
+
 ### D390. A planet's close-ups drawn nested, as the Earth's: zooming out keeps the detail
 
 **Why.** The user, 10 December 2026, with two pictures: close in a planet looks good, "zoom out a tiny bit more and it

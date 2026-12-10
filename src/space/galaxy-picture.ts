@@ -77,7 +77,7 @@ function hash2(i: number, j: number, s: number): number {
 const smooth = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** A cloud where stars are being born (pink) or a cluster of young stars (blue-white): where, how wide, how bright. */
-interface Cloud { x: number; y: number; r: number; lum: number; kind: 0 | 1; turn: number }
+export interface Cloud { x: number; y: number; r: number; lum: number; kind: 0 | 1; turn: number }
 
 /** An arm as the painter uses it. */
 interface PaintArm { a: GalaxyArm; tan: number; cos: number; lnRef: number }
@@ -93,7 +93,7 @@ export interface GalaxyPainter {
  * The clouds of a galaxy: star-forming regions and young clusters along its arms (most just outside the
  * arms' dust lanes, the brightest on the strongest arms), a few between them, and a crowd round the ends of the bar.
  */
-function cloudsOf(m: GalaxyModel, seed: number): Cloud[] {
+export function cloudsOf(m: GalaxyModel, seed: number): Cloud[] {
   const rnd = seeded(seed * 7919 + 13);
   const gauss = (): number => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
   const S = m.radiusLy / 60000;

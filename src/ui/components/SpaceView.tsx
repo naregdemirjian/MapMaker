@@ -6,10 +6,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLive, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
-import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart, homeCamera, cameraToStar, type SpaceView as View3 } from '../../space/space-view.ts';
+import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart, homeCamera, cameraToStar, spaceCamera, type SpaceView as View3 } from '../../space/space-view.ts';
 import { SpaceRenderer, type DrawnStar } from '../../space/space-renderer.ts';
 import { spaceScene } from '../../space/scene.ts';
-import { galaxyImageNow, galaxyBakeState, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
+import { galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
+import { galaxyVolume } from '../../space/galaxy-volume.ts';
+import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
+import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
+import { galaxyRenderJob, onGalaxyRender, renderGalaxy, stopGalaxyRender, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST } from '../galaxy-render-job.ts';
+import { imageNow } from '../../render-engine/assets.ts';
 import '../galaxy-workers.ts';
 import { primaryOf as starPrimary, systemOf as starSystem, findStars, starKind, type Star, type StarCatalogue } from '../../space/catalogue.ts';
 import { fmt } from '../inputs.tsx';
@@ -24,7 +29,7 @@ import { DEFAULT_SKY } from '../../space/sky-look.ts';
 import type { OverlayRect } from '../../presentation/sequence.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 
-let shown: { view: View3; frame: { x: number; y: number; w: number; h: number }; stars: DrawnStar[]; names: string[] } | null = null;
+let shown: { view: View3; frame: { x: number; y: number; w: number; h: number }; stars: DrawnStar[]; names: string[]; volume: { samples: number; done: boolean; ready: boolean } | null; picture: boolean } | null = null;
 let overlayRects: OverlayRect[] = [];
 /** Where the stars were last drawn (page-independent: canvas pixels of the frame), for tests. */
 export function shownSpace() { return shown; }
@@ -42,7 +47,7 @@ export function SpaceView() {
   const renderer = useRef(new SpaceRenderer());
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [, force] = useState(0);
-  const drag = useRef<{ kind: 'none' } | { kind: 'orbit' | 'pan' | 'dolly'; x: number; y: number; moved: number; start: Camera } | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } } | { kind: 'box'; x: number; y: number; cx: number; cy: number }>({ kind: 'none' });
+  const drag = useRef<{ kind: 'none' } | { kind: 'orbit' | 'pan' | 'dolly' | 'slide' | 'turn'; x: number; y: number; moved: number; start: Camera } | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } } | { kind: 'box'; x: number; y: number; cx: number; cy: number }>({ kind: 'none' });
   const wheelTimer = useRef(0);
   useEffect(() => {
     const el = wrapRef.current;
@@ -53,6 +58,11 @@ export function SpaceView() {
   }, []);
   // (A galaxy's picture, D193: drawn again when its draft or its bake is ready.)
   useEffect(() => onGalaxyPictures(() => force((n) => n + 1)), []);
+  // (A galaxy being rendered, D391: drawn again as it fills in.)
+  useEffect(() => onGalaxyRender(() => force((n) => n + 1)), []);
+  // (The galaxy in three dimensions takes a sample more each frame while the view rests, until it has enough.)
+  const frameAsked = useRef(0);
+  const [renderPanel, setRenderPanel] = useState(false);
   const space = s.world?.get('map_space', s.spaceId) ?? null;
   const settings = spaceSettingsOf(space);
   // (The scene depends on the moment shown: the planets move; it is worked out below, once the time is known.)
@@ -65,12 +75,23 @@ export function SpaceView() {
   const cat = scene.cat;
   // How the map looks (D130), seen as a flat chart or not (D131).
   const look = settings?.look;
+  // A galaxy map (D391): its render, shown flat when the map is set to be seen so (a shot: when its camera is the
+  // picture's); else the galaxy in three dimensions. A render being made is shown as it fills in.
+  const galaxy = settings?.catalogue === 'galaxy' ? settings.galaxy : undefined;
+  const render = currentRender(galaxy);
+  const job = galaxyRenderJob();
+  const rendering = !!job && job.spaceId === space?.id && !shot;
+  const picture = render && (shot ? isPictureCamera(stored) : !!s.galaxyPicture()) ? render : null;
   // (Side by side, D133: always flat.)
-  const chart = !!look?.chart || !!scene.row;
+  const chart = !picture && (!!look?.chart || !!scene.row);
   // (The working view in three dimensions is always level, D215: a turn given to the chart is kept for the chart, not
-  // carried into the stars seen in three dimensions. A shot's own Rotation still turns its picture.)
-  const camera: Camera = !shot && !chart && stored.rotation ? { ...stored, rotation: 0 } : stored;
-  const view = makeSpaceView(camera, frame.w, frame.h, scene.radius, chart);
+  // carried into the stars seen in three dimensions. A shot's own Rotation still turns its picture. A picture's
+  // camera on a map without its render: the start.)
+  const flatHere = !picture && isPictureCamera(stored) && settings?.catalogue === 'galaxy';
+  const camera: Camera = flatHere ? spaceCamera() : !shot && !chart && !picture && stored.rotation ? { ...stored, rotation: 0 } : stored;
+  const view = rendering && job ? pictureView({ file: '', width: job.width, height: job.height, camera: { lon: s.camera.lon, lat: s.camera.lat, zoom: s.camera.zoom, rotation: 0, target: s.camera.target as [number, number, number] | undefined }, shape: '', appearance: appearanceOf(null), exposure: 1, samples: 0, at: '' }, pictureCamera(), frame.w, frame.h, scene.radius)
+    : picture ? pictureView(picture, stored, frame.w, frame.h, scene.radius) : makeSpaceView(camera, frame.w, frame.h, scene.radius, chart);
+  const volumeOk = !!galaxy && !picture && !!galaxyVolume();
   // Realms and lanes at the moment shown (in a shot, a star newly held grows into its realm).
   // (In a shot, history as the shot's timeline has it, D150.)
   const eng = s.engine && shot ? s.engineFor(shot.branch) : s.engine;
@@ -96,9 +117,17 @@ export function SpaceView() {
     renderer.current.render(ctx, view, cat, {
       transparent: !!shot?.transparent, grid: !scene.row && (shot ? shot.graticule : true), dropLines: scene.dropLines !== false, row: scene.row,
       names: shot && !shot.labels ? 'none' : 'auto', selected: shot ? null : laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), holdings, lanes,
-      rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, dust: scene.dust, picture: scene.galaxy ? galaxyImageNow(scene.galaxy) : undefined, armNames: scene.armNames, planets: scene.planets,
+      rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, planets: scene.planets, atlas: scene.atlas,
+      // (The galaxy: its render, the picture being rendered, in three dimensions, or where the card cannot, flat.)
+      photo: rendering ? job!.canvas : picture ? imageNow(picture.file) : undefined,
+      volume: galaxy && volumeOk && !rendering ? { galaxy, look: appearanceOf(galaxy.appearance) } : undefined,
+      picture: scene.galaxy && !picture && !rendering && !volumeOk ? galaxyImageNow(scene.galaxy) : undefined,
+      dust: picture || rendering || volumeOk ? undefined : scene.dust,
       look, wars, seconds: shot ? s.shotFrame / shot.fps : undefined,
     });
+    // (Not yet as smooth as it gets: drawn again next frame.)
+    const lv = renderer.current.lastVolume;
+    if (lv && !lv.done && !frameAsked.current) frameAsked.current = requestAnimationFrame(() => { frameAsked.current = 0; force((n) => n + 1); });
     // The box being drawn with the Star systems tool.
     const d = drag.current;
     if (d.kind === 'box') {
@@ -118,7 +147,7 @@ export function SpaceView() {
       ctx.lineWidth = 1;
       ctx.strokeRect(frame.x - 0.5, frame.y - 0.5, frame.w + 1, frame.h + 1);
     } else overlayRects = [];
-    shown = { view, frame, stars: renderer.current.lastStars, names: renderer.current.lastNames };
+    shown = { view, frame, stars: renderer.current.lastStars, names: renderer.current.lastNames, volume: renderer.current.lastVolume, picture: !!picture };
   });
 
   const local = (e: { clientX: number; clientY: number }): [number, number] => {
@@ -137,6 +166,15 @@ export function SpaceView() {
     else store.setCamera(!chart && camera !== stored ? { ...next, rotation: stored.rotation } : next);
   };
 
+  /** The camera brought round a point (on a galaxy's render: the picture moved to have it in the middle). */
+  const centredOn = (p: [number, number, number], closer = false): Camera => {
+    if (picture) {
+      const q = makeSpaceView({ ...picture.camera, projection: 'equirectangular' }, picture.width, picture.height, scene.radius).project(p);
+      if (!q) return stored;
+      return { ...stored, zoom: closer ? Math.max(stored.zoom, 2) : stored.zoom, target: [Math.min(1, Math.max(0, q[0] / picture.width)), Math.min(1, Math.max(0, q[1] / picture.height)), 0] };
+    }
+    return closer ? cameraToStar(stored, p) : { ...camera, target: p };
+  };
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = local(e);
@@ -151,6 +189,9 @@ export function SpaceView() {
     // (D231) moves the camera forward, up, or back, down, through the stars.)
     const other = e.button === 2 || e.shiftKey;
     if (e.button === 1) e.preventDefault();
+    if (rendering) return;
+    // (A galaxy's render, D391: a drag moves the picture and a right-drag turns it, as on a flat map.)
+    if (picture) { drag.current = { kind: other ? 'turn' : 'slide', x: p[0], y: p[1], moved: 0, start: stored }; return; }
     drag.current = { kind: chart ? (other ? 'orbit' : 'pan') : e.button === 1 ? 'dolly' : other ? 'pan' : 'orbit', x: p[0], y: p[1], moved: 0, start: camera };
   }
   /** The primary star of a star's system (a companion sits where its primary is: a click means the system). */
@@ -172,10 +213,14 @@ export function SpaceView() {
     const d = drag.current, p = local(e);
     if (d.kind === 'overlay') { store.setLive({ presentOverlay: { id: d.id, dx: (p[0] - d.x) / frame.w, dy: (p[1] - d.y) / frame.h, from: d.from } }); return; }
     if (d.kind === 'box') { d.cx = p[0]; d.cy = p[1]; force((n) => n + 1); return; }
-    if (d.kind !== 'orbit' && d.kind !== 'pan' && d.kind !== 'dolly') return;
+    if (d.kind !== 'orbit' && d.kind !== 'pan' && d.kind !== 'dolly' && d.kind !== 'slide' && d.kind !== 'turn') return;
     const dx = p[0] - d.x, dy = p[1] - d.y;
     d.moved = Math.max(d.moved, Math.hypot(dx, dy));
     if (d.moved < 3) return;
+    if (d.kind === 'slide' || d.kind === 'turn') {
+      if (picture) setCamera(d.kind === 'slide' ? panPicture(d.start, picture, frame.w, frame.h, dx, dy) : turnPicture(d.start, frame.w, frame.h, d.x, d.y, p[0], p[1]));
+      return;
+    }
     const start = makeSpaceView(d.start, frame.w, frame.h, scene.radius, chart);
     setCamera(d.kind === 'dolly' ? dollySpaceCamera(d.start, start, dy) : d.kind === 'orbit' ? (chart ? turnChart(d.start, start, d.x, d.y, p[0], p[1]) : orbitCamera(d.start, dx, dy)) : panSpaceCamera(d.start, start, dx, dy));
   }
@@ -194,7 +239,7 @@ export function SpaceView() {
       giveStars(renderer.current.lastStars.filter((st) => st.x >= x0 && st.x <= x1 && st.y >= y0 && st.y <= y1).map((st) => st.id));
       return;
     }
-    if (d.kind !== 'orbit' && d.kind !== 'pan' && d.kind !== 'dolly') return;
+    if (d.kind !== 'orbit' && d.kind !== 'pan' && d.kind !== 'dolly' && d.kind !== 'slide' && d.kind !== 'turn') return;
     if (d.moved >= 3) { if (presentation) commitShotCamera(); return; }
     if (d.kind === 'dolly') return;
     if (presentation) return;
@@ -222,16 +267,19 @@ export function SpaceView() {
     const p = local(e);
     const star = renderer.current.starAt(p[0], p[1]);
     const st = star !== null ? cat?.byId.get(star) : null;
-    if (st) { setCamera({ ...camera, target: [st.x, st.y, st.z] }); if (presentation) commitShotCamera(); }
+    if (st) { setCamera(centredOn([st.x, st.y, st.z])); if (presentation) commitShotCamera(); }
   }
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
+      if (rendering) return;
       // (A solar system closes in much further, D208: true to scale, far enough to see the Sun and the planets as globes.)
       const most = settings?.catalogue === 'solar' ? 16 : 6;
-      const next = { ...camera, zoom: Math.max(-1.5, Math.min(most, camera.zoom - e.deltaY / 400)) };
+      const at = local(e);
+      // (A galaxy's render zooms about the pointer, as a flat map does.)
+      const next = picture ? zoomPicture(stored, picture, frame.w, frame.h, -e.deltaY / 400, at[0], at[1]) : { ...camera, zoom: Math.max(-1.5, Math.min(most, camera.zoom - e.deltaY / 400)) };
       if (shot) {
         store.setLive({ presentCamera: next });
         clearTimeout(wheelTimer.current);
@@ -245,35 +293,74 @@ export function SpaceView() {
   return (
     <div className="map-wrap" ref={wrapRef}>
       <canvas ref={canvasRef} className="map-canvas" style={{ width: size.w, height: size.h, cursor: "grab" }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()} data-testid="map-canvas" data-space="stars" />
-      {!presentation && cat && <StarFinder cat={cat} solar={scene.unit === 'au'} onPick={(st) => { store.set({ selection: { kind: 'star', id: st.id } }); store.setCamera(cameraToStar(stored, [st.x, st.y, st.z])); }} />}
+      {!presentation && cat && <StarFinder cat={cat} solar={scene.unit === 'au'} onPick={(st) => { store.set({ selection: { kind: 'star', id: st.id } }); store.setCamera(centredOn([st.x, st.y, st.z], true)); }} />}
+      {!presentation && galaxy && space && <div className="galaxy-bar" onPointerDown={(e) => e.stopPropagation()}>
+        <GalaxyButtons spaceId={space.id} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume()} open={renderPanel} setOpen={setRenderPanel}
+            start={(scale, samples) => {
+              setRenderPanel(false);
+              renderGalaxy({ spaceId: space.id, galaxy, look: appearanceOf(galaxy.appearance), camera: s.camera, w: frame.w * (window.devicePixelRatio || 1), h: frame.h * (window.devicePixelRatio || 1), radius: scene.radius, scale, samples })
+                .catch((e: Error) => store.toast(e.message, 'error'));
+            }} viewSize={[Math.round(frame.w * (window.devicePixelRatio || 1)), Math.round(frame.h * (window.devicePixelRatio || 1))]} />
+      </div>}
       {!presentation && (
         <div className="map-hud">
           <div className="scalebar space-note" data-testid="space-note">{settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, scene.rings?.[0]?.label ?? '') : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · seed ${settings.invented?.seed}` : scene.unit === 'au' ? (scene.row ? `The Sun, the planets and their large moons side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 ly` : 'Loading the stars…'}</div>
           {settings?.catalogue === 'galaxy' && settings.galaxy && space && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setGalaxy(w, space.id, { ...settings.galaxy!, seed: settings.galaxy!.seed + 1 }))} data-testid="galaxy-again" title={settings.galaxy.kind === 'milkyway' ? 'Star systems elsewhere along the arms, from the next seed (held systems and lanes keep their numbers)' : 'Another galaxy from the next seed (held systems and lanes keep their numbers)'}>{settings.galaxy.kind === 'milkyway' ? 'Other star systems' : 'Another galaxy'} (seed {settings.galaxy.seed + 1})</button>}
-          {settings?.catalogue === 'galaxy' && settings.galaxy && space && (() => {
-            const g = settings.galaxy, bake = galaxyBakeState(g);
-            return <label className={`small space-scale galaxy-bake ${g.baked ? 'on' : ''}`} data-testid="galaxy-bake" data-state={g.baked ? bake.state : 'draft'} title="While you work the galaxy is a quick draft. Baked, it is painted once at full detail and kept on this computer as one picture, so it costs nothing to draw. Exports always use the baked picture.">
-              <input type="checkbox" checked={!!g.baked} onChange={(e) => store.execute((w) => cmd.setGalaxyBaked(w, space.id, e.target.checked))} data-testid="galaxy-baked" />
-              {!g.baked ? 'Bake the galaxy (full detail)' : bake.state === 'done' ? 'Baked at full detail' : bake.state === 'failed' ? 'The bake failed: untick and tick again' : `Baking… ${Math.round(bake.progress * 100)}%`}
-            </label>;
-          })()}
           {settings?.catalogue === 'invented' && settings.invented && space && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setInventedStars(w, space.id, { ...settings.invented!, seed: settings.invented!.seed + 1 }))} data-testid="invented-again" title="Other stars from the next seed (held stars and lanes keep their numbers)">Other stars (seed {settings.invented.seed + 1})</button>}
           {scene.unit === 'au' && space && !scene.row && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setSolarScale(w, space.id, settings?.scale === 'true' ? 'compressed' : 'true'))} data-testid="solar-scale" title="True to scale, the inner planets crowd round the Sun; compressed, every orbit has room">{settings?.scale === 'true' ? 'Compress the distances' : 'Distances true to scale'}</button>}
           {scene.unit === 'au' && space && scene.row && <button className="small space-scale" onClick={() => store.set({ dialog: 'solar-row' })} data-testid="solar-row-open" title="Sizes true to each other or alike, spacing true to the distances or even, and which moons">Sizes and moons…</button>}
           {scene.unit === 'au' && space && <button className={`small space-scale ${scene.row ? 'on' : ''}`} onClick={() => store.execute((w) => cmd.setSolarLayout(w, space.id, scene.row ? 'orbits' : 'side-by-side'))} data-testid="solar-layout" title={scene.row ? 'Back to the planets where they are, going round the Sun' : 'Side by side: the Sun and the planets in a row, their moons below them, who holds each over it (for the politics and the story rather than the orbits)'}>{scene.row ? 'Orbits' : 'Side by side'}</button>}
           {space && <div className="hud-buttons space-look-buttons">
-            {!scene.row && <button className={chart ? 'on' : ''} onClick={() => store.execute((w) => cmd.setSkyLook(w, space.id, { ...(look ?? DEFAULT_SKY), chart: !chart }, chart ? 'Stars in three dimensions' : 'Stars as a flat chart'))} data-testid="space-chart" title={chart ? 'Back to the stars in three dimensions' : 'A flat chart: the map seen straight down on the plane, like a map of the stars (drag to move it, right-drag to turn it)'}>Chart</button>}
-            <button onClick={() => store.set({ dialog: 'sky-look' })} data-testid="space-look" title="How the stars look: colours, shapes, glows, the sky, lines and names, realms">Look…</button>
+            {!scene.row && (!galaxy || chart) && !picture && <button className={chart ? 'on' : ''} onClick={() => store.execute((w) => cmd.setSkyLook(w, space.id, { ...(look ?? DEFAULT_SKY), chart: !chart }, chart ? 'Stars in three dimensions' : 'Stars as a flat chart'))} data-testid="space-chart" title={chart ? 'Back to the stars in three dimensions' : 'A flat chart: the map seen straight down on the plane, like a map of the stars (drag to move it, right-drag to turn it)'}>Chart</button>}
+            <button onClick={() => store.set({ dialog: 'sky-look' })} data-testid="space-look" title={galaxy ? 'How the galaxy looks: its light, dust and gas as photographed; the map\'s lines, symbols and names; realms' : 'How the stars look: colours, shapes, glows, the sky, lines and names, realms'}>Look…</button>
           </div>}
           <div className="hud-buttons">
-            <button title="Zoom in" onClick={() => store.setCamera({ ...camera, zoom: camera.zoom + 0.5 })}>+</button>
-            <button title="Zoom out" onClick={() => store.setCamera({ ...camera, zoom: camera.zoom - 0.5 })}>−</button>
-            <button title="Back to the start: the whole map in view, level, round its middle" onClick={() => store.setCamera(homeCamera(stored, chart))} data-testid="space-home">⌂</button>
+            <button title="Zoom in" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, 0.5) : { ...camera, zoom: camera.zoom + 0.5 })}>+</button>
+            <button title="Zoom out" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, -0.5) : { ...camera, zoom: camera.zoom - 0.5 })}>−</button>
+            <button title="Back to the start: the whole map in view, level, round its middle" onClick={() => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart))} data-testid="space-home">⌂</button>
           </div>
         </div>
       )}
     </div>
   );
+}
+
+/**
+ * A galaxy map's own buttons (D391): its render made from the view (how large, how fine), its progress and a way to
+ * stop it; and between the render, seen flat as the map, and the galaxy in three dimensions to work in.
+ */
+function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolean; rendering: boolean; job: ReturnType<typeof galaxyRenderJob>; canRender: boolean; open: boolean; setOpen: (v: boolean) => void; start: (scale: number, samples: number) => void; viewSize: [number, number] }) {
+  const [scale, setScale] = useState(2);
+  const [samples, setSamples] = useState(128);
+  const most = RENDER_MOST / Math.max(p.viewSize[0], p.viewSize[1]);
+  const f = Math.min(scale, most), W = Math.round(p.viewSize[0] * f), H = Math.round(p.viewSize[1] * f);
+  if (p.rendering && p.job) {
+    return <div className="galaxy-rendering" data-testid="galaxy-rendering" data-progress={p.job.progress.toFixed(3)}>
+      <span>{p.job.stage === 'preparing' ? 'Getting the galaxy ready…' : p.job.stage === 'saving' ? 'Keeping the picture with the project…' : `Rendering… ${Math.round(p.job.progress * 100)}%`}</span>
+      <span className="galaxy-progress"><span style={{ width: `${Math.round(p.job.progress * 100)}%` }} /></span>
+      {p.job.stage !== 'saving' && <button className="small" onClick={() => stopGalaxyRender()} data-testid="galaxy-render-stop" title="Stop the render (nothing is kept)">Stop</button>}
+    </div>;
+  }
+  return <>
+    {p.hasRender && <div className="seg galaxy-seen">
+      <button className={!p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, '3d')} data-testid="galaxy-to-3d" title="The galaxy in three dimensions, to turn round it, choose another view and render it again (the render is kept)">3D view</button>
+      <button className={p.picture ? 'on' : ''} onClick={() => store.setGalaxyMode(p.spaceId, 'picture')} data-testid="galaxy-to-picture" title="The render, seen flat as the map">The render</button>
+    </div>}
+    {!p.picture && p.canRender && <button className={`galaxy-render-button ${p.open ? 'on' : ''}`} onClick={() => p.setOpen(!p.open)} data-testid="galaxy-render" title="Render this view: the galaxy worked on until it looks like a photograph, kept with the project, and shown as the map">Render…</button>}
+    {p.open && !p.picture && <div className="galaxy-render-panel" data-testid="galaxy-render-panel">
+      <label>Size <select value={scale} onChange={(e) => setScale(Number(e.target.value))} data-testid="galaxy-render-size">
+        {RENDER_SIZES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+      </select></label>
+      <label>Quality <select value={samples} onChange={(e) => setSamples(Number(e.target.value))} data-testid="galaxy-render-quality">
+        {RENDER_QUALITIES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+      </select></label>
+      <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; it takes the place of the render there is (undo brings it back)' : ''}.</div>
+      <div className="row-buttons">
+        <button className="primary small" onClick={() => p.start(scale, samples)} data-testid="galaxy-render-start">Render</button>
+        <button className="small" onClick={() => p.setOpen(false)}>Cancel</button>
+      </div>
+    </div>}
+  </>;
 }
 
 /**
