@@ -67,11 +67,31 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   a page of Map Studio with a build bar (Ground to Sheet), layers grouped by kind, a Library, looks as styles; Send
   to… other software and back by the same layer names; the user took the six recommendations and asked for fewer
   steps: five, about nine sessions.
-  (D381) City maps for modern and future cities: a design, not built (`docs/CITY_MAPS_PLAN.md`; pictures in
+  (D381) **Flat maps, step 1: a real flat map.** Any rectangle in its own unit (metres, miles, feet, yards or one of
+  the user's own), made in the gallery (width, height, unit, ground); settings under `settings.flat` of the map
+  (`src/domain/flat.ts`: `flatOf`, `createFlatPlan`, `setFlat`; old flat maps keep their square, their plain look and
+  no ground). Its things in plan metres (gnomonic × radius, `planOf`/`lonLatOfPlan`) in the new table `flat_thing`,
+  its heights in 64-cell tiles in `flat_tile` (file format 10). Map Studio's **build bar** (Ground … Sheet, a tick
+  where a step has something; the look) and the **Build** tool (B) with each step's options (`ui/components/
+  FlatBuild.tsx`, `ui/flat-tool.ts`); **Layers grouped by kind** (Names, Symbols, Buildings, Roads and streets,
+  Your pictures, Land cover, Rivers and lakes, Ground, Sheet), then "Districts and owners"; Properties of the map
+  (size, unit) and of the thing chosen. Drawn by `render-engine/flat-draw.ts`: the paper, ground and water, land
+  inside the kept base picture; roads, buildings and symbols a kept picture of their own that slides while the map
+  is dragged; names placed every frame, readable at every zoom. GeoJSON of a flat map in plan metres, its things
+  included. Speed with 30,000 buildings at 1,916 × 1,118 (headless, no graphics card): dragging 60 frames a second at
+  every zoom; a whole new picture 48 ms (houses a few pixels across drawn as blocks; one stroked path of them took
+  3.7 s), at most 126 ms.
+  (D382) **Flat maps, step 2: ground and water** (`src/domain/flat-ground.ts`), checked through the interface. A
+  lake fills its hollow from the bottom (`spillLevel`: the water runs to the hollow's bottom, rises, and runs away
+  only at the map's edge or into the sea); a river's way is the whole ground flooded inwards from the edge and the
+  sea, the lowest first (`downhill`: each cell's way out is the neighbour the water came from, 90 to 170 ms); one
+  spot height for each summit; height pictures smoothed once (no steps from 256 grey levels) and stretched back to
+  the heights asked; the options bar no taller with the picture button.
+  (D383) City maps for modern and future cities: a design, not built (`docs/CITY_MAPS_PLAN.md`; pictures in
   `docs/research/city-maps/`): a flat map with the city tools; a painted plan and nine levels made by the app and
   changed by hand; redo an area with Try another, keeping what is locked; years on everything and a future kit;
-  glTF, OSM and GeoPackage besides the flat maps' exports; ten steps shared with the flat maps, about seventeen
-  sessions; four choices left to the user.
+  glTF, OSM and GeoPackage besides the flat maps' exports; five steps after the flat maps' five, about eleven
+  sessions, the first making a flat map city-size (2 million buildings); three choices left to the user.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any
@@ -1362,6 +1382,7 @@ worked out afresh, and any difference stops the test.
 | `test/workflow.test.ts` | 4 | Groups of countries (made, renamed, moved in and out, deleted keeping members); labels and pictures of many at once; many events and countries deleted at once; one undo each |
 | `test/names.test.ts` | 1 | Names over time: before and after, renamed again at the same moment, in an event, from the beginning, reload, deleted with the thing, undo |
 | `test/flat-maps.test.ts` | 3 | Flat maps: plan view, the width on screen, exact screen conversions, straight borders, panning stops at the edge; true to scale within 1%; labels |
+| `test/flat-plan.test.ts` | 9 | Flat maps as real maps (D381, D382): plan metres to degrees and back; lengths in the map's unit (round steps, own units); a rectangle with its unit, look and ground, an old flat map unchanged, a size it cannot outgrow; things added, changed, removed in one undo step each, layers by kind; ground made, sculpted, from a picture, contours, water running downhill, a hollow holding a lake (from a click off its bottom, to its brim at most); a river from a hillside to the valley floor; one spot height on a flat hilltop; roads, houses along them, a block filled, woods kept off roads and water; GeoJSON in plan metres; the starter symbols |
 | `test/label-place.test.ts` | 8 | Labels: every large country of today's 242 gets a place inside it in four projections; 24 countries labelled near their middle; across 180° and around the pole; lines for long names; all 242 placed quickly; the part on screen when zoomed in; the gridded distance to an outline; searches cut short (no place acceptable, too small) find the same place |
 | `test/land-mask.test.ts` | 1 | "Any land in this box?" against looking at every cell, for 6,000 random boxes (across the 180° line too) |
 | `test/kept.test.ts` | 2 | Things kept up to a total weight: what was used longest ago goes first, the newest always stays, the total stays within its limit over 20,000 random steps |

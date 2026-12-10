@@ -1,4 +1,4 @@
-# City maps: concept pictures (D381)
+# City maps: concept pictures (D383)
 
 Mock-ups of the design in `docs/CITY_MAPS_PLAN.md`, drawn before anything is built. They are not the app: an invented
 modern metropolis, Halvern (24 × 15 km: a coast and a bay, hills, two rivers, an old centre, post-war towns,
@@ -23,7 +23,7 @@ and rail line has a year built and a year gone, so the city can be drawn in any 
    where the sea rose) and the twelve parts of the future kit.
 8. `8-works-with-everything` — layers for Photoshop, SVG for Illustrator and Inkscape, After Effects, 3D (an
    isometric drawing of the buildings raised to their heights), a GeoPackage table for QGIS, map tiles.
-9. `9-the-steps` — the ten steps shared with the flat maps (about seventeen sessions).
+9. `9-the-steps` — the five city steps after the flat maps' five (about eleven sessions).
 
 What the concept measured (in Chromium on a cloud computer, one thread): the city is made in about 7 seconds; a view
 is drawn in about a second or less. These are not the app's numbers (see Not known yet in the design).

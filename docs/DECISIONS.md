@@ -61,15 +61,15 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D381. City maps for modern and future cities, made by the app and by hand: a design (not built yet)
+### D383. City maps for modern and future cities, made by the app and by hand: a design (not built yet)
 
 **Why.** The user (10 December): "Design a system for making massive city maps … not medieval, it is modern and
 sometimes in the future", with "a few tools" for "procedural generation and also manual tools"; "Don't work on it".
-Design: `docs/CITY_MAPS_PLAN.md`; pictures: `docs/research/city-maps/`.
+Design: `docs/CITY_MAPS_PLAN.md`; pictures: `docs/research/city-maps/`. Kept: city maps must slow nothing (D38, D44).
 
 **The idea.**
-- A city is a flat map (D380) with the city tools: the same page, layers, looks and Send to…; aimed at up to
-  50 × 50 km and about 2 million buildings (New York about 1.1 million).
+- A city is a flat map (D380; steps 1 and 2 built, D381, D382) with the city tools: the same page, layers, looks and
+  Send to…; aimed at up to 50 × 50 km and about 2 million buildings (New York about 1.1 million).
 - Steer, don't place: the user paints a plan (density, age, street pattern, height limit, kind); the app makes nine
   levels (ground and water, plan, main roads, districts, streets, blocks and lots, buildings, places, names); any
   level can be changed by hand; later levels are made again round what is locked or hand-made.
@@ -78,28 +78,93 @@ Design: `docs/CITY_MAPS_PLAN.md`; pictures: `docs/research/city-maps/`.
   building pen; height brush; lots; names; lock; check the city (sizes, dead ends, steep streets, flood risk).
 - Years built and gone on everything; a future kit (new land, sea walls, rising seas, maglev, floating quarters,
   supertall towers, megablocks, car-free streets, drones); nine looks; exports adding glTF, OSM and GeoPackage.
-- Underneath: the flat maps' store plus a road network, areas, buildings with floors, height and years, the plan's
-  paints as rasters; each thing knows who made it and its seed; everything made is stored, so a kept city never
-  changes; 1 km tiles, background making, WebGL if needed.
+- Underneath: the flat maps' store (`flat_thing`, `flat_tile`) plus a road network, areas, buildings with floors,
+  height and years, the plan's paints as rasters; each thing knows who made it and its seed; everything made is
+  stored, so a kept city never changes; 1 km tiles, making in the background, WebGL if needed.
 
 **The concept** (scripts in the research folder): Halvern, 24 × 15 km, made from a seed in about 7 s in Chromium
 here (one thread): 155,347 buildings in 2026, 2,203 km of roads, 7,194 blocks; 24,294 buildings in 1920; streets
 traced along direction fields (as Chen and others, 2008); lots as a Voronoi of the buildings; redo an area by a small
 generator inside a lasso, a locked building kept.
 
-**Steps**, shared with the flat maps (city steps take over D380's roads, buildings and names): F1 (made city-size:
-speed measured with 2 million buildings, not 30,000), F2, F3, C1 plan and main roads, C2 districts and streets, C3
-lots, buildings, places, C4 names, looks, 3D and GIS, F4 land and symbols, F5, C5 time and the future: about
-seventeen sessions (nineteen apart); the shortest way to a working city maker about ten. **Not known**: drawing 2
-million buildings at 30 frames a second; making time and file size at full size; the streets' look across seeds;
-how Blender, Houdini and Unreal read our files (read about, not tried).
+**Steps**, after the flat maps' five (being built at the user's wish), taking over their ground, roads, buildings,
+names, looks and Send to…: C1 city-size (2 million buildings; the flat maps were measured with 30,000), the plan,
+main roads (about 3 sessions); C2 districts and streets; C3 lots, buildings, places; C4 names, looks, 3D and GIS; C5
+time and the future (about 2 each): about eleven sessions; a working city maker (C1 to C3) about seven. First
+written as ten steps woven into the flat maps' (seventeen sessions); changed the same day, flat-map steps 1 and 2
+being built. **Not known**: drawing 2 million buildings at 30 frames a second; making time and file size at full
+size; the streets' look across seeds; how Blender, Houdini and Unreal read our files.
 
-**Learned from others** (read, not tried): Parish and Müller 2001 (CityEngine); Chen and others 2008 (street fields);
-Weber and others 2009 (cities over time); Lipp and others 2011 (edits kept through remaking); Vanegas and others 2012
-(lots); ProbableTrain's generator (GPL-3.0: ideas only); Blosm, SideFX Labs' OSM nodes; Unreal's old Street Map plugin.
+**Learned from others** (read, not tried): Parish and Müller 2001 (CityEngine); Chen and others 2008; Weber and
+others 2009 (growth); Lipp and others 2011 (edits kept); Vanegas and others 2012 (lots); ProbableTrain (GPL: ideas).
 
-**For the user to choose** (recommendations first): city tools on a flat map, not a sixth studio; after flat-map
-steps 1 to 3, taking over their roads, buildings and names; city-size from flat-map step 1; Blender first for 3D.
+**For the user to choose** (recommendations first): city tools on a flat map, not a sixth studio; built for
+50 × 50 km and 2 million buildings from the first city step; Blender first for 3D.
+
+### D382. Flat maps, step 2: ground and water (lakes that fill hollows, rivers that find the valley)
+
+**Why.** D380's step 2. The ground's tools were built with step 1 (D381); this step checks them through the
+interface at the user's map size and mends what the looking found.
+
+**What** (all in the build bar's Ground and Water steps): ground made from a recipe (seed, relief) or from a height
+picture (dark low, light high, the heights asked), and sculpted with brushes (raise, lower, smooth, flatten, one undo
+for each stroke); a sea level; contours (every 1 to 500 m, or chosen by the relief), colours by height, hill shading,
+spot heights, each shown or hidden; rivers that run downhill and widen to their mouth, cutting their valley as asked;
+lakes that fill a hollow; lakes drawn by hand.
+
+**Mended, found by looking:**
+- **A lake in a dug hollow was refused** ("no hollow here"): the water rose from the clicked place, and a dimple of
+  the hollow's floor below it counted as a way out. Now the water runs to the hollow's bottom and rises from there,
+  and runs away only at the map's edge or into the sea, so the hollow fills to its lowest rim.
+- **A river from a hillside ran sideways to the map's edge** along the slope: all ground below its source counted
+  alike, and the nearest edge won. Now the whole ground is flooded inwards from the edge and the sea, the lowest
+  first, and each cell's way out is the neighbour the water came from: the river runs down to the valley floor and
+  along it (1.2 km sideways before; 3.7 km down and along now). 90 ms for 4 × 3 km, 170 ms for the largest grid.
+- **A flat hilltop had some forty "260" labels**: now one height for each summit (a lower top within 3 % of the
+  relief of a higher one is the same hill's).
+- **Height pictures came out in steps** (256 grey levels): one gentle smoothing, stretched back to the heights asked.
+- **The options bar grew by 9 px** with the ground's Make options (a margin on the picture button) and covered the
+  top of the map's tabs.
+
+**Checked:** tests (lake from a click off the bottom, the brim, the river to the floor, one height on a mesa); the
+test browser at 1,916 × 1,118 (`docs/research/flat-maps/step2/`: valley, hollow, lake and river, sea and contours,
+height picture, layers).
+
+### D381. Flat maps, step 1: a real flat map (any rectangle, own units, the build bar, layers by kind, metres)
+
+**Why.** D380's step 1; the user (10 December): "automatically do every step … I want this to be complete".
+
+**What.**
+- **Any rectangle** in its own unit: metres and kilometres, miles and feet, yards, or one of the user's own (a name,
+  metres in one). The gallery asks width, height, unit and whether it has ground (blank 6 × 4 km, region 500 × 350,
+  city 20 × 14). The hidden sphere is chosen for the longer side (D44 kept); the size changes later up to that square.
+- **Plan metres** (x east, y north of the middle) are the gnomonic projection times the radius. A flat map's own
+  things (rivers, lakes, land, roads, buildings, symbols, names, pictures) are kept in them in the new table
+  `flat_thing`; its heights in 64-cell tiles (base64 floats) in `flat_tile`: **file format 10**.
+- Settings under `settings.flat` (size, unit, layers, look, ground, sheet). **A flat map made before keeps its square,
+  its plain look and no ground** until the user gives it ground (one button).
+- Map Studio: the **build bar** under the studio bar (the nine steps in making order, a tick where one has
+  something, the look); the **Build** tool (B) shows the step's options. **Layers grouped by kind**, Names on top to
+  Sheet at the bottom (shown, locked, renamed, added, moved within the group, deleted with what is on them, counts);
+  the districts' layers follow under "Districts and owners", which also names the countries' list on flat maps.
+- Drawing: paper, ground, water and land inside the kept base picture; **roads, buildings and symbols a kept picture
+  of their own** that slides while the map is dragged; names and the sheet placed every frame. Names and symbols
+  readable at every zoom (each name kind between a least and a greatest size on the screen).
+- **GeoJSON** of a flat map in plan metres (also the districts and features made before, which were degrees on the
+  hidden sphere), its things included with their layer, group and settings.
+
+**Measured** (headless Chromium, no graphics card, 1,916 × 1,118, 30,000 buildings and 160 streets): dragging 60
+frames a second at every zoom (the pass mark was 30); a whole new picture 48 ms zoomed out, 23, 126 and 17 ms closer
+in. Houses a few pixels across are drawn as blocks: as one stroked path they took **3.7 s** (overlapping shapes).
+
+**Seen in the test browser** (`docs/research/flat-maps/step1/`): the new map, its ground, a river, a town with
+houses along its streets, close in, three looks. Found and mended on the way: a river that wandered round a hollow
+for 33 km (now a priority flood: water fills a hollow to its lowest rim and spills, to the sea or the map's edge);
+names a few pixels high zoomed out and 72 px close in; roads and woods keeping their colours in the blueprint and
+film looks; red houses on the old map; the scale bar's white words on the paper.
+
+**Built ahead for steps 2, 4 and 5** (each checked and recorded in its own step): the ground's brushes and recipes,
+contours, rivers, lakes; land cover, roads, street grids, houses, about 220 symbols, names; pictures and the sheet.
 
 ### D380. Flat maps overhauled, a workspace open to other software: a plan (not built yet; the user's choices made)
 

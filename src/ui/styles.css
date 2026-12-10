@@ -372,6 +372,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .hud-buttons button { width: 30px; padding: 3px 0; }
 .scalebar { color: var(--text2); font-size: 11px; text-shadow: 0 1px 2px #000; }
 .scalebar div { height: 5px; border: 2px solid var(--text2); border-top: none; margin-bottom: 2px; }
+/* (D381) On a flat map's paper: dark ink on a pale chip, readable over the paper and the desk alike. */
+.scalebar.on-paper { color: #2b2620; text-shadow: none; background: rgba(244, 240, 228, 0.88); padding: 3px 6px 2px; border-radius: 2px; }
+.scalebar.on-paper div { border-color: #2b2620; }
 .panel { padding: 12px 14px; }
 .panel .row { padding: 4px 6px; }
 .steps { padding-left: 18px; line-height: 1.6; }
@@ -1147,3 +1150,43 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .story-design .sd-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-design .sd-add { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
 .story-design textarea { width: 100%; resize: vertical; }
+
+/* Flat maps (D381): the build bar under the studio bar, each step's options, layers grouped by kind. */
+.build-bar { flex: none; height: 32px; box-sizing: border-box; display: flex; align-items: center; gap: 2px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; overflow: hidden; }
+.build-bar .build-title { font-weight: 600; color: var(--muted); margin-right: 6px; text-transform: uppercase; font-size: 11px; letter-spacing: 0.06em; }
+.build-bar .build-step { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-color: transparent; background: none; white-space: nowrap; }
+.build-bar .build-step:hover:not(:disabled) { background: var(--hover-bg); }
+.build-bar .build-step.on { background: var(--accent); border-color: var(--accent); }
+.build-bar .build-num { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+.build-bar .build-step.done .build-num { background: var(--ok); border-color: var(--ok); color: #fff; }
+.build-bar .build-step.on .build-num { background: #fff; border-color: #fff; color: var(--accent); }
+.build-bar .spacer { flex: 1; }
+.build-bar label.inline { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); margin-right: 6px; }
+.build-bar select { margin: 0; }
+.flat-options .flat-step-name { white-space: nowrap; margin-right: 4px; }
+.flat-options .seg { display: inline-flex; }
+.flat-options .seg button { border-radius: 0; margin: 0 -1px 0 0; }
+.flat-options label.file-button { margin: 0; }
+.flat-thumb { height: 24px; max-width: 48px; object-fit: cover; border: 1px solid var(--line); vertical-align: middle; }
+.flat-thumb.big { height: auto; max-width: 100%; max-height: 160px; display: block; margin: 6px 0; }
+.symbol-picker { position: relative; display: inline-block; }
+.symbol-picker > button img { vertical-align: -2px; }
+.symbol-picker .popover.symbol-grid { position: absolute; top: 28px; left: 0; z-index: 30; width: 380px; max-height: 420px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+.symbol-grid input[type=search] { width: 100%; margin-bottom: 6px; }
+.symbol-grid .symbol-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin: 6px 0 3px; }
+.symbol-grid .symbol-cells { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
+.symbol-grid .symbol-cell { padding: 4px; display: flex; align-items: center; justify-content: center; background: var(--panel2); }
+.symbol-grid .symbol-cell.on { background: var(--accent); }
+.flat-layers { margin-bottom: 6px; }
+.flat-group-head { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-top: 1px solid var(--line2); }
+.flat-group-head .twisty { width: 14px; padding: 0; border: none; background: none; color: var(--muted); }
+.flat-group-head .flat-group-name { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; flex: 1; color: var(--text2); }
+.flat-owners-head { margin-top: 4px; padding-left: 26px; }
+.flat-sublayers { padding: 0 0 4px 26px; }
+.flat-layer-row { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 0; }
+.flat-layer-row .flat-layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.flat-layer-row button.link, .flat-group-head button.link { padding: 0 3px; border: none; background: none; }
+.flat-map-props, .flat-thing { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.flat-thing h3 { margin: 0 0 4px; }
+.own-unit { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
+.new-flat { display: flex; flex-direction: column; gap: 6px; }

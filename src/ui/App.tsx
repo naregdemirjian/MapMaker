@@ -11,6 +11,7 @@ import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
 import { TopBar, Toasts } from './shell/Bars.tsx';
 import { ToolOptions } from './shell/Tools.tsx';
+import { BuildBar } from './components/FlatBuild.tsx';
 import { drawingNow } from './panels/DrawingLooks.tsx';
 import { QuickStart } from './panels/Properties.tsx';
 import { ShortcutsDialog } from './shell/MenuBar.tsx';
@@ -97,6 +98,7 @@ export function App() {
     <div className={`app mode-${s.mode} page-${page}`}>
       <TopBar />
       <StudioBar />
+      {page === 'map' && <BuildBar />}
       {hasTools(page) && <ToolOptions />}
       <DockArea />
       <StatusBar />

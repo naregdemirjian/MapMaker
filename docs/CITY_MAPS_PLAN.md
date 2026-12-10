@@ -1,13 +1,13 @@
-# City maps: the design (D381, 10 December 2026)
+# City maps: the design (D383, 10 December 2026)
 
 A design, not built. Concept pictures: `docs/research/city-maps/` (drawn from one invented metropolis, Halvern,
 24 × 15 km, generated for the pictures by the scripts there; they are not the app).
 
 ## In short
 
-- **A city is a flat map with the city tools** (plan D380): the same Map Studio page, layers, looks and Send to…,
-  plus tools made for **modern and future cities at the size of a real metropolis** (aim: up to 50 × 50 km and about
-  2 million buildings; New York has about 1.1 million).
+- **A city is a flat map with the city tools** (plan D380; its steps 1 and 2 are built, D381, D382): the same Map
+  Studio page, layers, looks and Send to…, plus tools made for **modern and future cities at the size of a real
+  metropolis** (aim: up to 50 × 50 km and about 2 million buildings; New York has about 1.1 million).
 - **Steer, don't place.** You paint a plan (how dense, how old, which street pattern, how tall, what kind); the app
   makes the city in nine levels: ground and water, plan, main roads, districts, streets, blocks and lots,
   buildings, places, names. You can change any level by hand; the levels after it are made again around what you
@@ -22,8 +22,10 @@ A design, not built. Concept pictures: `docs/research/city-maps/` (drawn from on
 - **Real sizes**: streets, blocks and buildings in metres, checked against real cities.
 - **Works with everything**: the flat maps' Photoshop, Illustrator, Inkscape and After Effects, plus 3D (Blender,
   Houdini, Unreal, Unity) and map software (QGIS), with every building's floors, height and years.
-- **Ten steps, about seventeen sessions, shared with the flat maps** (the city steps take over the flat maps' roads,
-  buildings and names, so nothing is built twice). The shortest way to a working city maker: about ten sessions.
+- **Five steps, about eleven sessions, after the flat maps' five** (being built now): the city steps take over their
+  ground, roads, buildings, names, looks and Send to…, so nothing is built twice. A working city maker after three
+  steps, about seven sessions.
+- **Nothing else gets slower**: the user's condition for city maps (D38, D44).
 
 ## What the user asked (10 December 2026)
 
@@ -41,6 +43,8 @@ A design, not built. Concept pictures: `docs/research/city-maps/` (drawn from on
 6. **One city, every scale**: the whole metropolis in one map, detail appearing as you zoom in.
 7. **Time in everything**: a year built and a year gone on every thing.
 8. **Open**: the same layer names in every program it goes to.
+9. **Nothing else gets slower** (the user's condition for city maps, D38, D44): the city's tools and data load only on
+   a city map, and making runs in the background.
 
 ## The workspace
 
@@ -147,8 +151,9 @@ their floors (about 3 m a floor).
 
 ## Under the hood (for the developer)
 
-- **On the flat maps' store** (D380): plan metres, a store of map things with a spatial index, heights in tiles.
-  Added: a **road network** (shared junctions; class, lanes, width, bridge or tunnel, level, years), **areas**
+- **On the flat maps' store** (built in D381: things in plan metres in `flat_thing`, heights in tiles in `flat_tile`;
+  road classes from main road to path, and rail). Added: an index by 1 km tile; a **road network** (shared junctions;
+  class, with motorway and metro added; lanes, width, bridge or tunnel, level, years), **areas**
   (districts, blocks, lots: kind, years), **buildings** (footprint, floors, height, roof, use, years built and gone),
   **places**, **names**; the **plan's paints** as rasters (about 25 m). Each thing records whether the app or the user
   made it, the recipe and seed that made it, and a lock.
@@ -169,7 +174,8 @@ their floors (about 3 m a floor).
 ## Not known yet (to measure before building)
 
 - Drawing 2 million buildings smoothly at the user's map size (pass: 30 frames a second when panning, on the user's
-  computer). The concept draws a view in about a second in a plain canvas: WebGL is likely needed.
+  computer). The flat maps drag at 60 frames a second with 30,000 buildings (D381, measured without a graphics card);
+  the concept draws a whole view in about a second in a plain canvas: WebGL is likely needed.
 - Making a 50 × 50 km city: the concept made 24 × 15 km in about 7 seconds on one thread; ten times more is a guess
   of one to two minutes, in the background.
 - The size of a saved city: a guess of 100 to 200 MB for 2 million buildings; to measure.
@@ -179,24 +185,23 @@ their floors (about 3 m a floor).
 
 ## The steps
 
-Picture `9-the-steps`. Each step: tests, a decision entry, the docs, one look in the test browser at the user's map
-size; kept maps and planets unchanged. F are the flat maps' steps (D380), C the city's.
+Picture `9-the-steps`. The city steps come after the flat maps' five steps (D380), which are being built now at the
+user's wish (10 December: all five without stopping; steps 1 and 2 done, D381 and D382). They take over the flat
+maps' ground, roads, buildings, names, looks and Send to…, so nothing is built twice. Each step: tests, a decision
+entry, the docs, one look in the test browser at the user's map size; kept maps and planets unchanged.
 
 | # | Step | After it, the user can | Sessions |
 |---|---|---|---|
-| 1 | F1 A real flat map | as in D380, **made city-size**: its speed measured with 2 million buildings, not 30,000 | about 2 |
-| 2 | F2 Ground and water | as in D380 | about 2 |
-| 3 | F3 Send to… | as in D380 | about 1 |
-| 4 | C1 The plan and main roads | switch on the city tools; paint the plan; make motorways, main roads, rail; the road pen; lock; same seed, same city | about 2 |
-| 5 | C2 Districts and streets | districts from the plan; street patterns; blocks; redo an area, try another, keeping what is locked or drawn | about 2 |
-| 6 | C3 Lots, buildings, places | lots; buildings with floors, use and years; stamps; the building pen; check the city | about 2 |
-| 7 | C4 Names, looks, 3D and GIS | street and district names; the nine looks; glTF, OSM and GeoPackage | about 2 |
-| 8 | F4 Land and symbols | woods, fields, parks, symbols (what is left of D380's step 4) | about 1 |
-| 9 | F5 Your pictures, the sheet | as in D380 | about 1 |
-| 10 | C5 Time and the future | grow over time; the future kit (years on everything come with C1) | about 2 |
+| C1 | City-size, the plan, main roads | a flat map of 50 × 50 km with 2 million buildings, measured first (tiles, making in the background, WebGL if needed); switch on the city tools; paint the plan; make motorways, main roads, rail with junctions; the road pen's new classes; lock; same seed, same city; years on everything | about 3 |
+| C2 | Districts and streets | districts from the plan; street patterns; blocks; redo an area, try another, keeping what is locked or drawn | about 2 |
+| C3 | Lots, buildings, places | lots; buildings with floors, use and years; stamps; the building pen; check the city | about 2 |
+| C4 | Names, looks, 3D and GIS | street and district names; the nine looks; glTF, OSM and GeoPackage | about 2 |
+| C5 | Time and the future | grow over time; the future kit | about 2 |
 
-About seventeen sessions in all (flat maps nine and city ten would be nineteen). The shortest way to a city you can
-make, change and lock: F1, F2, C1, C2, C3, about ten sessions.
+About eleven sessions after the flat maps. The shortest way to a city you can make, change and lock: C1 to C3, about
+seven. (First written the same day as ten steps woven into the flat maps', about seventeen sessions in all, with the
+flat map made city-size in its step 1; changed when flat-map steps 1 and 2 were found built, measured at 30,000
+buildings, so the city-size work moved to C1.)
 
 **Not planned unless asked**: starting from a real city's streets (D354 took ready-made places out; OSM's licence
 asks for credit, and share-alike for its data); traffic, people or a city simulation; interiors; textured 3D.
@@ -205,11 +210,12 @@ asks for credit, and share-alike for its data); traffic, people or a city simula
 
 1. **Where cities are made**: a flat map with the city tools switched on (recommended: one place to learn, the same
    layers and exports); or a sixth studio.
-2. **Order with the flat maps**: after their steps 1 to 3, taking over their roads, buildings and names
-   (recommended: about seventeen sessions instead of nineteen); or after all five.
-3. **How big**: build for 50 × 50 km and 2 million buildings from the flat maps' step 1 (recommended: the store and
-   drawing are built once); or start at 10 × 10 km.
-4. **3D first**: Blender first (recommended if the film needs 3D shots: glTF and OSM); or map software first.
+2. **How big**: build for 50 × 50 km and 2 million buildings in the first city step (recommended: the store and the
+   drawing are made city-size once, before the city tools fill them); or start at 10 × 10 km and grow later.
+3. **3D first**: Blender first (recommended if the film needs 3D shots: glTF and OSM); or map software first.
+
+(The order is settled: the city steps follow the flat maps' five, which the user asked to be built without
+stopping.)
 
 ## Learned from others (read, not tried)
 

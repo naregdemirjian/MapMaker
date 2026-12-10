@@ -1,6 +1,8 @@
 // Properties at the right (D200, D202, D209): the thing selected (a country, an event, a layer, a place, a point of the
 // map) in groups that fold; with nothing selected, the map's own (tidy stage, D213: moved here from Panels.tsx).
 import { useState, useEffect } from 'react';
+import { flatOf, flatSizeText } from '../../domain/flat.ts';
+import { FlatMapProperties, FlatThingProperties } from '../components/FlatBuild.tsx';
 import { useStore, store, type DialogName } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
@@ -183,6 +185,7 @@ export function Inspector() {
       {sel?.kind === 'star' && <StarPanel id={sel.id} />}
       {sel?.kind === 'river' && <RiverPanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
+      {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}
     </div>
   );
 }
@@ -210,8 +213,9 @@ function MapPanel() {
     <div className="panel" data-testid="map-panel">
       <h3>{sp.name}</h3>
       <PropGroup id="map:map" title="This map">
-        <div className="muted">{isSpaceMap(sp) ? 'A map of space' : sp.kind === 'plane' ? `A flat map, ${(worldSettings(sp) as { widthKm?: number }).widthKm?.toLocaleString() ?? '?'} km wide` : `A globe, radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</div>
+        <div className="muted">{isSpaceMap(sp) ? 'A map of space' : sp.kind === 'plane' ? `A flat map, ${flatSizeText(sp)}` : `A globe, radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</div>
         {studio ? <>
+          {flatOf(sp) && <FlatMapProperties />}
           <div className="map-setup" data-testid="map-setup"><MapSetup /></div>
           <button className="link" onClick={() => s.set({ dialog: 'show' })} data-testid="map-open-show" title="What the map shows while you work and in presentations and exports">What the map shows…</button>
         </> : <>
@@ -239,7 +243,7 @@ export function QuickStart() {
     <div className="panel">
       <h3>Getting started</h3>
       <ol className="steps">
-        <li>Create a country under <b>Countries and factions</b> (+ New).</li>
+        <li>Create a country under <b>{store.world?.get('map_space', store.spaceId)?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'}</b> (+ New).</li>
         <li>Pick the <b>Territory brush</b>, choose who gets the land, and draw around an area.</li>
         <li>Say what the drawing means: a change from the current date, or a correction.</li>
         <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: history now changes at that date.</li>

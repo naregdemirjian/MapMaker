@@ -1,0 +1,446 @@
+// The flat maps' workspace (D381): the build bar along the top of Map Studio (the steps in making order, the look),
+// each step's options, the layers grouped by kind, and the properties of the map and of the thing chosen.
+import { useState } from 'react';
+import { useStore, store } from '../store.ts';
+import { Api } from '../api.ts';
+import { BUILD_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
+import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
+import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
+import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
+import { assetUrl } from '../../render-engine/assets.ts';
+import type { FlatToolState } from '../flat-tool-state.ts';
+
+export const LOOKS: Array<{ id: FlatLookId; name: string }> = [
+  { id: 'topographic', name: 'Topographic' }, { id: 'old', name: 'Old map' }, { id: 'blueprint', name: 'Blueprint' }, { id: 'film', name: 'Film (dark)' }, { id: 'plain', name: 'Plain (as before)' },
+];
+
+function useFlat(): { f: FlatSettings; spaceId: string } | null {
+  const s = useStore();
+  const sp = s.world?.get('map_space', s.spaceId);
+  const f = flatOf(sp);
+  return f ? { f, spaceId: s.spaceId } : null;
+}
+
+/** Whether a step has something on the map (its tick on the build bar). */
+function stepDone(step: BuildStep, f: FlatSettings, spaceId: string): boolean {
+  const w = store.world!;
+  if (step === 'ground') return !!f.ground && w.rows('flat_tile').some((t) => t.space_id === spaceId);
+  if (step === 'sheet') return f.sheet.on;
+  return thingsOf(w, spaceId).some((t) => KIND_GROUP[t.kind] === step || (step === 'water' && (t.kind === 'river' || t.kind === 'lake')));
+}
+
+/** The build bar: the steps of making a flat map, in order; any can be taken at any time. */
+export function BuildBar() {
+  const s = useStore();
+  const here = useFlat();
+  if (!here) return null;
+  const { f, spaceId } = here;
+  const go = (step: BuildStep) => { s.set({ flatTool: { ...s.flatTool, step }, tool: 'build', flatDraft: [] }); };
+  return (
+    <div className="build-bar" data-testid="build-bar">
+      <span className="build-title">Build</span>
+      {BUILD_STEPS.map((st, i) => {
+        const on = s.tool === 'build' && s.flatTool.step === st.id, done = stepDone(st.id, f, spaceId);
+        return (
+          <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} onClick={() => go(st.id)} title={st.hint} data-testid={`build-${st.id}`}>
+            <span className="build-num">{done ? '✓' : i + 1}</span>{st.name}
+          </button>
+        );
+      })}
+      <span className="spacer" />
+      <label className="inline">Look
+        <select value={f.look} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { look: e.target.value as FlatLookId }, 'Change the look'))} data-testid="flat-look">
+          {LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+
+/** The options of the step being worked on (in the tool's options bar). */
+export function FlatToolOptions() {
+  const s = useStore();
+  const here = useFlat();
+  if (!here) return null;
+  const { f, spaceId } = here;
+  const t = s.flatTool;
+  const set = <K extends keyof FlatToolState>(k: K, patch: Partial<FlatToolState[K]>) => s.set({ flatTool: { ...t, [k]: { ...(t[k] as object), ...patch } } });
+  const step = BUILD_STEPS.find((x) => x.id === t.step)!;
+  const n = s.flatDraft.length / 2;
+  const drafting = n > 0 && <span className="muted" data-testid="flat-draft">{n} point{n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up</span>;
+  return (
+    <div className="toolbar sub flat-options" data-testid="flat-options">
+      <b className="flat-step-name">{step.name}</b>
+      {t.step === 'ground' && <GroundOptions f={f} spaceId={spaceId} />}
+      {t.step === 'water' && <>
+        <span className="seg">{([['river', 'River'], ['stream', 'Stream'], ['lake', 'Lake'], ['draw-lake', 'Draw a lake']] as const).map(([id, name]) => <button key={id} className={`small ${t.water.mode === id ? 'on' : ''}`} onClick={() => { set('water', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`water-${id}`}>{name}</button>)}</span>
+        {(t.water.mode === 'river' || t.water.mode === 'stream') && <>
+          <label className="inline"><select value={t.water.follow} onChange={(e) => set('water', { follow: e.target.value as 'downhill' | 'line' })} data-testid="water-follow"><option value="downhill">Finds its way downhill</option><option value="line">Follows my line</option></select></label>
+          {t.water.mode === 'river' && <><label className="inline" title="How wide it is at its source">Source <input type="number" min={0.5} max={5000} value={t.water.source} onChange={(e) => set('water', { source: num(e.target.value, 0.5, 5000, 2) })} /> m</label>
+          <label className="inline" title="How wide it is at its mouth (it widens on the way)">Mouth <input type="number" min={0.5} max={20000} value={t.water.mouth} onChange={(e) => set('water', { mouth: num(e.target.value, 0.5, 20000, 20) })} data-testid="water-mouth" /> m</label></>}
+          <label className="inline" title="How deep it cuts its valley into the ground (0: not at all)">Cuts <input type="number" min={0} max={500} value={t.water.carve} onChange={(e) => set('water', { carve: num(e.target.value, 0, 500, 0) })} data-testid="water-carve" /> m</label>
+          <span className="muted">{t.water.follow === 'downhill' ? 'Click where it rises: it runs downhill to the sea or the edge.' : 'Click its points from source to mouth.'}</span>
+        </>}
+        {t.water.mode === 'lake' && <><label className="inline" title="How far the water rises above the place clicked">Rises <input type="number" min={0.1} max={1000} step={0.5} value={t.water.rise} onChange={(e) => set('water', { rise: num(e.target.value, 0.1, 1000, 3) })} data-testid="water-rise" /> m</label><span className="muted">Click in a hollow: the water fills it to that level.</span></>}
+        {t.water.mode === 'draw-lake' && <span className="muted">Click round the lake's shore.</span>}
+        {drafting}
+      </>}
+      {t.step === 'land' && <>
+        <label className="inline">Kind<select value={t.land.cover} onChange={(e) => set('land', { cover: e.target.value })} data-testid="land-cover">{COVERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <span className="muted">{n ? '' : 'Click round the area; trees and patterns fill it, kept off roads, houses and water.'}</span>{drafting}
+      </>}
+      {t.step === 'roads' && <>
+        <span className="seg">{([['road', 'Draw'], ['grid', 'Street grid']] as const).map(([id, name]) => <button key={id} className={`small ${t.roads.mode === id ? 'on' : ''}`} onClick={() => set('roads', { mode: id })} data-testid={`roads-${id}`}>{name}</button>)}</span>
+        <label className="inline">Kind<select value={t.roads.cls} onChange={(e) => set('roads', { cls: e.target.value, width: roadClass(e.target.value).width })} data-testid="road-class">{ROAD_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="inline">Width <input type="number" min={0.5} max={200} step={0.5} value={t.roads.width} onChange={(e) => set('roads', { width: num(e.target.value, 0.5, 200, 8) })} data-testid="road-width" /> m</label>
+        {t.roads.mode === 'grid' ? <>
+          <label className="inline" title="How far apart the streets are">Every <input type="number" min={10} max={5000} value={t.roads.spacing} onChange={(e) => set('roads', { spacing: num(e.target.value, 10, 5000, 70) })} /> m</label>
+          <label className="inline" title="How the grid is turned">Turned <input type="number" min={-90} max={90} value={t.roads.angle} onChange={(e) => set('roads', { angle: num(e.target.value, -90, 90, 0) })} />°</label>
+          <span className="muted">Drag a rectangle: streets fill it.</span>
+        </> : <>
+          <label className="check inline"><input type="checkbox" checked={t.roads.join} onChange={(e) => set('roads', { join: e.target.checked })} /> Joins roads it meets</label>
+          <label className="check inline"><input type="checkbox" checked={t.roads.bridges} onChange={(e) => set('roads', { bridges: e.target.checked })} /> Bridges over water</label>
+          <label className="check inline"><input type="checkbox" checked={t.roads.straight} onChange={(e) => set('roads', { straight: e.target.checked })} /> Straight</label>
+          {drafting || <span className="muted">Click its points; double-click to finish.</span>}
+        </>}
+      </>}
+      {t.step === 'buildings' && <>
+        <span className="seg">{([['along', 'Along a road'], ['block', 'Fill a block'], ['draw', 'Draw one']] as const).map(([id, name]) => <button key={id} className={`small ${t.buildings.mode === id ? 'on' : ''}`} onClick={() => { set('buildings', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`buildings-${id}`}>{name}</button>)}</span>
+        {t.buildings.mode === 'draw' ? <label className="inline">Kind<select value={t.buildings.cls} onChange={(e) => set('buildings', { cls: e.target.value })} data-testid="building-class">{BUILDING_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label> : <>
+          <label className="inline" title="How wide each house's front is (varied a little)">Fronts <input type="number" min={2} max={200} value={t.buildings.frontage} onChange={(e) => set('buildings', { frontage: num(e.target.value, 2, 200, 9) })} /> m</label>
+          <label className="inline" title="How deep the houses are">Deep <input type="number" min={2} max={200} value={t.buildings.depth} onChange={(e) => set('buildings', { depth: num(e.target.value, 2, 200, 11) })} /> m</label>
+          <label className="inline" title="The gap between houses (0: a terrace)">Gaps <input type="number" min={0} max={200} value={t.buildings.gap} onChange={(e) => set('buildings', { gap: num(e.target.value, 0, 200, 3) })} /> m</label>
+        </>}
+        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street: houses along both sides.' : t.buildings.mode === 'block' ? 'Click round a block: houses along its edges, yards behind.' : 'Drag out a building: it is squared to the nearest street.'}</span>{drafting}
+      </>}
+      {t.step === 'symbols' && <>
+        <SymbolPicker value={t.symbols.sym} onChange={(sym) => set('symbols', { sym })} />
+        <label className="inline" title="Its size on the ground (0: chosen for the map's size)">Size <input type="number" min={0} max={100000} value={t.symbols.size} onChange={(e) => set('symbols', { size: num(e.target.value, 0, 100000, 0) })} /> m</label>
+        <span className="muted">Click to place it.</span>
+      </>}
+      {t.step === 'names' && <>
+        <label className="inline">Kind<select value={t.names.nk} onChange={(e) => set('names', { nk: e.target.value })} data-testid="name-kind">{NAME_KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+        <label className="inline">Name <input value={t.names.text} placeholder="asked when you click" onChange={(e) => set('names', { text: e.target.value })} data-testid="name-text" /></label>
+        <span className="muted">Click to place it. Roads and rivers with a name carry it along them.</span>
+      </>}
+      {t.step === 'pictures' && <PictureOptions />}
+      {t.step === 'sheet' && <SheetOptions f={f} spaceId={spaceId} />}
+    </div>
+  );
+}
+
+function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
+  const s = useStore();
+  const t = s.flatTool.ground;
+  const set = (patch: Partial<FlatToolState['ground']>) => s.set({ flatTool: { ...s.flatTool, ground: { ...t, ...patch } } });
+  if (!f.ground) return <><span className="muted">This map has no ground of its own yet (a flat map made before).</span><button className="small primary" onClick={() => s.execute((w) => setFlat(w, spaceId, { ground: {}, look: f.look === 'plain' ? 'topographic' : f.look }, 'Give the map its ground'))} data-testid="ground-on">Give it ground</button></>;
+  const g = f.ground;
+  const hs = heightsOf(s.world!, spaceId);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const bmp = await createImageBitmap(file);
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+      const cx = c.getContext('2d')!; cx.drawImage(bmp, 0, 0);
+      const d = cx.getImageData(0, 0, bmp.width, bmp.height).data, grey = new Float32Array(bmp.width * bmp.height);
+      for (let i = 0; i < grey.length; i++) grey[i] = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) / 255;
+      const low = Number(await s.askText('Height picture', 'Height of black (metres)', '0', 'Next')), high = Number(await s.askText('Height picture', 'Height of white (metres)', String(t.relief), 'Use it'));
+      if (!Number.isFinite(low) || !Number.isFinite(high)) return;
+      s.execute((w) => heightsFromPicture(w, spaceId, grey, bmp.width, bmp.height, low, high));
+    } catch (e) { s.toast(`That picture could not be read: ${(e as Error).message}`, 'error'); }
+  };
+  return <>
+    <span className="seg">{([['make', 'Make'], ['brush', 'Brushes']] as const).map(([id, name]) => <button key={id} className={`small ${t.mode === id ? 'on' : ''}`} onClick={() => set({ mode: id })} data-testid={`ground-mode-${id}`}>{name}</button>)}</span>
+    {t.mode === 'make' ? <>
+      <label className="inline"><select value={t.recipe} onChange={(e) => set({ recipe: e.target.value as FlatToolState['ground']['recipe'] })} data-testid="ground-recipe" title={GROUND_RECIPES.find((r) => r.id === t.recipe)?.hint}>{GROUND_RECIPES.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+      <label className="inline" title="From the lowest ground to the highest">Relief <input type="number" min={1} max={9000} value={t.relief} onChange={(e) => set({ relief: num(e.target.value, 1, 9000, 60) })} data-testid="ground-relief" /> m</label>
+      <label className="inline" title="The same seed makes the same ground">Seed <input type="number" min={1} value={t.seed} onChange={(e) => set({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="ground-seed" /></label>
+      <button className="small" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Another seed">⟳</button>
+      <button className="small primary" onClick={() => s.execute((w) => applyRecipe(w, spaceId, t.recipe, t.seed, t.relief))} data-testid="ground-make">Make it</button>
+      <label className="file-button small" title="A height picture: dark low, light high (PNG, JPEG)">Height picture…<input type="file" accept="image/*" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} data-testid="ground-picture" /></label>
+    </> : <>
+      <label className="inline"><select value={t.brush} onChange={(e) => set({ brush: e.target.value as FlatToolState['ground']['brush'] })} data-testid="ground-brush" title={GROUND_BRUSHES.find((b) => b.id === t.brush)?.hint}>{GROUND_BRUSHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+      <label className="inline">Size <input type="number" min={1} max={1e6} value={t.radius} onChange={(e) => set({ radius: num(e.target.value, 1, 1e6, 150) })} data-testid="ground-size" /> m</label>
+      <label className="inline">Strength <input type="number" min={0.1} max={9000} value={t.strength} onChange={(e) => set({ strength: num(e.target.value, 0.1, 9000, 10) })} data-testid="ground-strength" /> m</label>
+    </>}
+    <label className="inline" title="Ground below it is sea">Sea <input type="number" step={1} value={g.sea} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { ground: { sea: num(e.target.value, -11000, 9000, 0) } }, 'Change the sea level'))} data-testid="ground-sea" /> m</label>
+    <label className="inline" title="Contours every so many metres (Auto: chosen for the map's heights)">Contours<select value={g.interval} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { ground: { interval: Number(e.target.value) } }, 'Change the contours'))} data-testid="ground-interval">
+      <option value={0}>Auto{hs ? ` (${autoInterval(hs.max - Math.min(hs.min, g.sea))} m)` : ''}</option>{[1, 2, 5, 10, 25, 50, 100, 250, 500].map((v) => <option key={v} value={v}>every {v} m</option>)}
+    </select></label>
+    {([['contours', 'Contours'], ['colours', 'Colours'], ['shading', 'Shading'], ['spots', 'Heights']] as const).map(([k, name]) => (
+      <label key={k} className="check inline"><input type="checkbox" checked={g[k]} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { ground: { [k]: e.target.checked } }, `${e.target.checked ? 'Show' : 'Hide'} ${name.toLowerCase()}`))} data-testid={`ground-show-${k}`} /> {name}</label>
+    ))}
+    {hs && <span className="muted" data-testid="ground-range">{Math.round(hs.min)} to {Math.round(hs.max)} m · cells of {g.cell} m</span>}
+  </>;
+}
+
+function SymbolPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [find, setFind] = useState('');
+  const groups = symbolGroups().map((g) => ({ ...g, ids: g.ids.filter((id) => !find || symbolName(id).toLowerCase().includes(find.toLowerCase())) })).filter((g) => g.ids.length);
+  return (
+    <span className="symbol-picker">
+      <button className="small" onClick={() => setOpen(!open)} data-testid="symbol-pick" title="Choose a symbol (about 220 free ones: Maki and Temaki, CC0)">
+        <img src={`data:image/svg+xml;utf8,${encodeURIComponent(symbolSvg(value, '#ddd'))}`} width={14} height={14} alt="" /> {symbolName(value)} ▾
+      </button>
+      {open && (
+        <div className="popover symbol-grid" data-testid="symbol-grid">
+          <input autoFocus type="search" placeholder="Find a symbol" value={find} onChange={(e) => setFind(e.target.value)} />
+          {groups.map((g) => (
+            <div key={g.name}><div className="muted symbol-group">{g.name}</div>
+              <div className="symbol-cells">{g.ids.map((id) => (
+                <button key={id} className={`symbol-cell ${id === value ? 'on' : ''}`} title={symbolName(id)} onClick={() => { onChange(id); setOpen(false); }} data-testid={`symbol-${id}`}>
+                  <img src={`data:image/svg+xml;utf8,${encodeURIComponent(symbolSvg(id, '#e0e0e0'))}`} width={18} height={18} alt={symbolName(id)} />
+                </button>
+              ))}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </span>
+  );
+}
+
+function PictureOptions() {
+  const s = useStore();
+  const t = s.flatTool.pictures;
+  const set = (patch: Partial<FlatToolState['pictures']>) => s.set({ flatTool: { ...s.flatTool, pictures: { ...t, ...patch } } });
+  const [busy, setBusy] = useState(false);
+  const upload = async (file: File | undefined) => {
+    if (!file || !s.projectId) return;
+    setBusy(true);
+    try { const r = await Api.uploadAsset(s.projectId, file); set({ file: r.file }); } catch (e) { s.toast((e as Error).message, 'error'); } finally { setBusy(false); }
+  };
+  return <>
+    <span className="seg">{([['ground', 'On the ground'], ['screen', 'On the screen'], ['pin', 'Photo pin'], ['trace', 'Scan to trace']] as const).map(([id, name]) => <button key={id} className={`small ${t.mode === id ? 'on' : ''}`} onClick={() => set({ mode: id })} data-testid={`pictures-${id}`}>{name}</button>)}</span>
+    <label className="file-button small">{busy ? 'Adding…' : t.file ? 'Another picture…' : 'Add a picture…'}<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} data-testid="flat-picture-upload" /></label>
+    {t.file && <img className="flat-thumb" src={assetUrl(t.file)} alt="" />}
+    {t.mode !== 'pin' && <label className="inline">Opacity <input type="range" min={0} max={1} step={0.05} value={t.opacity} onChange={(e) => set({ opacity: Number(e.target.value) })} /></label>}
+    {t.mode !== 'pin' && <label className="inline">Blend<select value={t.blend} onChange={(e) => set({ blend: e.target.value })}>{[['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['darken', 'Darken'], ['lighten', 'Lighten']].map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}
+    <span className="muted">{t.file ? 'Click the map to place it.' : 'Photos, pictures, GIF or WebP animations, videos.'}</span>
+  </>;
+}
+
+function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
+  const s = useStore();
+  const sh = f.sheet;
+  const set = (patch: Partial<FlatSettings['sheet']>, label: string) => s.execute((w) => setFlat(w, spaceId, { sheet: patch }, label));
+  return <>
+    <label className="check inline"><input type="checkbox" checked={sh.on} onChange={(e) => set({ on: e.target.checked }, e.target.checked ? 'Show the sheet' : 'Hide the sheet')} data-testid="sheet-on" /> Show the sheet</label>
+    <label className="inline">Title <input value={sh.title} placeholder={s.world?.get('map_space', spaceId)?.name} onChange={(e) => set({ title: e.target.value }, 'Change the title')} data-testid="sheet-title" /></label>
+    <label className="inline">Under it <input value={sh.subtitle} onChange={(e) => set({ subtitle: e.target.value }, 'Change the line under the title')} /></label>
+    {([['frame', 'Frame'], ['legend', 'Legend'], ['scale', 'Scale bar'], ['north', 'North arrow'], ['grid', 'Grid']] as const).map(([k, name]) => (
+      <label key={k} className="check inline"><input type="checkbox" checked={sh[k]} onChange={(e) => set({ [k]: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the ${name.toLowerCase()}`)} data-testid={`sheet-${k}`} /> {name}</label>
+    ))}
+  </>;
+}
+
+// ------------------------------------------------------------------------------------------------ layers by kind
+
+/** The layers of a flat map, grouped by kind (Names on top, the Sheet at the bottom): the names every export uses. */
+export function FlatLayers() {
+  const s = useStore();
+  const here = useFlat();
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  if (!here) return null;
+  const { f, spaceId } = here;
+  const things = thingsOf(s.world!, spaceId);
+  const count = (layer: string) => things.reduce((n, t) => n + (t.layer === layer ? 1 : 0), 0);
+  const toggleGroup = (g: FlatGroup) => s.execute((w) => setFlat(w, spaceId, { hidden: f.hidden.includes(g) ? f.hidden.filter((x) => x !== g) : [...f.hidden, g] }, `${f.hidden.includes(g) ? 'Show' : 'Hide'} ${GROUPS.find((x) => x.id === g)!.name}`));
+  return (
+    <div className="flat-layers" data-testid="flat-layers">
+      {GROUPS.map((g) => {
+        const layers = f.layers.filter((l) => l.group === g.id), shown = !f.hidden.includes(g.id), isOpen = open[g.id] ?? (g.id === s.flatTool.step);
+        const total = layers.reduce((n, l) => n + count(l.id), 0);
+        const fixed = g.id === 'ground' || g.id === 'sheet';
+        return (
+          <div key={g.id} className="flat-group" data-testid={`flat-group-${g.id}`}>
+            <div className="flat-group-head">
+              <button className="link twisty" onClick={() => setOpen({ ...open, [g.id]: !isOpen })}>{isOpen ? '▾' : '▸'}</button>
+              <input type="checkbox" checked={shown} onChange={() => toggleGroup(g.id)} title="Show or hide the whole group" data-testid={`flat-group-show-${g.id}`} />
+              <span className="flat-group-name">{g.name.toUpperCase()}</span>
+              <span className="muted">{g.id === 'ground' ? (f.ground ? '' : 'none') : g.id === 'sheet' ? (f.sheet.on ? 'on' : 'off') : total.toLocaleString('en')}</span>
+              {!fixed && <button className="small link" title={`A new layer in ${g.name}`} onClick={async () => { const n = await s.askText('New layer', `Name of the new layer in ${g.name}`, '', 'Create'); if (n) s.execute((w) => addLayer(w, spaceId, g.id, n)); }} data-testid={`flat-layer-add-${g.id}`}>+</button>}
+            </div>
+            {isOpen && g.id === 'ground' && f.ground && (
+              <div className="flat-sublayers">
+                {([['colours', 'Colours by height'], ['shading', 'Hill shading'], ['contours', 'Contours'], ['spots', 'Spot heights']] as const).map(([k, name]) => (
+                  <label key={k} className="check flat-layer-row"><input type="checkbox" checked={f.ground![k]} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { ground: { [k]: e.target.checked } }, `${e.target.checked ? 'Show' : 'Hide'} ${name.toLowerCase()}`))} /> {name}</label>
+                ))}
+              </div>
+            )}
+            {isOpen && !fixed && (
+              <div className="flat-sublayers">
+                {layers.map((l, i) => (
+                  <div key={l.id} className="flat-layer-row" data-testid="flat-layer-row">
+                    <input type="checkbox" checked={!l.hidden} onChange={(e) => s.execute((w) => changeLayer(w, spaceId, l.id, { hidden: !e.target.checked }))} title="Show or hide" />
+                    <span className="flat-layer-name" onDoubleClick={async () => { const n = await s.askText('Rename layer', 'Name of the layer', l.name, 'Rename'); if (n) s.execute((w) => changeLayer(w, spaceId, l.id, { name: n })); }} title="Double-click to rename">{l.name}</span>
+                    <span className="muted">{count(l.id).toLocaleString('en')}</span>
+                    <button className={`small link ${l.locked ? 'on' : ''}`} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { locked: !l.locked }))} title={l.locked ? 'Locked: click to unlock' : 'Lock it (nothing on it can be chosen or drawn)'}>{l.locked ? '🔒' : '🔓'}</button>
+                    <button className="small link" disabled={i === 0} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: -1 }))} title="Up">↑</button>
+                    <button className="small link" disabled={i === layers.length - 1} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: 1 }))} title="Down">↓</button>
+                    {layers.length > 1 && <button className="small link" onClick={() => { if (confirm(`Delete the layer "${l.name}" and the ${count(l.id)} things on it?`)) s.execute((w) => deleteLayer(w, spaceId, l.id)); }} title="Delete the layer and what is on it">×</button>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div className="muted small-hint">Layers are grouped by kind. The same groups and names are used in every export: Photoshop folders, Illustrator and Inkscape layers, After Effects layers.</div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ properties
+
+/** A flat map's own settings: its size and unit (in Properties, with nothing chosen). */
+export function FlatMapProperties() {
+  const s = useStore();
+  const here = useFlat();
+  const [own, setOwn] = useState<{ name: string; metres: string } | null>(null);
+  if (!here) return null;
+  const { f, spaceId } = here;
+  const u = f.unit;
+  const things = thingsOf(s.world!, spaceId);
+  return (
+    <div className="flat-map-props" data-testid="flat-map-props">
+      <div className="two">
+        <label>Width<input type="number" min={1} value={Math.round(f.width / u.metres * 100) / 100} onChange={(e) => { const v = Number(e.target.value) * u.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { width: v }, 'Change the width')); }} data-testid="flat-width" /></label>
+        <label>Height<input type="number" min={1} value={Math.round(f.height / u.metres * 100) / 100} onChange={(e) => { const v = Number(e.target.value) * u.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { height: v }, 'Change the height')); }} data-testid="flat-height" /></label>
+      </div>
+      <label>Measured in<select value={u.id} onChange={(e) => { if (e.target.value === 'own') { setOwn({ name: '', metres: '' }); return; } s.execute((w) => setFlat(w, spaceId, { unit: UNITS.find((x) => x.id === e.target.value)! }, 'Change the unit')); }} data-testid="flat-unit">
+        {UNITS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        <option value="own">{u.id === 'own' ? `${u.name} (${formatLength(u.metres, UNITS[0])})` : 'A unit of my own…'}</option>
+      </select></label>
+      {own && <OwnUnit value={own} onChange={setOwn} onDone={(unit) => { setOwn(null); if (unit) s.execute((w) => setFlat(w, spaceId, { unit }, `Measure in ${unit.name}`)); }} />}
+      <div className="muted">{formatLength(f.width, u)} × {formatLength(f.height, u)}{f.ground ? ` · ground in cells of ${f.ground.cell} m` : ''} · {things.length.toLocaleString('en')} things</div>
+    </div>
+  );
+}
+
+function OwnUnit({ value, onChange, onDone }: { value: { name: string; metres: string }; onChange: (v: { name: string; metres: string }) => void; onDone: (u: FlatUnit | null) => void }) {
+  const ok = value.name.trim() && Number(value.metres) > 0;
+  return (
+    <div className="own-unit" data-testid="own-unit">
+      <div className="two">
+        <label>Its name<input value={value.name} placeholder="e.g. league" onChange={(e) => onChange({ ...value, name: e.target.value })} data-testid="own-unit-name" /></label>
+        <label>Metres in one<input type="number" min={0.001} value={value.metres} placeholder="e.g. 4800" onChange={(e) => onChange({ ...value, metres: e.target.value })} data-testid="own-unit-metres" /></label>
+      </div>
+      <button className="small primary" disabled={!ok} onClick={() => onDone(unitOf({ id: 'own', name: value.name, short: value.name, metres: Number(value.metres) }))} data-testid="own-unit-ok">Use it</button>
+      <button className="small" onClick={() => onDone(null)}>Cancel</button>
+    </div>
+  );
+}
+
+/** The thing chosen on a flat map: what it is, its name, its layer, its kind's settings. */
+export function FlatThingProperties({ id }: { id: string }) {
+  const s = useStore();
+  const here = useFlat();
+  const t = thingById(s.world!, id);
+  if (!here || !t) return <div className="muted pad">That is no longer on the map.</div>;
+  const { f } = here;
+  const up = (patch: Record<string, unknown>, label: string) => s.execute((w) => updateThing(w, t.id, { props: patch }, label));
+  const layers = f.layers.filter((l) => l.group === KIND_GROUP[t.kind]);
+  const what = t.kind === 'road' ? roadClass(t.props.cls).name : t.kind === 'area' ? coverOf(t.props.cover).name : t.kind === 'building' ? buildingClass(t.props.cls).name : t.kind === 'name' ? nameKind(t.props.nk).name : t.kind === 'symbol' ? symbolName(String(t.props.sym)) : t.kind === 'picture' ? (t.props.pin ? 'Photo pin' : 'Picture') : t.kind === 'river' ? 'River' : 'Lake';
+  const size = t.kind === 'road' ? formatLength(lineLength(smoothRoad(t)), f.unit) : t.kind === 'river' ? formatLength(lineLength(t.geom), f.unit) : t.kind === 'area' || t.kind === 'lake' || t.kind === 'building' ? `${Math.round(ringArea(t.geom)).toLocaleString('en')} m²` : '';
+  return (
+    <div className="flat-thing" data-testid="flat-thing">
+      <h3>{t.name || what} <span className="muted">· {what}{size ? ` · ${size}` : ''}</span></h3>
+      <label>Name<input value={t.name} onChange={(e) => s.execute((w) => updateThing(w, t.id, { name: e.target.value }, 'Rename'))} data-testid="flat-thing-name" placeholder={t.kind === 'road' || t.kind === 'river' ? 'shown along it' : ''} /></label>
+      {layers.length > 1 && <label>Layer<select value={t.layer} onChange={(e) => s.execute((w) => updateThing(w, t.id, { layer: e.target.value }, 'Move to another layer'))}>{layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
+      {t.kind === 'road' && <>
+        <label>Kind<select value={roadClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value, width: roadClass(e.target.value).width }, 'Change the road')} data-testid="flat-road-class">{ROAD_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Width (m)<input type="number" min={0.5} step={0.5} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onChange={(e) => up({ width: num(e.target.value, 0.5, 500, 8) }, 'Change the width')} data-testid="flat-road-width" /></label>
+        <label className="check"><input type="checkbox" checked={t.props.bridges !== false} onChange={(e) => up({ bridges: e.target.checked }, 'Bridges')} /> Bridges over water</label>
+        <label className="check"><input type="checkbox" checked={!!t.props.straight} onChange={(e) => up({ straight: e.target.checked }, 'Straight')} /> Straight</label>
+        <label className="check"><input type="checkbox" checked={t.props.label !== false} onChange={(e) => up({ label: e.target.checked }, 'Name along it')} /> Its name along it</label>
+      </>}
+      {t.kind === 'river' && <div className="two">
+        <label>At its source (m)<input type="number" min={0.5} value={Number(t.props.source ?? 2)} onChange={(e) => up({ source: num(e.target.value, 0.5, 20000, 2) }, 'Change the river')} /></label>
+        <label>At its mouth (m)<input type="number" min={0.5} value={Number(t.props.mouth ?? 12)} onChange={(e) => up({ mouth: num(e.target.value, 0.5, 20000, 12) }, 'Change the river')} data-testid="flat-river-mouth" /></label>
+      </div>}
+      {t.kind === 'area' && <>
+        <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{COVERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Spacing of its trees or pattern (m)<input type="number" min={1} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onChange={(e) => up({ spacing: num(e.target.value, 1, 10000, 10) }, 'Change the spacing')} /></label>
+        <label>Seed<input type="number" min={1} value={Number(t.props.seed ?? 1)} onChange={(e) => up({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) }, 'Change the seed')} /></label>
+      </>}
+      {t.kind === 'building' && <>
+        <label>Kind<select value={buildingClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value }, 'Change the building')}>{BUILDING_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Colour<input type="color" value={String(t.props.colour ?? '#8f7b69')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} /></label>
+      </>}
+      {t.kind === 'symbol' && <>
+        <label>Symbol</label><SymbolPicker value={String(t.props.sym ?? 'marker')} onChange={(sym) => up({ sym }, 'Change the symbol')} />
+        <label>Size on the ground (m)<input type="number" min={1} value={Number(t.props.size ?? 30)} onChange={(e) => up({ size: num(e.target.value, 1, 1e6, 30) }, 'Change the size')} /></label>
+        <label>Turned (°)<input type="number" value={Number(t.props.rot ?? 0)} onChange={(e) => up({ rot: num(e.target.value, -360, 360, 0) }, 'Turn the symbol')} /></label>
+        <label>Colour<input type="color" value={String(t.props.colour ?? '#2b2620')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} /></label>
+        <OwnPicture value={t.props.file ? String(t.props.file) : ''} onChange={(file) => up({ file: file || undefined }, file ? 'Give the symbol a picture of your own' : 'Back to the drawn symbol')} />
+      </>}
+      {t.kind === 'name' && <>
+        <label>Kind<select value={nameKind(t.props.nk).id} onChange={(e) => up({ nk: e.target.value }, 'Change the name')}>{NAME_KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+        <label>Size on the ground (m)<input type="number" min={0.5} value={Number(t.props.size ?? nameKind(t.props.nk).size)} onChange={(e) => up({ size: num(e.target.value, 0.5, 1e6, 30) }, 'Change the size')} data-testid="flat-name-size" /></label>
+        <label>Turned (°)<input type="number" value={Number(t.props.rot ?? 0)} onChange={(e) => up({ rot: num(e.target.value, -360, 360, 0) }, 'Turn the name')} /></label>
+        <label className="check"><input type="checkbox" checked={!!t.props.fixed} onChange={(e) => up({ fixed: e.target.checked }, e.target.checked ? 'Keep it where it is' : 'Let it move out of the way')} /> Stays where put</label>
+      </>}
+      {t.kind === 'picture' && <>
+        {t.props.file ? <img className="flat-thumb big" src={assetUrl(String(t.props.file))} alt="" /> : null}
+        {!t.props.pin && <>
+          {t.props.on !== 'screen' ? <div className="two">
+            <label>Width (m)<input type="number" min={0.1} value={Number(t.props.w ?? 100)} onChange={(e) => { const w = num(e.target.value, 0.1, 1e7, 100), k = w / Number(t.props.w ?? 100); up({ w, h: Number(t.props.h ?? 100) * k }, 'Resize the picture'); }} data-testid="flat-picture-width" /></label>
+            <label>Turned (°)<input type="number" value={Number(t.props.rot ?? 0)} onChange={(e) => up({ rot: num(e.target.value, -360, 360, 0) }, 'Turn the picture')} /></label>
+          </div> : <label>Width (share of the frame)<input type="number" min={0.02} max={1} step={0.01} value={Number(t.props.w ?? 0.25)} onChange={(e) => up({ w: num(e.target.value, 0.02, 1, 0.25) }, 'Resize the picture')} /></label>}
+          <label>Opacity<input type="range" min={0} max={1} step={0.05} value={Number(t.props.opacity ?? 1)} onChange={(e) => up({ opacity: Number(e.target.value) }, 'Change the opacity')} /></label>
+        </>}
+        {t.props.pin ? <label>Note<textarea value={String(t.props.note ?? '')} onChange={(e) => up({ note: e.target.value }, 'Change the note')} /></label> : null}
+      </>}
+      <button className="small danger" onClick={() => { s.execute((w) => removeThings(w, [t.id])); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>
+      <div className="muted small-hint">Drag it to move it; drag its points to reshape it (Alt+click a point takes it away). Delete key takes it away.</div>
+    </div>
+  );
+}
+
+function OwnPicture({ value, onChange }: { value: string; onChange: (file: string) => void }) {
+  const s = useStore();
+  const upload = async (file: File | undefined) => { if (!file || !s.projectId) return; try { onChange((await Api.uploadAsset(s.projectId, file)).file); } catch (e) { s.toast((e as Error).message, 'error'); } };
+  return <div className="own-picture">
+    <label className="file-button small">{value ? 'Another picture…' : 'A picture of my own…'}<input type="file" accept="image/*" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} /></label>
+    {value && <button className="small link" onClick={() => onChange('')}>Use the drawn symbol</button>}
+  </div>;
+}
+
+// ------------------------------------------------------------------------------------------------ a new flat map
+
+/** The gallery's settings of a new flat map: width and height in a unit, and whether it has ground. */
+export function NewFlatForm({ value, onChange }: { value: { width: string; height: string; unit: string; ownName: string; ownMetres: string; ground: boolean }; onChange: (v: { width: string; height: string; unit: string; ownName: string; ownMetres: string; ground: boolean }) => void }) {
+  const u = value.unit === 'own' ? null : UNITS.find((x) => x.id === value.unit) ?? UNITS[0];
+  const short = u ? (u.id === 'm' ? 'km' : u.id === 'ft' ? 'mi' : u.short) : value.ownName || 'units';
+  return (
+    <div className="new-flat" data-testid="new-flat">
+      <div className="two">
+        <label>Width ({short})<input type="number" min={0.001} value={value.width} onChange={(e) => onChange({ ...value, width: e.target.value })} data-testid="new-map-width" /></label>
+        <label>Height ({short})<input type="number" min={0.001} value={value.height} onChange={(e) => onChange({ ...value, height: e.target.value })} data-testid="new-map-height" /></label>
+      </div>
+      <label>Measured in<select value={value.unit} onChange={(e) => onChange({ ...value, unit: e.target.value })} data-testid="new-map-unit">
+        {UNITS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}<option value="own">A unit of my own…</option>
+      </select></label>
+      {value.unit === 'own' && <div className="two">
+        <label>Its name<input value={value.ownName} placeholder="e.g. league" onChange={(e) => onChange({ ...value, ownName: e.target.value })} data-testid="new-map-own-name" /></label>
+        <label>Metres in one<input type="number" min={0.001} value={value.ownMetres} placeholder="e.g. 4800" onChange={(e) => onChange({ ...value, ownMetres: e.target.value })} data-testid="new-map-own-metres" /></label>
+      </div>}
+      <label className="check"><input type="checkbox" checked={value.ground} onChange={(e) => onChange({ ...value, ground: e.target.checked })} data-testid="new-map-ground" /> Ground of its own (heights, contours, hill shading)</label>
+      <p className="muted">A map seen from above, drawn like a topographic map: build it step by step in Map Studio's build bar (ground, water, land, roads, buildings, symbols, names, your pictures, the sheet), then send it to Photoshop, Illustrator, Inkscape or After Effects in layers.</p>
+    </div>
+  );
+}
+/** The size in metres and the unit of a new flat map from the gallery's form (null: not a size). */
+export function newFlatSize(v: { width: string; height: string; unit: string; ownName: string; ownMetres: string }): { width: number; height: number; unit: FlatUnit } | null {
+  const unit = v.unit === 'own' ? (v.ownName.trim() && Number(v.ownMetres) > 0 ? unitOf({ id: 'own', name: v.ownName, short: v.ownName, metres: Number(v.ownMetres) }) : null) : UNITS.find((x) => x.id === v.unit) ?? UNITS[0];
+  if (!unit) return null;
+  // (Kilometres for metres, miles for feet: the sizes of a map.)
+  const per = unit.id === 'm' ? 1000 : unit.id === 'ft' ? 1609.344 : unit.metres;
+  const w = Number(v.width) * per, h = Number(v.height) * per;
+  return w > 0 && h > 0 ? { width: w, height: h, unit } : null;
+}
+void groundCellFor; void removeThings;

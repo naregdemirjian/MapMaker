@@ -2,6 +2,8 @@
 // that open into choices of their own); the one chosen shows its settings, and Create makes it. A panel of Map Studio (from the New map dialog it
 // replaces), in front when a project has no map yet; Map › New map… and the Maps list's "+ Map" open it.
 import { useState } from 'react';
+import { createFlatPlan } from '../../domain/flat.ts';
+import { NewFlatForm, newFlatSize } from './FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
@@ -42,9 +44,9 @@ export const GALLERY: Array<{ title: string; kinds: KindCard[] }> = [
     { id: 'paleo', name: 'Earth through time', blurb: 'Its continents, seas and mountains from 540 million years ago to today. In beta.', icon: 'paleo' },
   ] },
   { title: 'Flat', kinds: [
-    { id: 'flat', name: 'Blank flat map', blurb: 'Flat and true to scale, any size', icon: 'flat' },
-    { id: 'region', name: 'Region', blurb: 'A flat map 500 km wide, blank', icon: 'flat' },
-    { id: 'city', name: 'City', blurb: 'A flat map 20 km wide, blank', icon: 'flat' },
+    { id: 'flat', name: 'Blank flat map', blurb: 'Seen from above, true to scale, any rectangle: ground, water, roads, buildings, symbols, names', icon: 'flat' },
+    { id: 'region', name: 'Region', blurb: 'A flat map 500 × 350 km, blank', icon: 'flat' },
+    { id: 'city', name: 'City', blurb: 'A flat map 20 × 14 km, blank', icon: 'flat' },
   ] },
   { title: 'Space', kinds: [
     { id: 'solar', name: 'Our solar system', blurb: 'The Sun and the planets where they are on the date viewed', icon: 'solar' },
@@ -63,8 +65,8 @@ const WORLD_PRESETS = [
   { name: 'Venus', km: 6051.8 }, { name: 'Ganymede', km: 2634.1 }, { name: 'Titan', km: 2574.7 },
 ];
 const isSpaceKind = (k: MapKind) => k === 'stars' || k === 'solar' || k === 'customsolar' || k === 'invented' || k === 'milkyway' || k === 'galaxy';
-/** The width of a new flat map of each kind (km). */
-const FLAT_KM: Partial<Record<MapKind, number>> = { region: 500, city: 20 };
+/** The width and height of a new flat map of each kind (km; D381: any rectangle). */
+const FLAT_KM: Partial<Record<MapKind, [number, number]>> = { flat: [6, 4], region: [500, 350], city: [20, 14] };
 
 /** A small picture of a kind of map, drawn in lines. */
 function KindIcon({ icon }: { icon: string }) {
@@ -95,7 +97,7 @@ export function MapGallery() {
   const [km, setKm] = useState('6371');
   const [inv, setInv] = useState({ seed: newSeed(), count: 300, radiusLy: 50, shape: 'sphere' as 'sphere' | 'disc' });
   const [gal, setGal] = useState({ seed: newSeed(), systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true });
-  const [widthKm, setWidthKm] = useState('20');
+  const [flatForm, setFlatForm] = useState({ width: '6', height: '4', unit: 'm', ownName: '', ownMetres: '', ground: true });
   const [planet, setPlanet] = useState<PlanetParams>(() => planetParamsOf({ seed: newSeed(), preset: 'earthlike' })!);
   const empty = !s.world?.all('map_space').length;
   const create = () => {
@@ -106,7 +108,7 @@ export function MapGallery() {
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
       ? s.execute((w) => cmd.createSpaceMap(w, name.trim() || (kind === 'solar' ? 'The solar system' : kind === 'customsolar' ? 'A solar system' : kind === 'invented' ? 'Invented stars' : 'Nearby stars'), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined))
       : kind === 'flat' || kind === 'region' || kind === 'city'
-      ? s.execute((w) => cmd.createFlatMap(w, name.trim() || (kind === 'region' ? 'New region' : kind === 'city' ? 'New city' : 'New flat map'), Number(widthKm)))
+      ? (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'error'); return null; } return s.execute((w) => createFlatPlan(w, { name: name.trim() || (kind === 'region' ? 'New region' : kind === 'city' ? 'New city' : 'New flat map'), ...size, ground: flatForm.ground })); })()
       : kind === 'paleo'
       ? s.execute((w) => cmd.createPaleoEarth(w, name.trim() || 'The Earth through time'))
       : kind === 'planet'
@@ -116,7 +118,10 @@ export function MapGallery() {
       : s.execute((w) => cmd.createWorld(w, name.trim() || 'New map', Number(km), 'none'));
     if (!id) return;
     const space = isSpaceKind(kind);
-    s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, ...(space ? { tool: 'select' as const } : {}) });
+    const flat = kind === 'flat' || kind === 'region' || kind === 'city';
+    s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, ...(space ? { tool: 'select' as const } : {}),
+      // (D381) A new flat map opens on the build bar's first step.
+      ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, step: 'ground' as const }, flatDraft: [] } : {}) });
     // A map of space opens looking down at its plane at an angle, all of it in view.
     if (space) s.setCamera(spaceCamera());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.
@@ -131,7 +136,7 @@ export function MapGallery() {
     setGroup(groupOf(k));
     if (k === 'round') setKm('3000');
     if (k === 'planet') setKm('6371');
-    if (k === 'flat' || k === 'region' || k === 'city') setWidthKm(String(FLAT_KM[k] ?? 20));
+    if (k === 'flat' || k === 'region' || k === 'city') { const [fw, fh] = FLAT_KM[k] ?? [6, 4]; setFlatForm((f) => ({ ...f, width: String(fw), height: String(fh) })); }
   };
   /** A family's card opens its choices beneath, the first of them chosen (or the one already chosen in it). */
   const open = (g: GroupId) => { setGroup(g); if (groupOf(kind) !== g) pick(GROUPS[g].kinds[0].id as MapKind); };
@@ -197,8 +202,7 @@ export function MapGallery() {
         : kind === 'stars' ? <p className="muted" data-testid="new-map-stars-note">982 stars from the HYG database: real positions, colours by type, names. Drag to turn the view, scroll to zoom, click a star to see what it is.</p>
         : kind === 'earth' ? <p className="muted" data-testid="new-map-earth-note">The Earth as it is today (Natural Earth): land, seas, lakes, rivers and coastlines, with today's country borders as a guide to draw over. Its terrain, sea level and calendar are set up here in Map Studio; its history is drawn in History.</p>
         : kind === 'flat' || kind === 'region' || kind === 'city' ? <>
-          <label>Width (km)<input type="number" min={0.01} max={5000} value={widthKm} onChange={(e) => setWidthKm(e.target.value)} data-testid="new-map-width" /></label>
-          <p className="muted">Borders on a flat map are straight lines; the scale bar reads in metres and kilometres.</p>
+          <NewFlatForm value={flatForm} onChange={setFlatForm} />
         </> : <>
           <label>Radius (km)<input type="number" value={km} onChange={(e) => setKm(e.target.value)} data-testid="new-map-radius" /></label>
           {kind === 'round' && <div className="presets">{WORLD_PRESETS.map((p) => <button key={p.name} className="small" onClick={() => { setName(p.name); setKm(String(p.km)); }}>{p.name}</button>)}</div>}

@@ -656,26 +656,35 @@ SCENES.f8 = (C) => {
 // ------------------------------------------------------------------ figure 9: the steps
 SCENES.f9 = (C) => {
   const s = scene('f9', 'fig', 1440);
-  el('h2', null, 'The steps: cities built on the flat maps, about seventeen sessions in all', s);
-  el('div', 'sub', 'A city is a flat map with the city tools. So the flat maps’ first three steps come first (made big enough for a city), then the city steps take over the flat maps’ roads, buildings and names (their step 4), which saves building them twice.', s);
-  const steps = [
-    ['F1', 'A real flat map', 'Its page in Map Studio, layers by kind; <b>made city-size</b>: measured with 2 million buildings, not 30,000', 2, 'flat'],
-    ['F2', 'Ground and water', 'Hills, coast, rivers and lakes for the city to sit on', 2, 'flat'],
-    ['F3', 'Send to…', 'Photoshop, Illustrator and Inkscape, After Effects', 1, 'flat'],
-    ['C1', 'The plan and main roads', 'The city tools on a flat map; paint the plan; motorways, main roads, rail; the road pen; lock; same seed, same city', 2, 'city'],
-    ['C2', 'Districts and streets', 'Districts from the plan; street patterns; blocks; redo an area, try another, keeping what is locked or drawn', 2, 'city'],
-    ['C3', 'Lots, buildings, places', 'Lots; buildings with floors, use and years; stamps; the building pen; check the city', 2, 'city'],
-    ['C4', 'Names, looks, 3D and GIS', 'Street and district names; the nine looks; glTF, OSM and GeoPackage', 2, 'city'],
-    ['F4', 'Land and symbols', 'Woods, fields, parks and symbols (what is left of the flat maps’ step 4)', 1, 'flat'],
-    ['F5', 'Your pictures, the sheet', 'Photos and videos on the map; frame, legend, scale bar', 1, 'flat'],
-    ['C5', 'Time and the future', 'Grow over time; years on everything; the future kit', 2, 'city'],
+  el('h2', null, 'The steps: five city steps after the flat maps’ five, about eleven sessions', s);
+  el('div', 'sub', 'A city is a flat map with the city tools. The flat maps are being built now (steps 1 and 2 done); the city steps then take over their ground, roads, buildings, names, looks and Send to…, so nothing is built twice.', s);
+  const card = (g, k, t, d, colour, status, statusColour) => {
+    const c = el('div', 'card', `<div style="padding:10px 12px 12px;border-top:5px solid ${colour}"><div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="font:700 11px Inter;color:#fff;background:${colour};padding:2px 6px;border-radius:2px">${k}</span><span style="font:600 11px Inter;color:${statusColour}">${status}</span></div><div style="font:700 15px Inter;margin-bottom:4px">${t}</div><div class="cap">${d}</div></div>`, g);
+    c.style.minHeight = '118px';
+  };
+  const row = (label, sub) => { const h = el('div', null, `<b>${label}</b> <span style="color:#6b645c">${sub}</span>`, s); h.style.cssText = 'font:14px Inter;margin:14px 0 8px'; const g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:12px'; return g; };
+  const flat = [
+    ['F1', 'A real flat map', 'Any size and unit; the build bar; layers by kind; measured with 30,000 buildings', '✓ done (D381)', '#2e7d32'],
+    ['F2', 'Ground and water', 'Hills, coast, rivers and lakes for the city to sit on', '✓ done (D382)', '#2e7d32'],
+    ['F3', 'Send to…', 'Photoshop, Illustrator and Inkscape, After Effects', 'to come', '#6b645c'],
+    ['F4', 'Land, roads, buildings, names', 'Woods and fields; roads and streets; buildings; symbols; names', 'to come', '#6b645c'],
+    ['F5', 'Your pictures, the sheet', 'Photos and videos on the map; frame, legend, scale bar', 'to come', '#6b645c'],
   ];
-  const g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:12px';
+  const g1 = row('Flat maps', '(plan D380): five steps, about nine sessions, being built now');
+  for (const [k, t, d, st, sc] of flat) card(g1, k, t, d, '#8f877d', st, sc);
+  const city = [
+    ['C1', 'City-size, the plan, main roads', 'A flat map made city-size: <b>2 million buildings</b>, measured first; paint the plan; motorways, main roads, rail, junctions; lock; same seed, same city', 3],
+    ['C2', 'Districts and streets', 'Districts from the plan; street patterns; blocks; redo an area, try another, keeping what is locked or drawn', 2],
+    ['C3', 'Lots, buildings, places', 'Lots; buildings with floors, use and years; stamps; the building pen; check the city', 2],
+    ['C4', 'Names, looks, 3D and GIS', 'Street and district names; the nine looks; glTF, OSM and GeoPackage', 2],
+    ['C5', 'Time and the future', 'Grow over time; years on everything; the future kit', 2],
+  ];
   let total = 0;
-  steps.forEach(([k, t, d, n, kind], i) => { total += n; const city = kind === 'city'; const c = el('div', 'card', `<div style="padding:10px 12px 12px;border-top:5px solid ${city ? '#1473e6' : '#8f877d'}"><div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="font:700 11px Inter;color:#fff;background:${city ? '#1473e6' : '#8f877d'};padding:2px 6px;border-radius:2px">${k}</span><span style="font:600 11px Inter;color:#6b645c">${i + 1} of 10 · about ${n} session${n > 1 ? 's' : ''}</span></div><div style="font:700 15px Inter;margin-bottom:4px">${t}</div><div class="cap">${d}</div></div>`, g); c.style.minHeight = '138px'; });
-  const sum = el('div', null, `<div style="display:flex;gap:28px;align-items:center;margin-top:18px;font:14px Inter">
-    <span><span style="display:inline-block;width:12px;height:12px;background:#8f877d;margin-right:6px"></span><b>Flat maps</b> (plan D380): 7 sessions here (it was 9: roads, buildings and names move to the city steps)</span>
-    <span><span style="display:inline-block;width:12px;height:12px;background:#1473e6;margin-right:6px"></span><b>City maps</b>: 10 sessions</span>
-    <span style="margin-left:auto"><b>About ${total} sessions</b></span></div>
-    <div class="cap" style="margin-top:10px">Shortest way to a city you can make, change and lock: F1, F2, C1, C2, C3 (about 10 sessions). Each step ends in something used in the app; tests, a decision entry and one look in the test browser at the user’s map size. Kept maps and planets never change.</div>`, s);
+  const g2 = row('City maps', 'after them: five steps');
+  for (const [k, t, d, n] of city) { total += n; card(g2, k, t, d, '#1473e6', `about ${n} sessions`, '#6b645c'); }
+  el('div', null, `<div style="display:flex;gap:28px;align-items:center;margin-top:18px;font:14px Inter">
+    <span><span style="display:inline-block;width:12px;height:12px;background:#8f877d;margin-right:6px"></span><b>Flat maps</b>: the foundation, built first</span>
+    <span><span style="display:inline-block;width:12px;height:12px;background:#1473e6;margin-right:6px"></span><b>City maps</b>: about ${total} sessions after them</span>
+    <span style="margin-left:auto"><b>A city you can make, change and lock: after C3, about 7 sessions</b></span></div>
+    <div class="cap" style="margin-top:10px">Each step ends in something used in the app; tests, a decision entry and one look in the test browser at the user’s map size. Kept maps and planets never change, and nothing else in the app gets slower.</div>`, s);
 };

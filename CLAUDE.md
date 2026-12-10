@@ -5,11 +5,11 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 ## Where things stand
 
-- **The work is on the branch `claude/blissful-ride-vlwibx`** (D380, D381), from `claude/upbeat-ptolemy-6erec9`
+- **The work is on the branch `claude/blissful-ride-vlwibx`** (since D380), from `claude/upbeat-ptolemy-6erec9`
   (D362 to D379). `main` is old. Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D382.**
+  trying a thing again. **The next number is D384.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -91,9 +91,9 @@ temperature; more hotspot groups; the supercontinent event's mark.
   it, crowds gathered (D379). Next: sections, who takes part, lines meeting, designs for publishing. **Little weight on
   alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
-- **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): the six recommendations taken; five steps, shortened at the
-  user's wish (10 December). Next: step 1, a real flat map.
-- **City maps** (design D381, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user.
+- **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps, without stopping, taking the recommendations
+  (10 December). Steps 1 and 2 done (D381, D382).
+- **City maps** (design D383, `docs/CITY_MAPS_PLAN.md`): not built; three choices await the user.
 
 ## The user
 

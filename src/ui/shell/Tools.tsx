@@ -1,6 +1,7 @@
 // The tool strip down the left edge and the options bar of the tool in hand (D198, D205); the options of each tool
 // (tidy stage, D213: moved here from Panels.tsx).
 import { useState, useEffect, useRef } from 'react';
+import { FlatToolOptions } from '../components/FlatBuild.tsx';
 import { useStore, DEFAULT_STROKE, type Tool } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { SCULPT_TOOLS, tipped } from '../../terrain/sculpt.ts';
@@ -201,6 +202,7 @@ export function ToolOptions() {
     {s.tool === 'feature' && <FeatureToolOptions />}
     {(s.tool === 'shape' || s.tool === 'draw-pen' || s.tool === 'draw-text' || s.tool === 'draw-brush') && <DrawToolOptions />}
     {s.tool === 'sculpt' && <SculptToolOptions />}
+      {s.tool === 'build' && <FlatToolOptions />}
     {s.tool === 'field' && <FieldToolOptions />}
     {s.tool === 'disaster' && <DisasterToolOptions />}
     {s.tool === 'split' && <SplitToolOptions />}
