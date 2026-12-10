@@ -53,15 +53,17 @@ import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, sha
 import { disasterThings } from '../domain/disaster-things.ts';
 import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
+import { flatOf } from '../domain/flat.ts';
+import { FlatPainter, FLAT_PASSES, FLAT_UNDER, FLAT_OVER, flatContentKey, type FlatPass } from './flat-draw.ts';
 
 type LabelEntity = { name: string; style?: string; color?: string; type_id?: string };
 
 /** How a territory layer is filled (D88): solid, or see-through stripes, crossed stripes or dots in each owner's colour. */
 export type TerritoryFill = 'solid' | 'hatch' | 'cross' | 'dots';
 
-export type PassName = 'background' | 'terrain' | 'graticule' | 'land' | 'fills' | 'borders' | 'fields' | 'features' | 'cities' | 'labels' | 'characters';
+export type PassName = 'background' | 'terrain' | 'graticule' | 'land' | 'fills' | 'borders' | 'fields' | 'features' | 'cities' | 'labels' | 'characters' | FlatPass;
 /** Drawing order. The grid lies under the land, so stacked export passes match the full picture. */
-export const ALL_PASSES: PassName[] = ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels', 'characters'];
+export const ALL_PASSES: PassName[] = ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels', 'characters', ...FLAT_PASSES];
 
 /**
  * The terrain a picture shows (D95): the grid, a name for its content, and how it is drawn (null: not
@@ -567,6 +569,8 @@ export class MapRenderer {
   /** How closely prepared geometry follows the true shapes (exports use EXPORT_QUALITY whatever this is). */
   quality: RenderQuality = { ...VIEW_QUALITY };
   private basemapPainter = new BasemapPainter();
+  /** A flat map's own things (D381): its ground, water, land and pictures under the districts, the rest over them. */
+  readonly flatPainter = new FlatPainter();
   private terrainPictures = new TerrainPictures();
   private fieldPictures = new FieldPictures();
   /** The field layers drawn last (D102): how many sources each had in force, and how many rectangles were drawn (for the tests). */
@@ -2055,7 +2059,10 @@ export class MapRenderer {
     // (D338) A planet's own lakes, in the land pass: on the plain land and on the looks coloured by height (the ground
     // seen from space has them in its own colours, D281).
     const lakesShape = !opts.basemap && !!terrain?.lakes && opts.show?.lakes !== false && opts.passes.has('land') && !(terrainColours && !!terrain.cover?.trueLight) ? terrain.lakes : null;
-    const wantsBase = wantsBackground || opts.passes.has('graticule') || wantsLand || wantsTerrain || landByTerrain || planetRivers || drawnRivers || !!lakesShape;
+    // (D381) A flat map's ground, water, land and pictures on the ground: in the base map's picture.
+    const flatHere = view.camera.projection === 'flat' && world.get('map_space', spaceId)?.kind === 'plane';
+    const flatUnder = flatHere && FLAT_UNDER.some((p) => opts.passes.has(p));
+    const wantsBase = wantsBackground || opts.passes.has('graticule') || wantsLand || wantsTerrain || landByTerrain || planetRivers || drawnRivers || !!lakesShape || flatUnder;
     this.lastTerrain = { colours: wantsTerrain, relief: reliefOnLand, overTerritories: !!tLook?.overTerritories && opts.passes.has('fills'), seaLevel, cover: wantsTerrain && !!terrain?.cover && !!PALETTES[tLook!.palette].cover, detail: terrain?.detail?.key ?? '', nest: terrain?.nest?.key ?? '', photo: wantsTerrain && !!tLook?.photo && !!PALETTES[tLook.palette].cover && terrain?.cover?.photo ? terrain.photo?.key ?? 'world' : '' };
     // Where the frame fills the canvas and starts with the base map, the base map's kept picture
     // replaces what the canvas showed in one copy (see layered); otherwise the frame's area is cleared.
@@ -2119,7 +2126,7 @@ export class MapRenderer {
       const gridStep = opts.passes.has('graticule') && view.camera.projection === 'flat' && space?.radius_m ? Math.floor(Math.log10(view.width / view.projection.scale()) * 3) : 0;
       const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || lakesShape || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}${lakesShape ? `|pl:${lakeKey}` : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}${terrain.nest ? `|n:${terrain.nest.key}` : ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
       const landStyle = opts.basemapStyle ?? DEFAULT_BASEMAP_STYLE;
-      const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}`, `${gridStep}`);
+      const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}${flatUnder ? `|flat:${FLAT_UNDER.filter((p) => opts.passes.has(p)).join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}` : ''}`, `${gridStep}`);
       // (One kept picture per combination of parts: an export draws several passes of each frame.)
       base = { name: `base:${wantsBackground ? 'o' : ''}${wantsTerrain ? 't' : ''}${opts.passes.has('graticule') ? 'g' : ''}${wantsLand ? 'l' : ''}`, key: baseKey, draw: (c) => {
         if (wantsBackground) {
@@ -2127,6 +2134,7 @@ export class MapRenderer {
           const band = this.periodic;
           if (band) c.fillRect(-1e6, band[0], 2e6, band[1] - band[0]); else c.fill(sphere);
         }
+        if (flatUnder) this.flatPainter.under(c, view, world, spaceId, opts.passes, wantsBackground, opts.mediaSeconds ?? 0);
         c.save();
         clipPlanet(c);
         if (wantsTerrain && terrainLand) {
@@ -2144,14 +2152,16 @@ export class MapRenderer {
           c.drawImage(lc.canvas as CanvasImageSource, 0, 0);
           c.restore();
         }
-        if (opts.passes.has('graticule')) {
+        // (D381) A flat map with a look of its own has its grid on its sheet, in plan metres (Build, Sheet).
+        if (opts.passes.has('graticule') && !(flatHere && (flatOf(space)?.look ?? 'plain') !== 'plain')) {
           c.strokeStyle = style.graticule;
           let key = 'graticule', lines: Ring[] | null = null;
           if (view.camera.projection === 'flat' && space?.radius_m) {
             // A flat map: a grid in round kilometres or metres, about eight lines across the view.
             const kmPerRad = space.radius_m / 1000, viewKm = (view.width / view.projection.scale()) * kmPerRad;
-            const raw = viewKm / 8, mag = Math.pow(10, Math.floor(Math.log10(raw)));
-            const stepKm = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw) ?? 10 * mag;
+            // (D381) In the map's own unit.
+            const unitKm = (flatOf(space)?.unit.metres ?? 1000) / 1000, raw = viewKm / 8 / unitKm, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+            const stepKm = ([1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw) ?? 10 * mag) * unitKm;
             const stepDeg = (stepKm / kmPerRad) * (180 / Math.PI), ext = FLAT_EXTENT_DEG * 1.6;
             key = `graticule:${stepDeg}`;
             if (!sheet.cache.has(key)) {
@@ -2863,6 +2873,13 @@ export class MapRenderer {
     // names are placed, D353, so that an area's or a point's name keeps off them; the names are drawn over.)
     if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null);
     else this.lastFeatures = [];
+    // (D381) A flat map's roads, buildings, symbols, names, pictures on the screen and its sheet.
+    if (flatHere) {
+      // (Roads, buildings and symbols kept as a picture that slides while the map is dragged; names placed every frame.)
+      const shapes = (['flat-roads', 'flat-buildings', 'flat-symbols'] as const).filter((p) => opts.passes.has(p));
+      if (shapes.length) this.layered('flat-shapes', ctx, partKey(`flat-shapes|${shapes.join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}`), at, (c) => this.flatPainter.overShapes(c, view, world, spaceId, opts.passes));
+      if ((['flat-names', 'flat-pictures', 'flat-sheet', 'flat-ground'] as const).some((p) => opts.passes.has(p))) this.flatPainter.overTop(ctx, view, world, spaceId, opts.passes, opts.mediaSeconds ?? 0);
+    }
     this.lastCities = cities.map((c) => ({ entity: c.entity, name: c.name, x: c.x, y: c.y, lon: c.lon, lat: c.lat, moving: false, named: c.drawn, box: c.box, size: c.size, weight: c.weight, dot: c.r }));
     if (opts.passes.has('cities') && !opts.textsApart) this.drawCities(ctx, cities, u);
     if (opts.passes.has('labels') && !opts.textsApart) this.drawLabels(ctx, labels, style, u);

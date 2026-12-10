@@ -1,6 +1,8 @@
 // Interface state and the bridge between the interface, the in-memory world and the data service.
 // Commands run locally first (so the map updates immediately), then are saved in order; if saving
 // fails, the local change is reversed and the project reloaded from disk.
+import { DEFAULT_FLAT_TOOL, type FlatToolState } from './flat-tool-state.ts';
+import { flatOf, flatFitZoom } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
 import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } from './api.ts';
@@ -64,6 +66,7 @@ export type DialogName =
   | 'prepare-heights'
   | 'poster'
   | 'event-types'
+  | 'flat-send'
   | 'getting-started'
   | 'give-regions'
   | 'zones'
@@ -85,7 +88,7 @@ export type DialogName =
 /** One line of a right-click menu: an action, a heading, or a divider. */
 export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean } | { heading: string } | 'divider';
 
-export type Tool = 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush';
+export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush';
 export type Selection =
   | { kind: 'entity'; id: string }
   | { kind: 'event'; id: string }
@@ -95,6 +98,8 @@ export type Selection =
   /** A disaster as one thing (D363), by its id. */
   | { kind: 'disaster'; id: string }
   | { kind: 'layer'; id: string }
+  /** A thing on a flat map (D381): a road, a building, an area, water, a symbol, a name, a picture. */
+  | { kind: 'flat'; id: string }
   // One change of an event (D210): its animation, length, starting points and border shifts in Properties.
   | { kind: 'change'; id: string }
   /** A star on a space map (D110), by its catalogue id. */
@@ -475,6 +480,9 @@ export class AppStore {
   sculpt: { tool: SculptTool; radiusKm: number; strength: number; dated: boolean; biome: Biome; tip: BrushTip; river: RiverSpec } = { tool: 'raise', radiusKm: 300, strength: 500, dated: false, biome: 'forest', tip: ROUND_TIP, river: DEFAULT_RIVER };
   /** A river being drawn with the pen (D220): its points so far, from its source. */
   riverDraft: Array<[number, number]> = [];
+  /** The Build tool of a flat map (D381): its step and each step's options; the points of what is being drawn (plan metres). */
+  flatTool: FlatToolState = DEFAULT_FLAT_TOOL;
+  flatDraft: number[] = [];
   /** Makes the river being drawn with the pen through its points (set by the map view). */
   finishRiver: () => void = () => {};
   pending: PendingEdit | null = null;
@@ -981,10 +989,17 @@ export class AppStore {
     // A flat map is always seen in plan; a round map never is.
     const flat = this.world?.get('map_space', this.spaceId)?.kind === 'plane';
     if (c && (c.projection === 'flat') !== flat) c = undefined;
-    if (!c) { c = flat ? flatCamera() : defaultCamera(); this.cameras.set(this.spaceId, c); }
+    if (!c) {
+      // (D381) A flat map of its own rectangle opens with the whole of it in view.
+      const f = flat ? flatOf(this.world?.get('map_space', this.spaceId)) : null;
+      c = flat ? { ...flatCamera(), zoom: f && f.width !== f.height ? flatFitZoom(f, this.mapSize[0], this.mapSize[1]) : 0 } : defaultCamera();
+      this.cameras.set(this.spaceId, c);
+    }
     return c;
   }
   setCamera(c: Camera) { this.cameras.set(this.spaceId, c); this.notifyLive(); }
+  /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
+  mapSize: [number, number] = [1260, 810];
 
   async loadApp() {
     loadBasemap().then((b) => {

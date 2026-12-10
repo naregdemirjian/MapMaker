@@ -2,6 +2,7 @@
 import type { Tool } from '../store.ts';
 
 export const TOOL_ICONS: Record<Tool, string> = {
+  build: '<path d="M3 20h18M5 20V10l7-5 7 5v10"/><path d="M10 20v-5h4v5"/>',
   select: '<path d="M5 3l12 9-6 1-3 6z"/>',
   lasso: '<path d="M4 20c3 0 4-2 4-4l9-11 3 3-11 9c-2 0-3 1-5 3z"/>',
   polygon: '<path d="M5 6l9-2 6 8-7 8-8-4z"/><circle cx="5" cy="6" r="1.4"/><circle cx="14" cy="4" r="1.4"/><circle cx="20" cy="12" r="1.4"/><circle cx="13" cy="20" r="1.4"/><circle cx="5" cy="16" r="1.4"/>',

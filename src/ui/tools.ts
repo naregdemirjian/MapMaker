@@ -13,6 +13,7 @@ export const STACKS: Record<string, Tool[]> = { territory: ['lasso', 'pen', 'pol
 export const stackOf = (id: Tool): string | null => Object.keys(STACKS).find((k) => STACKS[k].includes(id)) ?? null;
 
 export const TOOLS: ToolInfo[] = [
+  { id: 'build', key: 'B', group: 'land', name: 'Build', hint: 'Make a flat map step by step, in the build bar above: its ground, water, land, roads, buildings, symbols, names, pictures and sheet. Middle or right button drags the map; Enter finishes a line or an area, Backspace takes back its last point, Esc gives it up.' },
   { id: 'select', key: 'V', group: 'select', name: 'Select', hint: 'Click to inspect a place; drag to move the map; wheel to zoom. Several countries: Ctrl+click adds or removes one, Shift+drag a box round them, Ctrl+Shift+drag over them.' },
   { id: 'lasso', key: 'B', group: 'draw', name: 'Territory brush', hint: 'Draw around an area freehand. It is given to the owner chosen on the right.' },
   { id: 'polygon', key: 'G', group: 'draw', name: 'Precise shape', hint: 'Click for a corner, press and drag for a curve; click the line to add a point; drag points and handles to reshape (Alt: one handle alone). Click the first point, double-click or Enter to finish; Esc to cancel.' },
@@ -39,7 +40,7 @@ export const TOOLS: ToolInfo[] = [
 export const SPACE_TOOLS: string[] = ['select', 'systems', 'lanes'];
 
 /** The tools of the ground (D235): Map Studio's. Select is in every studio that draws; the rest are History's. */
-export const GROUND_TOOLS: string[] = ['sculpt'];
+export const GROUND_TOOLS: string[] = ['sculpt', 'build'];
 /** The tools to design by hand (S8, D251): the Looks studio's, with Select. */
 export const DESIGN_TOOLS: string[] = ['draw-pen', 'shape', 'draw-brush', 'draw-text'];
 /** The pages with tools to draw with, and which tools each has. */
@@ -50,7 +51,7 @@ export const toolOnPage = (id: string, page: ToolPage): boolean =>
 /** The tools a map has in a page (Map Studio's or History's), in the order of the strip. */
 export function toolsFor(w: World, spaceId: string, page: ToolPage = 'history'): ToolInfo[] {
   const sp = w.get('map_space', spaceId), space = isSpaceMap(sp);
-  return TOOLS.filter((t) => toolOnPage(t.id, page) && (t.id !== 'sculpt' || terrainSourceOf(sp)) && ((t.id !== 'field' && t.id !== 'disaster') || sp?.kind === 'sphere')
+  return TOOLS.filter((t) => toolOnPage(t.id, page) && (t.id !== 'sculpt' || terrainSourceOf(sp)) && (t.id !== 'build' || sp?.kind === 'plane') && ((t.id !== 'field' && t.id !== 'disaster') || sp?.kind === 'sphere')
     && (!space || SPACE_TOOLS.includes(t.id)) && ((t.id !== 'systems' && t.id !== 'lanes') || space));
 }
 

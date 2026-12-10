@@ -15,6 +15,9 @@ import { cameraAt, timeAt, defaultShot, newTextBox } from '../presentation/seque
 import { currentShot, frameRect, shotOverlayRects, shownMapView, shapeNow, SIDE_GAP } from './components/MapView.tsx';
 import { shownSpace } from './components/SpaceView.tsx';
 import * as commands from '../domain/commands.ts';
+import * as flatCmd from '../domain/flat.ts';
+import * as flatGround from '../domain/flat-ground.ts';
+import * as flatThings from '../domain/flat-things.ts';
 import { runExport, renderFrame, terrainFor, detailForFrame, PASS_DEFS } from '../presentation/export-driver.ts';
 import { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf } from '../presentation/poster.ts';
 import { svgFrame } from '../presentation/svg-frame.ts';
@@ -79,7 +82,7 @@ function shown(width: number, height: number) {
   allLists() {
     for (const page of ['map', 'history', 'timeline', 'looks'] as Page[]) store.setDock({ root: withAllLists(defaultDock(page).root), floats: [] }, page);
   },
-  bench: { takeThumbnail, commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, detailForFrame, poster: { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf }, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
+  bench: { flat: { ...flatCmd, ...flatGround, ...flatThings, painter: () => store.renderer.flatPainter }, takeThumbnail, commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, detailForFrame, poster: { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf }, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
   /** A view of the map for a camera and size (for off-screen comparisons in tests). */
   viewOf(camera: Parameters<typeof makeView>[0], width: number, height: number) { return makeView(camera, width, height); },
   /** Who owns the place at (lon, lat) on the date written in `date`, on the layer being drawn on. */

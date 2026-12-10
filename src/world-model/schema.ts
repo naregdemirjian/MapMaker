@@ -65,13 +65,25 @@ export interface RelationRow { id: string; kind: string; a: string; b: string; n
  */
 /** A story line (D379): a view of the events as lines, with its own look, pictures, notes and drawn lines (JSON in `settings`). */
 export interface StoryRow { id: string; name: string; created_seq: number; settings: Json }
+/**
+ * A thing on a flat map (D381): a road, a building, an area of land, a river or lake, a symbol, a name, a picture.
+ * `layer`: the flat map's own layer it is on (map_space.settings.flat.layers); `geom`: its points in plan metres
+ * (JSON, x east and y north of the map's middle, [x0, y0, x1, y1, …]); `props`: what it is (JSON, by kind).
+ * Added in file format 10.
+ */
+export interface FlatThingRow { id: string; space_id: string; layer: string; kind: string; name: string; props: Json; geom: Json; created_seq: number }
+/**
+ * A tile of a flat map's ground (D381): heights in metres of FLAT_TILE × FLAT_TILE cells (Float32, base64), only the
+ * tiles changed from the map's even ground being kept. Key: `${space_id}:${i}:${j}`. Added in file format 10.
+ */
+export interface FlatTileRow { id: string; space_id: string; i: number; j: number; data: string }
 export interface BranchRow { id: string; name: string; parent_id: string; from_day: number; from_ms: number; color: string; notes: string; created_seq: number }
 
 export interface Rows {
   meta: MetaRow; map_space: MapSpaceRow; entity_type: EntityTypeRow; entity: EntityRow; layer: LayerRow;
   event_type: EventTypeRow; event: EventRow; effect: EffectRow; sequence: SequenceRow;
   event_group: EventGroupRow; event_group_member: EventGroupMemberRow; entity_group: EntityGroupRow;
-  feature: FeatureRow; relation: RelationRow; branch: BranchRow; story: StoryRow;
+  feature: FeatureRow; relation: RelationRow; branch: BranchRow; story: StoryRow; flat_thing: FlatThingRow; flat_tile: FlatTileRow;
   vertex: VertexRow; segment: SegmentRow; face: FaceRow;
 }
 export type TableName = keyof Rows;
@@ -101,6 +113,8 @@ export const TABLES: { [K in TableName]: TableDef } = {
   relation: { key: 'id', columns: { id: 'text', kind: 'text', a: 'text', b: 'text', notes: 'text', created_seq: 'int' } },
   branch: { key: 'id', columns: { id: 'text', name: 'text', parent_id: 'text', from_day: 'int', from_ms: 'int', color: 'text', notes: 'text', created_seq: 'int' } },
   story: { key: 'id', columns: { id: 'text', name: 'text', created_seq: 'int', settings: 'text' } },
+  flat_thing: { key: 'id', columns: { id: 'text', space_id: 'text', layer: 'text', kind: 'text', name: 'text', props: 'text', geom: 'text', created_seq: 'int' } },
+  flat_tile: { key: 'id', columns: { id: 'text', space_id: 'text', i: 'int', j: 'int', data: 'text' } },
   vertex: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', lon: 'int', lat: 'int' } },
   segment: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', a: 'int', b: 'int', left_face: 'int', right_face: 'int' } },
   face: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', parent_id: 'int?', is_leaf: 'int' } },
@@ -127,9 +141,10 @@ export function invertDiffs(diffs: RowDiff[]): RowDiff[] {
  * 7: branches, alternative timelines (table branch; events' branch_id naming one).
  * 8: looks of groups of countries (entity_group.style, D237).
  * 9: story lines, the timeline's second view with its own looks, pictures and notes (table story, D379).
+ * 10: flat maps' own things and ground (tables flat_thing and flat_tile, D381).
  * Older files are upgraded when opened (see ProjectDb.migrate), after an automatic backup.
  */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 /** A row with values for any columns it predates (old backups, old undo history). */
 export function withDefaults<T extends AnyRow>(table: TableName, row: T): T {

@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D381. Flat maps, step 1: a real flat map (any rectangle, own units, the build bar, layers by kind, metres)
+
+**Why.** D380's step 1; the user (10 December): "automatically do every step … I want this to be complete".
+
+**What.**
+- **Any rectangle** in its own unit: metres and kilometres, miles and feet, yards, or one of the user's own (a name,
+  metres in one). The gallery asks width, height, unit and whether it has ground (blank 6 × 4 km, region 500 × 350,
+  city 20 × 14). The hidden sphere is chosen for the longer side (D44 kept); the size changes later up to that square.
+- **Plan metres** (x east, y north of the middle) are the gnomonic projection times the radius. A flat map's own
+  things (rivers, lakes, land, roads, buildings, symbols, names, pictures) are kept in them in the new table
+  `flat_thing`; its heights in 64-cell tiles (base64 floats) in `flat_tile`: **file format 10**.
+- Settings under `settings.flat` (size, unit, layers, look, ground, sheet). **A flat map made before keeps its square,
+  its plain look and no ground** until the user gives it ground (one button).
+- Map Studio: the **build bar** under the studio bar (the nine steps in making order, a tick where one has
+  something, the look); the **Build** tool (B) shows the step's options. **Layers grouped by kind**, Names on top to
+  Sheet at the bottom (shown, locked, renamed, added, moved within the group, deleted with what is on them, counts);
+  the districts' layers follow under "Districts and owners", which also names the countries' list on flat maps.
+- Drawing: paper, ground, water and land inside the kept base picture; **roads, buildings and symbols a kept picture
+  of their own** that slides while the map is dragged; names and the sheet placed every frame. Names and symbols
+  readable at every zoom (each name kind between a least and a greatest size on the screen).
+- **GeoJSON** of a flat map in plan metres (also the districts and features made before, which were degrees on the
+  hidden sphere), its things included with their layer, group and settings.
+
+**Measured** (headless Chromium, no graphics card, 1,916 × 1,118, 30,000 buildings and 160 streets): dragging 60
+frames a second at every zoom (the pass mark was 30); a whole new picture 48 ms zoomed out, 23, 126 and 17 ms closer
+in. Houses a few pixels across are drawn as blocks: as one stroked path they took **3.7 s** (overlapping shapes).
+
+**Seen in the test browser** (`docs/research/flat-maps/step1/`): the new map, its ground, a river, a town with
+houses along its streets, close in, three looks. Found and mended on the way: a river that wandered round a hollow
+for 33 km (now a priority flood: water fills a hollow to its lowest rim and spills, to the sea or the map's edge);
+names a few pixels high zoomed out and 72 px close in; roads and woods keeping their colours in the blueprint and
+film looks; red houses on the old map; the scale bar's white words on the paper.
+
+**Built ahead for steps 2, 4 and 5** (each checked and recorded in its own step): the ground's brushes and recipes,
+contours, rivers, lakes; land cover, roads, street grids, houses, about 220 symbols, names; pictures and the sheet.
+
 ### D380. Flat maps overhauled, a workspace open to other software: a plan (not built yet; the user's choices made)
 
 **Why.** The user (10 December): on flat maps "so far you can't really do anything"; "a full plugin sized thing", not
