@@ -6820,6 +6820,19 @@ try {
     await h.screenshot('planet-closeup');
     const keptTiles = await page.evaluate(async () => { for (let i = 0; i < 120; i++) { const u = await (await fetch('/api/closeups')).json(); if (u.tiles > 10) return u.tiles; await new Promise((ok) => setTimeout(ok, 500)); } return 0; });
     assert.ok(keptTiles > 10, `${keptTiles} close-up tiles kept`);
+    // (D371) Zoomed out two notches, at once and while the map rests: always drawn from close-ups, never the relief's
+    // cells alone (the blobs of before): what was sharp over the pictures made with it of more around it.
+    const zoomedOut = await page.evaluate(async () => {
+      const s = (window as any).__mapmaker.store, seen = new Set<string>();
+      s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 });
+      for (const t0 = performance.now(); performance.now() - t0 < 4000;) {
+        await new Promise((ok) => requestAnimationFrame(ok));
+        seen.add(String(s.renderer.lastTerrain.detail).split(':')[0]);
+      }
+      s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 });
+      return [...seen];
+    });
+    assert.deepEqual(zoomedOut, ['closeup']);
     // (D288) An export close in waits for its own frame's close-up: moved on (the map not yet at rest) and exported at
     // once, the frame's close-up is made for it.
     const exported = await page.evaluate(async () => {

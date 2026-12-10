@@ -165,6 +165,14 @@ uniform sampler2D u_under2;
 uniform int u_useUnder2;
 uniform vec4 u_under2Box;
 uniform vec2 u_under2Tex;
+// (D371) A planet's close-ups nested: the grids under the finer one with their own colours, as u_detailColour.
+uniform sampler2D u_underColour;
+uniform int u_useUnderColour;
+uniform sampler2D u_under2Colour;
+uniform int u_useUnder2Colour;
+// (D371) A planet's last nested grid when it covers the view (1 the finer, 2 the first under it, 3 the second; 0 none):
+// all of it shows to its edge, beyond the view, not fading into the whole picture.
+uniform int u_nestHard;
 // (D359) The Earth's richer relief: how much of the bold shapes' own exaggeration is added, how strong the soft shadow
 // in hollows, and the bold shapes' reach in pixels. No reach: none of it (every planet, and the Earth's relief as before).
 uniform vec3 u_rich;
@@ -299,6 +307,26 @@ float within(vec2 u, vec2 gxu, vec2 gyu, vec2 size) {
   w = w * w * (3.0 - 2.0 * w);
   return w.x * w.y;
 }
+// (D371) As within(), for a planet's last grid that covers the view: all of it shows, to its edge.
+float whole(vec2 u, vec2 size) {
+  vec2 edge = 2.0 / max(size, vec2(1.0));
+  vec2 d = min(u - edge, vec2(1.0) - edge - u);
+  return d.x > 0.0 && d.y > 0.0 ? 1.0 : 0.0;
+}
+
+// (D371) A nested grid's colours at a place, as much as it shows there ("w"), added to "lN" and its frozen sea's share
+// to "iN": its own where it has colours ("has"), else those under it all ("land", "ice": the whole picture's cover).
+void nestColour(sampler2D tex, bool has, vec2 u, vec2 gxu, vec2 gyu, float w, vec3 land, float ice, inout vec3 lN, inout float iN) {
+  if (w <= 0.0) return;
+  if (!has) { lN += w * land; iN += w * ice; return; }
+  vec4 c = textureGrad(tex, u, gxu, gyu);
+  lN += w * c.rgb; iN += w * smoothstep(0.35, 0.65, c.a);
+}
+
+// (D371) How much relief a grid's cells leave at a place (D194): all where a cell is 32 pixels wide or less, none from 160.
+float reliefLeft(vec2 gxu, vec2 gyu, float size) {
+  return 1.0 - smoothstep(32.0, 160.0, 1.0 / max((abs(gxu.y) + abs(gyu.y)) * size * u_lookPx, 1e-6));
+}
 
 // The land cover between its cells, close in: its colours blended smoothly over the sixteen cells around a place
 // (a cubic B-spline), so that one kind of land gives way to the next in a soft curve, not in steps along the cells.
@@ -405,20 +433,25 @@ void main() {
     if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, boldAdd, hollow);
     else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, boldAdd, hollow);
   }
+  // (D371) How much each nested grid shows at the place: the finer, the first under it, the second, and the whole picture.
+  vec4 nestW = vec4(1.0, 0.0, 0.0, 0.0);
+  vec2 uvU = vec2(0.0), gxU = vec2(0.0), gyU = vec2(0.0), uvV = vec2(0.0), gxV = vec2(0.0), gyV = vec2(0.0);
   if (u_nest == 1) {
     float lonN = ll.x + u_lonRef;
-    vec2 uvU = placeOn(u_underBox, lonN, lat), gxU = dFdx(uvU), gyU = dFdy(uvU);
-    vec2 uvV = placeOn(u_under2Box, lonN, lat), gxV = dFdx(uvV), gyV = dFdy(uvV);
+    uvU = placeOn(u_underBox, lonN, lat); gxU = dFdx(uvU); gyU = dFdy(uvU);
+    uvV = placeOn(u_under2Box, lonN, lat); gxV = dFdx(uvV); gyV = dFdy(uvV);
     // (What main() drew so far: the finer grid inside it, the bundled heights outside.)
     float eP = e, kP = max(1.0 / 6.0, sqrt(2.0 * foot.y * span.y * R / 20000.0));
     vec2 dP = vec2(dEdu, dEdv) / span;
-    float wD = inD ? u_fade.x * within(uvD, gxD, gyD, u_detailTex) : 0.0;
+    float wD = inD ? u_fade.x * (u_nestHard == 1 ? whole(uvD, u_detailTex) : within(uvD, gxD, gyD, u_detailTex)) : 0.0;
     vec2 dN = dP;
     lit = dP * kP;
+    nestW = vec4(wD, 0.0, 0.0, 1.0 - wD);
     if (wD < 1.0) {
-      float wU = u_useUnder == 1 ? u_fade.y * within(uvU, gxU, gyU, u_underTex) : 0.0;
-      float wV = u_useUnder2 == 1 && wU < 1.0 ? u_fade.z * within(uvV, gxV, gyV, u_under2Tex) : 0.0;
+      float wU = u_useUnder == 1 ? u_fade.y * (u_nestHard == 2 ? whole(uvU, u_underTex) : within(uvU, gxU, gyU, u_underTex)) : 0.0;
+      float wV = u_useUnder2 == 1 && wU < 1.0 ? u_fade.z * (u_nestHard == 3 ? whole(uvV, u_under2Tex) : within(uvV, gxV, gyV, u_under2Tex)) : 0.0;
       float sU = wU, sV = wV * (1.0 - wU), sB = (1.0 - wV) * (1.0 - wU);
+      nestW = vec4(wD, (1.0 - wD) * sU, (1.0 - wD) * sV, (1.0 - wD) * sB);
       float eL = 0.0, ge, gm, gh, hL = 0.0;
       vec2 dL = vec2(0.0), lL = vec2(0.0), gd, ga, bL = vec2(0.0);
       if (sU > 0.0) {
@@ -533,6 +566,8 @@ void main() {
   // fades away: from 32 pixels to a cell, to none at 160.
   // (On a poster, counted in the screen's pixels.)
   float reliefFade = 1.0 - smoothstep(32.0, 160.0, 1.0 / max(cellsPerPx.y * u_lookPx, 1e-6));
+  // (D371) Nested, each grid's cells where it shows: a finer grid under the finer one keeps its relief there.
+  if (u_nest == 1 && nestW.x < 1.0) reliefFade = nestW.x * reliefFade + nestW.y * reliefLeft(gxU, gyU, u_underTex.y) + nestW.z * reliefLeft(gxV, gyV, u_under2Tex.y) + nestW.w * reliefLeft(gx, gy, u_tex.y);
   shade *= reliefFade;
   if (rel < 0.0) shade *= u_seaRelief;
   if (u_mode == 3) {
@@ -555,7 +590,17 @@ void main() {
     if (u_coverIce == 1) seaIce = smoothstep(0.35, 0.65, cv.a);
   }
   // (Inside the finer grid's region, its own colours where it has them, D279.)
-  if (inD && u_useDetailColour == 1) {
+  if (u_nest == 1 && (u_useDetailColour == 1 || u_useUnderColour == 1 || u_useUnder2Colour == 1)) {
+    // (D371) Nested, each grid's own colours where it shows, blended as its heights are; the cover's under them all.
+    vec3 lN = vec3(0.0);
+    float iN = 0.0;
+    nestColour(u_detailColour, inD && u_useDetailColour == 1, uvD, gxD, gyD, nestW.x, land, seaIce, lN, iN);
+    nestColour(u_underColour, u_useUnderColour == 1, uvU, gxU, gyU, nestW.y, land, seaIce, lN, iN);
+    nestColour(u_under2Colour, u_useUnder2Colour == 1, uvV, gxV, gyV, nestW.z, land, seaIce, lN, iN);
+    nestColour(u_underColour, false, uvU, gxU, gyU, nestW.w, land, seaIce, lN, iN);
+    if (u_mode != 0) land = lN;
+    if (u_coverIce == 1) seaIce = iN;
+  } else if (inD && u_useDetailColour == 1) {
     vec4 dv = textureGrad(u_detailColour, uvD, gxD, gyD);
     if (u_mode != 0) land = dv.rgb;
     if (u_coverIce == 1) seaIce = smoothstep(0.35, 0.65, dv.a);
@@ -600,7 +645,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_underColour', 'u_useUnderColour', 'u_under2Colour', 'u_useUnder2Colour', 'u_nestHard', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -680,8 +725,9 @@ class TerrainGL {
 
   /** A finer grid's colours as a texture (D279), made once; older ones are deleted. */
   private detailColourTexture(grid: DetailGrid): WebGLTexture {
-    const have = this.detailColours.find((d) => d.grid === grid);
-    if (have) return have.tex;
+    const at = this.detailColours.findIndex((d) => d.grid === grid);
+    // (D371: the one used last is kept longest, as the heights' are: a picture may be drawn with three at once.)
+    if (at >= 0) { const have = this.detailColours.splice(at, 1)[0]; this.detailColours.push(have); return have.tex; }
     const gl = this.gl, tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -704,7 +750,7 @@ class TerrainGL {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     this.detailColours.push({ grid, tex });
-    while (this.detailColours.length > 3) gl.deleteTexture(this.detailColours.shift()!.tex);
+    while (this.detailColours.length > 4) gl.deleteTexture(this.detailColours.shift()!.tex);
     return tex;
   }
 
@@ -919,6 +965,14 @@ class TerrainGL {
       gl.bindTexture(gl.TEXTURE_2D, this.detailColourTexture(detailColour));
       gl.activeTexture(gl.TEXTURE0);
     }
+    // (D371) And the colours of the grids under it, a planet's close-ups nested.
+    const underColours = under.map((g) => (cover && g.colour && (kind === 'sea' || kind === 'land' || kind === 'both') ? g : null));
+    underColours.forEach((g, i) => {
+      if (!g) return;
+      gl.activeTexture(gl.TEXTURE10 + i);
+      gl.bindTexture(gl.TEXTURE_2D, this.detailColourTexture(g));
+      gl.activeTexture(gl.TEXTURE0);
+    });
     // The Earth as photographed (D138): where the look asks for it, in the pictures that show colours.
     const colours = kind === 'sea' || kind === 'land' || kind === 'both';
     const world = colours && look.photo && cover?.photo ? cover.photo.pixels : null;
@@ -975,6 +1029,7 @@ class TerrainGL {
     const sizeOf = (g: DetailGrid | undefined): [number, number] => (g ? [Math.min(g.width, this.max), Math.min(g.height, this.max)] : [1, 1]);
     gl.uniform1i(u.u_nest, detail && nest ? 1 : 0);
     gl.uniform3f(u.u_fade, nest?.fades[0] ?? 1, nest?.fades[1] ?? 1, nest?.fades[2] ?? 1);
+    gl.uniform1i(u.u_nestHard, detail && nest?.hard ? 1 + under.length : 0);
     gl.uniform1i(u.u_under, 8);
     gl.uniform1i(u.u_useUnder, under[0] ? 1 : 0);
     gl.uniform4f(u.u_underBox, ...boxOf(under[0]));
@@ -985,6 +1040,10 @@ class TerrainGL {
     gl.uniform2f(u.u_under2Tex, ...sizeOf(under[1]));
     gl.uniform1i(u.u_detailColour, 7);
     gl.uniform1i(u.u_useDetailColour, detailColour ? 1 : 0);
+    gl.uniform1i(u.u_underColour, 10);
+    gl.uniform1i(u.u_useUnderColour, underColours[0] ? 1 : 0);
+    gl.uniform1i(u.u_under2Colour, 11);
+    gl.uniform1i(u.u_useUnder2Colour, underColours[1] ? 1 : 0);
     // (D359) The Earth's richer relief, where the look asks for it.
     const rich = look.rich ? RICH_RELIEF : null;
     gl.uniform3f(u.u_rich, rich?.bold ?? 0, rich?.hollow ?? 0, rich?.reach ?? 0);
@@ -1022,7 +1081,11 @@ export function terrainDrawable(): boolean { return !!terrainGL(); }
  * (D357) The Earth's finer heights nested: the grids under the finer one (one or two, the upper first), how far each
  * has come into the picture (the finer grid's first; 0 to 1), and a key that names all of it.
  */
-export interface TerrainNest { under: DetailGrid[]; fades: number[]; key: string }
+export interface TerrainNest {
+  under: DetailGrid[]; fades: number[]; key: string;
+  /** (D371) The last grid covers the view: drawn to its edge, not fading into the whole picture (a planet's close-ups). */
+  hard?: boolean;
+}
 
 /** A picture of terrain, and where its top left corner goes on the picture it was made for. */
 export interface TerrainImage { image: ImageBitmap | OffscreenCanvas; x: number; y: number }

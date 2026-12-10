@@ -88,6 +88,18 @@ export interface CloseUpOptions {
   steps?: number;
   /** How many tiles are sent at once (twice the workers if not given). */
   inFlight?: number;
+  /**
+   * (D371) Once raised, no more tiles are sent: those being made are let finish (and kept), then the close-up is given
+   * up (unlike `signal`, which stops them where they are).
+   */
+  stop?: AbortSignal;
+  /**
+   * (D371) Each level above the close-up's once its tiles are blended at their joins (`heights`, by face/x/y): the
+   * tiles the level below reads, which reach well around the close-up's own. Levels whose tiles were all in hand are
+   * blended for it too where they are among `levels`.
+   */
+  onLevel?: (level: number, heights: Map<string, Float32Array>) => void;
+  levels?: number[];
 }
 
 /** A close-up: its tiles' heights blended at their joins (T × T each, by face/x/y), and how many tiles were made for it. */
@@ -111,6 +123,14 @@ export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { sr
     if (!m.length) break;
   }
   from = Math.max(RELIEF, from);
+  // (D371) The levels above asked for, all in hand: blended too.
+  if (opts.onLevel) for (const L of [...(opts.levels ?? [])].sort((a, b) => b - a)) {
+    if (L !== from - 1 || L < RELIEF) continue;
+    if (store.load) await store.load(L, plan.make.get(L)!, signal);
+    if (plan.make.get(L)!.some((t) => !store.get(L, t))) break;
+    missing.set(L, []);
+    from = L;
+  }
   let total = 0, done = 0, made = 0;
   for (const m of missing.values()) total += m.length;
   let above = new Map<string, Float32Array>();
@@ -123,6 +143,7 @@ export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { sr
       w.h[k] = h[c]; w.Q[k] = r.Q[c]; w.dir[k] = r.dir[c];
     };
     await inTurn(todo, Math.max(1, opts.inFlight ?? 2 * exec.size), async (t) => {
+      if (opts.stop?.aborted) throw new DOMException('Cancelled', 'AbortError');
       const window = L === RELIEF ? topWindowOf(top, t.face, t.x, t.y) : parentWindowOf(L, t.face, t.x, t.y, read);
       const job: ReliefJob = { ...t, src, window, level: L, ...(opts.steps !== undefined ? { steps: opts.steps } : {}) };
       const r = (await exec.run('reliefTile', job, { signal })) as ReliefTile;
@@ -136,7 +157,8 @@ export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { sr
     const blended = new Map<string, Float32Array>();
     for (const t of plan.blend.get(L)!) blended.set(keyOf(t), bakeTile(t.face, t.x, t.y, (q) => store.get(L, q)?.h, L));
     above = blended;
-    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+    if (signal?.aborted || opts.stop?.aborted) throw new DOMException('Cancelled', 'AbortError');
+    if (L < level) opts.onLevel?.(L, blended);
   }
   return { level, heights: above, made };
 }

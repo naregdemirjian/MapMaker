@@ -3,7 +3,7 @@
 // the planet's relief elsewhere.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeLevelFor, tilesOver, closeUpDetail, closeGroundAt, type CloseTiles } from '../src/planet/detail/closeup-map.ts';
+import { closeLevelFor, tilesOver, closeUpDetail, closeUpDetailGently, closeGroundAt, type CloseTiles } from '../src/planet/detail/closeup-map.ts';
 import { reliefAt, type ReliefMap, type CoverPicture } from '../src/planet/detail/relief-map.ts';
 import { CLOSEST } from '../src/planet/detail/relief.ts';
 import { T, faceCells, faceDir, cellA, cellB, tileAt, dirOf, lonLatOf } from '../src/planet/detail/cube.ts';
@@ -29,7 +29,7 @@ test('the tiles over a region: every place in it is in one of them', () => {
   }
 });
 
-test('a close-up read as the map\'s close-up heights: its own heights, colours and lakes where it has tiles, the relief elsewhere', () => {
+test('a close-up read as the map\'s close-up heights: its own heights, colours and lakes where it has tiles, the relief elsewhere; (D371) laid out a little at a time, the same, and given up when asked', async () => {
   // A relief at level 1 rising to the east; a close-up of one tile at level 2 a hundred metres above it, coloured, a
   // lake laid over its western quarter, its north-west corner under the sea.
   const N1 = faceCells(1), relief: ReliefMap = { radiusKm: 6371, N: N1, data: new Int16Array(6 * N1 * N1), ground: new Uint8Array(3 * 6 * N1 * N1).fill(100) };
@@ -69,4 +69,9 @@ test('a close-up read as the map\'s close-up heights: its own heights, colours a
   assert.equal(closeGroundAt(close, dirOf(lonO, latO), [0, 0, 0]), -1);
   // As fine as the close-up's level (about 2.5 km at level 2... here 9.8 km), square on the ground.
   assert.ok(Math.abs(g.dLat * (Math.PI / 180) * 6371e3 - (Math.PI / 2) * 6371e3 / N2) < 1);
+  // (D371) A little at a time (here a step at a time): the same picture to the bit; asked to stop, given up.
+  assert.deepEqual(await closeUpDetailGently(close, relief, r, 'test', 2048, cover, true, 0), g);
+  const stop = new AbortController(), given = closeUpDetailGently(close, relief, r, 'test', 2048, cover, true, 0, undefined, stop.signal);
+  stop.abort();
+  await assert.rejects(given, { name: 'AbortError' });
 });

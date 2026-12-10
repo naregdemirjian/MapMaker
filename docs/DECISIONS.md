@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D371. A planet's close-ups drawn nested, as the Earth's: zooming out keeps the detail
+
+**Why.** The user, 10 December 2026, with two pictures: close in a planet looks good, "zoom out a tiny bit more and it
+looks awful": blobs. The detail is to stay at every zoom, as in the Earth's terrain view; while a picture is being
+made, "almost pixelated" will do, never blobs; with High, by itself. **What a user could see:** zooming out of a
+close-up, the land as sharp at once as when finished.
+
+**Cause** (reproduced: High, the user's map size). A close-up covered the view and a tenth more. At every second turn
+of the wheel out (1.19 times the view each) it no longer did, and the map drew the relief's own picture alone: cells of
+2.44 km magnified 8 to 22 times, the blobs, until the view's own close-up was made (40 to 60 s here).
+
+**What** (no law changed: the same land; kept planets as they were).
+- **Nested, as the Earth's (D357)** (`closeUpStack`, `planet-closeups.ts`): the finest picture that covers the view;
+  while not as fine as wanted, over it the finer ones kept that show part of it (what was sharp stays sharp); under
+  them, while one fades in (0.3 s), what was drawn before. The shader draws each grid's own colours
+  (`u_underColour`, `u_under2Colour`). The relief's picture only where no close-up covers the view.
+- **Pictures of more around each close-up** (`CLOSEUP_ROOM`): a level coarser over 1.6 times the view, two over 2.6,
+  three over 4.2 (where finer than the relief): two, five and eight turns of the wheel out. Made from the coarser
+  levels as they are blended (`makeCloseUp`'s `onLevel`), whose tiles reach that far anyway (1.7, 2.7, 4.4 times at
+  least, six views measured): they cost colours and pictures alone. The last grid, where it covers the view, is
+  drawn to its edge (`u_nestHard`): soft edges only where a grid ends inside the view.
+- **A making the view no longer wants is given up softly** (`stop`): tiles being made finish and are kept.
+- **Pictures laid out a little at a time** (`closeUpDetailGently`, 16 ms pieces): the same to the bit, 15 % longer in
+  all; the window's thread had stopped 0.6 to 1.8 s for each. Eight pictures kept (were three).
+
+**Measured** (High test planet at 7.3, 17.4, from 150 km; 14 turns out, each let finish; the picture 0.25 s after).
+- At once: before, the relief alone at 7 turns of 14 (2, 4, 6, 8, 10, 12, 14); now never: a close-up always, at once
+  as when finished (`docs/research/zoom/`). Close-ups made: 5, not 7 (at 6, 9 and 14 one around was fine enough).
+- Eight turns at once, as a wheel spun fast (to 600 km): before, the relief alone; now at once the close-up of before
+  over those made around it (cells of 0.6 and 1.2 km, two to four pixels), no soft frame at the view's edge (a first
+  try faded the outermost grid into the whole picture there: now drawn to its edge). A making here: 42 to 150 s.
+
+**A fault on the way.** Grids as fine ordered as kept: the map drew afresh each time and never rested; now one order.
+
+**Left.** Flat land close in soft (no colour finer than 2.44 km, D369); straight colour seams inside some close-ups
+(there before); the window's thread stops while a making plans its tiles (1.5 s here at 150 m).
+
+**Tests.** `planet-closeup` (levels handed over as their own close-ups', to the bit; in hand; stopped, continued),
+`planet-closeup-map` (a little at a time the same; given up), `workflows` (two turns out: close-ups only).
+
 ### D370. A planet's land in detail made faster again: twelve changes, the same land to the last bit
 
 **Why.** The user's choice of 5 December 2026 (speed), the third of the three asked for on 9 December. **What a user

@@ -84,7 +84,9 @@ test('a close-up\'s plan: its own tiles blended with every tile round them; abov
   }
 });
 
-test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept and not made again (in hand or read back from disk), the same whoever makes it; as the level above on average, and finer', async (ctx) => {
+/** The test planet's relief source, its coarsest level, and a place with coast and hills: made once for the tests below. */
+let placed: Promise<{ src: ReliefSource; top: ReturnType<typeof reliefTop>; want: ReliefTileId }> | null = null;
+const place = () => (placed ??= (async () => {
   const src: ReliefSource = await reliefSourceOf(new Pipeline(new LocalExecutor()), newDefinition('earthlike', 4), P), top = reliefTop(src, 6), N0 = faceCells(0);
   // A place with coast and hills (by the coarsest level: land on near half of a tile at 1.2 km, the highest over 500 m).
   let f = 0, tx = 0, ty = 0, best = Infinity;
@@ -94,7 +96,12 @@ test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept a
     const score = Math.abs(landN / 64 - 0.5);
     if (hi > 500 && score < best) { best = score; f = ff; tx = x; ty = y; }
   }
-  const want: ReliefTileId = { face: f, x: tx, y: ty }, disk = new Map<string, Uint8Array>(), store = diskStore(disk), exec = new LocalExecutor(), t0 = performance.now();
+  return { src, top, want: { face: f, x: tx, y: ty } };
+})());
+
+test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept and not made again (in hand or read back from disk), the same whoever makes it; as the level above on average, and finer', async (ctx) => {
+  const { src, top, want } = await place(), f = want.face;
+  const disk = new Map<string, Uint8Array>(), store = diskStore(disk), exec = new LocalExecutor(), t0 = performance.now();
   const a = await makeCloseUp(CLOSE, [want], { src, top, exec, store }, { steps: 3 });
   const seconds = (performance.now() - t0) / 1000;
   const plan = closeUpPlan(CLOSE, [want]), planned = [...plan.make.values()].reduce((s, m) => s + m.length, 0);
@@ -135,4 +142,31 @@ test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept a
   });
   ctx.diagnostic(`a cell ${fine.toFixed(1)} m off the four beside it at 1.2 km, ${coarse.toFixed(1)} m read smoothly from 2.5 km`);
   assert.ok(fine > 1.05 * coarse, `a cell ${fine.toFixed(1)} m off the four beside it at 1.2 km, ${coarse.toFixed(1)} m read smoothly from 2.5 km`);
+});
+
+test('(D371) a close-up hands over the levels above as it blends them, each tile as its own close-up has it; from tiles in hand too; stopped, it is given up and the tiles made are kept', async () => {
+  const { src, top, want } = await place(), exec = new LocalExecutor(), store = memoryStore();
+  const got = new Map<number, Map<string, Float32Array>>();
+  const a = await makeCloseUp(CLOSE, [want], { src, top, exec, store }, { steps: 3, levels: [CLOSE - 1, CLOSE - 2], onLevel: (L, h) => got.set(L, h) });
+  // (Every level above made for it handed over, the close-up's own not: it is what is given back.)
+  assert.deepEqual([...got.keys()], Array.from({ length: CLOSE - RELIEF }, (_, i) => RELIEF + i));
+  // The tile above the close-up's, as its own close-up (a level coarser) has it, to the last bit.
+  const up: ReliefTileId = { face: want.face, x: want.x >> 1, y: want.y >> 1 }, k = key(up);
+  const own = await makeCloseUp(CLOSE - 1, [up], { src, top, exec, store: memoryStore() }, { steps: 3 });
+  assert.ok(got.get(CLOSE - 1)!.get(k)!.every((v, i) => v === own.heights.get(k)![i]), 'the level above handed over as its own close-up');
+  // Asked again with all in hand: nothing made, the levels asked for blended from the tiles in hand, the same.
+  const again = new Map<number, Map<string, Float32Array>>();
+  const b = await makeCloseUp(CLOSE, [want], { src, top, exec, store }, { steps: 3, levels: [CLOSE - 1, CLOSE - 2], onLevel: (L, h) => again.set(L, h) });
+  assert.equal(b.made, 0);
+  assert.deepEqual([...again.keys()], [CLOSE - 2, CLOSE - 1]);
+  assert.ok(again.get(CLOSE - 1)!.get(k)!.every((v, i) => v === own.heights.get(k)![i]), 'the same from the tiles in hand');
+  assert.ok(b.heights.get(key(want))!.every((v, i) => v === a.heights.get(key(want))![i]));
+  // Stopped once two tiles are made: given up, those made kept; asked again, the rest made, the same heights.
+  const fresh = memoryStore(), stop = new AbortController();
+  let made = 0;
+  await assert.rejects(makeCloseUp(CLOSE, [want], { src, top, exec, store: fresh }, { steps: 3, stop: stop.signal, onProgress: () => { if (++made === 2) stop.abort(); } }), (e: Error) => e.name === 'AbortError');
+  assert.ok(made >= 2 && made <= 3, `${made} tiles made before it was given up`);
+  const c = await makeCloseUp(CLOSE, [want], { src, top, exec, store: fresh }, { steps: 3 });
+  assert.equal(c.made + made, a.made);
+  assert.ok(c.heights.get(key(want))!.every((v, i) => v === a.heights.get(key(want))![i]));
 });

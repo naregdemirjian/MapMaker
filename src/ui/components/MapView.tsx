@@ -43,7 +43,7 @@ import { photoSoon } from '../../terrain/photo-cache.ts';
 import { seaLevelAt } from '../../terrain/sea-level.ts';
 import { ageOf, glacialSeaAt, paleoLabelAt } from '../../terrain/paleo.ts';
 import { reliefDetailSoon, coverPicture, reliefSeconds, sayMinutes, finerFromKept, lastMaking, sayMaking, RELIEF_CLOSE_M } from '../planet-relief.ts';
-import { closeUpSoon, closeLevelFor, closeUpMaking, closeLevelWords } from '../planet-closeups.ts';
+import { closeUpStack, closeLevelFor, closeUpMaking, closeLevelWords } from '../planet-closeups.ts';
 import { defaultWorkers } from '../planet-engine.ts';
 import { recordTransition } from '../record-length.ts';
 import { loadBasemapDetail, pixelsPerDegree, visibleBounds, DETAIL_PIXELS_PER_DEGREE, type Basemap } from '../../render-engine/basemap.ts';
@@ -545,10 +545,14 @@ export function MapView() {
         const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
         if (shows && around) {
           // (D288) Closer in than the relief's cells: a close-up of the region in view at the level that fits it, made
-          // once the map rests (its relief meanwhile, or a coarser close-up that covers it).
-          const level = closeLevelFor(relief, mpp), region = level !== null ? viewBounds(view, 0.1) : null;
-          const close = level !== null && region ? closeUpSoon(simDef, relief, shows, region, level, () => store.notifyLive(), !moving, coarse, on('grain')) : null;
-          terrain.detail = close ?? reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse, on('grain'));
+          // once the map rests (its relief meanwhile, or a coarser close-up that covers it). (D371) Drawn nested as the
+          // Earth's terrain is (D357): what was sharp kept over what covers the view, the pictures made with each
+          // close-up of more around it (a level or two coarser) under it, each new one fading in.
+          const level = closeLevelFor(relief, mpp);
+          const st = closeUpStack(simDef, relief, shows, level, (margin) => viewBounds(view, margin), () => store.notifyLive(), !moving, coarse, on('grain'), () => reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse, on('grain')), started);
+          terrain.detail = st?.grids[0] ?? null;
+          terrain.nest = st && (st.grids.length > 1 || st.settling) ? { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}` } : null;
+          if (st?.settling) fadingIn = true;
           if (moving) waitsForRest = true;
         }
       }
