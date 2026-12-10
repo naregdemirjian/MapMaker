@@ -87,19 +87,21 @@ map inside another (`parent_space_id` unused); its GeoJSON is degrees on the hid
 - Underneath: D44 kept; plan metres are the gnomonic projection times the radius; a new store of map things with a
   road network and a spatial index; heights in tiles; file format 10.
 
-**Steps proposed** (about nineteen sessions): 1 a real flat map (any rectangle, own units, layers by kind, GeoJSON in
-metres; speed with 30,000 things measured); 2 the ground; 3 water; 4 Send to…, first apps; 5 land and the Library; 6
-roads and streets; 7 buildings; 8 looks; 9 the user's pictures; 10 the sheet; 11 bring anything in; 12 time, shots,
-maps inside maps, web, game and GIS exports. **Not known** (measure first): 30,000 buildings drawn smoothly at the
-user's map size; memory for a large layered PSD; whether Premiere places picture sequences; Illustrator's SVG layers;
-APNG and Lottie frames; fonts' embedding licences.
+**Steps**, shortened at the user's wish the same day (were twelve, about nineteen sessions): five, about nine
+sessions. 1 a real flat map (any rectangle, own units, the Map Studio page, layers by kind, "Districts and owners",
+GeoJSON in metres; speed with 30,000 things measured); 2 ground and water; 3 Send to… Photoshop, Illustrator and
+Inkscape, After Effects; 4 land, roads, buildings, symbols, names; 5 the user's pictures, a simple sheet. Later, only
+if asked: more looks, Premiere and Resolve, the round trip, bringing in map things, the full sheet, maps inside maps,
+time and disasters, web, game and GIS exports, ready-made starts. **Not known** (measure first): 30,000 buildings
+drawn smoothly at the user's map size; memory for a large layered PSD; Illustrator's SVG layers; APNG and Lottie
+frames; fonts' embedding licences.
 
 **Learned from others.** Wonderdraft, Inkarnate (stamps; pictures without scale or layers); Dungeondraft (packs);
 Campaign Cartographer (hard to learn); Watabou's towns (a start from a seed); QGIS print layouts; Tiled.
 
 **The user's choices** (10 December, "go with the recommendations"): a page of Map Studio (not a sixth studio or a
-window); landscape first; Photoshop, After Effects, Illustrator and Inkscape, Premiere and Resolve first; invented
-places only; a starter set of about 200 free symbols; "Districts and owners" on flat maps. Next: step 1.
+window); landscape first; Photoshop, After Effects, Illustrator and Inkscape first (Premiere and Resolve later);
+invented places only; a starter set of about 200 free symbols; "Districts and owners" on flat maps. Next: step 1.
 
 ### D379. The story line, step 2: a look in every part, things placed on it, crowds gathered, saved as a picture
 

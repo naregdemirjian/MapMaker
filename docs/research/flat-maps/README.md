@@ -21,7 +21,8 @@ Maki (Mapbox, CC0).
    pins, a scan to trace.
 8. `8-the-sheet` — the sheet: frame, grid, title, legend, scale, north arrow, street index, locator.
 9. `9-maps-inside-maps` — the planet, a region pinned on it, the town pinned in the region.
-10. `10-the-steps` — the twelve steps of building it (about nineteen sessions).
+10. `10-the-steps` — the five steps of building it (about nine sessions; shortened from twelve at the user's wish)
+    and what waits until asked for.
 
 To draw them again (the app's dependencies installed, for Playwright; then this folder's own):
 

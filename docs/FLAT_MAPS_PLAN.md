@@ -19,8 +19,9 @@ not the app).
   trace. They sit on the map; the map stays a drawn, bird's-eye map.
 - **It is part of the whole app**: history (districts and owners), the timeline (built and pulled down), conditions
   and disasters (a fire, a flood), looks, shots, posters; a town map can sit inside a region map inside the planet.
-- **Twelve steps, about nineteen sessions**, each ending in something used in the app. Maps already made keep their
-  look.
+- **Five steps, about nine sessions** (shortened at the user's wish, 10 December; it was twelve), each ending in
+  something used in the app. Maps already made keep their look. Everything else described here waits until the user
+  asks for it (listed under The steps).
 
 ## What the user asked (10 December 2026)
 
@@ -289,7 +290,8 @@ Plug-ins inside other apps (the round trip goes through files); live links to Ad
 - How fast the canvas draws 30,000 buildings with a tile cache at the user's map size (pass mark: panning at 30
   frames a second on the user's computer).
 - Memory to write a large layered PSD (8,000 × 5,000 px, 24 layers): it may have to be written layer by layer.
-- Premiere: whether its XML can place picture sequences (a 2017 report says they come in as stills); hence ProRes.
+- Premiere (later): whether its XML can place picture sequences (a 2017 report says they come in as stills); hence
+  ProRes.
 - Illustrator: how its SVG import treats layers, and whether the small script is enough; a layered PDF needs a PDF
   writer of our own.
 - APNG frames (other animations decode in the browser); Lottie frame-exact in exports.
@@ -300,32 +302,33 @@ Plug-ins inside other apps (the round trip goes through files); live links to Ad
 
 1. **Where flat maps are made**: a page of Map Studio when a flat map is viewed; the five studios stay five (step 1).
 2. **What comes first**: landscape first, ground and water under roads and towns (the order of the steps below).
-3. **Which other apps first** in Send to…: Photoshop, After Effects, Illustrator and Inkscape, Premiere and Resolve
-   (step 4); web, games and GIS later (step 12).
+3. **Which other apps first** in Send to…: Photoshop, After Effects, Illustrator and Inkscape (step 3); Premiere and
+   Resolve, web, games and GIS later (the shortened plan).
 4. **Invented places only** at first: no start from a real place (D354 took ready-made places out).
 5. **A starter set of symbols**: about 200 free ones (Maki, CC0; Temaki, public domain), replaceable, each recorded
-   with its licence (step 5).
+   with its licence (step 4).
 6. **Words on flat maps**: "Districts and owners" instead of "Countries and factions", on flat maps only (step 1).
 
-## The steps
+## The steps (shortened at the user's wish, 10 December)
 
-Picture: `10-the-steps`. Each step: tests, a decision entry, the docs, one look in the test browser at the user's map
-size; maps already made unchanged. L about two sessions, M about one.
+Picture: `10-the-steps`. The user asked for fewer steps, so the plan is cut to what makes a flat map useful: make a
+landscape or town map, get it out in layers to Photoshop, Illustrator and Inkscape, After Effects, and put one's own
+pictures on it. Each step: tests, a decision entry, the docs, one look in the test browser at the user's map size;
+maps already made unchanged. About nine sessions (it was twelve steps, about nineteen).
 
-| # | Step | After it, the user can | Size |
+| # | Step | After it, the user can | Sessions |
 |---|---|---|---|
-| 1 | A real flat map | Make a 6 × 3 km map in their own units; the Map Studio page with the build bar; layers by kind; "Districts and owners"; GeoJSON in metres; measured: speed with 30,000 things | L |
-| 2 | The ground | Sculpt, generate or bring in heights; see contours, colours, shading; set the sea | L |
-| 3 | Water | Draw rivers that run downhill and widen; lakes, streams, sea depths | M |
-| 4 | Send to… (first apps) | Send to Photoshop, Illustrator, Inkscape, After Effects, Premiere, Resolve; keep in sync | L |
-| 5 | Land and the Library | Paint woods and fields; trees from a seed; own symbols and patterns | L |
-| 6 | Roads and streets | Draw a road network with bridges and names along the lines | L |
-| 7 | Buildings | Fill blocks, grow along roads, landmarks, walls, harbours | L |
-| 8 | Looks | Switch between four looks, make one, share packs | M |
-| 9 | Your pictures and animations | Place pictures, videos, animations; pin photos; trace a scan; Edit in… | M |
-| 10 | The sheet | Print a sheet with legend, scale, grid, index, locator; vector PDF | M |
-| 11 | Bring anything in | Bring in SVG, PSD, GeoJSON, DXF; paint over and bring back; palettes | M |
-| 12 | Time, shots and the rest | Lifespans, disasters on flat maps, maps inside maps, web page, game and GIS exports | L |
+| 1 | A real flat map | Make a 6 × 3 km map in their own units; the Map Studio page with the build bar; layers by kind; "Districts and owners"; GeoJSON in metres; measured: speed with 30,000 things | about 2 |
+| 2 | Ground and water | Sculpt hills or bring in a height picture; see contours, colours by height, hill shading; set the sea; draw rivers that run downhill and widen; lakes | about 2 |
+| 3 | Send to… | Send to Photoshop (PSD), Illustrator and Inkscape (layered SVG), After Effects (passes and a script that builds the composition); a where-file beside each | about 1 |
+| 4 | Land, roads, buildings, names | Paint woods and fields (trees from a seed); draw roads and streets (bridges by themselves, names along them); draw buildings or fill a block; the starter symbols and their own; names that keep out of each other's way | about 3 |
+| 5 | Your pictures, and the sheet | Place photos, videos and animations on the ground or the screen; photo pins; trace a scan; a frame, title, legend, scale bar and north arrow on posters | about 1 |
+
+**Later, only if the user asks** (each could be a step of its own): more looks (Old map, Blueprint, Film; Topographic
+first); Premiere and Resolve as movies with see-through (they can take the app's picture sequences by hand); Keep in
+sync, paint over and bring back, Edit in…; bringing in SVG, PSD, GeoJSON or DXF as map things; the full sheet (grid,
+street index, locator, print PDF); maps inside maps; lifespans and disasters on flat maps; web, game and GIS exports;
+ready-made starts and roads that find their own way over the hills; packs.
 
 ## Learned from others (general knowledge, not tested here)
 

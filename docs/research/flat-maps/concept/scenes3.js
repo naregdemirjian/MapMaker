@@ -126,27 +126,33 @@ SCENES.nested = (G) => {
 // ------------------------------------------------------------------ 10. the steps of the work
 SCENES.roadmap = () => {
   const s = scene('roadmap', 'fig', 1440);
-  el('h2', null, 'How it would be built: twelve steps, each one seen working in the app', s);
-  el('div', 'sub', 'Each step is a session or two of work, ends in something you can use, and keeps every map you already have exactly as it is.', s);
-  const g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:14px';
-  const kinds = { base: ['#5b6b7c', 'Base'], make: ['#2f7a4b', 'Making'], out: ['#1473e6', 'Other apps'], look: ['#b7791f', 'Looks'], time: ['#8a4fbf', 'Time and shots'] };
+  el('h2', null, 'How it would be built: five steps, about nine sessions', s);
+  el('div', 'sub', 'Shortened at your wish (10 December; it was twelve steps). Each step ends in something you can use, and keeps every map you already have exactly as it is.', s);
+  const g = el('div', null, null, s); g.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:14px';
+  const kinds = { base: ['#5b6b7c', 'Base'], make: ['#2f7a4b', 'Making'], out: ['#1473e6', 'Other apps'] };
   const steps = [
-    ['base', 'A real flat map', 'Any size and shape, in metres or your own units; layers grouped by kind; a fast store for many thousands of things; exports in metres.', 'L'],
-    ['make', 'The ground', 'Sculpt or generate hills, or bring in a height picture. Contours, colours by height, hill shading, sea level and coast.', 'L'],
-    ['make', 'Water', 'Rivers that run downhill and widen to the sea, lakes and ponds, sea depths, water lines.', 'M'],
-    ['out', 'Send to… (first apps)', 'Photoshop, Illustrator and Inkscape, After Effects, Premiere and Resolve, height pictures. Keep in sync; where-files.', 'L'],
-    ['make', 'Land and the Library', 'Woods, fields and meadows with patterns and trees from a seed; the Library panel with your own symbols and patterns.', 'L'],
-    ['make', 'Roads and streets', 'A real network: classes and widths in metres, junctions, bridges, paths, rail, walls, names along the lines.', 'L'],
-    ['make', 'Buildings', 'Blocks from streets; buildings squared to them; fill a block, grow along a road; landmarks and harbours.', 'L'],
-    ['look', 'Looks', 'Topographic, Old map, Blueprint, Film; make your own; share looks and symbols as packs.', 'M'],
-    ['make', 'Your pictures and animations', 'Pictures, videos and animations on the ground or the screen; photo pins; trace a scan; Edit in… your app.', 'M'],
-    ['look', 'The sheet', 'Frame, title, legend, scale, north arrow, grid and street index, locator; vector PDF for print.', 'M'],
-    ['out', 'Bring anything in', 'SVG, PSD, GeoJSON and DXF as pictures or as real map things; paint over and bring back; colour palettes.', 'M'],
-    ['time', 'Time, shots and the rest', 'Built and pulled down over time, disasters on flat maps, maps inside maps, web pages, game and GIS exports.', 'L'],
+    ['base', 'A real flat map', 'Any size and shape, in metres or your own units; the flat-map page in Map Studio with its build bar; layers grouped by kind; "Districts and owners"; exports in metres.', 2],
+    ['make', 'Ground and water', 'Sculpt hills or bring in a height picture; contours, colours by height, hill shading; sea level and coast; rivers that run downhill and widen; lakes.', 2],
+    ['out', 'Send to…', 'Photoshop (a layered picture), Illustrator and Inkscape (a layered drawing), After Effects (a pass for each layer, and a script that builds the composition).', 1],
+    ['make', 'Land, roads, buildings, names', 'Woods and fields with trees from a seed; roads and streets with bridges; buildings drawn or filling a block; about 200 free symbols and your own; names along roads and rivers.', 3],
+    ['make', 'Your pictures, and the sheet', 'Photos, videos and animations on the map; photo pins; trace a scan; a frame, title, legend, scale bar and north arrow on posters.', 1],
   ];
-  steps.forEach(([k, t, d, size], i) => {
+  steps.forEach(([k, t, d, n], i) => {
     const [col, kn] = kinds[k];
-    el('div', 'card', `<div style="height:5px;background:${col}"></div><div style="padding:11px 13px 13px"><div style="font:600 10.5px Inter;color:${col};letter-spacing:.06em;margin-bottom:6px">${kn.toUpperCase()} · ${size === 'L' ? 'ABOUT TWO SESSIONS' : 'ABOUT ONE SESSION'}</div><div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="width:24px;height:24px;border-radius:50%;background:${col};color:#fff;display:grid;place-items:center;font:700 12px Inter;flex:none">${i + 1}</span><b style="font-size:15px">${t}</b></div><div class="cap">${d}</div></div>`, g);
+    el('div', 'card', `<div style="height:5px;background:${col}"></div><div style="padding:11px 13px 13px"><div style="font:600 10.5px Inter;color:${col};letter-spacing:.06em;margin-bottom:6px">${kn.toUpperCase()} · ${n === 1 ? 'ABOUT ONE SESSION' : n === 2 ? 'ABOUT TWO SESSIONS' : 'ABOUT THREE SESSIONS'}</div><div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="width:24px;height:24px;border-radius:50%;background:${col};color:#fff;display:grid;place-items:center;font:700 12px Inter;flex:none">${i + 1}</span><b style="font-size:15px">${t}</b></div><div class="cap">${d}</div></div>`, g);
   });
-  el('div', 'sub', 'About nineteen sessions in all. The order can change: landscape first (as shown), or towns and streets first.', s).style.marginTop = '12px';
+  const later = el('div', 'card', null, s);
+  later.style.cssText = 'margin-top:14px;padding:12px 14px 14px';
+  const items = [
+    'More looks: Old map, Blueprint, Film (Topographic first)',
+    'Premiere and Resolve: movies with see-through',
+    'Keep in sync; paint over in Photoshop and bring it back',
+    'Bring in SVG, PSD, GeoJSON or DXF as real map things',
+    'The full sheet: street index, locator, print PDF',
+    'Maps inside maps',
+    'Built and pulled down over time; disasters on flat maps',
+    'Web page, game engine and map-app exports',
+    'Ready-made starts; roads that find their own way',
+  ];
+  later.innerHTML = `<div style="font:600 10.5px Inter;color:#7a736b;letter-spacing:.06em;margin-bottom:8px">LATER, ONLY IF YOU WANT IT · EACH COULD BE A STEP OF ITS OWN</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 22px">${items.map((t) => `<div class="cap" style="display:flex;gap:8px"><span style="color:#b0a89e">○</span><span>${t}</span></div>`).join('')}</div>`;
 };
