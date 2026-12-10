@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D400. The globe: the Earth and any planet as a sphere, with the real Sun and Moon: a plan (not built yet)
+
+(Numbered D400 because it was made on a side branch, `claude/side-17968754092507`, beside the main line's D384 onward;
+renumber it if the lines are joined.)
+
+**Why.** The user (10 December): a map of the Earth as a sphere for space maps, with a photographic view, the Sun in
+its place, the Moon, a free camera, films as from the Space Station, the shadows of the Sun and of the Moon, a zoom
+out to the solar system and the galaxy; "the top priority ... is performance", 60 frames a second; beauty second;
+"this feature shouldn't interfeer with anything else". Plan: `docs/GLOBE_PLAN.md`; pictures: `docs/research/globe/`.
+
+**The idea.** A Globe tab: five views (Map, Photo, Sun, Moon, Station); 18 ideas for beauty (air from physics, the
+real Sun and Moon by the date, eclipses both ways, city lights at dusk, cloud shadows, glint, relief, detail where
+close, real stars, airglow, a photographer's camera, camera rigs, your map in four looks, a look editor, the zoom out
+to the Space maps, time-lapse, pictures and films out) and 12 for speed (spheres by maths, the air's tables once, the
+air at half size, steps where they count, drawing only on change, a size that gives way, quick moving and sharp when
+still, pictures in slices, shaders prepared in the background, camera-relative positions, loaded only when opened,
+a frame meter). Apart from the rest: its own folder, bundle and drawing surface; reads maps (D127's flat picture)
+and planets, never writes them.
+
+**The concept** (`docs/research/globe/concept/`): a WebGL2 renderer drawing 32 frames from NASA's pictures and the
+app's data, in software here. Checked: the 2024 eclipse's shadow within 19 to 46 km of NASA's path (Meeus); the
+air's share of a frame, 58 % (whole Earth) to 74 % (station looking down). Estimated on a card like the user's
+(software times divided by 1,000 to 300) at 1,920 × 1,080: 1.7 to 9.8 ms a frame with the air at half size and at
+most 32 steps; up to 26 ms as the concept draws. Found: close in, an invented planet's mountains show their cells
+(the planets' own fault, D344).
+
+**Steps**: G1 the globe and the real Sun, first measuring speed on the user's PC (2 to 3 sessions); G2 your map on
+the globe; G3 the Moon and the shadows; G4 any world; G5 films (2 each; G5 2 to 3): about ten to twelve.
+**Not known**: any speed on a graphics card; stutters when shaders and pictures are prepared; colours on the user's
+screen; real clouds of a chosen day; aurora; the handover to the Space maps.
+
+**Tried and not kept** (in the concept): the upper air's glow at full strength (everything green; now a thin line);
+the night look's map colours glowing (a muddy mosaic; now borders and coasts); a backlit Earth with the Sun behind
+its edge as the Sun view (the air's ring too thin to see; now a crescent beside the Sun).
+
+**For the user to choose** (recommendations first): a Globe tab of its own; the pictures (about 30 MB) downloaded on
+first use; built whenever the user says.
+
 ### D383. City maps for modern and future cities, made by the app and by hand: a design (not built yet)
 
 **Why.** The user (10 December): "Design a system for making massive city maps … not medieval, it is modern and

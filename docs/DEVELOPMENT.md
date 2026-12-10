@@ -92,6 +92,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   changed by hand; redo an area with Try another, keeping what is locked; years on everything and a future kit;
   glTF, OSM and GeoPackage besides the flat maps' exports; five steps after the flat maps' five, about eleven
   sessions, the first making a flat map city-size (2 million buildings); three choices left to the user.
+  (D400, on the side branch `claude/side-17968754092507`) **The globe**: a plan, not built (`docs/GLOBE_PLAN.md`;
+  pictures and a concept renderer in `docs/research/globe/`). A Globe tab with five views (Map, Photo, Sun, Moon,
+  Station); the Sun and the Moon placed by the date, eclipses both ways (checked: within 19 to 46 km of NASA's 2024
+  path); your map on the sphere in six looks; any planet; a zoom out handing over to the Space maps; 18 ideas for
+  beauty and 12 for speed. Estimated on the user's card: 1.7 to 9.8 ms a frame at 1,920 × 1,080 with the air at
+  half size (the air is 58 to 74 % of a frame); first step measures it on the user's PC. Kept apart: own folder,
+  bundle and drawing surface; reads maps and planets, never writes them. Five steps, about ten to twelve sessions.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

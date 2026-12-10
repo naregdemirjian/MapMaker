@@ -87,13 +87,13 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Story line** (plan D377; `docs/research/storyline/`): step 1, the line (D378); step 2, its look, things placed on
-  it, crowds gathered (D379). Next: sections, who takes part, lines meeting, designs for publishing. **Little weight on
-  alternative timelines** (the user, 9 December).
+- **Story line** (plan D377; `docs/research/storyline/`): steps 1 and 2 done (D378, D379). Next: sections, who takes
+  part, lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps, without stopping, taking the recommendations
   (10 December). Steps 1 and 2 done (D381, D382).
 - **City maps** (design D383, `docs/CITY_MAPS_PLAN.md`): not built; three choices await the user.
+- **The globe** (D400, `docs/GLOBE_PLAN.md`, branch `claude/side-17968754092507`): not built; 60 fps first.
 
 ## The user
 
