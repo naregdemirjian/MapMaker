@@ -41,7 +41,7 @@ export interface KindPlace {
 export interface Kind { biome: BiomeId; rgb: [number, number, number]; custom: number }
 
 /**
- * A place's year as kindOf reads it, where it is read already (D370: kindsNear reads it once for each rain and each
+ * A place's year as kindOf reads it, where it is read already (D389: kindsNear reads it once for each rain and each
  * warmth it tries): as biomeOf reads it, and its warmest month as kindOf finds it (the first of the warmest months
  * that are numbers; biomeOf's `hot` is not a number where a month is not).
  */
@@ -55,7 +55,7 @@ const ruled = { biome: 'sea' as BiomeId, iced: 'sea' as BiomeId, own: null as Cu
 
 /**
  * The kind of land `place` is, by the Earth's rules or the planet's own (D160); on a planet of the second calculation
- * with heat, air and water deciding first (D258 to D268): into `ruled`, without its colour (D370: kindsNear asks most
+ * with heat, air and water deciding first (D258 to D268): into `ruled`, without its colour (D389: kindsNear asks most
  * kinds only whether they are alike). `year`: as kindOf's.
  */
 function rule(place: Place, w: KindWorld, at: KindPlace, year?: KindYear): void {
@@ -129,7 +129,7 @@ const SOFT_AT = [-1, -0.5, 0, 0.5, 1];
 const softPlace: Place = { temp: new Float64Array(12), precip: new Float64Array(12), pet: 0, height: 0, water: 0, ice: 0 };
 /**
  * A kind the place would be (kindAt): which kind of land and which of the planet's own biomes, and with what rain and
- * warmth (D370: it is made a Kind, with its colour, only where it is kept; most are only asked whether they are alike).
+ * warmth (D389: it is made a Kind, with its colour, only where it is kept; most are only asked whether they are alike).
  */
 interface Tried { biome: BiomeId; custom: number; s: number; tau: number }
 const sameKind = (a: Kind | Tried, b: Kind | Tried) => a.biome === b.biome && a.custom === b.custom;
@@ -142,7 +142,7 @@ function addKind(out: KindShares, k: Tried, share: number): void {
 interface Soft { place: Place; w: KindWorld; at: KindPlace; own: Kind; spread: number; warm: number }
 const soft: Soft = { place: softPlace, w: null as unknown as KindWorld, at: null as unknown as KindPlace, own: null as unknown as Kind, spread: 0, warm: 0 };
 /**
- * (D370) The place's year with its rain e^(s·spread) times what it is, and with its months tau·warm degrees warmer,
+ * (D389) The place's year with its rain e^(s·spread) times what it is, and with its months tau·warm degrees warmer,
  * each read once for each place (`reads` counts kindsNear's places): for each `s` of SOFT_AT and each `tau` of −1, 0
  * and 1, and for the one in hand between them (the last of each). A place's kinds take the same three rains and the
  * same three warmths over and over.

@@ -75,7 +75,7 @@ export function readTerrainHeader(bytes: Uint8Array): { width: number; height: n
 }
 
 /**
- * Rebuilds a grid from its residual planes (the inverse of terrainPlanes). (D370: `cells`, the array its `n` heights
+ * Rebuilds a grid from its residual planes (the inverse of terrainPlanes). (D389: `cells`, the array its `n` heights
  * are laid in, made once the planes are found whole: a planet's relief's in memory shared with the workers.)
  */
 export function gridFromPlanes(width: number, height: number, step: number, planes: Uint8Array, cells: (n: number) => Int16Array = (n) => new Int16Array(n)): ElevationGrid {

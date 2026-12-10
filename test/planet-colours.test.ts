@@ -220,7 +220,7 @@ test('near a limit between kinds of land a place is coloured by both (D341): far
   }
 });
 
-test('(D370) the kinds near a place are the kinds kindOf gives the years tried, to the last bit: on either side of a limit itself', () => {
+test('(D389) the kinds near a place are the kinds kindOf gives the years tried, to the last bit: on either side of a limit itself', () => {
   // (kindsNear reads each rain and each warmth it tries once for all the kinds it asks of them, and must read them as
   // kindOf and biomeOf read a year. Here a year tried, with its rain e^±0.5 times or its months 1.5 °C warmer or
   // colder, lies on a limit to the neighbouring floating-point numbers; its months unlike one another, so that the order

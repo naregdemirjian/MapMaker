@@ -131,7 +131,7 @@ export interface BiomeYear { mat: number; hot: number; map: number }
 /**
  * The biome of a place by the Earth's rules. `coldDeserts` (D267, the second calculation): cold land too dry even
  * for scrub is desert, as the Gobi and the Taklamakan are, where the rules as first made had steppe and scrub
- * wherever it is cold and dry. `year`: the place's year as this reads it, where it is read already (D370: kind.ts
+ * wherever it is cold and dry. `year`: the place's year as this reads it, where it is read already (D389: kind.ts
  * kindsNear reads it once for each rain and each warmth it tries); else it is read here.
  */
 export function biomeOf(p: Place, coldDeserts = false, year?: BiomeYear): BiomeId {

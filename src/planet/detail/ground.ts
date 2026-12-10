@@ -242,7 +242,7 @@ export function groundTile(job: GroundJob, opts: { kinds?: boolean; climate?: bo
   const rgb = new Uint8Array(3 * T * T), kinds = opts.kinds ? new Uint8Array(T * T) : null;
   let surface: Float32Array | null = null;
   const warmest = opts.climate ? new Float32Array(T * T) : null, yearRain = opts.climate ? new Float32Array(T * T) : null;
-  // (D370) A cell of the sea has no colour here (the map draws the sea from its own pictures): unless its kind or its
+  // (D389) A cell of the sea has no colour here (the map draws the sea from its own pictures): unless its kind or its
   // climate is asked for, nothing is worked out for it. (Nothing a cell works out is carried to the next: every other
   // cell comes out the same.)
   const skipSea = !kinds && !warmest;

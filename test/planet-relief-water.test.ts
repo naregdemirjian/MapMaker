@@ -146,7 +146,7 @@ test('a lake as it lies in summer, as the Earth is photographed: open water thou
   }
 });
 
-test('(D370) High\'s water is that of the relief at 5 km it is refined from: worked out from the same numbers, whole metres, the same water to the last bit; its lakes made with that water given', () => {
+test('(D389) High\'s water is that of the relief at 5 km it is refined from: worked out from the same numbers, whole metres, the same water to the last bit; its lakes made with that water given', () => {
   // A relief at 5 km as made (whole metres): the plain, the bowl and the sea above at the relief's level, with hills
   // and hollows of some tens of metres.
   const N = faceCells(RELIEF), N0 = faceCells(0), r = N / N0, data = new Int16Array(6 * N * N);

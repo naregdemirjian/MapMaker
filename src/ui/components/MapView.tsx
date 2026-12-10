@@ -545,7 +545,7 @@ export function MapView() {
         const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
         if (shows && around) {
           // (D288) Closer in than the relief's cells: a close-up of the region in view at the level that fits it, made
-          // once the map rests (its relief meanwhile, or a coarser close-up that covers it). (D371) Drawn nested as the
+          // once the map rests (its relief meanwhile, or a coarser close-up that covers it). (D390) Drawn nested as the
           // Earth's terrain is (D357): what was sharp kept over what covers the view, the pictures made with each
           // close-up of more around it (a level or two coarser) under it, each new one fading in.
           const level = closeLevelFor(relief, mpp);

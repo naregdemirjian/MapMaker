@@ -61,7 +61,7 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D371. A planet's close-ups drawn nested, as the Earth's: zooming out keeps the detail
+### D390. A planet's close-ups drawn nested, as the Earth's: zooming out keeps the detail
 
 **Why.** The user, 10 December 2026, with two pictures: close in a planet looks good, "zoom out a tiny bit more and it
 looks awful": blobs. The detail is to stay at every zoom, as in the Earth's terrain view; while a picture is being
@@ -101,7 +101,7 @@ of the wheel out (1.19 times the view each) it no longer did, and the map drew t
 **Tests.** `planet-closeup` (levels handed over as their own close-ups', to the bit; in hand; stopped, continued),
 `planet-closeup-map` (a little at a time the same; given up), `workflows` (two turns out: close-ups only).
 
-### D370. A planet's land in detail made faster again: twelve changes, the same land to the last bit
+### D389. A planet's land in detail made faster again: twelve changes, the same land to the last bit
 
 **Why.** The user's choice of 5 December 2026 (speed), the third of the three asked for on 9 December. **What a user
 could see:** Standard, High and the first close-up after them ready sooner; less memory at High's peak. Where the

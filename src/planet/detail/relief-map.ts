@@ -22,7 +22,7 @@ import { finerRule, finerRestRow, finerLake, finerKind, type PlanetFiner } from 
 export interface ReliefMap {
   radiusKm: number;
   /**
-   * Cells along a face's side (the relief's level), and the heights (whole metres), face by face, row by row. (D370)
+   * Cells along a face's side (the relief's level), and the heights (whole metres), face by face, row by row. (D389)
    * In the app the heights, `ground` and `waterBase` may lie in memory shared with the workers (`reliefArray`):
    * Blob, TextDecoder, crypto.subtle and storage refuse such arrays, so hand those a copy (`.slice()`).
    */
@@ -230,10 +230,10 @@ export const reliefLevel = (m: { N: number }): number => Math.round(Math.log2(m.
 /** How the relief's file is laid out (a change to it is read as no relief kept). */
 export const RELIEF_FILE_VERSION = 1;
 
-/** (D370) Whether memory can be shared with the background workers here: the app's window (served so that it may, D345) and Node. */
+/** (D389) Whether memory can be shared with the background workers here: the app's window (served so that it may, D345) and Node. */
 export const canShare = (): boolean => typeof SharedArrayBuffer !== 'undefined' && (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated !== false;
 /**
- * (D370) A new array of `n` values for a relief (its heights, its ground's colours): in memory shared with the
+ * (D389) A new array of `n` values for a relief (its heights, its ground's colours): in memory shared with the
  * background workers if `shared` and memory can be shared here, else a plain one. The workers then read the relief
  * itself, where its whole pictures and its lakes were made from a copy of it each (High's: 200 to 500 MB a time).
  */
@@ -243,7 +243,7 @@ export function reliefArray<A extends Int16Array | Uint8Array>(Of: { new (n: num
 }
 
 /**
- * The relief as its map has it, from the relief's tiles (each T × T heights of its face's columns and rows). (D370:
+ * The relief as its map has it, from the relief's tiles (each T × T heights of its face's columns and rows). (D389:
  * `shared`, its heights in memory shared with the workers where it can be.)
  */
 export function reliefMapOf(tile: (face: number, x: number, y: number) => TileData, radiusKm: number, noSea = false, shared = false): ReliefMap {
@@ -282,7 +282,7 @@ export function reliefAt(m: ReliefMap, p: ArrayLike<number>): number {
 /**
  * The whole planet's picture for its map: longitude-latitude cells (`width` × `height`), each the mean of the relief
  * at places within it, two by two for the relief at 5 km and four by four at 2.5 km (D283), about one to a relief's
- * cell at the equator (so the relief's valleys, finer than the picture, are not drawn as a moiré). (D370) `only`: the
+ * cell at the equator (so the relief's valleys, finer than the picture, are not drawn as a moiré). (D389) `only`: the
  * pixels to make, one to each of the whole picture's (the rest left 0), where it is made again after some cells changed.
  */
 export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGHT, rows: [number, number] = [0, height], only: ArrayLike<number> | null = null): ElevationGrid {
@@ -305,7 +305,7 @@ export function reliefBase(m: ReliefMap, width = BASE_WIDTH, height = BASE_HEIGH
 
 const centre: V3 = [0, 0, 0];
 /**
- * (D370) The pixels of a whole picture of a relief's heights (`width` × `height`, reliefBase) whose places can read
+ * (D389) The pixels of a whole picture of a relief's heights (`width` × `height`, reliefBase) whose places can read
  * one of its cells (column `gi`, row `gj` of face `face`, `N` cells a side): rows `out[0]` to `out[1]` and columns
  * `out[2]` to `out[3]` (past either side round the planet; every column near a pole). A place reads the four cells
  * round it on its own face (reliefAt), so it lies within a column and a row of the centre of each; a step along a
@@ -326,7 +326,7 @@ export function pictureReach(N: number, face: number, gi: number, gj: number, wi
   return out;
 }
 const reach = new Int32Array(4);
-/** (D370) Marks in `mask` (one to each pixel of a whole picture, `width` × `height`) the pixels that can read a relief's cell (`pictureReach`). */
+/** (D389) Marks in `mask` (one to each pixel of a whole picture, `width` × `height`) the pixels that can read a relief's cell (`pictureReach`). */
 export function markPicture(N: number, face: number, gi: number, gj: number, mask: Uint8Array, width: number, height: number): void {
   pictureReach(N, face, gi, gj, width, height, reach);
   const i0 = reach[2], n = Math.min(width, reach[3] - i0 + 1);
@@ -431,7 +431,7 @@ export async function encodeRelief(m: ReliefMap, deflate: Zip): Promise<Uint8Arr
 }
 
 /**
- * Reads a relief's file (null for one of another layout). (D370: `shared`, its heights and those its water is worked
+ * Reads a relief's file (null for one of another layout). (D389: `shared`, its heights and those its water is worked
  * out from in memory shared with the workers where it can be; its picture not.)
  */
 export async function decodeRelief(bytes: Uint8Array, inflate: Zip, shared = false): Promise<ReliefMap | null> {

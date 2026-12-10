@@ -332,7 +332,7 @@ function nearestSegments(segs: Seg[], cells: Cells, blocks: Array<{ ids: Int32Ar
 }
 
 /**
- * What each of `cells` is (see the file's head). (D370) `startOnly`: the start alone (a finer level's window,
+ * What each of `cells` is (see the file's head). (D389) `startOnly`: the start alone (a finer level's window,
  * `windowStart`), the same to the last bit as with all the rest; nothing else is worked out, and the rest comes back
  * empty.
  */
@@ -344,7 +344,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
   const base = new Float32Array(n), start = new Float32Array(n), runoff = new Float32Array(na), K = new Float32Array(na), belt = new Float32Array(na);
   const cont = new Float32Array(n), grainAmp = new Float32Array(n), group = new Int32Array(na), block = new Float32Array(na);
   const spreadIdx = new Int32Array(SPREAD * na), spreadW = new Float32Array(SPREAD * na);
-  // (D370) Each foundation cell's group, numbered as they are first met, kept by the cell's index in the mesh
+  // (D389) Each foundation cell's group, numbered as they are first met, kept by the cell's index in the mesh
   // (−1: not met yet): a Map before, the same numbers more slowly. (None for the start alone, which has no groups.)
   const local = new Int32Array(all ? mesh.n : 0).fill(-1), groupCell: number[] = [];
   const localOf = (m: number) => { let g = local[m]; if (g < 0) { g = groupCell.length; local[m] = g; groupCell.push(m); } return g; };
@@ -356,7 +356,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
     const x = pos[3 * c], y = pos[3 * c + 1], z = pos[3 * c + 2];
     hint = walkNearest(mesh, x, y, z, hint);
     if (!all) {
-      // (D370) For the start alone: the same weights, without what only the rest needs. (A loop of its own: one
+      // (D389) For the start alone: the same weights, without what only the rest needs. (A loop of its own: one
       // loop for both made all the rest slower.)
       let sw = 0, sh = 0, sc = 0, sg = 0;
       for (let e = rs[hint]; e < rs[hint + 1]; e++) {
@@ -784,7 +784,7 @@ export function parentWindowOf(level: number, face: number, x: number, y: number
 /**
  * A window's start at its cells (D283), as the tiles of its level had it there: what each place is (`fieldsOf`) is
  * a matter of its place alone, and only the start is needed (with the plate boundaries near: the ridges they make
- * under the sea are part of it, D296). (D370) Only the start is worked out, not the rest of what each place is.
+ * under the sea are part of it, D296). (D389) Only the start is worked out, not the rest of what each place is.
  */
 function windowStart(src: ReliefSource, win: TopWindow, face: number, level: number): Float32Array {
   const Np = faceCells(level), W = win.pw, n = W * W, R = src.radiusKm * 1000, cellM = cellMetres(level, src.radiusKm), pos = new Float32Array(3 * n), p: V3 = [0, 0, 0];

@@ -74,7 +74,7 @@ function contextOf(def: PlanetDefinition, key: string): Promise<Context> {
       const p = planetPipeline(), params = simParams(def), steps = reliefQuickSteps();
       await simFoundation(def);
       const src = await reliefSourceOf(p, def, params);
-      // (D370) The whole planet at the coarsest level: the one the planet's relief was made from this session, if it
+      // (D389) The whole planet at the coarsest level: the one the planet's relief was made from this session, if it
       // was (the same to the last bit), else made here.
       const top = topMade(def, steps ?? undefined) ?? ((await p.executor.run('reliefTop', { src, ...(steps !== null ? { steps } : {}) })) as ReliefTop);
       const ground = await groundSourceOf(p, def, params);
@@ -87,12 +87,12 @@ function contextOf(def: PlanetDefinition, key: string): Promise<Context> {
   return c;
 }
 
-/** (D371) A picture made with a close-up: a coarser level's over a region around it. */
+/** (D390) A picture made with a close-up: a coarser level's over a region around it. */
 interface Room { level: number; region: Bounds }
 const given = () => new DOMException('Cancelled', 'AbortError');
 
 /**
- * A close-up's picture made for the map: its heights (and colours) over a region at a level. (D371) And meanwhile, as
+ * A close-up's picture made for the map: its heights (and colours) over a region at a level. (D390) And meanwhile, as
  * the levels above are blended, those of `rooms` (each its level's over its region, from the tiles the close-up is
  * made from: where none reaches, the relief), each handed to `onRoom` as soon as made. `stop`: given up (the tiles
  * being made let finish).
@@ -130,11 +130,11 @@ async function pictureOf(ctx: Context, m: ReliefMap, key: string, region: Bounds
     c.rgb = rgb; c.surface = surface;
   }
   if (stop?.aborted) throw given();
-  // (Laid out a little at a time: the map stays smooth meanwhile, D371.)
+  // (Laid out a little at a time: the map stays smooth meanwhile, D390.)
   return closeUpDetailGently(c, m, region, key, 2048, cover, fine, 16, signal, stop);
 }
 
-// The map's close-ups: one made at a time. (D371) With each, pictures a level or two coarser of more around it (ROOM);
+// The map's close-ups: one made at a time. (D390) With each, pictures a level or two coarser of more around it (ROOM);
 // the last eight used kept; a making given up once the map rests on a view it is not for.
 const KEEP = 8;
 const grids = new Map<string, DetailGrid>();
@@ -144,7 +144,7 @@ const keep = (g: DetailGrid, final = true) => { grids.delete(g.key); grids.set(g
 /** A kept picture used: kept longest. */
 const touch = (g: DetailGrid) => { if (grids.get(g.key) === g) { grids.delete(g.key); grids.set(g.key, g); } };
 /**
- * (D371) The pictures made with a close-up, as soon as the levels above it are blended: a level coarser over the view
+ * (D390) The pictures made with a close-up, as soon as the levels above it are blended: a level coarser over the view
  * with three tenths of it more on every side (1.6 times as wide), two coarser with eight tenths more (2.6 times),
  * three coarser with 1.6 more (4.2 times; where finer than the relief): two, five and eight turns of the wheel out,
  * with a little to spare. The tiles a close-up is made from reach that far anyway (1.7, 2.7 and 4.4 times at least),
@@ -165,7 +165,7 @@ const regionCovers = (r: Bounds, v: Bounds) => {
 };
 
 /**
- * (D371) What a planet's view is drawn with: its grids, the uppermost first, each laid over those after it (the last
+ * (D390) What a planet's view is drawn with: its grids, the uppermost first, each laid over those after it (the last
  * over the planet's whole picture) with soft edges, as the Earth's terrain (D357); `fades`: how far each has come into
  * the picture (0 to 1); `settling`: one is still coming in (the view is to be drawn again at once).
  */

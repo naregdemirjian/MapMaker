@@ -33,7 +33,7 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   reliefTile: (job: ReliefJob) => { const t0 = performance.now(); const r = reliefTile(job); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
   /** The whole planet's relief at the detailed map's coarsest level (D276), and how long it took here. */
   reliefTop: (args: { src: ReliefSource; steps?: number }) => { const t0 = performance.now(); const r = reliefTop(args.src, args.steps); return { ...r, seconds: (performance.now() - t0) / 1000 }; },
-  /** The whole planet's picture of its relief for its map (D277); (D370) of its pixels in `only` alone, where given. */
+  /** The whole planet's picture of its relief for its map (D277); (D389) of its pixels in `only` alone, where given. */
   reliefBase: (args: { radiusKm: number; N: number; data: Int16Array; noSea: boolean; rows?: [number, number]; width?: number; height?: number; only?: Uint8Array }) => reliefBase({ radiusKm: args.radiusKm, N: args.N, data: args.data, ...(args.noSea ? { noSea: true } : {}) }, args.width, args.height, args.rows, args.only ?? null),
   /** A relief tile's ground (D278): its land colours (D279: for the map). */
   groundTile: (job: GroundJob) => groundTile(job),
@@ -41,7 +41,7 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   reliefWater: (args: { src: GroundSource; data?: Int16Array; level?: number; heights?: ArrayLike<number> }) => reliefWater(args.src, args.heights ?? waterHeights(args.data!, args.level!)),
   /**
    * (D338) The relief's water as `reliefWater` gives it, and with it its lakes as shapes for its map: the cells of the
-   * relief (`data`, at `level`, before any lake is laid into them) that its ground lays as lakes, outlined. (D370)
+   * relief (`data`, at `level`, before any lake is laid into them) that its ground lays as lakes, outlined. (D389)
    * `water`: the water itself where it is worked out already (High's, refined from the relief at 5 km made this
    * session: that relief's), only its lakes' shapes made here.
    */

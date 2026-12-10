@@ -65,7 +65,7 @@ export function closeUpDetail(c: CloseTiles, m: ReliefMap, r: Bounds, key: strin
 }
 
 /**
- * (D371) closeUpDetail a few milliseconds at a time (`slice`), the page drawing and answering the pointer between: the
+ * (D390) closeUpDetail a few milliseconds at a time (`slice`), the page drawing and answering the pointer between: the
  * same picture, given up (AbortError) once `signal` or `stop` is raised.
  */
 export async function closeUpDetailGently(c: CloseTiles, m: ReliefMap, r: Bounds, key: string, maxCells = 2048, cover: CoverPicture | null = null, fine = true, slice = 16, signal?: AbortSignal, stop?: AbortSignal): Promise<DetailGrid> {

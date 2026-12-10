@@ -89,12 +89,12 @@ export interface CloseUpOptions {
   /** How many tiles are sent at once (twice the workers if not given). */
   inFlight?: number;
   /**
-   * (D371) Once raised, no more tiles are sent: those being made are let finish (and kept), then the close-up is given
+   * (D390) Once raised, no more tiles are sent: those being made are let finish (and kept), then the close-up is given
    * up (unlike `signal`, which stops them where they are).
    */
   stop?: AbortSignal;
   /**
-   * (D371) Each level above the close-up's once its tiles are blended at their joins (`heights`, by face/x/y): the
+   * (D390) Each level above the close-up's once its tiles are blended at their joins (`heights`, by face/x/y): the
    * tiles the level below reads, which reach well around the close-up's own. Levels whose tiles were all in hand are
    * blended for it too where they are among `levels`.
    */
@@ -123,7 +123,7 @@ export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { sr
     if (!m.length) break;
   }
   from = Math.max(RELIEF, from);
-  // (D371) The levels above asked for, all in hand: blended too.
+  // (D390) The levels above asked for, all in hand: blended too.
   if (opts.onLevel) for (const L of [...(opts.levels ?? [])].sort((a, b) => b - a)) {
     if (L !== from - 1 || L < RELIEF) continue;
     if (store.load) await store.load(L, plan.make.get(L)!, signal);

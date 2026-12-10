@@ -37,8 +37,8 @@ test('the box mean runs on round the world and keeps a level surface level', () 
   assert.ok(Math.abs(m[5 * W + W - 1] - 1) < 1e-5 && Math.abs(m[5 * W + 4] - 1) < 1e-5 && m[5 * W + 5] === 0, 'across the edge of the picture');
 });
 
-test('the box mean down many columns at once: the same bytes as one column at a time, also written over its input (D370)', () => {
-  // (As it was before D370.)
+test('the box mean down many columns at once: the same bytes as one column at a time, also written over its input (D389)', () => {
+  // (As it was before D389.)
   const before = (a: Float32Array, W: number, H: number, r: number) => {
     const n = 2 * r + 1, t = new Float32Array(W * H), o = new Float32Array(W * H), col = new Float64Array(H);
     for (let y = 0; y < H; y++) {

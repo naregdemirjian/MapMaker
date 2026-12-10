@@ -6820,7 +6820,7 @@ try {
     await h.screenshot('planet-closeup');
     const keptTiles = await page.evaluate(async () => { for (let i = 0; i < 120; i++) { const u = await (await fetch('/api/closeups')).json(); if (u.tiles > 10) return u.tiles; await new Promise((ok) => setTimeout(ok, 500)); } return 0; });
     assert.ok(keptTiles > 10, `${keptTiles} close-up tiles kept`);
-    // (D371) Zoomed out two notches, at once and while the map rests: always drawn from close-ups, never the relief's
+    // (D390) Zoomed out two notches, at once and while the map rests: always drawn from close-ups, never the relief's
     // cells alone (the blobs of before): what was sharp over the pictures made with it of more around it.
     const zoomedOut = await page.evaluate(async () => {
       const s = (window as any).__mapmaker.store, seen = new Set<string>();

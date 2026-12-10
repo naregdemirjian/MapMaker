@@ -15,7 +15,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
 
-**Speed (D345, D370)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly:
+**Speed (D345, D389)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly:
 **change `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
 `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`); prove the same land there
 (`kit/same.e2e.ts`).
@@ -36,7 +36,7 @@ neighbours 38 → 2.5 % (the Earth 3).
 **The finer pattern is in the app** (D369): the Earth's grain to 2.44 km close in, tied to the planet's relief
 (D368); `stage3/finer/build.sh` remakes its data.
 **9 December: the user asked for three: the tie, the finer picture, one pass of optimising (all done: D368 to
-D370).**
+D389).**
 After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
@@ -86,7 +86,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Interface, Earth maps, tools, presentation, export. Planet work only as the user asks (9 December: above).
 - Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
 - Map Studio: own maps fit to print as posters (7 December; D354, D360).
-- **The terrain view matters most to the user** (the Earth's: D355 to D360; planets' close-ups: D371). Judge
+- **The terrain view matters most to the user** (the Earth's: D355 to D360; planets' close-ups: D390). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 

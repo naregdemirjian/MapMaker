@@ -5,7 +5,7 @@
 // relief at 2.5 km, a quarter of a minute each and three of them for a High relief. Where memory can be shared with
 // the workers (the app's window, served so that it may; Node), the relief is put in shared memory once and the
 // picture made in bands of rows, a band to a worker; elsewhere by one worker as before. The same pictures either way.
-// (D370) The app's relief and ground are made in shared memory from the start (relief-map.ts reliefArray): they are
+// (D389) The app's relief and ground are made in shared memory from the start (relief-map.ts reliefArray): they are
 // read there as they are, not copied for each picture.
 import { BASE_WIDTH, BASE_HEIGHT, type ReliefMap } from './relief-map.ts';
 import type { FrozenSea } from './ground.ts';
@@ -16,7 +16,7 @@ const WIDTH = BASE_WIDTH, HEIGHT = BASE_HEIGHT;
 /** `width`, `height`: a smaller picture (the tests). */
 export interface PictureOptions { signal?: AbortSignal; width?: number; height?: number }
 
-/** An array in memory shared with the workers: itself where it is there already (D370), else a copy; null where memory cannot be shared. */
+/** An array in memory shared with the workers: itself where it is there already (D389), else a copy; null where memory cannot be shared. */
 function shared<A extends Int16Array | Uint8Array>(a: A): A | null {
   if (typeof SharedArrayBuffer === 'undefined') return null;
   if (a.buffer instanceof SharedArrayBuffer) return a;
@@ -48,7 +48,7 @@ export async function heightsPicture(exec: Executor, m: ReliefMap, opts: Picture
 }
 
 /**
- * (D370) The whole planet's picture of a relief's heights made again after some of its cells changed: only its pixels
+ * (D389) The whole planet's picture of a relief's heights made again after some of its cells changed: only its pixels
  * marked in `again` (one to a pixel; relief-map.ts markPicture, for every cell changed), the rest as `before` has
  * them (`heightsPicture`'s, of the cells as they were). The picture `heightsPicture` makes of them now, to the last
  * bit: each pixel is made of the cells its places read alone. Where memory cannot be shared with the workers, the

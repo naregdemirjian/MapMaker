@@ -165,12 +165,12 @@ uniform sampler2D u_under2;
 uniform int u_useUnder2;
 uniform vec4 u_under2Box;
 uniform vec2 u_under2Tex;
-// (D371) A planet's close-ups nested: the grids under the finer one with their own colours, as u_detailColour.
+// (D390) A planet's close-ups nested: the grids under the finer one with their own colours, as u_detailColour.
 uniform sampler2D u_underColour;
 uniform int u_useUnderColour;
 uniform sampler2D u_under2Colour;
 uniform int u_useUnder2Colour;
-// (D371) A planet's last nested grid when it covers the view (1 the finer, 2 the first under it, 3 the second; 0 none):
+// (D390) A planet's last nested grid when it covers the view (1 the finer, 2 the first under it, 3 the second; 0 none):
 // all of it shows to its edge, beyond the view, not fading into the whole picture.
 uniform int u_nestHard;
 // (D359) The Earth's richer relief: how much of the bold shapes' own exaggeration is added, how strong the soft shadow
@@ -307,14 +307,14 @@ float within(vec2 u, vec2 gxu, vec2 gyu, vec2 size) {
   w = w * w * (3.0 - 2.0 * w);
   return w.x * w.y;
 }
-// (D371) As within(), for a planet's last grid that covers the view: all of it shows, to its edge.
+// (D390) As within(), for a planet's last grid that covers the view: all of it shows, to its edge.
 float whole(vec2 u, vec2 size) {
   vec2 edge = 2.0 / max(size, vec2(1.0));
   vec2 d = min(u - edge, vec2(1.0) - edge - u);
   return d.x > 0.0 && d.y > 0.0 ? 1.0 : 0.0;
 }
 
-// (D371) A nested grid's colours at a place, as much as it shows there ("w"), added to "lN" and its frozen sea's share
+// (D390) A nested grid's colours at a place, as much as it shows there ("w"), added to "lN" and its frozen sea's share
 // to "iN": its own where it has colours ("has"), else those under it all ("land", "ice": the whole picture's cover).
 void nestColour(sampler2D tex, bool has, vec2 u, vec2 gxu, vec2 gyu, float w, vec3 land, float ice, inout vec3 lN, inout float iN) {
   if (w <= 0.0) return;
@@ -323,7 +323,7 @@ void nestColour(sampler2D tex, bool has, vec2 u, vec2 gxu, vec2 gyu, float w, ve
   lN += w * c.rgb; iN += w * smoothstep(0.35, 0.65, c.a);
 }
 
-// (D371) How much relief a grid's cells leave at a place (D194): all where a cell is 32 pixels wide or less, none from 160.
+// (D390) How much relief a grid's cells leave at a place (D194): all where a cell is 32 pixels wide or less, none from 160.
 float reliefLeft(vec2 gxu, vec2 gyu, float size) {
   return 1.0 - smoothstep(32.0, 160.0, 1.0 / max((abs(gxu.y) + abs(gyu.y)) * size * u_lookPx, 1e-6));
 }
@@ -433,7 +433,7 @@ void main() {
     if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, boldAdd, hollow);
     else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, boldAdd, hollow);
   }
-  // (D371) How much each nested grid shows at the place: the finer, the first under it, the second, and the whole picture.
+  // (D390) How much each nested grid shows at the place: the finer, the first under it, the second, and the whole picture.
   vec4 nestW = vec4(1.0, 0.0, 0.0, 0.0);
   vec2 uvU = vec2(0.0), gxU = vec2(0.0), gyU = vec2(0.0), uvV = vec2(0.0), gxV = vec2(0.0), gyV = vec2(0.0);
   if (u_nest == 1) {
@@ -566,7 +566,7 @@ void main() {
   // fades away: from 32 pixels to a cell, to none at 160.
   // (On a poster, counted in the screen's pixels.)
   float reliefFade = 1.0 - smoothstep(32.0, 160.0, 1.0 / max(cellsPerPx.y * u_lookPx, 1e-6));
-  // (D371) Nested, each grid's cells where it shows: a finer grid under the finer one keeps its relief there.
+  // (D390) Nested, each grid's cells where it shows: a finer grid under the finer one keeps its relief there.
   if (u_nest == 1 && nestW.x < 1.0) reliefFade = nestW.x * reliefFade + nestW.y * reliefLeft(gxU, gyU, u_underTex.y) + nestW.z * reliefLeft(gxV, gyV, u_under2Tex.y) + nestW.w * reliefLeft(gx, gy, u_tex.y);
   shade *= reliefFade;
   if (rel < 0.0) shade *= u_seaRelief;
@@ -591,7 +591,7 @@ void main() {
   }
   // (Inside the finer grid's region, its own colours where it has them, D279.)
   if (u_nest == 1 && (u_useDetailColour == 1 || u_useUnderColour == 1 || u_useUnder2Colour == 1)) {
-    // (D371) Nested, each grid's own colours where it shows, blended as its heights are; the cover's under them all.
+    // (D390) Nested, each grid's own colours where it shows, blended as its heights are; the cover's under them all.
     vec3 lN = vec3(0.0);
     float iN = 0.0;
     nestColour(u_detailColour, inD && u_useDetailColour == 1, uvD, gxD, gyD, nestW.x, land, seaIce, lN, iN);
@@ -726,7 +726,7 @@ class TerrainGL {
   /** A finer grid's colours as a texture (D279), made once; older ones are deleted. */
   private detailColourTexture(grid: DetailGrid): WebGLTexture {
     const at = this.detailColours.findIndex((d) => d.grid === grid);
-    // (D371: the one used last is kept longest, as the heights' are: a picture may be drawn with three at once.)
+    // (D390: the one used last is kept longest, as the heights' are: a picture may be drawn with three at once.)
     if (at >= 0) { const have = this.detailColours.splice(at, 1)[0]; this.detailColours.push(have); return have.tex; }
     const gl = this.gl, tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -965,7 +965,7 @@ class TerrainGL {
       gl.bindTexture(gl.TEXTURE_2D, this.detailColourTexture(detailColour));
       gl.activeTexture(gl.TEXTURE0);
     }
-    // (D371) And the colours of the grids under it, a planet's close-ups nested.
+    // (D390) And the colours of the grids under it, a planet's close-ups nested.
     const underColours = under.map((g) => (cover && g.colour && (kind === 'sea' || kind === 'land' || kind === 'both') ? g : null));
     underColours.forEach((g, i) => {
       if (!g) return;
@@ -1083,7 +1083,7 @@ export function terrainDrawable(): boolean { return !!terrainGL(); }
  */
 export interface TerrainNest {
   under: DetailGrid[]; fades: number[]; key: string;
-  /** (D371) The last grid covers the view: drawn to its edge, not fading into the whole picture (a planet's close-ups). */
+  /** (D390) The last grid covers the view: drawn to its edge, not fading into the whole picture (a planet's close-ups). */
   hard?: boolean;
 }
 

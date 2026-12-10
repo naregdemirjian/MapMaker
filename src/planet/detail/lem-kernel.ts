@@ -1,12 +1,12 @@
 // The landscape model's heavy parts run as WebAssembly (D345; wasm/lem.c: where water runs, and one step of the
-// model): a tile's, and the whole planet's at the coarsest level (D370). The same numbers to the last bit as lem.ts
+// model): a tile's, and the whole planet's at the coarsest level (D389). The same numbers to the last bit as lem.ts
 // and erode.ts, which stay the reference and are used wherever WebAssembly cannot be (a browser's main thread, a
 // model too large, `LEM_KERNEL.on` false). In the app's own engine the model's loops over typed arrays ran no faster
 // for being rewritten; as WebAssembly they take two thirds of the time.
 //
 // One model at a time holds the worker's kernel's memory: one that finds another has used it since lays its arrays in
 // again. A model too large for it has a kernel of its own, with a memory of its own that goes when the model goes
-// (D370): the worker's memory, once grown, would keep that size for good.
+// (D389): the worker's memory, once grown, would keep that size for good.
 import { LEM_WASM } from './wasm/lem-wasm.ts';
 import type { LemInput, LemParams } from './lem.ts';
 
@@ -15,7 +15,7 @@ const BINS = 32768;
 /** `on`: false keeps every model in JavaScript (the tests that hold the two together; and the way out if they ever part). */
 export const LEM_KERNEL = { on: true };
 /**
- * The most memory a model may take in the worker's kernel (bytes): a tile's takes some 50 MB. (D370) A larger model
+ * The most memory a model may take in the worker's kernel (bytes): a tile's takes some 50 MB. (D389) A larger model
  * (the whole planet at the coarsest level, 180 MB) has a kernel of its own, up to OWN_BYTES; one larger still is left
  * to JavaScript.
  */
@@ -85,7 +85,7 @@ export class LemKernel {
     this.table = p; p += 4 * ARRAYS.length; p = (p + 15) & ~15;
     for (const name of ARRAYS) { this.at[name] = p; p = (p + size[name] + 15) & ~15; }
     if (p - w.heapBase > MOST_BYTES) {
-      // (D370) Too large for the worker's kernel: a kernel of its own, as large as the model needs, which goes when the
+      // (D389) Too large for the worker's kernel: a kernel of its own, as large as the model needs, which goes when the
       // model goes. (The same code: its arrays lie where they would in the worker's.)
       if (p - w.heapBase > OWN_BYTES) throw new Error('too large for a kernel');
       const own = kernelOf(Math.ceil(p / 65536));

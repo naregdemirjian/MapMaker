@@ -41,7 +41,7 @@ export interface EarthPattern {
 
 /**
  * The mean over a box of `r` pixels each way: round the world from east to west, the edge's own value beyond the poles.
- * `t` holds the rows' means on the way (not `a` or `o`); `o` is written last and may be `a` itself (D370).
+ * `t` holds the rows' means on the way (not `a` or `o`); `o` is written last and may be `a` itself (D389).
  */
 export function box(a: Float32Array, W: number, H: number, r: number, t: Float32Array = new Float32Array(W * H), o: Float32Array = new Float32Array(W * H)): Float32Array {
   const n = 2 * r + 1;
@@ -50,7 +50,7 @@ export function box(a: Float32Array, W: number, H: number, r: number, t: Float32
     for (let d = -r; d <= r; d++) s += a[row + ((d + W) % W)];
     for (let x = 0; x < W; x++) { t[row + x] = s / n; s += a[row + ((x + r + 1) % W)] - a[row + ((x - r + W) % W)]; }
   }
-  // (D370) Down the columns 64 at a time, each with its own sum, added in the same order as one column at a time: the
+  // (D389) Down the columns 64 at a time, each with its own sum, added in the same order as one column at a time: the
   // same means to the last bit, read along the rows as they lie in memory (in less than half the time one column took).
   const B = 64, sums = new Float64Array(B);
   for (let x0 = 0; x0 < W; x0 += B) {
@@ -67,7 +67,7 @@ export function box(a: Float32Array, W: number, H: number, r: number, t: Float32
 
 /** The box mean taken `PATTERN.passes` times (three: nearly a bell's, without a box's ripples). */
 export function soft(a: Float32Array, W: number, H: number, r: number): Float32Array {
-  // (D370) All its passes in the same two pictures (six before, two a pass): the same means in a third of the memory.
+  // (D389) All its passes in the same two pictures (six before, two a pass): the same means in a third of the memory.
   const t = new Float32Array(W * H), o = box(a, W, H, r, t);
   for (let k = 1; k < PATTERN.passes; k++) box(o, W, H, r, t, o);
   return o;

@@ -20,7 +20,7 @@ const FACES: Array<{ c: V3; r: V3; u: V3 }> = [
   { c: [0, 0, -1], r: [0, 1, 0], u: [1, 0, 0] },
 ];
 
-/** Cells along a face's side at levels 0 to 20, looked up (D370: raising 2 to a power each time was a third of the joins' time). */
+/** Cells along a face's side at levels 0 to 20, looked up (D389: raising 2 to a power each time was a third of the joins' time). */
 const FACE_CELLS = Array.from({ length: 21 }, (_, l) => T * 2 ** l);
 /** Cells along a face's side at a level (the same numbers as `T * 2 ** level`). */
 export const faceCells = (level: number) => FACE_CELLS[level] ?? T * 2 ** level;

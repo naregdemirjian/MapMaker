@@ -1,4 +1,4 @@
-// The app itself proving a faster way gives the same land (D370): the test planet's Standard and its ground, the first
+// The app itself proving a faster way gives the same land (D389): the test planet's Standard and its ground, the first
 // close-up after it, then High and its ground, timed; every array each relief holds fingerprinted, and the map
 // photographed with its notes hidden. Run it on the code before and after a change, one at a time, and compare
 // with `same.py`. Copy it to `e2e/_same.e2e.ts`; after `npm run build`:

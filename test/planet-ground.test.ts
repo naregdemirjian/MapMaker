@@ -356,7 +356,7 @@ test('no painted edges between kinds of land (D341): where two kinds decided by 
   assert.ok(step / pairs < 0.06 * (apart / pairs) && most < 0.3 * (apart / pairs), `a step of ${(step / pairs).toFixed(1)} on average (${most} at most) where the kinds' own colours are ${(apart / pairs).toFixed(1)} apart`);
 });
 
-test('(D370) the ground as the map asks for it, its sea\'s cells left out, is the ground with every cell worked out: the same colours and lakes to the last bit (coasts, frozen sea, lakes, rivers\' belts, a world with no sea)', async () => {
+test('(D389) the ground as the map asks for it, its sea\'s cells left out, is the ground with every cell worked out: the same colours and lakes to the last bit (coasts, frozen sea, lakes, rivers\' belts, a world with no sea)', async () => {
   const { src, heights } = await planet();
   const bits = (a: Uint8Array | Float32Array | undefined, b: Uint8Array | Float32Array | undefined) =>
     !a || !b ? a === b : Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0;

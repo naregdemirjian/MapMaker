@@ -147,7 +147,7 @@ test('the relief\'s file: read back as it was kept; another layout read as none 
   const back2 = (await decodeRelief(withWater, (b) => inflateSync(b)))!;
   assert.ok(back2.data.every((v, i) => v === m.data[i]) && back2.base!.data.every((v, i) => v === m.base!.data[i]), 'the same heights and picture');
   assert.ok(back2.waterBase && back2.waterBase.length === waterBase.length && back2.waterBase.every((v, i) => v === waterBase[i]), 'the same heights for its water');
-  // (D370) Read back in memory shared with the workers, as the app reads it: its heights and its water's there, the
+  // (D389) Read back in memory shared with the workers, as the app reads it: its heights and its water's there, the
   // same; its picture plain; none shared unless asked. The same file again from either.
   const shared = (await decodeRelief(withWater, (b) => inflateSync(b), true))!;
   assert.ok(shared.data.buffer instanceof SharedArrayBuffer && shared.waterBase!.buffer instanceof SharedArrayBuffer, 'in shared memory');
@@ -156,7 +156,7 @@ test('the relief\'s file: read back as it was kept; another layout read as none 
   assert.deepEqual(await encodeRelief(shared, (b) => deflateSync(b)), withWater, 'the same file');
 });
 
-test('(D370) a relief laid in memory shared with the workers: the same heights as a plain one; its file the same', async () => {
+test('(D389) a relief laid in memory shared with the workers: the same heights as a plain one; its file the same', async () => {
   const plain = smoothRelief(), N = faceCells(RELIEF), q = [0, 0, 0] as [number, number, number];
   const shared = reliefMapOf((f, x, y) => {
     const h = new Float32Array(T * T);

@@ -1,4 +1,4 @@
-"""(D370) Two runs of `same.e2e.ts` compared: every array of each relief (Standard, High) by its fingerprint, the map's
+"""(D389) Two runs of `same.e2e.ts` compared: every array of each relief (Standard, High) by its fingerprint, the map's
 pictures (Standard, the close-up, High) pixel by pixel, and the times side by side.
     python3 same.py <before.json> <after.json>
 """

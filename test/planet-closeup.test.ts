@@ -144,7 +144,7 @@ test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept a
   assert.ok(fine > 1.05 * coarse, `a cell ${fine.toFixed(1)} m off the four beside it at 1.2 km, ${coarse.toFixed(1)} m read smoothly from 2.5 km`);
 });
 
-test('(D371) a close-up hands over the levels above as it blends them, each tile as its own close-up has it; from tiles in hand too; stopped, it is given up and the tiles made are kept', async () => {
+test('(D390) a close-up hands over the levels above as it blends them, each tile as its own close-up has it; from tiles in hand too; stopped, it is given up and the tiles made are kept', async () => {
   const { src, top, want } = await place(), exec = new LocalExecutor(), store = memoryStore();
   const got = new Map<number, Map<string, Float32Array>>();
   const a = await makeCloseUp(CLOSE, [want], { src, top, exec, store }, { steps: 3, levels: [CLOSE - 1, CLOSE - 2], onLevel: (L, h) => got.set(L, h) });

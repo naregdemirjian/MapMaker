@@ -6,7 +6,7 @@
 // as it was made (`ReliefKept`): the finer relief is refined from exactly these, so making it finer after the relief
 // at 5 km no longer makes that again (a quarter of High's time).
 //
-// (D370) Its tiles are blended at their joins as they come, as High's are (refine.ts): each as soon as it and the tiles
+// (D389) Its tiles are blended at their joins as they come, as High's are (refine.ts): each as soon as it and the tiles
 // round it are made, while the workers make the rest, and each let go once no tile still to be blended needs it: the
 // same relief to the last bit, without the 7 s the joins took after the last tile, and at most some 230 MB held on
 // this thread, not 350.
@@ -24,12 +24,12 @@ export interface WholeOptions {
   signal?: AbortSignal;
   /** Fewer steps of erosion (the tests). */
   steps?: number;
-  /** How far along: the part being made and the share of it done (the joins, blended as the tiles come, told once done: D370). */
+  /** How far along: the part being made and the share of it done (the joins, blended as the tiles come, told once done: D389). */
   onProgress?: (part: 'top' | 'tiles' | 'joins' | 'finer', share: number) => void;
   /** Told of each tile made: its level and how long it took the worker that made it (s). */
   onTile?: (level: number, seconds: number) => void;
   /**
-   * (D370) Its heights (High's, and those its water is worked out from) in memory shared with the workers where it
+   * (D389) Its heights (High's, and those its water is worked out from) in memory shared with the workers where it
    * can be (the app's: relief-map.ts reliefArray): its whole pictures and its lakes are made from them, not from copies.
    */
   shared?: boolean;
@@ -37,7 +37,7 @@ export interface WholeOptions {
 
 /**
  * The relief at about 5 km: the whole planet at the coarsest level, then its 384 tiles, their joins blended as they
- * come (D370); and what a finer relief needs of it. (D370) And that whole planet at the coarsest level (`top`), as it
+ * come (D389); and what a finer relief needs of it. (D389) And that whole planet at the coarsest level (`top`), as it
  * was made: the planet's close-ups start from it too (ui/planet-closeups.ts), which no longer make it again.
  */
 export async function makeStandardRelief(src: ReliefSource, exec: Executor, opts: WholeOptions = {}): Promise<{ map: ReliefMap; kept: ReliefKept; top: ReliefTop }> {
@@ -98,7 +98,7 @@ export async function makeHighRelief(kept: ReliefKept, src: ReliefSource, exec: 
 
 /**
  * (D284) The heights a High relief's water is worked out from (kept with its relief): the relief at 5 km's (`data`)
- * at the water's level, in whole metres. (D370) The same numbers as that relief's own water is worked out from, so
+ * at the water's level, in whole metres. (D389) The same numbers as that relief's own water is worked out from, so
  * the same water; `shared`, in memory shared with the workers where it can be.
  */
 export function waterBaseOf(data: Int16Array, shared = false): Int16Array {

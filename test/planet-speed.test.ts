@@ -1,4 +1,4 @@
-// A planet's land in detail made faster (D345, D370): each faster way gives the same as the slow way it stands for, to
+// A planet's land in detail made faster (D345, D389): each faster way gives the same as the slow way it stands for, to
 // the last bit. (The erosion's own steps are held by the relief's tests, which pin what they give.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -106,7 +106,7 @@ function patchOf(face: number, gi0: number, gj0: number, W: number, L: number, r
   return { cells, blocks };
 }
 
-test('(D370) what each place is, worked out for its start alone (a finer level\'s window): the start it has with all the rest worked out, to the last bit; by trenches, collision belts and volcanoes, over a corner of the cube, on a world without sea', async (ctx) => {
+test('(D389) what each place is, worked out for its start alone (a finer level\'s window): the start it has with all the rest worked out, to the last bit; by trenches, collision belts and volcanoes, over a corner of the cube, on a world without sea', async (ctx) => {
   const P = { level: 4, durationMyr: 200, frameEveryMyr: 25, sea: true } as const, L = RELIEF, N = faceCells(L), W = 96;
   const bits = (a: Float32Array, b: Float32Array) => a.length === b.length && Buffer.compare(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), new Uint8Array(b.buffer, b.byteOffset, b.byteLength)) === 0;
   for (const id of ['earthlike', 'scorched'] as const) {
@@ -165,7 +165,7 @@ test('(D345) a relief\'s whole pictures made in bands by several workers from sh
   } finally { pool.dispose(); }
 });
 
-test('(D370) Standard\'s tiles blended at their joins as they come, in whatever order the workers finish them: the relief, its water and its ways as when every tile was blended after the last', async () => {
+test('(D389) Standard\'s tiles blended at their joins as they come, in whatever order the workers finish them: the relief, its water and its ways as when every tile was blended after the last', async () => {
   // (Made-up tiles: a tile's joins hang on its own heights and those of the tiles round it alone.)
   const k = 2 ** RELIEF, N = faceCells(RELIEF), N0 = faceCells(0), all: ReliefTileId[] = [], key = (t: ReliefTileId) => `${t.face}/${t.x}/${t.y}`;
   for (let f = 0; f < 6; f++) for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) all.push({ face: f, x, y });
@@ -204,7 +204,7 @@ test('(D370) Standard\'s tiles blended at their joins as they come, in whatever 
   assert.deepEqual(parts, ['top', 'tiles', 'joins'], 'how far along, part by part');
 });
 
-test('(D370) a relief and its ground in shared memory from the start: the workers make its whole pictures from them as they are, no copy made; the pictures those of plain arrays; nothing the workers are sent is changed', async () => {
+test('(D389) a relief and its ground in shared memory from the start: the workers make its whole pictures from them as they are, no copy made; the pictures those of plain arrays; nothing the workers are sent is changed', async () => {
   // (Shared where asked and memory can be shared, as in Node; plain where not asked.)
   assert.ok(canShare());
   const N = faceCells(0), n = 6 * N * N, data = reliefArray(Int16Array, n), ground = reliefArray(Uint8Array, 3 * n);
@@ -240,7 +240,7 @@ test('(D370) a relief and its ground in shared memory from the start: the worker
   } finally { pool.dispose(); }
 });
 
-test('(D370) the heights a High relief\'s water is worked out from, laid in shared memory or not, are those laid before, to the last bit, the extremes included', () => {
+test('(D389) the heights a High relief\'s water is worked out from, laid in shared memory or not, are those laid before, to the last bit, the extremes included', () => {
   const M = faceCells(RELIEF), data = new Int16Array(6 * M * M);
   let s = 11; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   for (let c = 0; c < data.length; c++) data[c] = c % 977 === 0 ? 32767 : c % 991 === 0 ? -32768 : Math.round(9000 * (rnd() - 0.4) * rnd());
@@ -254,7 +254,7 @@ test('(D370) the heights a High relief\'s water is worked out from, laid in shar
   }
 });
 
-test('(D370) a relief\'s whole picture of its heights made again in the pixels its changed cells reach alone is the picture made again whole; every place the picture reads lies in a pixel each cell it reads reaches', async () => {
+test('(D389) a relief\'s whole picture of its heights made again in the pixels its changed cells reach alone is the picture made again whole; every place the picture reads lies in a pixel each cell it reads reaches', async () => {
   // A small made-up relief (as above), some cells raised anywhere, along faces' edges, at their corners and at the poles.
   const N = faceCells(0), data = new Int16Array(6 * N * N), width = 512, height = 256;
   for (let f = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) data[(f * N + j) * N + i] = Math.round(900 * Math.sin(i / 17 + f) * Math.cos(j / 23 - f) + 300 * Math.sin((i + 2 * j) / 5) - 150);
@@ -355,7 +355,7 @@ test('(D345) the landscape model as WebAssembly gives what it gives in JavaScrip
   assert.ok(LemKernel.for(land(8, 1).inp), 'the kernel is there');
 });
 
-test('(D370) the whole planet at the coarsest level that a relief\'s making hands to the close-ups is the one they made again, to the last bit', async () => {
+test('(D389) the whole planet at the coarsest level that a relief\'s making hands to the close-ups is the one they made again, to the last bit', async () => {
   const src = await source(), local = new LocalExecutor();
   // (The tiles at 5 km are no matter here: blank ones.)
   const exec: Executor = { size: 1, dispose: () => undefined, run: (task, args, opts) => (task === 'reliefTile' ? Promise.resolve({ h: new Float32Array(KEPT * KEPT), Q: new Float32Array(T * T), dir: new Int8Array(T * T) }) : local.run(task, args, opts)) };
@@ -366,7 +366,7 @@ test('(D370) the whole planet at the coarsest level that a relief\'s making hand
   for (const k of ['h', 'start', 'Q', 'dir'] as const) assert.ok(sameBits(made.top[k], again[k]), `the same ${k}`);
 });
 
-test('(D370) the whole planet at the coarsest level kept from a relief\'s making is given for the same planet made with the same steps only: another planet, the planet changed or other steps get none', () => {
+test('(D389) the whole planet at the coarsest level kept from a relief\'s making is given for the same planet made with the same steps only: another planet, the planet changed or other steps get none', () => {
   const top = (v: number): ReliefTop => ({ h: Float32Array.of(v), start: Float32Array.of(v), Q: Float32Array.of(v), dir: Int8Array.of(4) });
   const def = newDefinition('earthlike', 4), mine = top(1);
   keepTop(def, undefined, mine);
@@ -386,7 +386,7 @@ test('(D370) the whole planet at the coarsest level kept from a relief\'s making
   assert.equal(topMade(def, undefined), null);
 });
 
-test('(D370) the whole planet at the coarsest level, too large for a worker\'s kernel, runs in a kernel of its own and gives what it gives in JavaScript, to the last bit; as does a model with no cell held on a world without a sea (its one way out its lowest cell, as the whole planet\'s there)', async () => {
+test('(D389) the whole planet at the coarsest level, too large for a worker\'s kernel, runs in a kernel of its own and gives what it gives in JavaScript, to the last bit; as does a model with no cell held on a world without a sea (its one way out its lowest cell, as the whole planet\'s there)', async () => {
   const src = await source();
   const top = (on: boolean) => { LEM_KERNEL.on = on; try { return reliefTop(src, 3); } finally { LEM_KERNEL.on = true; } };
   const js = top(false), wasm = top(true);
@@ -414,7 +414,7 @@ test('(D370) the whole planet at the coarsest level, too large for a worker\'s k
   dryJs.forEach((v, k) => assert.ok(sameBits(v, dryWasm[k]), `step ${Math.floor(k / 3) + 1}: the same ${['heights', 'water', 'ways'][k % 3]}`));
 });
 
-test('(D370) cells along a face\'s side looked up at a level: the same numbers as 256 times 2 raised to the level, at every level and past the table', () => {
+test('(D389) cells along a face\'s side looked up at a level: the same numbers as 256 times 2 raised to the level, at every level and past the table', () => {
   for (let level = -3; level <= 30; level++) assert.equal(faceCells(level), T * 2 ** level, `level ${level}`);
   for (const level of [0.5, 2.25, -0.5]) assert.equal(faceCells(level), T * 2 ** level, `level ${level}`);
 });

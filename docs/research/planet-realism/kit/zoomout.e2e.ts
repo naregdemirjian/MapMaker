@@ -1,4 +1,4 @@
-// (D371) Zooming out of a planet's close-up in the app itself, in pictures: the test planet made (Standard, then High
+// (D390) Zooming out of a planet's close-up in the app itself, in pictures: the test planet made (Standard, then High
 // unless ZO_STANDARD), a close-up of ZO_KM km (150) at ZO_PLACE (7.3,17.4) finished, then ZO_STEPS turns of the wheel
 // out (14), each photographed 0.25 s after, 1.5 s after and finished, with what the map drew (its grids, nested or
 // not) and how long it took; or, with ZO_FAST=<n>, n turns at once, as a wheel spun fast. ZO_PROFILE=<turn>: a CPU
