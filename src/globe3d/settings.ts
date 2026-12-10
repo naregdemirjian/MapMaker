@@ -83,12 +83,14 @@ export interface Stats {
 
 export interface SpeedRow { view: string; size: string; quickMs: number; sharpMs: number; gpuQuickMs: number | null }
 
-export type Preset = 'photo' | 'station' | 'night' | 'down';
+export type Preset = 'photo' | 'station' | 'night' | 'down' | 'moon' | 'sun';
 export const PRESETS: Array<{ id: Preset; name: string; hint: string }> = [
   { id: 'photo', name: 'Whole Earth', hint: 'The whole Earth from about 16,000 km, day and night beside each other' },
   { id: 'station', name: 'Station', hint: 'From the height of the Space Station (420 km): the afternoon below, the Sun over the horizon' },
   { id: 'down', name: 'Looking down', hint: 'From the Space Station’s height, looking straight down on the afternoon side' },
   { id: 'night', name: 'Night side', hint: 'The night side and its city lights, from about 9,000 km' },
+  { id: 'moon', name: 'Earth and Moon', hint: 'The Earth and the Moon side by side, lit as they are at this moment' },
+  { id: 'sun', name: 'Sunrise', hint: 'A sunrise from the Space Station’s height: the Sun coming up over the Earth’s rim' },
 ];
 
 /** The sizes the speed test draws at besides the globe's own: full HD and a large screen. */

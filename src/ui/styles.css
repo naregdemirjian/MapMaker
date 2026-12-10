@@ -1200,6 +1200,11 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .globe-presets { display: flex; gap: 4px; flex-wrap: wrap; }
 .globe-looks { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
 .globe-presets button { background: rgba(28,28,28,0.75); border-color: rgba(255,255,255,0.16); text-shadow: none; }
+.globe-ecl-name { align-self: center; margin: 0 2px 0 4px; }
+.globe-ecl-name:first-child { margin-left: 0; }
+.globe-eclipse { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #e6e6e6; }
+.globe-ecl-from { display: inline-flex; gap: 4px; }
+.globe-ecl-from button.on { border-color: var(--accent); }
 .globe-hint, .globe-top-right, .globe-meter { background: rgba(0,0,0,0.5); padding: 3px 8px; border-radius: 2px; }
 .globe-hint { color: #c8c8c8; }
 .globe-top-right { right: 10px; top: 10px; font-variant-numeric: tabular-nums; }

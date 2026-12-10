@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D403. The globe, step 3 (G3): the Moon and the shadows: eclipses found and seen, both ways
+
+(On the side branch, as D400.) **Why.** D400's step G3: "the Moon; eclipses both ways; the corona; earthshine; the Sun
+and Moon views". The Moon, both shadows and earthshine were drawn since G1; nothing found an eclipse or showed one.
+
+**What.** Two views more: **Earth and Moon** (side by side, lit as they are at that moment: seen from beyond the one
+nearer the Sun, far enough that the Moon looks smaller than the Earth) and **Sunrise** (from the Space Station's
+height, the Sun just over the Earth's rim). A row **Eclipse of the Sun ◀ ▶, of the Moon ◀ ▶** goes to the one before
+or after the moment shown (within five years) and stops the clock; a note names it ("Total eclipse of the Sun ·
+2 August 2027, 10:07 UTC · greatest over 25° N, 33° E") with **From space** (the Moon's shadow on the Earth from
+12,000 km; the Moon in the Earth's shadow from 40,000 km) and **From the ground** (where it is greatest, through a
+long lens: the Sun or the Moon a fifth of the picture across). Found as NASA finds them: the new or full Moon, then
+the moment the shadow's axis passes nearest the Earth's centre (the Sun's) or the Moon nearest the shadow's axis (the
+Moon's); the kind from the shadows' sizes (Danjon's rule for the Earth's). Faint (penumbral) eclipses of the Moon are
+left out of the buttons.
+
+**Seen in the test browser and mended** (each was wrong at first): the Moon in the Earth's shadow was black (the red
+light bent through the air was there, ten thousand times too faint for the camera): now shown as the eye adapts, the
+light it gets on a squeezed scale (its fourth root, its colour kept): dark red, the shadow's edge clear. The ring
+eclipse was lost in glare: looking at the Sun close (its disc over 1.5 % of the picture across) while it shows, the
+camera takes it through a Sun filter (the exposure set for its disc), so the bite or the ring is seen; the filter
+comes off as totality comes. The corona was a thin ring: now bright at the rim, streamers out to two or three of the
+Sun's radii, small pink prominences (seen in the short eclipse of 12 August 2026; the long one of 2027 hides them, as
+the real Moon does); only when the Moon hides the Sun (at first also when the Earth's rim did). The Moon looked bigger
+than the Earth (the camera 120,000 km beyond it; now 300,000). The note's time was cut to the minute (17:45:57
+showed 17:45): now rounded. Kept views may be as narrow as 1° (were 5°: the long lens's would not have come back).
+
+**Checked.** Against NASA's catalogues (Espenak): the eleven eclipses of 2024 to 2026 one after another, greatest
+moments within 1.5 minutes (solar −93 to +47 s, lunar −20 to +43 s), kinds, places within 100 km, the shadow axis's
+distance and the umbral magnitude within 0.003; those of 2027 and 2028 the app showed have NASA's dates, kinds and
+places; eleven found in 0.11 s. Back as well as on, never the eclipse at the moment itself; new and full Moons to the minute. Tests also:
+both bodies in the Earth and Moon view and lit, the Moon the smaller; the Sun 0.2 to 1.2° over the rim at sunrise;
+from the ground the Sun hidden (over 99.9 %), the corona on, no filter; an hour before and at a ring, the filter on.
+In the test browser at 1,916 × 1,118: both views and the buttons through seven eclipses, no page errors.
+**Seen, not mended**: at totality the sky is black and starry (the air's light is reckoned once scattered, so the
+shadowed air gives none; the true sky is deep blue with a few stars); city lights close in are soft blots (G1).
+
 ### D402. The globe, step 2 (G2): your map on the globe, in six looks, its names upright
 
 (On the side branch, as D400.) **Why.** D400's step G2: "see the map, atlas, tint, night and glass looks made from

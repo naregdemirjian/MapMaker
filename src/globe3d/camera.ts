@@ -5,7 +5,7 @@
 //   - right-drag (or Shift): look around from where the camera is;
 //   - scroll: come closer or go back, by a share of the height (smooth from the ground to beyond the Moon);
 //   - keys: fly (W/S ahead and back, A/D to the sides, R/F up and down; Shift faster), at a speed set by the height.
-import { add, sub, scale, dot, cross, len, normalize, R_EARTH, type Vec3 } from './astro.ts';
+import { add, sub, scale, dot, cross, len, normalize, moment, R_EARTH, R_MOON, type Vec3 } from './astro.ts';
 
 const RAD = Math.PI / 180;
 
@@ -271,6 +271,78 @@ export function between(a: View, b: View, t: number): View {
 export function sound(v: unknown): v is View {
   const ok = (x: unknown) => Array.isArray(x) && x.length === 3 && x.every((n) => Number.isFinite(n));
   const o = v as View;
-  return !!o && ok(o.pos) && ok(o.fwd) && ok(o.up) && Number.isFinite(o.fov) && o.fov > 5 && o.fov < 150
+  return !!o && ok(o.pos) && ok(o.fwd) && ok(o.up) && Number.isFinite(o.fov) && o.fov >= 1 && o.fov < 150
     && len(o.pos) > R_EARTH && Math.abs(len(o.fwd) - 1) < 1e-3 && Math.abs(len(o.up) - 1) < 1e-3;
+}
+
+// ---------------------------------------------------------------- views of the Sun and the Moon (D403)
+/** A position or direction on the sky's axes (equatorial, km) in the Earth's own axes, at sidereal time `g`. */
+export const onEarthAxes = (v: Vec3, g: number): Vec3 => { const c = Math.cos(g), s = Math.sin(g); return [c * v[0] + s * v[1], -s * v[0] + c * v[1], v[2]]; };
+
+/** The Sun and the Moon on the Earth's own axes at a moment (km from the Earth's centre). */
+export function skyAt(time: number): { sun: Vec3; moon: Vec3 } {
+  const m = moment(new Date(time));
+  return { sun: onEarthAxes(m.sun, m.gmst), moon: onEarthAxes(m.moon, m.gmst) };
+}
+
+/** A view from `pos` looking at `target`, with `across` lying left to right on the picture where it can (else north up). */
+export function viewAt(pos: Vec3, target: Vec3, fov: number, across?: Vec3): View {
+  const fwd = normalize(sub(target, pos));
+  let right: Vec3 | null = across ? sub(across, scale(fwd, dot(across, fwd))) : null;
+  if (!right || len(right) < 1e-9) right = cross(fwd, [0, 0, 1]);
+  if (len(right) < 1e-9) right = cross(fwd, [1, 0, 0]);
+  right = normalize(right);
+  return orthonormal({ pos, fwd, up: cross(right, fwd), fov });
+}
+
+/**
+ * The Earth and the Moon side by side, lit as they are at that moment: seen from the line through them, beyond the
+ * one nearer the Sun (so the Sun is behind the camera and both show their day sides), a little off the line toward it;
+ * far enough that the Moon looks smaller than the Earth (from 300,000 km beyond the Moon, or 400,000 beyond the Earth).
+ */
+export function moonView(time: number): View {
+  const { sun, moon } = skyAt(time);
+  const e = normalize(moon), s = normalize(sun);
+  let w = sub(s, scale(e, dot(s, e)));
+  w = len(w) < 1e-6 ? normalize(cross([0, 0, 1], e)) : normalize(w);
+  const off = (g: number, along: Vec3) => normalize(add(scale(along, Math.cos(g * RAD)), scale(w, Math.sin(g * RAD))));
+  // (Beyond the Moon: the Moon near, the Earth past it. Beyond the Earth: the Earth near, the Moon small beyond.)
+  const pos = dot(e, s) > 0 ? add(moon, scale(off(6.5, e), 300000)) : scale(off(5, scale(e, -1)), 400000);
+  const toE = normalize(scale(pos, -1)), toM = normalize(sub(moon, pos));
+  const rE = Math.asin(Math.min(1, R_EARTH / len(pos))), rM = Math.asin(Math.min(1, R_MOON / len(sub(moon, pos))));
+  const sep = Math.acos(Math.max(-1, Math.min(1, dot(toE, toM))));
+  const fov = Math.max(6, Math.min(90, ((sep + 2 * Math.max(rE, rM)) * 1.3) / RAD));
+  return viewAt(pos, add(pos, normalize(add(toE, toM))), fov, sub(toM, toE));
+}
+
+/** A sunrise from the Space Station's height: over the night side, the Sun just over the Earth's rim, ahead. */
+export function sunriseView(time: number): View {
+  const { sun } = skyAt(time);
+  const s = normalize(sun);
+  const sLon = Math.atan2(s[1], s[0]) / RAD, sLat = Math.asin(s[2]) / RAD;
+  const alt = 420, dip = Math.acos(R_EARTH / (R_EARTH + alt)) / RAD;
+  // (West of the place under the Sun lies the morning: there the Sun is about to rise. It stands 0.6° over the rim.)
+  const [lon, lat] = travel(sLon, sLat, 270, 90 + dip - 0.6);
+  return overPlace(lon, lat, alt, bearingTo(lon, lat, sLon, sLat), -(dip - 0.6) - 8, 74);
+}
+
+/** An eclipse as the globe finds it (eclipses.ts): which, when, where it is greatest. */
+export interface EclipseAt { kind: 'solar' | 'lunar'; time: number; lon: number; lat: number }
+
+/**
+ * An eclipse seen from space (the Sun's: the Moon's shadow on the day side, from above where it is greatest; the
+ * Moon's: the Moon in the Earth's shadow, from near it) or from the ground (where it is greatest: the Sun hidden by the
+ * Moon, its corona round it; the Moon overhead, red: through a long lens, the Sun or the Moon a fifth of the picture across).
+ */
+export function eclipseView(e: EclipseAt, from: 'space' | 'ground'): View {
+  const { sun, moon } = skyAt(e.time);
+  if (e.kind === 'solar') {
+    if (from === 'space') return overPlace(e.lon, e.lat, 12000, 0, -90, 50);
+    const pos = placePoint(e.lon, e.lat, 1);
+    const toSun = normalize(sub(sun, pos));
+    return viewAt(pos, sun, 3, cross(toSun, normalize(pos)));
+  }
+  if (from === 'space') return viewAt(sub(moon, scale(normalize(moon), 40000)), moon, 10);
+  const pos = placePoint(e.lon, e.lat, 1);
+  return viewAt(pos, moon, 2.5, cross(normalize(sub(moon, pos)), [0, 0, 1]));
 }

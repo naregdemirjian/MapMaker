@@ -3,7 +3,7 @@
 // (src/globe3d/), loaded the first time the studio opens; these panels only set and show (globe-state.ts).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, PRESETS, MAP_LOOKS, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
-import { useGlobe, showGlobe, hideGlobe, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture } from '../globe-state.ts';
+import { useGlobe, showGlobe, hideGlobe, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, type GlobeUi } from '../globe-state.ts';
 import { ResetButton } from '../shell/Reset.tsx';
 
 const FRAME_MS = 1000 / 60;
@@ -29,6 +29,16 @@ export function GlobePanel() {
         <div className="globe-presets" role="group" aria-label="Go to a view">
           {PRESETS.map((p) => <button key={p.id} className="small" title={p.hint} disabled={!g.ready} onClick={() => goToPreset(p.id)} data-testid={`globe-preset-${p.id}`}>{p.name}</button>)}
         </div>
+        <div className="globe-presets" role="group" aria-label="Eclipses">
+          <span className="globe-ecl-name">Eclipse of the Sun</span>
+          <button className="small" title="The eclipse of the Sun before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', -1)} data-testid="globe-eclipse-solar-prev">◀</button>
+          <button className="small" title="The next eclipse of the Sun after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', 1)} data-testid="globe-eclipse-solar-next">▶</button>
+          <span className="globe-ecl-name">of the Moon</span>
+          <button className="small" title="The eclipse of the Moon before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', -1)} data-testid="globe-eclipse-lunar-prev">◀</button>
+          <button className="small" title="The next eclipse of the Moon after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', 1)} data-testid="globe-eclipse-lunar-next">▶</button>
+        </div>
+        {g.eclipse && <EclipseNote e={g.eclipse} />}
+        {g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
         <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
       </div>
       {st && g.ready && <div className="globe-hud globe-top-right" data-testid="globe-where">{km(st.altitude)} km up · over {place(st.lon, st.lat)}</div>}
@@ -47,6 +57,26 @@ export function GlobePanel() {
           <button className="small" onClick={retryGlobe}>Try again</button>
         </div>
       )}
+    </div>
+  );
+}
+
+const ECLIPSE_TYPES: Record<string, string> = { total: 'Total', annular: 'Ring-shaped', partial: 'Partial', penumbral: 'Faint (penumbral)' };
+
+/** The eclipse gone to (D403): which, when, where it is greatest, and from where to see it. */
+function EclipseNote({ e }: { e: NonNullable<GlobeUi['eclipse']> }) {
+  const d = new Date(Math.round(e.time / 60000) * 60000);   // (to the nearest minute)
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const what = `${ECLIPSE_TYPES[e.type]} eclipse of the ${e.kind === 'solar' ? 'Sun' : 'Moon'}`;
+  const where = e.kind === 'solar' ? `greatest over ${place(e.lon, e.lat)}` : `the Moon overhead at ${place(e.lon, e.lat)}`;
+  return (
+    <div className="globe-hint globe-eclipse" data-testid="globe-eclipse">
+      <b>{what}</b> · {d.getUTCDate()} {MONTHS[d.getUTCMonth()]} {d.getUTCFullYear()}, {pad(d.getUTCHours())}:{pad(d.getUTCMinutes())} UTC · {where}
+      <span className="globe-ecl-from">
+        <button className={`small ${e.from === 'space' ? 'on' : ''}`} onClick={() => void seeEclipseFrom('space')} title={e.kind === 'solar' ? 'The Moon’s shadow on the Earth, from above' : 'The Moon in the Earth’s shadow, from near it'} data-testid="globe-eclipse-space">From space</button>
+        <button className={`small ${e.from === 'ground' ? 'on' : ''}`} onClick={() => void seeEclipseFrom('ground')} title={e.kind === 'solar' ? 'From the ground where it is greatest, looking at the Sun' : 'From the ground with the Moon overhead'} data-testid="globe-eclipse-ground">From the ground</button>
+        <button className="small" onClick={forgetEclipse} title="Close this note" aria-label="Close" data-testid="globe-eclipse-close">×</button>
+      </span>
     </div>
   );
 }

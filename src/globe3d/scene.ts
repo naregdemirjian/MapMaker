@@ -7,6 +7,7 @@ import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
 
 const RAD = Math.PI / 180;
 const { add, sub, scale, dot, cross, len, normalize } = A;
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- the air
 export const EARTH_AIR: Atmosphere = {
@@ -138,14 +139,25 @@ export function makeFrame(o: FrameOptions): Frame {
   const sunDist = len(sub(Sun, P)), sunAng = A.R_SUN / sunDist, omega = Math.PI * sunAng * sunAng;
   const E: Vec3 = [1, 1, 1], L: Vec3 = [1 / omega, 1 / omega, 1 / omega];
   // The Sun on the screen, and how much of it shows (for the lens's spikes).
-  let sunScreen: Vec3 = [0, 0, 0];
+  let sunScreen: Vec3 = [0, 0, 0], corona = 0, filter = 1;
   const sp = project(cam, W, H, Sun);
   if (sp && sp[0] > -W * 0.2 && sp[0] < W * 1.2 && sp[1] > -H * 0.2 && sp[1] < H * 1.2) {
     const toS = sub(Sun, cam.eye), rs = A.R_SUN / len(toS);
     const toP = sub(P, cam.eye);
     let vis = 1 - cover(rs, Math.asin(Math.min(1, (Rg + (atmosphere.on ? 15 : 0)) / len(toP))), angle(toS, toP));
-    if (M) { const toM = sub(M, cam.eye); vis *= 1 - cover(rs, Math.asin(Math.min(1, A.R_MOON / len(toM))), angle(toS, toM)); }
+    let byMoon = 1;
+    if (M) { const toM = sub(M, cam.eye); byMoon = 1 - cover(rs, Math.asin(Math.min(1, A.R_MOON / len(toM))), angle(toS, toM)); vis *= byMoon; }
     sunScreen = [sp[0], H - sp[1], vis];          // (the film pass counts rows from the bottom)
+    if (!o.sunAt) {
+      // (D403) The Sun hidden by the Moon (a total eclipse): its corona shows round it. (Not when the Earth hides it,
+      // nor round a lamp.)
+      corona = byMoon < 0.03 ? 1 - byMoon / 0.03 : 0;
+      // (D403) Looked at close (its disc over 1.5 % of the picture across) while it shows: as through a Sun filter, the
+      // exposure set for its disc, so the Moon's bite or ring is seen and not lost in glare. Off as totality comes.
+      const across = (2 * rs) / (cam.fov * RAD);
+      const on = smooth(0.015, 0.03, across) * smooth(0.03, 0.1, vis) * (sp[0] > 0 && sp[0] < W && sp[1] > 0 && sp[1] < H ? 1 : 0);
+      if (on > 0) filter = Math.pow(Math.min(1, (2.4 * omega) / (o.exposure ?? 5.5)), on);
+    }
   }
   const ecl = M ? eclipsesPossible(Sun, M) : { solar: false, lunar: false };
   return {
@@ -158,10 +170,10 @@ export function makeFrame(o: FrameOptions): Frame {
       c: sub(M, cam.eye), p: sub(M, P), pm: sub(P, M), R: A.R_MOON, frame: moonAxes(M, P, m.jdTT), albedo: 0.45, relief: 1.5,
       solarEclipse: ecl.solar, lunarEclipse: ecl.lunar,
     } : null,
-    look: { ...DEFAULT_LOOK, ...o.look },
+    look: { ...DEFAULT_LOOK, ...o.look, coronaGain: Math.max(o.look?.coronaGain ?? 0, corona) },
     celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1],
     textures,
-    exposure: o.exposure ?? 5.5, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
+    exposure: (o.exposure ?? 5.5) * filter, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
     curve: 'agx', sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
   };
 }

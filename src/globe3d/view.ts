@@ -38,6 +38,8 @@ export function presetView(p: Preset, time: number): C.View {
     }
     case 'down': return C.overPlace(wrap(sLon + 35), Math.max(-50, Math.min(50, sLat + 10)), 420, 0, -90, 74);
     case 'night': return C.overPlace(wrap(sLon + 180 - 20), Math.max(-40, Math.min(40, -sLat + 25)), 9000, 0, -90, 58);
+    case 'moon': return C.moonView(time);
+    case 'sun': return C.sunriseView(time);
   }
 }
 

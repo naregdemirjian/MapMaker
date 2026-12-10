@@ -288,7 +288,11 @@ vec3 planetEclipse(vec3 y) {
     float depth = clamp(1.0 - d / max(re - rs, 1e-6), 0.0, 1.0);
     red = vec3(1.0, 0.32, 0.09) * 6e-4 * (0.35 + 0.65 * (1.0 - depth * depth));
   }
-  return vec3(vis) + red;
+  // (D403) The eye adapts as the Moon falls ten thousand times dimmer in the shadow: the light it gets is shown on a
+  // squeezed scale (its fourth root; its colour kept), so the shadowed Moon is seen dark red, not black.
+  vec3 light = vec3(vis) + red;
+  float l = max(dot(light, vec3(0.2126, 0.7152, 0.0722)), 1e-7);
+  return l < 1.0 ? light * (pow(l, 0.25) / l) : light;
 }
 
 vec2 lonlatUV(vec3 b) {
@@ -598,9 +602,13 @@ vec3 background(vec3 rd) {
     if (ang > 0.98) {
       vec3 sx = normalize(cross(s, abs(s.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0))), sy = cross(s, sx);
       float phi = atan(dot(rd, sy), dot(rd, sx));
-      float str = 0.55 + 0.45 * pow(abs(cos(phi - 0.4)), 3.0) + 0.25 * gnoise(vec3(cos(phi) * 6.0, sin(phi) * 6.0, ang * 0.4));
-      float k = pow(ang, -4.2) * mix(1.0, str, smoothstep(1.0, 2.5, ang));
-      col += u_sunL * 1.6e-6 * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
+      float str = 0.35 + 0.65 * pow(abs(cos(phi - 0.4)), 3.0) + 0.4 * gnoise(vec3(cos(phi) * 7.0, sin(phi) * 7.0, ang * 0.4));
+      // (D403) As the eye sees it at totality: bright at the rim, its streamers out to two or three of the Sun's radii;
+      // and the pink prominences, small flames just over the rim.
+      float k = pow(ang, -3.2) * mix(1.0, max(str, 0.1), smoothstep(1.0, 1.8, ang));
+      col += u_sunL * 4e-6 * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
+      float prom = smoothstep(1.09, 1.0, ang) * pow(max(gnoise(vec3(cos(phi) * 14.0, sin(phi) * 14.0, 3.0)) * 1.6 - 0.35, 0.0), 2.0);
+      col += u_sunL * 3e-4 * u_coronaGain * prom * vec3(1.0, 0.32, 0.45);
     }
   }
   return col;

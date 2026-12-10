@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { cleanSettings, mapPictureOf, paleNames, SPEED_SIZES, type GlobeSettings, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import type { GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
+import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
 import { drawFlatMap, globeMapProblem, mapContentKey, type FlatMap } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox } from './globe-boxes.ts';
@@ -29,6 +30,9 @@ export interface GlobeUi {
   saving: boolean;
   /** (D402) The project's map on the globe: why it cannot go there (null: it can), whether it is being drawn, its date. */
   map: { problem: string | null; drawing: boolean; date: string };
+  /** (D403) The eclipse last gone to, and from where it is seen; null when none was found (said in `eclipseNone`). */
+  eclipse: (Eclipse & { from: 'space' | 'ground' }) | null;
+  eclipseNone: string | null;
 }
 
 const KEY = 'mapmaker.globe';
@@ -45,6 +49,7 @@ let state: GlobeUi = {
   speed: { running: false, rows: [] },
   saving: false,
   map: { problem: null, drawing: false, date: '' },
+  eclipse: null, eclipseNone: null,
 };
 let keptView: unknown = first.view;
 const subs = new Set<() => void>();
@@ -355,6 +360,35 @@ export function setGlobeTime(time: number): void {
 
 export function goToPreset(p: Preset): void {
   view?.goToPreset(p);
+}
+
+// ---------------------------------------------------------------- eclipses (D403)
+/**
+ * Goes to the next eclipse of the Sun or of the Moon after the moment shown (the one before it, `dir` -1): the clock
+ * stopped at its greatest moment, the camera gliding to see it from space.
+ */
+export async function goToEclipse(kind: EclipseKind, dir: 1 | -1): Promise<void> {
+  if (!view) return;
+  const A = await loadApi();
+  const e = A.findEclipse(kind, state.settings.time, dir);
+  if (!e) { set({ eclipseNone: kind === 'solar' ? 'No eclipse of the Sun found within five years.' : 'No eclipse of the Moon found within five years.' }); return; }
+  setGlobe({ time: e.time, speed: 0 });
+  view.goTo(A.eclipseView(e, 'space'));
+  set({ eclipse: { ...e, from: 'space' }, eclipseNone: null });
+}
+
+/** The eclipse gone to, seen from space or from the ground where it is greatest. */
+export async function seeEclipseFrom(from: 'space' | 'ground'): Promise<void> {
+  const e = state.eclipse;
+  if (!view || !e) return;
+  const A = await loadApi();
+  if (Math.abs(state.settings.time - e.time) > 60000) setGlobe({ time: e.time, speed: 0 });
+  view.goTo(A.eclipseView(e, from));
+  set({ eclipse: { ...e, from } });
+}
+
+export function forgetEclipse(): void {
+  set({ eclipse: null, eclipseNone: null });
 }
 
 export function setMeter(on: boolean): void {

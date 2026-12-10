@@ -95,7 +95,8 @@ test('settings as kept: anything unreadable becomes the defaults; out of range, 
 });
 
 test('every view to go to is well lit; from the station the Sun stands in the picture, over the horizon', () => {
-  assert.deepEqual(PRESETS.map((p) => p.id), ['photo', 'station', 'down', 'night']);
+  // (The Earth and Moon and the sunrise views, D403, are tested with the eclipses.)
+  assert.deepEqual(PRESETS.map((p) => p.id), ['photo', 'station', 'down', 'night', 'moon', 'sun']);
   const times = [Date.UTC(2026, 11, 10, 6), Date.UTC(2026, 5, 21, 17, 30), Date.UTC(2027, 2, 20, 0, 10), Date.UTC(2026, 8, 1, 12)];
   for (const t of times) {
     const sun = normalize(C.placePoint(...subSolar(new Date(t)), 0));
