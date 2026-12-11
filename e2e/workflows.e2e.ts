@@ -4854,6 +4854,10 @@ try {
   });
 
   await h.step('The Milky Way: the whole galaxy in three dimensions, its arms and places; rendered until it looks like a photograph, kept, and seen flat as the map; back to three dimensions and to the render; its own look; drawn flat without the graphics card (D391); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
+    // (Without a graphics card, as on the Windows build machine, a view of the galaxy still being drawn holds the page
+    // for half a minute or more at a time, and every click and wait waits on it: in this step they wait up to five
+    // minutes, D393.)
+    page.setDefaultTimeout(300000);
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
@@ -4982,6 +4986,7 @@ try {
       return { all: painted('all'), realms: painted('fills') };
     });
     assert.ok(frame.all > 3000 && frame.realms > 50, `the galaxy and its realm in the frame (${frame.all}, ${frame.realms})`);
+    await rested();
     // A galaxy of one's own: two arms.
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
@@ -5001,6 +5006,7 @@ try {
     await page.getByTestId('map-select').selectOption({ label: 'Earth' }, { timeout: 300000 });
     for (let i = 0; i < 14 && (await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space'))); i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space')), false);
+    page.setDefaultTimeout(30000);
   });
 
   await h.step('How the stars look (D130, D131, D132): presets from their pictures, any part changed, a look by chance; the map as a flat chart, moved and turned; realms as territories, a front where two at war meet; stars twinkling in a shot, an SVG frame of it; undone', async () => {
