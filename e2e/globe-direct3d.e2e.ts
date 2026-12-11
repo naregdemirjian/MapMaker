@@ -1,4 +1,4 @@
-// The Globe studio in the desktop app on Windows, drawn through Direct3D as on a user's computer (D394). The test
+// The Globe view (D396; once a studio) in the desktop app on Windows, drawn through Direct3D as on a user's computer (D394). The test
 // machines have no graphics card and draw WebGL in software through Vulkan, where shaders are prepared in a moment;
 // through Direct3D each is compiled by Windows' own compiler, which unrolls loops and can take minutes. This opens the
 // globe through Direct3D (on Windows' software adapter where there is no card) and times how long it takes to be ready.
@@ -61,9 +61,11 @@ try {
       return c;
     } as any;
   });
-  await page.getByTestId('studio-globe').click();
+  // (D396) The globe is a view of the map open, chosen with the View button.
+  await page.getByTestId('view-button').click();
+  await page.getByTestId('view-globe').click();
   const opened = Date.now();
-  log('the Globe studio opened');
+  log('the Globe view opened');
   let last = '';
   const state = () => page.evaluate(() => {
     const p = document.querySelector('[data-testid=globe-panel]') as HTMLElement | null;

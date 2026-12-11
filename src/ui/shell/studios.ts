@@ -1,11 +1,12 @@
 // The studios (S1, D234), each its own software: Map Studio, History, Timeline, Looks, Presentation (two pages:
-// Shots and Export), and the Globe (D401: the Earth in space, apart from the project's maps). Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
+// Shots and Export). (The globe is no studio, D396: it is a view of the map open, chosen with the View button and
+// shown in the Map panel's place.) Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
 // computer, and the one saved with Save workspace, which Reset workspace returns to (else to the page's first).
 // Only data and pure functions here (the panels themselves are drawn by shell/panels.tsx).
 import { stack, split, cleanLayout, VIEWER, type DockLayout, type PanelId } from './dock.ts';
 
-export type Studio = 'map' | 'history' | 'timeline' | 'looks' | 'present' | 'globe';
-export type Page = 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'export' | 'globe';
+export type Studio = 'map' | 'history' | 'timeline' | 'looks' | 'present';
+export type Page = 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'export';
 
 export const STUDIOS: Array<{ id: Studio; name: string; hint: string; pages: Page[] }> = [
   { id: 'map', name: 'Map Studio', hint: 'The ground: the maps of this project and how each is set up', pages: ['map'] },
@@ -13,13 +14,10 @@ export const STUDIOS: Array<{ id: Studio; name: string; hint: string; pages: Pag
   { id: 'timeline', name: 'Timeline', hint: 'Events in order: when they happen, their groups and types, alternative timelines', pages: ['timeline'] },
   { id: 'looks', name: 'Looks', hint: 'How each thing is drawn, designed in depth', pages: ['looks'] },
   { id: 'present', name: 'Presentation', hint: 'Shots, then the export', pages: ['shots', 'export'] },
-  // (Last, so that the others keep their shortcuts, Alt+1 to Alt+5.)
-  { id: 'globe', name: 'Globe', hint: 'The Earth as a globe in space, with the real Sun for any date and time', pages: ['globe'] },
 ];
 export const PAGES: Array<{ id: Page; studio: Studio; name: string }> = [
   { id: 'map', studio: 'map', name: 'Map Studio' }, { id: 'history', studio: 'history', name: 'History' }, { id: 'timeline', studio: 'timeline', name: 'Timeline' },
   { id: 'looks', studio: 'looks', name: 'Looks' }, { id: 'shots', studio: 'present', name: 'Shots' }, { id: 'export', studio: 'present', name: 'Export' },
-  { id: 'globe', studio: 'globe', name: 'Globe' },
 ];
 export const studioOf = (p: Page): Studio => PAGES.find((x) => x.id === p)!.studio;
 /** Whether a page works on shots (the presentation view of the map) or on the world itself. */
@@ -36,7 +34,7 @@ const SHOTS: Page[] = ['shots', 'export'];
 /** Every panel there is: its name on its tab, the pages it can be opened in, the least it may measure. */
 export interface PanelInfo { id: PanelId; title: string; pages: Page[]; hint: string; minW?: number; minH?: number; closable?: boolean }
 export const PANELS: PanelInfo[] = [
-  { id: VIEWER, title: 'Map', pages: [...WORLD, ...SHOTS], hint: 'The map being viewed (in Presentation, the shot’s preview)', minW: 200, minH: 120, closable: false },
+  { id: VIEWER, title: 'Map', pages: [...WORLD, ...SHOTS], hint: 'The map being viewed, in the view chosen with the View button (in Presentation, the shot’s preview)', minW: 200, minH: 120, closable: false },
   { id: 'tools', title: 'Tools', pages: ['map', 'history', 'looks'], hint: 'The tools to draw on the map with', minW: 40 },
   { id: 'gallery', title: 'New map', pages: ['map'], hint: 'Every kind of map: choose one, set it up, create it', minW: 260 },
   { id: 'maps', title: 'Maps', pages: WORLD, hint: 'The maps of this project' },
@@ -66,11 +64,6 @@ export const PANELS: PanelInfo[] = [
   { id: 'shot', title: 'Shot', pages: ['shots'], hint: 'The settings of the shot chosen' },
   { id: 'export', title: 'Export', pages: ['export'], hint: 'What is exported, how and where' },
   { id: 'shot-timeline', title: 'Shot timeline', pages: SHOTS, hint: 'The shots as clips, and the frame shown' },
-  // (The Globe studio's own, D401: it takes nothing from the others, and they nothing from it.)
-  { id: 'globe', title: 'Globe', pages: ['globe'], hint: 'The Earth as a globe in space: day and night, the air, clouds, city lights and stars for the date and time', minW: 200, minH: 120, closable: false },
-  { id: 'globe-look', title: 'Look', pages: ['globe'], hint: 'How the globe looks: clouds, city lights, relief, the air, the stars, the camera', minW: 240 },
-  { id: 'globe-speed', title: 'Pictures and films', pages: ['globe'], hint: 'Pictures and films saved (D405: along the camera’s paths, the clock running), how the globe is drawn, the frame meter, a test of its speed on this computer', minW: 240 },
-  { id: 'globe-time', title: 'Time', pages: ['globe'], hint: 'The date and time shown, and the clock running', minH: 40 },
 ];
 export const panelInfo = (id: PanelId): PanelInfo | undefined => PANELS.find((p) => p.id === id);
 /** Whether a panel can be opened in a page. */
@@ -96,9 +89,6 @@ export function defaultDock(page: Page): DockLayout {
       return { root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), split('col', [stack(['shot']), stack(['looks', 'effects'])], 330)]), stack(['shot-timeline'], 150)]), floats: [] };
     case 'export':
       return { root: split('col', [split('row', [stack(['shots'], 230), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 110)]), floats: [] };
-    case 'globe':
-      // (The globe takes the room; its look beside it, its time under it.)
-      return { root: split('col', [split('row', [stack(['globe']), stack(['globe-look', 'globe-speed'], 320)]), stack(['globe-time'], 46)]), floats: [] };
   }
 }
 
@@ -128,8 +118,8 @@ export function cleanDocks(raw: unknown): Docks {
     const v = (r[id] && typeof r[id] === 'object' ? r[id] : {}) as Record<string, unknown>;
     const known = (p: PanelId) => panelOn(p, id);
     const first = defaultDock(id);
-    // (Every page holds its viewer: the map, or in the Globe studio the globe.)
-    const required = [id === 'globe' ? 'globe' : VIEWER];
+    // (Every page holds its viewer: the map.)
+    const required = [VIEWER];
     const saved = v.saved ? cleanLayout(v.saved, known, first, required) : null;
     out[id] = { live: cleanLayout(v.live, known, saved ?? first, required), saved };
   }
@@ -143,9 +133,9 @@ export function loadDocks(): Docks {
 export function saveDocks(v: Docks): void {
   try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* storage may be unavailable */ }
 }
-/** The page last worked in, if it was one on the world (a session never opens in Presentation, nor in the Globe). */
+/** The page last worked in, if it was one on the world (a session never opens in Presentation). */
 export function loadPage(): Page {
-  try { const v = localStorage.getItem(KEY_PAGE); return isPage(v) && !presents(v) && v !== 'globe' ? v : 'history'; } catch { return 'history'; }
+  try { const v = localStorage.getItem(KEY_PAGE); return isPage(v) && !presents(v) ? v : 'history'; } catch { return 'history'; }
 }
 export function savePage(p: Page): void {
   try { localStorage.setItem(KEY_PAGE, p); } catch { /* storage may be unavailable */ }

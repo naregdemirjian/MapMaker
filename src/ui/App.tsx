@@ -56,15 +56,17 @@ export function App() {
         if (c) { e.preventDefault(); c.run(store); return; }
         // A plain letter takes its tool in hand (while nothing is being drawn or asked, in a page that draws on the map).
         const page = store.pageNow();
-        if ((page === 'map' || page === 'history' || page === 'looks') && store.world && !store.dialog && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+        // (Not in the Globe view, D396: the letters there fly the camera, and drawing is for the flat views.)
+        if (!store.globeShown() && (page === 'map' || page === 'history' || page === 'looks') && store.world && !store.dialog && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
           const t = toolForKey(e.key, store.world, store.spaceId, page);
           if (t) { e.preventDefault(); store.set({ tool: t.id }); return; }
         }
       }
-      // (In the Globe studio, D401, the other keys are the globe's own: none reaches the map, its date or its lists.)
-      if (store.pageNow() === 'globe') return;
-      // Space: history plays or pauses (world-building), or the shot (presentation).
-      if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !store.pending && !(e.target as HTMLElement)?.isContentEditable && tag !== 'BUTTON') {
+      // (On the globe, D401, the other keys are the globe's own: none reaches the map, its date or its lists.)
+      if ((e.target as HTMLElement)?.closest?.('.globe-panel')) return;
+      // Space: history plays or pauses (world-building), or the shot (presentation). (Not under the Globe view, D396:
+      // each of history's dates would draw the map for the globe again; Space on the globe runs its own clock.)
+      if (e.key === ' ' && !store.globeShown() && !e.ctrlKey && !e.metaKey && !e.altKey && !store.pending && !(e.target as HTMLElement)?.isContentEditable && tag !== 'BUTTON') {
         e.preventDefault();
         if (store.mode === 'world') { const p = store.historyPlay; store.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) store.setTime(store.time); }
         else if (store.shotId) store.set({ playing: !store.playing });

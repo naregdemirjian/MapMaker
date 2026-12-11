@@ -91,6 +91,8 @@ export interface GlobeViewOptions {
   onFrame?: (at: C.Projector, W: number, H: number, far: FarCamera) => void;
   /** (D405) The camera's path stopped (the camera moved by hand, or another world shown). */
   onPathChange?: (kind: PathKind) => void;
+  /** (D396) Whether the camera may go on out past the Moon (true where nothing is said): only where the map is linked on. */
+  far?: boolean;
 }
 
 export class GlobeView {
@@ -142,7 +144,10 @@ export class GlobeView {
     this.host = host;
     this.o = o;
     this.settings = { ...DEFAULT_SETTINGS, time: Date.now(), ...o.settings };
+    this.farOk = o.far !== false;
     this.view = o.view && C.sound(o.view) ? o.view : presetView('photo', this.settings.time, this.world());
+    // (D396) A view kept from far out, where the camera may no longer go: the whole world instead.
+    if (!this.goesFar() && C.altitude(this.view) > C.MAX_ALT * 1.001) this.view = presetView('photo', this.settings.time, this.world());
     const canvas = document.createElement('canvas');
     canvas.className = 'globe-canvas';
     canvas.tabIndex = 0;
@@ -263,7 +268,17 @@ export class GlobeView {
   }
 
   /** (D405) Whether the camera may go on out past the Moon to the galaxy: round the Earth and the planets, not the project's invented one. */
-  goesFar(): boolean { return this.world().id !== 'invented'; }
+  goesFar(): boolean { return this.farOk && this.world().id !== 'invented'; }
+  private farOk = true;
+  /** (D396) Whether the camera may go on out past the Moon: where it may not and is out there, it comes back to the whole world. */
+  setFar(ok: boolean): void {
+    if (this.farOk === ok) return;
+    this.farOk = ok;
+    if (!this.goesFar()) {
+      if (this.path?.start.kind === 'out') this.setPath('still');
+      if (C.altitude(this.view) > C.MAX_ALT * 1.001) this.goToPreset('photo', true);
+    }
+  }
 
   /** (D405) Drawn again (the Space maps over it have what they waited for). */
   redraw(): void { this.touch(); }

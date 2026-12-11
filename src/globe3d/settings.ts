@@ -62,7 +62,8 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   stars: 1, moon: true,
   exposure: 0, glow: 1, grain: 1,
   quality: 'auto',
-  mapLook: 'photo', mapStrength: 1, names: true,
+  // (D396) The globe is a view of the map open: the map as drawn first (the photograph and the other looks beside it).
+  mapLook: 'map', mapStrength: 1, names: true,
   world: 'earth',
   seaColour: '#1f6fa3', seaStrength: 0, landColour: '#a86a43', landStrength: 0, skyColour: EARTH_SKY,
   rings: false, ringInner: 1.4, ringOuter: 2.3, ringOpacity: 0.85, ringColour: '#c9b99b',

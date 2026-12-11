@@ -1,5 +1,7 @@
 // The frame of the interface (D196, D234): the studios bar under the top bar (the five studios, Presentation's two
-// pages, the map viewed, search, undo, and saving or resetting the page's layout of panels), and the status bar.
+// pages, the map viewed, search, undo, saving or resetting the page's layout of panels, and at its right end the
+// View button, D396), and the status bar.
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
 import { SearchBox } from '../components/Search.tsx';
@@ -37,7 +39,49 @@ export function StudioBar() {
         <button className="small" onClick={() => s.resetWorkspace()} data-testid="reset-workspace"
           title={saved ? `Put ${name}'s panels back as they were saved (Window › Original layout: as they were at first)` : `Put ${name}'s panels back as they were at first`}>Reset workspace</button>
       </span>
+      <ViewButton />
     </nav>
+  );
+}
+
+/**
+ * The View button (D395, D396): the ways the map open can be seen, and no more (a planet map's Map, Terrain and Globe).
+ * It changes nothing of the map. At the right end of the bar, the same place in every studio.
+ */
+function ViewButton() {
+  const s = useStore();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key); };
+  }, [open]);
+  const views = s.viewsNow(), now = views.find((v) => v.on);
+  if (!views.length) return null;
+  const presenting = s.mode === 'present';
+  return (
+    <div className="view-box" ref={box}>
+      <button className={`view-button ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="view-button" data-view={now?.id ?? ''}
+        title={presenting ? 'How the shots show this map (kept with the map)' : 'The ways to see this map. Choosing one changes nothing of the map.'}>
+        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />View: <b>{now?.name ?? 'Map'}</b><span className="view-caret">▾</span>
+      </button>
+      {open && (
+        <div className="view-menu" role="menu" aria-label="Views of this map" data-testid="view-menu">
+          {views.map((v) => (
+            <button key={v.id} role="menuitemradio" aria-checked={v.on} className={`view-choice ${v.on ? 'on' : ''}`} disabled={!!v.disabled}
+              onClick={() => { s.chooseView(v.id); setOpen(false); }} data-testid={`view-${v.id}`}>
+              <span className={`view-icon view-icon-${v.id}`} />
+              <span className="view-text"><b>{v.name}</b><small>{v.disabled ?? v.hint}</small></span>
+            </button>
+          ))}
+          <div className="view-note">{presenting ? 'What the shots and exports show of this map.' : 'Only how you see the map: nothing of it changes.'}</div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -51,7 +95,7 @@ export function StatusBar() {
     <div className="status-bar" data-testid="status-bar">
       <span className="status-hint" data-testid="status-hint">
         {presents(page) ? 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.'
-          : page === 'globe' ? <><b>Globe</b> · The Earth in space for any date and time, apart from the project’s maps. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs the clock.</>
+          : s.globeShown() ? <><b>Globe view</b> · This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).</>
           : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' ? ' Drag an event to move it, its ends to retime it; drag over empty time to choose several (Ctrl+click adds one), then drag one to move them all or the ends of their span on the ruler to stretch them; drag the years or use the middle button to move along; Delete takes out what is chosen; every change is in the strip at the bottom; double-click empty time for a new event; "Draw in History" to draw its changes.' : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.hint}</> : null}
       </span>

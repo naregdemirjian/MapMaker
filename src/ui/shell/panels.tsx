@@ -21,7 +21,7 @@ import { EventOutlinePanel } from '../panels/EventOutline.tsx';
 import { LookPartsPanel } from '../panels/LookParts.tsx';
 import { StageBar } from '../components/StageBar.tsx';
 import { TimeBar } from '../components/TimeBar.tsx';
-import { GlobePanel, GlobeLookPanel, GlobeSpeedPanel, GlobeTimePanel } from '../components/Globe.tsx';
+import { GlobePanel } from '../components/Globe.tsx';
 import { presents } from './studios.ts';
 import { VIEWER, type PanelId } from './dock.ts';
 import { panelInfo } from './studios.ts';
@@ -30,6 +30,8 @@ function Viewer() {
   const s = useStore();
   const sp = s.world!.get('map_space', s.spaceId);
   if (!sp) return <div className="viewer-panel"><NoMap /></div>;
+  // (D396) The Globe view: the globe in the map's place, with its own options.
+  if (s.globeShown()) return <div className="viewer-panel"><GlobePanel /></div>;
   // (Effects let go over the map go to the country there, D238; space maps take none.)
   // (In the Looks studio, the map is the stage, D249: over it, the thing designed, alone or on the map, far, middle, near.)
   return <div className="viewer-panel" data-drop={isSpaceMap(sp) ? undefined : 'map'}>{s.pageNow() === 'looks' && !isSpaceMap(sp) && <StageBar />}{isSpaceMap(sp) ? <SpaceView /> : <MapView />}</div>;
@@ -75,10 +77,6 @@ export function PanelContent({ id }: { id: PanelId }) {
     case 'event-outline': return <EventOutlinePanel />;
     case 'parts': return <LookPartsPanel />;
     case 'story-design': return <StoryDesignPanel />;
-    case 'globe': return <GlobePanel />;
-    case 'globe-look': return <GlobeLookPanel />;
-    case 'globe-speed': return <GlobeSpeedPanel />;
-    case 'globe-time': return <GlobeTimePanel />;
   }
   return null;
 }

@@ -1,9 +1,10 @@
-// The Globe studio's state (D401): its settings and camera, kept on this computer apart from any project; what the
+// The Globe view's state (D401; a view of the map open since D396): its settings and camera, kept on this computer apart from any project; what the
 // loading, the frame meter and the speed test show. Kept apart from the app's store, so that the meter's readings,
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
 import { useSyncExternalStore } from 'react';
-import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
+import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, lampLit, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
+import { globeScope } from './map-views.ts';
 import type { GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
@@ -49,6 +50,13 @@ export interface GlobeUi {
   path: PathKind;
   /** (D405) A film being made (frames done of all, when it began, in performance.now's ms), and what was last said of one. */
   film: { running: boolean; done: number; total: number; started: number; note: string | null; prep?: string | null };
+  /**
+   * (D396) What the globe is a view of: a planet map's own world (the Earth, or its invented planet), or one of a
+   * solar-system map's planets (chosen in its look); null before any. And whether the camera may go on out past the
+   * Moon: only where the map is linked on (D395); a solar system's planet may, into its own system.
+   */
+  scope: 'earth' | 'invented' | 'solar' | null;
+  far: boolean;
 }
 
 const KEY = 'mapmaker.globe';
@@ -70,6 +78,7 @@ let state: GlobeUi = {
   looks: cleanLooks(first.looks),
   path: 'still',
   film: { running: false, done: 0, total: 0, started: 0, note: null },
+  scope: null, far: false,
 };
 let keptView: unknown = first.view;
 const subs = new Set<() => void>();
@@ -83,6 +92,9 @@ export const globeUi = (): GlobeUi => state;
 export function useGlobe(): GlobeUi {
   return useSyncExternalStore(subscribe, globeUi);
 }
+
+/** The settings the globe is drawn with: a solar system's planet carries no map of the project (the photograph). */
+const drawn = (): GlobeSettings => (state.scope === 'solar' && state.settings.mapLook !== 'photo' ? { ...state.settings, mapLook: 'photo' } : state.settings);
 
 let saveTimer = 0;
 function save(): void {
@@ -113,10 +125,12 @@ function loadApi(): Promise<GlobeApi> {
 /** The globe shown in a box of the page (its panel): made the first time, moved there afterwards. */
 export function showGlobe(box: HTMLElement): void {
   host = box;
+  globeForMap();
   if (view) {
     view.attach(box);
     if (space) box.appendChild(space);
     if (names) box.appendChild(names);
+    void goOver();
     // (The map may have changed meanwhile, in another studio; and with it the invented planet shown.)
     void refreshInvented().then(() => refreshMap());
     return;
@@ -124,7 +138,44 @@ export function showGlobe(box: HTMLElement): void {
   void start();
 }
 
-/** The panel has gone (another studio opened): the globe stops drawing and waits out of the page. */
+/**
+ * (D396) The globe is a view of the map open: a planet map's own world (the Earth, or its invented planet: no other
+ * can be chosen there), or the planet chosen of a solar-system map. Called when the view opens and when another map
+ * is opened under it.
+ */
+export function globeForMap(): void {
+  const scope = globeScope(store.world?.get('map_space', store.spaceId));
+  // (D395: nothing beyond the planet unless the map is linked on; a solar system's planet is in its system.)
+  const far = scope === 'solar';
+  const changed = scope !== state.scope;
+  if (changed || far !== state.far) set({ scope, far });
+  view?.setFar(far);
+  const world = scope === 'earth' ? 'earth' : scope === 'invented' ? 'invented' : state.settings.world === 'invented' ? 'earth' : state.settings.world;
+  if (changed) view?.set({ mapLook: drawn().mapLook });
+  if (world !== state.settings.world) setGlobe({ world });
+  else if (view && state.ready) void refreshInvented().then(() => refreshMap());
+}
+
+/**
+ * (D396) The globe opens over the place the flat map was looking at, about as close (the same map, on a globe), in
+ * the looks a lamp lights. A look the Sun lights opens as it was left, on its day side: the place may be in the night.
+ */
+let openOver: { lon: number; lat: number; zoom: number } | null = null;
+export function globeOpensOver(lon: number, lat: number, zoom: number): void {
+  openOver = { lon, lat, zoom };
+  if (view && state.ready) void goOver();
+}
+async function goOver(): Promise<void> {
+  const o = openOver, v = view;
+  openOver = null;
+  if (!o || !v || !state.ready || state.scope === 'solar' || !lampLit(drawn().mapLook)) return;
+  const A = await loadApi();
+  if (view !== v) return;
+  const alt = Math.max(600, Math.min(16500, 16500 / Math.pow(2, Math.max(0, o.zoom - 0.5))));
+  v.goTo(A.overPlace(o.lon, o.lat, alt, 0, -90), true);
+}
+
+/** The panel has gone (another view chosen, or another page): the globe stops drawing and waits out of the page. */
 export function hideGlobe(box: HTMLElement): void {
   if (host !== box) return;
   host = null;
@@ -141,7 +192,8 @@ async function start(): Promise<void> {
     const A = await loadApi();
     if (!host) return;
     view = new A.GlobeView(host, {
-      settings: { ...state.settings, time: Date.now() },
+      settings: { ...drawn(), time: Date.now() },
+      far: state.far,
       view: A.soundView(keptView) ? keptView : null,
       onStats: (s) => set({ stats: s }),
       onProgress: (p) => set({ progress: p }),
@@ -181,6 +233,7 @@ async function start(): Promise<void> {
     host.appendChild(names);
     await view.load();
     set({ ready: true, progress: null });
+    void goOver();
     void refreshInvented().then(() => refreshMap());
     // (D404) The invented planet's pictures follow the project: its relief and ground arrive while the studio is open.
     storeWatch ??= store.subscribe(() => {
@@ -221,7 +274,9 @@ export function retryGlobe(): void {
 export function setGlobe(patch: Partial<GlobeSettings>): void {
   const look = state.settings.mapLook, speed = Math.abs(state.settings.speed), world = state.settings.world;
   set({ settings: { ...state.settings, ...patch } });
-  view?.set(patch);
+  // (A solar system's planet is shown as photographed whatever look the planet maps have.)
+  const { mapLook: _look, ...rest } = patch;
+  view?.set(state.scope === 'solar' ? rest : patch);
   save();
   if (patch.world !== undefined && patch.world !== world) {
     // (D404) Another world: seen whole, at once; the eclipse noted was the Earth's.
@@ -321,7 +376,7 @@ async function refreshMap(): Promise<void> {
   if (!v || !state.ready) return;
   // (Another planet: the map's pictures wait on the card for the Earth's return.)
   if (!mapOnWorld()) { ++mapJob; clearNames(); setMap({ drawing: false }); return; }
-  const kind = mapPictureOf(state.settings.mapLook);
+  const kind = mapPictureOf(drawn().mapLook);
   const job = ++mapJob;
   if (!kind) {
     flat.base = flat.detail = null;
@@ -367,7 +422,7 @@ async function refreshMap(): Promise<void> {
  */
 async function refreshDetail(job: number): Promise<void> {
   const v = view;
-  const kind = mapPictureOf(state.settings.mapLook);
+  const kind = mapPictureOf(drawn().mapLook);
   const base = flat.base;
   if (!v || !kind || !base || job !== mapJob || state.map.problem || !mapOnWorld()) return;
   const fp = v.footprintNow();
@@ -421,7 +476,7 @@ function clearNames(): void {
 
 /** Draws the map's names upright over the globe (D402), where the places are: after each frame, and on pictures. */
 function drawNamesOn(ctx: CanvasRenderingContext2D, at: Projector, W: number, keepOut: Array<[number, number, number, number]> = []): number {
-  const s = state.settings;
+  const s = drawn();
   const kind = mapPictureOf(s.mapLook);
   if (!s.names || !kind || state.map.problem || !mapOnWorld()) return 0;
   const b = flat.base, d = flat.detail;
@@ -469,7 +524,7 @@ function drawNames(at: Projector, W: number, H: number, far: FarCamera): void {
   const c = names;
   if (!c) return;
   // (No names wanted, as in the photograph's look: the layer hidden, nothing done a frame.)
-  const s = state.settings;
+  const s = drawn();
   if (!s.names || !mapPictureOf(s.mapLook) || state.map.problem || !flat.base || !mapOnWorld() || tooFar(far)) {
     if (c.style.display !== 'none') { c.style.display = 'none'; c.dataset.names = '0'; }
     return;

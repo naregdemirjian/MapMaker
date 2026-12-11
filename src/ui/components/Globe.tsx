@@ -1,9 +1,11 @@
-// The Globe studio's panels (D401): the globe itself with its overlays (views to go to, where the camera is, the
-// frame meter, the loading), its look, its time, and its speed and pictures. The globe is drawn by its own bundle
-// (src/globe3d/), loaded the first time the studio opens; these panels only set and show (globe-state.ts).
+// The Globe view (D401; a view of the map open and no longer a studio, D396): the globe itself with its overlays
+// (how it is shown, views to go to, where the camera is, the frame meter, the loading), its look, its time, and its
+// speed and pictures. The globe is drawn by its own bundle (src/globe3d/), loaded the first time the view is chosen;
+// these only set and show (globe-state.ts).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, presetsFor, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
-import { useGlobe, showGlobe, hideGlobe, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi } from '../globe-state.ts';
+import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, presetsFor, lampLit, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
+import { useStore, store } from '../store.ts';
+import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import { ResetButton } from '../shell/Reset.tsx';
@@ -37,62 +39,118 @@ const PATHS: Array<{ id: Exclude<PathKind, 'still'>; name: string; hint: string;
   { id: 'out', name: 'Out to the galaxy', far: true, hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets, the nearby stars and the whole Milky Way, half a minute away (scroll out to go there by hand)' },
 ];
 
-/** The globe, with its overlays. */
+const SHEET_KEY = 'mapmaker.globeSheet';
+type Sheet = 'look' | 'films';
+function keptSheet(): Sheet | null {
+  try { const v = localStorage.getItem(SHEET_KEY); return v === 'look' || v === 'films' ? v : null; } catch { return null; }
+}
+
+/**
+ * The Globe view (D396): the globe in the map's place, of the map open, with what belongs to it and comes and goes
+ * with it: over it, how it is shown, the places to go, the camera's paths; beside it when asked for, its look, or its
+ * pictures and films; under it, its clock.
+ */
 export function GlobePanel() {
   const g = useGlobe();
+  const spaceId = useStore().spaceId;
   const box = useRef<HTMLDivElement>(null);
+  const [sheet, setSheetNow] = useState<Sheet | null>(keptSheet);
+  const setSheet = (v: Sheet | null) => { setSheetNow(v); try { localStorage.setItem(SHEET_KEY, v ?? ''); } catch { /* storage may be unavailable */ } };
   useEffect(() => {
     const el = box.current!;
+    // (Just chosen: it opens over the place the flat map was looking at.)
+    if (store.globeFresh) {
+      store.globeFresh = false;
+      const c = store.camera;
+      if (c.projection !== 'flat' && Number.isFinite(c.lon) && Number.isFinite(c.lat)) globeOpensOver(c.lon, c.lat, c.zoom);
+    }
     showGlobe(el);
     return () => hideGlobe(el);
   }, []);
+  // (Another map opened under the view: the globe is that map's.)
+  useEffect(() => { globeForMap(); }, [spaceId]);
   const st = g.stats;
-  const earth = g.settings.world === 'earth';
+  const earth = g.settings.world === 'earth', solar = g.scope === 'solar';
+  // (The Sun's and the Moon's shadows are seen in the looks the Sun lights: under the lamp there are none.)
+  const sunlit = solar || !lampLit(g.settings.mapLook);
+  const far = g.far && g.settings.world !== 'invented';
   return (
-    <div className="globe-panel" data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0}>
-      <div className="globe-box" ref={box} />
-      <div className="globe-hud globe-top-left">
-        <div className="globe-presets" role="group" aria-label="Go to a view">
-          {presetsFor(g.settings.world, g.settings.world === 'invented' ? g.invented.name || 'your planet' : undefined, g.settings.world === 'invented' ? g.invented.air : undefined).map((p) => <button key={p.id} className="small" title={p.hint} disabled={!g.ready} onClick={() => goToPreset(p.id)} data-testid={`globe-preset-${p.id}`}>{p.name}</button>)}
+    <div className="globe-view" data-testid="globe-view">
+      <div className="globe-main">
+        <div className="globe-panel" data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0} data-world={g.settings.world}>
+          <div className="globe-box" ref={box} />
+          <div className="globe-hud globe-top-left">
+            <div className="globe-presets" role="group" aria-label="What is shown">
+              {solar
+                ? <label className="globe-pick">Planet <select value={g.settings.world} onChange={(e) => setGlobe({ world: e.target.value as GlobeSettings['world'] })} data-testid="globe-world-quick" title="The planet of this solar system shown as a globe">
+                    {GLOBE_WORLDS.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select></label>
+                : <label className="globe-pick">Shown as <select value={g.settings.mapLook} onChange={(e) => setGlobe({ mapLook: e.target.value as GlobeSettings['mapLook'] })} data-testid="globe-look-quick" title={MAP_LOOKS.find((l) => l.id === g.settings.mapLook)?.hint}>
+                    {MAP_LOOKS.map((l) => <option key={l.id} value={l.id} title={l.hint}>{LOOK_NAMES[l.id] ?? l.name}</option>)}
+                  </select></label>}
+              {presetsFor(g.settings.world, g.settings.world === 'invented' ? g.invented.name || 'your planet' : undefined, g.settings.world === 'invented' ? g.invented.air : undefined).map((p) => <button key={p.id} className="small" title={p.hint} disabled={!g.ready} onClick={() => goToPreset(p.id)} data-testid={`globe-preset-${p.id}`}>{p.name}</button>)}
+            </div>
+            <div className="globe-presets" role="group" aria-label="The camera's path">
+              <span className="globe-ecl-name">Camera</span>
+              {PATHS.filter((p) => (earth || !p.earth) && (!p.earth || sunlit) && (!p.far || far)).map((p) => (
+                <button key={p.id} className={`small ${g.path === p.id ? 'on' : ''}`} title={p.hint} disabled={!g.ready || (p.id === 'shadow' && g.eclipse?.kind !== 'solar')}
+                  onClick={() => setGlobePath(g.path === p.id ? 'still' : p.id)} data-testid={`globe-path-${p.id}`}>{p.name}</button>
+              ))}
+            </div>
+            {earth && sunlit && <div className="globe-presets" role="group" aria-label="Eclipses">
+              <span className="globe-ecl-name">Eclipse of the Sun</span>
+              <button className="small" title="The eclipse of the Sun before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', -1)} data-testid="globe-eclipse-solar-prev">◀</button>
+              <button className="small" title="The next eclipse of the Sun after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', 1)} data-testid="globe-eclipse-solar-next">▶</button>
+              <span className="globe-ecl-name">of the Moon</span>
+              <button className="small" title="The eclipse of the Moon before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', -1)} data-testid="globe-eclipse-lunar-prev">◀</button>
+              <button className="small" title="The next eclipse of the Moon after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', 1)} data-testid="globe-eclipse-lunar-next">▶</button>
+            </div>}
+            {earth && sunlit && g.eclipse && <EclipseNote e={g.eclipse} />}
+            {earth && sunlit && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
+            {!solar && g.settings.mapLook !== 'photo' && g.map.problem && <div className="globe-hint" data-testid="globe-map-problem">{g.map.problem}</div>}
+            {g.settings.world === 'invented' && (g.invented.problem ?? g.invented.waiting) && <div className="globe-hint" data-testid="globe-invented-wait">{g.invented.problem ?? g.invented.waiting}</div>}
+            <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer{far ? ' (or out to the stars)' : ''} · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
+          </div>
+          <div className="globe-hud globe-top-right">
+            <div className="globe-presets globe-sheet-buttons">
+              <button className={`small ${sheet === 'look' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'look' ? null : 'look')} title="How the globe looks: your map on it, clouds, city lights, relief, the air, the stars, the camera" data-testid="globe-open-look">Look</button>
+              <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Pictures and films of the globe, how it is drawn, a test of its speed" data-testid="globe-open-films">Pictures and films</button>
+            </div>
+            {st && g.ready && <div className="globe-where" data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world)}</div>}
+          </div>
+          {g.meter && st && g.ready && <Meter st={st} />}
+          {g.progress && !g.error && (
+            <div className="globe-loading" data-testid="globe-loading">
+              <div>{g.progress.what}…</div>
+              <div className="globe-bar"><div style={{ width: `${Math.round((100 * g.progress.done) / Math.max(1, g.progress.total))}%` }} /></div>
+              <div className="muted">The globe’s pictures (15 MB) are read once a visit; the app goes on meanwhile.</div>
+            </div>
+          )}
+          {g.error && (
+            <div className="globe-loading globe-error" data-testid="globe-error">
+              <div>The globe cannot be shown.</div>
+              <div className="muted">{g.error}</div>
+              <button className="small" onClick={retryGlobe}>Try again</button>
+            </div>
+          )}
         </div>
-        <div className="globe-presets" role="group" aria-label="The camera's path">
-          <span className="globe-ecl-name">Camera</span>
-          {PATHS.filter((p) => (earth || !p.earth) && (!p.far || g.settings.world !== 'invented')).map((p) => (
-            <button key={p.id} className={`small ${g.path === p.id ? 'on' : ''}`} title={p.hint} disabled={!g.ready || (p.id === 'shadow' && g.eclipse?.kind !== 'solar')}
-              onClick={() => setGlobePath(g.path === p.id ? 'still' : p.id)} data-testid={`globe-path-${p.id}`}>{p.name}</button>
-          ))}
-        </div>
-        {earth && <div className="globe-presets" role="group" aria-label="Eclipses">
-          <span className="globe-ecl-name">Eclipse of the Sun</span>
-          <button className="small" title="The eclipse of the Sun before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', -1)} data-testid="globe-eclipse-solar-prev">◀</button>
-          <button className="small" title="The next eclipse of the Sun after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('solar', 1)} data-testid="globe-eclipse-solar-next">▶</button>
-          <span className="globe-ecl-name">of the Moon</span>
-          <button className="small" title="The eclipse of the Moon before the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', -1)} data-testid="globe-eclipse-lunar-prev">◀</button>
-          <button className="small" title="The next eclipse of the Moon after the moment shown" disabled={!g.ready} onClick={() => void goToEclipse('lunar', 1)} data-testid="globe-eclipse-lunar-next">▶</button>
-        </div>}
-        {earth && g.eclipse && <EclipseNote e={g.eclipse} />}
-        {earth && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
-        <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer (or out to the stars) · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
+        {sheet && (
+          <aside className="globe-sheet" data-testid="globe-sheet">
+            <div className="globe-sheet-head">
+              <b>{sheet === 'look' ? 'Look' : 'Pictures and films'}</b>
+              <button className="small" onClick={() => setSheet(null)} aria-label="Close" title="Close" data-testid="globe-sheet-close">×</button>
+            </div>
+            <div className="globe-sheet-body">{sheet === 'look' ? <GlobeLookPanel /> : <GlobeSpeedPanel />}</div>
+          </aside>
+        )}
       </div>
-      {st && g.ready && <div className="globe-hud globe-top-right" data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world)}</div>}
-      {g.meter && st && g.ready && <Meter st={st} />}
-      {g.progress && !g.error && (
-        <div className="globe-loading" data-testid="globe-loading">
-          <div>{g.progress.what}…</div>
-          <div className="globe-bar"><div style={{ width: `${Math.round((100 * g.progress.done) / Math.max(1, g.progress.total))}%` }} /></div>
-          <div className="muted">The Earth’s pictures (15 MB) are read once a visit; the app goes on meanwhile.</div>
-        </div>
-      )}
-      {g.error && (
-        <div className="globe-loading globe-error" data-testid="globe-error">
-          <div>The globe cannot be shown.</div>
-          <div className="muted">{g.error}</div>
-          <button className="small" onClick={retryGlobe}>Try again</button>
-        </div>
-      )}
+      <GlobeTimePanel />
     </div>
   );
 }
+
+/** The looks as the quick choice over the globe names them. */
+const LOOK_NAMES: Partial<Record<GlobeSettings['mapLook'], string>> = { photo: 'A photograph from space', map: 'Your map, as drawn', atlas: 'An atlas globe', tint: 'The photograph, tinted by your map', night: 'Night, your borders glowing', glass: 'A glass globe' };
 
 const ECLIPSE_TYPES: Record<string, string> = { total: 'Total', annular: 'Ring-shaped', partial: 'Partial', penumbral: 'Faint (penumbral)' };
 
@@ -215,7 +273,7 @@ const stops = (v: number) => (v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(
 
 /** How the globe looks. */
 export function GlobeLookPanel() {
-  const { settings: s, map, invented, looks } = useGlobe();
+  const { settings: s, map, invented, looks, scope } = useGlobe();
   const d = DEFAULT_SETTINGS;
   const set = (patch: Partial<GlobeSettings>) => setGlobe(patch);
   const atDefault = (Object.keys(d) as Array<keyof GlobeSettings>).every((k) => k === 'time' || k === 'speed' || k === 'quality' || k === 'world' || s[k] === d[k]);
@@ -224,14 +282,14 @@ export function GlobeLookPanel() {
   const hasAir = own ? invented.air : GLOBE_WORLDS.find((w) => w.id === s.world)?.air ?? true;
   return (
     <div className="globe-settings" data-testid="globe-look">
-      <Section title="The world">
-        <div className="globe-looks" role="group" aria-label="The world shown">
+      {/* (D396) A planet map's globe is its own world; a solar system's shows one of its planets, chosen here. */}
+      {(scope === 'solar' || own) && <Section title={scope === 'solar' ? 'The planet' : 'Your planet'}>
+        {scope === 'solar' && <div className="globe-looks" role="group" aria-label="The world shown">
           {GLOBE_WORLDS.map((w) => <button key={w.id} className={`small ${s.world === w.id ? 'on' : ''}`} title={w.id === 'earth' ? 'The Earth, from NASA’s pictures of the day and of the night' : `${w.name} where it really is for the date, turning as it does, lit by the Sun (Solar System Scope’s picture, from NASA’s)`} onClick={() => set({ world: w.id })} data-testid={`globe-world-${w.id}`}>{w.name}</button>)}
-          <button className={`small ${own ? 'on' : ''}`} title="The invented planet of the map open: its own land, seas and relief as the map has them, its day, year, tilt and air from its settings" onClick={() => set({ world: 'invented' })} data-testid="globe-world-invented">Your planet</button>
-        </div>
+        </div>}
         {own && <div className="muted" data-testid="globe-invented-note">{invented.problem ?? invented.waiting ?? `${invented.name}: its land as the map shows it${map.date ? ` on ${map.date}` : ''}.`}</div>}
-      </Section>
-      {(earth || own) && <Section title="Your map">
+      </Section>}
+      {scope !== 'solar' && (earth || own) && <Section title="Your map">
         <div className="globe-looks" role="group" aria-label="How your map lies on the globe">
           {MAP_LOOKS.map((l) => <button key={l.id} className={`small ${s.mapLook === l.id ? 'on' : ''}`} title={l.hint} onClick={() => set({ mapLook: l.id })} data-testid={`globe-look-${l.id}`}>{l.name}</button>)}
         </div>
@@ -392,7 +450,7 @@ function FilmSection() {
       <label className="globe-row">
         <span className="globe-row-name">Camera</span>
         <select value={path} onChange={(e) => choose(e.target.value as PathKind)} disabled={f.running} data-testid="globe-film-path">
-          {FILM_PATHS.filter((p) => (earth || !p.earth) && (!p.far || g.settings.world !== 'invented')).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {FILM_PATHS.filter((p) => (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented'))).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
       <label className="globe-row">

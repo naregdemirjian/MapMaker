@@ -2684,15 +2684,17 @@ try {
     const shaded = await patch(P.a, 24);
     assert.ok(meanDiff(plain, shaded) > 0.5, `relief over the country (mean change ${meanDiff(plain, shaded).toFixed(2)})`);
     await h.screenshot('terrain-relief-over-countries');
-    // Hidden while working: gone from the working view, kept in the presentation (and exports).
+    // Hidden while working: gone from the working view, kept in the presentation (and exports). (D396: the working
+    // view's terrain is the View button's choice, kept on this computer: no change to the map, no step to undo.)
     await show(() => page.getByTestId('show-working-terrain').uncheck());
+    assert.equal(await page.getByTestId('view-button').getAttribute('data-view'), 'map');
     await page.waitForFunction(() => !(window as any).__mapmaker.store.renderer.lastTerrain.colours);
     await h.goto('shots');
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastTerrain.colours);
     await page.getByTestId('studio-history').click();
     assert.deepEqual(await terrain(), { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', nest: '', photo: '' });
     // Undone, step by step, to no terrain.
-    for (let i = 0; i < 9; i++) await page.getByTestId('undo').click();
+    for (let i = 0; i < 8; i++) await page.getByTestId('undo').click();
     await h.saved();
     assert.equal(await steps(), before, 'each change was one step');
     assert.equal(await page.evaluate(() => JSON.parse((window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId).settings).terrain ?? null), null);

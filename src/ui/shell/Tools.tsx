@@ -85,7 +85,7 @@ function ToolButton({ t, stacked, onPointerDown }: { t: ToolInfo; stacked?: bool
   const s = useStore();
   return (
     <button className={`tool ${s.tool === t.id ? 'on' : ''} ${stacked ? 'stacked' : ''}`} title={`${t.name} (${t.key})${stacked ? ' · hold or rest the pointer on it for the others' : ''}\n${t.hint}`} aria-label={t.name} aria-pressed={s.tool === t.id}
-      onClick={() => s.set({ tool: t.id })} onPointerDown={onPointerDown} data-testid={`tool-${t.id}`}><ToolIcon id={t.id} /></button>
+      onClick={() => { s.leaveGlobe(); s.set({ tool: t.id }); }} onPointerDown={onPointerDown} data-testid={`tool-${t.id}`}><ToolIcon id={t.id} /></button>
   );
 }
 
@@ -115,7 +115,7 @@ function ToolStack({ stack, tools }: { stack: string; tools: ToolInfo[] }) {
           onPointerEnter={() => { if (timer.current) clearTimeout(timer.current); }}>
           {tools.map((t) => (
             <button key={t.id} role="menuitemradio" aria-checked={s.tool === t.id} className={`tool-flyout-item ${s.tool === t.id ? 'on' : ''}`} title={t.hint}
-              onClick={() => { stackFace.set(stack, t.id); s.set({ tool: t.id }); setOpen(null); }} data-testid={t.id === face.id ? undefined : `tool-${t.id}`}>
+              onClick={() => { stackFace.set(stack, t.id); s.leaveGlobe(); s.set({ tool: t.id }); setOpen(null); }} data-testid={t.id === face.id ? undefined : `tool-${t.id}`}>
               <span className="tool-flyout-mark">{s.tool === t.id ? '■' : ''}</span><ToolIcon id={t.id} size={16} /><span className="tool-flyout-name">{t.name}</span><span className="tool-flyout-key">{t.key}</span>
             </button>
           ))}

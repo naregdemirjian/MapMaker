@@ -1,6 +1,7 @@
 // Every command of the interface in one list (D197): its name, its shortcut, when it can be used, what it
 // does. The menu bar is drawn from it, the keyboard runs it, and the list of shortcuts is read from it, so a
 // command has one home and one description.
+import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
 import { STUDIOS, PAGES, PANELS, presents, panelOn } from './shell/studios.ts';
 import { holderOf, VIEWER } from './shell/dock.ts';
@@ -49,6 +50,9 @@ const panel = (id: string, name: string): Command => ({
 });
 const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.id, p.title));
 
+/** (D396) The views there are, as the View menu names them. */
+const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
+
 export const COMMANDS: Command[] = [
   // File
   { id: 'projects', name: 'Projects…', run: (s) => { void s.closeProject(); } },
@@ -66,6 +70,11 @@ export const COMMANDS: Command[] = [
   { id: 'design', name: 'Design: the looks of what is chosen', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   { id: 'settings', name: 'Settings: speed of the working view…', run: dialog('settings') },
   // View
+  // (D396) The views of the map open: the same choices as the View button's, only those the map offers.
+  ...VIEW_NAMES.map(([id, name]): Command => ({
+    id: `view-${id}`, name, visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
+    checked: (s) => s.viewNow() === id, run: (s) => s.chooseView(id),
+  })),
   { id: 'show', name: 'What the map shows…', run: dialog('show') },
   // (D358) The Earth's heights downloaded ahead: sharp at once, and offline.
   { id: 'prepare-heights', name: 'Prepare the Earth\'s heights…', enabled: (s) => earth(s), run: dialog('prepare-heights') },
@@ -110,7 +119,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
   { id: 'file', name: 'File', items: ['projects', 'versions', '-', 'import-borders', 'data-export', 'export-poster'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', '-', 'delete', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: ['show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'event-types', 'branches', '-', 'play', 'previous-change', 'next-change', '-', 'health'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'save-workspace', 'reset-workspace', 'original-layout'] },

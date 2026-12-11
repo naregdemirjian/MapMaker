@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D396. The View button, and the globe as a view of the map open (11 December 2026)
+
+**Why.** Step 1 of D395. The user: the globe is "simply a view", not a page beside History and Timeline; a "View"
+button at the top right, "very very simple", which "does not change the actual map".
+
+**What.**
+
+- **The View button**, at the right end of the studios' bar, in every studio; the same choices head the View menu.
+  A planet map: Map, Terrain, Globe. A flat map: Map. A solar system: Orbits, Side by side, Globe. A star map: 3D,
+  Chart. A galaxy: 3D, Picture. A choice that cannot be shown is grey and says why.
+- **A view changes nothing of the map.** Map or Terrain is kept for each map on this computer, not in the project
+  and not in undo (four choices: the undo steps stayed at 2). The Show dialog's "while working" box for the terrain
+  is the same choice. A kept choice yields as soon as the map's own setting changes. A map with heights can be seen
+  as terrain at once, with the first look, before a look is ever stored.
+- **In Presentation** the button offers Map and Terrain and sets what shots, the preview and exports show: that is
+  the map's own, so it is a step ("Show the terrain of … in presentation and exports") and Undo takes it back.
+- **The globe is a view, not a studio.** The Globe studio (Alt+6) is gone: five studios again. The globe draws in
+  the Map panel's place, of the map open, with the lists and Properties round it. It opens over the place the flat
+  map looked at, shown as the map is drawn ("Shown as": your map, photo, atlas and the rest). Its Look and its
+  Pictures and films open as a sheet at its side; the clock is under it. A planet map has no picker of worlds and
+  goes no farther out than its moon (links will open that, D399); a solar system's Globe view keeps the picker and
+  the way out to the stars. Taking a tool in hand, or choosing Map or Terrain, returns to the flat map. A kept
+  layout of the old Globe studio is dropped.
+
+**Checked** in the test browser at 1,916 × 1,118 (pictures in `docs/research/views-links/`): an Earth map (menu,
+terrain, globe, photo look, a tool returning to the map), Presentation (the preview follows; one undo step), a
+solar system (the three views, Saturn on the globe), a star map (3D, Chart), a flat map (Map alone), a generated
+planet on the globe (no way out offered), switching maps (each keeps its own view; the globe stays with its map).
+No page errors. The workflow suite's terrain step passes. Not checked: a graphics card (software drawing here);
+Windows, until the next build.
+
+**Faults found on the way and mended.** The globe opened over the Pacific under the lamp-lit looks (it followed
+the Sun). Presentation's preview showed the working view while the button said otherwise. A kept choice could mask
+the Show dialog's box.
+
+**Known limits.** An invented planet's globe has no zoom out yet. A solar system's Globe view still goes out to the
+built-in galaxy whatever is linked (D399 gives it its limits).
+
 ### D395. Views, links between maps and the projects popup: the plan (11 December 2026)
 
 **Why.** The user, 11 December: the globe is "simply a view", not a page beside History and Timeline; "you're meant

@@ -1,0 +1,122 @@
+// The views of a map (D395, D396): the ways one map can be seen, chosen with the View button. A view changes nothing
+// of the map: a planet map's Map, Terrain and Globe are kept on this computer, map by map, out of the undo history
+// and the project. (The space maps' Orbits or Side by side and 3D or Chart are kept with the map, as before: the
+// button calls the same switch.) Only data and pure functions here; the store holds the choices (store.ts).
+import type { MapSpaceRow } from '../world-model/schema.ts';
+import { terrainSourceOf, terrainLook, shown, spaceSettingsOf } from '../world-model/world-settings.ts';
+import { DEFAULT_TERRAIN_LOOK, terrainLookOf, type TerrainLook } from '../terrain/look.ts';
+
+export type ViewId = 'map' | 'terrain' | 'globe' | 'orbits' | 'row' | '3d' | 'chart' | 'picture';
+/** The flat views of a planet map. */
+export type FlatView = 'map' | 'terrain';
+
+export interface ViewChoice {
+  id: ViewId; name: string; hint: string;
+  /** Why it cannot be chosen now (absent: it can). */
+  disabled?: string;
+}
+
+/** A flat view chosen on this computer, and what the map itself kept then (when the map's own changes, it is followed). */
+export interface KeptView { view: FlatView; was: boolean }
+
+type Space = Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'>;
+
+/** Whether the map itself keeps its terrain shown while working (D84, D95): the first view of a map never viewed here. */
+export function storedTerrain(space: Space | null | undefined): boolean {
+  return !!terrainLook(space) && shown(space, 'working', 'terrain');
+}
+
+/** Whether presentation and exports show the map's terrain (kept with the map). */
+export function exportTerrain(space: Space | null | undefined): boolean {
+  return !!terrainLook(space) && shown(space, 'export', 'terrain');
+}
+
+/**
+ * The flat view of a map: what was chosen here, while the map's own setting is what it was then; else the map's own
+ * (so "What is shown" and undo still show and hide the terrain, as they always did).
+ */
+export function flatViewOf(space: Space | null | undefined, kept: KeptView | undefined): FlatView {
+  if (!space || !terrainSourceOf(space)) return 'map';
+  const stored = storedTerrain(space);
+  return kept && kept.was === stored ? kept.view : stored ? 'terrain' : 'map';
+}
+
+/** How the terrain is drawn in the Terrain view: the map's own look, or the first for its kind (D359: the Earth's richer). */
+export function viewLook(space: Space | null | undefined): TerrainLook | null {
+  const source = space ? terrainSourceOf(space) : null;
+  if (!source) return null;
+  return terrainLook(space) ?? terrainLookOf({ ...DEFAULT_TERRAIN_LOOK, ...(source === 'earth' ? { rich: true } : {}) });
+}
+
+/** What the globe shows of a map: the Earth, the map's own invented planet, or one of a solar system's planets (null: nothing). */
+export function globeScope(space: MapSpaceRow | null | undefined): 'earth' | 'invented' | 'solar' | null {
+  if (!space) return null;
+  if (space.kind === 'space') return spaceSettingsOf(space)?.catalogue === 'solar' ? 'solar' : null;
+  if (space.kind !== 'sphere') return null;
+  const source = terrainSourceOf(space);
+  return source === 'earth' ? 'earth' : source === 'planet' || source === 'sim' ? 'invented' : null;
+}
+
+/** Why a planet map cannot be seen on the globe (null: it can). */
+export function globeProblem(space: MapSpaceRow | null | undefined): string | null {
+  if (!space || globeScope(space)) return null;
+  return terrainSourceOf(space) === 'paleo' ? 'The globe does not show the Earth through time yet' : 'The globe shows the Earth and planets with land of their own';
+}
+
+const MAP: ViewChoice = { id: 'map', name: 'Map', hint: 'The plain map: land, sea and what you drew' };
+const TERRAIN: ViewChoice = { id: 'terrain', name: 'Terrain', hint: 'The same map, with the heights of the land and the depths of the sea' };
+const GLOBE: ViewChoice = { id: 'globe', name: 'Globe', hint: 'The same map, on a globe in space' };
+
+/**
+ * The views a map offers: in the studios (`presenting` false) every way to see it; in Presentation, what its shots
+ * can show (Map or Terrain: the globe's films are made in the Globe view). `rendered`: a galaxy has a render to see.
+ */
+export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boolean, rendered = false): ViewChoice[] {
+  if (!space) return [];
+  if (space.kind === 'space') {
+    const cat = spaceSettingsOf(space)?.catalogue;
+    if (cat === 'solar') {
+      return [
+        { id: 'orbits', name: 'Orbits', hint: 'The planets where they are, going round the Sun' },
+        { id: 'row', name: 'Side by side', hint: 'The Sun and the planets in a row, their moons below them' },
+        ...(presenting ? [] : [{ id: 'globe' as const, name: 'Globe', hint: 'One of its planets as a globe in space' }]),
+      ];
+    }
+    if (cat === 'galaxy') {
+      return [
+        { id: '3d', name: '3D', hint: 'The galaxy in three dimensions, to turn round it' },
+        { id: 'picture', name: 'Picture', hint: 'Its render, seen flat as the map', ...(rendered ? {} : { disabled: 'No picture yet: Render… on the map makes one' }) },
+      ];
+    }
+    return [
+      { id: '3d', name: '3D', hint: 'The stars in three dimensions' },
+      { id: 'chart', name: 'Chart', hint: 'A flat chart: the map seen straight down on its plane' },
+    ];
+  }
+  if (space.kind !== 'sphere') return [MAP];
+  const out: ViewChoice[] = [MAP];
+  if (terrainSourceOf(space)) out.push(TERRAIN);
+  if (!presenting) { const why = globeProblem(space); out.push(why ? { ...GLOBE, disabled: why } : GLOBE); }
+  return out;
+}
+
+// ---------------------------------------------------------------- kept on this computer
+const KEY = 'mapmaker.mapViews', MOST = 300;
+
+/** Whatever was kept, made valid (the newest `MOST` maps). */
+export function cleanKeptViews(raw: unknown): Record<string, KeptView> {
+  const out: Record<string, KeptView> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const entries = Object.entries(raw as Record<string, unknown>).filter(([, v]) => {
+    const k = v as Partial<KeptView> | null;
+    return !!k && (k.view === 'map' || k.view === 'terrain') && typeof k.was === 'boolean';
+  });
+  for (const [id, v] of entries.slice(-MOST)) out[id] = { view: (v as KeptView).view, was: (v as KeptView).was };
+  return out;
+}
+export function loadKeptViews(): Record<string, KeptView> {
+  try { return cleanKeptViews(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return {}; }
+}
+export function saveKeptViews(v: Record<string, KeptView>): void {
+  try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* storage may be unavailable */ }
+}

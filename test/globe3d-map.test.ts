@@ -10,14 +10,14 @@ import { flatToLonLat, pictureSize, holds, inBox } from '../src/ui/globe-boxes.t
 const RAD = Math.PI / 180;
 
 test('the map looks: kept as chosen, made valid, each with the picture it needs', () => {
-  assert.equal(DEFAULT_SETTINGS.mapLook, 'photo', 'the photograph first, as before');
+  assert.equal(DEFAULT_SETTINGS.mapLook, 'map', 'your map as drawn first: the globe is a view of it (D396)');
   assert.deepEqual(MAP_LOOKS.map((l) => l.id), ['photo', 'map', 'atlas', 'tint', 'night', 'glass']);
   const s = cleanSettings({ mapLook: 'glass', mapStrength: 7, names: false }, 0);
   assert.equal(s.mapLook, 'glass');
   assert.equal(s.mapStrength, 2, 'the strength kept within its range');
   assert.equal(s.names, false);
   const bad = cleanSettings({ mapLook: 'sepia', mapStrength: 'lots', names: 'yes' }, 0);
-  assert.equal(bad.mapLook, 'photo');
+  assert.equal(bad.mapLook, 'map');
   assert.equal(bad.mapStrength, 1);
   assert.equal(bad.names, true);
   assert.equal(mapPictureOf('photo'), null, 'the photograph needs no picture of the map');

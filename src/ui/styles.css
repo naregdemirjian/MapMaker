@@ -177,6 +177,27 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .studio-pages .studio-page.on, .studio-pages .studio-page.on:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--accent2); filter: none; }
 .workspace-buttons { display: inline-flex; gap: 3px; margin-left: 6px; }
 .workspace-buttons button.small { padding: 2px 7px; background: var(--panel2); border-color: var(--line); font-weight: 400; white-space: nowrap; }
+/* (D396) The View button, at the right end of the studios bar, and its few choices. */
+.view-box { position: relative; flex: none; margin-left: 8px; }
+.studio-bar button.view-button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 4px; border-color: var(--accent); background: rgba(20,115,230,0.16); white-space: nowrap; }
+.studio-bar button.view-button.on, .studio-bar button.view-button:hover { background: rgba(20,115,230,0.3); filter: none; }
+.view-caret { color: var(--muted); font-size: 10px; }
+.view-icon { display: inline-block; flex: none; width: 26px; height: 18px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.18); background: linear-gradient(90deg, #27425e 52%, #5c7550 52%); }
+.view-icon-terrain { background: linear-gradient(120deg, #1d3a5c 0 30%, #4f7a4a 30% 55%, #a08a5c 55% 80%, #f0f0f0 80%); }
+.view-icon-globe { background: radial-gradient(circle at 42% 40%, #4d8fc4 0, #1d4a78 38%, #05080d 40%); }
+.view-icon-orbits { background: radial-gradient(circle, #ffd166 0 10%, transparent 11% 34%, #8aa 35% 38%, transparent 39% 58%, #8aa 59% 62%, #05080d 63%); background-color: #05080d; }
+.view-icon-row { background: radial-gradient(circle at 18% 50%, #ffd166 0 18%, transparent 19%), radial-gradient(circle at 52% 50%, #6fa3d8 0 11%, transparent 12%), radial-gradient(circle at 80% 50%, #c98f5a 0 14%, transparent 15%), #05080d; }
+.view-icon-3d { background: radial-gradient(circle at 30% 40%, #fff 0 5%, transparent 6%), radial-gradient(circle at 65% 30%, #9cc 0 4%, transparent 5%), radial-gradient(circle at 55% 70%, #fd9 0 6%, transparent 7%), #05080d; }
+.view-icon-chart { background: linear-gradient(#0000 47%, #456 47% 53%, #0000 53%), linear-gradient(90deg, #0000 47%, #456 47% 53%, #0000 53%), #0b1520; }
+.view-icon-picture { background: radial-gradient(ellipse at 50% 50%, #ffe9b0 0 12%, #6a5a8a 30%, #05080d 70%); }
+.view-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; width: 320px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 14px 36px rgba(0,0,0,0.55); }
+.studio-bar .view-menu button.view-choice { display: flex; align-items: center; gap: 10px; padding: 8px; text-align: left; background: none; border: 1px solid transparent; border-radius: 2px; }
+.studio-bar .view-menu button.view-choice:hover:not(:disabled) { background: var(--panel2); filter: none; }
+.studio-bar .view-menu button.view-choice.on { background: rgba(20,115,230,0.2); border-color: var(--accent); }
+.view-choice .view-icon { width: 40px; height: 28px; }
+.view-text { display: flex; flex-direction: column; min-width: 0; white-space: normal; }
+.view-text small { color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.35; }
+.view-note { color: var(--muted); font-size: 11.5px; padding: 6px 8px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
 /* The docking panels (D234): groups of tabbed panels in rows and columns, edges between them dragged to resize,
    floating windows over them. */
 .dock-area { flex: 1; min-height: 0; position: relative; background: var(--bg); }
@@ -1211,9 +1232,21 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .send-done { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); }
 .send-done code { word-break: break-all; }
 
-/* The Globe studio (D401): the globe fills its panel, black; its overlays let the pointer through but for buttons. */
-.dock-panel-host > .globe-panel, .dock-panel-host > .globe-time { flex: 1 1 0; min-height: 0; }
-.globe-panel { position: relative; background: #000; overflow: hidden; }
+/* The Globe view (D401, D396): the globe fills its panel, black; its overlays let the pointer through but for buttons. */
+/* (D396) The Globe view: the globe in the map's place, its sheet beside it when asked for, its clock under it. */
+.globe-view { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.globe-main { flex: 1 1 0; min-height: 0; display: flex; }
+.globe-view > .globe-time { flex: none; border-top: 1px solid var(--line); background: var(--panel); }
+.globe-panel { position: relative; background: #000; overflow: hidden; flex: 1 1 0; min-width: 0; }
+.globe-sheet { flex: none; width: 320px; max-width: 45%; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); }
+.globe-sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 5px 6px 5px 10px; border-bottom: 1px solid var(--line); }
+.globe-sheet-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.globe-pick { display: inline-flex; align-items: center; gap: 5px; pointer-events: auto; background: rgba(28,28,28,0.75); border: 1px solid rgba(255,255,255,0.16); border-radius: 2px; padding: 0 0 0 7px; text-shadow: none; }
+.globe-pick select { width: auto; margin: 0; padding: 2px 4px; background: transparent; border: none; color: inherit; font-weight: 600; }
+.globe-pick select option { background: var(--panel); color: var(--text); }
+.globe-sheet-buttons { justify-content: flex-end; }
+.globe-top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.globe-where { background: rgba(0,0,0,0.5); padding: 3px 8px; border-radius: 2px; }
 .globe-box { position: absolute; inset: 0; }
 .globe-hud { position: absolute; pointer-events: none; color: #e6e6e6; font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,0.85); }
 .globe-hud button { pointer-events: auto; }
@@ -1226,7 +1259,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .globe-eclipse { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #e6e6e6; }
 .globe-ecl-from { display: inline-flex; gap: 4px; }
 .globe-ecl-from button.on { border-color: var(--accent); }
-.globe-hint, .globe-top-right, .globe-meter { background: rgba(0,0,0,0.5); padding: 3px 8px; border-radius: 2px; }
+.globe-hint, .globe-meter { background: rgba(0,0,0,0.5); padding: 3px 8px; border-radius: 2px; }
 .globe-hint { color: #c8c8c8; }
 .globe-top-right { right: 10px; top: 10px; font-variant-numeric: tabular-nums; }
 .globe-meter { right: 10px; bottom: 10px; font-variant-numeric: tabular-nums; pointer-events: auto; display: flex; align-items: center; gap: 6px; }

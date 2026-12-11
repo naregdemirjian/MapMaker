@@ -9,6 +9,7 @@ import { SHOW_ITEMS, shown, minLakeKm2, basemapSourceOf, terrainLook, terrainSou
 import { lakeCount } from '../../render-engine/basemap.ts';
 import { terrainDrawable } from '../../render-engine/terrain-gl.ts';
 import { CitiesShownSection } from './Cities.tsx';
+import { exportTerrain } from '../map-views.ts';
 import { PALETTES, STRENGTH_MIN, STRENGTH_MAX, type TerrainLook, type TerrainPalette } from '../../terrain/look.ts';
 
 // The relief strength slider: powers of two from a quarter to four times the usual.
@@ -61,8 +62,10 @@ export function ShowDialog() {
             {items.map((it) => (
               <tr key={it.key}>
                 <td>{it.name}</td>
-                <td><input type="checkbox" checked={shown(space, 'working', it.key)} onChange={(e) => set('working', it.key, e.target.checked)} aria-label={`${it.name} while working`} data-testid={`show-working-${it.key}`} /></td>
-                <td><input type="checkbox" checked={shown(space, 'export', it.key)} onChange={(e) => set('export', it.key, e.target.checked)} aria-label={`${it.name} in presentation and exports`} data-testid={`show-export-${it.key}`} /></td>
+                {/* (D396) The terrain while working is the View button's (Map or Terrain: kept on this computer, not in the map);
+                    in presentation and exports it is kept with the map, with its first look where it had none. */}
+                <td><input type="checkbox" checked={it.key === 'terrain' ? s.flatView(space.id) === 'terrain' : shown(space, 'working', it.key)} onChange={(e) => (it.key === 'terrain' ? s.setFlatView(space.id, e.target.checked ? 'terrain' : 'map') : set('working', it.key, e.target.checked))} aria-label={`${it.name} while working`} title={it.key === 'terrain' ? 'The same as View › Terrain or Map: what you see here, not kept in the map' : undefined} data-testid={`show-working-${it.key}`} /></td>
+                <td><input type="checkbox" checked={it.key === 'terrain' ? exportTerrain(space) : shown(space, 'export', it.key)} onChange={(e) => (it.key === 'terrain' ? s.execute((wd) => cmd.setExportTerrain(wd, space.id, e.target.checked)) : set('export', it.key, e.target.checked))} aria-label={`${it.name} in presentation and exports`} data-testid={`show-export-${it.key}`} /></td>
               </tr>
             ))}
           </tbody>
@@ -100,6 +103,7 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
       <h3>Terrain</h3>
       {!terrainDrawable() && <p className="muted">Terrain is drawn by the graphics card (WebGL2), which this computer's browser does not offer: it cannot be shown here.</p>}
       <label className="check"><input type="checkbox" checked={!!look} onChange={(e) => change(e.target.checked ? {} : null)} data-testid="terrain-on" /> Show the terrain: the heights of the land and the depths of the sea</label>
+      {!look && s.flatView(spaceId) === 'terrain' && <p className="muted" data-testid="terrain-view-note">The terrain is in view now (View › Terrain), drawn with its first look. Tick this to keep it with the map: its look can then be set here.</p>}
       {look && (
         <div className="terrain-options">
           {box('colours', 'Colour the land by height and the sea by depth', 'terrain-colours')}

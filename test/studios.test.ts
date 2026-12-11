@@ -15,25 +15,22 @@ function sig(n: DockNode): string {
   return `(${n.children.map(sig).join(n.dir === 'row' ? ' | ' : ' / ')})${size}`;
 }
 
-test('six studios (the Globe last, D401); Presentation has two pages, the others one each', () => {
-  assert.deepEqual(STUDIOS.map((s) => s.name), ['Map Studio', 'History', 'Timeline', 'Looks', 'Presentation', 'Globe']);
-  assert.deepEqual(STUDIOS.map((s) => s.pages), [['map'], ['history'], ['timeline'], ['looks'], ['shots', 'export'], ['globe']]);
-  assert.deepEqual(PAGES.map((p) => [p.id, studioOf(p.id)]), [['map', 'map'], ['history', 'history'], ['timeline', 'timeline'], ['looks', 'looks'], ['shots', 'present'], ['export', 'present'], ['globe', 'globe']]);
+test('five studios (the globe is a view, not a studio, D396); Presentation has two pages, the others one each', () => {
+  assert.deepEqual(STUDIOS.map((s) => s.name), ['Map Studio', 'History', 'Timeline', 'Looks', 'Presentation']);
+  assert.deepEqual(STUDIOS.map((s) => s.pages), [['map'], ['history'], ['timeline'], ['looks'], ['shots', 'export']]);
+  assert.deepEqual(PAGES.map((p) => [p.id, studioOf(p.id)]), [['map', 'map'], ['history', 'history'], ['timeline', 'timeline'], ['looks', 'looks'], ['shots', 'present'], ['export', 'present']]);
   assert.deepEqual(PAGES.filter((p) => presents(p.id)).map((p) => p.id), ['shots', 'export']);
   assert.deepEqual(PAGES.filter((p) => drawsOn(p.id)).map((p) => p.id), ['map', 'history'], 'the tools to draw with: Map Studio and History');
   assert.ok(isPage('looks') && !isPage('world') && !isPage(null));
 });
 
-test('every panel has a name and the pages it opens in; the viewer opens everywhere but the Globe and cannot be closed', () => {
+test('every panel has a name and the pages it opens in; the viewer opens everywhere and cannot be closed', () => {
   assert.equal(new Set(PANELS.map((p) => p.id)).size, PANELS.length);
   const viewer = PANELS.find((p) => p.id === VIEWER)!;
-  assert.deepEqual(viewer.pages, PAGES.map((p) => p.id).filter((p) => p !== 'globe'));
+  assert.deepEqual(viewer.pages, PAGES.map((p) => p.id));
   assert.equal(viewer.closable, false);
-  // The Globe studio's panels are its own (D401): none opens elsewhere, nor any other there.
-  const globe = PANELS.filter((p) => panelOn(p.id, 'globe')).map((p) => p.id);
-  assert.deepEqual(globe, ['globe', 'globe-look', 'globe-speed', 'globe-time']);
-  assert.ok(globe.every((p) => PAGES.every((pg) => pg.id === 'globe' || !panelOn(p, pg.id))));
-  assert.equal(PANELS.find((p) => p.id === 'globe')!.closable, false);
+  // (D396) The globe has no panels of its own in the dock: it stands in the viewer, its options with it.
+  assert.ok(PANELS.every((p) => !p.id.startsWith('globe')));
   assert.ok(panelOn('countries', 'history') && panelOn('countries', 'looks') && !panelOn('countries', 'shots'));
   assert.ok(panelOn('shots', 'export') && !panelOn('shots', 'history'));
   assert.ok(panelOn('tools', 'map') && panelOn('tools', 'history') && panelOn('tools', 'looks') && !panelOn('tools', 'timeline'), 'the tools only where there is drawing, and designing by hand (D251)');
@@ -41,7 +38,7 @@ test('every panel has a name and the pages it opens in; the viewer opens everywh
   assert.ok(['groups', 'types', 'branches', 'statistics', 'calendar'].every((p) => panelOn(p, 'timeline') && !panelOn(p, 'history')), 'the Timeline studio\'s own panels (D241, D246)');
 });
 
-test('each page opens with its own layout, holding only panels it can hold, the viewer among them (the globe in the Globe)', () => {
+test('each page opens with its own layout, holding only panels it can hold, the viewer among them', () => {
   const want: Record<Page, string> = {
     map: '(([tools]@44 | [maps*,layers]@230 | [viewer*,gallery] | [properties]@350) / [timeline]@130)',
     history: '(([tools]@44 | [layers,countries*,places,areas,events,maps,effects]@250 | [viewer] | ([properties] / [looks])@310) / [timebar]@84)',
@@ -49,14 +46,13 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     looks: '([tools]@44 | [parts*,countries,layers,places,areas]@250 | [viewer] | ([looks] / [effects]@300)@380)',
     shots: '(([shots]@250 | [viewer] | ([shot] / [looks*,effects])@330) / [shot-timeline]@150)',
     export: '(([shots]@230 | [viewer] | [export]@380) / [shot-timeline]@110)',
-    globe: '(([globe] | [globe-look*,globe-speed]@320) / [globe-time]@46)',
   };
   for (const { id } of PAGES) {
     const l = defaultDock(id);
     assert.equal(sig(l.root), want[id], id);
     assert.deepEqual(l.floats, []);
     const panels = panelsOf(l);
-    assert.ok(panels.includes(id === 'globe' ? 'globe' : VIEWER), id);
+    assert.ok(panels.includes(VIEWER), id);
     for (const p of panels) assert.ok(panelOn(p, id), `${p} in ${id}`);
     assert.equal(new Set(panels).size, panels.length, `${id}: each panel once`);
   }
@@ -92,10 +88,10 @@ test('the layouts kept, made valid page by page: nothing kept, the first layouts
   const noViewer = { looks: { live: null, saved: { root: stack(['countries']), floats: [] } } };
   const c = cleanDocks(noViewer);
   assert.ok(sameShape(c.looks.saved!, defaultDock('looks')));
-  // The Globe's layout must hold the globe (not the map).
-  const g = cleanDocks({ globe: { live: { root: split('row', [stack(['globe-look']), stack(['globe'])]), floats: [] }, saved: { root: stack(['globe-look']), floats: [] } } });
-  assert.equal(sig(g.globe.live.root), '([globe-look] | [globe])');
-  assert.ok(sameShape(g.globe.saved!, defaultDock('globe')), 'a saved Globe layout without the globe is not one');
+  // (D396) A layout kept from the Globe studio, and its panels kept in another page, are let go.
+  const g = cleanDocks({ globe: { live: { root: stack(['globe']), floats: [] }, saved: null }, history: { live: { root: split('row', [stack(['globe-look', 'countries']), stack([VIEWER])]), floats: [] }, saved: null } });
+  assert.ok(!('globe' in g));
+  assert.equal(sig(g.history.live.root), '([countries] | [viewer])');
   // The layout worked in, unreadable: the one saved stands in for it.
   const saved = { root: split('col', [stack([VIEWER]), stack(['timeline'], 200)]), floats: [] };
   const d = cleanDocks({ timeline: { live: { root: 42 }, saved } });

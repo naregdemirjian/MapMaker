@@ -469,7 +469,11 @@ export function MapView() {
     const passes = new Set<PassName>(['background', 'land', 'fills']);
     // Terrain (D95), the sea level of the moment (D96) and generated planets (D97, whose land and sea
     // are their terrain's): Earth's heights loaded, a planet's made, on first use.
-    const look = terrainLook(space), terrainShown = !!look && on('terrain');
+    // (D396) While working, the View button decides: the Terrain view draws it (with the map's own look, or the first),
+    // the Map view does not. A shot's preview follows what the map keeps for presentation and exports.
+    // (In Presentation with no shot chosen, too: there the View button says what the shots show.)
+    const asKept = !!shot || s.mode === 'present';
+    const look = asKept ? terrainLook(space) : s.workingLook(space), terrainShown = asKept ? !!look && shown(space, 'export', 'terrain') : !!look;
     // (The Earth through geological time, D134: the heights of the moment shown, and the sea of the last glacial cycle.)
     const paleo = isPaleoEarth(space);
     // (A simulated planet, D156: its land and sea through its own history.)
@@ -2157,8 +2161,8 @@ function MapHud({ view }: { view: View }) {
   const fromKept = !!sim && relief === 'ready' && quality === 'standard' && finerFromKept(sim), highSeconds = reliefSeconds('high', workers, fromKept);
   const highTip = `Works out the planet's relief at about 2.5 km: ${fromKept ? 'each place refined from the relief at about 5 km' : 'first at about 5 km, then each place refined from it'} (the same land, valleys, coasts and lakes, with the finer valleys and ridges the finer cells can hold). ${sayMinutes(highSeconds)} here with its colours, by what this computer has shown; a file of about 45 MB kept with the project; drawn closer in before it gets smooth.`;
   // The Earth as photographed (D138): whose photographs they are.
-  const hudLook = terrainLook(space);
-  const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && shown(space, s.mode === 'present' ? 'export' : 'working', 'terrain');
+  const hudLook = s.mode === 'present' ? terrainLook(space) : s.workingLook(space);
+  const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && (s.mode !== 'present' || shown(space, 'export', 'terrain'));
   return (
     <div className="map-hud">
       {flatScale ? <div className={`scalebar ${flatOf(space)?.look === 'topographic' || flatOf(space)?.look === 'old' ? 'on-paper' : ''}`} data-testid="scalebar"><div style={{ width: `${flatScale.metres / 1000 / kmPerPx}px` }} /><span>{flatScale.text}</span></div>

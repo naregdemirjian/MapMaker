@@ -33,6 +33,10 @@ import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
 import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf } from '../world-model/world-settings.ts';
 import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
+import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, type ViewChoice, type ViewId, type FlatView, type KeptView } from './map-views.ts';
+import { setExportTerrain, setSolarLayout, setSkyLook } from '../domain/commands.ts';
+import { DEFAULT_SKY } from '../space/sky-look.ts';
+import type { TerrainLook } from '../terrain/look.ts';
 import { pictureCamera } from '../space/galaxy-picture-view.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject } from './planet-engine.ts';
 import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, makeLakes, bestLoaded, QUALITIES, GROUND_VERSION, type ReliefQuality } from './planet-relief.ts';
@@ -230,16 +234,15 @@ export class AppStore {
   private toolOf: Record<'map' | 'history' | 'looks', Tool> = { map: 'select', history: 'select', looks: 'select' };
   setPage(p: Page) {
     const from = this.pageNow();
-    // (A session opens on the page last worked in on the world: never in Presentation, nor in the Globe, D401, whose
-    // pictures are loaded only when it is chosen.)
-    if (!presents(p) && p !== 'globe') savePage(p);
+    // (A session opens on the page last worked in on the world: never in Presentation.)
+    if (!presents(p)) savePage(p);
     // (In pages that do not draw on the map, the map only chooses and inspects: Select. Each page that draws takes
     // up again the tool last in hand there.)
     if (from === 'map' || from === 'history' || from === 'looks') this.toolOf[from] = this.tool;
     const tool: Tool = (p === 'map' || p === 'history' || p === 'looks') && toolOnPage(this.toolOf[p], p) ? this.toolOf[p] : 'select';
     const shots = presents(p) ? { presentPage: p as 'shots' | 'export' } : {};
     if (presents(p)) this.set({ page: p, ...shots, tool, ...(this.mode === 'present' ? {} : { mode: 'present' as const, historyPlay: { ...this.historyPlay, on: false } }) });
-    else this.set({ page: p, tool, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }), ...(p === 'globe' && this.historyPlay.on ? { historyPlay: { ...this.historyPlay, on: false } } : {}) });
+    else this.set({ page: p, tool, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }) });
   }
   /** A studio opened: its page (Presentation: the one of its two last used). */
   setStudio(st: Studio) { this.setPage(st === 'present' ? this.presentPage : st); }
@@ -471,6 +474,95 @@ export class AppStore {
   pickCallout: string | null = null;
   /** What each change recorded into an event does: at once, or spreading for how long, and how (D86; kept on this computer). */
   recordLength: RecordLength = loadRecordLength();
+  // ---------------------------------------------------------------- the views of a map (D395, D396)
+  /** The flat view chosen for each map on this computer (Map or Terrain): never in the project, never in undo. */
+  keptViews: Record<string, KeptView> = loadKeptViews();
+  /** The maps seen as a globe (this visit only: a session opens on the flat view, the globe's pictures load when asked). */
+  globeFor = new Set<string>();
+  /** The Globe view has just been chosen (it opens over the place the flat map was looking at). */
+  globeFresh = false;
+  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}`; }
+  /** A planet map's flat view while working. */
+  flatView(spaceId = this.spaceId): FlatView {
+    const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId), kept = this.keptViews[key];
+    // (The map's own setting has changed since, through "What is shown" or undo: it is followed from now on.)
+    if (kept && space && kept.was !== storedTerrain(space)) {
+      const { [key]: _gone, ...rest } = this.keptViews;
+      this.keptViews = rest;
+      saveKeptViews(rest);
+      return flatViewOf(space, undefined);
+    }
+    return flatViewOf(space, kept);
+  }
+  /** A planet map's flat view chosen (kept on this computer). */
+  setFlatView(spaceId: string, view: FlatView): void {
+    const space = this.world?.get('map_space', spaceId);
+    if (!space) return;
+    const key = this.viewKey(spaceId), { [key]: _old, ...rest } = this.keptViews;
+    this.keptViews = { ...rest, [key]: { view, was: storedTerrain(space) } };
+    saveKeptViews(this.keptViews);
+    this.set({});
+  }
+  /** How a map's terrain is drawn while working (null: the Map view, or a map without heights). */
+  workingLook(space: MapSpaceRow | null | undefined): TerrainLook | null { return space && this.flatView(space.id) === 'terrain' ? viewLook(space) : null; }
+  /** Whether the globe stands in the map's place (in the studios, never in Presentation). */
+  globeShown(spaceId = this.spaceId): boolean { return this.mode === 'world' && this.globeFor.has(spaceId) && !!globeScope(this.world?.get('map_space', spaceId)); }
+  /** The view of the map open now. */
+  viewNow(): ViewId {
+    const space = this.world?.get('map_space', this.spaceId);
+    if (!space) return 'map';
+    const presenting = this.mode === 'present';
+    if (!presenting && this.globeShown()) return 'globe';
+    if (space.kind === 'space') {
+      const st = spaceSettingsOf(space);
+      if (st?.catalogue === 'solar') return st.layout === 'side-by-side' ? 'row' : 'orbits';
+      if (st?.catalogue === 'galaxy') return this.galaxyPicture() ? 'picture' : '3d';
+      return st?.look?.chart ? 'chart' : '3d';
+    }
+    if (space.kind !== 'sphere') return 'map';
+    return presenting ? (exportTerrain(space) ? 'terrain' : 'map') : this.flatView();
+  }
+  /** The views the map open offers (the View button's choices), and which is on. */
+  viewsNow(): Array<ViewChoice & { on: boolean }> {
+    const now = this.viewNow();
+    return viewsOf(this.world?.get('map_space', this.spaceId), this.mode === 'present', !!this.galaxyRenderOf(this.spaceId)).map((v) => ({ ...v, on: v.id === now }));
+  }
+  /** A view chosen for the map open. */
+  chooseView(id: ViewId): void {
+    const space = this.world?.get('map_space', this.spaceId);
+    if (!space) return;
+    const presenting = this.mode === 'present';
+    if (id === 'globe') {
+      if (presenting || !globeScope(space)) return;
+      this.globeFor.add(space.id);
+      this.globeFresh = true;
+      // (History stops playing: each of its dates would draw the map for the globe again.)
+      this.set(this.historyPlay.on ? { historyPlay: { ...this.historyPlay, on: false } } : {});
+      return;
+    }
+    const hadGlobe = this.globeFor.delete(space.id);
+    if (space.kind === 'space') {
+      const st = spaceSettingsOf(space);
+      if (id === 'orbits' || id === 'row') {
+        if ((st?.layout === 'side-by-side') !== (id === 'row')) this.execute((w) => setSolarLayout(w, space.id, id === 'row' ? 'side-by-side' : 'orbits'));
+      } else if (st?.catalogue === 'galaxy') {
+        if (id === 'picture' || id === '3d') this.setGalaxyMode(space.id, id);
+      } else if (id === 'chart' || id === '3d') {
+        if (!!st?.look?.chart !== (id === 'chart')) this.execute((w) => setSkyLook(w, space.id, { ...(st?.look ?? DEFAULT_SKY), chart: id === 'chart' }, id === 'chart' ? 'Stars as a flat chart' : 'Stars in three dimensions'));
+      }
+      if (hadGlobe) this.set({});
+      return;
+    }
+    if (id !== 'map' && id !== 'terrain') { if (hadGlobe) this.set({}); return; }
+    if (presenting) {
+      if (exportTerrain(space) !== (id === 'terrain')) this.execute((w) => setExportTerrain(w, space.id, id === 'terrain'));
+      return;
+    }
+    this.setFlatView(space.id, id);
+  }
+  /** The flat view comes back (a drawing tool was taken in hand: drawing is for the flat views). */
+  leaveGlobe(): void { if (this.globeFor.delete(this.spaceId)) this.set({}); }
+
   cameras = new Map<string, Camera>();
   /**
    * A galaxy map with a render (D391) shows it flat, as a map, or the galaxy in three dimensions to work in: per map,

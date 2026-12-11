@@ -450,6 +450,27 @@ export function setWorldShow(world: World, spaceId: string, patch: { working?: S
 }
 
 /** Turns a world's terrain on (with the look given, completed with the defaults), changes its look, or (null) turns it off (D95). */
+/**
+ * (D396) Whether presentation and exports show a map's terrain: the View button's choice in Presentation. Turned on
+ * for a map that has no terrain look yet, the map takes its first look, and its working view stays as it was (the
+ * View button's own there).
+ */
+export function setExportTerrain(world: World, spaceId: string, on: boolean): CommandResult {
+  const space = world.get('map_space', spaceId);
+  if (!space) throw new Error('That map no longer exists.');
+  const source = terrainSourceOf(space);
+  if (on && !source) throw new Error('Only maps of the Earth and generated planets have terrain.');
+  const settings = worldSettings(space), cur = terrainLookOf(settings.terrain), show = settings.show ?? {};
+  const first = on && !cur;
+  const next = {
+    ...settings,
+    ...(first ? { terrain: terrainLookOf({ ...DEFAULT_TERRAIN_LOOK, ...(source === 'earth' ? { rich: true } : {}) }) } : {}),
+    show: { ...show, export: { ...show.export, terrain: on }, ...(first ? { working: { ...show.working, terrain: false } } : {}) },
+  };
+  return run(world, on ? `Show the terrain of "${space.name}" in presentation and exports` : `Hide the terrain of "${space.name}" in presentation and exports`,
+    (tx) => { tx.update('map_space', { ...space, settings: JSON.stringify(next) }); });
+}
+
 export function setWorldTerrain(world: World, spaceId: string, patch: Partial<TerrainLook> | null): CommandResult {
   const space = world.get('map_space', spaceId);
   if (!space) throw new Error('That map no longer exists.');
