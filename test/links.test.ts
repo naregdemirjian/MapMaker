@@ -1,12 +1,13 @@
 // Links between maps (D398): "this map is ⟨a thing⟩ on ⟨another map⟩", kept on the closer map; made to a thing that
 // exists or to a new one, in one step; a new flat map made already linked; read back from both ends; the Maps list
-// as a tree; unlinked without anything else going; what cannot be linked and why.
+// as a tree; unlinked without anything else going; what cannot be linked and why. Outward (D399): a planet map as a
+// body of a solar system, that as a star, that as a star system of a galaxy; and how far the globe goes along them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { createFlatPlan } from '../src/domain/flat.ts';
-import { linkMap, linkMapToNew, unlinkMap, linkOf, linkText, linkThing, linkKindsFor, linkProblem, mapsOfThing, mapsOn, mapTree, kindOfThing, mapSort } from '../src/domain/links.ts';
+import { linkMap, linkMapToNew, unlinkMap, linkOf, linkText, linkThing, linkKindsFor, linkProblem, mapsOfThing, mapsOn, mapTree, kindOfThing, mapSort, globeReach } from '../src/domain/links.ts';
 import { NEG_INF } from '../src/core-time/index.ts';
 import type { MapSpaceRow } from '../src/world-model/schema.ts';
 
@@ -99,4 +100,75 @@ test('what cannot be linked, and why: itself, a ring, the wrong way round, a map
   // Region under the Earth, the town under the region: three deep in the tree.
   linkMapToNew(w, { spaceId: region, on: earth, kind: 'country', name: 'Provence' });
   assert.deepEqual(mapTree(w).map((n) => `${'-'.repeat(n.depth)}${n.space.name}`), ['Earth', '-Region', '--Town', 'Sol']);
+});
+
+// ---------------------------------------------------------------- space maps (D399)
+function sky() {
+  const p = project();
+  const stars = cmd.createSpaceMap(p.w, 'Neighbours', 'nearby').result;
+  const milky = cmd.createSpaceMap(p.w, 'Milky Way', 'galaxy', undefined, { kind: 'milkyway', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true }).result;
+  return { ...p, stars, milky };
+}
+
+test('outward (D399): a planet map is a body of a solar system, that a star of a star map, that a star system of a galaxy; never the other way or a step skipped', () => {
+  const { w, earth, town, solar, stars, milky } = sky();
+  assert.deepEqual([mapSort(sp(w, stars)), mapSort(sp(w, milky))], ['stars', 'galaxy']);
+  assert.deepEqual(linkKindsFor(sp(w, earth), sp(w, solar)), ['body']);
+  assert.deepEqual(linkKindsFor(sp(w, solar), sp(w, stars)), ['star']);
+  assert.deepEqual(linkKindsFor(sp(w, stars), sp(w, milky)), ['system']);
+  for (const [a, b] of [[solar, earth], [earth, stars], [earth, milky], [solar, milky], [town, solar], [milky, stars]]) assert.deepEqual(linkKindsFor(sp(w, a), sp(w, b)), []);
+  assert.match(linkProblem(w, sp(w, earth), solar, { kind: 'body' })!, /Choose which one/);
+  assert.match(linkProblem(w, sp(w, earth), solar, { kind: 'star', body: 3 })!, /cannot be a star/);
+  assert.equal(linkProblem(w, sp(w, earth), solar, { kind: 'body', body: 3 }), null);
+});
+
+test('a planet map linked as a body of a solar system (D399): kept by its number and name there; read from both ends; unlinked, both stay', () => {
+  const { w, earth, solar } = sky();
+  const done = linkMap(w, { spaceId: earth, on: solar, link: { kind: 'body', body: 3, name: ' Earth ', entity: 'x' } });
+  assert.equal(done.result, true);
+  assert.deepEqual(linkOf(w, sp(w, earth))?.link, { kind: 'body', body: 3, name: 'Earth' }, 'only what a link of its kind holds');
+  assert.equal(linkText(w, sp(w, earth)), 'a planet or moon of Sol: Earth');
+  assert.deepEqual(linkThing(w, linkOf(w, sp(w, earth))!.link), { name: 'Earth', body: 3 });
+  assert.deepEqual(mapsOfThing(w, { body: 3, name: 'Earth' }, solar).map((m) => m.id), [earth]);
+  assert.deepEqual(mapsOfThing(w, { body: 4, name: 'Mars' }, solar), [], 'another body has none');
+  assert.deepEqual(mapsOfThing(w, { body: 3, name: 'Earth' }, 'elsewhere'), [], 'a number means its own map’s thing only');
+  assert.equal(kindOfThing(w, { body: 3, name: 'Earth' }, sp(w, solar)), 'body');
+  assert.equal(kindOfThing(w, { body: 3, name: 'Earth' }), null, 'a number alone names nothing');
+  assert.deepEqual(mapsOn(w, solar).map((m) => m.id), [earth]);
+  assert.deepEqual(mapTree(w).filter((x) => x.space.id === solar || x.space.id === earth).map((x) => [x.space.name, x.depth]), [['Sol', 0], ['Earth', 1]]);
+  unlinkMap(w, earth);
+  assert.equal(linkOf(w, sp(w, earth)), null);
+  assert.ok(w.get('map_space', solar) && w.get('map_space', earth));
+});
+
+test('how far the globe of a map may be left (D399): to its Moon alone; along its links to the solar system, the stars, the galaxy; only to the real sky', () => {
+  const { w, earth, town, solar, stars, milky } = sky();
+  assert.equal(globeReach(w, sp(w, earth)), 'moon', 'nothing beyond the planet unless linked');
+  assert.equal(globeReach(w, sp(w, solar)), 'solar', 'a solar system’s planet is in its system');
+  assert.equal(globeReach(w, sp(w, town)), 'moon');
+  assert.equal(globeReach(w, null), 'moon');
+  linkMap(w, { spaceId: earth, on: solar, link: { kind: 'body', body: 3, name: 'Earth' } });
+  assert.equal(globeReach(w, sp(w, earth)), 'solar');
+  // (A link further up alone does nothing for a map not linked to it.)
+  linkMap(w, { spaceId: stars, on: milky, link: { kind: 'system', body: 0, name: 'Sun' } });
+  assert.equal(globeReach(w, sp(w, earth)), 'solar');
+  linkMap(w, { spaceId: solar, on: stars, link: { kind: 'star', body: 0, name: 'Sun' } });
+  assert.equal(globeReach(w, sp(w, earth)), 'galaxy');
+  assert.equal(globeReach(w, sp(w, solar)), 'galaxy');
+  unlinkMap(w, stars);
+  assert.equal(globeReach(w, sp(w, earth)), 'stars');
+  // An invented star map: the globe shows the real stars out there, so it does not go on to it.
+  const own = cmd.createSpaceMap(w, 'My stars', 'invented', { seed: 5, count: 40, radiusLy: 30, shape: 'sphere' }).result;
+  linkMap(w, { spaceId: solar, on: own, link: { kind: 'star', body: 0, name: 'Home' } });
+  assert.equal(globeReach(w, sp(w, earth)), 'solar');
+  unlinkMap(w, earth);
+  assert.equal(globeReach(w, sp(w, earth)), 'moon');
+});
+
+test('rings are refused among space maps too; a new flat map is never a star', () => {
+  const { w, earth, solar, stars } = sky();
+  linkMap(w, { spaceId: earth, on: solar, link: { kind: 'body', body: 3, name: 'Earth' } });
+  linkMap(w, { spaceId: solar, on: stars, link: { kind: 'star', body: 0, name: 'Sun' } });
+  assert.throws(() => linkMap(w, { spaceId: stars, on: solar, link: { kind: 'star', body: 0 } }));
+  assert.match(linkProblem(w, null, solar, { kind: 'body', body: 3 })!, /no countries, cities or areas/);
 });

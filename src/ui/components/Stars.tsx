@@ -9,6 +9,7 @@ import { exoplanetsNow, foundBy, planetSize } from '../../space/exoplanets.ts';
 import { spaceScene } from '../../space/scene.ts';
 import { BODIES, MOONS, orbitalYears } from '../../space/solar.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { ThingMaps } from './Links.tsx';
 
 export function StarPanel({ id }: { id: number }) {
   const s = useStore();
@@ -46,6 +47,8 @@ export function StarPanel({ id }: { id: number }) {
         <tr><td>Brightness</td><td>absolute magnitude {Number.isFinite(st.absmag) ? st.absmag.toFixed(2) : '?'} <span className="muted">(the Sun: 4.85; higher is fainter)</span></td></tr>
         {st.id !== 0 && <tr><td>Direction</td><td>galactic longitude {g.l.toFixed(1)}°, latitude {g.b.toFixed(1)}°</td></tr>}
       </tbody></table>}
+      {/* (D399) Its own map: a planet's map, a star's solar system, a star system's star map. */}
+      <ThingMaps thing={{ body: id, name: st.name }} />
       {known.length > 0 && <>
         <h4>Known planets</h4>
         <div data-testid="star-planets">{known.map((p) => (

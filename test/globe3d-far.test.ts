@@ -2,7 +2,7 @@
 // the galaxy, and the maps drawn over the globe where things truly are in its camera's sky.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { farWeights, ownSky, LY_KM, AU_KM, OUT_KM, FAR_KM, GALACTIC, type FarCamera, type Vec3 } from '../src/globe3d/far.ts';
+import { farWeights, ownSky, LY_KM, AU_KM, OUT_KM, FAR_KM, REACH_KM, GALACTIC, type FarCamera, type Vec3 } from '../src/globe3d/far.ts';
 import { startPath, outView, outDone, amongStars, pathView, axesAt, OUT_DECADE } from '../src/globe3d/paths.ts';
 import { EARTH, worldOf, toWorld } from '../src/globe3d/worlds.ts';
 import { moment, normalize, dot, cross, len, sub, scale, R_EARTH } from '../src/globe3d/astro.ts';
@@ -113,6 +113,27 @@ test('out to the galaxy: the near part as before; far out, 60° over the galacti
   const mEnd = outView(v, 100 * OUT_DECADE, OUT_DECADE, mars.galaxy);
   assert.ok(near(C.altitude(mEnd) * mars.galaxy!.k, OUT_KM, OUT_KM * 1e-6));
   assert.ok(!outDone(p, 10) && outDone(p, 2 * Math.log10(OUT_KM / 25000) + 1));
+});
+
+test('(D399) the way out no further than the map’s links lead: it stops with the solar system whole and no star map showing, or among the nearby stars before the galaxy', () => {
+  const v = C.overPlace(10, 20, 25000, 0, -90, 50);
+  for (const reach of ['solar', 'stars'] as const) {
+    const top = REACH_KM[reach], p = startPath('out', v, T0, EARTH, top);
+    assert.ok(near(C.altitude(pathView(p, T0, 100 * OUT_DECADE, EARTH)), top, top * 1e-9), reach);
+    // (The same way as the whole path while it lasts; done when it is there.)
+    assert.deepEqual(pathView(p, T0, OUT_DECADE, EARTH), pathView(startPath('out', v, T0, EARTH), T0, OUT_DECADE, EARTH));
+    assert.ok(!outDone(p, 3) && outDone(p, OUT_DECADE * Math.log10(top / 25000) + 1));
+  }
+  // Round Mars the same true distance.
+  const mars = startPath('out', v, T0, worldOf('mars'), REACH_KM.solar);
+  assert.ok(near(C.altitude(pathView(mars, T0, 100 * OUT_DECADE, worldOf('mars'))) * mars.galaxy!.k, REACH_KM.solar, REACH_KM.solar * 1e-9));
+  // What shows at each end: the solar system alone; the nearby stars alone.
+  const a = farWeights(REACH_KM.solar + R_EARTH), b = farWeights(REACH_KM.stars + R_EARTH);
+  assert.ok(a.solar === 1 && a.stars === 0 && a.galaxy === 0);
+  assert.ok(b.stars === 1 && b.solar === 0 && b.galaxy === 0);
+  assert.equal(REACH_KM.galaxy, OUT_KM);
+  // Other kinds of path carry no end.
+  assert.equal(startPath('orbit', v, T0, EARTH, REACH_KM.solar).topKm, undefined);
 });
 
 /** A camera on the Earth's (world) axes at `eye` looking at `target` (km), north up where it can. */

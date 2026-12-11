@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D399. Links to and among the space maps, and the globe going outward along them (11 December 2026)
+
+**Why.** Step 4 of D395, the last. The user: a map "only becomes connected to something like other planets, or a
+solar system, or a galaxy … when the user manually connects it"; "and same for star maps and everything like that".
+
+**What.** The same sentence and the same window as D398, one step outward each time (`src/domain/links.ts`):
+
+- **A planet map is a planet or moon of a solar system; a solar system is a star of a star map; a star map is a star
+  system of a galaxy.** Never the other way round, never a step skipped. Kept as before on the closer map, the thing
+  by its number in that space map and the name it had (`link.body`, `link.name`); nothing is made by it.
+- **From the map** (its Properties: "This map is…"): the likeliest thing stands there already (the body of the map's
+  own name; the Earth for an Earth map; the home star of a star map or galaxy); any other is chosen by name.
+- **From the thing** (the Properties of a planet, a moon, a star or a star system: "Its map"): its maps with Open,
+  and **Link a map…** (one that exists). No "Create a map…" here: a planet map, a solar system and a star map each
+  have their own choices in the gallery.
+- **Used from both ends**: the crumb ("Earth in The solar system ↗") opens the wider map with the thing chosen and
+  in view; the Maps list shows the whole chain as a tree; each space map lists the maps of its things.
+- **The globe goes out as far as the links lead** (`globeReach`; `Reach`, `REACH_KM` in `globe3d/far.ts`): alone, no
+  further than the Moon (D396); linked into a solar system, out to it (it stops 110 times the Earth's distance from
+  the Sun out: the system whole from any side, no star map showing yet); that system linked to a star map, on to
+  the stars (150 light-years: their 50 whole, before they fade); that linked to a galaxy, on to the whole galaxy.
+  The wheel, the path out (named by where it ends: "Out to the solar system / the stars / the galaxy", its hint
+  saying which link takes it further) and films all stop there. A link made, taken away or undone is followed at
+  once; a camera further out than it may now be comes back to the whole world. A solar-system map's own globe
+  reaches its system, and further by that map's own links (before, D396, it went all the way by itself).
+- **Only to the real sky**: far out the globe draws the Sun's real neighbours and the Milky Way, so it goes on to
+  the map of the stars around the Sun and to the Milky Way, not to invented stars or an invented galaxy (those
+  links are kept and shown, and the window says the globe does not follow them).
+
+**Checked.** `test/links.test.ts` (8), `test/globe3d-far.test.ts` (6). In the test browser, an Earth map (pictures
+`out-*.jpg` in `docs/research/views-links/`): alone, the wheel stops 1.5 million km up and there is no way out;
+linked to the solar system, the way out ends at 16 billion km with the planets' orbits whole; the solar system
+linked from the Sun of the star map, at 150 light-years among the named stars; the star map linked to the Milky
+Way, at 211,400 light-years over the galaxy; the crumb, the tree, a link above undone while far out (the camera
+came back). No page errors. `npm test`: 1,011 of 1,011. No kept interface test was added for these links (the look
+was by a scratch script); the whole workflow suite and Windows were not run.
+
+**Known limits.** The globe of an invented planet still has no way out (it has no place among the real planets;
+said in the link's note). A solar system's bodies are the real ones, so a planet map is linked as one of them. The
+planet the globe leaves from is the map's own world, whichever body the link names.
+
 ### D398. Links between maps: a flat map as a city, a country or an area of another map (11 December 2026)
 
 **Why.** Step 3 of D395. The user: maps connect only "when the user manually connects it. Almost like a link, and

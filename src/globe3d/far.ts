@@ -9,6 +9,14 @@ export type Vec3 = [number, number, number];
 export const LY_KM = 9.4607304725808e12, AU_KM = 149597870.7;
 /** How far out the camera goes (km from the world's ground): about 211,000 light-years, the whole galaxy in view (top to bottom on a wide screen). */
 export const OUT_KM = 2e18;
+/**
+ * (D399) How far out the camera may go, by what the map open is linked to: no further than its Moon; out into its solar
+ * system; on to the nearby stars; on to the galaxy. In km from the world's ground: the solar system whole in view from
+ * any side (Pluto's orbit reaches 49 times the Earth's distance from the Sun) and no star of the maps showing yet (they
+ * come in from 300 times that distance); the nearby stars' 50 light-years whole in view, before they fade (from 200).
+ */
+export type Reach = 'moon' | 'solar' | 'stars' | 'galaxy';
+export const REACH_KM: Record<Exclude<Reach, 'moon'>, number> = { solar: 110 * AU_KM, stars: 150 * LY_KM, galaxy: OUT_KM };
 /** Where the Space maps begin to show (km from the world's middle): beyond the Moon. */
 export const FAR_KM = 2e6;
 /**

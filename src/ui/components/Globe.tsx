@@ -8,6 +8,8 @@ import { useStore, store } from '../store.ts';
 import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
+import type { Reach } from '../../globe3d/far.ts';
+import { globeReach } from '../../domain/links.ts';
 import { ResetButton } from '../shell/Reset.tsx';
 
 const FRAME_MS = 1000 / 60;
@@ -38,6 +40,14 @@ const PATHS: Array<{ id: Exclude<PathKind, 'still'>; name: string; hint: string;
   { id: 'shadow', name: 'Over the shadow', earth: true, hint: 'Over the Moon’s shadow, from 9,000 km, as it crosses the Earth by the clock (ten minutes a second if it was stopped): go to an eclipse of the Sun first' },
   { id: 'out', name: 'Out to the galaxy', far: true, hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets, the nearby stars and the whole Milky Way, half a minute away (scroll out to go there by hand)' },
 ];
+/**
+ * (D399) The way out by how far the map's links lead: its name, where it ends, and what would take it further.
+ */
+const OUT: Record<Exclude<Reach, 'moon'>, { name: string; scroll: string; hint: string }> = {
+  solar: { name: 'Out to the solar system', scroll: 'out to the solar system', hint: 'The camera goes out, ten times further every two seconds: past the Moon to the whole solar system (scroll out to go there by hand). It stops there: link the solar system’s map to a map of the nearby stars to go on to the stars' },
+  stars: { name: 'Out to the stars', scroll: 'out to the stars', hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets and the nearby stars (scroll out to go there by hand). It stops there: link the star map to a map of the Milky Way to go on to the galaxy' },
+  galaxy: { name: 'Out to the galaxy', scroll: 'out to the galaxy', hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets, the nearby stars and the whole Milky Way, half a minute away (scroll out to go there by hand)' },
+};
 
 const SHEET_KEY = 'mapmaker.globeSheet';
 type Sheet = 'look' | 'films';
@@ -52,7 +62,9 @@ function keptSheet(): Sheet | null {
  */
 export function GlobePanel() {
   const g = useGlobe();
-  const spaceId = useStore().spaceId;
+  const s = useStore(), spaceId = s.spaceId;
+  // (D399) How far out this map's links lead: found again when a link is made or taken away.
+  const reach = s.world ? globeReach(s.world, s.world.get('map_space', spaceId)) : 'moon';
   const box = useRef<HTMLDivElement>(null);
   const [sheet, setSheetNow] = useState<Sheet | null>(keptSheet);
   const setSheet = (v: Sheet | null) => { setSheetNow(v); try { localStorage.setItem(SHEET_KEY, v ?? ''); } catch { /* storage may be unavailable */ } };
@@ -68,12 +80,13 @@ export function GlobePanel() {
     return () => hideGlobe(el);
   }, []);
   // (Another map opened under the view: the globe is that map's.)
-  useEffect(() => { globeForMap(); }, [spaceId]);
+  useEffect(() => { globeForMap(); }, [spaceId, reach]);
   const st = g.stats;
   const earth = g.settings.world === 'earth', solar = g.scope === 'solar';
   // (The Sun's and the Moon's shadows are seen in the looks the Sun lights: under the lamp there are none.)
   const sunlit = solar || !lampLit(g.settings.mapLook);
   const far = g.far && g.settings.world !== 'invented';
+  const out = OUT[g.reach === 'moon' ? 'galaxy' : g.reach];
   return (
     <div className="globe-view" data-testid="globe-view">
       <div className="globe-main">
@@ -93,8 +106,8 @@ export function GlobePanel() {
             <div className="globe-presets" role="group" aria-label="The camera's path">
               <span className="globe-ecl-name">Camera</span>
               {PATHS.filter((p) => (earth || !p.earth) && (!p.earth || sunlit) && (!p.far || far)).map((p) => (
-                <button key={p.id} className={`small ${g.path === p.id ? 'on' : ''}`} title={p.hint} disabled={!g.ready || (p.id === 'shadow' && g.eclipse?.kind !== 'solar')}
-                  onClick={() => setGlobePath(g.path === p.id ? 'still' : p.id)} data-testid={`globe-path-${p.id}`}>{p.name}</button>
+                <button key={p.id} className={`small ${g.path === p.id ? 'on' : ''}`} title={p.id === 'out' ? out.hint : p.hint} disabled={!g.ready || (p.id === 'shadow' && g.eclipse?.kind !== 'solar')}
+                  onClick={() => setGlobePath(g.path === p.id ? 'still' : p.id)} data-testid={`globe-path-${p.id}`}>{p.id === 'out' ? out.name : p.name}</button>
               ))}
             </div>
             {earth && sunlit && <div className="globe-presets" role="group" aria-label="Eclipses">
@@ -109,7 +122,7 @@ export function GlobePanel() {
             {earth && sunlit && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
             {!solar && g.settings.mapLook !== 'photo' && g.map.problem && <div className="globe-hint" data-testid="globe-map-problem">{g.map.problem}</div>}
             {g.settings.world === 'invented' && (g.invented.problem ?? g.invented.waiting) && <div className="globe-hint" data-testid="globe-invented-wait">{g.invented.problem ?? g.invented.waiting}</div>}
-            <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer{far ? ' (or out to the stars)' : ''} · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
+            <div className="globe-hint">Drag to turn · right-drag to look around · scroll to come closer{far ? ` (or ${out.scroll})` : ''} · W A S D to fly, R F up and down, Shift faster · Space runs the clock</div>
           </div>
           <div className="globe-hud globe-top-right">
             <div className="globe-presets globe-sheet-buttons">
@@ -450,7 +463,7 @@ function FilmSection() {
       <label className="globe-row">
         <span className="globe-row-name">Camera</span>
         <select value={path} onChange={(e) => choose(e.target.value as PathKind)} disabled={f.running} data-testid="globe-film-path">
-          {FILM_PATHS.filter((p) => (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented'))).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {FILM_PATHS.filter((p) => (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented'))).map((p) => <option key={p.id} value={p.id}>{p.id === 'out' ? OUT[g.reach === 'moon' ? 'galaxy' : g.reach].name : p.name}</option>)}
         </select>
       </label>
       <label className="globe-row">

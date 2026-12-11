@@ -71,6 +71,8 @@ export interface MapLink {
   feature?: string;
   /** The body, star or star system, by its number on the wider map. */
   body?: number;
+  /** Its name when linked (a space map's bodies and stars are not rows of the project: the name is kept to be read). */
+  name?: string;
 }
 
 /** A map's statistics (D171), cleaned. */

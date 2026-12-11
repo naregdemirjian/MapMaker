@@ -55,7 +55,8 @@ const NEAR_KM = 2500;
 export interface Galaxy { centre: Vec3; pole: Vec3; k: number }
 
 /** Where a path began: its kind, the view and the moment, the world's axes then; for the station its orbit, out the galaxy. */
-export interface PathStart { kind: PathKind; view: C.View; time: number; f0: Mat3; station?: StationOrbit; galaxy?: Galaxy }
+/** (`topKm`, D399: how far a path out goes, in true km from the ground; the whole way where it is not said.) */
+export interface PathStart { kind: PathKind; view: C.View; time: number; f0: Mat3; station?: StationOrbit; galaxy?: Galaxy; topKm?: number }
 
 /** A world's axes at a moment (ms). */
 export const axesAt = (w: World, time: number): Mat3 => w.axes(moment(new Date(time)).jdTT).frame;
@@ -162,8 +163,8 @@ export function galaxyFrom(f: Mat3, w: World): Galaxy {
   return { centre: normalize(toOwn(f, GALACTIC[0])), pole: normalize(toOwn(f, GALACTIC[2])), k: w.R / R_EARTH };
 }
 
-/** How far out goes, in the Earth's units of a world `k` times its size. */
-export const outTop = (k = 1) => OUT_KM / k;
+/** How far out goes (`km`: no further than that, D399), in the Earth's units of a world `k` times its size. */
+export const outTop = (k = 1, km = OUT_KM) => Math.min(km, OUT_KM) / k;
 
 /**
  * Out: `seconds` into the path, the camera straight back from the world's middle, ten times further every `decade`
@@ -171,8 +172,8 @@ export const outTop = (k = 1) => OUT_KM / k;
  * (`g`), far out it swings round to see the galaxy from above and behind the Sun (60° over its plane, on the side away
  * from its middle) between a tenth of a light-year and 10,000, and turns to look at the galaxy's middle, its north up.
  */
-export function outView(v: C.View, seconds: number, decade = OUT_DECADE, g?: Galaxy): C.View {
-  const top = outTop(g?.k);
+export function outView(v: C.View, seconds: number, decade = OUT_DECADE, g?: Galaxy, topKm?: number): C.View {
+  const top = outTop(g?.k, topKm);
   const h0 = Math.max(C.altitude(v), C.MIN_ALT), h = Math.min(top, h0 * Math.pow(10, Math.max(0, seconds) / decade));
   const r = normalize(v.pos), down = scale(r, -1);
   const t = Math.min(1, Math.max(0, seconds) / decade), e = t * t * (3 - 2 * t);
@@ -197,13 +198,13 @@ export function outView(v: C.View, seconds: number, decade = OUT_DECADE, g?: Gal
 /** Whether a path out has come as far as it goes (and stays there). */
 export function outDone(p: PathStart, seconds: number, decade = OUT_DECADE): boolean {
   const h0 = Math.max(C.altitude(p.view), C.MIN_ALT);
-  return seconds > decade * Math.log10(outTop(p.galaxy?.k) / h0) + 0.5;
+  return seconds > decade * Math.log10(Math.max(1, outTop(p.galaxy?.k, p.topKm) / h0)) + 0.5;
 }
 
 /** A path begun from a view at a moment on a world. */
-export function startPath(kind: PathKind, view: C.View, time: number, w: World): PathStart {
+export function startPath(kind: PathKind, view: C.View, time: number, w: World, topKm?: number): PathStart {
   const f0 = axesAt(w, time);
-  return { kind, view, time, f0, station: kind === 'station' ? stationOrbit(view, time, w) : undefined, galaxy: kind === 'out' ? galaxyFrom(f0, w) : undefined };
+  return { kind, view, time, f0, station: kind === 'station' ? stationOrbit(view, time, w) : undefined, galaxy: kind === 'out' ? galaxyFrom(f0, w) : undefined, topKm: kind === 'out' ? topKm : undefined };
 }
 
 /** The view a path gives at a moment of the clock, `seconds` of the screen after it began. */
@@ -212,7 +213,7 @@ export function pathView(p: PathStart, time: number, seconds: number, w: World, 
     case 'orbit': return carry(orbitView(p.view, seconds), p.f0, axesAt(w, time));
     case 'station': return stationView(p.station ?? stationOrbit(p.view, p.time, w), time, w);
     case 'shadow': return shadowView(time);
-    case 'out': return carry(outView(p.view, seconds, decade, p.galaxy), p.f0, axesAt(w, time));
+    case 'out': return carry(outView(p.view, seconds, decade, p.galaxy, p.topKm), p.f0, axesAt(w, time));
     // (Still: as the camera is on the screen, past the Moon kept among the stars.)
     default: return amongStars(p.view, w, p.time, time);
   }

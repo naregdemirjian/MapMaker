@@ -178,6 +178,7 @@ export function drawSpaceOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: numb
  * stars loaded and the galaxy's picture in full detail (painted once on this computer and kept, as for the Space maps'
  * films: a film is never made from the draft, D193). What cannot be had is left out, as on the screen.
  */
-export async function spaceReady(): Promise<void> {
-  await Promise.all([loadNearbyStars().catch(() => null), galaxyImageReady(DEFAULT_GALAXY, true).catch(() => null)]);
+export async function spaceReady(galaxy = true): Promise<void> {
+  // (D399: the galaxy only where the camera may go that far.)
+  await Promise.all([loadNearbyStars().catch(() => null), galaxy ? galaxyImageReady(DEFAULT_GALAXY, true).catch(() => null) : null]);
 }

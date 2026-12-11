@@ -101,4 +101,7 @@ its own decision).
 3. Links between flat maps and planet maps, both ways (D398).
 4. Links to and among space maps; the globe leaving its planet along them (D399).
 
+All four are built (11 December 2026). What was found on the way: the globe follows links only to the real sky (the
+stars around the Sun, the Milky Way), since that is what it draws far out; an invented planet's globe has no way out.
+
 Each step: tests, a decision entry, pictures from the app.

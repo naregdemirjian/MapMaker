@@ -4,6 +4,9 @@ import { store, type MenuItem } from './store.ts';
 import { goToResult } from './components/Search.tsx';
 import { linkOf, linkThing, mapsOfThing, kindOfThing, mapSort, type LinkThing } from '../domain/links.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
+import { spaceScene } from '../space/scene.ts';
+import { cameraToStar } from '../space/space-view.ts';
+import { spaceSettingsOf } from '../world-model/world-settings.ts';
 
 /** The map a thing is asked about: an area's own map; for a country or city (the whole project's) the map viewed. */
 export function mapOfThing(thing: LinkThing): MapSpaceRow | null {
@@ -14,6 +17,8 @@ export function mapOfThing(thing: LinkThing): MapSpaceRow | null {
     return layer ? w.get('map_space', layer.space_id) ?? null : null;
   }
   const sp = w.get('map_space', store.spaceId);
+  // (D399) A planet, a moon, a star or a star system: of the space map viewed.
+  if ('body' in thing) return sp && mapSort(sp) !== 'planet' && mapSort(sp) !== 'flat' ? sp : null;
   return sp && (mapSort(sp) === 'planet' || mapSort(sp) === 'flat') ? sp : null;
 }
 
@@ -25,7 +30,8 @@ export function thingOnMap(closer: MapSpaceRow): boolean | null {
   const w = store.world, e = store.engine;
   const l = w ? linkOf(w, closer) : null, thing = l && w ? linkThing(w, l.link) : null;
   if (!w || !e || !l || !thing) return null;
-  if (thing.feature) return true;
+  // (An area is drawn there; a space map's thing is there by itself.)
+  if (thing.feature || thing.body !== undefined) return true;
   if (l.link.kind === 'city') return e.characterTrack(l.on.id, thing.entity!).some((x) => !x.off);
   for (const layer of w.all('layer')) {
     if (layer.space_id !== l.on.id || layer.kind !== 'partition') continue;
@@ -43,6 +49,14 @@ export function openThingOf(closerId: string): void {
   const thing = linkThing(w, l.link);
   if (thing?.entity) goToResult({ kind: 'entity', id: thing.entity, title: thing.name, what: '', context: '', score: 0 });
   else if (thing?.feature) goToResult({ kind: 'feature', id: thing.feature, title: thing.name, what: '', context: '', score: 0 });
+  else if (thing?.body !== undefined) {
+    // (D399) A planet, a star or a star system: chosen on the map (not its globe) and the view brought to it, as from
+    // the search box (D215).
+    s.leaveGlobe();
+    s.set({ selection: { kind: 'star', id: thing.body }, mode: 'world', tool: 'select' });
+    const st = spaceScene(spaceSettingsOf(l.on), s.time).cat?.byId.get(thing.body);
+    if (st) s.setCamera(cameraToStar(s.camera, [st.x, st.y, st.z]));
+  }
 }
 
 /** Open the wider map with the thing in hand, to put it there: a city by a click, a country by drawing its land. */
@@ -65,11 +79,9 @@ export function placeThingOf(closerId: string): void {
 
 /** The right-click menu of one country or city (D398): its maps, a new map of it, a map linked to it. */
 export function thingMenuItems(thing: LinkThing): MenuItem[] {
-  const w = store.world;
-  if (!w || !kindOfThing(w, thing)) return [];
-  const on = mapOfThing(thing);
-  if (!on) return [];
-  const maps = mapsOfThing(w, thing);
+  const w = store.world, on = mapOfThing(thing);
+  if (!w || !on || !kindOfThing(w, thing, on)) return [];
+  const maps = mapsOfThing(w, thing, on.id);
   return [
     'divider',
     ...maps.slice(0, 4).map((m): MenuItem => ({ label: `Open its map: ${m.name}`, run: () => store.openMap(m.id), testId: `menu-thing-map-${m.name}` })),

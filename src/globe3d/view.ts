@@ -9,8 +9,8 @@ import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moo
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import * as C from './camera.ts';
-import { startPath, pathView, movesAlone, lookOn, outDone, outTop, amongStars, type PathKind, type PathStart } from './paths.ts';
-import { ownSky, SKY_ONLY_KM, type FarCamera } from './far.ts';
+import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
+import { ownSky, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
 import { DEFAULT_SETTINGS, PRESETS, EARTH_SKY, hexLinear, lampLit, mapPictureOf, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture } from './settings.ts';
 
 export { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats, type SpeedRow, type Preset };
@@ -91,8 +91,8 @@ export interface GlobeViewOptions {
   onFrame?: (at: C.Projector, W: number, H: number, far: FarCamera) => void;
   /** (D405) The camera's path stopped (the camera moved by hand, or another world shown). */
   onPathChange?: (kind: PathKind) => void;
-  /** (D396) Whether the camera may go on out past the Moon (true where nothing is said): only where the map is linked on. */
-  far?: boolean;
+  /** (D396, D399) How far out the camera may go (to the galaxy where nothing is said): past the Moon only where the map is linked on. */
+  reach?: Reach;
 }
 
 export class GlobeView {
@@ -144,10 +144,10 @@ export class GlobeView {
     this.host = host;
     this.o = o;
     this.settings = { ...DEFAULT_SETTINGS, time: Date.now(), ...o.settings };
-    this.farOk = o.far !== false;
+    this.reach = o.reach ?? 'galaxy';
     this.view = o.view && C.sound(o.view) ? o.view : presetView('photo', this.settings.time, this.world());
     // (D396) A view kept from far out, where the camera may no longer go: the whole world instead.
-    if (!this.goesFar() && C.altitude(this.view) > C.MAX_ALT * 1.001) this.view = presetView('photo', this.settings.time, this.world());
+    if (C.altitude(this.view) > this.topAlt() * 1.001) this.view = presetView('photo', this.settings.time, this.world());
     const canvas = document.createElement('canvas');
     canvas.className = 'globe-canvas';
     canvas.tabIndex = 0;
@@ -268,16 +268,21 @@ export class GlobeView {
   }
 
   /** (D405) Whether the camera may go on out past the Moon to the galaxy: round the Earth and the planets, not the project's invented one. */
-  goesFar(): boolean { return this.farOk && this.world().id !== 'invented'; }
-  private farOk = true;
-  /** (D396) Whether the camera may go on out past the Moon: where it may not and is out there, it comes back to the whole world. */
-  setFar(ok: boolean): void {
-    if (this.farOk === ok) return;
-    this.farOk = ok;
-    if (!this.goesFar()) {
-      if (this.path?.start.kind === 'out') this.setPath('still');
-      if (C.altitude(this.view) > C.MAX_ALT * 1.001) this.goToPreset('photo', true);
-    }
+  goesFar(): boolean { return this.reach !== 'moon' && this.world().id !== 'invented'; }
+  private reach: Reach = 'galaxy';
+  /** (D399) How far out the camera may go from this world, in true km from its ground (0: no further than its Moon). */
+  private reachKm(): number { return this.reach !== 'moon' && this.goesFar() ? REACH_KM[this.reach] : 0; }
+  /** …and as a height in the globe's own measure (the Earth's units of this world). */
+  private topAlt(): number { const km = this.reachKm(); return km ? km / (this.world().R / A.R_EARTH) : C.MAX_ALT; }
+  /**
+   * (D396, D399) How far out the camera may go: where it is further out than it may be, it comes back to the whole
+   * world; a path out stops (it was timed for the way it had).
+   */
+  setReach(reach: Reach): void {
+    if (this.reach === reach) return;
+    this.reach = reach;
+    if (this.path?.start.kind === 'out') this.setPath('still');
+    if (C.altitude(this.view) > this.topAlt() * 1.001) this.goToPreset('photo', true);
   }
 
   /** (D405) Drawn again (the Space maps over it have what they waited for). */
@@ -312,7 +317,7 @@ export class GlobeView {
     if (kind === 'still') { this.stopPath(false); this.touch(); return; }
     if (kind === 'out' && !this.goesFar()) return;
     this.anim = null;
-    this.path = { start: startPath(kind, this.view, this.settings.time, this.world()), seconds: 0 };
+    this.path = { start: startPath(kind, this.view, this.settings.time, this.world(), this.reachKm() || undefined), seconds: 0 };
     this.cameraMoves();
     this.touch();
   }
@@ -583,7 +588,7 @@ export class GlobeView {
       this.stopPath();
       const steps = -e.deltaY / (e.deltaMode === 1 ? 3 : 100);
       // (D405) Out past the Moon to the galaxy, round the Earth and the planets.
-      this.view = C.zoom(this.view, Math.max(-4, Math.min(4, steps)), this.goesFar() ? outTop(this.world().R / A.R_EARTH) : C.MAX_ALT);
+      this.view = C.zoom(this.view, Math.max(-4, Math.min(4, steps)), this.topAlt());
       this.viewMoved();
       this.touch();
     }, { passive: false });
@@ -728,7 +733,7 @@ export class GlobeView {
     this.raf = 0;
     // (A film of the station's orbit the camera is on goes on along it, looking as it looks.)
     const live = this.path?.start;
-    return kind === 'station' && live?.station && time0 === this.settings.time ? live : startPath(kind, this.view, time0, this.world());
+    return kind === 'station' && live?.station && time0 === this.settings.time ? live : startPath(kind, this.view, time0, this.world(), this.reachKm() || undefined);
   }
 
   /**

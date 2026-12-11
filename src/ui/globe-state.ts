@@ -20,7 +20,8 @@ import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-
 import { MemoryFile } from '../export/memory-file.ts';
 import { drawSpaceOn, spaceReady } from './globe-space.ts';
 import { onGalaxyPictures } from '../space/galaxy-pictures.ts';
-import { OUT_KM, FAR_KM, type FarCamera } from '../globe3d/far.ts';
+import { REACH_KM, FAR_KM, type FarCamera, type Reach } from '../globe3d/far.ts';
+import { globeReach } from '../domain/links.ts';
 
 type GlobeApi = typeof import('../globe3d/entry.ts');
 
@@ -53,10 +54,12 @@ export interface GlobeUi {
   /**
    * (D396) What the globe is a view of: a planet map's own world (the Earth, or its invented planet), or one of a
    * solar-system map's planets (chosen in its look); null before any. And whether the camera may go on out past the
-   * Moon: only where the map is linked on (D395); a solar system's planet may, into its own system.
+   * Moon: only where the map is linked on (D395); a solar system's planet may, into its own system. `reach` (D399)
+   * is how far: into the solar system, on to the stars, on to the galaxy, each along a link.
    */
   scope: 'earth' | 'invented' | 'solar' | null;
   far: boolean;
+  reach: Reach;
 }
 
 const KEY = 'mapmaker.globe';
@@ -78,7 +81,7 @@ let state: GlobeUi = {
   looks: cleanLooks(first.looks),
   path: 'still',
   film: { running: false, done: 0, total: 0, started: 0, note: null },
-  scope: null, far: false,
+  scope: null, far: false, reach: 'moon',
 };
 let keptView: unknown = first.view;
 const subs = new Set<() => void>();
@@ -144,12 +147,14 @@ export function showGlobe(box: HTMLElement): void {
  * is opened under it.
  */
 export function globeForMap(): void {
-  const scope = globeScope(store.world?.get('map_space', store.spaceId));
-  // (D395: nothing beyond the planet unless the map is linked on; a solar system's planet is in its system.)
-  const far = scope === 'solar';
+  const sp = store.world?.get('map_space', store.spaceId);
+  const scope = globeScope(sp);
+  // (D395, D399: nothing beyond the planet unless the map is linked on, and then as far as its links lead; a solar
+  // system's planet is in its system.)
+  const reach: Reach = store.world ? globeReach(store.world, sp) : 'moon', far = reach !== 'moon';
   const changed = scope !== state.scope;
-  if (changed || far !== state.far) set({ scope, far });
-  view?.setFar(far);
+  if (changed || reach !== state.reach) set({ scope, far, reach });
+  view?.setReach(reach);
   const world = scope === 'earth' ? 'earth' : scope === 'invented' ? 'invented' : state.settings.world === 'invented' ? 'earth' : state.settings.world;
   if (changed) view?.set({ mapLook: drawn().mapLook });
   if (world !== state.settings.world) setGlobe({ world });
@@ -193,7 +198,7 @@ async function start(): Promise<void> {
     if (!host) return;
     view = new A.GlobeView(host, {
       settings: { ...drawn(), time: Date.now() },
-      far: state.far,
+      reach: state.reach,
       view: A.soundView(keptView) ? keptView : null,
       onStats: (s) => set({ stats: s }),
       onProgress: (p) => set({ progress: p }),
@@ -677,12 +682,13 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
   try {
     // (Out to the galaxy: as far as it goes at 85 % of the film, and held there to its end.)
     const far0 = v.farCamera(), alt0 = Math.max(1, Math.hypot(far0.eye[0], far0.eye[1], far0.eye[2]) - far0.R);
-    const decade = o.path === 'out' ? (0.85 * o.seconds) / Math.max(0.5, Math.log10(OUT_KM / alt0)) : undefined;
+    const decade = o.path === 'out' ? (0.85 * o.seconds) / Math.max(0.5, Math.log10((state.reach === 'moon' ? REACH_KM.galaxy : REACH_KM[state.reach]) / alt0)) : undefined;
     // (Going out among the stars: the stars and the galaxy's picture in full detail first, the galaxy painted once on
     // this computer.)
-    if (o.path === 'out' || tooFar(far0)) {
-      filmNote({ prep: 'Painting the galaxy in full detail first (once on this computer)…' });
-      await spaceReady();
+    // (D399: only what the camera may reach: no galaxy for a film that stops among the planets or the stars.)
+    if ((o.path === 'out' || tooFar(far0)) && (state.reach === 'stars' || state.reach === 'galaxy')) {
+      filmNote({ prep: state.reach === 'galaxy' ? 'Painting the galaxy in full detail first (once on this computer)…' : 'Reading the nearby stars first…' });
+      await spaceReady(state.reach === 'galaxy');
       filmNote({ prep: null, started: performance.now() });
     }
     const f = { start, time0, speed: o.speed, fps: o.fps, W: plan.width, H: plan.height, decade };
