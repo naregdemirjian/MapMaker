@@ -1,0 +1,59 @@
+# Builds Map Maker for the Mac and produces its installers (started by hand: Actions tab, "Run workflow").
+# They appear under "Artifacts" on the run's page: "Map Maker <version> arm64.dmg" (Macs with Apple's chips, 2020 on)
+# and "Map Maker <version> x64.dmg" (older Macs with Intel chips). Not signed with an Apple developer account: the
+# first time, a Mac refuses to open the app until it is allowed (right-click the app, Open; or System Settings,
+# Privacy & Security, "Open Anyway").
+name: Mac build
+
+on:
+  # (A change to this file runs it, so that it can be started from a branch at all; otherwise by hand.)
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/mac.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install packages
+        run: npm ci
+      - name: Build
+        run: node scripts/build.mjs
+      - name: Interface test (desktop app)
+        run: node --disable-warning=ExperimentalWarning e2e/desktop.e2e.ts
+      - name: Interface test (the globe in the desktop app through Metal, the Mac's own graphics)
+        if: ${{ !cancelled() }}
+        run: node --disable-warning=ExperimentalWarning e2e/globe-direct3d.e2e.ts
+        env:
+          GLOBE_ANGLE: metal
+      # (Made even where a test failed, the run still red: it is wanted for trying on a real Mac.)
+      - name: Build the Mac installers
+        if: ${{ !cancelled() }}
+        run: npx electron-builder --mac --publish never
+      - name: Keep the installers
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Map Maker installers (Mac)
+          path: release/*.dmg
+          if-no-files-found: error
+          retention-days: 30
+      - name: Keep the test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Test screenshots (Mac)
+          path: e2e/output/
+          if-no-files-found: ignore
+          retention-days: 14

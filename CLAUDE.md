@@ -120,7 +120,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
   (why, what, what was measured, what was tried and not kept), `docs/DEVELOPMENT.md` brought up to date.
 - **Fast checks only** (the user's wish, 9 December): type check, `npm test`, build, and a look in the test browser
   at what changed. **No Windows builds and no long suites** (`sh scripts/check-all.sh`) unless the user asks; push
-  with `[skip ci]` in the commit's title. (A build by hand, about 95 minutes: `gh api -X POST
+  with `[skip ci]` in the commit's title. (By hand, 45 minutes; the installer alone 5 with `-f "inputs[check]=installer"`; the Mac: `mac.yml`. `gh api -X POST
   repos/naregdemirjian/MapMaker/actions/workflows/windows.yml/dispatches -f ref=<branch>`.)
 - Only `gh api` works here (no `gh pr`, `gh run`).
 - Never commit `e2e/_*.e2e.ts` (scratch tests). Never use git commands that throw away uncommitted work.
