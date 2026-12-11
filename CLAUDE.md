@@ -10,7 +10,7 @@ change it when the user changes a wish.
   and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D395** (D400 to D405 are the globe's: after D399 go on from D406).
+  trying a thing again. **The next number is D396** (D400 to D405 are the globe's: after D399 go on from D406).
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -21,17 +21,11 @@ change it when the user changes a wish.
 `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`); prove the same land there
 (`kit/same.e2e.ts`).
 
-**Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`): its four steps are through.**
+**Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`)**: plain faults and mountains done (D346, D347; the
+too-high land mended, D350: peaks 6 to 9 km); grain and deserts measured, not built (D348, D349).
 
-1. Plain faults: **done** (D346).
-2. Mountains: **colours done** (D347); **the too-high land mended** (D350): peaks 6 to 9 km (were 15 to 24).
-3. Grain from the land's shape: **measured, not built** (D348).
-4. Deserts: **measured, not built** (D349).
-
-**The fine pattern from the Earth's photograph is in the app** (D352).
-**The finer pattern is in the app** (D369): the Earth's grain to 2.44 km close in, tied to the planet's relief
-(D368); `stage3/finer/build.sh` remakes its data.
-**9 December: the user asked for three: the tie, the finer picture, one pass of optimising (all done: D368, D369, D389).**
+**The Earth's fine pattern is in the app** (D352; finer, to 2.44 km close in, tied to the planet's relief: D368,
+D369; `stage3/finer/build.sh` remakes its data).
 After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
@@ -67,11 +61,9 @@ continents (D332); wetter interiors (D339); nineteen settings and four structure
 plain view (D305); a number can like a wrong look (D312): **the user's eye outranks it**; what is seen in the app
 is the judge: looking there found three plain faults in an hour (D337, D338, D341), long studies none.
 
-**The user's choices**: phase 3 before phase 2 (1 December 2026); the smoother coasts of D313 (2 December);
-islands and coasts next (3 December); **results must be worth their usage (4 December: see "Usage")**; **5 December: the gulf
+**The user's choices**: the smoother coasts of D313; **results must be worth their usage (4 December: see "Usage")**; **5 December: the gulf
 rule left out; rivers on the map get small bends drawn by lot** (made-up shapes against D194, knowingly; drawn
-only, so kept planets show them too); **6 December: the too-high land mended, then the learned fine pattern (4.5),
-proof first**.
+only, so kept planets show them too).
 
 **Dropped, knowingly**: the ice age's shapes; a new rain model; great river basins; trenches at sea; the seas'
 temperature; more hotspot groups; the supercontinent event's mark.
@@ -82,20 +74,24 @@ temperature; more hotspot groups; the supercontinent event's mark.
   the user imagines, fast and frictionless; no ideas of the software's own (no "drone ports"), nothing made unasked,
   never in the user's way. Templates only for the makers, of common real parts (a beach, row houses), as starting
   points (D388). Judge every feature by this (D387).
-- Interface, Earth maps, tools, presentation, export. Planet work only as the user asks (9 December: above).
-- Find faults by looking, in a test browser (scratch `e2e/_*.mjs`, D353).
+- Interface, Earth maps, tools, presentation, export. Planet work only as the user asks.
+- Find faults by looking, in a test browser (`e2e/_*.mjs`, D353).
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
 - **The terrain view matters most to the user** (the Earth's: D355 to D360; planets' close-ups: D390). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
 - **Story line** (plan D377; `docs/research/storyline/`): steps 1 and 2 done (D378, D379). Next: sections, who takes
   part, lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
-- **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
+- **Disasters**: done (D361–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386).
   The plan's "later" waits for the user.
 - **City maps** (design D387, D388, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user. Real cities
   measured: `docs/research/city-maps/real/`.
 - **The globe** (D400 to D405, `docs/GLOBE_PLAN.md`): done. 60 fps first. A program reads 16 pictures at most
   (D394: Direct3D; checked on Windows in 4 minutes: the build's `check: globe`).
+- **Views and links (the user, 11 December; plan D395, `docs/VIEWS_AND_LINKS_PLAN.md`)**: a view is a way to see a
+  map (the View button, top right: map, terrain, globe) and changes nothing of it; the globe is a view, not a studio.
+  Maps connect only by links the user makes (a flat map as a city, country or area of a planet map; a planet in a
+  solar system). The projects page is a popup at the start.
 - **Galaxy maps (D391, D392)**: in 3D, rendered as photographs, sharp close in; an atlas look.
 
 ## The user

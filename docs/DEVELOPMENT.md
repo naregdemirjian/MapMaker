@@ -9,6 +9,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **Views, links between maps, the projects popup: planned (11 December 2026, D395).** `docs/VIEWS_AND_LINKS_PLAN.md`:
+  the View button (map, terrain, globe; a way to see a map that changes nothing of it), the globe as a view and no
+  longer a studio, links between maps made by the user alone, the projects page as a popup. Four steps, D396 to D399.
 - **The globe on Windows graphics cards (11 December 2026, D394).** It never appeared there: its main program read
   17 pictures and Direct3D allows 16. Now 16 (the air's two as layers of one); a failure is said, not retried without
   end; a unit test counts the pictures and the Windows build opens the globe through Direct3D

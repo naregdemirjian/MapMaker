@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D395. Views, links between maps and the projects popup: the plan (11 December 2026)
+
+**Why.** The user, 11 December: the globe is "simply a view", not a page beside History and Timeline; "you're meant
+to just see the map you made in a global view. It only becomes connected to something like other planets, or a solar
+system, or a galaxy (or even a flat map connected to a planet map) when the user manually connects it. Almost like a
+link, and then they decide on how it is linked up." A "View" button at the top right, "very very simple", which
+"does not change the actual map". The projects page a popup at the start, as in DaVinci Resolve. "First plan how
+this is going to work out … and then execute on it."
+
+**What is decided** (`docs/VIEWS_AND_LINKS_PLAN.md`; the picture `docs/research/views-links/plan.png`).
+
+- **Three ideas.** A map is what the user makes. A view is a way to see one map and changes nothing of it. A link is
+  the only thing that joins two maps, and only the user makes one.
+- **The View button**, right end of the studios bar: a planet map's Map, Terrain, Globe; a flat map's Map; a solar
+  system's Orbits, Side by side, Globe; a star map's 3D, Chart; a galaxy's 3D, Picture. A choice is kept on this
+  computer, map by map, out of the undo history and the project. In Presentation it offers Map and Terrain and sets
+  what the shots show (kept with the map, as "What is shown" does).
+- **The globe is a view**: no Globe studio; it stands in the Map panel's place and shows the map open, the map as
+  drawn first. Its options come with it. No picker of worlds on a planet map; the other planets are a solar-system
+  map's Globe view. Nothing beyond the planet unless linked.
+- **Links**: "this map is ⟨a thing⟩ on ⟨another map⟩" (a flat map a country, city or area of a planet map; a planet
+  map a body of a solar system; that a star of a star map; that a system of a galaxy). Made from either side (the
+  map's Properties; the thing's Properties and right-click: Create a map…, Link a map…), opened both ways, shown in
+  the Maps list as a tree, kept on the closer map (`parent_space_id`, unused until now). Unlinking deletes nothing.
+- **The projects popup**: a window in the middle at the start (the desktop app's own window at that size, full once
+  a project opens); File › Projects… shows it over the work.
+
+**What was found on the way.** Countries and cities already belong to the whole project and are placed map by map
+(a city can stand in the list unplaced): a link needs no new kind of thing. A map's terrain shown is kept in the map
+today, with a column for working and one for exports: the first choice of a map never viewed here, and still what
+exports show. A new Earth map has no terrain look of its own: the Terrain view draws it with the first look. A space
+map's bodies are not kept anywhere (a "custom solar system" is the real one's): a planet map links as one of them.
+A map still cannot be deleted (left for its own decision by the flat maps' entry).
+
+**Order.** The View button and the globe as a view (D396); the projects popup (D397); links between flat maps and
+planet maps (D398); links to and among space maps, and the globe leaving its planet along them (D399).
+
 ### D394. The globe did not appear on Windows graphics cards: its main program read 17 pictures, one too many
 
 **Why.** The user (11 December), with the first installer that held the globe: it stays at "Reading the pictures".
