@@ -5,11 +5,11 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **The work is on the branch `claude/blissful-ride-vlwibx`** (since D380), from `claude/upbeat-ptolemy-6erec9`
-  (D362 to D379). `main` is old. Base work on it, or start yours from it and name it here.
+- **The work is on the branch `claude/blissful-ride-vlwibx`** (since D380). `main` is old. Base work on it, or
+  start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D389.**
+  trying a thing again. **The next number is D390.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -95,8 +95,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386).
   The plan's "later" waits for the user.
-- **City maps** (design D387, D388, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user. Real cities
-  measured: `docs/research/city-maps/real/`.
+- **City maps** (design D387 to D389, `docs/CITY_MAPS_PLAN.md`): not built; steps C0 to C6, first the building
+  tools to the left (C0). Real cities measured: `docs/research/city-maps/real/`.
 
 ## The user
 

@@ -1,4 +1,4 @@
-# City maps: concept pictures (D383, redrawn for D387), and real cities measured (D388)
+# City maps: concept pictures (D383, redrawn for D387; more for D389), and real cities measured (D388, D389)
 
 Mock-ups of the design in `docs/CITY_MAPS_PLAN.md`, drawn before anything is built. They are not the app: an invented
 modern metropolis, Halvern (24 × 15 km: a coast and a bay, hills, two rivers, an old centre, motorways, rail and
@@ -15,9 +15,10 @@ brings none of them. (The scripts make the whole city by themselves only so that
 0. `0-you-invent-the-app-builds` — the rule in three moves on the old rail yards: a few streets and buildings drawn
    by hand; the app measures them and shows the numbers; the area outlined is filled in the same manner, round a
    locked building. Below: what the app never does.
-1. `1-city-workspace` — the city on its Map Studio page, with the flat maps' build bar: Fill at work on the rail
-   yards (one of the maker's recipes, version 2 of 3, roads, rail and a locked building kept), the maker's kinds in
-   the layers with "+ New kind…", the recipe's numbers, the maker's own questions under Find; the timeline at 2050.
+1. `1-city-workspace` — the city on its Map Studio page, **the building tools in a column on the left** (D389):
+   Fill at work on the rail yards (one of the maker's recipes, version 2 of 3, roads, rail and a locked building
+   kept), its choices in the panel beside the column, the maker's kinds in the layers with "+ New kind…", the
+   maker's own questions under Find; the timeline at 2050.
 2. `2-how-a-city-is-made` — you block it out, the app fills it in: ground and water, your recipes painted, the big
    lines, areas, then streets and lots, then buildings. No fixed order.
 3. `3-every-scale` — the same data at 24 km, 6 km, 1.5 km and 640 m.
@@ -31,7 +32,7 @@ brings none of them. (The scripts make the whole city by themselves only so that
    parts.
 8. `8-works-with-everything` — layers for Photoshop, SVG for Illustrator and Inkscape, After Effects, 3D (an
    isometric drawing of the buildings raised to their heights), a GeoPackage table for QGIS, map tiles.
-9. `9-the-steps` — the flat maps' five steps (built) and the five city steps (about thirteen sessions).
+9. `9-the-steps` — the flat maps' five steps (built) and the seven city steps, C0 to C6 (about twenty sessions).
 10. `10-what-can-go-here` — the user's coast example (D388) in four steps: a stretch of shore outlined with the pen;
     what fits there, each drawn for that very stretch (beach, beach and coast walk, coast walk, beach and park,
     quay, marina); the chosen one built inside the outline; the same after its maker changed it (a number, an edge
@@ -40,6 +41,19 @@ brings none of them. (The scripts make the whole city by themselves only so that
     black) with their numbers. 13. `13-real-seafronts` — 14 real seafronts with their cross-sections. These three
     are not concept art: `real/draw.py` draws them from OpenStreetMap (© OpenStreetMap contributors); see
     `real/README.md`.
+14. `14-real-city-layouts` — 24 real cities, each a square of 50 km, in six families, with their main roads, ring
+    roads, railways and airports and their numbers. 15. `15-real-old-towns` — 12 real walled towns at one scale.
+    16. `16-real-skylines` — Manhattan below Central Park and central Chicago from the side, at true heights. Not
+    concept art either: `real/citydraw.py`, `real/oldtowns.py` and `real/skyline.py` draw them (D389).
+17. `17-a-layout-for-the-whole-city` — six layouts of main roads, each drawn for the same outlined place, and the
+    chosen one made the maker's own: handles, a road bent, a road drawn by hand kept, one part given the grid.
+18. `18-heights` — the skyline set by two peaks (the plan by height, with shadows), the side view along a line,
+    the same map tilted, and what real skylines do.
+19. `19-detail-close-in` — one street four times: what is kept on the map; with its kind's close-up; after one
+    change to the kind; a stretch made real, one tree moved and one taken out. Below: who holds each part of the
+    making.
+20. `20-any-era` — a walled town (wall, gates, market and church by hand; the rest filled), a city of today, and a
+    plan of the maker's own (one slice drawn, repeated eight times by the symmetry guide).
 
 What the concept measured (in Chromium on a cloud computer, one thread): the city is made in about 7 seconds; the
 rail yards (0.58 km²) are filled in 0.3 to 0.4 seconds; a view is drawn in about a second or less. These are not the
@@ -52,7 +66,7 @@ cd docs/research/city-maps/concept && npm install
 ```
 
 ```bash
-node docs/research/city-maps/concept/capture.mjs f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10 2
+node docs/research/city-maps/concept/capture.mjs f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13,f14 2
 ```
 
 ```bash

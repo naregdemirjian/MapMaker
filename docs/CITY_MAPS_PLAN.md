@@ -1,4 +1,4 @@
-# City maps: the design (D383, rethought in D387, templates in D388; 10 December 2026)
+# City maps: the design (D383, rethought in D387, templates in D388, the whole city in D389; 11 December 2026)
 
 A design, not built. It replaces the first design of the same day (D383), in which the app invented parts of the
 city; the user corrected that (below). Concept pictures: `docs/research/city-maps/` (one invented city, Halvern,
@@ -30,8 +30,16 @@ a city's maker defined).
   sea that change by year; a year built and a year gone on everything, all set by you.
 - **Works with everything**: the flat maps' Photoshop, Illustrator, Inkscape and After Effects, plus 3D and map
   software; every layer carries the name of one of your kinds.
-- **Five steps, about thirteen sessions**, on the finished flat maps (D381 to D386). A city you can draw, fill and
-  lock after three steps, about eight sessions.
+- **The building tools stand on the left** (D389), in one column, each with its name; a tool's choices are in the
+  panel beside it, and the map has the rest of the window.
+- **A whole city in broad strokes** (D389): its main roads from one of six layouts that real cities have, its
+  skyline from a few peaks, its fine detail from each kind's "close up". Each is set once for a district or a whole
+  city, and changed anywhere by hand.
+- **Any era** (D389): a walled town, a city of today, a plan no one has built, with the same tools.
+- **Hyper detail that stays light** (D389): the map keeps every street, lot and building; trees, pavements and roofs
+  are drawn from the kind as you come near, and become things of yours where you touch them.
+- **Seven steps, about twenty sessions** (a guess), on the finished flat maps (D381 to D386). A city you can lay
+  out, draw, fill and lock after four steps, about eleven sessions.
 - **Nothing else gets slower** (the user's condition for city maps, D38, D44).
 
 ## What the user asked (10 December 2026)
@@ -57,6 +65,19 @@ After the second design (D387), which brought nothing ready-made at all:
 > and one maybe being a coastline walk or path or even a beach area. And then after we generate that part we can
 > customize it in other ways. Plus, look through actual city layouts in real life and see how buildings are
 > positioned the size disparity and stuff in the buildings and roads and everything like that."
+
+The fuller brief (11 December 2026; D389):
+
+> "Design a system for making massive city maps. And a few tools to actually make it work with procedural generation
+> and also manual tools and stuff like that. This needs to be really good so study how modern cities are built and
+> the different layouts of them. And also make it so the building tools are on the left side, not the top. Because
+> these maps of large cities will be massive and hyper detailed there will be a lot of procedural generation, but it
+> needs to be completely in the users control. Design how we will do this first, as it is very important. Design the
+> magnificent system and tools and processes you will design so a user isn't limited by anything, he could make from
+> medieval designs to futuristic designs and stuff like that. Including the fact that modern and future cities will
+> have a lot of elevation because of skyscrapers so design and think about how we will incorporate that as well. But
+> that's just a side thing which isn't too much of a priority. Also think of anything else you reckon is important
+> and you reckon will help make this feature a truly impressive thing."
 
 ## The rule, and its seven tests
 
@@ -93,6 +114,7 @@ Four building blocks; there is nothing else.
 | Level | on the ground, raised, under ground, on water; or on a level you named |
 | How it meets others | for each other kind: join, pass over, pass under, stop, ignore; at water and hills: bridge, tunnel, follow, nothing |
 | For the makers | whether buildings face it, whether a fill stops at it, what repeats along it or inside it |
+| Close up (D389) | what is drawn when you come near: pavements, lanes, trees, lamps, gardens, roofs, each a number |
 
 A kind is made in three ways: draw a thing, set it as you like, "Save as a kind…" (the short way: three actions);
 copy a kind and change it; or from nothing. Change a kind and everything of that kind follows. One thing may differ
@@ -111,12 +133,14 @@ Picture `4-tools`. No maker runs unasked; each works inside the area or along th
 
 | Maker | You give | The app does |
 |---|---|---|
+| **Layout** (D389) | an outline, a centre or a direction, and a layout | the main roads of a whole city or a part, fitted to the ground; nothing else |
 | **Fill** | an area, and one of your recipes or a place to be "like" | streets, lots, buildings and open ground inside the area |
 | **Connect** | two or more places and a kind of line | finds the way: round hills, over or under what the kind says, joined at both ends |
 | **Repeat** | a thing or a stamp, and where: along a line, in an area, a grid, a ring, on everything found | places it as often and as varied as you say, fitted to the ground |
 | **Divide** | an area and sizes | lots along its streets; or any area cut along lines you draw |
 | **Names** | a list or samples of yours, and what to name | names from them, kept out of each other's way |
 | **Years** | outlines at dates, a brush, or a number | a year for everything inside, spread in between |
+| **Skyline** (D389) | peaks: where, how high, how far the heights fall away | a height for every building inside |
 
 Every maker alike: the result shows while you drag or change a number; **Try another** draws the lot again (each
 version keeps its number, so any comes back); Keep, or Cancel with nothing changed; one undo for the whole result.
@@ -150,11 +174,13 @@ every list. Nothing of it is on the map until you choose it for a place you gave
 
 | Form | It fills | Starter templates (✓: measured from real cities) |
 |---|---|---|
-| **Fabric** | an area, with streets, lots and buildings | Row houses ✓ · Houses on lots, on a grid ✓ and in closes ✓ · Blocks round courtyards ✓ · Towers on a grid ✓ · Slabs and towers in open ground ✓ · Old centre ✓ · Small houses on narrow lanes ✓ · Sheds and yards ✓ · Big stores and car parks ✓ |
-| **Strip** | bands along a shore, a river, a road or a railway | Beach ✓ · Coast walk ✓ · Beach and coast walk ✓ · Beach and park ✓ · Quay · Marina · Riverside walk · Boulevard · Main street |
-| **Site** | one bounded thing | Park · Square · Sports ground · School · Cemetery · Car park · Market |
+| **Layout** (D389) | a whole city or a part: its main roads only | Grid of main roads ✓ · Rings and spokes ✓ · Grown along old roads ✓ · Along the shore ✓ · Mesh of motorways, many centres ✓ · Sectors ✓ |
+| **Fabric** | an area, with streets, lots and buildings | Row houses ✓ · Houses on lots, on a grid ✓ and in closes ✓ · Blocks round courtyards ✓ · Towers on a grid ✓ · Slabs and towers in open ground ✓ · Old centre ✓ · Small houses on narrow lanes ✓ · Sheds and yards ✓ · Big stores and car parks ✓ · Old town inside a wall ✓ (D389) |
+| **Strip** | bands along a shore, a river, a road or a railway | Beach ✓ · Coast walk ✓ · Beach and coast walk ✓ · Beach and park ✓ · Quay · Marina · Riverside walk · Boulevard · Main street · Town wall with gates ✓ · Line with stops ✓ (D389) |
+| **Site** | one bounded thing | Park · Square · Sports ground · School · Cemetery · Car park · Market · Market square ✓ (D389) |
 
-Big single places (an airport, a stadium, a motorway junction) stay stamps you draw, unless the user asks for them.
+Big single places (a stadium, a motorway junction) stay stamps you draw. An airport, a port and a railway station
+could be site templates if the user wishes (airports are measured: below); they are not in the steps.
 
 **Pick, choose, make it yours** (picture `10`, the user's coast example):
 
@@ -192,6 +218,145 @@ the same tool, must fall inside the range of its real examples (buildings a hect
 footprint, the big against the small, walls shared, fronts apart, the size of blocks), and it is looked at beside
 the real squares at one scale.
 
+## A whole city: its layout (D389)
+
+Pictures `17-a-layout-for-the-whole-city` (the tool) and `14-real-city-layouts` (24 real cities, measured). A city
+of 50 km cannot be drawn road by road. So the main roads come the way everything else does: **outline, choose,
+make it yours.**
+
+**What a layout is.** A template for the main roads of a whole city, and nothing more. It lays ordinary lines of
+your kinds inside the outline you drew, fitted to your ground: it stops at the sea, bridges rivers and thins out on
+hills, as its numbers say. It lays **no district, no centre and no name**: a centre is where you click. The cells
+between its roads are places to fill.
+
+| Layout | You give | Its numbers | Measured in |
+|---|---|---|---|
+| **Grid of main roads** | an outline, a direction | how far apart; which roads are wider; roads that cut across | Chicago, Phoenix, Toronto |
+| **Rings and spokes** | an outline, a centre | how many roads out of the centre; how many rings and where; a half ring | Moscow, Paris, Beijing, Houston |
+| **Grown along old roads** | an outline, a centre, the ways out of the city | how many old roads; how often they join; a bypass | London, Tokyo, São Paulo, Rome |
+| **Along the shore** | an outline, a shore or a river | how many roads follow it and how far inland; cross streets | Rio de Janeiro, Hong Kong, Dubai |
+| **Mesh of motorways, many centres** | an outline, the centres | how far apart the motorways; main roads between them | Los Angeles, Houston |
+| **Sectors** | an outline, a direction | the size of a sector; its green middle | Islamabad |
+
+**Made yours** (picture `17`, below the six): drag the centre, a ring, a spoke; bend or delete any road; draw your
+own (a layout keeps what is there and joins to it); **give one part another layout** (no real city is one layout
+alone); Try another; "Save as my layout…". The numbers are open as everywhere.
+
+**What real cities do, as a whole.** Measured in 24 cities, each a square of 50 km round its centre:
+
+| Real cities | Measured |
+|---|---|
+| Few are one layout | a clear grid in three (72 to 88 % of the main roads' length runs in two directions; 23 % by chance), a weaker one in six more (46 to 64 %); the rest 25 to 35 % |
+| A grid's main roads repeat | every 1.6 km in Chicago and Phoenix (the mile), 2.0 km in Toronto, 1.8 to 1.9 km in Islamabad |
+| Ring roads | whole rings in ten of 24, half rings in three, none in eleven; 2.6 to 21 km out; rings of streets where old walls stood, 2.4 to 5.5 km out (Moscow, Tokyo) |
+| Main roads | one every 0.7 to 1.3 km where the city is dense; every 1.5 to 2.8 km in planned and thin cities |
+| Roads out of the centre | 5 to 24 main roads cross a circle 6 km out (usually 14) |
+| The form is in a few great roads | of all main roads' length 33 to 51 % runs outward and 24 to 37 % round (a third each by chance) |
+| Motorways | one every 3.1 to 16.7 km (usually 6.3) |
+| Railways and metro | 0 to 19 railways leave the city; metro stops 0.4 to 1.1 km apart |
+| The first airport | 2.9 to 38 km² (usually 10.8), 4.9 to 28 km out (usually 20); its longest runway 1.5 to 4.3 km |
+| Industry | 0.5 to 12 % of the land within 20 km (usually 5 %) |
+
+How far to trust it: one tool of ours on OpenStreetMap (© OpenStreetMap contributors); checked on known sizes
+(the mile grid of Chicago and Phoenix reads 1,600 to 1,640 m for 1,609; Toronto's 2,020 to 2,060 for 2,012; four
+runways within 1 %; the ring roads of Moscow, Paris, Beijing, Rome and Washington are found where they are). Rings
+are named by a rule, and two false ones were left out by hand (London, Melbourne). 24 cities give starting numbers,
+not statistics.
+
+## Any era, with the same tools (D389)
+
+Pictures `20-any-era` and `15-real-old-towns`. Nothing in the tools belongs to a time. A maker knows lines, areas
+and numbers; what a thing is, how it looks and when it stood is yours.
+
+- **Old towns**: measured in 15 real walled towns, for three templates (Old town inside a wall; Town wall with
+  gates; Market square). You draw the wall and click the gates; the app fills the inside.
+- **Today**: the layouts and the fabric, strip and site templates above.
+- **A time to come, or a place that never was**: no template, on purpose. Your kinds, any height and level, and
+  the shape helpers below make plans no real city has. Picture `20`, right: one slice drawn and filled, repeated
+  eight times round a centre.
+- **Guides and symmetry** (new, by hand): a guide is a line, a circle, a grid or a number of ways round a centre
+  that pens and makers snap to. With symmetry on, what you draw or fill in one part appears in the others as you
+  work; "Make separate" ends it, and each part is then its own.
+- **One map, all its years**: the walled town and the towers that replaced it can be one map (Years, below).
+
+| Real walled towns (15) | Measured |
+|---|---|
+| Inside the wall | 2.4 to 220 hectares (usually 53); the wall 0.57 to 6.3 km round; a gate each 170 to 1,300 m of wall |
+| Streets | 3 to 7 m from front to front at the narrow end, 6 to 15 m usually |
+| Blocks | about 60 × 100 m (48 to 87 by 82 to 149) |
+| Ground built on | 34 to 57 % in most (20 to 57 % in all) |
+| Buildings | the usual footprint 77 to 470 m²; 31 to 52 % of crossings are four-way |
+| The largest open place | 30 × 60 m to 96 × 151 m |
+
+Checked on known sizes: Nördlingen's wall reads 2.8 km with 5 gates (2.7; 5), Aigues-Mortes's 1.7 km with 10 gates
+(1.64; 10), Siena's Campo 96 × 151 m. Buildings a hectare read too low where a whole block is mapped as one.
+
+## Heights (D389; a side matter, so it stays light)
+
+Pictures `18-heights` and `16-real-skylines`. Every building has a height already. Three things are added:
+
+- **Skyline**: click where the city peaks, drag how high and how far the heights fall away; or brush; or type a
+  height on one building. The app gives each building inside its height, with three numbers of yours: how many stay
+  low, how much the larger buildings rise above the smaller, and whether heights set by hand are kept (they are, at
+  first).
+- **Three ways to see them**, the plan staying where you work: heights by colour with shadows at an hour you pick;
+  **the side view** along a line you draw (drag a top and the building is that high; on many levels the same view
+  is a cut through decks and tunnels); the map tilted.
+- **3D programs** get the true heights (Send to…).
+
+| Real skylines | Measured (Manhattan below Central Park: 21,482 buildings, heights known for 99 %) |
+|---|---|
+| Most buildings are low | half under 18 m, nine in ten under 50 m; the tallest 541 m |
+| A few hold most | the tallest tenth of the buildings holds 72 % of the building volume |
+| Towers stand together | 79 m from one tower of 150 m to the next; a tower of 150 m stands in 27 % of the 250 m squares, and there 56 % of the buildings are still under 30 m |
+| Heights fall away fast | round a tower of 200 m, nine in ten buildings are under 136 m within 150 m, under 50 m at 300 to 600 m, under 26 m at 1 to 2 km |
+| The taller, the larger on the ground | the usual footprint 168 m² under 30 m, 699 at 30 to 100 m, 1,646 at 100 to 200 m, 2,800 m² over 200 m |
+
+Central Chicago agrees in kind (3,753 buildings; heights known for 59 %, mostly from floors). Both tallest read
+right: 541 m and 527 m.
+
+## Hyper detail on a massive map, in your hands (D389)
+
+Picture `19-detail-close-in`. A city of a million buildings cannot keep every tree and kerb one by one, and nobody
+could tend them. So detail has two depths:
+
+| Depth | What | Where it lives |
+|---|---|---|
+| **The structure** | every street, lot and building, with its outline, height, kind and years | kept on the map, made once when you keep a fill; it never changes by itself, and a print or an export gives exactly it |
+| **The close-up** | pavements, kerbs, lanes, trees, lamps, hedges, paths, roofs | in the kind, as numbers; drawn when you come near, the same every time; kept nowhere |
+
+Change a kind's close-up once and every street of that kind in the whole city shows it; nothing is made again.
+**Make real** turns the close-up of a street, a block or a district into ordinary things of the map, kept and
+yours: move a tree, take one out, give them years. Everything else goes on following the kind. A close-up is as
+open as the rest: your kinds have their own, and "none" is a choice.
+
+**Made by the app, held by you.** Every part of the making has its holder:
+
+| Part | Held by you so |
+|---|---|
+| Where | only inside the outline you drew, or along the line you drew |
+| What | the kind, template or recipe you chose; never one the app picked |
+| How much | all of it, or one part: only the streets, the lots, the buildings or the heights |
+| The numbers | open, with their units; each may follow a field you paint (denser here, lower there) |
+| Chance | Try another gives a new draw; each draw has a number, so any comes back |
+| What is there | kept and joined to; what you locked or changed by hand is never touched |
+| Afterwards | ordinary things: move, change, delete; or make it again with one number changed |
+| Never by itself | nothing is made, moved or refitted unasked; a kept city never changes |
+| How deep | the close-up follows the kind until you make it real |
+
+## From empty ground to a city: one way through (any order works)
+
+Picture `2-how-a-city-is-made`. No step is required and any can be done again, anywhere, at any time.
+
+1. **Ground and water** (the flat maps' tools; or the place pinned from a planet's region).
+2. **The outline and the main roads**: pick a layout, or draw them, or both.
+3. **Block it out**: brush "how dense" and "how high" in broad strokes; outline the parts.
+4. **Fill** each part: a template, a recipe of yours, or "like there". Try another; keep.
+5. **Shores, parks, sites; landmarks by hand; lock** what must stay.
+6. **The skyline**; levels above and below ground.
+7. **Close up**: set each kind's; make real where a shot goes close.
+8. **Years, names, looks**; then Send to…, a poster, the film.
+
 ## By hand
 
 - **Pens**, one for each block. The line pen joins what it meets as its kind says and makes the bridge or tunnel by
@@ -205,7 +370,14 @@ the real squares at one scale.
   stamp on each, delete. A question can be kept and stays up to date (a counter of your own: "streets that end at
   the rail: 6"). The app asks no such question by itself.
 - **Lock**: a thing, a layer, an area. What is locked is fixed for every maker.
-- **Rulers**: a tape, a scale bar, and outlines of real sizes to lay beside your work; for reference only.
+- **Rulers**: a tape, a scale bar, and outlines of real sizes to lay beside your work; for reference only. The
+  measured places are among them (D389): a block of Manhattan, a ring road of 10 km, a runway of 3 km, a walled
+  town of 50 hectares.
+- **Guides and symmetry** (D389; above, under "Any era").
+- **A picture underneath**: a sketch or a photograph of yours laid under the map to draw over (the flat maps'
+  Pictures, D386).
+- **The city in numbers**, when you ask: buildings, kilometres of each kind of line, the area of each kind, the
+  tallest. Counts only; the app judges nothing.
 
 ## Any height, any level; time; looks
 
@@ -227,11 +399,26 @@ Pictures `7-your-own-kinds`, `6-through-time`, `5-looks`, `3-every-scale`.
 
 ## The workspace
 
-Picture `1-city-workspace`. A city is a flat map on its Map Studio page, with the flat maps' build bar (Ground,
-Water, Land, Roads, Buildings, Symbols, Names, Pictures, Sheet): a shelf of tools, not an order. Under each group
-stand your kinds, with "+ New kind…". The picture shows Fill at work on the old rail yards: the area outlined, one of
-the maker's recipes chosen, version 2 of 3, the main roads, the rail and a locked building kept; on the right the
-recipe's numbers and the maker's own two questions under Find; the timeline at 2050.
+Picture `1-city-workspace`. A city is a flat map on its Map Studio page. **The building tools stand in one column
+on the left** (the user, 11 December; D389), each with its picture and its name, in three groups: **Build** (Ground,
+Water, Land, Roads, Buildings, Symbols, Names, Pictures, Sheet: the flat maps' tools), **Make** (Layout, Fill,
+Connect, Repeat, Divide, Skyline) and, below, Guides and Find. A shelf, not an order; a dot marks a tool the map
+has something of.
+
+- **Beside the column, the chosen tool's panel**: its choices and numbers, your kinds with "+ New kind…", your
+  library. What was a second bar along the top is here.
+- **On the right**: the chosen thing's properties, and the layers.
+- **Along the top only**: the pages, the map's name, the look, search, undo, Send to…. **Below**: the timeline.
+- The map has the rest. Today's flat maps have two bars along the top, the building steps and the chosen step's
+  choices (`docs/research/flat-maps/step1/3-town.jpg`): together about 70 of the 1,118 pixels of height at the
+  user's size (read off that picture). The column is some 25 pixels wider than today's narrow strip on the left (a
+  guess, settled in step C0).
+
+Moving the two bars is step C0: the same tools, the same keys, nothing removed.
+
+The picture shows Fill at work on the old rail yards: the area outlined, one of the maker's recipes chosen, version
+2 of 3, the main roads, the rail and a locked building kept; on the right the area's years and the maker's own two
+questions under Find; the timeline at 2050.
 
 ## What the app decides by itself, and what was left out
 
@@ -245,7 +432,7 @@ how things are drawn when they are small.
 | A catalogue of places and junctions (airport, stadium, cloverleaf…) | stamps saved from what you drew; common real parts came back as templates for the makers (D388) |
 | Periods of history with rules of growth | the years you give |
 | Street patterns named after real cities; kinds of district | patterns as numbers; "like there"; templates named by what they are (D388) |
-| The app laying out main roads, centres and districts | you draw or connect them |
+| The app laying out main roads, centres and districts | you draw or connect them; or you pick a layout for the main roads of the place you outlined (D389), which lays no centre, district or name |
 | Nine levels in a fixed order | any tool at any time |
 | "Check the city" with suggested fixes | Find and change, asked by you |
 | A button that makes a whole city | Fill, on the area you give (a whole city, if you outline one) |
@@ -293,7 +480,14 @@ the city pinned into its region and planet.
 - **Connect**: the cheapest way over the ground's heights, by the kind's own costs (slope, water, built ground).
 - **Big**: 1 km tiles; making in background workers (WebAssembly if needed, as for the planets, D345); detail by
   zoom; WebGL for the buildings if the canvas is too slow (measure first).
-- **Kept cities never change**: everything made is stored, not only its recipe; makers carry versions (D269).
+- **Kept cities never change**: the structure made is stored, not only its recipe; makers carry versions (D269).
+  The close-up is not stored: it is drawn from the kind's numbers and the thing's own place by a routine with a
+  version, and a kept map keeps the version it was made with, so it too looks the same after an update.
+- **Layout** (D389): each layout is geometry from its few numbers (rings, spokes, a grid, lines along a shore),
+  cut to the outline and the water, then each road eased over the ground as Connect does. **Skyline**: a height
+  from the nearest peaks, the footprint and a draw by lot. **The side view**: the buildings within a band along
+  the line, drawn by distance; **the tilted map**: the buildings' drawing with a slanted camera (WebGL if needed).
+  **Symmetry**: one part is kept, the others are drawn from it until "Make separate".
 - **Exports**: the flat maps' writers with the kinds' names as layer names; glTF (one mesh per tile and kind); OSM
   XML; GeoPackage written with the app's SQLite.
 
@@ -311,8 +505,12 @@ the city pinned into its region and planet.
 - Whether Blender, Houdini and Unreal read our OSM and glTF as expected.
 - Whether a template's result passes for the real thing: none is built; the test above will say.
 - Templates not measured yet: quays, marinas, riversides, parks, squares, sports grounds; the lanes, pavements and
-  trees of a street; lots; heights (floors are mapped for under a tenth of the buildings in half the places). Two to
-  five places a family (one for sheds) give starting numbers, not statistics.
+  trees of a street (the close-up's first numbers are therefore guesses); lots; heights outside two centres of
+  towers. Two to five places a family (one for sheds) give starting numbers, not statistics.
+- Whether a layout fitted to rough ground still reads as its form; the layouts are drawn in the concept, not built.
+- The close-up's speed near in, and how it comes and goes between far and near without a jump.
+- The tilted map's speed with many buildings; how the side view reads on many levels.
+- Whether every choice of today's second bar fits the panel beside the column without crowding it (to see in C0).
 
 ## The steps
 
@@ -323,14 +521,16 @@ planets unchanged.
 
 | # | Step | After it, the user can | Sessions |
 |---|---|---|---|
+| C0 | The tools to the left | today's flat maps with the building tools in a column on the left and each tool's choices beside it; nothing removed | about 1 |
 | C1 | City-size, kinds of your own | a flat map of 50 × 50 km with 2 million buildings, measured first (tiles, WebGL if needed); make, copy and change kinds of lines, areas, buildings and names (the fixed lists become starter kinds); any height and level; a year built and gone on everything; the library and packs | about 3 |
-| C2 | Draw, connect, repeat | pens that join by kind, bridges and tunnels by themselves; Connect; stamps; Repeat along a line, in an area, on what was found; lock | about 2 |
+| C2 | Draw, connect, repeat; layouts | pens that join by kind, bridges and tunnels by themselves; Connect; stamps; Repeat along a line, in an area, on what was found; lock; guides and symmetry; **a layout of main roads** for a whole city or a part, made yours | about 4 |
 | C3 | Fill, with the first templates | recipes; fill an area with streets, lots and buildings, or one part only; **pick, choose, make it yours** with the ten fabric templates, each passing its test beside the real places; try another; made again round what is locked or drawn; numbers painted over the map; Divide | about 3 |
-| C4 | Shores and sites; like there; find and change | the strip templates (measured first where they are not) and the sites; fill "like there"; Find and change, with kept questions; names from your lists; looks of your own | about 3 |
-| C5 | 3D, map software, time | glTF, OSM and GeoPackage under your kinds' names; years spread between outlines; ground and sea by year; working in a year | about 2 |
+| C4 | Shores, sites, old towns; like there; find and change | the strip templates (measured first where they are not) and the sites; the old town inside a wall; fill "like there"; Find and change, with kept questions; names from your lists; looks of your own | about 3 |
+| C5 | Massive, and close in | the map drawn piece by piece as you move; each kind's close-up, and Make real; speed measured again at 2 million buildings | about 3 |
+| C6 | Heights, time, 3D | Skyline, the side view, the tilted map; years spread between outlines; ground and sea by year; working in a year; glTF, OSM and GeoPackage under your kinds' names | about 3 |
 
-About thirteen sessions (a guess from the flat maps' pace; the templates add two). A city you can draw, fill and
-lock: C1 to C3, about eight.
+About twenty sessions (a guess from the flat maps' pace: the templates added two, D389's parts seven). A city you
+can lay out, draw, fill and lock: C0 to C3, about eleven.
 
 **Not planned unless asked**: starting from a real city's streets (D354 took ready-made places out; OSM's licence
 asks for credit, and share-alike for its data); traffic, people or a city simulation; interiors; textured 3D.
@@ -345,6 +545,13 @@ asks for credit, and share-alike for its data); traffic, people or a city simula
 4. **Which templates first** (D388; the user settled that the library starts with templates of real parts): the ten
    fabrics, then the shore (recommended: they fill most of any city); or the parts the film's cities need most,
    named by the user.
+5. **The tools to the left, first** (D389): move today's bar of building steps into a column on the left as the
+   first step (recommended: the user asked for it, it is one session, and every later step is then built in its
+   place); or together with the first city step.
+6. **Big places as templates** (D389): an airport, a port, a railway station stay things you draw (recommended
+   until a city of the film needs one); or measured and made site templates in step C4.
+
+Until the user says otherwise, the recommendations stand.
 
 ## Learned from others (read, not tried)
 
@@ -373,3 +580,9 @@ that nothing is lost by it: kinds of your own, "like there", and Find and change
 
 **D388** brought one thing back, on the user's word and inside the rule: templates of common real city parts, for
 the makers only, each a starting point, with numbers measured from real cities.
+
+**D389** (the fuller brief of 11 December) added the whole city, inside the same rule: the building tools on the
+left; a fourth form of template, the layout of a city's main roads, from 24 real cities measured; the old town
+inside a wall, from 15; heights set in broad strokes and seen from the side, from two real centres of towers; detail
+in two depths, with a table of who holds what; guides and symmetry, so that a plan no real city has is as quick as
+one every city has.

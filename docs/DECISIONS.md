@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D389. City maps: the whole city (tools on the left, layouts, any era, heights, close-up detail); a design
+
+**Why.** The user's fuller brief (11 December): "study how modern cities are built and the different layouts of
+them … make it so the building tools are on the left side, not the top … massive and hyper detailed … a lot of
+procedural generation, but it needs to be completely in the users control … from medieval designs to futuristic
+designs … a lot of elevation because of skyscrapers … just a side thing … anything else you reckon is important".
+
+**The design** (`docs/CITY_MAPS_PLAN.md`: new sections; pictures 1, 9, 14 to 20), all inside D387's rule.
+- **The tools on the left**: one column, each tool named (Build: the flat maps' nine; Make: Layout, Fill, Connect,
+  Repeat, Divide, Skyline; Guides, Find); the chosen tool's choices in the panel beside it. Today's two bars along
+  the top take about 70 of 1,118 pixels. Moving them is step C0; nothing in `src/` was touched now.
+- **Layout**, a fourth form of template: the main roads of a whole city or a part, inside the user's outline,
+  fitted to the ground. Six: grid, rings and spokes, grown along old roads, along the shore, mesh of motorways,
+  sectors. It lays no district, centre or name; handles, numbers, another layout on a part, Save as my layout.
+- **Any era**: three old-town templates (inside a wall; wall with gates; market square); guides and symmetry for
+  plans no real city has; no template for the future.
+- **Heights** (kept light): Skyline (peaks: how high, how far it falls away), the side view along a line, the
+  tilted map.
+- **Detail in two depths**: the structure (streets, lots, buildings) is kept when a fill is kept; the close-up
+  (pavements, trees, roofs) is a part of the kind, drawn near in by a versioned routine and kept nowhere; "Make
+  real" turns it into things. A table says who holds each part of the making.
+
+**Measured** (`docs/research/city-maps/real/`, OpenStreetMap; scripts and numbers kept, not the data).
+- 24 cities, 50 km squares: a clear grid in three (72 to 88 % of main roads in two directions; 23 % by chance);
+  whole ring roads in ten, 2.6 to 21 km out; a main road every 0.7 to 1.3 km where dense; 5 to 24 main roads
+  cross a circle 6 km out; motorways every 3 to 17 km; the first airport 3 to 38 km², 5 to 28 km out.
+- 15 walled towns: 2.4 to 220 hectares; a gate each 170 to 1,300 m of wall; streets 3 to 7 m at the narrow end;
+  blocks about 60 × 100 m; 34 to 57 % built on in most.
+- Manhattan below Central Park (21,482 buildings): half under 18 m, nine in ten under 50 m; the tallest tenth
+  holds 72 % of the volume; 600 m to 1 km from a 200 m tower nine in ten are under 38 m.
+- Checked on known sizes: the mile grid (1,600 to 1,640 m), runways within 1 %, Nördlingen's wall and gates, the
+  two tallest towers (541 and 527 m).
+
+**Not known**: whether a layout on rough ground keeps its form; the close-up's first numbers (pavements and trees
+are not measured) and its speed. **Not kept**: a test of unbroken road for every ring (it lost true rings; two
+false rings were left out by hand instead); "the biggest building" of old towns (blocks are mapped as one).
+
+**Steps**: C0 to C6, about twenty sessions (a guess). **For the user**: C0 first; big places (airport, port,
+station) stay hand-drawn unless asked. **Checked**: every picture looked at; the scripts compile; no app code.
+
 ### D388. City maps: templates of real city parts, picked for a place; real cities measured (a design)
 
 **Why.** The user, on D387's design (10 December): "Maybe some things will be like defaulty set templates just for

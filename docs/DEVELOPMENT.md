@@ -125,6 +125,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   changed freely; their starting numbers measured from 31 real neighbourhoods and 14 seafronts
   (`docs/research/city-maps/real/`, OpenStreetMap), which also give each template its test; steps C3 and C4 grow
   (about thirteen sessions in all).
+  (D389) **City maps: the whole city** (a design, not built): the building tools in a column on the left (step C0
+  moves today's two bars; `BuildBar` in `src/ui/components/FlatBuild.tsx`); a fourth form of template, the layout of
+  a city's main roads (six, from 24 real cities measured); old-town templates (15 walled towns); Skyline, the side
+  view and the tilted map (two real centres of towers); detail in two depths (the structure kept, the close-up drawn
+  from the kind, "Make real"); guides and symmetry; steps C0 to C6, about twenty sessions.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any
