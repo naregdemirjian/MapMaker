@@ -1,0 +1,2638 @@
+{
+ "chicago": {
+  "land_km2_20": 690.1,
+  "water_share": 0.462,
+  "km": {
+   "motorway": 347,
+   "primary": 453,
+   "secondary": 1452
+  },
+  "grid": {
+   "share": 0.775,
+   "angle": 3,
+   "share_5km": 0.817,
+   "repeat": [
+    {
+     "m": 1620,
+     "strength": 0.49
+    },
+    {
+     "m": 1640,
+     "strength": 0.57
+    }
+   ]
+  },
+  "outward": 0.507,
+  "round": 0.252,
+  "motorway_outward": 0.797,
+  "motorway_round": 0.055,
+  "rings": [],
+  "rings_main": [
+   {
+    "km": 10.5,
+    "from": 8.6,
+    "to": 14.8,
+    "cover": 0.68,
+    "of_circle": 0.38
+   },
+   {
+    "km": 18.5,
+    "from": 14.5,
+    "to": 21.2,
+    "cover": 0.78,
+    "of_circle": 0.43
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 8,
+   "main_6km": 7,
+   "main_12km": 11
+  },
+  "spacing_m": {
+   "all": 818,
+   "primary_up": 3435
+  },
+  "motorway_every_km": 7.5,
+  "rail_lines_8km": 11,
+  "metro": {
+   "stations_10km": 78,
+   "apart_m": 747
+  },
+  "rail_stations": 112,
+  "airports": [
+   {
+    "name": "O'Hare International Airport",
+    "km2": 27.3,
+    "out_km": 25.6,
+    "runway_m": 3961,
+    "runways": 8,
+    "civil": true,
+    "cut": true
+   },
+   {
+    "name": "Chicago Midway International Airport",
+    "km2": 3.2,
+    "out_km": 14.3,
+    "runway_m": 1838,
+    "runways": 3,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 84.1,
+   "share_of_land": 0.122,
+   "half_within_km": 14.4
+  },
+  "largest_park_10km": {
+   "name": "Lincoln (Abraham) Park",
+   "ha": 431,
+   "out_km": 7.4
+  },
+  "name": "Chicago",
+  "family": "One grid"
+ },
+ "phoenix": {
+  "land_km2_20": 1251.6,
+  "water_share": 0.003,
+  "km": {
+   "motorway": 387,
+   "primary": 636,
+   "secondary": 1600
+  },
+  "grid": {
+   "share": 0.885,
+   "angle": 89,
+   "share_5km": 0.892,
+   "repeat": [
+    {
+     "m": 1600,
+     "strength": 0.58
+    },
+    {
+     "m": 1620,
+     "strength": 0.56
+    }
+   ]
+  },
+  "outward": 0.371,
+  "round": 0.317,
+  "motorway_outward": 0.447,
+  "motorway_round": 0.347,
+  "rings": [],
+  "rings_main": [
+   {
+    "km": 2.9,
+    "from": 2.2,
+    "to": 4.1,
+    "cover": 0.79,
+    "of_circle": 0.79
+   },
+   {
+    "km": 8.9,
+    "from": 6.7,
+    "to": 12.9,
+    "cover": 1.0,
+    "of_circle": 1.0
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 6,
+   "main_6km": 14,
+   "main_12km": 17
+  },
+  "spacing_m": {
+   "all": 1261,
+   "primary_up": 2932
+  },
+  "motorway_every_km": 10.5,
+  "rail_lines_8km": 3,
+  "metro": {
+   "stations_10km": 27,
+   "apart_m": 749
+  },
+  "rail_stations": 7,
+  "airports": [
+   {
+    "name": "Phoenix Sky Harbor International Airport",
+    "km2": 6.4,
+    "out_km": 6.1,
+    "runway_m": 3496,
+    "runways": 3,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Scottsdale Airport",
+    "km2": 1.1,
+    "out_km": 24.4,
+    "runway_m": 2511,
+    "runways": 1,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Glendale Municipal Airport",
+    "km2": 1.1,
+    "out_km": 22.3,
+    "runway_m": 2174,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 94.4,
+   "share_of_land": 0.075,
+   "half_within_km": 9.5
+  },
+  "largest_park_10km": {
+   "name": "Steele Indian School Park",
+   "ha": 29,
+   "out_km": 5.6
+  },
+  "name": "Phoenix",
+  "family": "One grid"
+ },
+ "toronto": {
+  "land_km2_20": 662.0,
+  "water_share": 0.47,
+  "km": {
+   "motorway": 367,
+   "primary": 366,
+   "secondary": 1183
+  },
+  "grid": {
+   "share": 0.723,
+   "angle": 16,
+   "share_5km": 0.797,
+   "repeat": [
+    {
+     "m": 2020,
+     "strength": 0.31
+    },
+    {
+     "m": 2060,
+     "strength": 0.3
+    }
+   ]
+  },
+  "outward": 0.333,
+  "round": 0.282,
+  "motorway_outward": 0.266,
+  "motorway_round": 0.364,
+  "rings": [
+   {
+    "km": 12.2,
+    "from": 10.0,
+    "to": 15.9,
+    "cover": 0.73,
+    "of_circle": 0.38
+   },
+   {
+    "km": 20.5,
+    "from": 16.4,
+    "to": 24.7,
+    "cover": 0.74,
+    "of_circle": 0.36
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 12.3,
+    "from": 10.0,
+    "to": 16.4,
+    "cover": 0.79,
+    "of_circle": 0.42
+   },
+   {
+    "km": 20.9,
+    "from": 16.7,
+    "to": 24.7,
+    "cover": 0.94,
+    "of_circle": 0.47
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 4,
+   "main_6km": 7,
+   "main_12km": 11
+  },
+  "spacing_m": {
+   "all": 1207,
+   "primary_up": 3352
+  },
+  "motorway_every_km": 6.6,
+  "rail_lines_8km": 7,
+  "metro": {
+   "stations_10km": 65,
+   "apart_m": 608
+  },
+  "rail_stations": 33,
+  "airports": [
+   {
+    "name": "Toronto Pearson International Airport",
+    "km2": 15.8,
+    "out_km": 20.0,
+    "runway_m": 3357,
+    "runways": 5,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 74.6,
+   "share_of_land": 0.113,
+   "half_within_km": 16.1
+  },
+  "largest_park_10km": {
+   "name": "Sunnybrook Park",
+   "ha": 200,
+   "out_km": 8.0
+  },
+  "name": "Toronto",
+  "family": "One grid"
+ },
+ "beijing": {
+  "land_km2_20": 1230.5,
+  "water_share": 0.025,
+  "km": {
+   "motorway": 959,
+   "primary": 1065,
+   "secondary": 1456
+  },
+  "grid": {
+   "share": 0.626,
+   "angle": 3,
+   "share_5km": 0.896,
+   "repeat": [
+    {
+     "m": 2860,
+     "strength": 0.13
+    },
+    {
+     "m": 2100,
+     "strength": 0.1
+    }
+   ]
+  },
+  "outward": 0.46,
+  "round": 0.347,
+  "motorway_outward": 0.483,
+  "motorway_round": 0.36,
+  "rings": [
+   {
+    "km": 4.4,
+    "from": 3.3,
+    "to": 5.6,
+    "cover": 0.82,
+    "of_circle": 0.82
+   },
+   {
+    "km": 6.8,
+    "from": 5.6,
+    "to": 8.2,
+    "cover": 0.86,
+    "of_circle": 0.86
+   },
+   {
+    "km": 9.6,
+    "from": 8.2,
+    "to": 11.7,
+    "cover": 0.77,
+    "of_circle": 0.78
+   },
+   {
+    "km": 13.7,
+    "from": 11.7,
+    "to": 17.4,
+    "cover": 0.93,
+    "of_circle": 0.93
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 2.1,
+    "from": 1.5,
+    "to": 3.0,
+    "cover": 0.87,
+    "of_circle": 0.88
+   },
+   {
+    "km": 3.9,
+    "from": 3.1,
+    "to": 5.1,
+    "cover": 0.83,
+    "of_circle": 0.83
+   },
+   {
+    "km": 6.3,
+    "from": 5.1,
+    "to": 7.1,
+    "cover": 0.78,
+    "of_circle": 0.78
+   },
+   {
+    "km": 8.2,
+    "from": 7.2,
+    "to": 9.1,
+    "cover": 0.78,
+    "of_circle": 0.78
+   },
+   {
+    "km": 10.0,
+    "from": 9.2,
+    "to": 11.5,
+    "cover": 0.62,
+    "of_circle": 0.62
+   },
+   {
+    "km": 13.0,
+    "from": 11.6,
+    "to": 15.7,
+    "cover": 0.88,
+    "of_circle": 0.89
+   },
+   {
+    "km": 18.7,
+    "from": 15.9,
+    "to": 20.5,
+    "cover": 0.7,
+    "of_circle": 0.72
+   },
+   {
+    "km": 22.4,
+    "from": 20.6,
+    "to": 24.8,
+    "cover": 0.83,
+    "of_circle": 0.83
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 20,
+   "main_6km": 19,
+   "main_12km": 33
+  },
+  "spacing_m": {
+   "all": 985,
+   "primary_up": 1608
+  },
+  "motorway_every_km": 4.1,
+  "rail_lines_8km": 6,
+  "metro": {
+   "stations_10km": 175,
+   "apart_m": 903
+  },
+  "rail_stations": 54,
+  "airports": [
+   {
+    "name": "Beijing Capital International Airport",
+    "km2": 21.7,
+    "out_km": 24.9,
+    "runway_m": 3789,
+    "runways": 3,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Nanyuan Air Base",
+    "km2": 2.3,
+    "out_km": 14.9,
+    "runway_m": 3152,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   },
+   {
+    "name": "Beijing Xijiao Airbase",
+    "km2": 1.9,
+    "out_km": 13.1,
+    "runway_m": 2418,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 48.3,
+   "share_of_land": 0.039,
+   "half_within_km": 15.9
+  },
+  "largest_park_10km": {
+   "name": "Olympic Park",
+   "ha": 266,
+   "out_km": 9.1
+  },
+  "name": "Beijing",
+  "family": "One grid"
+ },
+ "moscow": {
+  "land_km2_20": 1221.8,
+  "water_share": 0.021,
+  "km": {
+   "motorway": 297,
+   "primary": 659,
+   "secondary": 1480
+  },
+  "grid": {
+   "share": 0.267,
+   "angle": 8,
+   "share_5km": 0.286,
+   "repeat": [
+    {
+     "m": 220,
+     "strength": 0.23
+    },
+    {
+     "m": 220,
+     "strength": 0.25
+    }
+   ]
+  },
+  "outward": 0.465,
+  "round": 0.352,
+  "motorway_outward": 0.272,
+  "motorway_round": 0.627,
+  "rings": [
+   {
+    "km": 16.0,
+    "from": 13.9,
+    "to": 22.3,
+    "cover": 1.0,
+    "of_circle": 1.0
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 2.4,
+    "from": 2.2,
+    "to": 2.8,
+    "cover": 1.0,
+    "of_circle": 1.0
+   },
+   {
+    "km": 5.5,
+    "from": 4.3,
+    "to": 7.7,
+    "cover": 1.0,
+    "of_circle": 1.0
+   },
+   {
+    "km": 16.0,
+    "from": 13.9,
+    "to": 20.3,
+    "cover": 1.0,
+    "of_circle": 1.0
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 0,
+   "main_6km": 15,
+   "main_12km": 22
+  },
+  "spacing_m": {
+   "all": 1169,
+   "primary_up": 2972
+  },
+  "motorway_every_km": 15.7,
+  "rail_lines_8km": 14,
+  "metro": {
+   "stations_10km": 107,
+   "apart_m": 1142
+  },
+  "rail_stations": 82,
+  "airports": [
+   {
+    "name": "Sheremetyevo International Airport",
+    "km2": 10.4,
+    "out_km": 28.1,
+    "runway_m": 3698,
+    "runways": 2,
+    "civil": true,
+    "cut": true
+   },
+   {
+    "name": "Vnukovo International Airport",
+    "km2": 7.8,
+    "out_km": 28.2,
+    "runway_m": 3481,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Myachkovo Airfield",
+    "km2": 1.2,
+    "out_km": 31.1,
+    "runway_m": 1601,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 105.0,
+   "share_of_land": 0.086,
+   "half_within_km": 13.1
+  },
+  "largest_park_10km": {
+   "name": "Sokolniki Park",
+   "ha": 457,
+   "out_km": 6.5
+  },
+  "name": "Moscow",
+  "family": "Rings and spokes"
+ },
+ "paris": {
+  "land_km2_20": 1233.6,
+  "water_share": 0.014,
+  "km": {
+   "motorway": 617,
+   "primary": 1050,
+   "secondary": 1565
+  },
+  "grid": {
+   "share": 0.251,
+   "angle": 68,
+   "share_5km": 0.295,
+   "repeat": [
+    {
+     "m": 300,
+     "strength": 0.19
+    },
+    {
+     "m": 720,
+     "strength": 0.19
+    }
+   ]
+  },
+  "outward": 0.386,
+  "round": 0.33,
+  "motorway_outward": 0.429,
+  "motorway_round": 0.309,
+  "rings": [
+   {
+    "km": 5.1,
+    "from": 4.3,
+    "to": 7.8,
+    "cover": 0.99,
+    "of_circle": 0.99
+   },
+   {
+    "km": 10.5,
+    "from": 8.0,
+    "to": 15.1,
+    "cover": 0.93,
+    "of_circle": 0.93
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 2.1,
+    "from": 1.5,
+    "to": 2.8,
+    "cover": 0.83,
+    "of_circle": 0.83
+   },
+   {
+    "km": 3.6,
+    "from": 2.9,
+    "to": 4.5,
+    "cover": 0.67,
+    "of_circle": 0.68
+   },
+   {
+    "km": 5.3,
+    "from": 4.6,
+    "to": 7.8,
+    "cover": 0.77,
+    "of_circle": 0.76
+   },
+   {
+    "km": 10.4,
+    "from": 8.0,
+    "to": 12.2,
+    "cover": 0.94,
+    "of_circle": 0.94
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 11,
+   "main_6km": 21,
+   "main_12km": 30
+  },
+  "spacing_m": {
+   "all": 808,
+   "primary_up": 1495
+  },
+  "motorway_every_km": 6.8,
+  "rail_lines_8km": 14,
+  "metro": {
+   "stations_10km": 297,
+   "apart_m": 400
+  },
+  "rail_stations": 299,
+  "airports": [
+   {
+    "name": "Aéroport de Paris-Charles-de-Gaulle",
+    "km2": 30.8,
+    "out_km": 22.7,
+    "runway_m": 4203,
+    "runways": 4,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Aéroport de Paris-Orly",
+    "km2": 12.3,
+    "out_km": 14.3,
+    "runway_m": 3632,
+    "runways": 3,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Aéroport de Paris - Le Bourget",
+    "km2": 5.7,
+    "out_km": 13.2,
+    "runway_m": 2999,
+    "runways": 3,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 72.9,
+   "share_of_land": 0.059,
+   "half_within_km": 13.6
+  },
+  "largest_park_10km": {
+   "name": null,
+   "ha": 973,
+   "out_km": 7.4
+  },
+  "name": "Paris",
+  "family": "Rings and spokes"
+ },
+ "milan": {
+  "land_km2_20": 1248.7,
+  "water_share": 0.009,
+  "km": {
+   "motorway": 421,
+   "primary": 475,
+   "secondary": 688
+  },
+  "grid": {
+   "share": 0.314,
+   "angle": 5,
+   "share_5km": 0.37,
+   "repeat": [
+    {
+     "m": 2100,
+     "strength": 0.19
+    },
+    {
+     "m": 240,
+     "strength": 0.24
+    }
+   ]
+  },
+  "outward": 0.463,
+  "round": 0.306,
+  "motorway_outward": 0.494,
+  "motorway_round": 0.256,
+  "rings": [
+   {
+    "km": 8.7,
+    "from": 6.3,
+    "to": 12.5,
+    "cover": 0.79,
+    "of_circle": 0.79
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 3.1,
+    "from": 2.2,
+    "to": 4.3,
+    "cover": 0.8,
+    "of_circle": 0.81
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 17,
+   "main_6km": 15,
+   "main_12km": 22
+  },
+  "spacing_m": {
+   "all": 1867,
+   "primary_up": 3211
+  },
+  "motorway_every_km": 8.3,
+  "rail_lines_8km": 8,
+  "metro": {
+   "stations_10km": 112,
+   "apart_m": 570
+  },
+  "rail_stations": 95,
+  "airports": [
+   {
+    "name": "Aeroporto di Milano-Linate",
+    "km2": 3.7,
+    "out_km": 6.7,
+    "runway_m": 2428,
+    "runways": 1,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 98.4,
+   "share_of_land": 0.079,
+   "half_within_km": 13.0
+  },
+  "largest_park_10km": {
+   "name": "Idroscalo",
+   "ha": 150,
+   "out_km": 7.8
+  },
+  "name": "Milan",
+  "family": "Rings and spokes"
+ },
+ "houston": {
+  "land_km2_20": 1236.3,
+  "water_share": 0.036,
+  "km": {
+   "motorway": 771,
+   "primary": 507,
+   "secondary": 2834
+  },
+  "grid": {
+   "share": 0.591,
+   "angle": 4,
+   "share_5km": 0.416,
+   "repeat": [
+    {
+     "m": 2620,
+     "strength": 0.12
+    },
+    {
+     "m": 1340,
+     "strength": 0.17
+    }
+   ]
+  },
+  "outward": 0.474,
+  "round": 0.285,
+  "motorway_outward": 0.671,
+  "motorway_round": 0.212,
+  "rings": [
+   {
+    "km": 8.3,
+    "from": 6.1,
+    "to": 11.7,
+    "cover": 0.92,
+    "of_circle": 0.92
+   },
+   {
+    "km": 20.6,
+    "from": 17.9,
+    "to": 24.7,
+    "cover": 0.97,
+    "of_circle": 0.97
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 8.7,
+    "from": 6.3,
+    "to": 12.1,
+    "cover": 0.85,
+    "of_circle": 0.85
+   },
+   {
+    "km": 20.6,
+    "from": 17.9,
+    "to": 24.5,
+    "cover": 0.73,
+    "of_circle": 0.74
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 12,
+   "main_6km": 14,
+   "main_12km": 19
+  },
+  "spacing_m": {
+   "all": 749,
+   "primary_up": 2376
+  },
+  "motorway_every_km": 5.4,
+  "rail_lines_8km": 13,
+  "metro": {
+   "stations_10km": 38,
+   "apart_m": 655
+  },
+  "rail_stations": 3,
+  "airports": [
+   {
+    "name": "George Bush Intercontinental Airport - Houston",
+    "km2": 38.2,
+    "out_km": 24.9,
+    "runway_m": 3652,
+    "runways": 3,
+    "civil": true,
+    "cut": true
+   },
+   {
+    "name": "Ellington Airport",
+    "km2": 8.5,
+    "out_km": 26.3,
+    "runway_m": 2709,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "William P. Hobby Airport",
+    "km2": 5.3,
+    "out_km": 15.5,
+    "runway_m": 2313,
+    "runways": 3,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 100.0,
+   "share_of_land": 0.081,
+   "half_within_km": 13.8
+  },
+  "largest_park_10km": {
+   "name": "Memorial Park",
+   "ha": 590,
+   "out_km": 7.0
+  },
+  "name": "Houston",
+  "family": "Rings and spokes"
+ },
+ "london": {
+  "land_km2_20": 1230.7,
+  "water_share": 0.017,
+  "km": {
+   "motorway": 866,
+   "primary": 1441,
+   "secondary": 732
+  },
+  "grid": {
+   "share": 0.277,
+   "angle": 7,
+   "share_5km": 0.322,
+   "repeat": [
+    {
+     "m": 320,
+     "strength": 0.27
+    },
+    {
+     "m": 920,
+     "strength": 0.17
+    }
+   ]
+  },
+  "outward": 0.418,
+  "round": 0.286,
+  "motorway_outward": 0.447,
+  "motorway_round": 0.267,
+  "rings": [
+   {
+    "km": 2.6,
+    "from": 1.9,
+    "to": 4.4,
+    "cover": 0.84,
+    "of_circle": 0.85
+   },
+   {
+    "km": 6.2,
+    "from": 4.4,
+    "to": 8.8,
+    "cover": 0.76,
+    "of_circle": 0.76
+   },
+   {
+    "km": 11.7,
+    "from": 9.2,
+    "to": 15.8,
+    "cover": 0.81,
+    "of_circle": 0.81
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 2.4,
+    "from": 1.7,
+    "to": 3.7,
+    "cover": 0.91,
+    "of_circle": 0.92
+   },
+   {
+    "km": 5.1,
+    "from": 3.8,
+    "to": 6.5,
+    "cover": 0.77,
+    "of_circle": 0.78
+   },
+   {
+    "km": 8.0,
+    "from": 6.5,
+    "to": 9.2,
+    "cover": 0.76,
+    "of_circle": 0.76
+   },
+   {
+    "km": 10.5,
+    "from": 9.3,
+    "to": 12.0,
+    "cover": 0.8,
+    "of_circle": 0.78
+   },
+   {
+    "km": 13.6,
+    "from": 12.1,
+    "to": 16.0,
+    "cover": 0.9,
+    "of_circle": 0.9
+   },
+   {
+    "km": 18.3,
+    "from": 16.0,
+    "to": 20.1,
+    "cover": 0.87,
+    "of_circle": 0.86
+   },
+   {
+    "km": 22.0,
+    "from": 20.2,
+    "to": 24.7,
+    "cover": 0.69,
+    "of_circle": 0.69
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 14,
+   "main_6km": 21,
+   "main_12km": 40
+  },
+  "spacing_m": {
+   "all": 925,
+   "primary_up": 1215
+  },
+  "motorway_every_km": 4.7,
+  "rail_lines_8km": 17,
+  "metro": {
+   "stations_10km": 170,
+   "apart_m": 643
+  },
+  "rail_stations": 383,
+  "airports": [
+   {
+    "name": "London Heathrow Airport",
+    "km2": 9.5,
+    "out_km": 23.3,
+    "runway_m": 3889,
+    "runways": 2,
+    "civil": true,
+    "cut": true
+   },
+   {
+    "name": "London Biggin Hill Airport",
+    "km2": 1.7,
+    "out_km": 22.8,
+    "runway_m": 1539,
+    "runways": 1,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "RAF Northolt",
+    "km2": 1.9,
+    "out_km": 20.7,
+    "runway_m": 1589,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 40.9,
+   "share_of_land": 0.033,
+   "half_within_km": 13.6
+  },
+  "largest_park_10km": {
+   "name": "Hampstead Heath",
+   "ha": 307,
+   "out_km": 7.0
+  },
+  "name": "London",
+  "family": "Grown along old roads"
+ },
+ "tokyo": {
+  "land_km2_20": 1007.6,
+  "water_share": 0.228,
+  "km": {
+   "motorway": 1073,
+   "primary": 1162,
+   "secondary": 978
+  },
+  "grid": {
+   "share": 0.29,
+   "angle": 86,
+   "share_5km": 0.339,
+   "repeat": [
+    {
+     "m": 840,
+     "strength": 0.18
+    },
+    {
+     "m": 1380,
+     "strength": 0.28
+    }
+   ]
+  },
+  "outward": 0.403,
+  "round": 0.342,
+  "motorway_outward": 0.486,
+  "motorway_round": 0.267,
+  "rings": [
+   {
+    "km": 8.2,
+    "from": 6.1,
+    "to": 11.1,
+    "cover": 0.95,
+    "of_circle": 0.88
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 2.7,
+    "from": 1.9,
+    "to": 4.0,
+    "cover": 0.91,
+    "of_circle": 0.89
+   },
+   {
+    "km": 5.4,
+    "from": 4.1,
+    "to": 6.6,
+    "cover": 0.8,
+    "of_circle": 0.81
+   },
+   {
+    "km": 8.0,
+    "from": 6.8,
+    "to": 9.1,
+    "cover": 0.87,
+    "of_circle": 0.75
+   },
+   {
+    "km": 10.6,
+    "from": 9.3,
+    "to": 12.5,
+    "cover": 0.92,
+    "of_circle": 0.81
+   },
+   {
+    "km": 14.5,
+    "from": 12.1,
+    "to": 16.6,
+    "cover": 0.92,
+    "of_circle": 0.78
+   },
+   {
+    "km": 18.8,
+    "from": 16.7,
+    "to": 20.8,
+    "cover": 0.83,
+    "of_circle": 0.67
+   },
+   {
+    "km": 22.9,
+    "from": 20.9,
+    "to": 24.9,
+    "cover": 0.91,
+    "of_circle": 0.69
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 16,
+   "main_6km": 18,
+   "main_12km": 29
+  },
+  "spacing_m": {
+   "all": 818,
+   "primary_up": 1262
+  },
+  "motorway_every_km": 3.1,
+  "rail_lines_8km": 19,
+  "metro": {
+   "stations_10km": 200,
+   "apart_m": 610
+  },
+  "rail_stations": 624,
+  "airports": [
+   {
+    "name": "Tokyo International Airport",
+    "km2": 13.1,
+    "out_km": 14.7,
+    "runway_m": 3344,
+    "runways": 4,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 41.7,
+   "share_of_land": 0.041,
+   "half_within_km": 16.7
+  },
+  "largest_park_10km": {
+   "name": "Wakasu Seaside Park",
+   "ha": 75,
+   "out_km": 9.1
+  },
+  "name": "Tokyo",
+  "family": "Grown along old roads"
+ },
+ "sao_paulo": {
+  "land_km2_20": 1232.3,
+  "water_share": 0.035,
+  "km": {
+   "motorway": 892,
+   "primary": 843,
+   "secondary": 1730
+  },
+  "grid": {
+   "share": 0.27,
+   "angle": 86,
+   "share_5km": 0.332,
+   "repeat": [
+    {
+     "m": 520,
+     "strength": 0.24
+    },
+    {
+     "m": 900,
+     "strength": 0.16
+    }
+   ]
+  },
+  "outward": 0.423,
+  "round": 0.276,
+  "motorway_outward": 0.445,
+  "motorway_round": 0.267,
+  "rings": [
+   {
+    "km": 7.1,
+    "from": 5.1,
+    "to": 11.9,
+    "cover": 0.76,
+    "of_circle": 0.76
+   },
+   {
+    "km": 16.7,
+    "from": 12.1,
+    "to": 24.0,
+    "cover": 0.71,
+    "of_circle": 0.69
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 4.2,
+    "from": 3.2,
+    "to": 5.2,
+    "cover": 0.68,
+    "of_circle": 0.68
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 19,
+   "main_6km": 16,
+   "main_12km": 31
+  },
+  "spacing_m": {
+   "all": 772,
+   "primary_up": 1447
+  },
+  "motorway_every_km": 3.9,
+  "rail_lines_8km": 5,
+  "metro": {
+   "stations_10km": 46,
+   "apart_m": 810
+  },
+  "rail_stations": 71,
+  "airports": [
+   {
+    "name": "Aeroporto Internacional Governador André Franco Montoro",
+    "km2": 11.1,
+    "out_km": 21.1,
+    "runway_m": 2996,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Aeroporto de São Paulo/Congonhas - Deputado Freitas Nobre",
+    "km2": 1.6,
+    "out_km": 8.9,
+    "runway_m": 1750,
+    "runways": 1,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 32.3,
+   "share_of_land": 0.026,
+   "half_within_km": 16.5
+  },
+  "largest_park_10km": {
+   "name": null,
+   "ha": 147,
+   "out_km": 4.8
+  },
+  "name": "São Paulo",
+  "family": "Grown along old roads"
+ },
+ "rome": {
+  "land_km2_20": 1248.2,
+  "water_share": 0.073,
+  "km": {
+   "motorway": 334,
+   "primary": 343,
+   "secondary": 791
+  },
+  "grid": {
+   "share": 0.254,
+   "angle": 87,
+   "share_5km": 0.324,
+   "repeat": [
+    {
+     "m": 1740,
+     "strength": 0.22
+    },
+    {
+     "m": 660,
+     "strength": 0.19
+    }
+   ]
+  },
+  "outward": 0.475,
+  "round": 0.287,
+  "motorway_outward": 0.378,
+  "motorway_round": 0.425,
+  "rings": [
+   {
+    "km": 10.4,
+    "from": 8.1,
+    "to": 14.9,
+    "cover": 1.0,
+    "of_circle": 1.0
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 4.2,
+    "from": 3.1,
+    "to": 6.8,
+    "cover": 0.66,
+    "of_circle": 0.67
+   },
+   {
+    "km": 10.4,
+    "from": 7.4,
+    "to": 12.8,
+    "cover": 1.0,
+    "of_circle": 1.0
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 8,
+   "main_6km": 12,
+   "main_12km": 16
+  },
+  "spacing_m": {
+   "all": 1556,
+   "primary_up": 2842
+  },
+  "motorway_every_km": 9.8,
+  "rail_lines_8km": 7,
+  "metro": {
+   "stations_10km": 58,
+   "apart_m": 637
+  },
+  "rail_stations": 65,
+  "airports": [
+   {
+    "name": "Aeroporto di Roma-Fiumicino",
+    "km2": 14.2,
+    "out_km": 21.4,
+    "runway_m": 3884,
+    "runways": 3,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Aeroporto di Roma-Ciampino",
+    "km2": 2.0,
+    "out_km": 14.1,
+    "runway_m": 2182,
+    "runways": 1,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 23.5,
+   "share_of_land": 0.019,
+   "half_within_km": 11.7
+  },
+  "largest_park_10km": {
+   "name": "Parco Valle dell'Aniene",
+   "ha": 638,
+   "out_km": 7.5
+  },
+  "name": "Rome",
+  "family": "Grown along old roads"
+ },
+ "rio": {
+  "land_km2_20": 654.2,
+  "water_share": 0.481,
+  "km": {
+   "motorway": 342,
+   "primary": 424,
+   "secondary": 694
+  },
+  "grid": {
+   "share": 0.271,
+   "angle": 13,
+   "share_5km": 0.39,
+   "repeat": [
+    {
+     "m": 300,
+     "strength": 0.34
+    },
+    {
+     "m": 320,
+     "strength": 0.2
+    }
+   ]
+  },
+  "outward": 0.404,
+  "round": 0.239,
+  "motorway_outward": 0.401,
+  "motorway_round": 0.195,
+  "rings": [],
+  "rings_main": [
+   {
+    "km": 4.5,
+    "from": 3.3,
+    "to": 6.3,
+    "cover": 0.69,
+    "of_circle": 0.54
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 5,
+   "main_6km": 5,
+   "main_12km": 13
+  },
+  "spacing_m": {
+   "all": 1138,
+   "primary_up": 2266
+  },
+  "motorway_every_km": 6.3,
+  "rail_lines_8km": 2,
+  "metro": {
+   "stations_10km": 30,
+   "apart_m": 723
+  },
+  "rail_stations": 66,
+  "airports": [
+   {
+    "name": "RIOgaleão - Aeroporto Internacional Tom Jobim",
+    "km2": 8.7,
+    "out_km": 12.5,
+    "runway_m": 3995,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Base Aérea dos Afonsos",
+    "km2": 2.2,
+    "out_km": 21.2,
+    "runway_m": 1997,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 6.5,
+   "share_of_land": 0.01,
+   "half_within_km": 14.8
+  },
+  "largest_park_10km": {
+   "name": "Aterro do Flamengo",
+   "ha": 131,
+   "out_km": 2.3
+  },
+  "name": "Rio de Janeiro",
+  "family": "Shaped by the land"
+ },
+ "hong_kong": {
+  "land_km2_20": 565.3,
+  "water_share": 0.612,
+  "km": {
+   "motorway": 307,
+   "primary": 204,
+   "secondary": 479
+  },
+  "grid": {
+   "share": 0.27,
+   "angle": 41,
+   "share_5km": 0.346,
+   "repeat": [
+    {
+     "m": 280,
+     "strength": 0.21
+    },
+    {
+     "m": 240,
+     "strength": 0.35
+    }
+   ]
+  },
+  "outward": 0.337,
+  "round": 0.316,
+  "motorway_outward": 0.376,
+  "motorway_round": 0.268,
+  "rings": [
+   {
+    "km": 7.5,
+    "from": 5.5,
+    "to": 10.8,
+    "cover": 0.66,
+    "of_circle": 0.42
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 3.4,
+    "from": 2.4,
+    "to": 4.6,
+    "cover": 0.98,
+    "of_circle": 0.75
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 4,
+   "main_6km": 7,
+   "main_12km": 5
+  },
+  "spacing_m": {
+   "all": 970,
+   "primary_up": 1806
+  },
+  "motorway_every_km": 5.5,
+  "rail_lines_8km": 3,
+  "metro": {
+   "stations_10km": 31,
+   "apart_m": 825
+  },
+  "rail_stations": 6,
+  "airports": [
+   {
+    "name": "Hong Kong International Airport",
+    "km2": 19.1,
+    "out_km": 25.1,
+    "runway_m": 3689,
+    "runways": 2,
+    "civil": true,
+    "cut": true
+   },
+   {
+    "name": "Shek Kong Airfield",
+    "km2": 1.1,
+    "out_km": 18.6,
+    "runway_m": 1891,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 10.7,
+   "share_of_land": 0.019,
+   "half_within_km": 7.5
+  },
+  "largest_park_10km": {
+   "name": "Kai Tak Sports Park",
+   "ha": 28,
+   "out_km": 5.9
+  },
+  "name": "Hong Kong",
+  "family": "Shaped by the land"
+ },
+ "istanbul": {
+  "land_km2_20": 785.3,
+  "water_share": 0.402,
+  "km": {
+   "motorway": 438,
+   "primary": 810,
+   "secondary": 934
+  },
+  "grid": {
+   "share": 0.269,
+   "angle": 0,
+   "share_5km": 0.288,
+   "repeat": [
+    {
+     "m": 300,
+     "strength": 0.38
+    },
+    {
+     "m": 1060,
+     "strength": 0.09
+    }
+   ]
+  },
+  "outward": 0.383,
+  "round": 0.314,
+  "motorway_outward": 0.468,
+  "motorway_round": 0.271,
+  "rings": [
+   {
+    "km": 6.1,
+    "from": 4.4,
+    "to": 7.2,
+    "cover": 0.78,
+    "of_circle": 0.54
+   },
+   {
+    "km": 12.3,
+    "from": 9.2,
+    "to": 17.2,
+    "cover": 0.98,
+    "of_circle": 0.65
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 5.1,
+    "from": 4.1,
+    "to": 6.5,
+    "cover": 0.87,
+    "of_circle": 0.62
+   },
+   {
+    "km": 8.1,
+    "from": 6.6,
+    "to": 9.0,
+    "cover": 0.64,
+    "of_circle": 0.44
+   },
+   {
+    "km": 10.8,
+    "from": 9.6,
+    "to": 12.3,
+    "cover": 0.89,
+    "of_circle": 0.6
+   },
+   {
+    "km": 14.1,
+    "from": 12.5,
+    "to": 20.1,
+    "cover": 0.68,
+    "of_circle": 0.47
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 11,
+   "main_6km": 16,
+   "main_12km": 26
+  },
+  "spacing_m": {
+   "all": 706,
+   "primary_up": 1246
+  },
+  "motorway_every_km": 5.7,
+  "rail_lines_8km": 2,
+  "metro": {
+   "stations_10km": 60,
+   "apart_m": 936
+  },
+  "rail_stations": 50,
+  "airports": [
+   {
+    "name": "İstanbul Atatürk Havalimanı",
+    "km2": 4.5,
+    "out_km": 13.5,
+    "runway_m": 2649,
+    "runways": 1,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 23.4,
+   "share_of_land": 0.03,
+   "half_within_km": 15.7
+  },
+  "largest_park_10km": {
+   "name": "Yenikapı Şehir Parkı",
+   "ha": 52,
+   "out_km": 2.9
+  },
+  "name": "Istanbul",
+  "family": "Shaped by the land"
+ },
+ "dubai": {
+  "land_km2_20": 780.6,
+  "water_share": 0.41,
+  "km": {
+   "motorway": 434,
+   "primary": 472,
+   "secondary": 538
+  },
+  "grid": {
+   "share": 0.43,
+   "angle": 52,
+   "share_5km": 0.649,
+   "repeat": [
+    {
+     "m": 360,
+     "strength": 0.57
+    },
+    {
+     "m": 2420,
+     "strength": 0.11
+    }
+   ]
+  },
+  "outward": 0.395,
+  "round": 0.37,
+  "motorway_outward": 0.456,
+  "motorway_round": 0.33,
+  "rings": [
+   {
+    "km": 18.2,
+    "from": 15.5,
+    "to": 24.4,
+    "cover": 0.83,
+    "of_circle": 0.49
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 3.1,
+    "from": 2.3,
+    "to": 4.4,
+    "cover": 0.9,
+    "of_circle": 0.9
+   },
+   {
+    "km": 13.0,
+    "from": 9.9,
+    "to": 13.9,
+    "cover": 0.65,
+    "of_circle": 0.43
+   },
+   {
+    "km": 15.1,
+    "from": 14.3,
+    "to": 17.1,
+    "cover": 0.64,
+    "of_circle": 0.38
+   },
+   {
+    "km": 19.2,
+    "from": 17.2,
+    "to": 24.4,
+    "cover": 0.79,
+    "of_circle": 0.43
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 8,
+   "main_6km": 12,
+   "main_12km": 12
+  },
+  "spacing_m": {
+   "all": 1540,
+   "primary_up": 2385
+  },
+  "motorway_every_km": 6.2,
+  "rail_lines_8km": 0,
+  "metro": {
+   "stations_10km": 28,
+   "apart_m": 914
+  },
+  "rail_stations": 8,
+  "airports": [
+   {
+    "name": "Dubai International Airport",
+    "km2": 13.3,
+    "out_km": 11.0,
+    "runway_m": 4342,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Sharjah International Airport",
+    "km2": 7.2,
+    "out_km": 28.3,
+    "runway_m": 3758,
+    "runways": 1,
+    "civil": true,
+    "cut": true
+   },
+   {
+    "name": "Al Minhad Air Base",
+    "km2": 6.1,
+    "out_km": 21.5,
+    "runway_m": 3955,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 61.6,
+   "share_of_land": 0.079,
+   "half_within_km": 9.9
+  },
+  "largest_park_10km": {
+   "name": "Creek Park",
+   "ha": 62,
+   "out_km": 6.9
+  },
+  "name": "Dubai",
+  "family": "Shaped by the land"
+ },
+ "brasilia": {
+  "land_km2_20": 1207.4,
+  "water_share": 0.02,
+  "km": {
+   "motorway": 281,
+   "primary": 410,
+   "secondary": 481
+  },
+  "grid": {
+   "share": 0.331,
+   "angle": 27,
+   "share_5km": 0.313,
+   "repeat": [
+    {
+     "m": 1880,
+     "strength": 0.27
+    },
+    {
+     "m": 260,
+     "strength": 0.43
+    }
+   ]
+  },
+  "outward": 0.4,
+  "round": 0.332,
+  "motorway_outward": 0.421,
+  "motorway_round": 0.246,
+  "rings": [],
+  "rings_main": [
+   {
+    "km": 7.6,
+    "from": 5.5,
+    "to": 8.7,
+    "cover": 0.79,
+    "of_circle": 0.79
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 5,
+   "main_6km": 10,
+   "main_12km": 13
+  },
+  "spacing_m": {
+   "all": 1827,
+   "primary_up": 2792
+  },
+  "motorway_every_km": 11.6,
+  "rail_lines_8km": 1,
+  "metro": {
+   "stations_10km": 10
+  },
+  "rail_stations": 1,
+  "airports": [
+   {
+    "name": "Brasília International Airport",
+    "km2": 6.9,
+    "out_km": 9.4,
+    "runway_m": 3150,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Aeródromo Planalto Central",
+    "km2": 0.5,
+    "out_km": 22.8,
+    "runway_m": 1558,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 5.8,
+   "share_of_land": 0.005,
+   "half_within_km": 10.3
+  },
+  "largest_park_10km": {
+   "name": "Parque da Cidade Dona Sarah Kubitschek",
+   "ha": 390,
+   "out_km": 3.2
+  },
+  "name": "Brasília",
+  "family": "Planned as a whole"
+ },
+ "canberra": {
+  "land_km2_20": 1237.5,
+  "water_share": 0.019,
+  "km": {
+   "motorway": 188,
+   "primary": 190,
+   "secondary": 352
+  },
+  "grid": {
+   "share": 0.299,
+   "angle": 88,
+   "share_5km": 0.347,
+   "repeat": [
+    {
+     "m": 300,
+     "strength": 0.13
+    },
+    {
+     "m": 1860,
+     "strength": 0.1
+    }
+   ]
+  },
+  "outward": 0.334,
+  "round": 0.297,
+  "motorway_outward": 0.444,
+  "motorway_round": 0.187,
+  "rings": [],
+  "rings_main": [],
+  "spokes": {
+   "motorways_12km": 5,
+   "main_6km": 11,
+   "main_12km": 12
+  },
+  "spacing_m": {
+   "all": 2261,
+   "primary_up": 3975
+  },
+  "motorway_every_km": 16.2,
+  "rail_lines_8km": 1,
+  "metro": {
+   "stations_10km": 10
+  },
+  "rail_stations": 2,
+  "airports": [
+   {
+    "name": "Canberra Airport",
+    "km2": 3.6,
+    "out_km": 6.2,
+    "runway_m": 3271,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 9.8,
+   "share_of_land": 0.008,
+   "half_within_km": 11.6
+  },
+  "largest_park_10km": {
+   "name": "Weston Park",
+   "ha": 69,
+   "out_km": 3.2
+  },
+  "name": "Canberra",
+  "family": "Planned as a whole"
+ },
+ "washington": {
+  "land_km2_20": 1212.3,
+  "water_share": 0.032,
+  "km": {
+   "motorway": 788,
+   "primary": 1029,
+   "secondary": 1155
+  },
+  "grid": {
+   "share": 0.324,
+   "angle": 87,
+   "share_5km": 0.547,
+   "repeat": [
+    {
+     "m": 220,
+     "strength": 0.33
+    },
+    {
+     "m": 260,
+     "strength": 0.32
+    }
+   ]
+  },
+  "outward": 0.424,
+  "round": 0.279,
+  "motorway_outward": 0.464,
+  "motorway_round": 0.288,
+  "rings": [
+   {
+    "km": 15.2,
+    "from": 10.9,
+    "to": 21.9,
+    "cover": 0.96,
+    "of_circle": 0.96
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 2.2,
+    "from": 1.6,
+    "to": 4.4,
+    "cover": 0.98,
+    "of_circle": 0.99
+   },
+   {
+    "km": 6.9,
+    "from": 4.6,
+    "to": 8.2,
+    "cover": 0.88,
+    "of_circle": 0.85
+   },
+   {
+    "km": 9.8,
+    "from": 8.4,
+    "to": 12.4,
+    "cover": 0.83,
+    "of_circle": 0.83
+   },
+   {
+    "km": 15.0,
+    "from": 12.4,
+    "to": 17.2,
+    "cover": 0.9,
+    "of_circle": 0.88
+   },
+   {
+    "km": 19.7,
+    "from": 17.4,
+    "to": 24.8,
+    "cover": 0.61,
+    "of_circle": 0.61
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 14,
+   "main_6km": 24,
+   "main_12km": 31
+  },
+  "spacing_m": {
+   "all": 944,
+   "primary_up": 1630
+  },
+  "motorway_every_km": 4.7,
+  "rail_lines_8km": 5,
+  "metro": {
+   "stations_10km": 56,
+   "apart_m": 963
+  },
+  "rail_stations": 21,
+  "airports": [
+   {
+    "name": "Ronald Reagan Washington National Airport",
+    "km2": 2.9,
+    "out_km": 4.9,
+    "runway_m": 2180,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Joint Base Andrews",
+    "km2": 7.7,
+    "out_km": 17.3,
+    "runway_m": 3430,
+    "runways": 2,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 20.4,
+   "share_of_land": 0.017,
+   "half_within_km": 12.9
+  },
+  "largest_park_10km": {
+   "name": "U.S. National Arboretum",
+   "ha": 182,
+   "out_km": 6.4
+  },
+  "name": "Washington",
+  "family": "Planned as a whole"
+ },
+ "islamabad": {
+  "land_km2_20": 1240.9,
+  "water_share": 0.008,
+  "km": {
+   "motorway": 298,
+   "primary": 244,
+   "secondary": 464
+  },
+  "grid": {
+   "share": 0.507,
+   "angle": 27,
+   "share_5km": 0.887,
+   "repeat": [
+    {
+     "m": 1900,
+     "strength": 0.51
+    },
+    {
+     "m": 1760,
+     "strength": 0.3
+    }
+   ]
+  },
+  "outward": 0.423,
+  "round": 0.283,
+  "motorway_outward": 0.522,
+  "motorway_round": 0.249,
+  "rings": [],
+  "rings_main": [],
+  "spokes": {
+   "motorways_12km": 5,
+   "main_6km": 9,
+   "main_12km": 11
+  },
+  "spacing_m": {
+   "all": 2766,
+   "primary_up": 5941
+  },
+  "motorway_every_km": 16.7,
+  "rail_lines_8km": 1,
+  "metro": {
+   "stations_10km": 0
+  },
+  "rail_stations": 13,
+  "airports": [
+   {
+    "name": "Islamabad International Airport",
+    "km2": 12.9,
+    "out_km": 26.0,
+    "runway_m": 3638,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "PAF BASE Nur Khan",
+    "km2": 3.3,
+    "out_km": 10.2,
+    "runway_m": 3714,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   },
+   {
+    "name": "Qasim Airport",
+    "km2": 1.4,
+    "out_km": 15.5,
+    "runway_m": 1969,
+    "runways": 1,
+    "civil": false,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 13.2,
+   "share_of_land": 0.011,
+   "half_within_km": 15.2
+  },
+  "largest_park_10km": {
+   "name": "Fatima Jinnah Park",
+   "ha": 327,
+   "out_km": 2.6
+  },
+  "name": "Islamabad",
+  "family": "Planned as a whole"
+ },
+ "buenos_aires": {
+  "land_km2_20": 672.3,
+  "water_share": 0.433,
+  "km": {
+   "motorway": 247,
+   "primary": 420,
+   "secondary": 1046
+  },
+  "grid": {
+   "share": 0.462,
+   "angle": 38,
+   "share_5km": 0.589,
+   "repeat": [
+    {
+     "m": 420,
+     "strength": 0.17
+    },
+    {
+     "m": 1440,
+     "strength": 0.38
+    }
+   ]
+  },
+  "outward": 0.491,
+  "round": 0.261,
+  "motorway_outward": 0.578,
+  "motorway_round": 0.246,
+  "rings": [],
+  "rings_main": [
+   {
+    "km": 19.3,
+    "from": 14.8,
+    "to": 24.6,
+    "cover": 0.87,
+    "of_circle": 0.47
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 5,
+   "main_6km": 7,
+   "main_12km": 11
+  },
+  "spacing_m": {
+   "all": 916,
+   "primary_up": 2953
+  },
+  "motorway_every_km": 8.7,
+  "rail_lines_8km": 9,
+  "metro": {
+   "stations_10km": 72,
+   "apart_m": 555
+  },
+  "rail_stations": 143,
+  "airports": [
+   {
+    "name": "Aeropuerto Internacional Ministro Pistarini",
+    "km2": 9.0,
+    "out_km": 27.8,
+    "runway_m": 3298,
+    "runways": 2,
+    "civil": true,
+    "cut": true
+   },
+   {
+    "name": "Aeropuerto Internacional de San Fernando",
+    "km2": 1.8,
+    "out_km": 26.3,
+    "runway_m": 1685,
+    "runways": 1,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Aeroparque Jorge Newbery",
+    "km2": 1.4,
+    "out_km": 6.7,
+    "runway_m": 2660,
+    "runways": 1,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 46.8,
+   "share_of_land": 0.07,
+   "half_within_km": 7.6
+  },
+  "largest_park_10km": {
+   "name": "Parque Julio Argentino Roca",
+   "ha": 69,
+   "out_km": 9.9
+  },
+  "name": "Buenos Aires",
+  "family": "Several forms at once"
+ },
+ "melbourne": {
+  "land_km2_20": 1022.6,
+  "water_share": 0.201,
+  "km": {
+   "motorway": 635,
+   "primary": 901,
+   "secondary": 630
+  },
+  "grid": {
+   "share": 0.642,
+   "angle": 87,
+   "share_5km": 0.487,
+   "repeat": [
+    {
+     "m": 2460,
+     "strength": 0.2
+    },
+    {
+     "m": 2240,
+     "strength": 0.29
+    }
+   ]
+  },
+  "outward": 0.452,
+  "round": 0.282,
+  "motorway_outward": 0.544,
+  "motorway_round": 0.229,
+  "rings": [
+   {
+    "km": 2.5,
+    "from": 1.8,
+    "to": 3.6,
+    "cover": 0.8,
+    "of_circle": 0.81
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 2.6,
+    "from": 1.9,
+    "to": 3.6,
+    "cover": 0.88,
+    "of_circle": 0.89
+   },
+   {
+    "km": 4.7,
+    "from": 3.9,
+    "to": 6.4,
+    "cover": 0.8,
+    "of_circle": 0.78
+   },
+   {
+    "km": 8.2,
+    "from": 6.5,
+    "to": 11.0,
+    "cover": 0.85,
+    "of_circle": 0.74
+   },
+   {
+    "km": 13.9,
+    "from": 11.3,
+    "to": 16.4,
+    "cover": 0.89,
+    "of_circle": 0.71
+   },
+   {
+    "km": 19.0,
+    "from": 16.8,
+    "to": 24.8,
+    "cover": 0.63,
+    "of_circle": 0.51
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 14,
+   "main_6km": 22,
+   "main_12km": 30
+  },
+  "spacing_m": {
+   "all": 1154,
+   "primary_up": 1671
+  },
+  "motorway_every_km": 5.2,
+  "rail_lines_8km": 11,
+  "metro": {
+   "stations_10km": 0
+  },
+  "rail_stations": 111,
+  "airports": [
+   {
+    "name": "Melbourne Airport",
+    "km2": 19.8,
+    "out_km": 19.7,
+    "runway_m": 3638,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Essendon Fields Airport",
+    "km2": 1.5,
+    "out_km": 10.9,
+    "runway_m": 1911,
+    "runways": 1,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 117.0,
+   "share_of_land": 0.114,
+   "half_within_km": 15.7
+  },
+  "largest_park_10km": {
+   "name": "Yarra Bend Park",
+   "ha": 247,
+   "out_km": 4.7
+  },
+  "name": "Melbourne",
+  "family": "Several forms at once"
+ },
+ "barcelona": {
+  "land_km2_20": 709.8,
+  "water_share": 0.468,
+  "km": {
+   "motorway": 429,
+   "primary": 164,
+   "secondary": 423
+  },
+  "grid": {
+   "share": 0.349,
+   "angle": 36,
+   "share_5km": 0.636,
+   "repeat": [
+    {
+     "m": 440,
+     "strength": 0.63
+    },
+    {
+     "m": 1480,
+     "strength": 0.34
+    }
+   ]
+  },
+  "outward": 0.416,
+  "round": 0.278,
+  "motorway_outward": 0.431,
+  "motorway_round": 0.241,
+  "rings": [
+   {
+    "km": 6.4,
+    "from": 4.6,
+    "to": 8.8,
+    "cover": 0.75,
+    "of_circle": 0.47
+   },
+   {
+    "km": 11.2,
+    "from": 9.2,
+    "to": 15.9,
+    "cover": 0.76,
+    "of_circle": 0.43
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 5.7,
+    "from": 4.2,
+    "to": 8.2,
+    "cover": 0.85,
+    "of_circle": 0.56
+   },
+   {
+    "km": 13.5,
+    "from": 10.2,
+    "to": 16.0,
+    "cover": 0.72,
+    "of_circle": 0.39
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 8,
+   "main_6km": 7,
+   "main_12km": 13
+  },
+  "spacing_m": {
+   "all": 1550,
+   "primary_up": 2895
+  },
+  "motorway_every_km": 5.0,
+  "rail_lines_8km": 6,
+  "metro": {
+   "stations_10km": 150,
+   "apart_m": 568
+  },
+  "rail_stations": 95,
+  "airports": [
+   {
+    "name": "Aeroport Josep Tarradellas Barcelona-el Prat",
+    "km2": 8.0,
+    "out_km": 12.2,
+    "runway_m": 3347,
+    "runways": 3,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 82.6,
+   "share_of_land": 0.116,
+   "half_within_km": 11.3
+  },
+  "largest_park_10km": {
+   "name": "Parc de Montjuïc",
+   "ha": 340,
+   "out_km": 2.7
+  },
+  "name": "Barcelona",
+  "family": "Several forms at once"
+ },
+ "los_angeles": {
+  "land_km2_20": 1249.0,
+  "water_share": 0.073,
+  "km": {
+   "motorway": 595,
+   "primary": 1529,
+   "secondary": 1910
+  },
+  "grid": {
+   "share": 0.548,
+   "angle": 85,
+   "share_5km": 0.482,
+   "repeat": [
+    {
+     "m": 1600,
+     "strength": 0.34
+    },
+    {
+     "m": 420,
+     "strength": 0.32
+    }
+   ]
+  },
+  "outward": 0.404,
+  "round": 0.274,
+  "motorway_outward": 0.477,
+  "motorway_round": 0.243,
+  "rings": [
+   {
+    "km": 3.3,
+    "from": 2.4,
+    "to": 8.8,
+    "cover": 0.61,
+    "of_circle": 0.61
+   }
+  ],
+  "rings_main": [
+   {
+    "km": 2.6,
+    "from": 2.0,
+    "to": 3.9,
+    "cover": 0.82,
+    "of_circle": 0.82
+   },
+   {
+    "km": 5.4,
+    "from": 4.0,
+    "to": 7.4,
+    "cover": 0.76,
+    "of_circle": 0.75
+   },
+   {
+    "km": 9.4,
+    "from": 7.4,
+    "to": 10.9,
+    "cover": 0.86,
+    "of_circle": 0.86
+   },
+   {
+    "km": 12.3,
+    "from": 10.9,
+    "to": 14.9,
+    "cover": 0.7,
+    "of_circle": 0.71
+   },
+   {
+    "km": 17.5,
+    "from": 15.1,
+    "to": 19.8,
+    "cover": 0.81,
+    "of_circle": 0.81
+   },
+   {
+    "km": 22.2,
+    "from": 19.9,
+    "to": 24.8,
+    "cover": 0.76,
+    "of_circle": 0.75
+   }
+  ],
+  "spokes": {
+   "motorways_12km": 11,
+   "main_6km": 19,
+   "main_12km": 34
+  },
+  "spacing_m": {
+   "all": 869,
+   "primary_up": 1664
+  },
+  "motorway_every_km": 6.3,
+  "rail_lines_8km": 10,
+  "metro": {
+   "stations_10km": 46,
+   "apart_m": 869
+  },
+  "rail_stations": 17,
+  "airports": [
+   {
+    "name": "Los Angeles International Airport",
+    "km2": 9.3,
+    "out_km": 19.0,
+    "runway_m": 3930,
+    "runways": 4,
+    "civil": true,
+    "cut": false
+   },
+   {
+    "name": "Long Beach Airport",
+    "km2": 4.1,
+    "out_km": 27.2,
+    "runway_m": 3019,
+    "runways": 1,
+    "civil": true,
+    "cut": true
+   },
+   {
+    "name": "Hollywood Burbank Airport",
+    "km2": 2.1,
+    "out_km": 19.4,
+    "runway_m": 1983,
+    "runways": 2,
+    "civil": true,
+    "cut": false
+   }
+  ],
+  "industry": {
+   "km2_20": 62.8,
+   "share_of_land": 0.05,
+   "half_within_km": 12.5
+  },
+  "largest_park_10km": {
+   "name": "Ernest E. Debs Regional Park",
+   "ha": 132,
+   "out_km": 7.2
+  },
+  "name": "Los Angeles",
+  "family": "Several forms at once"
+ }
+}
