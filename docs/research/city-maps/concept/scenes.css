@@ -24,6 +24,17 @@ canvas { display: block; }
 .optbar { display: flex; align-items: center; gap: 8px; padding: 0 9px; background: #1d1d1d; border-bottom: 1px solid #3a3a3a; font-size: 12px; }
 .optbar .t { font-weight: 600; margin-right: 4px; } .optbar .sep { width: 1px; height: 18px; background: #3a3a3a; margin: 0 4px; } .optbar .m { color: #a0a0a0; }
 .main { display: grid; grid-template-columns: 38px 252px 1fr 292px; min-height: 0; }
+/* the building tools on the left (D389): no build bar or options bar along the top */
+.app.left { grid-template-rows: 24px 32px 1fr 46px 22px; }
+.main.left { grid-template-columns: 70px 248px 1fr 292px; }
+.rail { background: #202020; border-right: 1px solid #3a3a3a; display: flex; flex-direction: column; align-items: stretch; padding: 5px 4px 0; gap: 1px; }
+.rail .lbl { font-size: 9.5px; letter-spacing: .1em; color: #8c8c8c; font-weight: 600; text-transform: uppercase; padding: 7px 0 2px; text-align: center; border-top: 1px solid #333; margin-top: 4px; }
+.rail .gap { border-top: 1px solid #333; margin: 4px 0 3px; }
+.rail .it { position: relative; height: 37px; border-radius: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #cfcfcf; font-size: 10.5px; }
+.rail .it svg { width: 17px; height: 17px; stroke: #d6d6d6; fill: none; stroke-width: 1.5; }
+.rail .it.on { background: #1473e6; color: #fff; font-weight: 600; } .rail .it.on svg { stroke: #fff; }
+.main.left .panel.right .row { padding-top: 2px; padding-bottom: 2px; } .main.left .panel.right .grp { padding-top: 5px; padding-bottom: 2px; }
+.rail .it i { position: absolute; right: 9px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: #3f9a5e; }
 .tools { background: #232323; border-right: 1px solid #3a3a3a; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
 .tool { width: 28px; height: 28px; border-radius: 2px; display: grid; place-items: center; } .tool.on { background: #1473e6; } .tool svg { width: 17px; height: 17px; stroke: #d6d6d6; fill: none; stroke-width: 1.6; } .tool.on svg { stroke: #fff; }
 .panel { background: #232323; border-right: 1px solid #3a3a3a; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
