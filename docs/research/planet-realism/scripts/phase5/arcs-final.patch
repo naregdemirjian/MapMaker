@@ -1,0 +1,295 @@
+--- a/src/planet/tectonics/step.ts
++++ b/src/planet/tectonics/step.ts
+@@ -41,9 +41,12 @@
+ }
+ 
+ /** How buoyant crust is (who stays on top where two plates meet): continents, then arcs, then young ocean. */
+-function buoyancy(p: Plate, r: number): number {
++function buoyancy(p: Plate, r: number, sink = 0): number {
+   const k = p.kind[r];
+   if (k === CRUST.continental) return 1e6 + p.thickness[r];
++  // (D321) Crust thinner than `sink` (a young arc, a low plateau) goes down with its plate like the floor around
++  // it, the thicker of two floors of an age staying on top.
++  if (sink > 0 && p.thickness[r] < sink) return 1e4 - p.age[r] + 20 * (p.thickness[r] - 7);
+   // Arcs and oceanic plateaus (thick oceanic crust) are too buoyant to go down: they are scraped onto margins.
+   if (k === CRUST.arc || p.thickness[r] > 15) return 1e5 + p.thickness[r];
+   return 1e4 - p.age[r];
+@@ -147,6 +150,8 @@
+   // one already going down goes on going down: a pair's sides are set where floor first goes down between them (by
+   // the floor's age there, most cells deciding) and kept until no floor has gone down for `polar` Myr.
+   const polar = weldOf(params).polar, memory = state.polarity;
++  // (D321) Arc crust thinner than this goes down with its plate (0: any arc stays up, as before).
++  const sink = weldOf(params).arcSink;
+   const topOf = (a: number, b: number) => { const e = memory.get(Math.min(a, b) * 4096 + Math.max(a, b)); return e && state.time - e[1] <= polar ? e[0] : -1; };
+   const votes = new Map<number, number>();
+   for (let c = 0; c < n; c++) {
+@@ -155,7 +160,7 @@
+     if (k === 0) continue;
+     // The most buoyant claim stays on top.
+     const ord = order.slice(0, k).sort((i, j) => {
+-      const bi = buoyancy(plates[claimP[base + i]], claimR[base + i]), bj = buoyancy(plates[claimP[base + j]], claimR[base + j]);
++      const bi = buoyancy(plates[claimP[base + i]], claimR[base + i], sink), bj = buoyancy(plates[claimP[base + j]], claimR[base + j], sink);
+       // (D319) Sea floor against sea floor: the plate already going down under the other goes on going down.
+       if (polar > 0 && bi < 1e5 && bj < 1e5) { const top = topOf(claimP[base + i], claimP[base + j]); if (top >= 0) return top === claimP[base + i] ? -1 : 1; }
+       return bj - bi || claimP[base + i] - claimP[base + j];
+@@ -170,8 +175,8 @@
+       if (!m || !(m.opening < 0 && -m.opening > 0.25 * m.speed)) continue;
+       converged = true;
+       const rate = -m.opening;
+-      if (lower.kind[rl] === CRUST.oceanic) {
+-        if (polar > 0 && buoyancy(upper, ru) < 1e5) {
++      if (lower.kind[rl] === CRUST.oceanic || (sink > 0 && lower.kind[rl] === CRUST.arc && lower.thickness[rl] < sink)) {
++        if (polar > 0 && buoyancy(upper, ru, sink) < 1e5) {
+           const key = Math.min(upper.id, lower.id) * 4096 + Math.max(upper.id, lower.id), e = memory.get(key);
+           if (e && state.time - e[1] <= polar) e[1] = state.time;
+           else votes.set(key, (votes.get(key) ?? 0) + (upper.id < lower.id ? 1 : -1));
+@@ -357,7 +362,34 @@
+   }
+   state.subducting = subducting;
+   // 6. Arcs above the slabs.
+-  growArcs(state, subducting, slabAge, closing, dt, vmax);
++  // (D321) An arc is fed wherever sea floor really goes down under the cell's plate, in every step. Before, only in
++  // the steps when a cell of the floor was consumed there: a plate closing at 40 km a million years crosses a cell
++  // of 240 km in six steps, the step marked an eighth of a trench's cells, and arcs got an eighth of the crust the
++  // law names for each km closed. The feed's share of the law's rate: `arcSea` on sea floor and arcs, `arcLand` on
++  // continents.
++  const laws = weldOf(params);
++  if (laws.arcSea > 0) {
++    const seeds = new Int32Array(n).fill(-1), seedAge = new Float32Array(n), seedRate = new Float32Array(n);
++    for (let c = 0; c < n; c++) {
++      const a = owner[c];
++      if (a < 0) continue;
++      const ba = buoyancy(plates[a], ref[c], sink);
++      for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
++        const j = nbr[k], b = owner[j];
++        if (b < 0 || b === a || plates[b].kind[ref[j]] !== CRUST.oceanic) continue;
++        const bb = buoyancy(plates[b], ref[j], sink), top = polar > 0 && ba < 1e5 && bb < 1e5 ? topOf(a, b) : -1;
++        if (top >= 0 ? top !== a : bb > ba) continue;
++        const m = motion(c, a, b);
++        if (!m || !(m.opening < 0 && -m.opening > 0.25 * m.speed)) continue;
++        if (-m.opening > seedRate[c]) { seeds[c] = b; seedAge[c] = plates[b].age[ref[j]]; seedRate[c] = -m.opening; }
++      }
++    }
++    // (The law's crust for each km closed is for each km of trench: an arc at sea is drawn at least a cell wide, so
++    // on a coarser mesh than the foundation's own, of 10,242 cells, it is fed thinner by as much as it is wider. On
++    // continents the feed is as thick at any mesh, as it was.)
++    const wide5 = 0.6 * Math.sqrt((4 * Math.PI) / 10242) * R, wideNow = Math.max(45, 0.6 * Math.sqrt((4 * Math.PI) / n) * R), thin = Math.min(1, wide5 / wideNow) || 1;
++    growArcs(state, seeds, seedAge, seedRate, dt, vmax, laws.arcLand, laws.arcSea * thin);
++  } else growArcs(state, subducting, slabAge, closing, dt, vmax, 1, 1);
+   // Hotspots.
+   plumes(state, dt, vmax);
+   // (D298) Thick crust spreads.
+@@ -512,7 +544,7 @@
+  * added around the arc's axis, where the slab reaches about 110 km depth: 110 km / tan(dip), the dip steeper for
+  * older, colder slabs (30° when young, 60° when 100 million years old or more).
+  */
+-function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32Array, closing: Float32Array, dt: number, vmax: number) {
++function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32Array, closing: Float32Array, dt: number, vmax: number, onLand: number, atSea: number) {
+   const { mesh, plates, params, owner, ref } = state;
+   const { n, nbrStart, nbr, edgeDist } = mesh;
+   const R = params.radiusKm;
+@@ -544,7 +576,7 @@
+     const g = Math.exp(-((dist[c] - axis) ** 2) / (2 * sigma * sigma));
+     if (g < 0.02) continue;
+     const p = plates[owner[c]], r = ref[c];
+-    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism;
++    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism * (p.kind[r] === CRUST.continental ? onLand : atSea);
+     p.thickness[r] = Math.min(vmax, p.thickness[r] + dh);
+     if (dh > 0.01) p.orogeny[r] = 0;
+     if (dh > 0.01) p.tags[r] |= TAG.arc;
+--- a/src/planet/tectonics/shape.ts
++++ b/src/planet/tectonics/shape.ts
+@@ -55,10 +55,16 @@
+  *    it, moving at its continent and keeping that motion; and it begins with this chance at each reconsideration for
+  *    a plate with an old margin (1; 0.5 before). The sea floor is then as old as the Earth's (64 Myr; 94 with
+  *    D319's one-sided trenches and the rule before).
++ *  - `arcSea`, `arcLand`, `arcSink` (D321): an arc is fed at every cell where sea floor really goes down under its
++ *    plate, every step (0: only in the steps that consume a cell there, as before: an eighth of the time), at this
++ *    share of the law's 4 m of crust for each km closed: the whole of it on sea floor and arcs, 0.15 on continents
++ *    (what they got before). Arc crust thinner than `arcSink` km goes down with its plate like the floor around it
++ *    (before, any arc stayed up and was scraped onto a margin: fed at the law's rate the crust then grew from 35 to
++ *    42 % of the planet and thick floor choked the trenches).
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);
+--- a/src/planet/detail/relief.ts
++++ b/src/planet/detail/relief.ts
+@@ -110,6 +110,8 @@
+  *  - The blocks' movement: the same pattern rising and sinking all through the run, `blockRate` metres a year where
+  *    the pattern is strongest on the most rugged rock; faster on high ground (1 + (height / `blockHigh`)^`blockPow`
+  *    times, at most 1 + `blockCap`), over an arc (1 + `blockArc` times) and in a collision belt (1 + `blockCol`).
++ *  - `arcGap`, `arcVary` (D321): how far behind its trench an arc stands (m), and by what share of that it is nearer
++ *    and farther along the trench (0: by the slab's dip, as before).
+  *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
+  *  - `mend` (D308): making the cells' means right shuts no hollows (0: as before D308, when it did).
+  *  - `blockLow` (D311, D313): the blocks move in full only from this height up (m) and not at all at the sea's
+@@ -124,7 +126,7 @@
+  *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times) and `channel`
+  *    (the drainage from which water cuts a valley of its own, times). Tried and not kept: D309 to D312.
+  */
+-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1 };
++export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 140e3, arcVary: 1 };
+ 
+ /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
+ export const ERODIBLE: Record<number, number> = {
+@@ -140,6 +142,19 @@
+ // ---------------------------------------------------------------------------------------------------------------
+ // What each place is.
+ 
++/**
++ * (D321) How far behind its trench an arc stands (m), at `along` metres along the trench: `TRIAL.arcGap` in the
++ * middle, nearer and farther by up to `TRIAL.arcVary` of it over some hundreds of km (40 to 280 km). Before, the
++ * slab's dip put it 63 to 190 km behind, an old slab's arc nearest. Judged on the Earth's own trenches through our
++ * relief, the share of land at 50, 100, 150, 200, 250, 300 km behind a trench at sea: the Earth 5, 13, 15, 17, 15,
++ * 21 %; by the dip 8, 10, 4, 5, 8, 15; now 2, 10, 15, 13, 10, 12; and behind a trench under a continent: the Earth 7,
++ * 43, 78, 89, 95, 98 %; by the dip 31, 47, 50, 84, 98, 100; now 9, 36, 70, 86, 91, 98. (Farther on the whole, 180 or
++ * 200 km in the middle, fits worse: the land comes too late.)
++ */
++export function arcGapAt(along: number): number {
++  return Math.max(40e3, TRIAL.arcGap * (1 + TRIAL.arcVary * noise2(along / 900e3, 0.5, 24)));
++}
++
+ /** Value noise in a plane, from −1 to 1. */
+ const hash2 = (i: number, j: number, salt: number) => {
+   let x = Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(salt, 83492791);
+@@ -312,7 +327,7 @@
+     // An arc: on the plate above a trench, as far behind it as the slab's dip puts it.
+     const tl = tre.line[c];
+     if (tl >= 0 && lineSide[tl] && tre.side[c] === lineSide[tl] && tre.dist[c] < 450e3) {
+-      const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
++      const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = TRIAL.arcGap > 0 ? arcGapAt(tre.along[c]) : (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
+       const fine = Math.max(0.1, 1 + 0.9 * fbm2(tre.along[c] / 200e3, across / 30e3, 21)), along = 0.65 + 0.35 * noise2(tre.along[c] / 500e3, 0.5, 22);
+       b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * fine * along;
+       active[c] = Math.max(active[c], TRIAL.blockArc * Math.exp(-((across / 150e3) ** 2)));
+--- a/src/planet/pipeline/stages.ts
++++ b/src/planet/pipeline/stages.ts
+@@ -349,7 +349,7 @@
+   /** The planet's tectonic history: plates, crust and heights through time (a preview at coarse levels). */
+   tectonics: {
+     id: 'tectonics',
+-    version: 13,
++    version: 14,
+     deps: () => [],
+     inputs: (def, p) => ({
+       ...(tectonicParams(def, p.level, p.durationMyr ?? 500) as unknown as ProductData),
+--- a/src/ui/planet-relief.ts
++++ b/src/ui/planet-relief.ts
+@@ -21,15 +21,15 @@
+ 
+ /**
+  * The relief's own version: a change to how it is made gives it a new key, and planets with no relief yet get the
+- * new one. (4, D313: the blocks quiet on low ground, only great rivers' mouths flooded; 3, D308: making the cells'
++ * new one. (5, D321: an arc stands 40 to 280 km behind its trench, not by the slab's dip; 4, D313: the blocks quiet on low ground, only great rivers' mouths flooded; 3, D308: making the cells'
+  * means right shuts no hollows; 2, D296: the crust's blocks move.)
+  */
+-export const RELIEF_VERSION = 4;
++export const RELIEF_VERSION = 5;
+ /**
+  * Versions before whose reliefs, kept with a project, stay in use as they are (D308): a planet's detailed land that
+  * is kept is not made again by itself because the way of making it changed. Newest first.
+  */
+-export const RELIEF_VERSIONS_KEPT: readonly number[] = [3, 2];
++export const RELIEF_VERSIONS_KEPT: readonly number[] = [4, 3, 2];
+ 
+ /** How fine a relief is made (D283): Standard at about 5 km (the relief's level), High refined to about 2.5 km. */
+ export type ReliefQuality = 'standard' | 'high';
+--- a/test/planet-foundation.test.ts
++++ b/test/planet-foundation.test.ts
+@@ -32,7 +32,7 @@
+   // but if it comes to need something of its own or another's product that older foundations do not hold, bring
+   // FOUNDATION_FORMAT up (older files are then made anew) or read the old shape too. This list is here so that a
+   // version is not changed without that thought.
+-  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 13], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
++  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 14], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
+   assert.equal(ENGINE_VERSION, 1);
+   assert.equal(FOUNDATION_FORMAT, 1);
+ });
+--- a/test/planet-parting.test.ts
++++ b/test/planet-parting.test.ts
+@@ -208,3 +208,41 @@
+     assert.ok(speed > 20 && (v[0] * toPole[0] + v[1] * toPole[1] + v[2] * toPole[2]) * R > 0.8 * speed, `towards the continent at ${speed.toFixed(0)} km/Myr`);
+   }
+ });
++
++test('arcs (D321): fed in every step where sea floor goes down, not an eighth of the time; a thin arc goes down with its plate, a thick one stays up', () => {
++  // Two plates of sea floor closing head on along a great circle (60 km a million years); the plate with the
++  // older floor goes down. On it, far from the boundary at first, a patch of arc crust.
++  const nn = [0.3, 0.2, 0.93], l = Math.hypot(...nn), N = nn.map((x) => x / l), w = 30 / R;
++  const t = [N[1], -N[0], 0], tl = Math.hypot(...t), T = t.map((x) => x / tl);
++  const run = (laws: Partial<typeof WELD>, patchKm: number) => {
++    const before = { ...WELD };
++    Object.assign(WELD, laws);
++    try {
++      const st = stateFrom(params({ seaDepthKm: 2.7, plates: 2, continentalFraction: 0, oceanFraction: 1 }), (c, x, y, z) => {
++        const d = x * N[0] + y * N[1] + z * N[2], up = d > 0;
++        // (The patch: a belt of the lower plate 700 to 1,400 km from the boundary, all round.)
++        const patch = !up && d < -0.11 && d > -0.22;
++        return { plate: up ? 0 : 1, kind: patch ? CRUST.arc : CRUST.oceanic, thickness: patch ? patchKm : 7, age: up ? 40 : 90 };
++      }, [[w * T[0], w * T[1], w * T[2]], [-w * T[0], -w * T[1], -w * T[2]]]);
++      st.nextReorganisation = Infinity;
++      // (The crust beyond the floor's 7 km, on both plates: km3.)
++      const more = () => { let v = 0; for (const p of st.plates) for (let r = 0; r < st.mesh.n; r++) if (p.member[r]) v += (p.thickness[r] - 7) * st.mesh.area[r]; return v * R * R; };
++      const at0 = more();
++      let fed = 0;
++      for (let i = 0; i < 40; i++) {
++        step(st, 1);
++        if (i === 9) for (let r = 0; r < st.mesh.n; r++) if (st.plates[0].member[r]) fed += (st.plates[0].thickness[r] - 7) * st.mesh.area[r];
++      }
++      return { fed: fed * R * R, patch: at0, more: more() };
++    } finally { Object.assign(WELD, before); }
++  };
++  assert.deepEqual([WELD.arcSea, WELD.arcLand, WELD.arcSink], [1, 0.15, 20]);
++  // The crust an arc gets in 10 Myr (km3): fed in every step against only when a cell is consumed.
++  const now = run({}, 15), was = run({ arcSea: 0, arcLand: 0 }, 15);
++  assert.ok(was.fed > 0 && now.fed > 3 * was.fed, `fed ${(now.fed / 1e6).toFixed(1)} million km3 in every step, ${(was.fed / 1e6).toFixed(1)} only when a cell is consumed`);
++  // A thin arc on the plate going down goes down with it: its crust is lost. Before, any arc stayed up, scraped onto
++  // the plate above (no crust lost); one over `arcSink` thick still does.
++  const never = run({ arcSink: 0 }, 15), thick = run({}, 24), thickNever = run({ arcSink: 0 }, 24);
++  assert.ok(never.more - now.more > 0.3 * now.patch, `a 15 km arc: ${((never.more - now.more) / 1e6).toFixed(1)} of its ${(now.patch / 1e6).toFixed(1)} million km3 gone down in 40 Myr`);
++  assert.ok(Math.abs(thick.more - thickNever.more) < 0.02 * thick.patch, `a 24 km arc stays up (${(thick.more / 1e6).toFixed(1)} against ${(thickNever.more / 1e6).toFixed(1)} million km3 left)`);
++});
+--- a/test/planet-relief.test.ts
++++ b/test/planet-relief.test.ts
+@@ -7,7 +7,7 @@
+ import { Lem, type LemInput, type LemParams } from '../src/planet/detail/lem.ts';
+ import { route, type ErodeGraph } from '../src/planet/detail/erode.ts';
+ import { DetailPlanet } from '../src/planet/detail/levels.ts';
+-import { reliefTile, reliefTop, topGraph, topWindowOf, parentWindowOf, bakeTile, bandWeight, RELIEF, HIGH, BAND, KEPT, ERODIBLE, GRAIN, TRIAL, SETTINGS, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefJob } from '../src/planet/detail/relief.ts';
++import { arcGapAt, reliefTile, reliefTop, topGraph, topWindowOf, parentWindowOf, bakeTile, bandWeight, RELIEF, HIGH, BAND, KEPT, ERODIBLE, GRAIN, TRIAL, SETTINGS, type ReliefSource, type ReliefTile, type ReliefTileId, type ReliefJob } from '../src/planet/detail/relief.ts';
+ import { refineRelief } from '../src/planet/detail/refine.ts';
+ import { reliefSourceOf } from '../src/planet/detail/source.ts';
+ import { T, faceCells, faceDir, cellA, cellB, tileAt, dirOf } from '../src/planet/detail/cube.ts';
+@@ -390,3 +390,15 @@
+   ctx.diagnostic(`${held} tiles in hand at most; ${(join / T).toFixed(1)} m across the join, each tile by itself ${(own / T).toFixed(1)} m there`);
+   assert.ok(join < 1.25 * own + 2 * T, `${(join / T).toFixed(1)} m across the join, each tile by itself ${(own / T).toFixed(1)} m there`);
+ });
++
++test('an arc stands behind its trench as the Earth\'s do (D321): 140 km in the middle, from 40 to 280 km along a trench, whatever the slab\'s dip', () => {
++  const gaps: number[] = [];
++  for (let along = 0; along < 40_000e3; along += 50e3) gaps.push(arcGapAt(along) / 1000);
++  const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length, least = Math.min(...gaps), most = Math.max(...gaps);
++  assert.ok(least >= 40 && most <= 280, `${least.toFixed(0)} to ${most.toFixed(0)} km`);
++  assert.ok(mean > 120 && mean < 160 && most - least > 100, `${mean.toFixed(0)} km in the mean, from ${least.toFixed(0)} to ${most.toFixed(0)}`);
++  // (Smoothly along the trench: no jumps from one 50 km to the next.)
++  let jump = 0;
++  for (let k = 1; k < gaps.length; k++) jump = Math.max(jump, Math.abs(gaps[k] - gaps[k - 1]));
++  assert.ok(jump < 40, `${jump.toFixed(0)} km at most between places 50 km apart`);
++});
+--- a/e2e/workflows.e2e.ts
++++ b/e2e/workflows.e2e.ts
+@@ -6293,7 +6293,7 @@
+       const r = await B.relief.kept(other);
+       return { keys: [mine.length, new Set([...mine, ...theirs]).size], none: !!none, N: r?.N ?? 0 };
+     }, id);
+-    assert.deepEqual(older, { keys: [3, 6], none: false, N: 2048 });
++    assert.deepEqual(older, { keys: [4, 8], none: false, N: 2048 });
+     // (D285) Made finer: High's relief at about 2.5 km of the same planet, how far along and the time left, the coarser
+     // drawn meanwhile; then today's map drawn from it, coloured by its ground at 2.5 km (its own key), its close-ups
+     // finer; kept apart from Standard's, with the heights its water is worked out from.

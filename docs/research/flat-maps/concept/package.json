@@ -1,0 +1,12 @@
+{
+  "name": "flat-maps-concept",
+  "private": true,
+  "description": "Draws the concept pictures of the flat-maps plan (D380). Not part of the app.",
+  "dependencies": {
+    "@mapbox/maki": "^8.2.0",
+    "d3-array": "^3.2.5",
+    "d3-contour": "^4.0.3",
+    "d3-delaunay": "^6.0.6",
+    "delaunator": "^5.1.0"
+  }
+}

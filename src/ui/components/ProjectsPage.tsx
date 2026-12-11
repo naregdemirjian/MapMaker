@@ -1,0 +1,414 @@
+// The projects popup (D397; a whole page before, D372): a window in the middle at the start, as in DaVinci Resolve's
+// project manager, and again over the open project (File › Projects…), where it closes without changing anything.
+// In the desktop app the window itself is that small at the start and made full once a project is open.
+// Plain tiles of the projects with their small
+// pictures (as in DaVinci Resolve's project manager), a few words beside them, and more on a right click (as in
+// After Effects): open, rename, duplicate, show in its folder, copy its location, information, delete. A deleted
+// project waits 30 days in Recently deleted and can be restored from there.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStore, store, type MenuItem } from '../store.ts';
+import { Api, type DeletedProject, type ProjectDetails, type ProjectInfo } from '../api.ts';
+import { openMenu } from './ContextMenu.tsx';
+import { Modal } from './Dialogs.tsx';
+
+type View = 'home' | 'examples' | 'deleted';
+
+const when = (iso: string | null) => {
+  if (!iso) return '—';
+  const d = new Date(iso), now = new Date();
+  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return `Today, ${time}`;
+  if (d.toDateString() === new Date(now.getTime() - 86_400_000).toDateString()) return `Yesterday, ${time}`;
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+};
+const size = (b: number) => (b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : b >= 2 ** 20 ? `${(b / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const daysLeft = (iso: string) => Math.max(0, 30 - Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
+
+/**
+ * A picture file the user chose as a project's picture (D373): any the browser can read (JPEG, PNG, WebP, GIF, AVIF,
+ * BMP, SVG…), cut to the tiles' shape from its middle and made a JPEG of at most 1,280 × 720.
+ */
+export async function pictureForTile(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => { throw new Error(`“${file.name}” is not a picture Map Maker can read. Choose a JPEG, PNG or WebP picture.`); });
+    const iw = img.naturalWidth || 1280, ih = img.naturalHeight || 720;
+    const W = Math.min(1280, Math.max(320, Math.round(Math.min(iw, (ih * 16) / 9)))), H = Math.round((W * 9) / 16);
+    const k = Math.max(W / iw, H / ih), dw = iw * k, dh = ih * k;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#2a2a2a'; ctx.fillRect(0, 0, W, H);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.88));
+    if (!jpeg) throw new Error('The picture could not be made.');
+    return jpeg;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function Globe({ size: px = 18 }: { size?: number }) {
+  return (
+    <svg width={px} height={px} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+    </svg>
+  );
+}
+
+/** The first map's kind: a globe, a flat map, the stars. */
+function KindIcon({ kind }: { kind: string | null }) {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      {kind === 'plane' ? <><rect x="3" y="5" width="18" height="14" /><path d="M3 12h18M12 5v14" /></>
+        : kind === 'space' ? <path d="M12 3l2.2 5.6L20 9l-4.5 3.8L17 19l-5-3.2L7 19l1.5-6.2L4 9l5.8-.4z" />
+        : <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></>}
+    </svg>
+  );
+}
+
+/** A project's small picture, or a plain frame until the app has taken one (it does while the project is open). */
+function Thumb({ p, stamp }: { p: ProjectInfo; stamp: number }) {
+  const [missing, setMissing] = useState(false);
+  const src = Api.thumbnailUrl(p.id, `${p.modified}-${stamp}`);
+  useEffect(() => setMissing(false), [src]);
+  return (
+    <div className="pp-thumb">
+      {missing ? <span className="pp-thumb-none"><Globe size={28} /></span>
+        : <img src={src} alt="" draggable={false} className={p.ownThumb ? 'own' : ''} onError={() => setMissing(true)} onLoad={(e) => { if (!(e.target as HTMLImageElement).naturalWidth) setMissing(true); }} />}
+    </div>
+  );
+}
+
+export function ProjectsPage({ over = false }: { over?: boolean }) {
+  const s = useStore();
+  /** The project open behind the popup (none at the start). */
+  const openId = over ? s.projectId : null;
+  const close = () => s.set({ dialog: null });
+  const [view, setView] = useState<View>('home');
+  const [filter, setFilter] = useState('');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [newName, setNewName] = useState('');
+  const [infoOn, setInfoOn] = useState(() => { try { return localStorage.getItem('mapmaker.projectInfo') === '1'; } catch { return false; } });
+  const [details, setDetails] = useState<ProjectDetails | null>(null);
+  const [deleted, setDeleted] = useState<DeletedProject[]>([]);
+  const [asking, setAsking] = useState<'new' | { del: ProjectInfo; backups: number } | { purge: DeletedProject } | null>(null);
+  const [examples, setExamples] = useState<Array<{ id: string; name: string; about: string }>>([]);
+  const [building, setBuilding] = useState('');
+  const grid = useRef<HTMLDivElement>(null);
+
+  const refresh = async () => {
+    const [projects, gone] = await Promise.all([Api.projects(), Api.deletedProjects().catch(() => [] as DeletedProject[])]);
+    store.set({ projects });
+    setDeleted(gone);
+  };
+  useEffect(() => {
+    Api.examples().then(setExamples).catch(() => setExamples([]));
+    Api.deletedProjects().then(setDeleted).catch(() => setDeleted([]));
+  }, []);
+  useEffect(() => { try { localStorage.setItem('mapmaker.projectInfo', infoOn ? '1' : '0'); } catch { /* storage may be unavailable */ } }, [infoOn]);
+
+  const match = (name: string) => !filter.trim() || name.toLowerCase().includes(filter.trim().toLowerCase());
+  const projects = useMemo(() => s.projects.filter((p) => match(p.name)), [s.projects, filter]);
+  const current = s.projects.find((p) => p.id === chosen) ?? null;
+
+  // What each card tells (D374), read once for each project as it was last changed.
+  const [cards, setCards] = useState<Record<string, ProjectDetails>>({});
+  useEffect(() => {
+    let gone = false;
+    for (const p of s.projects) {
+      const key = `${p.id}|${p.modified}`;
+      if (cards[key]) continue;
+      Api.projectDetails(p.id).then((d) => { if (!gone) setCards((f) => ({ ...f, [key]: d })); }, () => undefined);
+    }
+    return () => { gone = true; };
+  }, [s.projects]);
+
+  // The chosen project's information (read again when it changes on disk).
+  useEffect(() => {
+    if (!infoOn || !current) { setDetails(null); return; }
+    let gone = false;
+    Api.projectDetails(current.id).then((d) => { if (!gone) setDetails(d); }, () => { if (!gone) setDetails(null); });
+    return () => { gone = true; };
+  }, [infoOn, current?.id, current?.modified]);
+
+  const fail = (e: unknown) => s.toast((e as Error).message, 'error');
+  const open = (p: ProjectInfo) => { if (renaming !== p.id) void s.switchProject(p.id); };
+  /** The open project's folder is in use: renamed or deleted only once it is closed. */
+  const inUse = (p: ProjectInfo, what: string) => { if (p.id !== openId) return false; s.toast(`“${p.name}” is open. Close it first (File › Close project) to ${what} it.`); return true; };
+  const startRename = (p: ProjectInfo) => { setChosen(p.id); if (inUse(p, 'rename')) return; setRenaming(p.id); setNewName(p.name); };
+  const finishRename = async (p: ProjectInfo, keep: boolean) => {
+    setRenaming(null);
+    const name = newName.trim();
+    if (!keep || !name || name === p.name) return;
+    try { const r = await Api.renameProject(p.id, name); await refresh(); setChosen(r.id); } catch (e) { fail(e); }
+  };
+  const duplicate = async (p: ProjectInfo) => {
+    try { const r = await Api.duplicateProject(p.id); await refresh(); setChosen(r.id); s.toast(`Made “${r.name}”.`); } catch (e) { fail(e); }
+  };
+  const askDelete = async (p: ProjectInfo) => {
+    setChosen(p.id);
+    if (inUse(p, 'delete')) return;
+    const d = await Api.projectDetails(p.id).catch(() => null);
+    setAsking({ del: p, backups: d?.backups ?? 0 });
+  };
+  const remove = async (p: ProjectInfo) => {
+    setAsking(null);
+    try { await Api.deleteProject(p.id); setChosen(null); await refresh(); s.toast(`“${p.name}” is in Recently deleted for 30 days.`); } catch (e) { fail(e); }
+  };
+  const restore = async (d: DeletedProject) => {
+    try { const r = await Api.restoreProject(d.key); await refresh(); s.toast(`“${r.name}” is back among the projects.`); } catch (e) { fail(e); }
+  };
+  const purge = async (d: DeletedProject) => {
+    setAsking(null);
+    try { await Api.purgeProject(d.key); await refresh(); } catch (e) { fail(e); }
+  };
+  // A picture of the user's own for a project (D373): from a file chosen, or dropped on its tile.
+  const picker = useRef<HTMLInputElement>(null);
+  const pictureFor = useRef<ProjectInfo | null>(null);
+  const setPicture = async (p: ProjectInfo, file: File) => {
+    try {
+      await Api.saveThumbnail(p.id, await pictureForTile(file), true);
+      await refresh();
+      store.set({ thumbsAt: Date.now() });
+    } catch (e) { fail(e); }
+  };
+  const choosePicture = (p: ProjectInfo) => { pictureFor.current = p; if (picker.current) { picker.current.value = ''; picker.current.click(); } };
+  const mapPicture = async (p: ProjectInfo) => {
+    try { await Api.removeOwnThumbnail(p.id); await refresh(); store.set({ thumbsAt: Date.now() }); } catch (e) { fail(e); }
+  };
+  const reveal = (p: ProjectInfo) => { Api.revealProject(p.id).catch(fail); };
+  const copyPath = (p: ProjectInfo) => {
+    navigator.clipboard?.writeText(p.dir).then(() => s.toast('The location is copied.'), () => s.toast(p.dir));
+  };
+  const example = async (id: string) => {
+    setBuilding(id);
+    try { const p = await Api.buildExample(id); await s.switchProject(p.id); } catch (e) { fail(e); }
+    setBuilding('');
+  };
+
+  const menuFor = (p: ProjectInfo): MenuItem[] => [
+    { label: p.id === openId ? 'Go back to it' : 'Open', shortcut: 'Enter', run: () => open(p), testId: 'pm-open' },
+    ...(p.id === openId ? [{ label: 'Close project', run: () => s.closeProject(), testId: 'pm-close' }] : []),
+    'divider',
+    { label: 'Rename', shortcut: 'F2', disabled: p.id === openId, run: () => startRename(p), testId: 'pm-rename' },
+    { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => void duplicate(p), testId: 'pm-duplicate' },
+    'divider',
+    { label: 'Set thumbnail…', run: () => choosePicture(p), testId: 'pm-thumbnail' },
+    ...(p.ownThumb ? [{ label: 'Use the map as thumbnail', run: () => void mapPicture(p), testId: 'pm-thumbnail-map' }] : []),
+    'divider',
+    { label: 'Show in folder', run: () => reveal(p), testId: 'pm-reveal' },
+    { label: 'Copy file location', run: () => copyPath(p), testId: 'pm-copy' },
+    'divider',
+    { label: 'Information', shortcut: 'Ctrl+I', checked: infoOn, run: () => setInfoOn(!infoOn), testId: 'pm-info' },
+    'divider',
+    { label: 'Delete…', shortcut: 'Del', danger: true, disabled: p.id === openId, run: () => void askDelete(p), testId: 'pm-delete' },
+  ];
+
+  // The keyboard on the tiles: arrows to choose, Enter to open, F2 to rename, Delete, Ctrl+D, Ctrl+I.
+  const onKey = (e: KeyboardEvent) => {
+    // (Over the open project, Escape closes the popup: nothing was changed by looking.)
+    if (over && e.key === 'Escape' && !renaming && !asking && !store.menu && !store.ask) { e.preventDefault(); close(); return; }
+    if (renaming || view !== 'home' || asking || store.menu || store.ask) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    const i = projects.findIndex((p) => p.id === chosen);
+    const p = projects[i];
+    const across = 3; // (as the tiles are laid out: three across in the popup, D397)
+    const go = (j: number) => { const q = projects[Math.max(0, Math.min(projects.length - 1, j))]; if (q) { setChosen(q.id); e.preventDefault(); } };
+    if (e.key === 'ArrowRight') go(i < 0 ? 0 : i + 1);
+    else if (e.key === 'ArrowLeft') go(i < 0 ? 0 : i - 1);
+    else if (e.key === 'ArrowDown') go(i < 0 ? 0 : i + across);
+    else if (e.key === 'ArrowUp') go(i < 0 ? 0 : i - across);
+    else if (!p) return;
+    else if (e.key === 'Enter') { e.preventDefault(); open(p); }
+    else if (e.key === 'F2') { e.preventDefault(); startRename(p); }
+    else if (e.key === 'Delete') { e.preventDefault(); void askDelete(p); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); void duplicate(p); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') { e.preventDefault(); setInfoOn(!infoOn); }
+  };
+
+  // (On the whole page, not only the tiles once clicked: a key works after a menu, a rename or a message too.)
+  const keys = useRef(onKey);
+  keys.current = onKey;
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+
+  const heading = view === 'home' ? 'Recent' : view === 'examples' ? 'Examples' : 'Recently deleted';
+  const facts: Array<[string, string]> = details ? [
+    ['Maps', details.maps.length ? details.maps.join(', ') : 'None yet'],
+    ['Events', String(details.events)],
+    ['Places', String(details.places)],
+    ['Shots', String(details.shots)],
+    ['Versions', String(details.versions)],
+    ['Backups', String(details.backups)],
+    ['Created', when(details.created)],
+    ['Last changed', when(details.modified)],
+    ['Size', size(details.bytes)],
+  ] : [];
+
+  return (
+    <div className={`pp-back${over ? ' over' : ''}`} data-testid="projects-popup" onPointerDown={(e) => { if (over && e.target === e.currentTarget) close(); }}>
+    <div className="pp" role="dialog" aria-label="Projects" data-testid="projects-page">
+      <header className="pp-head">
+        <Globe /><span className="pp-title">{over ? 'Projects' : 'Map Maker'}</span>{!over && <span className="pp-version">{s.appVersion}</span>}
+        {over && <button className="pp-close" aria-label="Close" title="Close (Esc)" onClick={close} data-testid="pp-close">×</button>}
+      </header>
+      <div className="pp-body">
+        <nav className="pp-nav">
+          <button className="primary" onClick={() => setAsking('new')} data-testid="project-new">New project</button>
+          <div className="pp-sep" />
+          {(['home', 'examples', 'deleted'] as View[]).map((v) => (
+            <button key={v} className={`pp-navlink${view === v ? ' on' : ''}`} onClick={() => { setView(v); setRenaming(null); }} data-testid={`pp-view-${v}`}>
+              {v === 'home' ? 'Home' : v === 'examples' ? 'Examples' : 'Recently deleted'}
+              {v === 'deleted' && deleted.length > 0 && <span className="pp-count">{deleted.length}</span>}
+            </button>
+          ))}
+          <button className="pp-folder" title={s.projectsDir} onClick={() => { Api.showProjectsFolder().catch(fail); }} data-testid="pp-projects-folder">Projects folder…</button>
+        </nav>
+        <main className="pp-main">
+          <div className="pp-bar">
+            <h1>{heading}</h1>
+            <label className="pp-filter">Filter<input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${heading.toLowerCase()}`} aria-label="Filter" data-testid="pp-filter" /></label>
+            {view === 'home' && (
+              <button className={`pp-icon${infoOn ? ' on' : ''}`} aria-label="Information" aria-pressed={infoOn} title="Information (Ctrl+I)" onClick={() => setInfoOn(!infoOn)} data-testid="pp-info-toggle">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+              </button>
+            )}
+          </div>
+          <div className="pp-scroll" onPointerDown={(e) => { if (e.target === e.currentTarget) setChosen(null); }}>
+            {view === 'home' && <>
+              {!s.projects.length && <div className="pp-empty">No projects yet. Make one with <b>New project</b>, or build one of the <a onClick={() => setView('examples')}>examples</a>.</div>}
+              {s.projects.length > 0 && !projects.length && <div className="pp-empty">No project's name has “{filter}” in it.</div>}
+              {/* Few projects, bigger tiles: most people have one or two, and each should stand out. */}
+              {/* Each project a card (D374): a strip naming its world and years, its picture, its name and what is in it. */}
+              <div className="pp-grid" ref={grid} data-testid="pp-grid">
+                {projects.map((p) => {
+                  const d = cards[`${p.id}|${p.modified}`];
+                  return (
+                  <div key={p.id} className={`project-row pp-tile${p.id === chosen ? ' on' : ''}${p.id === openId ? ' open-now' : ''}`} data-testid={`project-${p.id}`} title={p.name}
+                    onClick={() => setChosen(p.id)} onDoubleClick={() => open(p)}
+                    onContextMenu={(e) => { setChosen(p.id); openMenu(e, menuFor(p), p.name); }}
+                    onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }}
+                    onDragLeave={(e) => e.currentTarget.classList.remove('drop')}
+                    onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) void setPicture(p, f); }}>
+                    <div className="pp-card-head">
+                      <KindIcon kind={d?.kind ?? null} />
+                      <span className="pp-card-kind">{d ? (d.maps.length ? d.maps[0] + (d.maps.length > 1 ? ` +${d.maps.length - 1}` : '') : 'No map yet') : ''}</span>
+                      {p.id === openId ? <span className="pp-card-open" data-testid="pp-open-now">Open now</span> : <span className="pp-card-span">{d?.span ?? ''}</span>}
+                    </div>
+                    <Thumb p={p} stamp={s.thumbsAt} />
+                    <div className="pp-card-foot">
+                      <div className="pp-card-text">
+                        {renaming === p.id
+                          ? <input className="pp-rename" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onFocus={(e) => e.target.select()}
+                              onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void finishRename(p, true); if (e.key === 'Escape') { e.preventDefault(); void finishRename(p, false); } }}
+                              onBlur={() => void finishRename(p, true)} aria-label="Project name" data-testid="pp-rename" />
+                          : <span className="pp-name">{p.name}</span>}
+                        <span className="pp-meta">{d ? `${d.events} ${d.events === 1 ? 'event' : 'events'} · ${d.shots} ${d.shots === 1 ? 'shot' : 'shots'} · ` : ''}{when(p.modified)}</span>
+                      </div>
+                      <button className="pp-more" aria-label="More" title="More" data-testid={`pp-more-${p.id}`}
+                        onClick={(e) => { e.stopPropagation(); setChosen(p.id); const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, menuFor(p), p.name); }}
+                        onDoubleClick={(e) => e.stopPropagation()}>⋯</button>
+                    </div>
+                  </div>
+                  );
+                })}
+              </div>
+            </>}
+            {view === 'examples' && (
+              <div className="pp-rows">
+                <p className="muted pp-note">Finished projects made from an outline, to explore and change: each is built anew in your projects folder (it takes a few seconds).</p>
+                {examples.filter((x) => match(x.name)).map((x) => (
+                  <div key={x.id} className="pp-row example-row">
+                    <div><b>{x.name}</b><div className="muted">{x.about}</div></div>
+                    <button disabled={!!building} onClick={() => example(x.id)} data-testid={`example-${x.id}`}>{building === x.id ? 'Building…' : 'Build and open'}</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {view === 'deleted' && (
+              <div className="pp-rows">
+                <p className="muted pp-note">Deleted projects are kept here for 30 days, then removed for good. They are in the folder “Recently deleted” inside your projects folder.</p>
+                {!deleted.length && <div className="pp-empty">Nothing was deleted in the last 30 days.</div>}
+                {deleted.filter((d) => match(d.name)).map((d) => (
+                  <div key={d.key} className="pp-row" data-testid={`deleted-${d.key}`}>
+                    <div><b>{d.name}</b><div className="muted">Deleted {when(d.deleted).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())} · removed for good in {daysLeft(d.deleted)} {daysLeft(d.deleted) === 1 ? 'day' : 'days'}</div></div>
+                    <span className="pp-row-tools">
+                      <button onClick={() => void restore(d)} data-testid={`restore-${d.key}`}>Restore</button>
+                      <button onClick={() => setAsking({ purge: d })} data-testid={`purge-${d.key}`}>Delete for good…</button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <footer className="pp-foot">
+            <span className="muted pp-where" title={s.projectsDir}>{view === 'home' && current ? current.dir : `Projects are stored in ${s.projectsDir}`}</span>
+            <button onClick={() => setAsking('new')}>New project</button>
+            {over && <button onClick={close} data-testid="pp-cancel">Close</button>}
+            <button className="pp-open" disabled={view !== 'home' || !current} onClick={() => current && open(current)} data-testid="pp-open">{current && current.id === openId ? 'Go back to it' : 'Open'}</button>
+          </footer>
+        </main>
+        {infoOn && view === 'home' && (
+          <aside className="pp-info" aria-label="Information" data-testid="pp-info">
+            <div className="pp-info-head">Information</div>
+            {!current && <div className="muted">Choose a project to see what is in it.</div>}
+            {current && <>
+              <div className="pp-info-name">{current.name}</div>
+              <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+              <div className="pp-sep" />
+              <div className="muted">Location</div>
+              <div className="pp-path" data-testid="pp-path">{current.dir}</div>
+              <div className="pp-links"><a onClick={() => reveal(current)} data-testid="pp-reveal">Show in folder</a><a onClick={() => copyPath(current)}>Copy</a></div>
+            </>}
+          </aside>
+        )}
+      </div>
+      <input ref={picker} type="file" accept="image/*" hidden data-testid="pp-thumbnail-file"
+        onChange={(e) => { const f = e.target.files?.[0], p = pictureFor.current; if (f && p) void setPicture(p, f); }} />
+      {asking === 'new' && <NewProject onClose={() => setAsking(null)} />}
+      {asking && typeof asking === 'object' && 'del' in asking && (
+        <Modal title="Delete project" onClose={() => setAsking(null)}>
+          <p><b>Delete “{asking.del.name}”?</b></p>
+          <p className="muted">It is kept in Recently deleted for 30 days{asking.backups ? `, with its ${asking.backups} ${asking.backups === 1 ? 'backup' : 'backups'},` : ''} and can be restored from there.</p>
+          <div className="pp-path">{asking.del.dir}</div>
+          <div className="modal-actions"><button onClick={() => setAsking(null)}>Cancel</button><button className="pp-danger" autoFocus onClick={() => void remove(asking.del)} data-testid="pp-delete-ok">Delete</button></div>
+        </Modal>
+      )}
+      {asking && typeof asking === 'object' && 'purge' in asking && (
+        <Modal title="Delete for good" onClose={() => setAsking(null)}>
+          <p><b>Delete “{asking.purge.name}” for good?</b></p>
+          <p className="muted">Its file, versions and backups are removed from the computer. This cannot be undone.</p>
+          <div className="modal-actions"><button onClick={() => setAsking(null)}>Cancel</button><button className="pp-danger" onClick={() => void purge(asking.purge)} data-testid="pp-purge-ok">Delete for good</button></div>
+        </Modal>
+      )}
+    </div>
+    </div>
+  );
+}
+
+function NewProject({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    if (!name.trim()) { s.toast('Give the project a name.', 'error'); return; }
+    setBusy(true);
+    try { await s.createProject(name.trim()); } catch (e) { s.toast((e as Error).message, 'error'); setBusy(false); }
+  };
+  return (
+    <Modal title="New project" onClose={() => { if (!busy) onClose(); }}>
+      <label>Project name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} placeholder="e.g. The Long Night" data-testid="project-name" /></label>
+      <p className="muted small-note">It opens in Map Studio, where you choose its first map: the Earth, the Earth through time, a planet of your own, a plan, the stars…</p>
+      <p className="muted small-note">Kept in {s.projectsDir}</p>
+      <div className="modal-actions"><button onClick={onClose} disabled={busy}>Cancel</button><button className="primary" disabled={busy} onClick={create} data-testid="project-create">Create project</button></div>
+    </Modal>
+  );
+}

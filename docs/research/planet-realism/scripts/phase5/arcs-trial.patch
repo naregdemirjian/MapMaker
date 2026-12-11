@@ -1,0 +1,122 @@
+--- a/src/planet/tectonics/step.ts
++++ b/src/planet/tectonics/step.ts
+@@ -40,11 +40,14 @@
+   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+ }
+ 
++let ARC_SINK = 0;
+ /** How buoyant crust is (who stays on top where two plates meet): continents, then arcs, then young ocean. */
+ function buoyancy(p: Plate, r: number): number {
+   const k = p.kind[r];
+   if (k === CRUST.continental) return 1e6 + p.thickness[r];
+   // Arcs and oceanic plateaus (thick oceanic crust) are too buoyant to go down: they are scraped onto margins.
++  // (A trial, `arcSink`) An arc's crust thinner than this goes down with its plate like the floor around it.
++  if (ARC_SINK > 0 && p.thickness[r] < ARC_SINK) return 1e4 - p.age[r] + 20 * (p.thickness[r] - 7);
+   if (k === CRUST.arc || p.thickness[r] > 15) return 1e5 + p.thickness[r];
+   return 1e4 - p.age[r];
+ }
+@@ -55,6 +58,7 @@
+   const { n, xyz, area, nbrStart, nbr } = mesh;
+   const R = params.radiusKm;
+   const report: StepReport = { created: 0, consumed: 0, collided: 0, gaps: 0, overlaps: 0 };
++  ARC_SINK = weldOf(params).arcSink;
+   applyEvents(state, dt);
+   const vigorNow = regimeVigor(state);
+   // 1. Plates turn; crust ages.
+@@ -170,7 +174,7 @@
+       if (!m || !(m.opening < 0 && -m.opening > 0.25 * m.speed)) continue;
+       converged = true;
+       const rate = -m.opening;
+-      if (lower.kind[rl] === CRUST.oceanic) {
++      if (lower.kind[rl] === CRUST.oceanic || (ARC_SINK > 0 && lower.kind[rl] === CRUST.arc && lower.thickness[rl] < ARC_SINK)) {
+         if (polar > 0 && buoyancy(upper, ru) < 1e5) {
+           const key = Math.min(upper.id, lower.id) * 4096 + Math.max(upper.id, lower.id), e = memory.get(key);
+           if (e && state.time - e[1] <= polar) e[1] = state.time;
+@@ -357,7 +361,27 @@
+   }
+   state.subducting = subducting;
+   // 6. Arcs above the slabs.
+-  growArcs(state, subducting, slabAge, closing, dt, vmax);
++  // (A trial, `arcs`) An arc is fed wherever sea floor really goes down under the cell's plate, every step, not
++  // only in the steps when a cell of the floor is consumed there (the step marks an eighth of a trench's cells).
++  const arcs = weldOf(params).arcs;
++  if (arcs > 0) {
++    const seeds = new Int32Array(n).fill(-1), seedAge = new Float32Array(n), seedRate = new Float32Array(n);
++    for (let c = 0; c < n; c++) {
++      const a = owner[c];
++      if (a < 0) continue;
++      const ba = buoyancy(plates[a], ref[c]);
++      for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
++        const j = nbr[k], b = owner[j];
++        if (b < 0 || b === a || plates[b].kind[ref[j]] !== CRUST.oceanic) continue;
++        const bb = buoyancy(plates[b], ref[j]), top = polar > 0 && ba < 1e5 && bb < 1e5 ? topOf(a, b) : -1;
++        if (top >= 0 ? top !== a : bb > ba) continue;
++        const m = motion(c, a, b);
++        if (!m || !(m.opening < 0 && -m.opening > 0.25 * m.speed)) continue;
++        if (-m.opening > seedRate[c]) { seeds[c] = b; seedAge[c] = plates[b].age[ref[j]]; seedRate[c] = -m.opening; }
++      }
++    }
++    growArcs(state, seeds, seedAge, seedRate, dt * arcs, vmax);
++  } else growArcs(state, subducting, slabAge, closing, dt, vmax);
+   // Hotspots.
+   plumes(state, dt, vmax);
+   // (D298) Thick crust spreads.
+@@ -368,6 +392,7 @@
+   state.time += dt; state.steps++;
+   if (state.time >= state.nextReorganisation) reorganise(state);
+   state.totals.created += report.created; state.totals.consumed += report.consumed; state.totals.collided += report.collided;
++  (globalThis as any).__mmStep?.(state);
+   return report;
+ }
+ 
+@@ -544,7 +569,8 @@
+     const g = Math.exp(-((dist[c] - axis) ** 2) / (2 * sigma * sigma));
+     if (g < 0.02) continue;
+     const p = plates[owner[c]], r = ref[c];
+-    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism;
++    const boost = weldOf(params).arcsSea > 0 && weldOf(params).arcs > 0 && p.kind[r] !== CRUST.continental ? weldOf(params).arcsSea / weldOf(params).arcs : 1;
++    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism * boost;
+     p.thickness[r] = Math.min(vmax, p.thickness[r] + dh);
+     if (dh > 0.01) p.orogeny[r] = 0;
+     if (dh > 0.01) p.tags[r] |= TAG.arc;
+--- a/src/planet/tectonics/shape.ts
++++ b/src/planet/tectonics/shape.ts
+@@ -56,9 +56,9 @@
+  *    a plate with an old margin (1; 0.5 before). The sea floor is then as old as the Earth's (64 Myr; 94 with
+  *    D319's one-sided trenches and the rule before).
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcs: number; arcsSea: number; arcSink: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcs: 0.15, arcsSea: 1, arcSink: 20 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcs: 0, arcsSea: 0, arcSink: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);
+--- a/src/planet/detail/relief.ts
++++ b/src/planet/detail/relief.ts
+@@ -124,7 +124,7 @@
+  *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times) and `channel`
+  *    (the drainage from which water cuts a valley of its own, times). Tried and not kept: D309 to D312.
+  */
+-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1 };
++export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 210e3, arcRidge: 1, arcTrough: 0.5, arcVary: 0.35 };
+ 
+ /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
+ export const ERODIBLE: Record<number, number> = {
+@@ -312,12 +312,12 @@
+     // An arc: on the plate above a trench, as far behind it as the slab's dip puts it.
+     const tl = tre.line[c];
+     if (tl >= 0 && lineSide[tl] && tre.side[c] === lineSide[tl] && tre.dist[c] < 450e3) {
+-      const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
++      const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = TRIAL.arcGap > 0 ? TRIAL.arcGap * (1 + TRIAL.arcVary * (2 * noise2(tre.along[c] / 900e3, 0.5, 24) - 1)) : (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
+       const fine = Math.max(0.1, 1 + 0.9 * fbm2(tre.along[c] / 200e3, across / 30e3, 21)), along = 0.65 + 0.35 * noise2(tre.along[c] / 500e3, 0.5, 22);
+       b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * fine * along;
+       active[c] = Math.max(active[c], TRIAL.blockArc * Math.exp(-((across / 150e3) ** 2)));
+       const peaks = Math.max(0, 1 + 1.6 * fbm2(tre.along[c] / 60e3, across / 40e3, 23));
+-      ridge[c] += along * (Math.exp(-((across / 50e3) ** 2)) * peaks - 0.5 * Math.exp(-((across / 100e3) ** 2)));
++      ridge[c] += TRIAL.arcRidge * along * (Math.exp(-((across / 50e3) ** 2)) * peaks - TRIAL.arcTrough * Math.exp(-((across / 100e3) ** 2)));
+     }
+     // A rift: its floor sinks, its shoulders rise.
+     if (rif.line[c] >= 0 && rif.dist[c] < 150e3) b += -0.6 * Math.exp(-((rif.dist[c] / 25e3) ** 2)) + 0.4 * Math.exp(-(((rif.dist[c] - 60e3) / 30e3) ** 2));

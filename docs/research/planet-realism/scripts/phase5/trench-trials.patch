@@ -1,0 +1,355 @@
+The counters and trial switches of D331's study of the trenches (docs/DECISIONS.md), for a copy of the tree as it was
+before D331's mend (commit e421f78): git archive e421f78 | tar -x -C <copy>; cd <copy>; git apply <this file>.
+(The patch holds the trial form of the mend too: WELD holes=2 there is what went into the app.)
+
+diff --git a/src/planet/tectonics/events.ts b/src/planet/tectonics/events.ts
+--- a/src/planet/tectonics/events.ts	2026-12-03 22:23:55.000000000 +0000
++++ b/src/planet/tectonics/events.ts	2026-12-03 22:55:36.072444042 +0000
+@@ -85,7 +85,7 @@
+         const p = state.plates[id], through = s.contCentroid[id];
+         const t = randomPole(() => rand(state));
+         const normal: V3 = [through[1] * t[2] - through[2] * t[1], through[2] * t[0] - through[0] * t[2], through[0] * t[1] - through[1] * t[0]];
+-        riftPlate(state, p, through, normal, RIFT_SPEED * Math.max(0.5, e.strength));
++        (globalThis as any).__why = 'event'; riftPlate(state, p, through, normal, RIFT_SPEED * Math.max(0.5, e.strength));
+       }
+       break;
+     }
+@@ -94,7 +94,7 @@
+       const c = nearestCell(state, at), o = state.owner[c];
+       if (o >= 0) {
+         const t = randomPole(() => rand(state));
+-        riftPlate(state, state.plates[o], at, [at[1] * t[2] - at[2] * t[1], at[2] * t[0] - at[0] * t[2], at[0] * t[1] - at[1] * t[0]], RIFT_SPEED * Math.max(0.5, e.strength));
++        (globalThis as any).__why = 'event'; riftPlate(state, state.plates[o], at, [at[1] * t[2] - at[2] * t[1], at[2] * t[0] - at[0] * t[2], at[0] * t[1] - at[1] * t[0]], RIFT_SPEED * Math.max(0.5, e.strength));
+         mark(state, at, 400 / state.params.radiusKm);
+       }
+       break;
+diff --git a/src/planet/tectonics/reorganise.ts b/src/planet/tectonics/reorganise.ts
+--- a/src/planet/tectonics/reorganise.ts	2026-12-03 22:23:55.000000000 +0000
++++ b/src/planet/tectonics/reorganise.ts	2026-12-03 22:55:36.068484545 +0000
+@@ -129,7 +129,7 @@
+     if (over === 0) parts[0].push(p);
+     else if (over === cells) parts[1].push(p);
+     else {
+-      const captured = state.weldTime[p.id] === CAPTURED, q = splitPlate(state, p, (r) => side(p, r));
++      const captured = state.weldTime[p.id] === CAPTURED, q = ((globalThis as any).__why = 'part2', splitPlate(state, p, (r) => side(p, r)));
+       parts[0].push(p);
+       if (q) { parts[1].push(q); markRift(state, p, q); if (captured) state.weldTime[q.id] = CAPTURED; }
+     }
+@@ -165,7 +165,7 @@
+  */
+ export function beginAtMargin(state: TectonicState, p: Plate, now: ReturnType<typeof plateStats>, fresh: Set<number>): Plate | null {
+   const { mesh, owner, plates } = state, { n, nbrStart, nbr } = mesh, WELD = weldOf(state.params);
+-  const q = splitPlate(state, p, (r) => p.kind[r] === CRUST.oceanic);
++  (globalThis as any).__why = 'margin'; const q = splitPlate(state, p, (r) => p.kind[r] === CRUST.oceanic);
+   if (!q) return null;
+   // The ocean moves towards the continent, going down beneath it.
+   const ocean = norm([0, 0, 0].map((_, i) => now.centroid[p.id][i] - 0.5 * now.contCentroid[p.id][i]));
+@@ -203,7 +203,7 @@
+     setMotion(state, q, norm(cross(norm(cen), now.contCentroid[p.id])), 0.9 + 0.2 * rand(state), 0.8);
+     for (let i = 0; i < 3; i++) q.omega[i] += p.omega[i];
+     for (const id of taken) {
+-      if (id !== q.id) { state.group[id] = q.id; state.weldTime[id] = state.time; plates[id].omega.set(q.omega); }
++      if (id !== q.id) { if ((globalThis as any).__bk) (globalThis as any).__bk[id] = 'slabW'; state.group[id] = q.id; state.weldTime[id] = state.time; plates[id].omega.set(q.omega); }
+       fresh.add(id);
+     }
+   }
+@@ -260,7 +260,7 @@
+     const captured = state.weldTime[p.id] === CAPTURED;
+     for (let i = 0; i < shares; i++) {
+       if (i === main || !(count[i] > 0)) continue;
+-      const q = splitPlate(state, p, (r) => lab[r] === i);
++      (globalThis as any).__why = 'partC'; const q = splitPlate(state, p, (r) => lab[r] === i);
+       if (q) { parts[i].push(q); if (captured) state.weldTime[q.id] = CAPTURED; }
+     }
+     parts[main].push(p);
+@@ -288,6 +288,8 @@
+   const WELD = weldOf(state.params);
+   // (D320) The plates made to go down at a margin in this reconsideration: their motion is not set again below.
+   const fresh = new Set<number>();
++  // (A trial, `shoulderKm`) Which welded group each cell's crust moved with before this reconsideration.
++  const before = WELD.shoulderKm > 0 ? Int32Array.from(owner, (o) => (o < 0 ? -1 : groupOf(state, o))) : null;
+   // The Wilson cycle: large or old welds break where they were sewn (D301: or the group parts in two along a fresh line).
+   for (const [g, members] of [...groups(state)]) {
+     if (members.length < 2) continue;
+@@ -314,7 +316,7 @@
+     const through = insulating ? stats.contCentroid[p.id] : stats.centroid[p.id];
+     const t = randomPole(() => rand(state));
+     const normal = norm(cross(through, t));
+-    const q = riftPlate(state, p, through, normal, 20);
++    (globalThis as any).__why = 'split'; const q = riftPlate(state, p, through, normal, 20);
+     if (q) markRift(state, p, q);
+   }
+   // Subduction begins where old ocean has long bordered a continent on the same plate.
+@@ -358,9 +360,26 @@
+     if (rand(state) >= SUBDUCTION.founderChance) continue;
+     const through = norm(oldCen[p.id]);
+     const t = randomPole(() => rand(state));
+-    riftPlate(state, p, through, norm(cross(through, t)), -25);
++    (globalThis as any).__why = 'founder'; riftPlate(state, p, through, norm(cross(through, t)), -25);
+   }
+   capture(state);
++  // (A trial, `shoulderKm`) A continent's edge made by a parting is raised: where continental crust that moved as
++  // one now lies on two sides of a parting, both sides are thickened (the flanks of a rift stand high: the
++  // Drakensberg, the Western Ghats, the Red Sea's shoulders).
++  if (before) {
++    const vmaxKm = 60, done = new Set<number>();
++    for (let c = 0; c < n; c++) {
++      const o = owner[c];
++      if (o < 0 || before[c] < 0 || plates[o].kind[state.ref[c]] !== CRUST.continental) continue;
++      for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
++        const j = nbr[k], oj = owner[j];
++        if (oj < 0 || before[j] !== before[c] || groupOf(state, oj) === groupOf(state, o) || plates[oj].kind[state.ref[j]] !== CRUST.continental) continue;
++        const key = o * n + state.ref[c];
++        if (!done.has(key)) { done.add(key); plates[o].thickness[state.ref[c]] = Math.min(vmaxKm, plates[o].thickness[state.ref[c]] + WELD.shoulderKm); (globalThis as any).__mmSh = ((globalThis as any).__mmSh ?? 0) + 1; }
++        break;
++      }
++    }
++  }
+   // Torques: slab pull towards trenches, ridge push away from ridges.
+   const torque = plates.map(() => [0, 0, 0]);
+   const edge = new Float64Array(plates.length), slab = new Float64Array(plates.length);
+diff --git a/src/planet/tectonics/shape.ts b/src/planet/tectonics/shape.ts
+--- a/src/planet/tectonics/shape.ts	2026-12-03 22:23:55.000000000 +0000
++++ b/src/planet/tectonics/shape.ts	2026-12-03 23:46:31.426919604 +0000
+@@ -62,9 +62,9 @@
+  *    (before, any arc stayed up and was scraped onto a margin: fed at the law's rate the crust then grew from 35 to
+  *    42 % of the planet and thick floor choked the trenches).
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; stretchAt: number; stretchMin: number; stretchShare: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number; shoulderKm: number; arcRow: number; marginTop: number; arcScrape: number; holes: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, stretchAt: 0, stretchMin: 0, stretchShare: 0.5, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20, shoulderKm: 0, arcRow: 0, marginTop: 0, arcScrape: 0, holes: 0 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, stretchAt: 0, stretchMin: 0, stretchShare: 0.5, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0, shoulderKm: 0, arcRow: 0, marginTop: 0, arcScrape: 0, holes: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);
+diff --git a/src/planet/tectonics/state.ts b/src/planet/tectonics/state.ts
+--- a/src/planet/tectonics/state.ts	2026-12-03 22:23:55.000000000 +0000
++++ b/src/planet/tectonics/state.ts	2026-12-03 22:55:36.067959959 +0000
+@@ -266,7 +266,7 @@
+   for (let i = 0; i < state.plates.length; i++) {
+     if (counts[i] > 0 || state.plates.some((q) => q.id !== i && groupOf(state, q.id) === i)) continue;
+     const p = state.plates[i];
+-    p.kind.fill(0); p.thickness.fill(0); p.age.fill(0); p.orogeny.fill(1e4); p.sediment.fill(0); p.tags.fill(0);
++    p.kind.fill(0); p.thickness.fill(0); p.age.fill(0); p.orogeny.fill(1e4); p.sediment.fill(0); p.tags.fill(0); (p as any).__fedT?.fill(0); (p as any).__fedBy?.fill(-1);
+     p.q.set([1, 0, 0, 0]); p.omega.fill(0);
+     state.group[i] = i; state.weldTime[i] = Infinity; state.born[i] = state.time;
+     return p;
+@@ -305,12 +305,14 @@
+   for (let r = 0; r < n; r++) {
+     if (!p.member[r] || !take(r)) continue;
+     q.member[r] = 1; q.kind[r] = p.kind[r]; q.thickness[r] = p.thickness[r]; q.age[r] = p.age[r];
++    { const P = p as any, Q = q as any; if (P.__fedBy) { Q.__fedBy ??= new Int16Array(n).fill(-1); Q.__fedBy[r] = P.__fedBy[r]; } if (P.__fedT) { Q.__fedT ??= new Float32Array(n); Q.__fedT[r] = P.__fedT[r]; P.__fedT[r] = 0; } }
+     q.orogeny[r] = p.orogeny[r]; q.sediment[r] = p.sediment[r]; q.tags[r] = p.tags[r];
+     p.member[r] = 0; p.kind[r] = CRUST.none;
+   }
+   for (let c = 0; c < n; c++) if (state.owner[c] === p.id && q.member[state.ref[c]]) state.owner[c] = q.id;
+   // The new plate leaves any group the old one was in.
+   state.group[q.id] = q.id; state.weldTime[q.id] = Infinity; state.born[q.id] = state.time; state.born[p.id] = state.time;
++  { const G = globalThis as any; if (G.__bk) { const w = G.__why ?? '?'; G.__bk[q.id] = w === 'margin' ? 'slab' : w; G.__bk[p.id] = w === 'margin' ? 'slabTop' : w; G.__why = undefined; } }
+   return q;
+ }
+ 
+diff --git a/src/planet/tectonics/step.ts b/src/planet/tectonics/step.ts
+--- a/src/planet/tectonics/step.ts	2026-12-03 22:23:55.000000000 +0000
++++ b/src/planet/tectonics/step.ts	2026-12-04 00:09:46.522171223 +0000
+@@ -153,6 +153,13 @@
+   // (D321) Arc crust thinner than this goes down with its plate (0: any arc stays up, as before).
+   const sink = weldOf(params).arcSink;
+   const topOf = (a: number, b: number) => { const e = memory.get(Math.min(a, b) * 4096 + Math.max(a, b)); return e && state.time - e[1] <= polar ? e[0] : -1; };
++  const marginTop = weldOf(params).marginTop;
++  const contNear = (c0: number, id: number) => { const g = groupOf(state, id), seen = new Set<number>([c0]); let front = [c0];
++    for (let ring = 0; ring <= marginTop; ring++) { const next: number[] = []; for (const a of front) { const o = prevOwner[a];
++      if (a !== c0 && (o < 0 || groupOf(state, o) !== g)) continue;
++      if (o >= 0 && groupOf(state, o) === g && plates[o].kind[prevRef[a]] === CRUST.continental) return true;
++      for (let k = nbrStart[a]; k < nbrStart[a + 1]; k++) { const j = nbr[k]; if (!seen.has(j)) { seen.add(j); next.push(j); } } } front = next; }
++    return false; };
+   const votes = new Map<number, number>();
+   for (let c = 0; c < n; c++) {
+     const k = claims[c], base = MAXC * c;
+@@ -163,6 +170,8 @@
+       const bi = buoyancy(plates[claimP[base + i]], claimR[base + i], sink), bj = buoyancy(plates[claimP[base + j]], claimR[base + j], sink);
+       // (D319) Sea floor against sea floor: the plate already going down under the other goes on going down.
+       if (polar > 0 && bi < 1e5 && bj < 1e5) { const top = topOf(claimP[base + i], claimP[base + j]); if (top >= 0) return top === claimP[base + i] ? -1 : 1; }
++      // (Trial) Of two sea floors with no side set yet, the one with its continent within `marginTop` cells stays on top.
++      if (marginTop > 0 && bi < 1e5 && bj < 1e5) { const ni = contNear(c, claimP[base + i]), nj = contNear(c, claimP[base + j]); if (ni !== nj) return ni ? -1 : 1; }
+       return bj - bi || claimP[base + i] - claimP[base + j];
+     });
+     const ui = ord[0], upper = plates[claimP[base + ui]], ru = claimR[base + ui];
+@@ -181,6 +190,11 @@
+           if (e && state.time - e[1] <= polar) e[1] = state.time;
+           else votes.set(key, (votes.get(key) ?? 0) + (upper.id < lower.id ? 1 : -1));
+         }
++        { const B = (globalThis as any).__arcB; if (B && lower.thickness[rl] > 7.5) { const v = (lower.thickness[rl] - 7) * area[c] * R * R; if (lower.tags[rl] & TAG.arc) { B.downArc += v; B.downArcN++; B.downThick.push(lower.thickness[rl]); B.downSince.push(lower.orogeny[rl]); B.downFedT.push((lower as any).__fedT?.[rl] ?? 0); { const X = (lower as any).__fedBy?.[rl] ?? -1; B.downHow.push(X < 0 ? 0 : X === upper.id ? 1 : groupOf(state, X) === groupOf(state, upper.id) ? 2 : 3); let lc = 0; for (let r2 = 0; r2 < n; r2 += 7) if (lower.member[r2] && lower.kind[r2] === CRUST.continental) { lc = 1; break; } B.downLowerCont.push(lc); } B.downVol.push(v); B.downUpper.push(upper.kind[ru]); if (B.downWhy) { const k2 = Math.min(upper.id, lower.id) * 4096 + Math.max(upper.id, lower.id), e2 = memory.get(k2), set = (globalThis as any).__polSet?.get(k2); B.downWhy.push(buoyancy(upper, ru, sink) >= 1e5 ? 0 : e2 && state.time - e2[1] <= polar && e2[0] === upper.id ? 1 : 3); B.downMemAge.push(set === undefined ? -1 : state.time - set); B.downBornL.push(state.time - state.born[lower.id]); B.downBornU.push(state.time - state.born[upper.id]); } } else B.downOther += v; } }
++        // (Trial `arcScrape`) An arc that rides into a continent's trench is scraped onto the margin: this share of its
++        // crust above the sea floor's own joins the crust above (as arcs were welded onto the Earth's margins), held
++        // to what gravity allows; the rest goes down as before.
++        { const sc = weldOf(params).arcScrape; if (sc > 0 && lower.thickness[rl] > 7.5 && (lower.kind[rl] === CRUST.arc || (lower.tags[rl] & TAG.arc)) && buoyancy(upper, ru, sink) >= 1e5) { const add = sc * (lower.thickness[rl] - 7), room = Math.max(0, vmax - upper.thickness[ru]); upper.thickness[ru] += Math.min(add, room); const B = (globalThis as any).__arcB; if (B) { B.scraped = (B.scraped ?? 0) + Math.min(add, room) * area[c] * R * R; B.scrapeLost = (B.scrapeLost ?? 0) + Math.max(0, add - room) * area[c] * R * R; } } }
+         report.consumed += area[c];
+         subducting[c] = lower.id;
+         slabAge[c] = lower.age[rl];
+@@ -192,6 +206,7 @@
+       } else {
+         // Continents (or arcs) meet: too buoyant to go down; the crust above thickens, up to what gravity allows.
+         report.collided += area[c];
++        { const B = (globalThis as any).__arcB; if (B && lower.kind[rl] !== CRUST.continental && (lower.tags[rl] & TAG.arc)) { B.accreted += (lower.thickness[rl] - 7) * area[c] * R * R; B.accretedTo[upper.kind[ru]] = (B.accretedTo[upper.kind[ru]] ?? 0) + 1; } }
+         const ga = groupOf(state, upper.id), gb = groupOf(state, lower.id), key = Math.min(ga, gb) * 4096 + Math.max(ga, gb);
+         state.contact.set(key, (state.contact.get(key) ?? 0) + area[c]);
+         // Shortening keeps the crust's volume: what is overridden thickens the crust above, and beyond what gravity
+@@ -220,7 +235,7 @@
+   }
+   report.overlaps = overlapCells.size;
+   if (polar > 0) {
+-    for (const [key, v] of [...votes].sort((x, y) => x[0] - y[0])) memory.set(key, [v >= 0 ? Math.floor(key / 4096) : key % 4096, state.time]);
++    for (const [key, v] of [...votes].sort((x, y) => x[0] - y[0])) { memory.set(key, [v >= 0 ? Math.floor(key / 4096) : key % 4096, state.time]); (globalThis as any).__polSet?.set(key, state.time); }
+     if (state.steps % 50 === 0) for (const [key, e] of [...memory]) if (state.time - e[1] > polar) memory.delete(key);
+   }
+   weld(state);
+@@ -256,6 +271,25 @@
+   }
+   // 4. Divergence: gaps fill with new oceanic crust, split between the plates on either side.
+   const gapPlate = new Int32Array(n).fill(-1);
++  // (Trial `holes`) A cell no plate claims where the plates round it do not part (they close, slide, or move as
++  // one) is a hole of the mesh, not a gap: no floor is made there. It is shown the nearest crust of one of the
++  // plates round it: where they close, of the plate going down, so a trench stays at the edge of the plate above.
++  const holesOn = weldOf(params).holes > 0, hole = new Uint8Array(n), holeAlt = new Int32Array(n).fill(-1);
++  const nearMember = (p: Plate, c: number): number => {
++    let hint = -1;
++    for (let k = nbrStart[c]; k < nbrStart[c + 1] && hint < 0; k++) if (owner[nbr[k]] === p.id) hint = ref[nbr[k]];
++    quatRotate(p.q, xyz[3 * c], xyz[3 * c + 1], xyz[3 * c + 2], v, true);
++    const r = walkNearest(mesh, v[0], v[1], v[2], hint >= 0 ? hint : c);
++    if (p.member[r]) return r;
++    let best = -1, bd = -Infinity;
++    for (let e = nbrStart[r]; e < nbrStart[r + 1]; e++) {
++      const r2 = nbr[e];
++      if (!p.member[r2]) continue;
++      const d = v[0] * xyz[3 * r2] + v[1] * xyz[3 * r2 + 1] + v[2] * xyz[3 * r2 + 2];
++      if (d > bd) { bd = d; best = r2; }
++    }
++    return best;
++  };
+   let frontier: number[] = [];
+   for (let c = 0; c < n; c++) if (owner[c] < 0) frontier.push(c);
+   report.gaps = frontier.length;
+@@ -279,7 +313,34 @@
+       if (!tally.size) { next.push(c); continue; }
+       // The two plates most around the cell; the pair's turn decides.
+       const ranked = [...tally.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]);
++      if (holesOn) {
++        if (ranked.length === 1) {
++          // One plate round it: a hole if it lies in the plate's own crust, with no cell of an open gap beside it.
++          let open = 0;
++          for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) { const j = nbr[k]; if (owner[j] < 0 && !(gapPlate[j] >= 0 && hole[j])) open++; }
++          if (!open) { hole[c] = 1; chosen.push([c, ranked[0][0]]); continue; }
++        } else {
++          const a = ranked[0][0], b = ranked[1][0], m = motion(c, a, b);
++          if (groupOf(state, a) === groupOf(state, b) || !real(m, 1)) {
++            hole[c] = 1;
++            let pick = a, other = b;
++            if (groupOf(state, a) !== groupOf(state, b) && (real(m, -1) || weldOf(params).holes >= 2)) {
++              const ra = nearMember(plates[a], c), rb = nearMember(plates[b], c);
++              if (ra >= 0 && rb >= 0) {
++                const ba = buoyancy(plates[a], ra, sink), bb = buoyancy(plates[b], rb, sink), top = polar > 0 && ba < 1e5 && bb < 1e5 ? topOf(a, b) : -1;
++                if (top >= 0 ? top === a : ba > bb) { pick = b; other = a; }
++              } else if (ra < 0) { pick = b; other = a; }
++            }
++            holeAlt[c] = other;
++            chosen.push([c, pick]); continue;
++          }
++        }
++      }
+       chosen.push([c, ranked.length === 1 ? ranked[0][0] : pairWinner(ranked[0][0], ranked[1][0])]);
++      { const T = (globalThis as any).__gapWhy; if (T && state.time >= 100) { let k = 'one plate all round';
++        if (ranked.length > 1) { const m = motion(c, ranked[0][0], ranked[1][0]); const same = groupOf(state, ranked[0][0]) === groupOf(state, ranked[1][0]);
++          k = same ? 'two plates that move as one' : !m ? 'no motion' : m.opening > 0 && m.opening > 0.25 * m.speed ? 'parting' : m.opening < 0 && -m.opening > 0.25 * m.speed ? 'closing' : 'sliding'; }
++        T[k] = (T[k] ?? 0) + area[c]; } }
+     }
+     if (!chosen.length) break;
+     for (const [c, p] of chosen) gapPlate[c] = p;
+@@ -288,8 +349,13 @@
+   const thick = oceanicThickness(params.vigor);
+   const flood: number[] = [];
+   for (const c of frontier) {
+-    const pid = gapPlate[c];
++    let pid = gapPlate[c];
+     if (pid < 0) continue;
++    if (hole[c]) {
++      let r = nearMember(plates[pid], c);
++      if (r < 0 && holeAlt[c] >= 0) { const r2 = nearMember(plates[holeAlt[c]], c); if (r2 >= 0) { pid = holeAlt[c]; gapPlate[c] = pid; r = r2; } }
++      if (r >= 0) { owner[c] = pid; ref[c] = r; gapPlate[c] = -1; const T = (globalThis as any).__gapWhy; if (T && state.time >= 100) T['holes shown old crust'] = (T['holes shown old crust'] ?? 0) + area[c]; continue; }
++    }
+     const p = plates[pid];
+     let hint = -1;
+     for (let k = nbrStart[c]; k < nbrStart[c + 1] && hint < 0; k++) if (owner[nbr[k]] === pid) hint = ref[nbr[k]];
+@@ -388,6 +454,7 @@
+     // on a coarser mesh than the foundation's own, of 10,242 cells, it is fed thinner by as much as it is wider. On
+     // continents the feed is as thick at any mesh, as it was.)
+     const wide5 = 0.6 * Math.sqrt((4 * Math.PI) / 10242) * R, wideNow = Math.max(45, 0.6 * Math.sqrt((4 * Math.PI) / n) * R), thin = Math.min(1, wide5 / wideNow) || 1;
++    (globalThis as any).__mmSeeds?.(state, seeds, seedRate);
+     growArcs(state, seeds, seedAge, seedRate, dt, vmax, laws.arcLand, laws.arcSea * thin);
+   } else growArcs(state, subducting, slabAge, closing, dt, vmax, 1, 1);
+   // Hotspots.
+@@ -399,6 +466,7 @@
+   // 8. Motions reconsidered now and then.
+   state.time += dt; state.steps++;
+   if (state.time >= state.nextReorganisation) reorganise(state);
++  (globalThis as any).__mmStep?.(state);
+   state.totals.created += report.created; state.totals.consumed += report.consumed; state.totals.collided += report.collided;
+   return report;
+ }
+@@ -423,9 +491,20 @@
+     from.push(rj); thick += p.thickness[rj]; age += p.age[rj];
+   }
+   p.member[r] = 1; p.orogeny[r] = 1e4; p.sediment[r] = 0; p.tags[r] = 0;
+-  const k = from.length, mean = k ? thick / k : 0;
+-  if (k >= 2 && mean >= weldOf(state.params).stretch) {
+-    const share = 0.5 * mean;
++  { const P = p as any; if (P.__fedT) P.__fedT[r] = 0; if (P.__fedBy) P.__fedBy[r] = -1; }
++  const k = from.length, mean = k ? thick / k : 0, laws = weldOf(state.params);
++  let may = k >= 2 && mean >= laws.stretch;
++  // (Trial) Every cell beside the gap as thick as the law asks, not their mean.
++  if (may && laws.stretchMin > 0) for (const rj of from) if (p.thickness[rj] < laws.stretch) { may = false; break; }
++  // (Trial) Only at a parting: another group's continent within two cells across the gap.
++  if (may && laws.stretchAt > 0) {
++    let found = false; const g = groupOf(state, p.id), seen = new Set<number>([c]); let front = [c];
++    for (let ring = 0; ring < 2 && !found; ring++) { const nx: number[] = []; for (const a of front) for (let e = mesh.nbrStart[a]; e < mesh.nbrStart[a + 1]; e++) { const j = mesh.nbr[e]; if (seen.has(j)) continue; seen.add(j); nx.push(j); const o = owner[j]; if (o >= 0 && o !== p.id && ref[j] >= 0 && state.plates[o].kind[ref[j]] === CRUST.continental && groupOf(state, o) !== g) { found = true; break; } } front = nx; }
++    may = found;
++  }
++  if (may) {
++    const share = laws.stretchShare * mean;
++    (globalThis as any).__mmStretch?.(state, p, r, c, from, mean);
+     for (const rj of from) { p.thickness[rj] -= share / k; p.orogeny[rj] = 0; p.tags[rj] |= TAG.rift; }
+     p.kind[r] = CRUST.continental; p.thickness[r] = share; p.age[r] = age / k; p.orogeny[r] = 0; p.tags[r] = TAG.rift;
+   } else {
+@@ -497,6 +576,7 @@
+ function copyCrust(p: Plate, from: number, to: number) {
+   p.member[to] = 1; p.kind[to] = p.kind[from]; p.thickness[to] = p.thickness[from]; p.age[to] = p.age[from];
+   p.orogeny[to] = p.orogeny[from]; p.sediment[to] = p.sediment[from]; p.tags[to] = p.tags[from];
++  { const P = p as any; if (P.__fedBy) P.__fedBy[to] = P.__fedBy[from]; if (P.__fedT) P.__fedT[to] = P.__fedT[from]; }
+ }
+ 
+ /**
+@@ -568,15 +648,20 @@
+   // The arc is at least a cell wide, so coarse meshes still show it.
+   const spacing = Math.sqrt((4 * Math.PI) / n) * R;
+   const sigma = Math.max(45, 0.6 * spacing);
++  const arcRow = weldOf(params).arcRow;
+   for (let c = 0; c < n; c++) {
+     const s = seedOf[c];
+     if (s < 0 || owner[c] < 0) continue;
+     const dip = ((30 + 30 * Math.min(1, slabAge[s] / 100)) * Math.PI) / 180;
+     const axis = 110 / Math.tan(dip);
+-    const g = Math.exp(-((dist[c] - axis) ** 2) / (2 * sigma * sigma));
+-    if (g < 0.02) continue;
++    let g = Math.exp(-((dist[c] - axis) ** 2) / (2 * sigma * sigma));
+     const p = plates[owner[c]], r = ref[c];
++    // (Trial) At sea the arc's crust all in the row of cells at the trench.
++    if (arcRow > 0 && atSea > 0 && p.kind[r] !== CRUST.continental) g = dist[c] === 0 ? arcRow : 0;
++    if (g < 0.02) continue;
+     const dh = ARC_RATE * closing[s] * dt * g * state.volcanism * (p.kind[r] === CRUST.continental ? onLand : atSea);
++    { const B = (globalThis as any).__arcB; if (B) { const v = (Math.min(vmax, p.thickness[r] + dh) - p.thickness[r]) * mesh.area[c] * R * R; if (p.kind[r] === CRUST.continental) B.fedLand += v; else { B.fedSea += v; if (p.thickness[r] <= 25 && p.thickness[r] + dh > 25) B.promoted += (p.thickness[r] + dh - 7) * mesh.area[c] * R * R; } } }
++    if (dh > 0.01) { const P = p as any; P.__fedBy ??= new Int16Array(n).fill(-1); P.__fedBy[r] = subducting[s]; P.__fedT ??= new Float32Array(n); if (g >= 0.3) P.__fedT[r] += dt; }
+     p.thickness[r] = Math.min(vmax, p.thickness[r] + dh);
+     if (dh > 0.01) p.orogeny[r] = 0;
+     if (dh > 0.01) p.tags[r] |= TAG.arc;

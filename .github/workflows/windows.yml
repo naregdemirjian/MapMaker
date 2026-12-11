@@ -8,15 +8,49 @@ on:
     paths: ['src/**', 'test/**', 'e2e/**', 'scripts/**', 'data/**', 'build/**', 'package.json', 'package-lock.json', 'tsconfig.json', 'Start Map Maker.bat', '.github/workflows/windows.yml']
   pull_request:
   workflow_dispatch:
+    inputs:
+      check:
+        description: "What to run: everything and the installer; the installer alone with the two short desktop checks (a few minutes); or only the globe through Direct3D"
+        type: choice
+        options: [everything, installer, globe]
+        default: everything
 
 concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  windows:
+  # (D394) The globe through Direct3D alone, to look into its shaders on Windows without the whole build.
+  globe:
+    if: github.event_name == 'workflow_dispatch' && inputs.check == 'globe'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install packages
+        run: npm ci
+      - name: Build
+        run: node scripts/build.mjs
+      - name: The globe in the desktop app through Direct3D
+        run: node --disable-warning=ExperimentalWarning e2e/globe-direct3d.e2e.ts
+      - name: Keep the test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Globe through Direct3D (Windows)
+          path: e2e/output/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.check != 'globe'
+    runs-on: windows-latest
+    # (About an hour: the galaxy's interface test alone takes some 20 minutes on a machine without a graphics card, D393.)
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,22 +60,34 @@ jobs:
       - name: Install packages
         run: npm ci
       - name: Type check
+        if: inputs.check != 'installer'
         run: node node_modules/typescript/bin/tsc -p tsconfig.json
       - name: Unit, randomised and scenario tests
+        if: inputs.check != 'installer'
         run: npm test
       - name: Build
         run: node scripts/build.mjs
       - name: Install Chromium for the interface tests
+        if: inputs.check != 'installer'
         run: npx playwright install chromium
       - name: Interface test (vertical slice, in Chromium)
+        if: inputs.check != 'installer'
         run: node --disable-warning=ExperimentalWarning e2e/vertical-slice.e2e.ts
       - name: Interface test (workflows, in Chromium)
+        if: inputs.check != 'installer'
         run: node --disable-warning=ExperimentalWarning e2e/workflows.e2e.ts
+      - name: Interface test (the renderer against the reference; carried and patched pictures)
+        if: inputs.check != 'installer'
+        run: node --disable-warning=ExperimentalWarning e2e/render-compare.e2e.ts
       - name: Interface test (desktop app)
         run: node --disable-warning=ExperimentalWarning e2e/desktop.e2e.ts
+      - name: Interface test (the globe in the desktop app through Direct3D, as on a user's graphics card)
+        run: node --disable-warning=ExperimentalWarning e2e/globe-direct3d.e2e.ts
       - name: Build the Windows installer
+        if: ${{ !cancelled() }}
         run: npx electron-builder --win --x64 --publish never
       - name: Keep the installer
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: Map Maker installer (Windows)

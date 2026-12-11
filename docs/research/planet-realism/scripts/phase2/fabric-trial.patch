@@ -1,0 +1,99 @@
+diff --git a/src/planet/detail/relief.ts b/src/planet/detail/relief.ts
+index 74edd68..5bd8d4d 100644
+--- a/src/planet/detail/relief.ts
++++ b/src/planet/detail/relief.ts
+@@ -111,8 +111,13 @@ const LOW_SEA = -120;
+  *    the pattern is strongest on the most rugged rock; faster on high ground (1 + (height / `blockHigh`)^`blockPow`
+  *    times, at most 1 + `blockCap`), over an arc (1 + `blockArc` times) and in a collision belt (1 + `blockCol`).
+  *  - `seaRidge`: how high the ridge stands where the plates make mountains under the sea (m, at its mean crest).
++ *  - (Phase 2, a trial: off) `fabric`: the grain runs along the plate boundary nearest a place: within `fabricReach`
++ *    (m, falling off as a bell) its blocks are `fabricLong`² times longer along the boundary than across it, and
++ *    stand 1 + `fabricAmp` times as much; where two boundaries are about as near (within `fabricSeam`, m) the grain
++ *    is as elsewhere, so no seam shows. Far from any boundary the grain stands `calm` times as much. `fabricRidge`:
++ *    spreading ridges count as boundaries too.
+  */
+-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000 };
++export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000 , fabric: 0, fabricReach: 400e3, fabricSeam: 150e3, fabricLong: 2.5, fabricAmp: 0.5, calm: 1, fabricRidge: 0 };
+ 
+ /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
+ export const ERODIBLE: Record<number, number> = {
+@@ -246,6 +251,48 @@ function nearestSegments(segs: Seg[], cells: Cells, blocks: Array<{ ids: Int32Ar
+   return { dist, along, side, line };
+ }
+ 
++/**
++ * (Phase 2) For each cell, the nearest point of any of the segments within `reach`: its distance (m), how far along
++ * its own line (m), on which side, the line; and the distance to the nearest segment of another line (1e12: none).
++ */
++function nearestTwo(segs: Seg[], cells: Cells, blocks: Array<{ ids: Int32Array; c: V3; rad: number }>, reach: number, R: number) {
++  const n = cells.n, dist = new Float32Array(n).fill(1e12), other = new Float32Array(n).fill(1e12), run = new Float32Array(n), side = new Int8Array(n), line = new Int32Array(n).fill(-1);
++  if (!segs.length) return { dist, other, run, side, line };
++  const pos = cells.pos, lim2 = (2 * reach / R) ** 2;
++  for (const b of blocks) {
++    const lim = Math.cos(Math.min(Math.PI, b.rad + (2 * reach) / R + 0.02));
++    const near = segs.filter((s) => s.ax * b.c[0] + s.ay * b.c[1] + s.az * b.c[2] > lim || s.bx * b.c[0] + s.by * b.c[1] + s.bz * b.c[2] > lim);
++    if (!near.length) continue;
++    for (let q = 0; q < b.ids.length; q++) {
++      const c = b.ids[q], px = pos[3 * c], py = pos[3 * c + 1], pz = pos[3 * c + 2];
++      let best = Infinity, bs: Seg | null = null, bt = 0, second = Infinity;
++      for (const s of near) {
++        const dx = s.bx - s.ax, dy = s.by - s.ay, dz = s.bz - s.az, l2 = dx * dx + dy * dy + dz * dz;
++        const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - s.ax) * dx + (py - s.ay) * dy + (pz - s.az) * dz) / l2)) : 0;
++        const ex = px - (s.ax + t * dx), ey = py - (s.ay + t * dy), ez = pz - (s.az + t * dz), d2 = ex * ex + ey * ey + ez * ez;
++        if (d2 < best) { if (bs && bs.line !== s.line) second = Math.min(second, best); best = d2; bs = s; bt = t; }
++        else if (bs && s.line !== bs.line && d2 < second) second = d2;
++      }
++      if (!bs || best > lim2) continue;
++      // (The nearest of another line may have been the best for a while: looked for again against the line found.)
++      second = Infinity;
++      for (const s of near) {
++        if (s.line === bs.line) continue;
++        const dx = s.bx - s.ax, dy = s.by - s.ay, dz = s.bz - s.az, l2 = dx * dx + dy * dy + dz * dz;
++        const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - s.ax) * dx + (py - s.ay) * dy + (pz - s.az) * dz) / l2)) : 0;
++        const ex = px - (s.ax + t * dx), ey = py - (s.ay + t * dy), ez = pz - (s.az + t * dz), d2 = ex * ex + ey * ey + ez * ez;
++        if (d2 < second) second = d2;
++      }
++      dist[c] = Math.sqrt(best) * R; other[c] = second < Infinity ? Math.sqrt(second) * R : 1e12;
++      run[c] = bs.run + bt * bs.len;
++      const nx = bs.ay * bs.bz - bs.az * bs.by, ny = bs.az * bs.bx - bs.ax * bs.bz, nz = bs.ax * bs.by - bs.ay * bs.bx;
++      side[c] = px * nx + py * ny + pz * nz >= 0 ? 1 : -1;
++      line[c] = bs.line;
++    }
++  }
++  return { dist, other, run, side, line };
++}
++
+ /** What each of `cells` is (see the file's head). */
+ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: Int32Array; c: V3; rad: number }>): Fields {
+   const mesh = meshAt(src.meshLevel), n = cells.n, R = src.radiusKm * 1000, pos = cells.pos;
+@@ -311,6 +358,8 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
+     if (rif.line[c] >= 0 && rif.dist[c] < 150e3) b += -0.6 * Math.exp(-((rif.dist[c] / 25e3) ** 2)) + 0.4 * Math.exp(-(((rif.dist[c] - 60e3) / 30e3) ** 2));
+     belt[c] = b;
+   }
++  // (Phase 2, a trial) The fabric: the plate boundary nearest each place, for the grain to run along.
++  const fab = TRIAL.fabric > 0 ? nearestTwo([LINE.collision, LINE.trench, LINE.rift, LINE.transform, ...(TRIAL.fabricRidge > 0 ? [LINE.ridge] : [])].flatMap((k) => segmentsOf(src, k)), cells, blocks, TRIAL.fabricReach, R) : null;
+   // The start: the foundation, a shelf where the sea lies over continental crust, the grain, the volcanoes.
+   for (let c = 0; c < n; c++) {
+     const d = base[c];
+@@ -324,11 +373,19 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
+       if (TRIAL.seaRidge > 0 && ridge[c] !== 0) { const u = Math.min(1, -d / 400); h += TRIAL.seaRidge * ridge[c] * u * u * (3 - 2 * u); }
+     }
+     // (The grain: on continental crust and arcs as the rock says; on a shelf a little; none on the deep floor.)
+-    const c01 = Math.max(0, Math.min(1, (cont[c] - 0.3) / 0.4)), amp = TRIAL.grain * grainAmp[c] * c01 + (d < 0 ? TRIAL.shelfGrain * SHELF_GRAIN * c01 : 0);
++    // (The fabric's weight here: a bell on the distance to the nearest boundary, none where another is about as near.)
++    let fw = 0;
++    if (fab && fab.line[c] >= 0) fw = Math.exp(-((fab.dist[c] / TRIAL.fabricReach) ** 2)) * Math.max(0, Math.min(1, (fab.other[c] - fab.dist[c]) / TRIAL.fabricSeam));
++    const c01 = Math.max(0, Math.min(1, (cont[c] - 0.3) / 0.4)), stand = fab ? TRIAL.calm + (1 + TRIAL.fabricAmp - TRIAL.calm) * fw : 1;
++    const amp = stand * (TRIAL.grain * grainAmp[c] * c01 + (d < 0 ? TRIAL.shelfGrain * SHELF_GRAIN * c01 : 0));
+     if (amp > 0) {
+       const p = [pos[3 * c], pos[3 * c + 1], pos[3 * c + 2]];
+       let g = 0, a = 1, tot = 0, scale = TRIAL.grainTop / R;
+-      for (let o = 0; o < TRIAL.grainOctaves; o++) { g += a * seedNoise(p, scale, 40 + o); tot += a; a *= TRIAL.grainFall; scale /= 2; }
++      for (let o = 0; o < TRIAL.grainOctaves; o++) {
++        let v = seedNoise(p, scale, 40 + o);
++        if (fw > 0) { const lam = scale * R; v = (1 - fw) * v + fw * noise2(fab!.run[c] / (lam * TRIAL.fabricLong), (fab!.side[c] * fab!.dist[c]) / (lam / TRIAL.fabricLong), 60 + o + 7 * fab!.line[c]); }
++        g += a * v; tot += a; a *= TRIAL.grainFall; scale /= 2;
++      }
+       h += 2 * amp * (g / tot);
+       // (The blocks' movement: on the land's crust, by the rock's grain against the strongest rock's; more on high
+       // ground and where the plates meet: there the crust is moving most.)

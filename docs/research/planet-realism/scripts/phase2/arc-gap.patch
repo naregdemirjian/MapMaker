@@ -1,0 +1,172 @@
+diff --git a/src/planet/detail/relief.ts b/src/planet/detail/relief.ts
+index 74edd68..764efff 100644
+--- a/src/planet/detail/relief.ts
++++ b/src/planet/detail/relief.ts
+@@ -30,7 +30,7 @@ import { Lem, type LemInput, type LemParams } from './lem.ts';
+ import { rasterAt, underIce, seedNoise, placeHash, steepest, type Raster, type TileData } from './levels.ts';
+ import { meshAt, type Mesh } from '../mesh/icosphere.ts';
+ import { walkNearest } from '../tectonics/plates.ts';
+-import { LINE, POINT } from '../tectonics/features.ts';
++import { LINE, POINT, ARC_GAP_KM } from '../tectonics/features.ts';
+ import { ROCK } from '../tectonics/rocks.ts';
+ 
+ /** The relief's level (about 5 km a cell on an Earth): the planet's map. */
+@@ -281,7 +281,7 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
+   const col = nearestSegments(segmentsOf(src, LINE.collision), cells, blocks, 300e3, R);
+   const tre = nearestSegments(segmentsOf(src, LINE.trench), cells, blocks, 450e3, R);
+   const rif = nearestSegments(segmentsOf(src, LINE.rift), cells, blocks, 150e3, R);
+-  const lineSide = src.lines.side, slabAge = src.lines.slabAge, active = new Float32Array(n), ridge = new Float32Array(n);
++  const lineSide = src.lines.side, active = new Float32Array(n), ridge = new Float32Array(n);
+   // (How much more the blocks move where the plates meet: over an arc, in a collision belt.)
+   for (let c = 0; c < n; c++) {
+     // A collision belt's uplift in ridges along it (fold and thrust sheets some tens of kilometres apart), stronger
+@@ -300,7 +300,8 @@ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: I
+     // An arc: on the plate above a trench, as far behind it as the slab's dip puts it.
+     const tl = tre.line[c];
+     if (tl >= 0 && lineSide[tl] && tre.side[c] === lineSide[tl] && tre.dist[c] < 450e3) {
+-      const dip = ((30 + 30 * Math.min(1, slabAge[tl] / 100)) * Math.PI) / 180, arcM = (110e3 / Math.tan(dip)), across = tre.dist[c] - arcM;
++      // (D304: `ARC_GAP_KM` behind the trench; before, by the slab's dip, 64 to 190 km.)
++      const arcM = ARC_GAP_KM * 1000, across = tre.dist[c] - arcM;
+       const fine = Math.max(0.1, 1 + 0.9 * fbm2(tre.along[c] / 200e3, across / 30e3, 21)), along = 0.65 + 0.35 * noise2(tre.along[c] / 500e3, 0.5, 22);
+       b += 0.8 * Math.exp(-((across / 70e3) ** 2)) * fine * along;
+       active[c] = Math.max(active[c], TRIAL.blockArc * Math.exp(-((across / 150e3) ** 2)));
+diff --git a/src/planet/pipeline/stages.ts b/src/planet/pipeline/stages.ts
+index e195a8b..4265a69 100644
+--- a/src/planet/pipeline/stages.ts
++++ b/src/planet/pipeline/stages.ts
+@@ -705,7 +705,7 @@ export const STAGES: Record<string, StageDef> = {
+    */
+   features: {
+     id: 'features',
+-    version: 1,
++    version: 2,
+     deps: (p) => (p.heights ? [] : ['tectonics']),
+     inputs: (_def, p) => ({ level: p.level }),
+     run: (inputs, deps, ctx) => {
+diff --git a/src/planet/tectonics/features.ts b/src/planet/tectonics/features.ts
+index 09d02f8..0980249 100644
+--- a/src/planet/tectonics/features.ts
++++ b/src/planet/tectonics/features.ts
+@@ -11,9 +11,10 @@
+ //    best, then arcs and oceanic plateaus, then young ocean: the oldest ocean goes down first); a collision belt where
+ //    neither side can go down;
+ //  - a transform fault where the plates slide past each other more than twice as fast as they part or close.
+-// Arc volcanoes stand on the plate above a trench where its slab reaches about 110 km depth, 110 km / tan(dip) from
+-// the trench, the slab steeper the older it is (30° when young, 60° at 100 Myr: the engine's own arcs), so 64 to 190
+-// km (the Earth's: 100 to 300 km); along the arc some 50 km apart, unevenly (the Earth's arcs: 30 to 70 km apart, no
++// Arc volcanoes stand on the plate above a trench where its slab reaches about 110 km depth: `ARC_GAP_KM` from the
++// trench (D304; before, 110 km / tan(dip) with the slab 30° steep when young and 60° at 100 Myr, so 64 to 190 km,
++// which put the arcs of old sea floor half as far from their trenches as the Earth's); along the arc some 50 km
++// apart, unevenly (the Earth's arcs: 30 to 70 km apart, no
+ // fixed spacing: de Bremond d'Arcs and others 1995). Hotspot volcanoes: one a million years over each plume while it
+ // is active (the Hawaiian chain has about 1.6), carried with the plate it was built on; gone where that crust has gone
+ // down since (the crust there now is younger than the volcano would be).
+@@ -24,6 +25,13 @@ import { regimeVigor } from './step.ts';
+ 
+ /** The kinds of line (lineKind). */
+ export const LINE = { ridge: 1, rift: 2, trench: 3, collision: 4, transform: 5 } as const;
++/**
++ * (D304) How far behind its trench an arc stands (km): where the slab has reached the depth at which the plate above
++ * melts. On the Earth 170 km in the middle (100 to 300; the land between 100 and 300 km behind a trench is a quarter
++ * of that band, a third of it long and narrow: the arcs). The relief raises its arcs there, and their volcanoes
++ * stand there.
++ */
++export const ARC_GAP_KM = 180;
+ /** The kinds of point (pointKind). */
+ export const POINT = { arc: 1, hotspot: 2 } as const;
+ 
+@@ -330,7 +338,7 @@ export function featuresOf(h: FeatureHistory, mesh: Mesh): Features {
+   lines.forEach((l, li) => {
+     if (l.kind !== LINE.trench || !l.side) return;
+     const rand = random((h.params.seed * 2654435761 + li * 40503) >>> 0);
+-    const dip = ((30 + 30 * Math.min(1, l.slabAge / 100)) * Math.PI) / 180, offset = 110 / Math.tan(dip) / R;
++    const offset = ARC_GAP_KM / R;
+     const seq = l.closed ? [...l.pts, l.pts[0]] : l.pts;
+     // (How far along the segment the next volcano is, on the unit sphere.)
+     let next = (rand() * ARC_SPACING_KM) / R;
+diff --git a/src/ui/planet-relief.ts b/src/ui/planet-relief.ts
+index f8e7687..12f9179 100644
+--- a/src/ui/planet-relief.ts
++++ b/src/ui/planet-relief.ts
+@@ -20,7 +20,7 @@ import type { PlanetDefinition } from '../planet/model/definition.ts';
+ import type { ElevationGrid } from '../terrain/grid.ts';
+ 
+ /** The relief's own version: a change to how it is made gives it a new key (and planets a new relief). */
+-export const RELIEF_VERSION = 2;
++export const RELIEF_VERSION = 3;
+ 
+ /** How fine a relief is made (D283): Standard at about 5 km (the relief's level), High refined to about 2.5 km. */
+ export type ReliefQuality = 'standard' | 'high';
+diff --git a/test/planet-features.test.ts b/test/planet-features.test.ts
+index c6a16ad..06ac876 100644
+--- a/test/planet-features.test.ts
++++ b/test/planet-features.test.ts
+@@ -10,7 +10,7 @@ import { LocalExecutor } from '../src/planet/worker/pool.ts';
+ import { STAGES } from '../src/planet/pipeline/stages.ts';
+ import { meshAt } from '../src/planet/mesh/icosphere.ts';
+ import { CRUST, walkNearest } from '../src/planet/tectonics/plates.ts';
+-import { featuresOf, plumesOf, smoothLine, LINE, POINT, ARC_SPACING_KM, type FeatureHistory, type Features } from '../src/planet/tectonics/features.ts';
++import { featuresOf, plumesOf, smoothLine, LINE, POINT, ARC_SPACING_KM, ARC_GAP_KM, type FeatureHistory, type Features } from '../src/planet/tectonics/features.ts';
+ 
+ const P = { level: 4, durationMyr: 200, frameEveryMyr: 25, sea: true } as const;
+ const mesh = meshAt(4), n = mesh.n;
+@@ -69,14 +69,16 @@ test('today\'s plate boundaries of an Earth-like planet: smooth lines, each stre
+   assert.deepEqual(again.pointXyz, f.pointXyz);
+ });
+ 
+-test('the arcs\' volcanoes: on the plate above their trench, 64 to 190 km from it, about 50 km apart along it', async () => {
++test('the arcs\' volcanoes: on the plate above their trench, about 180 km from it as the Earth\'s arcs stand (D304), about 50 km apart along it', async () => {
+   const d = newDefinition('earthlike', 7), { f } = await history(d), R = d.body.radiusKm;
+   const trench: number[][] = [];
+   for (let i = 0; i < f.lineKind.length; i++) if (f.lineKind[i] === LINE.trench) for (let k = f.lineStart[i]; k < f.lineStart[i + 1]; k++) trench.push(at(f.lineXyz, k));
+   const arcs = pointsOf(f, POINT.arc);
+   assert.ok(arcs.length > 100, `${arcs.length} arc volcanoes`);
+   const away = arcs.map((i) => Math.min(...trench.map((t) => arc(t, at(f.pointXyz, i)))) * R);
+-  assert.ok(quantile(away, 0.1) > 40 && quantile(away, 0.9) < 230, `from their trench: ${quantile(away, 0.1).toFixed(0)} to ${quantile(away, 0.9).toFixed(0)} km`);
++  // (To the nearest point kept of the trench's line, so a little under the arc's own distance where the line bends.)
++  assert.ok(quantile(away, 0.1) > 110 && quantile(away, 0.5) > 150 && quantile(away, 0.5) < 200 && quantile(away, 0.9) < 230, `from their trench: ${quantile(away, 0.1).toFixed(0)} to ${quantile(away, 0.9).toFixed(0)} km, in the middle ${quantile(away, 0.5).toFixed(0)}`);
++  assert.equal(ARC_GAP_KM, 180);
+   assert.ok(arcs.every((i) => f.pointAge[i] === 0 && f.pointPlume[i] === -1));
+   // As many as the trenches' length allows at their spacing (fewer where the arc would fall off a narrow plate).
+   const each = f.lengthKm[LINE.trench] / arcs.length;
+diff --git a/test/planet-relief.test.ts b/test/planet-relief.test.ts
+index de698d6..6d3c0ee 100644
+--- a/test/planet-relief.test.ts
++++ b/test/planet-relief.test.ts
+@@ -16,6 +16,7 @@ import { Pipeline } from '../src/planet/pipeline/scheduler.ts';
+ import { LocalExecutor } from '../src/planet/worker/pool.ts';
+ import { meshAt } from '../src/planet/mesh/icosphere.ts';
+ import { ROCK, ROCK_IDS } from '../src/planet/tectonics/rocks.ts';
++import { LINE, ARC_GAP_KM } from '../src/planet/tectonics/features.ts';
+ import { walkNearest } from '../src/planet/tectonics/plates.ts';
+ 
+ const P = { level: 4, durationMyr: 200, frameEveryMyr: 25, sea: true } as const;
+@@ -330,3 +331,28 @@ test('High (D283): a tile at 2.5 km made from the relief at 5 km, the same whoev
+   ctx.diagnostic(`${held} tiles in hand at most; ${(join / T).toFixed(1)} m across the join, each tile by itself ${(own / T).toFixed(1)} m there`);
+   assert.ok(join < 1.25 * own + 2 * T, `${(join / T).toFixed(1)} m across the join, each tile by itself ${(own / T).toFixed(1)} m there`);
+ });
++
++test('an arc stands as far behind its trench as the Earth\'s do (D304): the ridge raised under the sea is highest about 180 km from the trench, on the plate above, and nothing is raised on the plate going down', () => {
++  // A deep sea floor everywhere, and one trench along the equator from 20° W to 20° E, the plate to its north above.
++  const mesh = meshAt(3), n = mesh.n, pts: number[] = [];
++  for (let lon = -20; lon <= 20; lon += 2) pts.push(...dirOf(lon, 0));
++  const src: ReliefSource = {
++    radiusKm: 6371, noSea: false, meshLevel: 3, heights: new Int16Array(n).fill(-3000), rock: new Uint8Array(n).fill(ROCK.oceanFloor), continental: new Uint8Array(n),
++    runoff: { width: 2, height: 1, data: new Float32Array(2) }, ice: { width: 2, height: 1, data: new Float32Array(2) },
++    lines: { start: Int32Array.of(0, pts.length / 3), xyz: Float32Array.from(pts), kind: Uint8Array.of(LINE.trench), side: Int8Array.of(1), slabAge: Float32Array.of(120) },
++    points: { xyz: new Float32Array(0), kind: new Uint8Array(0), age: new Float32Array(0) },
++  };
++  const top = reliefTop(src, 0), { pos } = topGraph(6371), R = 6371;
++  // The start's mean rise over the floor by distance from the trench (bands of 40 km), north and south of it.
++  const band = (km: number) => Math.floor((km + 600) / 40), sum = new Float64Array(30), cnt = new Float64Array(30);
++  for (let c = 0; c < top.start.length; c++) {
++    const lon = (Math.atan2(pos[3 * c + 1], pos[3 * c]) * 180) / Math.PI, km = Math.asin(pos[3 * c + 2]) * R;
++    if (Math.abs(lon) > 12 || Math.abs(km) >= 600) continue;
++    sum[band(km)] += top.start[c] + 3000; cnt[band(km)]++;
++  }
++  const rise = Array.from(sum, (v, k) => (cnt[k] ? v / cnt[k] : 0));
++  const crest = rise.indexOf(Math.max(...rise)), crestKm = crest * 40 - 600 + 20;
++  assert.ok(Math.abs(crestKm - ARC_GAP_KM) <= 40, `the crest ${crestKm} km north of the trench (${rise.map((v) => v.toFixed(0)).join(' ')})`);
++  assert.ok(rise[crest] > 300, `it stands (${rise[crest].toFixed(0)} m over the floor on average)`);
++  assert.ok(rise.slice(0, band(-40)).every((v) => Math.abs(v) < 1), 'nothing raised on the plate going down');
++});

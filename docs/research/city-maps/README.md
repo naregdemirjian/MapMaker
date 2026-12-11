@@ -1,0 +1,71 @@
+# City maps: concept pictures (D383, redrawn for D387), and real cities measured (D388)
+
+Mock-ups of the design in `docs/CITY_MAPS_PLAN.md`, drawn before anything is built. They are not the app: an invented
+modern metropolis, Halvern (24 × 15 km: a coast and a bay, hills, two rivers, an old centre, motorways, rail and
+metro, an airport and a port; 155,347 buildings standing in 2026, 2,203 km of roads, 7,194 blocks), is generated
+from a seed and drawn by the scripts in `concept/`, in a browser canvas. Every building, road and rail line has a
+year built and a year gone, so the city can be drawn in any year from 1850 to 2100.
+
+**How to read them (D387: the user invents, the app builds).** The city stands in for what a city's maker made;
+every name, kind, recipe, stamp and year in the pictures is an example of the maker's own. The app in the design
+brings none of them. (The scripts make the whole city by themselves only so that there is something to draw.)
+
+`figures/`:
+
+0. `0-you-invent-the-app-builds` — the rule in three moves on the old rail yards: a few streets and buildings drawn
+   by hand; the app measures them and shows the numbers; the area outlined is filled in the same manner, round a
+   locked building. Below: what the app never does.
+1. `1-city-workspace` — the city on its Map Studio page, with the flat maps' build bar: Fill at work on the rail
+   yards (one of the maker's recipes, version 2 of 3, roads, rail and a locked building kept), the maker's kinds in
+   the layers with "+ New kind…", the recipe's numbers, the maker's own questions under Find; the timeline at 2050.
+2. `2-how-a-city-is-made` — you block it out, the app fills it in: ground and water, your recipes painted, the big
+   lines, areas, then streets and lots, then buildings. No fixed order.
+3. `3-every-scale` — the same data at 24 km, 6 km, 1.5 km and 640 m.
+4. `4-tools` — paint where things go, a street pattern of your own (as numbers), a line of any kind, fill an area
+   (three versions, a locked building kept), years on everything, save anything as a stamp, draw a building, find
+   and change.
+5. `5-looks` — nine looks of the same place, one of them the maker's own.
+6. `6-through-time` — the whole city in 1920, 1970, 2026 and 2080, with its counts of buildings.
+7. `7-your-own-kinds` — the city in 2080 as an example of what the general tools make (made land, a tower 505 m
+   high, a wall, a raised line, buildings on water, a higher sea), and the eight abilities behind it. No ready-made
+   parts.
+8. `8-works-with-everything` — layers for Photoshop, SVG for Illustrator and Inkscape, After Effects, 3D (an
+   isometric drawing of the buildings raised to their heights), a GeoPackage table for QGIS, map tiles.
+9. `9-the-steps` — the flat maps' five steps (built) and the five city steps (about thirteen sessions).
+10. `10-what-can-go-here` — the user's coast example (D388) in four steps: a stretch of shore outlined with the pen;
+    what fits there, each drawn for that very stretch (beach, beach and coast walk, coast walk, beach and park,
+    quay, marina); the chosen one built inside the outline; the same after its maker changed it (a number, an edge
+    pulled, a square and a pier drawn by hand, one part given another template).
+11. `11-real-cities-1`, 12. `12-real-cities-2` — 31 real neighbourhoods at one scale (squares of 600 m, buildings
+    black) with their numbers. 13. `13-real-seafronts` — 14 real seafronts with their cross-sections. These three
+    are not concept art: `real/draw.py` draws them from OpenStreetMap (© OpenStreetMap contributors); see
+    `real/README.md`.
+
+What the concept measured (in Chromium on a cloud computer, one thread): the city is made in about 7 seconds; the
+rail yards (0.58 km²) are filled in 0.3 to 0.4 seconds; a view is drawn in about a second or less. These are not the
+app's numbers (see Not known yet in the design).
+
+To draw them again (the app's dependencies installed, for Playwright; then this folder's own):
+
+```bash
+cd docs/research/city-maps/concept && npm install
+```
+
+```bash
+node docs/research/city-maps/concept/capture.mjs f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10 2
+```
+
+```bash
+python3 docs/research/city-maps/concept/tojpg.py
+```
+
+Each scene is written as a PNG to `concept/out/` (or `$CONCEPT_DIR`), 2,880 pixels wide; `tojpg.py` makes the
+figures from them (1,800 pixels wide, JPEG quality 84). Test views of the city alone: scenes `t1` to `t8`.
+
+What is where: `cgen.js` makes the city from a seed (coast, rivers, heights, the plan's fields of density, age and
+curving streets, centres by period, rail, motorways, a field of street directions and streets traced along it,
+blocks, buildings along the streets by zone, towers and their years, estates, metro, the airport, the port, the
+future: Reach, the raised line); `cdraw.js` draws it in a look and a year; `cfigs.js` lays out the eleven pictures (with
+a small version of the generator to fill an area, the lots as a Voronoi of the buildings, the isometric 3D, the
+bands along a shore for picture 10);
+`cscenes.js` runs the scenes; `page.html` loads them all.

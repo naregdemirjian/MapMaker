@@ -1,0 +1,205 @@
+diff --git a/e2e/workflows.e2e.ts b/e2e/workflows.e2e.ts
+index 25d4c37..f576925 100644
+--- a/e2e/workflows.e2e.ts
++++ b/e2e/workflows.e2e.ts
+@@ -5500,7 +5500,9 @@ try {
+     assert.equal(await text('studio-value-distance'), '1.003');
+     await redrawn(lava);
+     assert.equal(await page.getByTestId('studio-fate').count(), 0);
+-    assert.ok(Math.abs((await seen()).sea - earth.sea) < 0.01, 'the seas as they were');
++    // (The slider's step puts the planet at 1.003 AU, not 1: a little more of its polar seas under ice, 1.2 % of the
++    // picture on D305's planet.)
++    { const now = await seen(); assert.ok(Math.abs(now.sea - earth.sea) < 0.02, `the seas as they were (${now.sea.toFixed(4)} of the picture against ${earth.sea.toFixed(4)})`); }
+     const back = await drawnNow();
+     // Too strong a greenhouse (carbon dioxide at 4 % of the air): the seas gone though the sunlight is the Earth's.
+     await page.getByTestId('studio-step-air').click();
+diff --git a/src/planet/pipeline/stages.ts b/src/planet/pipeline/stages.ts
+index e195a8b..260f413 100644
+--- a/src/planet/pipeline/stages.ts
++++ b/src/planet/pipeline/stages.ts
+@@ -349,7 +349,7 @@ export const STAGES: Record<string, StageDef> = {
+   /** The planet's tectonic history: plates, crust and heights through time (a preview at coarse levels). */
+   tectonics: {
+     id: 'tectonics',
+-    version: 10,
++    version: 11,
+     deps: () => [],
+     inputs: (def, p) => ({
+       ...(tectonicParams(def, p.level, p.durationMyr ?? 500) as unknown as ProductData),
+diff --git a/src/planet/tectonics/erode.ts b/src/planet/tectonics/erode.ts
+index ab5ba72..f142939 100644
+--- a/src/planet/tectonics/erode.ts
++++ b/src/planet/tectonics/erode.ts
+@@ -16,7 +16,8 @@ export const setSlopeThreshold = (v: number) => { SLOPE_THRESHOLD = v; };
+  * (D295, D298) Where the land is worn towards the sea an amount of water makes over it (`seaDepthKm`: the second
+  * calculation's worlds with water), set against the Earth's levels as a foundation would hold them (planets by
+  * the eight; docs/research/planet-realism/scripts/stage2/continents.ts):
+- *  - `threshold`: the grade of a river that drains 50,000 km² or less (0.9 m a km; greater rivers gentler,
++ *  - `threshold`: the grade of a river that drains 50,000 km² or less (0.6 m a km, D305: with ranges rising along
++ *    the coasts the land stood 80 m too high at 0.9, D298's; greater rivers gentler,
+  *    `SHAPE.fall`): rivers cut down to their grade and build plains up to it (surface/erosion.ts). Before D298 one
+  *    limit for every river (0.55 m a km, D295), with plains built up towards 1.5 m a km wherever gentler.
+  *  - `shelfKm`, `lift`: what rivers bring fills the sea's floor to this depth where it arrives and goes on from there
+@@ -26,7 +27,7 @@ export const setSlopeThreshold = (v: number) => { SLOPE_THRESHOLD = v; };
+  *    100 m and more through a history), the coast lay at the ocean's crust and the sea beside land was 1,080 m deep
+  *    at the median (the Earth's 616 m); filled to 500 m, 560 to 610 m.
+  */
+-export const GRADE = { threshold: 0.0009, shelfKm: 0.5, lift: 0.3 };
++export const GRADE = { threshold: 0.0006, shelfKm: 0.5, lift: 0.3 };
+ 
+ /**
+  * (D298) How much of the water that would run off at the coast runs off a place `km` from the sea (over land) and
+diff --git a/src/planet/tectonics/shape.ts b/src/planet/tectonics/shape.ts
+index bf0b0cb..3184a4b 100644
+--- a/src/planet/tectonics/shape.ts
++++ b/src/planet/tectonics/shape.ts
+@@ -16,10 +16,11 @@ export const SHAPE = {
+    */
+   inlandKm: 800, inlandLeast: 0.02, highKm: 16,
+   /**
+-   * Thick crust spreads: a continent's crust thicker than `flowKm` (it then stands 2 km high) flows sideways into
++   * (D305: 60 km, 4.3 km high; it was 45 km, 2 km high, which let no range stand higher than a plateau.)
++   * Thick crust spreads: a continent's crust thicker than `flowKm` flows sideways into
+    * the thinner crust beside it, most of what it can in `flowMyr` million years (step.ts `flowCrust`).
+    */
+-  flowKm: 45, flowMyr: 5,
++  flowKm: 60, flowMyr: 5,
+ };
+ 
+ /**
+@@ -38,10 +39,15 @@ export const SHAPE = {
+  *    stay together grow twice as old as the Earth's.
+  *  - `front`: the area a collision consumes before the continents weld (of the sphere).
+  *  - `stretch`: a continent parting stretches into the gap while its edge is thicker than this (km; step.ts newCrust).
++ *  - (D305) `andes`: above a slab younger than `andesAge` (Myr: nearly every slab) a continent is squeezed, as
++ *    the Andes and the Cordillera were: its edge over the trench is drawn into the range behind it, `andes` − 1
++ *    times what the arc is fed from below, while the edge is thicker than `andesLeast` (km). No crust is made: the
++ *    continent grows narrower and higher. 1: an arc is only fed from below (the law before, under which the crust
++ *    above a slab stood lower than any other: no range rose along any coast).
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.12, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; andes: number; andesAge: number; andesLeast: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.12, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, andes: 80, andesAge: 200, andesLeast: 8 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, andes: 1, andesAge: 80, andesLeast: 20 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);
+diff --git a/src/planet/tectonics/step.ts b/src/planet/tectonics/step.ts
+index ec0e40e..6e3d5cc 100644
+--- a/src/planet/tectonics/step.ts
++++ b/src/planet/tectonics/step.ts
+@@ -492,7 +492,7 @@ function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32
+     }
+   }
+   // The arc is at least a cell wide, so coarse meshes still show it.
+-  const spacing = Math.sqrt((4 * Math.PI) / n) * R;
++  const spacing = Math.sqrt((4 * Math.PI) / n) * R, W = weldOf(params);
+   const sigma = Math.max(45, 0.6 * spacing);
+   for (let c = 0; c < n; c++) {
+     const s = seedOf[c];
+@@ -502,7 +502,17 @@ function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32
+     const g = Math.exp(-((dist[c] - axis) ** 2) / (2 * sigma * sigma));
+     if (g < 0.02) continue;
+     const p = plates[owner[c]], r = ref[c];
+-    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism;
++    let dh = ARC_RATE * closing[s] * dt * g * state.volcanism;
++    // (Phase 3, a trial) Above a young slab a continent is squeezed: its edge over the trench is drawn into the range
++    // behind it, `andes` − 1 times what the arc is fed from below, while that edge has crust to give (the volume is
++    // kept: the continent grows narrower and higher, as the Andes did).
++    if (W.andes !== 1 && c !== s && p.kind[r] === CRUST.continental && slabAge[s] < W.andesAge && owner[s] === owner[c]) {
++      const rs = ref[s];
++      if (p.kind[rs] === CRUST.continental && p.thickness[rs] > W.andesLeast) {
++        const give = Math.min((W.andes - 1) * dh, vmax - p.thickness[r] - dh, ((p.thickness[rs] - W.andesLeast) * mesh.area[rs]) / mesh.area[r]);
++        if (give > 0) { p.thickness[rs] -= (give * mesh.area[r]) / mesh.area[rs]; dh += give; }
++      }
++    }
+     p.thickness[r] = Math.min(vmax, p.thickness[r] + dh);
+     if (dh > 0.01) p.orogeny[r] = 0;
+     if (dh > 0.01) p.tags[r] |= TAG.arc;
+diff --git a/test/planet-continents.test.ts b/test/planet-continents.test.ts
+index 529e246..b31f208 100644
+--- a/test/planet-continents.test.ts
++++ b/test/planet-continents.test.ts
+@@ -248,17 +248,22 @@ test('thick crust spreads (D298): a continent\'s crust over the limit flows into
+   const v0 = volume();
+   let peak0 = 0, patch = 0;
+   for (let r = 0; r < n; r++) { peak0 = Math.max(peak0, before[r]); if (before[r] > 60) patch++; }
+-  for (let t = 0; t < 30; t += 5) flowCrust(st, 5);
++  // (The limit is 60 km since D305; the law is tried here with the limit of 45 km it was made with: the patch can
++  // be no thicker than gravity lets crust be, and so stands far enough over that limit to show a plateau.)
++  assert.equal(SHAPE.flowKm, 60);
++  const limit = SHAPE.flowKm;
++  SHAPE.flowKm = 45;
++  try { for (let t = 0; t < 30; t += 5) flowCrust(st, 5); } finally { SHAPE.flowKm = limit; }
+   assert.ok(Math.abs(volume() - v0) < 1e-6 * v0, 'the crust\'s volume kept');
+   let peak = 0, raised = 0, high = 0;
+   for (let r = 0; r < n; r++) {
+     peak = Math.max(peak, p.thickness[r]);
+     if (before[r] === 35 && p.thickness[r] > 36) raised++;
+-    if (p.thickness[r] > SHAPE.flowKm - 3) high++;
++    if (p.thickness[r] > 45 - 3) high++;
+     if (before[r] === 42) assert.equal(p.thickness[r], 42, 'crust under the limit stays as it was');
+   }
+   assert.ok(patch >= 3 && peak0 === 68 && peak < 56, `the thickest crust from ${peak0} to ${peak.toFixed(1)} km in 30 million years`);
+   assert.ok(raised > patch && high > 2 * patch, `${raised} cells round the patch thickened; ${high} cells of plateau where ${patch} stood high`);
+-  assert.ok(peak >= SHAPE.flowKm - 1e-3, 'no further than the limit');
++  assert.ok(peak >= 45 - 1e-3, 'no further than the limit');
+ });
+ 
+diff --git a/test/planet-foundation.test.ts b/test/planet-foundation.test.ts
+index abf75f4..b2235d6 100644
+--- a/test/planet-foundation.test.ts
++++ b/test/planet-foundation.test.ts
+@@ -32,7 +32,7 @@ test('what a foundation is made of: the stages and their versions as they are no
+   // but if it comes to need something of its own or another's product that older foundations do not hold, bring
+   // FOUNDATION_FORMAT up (older files are then made anew) or read the old shape too. This list is here so that a
+   // version is not changed without that thought.
+-  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 10], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
++  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 11], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
+   assert.equal(ENGINE_VERSION, 1);
+   assert.equal(FOUNDATION_FORMAT, 1);
+ });
+diff --git a/test/planet-parting.test.ts b/test/planet-parting.test.ts
+index dc1b8d3..5192896 100644
+--- a/test/planet-parting.test.ts
++++ b/test/planet-parting.test.ts
+@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
+ import { createHash } from 'node:crypto';
+ import { stateFrom, groupOf, type TectonicParams, type TectonicState } from '../src/planet/tectonics/state.ts';
+ import { partInTwo, plateStats } from '../src/planet/tectonics/reorganise.ts';
+-import { runHistory } from '../src/planet/tectonics/history.ts';
++import { runHistory, stepLength } from '../src/planet/tectonics/history.ts';
++import { step, heights } from '../src/planet/tectonics/step.ts';
+ import { weldOf, WELD } from '../src/planet/tectonics/shape.ts';
+ import { inlandWater } from '../src/planet/tectonics/erode.ts';
+ import { CRUST } from '../src/planet/tectonics/plates.ts';
+@@ -73,3 +74,27 @@ test('worlds of the laws before are what they were: a history of the first calcu
+   const hash = createHash('sha256').update(Buffer.from(h.heights.buffer, h.heights.byteOffset, h.heights.byteLength)).update(Buffer.from(h.plates)).update(Buffer.from(h.kinds)).digest('hex').slice(0, 16);
+   assert.equal(hash, '2bbf4b578317a3b7');
+ });
++
++test('a continent above a sinking sea floor is squeezed (D305): its edge over the trench is drawn into a range behind it, no crust made; under the laws before the same margin stays as it was', () => {
++  // A continent east of longitude −90° (and west of +90°), an ocean beyond; the two close along −90°.
++  const make = (over: Partial<TectonicParams>) => stateFrom(params({ level: 5, plates: 2, ...over }), (_c, x, y) => ({
++    plate: x >= 0 ? 0 : 1, ...(x >= 0 ? { kind: CRUST.continental, thickness: 35, age: 1500 } : { kind: CRUST.oceanic, thickness: 7, age: 60 }),
++  }), [[0, 0, -W], [0, 0, W]]);
++  const run = (st: TectonicState) => { heights(st); while (st.time < 25 - 1e-9) step(st, Math.min(stepLength(st, 2), 25 - st.time)); return st; };
++  const crust = (st: TectonicState) => {
++    let v = 0, thickest = 0, thinnest = Infinity;
++    for (let c = 0; c < st.mesh.n; c++) {
++      const p = st.plates[st.owner[c]], r = st.ref[c];
++      // (The half of the world where they close: on the far side the two part, and the continent stretches there.)
++      if (p.kind[r] !== CRUST.continental || st.mesh.xyz[3 * c + 1] > -0.3) continue;
++      v += st.mesh.area[c] * p.thickness[r]; thickest = Math.max(thickest, p.thickness[r]); thinnest = Math.min(thinnest, p.thickness[r]);
++    }
++    return { v, thickest, thinnest };
++  };
++  const before = crust(make({})), old = crust(run(make({}))), now = crust(run(make({ seaDepthKm: 2.7 })));
++  assert.ok(now.thickest > 50 && now.thickest > old.thickest + 10, `a range: crust to ${now.thickest.toFixed(1)} km (${old.thickest.toFixed(1)} under the laws before)`);
++  assert.ok(now.thinnest < 20 && now.thinnest >= WELD.andesLeast - 1e-6 && old.thinnest > 30, `the edge drawn in: down to ${now.thinnest.toFixed(1)} km (${old.thinnest.toFixed(1)} before)`);
++  // (Both are fed from below alike; the squeeze itself makes none.)
++  // (Were the range made of new crust, the two would differ by some 2 % here.)
++  assert.ok(Math.abs(now.v - old.v) < 0.006 * before.v, `no crust made: ${(100 * (now.v / before.v - 1)).toFixed(2)} % against ${(100 * (old.v / before.v - 1)).toFixed(2)} %`);
++});

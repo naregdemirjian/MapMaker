@@ -1,0 +1,196 @@
+diff --git a/src/planet/pipeline/stages.ts b/src/planet/pipeline/stages.ts
+index 40f7d65..ea500d4 100644
+--- a/src/planet/pipeline/stages.ts
++++ b/src/planet/pipeline/stages.ts
+@@ -349,7 +349,7 @@ export const STAGES: Record<string, StageDef> = {
+   /** The planet's tectonic history: plates, crust and heights through time (a preview at coarse levels). */
+   tectonics: {
+     id: 'tectonics',
+-    version: 14,
++    version: 15,
+     deps: () => [],
+     inputs: (def, p) => ({
+       ...(tectonicParams(def, p.level, p.durationMyr ?? 500) as unknown as ProductData),
+diff --git a/src/planet/tectonics/shape.ts b/src/planet/tectonics/shape.ts
+index 9ccf512..0668b04 100644
+--- a/src/planet/tectonics/shape.ts
++++ b/src/planet/tectonics/shape.ts
+@@ -61,10 +61,15 @@ export const SHAPE = {
+  *    (what they got before). Arc crust thinner than `arcSink` km goes down with its plate like the floor around it
+  *    (before, any arc stayed up and was scraped onto a margin: fed at the law's rate the crust then grew from 35 to
+  *    42 % of the planet and thick floor choked the trenches).
++ *  - `holes` (D331): a cell no plate claims where the plates round it do not part (they close, slide past each
++ *    other or move as one) is a hole of the mesh and shows the sea floor beside it (step.ts, the gaps); with a
++ *    continent's or an arc's crust alone beside it, it is filled as before. 0: new crust is made in every such
++ *    cell, as before: a sixth of all the floor a planet made, at trenches, along sliding edges and inside plates,
++ *    with a ridge marked at each; a continent's edge above a trench got a strip of new floor before it.
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number; holes: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20, holes: 1 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0, holes: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);
+diff --git a/src/planet/tectonics/step.ts b/src/planet/tectonics/step.ts
+index bfa82dd..2069eec 100644
+--- a/src/planet/tectonics/step.ts
++++ b/src/planet/tectonics/step.ts
+@@ -256,6 +256,33 @@ export function step(state: TectonicState, dt: number): StepReport {
+   }
+   // 4. Divergence: gaps fill with new oceanic crust, split between the plates on either side.
+   const gapPlate = new Int32Array(n).fill(-1);
++  // (D331) A cell no plate claims where the plates round it do not part (they close, slide past each other, or
++  // move as one) is a hole of the mesh, not a gap: no floor is made there. It shows the sea floor beside it, of the
++  // less buoyant of the plates round it first: where they close, the plate going down, so a trench stays at the
++  // edge of the plate above. With a continent's or an arc's crust alone beside it, the cell is filled as before
++  // (that crust shown twice would be crust from nothing in the world's view: tried, the continents gained 3 % of
++  // the planet).
++  // (Before, a sixth of all new floor was made in such holes, 0.8 million km² in a million years, half of it on
++  // the plate above a trench: within 40 Myr a quarter of a continent's edge above a trench had a strip of new sea
++  // floor before it, and the trench lay out at sea.)
++  const holesOn = weldOf(params).holes > 0, hole = new Uint8Array(n), holeAlt = new Int32Array(n).fill(-1), holeOld = new Int32Array(n).fill(-1);
++  let pointed = -1;
++  const nearMember = (p: Plate, c: number): number => {
++    let hint = -1;
++    for (let k = nbrStart[c]; k < nbrStart[c + 1] && hint < 0; k++) if (owner[nbr[k]] === p.id) hint = ref[nbr[k]];
++    quatRotate(p.q, xyz[3 * c], xyz[3 * c + 1], xyz[3 * c + 2], v, true);
++    const r = walkNearest(mesh, v[0], v[1], v[2], hint >= 0 ? hint : c);
++    pointed = r;
++    if (p.member[r]) return r;
++    let best = -1, bd = -Infinity;
++    for (let e = nbrStart[r]; e < nbrStart[r + 1]; e++) {
++      const r2 = nbr[e];
++      if (!p.member[r2]) continue;
++      const d = v[0] * xyz[3 * r2] + v[1] * xyz[3 * r2 + 1] + v[2] * xyz[3 * r2 + 2];
++      if (d > bd) { bd = d; best = r2; }
++    }
++    return best;
++  };
+   let frontier: number[] = [];
+   for (let c = 0; c < n; c++) if (owner[c] < 0) frontier.push(c);
+   report.gaps = frontier.length;
+@@ -279,6 +306,31 @@ export function step(state: TectonicState, dt: number): StepReport {
+       if (!tally.size) { next.push(c); continue; }
+       // The two plates most around the cell; the pair's turn decides.
+       const ranked = [...tally.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]);
++      if (holesOn) {
++        if (ranked.length === 1) {
++          // One plate round it: a hole if it lies in the plate's own crust, with no cell of an open gap beside it.
++          let open = 0;
++          for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) { const j = nbr[k]; if (owner[j] < 0 && !(gapPlate[j] >= 0 && hole[j])) open++; }
++          if (!open) { hole[c] = 1; holeOld[c] = ranked[0][0]; chosen.push([c, ranked[0][0]]); continue; }
++        } else {
++          const a = ranked[0][0], b = ranked[1][0], m = motion(c, a, b), one = groupOf(state, a) === groupOf(state, b);
++          if (one || !real(m, 1)) {
++            hole[c] = 1;
++            let pick = a, other = b;
++            if (!one) {
++              // The less buoyant crust beside the hole first (of two sea floors, the one remembered as going
++              // down): where the plates close that is the plate going down.
++              const ra = nearMember(plates[a], c), rb = nearMember(plates[b], c);
++              if (ra >= 0 && rb >= 0) {
++                const ba = buoyancy(plates[a], ra, sink), bb = buoyancy(plates[b], rb, sink), top = polar > 0 && ba < 1e5 && bb < 1e5 ? topOf(a, b) : -1;
++                if (top >= 0 ? top === a : ba > bb) { pick = b; other = a; }
++              } else if (ra < 0) { pick = b; other = a; }
++            }
++            holeAlt[c] = other; holeOld[c] = pairWinner(a, b);
++            chosen.push([c, pick]); continue;
++          }
++        }
++      }
+       chosen.push([c, ranked.length === 1 ? ranked[0][0] : pairWinner(ranked[0][0], ranked[1][0])]);
+     }
+     if (!chosen.length) break;
+@@ -288,8 +340,20 @@ export function step(state: TectonicState, dt: number): StepReport {
+   const thick = oceanicThickness(params.vigor);
+   const flood: number[] = [];
+   for (const c of frontier) {
+-    const pid = gapPlate[c];
++    let pid = gapPlate[c];
+     if (pid < 0) continue;
++    if (hole[c]) {
++      // A hole shows the sea floor beside it: its plate's, or the other plate's. With a continent's or an arc's
++      // crust alone beside it (shown twice, that would be crust from nothing in the world's view), as before.
++      let r = nearMember(plates[pid], c), sea = r >= 0 && (plates[pid].kind[r] === CRUST.oceanic || pointed === r);
++      if (!sea && holeAlt[c] >= 0) {
++        const q = plates[holeAlt[c]], r2 = nearMember(q, c);
++        if (r2 >= 0 && (q.kind[r2] === CRUST.oceanic || pointed === r2)) { pid = holeAlt[c]; r = r2; sea = true; }
++      }
++      // (Not a gap any more: no ridge is marked at it.)
++      if (sea) { owner[c] = pid; ref[c] = r; gapPlate[c] = -1; continue; }
++      pid = holeOld[c]; gapPlate[c] = pid;
++    }
+     const p = plates[pid];
+     let hint = -1;
+     for (let k = nbrStart[c]; k < nbrStart[c + 1] && hint < 0; k++) if (owner[nbr[k]] === pid) hint = ref[nbr[k]];
+diff --git a/test/planet-foundation.test.ts b/test/planet-foundation.test.ts
+index 2720898..953c81a 100644
+--- a/test/planet-foundation.test.ts
++++ b/test/planet-foundation.test.ts
+@@ -32,7 +32,7 @@ test('what a foundation is made of: the stages and their versions as they are no
+   // but if it comes to need something of its own or another's product that older foundations do not hold, bring
+   // FOUNDATION_FORMAT up (older files are then made anew) or read the old shape too. This list is here so that a
+   // version is not changed without that thought.
+-  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 14], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
++  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 15], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
+   assert.equal(ENGINE_VERSION, 1);
+   assert.equal(FOUNDATION_FORMAT, 1);
+ });
+diff --git a/test/planet-parting.test.ts b/test/planet-parting.test.ts
+index 69fce78..4808c1a 100644
+--- a/test/planet-parting.test.ts
++++ b/test/planet-parting.test.ts
+@@ -5,7 +5,7 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { createHash } from 'node:crypto';
+-import { stateFrom, groupOf, type TectonicParams, type TectonicState } from '../src/planet/tectonics/state.ts';
++import { stateFrom, initialState, groupOf, BOUNDARY, type TectonicParams, type TectonicState } from '../src/planet/tectonics/state.ts';
+ import { partInTwo, partByContinents, plateStats, beginAtMargin } from '../src/planet/tectonics/reorganise.ts';
+ import { runHistory } from '../src/planet/tectonics/history.ts';
+ import { step } from '../src/planet/tectonics/step.ts';
+@@ -246,3 +246,41 @@ test('arcs (D321): fed in every step where sea floor goes down, not an eighth of
+   assert.ok(never.more - now.more > 0.3 * now.patch, `a 15 km arc: ${((never.more - now.more) / 1e6).toFixed(1)} of its ${(now.patch / 1e6).toFixed(1)} million km3 gone down in 40 Myr`);
+   assert.ok(Math.abs(thick.more - thickNever.more) < 0.02 * thick.patch, `a 24 km arc stays up (${(thick.more / 1e6).toFixed(1)} against ${(thickNever.more / 1e6).toFixed(1)} million km3 left)`);
+ });
++
++test('no sea floor is made where plates do not part (D331): a hole of the mesh shows the sea floor beside it; before, new floor was made there with a ridge marked; a continent\'s crust is not shown twice', () => {
++  const nn = [0.3, 0.2, 0.93], l = Math.hypot(...nn), N = nn.map((x) => x / l);
++  const laws = <T>(holes: number, f: () => T): T => { const before = WELD.holes; WELD.holes = holes; try { return f(); } finally { WELD.holes = before; } };
++  assert.ok(WELD.holes === 1 && weldOf({}).holes === 0, 'the new laws only');
++  // A continent's plate and a plate of sea floor, at rest. One cell in the middle of one of them is a hole: its
++  // plate has no crust for it, and the plate that held it last (the other) has none near.
++  const hole = (holes: number, inContinent: boolean) => laws(holes, () => {
++    const st = stateFrom(params({ seaDepthKm: 2.7, plates: 2, continentalFraction: 0.5, oceanFraction: 0.5 }), (c, x, y, z) => {
++      const up = x * N[0] + y * N[1] + z * N[2] > 0;
++      return { plate: up ? 0 : 1, kind: up ? CRUST.continental : CRUST.oceanic, thickness: up ? 35 : 7, age: up ? 0 : 80 };
++    }, [[0, 0, 0], [0, 0, 0]]);
++    st.nextReorganisation = Infinity;
++    const sign = inContinent ? 1 : -1, own = inContinent ? 0 : 1;
++    let c0 = 0, best = -2;
++    for (let c = 0; c < st.mesh.n; c++) { const d = sign * (st.mesh.xyz[3 * c] * N[0] + st.mesh.xyz[3 * c + 1] * N[1] + st.mesh.xyz[3 * c + 2] * N[2]); if (d > best) { best = d; c0 = c; } }
++    st.plates[own].member[c0] = 0; st.plates[own].kind[c0] = CRUST.none; st.owner[c0] = 1 - own;
++    const r = step(st, 1);
++    return { made: Math.round(r.created / st.mesh.area[c0]), itsPlate: st.owner[c0] === own, crustOfItsOwn: st.ref[c0] === c0, ridge: st.boundary[c0] === BOUNDARY.divergent, age: Math.round(st.plates[st.owner[c0]].age[st.ref[c0]]) };
++  });
++  assert.deepEqual(hole(0, false), { made: 1, itsPlate: true, crustOfItsOwn: true, ridge: true, age: 1 }, 'before: a cell of new floor, and a ridge marked in the middle of old sea floor');
++  assert.deepEqual(hole(1, false), { made: 0, itsPlate: true, crustOfItsOwn: false, ridge: false, age: 81 }, 'now: the old floor beside it is shown there');
++  // In a continent the cell is filled as before under both laws: its crust shown twice would be crust from nothing.
++  assert.deepEqual(hole(1, true), hole(0, true));
++  assert.equal(hole(1, true).made, 1);
++  // A small world of ten plates, 100 Myr old under the law before; then ten steps each way from the same state:
++  // less floor is made (the holes' share), and what is made where plates part is made as before.
++  const world = (holes: number) => laws(0, () => {
++    const st = initialState(params({ plates: 10, seaDepthKm: 2.7 }));
++    for (let i = 0; i < 100; i++) step(st, 1);
++    WELD.holes = holes;
++    let created = 0;
++    for (let i = 0; i < 10; i++) created += step(st, 1).created;
++    return (created / (4 * Math.PI)) * 510;      // million km2
++  });
++  const before = world(0), now = world(1);
++  assert.ok(now < 0.95 * before && now > 0.75 * before, `floor made in 10 Myr: ${now.toFixed(1)} million km2 against ${before.toFixed(1)}`);
++});

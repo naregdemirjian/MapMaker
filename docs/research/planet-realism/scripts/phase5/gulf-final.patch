@@ -1,0 +1,136 @@
+--- a/src/planet/surface/erosion.ts
++++ b/src/planet/surface/erosion.ts
+@@ -46,8 +46,10 @@
+    * (D295) Shelves: the depth below the sea's level (km) up to which what rivers bring fills the sea's floor where it
+    * arrives, the rest going on to the sea cells beside it that have room (and `lift`: how far the floor rises for each
+    * km laid). Not given: what reaches the sea spreads thinly over the cells round about, as before.
++   * (D326) `gulf`: a sea cell with land on this many sides or more is filled to `GULF_PLAIN` over the sea instead
++   * (0 or not given: no cell is).
+    */
+-  shelf?: { depth: number; lift: number };
++  shelf?: { depth: number; lift: number; gulf?: number };
+ }
+ 
+ export interface LandscapeResult {
+@@ -69,6 +71,8 @@
+ 
+ /** Erodibility of an Earth-like climate: a 5 km range drained by a large river loses about half a km of rock a Myr. */
+ export const EARTH_K = 0.15;
++/** (D326) How high over the sea a sheltered gulf is filled (km): a delta's plain. */
++export const GULF_PLAIN = 0.02;
+ 
+ export function landscapeStep(mesh: Mesh, z: ArrayLike<number>, p: LandscapeParams): LandscapeResult {
+   const { n, nbrStart, nbr, edgeDist, edgeLen } = mesh;
+@@ -145,7 +149,20 @@
+     // (D295) Fill and spill: each sea cell holds what brings its floor up to the shelf's depth; what is over goes to
+     // the sea cells beside it by the room they have (to all of them alike where none has room: carried on outwards).
+     // So the sea beside land that rivers have long fed is shallow and wide, and deep where they bring little.
+-    const room = (c: number) => Math.max(0, (p.seaLevel - p.shelf!.depth - z[c]) / p.shelf!.lift);
++    // (D326) A sea cell with land on `gulf` sides or more is sheltered: what rivers bring stays there and fills it to
++    // the sea's surface and a little over (a delta's plain: the Po's, Mesopotamia, the Ganges'), where the open
++    // sea's floor is filled to the shelf's depth and the rest carried on. Which cells are sheltered is taken as the
++    // step begins.
++    const depthOf = new Float64Array(n).fill(p.shelf.depth);
++    if ((p.shelf.gulf ?? 0) > 0) {
++      for (let c = 0; c < n; c++) {
++        if (!sea[c]) continue;
++        let land = 0;
++        for (let e = nbrStart[c]; e < nbrStart[c + 1]; e++) if (!sea[nbr[e]]) land++;
++        if (land >= p.shelf.gulf!) depthOf[c] = -GULF_PLAIN;
++      }
++    }
++    const room = (c: number) => Math.max(0, (p.seaLevel - depthOf[c] - z[c]) / p.shelf!.lift);
+     for (let it = 0; it < 8; it++) {
+       const moved = new Float64Array(n);
+       let any = false;
+--- a/src/planet/tectonics/erode.ts
++++ b/src/planet/tectonics/erode.ts
+@@ -26,8 +26,13 @@
+  *    sea, not to a shelf's 100 m (D295): filled to 100 m, the edges stood dry whenever the sea fell (it swings by
+  *    100 m and more through a history), the coast lay at the ocean's crust and the sea beside land was 1,080 m deep
+  *    at the median (the Earth's 616 m); filled to 500 m, 560 to 610 m.
++ *  - `gulf` (D326): a sea cell with land on this many sides or more is sheltered, and what rivers bring fills it to
++ *    the sea's surface: land (surface/erosion.ts). Before, no sea cell was ever filled to land, and through a history
++ *    the lands' outline frayed: at the cells half again the Earth's coast for their land (0.93 edges between land
++ *    and sea for each land cell; the Earth 0.61), twice the specks and gulfs, the shore wandering over thin, drowned
++ *    continental crust. With it, on 16 planets: 0.76, the great lands' own outline 0.60 (0.72; the Earth 0.54).
+  */
+-export const GRADE = { threshold: 0.00075, shelfKm: 0.5, lift: 0.3 };
++export const GRADE = { threshold: 0.00075, shelfKm: 0.5, lift: 0.3, gulf: 3 };
+ 
+ /**
+  * (D298) How much of the water that would run off at the coast runs off a place `km` from the sea (over land) and
+@@ -78,7 +83,7 @@
+   const res = landscapeStep(mesh, state.height, {
+     dt, K: EARTH_K * (params.erodibility ?? 1), m: 0.5, kappa: (spacing * spacing) / 400, beta: 0.15, radiusKm: R, threshold: graded ? GRADE.threshold : SLOPE_THRESHOLD, ...(graded && SHAPE.fall > 0 ? { grade: SHAPE.fall } : {}),
+     seaLevel: state.seaLevel, rain,
+-    ...(graded && GRADE.shelfKm > 0 ? { shelf: { depth: GRADE.shelfKm, lift: GRADE.lift } } : {}),
++    ...(graded && GRADE.shelfKm > 0 ? { shelf: { depth: GRADE.shelfKm, lift: GRADE.lift, gulf: GRADE.gulf } } : {}),
+   });
+   for (let c = 0; c < n; c++) {
+     const p = plates[owner[c]], r = ref[c];
+--- a/src/planet/pipeline/stages.ts
++++ b/src/planet/pipeline/stages.ts
+@@ -349,7 +349,7 @@
+   /** The planet's tectonic history: plates, crust and heights through time (a preview at coarse levels). */
+   tectonics: {
+     id: 'tectonics',
+-    version: 14,
++    version: 15,
+     deps: () => [],
+     inputs: (def, p) => ({
+       ...(tectonicParams(def, p.level, p.durationMyr ?? 500) as unknown as ProductData),
+--- a/test/planet-foundation.test.ts
++++ b/test/planet-foundation.test.ts
+@@ -32,7 +32,7 @@
+   // but if it comes to need something of its own or another's product that older foundations do not hold, bring
+   // FOUNDATION_FORMAT up (older files are then made anew) or read the old shape too. This list is here so that a
+   // version is not changed without that thought.
+-  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 14], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
++  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 15], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
+   assert.equal(ENGINE_VERSION, 1);
+   assert.equal(FOUNDATION_FORMAT, 1);
+ });
+--- a/test/planet-landscape.test.ts
++++ b/test/planet-landscape.test.ts
+@@ -6,7 +6,7 @@
+ import assert from 'node:assert/strict';
+ import { meshAt } from '../src/planet/mesh/icosphere.ts';
+ import { drainage, accumulate } from '../src/planet/surface/drainage.ts';
+-import { landscapeStep, zonalRain, EARTH_K } from '../src/planet/surface/erosion.ts';
++import { landscapeStep, zonalRain, EARTH_K, GULF_PLAIN } from '../src/planet/surface/erosion.ts';
+ import { runHistory } from '../src/planet/tectonics/history.ts';
+ import { inlandWater } from '../src/planet/tectonics/erode.ts';
+ import { tectonicParams } from '../src/planet/pipeline/stages.ts';
+@@ -178,6 +178,31 @@
+   assert.ok(biggest > 1e6, `a great river (${biggest.toExponential(1)} km²)`);
+ });
+ 
++test('gulfs (D326): a sea cell with land on three sides or more is filled to land by what rivers bring; the open sea\'s floor to the shelf\'s depth as before', () => {
++  const m = meshAt(4), n = m.n, rnd = random(3);
++  // Mountains over a shallow sea, with notches of sea cut into the land's edge.
++  const lon = (c: number) => Math.atan2(m.xyz[3 * c + 1], m.xyz[3 * c]);
++  const notch = (c: number) => m.lat[c] > 0 && m.lat[c] < 0.14 && Math.abs(((lon(c) / (Math.PI / 6)) % 1 + 1) % 1 - 0.5) < 0.12;
++  const z = Float64Array.from({ length: n }, (_, c) => (m.lat[c] > 0 && !notch(c) ? 3 * Math.sin(m.lat[c]) + 0.4 * rnd() : -0.13));
++  // (A million years: enough arrives to fill a gulf, 0.5 km of sediment; the open cells beside hold 0.1 km.)
++  const p = { dt: 1, K: EARTH_K, m: 0.5, kappa: 200, beta: 0.15, radiusKm: R, seaLevel: 0 };
++  const open = landscapeStep(m, z, { ...p, shelf: { depth: 0.1, lift: 0.3 } }), gulfs = landscapeStep(m, z, { ...p, shelf: { depth: 0.1, lift: 0.3, gulf: 3 } });
++  assert.ok(Math.abs(gulfs.eroded - gulfs.deposited) < 1e-9 * gulfs.eroded, 'nothing lost');
++  assert.ok(Math.abs(gulfs.eroded - open.eroded) < 1e-9 * open.eroded, 'the land worn as without');
++  let sheltered = 0, filled = 0, wasFilled = 0, openOver = 0, openTook = 0;
++  for (let c = 0; c < n; c++) {
++    if (z[c] >= 0) continue;
++    let land = 0;
++    for (let e = m.nbrStart[c]; e < m.nbrStart[c + 1]; e++) if (z[m.nbr[e]] >= 0) land++;
++    const floor = (r: { deposit: ArrayLike<number> }) => z[c] + 0.3 * r.deposit[c];
++    if (land >= 3) { sheltered++; if (floor(gulfs) > 0) filled++; if (floor(open) > 0) wasFilled++; assert.ok(floor(gulfs) < GULF_PLAIN + 0.05, `a gulf filled to ${floor(gulfs).toFixed(3)} km`); }
++    else if (gulfs.deposit[c] > 1e-6) { openTook++; if (floor(gulfs) > -0.1 + 1e-3) openOver++; }
++  }
++  assert.ok(sheltered >= 8 && filled > 0.6 * sheltered, `${filled} of ${sheltered} sheltered cells filled to land`);
++  assert.ok(wasFilled < 0.2 * sheltered, `without the rule ${wasFilled}`);
++  assert.ok(openTook > 30 && openOver < 0.15 * openTook, `${openOver} of ${openTook} open cells over the shelf's depth`);
++});
++
+ test('shelves (D295): what rivers bring fills the sea\'s floor to the shelf\'s depth where it arrives and goes on to the cells beside; nothing lost', () => {
+   const m = meshAt(4), n = m.n, rnd = random(3);
+   // Mountains over a shallow sea (its floor a little below the shelf's depth): far more arrives than the first cells hold.

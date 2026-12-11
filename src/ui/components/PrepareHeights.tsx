@@ -1,0 +1,118 @@
+// (D358) View → Prepare the Earth's heights: downloaded ahead, so the terrain is sharp at once and offline. The whole
+// Earth for wide views (about 1 GB; our own coarser zooms are made from it, truer than the tiles' own), or the area in view down to views of a chosen width, its size shown first. The job runs in the local
+// data service: the map can be used meanwhile, and the dialog closed.
+import { useEffect, useMemo, useState } from 'react';
+import { useStore } from '../store.ts';
+import { DialogFrame } from '../shell/DialogFrame.tsx';
+import { shownMapView } from './MapView.tsx';
+import { viewBounds } from '../../render-engine/camera.ts';
+import { SOFTEST } from '../../terrain/detail.ts';
+import { prepared, refreshPrepared, onPrepared, startPreparing, stopPreparing, estimatePreparing, type PrepareStatus, type ZoomEstimate } from '../../terrain/prepared.ts';
+
+/** The most one area may take, and what is kept free on the disk besides. */
+const MOST_BYTES = 20e9, SPARE_BYTES = 1e9;
+/** A zoom-7 tile's mean size over the whole Earth, and our own overview made from them (D358's run). */
+const PIECE = 42200, OVERVIEW = 0.3e9;
+/** Metres a pixel of a zoom-0 tile covers at the equator. */
+const Z0 = (2 * Math.PI * 6378137) / 256;
+
+export const sizeText = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(b >= 1e10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
+/** A number of kilometres to two figures. */
+const kmText = (km: number) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(km)) - 1); return `${(Math.round(km / p) * p).toLocaleString()} km`; };
+
+export function PrepareHeightsDialog() {
+  const s = useStore();
+  const close = () => s.set({ dialog: null });
+  const [st, setSt] = useState<PrepareStatus | null>(prepared());
+  const [error, setError] = useState('');
+  useEffect(() => { void refreshPrepared(); return onPrepared(() => setSt(prepared())); }, []);
+  // The area in view (with a tenth more around it), and the map's width in the screen's pixels.
+  const shown = shownMapView();
+  const view = shown && !shown.preview ? shown.view : null;
+  const area = useMemo(() => {
+    const b = view ? viewBounds(view, 0.1) : null;
+    // (The tiles reach 85° north and south; a view of more than the whole round of the planet is the whole round.)
+    return b && { ...(b.east - b.west >= 360 ? { west: -180, east: 180 } : { west: b.west, east: b.east }), south: Math.max(-85, b.south), north: Math.min(85, b.north) };
+  }, [view]);
+  const areaKey = area ? [area.west, area.south, area.east, area.north].map((v) => v.toFixed(3)).join(',') : '';
+  const [est, setEst] = useState<{ zooms: ZoomEstimate[]; free: number | null } | null>(null);
+  const [zmax, setZmax] = useState<number | null>(null);
+  useEffect(() => {
+    if (!area) return;
+    let gone = false;
+    setEst(null);
+    estimatePreparing(area).then((e) => { if (!gone) setEst(e); }, (e) => { if (!gone) setError((e as Error).message); });
+    return () => { gone = true; };
+  }, [areaKey]);
+  const job = st?.job ?? null, running = !!job && job.phase !== 'over';
+  const free = est?.free ?? st?.free ?? null;
+  const mid = area ? (area.south + area.north) / 2 : 0, cos = Math.max(0.05, Math.cos((mid * Math.PI) / 180));
+  const widthPx = (view?.width ?? 1600) * (window.devicePixelRatio || 1);
+  /** The closest view, of the map's width, a zoom's heights are as sharp as the screen for. */
+  const closest = (z: number) => kmText(((Z0 * cos) / 2 ** z / SOFTEST) * widthPx / 1000);
+  // Each choice: every zoom from 7 to this one.
+  const options = (est?.zooms ?? []).map((e, i, all) => {
+    const upTo = all.slice(0, i + 1), bytes = upTo.reduce((n, z) => n + z.bytes, 0), tiles = upTo.reduce((n, z) => n + z.tiles, 0), kept = upTo.reduce((n, z) => n + z.kept, 0);
+    const why = bytes > MOST_BYTES ? 'too large: zoom in to a smaller area' : free !== null && bytes > free - SPARE_BYTES ? 'not enough free space' : '';
+    return { z: e.z, bytes, tiles, kept, why };
+  });
+  const chosen = zmax ?? [...options].reverse().find((o) => !o.why && o.bytes <= 1.5e9)?.z ?? options.find((o) => !o.why)?.z ?? null;
+  const pick = options.find((o) => o.z === chosen) ?? null;
+  const areaSize = area ? `${kmText((area.east - area.west) * 111.32 * cos)} × ${kmText((area.north - area.south) * 111.32)}` : '';
+  const start = (req: Parameters<typeof startPreparing>[0]) => { setError(''); startPreparing(req).catch((e) => setError((e as Error).message)); };
+  const worldLeft = st ? st.total - st.kept : 0;
+  const got = job && job.bytes > 0 ? `${sizeText(job.bytes)} downloaded` : 'nothing new downloaded';
+  return (
+    <DialogFrame title="Prepare the Earth's heights" testId="prepare-dialog" onClose={close}>
+      <p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They are kept on this computer (Terrain Tiles on AWS Open Data). You can go on working meanwhile, and close this window.</p>
+      {running && job && (
+        <section data-testid="prepare-running">
+          <h3>{job.kind === 'world' ? 'Preparing the whole Earth' : 'Preparing the area'}</h3>
+          <div className="progress"><div className="bar"><div style={{ width: `${Math.round(100 * (job.phase === 'overview' ? job.made / Math.max(1, job.toMake) : job.done / Math.max(1, job.total)))}%` }} /></div>
+            <span>{job.phase === 'overview' ? `Making the overview… ${Math.floor((100 * job.made) / Math.max(1, job.toMake))}%` : `${job.done.toLocaleString()} of ${job.total.toLocaleString()} pieces (${sizeText(job.bytes)})`}</span>
+            <button onClick={() => void stopPreparing()} data-testid="prepare-stop">Stop</button></div>
+          {job.failed > 0 && <p className="muted">{job.failed.toLocaleString()} could not be had so far (offline?).</p>}
+        </section>
+      )}
+      {!running && job && (
+        <p className="muted" data-testid="prepare-last">
+          {job.stopped ? `Stopped (${got}, kept).`
+            : job.failed > 0 ? `Done, but ${job.failed.toLocaleString()} of ${job.total.toLocaleString()} pieces could not be had (offline?): prepare again to fetch them.`
+            : `Done: all ${job.total.toLocaleString()} pieces here (${got}).`}
+        </p>
+      )}
+      {!(running && job?.kind === 'world') && <section>
+        <h3>The whole Earth, for wide views</h3>
+        {st?.overview
+          ? <p data-testid="prepare-world-ready">Ready: every view wider than about {closest(7)} is drawn at once, also offline.</p>
+          : <>
+            <p>About {sizeText(Math.max(0, worldLeft) * PIECE + OVERVIEW)} ({(st?.total ?? 16384).toLocaleString()} pieces{st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}). Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
+            <div className="modal-actions"><button className="primary" disabled={running || !st} onClick={() => start({ kind: 'world' })} data-testid="prepare-world">Prepare the whole Earth</button></div>
+          </>}
+      </section>}
+      <section>
+        <h3>This area in full detail</h3>
+        {!area ? <p className="muted">Show the area on the map first.</p> : (
+          <>
+            <p>The area in view, about {areaSize}.</p>
+            {!est ? <p className="muted">Working out the size…</p> : (
+              <label className="range-row">Down to views about this wide
+                <select value={chosen ?? ''} onChange={(e) => setZmax(Number(e.target.value))} data-testid="prepare-zoom">
+                  {options.map((o) => (
+                    <option key={o.z} value={o.z} disabled={!!o.why}>
+                      {closest(o.z)}: {o.bytes > 0 ? `about ${sizeText(o.bytes)}` : 'all here already'}{o.why ? ` (${o.why})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {pick && <p className="muted" data-testid="prepare-area-size">{pick.tiles.toLocaleString()} pieces{pick.kept ? `, ${pick.kept.toLocaleString()} already here` : ''}; about {sizeText(pick.bytes)} to download.{free !== null ? ` Free on this computer: ${sizeText(free)}.` : ''}</p>}
+            <div className="modal-actions"><button className="primary" disabled={running || !pick || !!pick.why || pick.bytes === 0} onClick={() => area && pick && start({ kind: 'area', area, zmax: pick.z })} data-testid="prepare-area">Prepare this area</button></div>
+          </>
+        )}
+      </section>
+      {error && <p className="error" data-testid="prepare-error">{error}</p>}
+      <div className="modal-actions close-only"><button onClick={close}>Close</button></div>
+    </DialogFrame>
+  );
+}

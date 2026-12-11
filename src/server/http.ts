@@ -1,19 +1,65 @@
 // The local data service's HTTP interface. It listens on this computer only (127.0.0.1) and is the
 // only thing that writes to project databases. In the later Electron build, the same handlers move
 // behind Electron's internal messaging; nothing else changes.
+import { cpus as cpus_, totalmem } from 'node:os';
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, writeSync, closeSync } from 'node:fs';
+import { join, extname, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
-import { startJob, writeFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
+import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
+import { saveAsset, serveAsset } from './assets.ts';
+import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-file.ts';
+import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRelief, saveRelief } from './foundations.ts';
+import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
+import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
+import { EXAMPLES } from '../examples/index.ts';
 import type { RowDiff } from '../world-model/schema.ts';
 
-export interface ServerOptions { projectsDir: string; staticDir: string; appVersion: string }
+export interface ServerOptions {
+  projectsDir: string; staticDir: string; appVersion: string;
+  /**
+   * Close-up terrain (D101): where downloaded Terrain Tiles are kept (default: a hidden folder in the
+   * projects folder), and where they come from ('none': only those kept are served, for the tests).
+   */
+  tileCacheDir?: string; tileSource?: string;
+  /**
+   * Satellite photographs close in (D138): where downloaded picture tiles are kept (default: a hidden folder in
+   * the projects folder), and where they come from ('none': only those kept are served, for the tests).
+   */
+  photoCacheDir?: string; photoSource?: string;
+  /** Planets' close-ups (D287): where their tiles are kept (default: a hidden folder in the projects folder), and the most they may take (bytes). */
+  closeupDir?: string; closeupCap?: number;
+  /** Show the system's folder picker (the desktop app provides Electron's); returns the chosen path or null. */
+  chooseFolder?: (start?: string) => Promise<string | null>;
+  /**
+   * (D397) The desktop app's window opens small, with the projects alone in it, and is made full once a project is
+   * open (as in DaVinci Resolve). The browser version has no window of its own to size.
+   */
+  windowFull?: () => void;
+}
+
+/** The system folder picker for the browser version: Windows' own dialog, or zenity on Linux. */
+function systemFolderPicker(start?: string): Promise<string | null> | null {
+  const run = (cmd: string, args: string[]) => new Promise<string | null>((resolve, reject) => {
+    const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    let out = '';
+    p.stdout.on('data', (d: Buffer) => { out += d.toString('utf8'); });
+    p.on('error', reject);
+    p.on('exit', () => resolve(out.trim() || null));
+  });
+  if (process.platform === 'win32') {
+    const init = start ? `$f.SelectedPath = '${start.replace(/'/g, "''")}';` : '';
+    const script = `Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description = 'Where should Map Maker export?'; $f.ShowNewFolderButton = $true; ${init} $w = New-Object System.Windows.Forms.Form; $w.TopMost = $true; if ($f.ShowDialog($w) -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; $f.SelectedPath }`;
+    return run('powershell.exe', ['-NoProfile', '-STA', '-Command', script]);
+  }
+  if (process.platform === 'linux' && existsSync('/usr/bin/zenity')) return run('zenity', ['--file-selection', '--directory', '--title=Where should Map Maker export?', ...(start ? [`--filename=${start}/`] : [])]);
+  return null;
+}
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.map': 'application/json', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+  '.map': 'application/json', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
 };
 
 class HttpError extends Error {
@@ -41,7 +87,11 @@ async function json<T>(req: IncomingMessage): Promise<T> {
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {
-  const text = JSON.stringify(body);
+  sendText(res, status, JSON.stringify(body));
+}
+
+/** Send JSON that is already text. */
+function sendText(res: ServerResponse, status: number, text: string): void {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(text);
 }
@@ -51,9 +101,82 @@ export function openInFileBrowser(path: string): void {
   try { spawn(cmd, [path], { detached: true, stdio: 'ignore' }).unref(); } catch { /* best effort */ }
 }
 
+/** The folder holding `path` opened with `path` chosen in it (where the system allows; else the folder alone). */
+export function revealInFileBrowser(path: string): void {
+  const [cmd, args] = process.platform === 'win32' ? ['explorer', [`/select,${path}`]] : process.platform === 'darwin' ? ['open', ['-R', path]] : ['xdg-open', [dirname(path)]];
+  try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref(); } catch { /* best effort */ }
+}
+
+/** The Terrain Tiles on AWS Open Data, "terrarium" encoding (the source of Earth's bundled heights, D94). */
+export const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
+
+/**
+ * Sentinel-2 cloudless 2016 by EOX (CC BY 4.0), as tiles in longitude and latitude ("WGS84": level L has
+ * 2^(L+1) columns and 2^L rows of 256-pixel tiles from the north-west corner), the source of Earth's bundled
+ * photograph (D138).
+ */
+export const PHOTO_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless/default/WGS84';
+/** The finest level of picture tiles worth having (about 10 m a pixel, the photographs' own detail). */
+const PHOTO_MAX_LEVEL = 13;
+
 export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry } {
   const registry = new ProjectRegistry(opts.projectsDir);
   const jobs = new Map<string, ExportJob>();
+  // (D360) Posters being made, one for each project at most: a new one stops the one before.
+  const posters = new Map<string, { id: string; file: PosterFile | TileSetFile }>();
+  /** (D384) Sendings under way: the folder of each. */
+  const sends = new Map<string, string>();
+  const tileDir = opts.tileCacheDir ?? join(opts.projectsDir, '.terrain-tiles');
+  const tileSource = opts.tileSource ?? TERRAIN_TILES;
+
+  /** A Terrain Tile (PNG): the one kept on this computer, else downloaded and kept; null when it cannot be had. */
+  const terrainTile = (z: number, x: number, y: number): Promise<Buffer | null> => {
+    const file = join(tileDir, String(z), String(x), `${y}.png`);
+    if (existsSync(file)) return Promise.resolve(readFileSync(file));
+    if (tileSource === 'none') return Promise.resolve(null);
+    // (D356) A tile asked for twice while it downloads is downloaded once.
+    const key = `${z}/${x}/${y}`;
+    let p = tilesComing.get(key);
+    if (!p) { p = downloadTile(z, x, y, file).finally(() => tilesComing.delete(key)); tilesComing.set(key, p); }
+    return p;
+  };
+  const tilesComing = new Map<string, Promise<Buffer | null>>();
+  const downloadTile = async (z: number, x: number, y: number, file: string): Promise<Buffer | null> => {
+    try {
+      const r = await fetch(`${tileSource}/${z}/${x}/${y}.png`, { signal: AbortSignal.timeout(20000) });
+      if (!r.ok) return null;
+      const bytes = Buffer.from(await r.arrayBuffer());
+      mkdirSync(dirname(file), { recursive: true });
+      const part = `${file}.${process.pid}.part`;
+      writeFileSync(part, bytes);
+      renameSync(part, file);
+      return bytes;
+    } catch { return null; }
+  };
+
+  // (D358) The Earth's heights prepared ahead, and our own coarser zooms made from them.
+  const preparer = new TerrainPreparer(tileDir, terrainTile, tileSource);
+
+  const photoDir = opts.photoCacheDir ?? join(opts.projectsDir, '.photo-tiles');
+  const photoSource = opts.photoSource ?? PHOTO_TILES;
+  /** A picture tile (JPEG): the one kept on this computer, else downloaded and kept; null when it cannot be had. */
+  const photoTile = async (level: number, row: number, col: number): Promise<Buffer | null> => {
+    const file = join(photoDir, String(level), String(row), `${col}.jpg`);
+    if (existsSync(file)) return readFileSync(file);
+    if (photoSource === 'none') return null;
+    try {
+      const r = await fetch(`${photoSource}/${level}/${row}/${col}.jpg`, { signal: AbortSignal.timeout(20000) });
+      if (!r.ok || !(r.headers.get('content-type') ?? 'image/jpeg').startsWith('image/')) return null;
+      const bytes = Buffer.from(await r.arrayBuffer());
+      mkdirSync(dirname(file), { recursive: true });
+      const part = `${file}.${process.pid}.part`;
+      writeFileSync(part, bytes);
+      renameSync(part, file);
+      return bytes;
+    } catch { return null; }
+  };
+
+  const closeups = new CloseupStore(opts.closeupDir ?? join(opts.projectsDir, '.planet-closeups'), opts.closeupCap);
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     // Only this computer may talk to the service (guards against DNS-rebinding web pages).
@@ -62,6 +185,12 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
     const method = req.method ?? 'GET';
+    // (D345) The interface may share memory with its background workers (a planet's whole pictures are made by all
+    // of them at once from one copy of its relief): a browser allows that only to a page that loads nothing from
+    // elsewhere and says so. Map Maker's pages load from this service alone.
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
 
     if (parts[0] !== 'api') {
       const rel = parts.length === 0 ? 'index.html' : parts.join('/');
@@ -74,12 +203,103 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     }
 
     if (parts[1] === 'app' && method === 'GET') return send(res, 200, { version: opts.appVersion, projectsDir: registry.root, platform: process.platform });
+    // The computer's processor and memory, for the test of what it can do (D272); shown to the user only.
+    if (parts[1] === 'system' && method === 'GET') {
+      const cpus = cpus_();
+      return send(res, 200, { cpu: cpus[0]?.model?.trim() ?? '', threads: cpus.length, memoryGb: Math.round((totalmem() / 2 ** 30) * 10) / 10, platform: process.platform, arch: process.arch });
+    }
+    // (D356) Many tiles of one zoom in one answer (`?t=x.y,x.y,…`, at most 32), downloaded side by side: the browser asks
+    // a service only a few things at a time, and each tile from the internet takes about a quarter of a second. The
+    // answer: each tile's length (4 bytes, little-endian; 0 when it cannot be had), then the tiles one after another.
+    if (parts[1] === 'terrain-tiles' && parts.length === 3 && method === 'GET') {
+      const z = /^\d+$/.test(parts[2]) ? Number(parts[2]) : NaN;
+      const list = (url.searchParams.get('t') ?? '').split(',').filter(Boolean).map((t) => t.split('.').map((v) => (/^\d+$/.test(v) ? Number(v) : NaN)));
+      if (!Number.isInteger(z) || z > 15 || !list.length || list.length > 32 || list.some((t) => t.length !== 2 || !t.every((v) => Number.isInteger(v) && v < 2 ** z))) throw new HttpError(400, 'No such terrain tiles.');
+      // (D358) `own=1`: our own coarser zooms (made from the whole Earth's zoom 7 once prepared), not their maker's.
+      const own = url.searchParams.get('own') === '1' && z >= OWN_MIN_ZOOM && z <= 6;
+      const pngs = await Promise.all(list.map(([x, y]) => (own ? Promise.resolve(preparer.ownTile(z, x, y)) : terrainTile(z, x, y))));
+      const head = Buffer.alloc(4 * pngs.length);
+      pngs.forEach((png, i) => head.writeUInt32LE(png?.length ?? 0, 4 * i));
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' });
+      res.end(Buffer.concat([head, ...pngs.filter((png): png is Buffer => !!png)]));
+      return;
+    }
+    // (D358) Preparing the Earth's heights ahead: how it stands; what an area would take; start; stop.
+    if (parts[1] === 'terrain-prepare') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, preparer.status());
+      if (parts.length === 2 && method === 'POST') {
+        try { return send(res, 200, preparer.start(await json<PrepareRequest>(req))); } catch (e) { throw new HttpError(e instanceof HttpError ? e.status : 400, (e as Error).message); }
+      }
+      if (parts.length === 2 && method === 'DELETE') { preparer.stop(); return send(res, 200, preparer.status()); }
+      if (parts[2] === 'estimate' && parts.length === 3 && method === 'POST') {
+        const b = await json<{ area?: { west: number; south: number; east: number; north: number }; zmax?: number }>(req), a = b.area;
+        if (!a || ![a.west, a.south, a.east, a.north].every(Number.isFinite) || a.east <= a.west || a.north <= a.south || a.east - a.west > 360) throw new HttpError(400, 'No such area.');
+        return send(res, 200, await preparer.estimate(a, Math.min(12, Math.max(7, Math.round(b.zmax ?? 12)))));
+      }
+    }
+    if (parts[1] === 'terrain-tile' && method === 'GET') {
+      const [z, x, y] = parts.slice(2, 5).map((p) => (/^\d+$/.test(p ?? '') ? Number(p) : NaN));
+      if (!Number.isInteger(z) || !Number.isInteger(x) || !Number.isInteger(y) || z > 15 || x >= 2 ** z || y >= 2 ** z) throw new HttpError(400, 'No such terrain tile.');
+      const png = await terrainTile(z, x, y);
+      if (!png) throw new HttpError(404, 'The terrain tile could not be had (offline?).');
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=604800' });
+      res.end(png);
+      return;
+    }
+    // Planets' close-ups (D287): kept on this computer for every project, by the planet's key; how much, and let go.
+    if (parts[1] === 'closeups') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, closeups.usage());
+      if (parts.length === 2 && method === 'DELETE') return send(res, 200, closeups.clear());
+      if (parts.length === 7) {
+        const [level, face, x, y] = parts.slice(3, 7).map((v) => (/^\d+$/.test(v) ? Number(v) : NaN));
+        if (method === 'GET') {
+          const bytes = closeups.read(parts[2], level, face, x, y);
+          if (!bytes) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length, 'cache-control': 'no-store' });
+          res.end(bytes);
+          return;
+        }
+        if (method === 'PUT') return send(res, 200, closeups.save(parts[2], level, face, x, y, await readBody(req, CLOSE_TILE_LIMIT)));
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (parts[1] === 'photo-tile' && method === 'GET') {
+      const [level, row, col] = parts.slice(2, 5).map((p) => (/^\d+$/.test(p ?? '') ? Number(p) : NaN));
+      if (!Number.isInteger(level) || !Number.isInteger(row) || !Number.isInteger(col) || level > PHOTO_MAX_LEVEL || row >= 2 ** level || col >= 2 ** (level + 1)) throw new HttpError(400, 'No such picture tile.');
+      const jpg = await photoTile(level, row, col);
+      if (!jpg) throw new HttpError(404, 'The picture tile could not be had (offline?).');
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'max-age=604800' });
+      res.end(jpg);
+      return;
+    }
+    if (parts[1] === 'choose-folder' && method === 'POST') {
+      const body = await json<{ start?: string }>(req);
+      const pick = opts.chooseFolder ? opts.chooseFolder(body.start) : systemFolderPicker(body.start);
+      if (!pick) throw new HttpError(501, 'This computer has no folder picker Map Maker can open. Type the folder path instead.');
+      return send(res, 200, { path: await pick });
+    }
+    // Example projects (D171): listed, and built into the projects folder when chosen (a new project each time).
+    if (parts[1] === 'examples') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, EXAMPLES.map(({ id, name, about }) => ({ id, name, about })));
+      const ex = EXAMPLES.find((e) => e.id === parts[2]);
+      if (!ex || method !== 'POST') throw new HttpError(404, 'There is no such example.');
+      return send(res, 201, ex.build(registry, join(opts.staticDir, 'data')));
+    }
+    // The projects page (D372): the projects folder opened; Recently deleted listed, restored, emptied.
+    if (parts[1] === 'window' && method === 'POST') { opts.windowFull?.(); return send(res, 200, { ok: true }); }
+    if (parts[1] === 'projects-folder' && method === 'POST') { openInFileBrowser(registry.root); return send(res, 200, { ok: true }); }
+    if (parts[1] === 'deleted') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, registry.deleted());
+      if (parts.length === 4 && parts[3] === 'restore' && method === 'POST') return send(res, 200, registry.restore(parts[2]));
+      if (parts.length === 3 && method === 'DELETE') { registry.purge(parts[2]); return send(res, 200, { ok: true }); }
+    }
     if (parts[1] !== 'projects') throw new HttpError(404, 'Unknown API');
 
     if (parts.length === 2) {
       if (method === 'GET') return send(res, 200, registry.list());
       if (method === 'POST') {
-        const body = await json<{ name: string; world?: { name: string; radiusKm: number } }>(req);
+        // (world: null, a project with no map yet: its first is chosen in Map Studio's gallery, D235.)
+        const body = await json<{ name: string; world?: { name: string; radiusKm: number } | null }>(req);
         if (!body.name || !body.name.trim()) throw new HttpError(400, 'Give the project a name.');
         return send(res, 201, registry.create(body.name, body.world));
       }
@@ -88,12 +308,80 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     const id = parts[2];
     const action = parts[3];
     if (action === 'recover' && method === 'POST') return send(res, 200, registry.recover(id));
+    // What the projects page does to a project, without opening it for work (no backup taken on the way).
+    if (action === 'rename' && method === 'POST') {
+      const body = await json<{ name?: string }>(req);
+      if (!body.name || !body.name.trim()) throw new HttpError(400, 'Give the project a name.');
+      return send(res, 200, registry.rename(id, body.name));
+    }
+    if (action === 'duplicate' && method === 'POST') return send(res, 201, registry.duplicate(id));
+    if (action === 'delete' && method === 'POST') return send(res, 200, registry.remove(id));
+    if (action === 'details' && method === 'GET') return send(res, 200, registry.details(id));
+    if (action === 'reveal' && method === 'POST') { revealInFileBrowser(registry.dirOf(id)); return send(res, 200, { ok: true }); }
+    if (action === 'thumbnail') {
+      if (method === 'GET') {
+        const bytes = registry.thumbnail(id);
+        if (!bytes) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+        res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': bytes.length, 'cache-control': 'no-cache' });
+        res.end(bytes);
+        return;
+      }
+      // (`?own=1`: a picture the user chose, D373; made a JPEG of at most 1,280 × 720 by the app before it is sent.)
+      const own = url.searchParams.get('own') === '1';
+      if (method === 'PUT') { registry.saveThumbnail(id, await readBody(req, 8 * 1024 * 1024), own); return send(res, 200, { ok: true }); }
+      if (method === 'DELETE' && own) { registry.removeOwnThumbnail(id); return send(res, 200, { ok: true }); }
+    }
     const db = registry.get(id);
 
-    if (!action && method === 'GET') return send(res, 200, { id, snapshot: db.snapshot(), journal: db.journalState(), dir: db.dir });
+    // (The snapshot is written as text by the database: see ProjectDb.snapshotJson.)
+    if (!action && method === 'GET') return sendText(res, 200, `{"id":${JSON.stringify(id)},"snapshot":${db.snapshotJson()},"journal":${JSON.stringify(db.journalState())},"dir":${JSON.stringify(db.dir)}}`);
     if (action === 'commit' && method === 'POST') {
       const body = await json<{ label: string; diffs: RowDiff[]; baseHead: number }>(req);
       return send(res, 200, { journal: db.commit(body.label, body.diffs, body.baseHead) });
+    }
+    // Border drafts (unfinished border-pen lines): working notes kept in the project folder, outside
+    // the history, so they survive closing the app and never clutter undo.
+    if (action === 'drafts') {
+      const file = join(db.dir, 'drafts.json');
+      if (method === 'GET') return send(res, 200, existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []);
+      if (method === 'PUT') {
+        const drafts = await json<unknown>(req);
+        if (!Array.isArray(drafts)) throw new HttpError(400, 'Drafts must be a list.');
+        writeFileSync(`${file}.tmp`, JSON.stringify(drafts));
+        renameSync(`${file}.tmp`, file);
+        return send(res, 200, { ok: true });
+      }
+    }
+    if (action === 'assets') {
+      if (parts.length === 4 && method === 'POST') {
+        const name = url.searchParams.get('name') ?? '';
+        const saved = saveAsset(db.dir, name, await readBody(req, 4 * 1024 * 1024 * 1024));
+        return send(res, 201, { ...saved, url: `/api/projects/${encodeURIComponent(id)}/assets/${saved.file}` });
+      }
+      if (parts.length === 5 && method === 'GET') return serveAsset(db.dir, parts[4], req, res);
+    }
+    // A simulated planet's foundation (D269): what was worked out for it at every point, by the key of its definition.
+    if (action === 'foundations' && parts.length === 5) {
+      if (method === 'GET') {
+        const bytes = readFoundation(db.dir, parts[4]);
+        // (None kept is an answer, not a fault: the planet is then worked out and kept.)
+        if (!bytes) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length, 'cache-control': 'no-store' });
+        res.end(bytes);
+        return;
+      }
+      if (method === 'PUT') return send(res, 200, saveFoundation(db.dir, parts[4], await readBody(req, FOUNDATION_LIMIT)));
+    }
+    // A simulated planet's relief at about 5 km (D277), by its key.
+    if (action === 'reliefs' && parts.length === 5) {
+      if (method === 'GET') {
+        const bytes = readRelief(db.dir, parts[4]);
+        if (!bytes) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': bytes.length, 'cache-control': 'no-store' });
+        res.end(bytes);
+        return;
+      }
+      if (method === 'PUT') return send(res, 200, saveRelief(db.dir, parts[4], await readBody(req, RELIEF_LIMIT)));
     }
     if (action === 'undo' && method === 'POST') return send(res, 200, db.undo() ?? { diffs: [], journal: db.journalState() });
     if (action === 'redo' && method === 'POST') return send(res, 200, db.redo() ?? { diffs: [], journal: db.journalState() });
@@ -113,10 +401,94 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     }
     if (action === 'show-folder' && method === 'POST') {
       const which = url.searchParams.get('which');
-      const folder = which === 'exports' ? join(db.dir, 'exports') : db.dir;
+      const custom = url.searchParams.get('dir');
+      const folder = custom && existsSync(custom) ? custom : which === 'exports' ? join(db.dir, 'exports') : db.dir;
       mkdirSync(folder, { recursive: true });
       openInFileBrowser(folder);
       return send(res, 200, { ok: true });
+    }
+    // Data export (GeoJSON, CSV): text files written into a new folder of the project's exports.
+    if (action === 'data-export' && method === 'POST') {
+      const body = await json<{ name?: string; files?: Array<{ name: string; text: string }> }>(req);
+      const files = Array.isArray(body.files) ? body.files : [];
+      if (!files.length) throw new HttpError(400, 'Nothing to export.');
+      for (const f of files) if (typeof f.name !== 'string' || !/^[\w\- .]+\.(geojson|csv|json|txt)$/i.test(f.name) || f.name.startsWith('.') || typeof f.text !== 'string') throw new HttpError(400, `Not a file name Map Maker writes: ${String(f.name).slice(0, 60)}`);
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const base = `${(body.name ?? 'data').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'data'}_${stamp}`;
+      const root = join(db.dir, 'exports');
+      let dir = join(root, base);
+      for (let n = 2; existsSync(dir); n++) dir = join(root, `${base}_${n}`);
+      mkdirSync(dir, { recursive: true });
+      for (const f of files) writeFileSync(join(dir, f.name), f.text, 'utf8');
+      return send(res, 201, { dir, files: files.map((f) => f.name) });
+    }
+    // (D384) Send to…: a folder of the project's exports, then its files one by one (a layered picture or drawing,
+    // pictures of layers, scripts for other software, the where-file).
+    if (action === 'send') {
+      if (parts.length === 4 && method === 'POST') {
+        const body = await json<{ name?: string }>(req);
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        const base = `${(body.name ?? 'map').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'map'}_${stamp}`;
+        const root = join(db.dir, 'exports');
+        let dir = join(root, base);
+        for (let n = 2; existsSync(dir); n++) dir = join(root, `${base}_${n}`);
+        mkdirSync(dir, { recursive: true });
+        const job = Math.random().toString(36).slice(2, 10);
+        sends.set(`${id}/${job}`, dir);
+        return send(res, 201, { job, dir });
+      }
+      const dir = sends.get(`${id}/${parts[4]}`);
+      if (!dir) throw new HttpError(404, 'This sending is over.');
+      if (parts.length === 5 && method === 'POST') {
+        const name = url.searchParams.get('file') ?? '';
+        if (!/^(layers\/)?[\w\- .]{1,120}\.(psd|psb|svg|jsx|json|png)$/i.test(name) || name.includes('..') || /(^|\/)\./.test(name)) throw new HttpError(400, `Not a file name Map Maker writes: ${name.slice(0, 60)}`);
+        // (In pieces: `at` is where this piece goes; the first piece begins the file.)
+        const at = Math.max(0, Number(url.searchParams.get('at')) || 0);
+        const body = await readBody(req);
+        const file = join(dir, name);
+        mkdirSync(join(file, '..'), { recursive: true });
+        const fd = openSync(file, at === 0 ? 'w' : 'r+');
+        try { writeSync(fd, new Uint8Array(body.buffer, body.byteOffset, body.byteLength), 0, body.byteLength, at); } finally { closeSync(fd); }
+        return send(res, 201, { file });
+      }
+      if (parts.length === 5 && method === 'DELETE') { sends.delete(`${id}/${parts[4]}`); return send(res, 200, { dir }); }
+    }
+    // An SVG frame of a shot (D115): written into the export folder.
+    if (action === 'svg-frame' && method === 'POST') {
+      const body = await readBody(req);
+      const file = writeSvgFrame(db.dir, url.searchParams.get('dir'), url.searchParams.get('shot') ?? 'shot', Math.max(0, Number(url.searchParams.get('frame')) || 0), new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
+      return send(res, 201, { file });
+    }
+    // (D360) A poster: its file written as its pieces come (one band at a time), then finished, or stopped and taken away.
+    if (action === 'posters') {
+      if (parts.length === 4 && method === 'POST') {
+        const settings = await json<PosterSettings>(req);
+        posters.get(id)?.file.cancel();
+        // (D375: or a zoomable picture, a folder of tiles.)
+        const file = settings.format === 'tiles' ? new TileSetFile(db.dir, { ...settings, appVersion: opts.appVersion }) : new PosterFile(db.dir, { ...settings, appVersion: opts.appVersion });
+        const jobId = Math.random().toString(36).slice(2, 10);
+        posters.set(id, { id: jobId, file });
+        return send(res, 201, { jobId, file: file.file });
+      }
+      const poster = posters.get(id);
+      if (!poster || poster.id !== parts[4]) throw new HttpError(404, 'This poster is no longer being made.');
+      if (parts[5] === 'pieces' && method === 'POST') {
+        const n = (k: string) => Number(url.searchParams.get(k));
+        const body = await readBody(req);
+        try {
+          await poster.file.addPiece(n('x'), n('y'), n('w'), n('h'), new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
+        } catch (e) { if ((e as { status?: number }).status !== 400) { poster.file.cancel(); posters.delete(id); } throw e; }
+        return send(res, 200, { rows: poster.file.rows });
+      }
+      if (parts[5] === 'finish' && method === 'POST') {
+        posters.delete(id);
+        try { return send(res, 200, await poster.file.finish()); } catch (e) { poster.file.cancel(); throw e; }
+      }
+      if (parts.length === 5 && method === 'DELETE') {
+        poster.file.cancel();
+        posters.delete(id);
+        return send(res, 200, { ok: true });
+      }
     }
     if (action === 'exports') {
       if (parts.length === 4 && method === 'POST') {
@@ -130,10 +502,27 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts[5] === 'frames' && method === 'POST') {
         const pass = url.searchParams.get('pass') ?? '';
         const frame = Number(url.searchParams.get('frame'));
+        // The same picture as an earlier frame: its file is copied.
+        const same = url.searchParams.get('same');
+        if (same !== null) { await readBody(req); return send(res, 200, repeatFrame(job, pass, frame, Number(same))); }
+        // Already encoded (by the browser), or raw pixels to encode here.
+        if (url.searchParams.get('format') === 'tiff') {
+          const tiff = await readBody(req);
+          return send(res, 200, writeEncodedTiff(job, pass, frame, new Uint8Array(tiff.buffer, tiff.byteOffset, tiff.byteLength)));
+        }
+        if (url.searchParams.get('format') === 'png') {
+          const png = await readBody(req);
+          return send(res, 200, writeEncodedFrame(job, pass, frame, new Uint8Array(png.buffer, png.byteOffset, png.byteLength)));
+        }
         const w = Number(url.searchParams.get('w')), h = Number(url.searchParams.get('h'));
         const body = await readBody(req);
         const out = writeFrame(job, pass, frame, w, h, new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
         return send(res, 200, out);
+      }
+      // A video export's bytes at their place in the file (D121).
+      if (parts[5] === 'video' && method === 'POST') {
+        const body = await readBody(req);
+        return send(res, 200, writeVideoBytes(job, Number(url.searchParams.get('at')), new Uint8Array(body.buffer, body.byteOffset, body.byteLength)));
       }
       if (parts[5] === 'finish' && method === 'POST') {
         const out = finishJob(job);

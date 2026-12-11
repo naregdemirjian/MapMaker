@@ -1,0 +1,86 @@
+--- a/src/planet/tectonics/step.ts
++++ b/src/planet/tectonics/step.ts
+@@ -388,7 +388,7 @@
+     // on a coarser mesh than the foundation's own, of 10,242 cells, it is fed thinner by as much as it is wider. On
+     // continents the feed is as thick at any mesh, as it was.)
+     const wide5 = 0.6 * Math.sqrt((4 * Math.PI) / 10242) * R, wideNow = Math.max(45, 0.6 * Math.sqrt((4 * Math.PI) / n) * R), thin = Math.min(1, wide5 / wideNow) || 1;
+-    growArcs(state, seeds, seedAge, seedRate, dt, vmax, laws.arcLand, laws.arcSea * thin);
++    growArcs(state, seeds, seedAge, seedRate, dt, vmax, laws.arcLand, laws.arcSea * thin, laws.arcEdge);
+   } else growArcs(state, subducting, slabAge, closing, dt, vmax, 1, 1);
+   // Hotspots.
+   plumes(state, dt, vmax);
+@@ -399,6 +399,7 @@
+   // 8. Motions reconsidered now and then.
+   state.time += dt; state.steps++;
+   if (state.time >= state.nextReorganisation) reorganise(state);
++  (globalThis as any).__mmStep?.(state);
+   state.totals.created += report.created; state.totals.consumed += report.consumed; state.totals.collided += report.collided;
+   return report;
+ }
+@@ -544,7 +545,7 @@
+  * added around the arc's axis, where the slab reaches about 110 km depth: 110 km / tan(dip), the dip steeper for
+  * older, colder slabs (30° when young, 60° when 100 million years old or more).
+  */
+-function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32Array, closing: Float32Array, dt: number, vmax: number, onLand: number, atSea: number) {
++function growArcs(state: TectonicState, subducting: Int32Array, slabAge: Float32Array, closing: Float32Array, dt: number, vmax: number, onLand: number, atSea: number, edgeFloor = 0) {
+   const { mesh, plates, params, owner, ref } = state;
+   const { n, nbrStart, nbr, edgeDist } = mesh;
+   const R = params.radiusKm;
+@@ -568,6 +569,7 @@
+   // The arc is at least a cell wide, so coarse meshes still show it.
+   const spacing = Math.sqrt((4 * Math.PI) / n) * R;
+   const sigma = Math.max(45, 0.6 * spacing);
++  const scraped = new Map<number, number>();
+   for (let c = 0; c < n; c++) {
+     const s = seedOf[c];
+     if (s < 0 || owner[c] < 0) continue;
+@@ -576,13 +578,33 @@
+     const g = Math.exp(-((dist[c] - axis) ** 2) / (2 * sigma * sigma));
+     if (g < 0.02) continue;
+     const p = plates[owner[c]], r = ref[c];
+-    const dh = ARC_RATE * closing[s] * dt * g * state.volcanism * (p.kind[r] === CRUST.continental ? onLand : atSea);
++    // (Trial, D332) `arcCap`: on continental crust thinner than the cap less 5 km the arc is fed at the law's whole
++    // rate, as at sea; from there the share falls to `onLand` at the cap (a thick arc's dense root founders: what is
++    // added below is lost again). Before, any continental crust got `onLand` of the rate: an arc grown past 25 km
++    // (a continent from then) all but stopped growing, just under the sea.
++    const cap = weldOf(params).arcCap;
++    const landShare = cap > 0 ? onLand + (1 - onLand) * Math.min(1, Math.max(0, (cap - p.thickness[r]) / 5)) : onLand;
++    let dh = ARC_RATE * closing[s] * dt * g * state.volcanism * (p.kind[r] === CRUST.continental ? landShare : atSea);
++    // (Trial, D332) `arcEdge`: on a continent the arc is fed at the law's whole rate; what is more than `onLand` of it
++    // (the share from below, as before) comes from the continent's own edge above the trench: the slab scrapes the
++    // edge from below (subduction erosion) and the crust comes up again behind it. No crust is made; the edge is not
++    // scraped thinner than `edgeFloor` km.
++    if (edgeFloor > 0 && c !== s && p.kind[r] === CRUST.continental && owner[s] === owner[c]) {
++      const rs = ref[s];
++      if (p.kind[rs] === CRUST.continental) {
++        const want = ARC_RATE * closing[s] * dt * g * state.volcanism * (1 - onLand) * mesh.area[r];
++        const have = Math.max(0, p.thickness[rs] - edgeFloor - (scraped.get(rs + n * p.id) ?? 0)) * mesh.area[rs];
++        const vol = Math.min(want, have);
++        if (vol > 0) { scraped.set(rs + n * p.id, (scraped.get(rs + n * p.id) ?? 0) + vol / mesh.area[rs]); dh += vol / mesh.area[r]; }
++      }
++    }
+     p.thickness[r] = Math.min(vmax, p.thickness[r] + dh);
+     if (dh > 0.01) p.orogeny[r] = 0;
+     if (dh > 0.01) p.tags[r] |= TAG.arc;
+     if (p.kind[r] === CRUST.oceanic && p.thickness[r] > 12) p.kind[r] = CRUST.arc;
+     if (p.kind[r] === CRUST.arc && p.thickness[r] > 25) p.kind[r] = CRUST.continental;
+   }
++  for (const [key, t] of scraped) { const pid = Math.floor(key / n), r = key - pid * n; plates[pid].thickness[r] -= t; }
+ }
+ 
+ /** Heights of every cell from its crust, lightly smoothed (regional compensation), trenches, and the sea level. */
+--- a/src/planet/tectonics/shape.ts
++++ b/src/planet/tectonics/shape.ts
+@@ -62,9 +62,9 @@
+  *    (before, any arc stayed up and was scraped onto a margin: fed at the law's rate the crust then grew from 35 to
+  *    42 % of the planet and thick floor choked the trenches).
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number; arcEdge: number; arcCap: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20, arcEdge: 0, arcCap: 0 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0, arcEdge: 0, arcCap: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);

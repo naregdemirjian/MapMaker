@@ -13,7 +13,8 @@
     "e2e": "node --disable-warning=ExperimentalWarning e2e/vertical-slice.e2e.ts",
     "desktop": "node scripts/build.mjs && electron .",
     "dist:win": "node scripts/build.mjs && electron-builder --win --x64 --publish never",
-    "icon": "node --disable-warning=ExperimentalWarning scripts/make-icon.ts"
+    "icon": "node --disable-warning=ExperimentalWarning scripts/make-icon.ts",
+    "dist:mac": "node scripts/build.mjs && electron-builder --mac --publish never"
   },
   "devDependencies": {
     "@types/d3-geo": "3.1.1",
@@ -70,6 +71,24 @@
       "artifactName": "Map Maker Setup ${version}.${ext}",
       "deleteAppDataOnUninstall": false
     },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.graphics-design",
+      "identity": "-",
+      "artifactName": "Map Maker ${version} ${arch}.${ext}"
+    },
     "publish": null
+  },
+  "dependencies": {
+    "ag-psd": "^34.2.5"
   }
 }

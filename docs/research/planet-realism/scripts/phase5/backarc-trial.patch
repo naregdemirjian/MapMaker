@@ -1,0 +1,167 @@
+--- a/src/planet/tectonics/step.ts	2026-12-03 21:21:22.000000000 +0000
++++ b/src/planet/tectonics/step.ts	2026-12-03 21:21:58.979983295 +0000
+@@ -40,6 +40,8 @@
+   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+ }
+ 
++// (A trial, `landAt`) How thick an arc's crust must be to count as a continent's (25 km before).
++let LAND_AT = 25;
+ /** How buoyant crust is (who stays on top where two plates meet): continents, then arcs, then young ocean. */
+ function buoyancy(p: Plate, r: number, sink = 0): number {
+   const k = p.kind[r];
+@@ -58,7 +60,22 @@
+   const { n, xyz, area, nbrStart, nbr } = mesh;
+   const R = params.radiusKm;
+   const report: StepReport = { created: 0, consumed: 0, collided: 0, gaps: 0, overlaps: 0 };
++  LAND_AT = weldOf(params).landAt || 25;
+   applyEvents(state, dt);
++  // (A trial, `backarc`) The sea behind an arc stops opening after `backarcMyr`: the arc moves with its plate again.
++  { const list = (state as any).backarcs as Array<[number, number, number]> | undefined, W = weldOf(params);
++    if (list && list.length) {
++      for (const e of list) {
++        if (state.time - e[2] < W.backarcMyr) continue;
++        const [q, p] = e;
++        e[2] = Infinity;
++        if (groupOf(state, q) !== q || plates.some((x) => x.id !== q && state.group[x.id] === q)) continue;
++        const g = groupOf(state, p);
++        if (g === q) continue;
++        state.group[q] = g; state.weldTime[q] = state.time; plates[q].omega.set(plates[g].omega);
++      }
++      (state as any).backarcs = list.filter((e) => e[2] !== Infinity);
++    } }
+   const vigorNow = regimeVigor(state);
+   // 1. Plates turn; crust ages.
+   for (const p of plates) {
+@@ -204,7 +221,7 @@
+         upper.thickness[ru] = Math.min(vmax, total);
+         if (total > vmax) spreadExcess(upper, ru, (total - vmax) * mesh.area[ru], vmax, mesh);
+         if (!held) upper.sediment[ru] += lower.sediment[rl];
+-        if (upper.kind[ru] !== CRUST.continental && upper.thickness[ru] > 25) upper.kind[ru] = CRUST.continental;
++        if (upper.kind[ru] !== CRUST.continental && upper.thickness[ru] > LAND_AT) upper.kind[ru] = CRUST.continental;
+         upper.orogeny[ru] = 0;
+         upper.tags[ru] |= lower.kind[rl] === CRUST.continental && upper.kind[ru] === CRUST.continental ? TAG.suture : TAG.accreted;
+         closing[c] = Math.max(closing[c], rate);
+@@ -400,6 +417,7 @@
+   state.time += dt; state.steps++;
+   if (state.time >= state.nextReorganisation) reorganise(state);
+   state.totals.created += report.created; state.totals.consumed += report.consumed; state.totals.collided += report.collided;
++  (globalThis as any).__mmStep?.(state);
+   return report;
+ }
+ 
+@@ -457,7 +475,7 @@
+       const add = Math.min(Math.max(0, vmax - p.thickness[j]) * area[j], level);
+       if (add <= 0) continue;
+       p.thickness[j] += add / area[j]; volume -= add; p.orogeny[j] = 0;
+-      if (p.kind[j] !== CRUST.continental && p.thickness[j] > 25) p.kind[j] = CRUST.continental;
++      if (p.kind[j] !== CRUST.continental && p.thickness[j] > LAND_AT) p.kind[j] = CRUST.continental;
+     }
+     ring = next;
+   }
+@@ -581,7 +599,7 @@
+     if (dh > 0.01) p.orogeny[r] = 0;
+     if (dh > 0.01) p.tags[r] |= TAG.arc;
+     if (p.kind[r] === CRUST.oceanic && p.thickness[r] > 12) p.kind[r] = CRUST.arc;
+-    if (p.kind[r] === CRUST.arc && p.thickness[r] > 25) p.kind[r] = CRUST.continental;
++    if (p.kind[r] === CRUST.arc && p.thickness[r] > LAND_AT) p.kind[r] = CRUST.continental;
+   }
+ }
+ 
+--- a/src/planet/tectonics/reorganise.ts	2026-12-03 21:21:22.000000000 +0000
++++ b/src/planet/tectonics/reorganise.ts	2026-12-03 21:36:09.292498754 +0000
+@@ -338,6 +338,80 @@
+     if (!(now.cont[p.id] > 0)) continue;
+     beginAtMargin(state, p, now, fresh);
+   }
++  // (A trial, `backarc`) The sea behind an arc. Above a long trench the edge of the plate above, with its arc, comes
++  // away from the rest of its plate and moves at the trench (the trench rolls back, the plate above stretches and
++  // rifts behind the arc): new floor opens behind it, a narrow sea between the arc and what it left.
++  if (WELD.backarc > 0) {
++    const R = state.params.radiusKm;
++    for (const p of plates.slice()) {
++      if (p.id >= now.area.length || !(now.area[p.id] > 0) || fresh.has(p.id)) continue;
++      const gp = groupOf(state, p.id), above = new Set<number>();
++      let mine = 0;
++      for (let c = 0; c < n; c++) {
++        if (owner[c] !== p.id) continue;
++        mine++;
++        if (state.boundary[c] !== BOUNDARY.convergent) continue;
++        const rc = state.ref[c], heavy = p.kind[rc] !== CRUST.oceanic || p.thickness[rc] > 15;
++        for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
++          const j = nbr[k], o = owner[j];
++          if (o < 0 || o === p.id || groupOf(state, o) === gp || plates[o].kind[state.ref[j]] !== CRUST.oceanic) continue;
++          const e = state.polarity.get(Math.min(o, p.id) * 4096 + Math.max(o, p.id));
++          if (heavy || (e && e[0] === p.id)) { above.add(c); break; }
++        }
++      }
++      if (above.size < WELD.backarcLeast) continue;
++      // The longest run of such cells along the trench.
++      const seen = new Set<number>();
++      let run: number[] = [];
++      for (const s0 of above) {
++        if (seen.has(s0)) continue;
++        const part: number[] = [], st = [s0];
++        seen.add(s0);
++        while (st.length) { const c = st.pop()!; part.push(c); for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) { const j = nbr[k]; if (above.has(j) && !seen.has(j)) { seen.add(j); st.push(j); } } }
++        if (part.length > run.length) run = part;
++      }
++      if (run.length < WELD.backarcLeast || rand(state) >= WELD.backarc) continue;
++      // There must be an arc to carry off: thick crust on half the run.
++      let thick = 0;
++      for (const c of run) if (p.kind[state.ref[c]] !== CRUST.oceanic || p.thickness[state.ref[c]] > 10) thick++;
++      if (thick < 0.5 * run.length) continue;
++      const strip = new Set<number>(run);
++      for (const c of run) for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) if (owner[nbr[k]] === p.id) strip.add(nbr[k]);
++      if (strip.size > 0.3 * mine) continue;
++      const take = new Uint8Array(n), T = [0, 0, 0], I = [0, 0, 0];
++      const inRun = new Set(run);
++      for (const c of strip) { take[state.ref[c]] = 1; const v = inRun.has(c) ? T : I; for (let i = 0; i < 3; i++) v[i] += xyz[3 * c + i]; }
++      if (Math.hypot(I[0], I[1], I[2]) < 1e-9) continue;
++      if (WELD.backarcBow > 0) {
++        // (A trial, `backarcBow`) The arc swings out like a bow held at its two ends (as Japan's did): the strip's
++        // two halves each turn about their own outer end, so the sea behind is widest in the middle and shut at
++        // the ends.
++        const at = (c: number): V3 => [xyz[3 * c], xyz[3 * c + 1], xyz[3 * c + 2]];
++        const far = (from: V3): number => { let b = run[0], d = 2; for (const c of run) { const x = at(c), t = x[0] * from[0] + x[1] * from[1] + x[2] * from[2]; if (t < d) { d = t; b = c; } } return b; };
++        const e2 = far(at(far(norm(T)))), e1 = far(at(e2)), E1 = at(e1), E2 = at(e2), M = norm(T), out = [norm(T)[0] - norm(I)[0], norm(T)[1] - norm(I)[1], norm(T)[2] - norm(I)[2]];
++        const half = new Uint8Array(n);
++        for (const c of strip) { const x = at(c); half[state.ref[c]] = x[0] * E1[0] + x[1] * E1[1] + x[2] * E1[2] >= x[0] * E2[0] + x[1] * E2[1] + x[2] * E2[2] ? 1 : 2; }
++        let made = 0;
++        for (const [h, E] of [[1, E1], [2, E2]] as Array<[number, V3]>) {
++          const q = splitPlate(state, p, (r) => half[r] === h);
++          if (!q) continue;
++          const sinHalf = Math.max(0.05, Math.hypot(...cross(E, M))), v = cross(E, M), sign = v[0] * out[0] + v[1] * out[1] + v[2] * out[2] >= 0 ? 1 : -1, w = sign * WELD.backarcSpeed / (R * sinHalf);
++          for (let i = 0; i < 3; i++) q.omega[i] = p.omega[i] + E[i] * w;
++          fresh.add(q.id); made++;
++          ((state as any).backarcs ??= []).push([q.id, p.id, state.time]);
++        }
++        if (made) (globalThis as any).__mmBack?.(state, p, p, run.length, strip.size);
++        continue;
++      }
++      const q = splitPlate(state, p, (r) => take[r] === 1);
++      if (!q) continue;
++      const axis = norm(cross(norm(I), norm(T))), w = WELD.backarcSpeed / R;
++      for (let i = 0; i < 3; i++) q.omega[i] = p.omega[i] + axis[i] * w;
++      fresh.add(q.id);
++      ((state as any).backarcs ??= []).push([q.id, p.id, state.time]);
++      (globalThis as any).__mmBack?.(state, p, q, run.length, strip.size);
++    }
++  }
+   // Old sea floor far from any trench founders: subduction begins within the ocean (as at Izu-Bonin-Mariana, 52
+   // million years ago): the plate splits across its oldest floor, the parts closing on each other.
+   const oldArea = new Float64Array(plates.length), oldCen = plates.map(() => [0, 0, 0]);
+--- a/src/planet/tectonics/shape.ts	2026-12-03 21:21:22.000000000 +0000
++++ b/src/planet/tectonics/shape.ts	2026-12-03 21:36:09.293107259 +0000
+@@ -62,9 +62,9 @@
+  *    (before, any arc stayed up and was scraped onto a margin: fed at the law's rate the crust then grew from 35 to
+  *    42 % of the planet and thick floor choked the trenches).
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number; polar: number; slab: number; marginChance: number; arcLand: number; arcSea: number; arcSink: number; backarc: number; backarcLeast: number; backarcSpeed: number; backarcMyr: number; backarcBow: number; landAt: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.6, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3, polar: 30, slab: 1, marginChance: 1, arcLand: 0.15, arcSea: 1, arcSink: 20, backarc: 0, backarcLeast: 8, backarcSpeed: 30, backarcMyr: 18, backarcBow: 0, landAt: 0 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0, polar: 0, slab: 0, marginChance: 0.5, arcLand: 0, arcSea: 0, arcSink: 0, backarc: 0, backarcLeast: 8, backarcSpeed: 30, backarcMyr: 18, backarcBow: 0, landAt: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);

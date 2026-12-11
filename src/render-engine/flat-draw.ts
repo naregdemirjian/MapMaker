@@ -1,0 +1,936 @@
+// Drawing a flat map's own things (D381): the paper and its frame, the ground (colours by height, hill shading,
+// contours, spot heights, the sea), water, land, your pictures, roads, buildings, symbols, names and the sheet, each
+// in the order of its group, each group a pass of its own (so exports give the same layers by the same names).
+// Everything is kept in plan metres and laid on the view by one straight transform (the plan is the gnomonic
+// projection times the hidden sphere's radius, D44).
+import type { World } from '../world-model/world.ts';
+import type { View } from './camera.ts';
+import { flatOf, thingsOf, shownThing, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
+import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
+import { symbolPaths } from './flat-symbols.ts';
+import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
+
+/** The passes of a flat map, bottom first (export passes and layers use these). */
+export type FlatPass = 'flat-ground' | 'flat-water' | 'flat-land' | 'flat-pictures' | 'flat-roads' | 'flat-buildings' | 'flat-symbols' | 'flat-names' | 'flat-sheet';
+export const FLAT_PASSES: FlatPass[] = ['flat-ground', 'flat-water', 'flat-land', 'flat-pictures', 'flat-roads', 'flat-buildings', 'flat-symbols', 'flat-names', 'flat-sheet'];
+export const FLAT_UNDER: FlatPass[] = ['flat-ground', 'flat-water', 'flat-land', 'flat-pictures'];
+export const FLAT_OVER: FlatPass[] = ['flat-roads', 'flat-buildings', 'flat-symbols', 'flat-names', 'flat-sheet'];
+
+/** The colours of a look. */
+export interface FlatPalette {
+  desk: string; paper: string; frame: string; ink: string; halo: string;
+  /** Land from low to high (relative to the map's own heights). */
+  land: string[]; sea: [string, string]; contour: string; depth: string; coast: string;
+  water: string; bank: string; building: string; buildingEdge: string; landmark: string;
+  roadCasing: string; tree: string; treeEdge: string; shade: number;
+  /** Looks that recolour what is drawn on the map (unset: each kind's own colours). */
+  mainRoad?: string; roadFill?: string; track?: string; rail?: string;
+  coverFill?: string; coverInk?: string; treeFill?: string; treeLine?: string;
+}
+export const PALETTES: Record<FlatLookId, FlatPalette> = {
+  plain: { desk: '#1b2430', paper: '#1f3b57', frame: '#7d8b99', ink: '#f2f4f6', halo: 'rgba(15,25,38,0.85)', land: ['#5a7a5a', '#6f8a5c', '#8a8f62', '#9a8a6c', '#a89a88'], sea: ['#2f5f86', '#1c4466'], contour: 'rgba(230,220,190,0.45)', depth: 'rgba(170,210,240,0.4)', coast: '#9cc8e6', water: '#3f7fb5', bank: '#8fc0e6', building: '#c9b8a6', buildingEdge: '#8a7a6a', landmark: '#e6d2b8', roadCasing: '#3a3a3a', tree: '#4f7f4a', treeEdge: '#2f5a2f', shade: 0.75 },
+  topographic: { desk: '#2b2e33', paper: '#f4f0e4', frame: '#3a342c', ink: '#2b2620', halo: 'rgba(244,240,228,0.92)', land: ['#c9dcb0', '#dde5b8', '#ece3b6', '#e3cfa6', '#d2b994', '#e6dfd6'], sea: ['#c4e1f2', '#8fc1e3'], contour: 'rgba(150,105,60,0.75)', depth: 'rgba(60,120,180,0.45)', coast: '#4a86bd', water: '#a6d0ec', bank: '#4a86bd', building: '#8f7b69', buildingEdge: '#5f4f41', landmark: '#4b3b30', roadCasing: '#6d5c4b', tree: '#a6c98c', treeEdge: '#6f9a5a', shade: 0.55 },
+  old: { desk: '#2b2620', paper: '#efe2c4', frame: '#5a4128', ink: '#3b2a1a', halo: 'rgba(239,226,196,0.9)', land: ['#e8dcb8', '#e4d4ac', '#dccaa0', '#d3be94', '#cbb489', '#e8dcb8'], sea: ['#d7e2d2', '#bcd0c6'], contour: 'rgba(120,80,40,0.55)', depth: 'rgba(70,100,110,0.45)', coast: '#5d6f6a', water: '#c9d9cf', bank: '#5d6f6a', building: '#9c7d5c', buildingEdge: '#5a4128', landmark: '#7a2e1e', roadCasing: '#5a4128', tree: '#b9c79a', treeEdge: '#7d8c5a', shade: 0.6,
+    mainRoad: '#c8553d', roadFill: '#f8efd8', track: '#7a4f2a', rail: '#3b2a1a', coverFill: 'rgba(150,155,90,0.16)', coverInk: 'rgba(95,90,45,0.7)', treeFill: 'rgba(160,165,100,0.45)', treeLine: '#6a6436' },
+  blueprint: { desk: '#0b1a2e', paper: '#12345e', frame: '#d6e6ff', ink: '#e8f1ff', halo: 'rgba(18,52,94,0.9)', land: ['#16406f', '#1a4777', '#1e4e80', '#225588', '#265c90'], sea: ['#0f2c52', '#0b2242'], contour: 'rgba(200,225,255,0.35)', depth: 'rgba(200,225,255,0.25)', coast: '#d6e6ff', water: '#0f2c52', bank: '#d6e6ff', building: '#2e6aa8', buildingEdge: '#d6e6ff', landmark: '#d6e6ff', roadCasing: '#d6e6ff', tree: '#1f5a7a', treeEdge: '#9cc2e8', shade: 0.4,
+    mainRoad: '#2a5e96', roadFill: '#12345e', track: '#d6e6ff', rail: '#d6e6ff', coverFill: 'rgba(120,170,230,0.12)', coverInk: 'rgba(200,225,255,0.55)', treeFill: 'rgba(120,170,230,0.10)', treeLine: 'rgba(200,225,255,0.7)' },
+  film: { desk: '#060708', paper: '#121417', frame: '#55595e', ink: '#f5f1e8', halo: 'rgba(10,11,13,0.9)', land: ['#1d2420', '#222a24', '#2a2f27', '#30302a', '#373531'], sea: ['#0e1a24', '#0a131b'], contour: 'rgba(200,180,140,0.22)', depth: 'rgba(80,140,200,0.25)', coast: '#4d7ea6', water: '#13283a', bank: '#4d7ea6', building: '#3b3a38', buildingEdge: '#5a5853', landmark: '#d9a441', roadCasing: '#000000', tree: '#23402a', treeEdge: '#2f5a37', shade: 0.6,
+    mainRoad: '#d9a441', roadFill: '#77736b', track: '#8a8478', rail: '#c9c4b8', coverInk: 'rgba(200,200,170,0.28)', treeFill: '#2c4a33', treeLine: '#1a2e20' },
+};
+
+/** Plan metres → view pixels: x' = e + a·x, y' = f − a·y. */
+export interface PlanXform { a: number; e: number; f: number; R: number }
+export function planXform(view: View, radiusM: number): PlanXform {
+  const s = view.projection.scale(), t = view.projection.translate();
+  return { a: s / radiusM, e: t[0], f: t[1], R: radiusM };
+}
+/** The plan box in view (plan metres), with a margin of `pad` pixels. */
+function viewBox(x: PlanXform, view: View, pad = 0): BBox {
+  const r = view.rotation ? Math.hypot(view.width, view.height) / 2 : 0;
+  const cx = view.width / 2, cy = view.height / 2, hw = (r || view.width / 2) + pad, hh = (r || view.height / 2) + pad;
+  return [(cx - hw - x.e) / x.a, (x.f - (cy + hh)) / x.a, (cx + hw - x.e) / x.a, (x.f - (cy - hh)) / x.a];
+}
+const meets = (a: BBox, b: BBox) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+
+/** What the painter keeps between frames, per map. */
+interface GroundPicture { key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
+
+/** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
+export function flatContentKey(world: World, spaceId: string): string {
+  const sp = world.get('map_space', spaceId);
+  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
+}
+/** Whether a flat map has a video or an animation on the ground (its kept picture changes with the moment, D386). */
+export function flatMoves(world: World, spaceId: string): boolean {
+  for (const t of thingsOf(world, spaceId)) {
+    if (t.kind !== 'picture' || t.props.on === 'screen' || t.props.pin) continue;
+    const file = String(t.props.file ?? '');
+    if (/\.(mp4|webm|mov)$/i.test(file) || (mayAnimate(file) && isAnimation(file))) return true;
+  }
+  return false;
+}
+function hashText(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+
+/** A part of a flat map drawn alone, for sending to other software (D384): one layer, or a part of the ground or the sheet. */
+export type FlatPart = 'paper' | 'colours' | 'shading' | 'contours' | 'heights' | 'along' | 'districts' | 'sheet';
+export interface FlatOnly { layer?: string; part?: FlatPart }
+
+/**
+ * A context that measures as `c` does and draws nothing: for working out where names go (they keep apart from
+ * names of other layers) when only some of them are drawn.
+ */
+function ghostOf(c: CanvasRenderingContext2D): CanvasRenderingContext2D {
+  const quiet = new Set(['fill', 'stroke', 'fillText', 'strokeText', 'fillRect', 'strokeRect', 'drawImage', 'putImageData', 'clearRect']);
+  return new Proxy(c, {
+    get(t, k) { if (typeof k === 'string' && quiet.has(k)) return () => undefined; const v = Reflect.get(t, k, t); return typeof v === 'function' ? v.bind(t) : v; },
+    set(t, k, v) { return Reflect.set(t, k, v, t); },
+  });
+}
+
+export class FlatPainter {
+  private ground = new Map<string, GroundPicture>();
+  /** Set while sending to other software (D384): only this layer or part is drawn (hidden layers too). */
+  only: FlatOnly | null = null;
+  /** Whose videos are drawn: the working view's or an export's (each seeks its own, D386). */
+  mediaChannel: MediaChannel = 'live';
+  /** Whether a thing is drawn now. */
+  private draws(t: Thing): boolean { return !this.only || (!!this.only.layer && t.layer === this.only.layer); }
+  /** Whether a part of the map (not a layer's things) is drawn now. */
+  private drawsPart(p: FlatPart): boolean { return !this.only || this.only.part === p; }
+  /** The things shown (and the layer drawn alone, though hidden). */
+  private shownOf(world: World, spaceId: string, f: FlatSettings): Thing[] { return thingsOf(world, spaceId).filter((t) => shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)); }
+  /** The last names placed (for choosing them with the pointer). */
+  lastNames: Array<{ id: string; box: [number, number, number, number] }> = [];
+  /** How long the last drawings took, ms (for the speed check): under the districts, the shapes over them, the names. */
+  lastMs = 0;
+  shapesMs = 0;
+  topMs = 0;
+
+  look(f: FlatSettings): FlatPalette { return PALETTES[f.look] ?? PALETTES.topographic; }
+
+  // ---------------------------------------------------------------------------------------------- under the districts
+
+  /** The paper, the ground, water, land and pictures on the ground: under the districts' fills. */
+  under(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>, background: boolean, seconds = 0): void {
+    const sp = world.get('map_space', spaceId), f = flatOf(sp);
+    if (!sp || !f) return;
+    const t0 = performance.now();
+    const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 40);
+    const W = f.width / 2, H = f.height / 2;
+    c.save();
+    if (passes.has('flat-ground')) {
+      if (background && f.look !== 'plain' && !this.only) {
+        // The desk round the map, and the paper of the map itself. (In a picture made of the map, D386: the sheet's
+        // paper, so that a poster or a film has no dark desk at its edges.)
+        c.fillStyle = this.mediaChannel === 'export' ? (f.sheet.on ? sheetPaper(pal) : pal.paper) : pal.desk;
+        c.fillRect(-view.width, -view.height, view.width * 3, view.height * 3);
+        c.fillStyle = pal.paper;
+        c.fillRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a);
+      }
+      if (this.only?.part === 'paper') { c.fillStyle = pal.paper; c.fillRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); }
+      if (!this.only || (this.only.part && ['colours', 'shading', 'contours', 'heights'].includes(this.only.part))) this.drawGround(c, view, world, spaceId, f, pal, x, vb);
+    }
+    // (Everything on the map is cut at its edge.)
+    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    const things = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
+    if (passes.has('flat-water')) this.drawWater(c, things, pal, x, vb);
+    if (passes.has('flat-land')) this.drawLand(c, world, spaceId, things, pal, x, vb);
+    if (passes.has('flat-pictures')) this.drawPictures(c, things, x, vb, 'ground', view, seconds);
+    c.restore();
+    this.lastMs = performance.now() - t0;
+  }
+
+  /**
+   * The ground's picture, a pixel a cell: colours by height times the hill shading; or, sent to other software (D384),
+   * the colours lit where the light falls (`colours`) and the shade alone, white where none (`shading`, to multiply
+   * over them): the two multiplied are the picture.
+   */
+  private groundPicture(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, hs: Heights, part: 'both' | 'colours' | 'shading' = 'both'): GroundPicture {
+    const g = f.ground!;
+    const key = `${hs.key}|${f.look}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}`;
+    const slot = part === 'both' ? spaceId : `${spaceId}|${part}`;
+    let gp = this.ground.get(slot);
+    if (gp && gp.key === key) return gp;
+    // (Contours and tops depend on the heights alone: kept when only the colours change.)
+    const same = gp && gp.key.startsWith(`${hs.key}|`);
+    gp = { key, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
+    this.ground.set(slot, gp);
+    if (!g.colours && !g.shading && hs.min >= g.sea && part === 'both') return gp;
+    const { cols, rows } = hs;
+    const cv: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(cols, rows) : Object.assign(document.createElement('canvas'), { width: cols, height: rows });
+    const cc = cv.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    if (!cc) return gp;
+    const img = cc.createImageData(cols, rows), d = img.data;
+    const rgb = (h: string) => { const v = parseInt(h.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+    const ramp = pal.land.map(rgb), paper = rgb(pal.paper.startsWith('#') ? pal.paper : '#f4f0e4'), shallow = rgb(pal.sea[0]), deep = rgb(pal.sea[1]);
+    const landLo = Math.max(g.sea, hs.min), landHi = Math.max(landLo + 1, hs.max), seaLo = Math.min(g.sea - 1, hs.min);
+    // Hill shading: the light from `light` degrees (clockwise from north), 45° up; steeper for small cells.
+    const az = (g.light * Math.PI) / 180, lx = Math.sin(az) * Math.SQRT1_2, ly = Math.cos(az) * Math.SQRT1_2, lz = Math.SQRT1_2;
+    const ex = Math.max(1, Math.min(4, 20 / Math.sqrt(hs.cell)));
+    for (let r = 0; r < rows; r++) for (let cI = 0; cI < cols; cI++) {
+      const i = r * cols + cI, v = hs.h[i];
+      let col: number[];
+      if (v < g.sea) { const t = Math.min(1, (g.sea - v) / Math.max(1, g.sea - seaLo)); col = shallow.map((s, k) => s + (deep[k] - s) * Math.sqrt(t)); }
+      else if (g.colours && hs.max - hs.min >= 0.5) { const t = Math.min(0.9999, (v - landLo) / (landHi - landLo)) * (ramp.length - 1), k = Math.floor(t), u = t - k; col = ramp[k].map((s, j) => s + (ramp[k + 1][j] - s) * u); }
+      else col = paper;
+      let sh = 1;
+      if ((g.shading || part === 'shading') && v >= g.sea) {
+        const l = hs.h[r * cols + Math.max(0, cI - 1)], rr = hs.h[r * cols + Math.min(cols - 1, cI + 1)], up = hs.h[Math.max(0, r - 1) * cols + cI], dn = hs.h[Math.min(rows - 1, r + 1) * cols + cI];
+        const dzdx = ((rr - l) / (2 * hs.cell)) * ex, dzdy = ((up - dn) / (2 * hs.cell)) * ex;
+        const nl = Math.hypot(dzdx, dzdy, 1), lam = (-dzdx * lx - dzdy * ly + lz) / nl;
+        // (Flat ground keeps its colour; slopes facing the light are lighter, away from it darker.)
+        sh = 1 + (lam - lz) * 1.6 * pal.shade;
+        sh = Math.max(0.35, Math.min(1.25, sh));
+      }
+      const o = i * 4;
+      if (part === 'colours') sh = Math.max(1, sh);
+      else if (part === 'shading') { const k = Math.min(1, sh) * 255; d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = 255; continue; }
+      d[o] = Math.min(255, col[0] * sh); d[o + 1] = Math.min(255, col[1] * sh); d[o + 2] = Math.min(255, col[2] * sh); d[o + 3] = 255;
+    }
+    cc.putImageData(img, 0, 0);
+    gp.canvas = cv;
+    return gp;
+  }
+
+  private drawGround(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const g = f.ground;
+    if (!g) return;
+    const hs = heightsOf(world, spaceId);
+    if (!hs) return;
+    const part = this.only?.part;
+    const gp = this.groundPicture(world, spaceId, f, pal, hs, part === 'colours' || part === 'shading' ? part : 'both');
+    if (gp.canvas && (!part || part === 'colours' || part === 'shading')) {
+      c.save();
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(gp.canvas as CanvasImageSource, x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a);
+      c.restore();
+    }
+    if (part === 'colours' || part === 'shading') return;
+    // Contours: at the interval set (or one for the map's relief), fewer lines when they would crowd.
+    const relief = hs.max - hs.min;
+    if (!(relief > 0.01)) return;
+    const interval = g.interval > 0 ? g.interval : autoInterval(Math.max(hs.max, g.sea) - Math.min(hs.min, g.sea));
+    const mpp = 1 / x.a;
+    // (A contour every `interval` metres on ground rising one in four is `4·interval` m apart: keep that 3 px or more.)
+    let every = 1;
+    while (((interval * every * 4) / mpp) < 3 && every < 50) every *= every === 1 ? 5 : 2;
+    const stride = Math.max(1, Math.floor((mpp * 1.5) / hs.cell));
+    const ck = `${interval}|${stride}`;
+    let lines = gp.contours.get(ck);
+    if (!lines) {
+      lines = contourLines(hs, interval, stride).map((l) => {
+        const p = new Path2D();
+        for (const ln of l.lines) { p.moveTo(ln[0], ln[1]); for (let i = 2; i < ln.length; i += 2) p.lineTo(ln[i], ln[i + 1]); }
+        return { level: l.level, path: p, index: Math.abs(l.level / (interval * 5) - Math.round(l.level / (interval * 5))) < 1e-6, lines: l.lines };
+      });
+      gp.contours.set(ck, lines);
+    }
+    c.save();
+    c.transform(x.a, 0, 0, -x.a, x.e, x.f);
+    c.lineJoin = 'round';
+    // (Sent apart, D384: the contours whether shown or not, so that the other software can show them.)
+    const contoursOn = g.contours || part === 'contours';
+    if (part !== 'heights') for (const l of lines) {
+      const k = Math.round(l.level / interval);
+      if (every > 1 && k % every) continue;
+      const sea = l.level <= g.sea;
+      if (Math.abs(l.level - g.sea) < 1e-6) continue; // the coast is drawn as a coast
+      if (!contoursOn && !sea) continue;
+      c.strokeStyle = sea ? pal.depth : pal.contour;
+      c.lineWidth = (l.index || every > 1 ? 1.1 : 0.55) / x.a;
+      c.stroke(l.path);
+    }
+    // The coast.
+    if (hs.min < g.sea && hs.max > g.sea && part !== 'heights') {
+      const ck2 = `coast|${g.sea}|${stride}`;
+      let cl = gp.contours.get(ck2);
+      if (!cl) {
+        const lvls = contourLinesAt(hs, g.sea, stride);
+        const p = new Path2D();
+        for (const ln of lvls) { p.moveTo(ln[0], ln[1]); for (let i = 2; i < ln.length; i += 2) p.lineTo(ln[i], ln[i + 1]); }
+        cl = [{ level: g.sea, path: p, index: true, lines: lvls }];
+        gp.contours.set(ck2, cl);
+      }
+      c.strokeStyle = pal.coast;
+      c.lineWidth = 1.3 / x.a;
+      c.stroke(cl[0].path);
+    }
+    c.restore();
+    if (part === 'contours') return;
+    // Height labels on index contours (reading uphill) and spot heights on the tops.
+    if (g.contours || part === 'heights') {
+      c.save();
+      c.font = `italic 10px "Inter", system-ui, sans-serif`;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = pal.contour.replace(/[\d.]+\)$/, '1)');
+      const spacing = 420; // px between labels along a line
+      for (const l of lines) {
+        if (!l.index || l.level <= g.sea) continue;
+        if (every > 1 && Math.round(l.level / interval) % every) continue;
+        for (const ln of l.lines) {
+          let run = spacing * 0.5;
+          for (let i = 2; i < ln.length; i += 2) {
+            const ax = x.e + ln[i - 2] * x.a, ay = x.f - ln[i - 1] * x.a, bx = x.e + ln[i] * x.a, by = x.f - ln[i + 1] * x.a;
+            const seg = Math.hypot(bx - ax, by - ay);
+            run += seg;
+            if (run < spacing || seg < 0.5) continue;
+            const mx = (ax + bx) / 2, my = (ay + by) / 2;
+            if (mx < 0 || my < 0 || mx > view.width || my > view.height) continue;
+            run = 0;
+            let ang = Math.atan2(by - ay, bx - ax);
+            // Uphill is where the text's top points: turn it half round when the ground rises the other way.
+            const px = (ln[i - 2] + ln[i]) / 2, py = (ln[i - 1] + ln[i + 1]) / 2, nx = -Math.sin(ang), ny = Math.cos(ang);
+            const up = heightAt(hs, px - (nx * 4) / x.a, py + (ny * 4) / x.a) > heightAt(hs, px + (nx * 4) / x.a, py - (ny * 4) / x.a);
+            if (!up) ang += Math.PI;
+            const txt = `${Math.round(l.level)}`;
+            c.save(); c.translate(mx, my); c.rotate(ang);
+            c.fillStyle = pal.paper; const w = c.measureText(txt).width + 4; c.fillRect(-w / 2, -5.5, w, 11);
+            c.fillStyle = pal.contour.replace(/[\d.]+\)$/, '1)'); c.fillText(txt, 0, 0);
+            c.restore();
+          }
+        }
+      }
+      c.restore();
+    }
+    if (g.spots || part === 'heights') {
+      if (!gp.spots) gp.spots = spotHeights(hs, Math.max(4, Math.min(hs.cols, hs.rows) / 12));
+      c.save();
+      c.font = '10px "Inter", system-ui, sans-serif';
+      c.fillStyle = pal.ink; c.textBaseline = 'middle';
+      for (const s of gp.spots) {
+        if (s.h <= g.sea || s.x < vb[0] || s.x > vb[2] || s.y < vb[1] || s.y > vb[3]) continue;
+        const px = x.e + s.x * x.a, py = x.f - s.y * x.a;
+        c.beginPath(); c.arc(px, py, 1.6, 0, Math.PI * 2); c.fill();
+        c.fillText(`${Math.round(s.h)}`, px + 4, py);
+      }
+      c.restore();
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------- water and land
+
+  private drawWater(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    c.save();
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    for (const t of things) {
+      if (t.kind !== 'lake' && t.kind !== 'river') continue;
+      if (!meets(bboxOf(t), vb)) continue;
+      if (t.kind === 'lake') {
+        const p = ringPath(t.geom, x);
+        c.fillStyle = pal.water; c.fill(p);
+        c.strokeStyle = pal.bank; c.lineWidth = 1.1; c.stroke(p);
+        continue;
+      }
+      // A river: narrow ones as a line, wider ones as water between banks.
+      const w1 = Number(t.props.mouth ?? 12), px1 = w1 * x.a;
+      if (px1 < 2.2) {
+        const p = linePath(t.geom, x);
+        c.strokeStyle = pal.bank; c.lineWidth = Math.max(0.8, px1); c.stroke(p);
+      } else {
+        const ring = riverOutline(t);
+        const p = ringPath(ring, x);
+        c.fillStyle = pal.water; c.fill(p);
+        c.strokeStyle = pal.bank; c.lineWidth = 1; c.stroke(p);
+      }
+    }
+    c.restore();
+  }
+
+  private drawLand(c: CanvasRenderingContext2D, world: World, spaceId: string, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const areas = things.filter((t) => t.kind === 'area' && meets(bboxOf(t), vb));
+    if (!areas.length) return;
+    const water = waterIndex(world, spaceId);
+    c.save();
+    for (const t of areas) {
+      const cov = coverOf(t.props.cover);
+      const p = ringPath(t.geom, x);
+      c.fillStyle = pal.coverFill ?? (f2(pal) ? cov.film : null) ?? cov.fill;
+      c.fill(p);
+      const ink = pal.coverInk ?? cov.mark;
+      c.save();
+      c.clip(p);
+      const spacing = Number(t.props.spacing ?? cov.spacing);
+      // Patterns and scattered symbols, where they would show (a tree of 1.2 px or more).
+      if (cov.pattern === 'rows') {
+        const rows = fieldRows(t, spacing);
+        if (spacing * x.a >= 2.5) {
+          c.strokeStyle = ink; c.lineWidth = 0.7;
+          c.beginPath();
+          for (let i = 0; i < rows.length; i += 4) { c.moveTo(x.e + rows[i] * x.a, x.f - rows[i + 1] * x.a); c.lineTo(x.e + rows[i + 2] * x.a, x.f - rows[i + 3] * x.a); }
+          c.stroke();
+        }
+      } else if (cov.pattern !== 'none') {
+        const pts = scatterInArea(world, spaceId, t, spacing, water);
+        const r = spacing * 0.42 * x.a;
+        if (r >= 0.6) {
+          c.beginPath();
+          const sizes = r;
+          for (let i = 0; i < pts.length; i += 3) {
+            const px = x.e + pts[i] * x.a, py = x.f - pts[i + 1] * x.a;
+            if (px < -10 || py < -10 || px > c.canvas.width + 10 || py > c.canvas.height + 10) continue;
+            const k = 0.7 + 0.6 * pts[i + 2];
+            if (cov.pattern === 'trees') { c.moveTo(px + sizes * k, py); c.arc(px, py, sizes * k, 0, Math.PI * 2); }
+            else if (cov.pattern === 'dots') { c.moveTo(px + 0.9, py); c.arc(px, py, Math.max(0.6, sizes * 0.25), 0, Math.PI * 2); }
+            else if (cov.pattern === 'tufts') { const s = Math.max(1.5, sizes * 0.6); c.moveTo(px - s, py - s); c.lineTo(px, py); c.lineTo(px + s, py - s); c.moveTo(px, py - s * 1.2); c.lineTo(px, py); }
+            else if (cov.pattern === 'marsh') { const s = Math.max(2, sizes); c.moveTo(px - s, py); c.lineTo(px + s, py); c.moveTo(px - s * 0.5, py - s * 0.5); c.lineTo(px + s * 0.5, py - s * 0.5); }
+            else if (cov.pattern === 'rocks') { const s = Math.max(1.5, sizes * 0.6); c.moveTo(px - s, py + s * 0.6); c.lineTo(px, py - s * 0.6); c.lineTo(px + s, py + s * 0.6); }
+          }
+          if (cov.pattern === 'trees') { c.fillStyle = pal.treeFill ?? cov.tree ?? pal.tree; c.fill(); c.strokeStyle = pal.treeLine ?? cov.treeEdge ?? pal.treeEdge; c.lineWidth = r > 2 ? 0.8 : 0.5; c.stroke(); }
+          else if (cov.pattern === 'dots') { c.fillStyle = ink; c.fill(); }
+          else { c.strokeStyle = ink; c.lineWidth = 0.8; c.stroke(); }
+        }
+      }
+      c.restore();
+      if (cov.edge) { c.strokeStyle = pal.coverInk ?? cov.edge; c.lineWidth = cov.edgeWidth ?? 0.8; if (cov.dash) c.setLineDash(cov.dash); c.stroke(p); c.setLineDash([]); }
+    }
+    c.restore();
+  }
+
+  private drawPictures(c: CanvasRenderingContext2D, things: readonly Thing[], x: PlanXform, vb: BBox, on: 'ground' | 'screen', view: View, seconds: number): void {
+    for (const t of things) {
+      if (t.kind !== 'picture' || (t.props.on === 'screen') !== (on === 'screen')) continue;
+      const file = String(t.props.file ?? '');
+      const video = /\.(mp4|webm|mov)$/i.test(file);
+      const img = video ? videoNow(file, seconds, { play: 'loop' }, this.mediaChannel) : animationNow(file, seconds) ?? imageNow(file);
+      c.save();
+      c.globalAlpha = Math.max(0, Math.min(1, Number(t.props.opacity ?? 1)));
+      const blend = String(t.props.blend ?? 'source-over');
+      c.globalCompositeOperation = (['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'soft-light', 'hard-light', 'color-burn', 'color-dodge'].includes(blend) ? blend : 'source-over') as GlobalCompositeOperation;
+      if (on === 'ground') {
+        if (!meets(bboxOf(t), vb) && !t.props.pin) { c.restore(); continue; }
+        if (t.props.pin) {
+          // A photo pin: a marker on the place; the photo opens from it.
+          const px = x.e + t.geom[0] * x.a, py = x.f - t.geom[1] * x.a;
+          c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+          c.fillStyle = '#d9472b'; c.strokeStyle = '#fff'; c.lineWidth = 1.5;
+          c.beginPath(); c.moveTo(px, py); c.bezierCurveTo(px - 7, py - 9, px - 7, py - 18, px, py - 18); c.bezierCurveTo(px + 7, py - 18, px + 7, py - 9, px, py); c.fill(); c.stroke();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(px, py - 12, 2.6, 0, Math.PI * 2); c.fill();
+          c.restore();
+          continue;
+        }
+        // geom: the picture's middle; w, h metres; turned `rot` degrees.
+        const w = Number(t.props.w ?? 100) * x.a, h = Number(t.props.h ?? 100) * x.a;
+        const px = x.e + t.geom[0] * x.a, py = x.f - t.geom[1] * x.a;
+        c.translate(px, py); c.rotate((Number(t.props.rot ?? 0) * Math.PI) / 180);
+        if (img) c.drawImage(img as CanvasImageSource, -w / 2, -h / 2, w, h);
+        else { c.strokeStyle = 'rgba(120,120,120,0.8)'; c.setLineDash([4, 3]); c.strokeRect(-w / 2, -h / 2, w, h); }
+      } else {
+        // On the screen: geom is where its middle sits as fractions of the frame; w as a fraction of its width.
+        const fw = Number(t.props.w ?? 0.25) * view.width;
+        const ratio = img ? ((img as HTMLImageElement).naturalHeight || (img as HTMLVideoElement).videoHeight || (img as ImageBitmap).height || 1) / ((img as HTMLImageElement).naturalWidth || (img as HTMLVideoElement).videoWidth || (img as ImageBitmap).width || 1) : Number(t.props.ratio ?? 0.66);
+        const fh = fw * ratio, px = t.geom[0] * view.width, py = t.geom[1] * view.height;
+        if (img) c.drawImage(img as CanvasImageSource, px - fw / 2, py - fh / 2, fw, fh);
+      }
+      c.restore();
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------- over the districts
+
+  /** Roads, buildings, symbols, names, pictures on the screen and the sheet: over the districts. */
+  over(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>, seconds = 0): void {
+    this.overShapes(c, view, world, spaceId, passes);
+    this.overTop(c, view, world, spaceId, passes, seconds);
+  }
+
+  /**
+   * Roads, buildings and symbols: what does not move apart from other things, so that the working view keeps it as a
+   * picture that slides while the map is dragged (D381: 30,000 buildings).
+   */
+  overShapes(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>): void {
+    const sp = world.get('map_space', spaceId), f = flatOf(sp);
+    if (!sp || !f) return;
+    const t0 = performance.now();
+    const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
+    const things = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
+    const W = f.width / 2, H = f.height / 2;
+    c.save();
+    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    if (passes.has('flat-roads')) this.drawRoads(c, world, spaceId, things, pal, x, vb);
+    if (passes.has('flat-buildings')) this.drawBuildings(c, things, pal, x, vb);
+    if (passes.has('flat-symbols')) this.drawSymbols(c, things, pal, x, vb);
+    c.restore();
+    this.shapesMs = performance.now() - t0;
+  }
+
+  /** Names (placed apart from each other and the symbols), pictures on the screen, and the sheet or the map's edge. */
+  overTop(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>, seconds = 0): void {
+    const sp = world.get('map_space', spaceId), f = flatOf(sp);
+    if (!sp || !f) return;
+    const t0 = performance.now();
+    const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
+    // (All the things shown: names keep apart from symbols and names of other layers, and the legend lists them.)
+    const things = this.shownOf(world, spaceId, f);
+    const W = f.width / 2, H = f.height / 2;
+    c.save();
+    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    if (passes.has('flat-names') && (!this.only || this.only.layer || this.only.part === 'along')) this.drawNames(c, view, world, spaceId, things, pal, x, vb);
+    c.restore();
+    if (passes.has('flat-sheet') && f.sheet.on) { if (this.drawsPart('sheet')) this.drawSheet(c, view, world, spaceId, f, things, pal, x); }
+    else if (passes.has('flat-ground') && f.look !== 'plain' && this.drawsPart('sheet')) {
+      // The map's edge.
+      c.save(); c.strokeStyle = pal.frame; c.lineWidth = 1.2; c.strokeRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.restore();
+    }
+    // Pictures on the screen: over everything, the sheet too, and not cut at the map's edge (D386).
+    if (passes.has('flat-pictures')) this.drawPictures(c, things.filter((t) => this.draws(t)), x, vb, 'screen', view, seconds);
+    this.topMs = performance.now() - t0;
+  }
+
+  private drawRoads(c: CanvasRenderingContext2D, world: World, spaceId: string, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const roads = things.filter((t) => t.kind === 'road' && meets(bboxOf(t), vb));
+    if (!roads.length) return;
+    const water = waterIndex(world, spaceId);
+    c.save();
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    // Lower classes first, then casings of all, then fills, so junctions of a class merge.
+    const ranked = [...roads].sort((a, b) => roadClass(a.props.cls).rank - roadClass(b.props.cls).rank);
+    const paths = new Map<Thing, Path2D>();
+    const widthPx = (t: Thing) => { const k = roadClass(t.props.cls); return Math.max(k.minPx, Number(t.props.width ?? k.width) * x.a); };
+    // (A look of its own recolours the roads: their fills, casings, tracks and railways.)
+    const fillOf = (k: ReturnType<typeof roadClass>) => (k.id === 'main' ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
+    const casingOf = (k: ReturnType<typeof roadClass>) => (pal.mainRoad ? pal.roadCasing : k.casing ?? pal.roadCasing);
+    for (const t of ranked) paths.set(t, linePath(smoothRoad(t), x));
+    for (const t of ranked) {
+      const k = roadClass(t.props.cls), w = widthPx(t);
+      if (Number(t.props.width ?? k.width) * x.a < k.hideBelow) continue;
+      if (k.style === 'road' && w >= 2.2) { c.strokeStyle = casingOf(k); c.lineWidth = w + Math.max(1, Math.min(3, w * 0.22)) * 2; c.stroke(paths.get(t)!); }
+    }
+    for (const t of ranked) {
+      const k = roadClass(t.props.cls), w = widthPx(t), p = paths.get(t)!;
+      if (Number(t.props.width ?? k.width) * x.a < k.hideBelow) continue;
+      if (k.style === 'road') { c.strokeStyle = w < 2.2 ? (k.id === 'main' ? fillOf(k) : casingOf(k)) : fillOf(k); c.lineWidth = w; c.stroke(p); }
+      else if (k.style === 'dash') { c.strokeStyle = fillOf(k); c.lineWidth = Math.max(0.8, w * 0.5); c.setLineDash([Math.max(3, w * 2), Math.max(2, w * 1.4)]); c.stroke(p); c.setLineDash([]); }
+      else if (k.style === 'rail') { c.strokeStyle = fillOf(k); c.lineWidth = Math.max(1.5, w); c.stroke(p); if (w >= 2.5) { c.strokeStyle = '#fff'; c.lineWidth = Math.max(0.8, w * 0.5); c.lineCap = 'butt'; c.setLineDash([w * 3, w * 3]); c.stroke(p); c.setLineDash([]); c.lineCap = 'round'; } }
+      else if (k.style === 'wall') { c.strokeStyle = k.fill; c.lineWidth = Math.max(1.2, w); c.stroke(p); }
+      else if (k.style === 'hedge') { c.strokeStyle = k.fill; c.lineWidth = Math.max(1, w); c.setLineDash([0.1, Math.max(2, w * 1.6)]); c.lineWidth = Math.max(1.6, w * 1.2); c.stroke(p); c.setLineDash([]); }
+      // Bridges where the road crosses water: the deck over the water, its parapets, the ends turned out.
+      if (t.props.bridges !== false && k.style !== 'hedge' && k.style !== 'wall') {
+        for (const span of bridgeSpans(t, water)) {
+          const sp = new Path2D();
+          sp.moveTo(x.e + span[0] * x.a, x.f - span[1] * x.a);
+          for (let i = 2; i < span.length; i += 2) sp.lineTo(x.e + span[i] * x.a, x.f - span[i + 1] * x.a);
+          c.save();
+          c.lineCap = 'butt';
+          c.strokeStyle = '#1e1e1e'; c.lineWidth = w + Math.max(3, w * 0.5); c.stroke(sp);
+          c.strokeStyle = k.style === 'road' && w >= 2.2 ? fillOf(k) : '#f4f0e4'; c.lineWidth = w + Math.max(1, w * 0.2); c.stroke(sp);
+          if (k.style === 'rail') { c.strokeStyle = '#222'; c.lineWidth = Math.max(1.5, w); c.stroke(sp); }
+          c.restore();
+        }
+      }
+    }
+    c.restore();
+  }
+
+  private drawBuildings(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const mpp = 1 / x.a;
+    // Zoomed out (a house a few pixels across), houses merge into blocks as printed maps draw them: each one a
+    // block a little larger than itself, drawn straight (one path of 30,000 overlapping shapes, stroked, took
+    // seconds; D381).
+    // (Sent to other software, D384: each house its own shape, to edit.)
+    if (mpp > 1.5 && !this.only) {
+      const grow = Math.min(1.1, 1.6 / mpp + 0.35);
+      const byColour = new Map<string, number[]>();
+      for (const t of things) {
+        if (t.kind !== 'building') continue;
+        const b = bboxOf(t);
+        if (!meets(b, vb)) continue;
+        const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
+        let a = byColour.get(fill);
+        if (!a) byColour.set(fill, (a = []));
+        a.push(x.e + b[0] * x.a - grow, x.f - b[3] * x.a - grow, (b[2] - b[0]) * x.a + 2 * grow, (b[3] - b[1]) * x.a + 2 * grow);
+      }
+      c.save();
+      for (const [fill, a] of byColour) { c.fillStyle = fill; for (let i = 0; i < a.length; i += 4) c.fillRect(a[i], a[i + 1], a[i + 2], a[i + 3]); }
+      c.restore();
+      return;
+    }
+    if (this.only) {
+      // (Sent to other software: one shape for each house, its edge with it when drawn.)
+      c.save();
+      c.lineJoin = 'miter';
+      for (const t of things) {
+        if (t.kind !== 'building' || !meets(bboxOf(t), vb)) continue;
+        const k = buildingClass(t.props.cls), g = t.geom, p = new Path2D();
+        p.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a);
+        for (let i = 2; i < g.length; i += 2) p.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a);
+        p.closePath();
+        c.fillStyle = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
+        c.fill(p);
+        if (mpp < 1.2) { c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.stroke(p); }
+      }
+      c.restore();
+      return;
+    }
+    const byColour = new Map<string, Path2D>();
+    const edges = new Path2D();
+    let any = false;
+    for (const t of things) {
+      if (t.kind !== 'building') continue;
+      const b = bboxOf(t);
+      if (!meets(b, vb)) continue;
+      const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
+      let p = byColour.get(fill);
+      if (!p) byColour.set(fill, (p = new Path2D()));
+      const g = t.geom;
+      p.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a);
+      for (let i = 2; i < g.length; i += 2) p.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a);
+      p.closePath();
+      if (mpp < 1.2) { edges.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a); for (let i = 2; i < g.length; i += 2) edges.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a); edges.closePath(); }
+      any = true;
+    }
+    if (!any) return;
+    c.save();
+    c.lineJoin = 'miter';
+    for (const [fill, p] of byColour) c.fillStyle = fill, c.fill(p);
+    if (mpp < 1.2) { c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.stroke(edges); }
+    c.restore();
+  }
+
+  private drawSymbols(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    c.save();
+    for (const t of things) {
+      if (t.kind !== 'symbol') continue;
+      const [sx, sy] = t.geom;
+      if (sx < vb[0] || sx > vb[2] || sy < vb[1] || sy > vb[3]) continue;
+      const size = symbolPx(t, x);
+      if (size < 5) continue;
+      drawSymbol(c, String(t.props.sym ?? 'marker'), x.e + sx * x.a, x.f - sy * x.a, size, String(t.props.colour ?? pal.ink), pal.halo, Number(t.props.rot ?? 0), t.props.file ? String(t.props.file) : null);
+    }
+    c.restore();
+  }
+
+  private drawNames(c0: CanvasRenderingContext2D, view: View, world: World, spaceId: string, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    this.lastNames = [];
+    // (Drawing some of the names alone: the others are placed all the same, unseen, so that each name is where the
+    // whole map has it.)
+    const ghost = this.only ? ghostOf(c0) : c0;
+    const onFor = (t: Thing) => (this.draws(t) ? c0 : ghost), along = this.drawsPart('along') ? c0 : ghost;
+    let c = c0;
+    const placed: Array<[number, number, number, number]> = [];
+    const free = (b: [number, number, number, number]) => !placed.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    // Symbols keep their room.
+    for (const t of things) if (t.kind === 'symbol') { const s = symbolPx(t, x); if (s >= 5) { const px = x.e + t.geom[0] * x.a, py = x.f - t.geom[1] * x.a; placed.push([px - s / 2, py - s / 2, px + s / 2, py + s / 2]); } }
+    c.save();
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    // Names placed on the map: the largest first; moved by hand: kept where put.
+    // (Readable at every zoom: a name grows and shrinks with the map between its kind's least and greatest size on the screen.)
+    const names = things.filter((t) => t.kind === 'name' && t.geom.length >= 2 && t.geom[0] > vb[0] - 2000 / x.a && t.geom[0] < vb[2] + 2000 / x.a && t.geom[1] > vb[1] - 2000 / x.a && t.geom[1] < vb[3] + 2000 / x.a)
+      .map((t) => { const k = nameKind(t.props.nk); return { t, px: Math.max(k.px[0], Math.min(k.px[1], Number(t.props.size ?? k.size) * x.a)) }; })
+      .sort((a, b) => Number(!!b.t.props.fixed) - Number(!!a.t.props.fixed) || b.px - a.px);
+    for (const { t, px } of names) {
+      c = onFor(t);
+      const k = nameKind(t.props.nk), size = px;
+      const text = k.caps ? t.name.toUpperCase() : t.name;
+      if (!text) continue;
+      c.font = `${k.italic ? 'italic ' : ''}${k.weight} ${size}px ${k.font}`;
+      const spacing = k.caps ? size * Number(t.props.spacing ?? k.spacing) : 0;
+      const w = c.measureText(text).width + spacing * Math.max(0, text.length - 1);
+      const ax = x.e + t.geom[0] * x.a, ay = x.f - t.geom[1] * x.a;
+      if (t.geom.length >= 4) {
+        // Along a line (a river, a range, a road drawn as a name): letters follow it.
+        if (alongLine(c, text, t.geom, x, size, String(t.props.colour ?? (k.colour === 'water' ? pal.bank : pal.ink)), pal.halo, spacing, placed)) this.lastNames.push({ id: t.id, box: placed[placed.length - 1] });
+        continue;
+      }
+      // A point's name: where it was put, or beside it (right, left, above, below) where that is free.
+      // (A name centred on its place moves only up or down; one put by hand stays; D385.)
+      const up = size * 1.2, side = w / 2 + size * 0.6;
+      const tries: Array<[number, number]> = t.props.fixed ? [[0, 0]] : k.centred ? [[0, 0], [0, -up], [0, up], [0, -2 * up], [0, 2 * up]] : [[0, 0], [side, 0], [-side, 0], [0, -up], [0, up], [side, -up], [-side, -up], [side, up], [-side, up]];
+      for (const [dx, dy] of tries) {
+        const b: [number, number, number, number] = [ax + dx - w / 2 - 2, ay + dy - size * 0.6, ax + dx + w / 2 + 2, ay + dy + size * 0.6];
+        if (!free(b)) continue;
+        placed.push(b);
+        this.lastNames.push({ id: t.id, box: b });
+        drawText(c, text, ax + dx, ay + dy, String(t.props.colour ?? (k.colour === 'water' ? pal.bank : k.colour === 'land' ? '#4d6b3a' : pal.ink)), pal.halo, spacing, size, Number(t.props.rot ?? 0));
+        break;
+      }
+    }
+    // Names along roads and rivers that have a name: inside the road, repeated along it.
+    c = along;
+    for (const t of things) {
+      if ((t.kind !== 'road' && t.kind !== 'river') || !t.name || t.props.label === false || !meets(bboxOf(t), vb)) continue;
+      if (t.kind === 'road') {
+        const k = roadClass(t.props.cls), wpx = Number(t.props.width ?? k.width) * x.a;
+        const size = Math.min(15, Math.max(8, wpx * 0.78));
+        if (wpx < 6 && k.style === 'road') continue;
+        c.font = `${k.rank >= 4 ? '600 ' : ''}${size}px "Inter", system-ui, sans-serif`;
+        repeatAlong(c, t.name, smoothRoad(t), x, size, pal.ink, k.style === 'road' && wpx >= 6 ? null : pal.halo, placed, 600);
+      } else {
+        const wpx = Number(t.props.mouth ?? 12) * x.a, size = Math.min(16, Math.max(9, wpx * 0.5 + 8));
+        c.font = `italic ${size}px "Georgia", serif`;
+        repeatAlong(c, t.name, t.geom, x, size, pal.bank, pal.halo, placed, 900, wpx / 2 + size * 0.8);
+      }
+    }
+    c.restore();
+    void view; void world; void spaceId; void vb;
+  }
+
+  // ---------------------------------------------------------------------------------------------- the sheet
+
+  private drawSheet(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, things: readonly Thing[], pal: FlatPalette, x: PlanXform): void {
+    const sh = f.sheet, W = f.width / 2, H = f.height / 2, long = Math.max(f.width, f.height);
+    const m = long * SHEET_MARGIN * x.a; // the margin, px
+    const L = x.e - W * x.a, T = x.f - H * x.a, Rr = x.e + W * x.a, B = x.f + H * x.a;
+    c.save();
+    // The margin of paper round the map (sheetBox), the neat line and the outer frame; the title above the map, the
+    // scale bar and the legend below it, inside the frame (D386).
+    c.fillStyle = sheetPaper(pal);
+    c.beginPath(); c.rect(L - m, T - m * SHEET_TOP, Rr - L + 2 * m, B - T + m * (SHEET_TOP + SHEET_BOTTOM)); c.rect(L, T, Rr - L, B - T); c.fill('evenodd');
+    if (sh.frame) {
+      c.strokeStyle = pal.frame; c.lineWidth = Math.max(1, m * 0.02); c.strokeRect(L, T, Rr - L, B - T);
+      c.lineWidth = Math.max(1.5, m * 0.05); c.strokeRect(L - m * 0.5, T - m * 1.1, Rr - L + m, B - T + m * 2.1);
+    }
+    const ink = pal.paper === '#1f3b57' ? '#2b2620' : pal.ink;
+    // A grid of letters and numbers along the edges.
+    if (sh.grid) {
+      const step = roundLength(long / 8, f.unit).metres;
+      c.strokeStyle = 'rgba(60,60,60,0.35)'; c.lineWidth = 0.8; c.fillStyle = ink;
+      c.font = `${Math.max(8, m * 0.16)}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      let k = 0;
+      for (let gx = -W; gx < W - 1e-6; gx += step, k++) { const px = x.e + gx * x.a; if (k) { c.beginPath(); c.moveTo(px, T); c.lineTo(px, B); c.stroke(); } c.fillText(String.fromCharCode(65 + (k % 26)), px + (step * x.a) / 2, T - m * 0.25); }
+      k = 0;
+      for (let gy = H; gy > -H + 1e-6; gy -= step, k++) { const py = x.f - gy * x.a; if (k) { c.beginPath(); c.moveTo(L, py); c.lineTo(Rr, py); c.stroke(); } c.fillText(String(k + 1), L - m * 0.25, py + (step * x.a) / 2); }
+    }
+    // The title above the map, and the line under it.
+    const title = sh.title || (world.get('map_space', spaceId)?.name ?? '');
+    if (title) {
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.font = `600 ${Math.max(10, m * 0.62)}px "Georgia", serif`;
+      c.fillText(title, (L + Rr) / 2, T - m * 0.42);
+      if (sh.subtitle) { c.font = `italic ${Math.max(8, m * 0.26)}px "Georgia", serif`; c.fillText(sh.subtitle, (L + Rr) / 2, T - m * 0.14); }
+    }
+    // The scale bar under the map, in the map's unit.
+    if (sh.scale) {
+      const len = roundLength(long / 5, f.unit), bw = len.metres * x.a, bx = L + m * 0.1, by = B + m * 0.35, bh = Math.max(3, m * 0.1);
+      c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 1;
+      for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#fff' : ink; c.fillRect(bx + (bw * i) / 4, by, bw / 4, bh); }
+      c.strokeRect(bx, by, bw, bh);
+      c.fillStyle = ink; c.font = `${Math.max(8, m * 0.2)}px "Inter", system-ui, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'top';
+      c.fillText('0', bx - 2, by + bh + 2); c.textAlign = 'right'; c.fillText(len.text, bx + bw + 2, by + bh + 2);
+    }
+    // The north arrow, at the top right of the map.
+    if (sh.north) {
+      const s = Math.max(14, m * 0.7), nx = Rr - s * 0.8, ny = T + s * 1.1;
+      c.save(); c.translate(nx, ny);
+      c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.arc(0, 0, s * 0.62, 0, Math.PI * 2); c.fill();
+      c.fillStyle = ink; c.beginPath(); c.moveTo(0, -s * 0.5); c.lineTo(s * 0.22, s * 0.32); c.lineTo(0, s * 0.16); c.closePath(); c.fill();
+      c.strokeStyle = ink; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -s * 0.5); c.lineTo(-s * 0.22, s * 0.32); c.lineTo(0, s * 0.16); c.closePath(); c.stroke();
+      c.font = `600 ${Math.max(8, s * 0.32)}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('N', 0, -s * 0.52);
+      c.restore();
+    }
+    // The legend, made from what the map shows, at the bottom right under the map.
+    if (sh.legend) {
+      const items = legendItems(things, f);
+      const fs = Math.max(8, m * 0.2), row = fs * 1.5, colW = fs * 11;
+      const perCol = Math.max(1, Math.floor((m * 0.8) / row)), cols = Math.ceil(items.length / perCol);
+      let lx = Rr - cols * colW, ly = B + m * 0.12;
+      c.font = `${fs}px "Inter", system-ui, sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'left';
+      items.forEach((it, i) => {
+        if (i && i % perCol === 0) { lx += colW; ly = B + m * 0.12; }
+        const sy = ly + row / 2, sw = fs * 1.8;
+        it.draw(c, lx, sy - fs * 0.45, sw, fs * 0.9, pal);
+        c.fillStyle = ink; c.fillText(it.name, lx + sw + fs * 0.5, sy);
+        ly += row;
+      });
+    }
+    c.restore();
+    void view;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ helpers
+
+const f2 = (pal: FlatPalette) => pal === PALETTES.film;
+/** The sheet's paper: the look's, but light on the plain look (whose map paper is the sea's blue). */
+const sheetPaper = (pal: FlatPalette) => (pal.paper === '#1f3b57' ? '#f4f0e4' : pal.paper);
+
+function ringPath(g: number[], x: PlanXform): Path2D {
+  const p = new Path2D();
+  if (g.length < 6) return p;
+  p.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a);
+  for (let i = 2; i < g.length; i += 2) p.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a);
+  p.closePath();
+  return p;
+}
+function linePath(g: number[], x: PlanXform): Path2D {
+  const p = new Path2D();
+  if (g.length < 4) return p;
+  p.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a);
+  for (let i = 2; i < g.length; i += 2) p.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a);
+  return p;
+}
+
+/** The level-`level` contour (the coast), as polylines. */
+function contourLinesAt(hs: Heights, level: number, stride: number): number[][] {
+  const shifted = { ...hs, h: hs.h, min: Math.min(hs.min, level - 1), max: Math.max(hs.max, level + 1) } as Heights;
+  // (contourLines starts at the first multiple of the interval above the lowest ground: an interval reaching from
+  // below the lowest ground to the level gives that level alone.)
+  const span = level - (Math.floor(shifted.min) - 1);
+  return contourLines({ ...shifted, min: level - span, max: level } as Heights, span, stride).find((l) => Math.abs(l.level - level) < 1e-6)?.lines ?? [];
+}
+
+/** A symbol's size on screen, px: its size on the ground (metres), within limits that keep it readable. */
+export function symbolPx(t: Thing, x: PlanXform): number {
+  // (Readable at every zoom: at least 13 px, at most 44, whatever its size on the ground.)
+  const m = Number(t.props.size ?? 30) * x.a;
+  return Math.max(13, Math.min(44, m));
+}
+
+// (Kept for each kind of path: a drawing written as SVG has paths of its own, D384.)
+const symbolCache = new Map<unknown, Map<string, Path2D[]>>();
+/** Draw a symbol: its shape (or the user's own picture) on a halo. */
+export function drawSymbol(c: CanvasRenderingContext2D, id: string, px: number, py: number, size: number, colour: string, halo: string, rot = 0, file: string | null = null): void {
+  c.save();
+  c.translate(px, py);
+  if (rot) c.rotate((rot * Math.PI) / 180);
+  const own = file ? imageNow(file) : null;
+  if (own) { c.drawImage(own, -size / 2, -size / 2, size, size); c.restore(); return; }
+  let kept = symbolCache.get(Path2D);
+  if (!kept) symbolCache.set(Path2D, (kept = new Map()));
+  let paths = kept.get(id);
+  if (!paths) kept.set(id, (paths = symbolPaths(id).map((d) => new Path2D(d))));
+  const k = size / 15;
+  c.scale(k, k);
+  c.translate(-7.5, -7.5);
+  c.lineJoin = 'round';
+  c.strokeStyle = halo; c.lineWidth = 2.4;
+  for (const p of paths) c.stroke(p);
+  c.fillStyle = colour;
+  for (const p of paths) c.fill(p);
+  c.restore();
+}
+
+function drawText(c: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string, halo: string, spacing: number, size: number, rot: number): void {
+  c.save();
+  c.translate(x, y);
+  if (rot) c.rotate((rot * Math.PI) / 180);
+  c.textAlign = spacing ? 'left' : 'center';
+  c.strokeStyle = halo; c.lineWidth = Math.max(2, size * 0.18); c.fillStyle = colour;
+  if (!spacing) { c.strokeText(text, 0, 0); c.fillText(text, 0, 0); c.restore(); return; }
+  const w = c.measureText(text).width + spacing * (text.length - 1);
+  let cx = -w / 2;
+  for (const ch of text) { c.strokeText(ch, cx, 0); c.fillText(ch, cx, 0); cx += c.measureText(ch).width + spacing; }
+  c.restore();
+}
+
+/** Points along a polyline in view pixels, with their running length. */
+function screenLine(g: number[], x: PlanXform): { pts: number[]; len: number[] } {
+  const pts: number[] = [], len: number[] = [0];
+  for (let i = 0; i < g.length; i += 2) {
+    const px = x.e + g[i] * x.a, py = x.f - g[i + 1] * x.a;
+    if (pts.length) len.push(len[len.length - 1] + Math.hypot(px - pts[pts.length - 2], py - pts[pts.length - 1]));
+    pts.push(px, py);
+  }
+  return { pts, len };
+}
+function pointAt(sl: { pts: number[]; len: number[] }, d: number): [number, number, number] {
+  const { pts, len } = sl;
+  let i = 1;
+  while (i < len.length - 1 && len[i] < d) i++;
+  const a = len[i - 1], b = len[i], t = b > a ? (d - a) / (b - a) : 0;
+  const x0 = pts[(i - 1) * 2], y0 = pts[(i - 1) * 2 + 1], x1 = pts[i * 2], y1 = pts[i * 2 + 1];
+  return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, Math.atan2(y1 - y0, x1 - x0)];
+}
+/** Letters set along a line, starting `from` px along it (turned so they read left to right). False when it does not fit. */
+function setAlong(c: CanvasRenderingContext2D, text: string, sl: { pts: number[]; len: number[] }, from: number, colour: string, halo: string | null, size: number, spacing: number, offset: number, placed: Array<[number, number, number, number]>, dry = false): boolean {
+  const widths = [...text].map((ch) => c.measureText(ch).width + spacing), total = widths.reduce((a, b) => a + b, 0);
+  const L = sl.len[sl.len.length - 1];
+  if (from + total > L) return false;
+  // Reading left to right: if the line runs right to left there, set the letters from its far end.
+  const [ax] = pointAt(sl, from), [bx] = pointAt(sl, from + total), flip = bx < ax;
+  const boxes: Array<[number, number, number, number]> = [];
+  const glyphs: Array<[string, number, number, number]> = [];
+  let d = flip ? from + total : from;
+  for (const [i, ch] of [...text].entries()) {
+    const w = widths[i];
+    const mid = flip ? d - w / 2 : d + w / 2;
+    let [px, py, ang] = pointAt(sl, mid);
+    if (flip) ang += Math.PI;
+    // (Bends too sharp for letters: not set here.)
+    if (i > 0 && Math.abs(Math.atan2(Math.sin(ang - glyphs[i - 1][3]), Math.cos(ang - glyphs[i - 1][3]))) > 0.6) return false;
+    if (offset) { px += -Math.sin(ang) * offset; py += Math.cos(ang) * offset; }
+    glyphs.push([ch, px, py, ang]);
+    boxes.push([px - size * 0.6, py - size * 0.6, px + size * 0.6, py + size * 0.6]);
+    d += flip ? -w : w;
+  }
+  if (boxes.some((b) => placed.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]))) return false;
+  if (dry) return true;
+  for (const [ch, px, py, ang] of glyphs) {
+    c.save(); c.translate(px, py); c.rotate(ang); c.textAlign = 'center';
+    if (halo) { c.strokeStyle = halo; c.lineWidth = Math.max(2, size * 0.2); c.strokeText(ch, 0, 0); }
+    c.fillStyle = colour; c.fillText(ch, 0, 0);
+    c.restore();
+  }
+  const all = boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] as [number, number, number, number]);
+  placed.push(all);
+  return true;
+}
+function alongLine(c: CanvasRenderingContext2D, text: string, g: number[], x: PlanXform, size: number, colour: string, halo: string, spacing: number, placed: Array<[number, number, number, number]>): boolean {
+  const sl = screenLine(g, x), L = sl.len[sl.len.length - 1];
+  const total = [...text].reduce((a, ch) => a + c.measureText(ch).width + spacing, 0);
+  for (const start of [(L - total) / 2, (L - total) * 0.25, (L - total) * 0.75]) if (start >= 0 && setAlong(c, text, sl, start, colour, halo, size, spacing, 0, placed)) return true;
+  return false;
+}
+function repeatAlong(c: CanvasRenderingContext2D, text: string, g: number[], x: PlanXform, size: number, colour: string, halo: string | null, placed: Array<[number, number, number, number]>, every: number, offset = 0): void {
+  const sl = screenLine(g, x), L = sl.len[sl.len.length - 1];
+  const total = [...text].reduce((a, ch) => a + c.measureText(ch).width, 0);
+  if (total > L) return;
+  const gap = Math.max(every, total * 3);
+  for (let d = Math.max(0, ((L - total) % gap) / 2); d + total <= L; d += gap) {
+    const [px, py] = pointAt(sl, d);
+    if (px < -200 || py < -200 || px > c.canvas.width + 200 || py > c.canvas.height + 200) continue;
+    setAlong(c, text, sl, d, colour, halo, size, 0, offset, placed);
+  }
+}
+
+/** Where a road crosses water: its points over the water, in runs (plan metres), each run a bridge. */
+const bridgeCache = new WeakMap<Thing, { key: string; spans: number[][] }>();
+export function bridgeSpans(t: Thing, water: ReturnType<typeof waterIndex>): number[][] {
+  const kept = bridgeCache.get(t);
+  if (kept && kept.key === water.key) return kept.spans;
+  const g = smoothRoad(t), spans: number[][] = [];
+  const step = Math.max(1, water.step);
+  let cur: number[] | null = null, last: [number, number] | null = null;
+  for (let i = 0; i + 2 < g.length; i += 2) {
+    const ax = g[i], ay = g[i + 1], bx = g[i + 2], by = g[i + 3], d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / step));
+    for (let k = 0; k <= n; k++) {
+      if (k === 0 && i > 0) continue;
+      const px = ax + ((bx - ax) * k) / n, py = ay + ((by - ay) * k) / n;
+      const wet = isWaterAt(water, px, py);
+      if (wet) { if (!cur) { cur = last ? [last[0], last[1]] : []; spans.push(cur); } cur.push(px, py); }
+      else if (cur) { cur.push(px, py); cur = null; }
+      last = [px, py];
+    }
+  }
+  const out = spans.filter((s) => s.length >= 4);
+  bridgeCache.set(t, { key: water.key, spans: out });
+  return out;
+}
+
+/** The legend's rows: one for each kind of thing the map shows. */
+function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: string; draw: (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, pal: FlatPalette) => void }> {
+  const out: Array<{ name: string; draw: (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, pal: FlatPalette) => void }> = [];
+  const roads = new Set<string>(), covers = new Set<string>(), syms = new Set<string>();
+  let rivers = false, lakes = false, buildings = false, landmarks = false;
+  for (const t of things) {
+    if (t.kind === 'road') roads.add(roadClass(t.props.cls).id);
+    else if (t.kind === 'area') covers.add(coverOf(t.props.cover).id);
+    else if (t.kind === 'symbol') syms.add(String(t.props.sym ?? 'marker'));
+    else if (t.kind === 'river') rivers = true;
+    else if (t.kind === 'lake') lakes = true;
+    else if (t.kind === 'building') { if (buildingClass(t.props.cls).landmark) landmarks = true; else buildings = true; }
+  }
+  for (const k of [...ROAD_CLASSES].reverse()) if (roads.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h, pal) => { c.save(); c.lineCap = 'butt'; c.strokeStyle = k.casing ?? pal.roadCasing; c.lineWidth = h * 0.8; c.beginPath(); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke(); if (k.style === 'road') { c.strokeStyle = k.fill; c.lineWidth = h * 0.5; c.stroke(); } if (k.style === 'dash') { c.strokeStyle = pal.paper; c.lineWidth = h * 0.85; c.setLineDash([2, 3]); c.stroke(); } c.restore(); } });
+  if (buildings) out.push({ name: 'Buildings', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.building; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
+  if (landmarks) out.push({ name: 'Landmarks', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.landmark; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
+  for (const k of COVERS) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } } });
+  if (rivers) out.push({ name: 'River', draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.bank; c.lineWidth = h * 0.35; c.beginPath(); c.moveTo(x, y + h * 0.7); c.quadraticCurveTo(x + w / 2, y, x + w, y + h * 0.5); c.stroke(); } });
+  if (lakes) out.push({ name: 'Lake', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.water; c.strokeStyle = pal.bank; c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); c.stroke(); } });
+  if (f.ground?.contours) out.push({ name: `Contours${f.ground.interval ? ` every ${f.ground.interval} m` : ''}`, draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.contour; c.lineWidth = 0.8; for (const k of [0.25, 0.6, 0.95]) { c.beginPath(); c.moveTo(x, y + h * k); c.quadraticCurveTo(x + w / 2, y + h * (k - 0.3), x + w, y + h * k); c.stroke(); } } });
+  for (const s of syms) out.push({ name: symbolName(s), draw: (c, x, y, w, h, pal) => drawSymbol(c, s, x + w / 2, y + h / 2, h * 1.2, pal.ink, pal.halo) });
+  return out.slice(0, 24);
+}
+import { symbolName } from './flat-symbols.ts';
+void ringArea; void pointInRing; void BUILDING_CLASSES; void NAME_KINDS;

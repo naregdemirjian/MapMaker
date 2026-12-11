@@ -4,50 +4,518 @@
 import { Api } from '../ui/api.ts';
 import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
-import { MapRenderer, DEFAULT_STYLE, type PassName } from '../render-engine/map-renderer.ts';
-import { makeView } from '../render-engine/camera.ts';
-import { type ShotSettings, timeAt, cameraAt, overlaysAt, drawOverlays } from './sequence.ts';
-import { gregorian } from '../core-time/index.ts';
-import { basemapSourceOf, loadBasemap, loadDatasetRecords, type Basemap } from '../render-engine/basemap.ts';
+import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, frontsMindLand, type PassName, type MapStyle, type RenderOptions } from '../render-engine/map-renderer.ts';
+import { FLAT_PASSES } from '../render-engine/flat-draw.ts';
+import { resolveLook, isPlainLook, mapStyleOf, basemapStyleOf, finishLook, type Look } from './looks.ts';
+import { makeView, viewBounds, partBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
+import { type ShotSettings, type OverlayRect, EVENTS_BOX_ID, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart } from './sequence.ts';
+import { planVideo, VideoFileEncoder, UploadSink, type VideoPlan } from './video-encoder.ts';
+import { motionBlurOf, blurMoments, FrameAverage } from './motion-blur.ts';
+import { PHOTO_TEXTURES, RING_TEXTURE } from '../space/planet-photos.ts';
+import { videoBytes } from '../export/video-codecs.ts';
+import type { Instant } from '../core-time/index.ts';
+import { encodeTiff, deflateInBrowser } from '../export/tiff.ts';
+import { eventsBoxOf, currentEvents, drawEventsBox } from './events-box.ts';
+import { eventShown, entityStyle } from '../domain/commands.ts';
+import { groupStyle } from '../domain/group-looks.ts';
+import { shotLooksAt } from './shot-looks.ts';
+import { isFeatureKind } from '../render-engine/feature-style.ts';
+import { preloadImages, prepareVideos, preloadAnimations, imageNow } from '../render-engine/assets.ts';
+import { thingsOf } from '../domain/flat.ts';
+import { basemapSourceOf, loadBasemap, loadBasemapDetail, loadDatasetRecords, DEFAULT_BASEMAP_STYLE, type Basemap, type BasemapStyle } from '../render-engine/basemap.ts';
+import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isSpaceMap, spaceSettingsOf, isPaleoEarth, calendarOfSpace, simOf, statisticsOf } from '../world-model/world-settings.ts';
+import { simTerrain, simCovers, simRunoff, simCoverFrame, quickPlanetCover } from '../ui/planet-engine.ts';
+import type { RiverRain } from '../terrain/rivers.ts';
+import { makeSpaceView } from '../space/space-view.ts';
+import { SpaceRenderer } from '../space/space-renderer.ts';
+import { loadNearbyStars } from '../space/catalogue.ts';
+import { loadExoplanets } from '../space/exoplanets.ts';
+import { spaceScene } from '../space/scene.ts';
+import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
+import { galaxyVolume } from '../space/galaxy-volume.ts';
+import { appearanceOf, currentRender } from '../space/galaxy-look.ts';
+import { isPictureCamera, pictureView } from '../space/galaxy-picture-view.ts';
+import type { GalaxySettings } from '../space/galaxy.ts';
+import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
+import { loadPaleo, paleoGridAt, ageOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
+import { loadBestRelief, reliefKey, reliefDetailNow, makeGround, makeLakes, coverPicture, GROUND_VERSION, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
+import { closeUpNow, closeLevelFor } from '../ui/planet-closeups.ts';
+import type { PlanetDefinition } from '../planet/model/definition.ts';
+import type { ReliefMap } from '../planet/detail/relief-map.ts';
+import { stampsAt } from '../terrain/sculpt.ts';
+import { sculpted } from '../terrain/sculpt-cache.ts';
+import { riversNow } from '../terrain/river-cache.ts';
+import { planetKey } from '../terrain/planet.ts';
+import { planetTerrain } from '../terrain/planet-cache.ts';
+import { seaLevelAt } from '../terrain/sea-level.ts';
+import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terrain/grid.ts';
+import { loadEarthCover, coverNow, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { detailNeed, type DetailGrid } from '../terrain/detail.ts';
+import { detailNow } from '../terrain/detail-cache.ts';
+import { refreshPrepared } from '../terrain/prepared.ts';
+import { photoNeed, METRES_PER_DEGREE, type PhotoRegion } from '../terrain/photo.ts';
+import { photoNow } from '../terrain/photo-cache.ts';
+import { climateOf } from '../terrain/biomes.ts';
+import { PALETTES } from '../terrain/look.ts';
 
-export interface ExportPassDef { name: string; label: string; blend: string; passes: PassName[]; overlays: boolean; background: boolean; note?: string }
+export interface ExportPassDef { name: string; label: string; blend: string; passes: PassName[]; overlays: boolean; background: boolean; note?: string; /** A layer pass (D124): only this layer is drawn. */ layerId?: string }
 
 export const PASS_DEFS: ExportPassDef[] = [
-  { name: 'background', label: 'Background', blend: 'Normal', passes: ['background', 'graticule'], overlays: false, background: true, note: 'ocean and grid' },
-  { name: 'land', label: 'Land (Natural Earth)', blend: 'Normal', passes: ['land'], overlays: false, background: false, note: 'land, lakes and coastlines; empty for worlds without the Earth basemap' },
+  { name: 'all', label: 'All', blend: 'Normal', passes: ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels', 'characters', ...FLAT_PASSES], overlays: true, background: true, note: 'everything combined in one image sequence' },
+  { name: 'background', label: 'Background', blend: 'Normal', passes: ['background', 'terrain', 'graticule'], overlays: false, background: true, note: 'ocean, terrain colours and grid' },
+  { name: 'land', label: 'Land (Natural Earth)', blend: 'Normal', passes: ['land'], overlays: false, background: false, note: 'land, lakes and coastlines (with terrain colours, only the coastlines; relief without colours lies here); empty for worlds without the Earth basemap' },
   { name: 'fills', label: 'Territory fills', blend: 'Normal', passes: ['fills'], overlays: false, background: false, note: 'lower the opacity in Premiere to taste' },
   { name: 'borders', label: 'Borders', blend: 'Normal', passes: ['borders'], overlays: false, background: false },
+  { name: 'fields', label: 'Conditions', blend: 'Normal', passes: ['fields'], overlays: false, background: false, note: 'radiation, fire, smoke and ash, floods, destruction, heatmaps' },
+  { name: 'features', label: 'Areas, lines and points', blend: 'Normal', passes: ['features'], overlays: false, background: false, note: 'claims, zones, routes, front lines, battles' },
+  { name: 'cities', label: 'Cities', blend: 'Normal', passes: ['cities'], overlays: false, background: false, note: 'city dots and names' },
   { name: 'labels', label: 'Labels', blend: 'Normal', passes: ['labels'], overlays: false, background: false },
+  { name: 'characters', label: 'Characters', blend: 'Normal', passes: ['characters'], overlays: false, background: false, note: 'character markers and names' },
   { name: 'overlays', label: 'Text overlays', blend: 'Normal', passes: [], overlays: true, background: false, note: 'dates and titles' },
-  { name: 'beauty', label: 'Beauty (everything)', blend: 'Normal', passes: ['background', 'graticule', 'land', 'fills', 'borders', 'labels'], overlays: true, background: true, note: 'reference: compare your composite with this' },
 ];
+
+/**
+ * Each layer on its own (D124): a pass for every layer the shot shows, in their order, bottom first: a territory
+ * layer's fills and borders, a layer of areas, lines and points, a layer of conditions. For compositing a layer
+ * apart (an occupation over the political map, faded in its own time).
+ */
+export function layerPassDefs(world: World, shot: ShotSettings): ExportPassDef[] {
+  return visibleLayers(world, shot).map((id) => {
+    const l = world.get('layer', id)!;
+    const passes: PassName[] = l.kind === 'partition' ? ['fills', 'borders'] : l.kind === 'field' ? ['fields'] : ['features'];
+    return { name: `layer-${id}`, label: `Layer: ${l.name}`, blend: 'Normal', passes, overlays: false, background: false, layerId: id, note: l.kind === 'partition' ? 'its fills and borders' : l.kind === 'field' ? 'its conditions' : 'its areas, lines and points' };
+  });
+}
+
+/** Every pass a shot can export, in stacking order (bottom first; "All" first, as the list shows it): the kinds, with each layer's own after the land. */
+export function passDefsFor(world: World, shot: ShotSettings): ExportPassDef[] {
+  const at = PASS_DEFS.findIndex((d) => d.name === 'land') + 1;
+  return [...PASS_DEFS.slice(0, at), ...layerPassDefs(world, shot), ...PASS_DEFS.slice(at)];
+}
+
+/** What a shot exports: its own choice, or everything combined ('all') when it has none. */
+export function exportPassesOf(shot: ShotSettings): string[] {
+  const known = new Set(PASS_DEFS.map((d) => d.name));
+  // (Layer passes are checked against the map's layers when exporting.)
+  const chosen = (shot.exportPasses ?? ['all']).filter((p) => known.has(p) || p.startsWith('layer-'));
+  return chosen;
+}
+
+/** A size in bytes for people: "850 MB", "2.4 GB", "120 KB". */
+export function formatBytes(n: number): string {
+  if (!(n > 0)) return '0 KB';
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let v = n / 1024, i = 0;
+  while (v >= 1000 && i < units.length - 1) { v /= 1024; i++; }
+  return `${v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
+}
+
+/**
+ * How the PNG of a map grows with the picture: a picture twice as wide and high takes about two and a
+ * half times the bytes, not four times (flat colour packs to next to nothing; outlines and names,
+ * which grow with the width, are what is left). Measured on the benchmark projects from 320 to 1920
+ * pixels wide: between 2.3 and 2.7 times for every pass, at every size.
+ */
+const SIZE_GROWTH = 1.35;
+/** The bytes of a picture `times` as wide and high as one of `bytes` (see SIZE_GROWTH). */
+export function scaledBytes(bytes: number, times: number): number { return bytes * Math.pow(times, SIZE_GROWTH); }
+
+/**
+ * About how many bytes an export will write: one frame from the middle of the shot is drawn for each
+ * chosen pass and compressed as PNG, then multiplied by the number of frames. The frame is drawn at
+ * most 960 pixels wide and its size worked up from that (scaledBytes): drawing it at full size took
+ * twice as long, in the middle of work on the shot. Real frames vary, so this is an estimate.
+ */
+export async function estimateExportBytes(world: World, engine: Engine, shot: ShotSettings, passNames: string[], scale = 1): Promise<number> {
+  // A video (D121): its bit rate over its length.
+  if (isVideoFormat(shot.format)) return videoBytes(Math.max(16, Math.round(shot.width * scale)), Math.max(16, Math.round(shot.height * scale)), shot.fps, shot.frames, shot.videoQuality);
+  const defs = passDefsFor(world, shot).filter((d) => passNames.includes(d.name));
+  if (!defs.length) return 0;
+  const W = Math.max(16, Math.round(shot.width * scale)), H = Math.max(16, Math.round(shot.height * scale));
+  const k = Math.min(1, 960 / W);
+  const w = Math.max(16, Math.round(W * k)), h = Math.max(16, Math.round(H * k));
+  if (spaceSettingsOf(world.get('map_space', shot.spaceId))?.catalogue === 'nearby') await loadNearbyStars();
+  const basemap = await basemapFor(world, shot.spaceId);
+  const terrain = await terrainFor(world, shot.spaceId, shot);
+  const canvas = new OffscreenCanvas(w, h);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+  // One renderer for all estimates: what it has prepared (outlines, label places) serves the next estimate too.
+  estimator ??= new MapRenderer();
+  const renderer = estimator;
+  renderer.quality = { ...EXPORT_QUALITY };
+  renderer.caching = 'off';
+  const frame = Math.floor(shot.frames / 2);
+  const detail = await detailForFrame(world, shot, frame, w, h, terrain);
+  let perFrame = 0;
+  for (const def of defs) {
+    renderFrame(ctx, renderer, world, engine, shot, frame, def, w, h, basemap, terrain, detail);
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    perFrame += blob.size;
+  }
+  // Uncompressed TIFF (D109): four bytes a pixel; ZIP about a fifth more than PNG.
+  if (shot.format === 'tiff') return W * H * 4 * defs.length * shot.frames;
+  return scaledBytes(perFrame, W / w) * shot.frames * (shot.format === 'tiff-zip' ? 1.2 : 1);
+}
+
+let estimator: MapRenderer | null = null;
 
 export function visibleLayers(world: World, shot: ShotSettings): string[] {
   return world.all('layer')
-    .filter((l) => l.space_id === shot.spaceId && l.kind === 'partition' && (shot.layers.length ? shot.layers.includes(l.id) : !!l.visible))
+    .filter((l) => l.space_id === shot.spaceId && (l.kind === 'partition' || l.kind === 'field' || isFeatureKind(l.kind)) && (shot.layers.length ? shot.layers.includes(l.id) : !!l.visible))
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((l) => l.id);
 }
 
+/** Text overlays and the current-events box of a shot frame (the same in the preview and exports). */
+export function drawShotOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, world: World, shot: ShotSettings, frame: number, t: Instant, view?: View, engine?: Engine): OverlayRect[] {
+  // (Callouts point at places on the map: where the frame's view shows them, D107.)
+  const project = view ? (lon: number, lat: number) => lonLatToScreen(view, lon, lat) as [number, number] | null : undefined;
+  // (Dates in the calendar of the shot's map, D149.)
+  const cal = calendarOfSpace(world.get('map_space', shot.spaceId));
+  const rects = drawOverlays(ctx, width, height, overlaysAt(shot, frame, t, cal, statisticsOf(world.get('map_space', shot.spaceId))), width / 1920, DEFAULT_STYLE.font, project);
+  const box = eventsBoxOf(shot.eventsBox);
+  if (!box.show) return rects;
+  const groups = box.groups ? new Set(box.groups) : null;
+  const events = currentEvents(world, box, t, (t0) => screenSecondsSince(shot, frame, t0), (id) => eventShown(world, id, groups), engine);
+  const r = drawEventsBox(ctx, width, height, width / 1920, box, t, events, cal);
+  if (r) rects.push({ id: EVENTS_BOX_ID, ...r });
+  return rects;
+}
+
+/**
+ * The renderer's colours for a shot's look (D108), and whether it needs finishing (a grade, darker
+ * edges, paper); null for the classic look as it is (drawn exactly as before looks existed).
+ */
+export function lookStyles(shot: ShotSettings): { look: Look; style: MapStyle; basemap: BasemapStyle; finish: boolean } | null {
+  const look = resolveLook(shot.look);
+  if (isPlainLook(look)) return null;
+  return { look, style: mapStyleOf(look, DEFAULT_STYLE), basemap: basemapStyleOf(look, DEFAULT_BASEMAP_STYLE), finish: look.grade !== 'none' || look.vignette > 0 || look.grain > 0 || look.blotches };
+}
+
+/** The shot's transition settings for one frame, as the renderer takes them. */
+export function transitionOptions(shot: ShotSettings, frame: number) {
+  return { ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0) };
+}
+
 /** The basemap a shot's world shows (loaded on first use), or null. */
 export async function basemapFor(world: World, spaceId: string): Promise<Basemap | null> {
-  return basemapSourceOf(world.get('map_space', spaceId)) === 'natural-earth' ? loadBasemap() : null;
+  // Every detail level is loaded before exporting, so frames never depend on what was loaded when.
+  return basemapSourceOf(world.get('map_space', spaceId)) === 'natural-earth' ? loadBasemapDetail(await loadBasemap()) : null;
 }
 
-/** Render one frame of one pass into a 2D context of the given size. */
-export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null): void {
-  const t = timeAt(shot, frame);
-  const view = makeView(cameraAt(shot, frame), width, height);
-  const passes = new Set<PassName>(def.passes.filter((p) => (p !== 'graticule' || shot.graticule) && (p !== 'labels' || shot.labels)));
-  ctx.clearRect(0, 0, width, height);
-  if (passes.size) {
-    const transparent = def.name === 'beauty' ? shot.transparent : !def.background;
-    renderer.render(ctx, view, world, engine, shot.spaceId, t, { passes, transparent, layerIds: visibleLayers(world, shot), basemap });
+/** Terrain heights and a name for them (for what pictures of them are kept by); Earth's land cover when the look needs it (D100). */
+export interface Ground {
+  grid: ElevationGrid; key: string; cover?: TerrainCover | null; paleo?: PaleoSet;
+  /** A simulated planet's history (D156): the key its pictures are kept by; and its land seen from space through it (D167). */
+  sim?: string; covers?: CoverSet | null;
+  /** (D271) The water running off its land at each of its history's pictures, youngest first: its rivers follow it. */
+  runoffs?: RiverRain[];
+  /** (D277) Its relief at about 5 km, where made: today's frames are drawn from it, and close in from its close-ups. */
+  relief?: ReliefMap | null; reliefKey?: string;
+  /** (D288) The planet whose relief it is: its close-ups. */
+  simDef?: PlanetDefinition;
+}
+
+/**
+ * The terrain a shot's world needs in exports, or null: a generated planet's always (D97, made on
+ * first use); Earth's (loaded on first use) when its terrain is shown (D95) or its sea level changes
+ * over time (D96), with its land cover in the satellite look (D100).
+ */
+export async function terrainFor(world: World, spaceId: string, shot: ShotSettings | null = null): Promise<Ground | null> {
+  const space = world.get('map_space', spaceId);
+  const planet = planetOf(space);
+  if (planet) {
+    const grid = await planetTerrain(planet), key = planetKey(planet), look = terrainLook(space), radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
+    // Coloured by the climate models (D169): worked out once for the shot, on its heights at its first frame.
+    if (look?.climate && shown(space, 'export', 'terrain') && PALETTES[look.palette].cover) {
+      const carved = sculpted(grid, key, stampsAt(sculptOf(space), shot ? timeAt(shot, 0) : { day: Infinity, ms: 0 }), radiusKm);
+      const c = await quickPlanetCover(planet, radiusKm, carved.grid);
+      return { grid, key, cover: c ? { ...c, key: `quick-cover:${carved.key}:${radiusKm}` } : null };
+    }
+    return { grid, key };
   }
-  if (def.overlays) drawOverlays(ctx, width, height, overlaysAt(shot, frame, t), width / 1920, DEFAULT_STYLE.font);
+  // (The Earth through geological time, D134: each frame takes the heights of its moment, see frameSetup.)
+  if (isPaleoEarth(space)) { const p = await loadPaleo(); return { grid: p.grids[0], key: paleoGridAt(p, 0).key, paleo: p }; }
+  // A simulated planet (D156): its history, made in workers (or reused), each frame taking its moment's heights.
+  const sim = simOf(space);
+  const look = terrainLook(space), shownLook = !!look && shown(space, 'export', 'terrain');
+  if (sim) {
+    const r = await simTerrain(sim);
+    // (Its biomes at each of its pictures, when the look colours the land by them: D167.)
+    const covers = shownLook && PALETTES[look.palette].cover ? await simCovers(sim, r.set.ages) : null;
+    // (And, for the second calculation, the water running off its land at each of them, for its rivers: D271.)
+    const runoffs = sim.engine === 2 && shown(space, 'export', 'rivers') ? await Promise.all(r.set.ages.map((_, i) => simRunoff(sim, { frame: simCoverFrame(i, r.set.ages.length) }))) : null;
+    // (Its relief at about 5 km, where made: D277, the finest made, D285; with its ground's colours where the look
+    // colours the land, D279.)
+    const best = sim.engine === 2 ? await loadBestRelief(sim).catch(() => null) : null, relief = best?.relief ?? null;
+    if (relief && covers && !relief.groundBase) await makeGround(sim, relief).catch(() => null);
+    // (D338: and its lakes as shapes, where the map shows lakes.)
+    if (relief && shown(space, 'export', 'lakes') && !relief.lakeShapes) await makeLakes(sim, relief).catch(() => null);
+    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality), simDef: sim } : {}) };
+  }
+  // (Conditions spreading over the terrain need its heights too, D103.)
+  const fields = world.all('layer').some((l) => l.kind === 'field' && l.space_id === spaceId);
+  // (And fronts that mind the land, D142.)
+  const fronts = !!shot && frontsMindLand(world, shotTransitions(shot));
+  if (!shownLook && !seaLevelPoints(space).length && !sculptOf(space).length && !fields && !fronts) return null;
+  return { grid: await loadEarthTerrain(), key: EARTH_TERRAIN_KEY, cover: shownLook && PALETTES[look.palette].cover ? await loadEarthCover() : null };
 }
 
-export interface ExportResult { dir: string; checksums: Record<string, Record<number, string>>; frames: number; seconds: number }
+/** What a frame close in on the Earth is drawn with: finer heights (D101) and the photographs of the place (D138). */
+export interface CloseUp { heights: DetailGrid | null; photo: PhotoRegion | null }
+
+/**
+ * Close in on the Earth: the finer heights for a frame's view (D101) and, in the satellite look, its
+ * photographs (D138), once their tiles are in (each null where it is not wanted: another world, turned off
+ * in the look, or zoomed out; null when neither is). (D360) `part`: for that part of the frame alone
+ * ([x, y, width, height] in its pixels), a piece of a poster: its own heights, as fine as the whole frame's.
+ */
+export async function detailForFrame(world: World, shot: ShotSettings, frame: number, width: number, height: number, ground: Ground | null, part?: readonly [number, number, number, number]): Promise<CloseUp | null> {
+  const space = world.get('map_space', shot.spaceId), look = terrainLook(space);
+  // A simulated planet today (D277): close in, its relief's close-ups (none where the frame's heights are sculpted).
+  if (ground?.relief && look && ageOf(timeAt(shot, frame)) < 0.5 && !stampsAt(sculptOf(space), timeAt(shot, frame)).length) {
+    const radius = (space?.radius_m ?? 6371008.8) / 1000, view = makeView(cameraAt(shot, frame), width, height);
+    const shows = viewBounds(view), around = shows && viewBounds(view, 0.25);
+    const mpp = metresPerPixel(view, radius);
+    if (!shows || !around || mpp >= RELIEF_CLOSE_M) return null;
+    // (D288) Closer in than the relief's cells: the frame's own close-up (made where it is not kept, then kept).
+    const level = closeLevelFor(ground.relief, mpp), region = level !== null ? viewBounds(view, 0.1) : null;
+    if (level !== null && region && ground.simDef) return { heights: await closeUpNow(ground.simDef, ground.relief, shows, region, level, coverPicture(ground.covers?.covers[0]), shown(space, 'export', 'grain')), photo: null };
+    return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coverPicture(ground.covers?.covers[0]), shown(space, 'export', 'grain')), photo: null };
+  }
+  if (!ground || !look || terrainSourceOf(space) !== 'earth') return null;
+  const radius = (space?.radius_m ?? 6371008.8) / 1000;
+  const view = makeView(cameraAt(shot, frame), width, height);
+  const bounds = (margin: number) => (part ? partBounds(view, part, margin) : viewBounds(view, margin));
+  const shows = bounds(0), around = shows && bounds(0.25);
+  if (!shows || !around) return null;
+  // (The heights' and photographs' sharpness as for the whole frame, so that a poster's pieces meet without a seam.)
+  const mpp = metresPerPixel(view, radius);
+  let heights: DetailGrid | null = null, photo: PhotoRegion | null = null;
+  if (look.detail) {
+    const carved = sculpted(ground.grid, ground.key, stampsAt(sculptOf(space), timeAt(shot, frame)), radius);
+    // (D358) Our own overview, once made: zooms 6 and coarser from it.
+    const own = !!(await refreshPrepared())?.overview;
+    const need = detailNeed(bounds(0.1) ?? around, mpp, 900, null, own);
+    heights = need ? await detailNow(shows, need, carved) : null;
+  }
+  if (look.photo && look.colours && PALETTES[look.palette].cover && ground.cover?.photo && shown(space, 'export', 'terrain')) {
+    const need = photoNeed(around, metresPerPixel(view, 6371.0088) / METRES_PER_DEGREE, 300);
+    photo = need ? await photoNow(shows, need) : null;
+  }
+  return heights || photo ? { heights, photo } : null;
+}
+
+/** Render one frame of one pass into a 2D context of the given size (`detail`: from detailForFrame). */
+export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world0: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null, ground: Ground | null = null, detail: CloseUp | null = null, lookPx = 1): void {
+  // (With the shot's own looks, and its keyed settings at the frame, D239, D240.)
+  const world = shotLooksAt(world0, shot, frame);
+  const space = world.get('map_space', shot.spaceId);
+  if (isSpaceMap(space)) { drawSpaceFrame(ctx, world, engine, shot, frame, def, width, height); return; }
+  const { view, t, options, ls } = frameSetup(world, shot, frame, def, width, height, basemap, ground, detail, engine, lookPx);
+  ctx.clearRect(0, 0, width, height);
+  if (options.passes.size) {
+    renderer.render(ctx, view, world, engine, shot.spaceId, t, options);
+    // The look's finish (D108): its grade, darker edges and paper, over the map and under the texts.
+    if (ls?.finish) finishLook(ctx, 0, 0, width, height, ls.look, width / 1920);
+  }
+  if (def.overlays) drawShotOverlays(ctx, width, height, world, shot, frame, t, view, engine);
+}
+
+/**
+ * A frame as exported: with the shot's motion blur (D185), the average of pictures drawn at moments about it
+ * (each with its videos at that moment); without, the frame itself.
+ */
+async function exportFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null, ground: Ground | null, detail: CloseUp | null, videoFills: Parameters<typeof prepareVideos>[0]): Promise<void> {
+  const blur = motionBlurOf(shot.motionBlur);
+  if (!blur) {
+    if (videoFills.length) await prepareVideos(videoFills, frame / shot.fps);
+    renderFrame(ctx, renderer, world, engine, shot, frame, def, width, height, basemap, ground, detail);
+    return;
+  }
+  const avg = new FrameAverage(width * height * 4);
+  for (const at of blurMoments(frame, blur, shot.frames)) {
+    if (videoFills.length) await prepareVideos(videoFills, at / shot.fps);
+    renderFrame(ctx, renderer, world, engine, shot, at, def, width, height, basemap, ground, detail);
+    avg.add(ctx.getImageData(0, 0, width, height).data);
+  }
+  const out = ctx.createImageData(width, height);
+  avg.write(out.data);
+  ctx.putImageData(out, 0, 0);
+}
+
+/**
+ * What a frame of a pass is drawn with: its view, its moment and the renderer's options (the passes
+ * the shot and the map show among the pass's own), and the shot's look. (Exports and SVG frames, D115.)
+ */
+export function frameSetup(world: World, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null, ground: Ground | null = null, detail: CloseUp | null = null, engine?: Engine, lookPx = 1): { view: View; t: Instant; options: RenderOptions; ls: ReturnType<typeof lookStyles> } {
+  const t = timeAt(shot, frame);
+  const space = world.get('map_space', shot.spaceId);
+  const view = makeView(cameraAt(shot, frame), width, height);
+  // The Earth through geological time (D134): the heights of the frame's moment, and the sea of the last glacial cycle.
+  const paleo = ground?.paleo ? paleoGridAt(ground.paleo, ageOf(t)) : null;
+  const simKey = ground?.sim, coverSet = ground?.covers ?? null;
+  // (D271: the run-off of the history's picture nearest the frame's moment.)
+  const runoffs = ground?.runoffs ?? null, ages = ground?.paleo?.ages ?? [];
+  let nearest = 0;
+  for (let k = 1; k < ages.length; k++) if (Math.abs(ages[k] - ageOf(t)) < Math.abs(ages[nearest] - ageOf(t))) nearest = k;
+  const rain = runoffs ? runoffs[nearest] ?? null : null;
+  // (A simulated planet today, where its relief is made: D277.)
+  const relief = ground?.relief?.base && ageOf(t) < 0.5 ? ground.relief : null;
+  // (And its ground's colours, where made: D279.)
+  // (D352: with the land's fine pattern where the map's exports show it.)
+  const grain = shown(space, 'export', 'grain') && relief?.groundBaseFine ? relief.groundBaseFine : null;
+  const groundCover = relief?.groundBase && ground ? { ...(grain ?? relief.groundBase), key: `ground:${ground.reliefKey}:${GROUND_VERSION}${grain ? ':grain' : ''}`, ice: true, trueLight: true } : null;
+  if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}${relief.lakes ? ':lakes' : ''}` };
+  else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
+  // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)
+  const glacial = paleo && !simKey ? glacialSeaAt(ageOf(t)) : 0;
+  // What the map shows in exports (D84), on top of the shot's own choices.
+  const on = (k: Parameters<typeof shown>[2]) => shown(space, 'export', k);
+  const labels = !!shot.labels && on('names'), cities = shot.cities !== false && on('cities');
+  const look = terrainLook(space), terrainShown = !!look && on('terrain');
+  const seaPoints = seaLevelPoints(space);
+  // Sculpting (D98): the strokes holding at the frame's moment, applied to the heights.
+  const strokes = stampsAt(sculptOf(space), t);
+  const fieldsHere = world.all('layer').some((l) => l.kind === 'field' && l.space_id === shot.spaceId);
+  const carved = ground && (terrainShown || seaPoints.length || planetOf(space) || paleo || strokes.length || fieldsHere || frontsMindLand(world, shotTransitions(shot))) ? sculpted(ground.grid, ground.key, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
+  const rivers = carved && (planetOf(space) || simKey) && on('rivers') ? riversNow(carved.grid, carved.key, rain) : null;
+  // The land's colours in the satellite look (D100): Earth's land cover, or the planet's biomes.
+  const planet = planetOf(space);
+  const bare = carved && terrainShown && PALETTES[look.palette].cover
+    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(planet)) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) : ground?.cover ?? null))
+    : null;
+  // (With the biomes painted over it, D169.)
+  const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
+  const terrain = carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel: seaLevelAt(seaPoints, t) + glacial, override: carved.touched && basemap ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes: relief?.lakeShapes && on('lakes') ? relief.lakeShapes : null, cover, detail: detail?.heights ?? null, photo: detail?.photo ?? null, ...(lookPx > 1 ? { lookPx } : {}) } : null;
+  const passes = new Set<PassName>(def.passes.filter((p) => (p !== 'graticule' || (shot.graticule && on('graticule'))) && (p !== 'labels' || labels) && (p !== 'characters' || (shot.characters !== false && on('characters'))) && (p !== 'cities' || cities) && (p !== 'borders' || on('borders')) && (p !== 'features' || on('features')) && (p !== 'fields' || on('fields')) && (p !== 'terrain' || !!terrain?.look)));
+  const transparent = def.name === 'all' ? shot.transparent : !def.background;
+  const ls = lookStyles(shot);
+  // (Names keep clear of the frame's texts, in every pass: the texts lie over all of them, D178.)
+  const keepOut = labels || cities ? overlayKeepOut(world, shot, frame, t, width, height, view, engine) : undefined;
+  return { view, t, ls, options: { passes, transparent, layerIds: def.layerId ? [def.layerId] : visibleLayers(world, shot), basemap, transitions: transitionOptions(shot, frame), mediaSeconds: frame / shot.fps, mediaChannel: 'export', trails: !!shot.trails, trailsSince: trailsStart(shot), layout: { labels, cities }, show: { lakes: on('lakes'), coastline: on('coastline'), rivers: on('rivers'), minLakeKm2: minLakeKm2(space) }, terrain, style: ls?.style, basemapStyle: ls?.basemap, keepOut } };
+}
+
+let measuring: CanvasRenderingContext2D | null = null;
+
+/**
+ * The boxes a shot's texts will cover in a frame (west, north, east, south, in the frame's pixels), measured by
+ * laying them out on a small canvas of their own: the names on the map keep clear of them (D178).
+ */
+export function overlayKeepOut(world: World, shot: ShotSettings, frame: number, t: Instant, width: number, height: number, view?: View, engine?: Engine): Array<[number, number, number, number]> {
+  if (typeof OffscreenCanvas === 'undefined') return [];
+  measuring ??= new OffscreenCanvas(8, 8).getContext('2d') as unknown as CanvasRenderingContext2D;
+  if (!measuring) return [];
+  measuring.save();
+  try {
+    return drawShotOverlays(measuring, width, height, world, shot, frame, t, view, engine).map((r): [number, number, number, number] => [r.x, r.y, r.x + r.w, r.y + r.h]);
+  } finally { measuring.restore(); }
+}
+
+/** How many samples a frame of a galaxy in three dimensions takes in an export (D391). */
+const GALAXY_STILL_SAMPLES = 32;
+
+/**
+ * What a galaxy map's frames need before the first is drawn (D391): the render's picture where the shot looks at it
+ * flat; where the graphics card cannot draw the galaxy in three dimensions, its flat picture made at full detail.
+ */
+export async function galaxyFramesReady(galaxy: GalaxySettings | undefined, shot: ShotSettings): Promise<void> {
+  if (!galaxy) return;
+  const render = currentRender(galaxy);
+  if (render && isPictureCamera(cameraAt(shot, 0))) await preloadImages([render.file]);
+  else if (!galaxyVolume()) await galaxyImageReady(galaxy, true).catch(() => null);
+}
+
+/** One space renderer for exports (it keeps nothing between frames but where it drew). */
+let spaceRenderer: SpaceRenderer | null = null;
+
+/**
+ * A frame of a space map (D110): the stars from the shot's camera (`finish`: with the look's finish). "All" draws everything; the
+ * background pass the dark sky, the far stars and the rings; the labels pass the names; the texts
+ * pass the texts. Other passes are empty on a space map.
+ */
+export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, finish = true): void {
+  const t = timeAt(shot, frame);
+  const settings = spaceSettingsOf(world.get('map_space', shot.spaceId));
+  const scene = spaceScene(settings, t);
+  const look = settings?.look;
+  // A galaxy (D391): its render where the shot looks at it flat, else in three dimensions (its flat picture where the
+  // graphics card cannot draw that).
+  const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
+  const render = galaxy ? currentRender(galaxy) : null;
+  const flat = render && isPictureCamera(camera) ? render : null;
+  const view = flat ? pictureView(flat, camera, width, height, scene.radius) : makeSpaceView(camera, width, height, scene.radius, !!look?.chart || !!scene.row);
+  const photo = flat ? imageNow(flat.file) : null;
+  const volume = galaxy && !flat && galaxyVolume() ? { galaxy, look: appearanceOf(galaxy.appearance), still: GALAXY_STILL_SAMPLES } : undefined;
+  const all = def.name === 'all', back = def.passes.includes('background'), names = def.passes.includes('labels');
+  const realms = !all && def.passes.includes('fills'), lanes = !all && def.passes.includes('features');
+  ctx.clearRect(0, 0, width, height);
+  if (all || back || (names && shot.labels) || realms || lanes) {
+    spaceRenderer ??= new SpaceRenderer();
+    spaceRenderer.render(ctx, view, scene.cat, {
+      rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, atlas: scene.atlas, planets: all ? scene.planets : undefined,
+      photo, volume, dust: photo || volume ? undefined : scene.dust, picture: galaxy && !photo && !volume ? galaxyImageNow(galaxy, true) : undefined,
+      transparent: all ? shot.transparent : !def.background, grid: !scene.row && shot.graticule && (all || back), dropLines: all && scene.dropLines !== false, names: shot.labels && (all || names) ? 'auto' : 'none', row: scene.row,
+      only: all ? undefined : back ? 'background' : realms ? 'realms' : lanes ? 'lanes' : 'names',
+      holdings: holdingsAt(world, engine, shot.spaceId, t, (t0) => screenSecondsSince(shot, frame, t0)), lanes: lanesFor(world, engine, shot.spaceId, t),
+      look, wars: warsAmong(world, engine, t), seconds: frame / shot.fps,
+    });
+    const ls = lookStyles(shot);
+    if (finish && ls?.finish) finishLook(ctx, 0, 0, width, height, ls.look, width / 1920);
+  }
+  if (def.overlays) drawShotOverlays(ctx, width, height, world, shot, frame, t, undefined, engine);
+}
+
+/** Two 32-bit hashes of a frame's pixels: frames with the same pair are taken to be the same picture. */
+export function pixelHash(rgba: Uint8ClampedArray): [number, number] {
+  const u = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.byteLength >> 2);
+  let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+  for (let i = 0; i < u.length; i++) {
+    const v = u[i];
+    h1 = Math.imul(h1 ^ v, 16777619);
+    h2 = (Math.imul(h2 + v, 2246822519) ^ (h2 >>> 15)) | 0;
+  }
+  return [h1 >>> 0, h2 >>> 0];
+}
+
+/**
+ * Credit lines for the data a shot's frames draw (written into an export's manifest and guide; D360: a poster's
+ * file and its corner).
+ */
+export async function creditsFor(world: World, shot: ShotSettings, terrain: Ground | null, basemap: Basemap | null, nearbyStars = false, solarPhotos = false): Promise<string[]> {
+  const drawn = creditIdsFor(world, shot, terrain, basemap, nearbyStars, solarPhotos);
+  return drawn.size ? (await loadDatasetRecords()).filter((d) => drawn.has(d.id)).map((d) => `${d.name} ${d.version} (${d.licence}): ${d.credit}`) : [];
+}
+
+/** The datasets a shot's frames draw, by their ids (D360: a poster's corner names them shortly). */
+export function creditIdsFor(world: World, shot: ShotSettings, terrain: Ground | null, basemap: Basemap | null, nearbyStars = false, solarPhotos = false): Set<string> {
+  // (Close-up tiles credited whenever the map may use them: the Earth with finer heights close in, D101.)
+  const closeUp = !!terrain?.key.startsWith(EARTH_TERRAIN_KEY) && !!terrainLook(world.get('map_space', shot.spaceId))?.detail;
+  // (And the photographs of the satellite look, D138, whenever the map is drawn with them.)
+  const exportLook = terrainLook(world.get('map_space', shot.spaceId));
+  const photographed = !!terrain?.cover?.photo && !!exportLook?.photo && exportLook.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain');
+  // (And a simulated planet's land with its fine pattern, learned from photographs of the Earth: D352, closer in D369.)
+  const grained = !!terrain?.relief?.groundBaseFine && !!exportLook?.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain') && shown(world.get('map_space', shot.spaceId), 'export', 'grain');
+  return new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem'] : []), ...(closeUp ? ['terrain-tiles-close'] : []), ...(photographed || grained ? ['s2cloudless'] : []), ...(grained ? ['blue-marble-ng'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(world.get('map_space', shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
+}
+
+/**
+ * A shot's pictures loaded before its first frame is drawn (its things' and groups' pictures, D237, characters' own
+ * pictures as their icons, the current-events box's); its videos, returned, are sought to each frame as it is drawn.
+ */
+export async function preloadShot(world: World, shot: ShotSettings, frame: number): Promise<Parameters<typeof prepareVideos>[0]> {
+  const looked = shotLooksAt(world, shot, frame);
+  const fills = [...looked.all('entity').map((e) => entityStyle(e).fill), ...looked.all('entity_group').map((g) => groupStyle(g).fill)].filter((f): f is NonNullable<typeof f> => !!f?.asset);
+  const iconPictures = looked.all('entity').map((e) => entityStyle(e).icon?.asset);
+  // A flat map's own pictures, animations, videos and symbols' pictures (D386).
+  const flat = world.get('map_space', shot.spaceId)?.kind === 'plane' ? thingsOf(world, shot.spaceId).filter((t) => (t.kind === 'picture' || t.kind === 'symbol') && t.props.file).map((t) => String(t.props.file)) : [];
+  const flatVideos = flat.filter((f) => /\.(mp4|webm|mov)$/i.test(f));
+  await preloadImages([eventsBoxOf(shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures, ...flat.filter((f) => !flatVideos.includes(f))]);
+  await preloadAnimations(flat);
+  return [...fills.filter((f) => f.kind === 'video').map((f) => ({ file: f.asset!, play: f })), ...[...new Set(flatVideos)].map((file) => ({ file, play: { play: 'loop' as const } }))];
+}
+
+export interface ExportResult { dir: string; checksums: Record<string, Record<number, string>>; frames: number; seconds: number; file?: string; bytes?: number }
 
 export async function runExport(o: {
   projectId: string; world: World; engine: Engine; shot: ShotSettings; shotName: string; passNames: string[]; scale: number;
@@ -55,35 +523,143 @@ export async function runExport(o: {
 }): Promise<ExportResult> {
   const width = Math.max(16, Math.round(o.shot.width * o.scale));
   const height = Math.max(16, Math.round(o.shot.height * o.scale));
-  const defs = PASS_DEFS.filter((d) => o.passNames.includes(d.name));
-  if (!defs.length) throw new Error('Choose at least one pass to export.');
+  // A video (D121) is the whole picture; image sequences are written in stacking order, bottom first
+  // (the compositing guide lists them so), the combined picture last.
+  const video = isVideoFormat(o.shot.format);
+  const known = passDefsFor(o.world, o.shot);
+  const defs = video ? PASS_DEFS.filter((d) => d.name === 'all') : [...known.filter((d) => d.name !== 'all'), ...known.filter((d) => d.name === 'all')].filter((d) => o.passNames.includes(d.name));
+  if (!defs.length) throw new Error('Choose at least one thing to export.');
   const [f0, f1] = o.frameRange ?? [0, o.shot.frames - 1];
   const started = performance.now();
+  // The video's encoder is found first: a video this computer cannot make stops before anything is written.
+  const plan = video ? await planVideo(o.shot.format as VideoPlan['format'], width, height, o.shot.fps, o.shot.videoQuality ?? 'good') : null;
+  if (plan && 'error' in plan) throw new Error(plan.error);
+  // TIFF files (D109) are encoded here from the frame's pixels; PNG by the browser's own encoder.
+  const tiff = o.shot.format === 'tiff' || o.shot.format === 'tiff-zip', zipped = o.shot.format === 'tiff-zip';
   // Loaded before the first frame, so every frame is drawn from the same complete data.
+  const spaceMap = isSpaceMap(o.world.get('map_space', o.shot.spaceId));
+  // (Only the map of the stars around the Sun draws the HYG catalogue: invented stars, galaxies and the solar system are made here.)
+  const nearbyStars = spaceMap && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'nearby';
+  // (A solar system as photographed, D191: its pictures loaded before the first frame, and credited.)
+  const solarPhotos = spaceMap && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'solar' && !!spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.look?.photo;
+  if (solarPhotos) await preloadImages([...Object.values(PHOTO_TEXTURES), RING_TEXTURE]);
+  // (A galaxy, D391: its render's picture loaded, or where the card cannot draw it, its flat picture made, before the first frame.)
+  const galaxyDrawn = spaceMap ? spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.galaxy : undefined;
+  if (galaxyDrawn && spaceSettingsOf(o.world.get('map_space', o.shot.spaceId))?.catalogue === 'galaxy') await galaxyFramesReady(galaxyDrawn, o.shot);
+  if (nearbyStars) { await loadNearbyStars(); await loadExoplanets(); }
   const basemap = await basemapFor(o.world, o.shot.spaceId);
+  const terrain = await terrainFor(o.world, o.shot.spaceId, o.shot);
+  // Pictures and videos: every picture loaded, and every video sought to its frame before drawing.
+  // (Groups' fills too, D237: a group's picture fills its members without one of their own.)
+  const videoFills = await preloadShot(o.world, o.shot, f0);
   // Credit lines for the data drawn in these frames (written into the manifest and the guide).
-  const credits = basemap ? (await loadDatasetRecords()).filter((d) => d.id === 'natural-earth').map((d) => `${d.name} ${d.version} (${d.licence}): ${d.credit}`) : [];
+  const credits = await creditsFor(o.world, o.shot, terrain, basemap, !!nearbyStars, solarPhotos);
   const job = await Api.startExport(o.projectId, {
     credits,
-    shotName: o.scale === 1 ? o.shotName : `${o.shotName} (preview)`, width, height, fps: o.shot.fps, frameStart: f0, frameEnd: f1,
-    passes: defs.map((d) => ({ name: d.name, label: d.label, blend: d.blend, note: d.note })), transparent: o.shot.transparent,
-    historicalRange: [gregorian.format(timeAt(o.shot, f0), 'minute'), gregorian.format(timeAt(o.shot, f1), 'minute')],
+    exportDir: o.shot.exportDir ?? null,
+    shotName: o.scale === 1 ? o.shotName : `${o.shotName} (preview)`, width: plan ? plan.width : width, height: plan ? plan.height : height, fps: o.shot.fps, frameStart: f0, frameEnd: f1,
+    format: plan ? plan.format : tiff ? 'tiff' : 'png',
+    ...(plan ? { video: { codec: plan.config.codec, bitrate: plan.bitrate, quality: plan.quality } } : {}),
+    passes: defs.map((d) => ({ name: d.name, label: d.label, blend: d.blend, note: d.note })), transparent: plan ? false : o.shot.transparent,
+    historicalRange: [timeAt(o.shot, f0), timeAt(o.shot, f1)].map((t) => calendarOfSpace(o.world.get('map_space', o.shot.spaceId)).format(t, 'minute')),
+    // (The audio reference track, D151: the second of it heard at the first frame written.)
+    ...(o.shot.audio ? { audio: { file: o.shot.audio.asset, name: o.shot.audio.name, offset: o.shot.audio.offset + f0 / o.shot.fps } } : {}),
   });
-  // A fresh renderer per export: no state shared with the interface, so output never depends on it.
+  // A fresh renderer per export: no state shared with the interface, so output never depends on it
+  // (nor on the working view's performance settings: exports always draw at their own, finest quality).
   const renderer = new MapRenderer();
+  renderer.quality = { ...EXPORT_QUALITY };
+  renderer.caching = 'always';
+  if (plan) return exportVideo(o, plan, job.jobId, renderer, { basemap, terrain, videoFills, f0, f1, started });
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
   const total = (f1 - f0 + 1) * defs.length;
   let done = 0;
+  // Each frame is drawn, then encoded as a PNG by the browser while the next one is being drawn, and
+  // sent to be written. A frame that is pixel for pixel the picture before it in its pass (a still
+  // camera between events; the land and the background all through) is not encoded again: its file
+  // is copied. Several frames may be on their way at once; each pass's frames are written in order.
+  const last = new Map<string, { a: number; b: number; frame: number }>();
+  // How many frames may be on their way at once: one for each processor (encoding is what an export
+  // of a simple map waits for, and it runs beside the drawing), at least four and at most twelve,
+  // and no more than fit in about 400 MB (each holds a whole frame until it is encoded).
+  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4;
+  const inFlight = Math.max(2, Math.min(Math.max(4, Math.min(12, cores)), Math.floor(400_000_000 / (width * height * 4))));
+  const pending = new Set<Promise<unknown>>();
+  const queues = new Map<string, Promise<unknown>>();
+  let failure: unknown = null;
+  const queue = (pass: string, work: () => Promise<unknown>): void => {
+    const p = (queues.get(pass) ?? Promise.resolve()).then(work).then(() => { o.onProgress?.(++done, total); }, (e) => { failure ??= e; });
+    queues.set(pass, p);
+    pending.add(p);
+    void p.finally(() => pending.delete(p));
+  };
   for (let frame = f0; frame <= f1; frame++) {
+    // Close in on the Earth, the frame's finer heights (D101), waited for.
+    const detail = await detailForFrame(o.world, o.shot, frame, width, height, terrain);
     for (const def of defs) {
-      if (o.isCancelled?.()) throw new Error('Export cancelled.');
-      renderFrame(ctx, renderer, o.world, o.engine, o.shot, frame, def, width, height, basemap);
-      const data = ctx.getImageData(0, 0, width, height).data;
-      await Api.sendFrame(o.projectId, job.jobId, def.name, frame, width, height, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
-      o.onProgress?.(++done, total);
+      if (failure) throw failure;
+      if (o.isCancelled?.()) { await Promise.allSettled(pending); throw new Error('Export cancelled.'); }
+      await exportFrame(ctx, renderer, o.world, o.engine, o.shot, frame, def, width, height, basemap, terrain, detail, videoFills);
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      const [a, b] = pixelHash(pixels);
+      const before = last.get(def.name);
+      if (before && before.a === a && before.b === b) {
+        const sameAs = before.frame;
+        queue(def.name, () => Api.repeatFrame(o.projectId, job.jobId, def.name, frame, sameAs));
+      } else if (tiff) {
+        last.set(def.name, { a, b, frame });
+        // (The pixels are this frame's own copy: encoded while the next frame is drawn.)
+        queue(def.name, async () => Api.sendTiffFrame(o.projectId, job.jobId, def.name, frame, new Blob([(await encodeTiff(pixels, width, height, zipped ? 'zip' : 'none', deflateInBrowser)) as BlobPart], { type: 'image/tiff' })));
+      } else {
+        last.set(def.name, { a, b, frame });
+        // The canvas is copied now; encoding goes on in the background.
+        const png = canvas.convertToBlob({ type: 'image/png' });
+        queue(def.name, async () => Api.sendPngFrame(o.projectId, job.jobId, def.name, frame, await png));
+      }
+      // Not too many pictures waiting to be encoded and written (each holds a whole frame).
+      while (pending.size >= inFlight) await Promise.race(pending);
     }
   }
+  await Promise.all(pending);
+  if (failure) throw failure;
   const fin = await Api.finishExport(o.projectId, job.jobId);
   return { dir: fin.dir, checksums: fin.checksums, frames: f1 - f0 + 1, seconds: (performance.now() - started) / 1000 };
+}
+
+/**
+ * A shot as one video file (D121): each frame drawn as the "All" pass is (opaque: a video has no
+ * transparency), handed to the browser's encoder while the next is drawn, and the file's bytes sent to
+ * the data service as they come. The encoder sets the pace: drawing waits while it has several frames.
+ */
+async function exportVideo(
+  o: Parameters<typeof runExport>[0], plan: VideoPlan, jobId: string, renderer: MapRenderer,
+  p: { basemap: Basemap | null; terrain: Ground | null; videoFills: Parameters<typeof prepareVideos>[0]; f0: number; f1: number; started: number },
+): Promise<ExportResult> {
+  const { width, height } = plan;
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
+  const shot: ShotSettings = { ...o.shot, transparent: false };
+  const all = PASS_DEFS.find((d) => d.name === 'all')!;
+  const sink = new UploadSink((at, bytes) => Api.sendVideoBytes(o.projectId, jobId, at, bytes));
+  const encoder = new VideoFileEncoder(plan, sink.write);
+  const total = p.f1 - p.f0 + 1;
+  try {
+    for (let frame = p.f0; frame <= p.f1; frame++) {
+      if (o.isCancelled?.()) throw new Error('Export cancelled.');
+      const detail = await detailForFrame(o.world, shot, frame, width, height, p.terrain);
+      await exportFrame(ctx, renderer, o.world, o.engine, shot, frame, all, width, height, p.basemap, p.terrain, detail, p.videoFills);
+      await encoder.add(canvas);
+      await sink.room();
+      o.onProgress?.(frame - p.f0 + 1, total);
+    }
+    await encoder.finish();
+    await sink.done();
+  } catch (e) {
+    encoder.close();
+    await sink.done().catch(() => undefined);
+    throw e;
+  }
+  const fin = await Api.finishExport(o.projectId, jobId);
+  return { dir: fin.dir, checksums: {}, frames: total, seconds: (performance.now() - p.started) / 1000, file: fin.video, bytes: sink.sent };
 }

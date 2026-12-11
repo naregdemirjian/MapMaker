@@ -1,0 +1,94 @@
+diff --git a/src/planet/tectonics/reorganise.ts b/src/planet/tectonics/reorganise.ts
+index 0b74c46..fd083a1 100644
+--- a/src/planet/tectonics/reorganise.ts
++++ b/src/planet/tectonics/reorganise.ts
+@@ -222,10 +222,72 @@ export function partByContinents(state: TectonicState, members: Plate[]): boolea
+   return true;
+ }
+ 
++/**
++ * (A trial, `jump`) A trench out at sea goes to the edge of the continent above it. Where one plate's ocean floor
++ * goes down under another's and the plate above carries a continent, the floor of the plate above that lies
++ * between the trench and its continent (every cell of its floor going with the coast cell nearest it; the coast
++ * the trench's cells go with) is given to the plate going down, for good: the trench is then at the continent's
++ * edge, as the Earth's are round the Pacific, and takes the oldest floor of that ocean first. The greatest such
++ * trench of each plate at a reconsideration. Returns how many trenches were moved.
++ */
++/** (For the bench) How often `jumpToMargins` was called, how many pairs of plates closed at sea, how many had a continent above with its coast found, how many trenches were moved. */
++export const JUMPS = { calls: 0, pairs: 0, coast: 0, moved: 0 };
++export function jumpToMargins(state: TectonicState): number {
++  const { mesh, owner, ref, plates } = state, { n, nbrStart, nbr } = mesh;
++  // The cells of ocean floor above a trench, by the plate above and the plate going down.
++  const pairs = new Map<number, number[]>();
++  for (let c = 0; c < n; c++) {
++    const lower = state.subducting[c], upper = owner[c];
++    if (lower < 0 || upper < 0 || upper === lower || plates[upper].kind[ref[c]] !== CRUST.oceanic) continue;
++    const key = upper * 4096 + lower;
++    let list = pairs.get(key);
++    if (!list) pairs.set(key, (list = []));
++    list.push(c);
++  }
++  const best = new Map<number, [number, number[]]>();
++  for (const [key, cells] of pairs) { const u = Math.floor(key / 4096); if (cells.length >= 3 && (!best.has(u) || cells.length > best.get(u)![1].length)) best.set(u, [key % 4096, cells]); }
++  let moved = 0;
++  JUMPS.calls++; JUMPS.pairs += best.size;
++  const label = new Int32Array(n), take = new Uint8Array(n);
++  for (const [u, [lower, cells]] of best) {
++    const p = plates[u];
++    if (!plates[lower] || groupOf(state, u) === groupOf(state, lower)) continue;
++    const sea = (c: number) => owner[c] === u && p.kind[ref[c]] === CRUST.oceanic;
++    // Every cell of the plate's floor with the coast cell (of its own continent) nearest it.
++    label.fill(-1);
++    let front: number[] = [];
++    for (let c = 0; c < n; c++) {
++      if (!sea(c)) continue;
++      for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) { const j = nbr[k]; if (owner[j] === u && p.kind[ref[j]] === CRUST.continental) { label[c] = c; front.push(c); break; } }
++    }
++    if (!front.length) continue;
++    while (front.length) {
++      const next: number[] = [];
++      for (const c of front) for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) { const j = nbr[k]; if (label[j] < 0 && sea(j)) { label[j] = label[c]; next.push(j); } }
++      front = next;
++    }
++    const facing = new Set<number>();
++    for (const c of cells) if (label[c] >= 0) facing.add(label[c]);
++    if (!facing.size) continue;
++    JUMPS.coast++;
++    take.fill(0);
++    for (let c = 0; c < n; c++) if (label[c] >= 0 && facing.has(label[c])) take[ref[c]] = 1;
++    const q = splitPlate(state, p, (r) => take[r] === 1);
++    if (!q) continue;
++    const g = groupOf(state, lower);
++    state.group[q.id] = g; state.weldTime[q.id] = CAPTURED;
++    q.omega.set(plates[g].omega);
++    moved++; JUMPS.moved++;
++  }
++  return moved;
++}
++
+ export function reorganise(state: TectonicState) {
+   const { mesh, plates, owner } = state;
+   const { n, xyz, nbrStart, nbr } = mesh;
+   const sphere = 4 * Math.PI;
++  // (A trial) Trenches out at sea go to the edges of the continents above them.
++  if (weldOf(state.params).jump > 0) jumpToMargins(state);
+   let stats = plateStats(state);
+   const WELD = weldOf(state.params);
+   // The Wilson cycle: large or old welds break where they were sewn (D301: or the group parts in two along a fresh line).
+diff --git a/src/planet/tectonics/shape.ts b/src/planet/tectonics/shape.ts
+index 97d10af..e9ec9ce 100644
+--- a/src/planet/tectonics/shape.ts
++++ b/src/planet/tectonics/shape.ts
+@@ -43,9 +43,9 @@ export const SHAPE = {
+  *    ocean floor nearest it (reorganise.ts partByContinents). Before, all the continents and most of the ocean floor
+  *    came to move as one plate, three quarters of the planet (the Earth's greatest is a fifth). 0: never.
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.3, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; jump: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.3, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, jump: 0 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, jump: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);

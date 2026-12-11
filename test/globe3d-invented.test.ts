@@ -1,0 +1,192 @@
+// The project's invented planet on the globe (D404): which maps are of one, its size, day, year, tilt and air from its
+// settings, its sea painted in by depth (frozen sea white), and the world made of it: its seasons, its star over a locked
+// planet's longitude 0, its air.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { isInventedMap, specOf, rampAt, forGlobe, globeLand, globeSea } from '../src/ui/globe-paint.ts';
+import { inventedWorld, inventedAir, subSolarOn } from '../src/globe3d/worlds.ts';
+import { cleanSettings, cleanLooks, planetLookOf, presetsFor, hexLinear, EARTH_SKY, DEFAULT_SETTINGS, PLANET_LOOK_KEYS } from '../src/globe3d/settings.ts';
+import { air, EARTH_AIR } from '../src/globe3d/scene.ts';
+import { newDefinition, canonicalDefinition, type PlanetDefinition } from '../src/planet/model/definition.ts';
+import { derive } from '../src/planet/model/physics.ts';
+import { SEA_FROM_SPACE } from '../src/terrain/look.ts';
+import type { ElevationGrid } from '../src/terrain/grid.ts';
+
+const simSpace = (def: PlanetDefinition, name = 'Aster') => ({
+  kind: 'sphere' as const, name, radius_m: def.body.radiusKm * 1000,
+  settings: JSON.stringify({ sim: { definition: canonicalDefinition({ ...def, name }) } }),
+});
+const planetSpace = { kind: 'sphere' as const, name: 'Quick', radius_m: 5_000_000, settings: JSON.stringify({ planet: { preset: 'earthlike', seed: 4 } }) };
+const earthSpace = { kind: 'sphere' as const, name: 'Earth', radius_m: 6_371_008.8, settings: JSON.stringify({ basemap: 'natural-earth' }) };
+
+test('which maps are of an invented planet: a simulated one or a generated one, not the Earth or a flat map', () => {
+  assert.equal(isInventedMap(simSpace(newDefinition('earthlike', 3))), true);
+  assert.equal(isInventedMap(planetSpace), true);
+  assert.equal(isInventedMap(earthSpace), false);
+  assert.equal(isInventedMap({ ...planetSpace, kind: 'plane' as const }), false);
+  assert.equal(isInventedMap(null), false);
+});
+
+test("an invented planet's size, day, year, tilt and air: a simulated one's from its settings, a generated one's the Earth's", () => {
+  const def = newDefinition('earthlike', 3), d = derive(def), s = specOf(simSpace(def));
+  assert.equal(s.name, 'Aster');
+  assert.equal(s.R, def.body.radiusKm);
+  assert.equal(s.tiltDeg, def.body.tiltDeg);
+  assert.equal(s.dayHours, def.body.dayHours);
+  assert.equal(s.yearDays, d.yearDays);
+  assert.equal(s.au, def.orbit.semiMajorAu);
+  assert.equal(s.pressureBar, def.atmosphere.pressureBar);
+  assert.equal(s.locked, false);
+  assert.ok(s.scaleHeightKm > 4 && s.scaleHeightKm < 15, `${s.scaleHeightKm}`);
+  assert.equal(specOf(simSpace(newDefinition('tidally-locked', 3))).locked, true, 'a locked planet stays locked');
+  const q = specOf(planetSpace);
+  assert.deepEqual(q, { name: 'Quick', R: 5000, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5 });
+});
+
+test("the sea's colours by depth: the map's stops, straight between them", () => {
+  const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  assert.deepEqual(rampAt(SEA_FROM_SPACE, -11000), hex(SEA_FROM_SPACE[0][1]), 'below the deepest stop, its colour');
+  assert.deepEqual(rampAt(SEA_FROM_SPACE, 50), hex(SEA_FROM_SPACE[SEA_FROM_SPACE.length - 1][1]));
+  for (const [m, c] of SEA_FROM_SPACE) assert.deepEqual(rampAt(SEA_FROM_SPACE, m).map(Math.round), hex(c));
+  const [[m0, c0], [m1, c1]] = [SEA_FROM_SPACE[2], SEA_FROM_SPACE[3]];
+  const mid = rampAt(SEA_FROM_SPACE, (m0 + m1) / 2), a = hex(c0), b = hex(c1);
+  mid.forEach((v, k) => assert.ok(Math.abs(v - (a[k] + b[k]) / 2) < 1e-9));
+});
+
+test("the map's colours as the globe's photograph has them: the land darker and less blue, snow kept, the deep sea the Earth's", () => {
+  // (The Earth's own in the two photographs, on the land: a forest, a desert; snow.)
+  const near = (a: number[], b: number[], d: number) => a.every((v, k) => Math.abs(v - b[k]) <= d);
+  assert.ok(near(globeLand(49, 64, 53), [49, 55, 25], 6), `a forest: ${globeLand(49, 64, 53)}`);
+  assert.ok(near(globeLand(176, 142, 104), [126, 107, 74], 16), `a desert: ${globeLand(176, 142, 104)}`);
+  assert.deepEqual(globeLand(235, 238, 240), [235, 238, 240], 'snow and ice as they are');
+  // (Brighter stays brighter.)
+  for (let v = 1; v < 256; v += 3) assert.ok(globeLand(v, v, v)[1] >= globeLand(v - 1, v - 1, v - 1)[1]);
+  // (The deep sea as the Blue Marble's, 3, 5, 20; the shallows lighter.)
+  assert.ok(near(globeSea(-4500), [3, 5, 20], 2), `${globeSea(-4500)}`);
+  const sh = globeSea(-20), deep = globeSea(-6000);
+  assert.ok(sh[0] + sh[1] + sh[2] > deep[0] + deep[1] + deep[2]);
+});
+
+test('the colours for the globe: open sea by its depth and wet, frozen sea white and dry, land as the globe has it, heights above the sea', () => {
+  // (Two cells by two: land, shallow sea; deep sea, deep sea. The colours twice as fine.)
+  const grid: ElevationGrid = { width: 2, height: 2, step: 10, data: Int16Array.from([50, -5, -300, -300]) };
+  const W = 4, H = 4, px = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) px.set([100, 120, 60, 0], 4 * i);
+  // (Frozen: the cover's alpha high, in the deep sea's right half.)
+  for (const [x, y] of [[2, 2], [3, 2], [2, 3], [3, 3]]) px[4 * (y * W + x) + 3] = 255;
+  const sea = 100, { water, km } = forGlobe(grid, { width: W, height: H, pixels: px, ice: true }, sea);
+  [0.4, -0.15, -3.1, -3.1].forEach((v, i) => assert.ok(Math.abs(km[i] - v) < 1e-6, `km above the sea: ${km[i]}`));
+  const at = (x: number, y: number) => [...px.slice(4 * (y * W + x), 4 * (y * W + x) + 4)];
+  const wet = (x: number, y: number) => water[4 * (y * W + x)];
+  assert.deepEqual(at(0, 0), [...globeLand(100, 120, 60), 255], 'land as the globe has it');
+  assert.equal(wet(0, 0), 0);
+  assert.deepEqual(at(3, 0), [...globeSea(-150), 255], 'shallow sea by its depth');
+  assert.equal(wet(3, 0), 255);
+  assert.deepEqual(at(0, 3), [...globeSea(-3100), 255], 'deep sea by its depth');
+  assert.equal(wet(0, 3), 255);
+  assert.deepEqual(at(3, 3), [224, 233, 240, 255], 'frozen sea white');
+  assert.equal(wet(3, 3), 0, 'no water shines from ice');
+  for (let i = 0; i < W * H; i++) assert.equal(water[4 * i + 3], 255);
+  // (Ice only where the cover says it marks ice; a world without a sea is all land.)
+  const px2 = new Uint8ClampedArray(W * H * 4).fill(255);
+  forGlobe(grid, { width: W, height: H, pixels: px2, ice: false }, sea);
+  assert.deepEqual([...px2.slice(4 * 15, 4 * 16)], [...globeSea(-3100), 255]);
+  const px3 = new Uint8ClampedArray(W * H * 4).fill(7), dry = forGlobe({ ...grid, noSea: true }, { width: W, height: H, pixels: px3 }, 0);
+  const seven = globeLand(7, 7, 7);
+  assert.ok([...px3].every((v, i) => v === (i % 4 === 3 ? 255 : seven[i % 4])), 'nothing painted on a world with no sea');
+  assert.ok([...dry.water].every((v, i) => v === (i % 4 === 3 ? 255 : 0)));
+});
+
+const spec = { name: 'Aster', R: 7000, tiltDeg: 30, dayHours: 20, yearDays: 400, au: 1.2, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8 };
+const J2000 = 2451545;
+
+test('an invented planet as a world: its seasons by its tilt, its day by its turning, its star over a locked one', () => {
+  const w = inventedWorld(spec);
+  assert.equal(w.id, 'invented');
+  assert.equal(w.R, 7000);
+  assert.equal(w.kind, 0, 'drawn from its own pictures, as the Earth');
+  assert.equal(w.moon, false);
+  const lat = (jd: number) => subSolarOn(w, jd)[1];
+  assert.ok(Math.abs(lat(J2000)) < 1e-6, 'its northern spring at J2000');
+  assert.ok(Math.abs(lat(J2000 + 100) - 30) < 1e-6, 'its northern midsummer a quarter of its year on');
+  assert.ok(Math.abs(lat(J2000 + 300) + 30) < 1e-6, 'its southern midsummer three quarters on');
+  // (Its star a long way off: its year's distance.)
+  const s = w.sun(J2000 + 37);
+  assert.ok(Math.abs(Math.hypot(...s) / 1.495978707e8 - 1.2) < 1e-9);
+  // (Half a day on, its star over the other side, less the little it moved along its year.)
+  const lon = (jd: number) => subSolarOn(w, jd)[0];
+  const half = 10 / 24, moved = ((lon(J2000 + 7 + half) - lon(J2000 + 7) + 540) % 360) - 180;
+  assert.ok(Math.abs(Math.abs(moved) - 180) < 1, `${moved}`);
+  // (Locked: its star over longitude 0 all year, its seasons as its tilt gives them.)
+  const locked = inventedWorld({ ...spec, locked: true, dayHours: 400 * 24 });
+  for (const jd of [J2000, J2000 + 33, J2000 + 100, J2000 + 271.5]) {
+    const [l, b] = subSolarOn(locked, jd);
+    assert.ok(Math.abs(l) < 1e-6, `${jd}: ${l}`);
+    assert.ok(Math.abs(b - lat(jd)) < 1e-6);
+  }
+});
+
+test("an invented planet's air: none when there is next to none, the Earth's like the Earth's, a thick one capped", () => {
+  assert.equal(inventedAir(0), null);
+  assert.equal(inventedAir(0.0004), null);
+  assert.deepEqual(inventedAir(1.013, 1, 8), { k: 1, dust: 1, H: 8, top: 96 });
+  const thin = inventedAir(0.006, 0.38, 11)!;
+  assert.ok(thin.k! > 0.005 && thin.k! < 0.02 && thin.dust! < 0.02, JSON.stringify(thin));
+  const thick = inventedAir(92, 0.9, 15)!;
+  assert.equal(thick.k, 40);
+  assert.equal(thick.dust, 3);
+  assert.equal(thick.top, 180, 'its air rises as far as its scale height');
+  assert.equal(inventedAir(1, 1, 500)!.H, 60, 'the scale height within reason');
+  assert.equal(inventedWorld({ ...spec, pressureBar: 0 }).air, null);
+});
+
+test('the invented planet kept as the world shown; its views with a sunrise only when it has air', () => {
+  assert.equal(cleanSettings({ world: 'invented' }, 0).world, 'invented');
+  assert.equal(cleanSettings({ world: 'pluto' }, 0).world, 'earth');
+  assert.deepEqual(presetsFor('invented', 'Aster', true).map((p) => p.id), ['photo', 'station', 'down', 'sun']);
+  assert.deepEqual(presetsFor('invented', 'Aster', false).map((p) => p.id), ['photo', 'station', 'down']);
+});
+
+test("your planet's look: colours and rings kept valid, the Earth's sky by default, a sky of another colour scattering it", () => {
+  const d = DEFAULT_SETTINGS;
+  assert.equal(d.seaStrength, 0, 'the sea as made at first');
+  assert.equal(d.landStrength, 0, 'the land as made at first');
+  assert.equal(d.rings, false);
+  const sky = hexLinear(EARTH_SKY), want = EARTH_AIR.rayleigh.map((v) => v / EARTH_AIR.rayleigh[2]);
+  sky.forEach((v, k) => assert.ok(Math.abs(v - want[k]) < 0.01, `the Earth's sky: ${sky} against ${want}`));
+  const s = cleanSettings({ seaColour: '#12AB34', seaStrength: 3, landColour: 'red', skyColour: '#ff0000', rings: true, ringInner: 2.5, ringOuter: 2.2, ringOpacity: -1 }, 0);
+  assert.equal(s.seaColour, '#12ab34');
+  assert.equal(s.seaStrength, 1);
+  assert.equal(s.landColour, d.landColour, 'a colour not written as #rrggbb is not kept');
+  assert.equal(s.skyColour, '#ff0000');
+  assert.equal(s.rings, true);
+  assert.equal(s.ringInner, 2.5);
+  assert.ok(Math.abs(s.ringOuter - 2.55) < 1e-9, 'the outer edge beyond the inner');
+  assert.equal(s.ringOpacity, 0);
+  // (A red sky scatters red as the Earth's scatters blue, as strongly.)
+  const red = air(6371, { sky: [1, 0.2, 0.05] }), blue = air(6371);
+  assert.ok(Math.abs(red.rayleigh[0] - blue.rayleigh[2]) < 1e-12);
+  assert.ok(red.rayleigh[2] < red.rayleigh[0] / 10);
+  assert.deepEqual(blue.rayleigh, EARTH_AIR.rayleigh);
+  const c = hexLinear('#ffffff');
+  assert.deepEqual(c, [1, 1, 1]);
+  assert.ok(Math.abs(hexLinear('#808080')[0] - 0.2158605) < 1e-6);
+});
+
+test("your planet's looks kept by name: its look's settings only, made valid, names unique", () => {
+  const s = cleanSettings({ rings: true, seaColour: '#000000', mapLook: 'atlas', exposure: 1 }, 0), look = planetLookOf(s);
+  assert.deepEqual(Object.keys(look).sort(), [...PLANET_LOOK_KEYS].sort());
+  assert.equal(look.rings, true);
+  assert.equal(look.exposure, 1);
+  assert.ok(!('mapLook' in look) && !('world' in look) && !('time' in look), 'not the map, the world or the time');
+  const kept = cleanLooks([
+    { name: '  Rusty  ', look: { ...look, ringOpacity: 9 } }, { name: 'Rusty', look }, { name: '', look }, { look }, 'x',
+    { name: 'A very long name that goes on and on beyond forty letters', look: { landColour: '#abcdef' } },
+  ]);
+  assert.deepEqual(kept.map((l) => l.name), ['Rusty', 'A very long name that goes on and on bey']);
+  assert.equal(kept[0].look.ringOpacity, 1, 'made valid');
+  assert.equal(kept[1].look.landColour, '#abcdef');
+  assert.equal(kept[1].look.rings, false, 'what was not kept is as at first');
+  assert.deepEqual(cleanLooks(null), []);
+  assert.equal(cleanLooks(Array.from({ length: 30 }, (_, i) => ({ name: `L${i}`, look }))).length, 24);
+});

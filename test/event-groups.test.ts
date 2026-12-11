@@ -77,10 +77,33 @@ test('event groups: deleting an event removes its memberships; an alternative ve
   assert.throws(() => cmd.setEventGroups(world, 'evt_base', [g]), /Choose an event/);
 });
 
+test('event groups: a new group goes after the last even when others were deleted; reorder and move between groups (D209)', () => {
+  const { world, ev } = project();
+  const a = cmd.createEventGroup(world, 'A').result;
+  const b = cmd.createEventGroup(world, 'B').result;
+  cmd.deleteEventGroup(world, a);
+  const c = cmd.createEventGroup(world, 'C').result;
+  const order = () => world.all('event_group').sort((x, y) => x.sort_order - y.sort_order).map((g) => g.id);
+  assert.notEqual(world.get('event_group', c)!.sort_order, world.get('event_group', b)!.sort_order, 'no tie with a group still there');
+  assert.deepEqual(order(), [b, c]);
+  const r = cmd.orderEventGroups(world, [c]);
+  assert.deepEqual(order(), [c, b], 'named groups first, the rest keep their places after');
+  world.applyDiffs(invertDiffs(r.diffs));
+  assert.deepEqual(order(), [b, c], 'one undo');
+  const war = ev('War', 1200);
+  cmd.setEventGroups(world, war, [b]);
+  const m = cmd.moveEventToGroup(world, war, b, c);
+  assert.deepEqual(cmd.groupsOfEvent(world, war), [c]);
+  world.applyDiffs(invertDiffs(m.diffs));
+  assert.deepEqual(cmd.groupsOfEvent(world, war), [b]);
+  cmd.moveEventToGroup(world, war, b, null);
+  assert.deepEqual(cmd.groupsOfEvent(world, war), [], 'out of every group');
+});
+
 /** Turn a project file into exactly what version 1 of Map Maker wrote. */
 function makeVersion1(file: string): void {
   const db = new DatabaseSync(file);
-  db.exec("DROP TABLE event_group; DROP TABLE event_group_member; UPDATE meta SET value = '1' WHERE key = 'schema_version';");
+  db.exec("DROP TABLE event_group; DROP TABLE event_group_member; DROP TABLE entity_group; DROP TABLE branch; ALTER TABLE entity DROP COLUMN style; ALTER TABLE entity DROP COLUMN group_id; UPDATE meta SET value = '1' WHERE key = 'schema_version';");
   db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   db.close();
 }
@@ -104,7 +127,6 @@ test('a version 1 project file is upgraded when opened: backup first, content in
     const db2 = reg2.get(info.id);
     const meta = () => Object.fromEntries(db2.snapshot().meta!.map((m) => [m.key, m.value]));
     assert.equal(meta().schema_version, String(SCHEMA_VERSION));
-    assert.equal(SCHEMA_VERSION, 2);
     // A backup taken before upgrading still holds the file exactly as version 1 wrote it.
     const versionOf = (f: string) => { const d = new DatabaseSync(f, { readOnly: true }); try { return (d.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value; } finally { d.close(); } };
     const preUpgrade = db2.backups().filter((b) => versionOf(b.file) === '1');
@@ -119,6 +141,9 @@ test('a version 1 project file is upgraded when opened: backup first, content in
     db2.commit(g.label, g.diffs, db2.journalState().head);
     const m = cmd.setEventGroups(w2, war, [g.result]);
     db2.commit(m.label, m.diffs, db2.journalState().head);
+    // So do branches (format 7), which version 1 had no table for.
+    const br = cmd.createBranch(w2, { name: 'What if', from: Y(1250) });
+    db2.commit(br.label, br.diffs, db2.journalState().head);
     // Restoring the pre-upgrade backup brings back its content (no groups) but not the old file format.
     db2.restoreBackup(preUpgrade[0].file.split(/[\\/]/).pop()!);
     assert.equal(meta().schema_version, String(SCHEMA_VERSION));
@@ -130,6 +155,7 @@ test('a version 1 project file is upgraded when opened: backup first, content in
     const reg3 = new ProjectRegistry(root);
     const w3 = World.fromSnapshot(reg3.get(info.id).snapshot());
     assert.deepEqual(cmd.groupsOfEvent(w3, war), [g.result]);
+    assert.equal(w3.get('branch', br.result)?.name, 'What if');
     assert.equal(reg3.get(info.id).backups().filter((b) => versionOf(b.file) === '1').length, 1, 'opening an up-to-date file needs no further upgrade');
     reg3.closeAll();
   } finally { rmSync(root, { recursive: true, force: true }); }
@@ -154,5 +180,40 @@ test('a project saved by a newer version of Map Maker is refused, not damaged', 
     const check = new DatabaseSync(file, { readOnly: true });
     assert.equal((check.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, String(SCHEMA_VERSION + 1));
     check.close();
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a version 2 file gains entity styles when opened; its old undo history still undoes and redoes', () => {
+  const root = temp();
+  try {
+    const reg = new ProjectRegistry(root);
+    const info = reg.create('Version 2 Film');
+    const db = reg.get(info.id);
+    const world = World.fromSnapshot(db.snapshot());
+    // Undo history as version 2 wrote it: entity rows without a style column.
+    const r = cmd.createEntity(world, { type_id: 'polity', name: 'Varn' });
+    const old = r.diffs.map((d) => ({ ...d, after: d.after ? Object.fromEntries(Object.entries(d.after).filter(([k]) => k !== 'style')) : null })) as typeof r.diffs;
+    db.commit(r.label, old, db.journalState().head);
+    reg.closeAll();
+    const file = ProjectDb.databasePath(join(root, `${info.id}.mapmaker`));
+    const raw = new DatabaseSync(file);
+    raw.exec("ALTER TABLE entity DROP COLUMN style; ALTER TABLE entity DROP COLUMN group_id; DROP TABLE entity_group; UPDATE meta SET value = '2' WHERE key = 'schema_version'; PRAGMA wal_checkpoint(TRUNCATE);");
+    raw.close();
+
+    const reg2 = new ProjectRegistry(root);
+    const db2 = reg2.get(info.id);
+    const varn = db2.snapshot().entity!.find((e) => e.name === 'Varn')!;
+    assert.equal(varn.style, '{}', 'existing countries get an empty style');
+    db2.undo();
+    assert.ok(!db2.snapshot().entity!.some((e) => e.name === 'Varn'), 'the old step undoes');
+    db2.redo();
+    assert.equal(db2.snapshot().entity!.find((e) => e.name === 'Varn')!.style, '{}', 'and redoes, with the default style');
+    const w2 = World.fromSnapshot(db2.snapshot());
+    const st = cmd.setEntityStyle(w2, varn.id, { label: { color: '#ff0000' } });
+    db2.commit(st.label, st.diffs, db2.journalState().head);
+    reg2.closeAll();
+    const reg3 = new ProjectRegistry(root);
+    assert.equal(JSON.parse(reg3.get(info.id).snapshot().entity!.find((e) => e.name === 'Varn')!.style).label.color, '#ff0000');
+    reg3.closeAll();
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

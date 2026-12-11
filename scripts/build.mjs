@@ -1,5 +1,6 @@
 // Builds the two runnable parts of Map Maker:
-//   dist/ui/      the browser interface (React + map engine), one bundled script
+//   dist/ui/      the browser interface (React + map engine), one bundled script, the planet engine's worker, the finer heights' worker
+//                 and the globe (D401: its own script, loaded when its studio first opens)
 //   dist/server.mjs  the local data service (Node built-ins only, no native modules)
 //   dist/desktop/main.mjs  the desktop app (Electron main process hosting the same service)
 // Both are self-contained, so the dist folder runs on any machine with Node.js >= 22.18.
@@ -25,6 +26,45 @@ await build({
   sourcemap: true,
   jsx: 'automatic',
   define: { ...define, 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'warning',
+});
+
+// The planetary engine's worker (D152): its stages run off the interface's thread.
+await build({
+  entryPoints: [join(root, 'src/planet/worker/entry.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome120',
+  outfile: join(out, 'ui/planet-worker.js'),
+  sourcemap: true,
+  define,
+  logLevel: 'warning',
+});
+
+// The worker that makes the Earth's finer heights (D357): tiles decoded and grids built off the interface's thread.
+await build({
+  entryPoints: [join(root, 'src/terrain/detail-worker.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome120',
+  outfile: join(out, 'ui/detail-worker.js'),
+  sourcemap: true,
+  define,
+  logLevel: 'warning',
+});
+
+// The globe (D401): its own bundle, loaded only when the Globe studio first opens (the app's own does not grow).
+await build({
+  entryPoints: [join(root, 'src/globe3d/entry.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome120',
+  outfile: join(out, 'ui/globe3d.js'),
+  sourcemap: true,
+  define,
   logLevel: 'warning',
 });
 
@@ -59,4 +99,4 @@ copyFileSync(join(root, 'src/ui/styles.css'), join(out, 'ui/styles.css'));
 // Map data (Natural Earth basemap and the dataset licence records) is served with the interface.
 cpSync(join(root, 'data'), join(out, 'ui/data'), { recursive: true });
 writeFileSync(join(out, 'BUILD.txt'), `Map Maker ${pkg.version}\nBuilt ${new Date().toISOString()}\n`);
-console.log('Built dist/ui/app.js, dist/server.mjs and dist/desktop/main.mjs');
+console.log('Built dist/ui/app.js, dist/ui/planet-worker.js, dist/ui/detail-worker.js, dist/ui/globe3d.js, dist/server.mjs and dist/desktop/main.mjs');
