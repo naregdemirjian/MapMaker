@@ -10,7 +10,7 @@ change it when the user changes a wish.
   and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D394** (D400 to D405 are the globe's: after D399 go on from D406).
+  trying a thing again. **The next number is D395** (D400 to D405 are the globe's: after D399 go on from D406).
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -94,7 +94,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
   The plan's "later" waits for the user.
 - **City maps** (design D387, D388, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user. Real cities
   measured: `docs/research/city-maps/real/`.
-- **The globe** (D400 to D405, `docs/GLOBE_PLAN.md`): done, five steps. 60 fps first.
+- **The globe** (D400 to D405, `docs/GLOBE_PLAN.md`): done. 60 fps first. A program reads 16 pictures at most
+  (D394: Direct3D; checked on Windows in 4 minutes: the build's `check: globe`).
 - **Galaxy maps (D391, D392)**: in 3D, rendered as photographs, sharp close in; an atlas look.
 
 ## The user

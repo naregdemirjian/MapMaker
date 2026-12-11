@@ -152,7 +152,8 @@ export class GlobeView {
     host.appendChild(canvas);
     this.canvas = canvas;
     this.renderer = new GlobeRenderer(canvas);
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.o.onLost?.(); });
+    // (Not when the globe itself let go of it, on being put away: D394, a globe that failed was made again without end.)
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!this.disposed) this.o.onLost?.(); });
     this.listen();
     this.resizeObs = new ResizeObserver(() => this.invalidate());
     this.resizeObs.observe(host);

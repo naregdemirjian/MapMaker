@@ -85,7 +85,27 @@ try {
   log(ok ? `ready after ${took.toFixed(1)} s` : `not ready after ${took.toFixed(1)} s`);
   await Promise.race([page.screenshot({ path: join(OUT, 'globe.png') }), new Promise((r) => setTimeout(r, 30000))]).catch(() => undefined);
   if (ok && took > LIMIT) { ok = false; log(`too slow: the limit is ${LIMIT} s`); }
+  if (ok) {
+    // The Earth is in the picture: once the sharp frame is drawn, a good share of the globe's box is lit, and part of it blue.
+    await page.waitForFunction(() => (document.querySelector('[data-testid=globe-panel]') as HTMLElement | null)?.dataset.kind === 'sharp', undefined, { timeout: 300000, polling: 500 });
+    await new Promise((r) => setTimeout(r, 1000));
+    const shot = (await page.getByTestId('globe-canvas').screenshot({ path: join(OUT, 'globe-canvas.png') })).toString('base64');
+    // (Counted in the page, which reads any PNG.)
+    const { lit, blue, n } = await page.evaluate(async (b64) => {
+      const img = new Image();
+      await new Promise((r, j) => { img.onload = r; img.onerror = j; img.src = `data:image/png;base64,${b64}`; });
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let lit = 0, blue = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i] + d[i + 1] + d[i + 2] > 90) lit++; if (d[i + 2] > 60 && d[i + 2] > d[i] * 1.3) blue++; }
+      return { lit, blue, n: c.width * c.height };
+    }, shot);
+    log(`the picture: ${((100 * lit) / n).toFixed(1)}% lit, ${((100 * blue) / n).toFixed(1)}% blue`);
+    if (lit / n < 0.1 || blue / n < 0.02) { ok = false; log('the Earth is not in the picture'); }
+  }
 } catch (e) {
+  ok = false;
   log('failed:', (e as Error).message.slice(0, 600));
 } finally {
   await Promise.race([app.close(), new Promise((r) => setTimeout(r, 15000))]).catch(() => undefined);

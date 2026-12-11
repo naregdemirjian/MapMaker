@@ -99,6 +99,8 @@ let api: Promise<GlobeApi> | null = null;
 let view: GlobeView | null = null;
 let host: HTMLElement | null = null;
 let starting = false;
+/** When the graphics card last let go of the globe's drawing (D394). */
+let losses: number[] = [];
 
 /** The globe's bundle, loaded once (dist/ui/globe3d.js beside the app's). */
 function loadApi(): Promise<GlobeApi> {
@@ -149,11 +151,15 @@ async function start(): Promise<void> {
       onSpeedChange: (speed) => setGlobe({ speed }),
       onPathChange: (path) => set({ path }),
       onLost: () => {
-        // (The graphics card let go of the drawing, as after a driver reset: the globe is made again.)
+        // (The graphics card let go of the drawing, as after a driver reset: the globe is made again. Not without end,
+        // D394: a card that lets go three times in a minute is said to, with a button to try again.)
         const v = view;
         view = null;
         v?.dispose();
         set({ ready: false, stats: null });
+        const now = Date.now();
+        losses = [...losses.filter((t) => now - t < 60000), now];
+        if (losses.length >= 3) { losses = []; set({ error: 'The graphics card let go of the globe three times in a minute. Closing other programs that use it may help.', progress: null }); return; }
         if (host) void start();
       },
     });

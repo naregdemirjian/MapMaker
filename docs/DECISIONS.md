@@ -61,6 +61,31 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D394. The globe did not appear on Windows graphics cards: its main program read 17 pictures, one too many
+
+**Why.** The user (11 December), with the first installer that held the globe: it stays at "Reading the pictures".
+
+**Cause.** A program may read 16 pictures at once: all WebGL2 promises, and all Direct3D gives, which is how every
+Windows graphics card draws. The scene's program read 17 (the two tables of the air, twelve of the worlds, the
+air's two, the stars' points), so it never linked there. The test machines have no card and draw in software
+through Vulkan, which allows more: every test passed. And the failure was not said: the globe put away lets go of
+its drawing, which was taken for the card letting go, so the globe was made again, without end, the error wiped
+each time.
+
+**What.** The air's two pictures are the two layers of one (`u_air`, a `sampler2DArray`; `airTarget`, `layers` in
+`renderer.ts`): 16. A globe put away no longer counts as lost (`view.ts`); a card that truly lets go three times in
+a minute is said to, with Try again (`globe-state.ts`).
+
+**Guards.** `test/globe3d-shaders.test.ts` counts each program's pictures. `e2e/globe-direct3d.e2e.ts` opens the
+globe in the desktop app through Direct3D (Windows' software adapter on the build machine: the same compiler and
+limits as a card's), waits for it and looks for the Earth in the picture; it is a step of the Windows build, and
+runs alone in four minutes (the workflow's `check: globe`).
+
+**Measured.** On Windows through Direct3D: before, never ready (the error after seven starts); after, ready in
+2.2 s, no drawing lost. Pictures at three heights before and after: the same to the last pixel.
+
+**Not known.** How fast it runs on the user's card (their speed test, D401, waits for this build).
+
 ### D393. All the branches joined into one, and a Windows build of it (10 December 2026)
 
 **Why.** The user (10 December): fold in everything the other sessions made while the globe was built, and make a
