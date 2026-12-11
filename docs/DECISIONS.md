@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D393. All the branches joined into one, and a Windows build of it (10 December 2026)
+
+**Why.** The user (10 December): fold in everything the other sessions made while the globe was built, and make a
+Windows build with all of it.
+
+**What.** `claude/nifty-pascal-tkzcet` now holds it all: the main line (`claude/blissful-ride-vlwibx`, to D388: flat maps
+D380 to D386, the city maps' design D387 and D388), the globe (D400 to D405), a
+planet's land in detail faster and its close-ups nested (`claude/youthful-ride-mvbzzt`), and the galaxy in three
+dimensions (`claude/epic-hawking-sii9jx`). `main`, `gallant-thompson`, `new-features` and `upbeat-ptolemy` were
+inside already. No session was working when it was joined.
+
+**Numbers.** Two branches had used numbers the main line used too: the close-ups' D370 and D371 are now **D389 and
+D390**; the galaxy's D380 and D381 now **D391 and D392**. Only the lines each branch added were renumbered (entries,
+comments, test names); those branches' own commits still show the old numbers.
+
+**Settled by hand.** The datasets list and the styles (both sides' entries); the maps list's note (the galaxy's for
+a map of space, the main line's size text for a flat map); a map's first view (a flat map fits its rectangle, a
+galaxy's render opens as its picture); the film export's imports (both); the notes and these entries (both, in
+order).
+
+**Checked.** The type check; `npm test` 996 of 996; the build. The Windows build with its interface tests is
+run on it (its result: below when known).
+
 ### D405. The globe, step 5 (G5): camera paths, films, and out past the Moon to the stars and the galaxy
 
 (On the side branch, as D400.) **Why.** D400's step G5: camera paths, the zoom out to the Space maps, films.
