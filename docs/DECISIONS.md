@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D397. The projects as a popup: at the start, and over the open project (11 December 2026)
+
+**Why.** Step 2 of D395. The user: "The projects menu at the start shouldn't be full screen, it should be like
+DaVinci Resolve where it is a popup menu at the start and then you choose the project and then it actually enters
+the full software."
+
+**What.**
+
+- **At the start** the projects are a window in the middle (1,180 × 760), not a whole page. In the desktop app the
+  window itself opens that small, the popup filling it, and is made full (maximised) once a project is open: the
+  interface tells the local service (`POST /api/window`), the desktop app answers with its hook; the browser
+  version has no window to size and the call does nothing. Made full once: a window the user then makes smaller
+  stays so. Where the window is no larger than the popup (a small screen) the popup fills it.
+- **Over the open project** (File › Projects…): the same popup, the project open behind it and marked "Open now",
+  its picture taken afresh. Close, Escape or a click beside it returns, nothing changed. Another project chosen
+  opens in its place (the open one closed first, exactly as before); a new project or an example likewise. The
+  keys are the popup's alone while it is up (its Delete is a project's, never the chosen country's behind).
+- **The open project's folder is in use**: its Rename and Delete are off there and say why. **File › Close project**
+  (new; what File › Projects… did before) closes it and leaves the popup alone, where it can be renamed or deleted.
+- Tiles three across (four before): at the popup's width their words were cut off.
+
+**Checked.** In the test browser at 1,916 × 1,118 (pictures in `docs/research/views-links/`): the popup at the
+start, over a project, the open one's menu, Delete refused, Escape, another project opened from it, the small
+window filled. The desktop app (Linux, no window manager): 1,180 × 760 at the start, the whole work area once a
+project is open; its suite passes with both asserted. The workflow suite's projects step passes, with the popup's
+rules added. `test/window-hook.test.ts`. Not checked: Windows (the next build; its desktop suite asserts the
+small window and the maximising).
+
+**Known limits.** A project closed in the desktop app leaves the window full, the popup in its middle (it is not
+made small again). A project's picture shows the map as kept, not the view chosen with the View button.
+
 ### D396. The View button, and the globe as a view of the map open (11 December 2026)
 
 **Why.** Step 1 of D395. The user: the globe is "simply a view", not a page beside History and Timeline; a "View"

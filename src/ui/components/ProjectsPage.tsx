@@ -1,4 +1,7 @@
-// The projects page (D372): what is seen when no project is open. Plain tiles of the projects with their small
+// The projects popup (D397; a whole page before, D372): a window in the middle at the start, as in DaVinci Resolve's
+// project manager, and again over the open project (File › Projects…), where it closes without changing anything.
+// In the desktop app the window itself is that small at the start and made full once a project is open.
+// Plain tiles of the projects with their small
 // pictures (as in DaVinci Resolve's project manager), a few words beside them, and more on a right click (as in
 // After Effects): open, rename, duplicate, show in its folder, copy its location, information, delete. A deleted
 // project waits 30 days in Recently deleted and can be restored from there.
@@ -78,8 +81,11 @@ function Thumb({ p, stamp }: { p: ProjectInfo; stamp: number }) {
   );
 }
 
-export function ProjectsPage() {
+export function ProjectsPage({ over = false }: { over?: boolean }) {
   const s = useStore();
+  /** The project open behind the popup (none at the start). */
+  const openId = over ? s.projectId : null;
+  const close = () => s.set({ dialog: null });
   const [view, setView] = useState<View>('home');
   const [filter, setFilter] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -129,8 +135,10 @@ export function ProjectsPage() {
   }, [infoOn, current?.id, current?.modified]);
 
   const fail = (e: unknown) => s.toast((e as Error).message, 'error');
-  const open = (p: ProjectInfo) => { if (renaming !== p.id) void s.openOrRecover(p.id); };
-  const startRename = (p: ProjectInfo) => { setChosen(p.id); setRenaming(p.id); setNewName(p.name); };
+  const open = (p: ProjectInfo) => { if (renaming !== p.id) void s.switchProject(p.id); };
+  /** The open project's folder is in use: renamed or deleted only once it is closed. */
+  const inUse = (p: ProjectInfo, what: string) => { if (p.id !== openId) return false; s.toast(`“${p.name}” is open. Close it first (File › Close project) to ${what} it.`); return true; };
+  const startRename = (p: ProjectInfo) => { setChosen(p.id); if (inUse(p, 'rename')) return; setRenaming(p.id); setNewName(p.name); };
   const finishRename = async (p: ProjectInfo, keep: boolean) => {
     setRenaming(null);
     const name = newName.trim();
@@ -142,6 +150,7 @@ export function ProjectsPage() {
   };
   const askDelete = async (p: ProjectInfo) => {
     setChosen(p.id);
+    if (inUse(p, 'delete')) return;
     const d = await Api.projectDetails(p.id).catch(() => null);
     setAsking({ del: p, backups: d?.backups ?? 0 });
   };
@@ -176,14 +185,15 @@ export function ProjectsPage() {
   };
   const example = async (id: string) => {
     setBuilding(id);
-    try { const p = await Api.buildExample(id); await s.openOrRecover(p.id); } catch (e) { fail(e); }
+    try { const p = await Api.buildExample(id); await s.switchProject(p.id); } catch (e) { fail(e); }
     setBuilding('');
   };
 
   const menuFor = (p: ProjectInfo): MenuItem[] => [
-    { label: 'Open', shortcut: 'Enter', run: () => open(p), testId: 'pm-open' },
+    { label: p.id === openId ? 'Go back to it' : 'Open', shortcut: 'Enter', run: () => open(p), testId: 'pm-open' },
+    ...(p.id === openId ? [{ label: 'Close project', run: () => s.closeProject(), testId: 'pm-close' }] : []),
     'divider',
-    { label: 'Rename', shortcut: 'F2', run: () => startRename(p), testId: 'pm-rename' },
+    { label: 'Rename', shortcut: 'F2', disabled: p.id === openId, run: () => startRename(p), testId: 'pm-rename' },
     { label: 'Duplicate', shortcut: 'Ctrl+D', run: () => void duplicate(p), testId: 'pm-duplicate' },
     'divider',
     { label: 'Set thumbnail…', run: () => choosePicture(p), testId: 'pm-thumbnail' },
@@ -194,17 +204,19 @@ export function ProjectsPage() {
     'divider',
     { label: 'Information', shortcut: 'Ctrl+I', checked: infoOn, run: () => setInfoOn(!infoOn), testId: 'pm-info' },
     'divider',
-    { label: 'Delete…', shortcut: 'Del', danger: true, run: () => void askDelete(p), testId: 'pm-delete' },
+    { label: 'Delete…', shortcut: 'Del', danger: true, disabled: p.id === openId, run: () => void askDelete(p), testId: 'pm-delete' },
   ];
 
   // The keyboard on the tiles: arrows to choose, Enter to open, F2 to rename, Delete, Ctrl+D, Ctrl+I.
   const onKey = (e: KeyboardEvent) => {
+    // (Over the open project, Escape closes the popup: nothing was changed by looking.)
+    if (over && e.key === 'Escape' && !renaming && !asking && !store.menu && !store.ask) { e.preventDefault(); close(); return; }
     if (renaming || view !== 'home' || asking || store.menu || store.ask) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
     const i = projects.findIndex((p) => p.id === chosen);
     const p = projects[i];
-    const across = 4;
+    const across = 3; // (as the tiles are laid out: three across in the popup, D397)
     const go = (j: number) => { const q = projects[Math.max(0, Math.min(projects.length - 1, j))]; if (q) { setChosen(q.id); e.preventDefault(); } };
     if (e.key === 'ArrowRight') go(i < 0 ? 0 : i + 1);
     else if (e.key === 'ArrowLeft') go(i < 0 ? 0 : i - 1);
@@ -241,9 +253,11 @@ export function ProjectsPage() {
   ] : [];
 
   return (
-    <div className="pp" data-testid="projects-page">
+    <div className={`pp-back${over ? ' over' : ''}`} data-testid="projects-popup" onPointerDown={(e) => { if (over && e.target === e.currentTarget) close(); }}>
+    <div className="pp" role="dialog" aria-label="Projects" data-testid="projects-page">
       <header className="pp-head">
-        <Globe /><span className="pp-title">Map Maker</span><span className="pp-version">{s.appVersion}</span>
+        <Globe /><span className="pp-title">{over ? 'Projects' : 'Map Maker'}</span>{!over && <span className="pp-version">{s.appVersion}</span>}
+        {over && <button className="pp-close" aria-label="Close" title="Close (Esc)" onClick={close} data-testid="pp-close">×</button>}
       </header>
       <div className="pp-body">
         <nav className="pp-nav">
@@ -277,7 +291,7 @@ export function ProjectsPage() {
                 {projects.map((p) => {
                   const d = cards[`${p.id}|${p.modified}`];
                   return (
-                  <div key={p.id} className={`project-row pp-tile${p.id === chosen ? ' on' : ''}`} data-testid={`project-${p.id}`} title={p.name}
+                  <div key={p.id} className={`project-row pp-tile${p.id === chosen ? ' on' : ''}${p.id === openId ? ' open-now' : ''}`} data-testid={`project-${p.id}`} title={p.name}
                     onClick={() => setChosen(p.id)} onDoubleClick={() => open(p)}
                     onContextMenu={(e) => { setChosen(p.id); openMenu(e, menuFor(p), p.name); }}
                     onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }}
@@ -286,7 +300,7 @@ export function ProjectsPage() {
                     <div className="pp-card-head">
                       <KindIcon kind={d?.kind ?? null} />
                       <span className="pp-card-kind">{d ? (d.maps.length ? d.maps[0] + (d.maps.length > 1 ? ` +${d.maps.length - 1}` : '') : 'No map yet') : ''}</span>
-                      <span className="pp-card-span">{d?.span ?? ''}</span>
+                      {p.id === openId ? <span className="pp-card-open" data-testid="pp-open-now">Open now</span> : <span className="pp-card-span">{d?.span ?? ''}</span>}
                     </div>
                     <Thumb p={p} stamp={s.thumbsAt} />
                     <div className="pp-card-foot">
@@ -338,7 +352,8 @@ export function ProjectsPage() {
           <footer className="pp-foot">
             <span className="muted pp-where" title={s.projectsDir}>{view === 'home' && current ? current.dir : `Projects are stored in ${s.projectsDir}`}</span>
             <button onClick={() => setAsking('new')}>New project</button>
-            <button className="pp-open" disabled={view !== 'home' || !current} onClick={() => current && open(current)} data-testid="pp-open">Open</button>
+            {over && <button onClick={close} data-testid="pp-cancel">Close</button>}
+            <button className="pp-open" disabled={view !== 'home' || !current} onClick={() => current && open(current)} data-testid="pp-open">{current && current.id === openId ? 'Go back to it' : 'Open'}</button>
           </footer>
         </main>
         {infoOn && view === 'home' && (
@@ -374,6 +389,7 @@ export function ProjectsPage() {
           <div className="modal-actions"><button onClick={() => setAsking(null)}>Cancel</button><button className="pp-danger" onClick={() => void purge(asking.purge)} data-testid="pp-purge-ok">Delete for good</button></div>
         </Modal>
       )}
+    </div>
     </div>
   );
 }

@@ -10075,6 +10075,21 @@ try {
     await page.getByRole('menuitem', { name: 'Projects…' }).click();
     const tile = page.locator('.project-row', { hasText: 'Workflows Test' });
     await tile.waitFor();
+    // (D397) A popup over the open project, which stays open behind it and is marked; Escape closes it, nothing changed.
+    assert.match(await page.getByTestId('projects-popup').getAttribute('class') ?? '', /\bover\b/);
+    assert.equal(await page.getByTestId('map-canvas').count(), 1, 'the project still open behind the popup');
+    assert.equal(await tile.getByTestId('pp-open-now').count(), 1, 'the open project marked');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('projects-popup').waitFor({ state: 'detached' });
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.projectId), 'Workflows Test');
+    await page.getByTestId('menu-file').click();
+    await page.getByRole('menuitem', { name: 'Projects…' }).click();
+    await tile.waitFor();
+    // The open project's folder is in use: not renamed or deleted from here.
+    await tile.click({ button: 'right' });
+    assert.equal(await page.getByTestId('pm-rename').isDisabled(), true);
+    assert.equal(await page.getByTestId('pm-delete').isDisabled(), true);
+    await page.keyboard.press('Escape');
     // The picture: the working view, kept in the project's folder (fetched again once taken).
     await page.waitForFunction(() => [...document.querySelectorAll('.project-row img')].some((i) => (i as HTMLImageElement).naturalWidth === 640), null, { timeout: 30000 });
     // A picture of one's own (D373): any picture file, cut to the tile's shape; then the map's own again.
@@ -10123,8 +10138,18 @@ try {
     await page.getByTestId('pp-purge-ok').click();
     await page.getByTestId('deleted-Workflows Spare').waitFor({ state: 'detached' });
     assert.deepEqual(await page.evaluate(async () => (await (await fetch('/api/deleted')).json()).length), 0);
-    // The project itself is as it was: opened with a double click.
+    // The project itself is as it was: a double click goes back to it (the popup only closes).
     await page.getByTestId('pp-view-home').click();
+    await tile.dblclick();
+    await page.getByTestId('projects-popup').waitFor({ state: 'detached' });
+    await page.getByTestId('map-canvas').waitFor();
+    // File › Close project: the popup alone, as at the start; the project opened from it again.
+    await page.getByTestId('menu-file').click();
+    await page.getByRole('menuitem', { name: 'Close project' }).click();
+    await tile.waitFor();
+    assert.doesNotMatch(await page.getByTestId('projects-popup').getAttribute('class') ?? '', /\bover\b/);
+    assert.equal(await page.getByTestId('map-canvas').count(), 0);
+    assert.equal(await tile.getByTestId('pp-open-now').count(), 0);
     await tile.dblclick();
     await page.getByTestId('map-canvas').waitFor();
   });

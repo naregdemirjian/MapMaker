@@ -32,6 +32,11 @@ export interface ServerOptions {
   closeupDir?: string; closeupCap?: number;
   /** Show the system's folder picker (the desktop app provides Electron's); returns the chosen path or null. */
   chooseFolder?: (start?: string) => Promise<string | null>;
+  /**
+   * (D397) The desktop app's window opens small, with the projects alone in it, and is made full once a project is
+   * open (as in DaVinci Resolve). The browser version has no window of its own to size.
+   */
+  windowFull?: () => void;
 }
 
 /** The system folder picker for the browser version: Windows' own dialog, or zenity on Linux. */
@@ -281,6 +286,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       return send(res, 201, ex.build(registry, join(opts.staticDir, 'data')));
     }
     // The projects page (D372): the projects folder opened; Recently deleted listed, restored, emptied.
+    if (parts[1] === 'window' && method === 'POST') { opts.windowFull?.(); return send(res, 200, { ok: true }); }
     if (parts[1] === 'projects-folder' && method === 'POST') { openInFileBrowser(registry.root); return send(res, 200, { ok: true }); }
     if (parts[1] === 'deleted') {
       if (parts.length === 2 && method === 'GET') return send(res, 200, registry.deleted());

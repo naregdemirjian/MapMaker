@@ -83,6 +83,7 @@ export type DialogName =
   | 'new-event'
   | 'new-layer'
   | 'planet-studio'
+  | 'projects'
   | 'sea-level'
   | 'settings'
   | 'shortcuts'
@@ -1148,6 +1149,8 @@ export class AppStore {
   /** A new project (D235): with no map yet, opened in Map Studio with the gallery of maps in front. */
   async createProject(name: string) {
     const info = await Api.createProject(name, null);
+    // (Made from the projects popup over an open project, D397: that one is closed first, as by Close project.)
+    if (this.projectId) this.closeProject();
     await this.openProject(info.id);
     this.openGallery();
   }
@@ -1244,6 +1247,23 @@ export class AppStore {
     this.openPanel('gallery');
   }
 
+  /**
+   * (D397) A project chosen in the projects popup. Over an open project: the same one, and the popup only closes;
+   * another, and the open one is closed first (its picture taken), exactly as by Close project and opening from the
+   * start.
+   */
+  async switchProject(id: string) {
+    if (this.projectId === id) { this.set({ dialog: null }); return; }
+    if (this.projectId) this.closeProject();
+    await this.openOrRecover(id);
+  }
+  /** (D397) The projects popup over the open project (File › Projects…): its picture is taken afresh for its tile. */
+  showProjects() {
+    try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
+    Api.projects().then((projects) => this.set({ projects }), () => undefined);
+    this.set({ dialog: 'projects' });
+  }
+
   /** Open a project; if its file is damaged, offer to recover it from its newest healthy backup. */
   async openOrRecover(id: string) {
     try {
@@ -1295,6 +1315,8 @@ export class AppStore {
       this.offline = null;
       this.fitTimeline();
       try { localStorage.setItem('mapmaker.lastProject', id); } catch { /* storage may be unavailable */ }
+      // (D397) The desktop app's window, small while it showed the projects alone, is made full.
+      Api.windowFull().catch(() => undefined);
     } finally {
       this.busy = null;
       this.notify();
@@ -1433,6 +1455,7 @@ export class AppStore {
     this.branch = MAIN_BRANCH;
     this.selection = null;
     this.mode = 'world';
+    this.dialog = null;
     void this.loadApp();
     this.notify();
   }

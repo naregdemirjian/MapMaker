@@ -10,7 +10,7 @@ change it when the user changes a wish.
   and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D397** (D400 to D405 are the globe's: after D399 go on from D406).
+  trying a thing again. **The next number is D398** (D400 to D405 are the globe's: after D399 go on from D406).
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -88,10 +88,10 @@ temperature; more hotspot groups; the supercontinent event's mark.
   measured: `docs/research/city-maps/real/`.
 - **The globe** (D400 to D405, `docs/GLOBE_PLAN.md`): done. 60 fps first. A program reads 16 pictures at most
   (D394: Direct3D; the build's `check: globe`, 4 minutes).
-- **Views and links (the user, 11 December; plan D395, built to D396, `docs/VIEWS_AND_LINKS_PLAN.md`)**: a view is a way to see a
+- **Views and links (the user, 11 December; plan D395, built to D397, `docs/VIEWS_AND_LINKS_PLAN.md`)**: a view is a way to see a
   map (the View button, top right: map, terrain, globe) and changes nothing of it; the globe is a view, not a studio.
   Maps connect only by links the user makes (a flat map as a city, country or area of a planet map; a planet in a
-  solar system). The projects page is a popup at the start.
+  solar system). The projects are a popup at the start.
 - **Galaxy maps (D391, D392)**: in 3D, rendered as photographs, sharp close in; an atlas look.
 
 ## The user

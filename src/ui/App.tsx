@@ -50,6 +50,9 @@ export function App() {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // (D397) The projects popup over the open project has the keys to itself: its Delete is a project's, not the
+      // chosen country's behind it.
+      if (store.dialog === 'projects') return;
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
       if (!store.pending && !(e.target as HTMLElement)?.isContentEditable) {
         const c = commandForKey(e);
@@ -111,6 +114,7 @@ export function App() {
       <EditPrompt />
       <AskDialog />
       <ContextMenu />
+      {s.dialog === 'projects' && <ProjectsPage over />}
       {s.dialog === 'planet-studio' && <PlanetStudio />}
       {s.dialog === 'new-event' && <NewEventDialog />}
       {s.dialog === 'new-layer' && <NewLayerDialog />}

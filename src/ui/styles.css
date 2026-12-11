@@ -1037,7 +1037,23 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 /* The start page: room between its parts; every example shown (the card scrolls when the window is small). */
 
 /* The projects page (D372): plain grey tiles, as in DaVinci Resolve's project manager. */
-.pp { height: 100%; display: flex; flex-direction: column; background: var(--bg); }
+/* (D397) The projects as a popup: a window in the middle at the start, and over the open project. Where the window
+   is no larger than the popup (the desktop app's at the start; a small screen) the popup fills it. */
+.pp-back { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #121212; }
+.pp-back::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 28px; -webkit-app-region: drag; }
+.pp-back.over { z-index: 48; background: rgba(10,10,10,0.62); }
+.pp-back.over::before { display: none; }
+.pp { position: relative; width: min(1180px, 100vw - 72px); height: min(760px, 100vh - 72px); display: flex; flex-direction: column; background: var(--bg); border: 1px solid #3a3a3a; border-radius: 6px; box-shadow: 0 28px 90px rgba(0,0,0,0.7); overflow: hidden; }
+.pp-back .pp-head { -webkit-app-region: no-drag; padding-right: 10px; }
+.pp-close { margin-left: auto; width: 28px; height: 28px; padding: 0; border: none; background: none; color: #b8b8b8; font-size: 20px; line-height: 1; }
+.pp-close:hover:not(:disabled) { background: #3a3a3a; color: #fff; border: none; }
+.pp-card-open { margin-left: auto; flex: none; color: var(--accent-text); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.pp-tile.open-now { border-color: #4f6f9a; }
+@media (max-width: 1260px), (max-height: 820px) {
+  .pp-back:not(.over) .pp { width: 100vw; height: 100vh; border: none; border-radius: 0; box-shadow: none; }
+  .pp-back:not(.over)::before { display: none; }
+  .pp-back:not(.over) .pp-head { -webkit-app-region: drag; padding-right: calc(18px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+}
 .pp-head { -webkit-app-region: drag; height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 18px; padding-right: calc(18px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); background: var(--panel2); border-bottom: 1px solid #111; color: #c8c8c8; }
 .pp-title { font-weight: 600; color: var(--text); }
 .pp-version { color: var(--muted); font-size: 12px; }
@@ -1089,7 +1105,7 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 button.pp-danger { background: #b3394a; border-color: #b3394a; color: #fff; font-weight: 600; }
 button.pp-danger:hover:not(:disabled) { background: #c4485a; border-color: #c4485a; }
 /* The project as a card (D374): a strip naming its world and years, the picture, the name and what is in it. */
-.pp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 24px; }
+.pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 22px; }
 .pp-tile { display: flex; flex-direction: column; min-width: 0; background: #262626; border: 1px solid #353535; box-shadow: 0 6px 16px rgba(0,0,0,0.45); cursor: default; user-select: none; }
 .pp-tile:hover { border-color: #4a4a4a; }
 .pp-tile.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 24px rgba(0,0,0,0.55); }

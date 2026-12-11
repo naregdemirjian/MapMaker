@@ -3,7 +3,7 @@
 // the interface still talks to the service over HTTP on this computer only (127.0.0.1).
 //
 // Run in development:  node scripts/build.mjs && npx electron .
-import { app, BrowserWindow, shell, Menu, dialog } from 'electron';
+import { app, BrowserWindow, shell, Menu, dialog, screen } from 'electron';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
@@ -17,6 +17,8 @@ const projectsDir = process.env.MAPMAKER_PROJECTS || join(app.getPath('documents
 const staticDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'ui');
 // A stable address keeps the interface's remembered views (they are stored per address).
 const PREFERRED_PORT = Number(process.env.MAPMAKER_PORT || 4317);
+/** (D397) The window at the start, with the projects alone in it: the popup's own size (the interface fills it). */
+const START_SIZE: [number, number] = [1180, 760];
 
 // The terrain, conditions and the globe are drawn with WebGL2. Where the graphics card cannot be used
 // (no driver, a blocked one, a machine without one), Chromium draws WebGL in software only when allowed
@@ -45,7 +47,20 @@ if (!app.requestSingleInstanceLock()) {
   };
   // Downloaded terrain tiles (D101) are kept with the app's own data, not among the projects.
   // (And the satellite photographs' tiles, D138.)
-  const { server, registry } = createAppServer({ projectsDir, staticDir, appVersion: version, chooseFolder, tileCacheDir: join(app.getPath('userData'), 'terrain-tiles'), photoCacheDir: join(app.getPath('userData'), 'photo-tiles') });
+  // (D397) The window opens small, with the projects alone in it, and is made full once a project is open.
+  // (Once: a window the user then makes smaller stays as they left it when another project is opened.)
+  let madeFull = false;
+  const windowFull = () => {
+    if (madeFull || !window || window.isDestroyed()) return;
+    madeFull = true;
+    if (window.isMaximized() || window.isFullScreen()) return;
+    window.maximize();
+    // (Where nothing maximises windows, as on a Linux screen without a window manager: the whole work area.)
+    setTimeout(() => {
+      if (window && !window.isDestroyed() && !window.isMaximized() && !window.isFullScreen()) window.setBounds(screen.getDisplayMatching(window.getBounds()).workArea);
+    }, 500);
+  };
+  const { server, registry } = createAppServer({ projectsDir, staticDir, appVersion: version, chooseFolder, windowFull, tileCacheDir: join(app.getPath('userData'), 'terrain-tiles'), photoCacheDir: join(app.getPath('userData'), 'photo-tiles') });
 
   const listen = (port: number, attempts = 20): Promise<string> => new Promise((resolve, reject) => {
     const onError = (e: NodeJS.ErrnoException) => {
@@ -70,7 +85,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     console.log(`Map Maker ${version} is running at ${url} (projects: ${projectsDir})`);
     window = new BrowserWindow({
-      width: 1600, height: 1000, minWidth: 1000, minHeight: 640, title: 'Map Maker', backgroundColor: '#1d1d1d', show: false,
+      width: START_SIZE[0], height: START_SIZE[1], center: true, minWidth: 1000, minHeight: 640, title: 'Map Maker', backgroundColor: '#1d1d1d', show: false,
       // No title bar of the system's own (white on Windows) above Map Maker's top bar (D214): the top bar is the title
       // bar, the window's minimise, maximise and close buttons drawn over its right end in its colours (on a Mac, the
       // three buttons at its left), and the bar leaves room for them.
@@ -78,7 +93,7 @@ if (!app.requestSingleInstanceLock()) {
       titleBarOverlay: process.platform === 'darwin' ? true : { color: '#232323', symbolColor: '#e0e0e0', height: 24 },
       webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
     });
-    window.once('ready-to-show', () => { window?.maximize(); window?.show(); });
+    window.once('ready-to-show', () => { window?.show(); });
     // The window only ever shows Map Maker itself; any other address opens in the normal browser.
     window.webContents.setWindowOpenHandler(({ url: target }) => { void shell.openExternal(target); return { action: 'deny' }; });
     window.webContents.on('will-navigate', (ev, target) => { if (!target.startsWith(url)) { ev.preventDefault(); void shell.openExternal(target); } });

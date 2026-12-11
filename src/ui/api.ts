@@ -63,6 +63,8 @@ export const Api = {
   projectDetails: (id: string) => call<ProjectDetails>('GET', `${p(id)}/details`),
   revealProject: (id: string) => call<{ ok: boolean }>('POST', `${p(id)}/reveal`),
   showProjectsFolder: () => call<{ ok: boolean }>('POST', '/api/projects-folder'),
+  /** (D397) A project is open: the desktop app's window, small while it showed the projects alone, is made full. */
+  windowFull: () => call<{ ok: boolean }>('POST', '/api/window'),
   deletedProjects: () => call<DeletedProject[]>('GET', '/api/deleted'),
   restoreProject: (key: string) => call<ProjectInfo>('POST', `/api/deleted/${encodeURIComponent(key)}/restore`),
   purgeProject: (key: string) => call<{ ok: boolean }>('DELETE', `/api/deleted/${encodeURIComponent(key)}`),
