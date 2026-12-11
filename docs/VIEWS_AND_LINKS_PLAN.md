@@ -83,8 +83,11 @@ One sentence, the same everywhere: **"This map is ⟨a thing⟩ on ⟨another ma
   to a star map, on to the stars; that to a galaxy, on to the galaxy.
 
 Known limits, said now: a solar system's bodies are the real ones (a "custom solar system" cannot keep invented
-planets yet), so a planet map is linked as one of them; a map cannot be deleted (D-entry of the flat maps: left for
-its own decision).
+planets yet), so a planet map is linked as one of them.
+
+**Freed on 11 December (D407), at the user's wish**: the ladder above is only the usual way. Any map can be linked
+to any other as "a place of its own" (a planet straight into a galaxy, a station's map into a solar system), and a
+map has its own menu (right click in the Maps list): rename, copy, link, delete.
 
 ## 4. The projects popup
 

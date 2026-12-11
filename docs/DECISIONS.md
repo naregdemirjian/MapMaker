@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D407. Any map linked to any map; a map's own menu: rename, copy, delete (11 December 2026)
+
+**Why.** The user: links by a right click on a map in the Maps list, with copy, delete and rename there; solar
+systems linked to galaxies; and "I really don't like how limiting this is": a planet with no solar system linked to
+a galaxy, a thing that is no planet linked to a solar system.
+
+**What.** *Links.* A fourth kind beside "a thing drawn there" and the bodies and stars: **a place of its own**
+(`link.kind: 'part'`, a name if wished), tied to nothing on the wider map. `linkKindsFor` asks the wider map alone
+what a link there can be, so every map can be linked to every other (the usual kind first: a planet in a solar
+system as one of its bodies, a solar system in a galaxy as a star system; otherwise a place of its own). Only itself
+and a ring are refused. `globeReach`: the widest real-sky map anywhere up the links, steps skipped or not.
+"Links to other maps" is in every map's Properties.
+*The menu* (`mapMenuItems`, a right click on a map in the Maps list; the same in the Map menu for the map open):
+Open, Rename, Make a copy, Link to another map (or Change the link, Open the wider map there, Unlink), New map,
+Delete. *Rename* (`renameMap`): the row, and its body where it bore the same name.
+*Delete* (`deleteMap`, new `domain/map-ops.ts`): the map with its layers, parcels, things, its changes of history
+and its shots; maps linked to it are unlinked, not deleted. Not asked twice (as for countries and events): the
+notice says what went, and Undo brings all of it back. The open map deleted: the map it was linked to is shown, or
+the first; none left, the gallery; a map come back by Undo is opened (`validateSelection`).
+*Copy* (`copyMap`): a second map with the same ground, layers, things and history (its changes written again in the
+same events under new numbers), its link too; shots are not copied. A map chosen in the list comes in front of the
+gallery (`showMap`); a map's row stays one line.
+
+**Checked.** `test/map-ops.test.ts` (4: a copy equal piece for piece and apart afterwards; delete, undo and redo
+row for row; a flat map; the last map; rename), `test/links.test.ts` (9). In the test browser (1,916 × 1,118), no
+page errors: the menu; the Earth linked straight into the Milky Way as "a rogue planet" and its globe offering "Out
+to the galaxy"; the solar system as a star system of the galaxy; a city map as a place in the solar system;
+renamed, copied, deleted and undone; every map deleted and all brought back. Pictures:
+`docs/research/views-links/menu-1` to `menu-4`. Not run: the long suites (one of them had a stale check from D398,
+"Its map" among a country's groups: mended, found by the Windows build of D406).
+
+**Limits.** The globe leaves only to the real sky, and shows the real solar system and stars on the way though a
+link skipped them; an invented planet's globe has no way out. A place of its own has no spot on the wider map yet.
+A copy's history stands in the same events as the original's.
+
 ### D406. A Mac build; the Windows installer alone in a few minutes (11 December 2026)
 
 **Why.** The user: "make it compatible for mac"; and the Windows build was too long to wait for.

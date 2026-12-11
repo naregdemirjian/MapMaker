@@ -16,6 +16,7 @@ import { eventVisible } from '../components/EventGroups.tsx';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { openMenu, entityMenu, groupMenu, eventMenu } from '../components/ContextMenu.tsx';
+import { mapMenuItems } from '../link-actions.ts';
 import { FeatureRows, featureLayers } from '../components/Features.tsx';
 import { typeColor } from '../../domain/event-types.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
@@ -255,7 +256,7 @@ export function ListPanel({ list }: { list: ListKind }) {
       {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map">
         {/* (D398) Linked maps stand under the map they are on. */}
         {mapTree(w).map(({ space: sp, depth }) => (
-          <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`} title={linkOf(w, sp) ? `${sp.name} is ${linkText(w, sp)}. View this map, and show it in Properties` : 'View this map, and show it in Properties'} onClick={() => { const before = s.spaceId; s.set({ selection: null, spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); }}>
+          <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`} onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={linkOf(w, sp) ? `${sp.name} is ${linkText(w, sp)}. View this map, and show it in Properties` : 'View this map, and show it in Properties'} onClick={() => { const before = s.spaceId; s.set({ selection: null, spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); s.showMap(); }}>
             {depth > 0 && <span className="map-under-mark" aria-hidden="true">└ </span>}{sp.name}<span className="muted"> · {linkOf(w, sp) ? LINK_KIND_NAMES[linkOf(w, sp)!.link.kind] : mapKindNote(sp)}</span>
           </div>
         ))}

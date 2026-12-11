@@ -21,14 +21,15 @@ function project() {
   return { w, earth, town, solar };
 }
 
-test('what a map can be on another: a flat map is a city, a country or an area of a planet map or a wider flat map', () => {
+test('what a map can be on another (D407): by the wider map alone; a city, a country, an area, or a place of its own, the likeliest first', () => {
   const { w, earth, town, solar } = project();
   assert.deepEqual([mapSort(sp(w, earth)), mapSort(sp(w, town)), mapSort(sp(w, solar))], ['planet', 'flat', 'solar']);
-  assert.deepEqual(linkKindsFor(sp(w, town), sp(w, earth)), ['city', 'country', 'area']);
+  assert.deepEqual(linkKindsFor(sp(w, town), sp(w, earth)), ['city', 'country', 'area', 'part']);
   const region = createFlatPlan(w, { name: 'Region', width: 500000, height: 350000 }).result;
-  assert.deepEqual(linkKindsFor(sp(w, town), sp(w, region)), ['city', 'country', 'area']);
-  assert.deepEqual(linkKindsFor(sp(w, earth), sp(w, town)), [], 'never the planet on the town');
-  assert.deepEqual(linkKindsFor(sp(w, town), sp(w, solar)), []);
+  assert.deepEqual(linkKindsFor(sp(w, town), sp(w, region)), ['city', 'country', 'area', 'part']);
+  // (Any map on any map: the user decides what makes sense.)
+  assert.deepEqual(linkKindsFor(sp(w, earth), sp(w, town)), ['part', 'city', 'country', 'area']);
+  assert.deepEqual(linkKindsFor(sp(w, town), sp(w, solar)), ['part', 'body'], 'a station in a solar system');
 });
 
 test('a map linked to a new city: the city made and the link kept in one step; read from both ends; unlinked, all else stays', () => {
@@ -85,14 +86,13 @@ test('linked to a thing that exists: a country, a city, an area drawn on that ma
   assert.equal(linkText(w, sp(w, town)), 'a city on Earth (no longer there)');
 });
 
-test('what cannot be linked, and why: itself, a ring, the wrong way round, a map of space', () => {
+test('what cannot be linked, and why: itself, a ring, a thing the wider map has not', () => {
   const { w, earth, town, solar } = project();
   const region = createFlatPlan(w, { name: 'Region', width: 500000, height: 350000 }).result;
   const city = linkMapToNew(w, { spaceId: town, on: region, kind: 'city', name: 'Arles' }).result;
   assert.match(linkProblem(w, sp(w, town), town, { kind: 'city', entity: city }) ?? '', /itself/);
   assert.match(linkProblem(w, sp(w, region), town, { kind: 'city', entity: city }) ?? '', /itself linked under “Region”/);
   assert.throws(() => linkMapToNew(w, { spaceId: region, on: town, kind: 'city', name: 'Ring' }), /itself linked under/);
-  assert.throws(() => linkMapToNew(w, { spaceId: earth, on: town, kind: 'city', name: 'No' }), /cannot be a city/);
   assert.throws(() => linkMapToNew(w, { spaceId: town, on: solar, kind: 'city', name: 'No' }), /cannot be a city/);
   assert.throws(() => linkMapToNew(w, { spaceId: town, on: earth, kind: 'city', name: '  ' }), /name/);
   assert.throws(() => createFlatPlan(w, { name: 'X', width: 1000, height: 1000, link: { on: solar, link: { kind: 'city', entity: city } } }), /no countries, cities or areas/);
@@ -110,13 +110,19 @@ function sky() {
   return { ...p, stars, milky };
 }
 
-test('outward (D399): a planet map is a body of a solar system, that a star of a star map, that a star system of a galaxy; never the other way or a step skipped', () => {
+test('outward (D399, D407): a planet or moon of a solar system, a star of a star map, a star system of a galaxy, whatever map it is', () => {
   const { w, earth, town, solar, stars, milky } = sky();
   assert.deepEqual([mapSort(sp(w, stars)), mapSort(sp(w, milky))], ['stars', 'galaxy']);
-  assert.deepEqual(linkKindsFor(sp(w, earth), sp(w, solar)), ['body']);
-  assert.deepEqual(linkKindsFor(sp(w, solar), sp(w, stars)), ['star']);
-  assert.deepEqual(linkKindsFor(sp(w, stars), sp(w, milky)), ['system']);
-  for (const [a, b] of [[solar, earth], [earth, stars], [earth, milky], [solar, milky], [town, solar], [milky, stars]]) assert.deepEqual(linkKindsFor(sp(w, a), sp(w, b)), []);
+  assert.deepEqual(linkKindsFor(sp(w, earth), sp(w, solar)), ['body', 'part']);
+  assert.deepEqual(linkKindsFor(sp(w, solar), sp(w, stars)), ['star', 'part']);
+  assert.deepEqual(linkKindsFor(sp(w, stars), sp(w, milky)), ['system', 'part']);
+  // (D407) Steps may be skipped and anything may stand anywhere: a solar system in a galaxy, a planet with no solar
+  // system in a galaxy or among the stars, a flat map in a solar system.
+  assert.deepEqual(linkKindsFor(sp(w, solar), sp(w, milky)), ['system', 'part']);
+  assert.deepEqual(linkKindsFor(sp(w, earth), sp(w, milky)), ['part', 'system']);
+  assert.deepEqual(linkKindsFor(sp(w, earth), sp(w, stars)), ['part', 'star']);
+  assert.deepEqual(linkKindsFor(sp(w, milky), sp(w, earth)), ['part', 'city', 'country', 'area']);
+  void town;
   assert.match(linkProblem(w, sp(w, earth), solar, { kind: 'body' })!, /Choose which one/);
   assert.match(linkProblem(w, sp(w, earth), solar, { kind: 'star', body: 3 })!, /cannot be a star/);
   assert.equal(linkProblem(w, sp(w, earth), solar, { kind: 'body', body: 3 }), null);
@@ -171,4 +177,24 @@ test('rings are refused among space maps too; a new flat map is never a star', (
   linkMap(w, { spaceId: solar, on: stars, link: { kind: 'star', body: 0, name: 'Sun' } });
   assert.throws(() => linkMap(w, { spaceId: stars, on: solar, link: { kind: 'star', body: 0 } }));
   assert.match(linkProblem(w, null, solar, { kind: 'body', body: 3 })!, /no countries, cities or areas/);
+});
+
+test('a place of its own (D407): any map in any other, tied to nothing there, named or not; the globe follows it', () => {
+  const { w, earth, town, solar, milky } = sky();
+  // A planet with no solar system, straight in the galaxy.
+  assert.equal(linkMap(w, { spaceId: earth, on: milky, link: { kind: 'part', name: ' A rogue planet ', body: 9 } }).result, true);
+  assert.deepEqual(linkOf(w, sp(w, earth))?.link, { kind: 'part', name: 'A rogue planet' });
+  assert.equal(linkText(w, sp(w, earth)), 'a place of its own in Milky Way: A rogue planet');
+  assert.deepEqual(linkThing(w, linkOf(w, sp(w, earth))!.link), { name: 'A rogue planet' });
+  assert.equal(globeReach(w, sp(w, earth)), 'galaxy', 'as far as the widest map above it');
+  // Something that is no planet, in a solar system; unnamed.
+  linkMap(w, { spaceId: town, on: solar, link: { kind: 'part' } });
+  assert.deepEqual(linkOf(w, sp(w, town))?.link, { kind: 'part' });
+  assert.equal(linkText(w, sp(w, town)), 'a place of its own in Sol');
+  // A solar system as a star system of a galaxy.
+  linkMap(w, { spaceId: solar, on: milky, link: { kind: 'system', body: 0, name: 'Sun' } });
+  assert.equal(globeReach(w, sp(w, solar)), 'galaxy');
+  assert.deepEqual(mapTree(w).map((n) => `${'-'.repeat(n.depth)}${n.space.name}`), ['Neighbours', 'Milky Way', '-Earth', '-Sol', '--Town']);
+  // Still no rings.
+  assert.throws(() => linkMap(w, { spaceId: milky, on: town, link: { kind: 'part' } }), /itself linked under/);
 });

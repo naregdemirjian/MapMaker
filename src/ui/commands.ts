@@ -9,6 +9,7 @@ import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
 import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { basemapSourceOf, isSpaceMap } from '../world-model/world-settings.ts';
+import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
 import { add } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
 
@@ -85,6 +86,11 @@ export const COMMANDS: Command[] = [
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
   // Map
   { id: 'new-map', name: 'New map…', run: (s) => s.openGallery() },
+  // (D407, D408) The map open: the same as its right-click menu in the Maps list.
+  { id: 'rename-map', name: 'Rename this map…', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => void renameMapAsked(s.spaceId) },
+  { id: 'copy-map', name: 'Make a copy of this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => copyMapNow(s.spaceId) },
+  { id: 'link-map', name: 'Link this map to another…', enabled: (s) => world(s) && s.world!.all('map_space').length > 1, run: (s) => s.askLink({ mode: 'map', spaceId: s.spaceId }) },
+  { id: 'delete-map', name: 'Delete this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => deleteMapNow(s.spaceId) },
   { id: 'new-layer', name: 'New layer…', enabled: world, run: dialog('new-layer') },
   { id: 'add-countries', name: 'Add today\'s countries…', enabled: (s) => world(s) && earth(s), run: dialog('add-countries') },
   { id: 'add-cities', name: 'Add today\'s cities…', enabled: (s) => world(s) && earth(s), run: dialog('add-cities') },
@@ -122,7 +128,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
   { id: 'file', name: 'File', items: ['projects', 'close-project', 'versions', '-', 'import-borders', 'data-export', 'export-poster'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', '-', 'delete', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
-  { id: 'map', name: 'Map', items: ['new-map', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
+  { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'event-types', 'branches', '-', 'play', 'previous-change', 'next-change', '-', 'health'] },
   { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'shortcuts', 'detail-test'] },

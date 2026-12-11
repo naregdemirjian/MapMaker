@@ -10,7 +10,7 @@ change it when the user changes a wish.
   and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D407.**
+  trying a thing again. **The next number is D408.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -90,8 +90,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
   (D394: Direct3D; the build's `check: globe`, 4 minutes).
 - **Views and links (the user, 11 December; plan D395, built D396 to D399, `docs/VIEWS_AND_LINKS_PLAN.md`)**: a view is a way to see a
   map (the View button, top right: map, terrain, globe) and changes nothing of it; the globe is a view, not a studio.
-  Maps connect only by links the user makes (flat map, planet map, solar system, star map, galaxy: each a thing of
-  the next); the globe zooms out only as far as they lead. The projects are a popup at the start.
+  Maps connect only by links the user makes, **any map to any map** (D407; a right click on a map: rename, copy,
+  link, delete); the globe zooms out only as far as they lead. The projects are a popup at the start.
 - **Galaxy maps (D391, D392)**: in 3D, rendered as photographs, sharp close in; an atlas look.
 
 ## The user

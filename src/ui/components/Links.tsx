@@ -5,7 +5,7 @@ import { useStore, store } from '../store.ts';
 import { Modal } from './Dialogs.tsx';
 import { PropGroup } from '../shell/Group.tsx';
 import { createFlatPlan, flatSizeText } from '../../domain/flat.ts';
-import { linkMap, linkMapToNew, unlinkMap, linkOf, linkThing, linkText, linkKindsFor, linkProblem, linkTo, linkJoin, thingName, spaceKind, mapsOfThing, mapsOn, kindOfThing, mapSort, globeReach, LINK_KIND_NAMES, MAP_SORT_NAMES, type LinkThing, type LinkKind, type MapSort } from '../../domain/links.ts';
+import { linkMap, linkMapToNew, unlinkMap, linkOf, linkThing, linkText, linkKindsFor, linkProblem, linkTo, linkJoin, thingName, spaceKind, mapsOfThing, mapsOn, kindOfThing, mapSort, globeReach, widerReach, LINK_KIND_NAMES, MAP_SORT_NAMES, type LinkThing, type LinkKind, type MapSort } from '../../domain/links.ts';
 import { spaceScene } from '../../space/scene.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { mapOfThing, openThingOf, placeThingOf, thingOnMap } from '../link-actions.ts';
@@ -21,19 +21,12 @@ export function MapCrumb() {
   if (!sp || !l) return null;
   const thing = linkThing(w, l.link);
   return (
-    <button className="map-crumb" title={`${sp.name} is ${linkText(w, sp)}. Click to open “${l.on.name}”${thing ? ` at ${thing.name}` : ''}.`} onClick={() => openThingOf(sp.id)} data-testid="map-crumb">
-      {spaceKind(l.link.kind) && thing ? thing.name : LINK_KIND_NAMES[l.link.kind]} {spaceKind(l.link.kind) ? 'in' : 'on'} <b>{l.on.name}</b> <span aria-hidden="true">↗</span>
+    <button className="map-crumb" title={`${sp.name} is ${linkText(w, sp)}. Click to open “${l.on.name}”${thing?.name ? ` at ${thing.name}` : ''}.`} onClick={() => openThingOf(sp.id)} data-testid="map-crumb">
+      {l.link.kind === 'part' ? (thing?.name ? `${thing.name} in` : 'in') : spaceKind(l.link.kind) && thing ? `${thing.name} in` : `${LINK_KIND_NAMES[l.link.kind]} on`} <b>{l.on.name}</b> <span aria-hidden="true">↗</span>
     </button>
   );
 }
 
-/** What a map standing alone is told it can be linked as, by its sort (a galaxy is the widest: nothing). */
-const ALONE: Partial<Record<MapSort, { say: string; none: string }>> = {
-  flat: { say: 'Link it to say what it is on another map: a city, a country or an area there.', none: 'There is no planet map or wider flat map in this project to link it to yet.' },
-  planet: { say: 'Link it to say which planet or moon of a solar system it is: its globe can then be left outward into that system.', none: 'There is no solar-system map in this project to link it to yet.' },
-  solar: { say: 'Link it to say which star of a star map it is: its planets’ globes can then be left outward to the stars.', none: 'There is no star map in this project to link it to yet.' },
-  stars: { say: 'Link it to say which star system of a galaxy it is: the globes linked under it can then be left outward to the galaxy.', none: 'There is no galaxy map in this project to link it to yet.' },
-};
 /** How far a planet's globe can be left, in words. */
 const REACH_WORDS = { moon: 'no further than its Moon', solar: 'out to the solar system', stars: 'out to the solar system and the stars', galaxy: 'out to the solar system, the stars and the galaxy' };
 
@@ -43,8 +36,7 @@ export function MapLinkGroup() {
   const sp = w.get('map_space', s.spaceId);
   if (!sp) return null;
   const l = linkOf(w, sp), below = mapsOn(w, sp.id);
-  const sort = mapSort(sp), alone = ALONE[sort];
-  if (!alone && !l && !below.length) return null;
+  const sort = mapSort(sp);
   const reach = globeReach(w, sp);
   const wider = w.all('map_space').filter((o) => o.id !== sp.id && linkKindsFor(sp, o).length > 0 && !linkProblem(w, sp, o.id, { kind: 'area' })?.includes('linked under'));
   const thing = l ? linkThing(w, l.link) : null;
@@ -52,24 +44,24 @@ export function MapLinkGroup() {
   return (
     <PropGroup id="map:link" title="Links to other maps">
       {l && <>
-        <div className="link-now" data-testid="map-link-now">This map is {thing ? <b>{thing.name}</b> : <i>something no longer there</i>}, {LINK_KIND_NAMES[l.link.kind]} {linkJoin(l.link.kind)} <b>{l.on.name}</b>.</div>
+        <div className="link-now" data-testid="map-link-now">This map is {!thing ? <><i>something no longer there</i>, </> : thing.name ? <><b>{thing.name}</b>, </> : null}{LINK_KIND_NAMES[l.link.kind]} {linkJoin(l.link.kind)} <b>{l.on.name}</b>.</div>
         <div className="link-actions">
           <button className="link" onClick={() => openThingOf(sp.id)} data-testid="map-link-open">Open {l.on.name}</button>
           {placed === false && <button className="link" onClick={() => placeThingOf(sp.id)} data-testid="map-link-place" title={l.link.kind === 'city' ? `${thing?.name} is in the Places list but not on ${l.on.name} yet` : `${thing?.name} is in the Countries list but has no land on ${l.on.name} at this date`}>Place it on {l.on.name}</button>}
           <button className="link" onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link-change">Change…</button>
           <button className="link" onClick={() => s.execute((wd) => unlinkMap(wd, sp.id))} data-testid="map-link-unlink" title="Takes the link away and nothing else: both maps and the thing stay">Unlink</button>
         </div>
-        {sort === 'planet' && <div className="muted small-note" data-testid="map-link-globe">{globeScope(sp) === 'invented'
+        {sort === 'planet' && (globeScope(sp) === 'invented' || reach !== 'moon') && <div className="muted small-note" data-testid="map-link-globe">{globeScope(sp) === 'invented'
           ? 'The globe of a planet of your own does not go out past its sky yet.'
           : `On its globe (View › Globe) you can now go ${REACH_WORDS[reach]}.`}</div>}
       </>}
-      {!l && alone && <>
-        <div className="muted">This map stands alone. {alone.say}</div>
+      {!l && <>
+        <div className="muted">This map stands alone. Link it to say what it is on another map of this project: any map, as whatever you decide.</div>
         <button className="link" disabled={!wider.length} onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link">This map is…</button>
-        {!wider.length && <div className="muted small-note">{alone.none}</div>}
+        {!wider.length && <div className="muted small-note">There is no other map in this project to link it to yet.</div>}
       </>}
       {below.length > 0 && <>
-        <div className="link-below-head muted">{sort === 'planet' || sort === 'flat' ? 'Maps of its places' : sort === 'solar' ? 'Maps of its planets and moons' : sort === 'stars' ? 'Maps of its stars' : 'Maps of its star systems'}</div>
+        <div className="link-below-head muted">Maps linked to it</div>
         {below.map((m) => (
           <div key={m.id} className="thing-map-row" data-testid={`map-below-${m.name}`}>
             <span className="thing-map-name">{m.name}<span className="muted"> · {linkText(w, m).replace(` ${linkJoin(linkOf(w, m)!.link.kind)} ${sp.name}`, '')}</span></span>
@@ -138,7 +130,7 @@ function thingsOf(kind: LinkKind, on: MapSpaceRow, onLoad: () => void): Array<{ 
   return w.all('feature').filter((f) => layers.has(f.layer_id)).map((f) => ({ id: f.id, name: f.name }));
 }
 
-const KIND_WORDS: Record<LinkKind, string> = { city: 'city', country: 'country', area: 'area', body: 'planet or moon', star: 'star', system: 'star system' };
+const KIND_WORDS: Record<LinkKind, string> = { city: 'city', country: 'country', area: 'area', body: 'planet or moon', star: 'star', system: 'star system', part: 'place' };
 
 function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void }) {
   const s = useStore(), w = s.world!;
@@ -152,22 +144,23 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
   if (!sp) return null;
   const on = w.get('map_space', onId);
   const kinds = on ? linkKindsFor(sp, on) : [];
-  const kind = kinds.includes(kindAsked) ? kindAsked : kinds[0] ?? kindAsked, space = spaceKind(kind);
-  const read = on ? thingsOf(kind, on, () => s.notify()) : [];
+  const kind = kinds.includes(kindAsked) ? kindAsked : kinds[0] ?? kindAsked, space = spaceKind(kind), part = kind === 'part';
+  const read = on && !part ? thingsOf(kind, on, () => s.notify()) : [];
   const things = (read ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
   // The likeliest: the thing of the map's own name; the Earth for a map of the Earth; a star map's or a galaxy's home.
   const guess = things.find((t) => same(t.name, sp.name))?.name
     ?? (kind === 'body' && globeScope(sp) === 'earth' ? things.find((t) => t.name === 'Earth')?.name : undefined)
     ?? (kind === 'star' || kind === 'system' ? things.find((t) => t.id === '0')?.name : undefined)
-    ?? (space ? '' : sp.name);
+    ?? (space || part ? '' : sp.name);
   const name = typed ?? guess;
   const found = things.find((t) => same(t.name, name)) ?? null;
   const word = KIND_WORDS[kind];
   const list = kind === 'city' ? 'Places' : 'Countries';
-  const can = !!on && !!name.trim() && ((kind !== 'area' && !space) || !!found);
+  const can = !!on && (part || (!!name.trim() && ((kind !== 'area' && !space) || !!found)));
   const go = () => {
     if (!on || !can) return;
-    const done = found
+    const done = part ? s.execute((wd) => linkMap(wd, { spaceId: sp.id, on: on.id, link: { kind: 'part', name } }))
+      : found
       ? s.execute((wd) => linkMap(wd, { spaceId: sp.id, on: on.id, link: space ? { kind, body: Number(found.id), name: found.name } : kind === 'area' ? { kind, feature: found.id } : { kind, entity: found.id } }))
       : !space && kind !== 'area' ? s.execute((wd) => linkMapToNew(wd, { spaceId: sp.id, on: on.id, kind: kind as 'city' | 'country', name })) : undefined;
     if (!done) return;
@@ -182,17 +175,18 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
             {kinds.map((k) => <option key={k} value={k}>{LINK_KIND_NAMES[k]}</option>)}
           </select>
         </label>
-        <label>{space ? 'Of the map' : 'On the map'}
+        <label>{space ? 'Of the map' : part ? 'In the map' : 'On the map'}
           <select value={onId} onChange={(e) => { setOnId(e.target.value); setName(null); }} data-testid="link-on">
             {wider.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </label>
-        <label>Which {word}
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} list="link-things" placeholder={`The ${word}'s name`} data-testid="link-name" />
+        <label>{part ? 'What it is there (if you wish to say)' : `Which ${word}`}
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} list="link-things" placeholder={part ? 'A rogue planet, a station, a realm…' : `The ${word}'s name`} data-testid="link-name" />
           <datalist id="link-things">{things.slice(0, 2000).map((t) => <option key={t.id} value={t.name} />)}</datalist>
         </label>
         <p className="muted small-note" data-testid="link-note">
-          {space && !read ? `Reading the stars of ${on?.name ?? 'that map'}…`
+          {part ? `Linked as a place of its own: tied to nothing on ${on?.name ?? 'that map'}, it stands under it in your Maps list and opens from there.${on ? globeNote(w, sp, on) : ''}`
+            : space && !read ? `Reading the stars of ${on?.name ?? 'that map'}…`
             : !name.trim() ? `Type its name, or choose one of the ${things.length.toLocaleString()} ${space ? 'in' : 'on'} ${on?.name ?? 'that map'}.`
             : space ? (found ? `“${found.name}” is in ${on?.name}: this map is linked to it.${globeNote(w, sp, on ?? null)}` : `Nothing called “${name.trim()}” is in ${on?.name}. Choose one from its list.`)
             : found ? (kind === 'area' ? `“${found.name}” is an area drawn on ${on?.name}: this map is linked to it.` : `“${found.name}” is in your ${list} list: this map is linked to it.`)
@@ -205,13 +199,14 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
   );
 }
 
-/** What a link outward will do for the globes under it, said before it is made (D399). */
+/** What a link will do for the globes of the map and of those under it, said before it is made (D399, D407). */
 function globeNote(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapSpaceRow | null): string {
   if (!on) return '';
-  const sort = mapSort(sp), to = mapSort(on), st = spaceSettingsOf(on);
-  if (sort === 'planet') return globeScope(sp) === 'invented' ? ' (The globe of a planet of your own does not go out past its sky yet.)' : ' Its globe can then be left outward into that system.';
-  if (to === 'stars') return st?.catalogue === 'nearby' ? ' The globes of its planets can then go on out to the stars.' : ' (The globes show the real stars far out, so they do not go on to a star map of your own.)';
-  if (to === 'galaxy') return (st?.galaxy?.kind ?? 'milkyway') === 'milkyway' ? ' The globes linked under it can then go on out to the galaxy.' : ' (The globes show the real Milky Way far out, so they do not go on to a galaxy of your own.)';
+  const to = globeReach(w, on), st = spaceSettingsOf(on);
+  if (mapSort(sp) === 'planet' && globeScope(sp) === 'invented') return to === 'moon' ? '' : ' (The globe of a planet of your own does not go out past its sky yet.)';
+  if (to !== 'moon' && widerReach(globeReach(w, sp), to) !== globeReach(w, sp)) return ` ${mapSort(sp) === 'planet' ? 'Its globe' : 'The globes under it'} can then go ${REACH_WORDS[to]}.`;
+  if (mapSort(on) === 'stars' && st?.catalogue !== 'nearby') return ' (Globes show the real stars far out, so they do not go on to a star map of your own.)';
+  if (mapSort(on) === 'galaxy' && (st?.galaxy?.kind ?? 'milkyway') !== 'milkyway') return ' (Globes show the real Milky Way far out, so they do not go on to a galaxy of your own.)';
   return '';
 }
 

@@ -64,7 +64,8 @@ export interface WorldSettings {
  * is a body of a solar system, a solar system a star of a star map, a star map a system of a galaxy.
  */
 export interface MapLink {
-  kind: 'country' | 'city' | 'area' | 'body' | 'star' | 'system';
+  /** ('part', D407: a place of its own on the wider map, tied to nothing there; `name` says what, if the user wishes.) */
+  kind: 'country' | 'city' | 'area' | 'body' | 'star' | 'system' | 'part';
   /** The country or city (a thing of the whole project). */
   entity?: string;
   /** The area (drawn on a layer of the wider map). */

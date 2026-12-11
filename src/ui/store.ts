@@ -280,6 +280,8 @@ export class AppStore {
     const first = this.docks[page].saved ?? defaultDock(page);
     this.setDock(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(page)));
   }
+  /** (D407) The map in front, where the gallery of new maps stood before it. */
+  showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
   /** A panel closed (the viewer stays: it can be moved, not closed). */
   closePanel(id: PanelId) { if (panelInfo(id)?.closable !== false) this.setDock(removePanel(this.dockNow(), id)); }
   /** Whether a panel is open in the page worked in. */
@@ -1601,7 +1603,8 @@ export class AppStore {
 
   validateSelection() {
     // The map viewed may have gone (its creation undone): the first map left is shown instead.
-    if (this.world && this.spaceId && !this.world.get('map_space', this.spaceId)) {
+    // (D407) Or none was shown (the last map deleted) and one is back.
+    if (this.world && !this.world.get('map_space', this.spaceId) && (this.spaceId || this.world.all('map_space').length)) {
       const first = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order)[0];
       this.spaceId = first?.id ?? '';
       this.layerId = first ? this.world.all('layer').find((l) => l.space_id === first.id && l.kind === 'partition')?.id ?? '' : '';

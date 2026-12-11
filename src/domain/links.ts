@@ -1,4 +1,5 @@
-// Links between maps (D398; the plan D395, docs/VIEWS_AND_LINKS_PLAN.md). Maps stand alone until the user joins two
+// Links between maps (D398; the plan D395, docs/VIEWS_AND_LINKS_PLAN.md; freed in D407: any map may be linked to any
+// other, whatever their sorts, and as a place of its own tied to nothing there). Maps stand alone until the user joins two
 // with a link, which says one sentence: "this map is ⟨a thing⟩ on ⟨another map⟩". A flat map is a country, a city or
 // an area of a planet map (or of a wider flat map). The link is kept on the closer map (the wider map's id in its
 // row's `parent_space_id`, what it is there in its settings' `link`); a map has one link upward, a thing may have
@@ -19,9 +20,9 @@ export type LinkThing = { entity: string } | { feature: string } | { body: numbe
 export type LinkAsk = { mode: 'map'; spaceId: string } | { mode: 'create' | 'attach'; thing: LinkThing; on: string };
 
 /** The kinds in words: "a city", "a country". */
-export const LINK_KIND_NAMES: Record<LinkKind, string> = { country: 'a country', city: 'a city', area: 'an area', body: 'a planet or moon', star: 'a star', system: 'a star system' };
+export const LINK_KIND_NAMES: Record<LinkKind, string> = { country: 'a country', city: 'a city', area: 'an area', body: 'a planet or moon', star: 'a star', system: 'a star system', part: 'a place of its own' };
 /** The word between a thing and its map: a city on a planet, a planet of a solar system. */
-export const linkJoin = (kind: LinkKind): string => (kind === 'body' || kind === 'star' || kind === 'system' ? 'of' : 'on');
+export const linkJoin = (kind: LinkKind): string => (kind === 'body' || kind === 'star' || kind === 'system' ? 'of' : kind === 'part' ? 'in' : 'on');
 /** A sort of map in words: "a planet map". */
 export const MAP_SORT_NAMES: Record<MapSort, string> = { flat: 'a flat map', planet: 'a planet map', solar: 'a solar system', stars: 'a star map', galaxy: 'a galaxy' };
 /** Whether a kind is a thing of a space map (kept by its number there), not of the project's lists or a drawn area. */
@@ -44,15 +45,20 @@ export function mapSort(space: MapSpaceRow): MapSort {
   return sp.catalogue === 'solar' ? 'solar' : sp.catalogue === 'galaxy' ? 'galaxy' : 'stars';
 }
 
-/** What a map of one sort can be on a map of another (none: the two cannot be linked that way round). */
+/**
+ * What a map can be on another (D407: by the wider map alone, whatever sort the closer one is; the user decides what
+ * makes sense): a city, a country or an area of a planet map or a flat map; a planet or moon of a solar system; a star
+ * of a star map; a star system of a galaxy; and on any map a place of its own, tied to nothing there (a planet with no
+ * solar system in a galaxy, a station in a solar system). The likeliest first.
+ */
 export function linkKindsFor(closer: MapSpaceRow, wider: MapSpaceRow): LinkKind[] {
   const c = mapSort(closer), w = mapSort(wider);
-  if (c === 'flat' && (w === 'planet' || w === 'flat')) return ['city', 'country', 'area'];
-  // (D399) Outward: a planet map is a body of a solar system, that a star of a star map, that a system of a galaxy.
-  if (c === 'planet' && w === 'solar') return ['body'];
-  if (c === 'solar' && w === 'stars') return ['star'];
-  if (c === 'stars' && w === 'galaxy') return ['system'];
-  return [];
+  if (w === 'planet' || w === 'flat') return c === 'flat' ? ['city', 'country', 'area', 'part'] : ['part', 'city', 'country', 'area'];
+  const own: LinkKind = w === 'solar' ? 'body' : w === 'stars' ? 'star' : 'system';
+  // (Its own kind first where the closer map is what such a thing usually is: a planet in a solar system, that among
+  // the stars, a star map or a solar system in a galaxy.)
+  const usual = (w === 'solar' && c === 'planet') || (w === 'stars' && c === 'solar') || (w === 'galaxy' && (c === 'stars' || c === 'solar'));
+  return usual ? [own, 'part'] : ['part', own];
 }
 
 /** A map's link: the wider map and what this map is there. Null when it has none (or the wider map is gone). */
@@ -73,6 +79,8 @@ export function linkThing(world: World, link: MapLink): { name: string; entity?:
     const f = link.feature ? world.get('feature', link.feature) : undefined;
     return f ? { name: f.name, feature: f.id } : null;
   }
+  // (A place of its own: nothing there to be missing; its name, if it was given one.)
+  if (link.kind === 'part') return { name: link.name ?? '' };
   // (A body, star or star system of a space map: by its number there, under the name it had when linked.)
   return typeof link.body === 'number' ? { name: link.name || `number ${link.body}`, body: link.body } : null;
 }
@@ -82,7 +90,7 @@ export function linkText(world: World, space: MapSpaceRow): string {
   const l = linkOf(world, space);
   if (!l) return '';
   const thing = linkThing(world, l.link);
-  return `${LINK_KIND_NAMES[l.link.kind]} ${linkJoin(l.link.kind)} ${l.on.name}${thing ? `: ${thing.name}` : ' (no longer there)'}`;
+  return `${LINK_KIND_NAMES[l.link.kind]} ${linkJoin(l.link.kind)} ${l.on.name}${thing ? (thing.name ? `: ${thing.name}` : '') : ' (no longer there)'}`;
 }
 
 /** The maps of a thing: every map linked as that country, city or area (a body or star: of the space map `onId`). */
@@ -160,7 +168,7 @@ export function linkProblem(world: World, closer: MapSpaceRow | null, onId: stri
     if (!f || !layer) return 'That area no longer exists.';
     if (layer.kind !== 'area') return `“${f.name}” is not an area.`;
     if (layer.space_id !== on.id) return `“${f.name}” is not drawn on “${on.name}”.`;
-  } else {
+  } else if (link.kind !== 'part') {
     if (typeof link.body !== 'number' || !Number.isFinite(link.body)) return 'Choose which one it is there.';
     const want = mapSort(on) === 'solar' ? 'body' : mapSort(on) === 'stars' ? 'star' : mapSort(on) === 'galaxy' ? 'system' : null;
     if (link.kind !== want) return `“${on.name}” has no such thing.`;
@@ -177,7 +185,7 @@ export function writeLink(tx: Tx, spaceId: string, onId: string | null, link: Ma
 }
 
 /** Only what a link of its kind holds (nothing else is kept). */
-const tidy = (link: MapLink): MapLink => (link.kind === 'area' ? { kind: 'area', feature: link.feature } : link.kind === 'country' || link.kind === 'city' ? { kind: link.kind, entity: link.entity } : { kind: link.kind, body: link.body, ...(link.name ? { name: link.name.trim().slice(0, 120) } : {}) });
+const tidy = (link: MapLink): MapLink => (link.kind === 'part' ? { kind: 'part', ...(link.name?.trim() ? { name: link.name.trim().slice(0, 120) } : {}) } : link.kind === 'area' ? { kind: 'area', feature: link.feature } : link.kind === 'country' || link.kind === 'city' ? { kind: link.kind, entity: link.entity } : { kind: link.kind, body: link.body, ...(link.name ? { name: link.name.trim().slice(0, 120) } : {}) });
 
 /** Link a map: "this map is ⟨the thing⟩ on ⟨that map⟩". A link it had before is replaced. */
 export function linkMap(world: World, o: { spaceId: string; on: string; link: MapLink }): CommandResult<true> {
@@ -216,23 +224,36 @@ export function unlinkMap(world: World, spaceId: string): CommandResult<true> {
 }
 
 /**
- * (D399) How far the globe of a map may be left outward: nothing beyond the planet and its moon unless the map is
- * linked on. A planet map linked into a solar system can be left out to it; that system linked to a star map, on to
- * the stars; that star map linked to a galaxy, on to the galaxy. A solar-system map's own globe starts in its system.
- * The globe draws the real sky out there (the Sun's neighbours, the Milky Way): it goes on only to a map of those, not
- * to invented stars or an invented galaxy, which it could not show.
+ * (D399, D407) How far the globe of a map may be left outward: nothing beyond the planet and its moon unless the map
+ * is linked on, and then as far as the widest map above it, whatever steps lie between: to a solar system, out to it;
+ * to the stars around the Sun, on to the stars; to the Milky Way, on to the galaxy. A solar-system map's own globe
+ * starts in its system. The globe draws the real sky out there (the Sun's neighbours, the Milky Way): it goes out only
+ * to a map of those, not to invented stars or an invented galaxy, which it could not show.
  */
 export type GlobeReach = 'moon' | 'solar' | 'stars' | 'galaxy';
+const REACHES: GlobeReach[] = ['moon', 'solar', 'stars', 'galaxy'];
+export const widerReach = (a: GlobeReach, b: GlobeReach): GlobeReach => (REACHES.indexOf(a) >= REACHES.indexOf(b) ? a : b);
 export function globeReach(world: World, space: MapSpaceRow | null | undefined): GlobeReach {
-  if (!space) return 'moon';
-  let at: MapSpaceRow | null = space, reach: GlobeReach = 'moon';
-  for (let n = 0; at && n < 8; n++) {
-    const sort = mapSort(at);
-    if (sort === 'solar') reach = 'solar';
-    else if (sort === 'stars' && reach === 'solar' && spaceSettingsOf(at)?.catalogue === 'nearby') reach = 'stars';
-    else if (sort === 'galaxy' && reach === 'stars' && (spaceSettingsOf(at)?.galaxy?.kind ?? 'milkyway') === 'milkyway') reach = 'galaxy';
-    else if (sort !== 'planet') break;
+  let reach: GlobeReach = 'moon';
+  for (let at: MapSpaceRow | null = space ?? null, n = 0; at && n < 100; n++) {
+    const sort = mapSort(at), sp = spaceSettingsOf(at);
+    if (sort === 'solar') reach = widerReach(reach, 'solar');
+    else if (sort === 'stars' && sp?.catalogue === 'nearby') reach = widerReach(reach, 'stars');
+    else if (sort === 'galaxy' && (sp?.galaxy?.kind ?? 'milkyway') === 'milkyway') reach = widerReach(reach, 'galaxy');
     at = linkOf(world, at)?.on ?? null;
   }
   return reach;
+}
+
+/** (D407) A map under a new name: its row, and the body that carries its name where it still did. */
+export function renameMap(world: World, spaceId: string, name: string): CommandResult<true> {
+  const sp = world.get('map_space', spaceId), to = name.trim().slice(0, 120);
+  if (!sp) throw new Error('That map no longer exists.');
+  if (!to) throw new Error('Give the map a name.');
+  return run(world, `Rename "${sp.name}" to "${to}"`, (tx) => {
+    const body = sp.body_id ? tx.world.get('entity', sp.body_id) : undefined;
+    if (body && body.name === sp.name) tx.update('entity', { ...body, name: to });
+    tx.update('map_space', { ...sp, name: to });
+    return true as const;
+  });
 }

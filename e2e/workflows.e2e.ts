@@ -9097,7 +9097,7 @@ try {
     // A country: its properties in named groups.
     await page.getByTestId(`entity-row-${A}`).click();
     const groups = () => page.locator('.properties-panel .prop-head').allTextContents().then((t) => t.map((x) => x.replace(/^[▾▸]/, '').trim()));
-    assert.deepEqual(await groups(), ['Country', 'Notes and pictures', 'Territory', 'Relationships', 'Names over time']);
+    assert.deepEqual(await groups(), ['Country', 'Its map', 'Notes and pictures', 'Territory', 'Relationships', 'Names over time']);
     await page.getByTestId('relations').waitFor();
     // Folded, a group stays folded for the next country too, and after loading the project again.
     await page.getByTestId('group-head-entity:relations').click();
