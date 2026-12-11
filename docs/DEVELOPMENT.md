@@ -28,6 +28,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   map, that as a star system of a galaxy: `link.body`, `link.name`; "Its map" in a star's Properties), and the globe
   going out as far as they lead (`globeReach` in `links.ts`; `Reach`, `REACH_KM` in `globe3d/far.ts`;
   `GlobeView.setReach`, which replaced `setFar`; the path out carries its end, `PathStart.topKm`).
+- **A Mac build (11 December 2026, D406).** `.github/workflows/mac.yml` (by hand): the desktop test, the globe
+  through Metal, two disk images (Apple's chips, Intel), unsigned. `windows.yml` has a choice `installer` (5 minutes).
 - **The globe on Windows graphics cards (11 December 2026, D394).** It never appeared there: its main program read
   17 pictures and Direct3D allows 16. Now 16 (the air's two as layers of one); a failure is said, not retried without
   end; a unit test counts the pictures and the Windows build opens the globe through Direct3D

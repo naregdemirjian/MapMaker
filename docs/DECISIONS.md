@@ -61,6 +61,26 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D406. A Mac build; the Windows installer alone in a few minutes (11 December 2026)
+
+**Why.** The user: "make it compatible for mac"; and the Windows build was too long to wait for.
+
+**What.** `package.json`: a `mac` target, two disk images (`arm64` for Apple's chips, `x64` for Intel), signed for
+the computer alone (`identity: "-"`: no Apple developer account), `dist:mac`. `.github/workflows/mac.yml`: build,
+the desktop test, the globe through Metal, the installers kept even where a test failed; started by hand (or by a
+change to the file itself, which is what lets a branch start it at all). The app needed no change: its top bar
+already left room for the Mac's three buttons (D214). `windows.yml`: a choice `installer` (the installer with the
+two desktop checks, about 5 minutes, without the 35-minute workflow suite); the installer is made even where a test
+failed. The Windows build was said to take 95 minutes: the last took 45.
+
+**Checked.** On GitHub's Mac machine (Apple chip, Metal): the desktop test 8 of 8, the globe ready in 4.7 s
+(`docs/research/views-links/mac-first-run-globe.png`); both installers made (355 MB together). The first run
+failed in the test alone: that machine's screen is hardly larger than the start window, which then counts as
+maximised (the test now allows it, and a failed step closes the app, which had kept the next test from starting).
+
+**Not checked.** No real Mac has opened the installers. The long suites were not run on the Mac. Unsigned, a Mac
+refuses the app the first time (right-click, Open; or Privacy & Security, "Open Anyway").
+
 ### D399. Links to and among the space maps, and the globe going outward along them (11 December 2026)
 
 **Why.** Step 4 of D395, the last. The user: a map "only becomes connected to something like other planets, or a
