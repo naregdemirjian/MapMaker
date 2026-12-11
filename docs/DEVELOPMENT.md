@@ -11,7 +11,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 - **All the work in one branch (10 December 2026, D393).** `claude/nifty-pascal-tkzcet` holds the main line, the
   globe (D400 to D405), the planets' close-ups (D389, D390) and the galaxy (D391, D392); two branches' numbers were
-  changed to fit (D370, D371 → D389, D390; D380, D381 → D391, D392).
+  changed to fit (D370, D371 → D389, D390; D380, D381 → D391, D392). Its Windows build passes; it takes about 95
+  minutes now, the galaxy's interface test being slow on a machine without a graphics card (D393).
 - **The rest of the software (from 6 December 2026; the planet work paused by the user).** Faults seen in the app,
   mended (D353): long names in the lists wrap beside their colour square; the examples' captions no longer cover their
   shots' titles; an event cut short in a fixed events box ends with "…"; the names of areas and points keep off the

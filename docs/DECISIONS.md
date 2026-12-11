@@ -81,8 +81,15 @@ a map of space, the main line's size text for a flat map); a map's first view (a
 galaxy's render opens as its picture); the film export's imports (both); the notes and these entries (both, in
 order).
 
-**Checked.** The type check; `npm test` 996 of 996; the build. The Windows build with its interface tests is
-run on it (its result: below when known).
+**Checked.** The type check; `npm test` 996 of 996; the build; in the test browser the globe's zoom out to the
+galaxy, now drawn with the galaxy branch's picture (no errors). Here all four interface tests pass: the vertical slice
+25 of 25, the renderer's comparison, workflows 133 of 133 (34 minutes), the desktop app.
+
+**A fault the Windows build found, in a test.** Its machine has no graphics card: there a view of the galaxy still
+being drawn holds the page for more than half a minute, and the galaxy's step (D391) clicked one and gave up. The step
+now lets each new view rest before its buttons are used, and its clicks and waits may take five minutes (passed here
+with the machine kept busy, 12.6 minutes). The job's limit is two hours: workflows took 74 minutes there (26 before
+the galaxy's step), the whole build 95. **The Windows build passes** (run 48685132505: every step, the installer).
 
 ### D405. The globe, step 5 (G5): camera paths, films, and out past the Moon to the stars and the galaxy
 
