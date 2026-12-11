@@ -8,13 +8,46 @@ on:
     paths: ['src/**', 'test/**', 'e2e/**', 'scripts/**', 'data/**', 'build/**', 'package.json', 'package-lock.json', 'tsconfig.json', 'Start Map Maker.bat', '.github/workflows/windows.yml']
   pull_request:
   workflow_dispatch:
+    inputs:
+      check:
+        description: "What to run: everything and the installer, or only the globe through Direct3D (a few minutes)"
+        type: choice
+        options: [everything, globe]
+        default: everything
 
 concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # (D394) The globe through Direct3D alone, to look into its shaders on Windows without the whole build.
+  globe:
+    if: github.event_name == 'workflow_dispatch' && inputs.check == 'globe'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install packages
+        run: npm ci
+      - name: Build
+        run: node scripts/build.mjs
+      - name: The globe in the desktop app through Direct3D
+        run: node --disable-warning=ExperimentalWarning e2e/globe-direct3d.e2e.ts
+      - name: Keep the test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Globe through Direct3D (Windows)
+          path: e2e/output/
+          if-no-files-found: ignore
+          retention-days: 14
+
   windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.check != 'globe'
     runs-on: windows-latest
     # (About an hour: the galaxy's interface test alone takes some 20 minutes on a machine without a graphics card, D393.)
     timeout-minutes: 120

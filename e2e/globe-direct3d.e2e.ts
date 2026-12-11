@@ -1,0 +1,80 @@
+// The Globe studio in the desktop app on Windows, drawn through Direct3D as on a user's computer (D394). The test
+// machines have no graphics card and draw WebGL in software through Vulkan, where shaders are prepared in a moment;
+// through Direct3D each is compiled by Windows' own compiler, which unrolls loops and can take minutes. This opens the
+// globe through Direct3D (on Windows' software adapter where there is no card) and times how long it takes to be ready.
+//
+//   node scripts/build.mjs && node --disable-warning=ExperimentalWarning e2e/globe-direct3d.e2e.ts
+import { _electron as electron } from 'playwright';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
+const PROJECTS = join(ROOT, '.tmp', 'globe-direct3d-projects');
+/** The longest the globe may take to be ready, in seconds. */
+const LIMIT = Number(process.env.GLOBE_READY_LIMIT ?? 90);
+
+if (process.platform !== 'win32' && !process.env.GLOBE_ANGLE) {
+  console.log('Direct3D is Windows\' own: nothing to check here.');
+  process.exit(0);
+}
+rmSync(PROJECTS, { recursive: true, force: true });
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(PROJECTS, { recursive: true });
+mkdirSync(OUT, { recursive: true });
+
+const electronPath = createRequire(import.meta.url)('electron') as unknown as string;
+const angle = process.env.GLOBE_ANGLE ?? 'd3d11';
+const app = await electron.launch({
+  executablePath: electronPath,
+  args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), `--use-angle=${angle}`, '--ignore-gpu-blocklist', ROOT],
+  env: { ...process.env, MAPMAKER_PROJECTS: PROJECTS, MAPMAKER_PORT: '4385' },
+});
+const page = await app.firstWindow();
+const t0 = Date.now();
+const log = (...a: unknown[]) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)} s]`, ...a);
+const errors: string[] = [];
+page.on('pageerror', (e) => { errors.push(e.message); log('page error:', e.message); });
+page.on('console', (m) => { if (m.type() === 'error') log('console:', m.text().slice(0, 400)); });
+let ok = false;
+try {
+  await page.waitForFunction(() => !!(window as any).__mapmaker);
+  log('drawn by:', await page.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 'no WebGL2'; const e = c.getExtension('WEBGL_debug_renderer_info'); return e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; }));
+  await page.getByTestId('project-new').click();
+  await page.getByTestId('project-name').fill('Globe Direct3D');
+  await page.getByTestId('project-create').click();
+  await page.getByTestId('new-map-earth').check();
+  await page.getByTestId('new-map-create').click();
+  await page.getByTestId('map-canvas').waitFor();
+  await page.getByTestId('studio-globe').click();
+  const opened = Date.now();
+  log('the Globe studio opened');
+  let last = '';
+  const state = () => page.evaluate(() => {
+    const p = document.querySelector('[data-testid=globe-panel]') as HTMLElement | null;
+    const r = (window as any).__globe?.renderer;
+    // (Which of its programs the card has prepared, where it can say.)
+    const progs = r?.progs && r.parallel ? Object.entries(r.progs).filter(([, P]: any) => r.gl.getProgramParameter(P.p, r.parallel.COMPLETION_STATUS_KHR)).map(([n]) => n).join(' ') : r?.progs ? '(cannot say)' : '';
+    return { ready: p?.dataset.ready ?? '', step: (document.querySelector('.globe-loading div')?.textContent ?? ''), error: document.querySelector('[data-testid=globe-error]')?.textContent ?? '', prepared: progs };
+  });
+  const until = Date.now() + Number(process.env.GLOBE_WAIT ?? 900) * 1000;
+  while (Date.now() < until) {
+    // (The page may not answer while the card compiles: each question waits as long as it must.)
+    const s = await Promise.race([state(), new Promise<null>((r) => setTimeout(() => r(null), 20000))]);
+    const k = s ? JSON.stringify(s) : 'the page does not answer';
+    if (k !== last) { log(k); last = k; }
+    if (s && (s.ready === 'yes' || s.error)) { ok = s.ready === 'yes'; break; }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const took = (Date.now() - opened) / 1000;
+  log(ok ? `ready after ${took.toFixed(1)} s` : `not ready after ${took.toFixed(1)} s`);
+  await Promise.race([page.screenshot({ path: join(OUT, 'globe.png') }), new Promise((r) => setTimeout(r, 30000))]).catch(() => undefined);
+  if (ok && took > LIMIT) { ok = false; log(`too slow: the limit is ${LIMIT} s`); }
+} catch (e) {
+  log('failed:', (e as Error).message.slice(0, 600));
+} finally {
+  await Promise.race([app.close(), new Promise((r) => setTimeout(r, 15000))]).catch(() => undefined);
+}
+console.log(ok && !errors.length ? 'The globe is ready through Direct3D.' : 'FAILED');
+process.exit(ok && !errors.length ? 0 : 1);
