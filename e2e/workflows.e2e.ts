@@ -4866,6 +4866,13 @@ try {
     await page.getByTestId('studio-history').click({ timeout: 300000 });
     // (Waited for by the clock, not by frames: without a graphics card the browser's first frames of the galaxy are slow.)
     const slow = { timeout: 180000, polling: 500 };
+    // (So after the view moves it is left to rest, all its samples taken, before its buttons are used: the new view's
+    // drawing begun first, unless it already has been, then done. Without a graphics card on Windows, a click on a view
+    // still being drawn waited more than half a minute, D393.)
+    const rested = async () => {
+      await page.waitForFunction(() => !(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 10000, polling: 200 }).catch(() => undefined);
+      await page.waitForFunction(() => !!(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 600000, polling: 1000 });
+    };
     await page.waitForFunction(() => /The Milky Way · 400 star systems and 33 places · rings every 10,000 ly/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
     // The galaxy in three dimensions (D391): drawn by the graphics card, a sample more each frame while the view rests.
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 6, undefined, slow);
@@ -4937,11 +4944,14 @@ try {
     await page.getByTestId('star-panel').waitFor();
     assert.equal(await page.getByTestId('star-kind').textContent(), 'Nebula');
     assert.match((await page.getByTestId('star-distance').textContent()) ?? '', /1,344 light-years/);
-    // Star systems given to a country with the Star systems tool and a box.
-    await page.getByTestId('space-home').click();
+    // Star systems given to a country with the Star systems tool and a box. (The view at the nebula left to rest first,
+    // and the whole map's view again after ⌂.)
+    await rested();
+    await page.getByTestId('space-home').click({ timeout: 300000 });
+    await rested();
     const empire = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.execute((w: any) => (window as any).__mapmaker.bench.commands.createEntity(w, { type_id: 'polity', name: 'Galactic Empire', color: '#c0392b' })); });
-    await page.getByTestId('tool-systems').click();
-    await page.getByTestId('systems-owner').selectOption(empire);
+    await page.getByTestId('tool-systems').click({ timeout: 300000 });
+    await page.getByTestId('systems-owner').selectOption(empire, { timeout: 300000 });
     const sun = (await page.evaluate(() => (window as any).__mapmaker.starToPage(0))) as [number, number];
     await page.keyboard.down('Control');
     await page.mouse.move(sun[0] - 70, sun[1] - 70);
@@ -4979,14 +4989,16 @@ try {
     await page.getByTestId('new-map-galaxy-arms').fill('2');
     await page.getByTestId('new-map-galaxy-seed').fill('3');
     await page.getByRole('button', { name: 'Create map' }).click();
-    await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
-    await page.waitForFunction(() => /A galaxy of your own · 600 star systems/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''));
-    await page.getByTestId('galaxy-again').click();
-    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.seed === 4; });
+    await page.getByTestId('studio-history').click({ timeout: 300000 }); // (made in Map Studio, D235; drawn on in History; its first frames as slow)
+    await page.waitForFunction(() => /A galaxy of your own · 600 star systems/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
+    await rested();
+    await page.getByTestId('galaxy-again').click({ timeout: 300000 });
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.seed === 4; }, undefined, slow);
+    await rested();
     await h.screenshot('galaxy-own');
     // Undone; back to Earth.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
-    await page.getByTestId('map-select').selectOption({ label: 'Earth' });
+    await page.getByTestId('map-select').selectOption({ label: 'Earth' }, { timeout: 300000 });
     for (let i = 0; i < 14 && (await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space'))); i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space')), false);
   });

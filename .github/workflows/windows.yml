@@ -16,7 +16,8 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 60
+    # (About an hour: the galaxy's interface test alone takes some 20 minutes on a machine without a graphics card, D393.)
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
