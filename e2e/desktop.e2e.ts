@@ -46,7 +46,8 @@ let passed = 0;
 const step = async (name: string, fn: () => Promise<void>) => {
   process.stdout.write(`• ${name} … `);
   const t0 = Date.now();
-  await fn();
+  // (A failed step closes the app: left open, it would keep the next test's app from starting.)
+  try { await fn(); } catch (e) { await app.close().catch(() => undefined); throw e; }
   passed++;
   console.log(`ok (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 };
@@ -65,7 +66,8 @@ try {
     assert.match(version, /^\d+\.\d+\.\d+$/);
     // (D397) The window at the start is the projects popup's own size, not the whole screen; the popup fills it.
     const at = await windowNow();
-    assert.equal(at.max, false, 'not maximised at the start');
+    // (On a screen hardly larger than that window, as a Mac test machine's, it fills the screen and counts as maximised.)
+    if (at.area[0] > 1300 && at.area[1] > 860) assert.equal(at.max, false, `not maximised at the start (${JSON.stringify(at)})`);
     assert.ok(at.size[0] <= 1200 && at.size[1] <= 780, `a small window at the start (${at.size})`);
     const box = await page.getByTestId('projects-page').boundingBox(), inner = await page.evaluate(() => [innerWidth, innerHeight]);
     assert.ok(box && Math.abs(box.width - inner[0]) < 2 && Math.abs(box.height - inner[1]) < 2, 'the popup fills the small window');
