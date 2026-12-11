@@ -36,7 +36,7 @@ const t0 = Date.now();
 const log = (...a: unknown[]) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)} s]`, ...a);
 const errors: string[] = [];
 page.on('pageerror', (e) => { errors.push(e.message); log('page error:', e.message); });
-page.on('console', (m) => { if (m.type() === 'error') log('console:', m.text().slice(0, 400)); });
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' || m.text().startsWith('[globe]')) log(`console (${m.type()}):`, m.text().slice(0, 400)); });
 let ok = false;
 try {
   await page.waitForFunction(() => !!(window as any).__mapmaker);
@@ -47,6 +47,20 @@ try {
   await page.getByTestId('new-map-earth').check();
   await page.getByTestId('new-map-create').click();
   await page.getByTestId('map-canvas').waitFor();
+  // (Said in the log: every time a card lets go of a drawing, which the globe answers by starting again.)
+  await page.evaluate(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    let lost = 0;
+    (window as any).__lost = () => lost;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
+      const c = (get as any).apply(this, a);
+      if (c && String(a[0]).startsWith('webgl') && !(this as any).__watched) {
+        (this as any).__watched = true;
+        this.addEventListener('webglcontextlost', () => { lost++; console.log(`[globe] a WebGL drawing was lost (${this.width} x ${this.height}, ${this.className || 'no class'})`); });
+      }
+      return c;
+    } as any;
+  });
   await page.getByTestId('studio-globe').click();
   const opened = Date.now();
   log('the Globe studio opened');
@@ -56,7 +70,7 @@ try {
     const r = (window as any).__globe?.renderer;
     // (Which of its programs the card has prepared, where it can say.)
     const progs = r?.progs && r.parallel ? Object.entries(r.progs).filter(([, P]: any) => r.gl.getProgramParameter(P.p, r.parallel.COMPLETION_STATUS_KHR)).map(([n]) => n).join(' ') : r?.progs ? '(cannot say)' : '';
-    return { ready: p?.dataset.ready ?? '', step: (document.querySelector('.globe-loading div')?.textContent ?? ''), error: document.querySelector('[data-testid=globe-error]')?.textContent ?? '', prepared: progs };
+    return { lost: (window as any).__lost?.() ?? 0, ready: p?.dataset.ready ?? '', step: (document.querySelector('.globe-loading div')?.textContent ?? ''), error: document.querySelector('[data-testid=globe-error]')?.textContent ?? '', prepared: progs };
   });
   const until = Date.now() + Number(process.env.GLOBE_WAIT ?? 900) * 1000;
   while (Date.now() < until) {

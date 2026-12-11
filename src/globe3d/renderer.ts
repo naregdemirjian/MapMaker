@@ -104,7 +104,9 @@ export class GlobeRenderer {
   private trans: Target | null = null;
   private msT: Target | null = null;
   private hdr: Target | null = null;
-  private airFb: { fb: WebGLFramebuffer; s: WebGLTexture; t: WebGLTexture; w: number; h: number } | null = null;
+  /** The air's picture: its light and what it lets through, two layers of one picture (D394: one of the 16 a program may read). */
+  private airFb: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null;
+  private blankAir: WebGLTexture | null = null;
   private blooms: Target[] = [];
   private queries: Array<{ q: WebGLQuery; at: number }> = [];
   /** The card's time for the last frame it has reported (ms), or null where it keeps no clock. */
@@ -400,17 +402,29 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   private airTarget(w: number, h: number) {
     if (this.airFb && this.airFb.w === w && this.airFb.h === h) return this.airFb;
     const gl = this.gl;
-    if (this.airFb) { gl.deleteTexture(this.airFb.s); gl.deleteTexture(this.airFb.t); gl.deleteFramebuffer(this.airFb.fb); }
-    const mk = () => { const t = this.texture2D(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, false, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return t; };
-    const s = mk(), t = mk();
+    if (this.airFb) { gl.deleteTexture(this.airFb.tex); gl.deleteFramebuffer(this.airFb.fb); }
+    const tex = this.layers(w, h, 2, gl.RGBA16F);
     const fb = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s, 0);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, t, 0);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, 0);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, tex, 0, 1);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.airFb = { fb, s, t, w, h };
+    this.airFb = { fb, tex, w, h };
     return this.airFb;
+  }
+
+  /** A picture of several layers, read texel by texel. */
+  private layers(w: number, h: number, n: number, internal: number): WebGLTexture {
+    const gl = this.gl, t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, internal, w, h, n);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+    return t;
   }
 
   private sizeTargets(IW: number, IH: number) {
@@ -565,17 +579,18 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1f(C.u('u_airScale'), q.air || 1);
     gl.uniform2f(C.u('u_airSize'), air?.w ?? 1, air?.h ?? 1);
     gl.uniform1f(C.u('u_keyH'), 4.0); gl.uniform1f(C.u('u_keyL'), 0.12); gl.uniform1f(C.u('u_keyMin'), 0.2);
-    const unitS = 2 + SLOTS.length, unitT = unitS + 1, unitP = unitT + 1;
-    gl.activeTexture(gl.TEXTURE0 + unitS); gl.bindTexture(gl.TEXTURE_2D, air && !airMode ? air.s : this.blank); gl.uniform1i(C.u('u_airS'), unitS);
-    gl.activeTexture(gl.TEXTURE0 + unitT); gl.bindTexture(gl.TEXTURE_2D, air && !airMode ? air.t : this.blank); gl.uniform1i(C.u('u_airT'), unitT);
+    // (D394) Sixteen pictures at most are read by one program: all a card must allow, and all Direct3D does. The air's
+    // two are the layers of one.
+    const unitA = 2 + SLOTS.length, unitP = unitA + 1;
+    this.blankAir ??= this.layers(1, 1, 2, gl.RGBA16F);
+    gl.activeTexture(gl.TEXTURE0 + unitA); gl.bindTexture(gl.TEXTURE_2D_ARRAY, air && !airMode ? air.tex : this.blankAir); gl.uniform1i(C.u('u_air'), unitA);
     gl.activeTexture(gl.TEXTURE0 + unitP); gl.bindTexture(gl.TEXTURE_2D, starsDrawn ? this.starLayer!.tex : this.blank); gl.uniform1i(C.u('u_starPts'), unitP);
     gl.uniform1f(C.u('u_hasStarPts'), starsDrawn ? 1 : 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr!.fb);
     gl.viewport(0, 0, IW, IH);
     strips(IW, IH);
     // (The air's and the stars' pictures are unbound, so that the next frame's passes do not read what they write.)
-    gl.activeTexture(gl.TEXTURE0 + unitS); gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.activeTexture(gl.TEXTURE0 + unitT); gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0 + unitA); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
     gl.activeTexture(gl.TEXTURE0 + unitP); gl.bindTexture(gl.TEXTURE_2D, null);
     // ---- glow: down the chain, then back up adding each level
     const D = this.progs.down;
@@ -654,7 +669,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     for (const P of Object.values(this.progs)) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
     [this.trans, this.msT, this.hdr, this.starLayer, ...this.blooms].forEach((t) => this.freeTarget(t));
     this.dropStars();
-    if (this.airFb) { gl.deleteTexture(this.airFb.s); gl.deleteTexture(this.airFb.t); gl.deleteFramebuffer(this.airFb.fb); }
+    if (this.airFb) { gl.deleteTexture(this.airFb.tex); gl.deleteFramebuffer(this.airFb.fb); }
+    gl.deleteTexture(this.blankAir);
     gl.deleteTexture(this.blank);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }

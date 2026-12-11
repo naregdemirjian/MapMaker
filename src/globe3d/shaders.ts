@@ -809,7 +809,7 @@ export function compositeShader(o: SceneOptions = {}): string {
 ${defines(o)}precision highp float;
 ${SCENE_COMMON}
 ${SHADE_HIT}
-uniform sampler2D u_airS, u_airT;
+uniform highp sampler2DArray u_air;
 uniform float u_airScale; uniform int u_airMode;
 uniform vec2 u_airSize;
 uniform float u_keyH, u_keyL, u_keyMin;
@@ -831,7 +831,7 @@ void main() {
       float sw = 0.0;
       for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
         ivec2 c = clamp(ivec2(base) + ivec2(i, j), ivec2(0), hi);
-        vec4 a = texelFetch(u_airS, c, 0), t = texelFetch(u_airT, c, 0);
+        vec4 a = texelFetch(u_air, ivec3(c, 0), 0), t = texelFetch(u_air, ivec3(c, 1), 0);
         float wb = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y);
         float dh = (a.a - key.x) / u_keyH, dl = (t.a - key.y) / u_keyL;
         float w = wb * exp(-(dh * dh + dl * dl));
