@@ -50,7 +50,7 @@ export const GALLERY: Array<{ title: string; kinds: KindCard[] }> = [
   ] },
   { title: 'Space', kinds: [
     { id: 'solar', name: 'Our solar system', blurb: 'The Sun and the planets where they are on the date viewed', icon: 'solar' },
-    { id: 'customsolar', name: 'Custom solar system', blurb: 'A solar system to make your own (it starts as ours)', icon: 'solar' },
+    { id: 'customsolar', name: 'Custom solar system', blurb: 'Blank: your own stars, planets and moons, each on the orbit you give it', icon: 'solar' },
     { id: 'starmap', name: 'Star map', blurb: 'The stars around the Sun, or a star map of your own', icon: 'stars' },
     { id: 'galaxies', name: 'Galaxies', blurb: 'The Milky Way, or a galaxy of your own', icon: 'galaxy' },
   ] },
@@ -106,7 +106,7 @@ export function MapGallery() {
     const id = kind === 'milkyway' || kind === 'galaxy'
       ? s.execute((w) => cmd.createSpaceMap(w, name.trim() || (kind === 'milkyway' ? 'The Milky Way' : 'A galaxy'), 'galaxy', undefined, { ...gal, kind: kind === 'milkyway' ? 'milkyway' : 'invented', seed: kind === 'milkyway' ? 1 : gal.seed }))
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
-      ? s.execute((w) => cmd.createSpaceMap(w, name.trim() || (kind === 'solar' ? 'The solar system' : kind === 'customsolar' ? 'A solar system' : kind === 'invented' ? 'Invented stars' : 'Nearby stars'), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined))
+      ? s.execute((w) => cmd.createSpaceMap(w, name.trim() || (kind === 'solar' ? 'The solar system' : kind === 'customsolar' ? 'A solar system' : kind === 'invented' ? 'Invented stars' : 'Nearby stars'), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
       : kind === 'flat' || kind === 'region' || kind === 'city'
       ? (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'error'); return null; } return s.execute((w) => createFlatPlan(w, { name: name.trim() || (kind === 'region' ? 'New region' : kind === 'city' ? 'New city' : 'New flat map'), ...size, ground: flatForm.ground })); })()
       : kind === 'paleo'
@@ -198,7 +198,8 @@ export function MapGallery() {
         </>
         : kind === 'sim' ? <p className="muted" data-testid="new-map-sim-note">The Planet Studio opens: choose a starting point (Earth-like, a supercontinent, a young volcanic world, a frozen or desert world, an ocean world, a tidally locked planet, a super-Earth, a hothouse…), change what you like step by step, see what follows (its year, gravity, sunlight, temperature, winds, interior) and why, simulate its history and explore it, then use it for a map whose land and sea follow its history through time.</p>
         : kind === 'paleo' ? <p className="muted" data-testid="new-map-paleo-note"><b>In beta.</b> The Earth's land and sea floor at 109 moments from 540 million years ago to today (the PALEOMAP PaleoDEMs of C. R. Scotese and N. Wright, 2018), changing steadily between them: Pangaea coming together and breaking up, oceans opening and closing, mountains rising; over the last 128,000 years the seas of the ice ages (land bridges where the sea was lower). Coasts are where the land meets the sea of each moment. Dates before 10,000 BCE are written as how long ago they were: type "250 Ma" or "21,000 years ago".</p>
-        : kind === 'solar' || kind === 'customsolar' ? <p className="muted" data-testid="new-map-solar-note">The planets and Pluto on their orbits, where they are on any date from their orbital elements (JPL): they move as the date changes. Give them to countries and factions, join them with lanes, as on a star map.</p>
+        : kind === 'customsolar' ? <p className="muted" data-testid="new-map-customsolar-note">A solar system that starts with nothing in it. Add a star, planets and moons; each gets the orbit you give it (or the usual: the Earth's, the Moon's) and goes round as the date changes. A planet can have its own map made with it, and a planet map you have can be linked in as a new planet. Give them to countries and factions, join them with lanes, as on a star map.</p>
+        : kind === 'solar' ? <p className="muted" data-testid="new-map-solar-note">The planets and Pluto on their orbits, where they are on any date from their orbital elements (JPL): they move as the date changes. Give them to countries and factions, join them with lanes, as on a star map.</p>
         : kind === 'stars' ? <p className="muted" data-testid="new-map-stars-note">982 stars from the HYG database: real positions, colours by type, names. Drag to turn the view, scroll to zoom, click a star to see what it is.</p>
         : kind === 'earth' ? <p className="muted" data-testid="new-map-earth-note">The Earth as it is today (Natural Earth): land, seas, lakes, rivers and coastlines, with today's country borders as a guide to draw over. Its terrain, sea level and calendar are set up here in Map Studio; its history is drawn in History.</p>
         : kind === 'flat' || kind === 'region' || kind === 'city' ? <>

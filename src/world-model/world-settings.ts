@@ -8,6 +8,7 @@ import { definitionOf, type PlanetDefinition } from '../planet/model/definition.
 import { cleanStamps, type TerrainStamp } from '../terrain/sculpt.ts';
 import { skyLookOf, type SkyLook } from '../space/sky-look.ts';
 import { solarRowOf, type SolarRow } from '../space/solar.ts';
+import { ownSystemOf, ownRadius, type OwnSystem } from '../space/own-system.ts';
 import { calendarOf, calendarProblems, gregorian, type Calendar, type CalendarDef } from '../core-time/index.ts';
 import { cleanStatistics, type Statistic } from '../presentation/statistics.ts';
 import { cityFilterOf, type CityFilter } from '../domain/places.ts';
@@ -190,6 +191,8 @@ export function sculptOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kin
  */
 export interface SpaceSettings {
   catalogue: 'nearby' | 'solar' | 'invented' | 'galaxy'; radiusLy: number; scale?: 'true' | 'compressed';
+  /** A solar system of the user's own (D408): only the stars, planets and moons added to it. None: the real one. */
+  own?: OwnSystem;
   /** The solar system where its bodies are (with their orbits), or side by side (D133). */
   layout?: 'orbits' | 'side-by-side';
   /** How the side-by-side solar system is drawn (D192): sizes, spacing, which moons. */
@@ -209,6 +212,8 @@ export function spaceSettingsOf(space: MapSpaceRow | null | undefined): SpaceSet
   if (!space || space.kind !== 'space') return null;
   const o = (worldSettings(space) as { space?: Partial<SpaceSettings> }).space ?? {};
   const look = skyLookOf(o.look);
+  // (A system of one's own, D408: where its bodies are; side by side is the real system's.)
+  if (o.catalogue === 'solar' && o.own && typeof o.own === 'object') { const own = ownSystemOf(o.own); return { catalogue: 'solar', radiusLy: ownRadius(own), scale: o.scale === 'true' ? 'true' : 'compressed', layout: 'orbits', own, look }; }
   if (o.catalogue === 'solar') return { catalogue: 'solar', radiusLy: 50, scale: o.scale === 'true' ? 'true' : 'compressed', layout: o.layout === 'side-by-side' ? 'side-by-side' : 'orbits', row: solarRowOf(o.row), look };
   if (o.catalogue === 'invented') {
     const i = (o.invented ?? {}) as Partial<NonNullable<SpaceSettings['invented']>>;

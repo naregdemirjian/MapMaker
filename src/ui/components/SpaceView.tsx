@@ -26,6 +26,8 @@ import { currentShot, frameRect } from './MapView.tsx';
 import { placementMode } from './Characters.tsx';
 import { holdingsAt, lanesFor, warsAmong } from '../../space/realms.ts';
 import { DEFAULT_SKY } from '../../space/sky-look.ts';
+import { OwnBar, ownMenuItems } from './OwnSystem.tsx';
+import { openMenu } from './ContextMenu.tsx';
 import type { OverlayRect } from '../../presentation/sequence.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 
@@ -33,6 +35,12 @@ let shown: { view: View3; frame: { x: number; y: number; w: number; h: number };
 let overlayRects: OverlayRect[] = [];
 /** Where the stars were last drawn (page-independent: canvas pixels of the frame), for tests. */
 export function shownSpace() { return shown; }
+
+/** What a solar system of the user's own holds, in words: "1 star, 3 planets, 2 moons". */
+function countWords(stars: Array<{ kind?: string }>): string {
+  const n = (k: string) => stars.filter((s) => s.kind === k).length, say = (c: number, one: string) => (c ? [`${c} ${one}${c === 1 ? '' : 's'}`] : []);
+  return [...say(n('star'), 'star'), ...say(n('planet'), 'planet'), ...say(n('moon'), 'moon')].join(', ');
+}
 
 /** What a galaxy map shows (D116), for the note on the map. */
 function galaxyNote(g: NonNullable<ReturnType<typeof spaceSettingsOf>>['galaxy'] & object, cat: { stars: Array<{ minor?: boolean }> }, ring: string): string {
@@ -247,6 +255,8 @@ export function SpaceView() {
     // Star systems tool, it is given.
     const hit = renderer.current.starAt(p[0], p[1]);
     const star = hit === null ? null : primaryOf(hit);
+    // (D408) A right click on a solar system of the user's own: what can be done with the body there, or added.
+    if (e.button === 2 && scene.own && space) { if (star !== null) store.set({ selection: { kind: 'star', id: star } }); openMenu({ clientX: e.clientX, clientY: e.clientY, preventDefault: () => undefined }, ownMenuItems(space.id, star), star !== null ? cat?.byId.get(star)?.name : space.name); return; }
     if (e.button === 2) { store.set({ selection: null }); return; }
     if (store.tool === 'systems' && star !== null) { giveStars([star]); store.set({ selection: { kind: 'star', id: star } }); return; }
     // The Lanes tool (D112): a star, then another: a lane between them from the date viewed (or in the
@@ -294,6 +304,7 @@ export function SpaceView() {
     <div className="map-wrap" ref={wrapRef}>
       <canvas ref={canvasRef} className="map-canvas" style={{ width: size.w, height: size.h, cursor: "grab" }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()} data-testid="map-canvas" data-space="stars" />
       {!presentation && cat && <StarFinder cat={cat} solar={scene.unit === 'au'} onPick={(st) => { store.set({ selection: { kind: 'star', id: st.id } }); store.setCamera(centredOn([st.x, st.y, st.z], true)); }} />}
+      {!presentation && scene.own && space && <OwnBar spaceId={space.id} />}
       {!presentation && galaxy && space && <div className="galaxy-bar" onPointerDown={(e) => e.stopPropagation()}>
         <GalaxyButtons spaceId={space.id} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume()} open={renderPanel} setOpen={setRenderPanel}
             start={(scale, samples) => {
@@ -304,12 +315,12 @@ export function SpaceView() {
       </div>}
       {!presentation && (
         <div className="map-hud">
-          <div className="scalebar space-note" data-testid="space-note">{settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, scene.rings?.[0]?.label ?? '') : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · seed ${settings.invented?.seed}` : scene.unit === 'au' ? (scene.row ? `The Sun, the planets and their large moons side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 ly` : 'Loading the stars…'}</div>
+          <div className="scalebar space-note" data-testid="space-note">{settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, scene.rings?.[0]?.label ?? '') : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · seed ${settings.invented?.seed}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun, the planets and their large moons side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 ly` : 'Loading the stars…'}</div>
           {settings?.catalogue === 'galaxy' && settings.galaxy && space && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setGalaxy(w, space.id, { ...settings.galaxy!, seed: settings.galaxy!.seed + 1 }))} data-testid="galaxy-again" title={settings.galaxy.kind === 'milkyway' ? 'Star systems elsewhere along the arms, from the next seed (held systems and lanes keep their numbers)' : 'Another galaxy from the next seed (held systems and lanes keep their numbers)'}>{settings.galaxy.kind === 'milkyway' ? 'Other star systems' : 'Another galaxy'} (seed {settings.galaxy.seed + 1})</button>}
           {settings?.catalogue === 'invented' && settings.invented && space && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setInventedStars(w, space.id, { ...settings.invented!, seed: settings.invented!.seed + 1 }))} data-testid="invented-again" title="Other stars from the next seed (held stars and lanes keep their numbers)">Other stars (seed {settings.invented.seed + 1})</button>}
           {scene.unit === 'au' && space && !scene.row && <button className="small space-scale" onClick={() => store.execute((w) => cmd.setSolarScale(w, space.id, settings?.scale === 'true' ? 'compressed' : 'true'))} data-testid="solar-scale" title="True to scale, the inner planets crowd round the Sun; compressed, every orbit has room">{settings?.scale === 'true' ? 'Compress the distances' : 'Distances true to scale'}</button>}
           {scene.unit === 'au' && space && scene.row && <button className="small space-scale" onClick={() => store.set({ dialog: 'solar-row' })} data-testid="solar-row-open" title="Sizes true to each other or alike, spacing true to the distances or even, and which moons">Sizes and moons…</button>}
-          {scene.unit === 'au' && space && <button className={`small space-scale ${scene.row ? 'on' : ''}`} onClick={() => store.execute((w) => cmd.setSolarLayout(w, space.id, scene.row ? 'orbits' : 'side-by-side'))} data-testid="solar-layout" title={scene.row ? 'Back to the planets where they are, going round the Sun' : 'Side by side: the Sun and the planets in a row, their moons below them, who holds each over it (for the politics and the story rather than the orbits)'}>{scene.row ? 'Orbits' : 'Side by side'}</button>}
+          {scene.unit === 'au' && space && !scene.own && <button className={`small space-scale ${scene.row ? 'on' : ''}`} onClick={() => store.execute((w) => cmd.setSolarLayout(w, space.id, scene.row ? 'orbits' : 'side-by-side'))} data-testid="solar-layout" title={scene.row ? 'Back to the planets where they are, going round the Sun' : 'Side by side: the Sun and the planets in a row, their moons below them, who holds each over it (for the politics and the story rather than the orbits)'}>{scene.row ? 'Orbits' : 'Side by side'}</button>}
           {space && <div className="hud-buttons space-look-buttons">
             {!scene.row && (!galaxy || chart) && !picture && <button className={chart ? 'on' : ''} onClick={() => store.execute((w) => cmd.setSkyLook(w, space.id, { ...(look ?? DEFAULT_SKY), chart: !chart }, chart ? 'Stars in three dimensions' : 'Stars as a flat chart'))} data-testid="space-chart" title={chart ? 'Back to the stars in three dimensions' : 'A flat chart: the map seen straight down on the plane, like a map of the stars (drag to move it, right-drag to turn it)'}>Chart</button>}
             <button onClick={() => store.set({ dialog: 'sky-look' })} data-testid="space-look" title={galaxy ? 'How the galaxy looks: its light, dust and gas as photographed; the map\'s lines, symbols and names; realms' : 'How the stars look: colours, shapes, glows, the sky, lines and names, realms'}>Look…</button>
@@ -387,7 +398,7 @@ function StarFinder({ cat, solar, onPick }: { cat: StarCatalogue; solar: boolean
           {found.map((st, i) => (
             <button key={st.id} role="option" aria-selected={i === at} className={i === at ? 'on' : ''} onMouseEnter={() => setAt(i)} onClick={() => pick(st)} data-testid="space-find-result">
               <b>{st.name}</b>{st.alt && st.alt !== st.name ? <span className="muted"> {st.alt}</span> : null}
-              <span className="muted"> · {solar ? (st.id === 0 ? 'the Sun' : st.id > 100 ? 'dwarf planet' : st.id < 10 ? 'planet' : 'moon') : `${starKind(st.spect)}, ${st.dist.toFixed(1)} ly`}</span>
+              <span className="muted"> · {st.kind === 'star' || st.kind === 'planet' ? st.kind : solar ? (st.id === 0 ? 'the Sun' : st.id > 100 ? 'dwarf planet' : st.id < 10 ? 'planet' : 'moon') : `${starKind(st.spect)}, ${st.dist.toFixed(1)} ly`}</span>
             </button>
           ))}
           {!found.length && <div className="muted pad">Nothing called so.</div>}

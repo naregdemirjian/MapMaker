@@ -5,6 +5,7 @@ import type { SpaceSettings } from '../world-model/world-settings.ts';
 import { nearbyStarsNow, type StarCatalogue } from './catalogue.ts';
 import { solarCatalogue, solarOrbits, scalePoint, solarRowCatalogue, solarRowLines, ROW_RADIUS, ROW_STEP, SOLAR_RADIUS_AU } from './solar.ts';
 import { inventedStarsCached } from './invented.ts';
+import { ownCatalogue, ownOrbits, ownRings, ownRadius } from './own-system.ts';
 import { galaxyCached, type GalaxyDust, type GalaxySettings } from './galaxy.ts';
 import { exoplanetsNow, type ExoplanetList } from './exoplanets.ts';
 
@@ -19,7 +20,7 @@ export interface SpaceScene {
   radius: number;
   rings?: Array<{ r: number; label: string }>;
   axisLabel?: string | null;
-  orbits?: Array<{ color: string; points: Vec3[] }>;
+  orbits?: Array<{ color: string; points: Vec3[]; id?: number; small?: boolean }>;
   realmReach?: number;
   /** The unit of distances in panels. */
   unit: 'ly' | 'au';
@@ -36,12 +37,18 @@ export interface SpaceScene {
   middle?: Vec3;
   /** Stars with known planets (D118). */
   planets?: ReadonlySet<number>;
+  /** A solar system of the user's own (D408): only what was added to it (it may hold nothing yet). */
+  own?: boolean;
   /** Laid out side by side (D133): seen flat, without a grid; names of holders over the bodies, lanes curving over the row. */
   row?: boolean;
 }
 
 /** The scene of a space map at instant t (`onLoad`: called once the nearby stars have loaded). */
 export function spaceScene(settings: SpaceSettings | null, t: Instant, onLoad?: () => void): SpaceScene {
+  if (settings?.catalogue === 'solar' && settings.own) {
+    const scale = settings.scale ?? 'compressed', R = ownRadius(settings.own);
+    return { cat: ownCatalogue(settings.own, t, scale), radius: R, rings: ownRings(settings.own, scale), axisLabel: null, orbits: ownOrbits(settings.own, t, scale), realmReach: (scale === 'true' ? 0.6 : 1.4) * (R / 50), unit: 'au', own: true };
+  }
   if (settings?.catalogue === 'solar' && settings.layout === 'side-by-side') {
     const cat = solarRowCatalogue(t, settings.row);
     return { cat, radius: ROW_RADIUS, axisLabel: null, orbits: solarRowLines(cat), realmReach: ROW_STEP * 0.62, unit: 'au', dropLines: false, row: true };

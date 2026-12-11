@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D408. A solar system of the user's own starts blank: Add star, Add planet, Add moon (11 December 2026)
+
+**Why.** The user: "Custom solar systems need to be overhauled completely. It should not start with our current
+solar system. It should start completely blank", with Add star, Add planet, Add moon, an orbit to choose (and a
+default, "earths current orbit"); a planet map linked there should be able to become a new planet; and a new planet
+should be able to have its map made with it "in the planet map simulation", from its orbit. (Until now the custom
+solar system was ours under another name: D235 said so.)
+
+**What.** `space/own-system.ts`: the system kept with the map (`settings.space.own`: bodies numbered from 1001,
+numbers never given twice), each going round the middle, a star or a planet on an orbit (distance, how stretched,
+tilt, where it starts; the year from Kepler's law and what holds it, or set by hand). Where each is on a date, the
+orbits and rings, drawn by the map of the real solar system (compressed or true to scale). The usual, when nothing
+else is given: a Sun-like star in the middle, the Earth's orbit (JPL's elements: the planet stands where the Earth
+does), the Moon's. Eight kinds of star. `domain/own-system.ts`: add, change, remove (a planet with its moons; a map
+linked to what went stays, as a place of its own), `linkMapAsNewBody`, and a planet's own map (`definitionForBody`:
+an Earth-like world of the planet maker, second calculation, with the system's star, the planet's orbit, year and
+size; a moon is lit from its planet's orbit), made with the planet in one step or later from its panel.
+`ui/components/OwnSystem.tsx`: + Star, + Planet, + Moon on the map and a note while it is empty; the window (the
+orbit: the usual, or "an orbit of my own"; said under it: the year, the light it gets against the Earth's, and
+where seas could stay liquid round that star, by the planet maker's own physics); the body's panel (Change, Add a
+moon, Remove, Make its map); a right click on the map; the list in the map's Properties. The link window on such a
+system: "A new planet" (or a new moon of one of its planets), on the usual orbit, the map's own (a planet of the
+planet maker) or the user's. Side by side, photographs and the globe of a planet are the real system's.
+Maps made as "custom solar system" before are the real solar system and stay so.
+
+**Checked.** `test/own-system.test.ts` (6): blank; the usual three (the planet within 0.01 au of the Earth's place,
+the moon's month 27.4 days); an own orbit, a heavier star, changes, refusals; the map made with the planet and
+undone as one step; a map linked as a new planet, removed and undone; a broken stored system. In the test browser
+(1,916 × 1,118), no page errors: all of the above by hand, time moved, true scale, the map of a planet round an
+orange dwarf at 1 au opened (a frozen world, as its light says: 0.32 of the Earth's). Pictures:
+`docs/research/views-links/own-1` to `own-5`. `npm test` 1,022. Not run: the long suites.
+
+**Limits.** Planets are coloured dots (no looks of their own yet, as the user said); no rings, belts or comets; a
+changed orbit does not change a map made before; side by side and the globe's way out are not for such systems.
+
 ### D407. Any map linked to any map; a map's own menu: rename, copy, delete (11 December 2026)
 
 **Why.** The user: links by a right click on a map in the Maps list, with copy, delete and rename there; solar

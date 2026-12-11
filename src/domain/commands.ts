@@ -22,6 +22,7 @@ import { borderShiftSteps, shiftDates, MAX_SHIFT_STEPS, type ShiftStep } from '.
 import { definitionOf, definitionProblems, canonicalDefinition, type PlanetDefinition } from '../planet/model/definition.ts';
 import { skyLookOf, presetLook, type SkyLook } from '../space/sky-look.ts';
 import { solarRowOf, type SolarRow } from '../space/solar.ts';
+import { FIRST_OWN_ID } from '../space/own-system.ts';
 import { terrainLookOf, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 import { cleanSeaLevel, type SeaLevelPoint } from '../terrain/sea-level.ts';
 import { planetParamsOf, PLANET_PRESETS, type PlanetParams } from '../terrain/planet.ts';
@@ -121,7 +122,7 @@ export function createFlatMap(world: World, name: string, widthKm: number): Comm
   return run(world, `Create flat map "${name}"`, (tx) => createWorldIn(tx, name, flatRadiusKm(widthKm), 'none', { kind: 'flat', widthKm }));
 }
 
-function createWorldIn(tx: Tx, name: string, radiusKm: number, basemap: BasemapSource, flat?: { kind: 'flat'; widthKm: number }): string {
+export function createWorldIn(tx: Tx, name: string, radiusKm: number, basemap: BasemapSource, flat?: { kind: 'flat'; widthKm: number }): string {
   const w = tx.world;
   const spaceId = newId('space');
   const bodyId = newId('ent');
@@ -289,14 +290,16 @@ export function clearTerrainStamps(world: World, spaceId: string): CommandResult
  * A map of the stars around the Sun (D110): the HYG database's stars within 50 light-years, seen in
  * three dimensions. It keeps an empty parcel map, like every map, so that what asks for one finds it.
  */
-export function createSpaceMap(world: World, name: string, catalogue: 'nearby' | 'solar' | 'invented' | 'galaxy' = 'nearby', invented?: { seed: number; count: number; radiusLy: number; shape: 'sphere' | 'disc' }, galaxy?: GalaxyChoice): CommandResult<string> {
+export function createSpaceMap(world: World, name: string, catalogue: 'nearby' | 'solar' | 'invented' | 'galaxy' = 'nearby', invented?: { seed: number; count: number; radiusLy: number; shape: 'sphere' | 'disc' }, galaxy?: GalaxyChoice, own = false): CommandResult<string> {
   if (catalogue === 'invented' && (!invented || !(invented.count >= 2 && invented.count <= 3000) || !(invented.radiusLy >= 5 && invented.radiusLy <= 5000))) throw new Error('An invented star map has between 2 and 3,000 stars, within 5 to 5,000 light-years.');
   if (catalogue === 'galaxy') checkGalaxy(galaxy);
   return run(world, catalogue === 'solar' ? `Create solar system map "${name}"` : catalogue === 'galaxy' ? `Create galaxy map "${name}"` : `Create star map "${name}"`, (tx) => {
     const id = createWorldIn(tx, name, 6371.0088, 'none');
     const space = tx.world.get('map_space', id)!;
     // (A new solar system, D208: true to scale, as photographed, side by side as a poster.)
-    const sp = catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'true', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
+    // (A solar system of one's own, D408: nothing in it; every orbit with room, until true distances are asked for.)
+    const sp = catalogue === 'solar' && own ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), own: { bodies: [], next: FIRST_OWN_ID } }
+      : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'true', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
       : catalogue === 'invented' ? { catalogue: 'invented', radiusLy: invented!.radiusLy, invented: { ...invented, seed: Math.round(invented!.seed), count: Math.round(invented!.count) } }
       : catalogue === 'galaxy' ? { catalogue: 'galaxy', radiusLy: galaxy!.kind === 'milkyway' ? 60000 : Math.round(galaxy!.radiusLy * 1.2), galaxy: { ...galaxy!, seed: Math.round(galaxy!.seed), systems: Math.round(galaxy!.systems), arms: Math.round(galaxy!.arms) } }
       : { catalogue: 'nearby', radiusLy: 50 };
@@ -400,6 +403,7 @@ export function setSolarLayout(world: World, spaceId: string, layout: 'orbits' |
   if (!space || space.kind !== 'space') throw new Error('That is not a map of space.');
   const o = worldSettings(space) as { space?: Record<string, unknown> };
   if (o.space?.catalogue !== 'solar') throw new Error('Only the solar system can be laid out side by side.');
+  if (o.space.own) throw new Error('A solar system of your own is shown by its orbits: side by side is the real one\'s.');
   return run(world, layout === 'side-by-side' ? 'The solar system side by side' : 'The solar system as it moves', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, layout } }) }));
 }
 
@@ -409,6 +413,7 @@ export function setSolarRow(world: World, spaceId: string, row: SolarRow): Comma
   if (!space || space.kind !== 'space') throw new Error('That is not a map of space.');
   const o = worldSettings(space) as { space?: Record<string, unknown> };
   if (o.space?.catalogue !== 'solar') throw new Error('Only the solar system can be laid out side by side.');
+  if (o.space.own) throw new Error('A solar system of your own is shown by its orbits: side by side is the real one\'s.');
   return run(world, 'Change the solar system side by side', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, row: solarRowOf(row) } }) }));
 }
 

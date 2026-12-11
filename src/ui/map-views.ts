@@ -51,7 +51,8 @@ export function viewLook(space: Space | null | undefined): TerrainLook | null {
 /** What the globe shows of a map: the Earth, the map's own invented planet, or one of a solar system's planets (null: nothing). */
 export function globeScope(space: MapSpaceRow | null | undefined): 'earth' | 'invented' | 'solar' | null {
   if (!space) return null;
-  if (space.kind === 'space') return spaceSettingsOf(space)?.catalogue === 'solar' ? 'solar' : null;
+  // (A solar system of the user's own, D408, has no photographed planets to show as globes: each planet's own map has its globe.)
+  if (space.kind === 'space') return spaceSettingsOf(space)?.catalogue === 'solar' && !spaceSettingsOf(space)?.own ? 'solar' : null;
   if (space.kind !== 'sphere') return null;
   const source = terrainSourceOf(space);
   return source === 'earth' ? 'earth' : source === 'planet' || source === 'sim' ? 'invented' : null;
@@ -75,6 +76,7 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
   if (!space) return [];
   if (space.kind === 'space') {
     const cat = spaceSettingsOf(space)?.catalogue;
+    if (cat === 'solar' && spaceSettingsOf(space)?.own) return [{ id: 'orbits', name: 'Orbits', hint: 'Your stars, planets and moons where they are, going round' }];
     if (cat === 'solar') {
       return [
         { id: 'orbits', name: 'Orbits', hint: 'The planets where they are, going round the Sun' },

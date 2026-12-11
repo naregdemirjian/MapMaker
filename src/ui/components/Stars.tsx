@@ -10,6 +10,7 @@ import { spaceScene } from '../../space/scene.ts';
 import { BODIES, MOONS, orbitalYears } from '../../space/solar.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { ThingMaps } from './Links.tsx';
+import { OwnBodyFacts } from './OwnSystem.tsx';
 
 export function StarPanel({ id }: { id: number }) {
   const s = useStore();
@@ -35,7 +36,7 @@ export function StarPanel({ id }: { id: number }) {
         <tr><td>Kind</td><td data-testid="star-kind">{st.kind ? st.kind[0].toUpperCase() + st.kind.slice(1) : 'Star system'}</td></tr>
         {st.id !== 0 && <tr><td>{spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.galaxy?.kind === 'invented' ? 'From home' : 'From the Sun'}</td><td data-testid="star-distance">{Math.round(st.dist).toLocaleString('en-GB')} light-years</td></tr>}
         <tr><td>From the middle</td><td>{Math.round(Math.hypot(st.x, st.y, st.z)).toLocaleString('en-GB')} light-years</td></tr>
-      </tbody></table> : solar ? <table className="facts"><tbody>
+      </tbody></table> : scene.own ? <OwnBodyFacts spaceId={s.spaceId} id={id} /> : solar ? <table className="facts"><tbody>
         <tr><td>Kind</td><td data-testid="star-kind">{st.id === 0 ? 'Our star' : moon ? `Moon of ${BODIES.find((x) => x.id === moon.planet)?.name ?? 'a planet'}` : body?.id === 9 ? 'Dwarf planet' : 'Planet'}</td></tr>
         {(body || moon) && <tr><td>From the Sun</td><td data-testid="star-distance">{st.dist.toFixed(2)} au ({Math.round(st.dist * 149.598).toLocaleString()} million km) on {fmt(s.time)}</td></tr>}
         {body && <tr><td>Goes round in</td><td>{orbitalYears(body) < 2 ? `${Math.round(orbitalYears(body) * 365.25)} days` : `${orbitalYears(body).toFixed(1)} years`}</td></tr>}
@@ -85,9 +86,9 @@ export function StarPanel({ id }: { id: number }) {
         ); })}
       </>}
       <div className="buttons">
-        <button onClick={() => s.setCamera({ ...s.camera, target: [st.x, st.y, st.z] })} data-testid="star-centre" title="The view turns around this star (⌂ goes back to the Sun)">Turn the view around it</button>
+        <button onClick={() => s.setCamera({ ...s.camera, target: [st.x, st.y, st.z] })} data-testid="star-centre" title={scene.own ? 'The view turns around it (⌂ goes back to the middle of the system)' : 'The view turns around this star (⌂ goes back to the Sun)'}>Turn the view around it</button>
       </div>
-      <p className="muted">{galaxy ? (st.minor || spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.galaxy?.kind === 'invented' ? 'A star system of this map\'s own, made from its seed.' : 'Placed from where it is seen from the Sun (rounded distances from the literature); the arms after Reid et al. (2014).') : solar ? 'Positions from JPL\'s orbital elements of the planets (Standish), for the date viewed.' : 'Positions from the HYG database v4.1 (CC BY-SA 4.0).'}</p>
+      <p className="muted">{galaxy ? (st.minor || spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.galaxy?.kind === 'invented' ? 'A star system of this map\'s own, made from its seed.' : 'Placed from where it is seen from the Sun (rounded distances from the literature); the arms after Reid et al. (2014).') : scene.own ? 'Where it is on the date viewed, from the orbit you gave it.' : solar ? 'Positions from JPL\'s orbital elements of the planets (Standish), for the date viewed.' : 'Positions from the HYG database v4.1 (CC BY-SA 4.0).'}</p>
     </div>
   );
 }

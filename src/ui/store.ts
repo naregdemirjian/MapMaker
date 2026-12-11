@@ -33,6 +33,7 @@ import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
 import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf, isSpaceMap } from '../world-model/world-settings.ts';
 import type { LinkAsk } from '../domain/links.ts';
+import type { OwnBodyAsk } from '../domain/own-system.ts';
 import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
 import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, type ViewChoice, type ViewId, type FlatView, type KeptView } from './map-views.ts';
 import { setExportTerrain, setSolarLayout, setSkyLook } from '../domain/commands.ts';
@@ -84,6 +85,7 @@ export type DialogName =
   | 'merge'
   | 'new-event'
   | 'new-layer'
+  | 'own-body'
   | 'planet-studio'
   | 'projects'
   | 'sea-level'
@@ -624,6 +626,9 @@ export class AppStore {
   /** (D398) What the link window was opened for. */
   linkFor: LinkAsk | null = null;
   askLink(ask: LinkAsk) { this.set({ linkFor: ask, dialog: 'link-map' }); }
+  /** (D408) A star, planet or moon being added to a solar system of the user's own, or changed. */
+  ownBodyFor: OwnBodyAsk | null = null;
+  askBody(ask: OwnBodyAsk) { this.set({ ownBodyFor: ask, dialog: 'own-body' }); }
   /** View another map of the project (as the map chooser does: a tool of the other kind of map gives way to Select). */
   openMap(id: string) {
     const w = this.world;

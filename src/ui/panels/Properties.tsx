@@ -31,6 +31,7 @@ import { PicturesSection } from '../components/Pictures.tsx';
 import { TypeDot, TypeSelect } from '../components/EventTypes.tsx';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { StarPanel } from '../components/Stars.tsx';
+import { OwnBodiesGroup } from '../components/OwnSystem.tsx';
 import { RiverPanel } from '../components/RiverPanel.tsx';
 import { DisasterPanel } from '../components/Disasters.tsx';
 import { disasterThings } from '../../domain/disaster-things.ts';
@@ -229,6 +230,8 @@ function MapPanel() {
         </>}
       </PropGroup>
       {/* (D398) What this map is on another map, and the maps of its own places. */}
+      {/* (D408) A solar system of the user's own: what it holds. */}
+      <OwnBodiesGroup />
       <MapLinkGroup />
       {/* The map's settings in place (D209), folded until opened; each also opens in its own window from the menus. */}
       {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}

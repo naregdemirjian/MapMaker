@@ -82,8 +82,8 @@ One sentence, the same everywhere: **"This map is ⟨a thing⟩ on ⟨another ma
 - **The globe follows links**: a planet map linked into a solar system can be left outward to it; that system linked
   to a star map, on to the stars; that to a galaxy, on to the galaxy.
 
-Known limits, said now: a solar system's bodies are the real ones (a "custom solar system" cannot keep invented
-planets yet), so a planet map is linked as one of them.
+A solar system of the user's own starts blank and holds only what is added (D408): a planet map is linked there as
+one of its planets, or as a new one made with the link; the real solar system's bodies are the real ones.
 
 **Freed on 11 December (D407), at the user's wish**: the ladder above is only the usual way. Any map can be linked
 to any other as "a place of its own" (a planet straight into a galaxy, a station's map into a solar system), and a

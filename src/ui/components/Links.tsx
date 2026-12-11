@@ -11,6 +11,9 @@ import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { mapOfThing, openThingOf, placeThingOf, thingOnMap } from '../link-actions.ts';
 import { globeScope } from '../map-views.ts';
 import type { MapSpaceRow } from '../../world-model/schema.ts';
+import { ownSystemOn, linkMapAsNewBody, bodyOfMap, bodyFrom, bodyProblem, mapProblem, type NewBody } from '../../domain/own-system.ts';
+import { orbitOf, type OwnOrbit } from '../../space/own-system.ts';
+import { OrbitFields, orbitForm, orbitFromForm, usualOrbit, makeBodyMapNow, type OrbitForm, type OrbitExtra } from './OwnSystem.tsx';
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -86,6 +89,10 @@ export function ThingMaps({ thing }: { thing: LinkThing }) {
   const on = mapOfThing(thing), kind = kindOfThing(w, thing, on);
   if (!kind || !on) return null;
   const maps = mapsOfThing(w, thing, on.id), space = 'body' in thing;
+  // (D408) A planet or moon of a solar system of the user's own: its map can be made here, by the planet maker.
+  const ownSys = space ? ownSystemOn(on) : null, ownBody = ownSys && 'body' in thing ? ownSys.bodies.find((b) => b.id === thing.body) ?? null : null;
+  if (ownBody?.kind === 'star') return null;
+  const noMap = ownSys && ownBody ? mapProblem(ownSys, ownBody) : null;
   return (
     <PropGroup id="thing:maps" title="Its map">
       {!maps.length && <div className="muted">No map of its own yet.</div>}
@@ -99,6 +106,7 @@ export function ThingMaps({ thing }: { thing: LinkThing }) {
         );
       })}
       <div className="link-actions">
+        {ownBody && !maps.length && <button className="link" disabled={!!noMap} onClick={() => makeBodyMapNow(on.id, ownBody.id)} data-testid="thing-map-make" title={noMap ?? 'A planet map made by the planet maker: an Earth-like world of this size, lit by this system’s star from this orbit, linked to it. You can change it there afterwards.'}>Make its map</button>}
         {!space && <button className="link" onClick={() => s.askLink({ mode: 'create', thing, on: on.id })} data-testid="thing-map-create" title="A new flat map named after it, linked to it, and opened">Create a map…</button>}
         <button className="link" onClick={() => s.askLink({ mode: 'attach', thing, on: on.id })} data-testid="thing-map-attach" title={space ? `A map of this project that exists already: ${kind === 'body' ? 'a planet map' : kind === 'star' ? 'a solar system' : 'a star map'}` : 'A flat map of this project that exists already'}>Link a map…</button>
       </div>
@@ -141,6 +149,10 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
   const [kindAsked, setKind] = useState<LinkKind>(now?.link.kind ?? 'city');
   // (Null: nothing typed yet, the likeliest name stands there.)
   const [typed, setName] = useState<string | null>(nowThing?.name ?? null);
+  // (D408) On a solar system of the user's own: one that is there, or a new planet or moon added with the link.
+  const [whichAsked, setWhich] = useState<string | null>(null);
+  const [newName, setNewName] = useState<string | null>(null);
+  const [newOrbit, setNewOrbit] = useState<OrbitForm | null>(null);
   if (!sp) return null;
   const on = w.get('map_space', onId);
   const kinds = on ? linkKindsFor(sp, on) : [];
@@ -156,9 +168,26 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
   const found = things.find((t) => same(t.name, name)) ?? null;
   const word = KIND_WORDS[kind];
   const list = kind === 'city' ? 'Places' : 'Countries';
-  const can = !!on && (part || (!!name.trim() && ((kind !== 'area' && !space) || !!found)));
+  // A new planet (or a moon of one of its planets) of a solar system of the user's own, on the orbit the map has in
+  // its own description if it is a planet of the planet maker, else on the usual.
+  const ownSys = on && kind === 'body' ? ownSystemOn(on) : null;
+  const which = !ownSys ? '' : whichAsked && (whichAsked.startsWith('new') || things.some((t) => t.id === whichAsked)) ? whichAsked : found && typed === null ? found.id : now && nowThing?.body !== undefined && things.some((t) => t.id === String(nowThing.body)) ? String(nowThing.body) : 'new:planet';
+  const fresh = !!ownSys && which.startsWith('new'), freshKind = which.startsWith('new:moon') ? 'moon' as const : 'planet' as const, freshAround = freshKind === 'moon' ? Number(which.split(':')[2]) : 0;
+  const mine = bodyOfMap(sp);
+  const extra: OrbitExtra | undefined = freshKind === 'planet' && mine.orbit.au ? { id: 'map', name: `Its own orbit, from its planet settings (${Number(mine.orbit.au.toPrecision(4))} au)`, orbit: orbitOf({ ...usualOrbit('planet'), ...mine.orbit, peri: 0, start: 0 }) } : undefined;
+  const orbitF = newOrbit ?? orbitForm(freshKind, extra ? extra.orbit : usualOrbit(freshKind), extra);
+  const freshBody: NewBody = { kind: freshKind, name: newName ?? sp.name, ...(freshKind === 'moon' ? { around: freshAround } : {}), orbit: orbitFromForm(freshKind, orbitF, extra) as OwnOrbit, radiusKm: mine.radiusKm };
+  const freshWhole = ownSys && fresh ? { ...bodyFrom(ownSys, freshBody), id: -1 } : null;
+  const freshProblem = ownSys && freshWhole ? bodyProblem(ownSys, freshWhole) : null;
+  const can = !!on && (fresh ? !freshProblem : part || (ownSys ? things.some((t) => t.id === which) : !!name.trim() && ((kind !== 'area' && !space) || !!found)));
   const go = () => {
     if (!on || !can) return;
+    if (ownSys) {
+      const there = things.find((t) => t.id === which);
+      const ok = fresh ? s.execute((wd) => linkMapAsNewBody(wd, { spaceId: sp.id, on: on.id, body: freshBody })) : there ? s.execute((wd) => linkMap(wd, { spaceId: sp.id, on: on.id, link: { kind, body: Number(there.id), name: there.name } })) : undefined;
+      if (ok) close();
+      return;
+    }
     const done = part ? s.execute((wd) => linkMap(wd, { spaceId: sp.id, on: on.id, link: { kind: 'part', name } }))
       : found
       ? s.execute((wd) => linkMap(wd, { spaceId: sp.id, on: on.id, link: space ? { kind, body: Number(found.id), name: found.name } : kind === 'area' ? { kind, feature: found.id } : { kind, entity: found.id } }))
@@ -180,12 +209,26 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
             {wider.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </label>
-        <label>{part ? 'What it is there (if you wish to say)' : `Which ${word}`}
+        {ownSys && <>
+          <label>Which one
+            <select value={which} onChange={(e) => { setWhich(e.target.value); setNewOrbit(null); }} data-testid="link-which">
+              <option value="new:planet">A new planet (added to {on?.name})</option>
+              {ownSys.bodies.filter((b) => b.kind === 'planet').map((b) => <option key={`m${b.id}`} value={`new:moon:${b.id}`}>A new moon of {b.name}</option>)}
+              {things.map((t) => <option key={t.id} value={t.id}>{t.name} (there already)</option>)}
+            </select>
+          </label>
+          {fresh && freshWhole && <>
+            <label>Its name there<input value={newName ?? sp.name} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} data-testid="link-new-name" /></label>
+            <OrbitFields kind={freshKind} form={orbitF} set={setNewOrbit} sys={ownSys} body={freshWhole} extra={extra} />
+          </>}
+        </>}
+        {!ownSys && <label>{part ? 'What it is there (if you wish to say)' : `Which ${word}`}
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} list="link-things" placeholder={part ? 'A rogue planet, a station, a realm…' : `The ${word}'s name`} data-testid="link-name" />
           <datalist id="link-things">{things.slice(0, 2000).map((t) => <option key={t.id} value={t.name} />)}</datalist>
-        </label>
+        </label>}
         <p className="muted small-note" data-testid="link-note">
-          {part ? `Linked as a place of its own: tied to nothing on ${on?.name ?? 'that map'}, it stands under it in your Maps list and opens from there.${on ? globeNote(w, sp, on) : ''}`
+          {ownSys ? (fresh ? freshProblem ?? `“${(newName ?? sp.name).trim()}” is added to ${on?.name} as a new ${freshKind}, ${Math.round(mine.radiusKm).toLocaleString('en-GB')} km in radius as this map is, and this map is linked to it.` : `This map is linked to “${things.find((t) => t.id === which)?.name ?? ''}” of ${on?.name}.`)
+            : part ? `Linked as a place of its own: tied to nothing on ${on?.name ?? 'that map'}, it stands under it in your Maps list and opens from there.${on ? globeNote(w, sp, on) : ''}`
             : space && !read ? `Reading the stars of ${on?.name ?? 'that map'}…`
             : !name.trim() ? `Type its name, or choose one of the ${things.length.toLocaleString()} ${space ? 'in' : 'on'} ${on?.name ?? 'that map'}.`
             : space ? (found ? `“${found.name}” is in ${on?.name}: this map is linked to it.${globeNote(w, sp, on ?? null)}` : `Nothing called “${name.trim()}” is in ${on?.name}. Choose one from its list.`)

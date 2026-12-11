@@ -10,7 +10,7 @@ change it when the user changes a wish.
   and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D408.**
+  trying a thing again. **The next number is D409.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -35,7 +35,7 @@ ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers
 **The planets beside the Earth** (16 planets; the Earth in brackets): land 30 % (29); islands for each 100 million
 km² of land 214 (332; 248 without the shapes its ice age made); the two greatest lands 72 % of the land (54);
 coasts smoother; rivers of 1,000 m³/s 736 km for each million km² of land (1,314); large lakes in the app about
-the Earth's away from its ice (count lakes the app's way, D338).
+the Earth's away from its ice (D338).
 
 **Open, with what each needs** (none has a known cheap mend):
 
@@ -92,7 +92,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
   map (the View button, top right: map, terrain, globe) and changes nothing of it; the globe is a view, not a studio.
   Maps connect only by links the user makes, **any map to any map** (D407; a right click on a map: rename, copy,
   link, delete); the globe zooms out only as far as they lead. The projects are a popup at the start.
-- **Galaxy maps (D391, D392)**: in 3D, rendered as photographs, sharp close in; an atlas look.
+- **Custom solar systems (D408)** start blank: the user adds stars, planets, moons.
+- **Galaxy maps (D391, D392)**: 3D, as photographs.
 
 ## The user
 

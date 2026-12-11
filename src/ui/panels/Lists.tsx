@@ -324,7 +324,7 @@ function mapKindNote(sp: MapSpaceRow): string {
   const space = spaceSettingsOf(sp);
   if (space) {
     if (space.catalogue === 'galaxy') return space.galaxy?.kind === 'invented' ? 'a galaxy of its own' : 'a galaxy';
-    if (space.catalogue === 'solar') return 'the solar system';
+    if (space.catalogue === 'solar') return space.own ? 'a solar system of your own' : 'the solar system';
     return `stars within ${Math.round(space.radiusLy).toLocaleString()} light years`;
   }
   return `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`;

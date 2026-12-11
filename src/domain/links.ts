@@ -237,7 +237,8 @@ export function globeReach(world: World, space: MapSpaceRow | null | undefined):
   let reach: GlobeReach = 'moon';
   for (let at: MapSpaceRow | null = space ?? null, n = 0; at && n < 100; n++) {
     const sort = mapSort(at), sp = spaceSettingsOf(at);
-    if (sort === 'solar') reach = widerReach(reach, 'solar');
+    // (A solar system of the user's own, D408, is not the real sky either.)
+    if (sort === 'solar' && !sp?.own) reach = widerReach(reach, 'solar');
     else if (sort === 'stars' && sp?.catalogue === 'nearby') reach = widerReach(reach, 'stars');
     else if (sort === 'galaxy' && (sp?.galaxy?.kind ?? 'milkyway') === 'milkyway') reach = widerReach(reach, 'galaxy');
     at = linkOf(world, at)?.on ?? null;
