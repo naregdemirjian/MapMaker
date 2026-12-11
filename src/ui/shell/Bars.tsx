@@ -8,7 +8,7 @@ import { stepChange } from '../components/Timeline.tsx';
 import { BranchSwitcher } from '../components/Branches.tsx';
 import { MenuBar } from './MenuBar.tsx';
 import { command } from '../commands.ts';
-import { SPACE_TOOLS } from '../tools.ts';
+import { MapCrumb } from '../components/Links.tsx';
 import { DateField, yearSizer } from '../inputs.tsx';
 
 /** The date being viewed (follows the timeline as it is scrubbed). */
@@ -37,15 +37,7 @@ export function MapChooser() {
   const s = useStore();
   const w = s.world!;
   const spaces = w.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
-  const switchSpace = (id: string) => {
-    const layer = w.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
-    // (A star map has only the Select tool, D110.)
-    // (Leaving one for another kind of map, a tool of the other kind gives way to Select.)
-    const space = isSpaceMap(w.get('map_space', id));
-    const before = s.spaceId;
-    s.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, ...(space !== SPACE_TOOLS.includes(s.tool) || s.tool === 'select' ? { tool: 'select' as const } : {}) });
-    s.mapChanged(before);
-  };
+  const switchSpace = (id: string) => s.openMap(id);
   // (No map yet, D235: nothing to choose; the first is made in Map Studio.)
   if (!spaces.length) return null;
   return (
@@ -53,6 +45,7 @@ export function MapChooser() {
       <select value={s.spaceId} onChange={(e) => switchSpace(e.target.value)} title="Which map you are looking at" data-testid="map-select">
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
+      <MapCrumb />
       {s.mode === 'world' && <BranchSwitcher />}
     </span>
   );

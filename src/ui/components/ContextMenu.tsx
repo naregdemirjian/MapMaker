@@ -1,6 +1,7 @@
 // Right-click menus: quick actions on what was clicked, or on everything chosen (Ctrl/Shift + click).
 // Countries and groups: hide or show labels, pictures off or on, move to a group, delete. Events:
 // delete, add to a group, go to. Every action is one undo step, however many it changes.
+import { thingMenuItems } from '../link-actions.ts';
 import { useEffect } from 'react';
 import { useStore, store, type MenuItem } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -77,6 +78,8 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   } });
   for (const g of groups) if (ents.some((e) => e.group_id !== g.id)) items.push({ label: `Move to “${g.name}”`, run: () => store.execute((wd) => cmd.setEntitiesGroup(wd, ents.map((e) => e.id), g.id)), testId: `menu-move-${g.name}` });
   if (ents.some((e) => e.group_id)) items.push({ label: 'Take out of the group', run: () => store.execute((wd) => cmd.setEntitiesGroup(wd, ents.map((e) => e.id), '')), testId: 'menu-ungroup' });
+  // (D398) One country or city: its own maps, a new map of it, a map linked to it.
+  if (ents.length === 1) items.push(...thingMenuItems({ entity: ents[0].id }));
   items.push('divider');
   items.push({ label: ents.length === 1 ? `Delete “${ents[0].name}”` : `Delete ${ents.length}`, danger: true, testId: 'menu-delete', run: () => deleteEntitiesAsked(ents.map((e) => e.id)) });
   return items;

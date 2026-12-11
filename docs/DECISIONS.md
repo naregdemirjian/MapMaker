@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D398. Links between maps: a flat map as a city, a country or an area of another map (11 December 2026)
+
+**Why.** Step 3 of D395. The user: maps connect only "when the user manually connects it. Almost like a link, and
+then they decide on how it is linked up. For example, flat maps, you link it up to a planet map, and then you decide
+if this is a country, city, or whatever. Or you could just choose on the list of preexisting countries/cities/areas
+on the planet map … and if it is not already on the map, you could place it on the map. Or you could do the
+reverse, like when you select a city, you have the option to create a map for the city/region/country."
+
+**What.** One sentence everywhere: "this map is ⟨a thing⟩ on ⟨another map⟩" (`src/domain/links.ts`).
+
+- **Kept on the closer map**: the wider map in its row's `parent_space_id` (never used until now), what it is there
+  in its settings (`link`: a city or country of the project, or an area drawn on that map). One link upward for a
+  map; a thing may have several maps (a city in two ages). No rings. Nothing is written on the wider map.
+- **From the flat map** (its Properties, nothing chosen: "This map is…"): what it is (a city, a country, an area),
+  on which map (a planet map or a wider flat map), and which one, by name in one field: a name that exists there
+  is linked to; a new name makes the city or country, in the same undo step, and it stands in the lists at once.
+  (An area must be drawn first: it has no being without a shape.)
+- **From the thing** (Properties of a country, a city or an area: "Its map"; a country's or city's right-click
+  menu): its maps with Open; **Create a map…** (a new flat map named after it, city or region size or one's own,
+  linked from the start, opened in Map Studio; one step); **Link a map…** (one that exists).
+- **Used from both ends**: a crumb beside the map's name ("a city on Earth ↗") opens the wider map at the thing;
+  the Maps list is a tree (linked maps under the map they are on); a planet map's Properties list "maps of its
+  places". **Place it on ⟨map⟩** shows where the thing is not there yet: that map opens in History with the city
+  in hand (a click places it) or the country chosen for the Territory brush.
+- **Unlink** takes the link away and nothing else; undo brings it back. A thing deleted later is said ("no longer
+  there") and the link can be made anew.
+
+**Checked.** `test/links.test.ts` (4). In the test browser (pictures in `docs/research/views-links/`): a city map
+linked to the Earth by a new name, the city placed with a click, its map opened from the city, a map created for a
+country, the crumb, the tree, the wider map's list, the attach window, unlink and undo; no page errors. The
+workflow suite has a step for it (run with its neighbours; the whole suite not run).
+
+**Known limits.** A map still cannot be deleted. Links to and among the space maps, and the globe going outward
+along them, are step 4 (D399). The linked thing's outline is not drawn on its own flat map, and the flat map's
+picture is not shown on the wider map: the link joins, it does not copy.
+
 ### D397. The projects as a popup: at the start, and over the open project (11 December 2026)
 
 **Why.** Step 2 of D395. The user: "The projects menu at the start shouldn't be full screen, it should be like

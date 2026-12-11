@@ -47,6 +47,21 @@ a { color: var(--accent-text); cursor: pointer; }
 .topbar .project-name { font-size: 12px; }
 .map-chooser { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
 .map-chooser select { height: 24px; padding: 1px 6px; max-width: 200px; }
+/* (D398) Links between maps: the crumb beside the map's name, and what Properties say of them. */
+.map-crumb { height: 24px; padding: 0 8px; border: none; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.map-crumb b { color: var(--accent-text); font-weight: 600; }
+.map-crumb:hover:not(:disabled) { background: none; border: none; color: var(--text); text-decoration: underline; }
+.link-now { line-height: 1.5; }
+.link-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 2px; }
+.link-below-head { margin: 10px 0 2px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.thing-map-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; }
+.thing-map-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-form { display: flex; flex-direction: column; gap: 10px; min-width: 360px; }
+.link-form label { display: flex; flex-direction: column; gap: 4px; }
+.link-sentence { margin: 0; font-size: 14px; }
+.link-own-size { display: flex; gap: 10px; }
+.link-own-size label { flex: 1; }
+.row.map-under .map-under-mark { color: var(--muted); }
 /* The timeline: its head, the tracks' heads, the tracks (D201). */
 .timeline { display: flex; flex-direction: column; }
 /* (In a narrow column, as the Timeline studio's middle one, D241: its controls go on two lines.) */

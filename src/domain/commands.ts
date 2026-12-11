@@ -1050,11 +1050,13 @@ export function setPictures(world: World, h: PictureHolder, pictures: string[]):
 
 export function createEntity(world: World, e: { type_id: string; name: string; color?: string; notes?: string }): CommandResult<string> {
   if (!e.name.trim()) throw new Error('Give it a name.');
-  return run(world, `Create "${e.name}"`, (tx) => {
-    const id = newId('ent');
-    tx.insert('entity', { id, type_id: e.type_id, branch_id: MAIN_BRANCH, name: e.name.trim(), color: e.color ?? suggestColor(world), notes: e.notes ?? '', created_seq: world.nextSeq('entity'), style: '{}', group_id: '' });
-    return id;
-  });
+  return run(world, `Create "${e.name}"`, (tx) => insertEntity(tx, e));
+}
+/** A new country, city or other thing of the project, within a change being made (also by a link to a new one, D398). */
+export function insertEntity(tx: Tx, e: { type_id: string; name: string; color?: string; notes?: string }): string {
+  const world = tx.world, id = newId('ent');
+  tx.insert('entity', { id, type_id: e.type_id, branch_id: MAIN_BRANCH, name: e.name.trim(), color: e.color ?? suggestColor(world), notes: e.notes ?? '', created_seq: world.nextSeq('entity'), style: '{}', group_id: '' });
+  return id;
 }
 
 export function updateEntity(world: World, id: string, patch: Partial<Pick<EntityRow, 'name' | 'color' | 'notes' | 'type_id'>>): CommandResult {

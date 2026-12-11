@@ -10070,6 +10070,68 @@ try {
     await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
   });
 
+  await h.step('Links between maps (D398): a flat map said to be a city on a planet map, the city new by its name; taken in hand to place there; its map opened from the city; a map made for the city; unlinked, undone', async () => {
+    const st = <T>(fn: () => T) => page.evaluate(fn);
+    const was = await st(() => { const s = (window as any).__mapmaker.store; return { spaceId: s.spaceId as string, maps: s.world.all('map_space').length as number }; });
+    await page.getByTestId('studio-map').click();
+    await st(() => (window as any).__mapmaker.store.openGallery());
+    await page.getByTestId('new-map-city').check();
+    await page.getByTestId('new-map-name').fill('Linkton');
+    await page.getByTestId('new-map-create').click();
+    await page.getByTestId('map-link').waitFor();
+    assert.equal(await page.getByTestId('map-crumb').count(), 0, 'a map stands alone until linked');
+    // "This map is…": a city, on the first planet map, by the map's own name; new, so it is added to the lists.
+    await page.getByTestId('map-link').click();
+    await page.getByTestId('link-dialog').waitFor();
+    assert.equal(await page.getByTestId('link-kind').inputValue(), 'city');
+    assert.equal(await page.getByTestId('link-name').inputValue(), 'Linkton');
+    assert.match(await page.getByTestId('link-note').textContent() ?? '', /is new: it is added to your Places list/);
+    const on = (await page.getByTestId('link-on').locator('option:checked').textContent()) ?? '';
+    await page.getByTestId('link-ok').click();
+    await page.getByTestId('map-link-now').waitFor();
+    assert.equal(await page.getByTestId('map-link-now').textContent(), `This map is Linkton, a city on ${on}.`);
+    assert.match(await page.getByTestId('map-crumb').textContent() ?? '', new RegExp(`^a city on ${on.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    assert.match(await st(() => (window as any).__mapmaker.store.journal.undoLabel as string), /^Link "Linkton" as "Linkton", a city new on/);
+    const city = await st(() => (window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === 'Linkton' && e.type_id === 'settlement')?.id as string);
+    assert.ok(city, 'the city is in the project\'s lists at once');
+    // The Maps list: the linked map under the map it is on.
+    assert.equal(await page.getByTestId('map-row-Linkton').getAttribute('data-depth'), '1');
+    // Not on that map yet: "Place it" opens the wider map in History with the city in hand.
+    await page.getByTestId('map-link-place').click();
+    await page.waitForFunction(() => (window as any).__mapmaker.store.tool === 'place');
+    assert.deepEqual(await st(() => { const s = (window as any).__mapmaker.store; return [s.world.get('map_space', s.spaceId).name, s.pageNow(), s.placeValue]; }), [on, 'history', city]);
+    // From the city's side: its Properties name its map and open it; a second map is made for it, linked from the start.
+    await st(() => { const s = (window as any).__mapmaker.store; s.set({ tool: 'select', selection: { kind: 'entity', id: s.world.all('entity').find((e: any) => e.name === 'Linkton' && e.type_id === 'settlement').id } }); });
+    await page.getByTestId('thing-map-open-Linkton').waitFor();
+    await page.getByTestId('thing-map-create').click();
+    await page.getByTestId('link-create-dialog').waitFor();
+    assert.equal(await page.getByTestId('link-create-name').inputValue(), 'Linkton');
+    assert.equal(await page.getByTestId('link-create-size').inputValue(), 'city');
+    await page.getByTestId('link-create-name').fill('Linkton of old');
+    await page.getByTestId('link-create-ok').click();
+    await page.getByTestId('map-link-now').waitFor();
+    assert.deepEqual(await st(() => { const s = (window as any).__mapmaker.store; return [s.world.get('map_space', s.spaceId).name, s.pageNow(), s.world.get('map_space', s.spaceId).kind]; }), ['Linkton of old', 'map', 'plane']);
+    assert.equal(await page.getByTestId('map-link-now').textContent(), `This map is Linkton, a city on ${on}.`);
+    await h.screenshot('links-between-maps');
+    // The crumb opens the wider map at the city.
+    await page.getByTestId('map-crumb').click();
+    await page.waitForFunction((id) => { const s = (window as any).__mapmaker.store; return s.selection?.kind === 'entity' && s.selection.id === id; }, city);
+    assert.equal(await st(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId).name as string; }), on);
+    // Unlink takes the link away and nothing else; undo brings it back.
+    await st(() => { const s = (window as any).__mapmaker.store; s.openMap(s.world.all('map_space').find((m: any) => m.name === 'Linkton').id); s.set({ selection: null }); });
+    await page.getByTestId('map-link-unlink').click();
+    await page.getByTestId('map-link').waitFor();
+    assert.equal(await page.getByTestId('map-crumb').count(), 0);
+    assert.ok(await st(() => (window as any).__mapmaker.store.world.all('entity').some((e: any) => e.name === 'Linkton' && e.type_id === 'settlement')), 'the city stays');
+    await page.getByTestId('undo').click();
+    await page.getByTestId('map-crumb').waitFor();
+    assert.equal(await st(() => (window as any).__mapmaker.store.world.all('map_space').length as number), was.maps + 2);
+    // (Back on the map the steps before worked on.)
+    await st(() => { const s = (window as any).__mapmaker.store; s.set({ tool: 'select' }); });
+    await page.evaluate((id) => (window as any).__mapmaker.store.openMap(id), was.spaceId);
+    await page.getByTestId('studio-history').click();
+  });
+
   await h.step('The projects page (D372): the project\'s picture taken as it closes; duplicated, renamed, its information and location; deleted to Recently deleted, restored, deleted for good', async () => {
     await page.getByTestId('menu-file').click();
     await page.getByRole('menuitem', { name: 'Projects…' }).click();

@@ -40,6 +40,7 @@ import { MergeDialog } from './components/SplitMerge.tsx';
 import { GiveRegionsDialog } from './components/Regions.tsx';
 import { ZonesDialog } from './components/Reach.tsx';
 import { ProjectsPage } from './components/ProjectsPage.tsx';
+import { LinkDialog } from './components/Links.tsx';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
 
@@ -141,6 +142,7 @@ export function App() {
       {s.dialog === 'prepare-heights' && <PrepareHeightsDialog />}
       {s.dialog === 'poster' && <PosterDialog />}
       {s.dialog === 'getting-started' && <div className="modal-back" onClick={() => s.set({ dialog: null })}><div className="modal" role="dialog" aria-label="Getting started" data-testid="getting-started-dialog" onClick={(e) => e.stopPropagation()}><QuickStart /><div className="modal-actions"><button onClick={() => s.set({ dialog: null })}>Close</button></div></div></div>}
+      {s.dialog === 'link-map' && <LinkDialog />}
       {s.dialog === 'label-style' && <LabelStyleDialog onClose={() => s.set({ dialog: null })} />}
       {s.dialog === 'add-countries' && <AddCountriesDialog onClose={() => s.set({ dialog: null })} />}
       {s.dialog === 'add-cities' && <AddCitiesDialog onClose={() => s.set({ dialog: null })} />}

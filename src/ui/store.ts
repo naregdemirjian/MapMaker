@@ -31,7 +31,8 @@ import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
 import { ROUND_TIP } from '../terrain/sculpt.ts';
 import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
-import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf } from '../world-model/world-settings.ts';
+import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf, isSpaceMap } from '../world-model/world-settings.ts';
+import type { LinkAsk } from '../domain/links.ts';
 import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
 import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, type ViewChoice, type ViewId, type FlatView, type KeptView } from './map-views.ts';
 import { setExportTerrain, setSolarLayout, setSkyLook } from '../domain/commands.ts';
@@ -53,7 +54,7 @@ import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelInfo, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
 import { openPanel, removePanel, holderOf, type DockLayout, type PanelId } from './shell/dock.ts';
-import { toolOnPage } from './tools.ts';
+import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
@@ -79,6 +80,7 @@ export type DialogName =
   | 'health'
   | 'import-borders'
   | 'label-style'
+  | 'link-map'
   | 'merge'
   | 'new-event'
   | 'new-layer'
@@ -617,6 +619,19 @@ export class AppStore {
   splitLine: Array<[number, number]> | null = null;
   /** The countries chosen for "Merge into one" (D76). */
   mergeIds: string[] = [];
+  /** (D398) What the link window was opened for. */
+  linkFor: LinkAsk | null = null;
+  askLink(ask: LinkAsk) { this.set({ linkFor: ask, dialog: 'link-map' }); }
+  /** View another map of the project (as the map chooser does: a tool of the other kind of map gives way to Select). */
+  openMap(id: string) {
+    const w = this.world;
+    if (!w || !w.get('map_space', id) || id === this.spaceId) return;
+    const layer = w.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
+    const space = isSpaceMap(w.get('map_space', id));
+    const before = this.spaceId;
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, ...(space !== SPACE_TOOLS.includes(this.tool) || this.tool === 'select' ? { tool: 'select' as const } : {}) });
+    this.mapChanged(before);
+  }
   /** The Advance and buffer zone tool (D222): what it makes, how far (km), and how much the land slows it (0 to 1). */
   reach: { mode: 'advance' | 'buffer' | 'zones'; km: number; mind: number } = { mode: 'advance', km: 50, mind: 0.6 };
   /** A country's land being divided among its cities (D223), while the dialog for it is open. */

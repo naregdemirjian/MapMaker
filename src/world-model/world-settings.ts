@@ -54,6 +54,23 @@ export interface WorldSettings {
   statistics?: Statistic[];
   /** Where the map's one light comes from (D186), degrees (0 from the right, 90 from above): shadows and bevels that take it. */
   light?: number;
+  /** What this map is on the map it is linked to (D398; that map is the row's `parent_space_id`). */
+  link?: MapLink;
+}
+
+/**
+ * A link between two maps (D398), made by the user alone: "this map is ⟨a thing⟩ on ⟨another map⟩". Kept on the
+ * closer map. A flat map is a country, a city or an area of a planet map or of a wider flat map; (D399) a planet map
+ * is a body of a solar system, a solar system a star of a star map, a star map a system of a galaxy.
+ */
+export interface MapLink {
+  kind: 'country' | 'city' | 'area' | 'body' | 'star' | 'system';
+  /** The country or city (a thing of the whole project). */
+  entity?: string;
+  /** The area (drawn on a layer of the wider map). */
+  feature?: string;
+  /** The body, star or star system, by its number on the wider map. */
+  body?: number;
 }
 
 /** A map's statistics (D171), cleaned. */

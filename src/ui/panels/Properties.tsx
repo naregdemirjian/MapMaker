@@ -1,5 +1,6 @@
 // Properties at the right (D200, D202, D209): the thing selected (a country, an event, a layer, a place, a point of the
 // map) in groups that fold; with nothing selected, the map's own (tidy stage, D213: moved here from Panels.tsx).
+import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
 import { useState, useEffect } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties } from '../components/FlatBuild.tsx';
@@ -227,6 +228,8 @@ function MapPanel() {
           <button className="link pad-link" onClick={() => s.setPage('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
         </>}
       </PropGroup>
+      {/* (D398) What this map is on another map, and the maps of its own places. */}
+      <MapLinkGroup />
       {/* The map's settings in place (D209), folded until opened; each also opens in its own window from the menus. */}
       {!isSpaceMap(sp) && <InlineSettings id="map:show" title="What is shown" dialog="show"><ShowDialog /></InlineSettings>}
       {studio && basemapSourceOf(sp) === 'natural-earth' && <InlineSettings id="map:sea" title="Sea level over time" dialog="sea-level"><SeaLevelDialog /></InlineSettings>}
@@ -294,6 +297,8 @@ function EntityPanel({ id }: { id: string }) {
         </label>
       )}
       </PropGroup>
+      {/* (D398) A country's or a city's own maps: a new one, or one that exists linked to it. */}
+      <ThingMaps thing={{ entity: id }} />
       <PropGroup id="entity:notes" title="Notes and pictures">
       <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} /></label>
       <PicturesSection holder={{ kind: 'entity', id }} />

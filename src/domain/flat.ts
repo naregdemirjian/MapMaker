@@ -5,7 +5,8 @@
 // sphere's radius, exactly, and everything new is kept and measured in them.
 import { World, Tx, newId } from '../world-model/world.ts';
 import type { FlatThingRow, MapSpaceRow } from '../world-model/schema.ts';
-import { worldSettings } from '../world-model/world-settings.ts';
+import { worldSettings, type MapLink } from '../world-model/world-settings.ts';
+import { linkProblem } from './links.ts';
 import { flatRadiusKm } from '../render-engine/camera.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: import('../world-model/schema.ts').RowDiff[]; result: T }
@@ -231,8 +232,11 @@ export const radiusOf = (space: Pick<MapSpaceRow, 'radius_m'> | null | undefined
 // ------------------------------------------------------------------------------------------------ commands
 
 /** A new flat map of any rectangle (metres), in a unit, with the new look and its ground (D381). */
-export function createFlatPlan(world: World, o: { name: string; width: number; height: number; unit?: FlatUnit; ground?: boolean }): CommandResult<string> {
+export function createFlatPlan(world: World, o: { name: string; width: number; height: number; unit?: FlatUnit; ground?: boolean; link?: { on: string; link: MapLink } }): CommandResult<string> {
   if (!(o.width > 0) || !(o.height > 0)) throw new Error('A flat map needs a width and a height.');
+  // (D398) Made for a thing of another map (a city's own map): linked to it in the same step.
+  const problem = o.link ? linkProblem(world, null, o.link.on, o.link.link) : null;
+  if (problem) throw new Error(problem);
   if (Math.max(o.width, o.height) > 5_000_000) throw new Error('A flat map is at most 5,000 km across.');
   // The hidden sphere is chosen for the longer side, so the whole rectangle lies within D44's square.
   const longer = Math.max(o.width, o.height) / 1000;
@@ -241,7 +245,7 @@ export function createFlatPlan(world: World, o: { name: string; width: number; h
     const id = makeSpace(tx, o.name, radiusKm, longer);
     const sp = tx.world.get('map_space', id)!;
     const flat: Partial<FlatSettings> = { width: o.width, height: o.height, unit: o.unit ?? UNITS[0], look: 'topographic', step: 'ground', ground: o.ground === false ? null : { ...DEFAULT_GROUND, cell: groundCellFor(o.width, o.height) } };
-    tx.update('map_space', { ...sp, settings: JSON.stringify({ ...worldSettings(sp), flat }) });
+    tx.update('map_space', { ...sp, ...(o.link ? { parent_space_id: o.link.on } : {}), settings: JSON.stringify({ ...worldSettings(sp), flat, ...(o.link ? { link: o.link.link } : {}) }) });
     return id;
   });
 }

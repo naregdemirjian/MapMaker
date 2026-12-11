@@ -1,0 +1,243 @@
+// Links between maps (D398; the plan D395): the window that makes one, what a map's and a thing's Properties say of
+// them, and the crumb beside the map's name. One sentence everywhere: "this map is ⟨a thing⟩ on ⟨another map⟩".
+import { useMemo, useState } from 'react';
+import { useStore, store } from '../store.ts';
+import { Modal } from './Dialogs.tsx';
+import { PropGroup } from '../shell/Group.tsx';
+import { createFlatPlan, flatSizeText } from '../../domain/flat.ts';
+import { linkMap, linkMapToNew, unlinkMap, linkOf, linkThing, linkText, linkKindsFor, linkProblem, mapsOfThing, mapsOn, kindOfThing, mapSort, LINK_KIND_NAMES, type LinkThing, type LinkKind } from '../../domain/links.ts';
+import { mapOfThing, openThingOf, placeThingOf, thingOnMap } from '../link-actions.ts';
+import type { MapSpaceRow } from '../../world-model/schema.ts';
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Beside the map's name in the studios' bar: what this map is on another, one click from there. */
+export function MapCrumb() {
+  const s = useStore(), w = s.world!;
+  const sp = w.get('map_space', s.spaceId), l = sp ? linkOf(w, sp) : null;
+  if (!sp || !l) return null;
+  const thing = linkThing(w, l.link);
+  return (
+    <button className="map-crumb" title={`${sp.name} is ${linkText(w, sp)}. Click to open “${l.on.name}”${thing ? ` at ${thing.name}` : ''}.`} onClick={() => openThingOf(sp.id)} data-testid="map-crumb">
+      {LINK_KIND_NAMES[l.link.kind]} on <b>{l.on.name}</b> <span aria-hidden="true">↗</span>
+    </button>
+  );
+}
+
+/** In a map's Properties (nothing chosen): what this map is on another, and the maps of its own places. */
+export function MapLinkGroup() {
+  const s = useStore(), w = s.world!;
+  const sp = w.get('map_space', s.spaceId);
+  if (!sp) return null;
+  const l = linkOf(w, sp), below = mapsOn(w, sp.id);
+  const flat = mapSort(sp) === 'flat';
+  if (!flat && !l && !below.length) return null;
+  const wider = w.all('map_space').filter((o) => o.id !== sp.id && linkKindsFor(sp, o).length > 0 && !linkProblem(w, sp, o.id, { kind: 'area' })?.includes('linked under'));
+  const thing = l ? linkThing(w, l.link) : null;
+  const placed = l ? thingOnMap(sp) : null;
+  return (
+    <PropGroup id="map:link" title="Links to other maps">
+      {l && <>
+        <div className="link-now" data-testid="map-link-now">This map is {thing ? <b>{thing.name}</b> : <i>something no longer there</i>}, {LINK_KIND_NAMES[l.link.kind]} on <b>{l.on.name}</b>.</div>
+        <div className="link-actions">
+          <button className="link" onClick={() => openThingOf(sp.id)} data-testid="map-link-open">Open {l.on.name}</button>
+          {placed === false && <button className="link" onClick={() => placeThingOf(sp.id)} data-testid="map-link-place" title={l.link.kind === 'city' ? `${thing?.name} is in the Places list but not on ${l.on.name} yet` : `${thing?.name} is in the Countries list but has no land on ${l.on.name} at this date`}>Place it on {l.on.name}</button>}
+          <button className="link" onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link-change">Change…</button>
+          <button className="link" onClick={() => s.execute((wd) => unlinkMap(wd, sp.id))} data-testid="map-link-unlink" title="Takes the link away and nothing else: both maps and the thing stay">Unlink</button>
+        </div>
+      </>}
+      {!l && flat && <>
+        <div className="muted">This map stands alone. Link it to say what it is on another map: a city, a country or an area there.</div>
+        <button className="link" disabled={!wider.length} onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link">This map is…</button>
+        {!wider.length && <div className="muted small-note">There is no planet map or wider flat map in this project to link it to yet.</div>}
+      </>}
+      {below.length > 0 && <>
+        <div className="link-below-head muted">Maps of its places</div>
+        {below.map((m) => (
+          <div key={m.id} className="thing-map-row" data-testid={`map-below-${m.name}`}>
+            <span className="thing-map-name">{m.name}<span className="muted"> · {linkText(w, m).replace(` on ${sp.name}`, '')}</span></span>
+            <button className="link" onClick={() => s.openMap(m.id)} data-testid={`map-below-open-${m.name}`}>Open</button>
+          </div>
+        ))}
+      </>}
+    </PropGroup>
+  );
+}
+
+/** In the Properties of a country, a city or an area: its own maps; a new one; one that exists linked to it. */
+export function ThingMaps({ thing }: { thing: LinkThing }) {
+  const s = useStore(), w = s.world!;
+  const kind = kindOfThing(w, thing), on = mapOfThing(thing);
+  if (!kind || !on) return null;
+  const maps = mapsOfThing(w, thing);
+  return (
+    <PropGroup id="thing:maps" title="Its map">
+      {!maps.length && <div className="muted">No map of its own yet.</div>}
+      {maps.map((m) => {
+        const l = linkOf(w, m)!;
+        return (
+          <div key={m.id} className="thing-map-row" data-testid={`thing-map-${m.name}`}>
+            <span className="thing-map-name">{m.name}<span className="muted"> · {flatSizeText(m)}{l.on.id !== on.id ? ` · on ${l.on.name}` : ''}</span></span>
+            <button className="link" onClick={() => s.openMap(m.id)} data-testid={`thing-map-open-${m.name}`}>Open</button>
+          </div>
+        );
+      })}
+      <div className="link-actions">
+        <button className="link" onClick={() => s.askLink({ mode: 'create', thing, on: on.id })} data-testid="thing-map-create" title="A new flat map named after it, linked to it, and opened">Create a map…</button>
+        <button className="link" onClick={() => s.askLink({ mode: 'attach', thing, on: on.id })} data-testid="thing-map-attach" title="A flat map of this project that exists already">Link a map…</button>
+      </div>
+    </PropGroup>
+  );
+}
+
+/** The link window: from the closer map, or from a thing (a new map of it, or one that exists). */
+export function LinkDialog() {
+  const s = useStore();
+  const ask = s.linkFor, close = () => s.set({ dialog: null, linkFor: null });
+  if (!ask || !s.world) return null;
+  return ask.mode === 'map' ? <LinkFromMap spaceId={ask.spaceId} close={close} /> : ask.mode === 'create' ? <CreateMapOf thing={ask.thing} on={ask.on} close={close} /> : <AttachMapTo thing={ask.thing} on={ask.on} close={close} />;
+}
+
+/** The things of a kind a map can be on the wider map: the project's cities or countries, that map's areas. */
+function thingsOf(kind: LinkKind, on: MapSpaceRow): Array<{ id: string; name: string }> {
+  const w = store.world!;
+  if (kind === 'city') return w.all('entity').filter((e) => e.type_id === 'settlement').map((e) => ({ id: e.id, name: e.name }));
+  if (kind === 'country') return w.all('entity').filter((e) => e.type_id === 'polity' || e.type_id === 'faction').map((e) => ({ id: e.id, name: e.name }));
+  const layers = new Set(w.all('layer').filter((l) => l.space_id === on.id && l.kind === 'area').map((l) => l.id));
+  return w.all('feature').filter((f) => layers.has(f.layer_id)).map((f) => ({ id: f.id, name: f.name }));
+}
+
+function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void }) {
+  const s = useStore(), w = s.world!;
+  const sp = w.get('map_space', spaceId);
+  const now = sp ? linkOf(w, sp) : null, nowThing = now ? linkThing(w, now.link) : null;
+  const wider = useMemo(() => (sp ? w.all('map_space').filter((o) => o.id !== sp.id && linkKindsFor(sp, o).length > 0 && !linkProblem(w, sp, o.id, { kind: 'area' })?.includes('linked under')).sort((a, b) => (mapSort(a) === 'planet' ? 0 : 1) - (mapSort(b) === 'planet' ? 0 : 1) || a.sort_order - b.sort_order) : []), [spaceId]);
+  const [onId, setOnId] = useState(now?.on.id ?? wider[0]?.id ?? '');
+  const [kind, setKind] = useState<LinkKind>(now?.link.kind ?? 'city');
+  const [name, setName] = useState(nowThing?.name ?? sp?.name ?? '');
+  if (!sp) return null;
+  const on = w.get('map_space', onId);
+  const kinds = on ? linkKindsFor(sp, on) : [];
+  const things = on ? thingsOf(kind, on).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const found = things.find((t) => same(t.name, name)) ?? null;
+  const word = kind === 'city' ? 'city' : kind === 'country' ? 'country' : 'area';
+  const list = kind === 'city' ? 'Places' : 'Countries';
+  const can = !!on && !!name.trim() && (kind !== 'area' || !!found);
+  const go = () => {
+    if (!on || !can) return;
+    const done = found
+      ? s.execute((wd) => linkMap(wd, { spaceId: sp.id, on: on.id, link: kind === 'area' ? { kind, feature: found.id } : { kind, entity: found.id } }))
+      : kind !== 'area' ? s.execute((wd) => linkMapToNew(wd, { spaceId: sp.id, on: on.id, kind: kind as 'city' | 'country', name })) : undefined;
+    if (!done) return;
+    close();
+  };
+  return (
+    <Modal title="Link this map" onClose={close}>
+      <div className="link-form" data-testid="link-dialog">
+        <p className="link-sentence"><b>{sp.name}</b> is…</p>
+        <label>What it is
+          <select value={kind} onChange={(e) => setKind(e.target.value as LinkKind)} data-testid="link-kind">
+            {kinds.map((k) => <option key={k} value={k}>{LINK_KIND_NAMES[k]}</option>)}
+          </select>
+        </label>
+        <label>On the map
+          <select value={onId} onChange={(e) => setOnId(e.target.value)} data-testid="link-on">
+            {wider.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </label>
+        <label>Which {word}
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} list="link-things" placeholder={`The ${word}'s name`} data-testid="link-name" />
+          <datalist id="link-things">{things.slice(0, 2000).map((t) => <option key={t.id} value={t.name} />)}</datalist>
+        </label>
+        <p className="muted small-note" data-testid="link-note">
+          {!name.trim() ? `Type its name, or choose one of the ${things.length.toLocaleString()} on ${on?.name ?? 'that map'}.`
+            : found ? (kind === 'area' ? `“${found.name}” is an area drawn on ${on?.name}: this map is linked to it.` : `“${found.name}” is in your ${list} list: this map is linked to it.`)
+            : kind === 'area' ? `No area called “${name.trim()}” is drawn on ${on?.name}. Draw it there first (a layer of areas), then link it here.`
+            : `“${name.trim()}” is new: it is added to your ${list} list, and you can place it on ${on?.name} when you wish.`}
+        </p>
+        <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" disabled={!can} onClick={go} data-testid="link-ok">Link</button></div>
+      </div>
+    </Modal>
+  );
+}
+
+const SIZES: Array<{ id: string; name: string; km: [number, number] | null }> = [
+  { id: 'city', name: 'City, 20 × 14 km', km: [20, 14] },
+  { id: 'region', name: 'Region, 500 × 350 km', km: [500, 350] },
+  { id: 'own', name: 'Own size…', km: null },
+];
+
+function CreateMapOf({ thing, on, close }: { thing: LinkThing; on: string; close: () => void }) {
+  const s = useStore(), w = s.world!;
+  const kind = kindOfThing(w, thing), onSp = w.get('map_space', on);
+  const thingName = 'entity' in thing ? w.get('entity', thing.entity)?.name ?? '' : w.get('feature', thing.feature)?.name ?? '';
+  const [name, setName] = useState(thingName);
+  const [size, setSize] = useState(kind === 'city' ? 'city' : 'region');
+  const [own, setOwn] = useState<[string, string]>(['50', '35']);
+  if (!kind || !onSp) return null;
+  const km = SIZES.find((x) => x.id === size)?.km ?? [Number(own[0]), Number(own[1])] as [number, number];
+  const ok = !!name.trim() && km[0] > 0 && km[1] > 0 && Math.max(km[0], km[1]) <= 5000;
+  const go = () => {
+    if (!ok) return;
+    const link = 'entity' in thing ? { kind, entity: thing.entity } : { kind, feature: thing.feature };
+    const id = s.execute((wd) => createFlatPlan(wd, { name: name.trim(), width: km[0] * 1000, height: km[1] * 1000, link: { on, link } }));
+    if (!id) return;
+    close();
+    // (As a flat map made in the gallery, D381: in Map Studio, on the build bar's first step.)
+    const before = s.spaceId;
+    if (s.pageNow() !== 'map') s.setPage('map');
+    s.leaveGlobe();
+    s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, presentCamera: null, tool: 'build', flatTool: { ...s.flatTool, step: 'ground' }, flatDraft: [] });
+    s.mapChanged(before);
+  };
+  return (
+    <Modal title={`A map of ${thingName}`} onClose={close}>
+      <div className="link-form" data-testid="link-create-dialog">
+        <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} data-testid="link-create-name" /></label>
+        <label>Size
+          <select value={size} onChange={(e) => setSize(e.target.value)} data-testid="link-create-size">{SIZES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        </label>
+        {size === 'own' && (
+          <div className="link-own-size">
+            <label>Width, km<input type="number" min="0.01" max="5000" step="any" value={own[0]} onChange={(e) => setOwn([e.target.value, own[1]])} data-testid="link-create-width" /></label>
+            <label>Height, km<input type="number" min="0.01" max="5000" step="any" value={own[1]} onChange={(e) => setOwn([own[0], e.target.value])} data-testid="link-create-height" /></label>
+          </div>
+        )}
+        <p className="muted small-note">A new flat map, blank, linked as {LINK_KIND_NAMES[kind]} on {onSp.name}: <b>{thingName}</b>. It opens in Map Studio once made.</p>
+        <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" disabled={!ok} onClick={go} data-testid="link-create-ok">Create map</button></div>
+      </div>
+    </Modal>
+  );
+}
+
+function AttachMapTo({ thing, on, close }: { thing: LinkThing; on: string; close: () => void }) {
+  const s = useStore(), w = s.world!;
+  const kind = kindOfThing(w, thing), onSp = w.get('map_space', on);
+  const thingName = 'entity' in thing ? w.get('entity', thing.entity)?.name ?? '' : w.get('feature', thing.feature)?.name ?? '';
+  const link = kind ? ('entity' in thing ? { kind, entity: thing.entity } : { kind, feature: thing.feature }) : null;
+  const mine = new Set(mapsOfThing(w, thing).map((m) => m.id));
+  const maps = link && onSp ? w.all('map_space').filter((m) => !mine.has(m.id) && !linkProblem(w, m, on, link)).sort((a, b) => a.sort_order - b.sort_order) : [];
+  const [id, setId] = useState(maps.find((m) => same(m.name, thingName))?.id ?? maps.find((m) => !linkOf(w, m))?.id ?? maps[0]?.id ?? '');
+  if (!kind || !onSp || !link) return null;
+  const chosen = maps.find((m) => m.id === id), had = chosen ? linkOf(w, chosen) : null;
+  const go = () => { if (chosen && s.execute((wd) => linkMap(wd, { spaceId: chosen.id, on, link }))) close(); };
+  return (
+    <Modal title={`Link a map to ${thingName}`} onClose={close}>
+      <div className="link-form" data-testid="link-attach-dialog">
+        {maps.length > 0 ? <>
+          <label>Which map is {thingName}
+            <select value={id} onChange={(e) => setId(e.target.value)} data-testid="link-attach-map">
+              {maps.map((m) => <option key={m.id} value={m.id}>{m.name} · {flatSizeText(m)}{linkOf(w, m) ? ' · linked already' : ''}</option>)}
+            </select>
+          </label>
+          <p className="muted small-note">{chosen ? <>“{chosen.name}” becomes {LINK_KIND_NAMES[kind]} on {onSp.name}: <b>{thingName}</b>.{had ? ` Its link now (${linkText(w, chosen)}) is replaced.` : ''}</> : null}</p>
+        </> : <p className="muted">No flat map of this project can be linked to it. Create a map instead.</p>}
+        <div className="modal-actions">
+          <button onClick={close}>Cancel</button>
+          {!maps.length && <button onClick={() => s.askLink({ mode: 'create', thing, on })} data-testid="link-attach-create">Create a map…</button>}
+          <button className="primary" disabled={!chosen} onClick={go} data-testid="link-attach-ok">Link</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
