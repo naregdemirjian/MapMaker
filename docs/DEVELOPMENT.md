@@ -189,6 +189,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `flat-tool.ts`; the panel `FlatFill.tsx`. **The templates' test**: `docs/research/city-maps/real/made.ts`
   (what each makes, written as a real sample) and `made.py` (measured by `measure.fabric`, beside the real
   range; exit 1 if any is outside): run both after any change to a template or to `fillArea`.
+  (D401) Six templates. `Recipe.bent` (the grid's inner crossings moved by lot: streets are lines through
+  them, blocks the four-sided cells cut to the outline, a side `inner` where it lies on a street made here)
+  and `Recipe.askew` (each on its lot: the house turned, set back until its foremost corner is on the front
+  line; wall to wall: one lean a block, the back corners moved along the street). Both optional in a recipe
+  (absent: 0). `joinEnds` carries on the ends of lines of any number of points.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

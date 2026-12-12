@@ -50,13 +50,15 @@ if sheet:
     import draw
     from PIL import Image, ImageDraw
     K, mapsz, view, pad, gap, capt, head = draw.K, 560, 600.0, 28, 16, 236, 92
-    Wd, Hd = pad * 2 + len(cards) * mapsz + (len(cards) - 1) * gap, head + mapsz + capt + 56
+    cols = 3
+    rows = -(-len(cards) // cols)
+    Wd, Hd = pad * 2 + cols * mapsz + (cols - 1) * gap, head + rows * (mapsz + capt) + (rows - 1) * gap + 56
     im = Image.new('RGB', (Wd * K, Hd * K), draw.BG)
     dr = ImageDraw.Draw(im)
-    dr.text((pad * K, 24 * K), 'What the app\'s first three templates make, drawn as the real places are', font=draw.font('Bold', 23), fill=draw.INK)
+    dr.text((pad * K, 24 * K), 'What the app\'s templates make, drawn as the real places are', font=draw.font('Bold', 23), fill=draw.INK)
     dr.text((pad * K, 56 * K), 'Each filled into a square of open land by the Fill tool\'s own routine, then measured by the tool that measured the real places (figures 11 and 12).', font=draw.font('Regular', 13.5), fill=draw.SOFT)
     for k, (f, d, fam, lines) in enumerate(cards):
-        x, y = (pad + k * (mapsz + gap)) * K, head * K
+        x, y = (pad + (k % cols) * (mapsz + gap)) * K, (head + (k // cols) * (mapsz + capt + gap)) * K
         dr.rectangle([x - 1, y - 1, x + mapsz * K, y + (mapsz + capt) * K], fill=draw.CARD, outline=draw.LINE)
         im.paste(draw.draw_map(Sample(f), mapsz, view), (x, y))
         dr = ImageDraw.Draw(im)

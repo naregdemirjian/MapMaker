@@ -166,3 +166,10 @@ template's square drawn as the real places are in figures 11 and 12, its numbers
 
 The test: `node --experimental-strip-types real/made.ts <folder>`, then `python3 real/made.py <folder>
 [sheet.jpg]` from `real/`.
+
+## Step C3, second part (D401): three more templates; bent streets, off square
+
+`c3b/`: the same map. `1-an-old-centre-tried` (the six templates at the left; an old centre tried in a
+block), `2-bent-streets-turned-houses` (houses on lots, off square 10°, streets bent 40 %, in a drawn area),
+`3-all-kept` (towers, old centre, lanes, row houses on bent streets, the drawn area), `4-close-in`,
+`5-beside-the-real-places` (the six templates' squares and numbers beside the real ranges).

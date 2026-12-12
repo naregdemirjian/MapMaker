@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D401. City maps, step C3, second part: three more templates; bent streets, off square (12 December 2026)
+
+**Why.** The plan's ten fabric templates: three more, and the two numbers they need, which are the user's to
+use in any recipe.
+
+**What.**
+- **Three more templates** in Fill: towers on a grid (big buildings wall to wall, very unequal); old centre
+  (small blocks between narrow bent streets, built up wall to wall, the lots askew); small houses on narrow
+  lanes (close together, each a little off its lane).
+- **Bent** (per cent): streets bent by lot, each crossing moved by up to so much of a third of its block; Try
+  another bends them another way. The blocks follow; a bent street's ends still join the roads round.
+- **Off square** (degrees): each on its lot, the house is turned off its street by lot; wall to wall, the side
+  walls of a block lean alike, as lots laid out askew of their streets.
+- Each on its lot: a bigger house now has a somewhat wider lot and is deeper; one that finds no room is tried
+  twice more, smaller. Wall to wall: none narrower than half the usual width.
+
+**The test beside the real places**: 0 of 54 values outside the real ranges, the six templates together.
+Towers: 9.6 a hectare (real 3.2 to 14.3), built on 53.5 % (37.2 to 55.5), big against small 10.1 (9.5 to 12.2).
+Old centre: 22.6 (15.7 to 26.9), 49.3 % (46.3 to 58.4), 7.9 (7.1 to 11.0), square to the street 79 % (68 to
+81). Lanes: 37.5 (36.6 to 43.1), 36.4 % (38.7 to 40.3), 4.4 (4.2 to 5.2), square to the street 72 % (39 to 87).
+The first three still pass (houses on lots now 18.1 a hectare, 27.6 %, 4.2).
+
+**Checked.** Type check; `npm test` (972 pass, 0 fail; one new, one rewritten for all templates); build. In
+the test browser at 1,916 × 1,118: a block clicked with each new template (262, 682, 1,303 buildings); row
+houses with streets bent 50 % round a lake and a great building; houses on lots off square 10°, bent 40 %, in
+a drawn area; all kept (4,782 buildings, 62 streets), five undos took all back; the first part's run again:
+the same flow, 0 errors. Pictures: `docs/research/city-maps/c3b/`.
+
+**Looked at, and said plainly.** The old centre is the roughest: it passes its numbers, but a real old centre
+has no grid under it, and this is a grid bent. A first look had it as long leaning bars with wide courts
+(numbers passed, the look was wrong): mended by deeper, narrower buildings and one lean a block. Towers read
+as long bars: real ones are cut into more lots.
+
+**Not done, known.** Four templates (closes; slabs and towers in open ground; sheds and yards; big stores
+and car parks): they need buildings standing free inside a block and streets that end. The rest of C3 as in
+D400.
+
 ### D400. City maps, step C3, first part: Fill, with three templates (12 December 2026)
 
 **Why.** The plan's step C3. A recipe is numbers and choices among the user's own kinds; a template is a

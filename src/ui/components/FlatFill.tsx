@@ -18,8 +18,8 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
   const rec = (patch: Partial<Recipe>) => set({ recipe: { ...r, ...patch } });
   const made = place && !n ? fillTried() : null;
   const tpl = fillTemplate(t.template), asIs = JSON.stringify(tpl.recipe) === JSON.stringify(r);
-  const number = (key: 'short' | 'long' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
-    <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key]} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key]) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
+  const number = (key: 'short' | 'long' | 'bent' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open' | 'askew', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
+    <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key] ?? 0} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key] ?? 0) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
   );
   const hectares = made ? made.area / 10000 : 0;
   return (
@@ -55,6 +55,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         {number('long', 'by', 10, 4000, 'm', 'A block\'s long side, from the middle of one street to the middle of the next')}
         <label className="check inline" title="The blocks' long sides run along the area's own length"><input type="checkbox" checked={r.turn === null} onChange={(e) => rec({ turn: e.target.checked ? null : place ? lengthOf(place.outline) : 0 })} data-testid="fill-turn-auto" /> Along the area's length</label>
         {r.turn !== null && <label className="inline" title="Which way the blocks' long sides run: degrees clockwise from north">Long sides run <input type="number" min={0} max={180} value={r.turn} onChange={(e) => rec({ turn: num(e.target.value, 0, 180, 0) })} data-testid="fill-turn" /> °</label>}
+        {number('bent', 'Bent', 0, 100, '%', 'Streets bent by lot: each crossing is moved by up to so much of a third of its block (0: straight). Try another bends them another way')}
         <label className="check inline" title="A street along the area's outline too: for an area in open land (a block between streets has them already)"><input type="checkbox" checked={r.edge} onChange={(e) => rec({ edge: e.target.checked })} data-testid="fill-edge" /> A street round the edge</label>
       </>}
       <label className="check inline"><input type="checkbox" checked={r.buildings} onChange={(e) => rec({ buildings: e.target.checked })} data-testid="fill-buildings" /> Buildings</label>
@@ -67,6 +68,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         {r.stand === 'lot' && number('gap', 'Gap', 0.5, 200, 'm', 'The usual gap between one house and the next', 0.5)}
         {number('unequal', 'Big against small', 1, 30, '×', 'How unequal the buildings are: the footprints of the biggest tenth against those of the smallest tenth (1: all alike)', 0.1)}
         {r.stand === 'row' && number('row', 'Rows of', 0, 200, 'houses', 'A row is so many houses, then a narrow way through (0: rows unbroken)')}
+        {number('askew', 'Off square', 0, 45, '°', r.stand === 'lot' ? 'Each house is turned off its street by lot, by up to so many degrees (0: square to it)' : 'The side walls of a block lean by lot, by up to so many degrees, as lots laid out askew of their streets (0: square)')}
         {number('open', 'Lots left open', 0, 95, '%', 'So many lots in a hundred stay empty, drawn by lot')}
         <label className="check inline" title="Buildings along a block's short ends too"><input type="checkbox" checked={r.ends} onChange={(e) => rec({ ends: e.target.checked })} data-testid="fill-ends" /> On the short ends too</label>
       </>}
@@ -76,6 +78,9 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
 
 /** A small picture of each template: its streets and how its buildings stand. */
 const PICTURES: Record<string, string> = {
+  towers: '<path class="w" d="M2 2v26M15 2v26M28 2v26M2 2h26M2 28h26" style="stroke-width:1.4"/><path d="M6.500 4v9M6.500 15v4M6.500 21v5M10.500 4v4M10.500 10v16M19.500 4v14M19.500 20v6M23.500 4v6M23.500 12v14" style="stroke-width:3.4;stroke-linecap:butt"/>',
+  old: '<path class="w" d="M2 9l9 2 8-3 9 2M2 20l10-1 7 3 9-2M11 2l1 9-1 8 2 9M20 2l-1 6 1 14-2 6" style="stroke-width:1.2"/><path d="M3.500 4l5 1-0.500 3-5-1zM13.500 4l4 0.500-0.500 2-4 0.500zM22 4h5v3l-5-1zM3.500 12l5 1.500-0.500 4-5 0.500zM14 13l4-1 0.500 6-4.500-1.500zM22 11l5 1v5l-5 1zM3.500 23h6l0.500 4h-6.500zM15 23l2.500 1-0.500 3h-3zM22 24l5-1v4h-5z" fill="currentColor" stroke="none"/>',
+  lanes: '<path class="w" d="M2 3h26M2 15h26M2 27h26" style="stroke-width:1"/><path d="M3 5l3 0.500v3l-3-0.500zM8 5.500l3-1v3.500l-3 0.500zM13 5h3.500v3l-3.500 0.500zM18.500 5.500l3-0.500 0.500 3-3 0.500zM24 5l3 0.500v3h-3zM3 10l3.500 0.500v3h-3.500zM8.500 10.500l3-0.500v3l-3 0.500zM14 10l3 0.500-0.500 3-3-0.500zM19 10.500h3.500v2.500l-3.500 0.500zM24.500 10l2.500 0.500v3l-3-0.500zM3 17l3 0.500v3l-3-0.500zM8 17.500l3-1v3.500l-3 0.500zM13 17h3.500v3l-3.500 0.500zM18.500 17.500l3-0.500 0.500 3-3 0.500zM24 17l3 0.500v3h-3zM3 22l3.500 0.500v3h-3.500zM8.500 22.500l3-0.500v3l-3 0.500zM14 22l3 0.500-0.500 3-3-0.500zM19 22.500h3.500v2.500l-3.500 0.500zM24.500 22l2.500 0.500v3l-3-0.500z" fill="currentColor" stroke="none"/>',
   rows: '<path class="w" d="M2 3h26M2 15h26M2 27h26" style="stroke-width:1.6"/><path d="M4 5.500h22M4 12.500h22M4 17.500h22M4 24.500h22" style="stroke-width:3;stroke-dasharray:2.400 0.600"/>',
   lots: '<path class="w" d="M2 3h26M2 15h26M2 27h26" style="stroke-width:1.6"/><path d="M4 6.500h22M4 11.500h22M4 18.500h22M4 23.500h22" style="stroke-width:2.6;stroke-dasharray:2.600 2.200"/>',
   courts: '<path class="w" d="M2 2v26M15 2v26M28 2v26M2 2h26M2 15h26M2 28h26" style="stroke-width:1.4"/><path d="M4.500 4.500h8v8h-8zM17.500 4.500h8v8h-8zM4.500 17.500h8v8h-8zM17.500 17.500h8v8h-8z" style="stroke-width:2.2"/>',

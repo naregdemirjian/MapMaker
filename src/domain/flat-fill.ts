@@ -20,6 +20,8 @@ export interface Recipe {
   /** Streets: made or not; a block from street middle to street middle, its short and its long side (m); which way
    * the long side runs (degrees clockwise from north; null: along the area's own length); their kind of line. */
   streets: boolean; short: number; long: number; turn: number | null; street: string;
+  /** Streets bent by lot: each crossing moved by up to so many per cent of a third of its block (0: straight). */
+  bent?: number;
   /** A street along the outline too (for an area drawn in open land; a block between streets has them already). */
   edge: boolean;
   /** Buildings: made or not; how they stand; their kind. */
@@ -32,6 +34,8 @@ export interface Recipe {
   unequal: number;
   /** Rows: so many houses, then a way through (0: unbroken). Lots left open, per cent. Houses on a block's short ends too. */
   row: number; open: number; ends: boolean;
+  /** Off square by lot, by up to so many degrees (0: square): each on its lot, the house is turned off the street; wall to wall, the side walls of a side of a block lean. */
+  askew?: number;
 }
 /** The templates so far: three fabrics. `family`: the real places it was measured from (`numbers.json`). */
 export const FILL_TEMPLATES: Array<{ id: string; name: string; hint: string; family: string; recipe: Recipe }> = [
@@ -41,6 +45,12 @@ export const FILL_TEMPLATES: Array<{ id: string; name: string; hint: string; fam
     recipe: { streets: true, short: 82, long: 200, turn: null, street: 'street', edge: false, buildings: true, stand: 'lot', kind: 'house', fronts: 28, width: 10, depth: 13.5, gap: 2, unequal: 4, row: 0, open: 3, ends: true } },
   { id: 'courts', name: 'Blocks round courtyards', family: 'Blocks round courtyards', hint: 'Buildings wall to wall round every block, courtyards inside (measured in Barcelona, Paris, Berlin, Amsterdam, Madrid)',
     recipe: { streets: true, short: 110, long: 140, turn: null, street: 'street', edge: false, buildings: true, stand: 'court', kind: 'house', fronts: 20, width: 15, depth: 18, gap: 0, unequal: 4, row: 0, open: 2, ends: true } },
+  { id: 'towers', name: 'Towers on a grid', family: 'Towers on a grid', hint: 'Big buildings wall to wall, very unequal, filling the blocks of a grid (measured in New York, Chicago, Hong Kong)',
+    recipe: { streets: true, short: 80, long: 190, turn: null, street: 'road', edge: false, buildings: true, stand: 'row', kind: 'hall', fronts: 20, width: 22, depth: 25, gap: 0, unequal: 24, row: 0, open: 8, ends: true } },
+  { id: 'old', name: 'Old centre', family: 'Old centre', hint: 'Small blocks between narrow bent streets, built up wall to wall, very unequal (measured in Amsterdam and Rome)',
+    recipe: { streets: true, short: 62, long: 130, turn: null, street: 'lane', edge: false, bent: 60, buildings: true, stand: 'court', kind: 'house', fronts: 8, width: 10, depth: 22, gap: 0, unequal: 20, row: 0, open: 2, ends: true, askew: 14 } },
+  { id: 'lanes', name: 'Small houses on narrow lanes', family: 'Small houses, narrow lanes', hint: 'Small houses close together, each a little off the lane it stands on (measured in Tokyo and Nairobi)',
+    recipe: { streets: true, short: 54, long: 95, turn: null, street: 'lane', edge: false, buildings: true, stand: 'lot', kind: 'house', fronts: 10, width: 7.4, depth: 10.5, gap: 0.6, unequal: 7, row: 0, open: 3, ends: true, askew: 14 } },
 ];
 export const fillTemplate = (id: string) => FILL_TEMPLATES.find((t) => t.id === id) ?? FILL_TEMPLATES[0];
 
@@ -104,71 +114,99 @@ export function fillArea(outline: readonly number[], r: Recipe, seed: number, o:
   const nu = r.streets ? Math.max(1, Math.round((U1 - U0) / long)) : 1, nv = r.streets ? Math.max(1, Math.round((V1 - V0) / short)) : 1;
   if (nu * nv > 40000) return made;
   const su = (U1 - U0) / nu, sv = (V1 - V0) / nv;
-  const rnd = mulberry(seed * 7919 + 13);
+  const rnd = mulberry(seed * 7919 + 13), rndG = mulberry(seed * 104729 + 7);
+  // The crossings of the grid; bent by lot, each inner one is moved by up to a third of its block.
+  const bent = Math.max(0, Math.min(100, r.bent ?? 0)) / 100;
+  const NU: number[] = [], NV: number[] = [];
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+    const inner = i > 0 && i < nu && j > 0 && j < nv;
+    NU.push(U0 + i * su + (inner ? (rndG() * 2 - 1) * bent * 0.33 * su : 0)); NV.push(V0 + j * sv + (inner ? (rndG() * 2 - 1) * bent * 0.33 * sv : 0));
+  }
+  const at = (i: number, j: number) => i * (nv + 1) + j;
 
-  // The streets: every line of the grid but the outermost, the part of it inside the outline.
+  // The streets: every line of the grid but the outermost, the parts of it inside the outline.
   if (r.streets) {
-    const lines: Array<[number, number, number, number]> = [];
-    const across = (fixed: number, alongU: boolean) => {
-      // (Where a line of the frame crosses the outline, in pairs: in, out.)
-      const hits: number[] = [];
-      for (let i = 0; i < ring.length; i += 2) {
-        const j = (i + 2) % ring.length, a0 = alongU ? ring[i + 1] : ring[i], a1 = alongU ? ring[j + 1] : ring[j];
-        if ((a0 <= fixed) === (a1 <= fixed)) continue;
-        const t = (fixed - a0) / (a1 - a0);
-        hits.push(alongU ? ring[i] + (ring[j] - ring[i]) * t : ring[i + 1] + (ring[j + 1] - ring[i + 1]) * t);
+    const street = (g: number[]) => { if (g.length >= 4) made.streets.push({ kind: 'road', props: { cls: r.street, straight: true }, geom: g }); };
+    // (A line of the frame as a street or several: cut where it may not pass, each free stretch of 12 m or more kept.)
+    const lay = (p: number[]) => {
+      // (Points in line with their neighbours go: a straight street is two points.)
+      const q: number[] = [];
+      for (let i = 0; i < p.length; i += 2) {
+        if (i > 0 && i < p.length - 2) { const ax = q[q.length - 2], ay = q[q.length - 1], bx = p[i + 2], by = p[i + 3], l = Math.hypot(bx - ax, by - ay); if (l > 1e-6 && Math.abs((p[i] - ax) * (by - ay) - (p[i + 1] - ay) * (bx - ax)) / l < 0.01) continue; }
+        q.push(p[i], p[i + 1]);
       }
-      hits.sort((p, q) => p - q);
-      for (let k = 0; k + 1 < hits.length; k += 2) if (hits[k + 1] - hits[k] > 4) lines.push(alongU ? [hits[k], fixed, hits[k + 1], fixed] : [fixed, hits[k], fixed, hits[k + 1]]);
-    };
-    for (let j = 1; j < nv; j++) across(V0 + j * sv, true);
-    for (let i = 1; i < nu; i++) across(U0 + i * su, false);
-    for (const l of lines) {
-      if (!o.streetFree) { made.streets.push({ kind: 'road', props: { cls: r.street, straight: true }, geom: [...back(l[0], l[1]), ...back(l[2], l[3])] }); continue; }
-      // (Cut where it may not pass: each free stretch of 12 m or more is a street.)
-      const L = Math.hypot(l[2] - l[0], l[3] - l[1]), n = Math.max(1, Math.ceil(L / 3));
-      let from = -1;
-      for (let k = 0; k <= n + 1; k++) {
-        const t = k / n, p = k <= n ? back(l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t) : null;
-        const free = !!p && o.streetFree(p[0], p[1]);
-        if (free && from < 0) from = k;
-        if (!free && from >= 0) {
-          const a = from === 0 ? 0 : (from + 0.5) / n, c = k > n ? 1 : (k - 1.5) / n;
-          if ((c - a) * L >= 12) made.streets.push({ kind: 'road', props: { cls: r.street, straight: true }, geom: [...back(l[0] + (l[2] - l[0]) * a, l[1] + (l[3] - l[1]) * a), ...back(l[0] + (l[2] - l[0]) * c, l[1] + (l[3] - l[1]) * c)] });
-          from = -1;
+      const world = (g: number[]) => { const w: number[] = []; for (let i = 0; i < g.length; i += 2) w.push(...back(g[i], g[i + 1])); return w; };
+      if (!o.streetFree) { street(world(q)); return; }
+      let run: number[] | null = null, len = 0, last: [number, number] | null = null;
+      const end = () => { if (run && last) { run.push(last[0], last[1]); if (len >= 12) street(world(run)); } run = null; len = 0; };
+      for (let i = 0; i + 3 < q.length; i += 2) {
+        const L = Math.hypot(q[i + 2] - q[i], q[i + 3] - q[i + 1]), n = Math.max(1, Math.ceil(L / 3));
+        for (let k = i ? 1 : 0; k <= n; k++) {
+          const x = q[i] + ((q[i + 2] - q[i]) * k) / n, y = q[i + 1] + ((q[i + 3] - q[i + 1]) * k) / n, w = back(x, y);
+          if (o.streetFree(w[0], w[1])) {
+            if (!run) run = [x, y]; else { len += Math.hypot(x - last![0], y - last![1]); if (k === n && i + 4 < q.length) run.push(x, y); }
+            last = [x, y];
+          } else end();
         }
       }
-    }
+      if (run && last && run.length >= 2) { if (Math.hypot(last[0] - run[run.length - 2], last[1] - run[run.length - 1]) < 1e-6) run.length -= 2; end(); }
+    };
+    // (A line through the crossings, the parts of it inside the outline.)
+    const through = (pts: number[]) => {
+      let piece: number[] = [];
+      const flush = () => { if (piece.length >= 4) { let l = 0; for (let i = 0; i + 3 < piece.length; i += 2) l += Math.hypot(piece[i + 2] - piece[i], piece[i + 3] - piece[i + 1]); if (l > 4) lay(piece); } piece = []; };
+      for (let s = 0; s + 3 < pts.length; s += 2) {
+        const ax = pts[s], ay = pts[s + 1], dx = pts[s + 2] - ax, dy = pts[s + 3] - ay, ts = [0, 1];
+        for (let i = 0; i < ring.length; i += 2) {
+          const j = (i + 2) % ring.length, ex = ring[j] - ring[i], ey = ring[j + 1] - ring[i + 1], den = dx * ey - dy * ex;
+          if (Math.abs(den) < 1e-12) continue;
+          const t = ((ring[i] - ax) * ey - (ring[i + 1] - ay) * ex) / den, w = ((ring[i] - ax) * dy - (ring[i + 1] - ay) * dx) / den;
+          if (t > 0 && t < 1 && w >= 0 && w <= 1) ts.push(t);
+        }
+        ts.sort((p, q) => p - q);
+        for (let k = 0; k + 1 < ts.length; k++) {
+          if (ts[k + 1] - ts[k] < 1e-9) continue;
+          const m = (ts[k] + ts[k + 1]) / 2;
+          if (!pointInRing(ring, ax + dx * m, ay + dy * m)) { flush(); continue; }
+          if (!piece.length) piece.push(ax + dx * ts[k], ay + dy * ts[k]);
+          piece.push(ax + dx * ts[k + 1], ay + dy * ts[k + 1]);
+          if (ts[k + 1] < 1) flush();
+        }
+      }
+      flush();
+    };
+    for (let j = 1; j < nv; j++) { const p: number[] = []; for (let i = 0; i <= nu; i++) p.push(NU[at(i, j)], NV[at(i, j)]); through(p); }
+    for (let i = 1; i < nu; i++) { const p: number[] = []; for (let j = 0; j <= nv; j++) p.push(NU[at(i, j)], NV[at(i, j)]); through(p); }
     if (r.edge) { const g: number[] = []; for (let i = 0; i < ring.length; i += 2) g.push(...back(ring[i], ring[i + 1])); g.push(g[0], g[1]); made.streets.push({ kind: 'road', props: { cls: r.street, straight: true }, geom: g }); }
   }
 
-  // The blocks: each cell of the grid, cut to the outline.
-  const blocks: number[][] = [];
+  // The blocks: each cell of the grid, cut to the outline; `inner`: its sides that lie on a street made here.
+  const blocks: Array<{ p: number[]; inner: boolean[] }> = [];
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    const u0 = U0 + i * su, u1 = u0 + su, v0 = V0 + j * sv, v1 = v0 + sv;
+    const c = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], lines: Array<[number, number, number, number, boolean]> = [];
+    for (let k = 0; k < 4; k++) lines.push([NU[c[k]], NV[c[k]], NU[c[(k + 1) % 4]], NV[c[(k + 1) % 4]], r.streets && (k === 0 ? j > 0 : k === 1 ? i + 1 < nu : k === 2 ? j + 1 < nv : i > 0)]);
     let p = ring;
-    if (nu > 1 || nv > 1) { p = cut(p, (x) => x - u0); p = cut(p, (x) => u1 - x); p = cut(p, (_x, y) => y - v0); p = cut(p, (_x, y) => v1 - y); }
-    if (p.length >= 6 && Math.abs(ringArea(p)) > 30) blocks.push(p);
+    if (nu > 1 || nv > 1) for (const l of lines) { p = cut(p, (x, y) => (l[2] - l[0]) * (y - l[1]) - (l[3] - l[1]) * (x - l[0])); if (p.length < 6) break; }
+    if (p.length < 6 || Math.abs(ringArea(p)) <= 30) continue;
+    const inner: boolean[] = [], n = p.length / 2;
+    const on = (x: number, y: number, l: [number, number, number, number, boolean]) => Math.abs((l[2] - l[0]) * (y - l[1]) - (l[3] - l[1]) * (x - l[0])) / (Math.hypot(l[2] - l[0], l[3] - l[1]) || 1) < 0.02;
+    for (let k = 0; k < n; k++) { const a = k * 2, e = ((k + 1) % n) * 2; inner.push(lines.some((l) => l[4] && on(p[a], p[a + 1], l) && on(p[e], p[e + 1], l))); }
+    blocks.push({ p, inner });
   }
-  for (const p of blocks) { const g: number[] = []; for (let i = 0; i < p.length; i += 2) g.push(...back(p[i], p[i + 1])); made.blocks.push(g); }
+  for (const { p } of blocks) { const g: number[] = []; for (let i = 0; i < p.length; i += 2) g.push(...back(p[i], p[i + 1])); made.blocks.push(g); }
   if (!r.buildings) return made;
 
-  // The buildings, block by block: along each edge, their fronts half the front-to-front distance from it.
-  const half = Math.max(0, r.fronts) / 2, halfOut = Math.max(0.5, half - (o.inset ?? 0)), sig = Math.log(Math.max(1, r.unequal)) / 2.563;
-  // (An edge of a block along a street made here lies on that street's middle; one along the outline may lie inside it.)
-  const onGrid = (a: number, lo: number, step: number, n: number) => { const k = Math.round((a - lo) / step); return k > 0 && k < n && Math.abs(a - (lo + k * step)) < 0.01; };
-  // (A size by lot whose biggest tenth is `unequal` times its smallest: mostly in the width, a little in the depth.)
+  // The buildings, block by block: along each side, their fronts half the front-to-front distance from a street's
+  // middle (a side along the outline may lie inside that already).
+  const half0 = Math.max(0, r.fronts) / 2, halfOut = Math.max(0.5, half0 - (o.inset ?? 0)), sig = Math.log(Math.max(1, r.unequal)) / 2.563;
+  const askew = Math.max(0, Math.min(45, r.askew ?? 0)) * RAD;
   const gauss = () => { let s = 0; for (let k = 0; k < 6; k++) s += rnd(); return (s - 3) / Math.sqrt(0.5); };
   const areas: number[] = [];
-  for (const p of blocks) {
+  for (const { p, inner } of blocks) {
     const n = p.length / 2, placed: Array<{ ring: number[]; edge: number }> = [];
     const edges: Array<{ k: number; len: number }> = [], eh: number[] = [];
-    for (let k = 0; k < n; k++) {
-      const a = k * 2, c = ((k + 1) % n) * 2; edges.push({ k, len: Math.hypot(p[c] - p[a], p[c + 1] - p[a + 1]) });
-      const inner = r.streets && ((Math.abs(p[a] - p[c]) < 0.01 && onGrid(p[a], U0, su, nu)) || (Math.abs(p[a + 1] - p[c + 1]) < 0.01 && onGrid(p[a + 1], V0, sv, nv)));
-      eh.push(inner ? half : halfOut);
-    }
-    // (Rows and lots: the long edges first, so that the short ends take what is left. Round a court: in order.)
+    for (let k = 0; k < n; k++) { const a = k * 2, c = ((k + 1) % n) * 2; edges.push({ k, len: Math.hypot(p[c] - p[a], p[c + 1] - p[a + 1]) }); eh.push(inner[k] ? half0 : halfOut); }
+    // (Rows and lots: the long sides first, so that the short ends take what is left. Round a court: in order.)
     if (r.stand !== 'court') edges.sort((x, y) => y.len - x.len);
     const inside = (x: number, y: number) => {
       if (!pointInRing(p, x, y)) return false;
@@ -176,48 +214,65 @@ export function fillArea(outline: readonly number[], r: Recipe, seed: number, o:
       return true;
     };
     const depthRow = r.depth * (0.95 + 0.1 * rnd());
+    // (Wall to wall, off square: the side walls of a block lean alike, by lot, as lots laid out askew of their streets.)
+    const lean = r.stand !== 'lot' && askew ? Math.tan((rnd() * 2 - 1) * askew) : 0;
     for (const e of edges) {
       const a = e.k * 2, c = ((e.k + 1) % n) * 2, L = e.len, half = eh[e.k];
       if (made.cut || L < half * 2 + r.width) continue;
       const ex = (p[c] - p[a]) / L, ey = (p[c + 1] - p[a + 1]) / L, nx = -ey, ny = ex;
-      // (A short end of a block: an edge that runs across, where the recipe leaves the ends open.)
+      // (A short end of a block: a side that runs across, where the recipe leaves the ends open.)
       if (!r.ends && Math.abs(ey) > 0.94 && L < long * 0.75) continue;
-      // (From the front line of the edge before to that of the edge after; round a court the corner is the edge before's.)
-      const t0 = eh[(e.k + n - 1) % n] + (r.stand === 'court' ? r.depth : 0), t1 = L - eh[(e.k + 1) % n], A = t1 - t0;
+      // (From the front line of the side before to that of the side after; round a court the corner is the side before's.)
+      // (Leaning walls: the run is shorter by what the lean takes at its ends.)
+      const t0 = eh[(e.k + n - 1) % n] + (r.stand === 'court' ? r.depth : 0) + Math.max(0, -lean) * r.depth, t1 = L - eh[(e.k + 1) % n] - Math.max(0, lean) * r.depth, A = t1 - t0;
       if (A < r.width * 0.8) continue;
-      const lot = r.stand === 'lot' ? r.width + Math.max(0.5, r.gap) : r.width;
+      const gap = Math.max(0.5, r.gap), lot = r.stand === 'lot' ? r.width + gap : r.width;
       const count = Math.max(1, Math.round(A / lot));
-      // (Widths by lot, then fitted to the run; rows are broken by a way through every so many houses.)
-      const ws: number[] = [];
-      // (Lots are near alike, the houses on them unequal; wall to wall the widths are unequal, none a sliver.)
-      for (let k = 0; k < count; k++) ws.push(r.stand === 'lot' ? 0.92 + 0.16 * rnd() : Math.max(0.62, Math.min(1.9, Math.exp(gauss() * sig))));
+      // (Wall to wall the widths are unequal, none a sliver. Each on its lot: the houses are unequal, and a bigger
+      // house has a somewhat wider lot.)
+      const ws: number[] = [], sizes: number[] = [];
+      for (let k = 0; k < count; k++) {
+        const g = gauss();
+        sizes.push(Math.exp(g * sig));
+        ws.push(r.stand === 'lot' ? Math.max(0.55, Math.min(2.2, Math.exp(g * sig * 0.4))) : Math.max(Math.max(0.5, Math.exp(-1.8 * sig)), Math.min(Math.exp(2.4 * sig), sizes[k])));
+      }
       const ways = r.stand === 'row' && r.row > 0 ? Math.floor((count - 1) / r.row) : 0, WAY = 3;
       const fit = (A - ways * WAY) / ws.reduce((x, y) => x + y, 0);
       let t = t0;
       for (let k = 0; k < count; k++) {
         const slot = ws[k] * fit;
         if (ways && k > 0 && k % r.row === 0) t += WAY;
-        // (Each on its lot: a bigger house is wider, as far as its lot lets it, and deeper; a smaller one narrower and shallower.)
-        const size = r.stand === 'lot' ? Math.exp(gauss() * sig) : 1;
-        const w = r.stand === 'lot' ? Math.min(slot - Math.max(0.5, r.gap), r.width * Math.sqrt(size)) : slot;
-        const d = r.stand === 'lot' ? Math.max(r.depth * 0.5, Math.min(r.depth * 2.2, (r.width * r.depth * size) / Math.max(1, w))) : r.stand === 'row' ? depthRow : r.depth;
+        // (Each on its lot: a bigger house is wider, as far as its lot lets it, and deeper; a smaller one narrower
+        // and shallower. Turned off the street by lot, it is narrower by what its turn takes, and as much deeper.)
+        const size = r.stand === 'lot' ? sizes[k] : 1, turn = r.stand === 'lot' && askew ? (rnd() * 2 - 1) * askew : 0;
+        let w = r.stand === 'lot' ? Math.min(slot - gap, r.width * Math.sqrt(size)) : slot;
+        let d = r.stand === 'lot' ? Math.max(r.depth * 0.5, Math.min(r.depth * 2.2, (r.width * r.depth * size) / Math.max(1, w))) : r.stand === 'row' ? depthRow : r.depth;
+        if (turn) { const ct = Math.cos(turn), st = Math.abs(Math.sin(turn)), fits = (slot - gap - d * st) / ct; if (fits < w && fits >= 2) { d = Math.min(r.depth * 2.2, (w * d) / fits); w = fits; } }
         const mid = t + slot / 2;
         t += slot;
         if (w < 2 || rnd() * 100 < r.open) continue;
-        const cx = p[a] + ex * mid + nx * (half + d / 2), cy = p[a + 1] + ey * mid + ny * (half + d / 2), hw = w / 2, hd = d / 2;
-        const q = [cx - ex * hw - nx * hd, cy - ey * hw - ny * hd, cx + ex * hw - nx * hd, cy + ey * hw - ny * hd, cx + ex * hw + nx * hd, cy + ey * hw + ny * hd, cx - ex * hw + nx * hd, cy - ey * hw + ny * hd];
-        let ok = true;
-        for (let m = 0; m < 8 && ok; m += 2) ok = inside(q[m], q[m + 1]);
-        // (Clear of the buildings along the block's other edges; those of its own row stand wall to wall.)
-        for (let m = 0; m < placed.length && ok; m++) if (placed[m].edge !== e.k && ringsOverlap(q, placed[m].ring, r.stand === 'court' ? -0.05 : 0.5)) ok = false;
+        // (Its four corners round its middle; turned, it stands back until its foremost corner is on the front line.
+        // Clear of the buildings along the block's other sides; those of its own row stand wall to wall. A house on
+        // its lot that finds no room is tried twice more, smaller.)
+        let q: number[] = [], ok = false;
+        for (let tries = r.stand === 'lot' ? 3 : 1; tries > 0 && !ok; tries--, d *= 0.72, w *= 0.92) {
+          const ct = Math.cos(turn), st = Math.sin(turn), hw = w / 2, hd = d / 2, fore = Math.abs(st) * hw + ct * hd;
+          const cx = p[a] + ex * mid + nx * (half + fore), cy = p[a + 1] + ey * mid + ny * (half + fore);
+          const fx = ex * ct + nx * st, fy = ey * ct + ny * st, gx = -ex * st + nx * ct, gy = -ey * st + ny * ct;
+          q = [cx - fx * hw - gx * hd, cy - fy * hw - gy * hd, cx + fx * hw - gx * hd, cy + fy * hw - gy * hd, cx + fx * hw + gx * hd, cy + fy * hw + gy * hd, cx - fx * hw + gx * hd, cy - fy * hw + gy * hd];
+          if (lean) for (const m of [4, 6]) { q[m] += ex * d * lean; q[m + 1] += ey * d * lean; }
+          ok = true;
+          for (let m = 0; m < 8 && ok; m += 2) ok = inside(q[m], q[m + 1]);
+          for (let m = 0; m < placed.length && ok; m++) if ((placed[m].edge !== e.k || turn) && ringsOverlap(q, placed[m].ring, r.stand === 'court' ? -0.05 : placed[m].edge === e.k ? 0.1 : 0.5)) ok = false;
+          if (ok) areas.push(w * d);
+        }
         if (!ok) continue;
         const g: number[] = [];
         for (let m = 0; m < 8; m += 2) g.push(...back(q[m], q[m + 1]));
-        if (o.keepBuilding && !o.keepBuilding(g)) continue;
-        if (made.buildings.length >= FILL_MOST) { made.cut = true; break; }
+        if (o.keepBuilding && !o.keepBuilding(g)) { areas.pop(); continue; }
+        if (made.buildings.length >= FILL_MOST) { areas.pop(); made.cut = true; break; }
         placed.push({ ring: q, edge: e.k });
         made.buildings.push({ kind: 'building', props: { cls: r.kind }, geom: g });
-        areas.push(w * d);
       }
     }
   }
@@ -272,11 +327,12 @@ export function joinEnds(world: World, spaceId: string, streets: NewThing[], rea
     return best < Infinity ? [r2(ex + dx * best), r2(ey + dy * best)] : null;
   };
   return streets.map((s) => {
-    if (s.geom.length !== 4) return s;
-    const [ax, ay, bx, by] = s.geom, L = Math.hypot(bx - ax, by - ay);
-    if (L < 1e-6) return s;
-    const dx = (bx - ax) / L, dy = (by - ay) / L, a = meet(ax, ay, -dx, -dy), b = meet(bx, by, dx, dy);
-    return a || b ? { ...s, geom: [...(a ?? [ax, ay]), ...(b ?? [bx, by])] } : s;
+    const g = s.geom, n = g.length;
+    if (n < 4) return s;
+    // (Each end straight on from its last stretch.)
+    const end = (x: number, y: number, px: number, py: number) => { const l = Math.hypot(x - px, y - py); return l < 1e-6 ? null : meet(x, y, (x - px) / l, (y - py) / l); };
+    const a = end(g[0], g[1], g[2], g[3]), b = end(g[n - 2], g[n - 1], g[n - 4], g[n - 3]);
+    return a || b ? { ...s, geom: [...(a ?? [g[0], g[1]]), ...g.slice(2, n - 2), ...(b ?? [g[n - 2], g[n - 1]])] } : s;
   });
 }
 

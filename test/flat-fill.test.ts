@@ -38,29 +38,38 @@ test('a rectangle: streets a block apart inside it, the long sides along its len
   assert.deepEqual([only.streets.length, only.blocks.length], [0, 1]);
 });
 
-test('how the buildings stand: fronts where the recipe says, off the streets and off each other', () => {
-  const out = rect(-420, -330, 420, 330);
+const areaOf = (g: number[]) => { let a = 0; for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) a += g[j] * g[i + 1] - g[i] * g[j + 1]; return Math.abs(a) / 2; };
+/** How far a place is from the middle of the nearest street (each a line of two points or more). */
+const toStreet = (streets: Array<{ geom: number[] }>, x: number, y: number) => {
+  let near = Infinity;
+  for (const s of streets) for (let i = 0; i + 3 < s.geom.length; i += 2) {
+    const ax = s.geom[i], ay = s.geom[i + 1], dx = s.geom[i + 2] - ax, dy = s.geom[i + 3] - ay, l2 = dx * dx + dy * dy || 1, q = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+    near = Math.min(near, Math.hypot(x - ax - q * dx, y - ay - q * dy));
+  }
+  return near;
+};
+
+test('how the buildings stand: fronts where the recipe says, off the streets and off each other; as unequal as it says', () => {
+  const out = rect(-420, -330, 420, 330), spread: Record<string, number> = {};
   for (const t of FILL_TEMPLATES) {
     const r = t.recipe, made = fillArea(out, { ...r, turn: 90 }, 3);
-    assert.ok(made.buildings.length > 100, t.id);
+    assert.ok(made.buildings.length > 60, `${t.id}: ${made.buildings.length} buildings`);
     const half = r.fronts / 2;
-    // No corner nearer a street's middle than the recipe's fronts; fronts on it for most.
+    // No corner nearer a street's middle than the recipe's fronts; square to the street, most stand on the front line.
     let onFront = 0;
     for (const b of made.buildings) {
       let near = Infinity;
-      for (let i = 0; i < 8; i += 2) for (const s of made.streets) {
-        const [ax, ay, bx, by] = s.geom, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, q = Math.max(0, Math.min(1, ((b.geom[i] - ax) * dx + (b.geom[i + 1] - ay) * dy) / l2));
-        near = Math.min(near, Math.hypot(b.geom[i] - ax - q * dx, b.geom[i + 1] - ay - q * dy));
-      }
+      for (let i = 0; i < 8; i += 2) near = Math.min(near, toStreet(made.streets, b.geom[i], b.geom[i + 1]));
       assert.ok(near > half - 0.05, `${t.id}: a building ${near.toFixed(2)} m from a street's middle`);
       if (near < half + 0.05) onFront++;
     }
-    assert.ok(onFront > made.buildings.length * 0.7, `${t.id}: ${onFront} of ${made.buildings.length} on the front`);
+    if (!r.askew && !r.bent) assert.ok(onFront > made.buildings.length * 0.7, `${t.id}: ${onFront} of ${made.buildings.length} on the front`);
     // No two overlap (a sample: each against the next forty).
     for (let i = 0; i < made.buildings.length; i += 7) for (let j = i + 1; j < Math.min(made.buildings.length, i + 40); j++) assert.ok(!ringsOverlap(made.buildings[i].geom, made.buildings[j].geom, -0.2), `${t.id}: ${i} and ${j} overlap`);
-    const w = made.buildings.map((b) => sides(b.geom)[0]).sort((a, b) => a - b), mid = w[Math.floor(w.length / 2)];
-    assert.ok(Math.abs(mid - r.width) < r.width * 0.35, `${t.id}: usual width ${mid.toFixed(1)}`);
-    if (r.stand === 'row') {
+    const a = made.buildings.map((b) => areaOf(b.geom)).sort((x, y) => x - y);
+    spread[t.id] = a[Math.floor(a.length * 0.9)] / a[Math.floor(a.length * 0.1)];
+    assert.ok(Math.abs(made.usual - a[Math.floor(a.length / 2)]) < 1, `${t.id}: the usual footprint as it is on the map`);
+    if (r.stand === 'row' && r.row > 0) {
       // Wall to wall: most have a neighbour's corner on their own.
       const key = (x: number, y: number) => `${Math.round(x * 5)}:${Math.round(y * 5)}`, seen = new Map<string, number>();
       for (const b of made.buildings) for (let i = 0; i < 8; i += 2) seen.set(key(b.geom[i], b.geom[i + 1]), (seen.get(key(b.geom[i], b.geom[i + 1])) ?? 0) + 1);
@@ -69,6 +78,32 @@ test('how the buildings stand: fronts where the recipe says, off the streets and
       assert.ok(shared > made.buildings.length * 0.9, `rows: ${shared} of ${made.buildings.length} share a wall`);
     }
   }
+  // The big against the small, about as each recipe says: row houses near alike, towers very unequal.
+  assert.ok(spread.rows > 1.5 && spread.rows < 2.6, `rows ${spread.rows.toFixed(1)}`);
+  assert.ok(spread.lots > 2.5 && spread.lots < 6, `lots ${spread.lots.toFixed(1)}`);
+  assert.ok(spread.towers > 7, `towers ${spread.towers.toFixed(1)}`);
+});
+
+test('off the straight and the square: bent streets, houses turned off the street, walls that lean', () => {
+  const out = rect(-420, -330, 420, 330);
+  // Bent streets: lines of several points through moved crossings, still inside the area; straight ones are two points.
+  const straight = fillArea(out, { ...fillTemplate('rows').recipe, turn: 90 }, 1), bent = fillArea(out, { ...fillTemplate('rows').recipe, turn: 90, bent: 60 }, 1);
+  assert.ok(straight.streets.every((s) => s.geom.length === 4));
+  assert.ok(bent.streets.length === straight.streets.length && bent.streets.every((s) => s.geom.length > 4));
+  for (const s of bent.streets) for (let i = 0; i < s.geom.length; i += 2) assert.ok(Math.abs(s.geom[i]) <= 420.01 && Math.abs(s.geom[i + 1]) <= 330.01);
+  assert.ok(bent.buildings.length > straight.buildings.length * 0.8, `${bent.buildings.length} against ${straight.buildings.length}`);
+  for (const b of bent.buildings) for (let i = 0; i < 8; i += 2) assert.ok(toStreet(bent.streets, b.geom[i], b.geom[i + 1]) > 6.4);
+  assert.notDeepEqual(fillArea(out, { ...fillTemplate('rows').recipe, turn: 90, bent: 60 }, 2).streets, bent.streets);
+  // Each on its lot, off square: most houses are turned off the street, none by more than the recipe says.
+  const lanes = fillArea(out, { ...fillTemplate('lanes').recipe, turn: 90 }, 1);
+  const off = lanes.buildings.map((b) => { const a = (Math.atan2(b.geom[3] - b.geom[1], b.geom[2] - b.geom[0]) * 180) / Math.PI, f = ((a % 90) + 90) % 90; return Math.min(f, 90 - f); });
+  assert.ok(off.every((a) => a <= 14.3) && off.filter((a) => a > 1).length > off.length * 0.8);
+  for (const b of lanes.buildings) { const [x0, y0, x1, y1, x2, y2] = b.geom; assert.ok(Math.abs((x1 - x0) * (x2 - x1) + (y1 - y0) * (y2 - y1)) / (Math.hypot(x1 - x0, y1 - y0) * Math.hypot(x2 - x1, y2 - y1)) < 0.01, 'a house is a rectangle'); }
+  // Wall to wall, off square: the side walls lean, the fronts stay on the front line.
+  const old = fillArea(out, { ...fillTemplate('old').recipe, turn: 90, bent: 0 }, 1);
+  let leaning = 0;
+  for (const b of old.buildings) { const [x0, y0, x1, y1, x2, y2] = b.geom, l = Math.hypot(x1 - x0, y1 - y0) * Math.hypot(x2 - x1, y2 - y1); if (Math.abs((x1 - x0) * (x2 - x1) + (y1 - y0) * (y2 - y1)) / l > 0.02) leaning++; }
+  assert.ok(leaning > old.buildings.length * 0.6, `${leaning} of ${old.buildings.length} lean`);
 });
 
 test('an odd outline: streets and buildings stay inside it; streets are cut where they may not pass; buildings where they may not stand', () => {
@@ -106,6 +141,10 @@ test('a block between roads: the fronts stand back from the roads\' middles; the
   const south = made.buildings.filter((b) => Math.min(b.geom[1], b.geom[3], b.geom[5], b.geom[7]) < -100);
   assert.ok(south.length > 10);
   for (const b of south) assert.ok(Math.abs(Math.min(b.geom[1], b.geom[3], b.geom[5], b.geom[7]) - (-116 + r.fronts / 2)) < 0.02);
+  // A bent street's ends are carried on too, each straight on from its last stretch.
+  const bentEnds = joinEnds(w, id, [{ kind: 'road', geom: [-140, 0, -20, 10, 60, -5, 142, 0] }], 20)[0].geom;
+  assert.ok(bentEnds.length === 8 && Math.abs(bentEnds[0] + 150) < 0.01 && Math.abs(bentEnds[1] + 0.83) < 0.02, `begins at ${bentEnds[0]}, ${bentEnds[1]}`);
+  assert.ok(Math.abs(bentEnds[6] - 150) < 0.01 && Math.abs(bentEnds[7] - 0.49) < 0.02, `ends at ${bentEnds[6]}, ${bentEnds[7]}`);
   // In open land nothing is near: the streets stay as made.
   assert.deepEqual(joinEnds(w, id, [{ kind: 'road', geom: [2000, 2000, 2100, 2000] }], 20)[0].geom, [2000, 2000, 2100, 2000]);
 });
