@@ -155,3 +155,14 @@ grid, a line; their list at the left), `2-drawing-in-one-part` (symmetry of eigh
 in the other seven parts), `3-eight-parts` (three roads, an area, a building and a symbol, each drawn once),
 `4-one-moved-all-moved` (one building moved: all eight moved), `5-a-mirror` (symmetry across a line: an area
 drawn at the right of it), `6-guides-hidden` (the map alone).
+
+## Step C3, first part (D400): Fill, with three templates
+
+`c3a/`: the app at 1,916 × 1,118, a map of 2 × 1.2 km. `1-a-block-tried` (a block between roads clicked: row
+houses tried, before Keep), `2-round-what-is-there` (three blocks kept; row houses tried round a lake and a
+great building), `3-an-area-drawn` (an area drawn in open land: blocks round courtyards, a street round the
+edge, turned to 30°), `4-all-kept`, `5-close-in` (the three kinds close in), `6-beside-the-real-places` (each
+template's square drawn as the real places are in figures 11 and 12, its numbers beside the real range).
+
+The test: `node --experimental-strip-types real/made.ts <folder>`, then `python3 real/made.py <folder>
+[sheet.jpg]` from `real/`.

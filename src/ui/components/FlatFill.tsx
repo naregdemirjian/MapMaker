@@ -1,0 +1,82 @@
+// The Fill tool's panel (D400): a template to start from, the recipe's numbers and choices (all the user's to
+// change), where (a block or an area clicked, or an area drawn), and, once there is an area, what the recipe
+// makes there, with Keep, Try another, Cancel. It is tried on the map as the numbers change; nothing is on the map
+// until Keep.
+import { useStore } from '../store.ts';
+import type { FlatSettings } from '../../domain/flat.ts';
+import { FILL_TEMPLATES, STANDS, fillTemplate, lengthOf, type Recipe, type Stand } from '../../domain/flat-fill.ts';
+import { fillPlace, fillTried, keepFill } from '../flat-tool.ts';
+import type { FlatToolState } from '../flat-tool-state.ts';
+import { KindChooser } from './FlatKinds.tsx';
+
+const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+
+export function FillOptions({ f: _f }: { f: FlatSettings }) {
+  const s = useStore();
+  const t = s.flatTool.fill, r = t.recipe, place = fillPlace(), n = s.flatDraft.length / 2;
+  const set = (patch: Partial<FlatToolState['fill']>) => s.set({ flatTool: { ...s.flatTool, fill: { ...s.flatTool.fill, ...patch } } });
+  const rec = (patch: Partial<Recipe>) => set({ recipe: { ...r, ...patch } });
+  const made = place && !n ? fillTried() : null;
+  const tpl = fillTemplate(t.template), asIs = JSON.stringify(tpl.recipe) === JSON.stringify(r);
+  const number = (key: 'short' | 'long' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
+    <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key]} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key]) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
+  );
+  const hectares = made ? made.area / 10000 : 0;
+  return (
+    <div className="layout-options fill-options" data-testid="fill-options">
+      <div className="layout-list" data-testid="fill-templates">
+        {FILL_TEMPLATES.map((x) => (
+          <button key={x.id} className={`layout-item ${t.template === x.id && asIs ? 'on' : ''}`} title={x.hint} onClick={() => set({ template: x.id, recipe: { ...x.recipe }, seed: 1 })} data-testid={`fill-template-${x.id}`}>
+            <svg width={30} height={30} viewBox="0 0 30 30" dangerouslySetInnerHTML={{ __html: PICTURES[x.id] ?? '' }} /><b>{x.name}</b>
+          </button>
+        ))}
+      </div>
+      <span className="muted" data-testid="fill-from">{asIs ? `${tpl.name}, as measured. Every number below is yours to change.` : `Your own recipe (begun from ${tpl.name}).`}</span>
+      <span className="seg" data-testid="fill-where">
+        <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [] }); set({ pick: true }); }} data-testid="fill-pick" title="Click inside a block closed in by roads or water, or on an area of land: it is filled">Click a block</button>
+        <button className={`small ${t.pick ? '' : 'on'}`} onClick={() => set({ pick: false })} data-testid="fill-draw" title="Click round the area to fill; double-click the last point">Draw the area</button>
+      </span>
+      {made && <span className="muted" data-testid="fill-made">{made.streets.length.toLocaleString('en')} street{made.streets.length === 1 ? '' : 's'} · {made.buildings.length.toLocaleString('en')} building{made.buildings.length === 1 ? '' : 's'}{made.buildings.length && hectares > 0 ? ` · ${(made.buildings.length / hectares).toFixed(1)} a hectare · built on ${Math.round((made.covered / made.area) * 100)} %` : ''}{made.cut ? ' · no more in one fill: fill the rest in a second go' : ''}</span>}
+      {!place ? (
+        <span className="muted" data-testid="fill-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up`
+          : t.pick ? 'Click inside a block closed in by roads or water, or on an area of land.' : 'Click round the area to fill; double-click the last point.'}</span>
+      ) : <>
+        <button className="small primary" onClick={keepFill} disabled={!made || (!made.streets.length && !made.buildings.length)} data-testid="fill-keep" title="Put these streets and buildings on the map (Enter). One Undo takes them back.">Keep</button>
+        <div className="layout-buttons">
+          <button className="small" onClick={() => set({ seed: t.seed + 1 })} data-testid="fill-another" title="The same recipe, drawn by lot again: other sizes, other lots left open">Try another</button>
+          <button className="small" onClick={() => s.set({ flatFill: null })} data-testid="fill-cancel" title="Give this area up (Esc); nothing is made">Cancel</button>
+        </div>
+        <span className="muted">Streets stop at water and at buildings; buildings keep off water and off what is on the map.</span>
+      </>}
+      <label className="check inline"><input type="checkbox" checked={r.streets} onChange={(e) => rec({ streets: e.target.checked })} data-testid="fill-streets" /> Streets</label>
+      {r.streets && <>
+        <KindChooser block="road" value={r.street} onChoose={(k) => rec({ street: k.id })} testId="fill-street" />
+        {number('short', 'Blocks', 10, 2000, 'm', 'A block\'s short side, from the middle of one street to the middle of the next')}
+        {number('long', 'by', 10, 4000, 'm', 'A block\'s long side, from the middle of one street to the middle of the next')}
+        <label className="check inline" title="The blocks' long sides run along the area's own length"><input type="checkbox" checked={r.turn === null} onChange={(e) => rec({ turn: e.target.checked ? null : place ? lengthOf(place.outline) : 0 })} data-testid="fill-turn-auto" /> Along the area's length</label>
+        {r.turn !== null && <label className="inline" title="Which way the blocks' long sides run: degrees clockwise from north">Long sides run <input type="number" min={0} max={180} value={r.turn} onChange={(e) => rec({ turn: num(e.target.value, 0, 180, 0) })} data-testid="fill-turn" /> °</label>}
+        <label className="check inline" title="A street along the area's outline too: for an area in open land (a block between streets has them already)"><input type="checkbox" checked={r.edge} onChange={(e) => rec({ edge: e.target.checked })} data-testid="fill-edge" /> A street round the edge</label>
+      </>}
+      <label className="check inline"><input type="checkbox" checked={r.buildings} onChange={(e) => rec({ buildings: e.target.checked })} data-testid="fill-buildings" /> Buildings</label>
+      {r.buildings && <>
+        <KindChooser block="building" value={r.kind} onChoose={(k) => rec({ kind: k.id })} testId="fill-kind" />
+        <label className="inline" title={STANDS.find((x) => x.id === r.stand)?.hint}><select value={r.stand} onChange={(e) => rec({ stand: e.target.value as Stand })} data-testid="fill-stand">{STANDS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        {number('fronts', 'Fronts', 0, 400, 'm apart', 'From the fronts on one side of a street to the fronts on the other: each front stands half of this from the street\'s middle', 0.5)}
+        {number('width', 'Wide', 2, 400, 'm', 'A building\'s usual width along the street', 0.1)}
+        {number('depth', 'Deep', 2, 400, 'm', 'A building\'s usual depth, from its front to its back', 0.5)}
+        {r.stand === 'lot' && number('gap', 'Gap', 0.5, 200, 'm', 'The usual gap between one house and the next', 0.5)}
+        {number('unequal', 'Big against small', 1, 30, '×', 'How unequal the buildings are: the footprints of the biggest tenth against those of the smallest tenth (1: all alike)', 0.1)}
+        {r.stand === 'row' && number('row', 'Rows of', 0, 200, 'houses', 'A row is so many houses, then a narrow way through (0: rows unbroken)')}
+        {number('open', 'Lots left open', 0, 95, '%', 'So many lots in a hundred stay empty, drawn by lot')}
+        <label className="check inline" title="Buildings along a block's short ends too"><input type="checkbox" checked={r.ends} onChange={(e) => rec({ ends: e.target.checked })} data-testid="fill-ends" /> On the short ends too</label>
+      </>}
+    </div>
+  );
+}
+
+/** A small picture of each template: its streets and how its buildings stand. */
+const PICTURES: Record<string, string> = {
+  rows: '<path class="w" d="M2 3h26M2 15h26M2 27h26" style="stroke-width:1.6"/><path d="M4 5.500h22M4 12.500h22M4 17.500h22M4 24.500h22" style="stroke-width:3;stroke-dasharray:2.400 0.600"/>',
+  lots: '<path class="w" d="M2 3h26M2 15h26M2 27h26" style="stroke-width:1.6"/><path d="M4 6.500h22M4 11.500h22M4 18.500h22M4 23.500h22" style="stroke-width:2.6;stroke-dasharray:2.600 2.200"/>',
+  courts: '<path class="w" d="M2 2v26M15 2v26M28 2v26M2 2h26M2 15h26M2 28h26" style="stroke-width:1.4"/><path d="M4.500 4.500h8v8h-8zM17.500 4.500h8v8h-8zM4.500 17.500h8v8h-8zM17.500 17.500h8v8h-8z" style="stroke-width:2.2"/>',
+};

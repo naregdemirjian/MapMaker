@@ -9,6 +9,7 @@ import { rotatePoint } from '../render-engine/camera.ts';
 import { planXform, symbolPx } from '../render-engine/flat-draw.ts';
 import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
+import { fillArea, fillOnMap, joinEnds, fillTemplate, plainRing, type FillMade } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
@@ -237,6 +238,13 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       store.execute((w) => placeStamp(w, store.spaceId, st, q, { turn: tool.stamp.turn, scale: tool.stamp.scale / 100, join: tool.stamp.join && !e.altKey, onto: (things) => onLevel(w, things), name: store.world!.get('flat_kind', `stamp:${tool.stamp.id}`)?.name }));
       return true;
     }
+    case 'fill': {
+      // A block between streets or an area of the map, clicked; or the area drawn, click by click.
+      if (tool.fill.pick && !store.flatDraft.length) { fillPick(view, p, q); return true; }
+      if (!store.flatDraft.length && store.flatFill) store.set({ flatFill: null });
+      addDraftPoint(q);
+      return true;
+    }
     case 'connect': {
       // The places the line is to pass, click by click; as the pen, a click near a line lands on it if the kind joins.
       if (!store.flatDraft.length && store.flatConnect) store.set({ flatConnect: null });
@@ -389,6 +397,10 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Enter') { keepConnect(); return true; }
     if (e.key === 'Escape') { store.set({ flatConnect: null }); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'fill' && fillPlace() && !store.flatDraft.length) {
+    if (e.key === 'Enter') { keepFill(); return true; }
+    if (e.key === 'Escape') { store.set({ flatFill: null }); redraw(); return true; }
+  }
   if (store.tool === 'build' && store.flatTool.step === 'repeat' && repeatPlaceNow() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepRepeat(); return true; }
     if (e.key === 'Escape') { cancelRepeat(); return true; }
@@ -424,7 +436,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'fill' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -435,6 +447,7 @@ function finishDraft(): void {
   store.set({ flatDraft: [] });
   const n = g.length / 2;
   if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
+  if (tool.step === 'fill') { if (n >= 3) store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 } }); redraw(); return; }
   if (tool.step === 'connect') { if (n >= 2) store.set({ flatConnect: { space: store.spaceId, points: g }, flatTool: { ...tool, connect: { ...tool.connect, alt: 0 } } }); redraw(); return; }
   if (tool.step === 'repeat') { if (tool.repeat.where === 'line' ? n >= 2 : n >= 3) setRepeatPlace(tool.repeat.where === 'line' ? { line: g } : { area: g }); redraw(); return; }
   const things: NewThing[] = [];
@@ -583,6 +596,74 @@ export function keepConnect(): void {
   if (!ids) return;
   store.set({ flatConnect: null });
   store.toast('Connected. It is an ordinary line now: choose it with Select to bend or delete it.');
+  redraw();
+}
+
+// ------------------------------------------------------------------------------------------------ Fill (D400)
+
+/** The area being filled, on the map in view. */
+export function fillPlace() { const p = store.flatFill; return p && p.space === store.spaceId ? p : null; }
+const areaOfRing = (g: number[]) => { let a = 0; for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) a += g[j] * g[i + 1] - g[i] * g[j + 1]; return Math.abs(a) / 2; };
+/** A click with "a block or an area": the block of land closed in by roads and water there, or the area of land clicked (the smaller of the two). */
+function fillPick(view: View, p: Pt, q: Pt): void {
+  const w = store.world!, id = flatThingAt(view, p), t = id ? thingById(w, id) : null;
+  let place: { outline: number[]; inset: number } | null = null;
+  for (const reach of [320, 1000]) {
+    const ring = blockAt(w, store.spaceId, q[0], q[1], reach);
+    if (!ring) continue;
+    const cell = Math.max(0.5, reach / 400);
+    place = { outline: plainRing(ring, Math.max(1.2, cell)), inset: Number(roadClass(store.flatTool.fill.recipe.street).width) / 2 + Math.max(1.5, cell * 1.5) };
+    break;
+  }
+  if (t && t.kind === 'area' && t.geom.length >= 6 && (!place || areaOfRing(t.geom) < areaOfRing(place.outline))) place = { outline: t.geom.slice(), inset: 0 };
+  if (!place) { store.toast('No block here: click land closed in by roads or water (up to some 2 km across), or an area of land; or choose "Draw the area" and click round it.', 'info'); return; }
+  store.set({ flatFill: { space: store.spaceId, ...place } });
+  redraw();
+}
+let filled: { key: string; made: FillMade } | null = null;
+/** What the recipe would make in the area: kept until something changes. Streets stop at water and at buildings; buildings keep off water, lines and buildings. */
+export function fillTried(): FillMade | null {
+  const here = flatHere(), w = store.world, place = fillPlace();
+  if (!here || !w || !place) return null;
+  const t = store.flatTool.fill, hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
+  const key = JSON.stringify([t.recipe, t.seed, place, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
+  if (filled?.key !== key) {
+    const g = place.outline, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < g.length; i += 2) { box[0] = Math.min(box[0], g[i]); box[1] = Math.min(box[1], g[i + 1]); box[2] = Math.max(box[2], g[i]); box[3] = Math.max(box[3], g[i + 1]); }
+    const all = repeatGround(w, store.spaceId, box, { water: true, built: true }), solid = repeatGround(w, store.spaceId, box, { water: true, built: true, lines: false });
+    const half = Number(roadClass(t.recipe.street).width) / 2;
+    const made = fillArea(g, t.recipe, t.seed, {
+      inset: place.inset,
+      streetFree: (x, y) => !solid.water(x, y) && !solid.built(x, y, half + 1),
+      keepBuilding: (ring) => {
+        // (Its corners, the middles of its sides and its middle.)
+        let mx = 0, my = 0;
+        for (let i = 0; i < ring.length; i += 2) {
+          const j = (i + 2) % ring.length, ex = (ring[i] + ring[j]) / 2, ey = (ring[i + 1] + ring[j + 1]) / 2;
+          mx += ring[i] / (ring.length / 2); my += ring[i + 1] / (ring.length / 2);
+          if (all.water(ring[i], ring[i + 1]) || all.built(ring[i], ring[i + 1], 1) || all.water(ex, ey) || all.built(ex, ey, 1)) return false;
+        }
+        return !all.water(mx, my) && !all.built(mx, my, 1);
+      },
+    });
+    made.streets = joinEnds(w, store.spaceId, made.streets, place.inset ? place.inset + 10 : 20);
+    filled = { key, made };
+  }
+  return filled.made;
+}
+/** Keep what is tried: its streets and buildings, ordinary things, in one step. */
+export function keepFill(): void {
+  const here = flatHere(), made = fillPlace() ? fillTried() : null;
+  if (!here || !made) return;
+  const kinds: FlatKind[] = [];
+  if (made.streets.length) kinds.push('road');
+  if (made.buildings.length) kinds.push('building');
+  if (lockedFor(kinds)) return;
+  const t = store.flatTool.fill, tpl = fillTemplate(t.template);
+  const ids = store.execute((w) => fillOnMap(w, store.spaceId, made, JSON.stringify(tpl.recipe) === JSON.stringify(t.recipe) ? tpl.name.toLowerCase() : 'your recipe', (things) => onLevel(w, things)));
+  if (!ids) return;
+  store.set({ flatFill: null });
+  store.toast(`Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.`);
   redraw();
 }
 
@@ -874,9 +955,9 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   // The line or area being drawn, on to the pointer.
   if (store.tool === 'build' && store.flatDraft.length) {
     const g = cursor ? [...store.flatDraft, cursor[0], cursor[1]] : store.flatDraft;
-    const area = ['land', 'buildings', 'layout'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
+    const area = ['land', 'buildings', 'layout', 'fill'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
     // (With symmetry on, D399: the same line or area as it will lie in the other parts.)
-    if (sym && !['layout', 'connect', 'repeat'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
+    if (sym && !['layout', 'connect', 'repeat', 'fill'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
     line(g, area, '#1a73e8', 2, area ? [6, 4] : []);
     handles(store.flatDraft);
   }
@@ -926,6 +1007,27 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       ctx.strokeStyle = '#d9661a'; ctx.lineWidth = 3; ctx.stroke();
     }
     if (place && !store.flatDraft.length) handles(place.points);
+  }
+  // Fill being tried (D400): the area, and the streets and buildings as they would lie.
+  if (store.tool === 'build' && store.flatTool.step === 'fill') {
+    const place = fillPlace(), made = place && !store.flatDraft.length ? fillTried() : null;
+    if (made) {
+      const W = ctx.canvas.width, H = ctx.canvas.height;
+      ctx.beginPath();
+      for (const s of made.streets) for (let i = 0; i < s.geom.length; i += 2) { const sc = toScreen(view, s.geom[i], s.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(217,102,26,0.8)'; ctx.lineWidth = Math.max(1.5, Number(roadClass(store.flatTool.fill.recipe.street).width) / mpp); ctx.stroke();
+      ctx.beginPath();
+      for (const b of made.buildings) {
+        const a = toScreen(view, b.geom[0], b.geom[1]);
+        if (a[0] < -200 || a[1] < -200 || a[0] > W + 200 || a[1] > H + 200) continue;
+        ctx.moveTo(a[0], a[1]);
+        for (let i = 2; i < b.geom.length; i += 2) { const sc = toScreen(view, b.geom[i], b.geom[i + 1]); ctx.lineTo(sc[0], sc[1]); }
+        ctx.closePath();
+      }
+      ctx.fillStyle = 'rgba(217,102,26,0.4)'; ctx.fill();
+      if (mpp < 2.5) { ctx.strokeStyle = '#8f3f0a'; ctx.lineWidth = 1; ctx.stroke(); }
+    }
+    if (place && !store.flatDraft.length) line(place.outline, true, '#1a73e8', 1.5, [6, 4]);
   }
   // Repeat being tried (D397): the line, area or ring, and each thing as it would lie (a great many: a dot each).
   if (store.tool === 'build' && store.flatTool.step === 'repeat') {

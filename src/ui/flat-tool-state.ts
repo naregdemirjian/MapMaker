@@ -3,6 +3,7 @@ import type { BuildStep } from '../domain/flat.ts';
 import type { GroundBrush, GroundRecipe } from '../domain/flat-ground.ts';
 import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutNumbers } from '../domain/flat-layout.ts';
 import { REPEAT_DEFAULTS, type RepeatAsk } from '../domain/flat-repeat.ts';
+import { FILL_TEMPLATES, type Recipe } from '../domain/flat-fill.ts';
 
 export interface FlatToolState {
   step: BuildStep;
@@ -22,6 +23,8 @@ export interface FlatToolState {
   repeat: RepeatAsk & { what: string[]; own: boolean; pick: boolean };
   /** Connect (D398): the kind of line and its width, the steepest slope it likes (per cent; 0: any), whether it keeps off buildings, which way (0: the cheapest). */
   connect: { cls: string; width: number; steep: number; offBuilt: boolean; alt: number };
+  /** Fill (D400): the template last taken, the recipe as it stands now, which try, and whether the area is clicked on the map (a block, an area) or drawn. */
+  fill: { template: string; recipe: Recipe; seed: number; pick: boolean };
   /** Guides (D399): which one is drawn next, and how many ways a new centre gets. */
   guides: { draw: 'line' | 'circle' | 'grid' | 'ways'; n: number };
 }
@@ -40,6 +43,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   stamp: { id: '', turn: 0, scale: 100, join: true },
   repeat: { ...REPEAT_DEFAULTS, what: [], own: false, pick: false },
   connect: { cls: 'road', width: 8, steep: 6, offBuilt: true, alt: 0 },
+  fill: { template: FILL_TEMPLATES[0].id, recipe: { ...FILL_TEMPLATES[0].recipe }, seed: 1, pick: true },
   guides: { draw: 'ways', n: 8 },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
 };

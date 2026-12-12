@@ -180,6 +180,15 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   found where they must lie by the mark `props.twin` (`<run>:<n>`) and `props.twinAt`. In `flat-tool.ts`:
   `guided` (every pen's place), the drag `guide`, the guides and the other parts' pointers on the overlay. The
   step `guides` (`HELP_STEPS`); the panel `FlatGuides.tsx` (`SymmetryNote` in every tool's panel).
+  (D400) **Fill** (step C3, first part): `src/domain/flat-fill.ts` (`Recipe`; `FILL_TEMPLATES`, each naming
+  its real `family` in `numbers.json`; `fillArea`: pure, in the area's own frame: a grid of streets fitted to
+  the outline's box, cut to the outline and where `streetFree` says no; the blocks; buildings along each
+  block's edges by the recipe's `stand`; `joinEnds`: a street's ends carried on to the road they stop short of;
+  `plainRing`; `fillOnMap`: one step through `addMany`). The step `fill`; `store.flatFill` (the outline, and
+  `inset` for a clicked block, whose outline lies at the roads' edges); `fillPick`, `fillTried`, `keepFill` in
+  `flat-tool.ts`; the panel `FlatFill.tsx`. **The templates' test**: `docs/research/city-maps/real/made.ts`
+  (what each makes, written as a real sample) and `made.py` (measured by `measure.fabric`, beside the real
+  range; exit 1 if any is outside): run both after any change to a template or to `fillArea`.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

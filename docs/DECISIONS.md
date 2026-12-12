@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D400. City maps, step C3, first part: Fill, with three templates (12 December 2026)
+
+**Why.** The plan's step C3. A recipe is numbers and choices among the user's own kinds; a template is a
+recipe that comes with the app, measured in real cities: a starting point, every number shown and changed (D388).
+
+**What.** A tool **Fill** (under Make).
+- **Where**: click inside a block closed in by roads or water (up to some 2 km across) or on an area of land;
+  or draw the area, click by click.
+- **Three templates**: row houses; houses on lots, on a grid; blocks round courtyards. A number changed makes
+  it "your own recipe": streets or not (kind, a block's short and long side, which way the long sides run, a
+  street round the edge); buildings or not (kind; in rows wall to wall, each on its lot, or round a court;
+  fronts apart; width, depth, gap; the big against the small; rows of so many; lots left open; short ends too).
+- **Tried on the map** as the numbers change, with what it comes to; **Try another** (other sizes, other lots
+  left open), **Keep** (Enter), Cancel (Esc). Kept: ordinary streets and buildings, one step, one undo;
+  thousands go into the squares (D391).
+- Streets stop at water and at buildings there already; buildings keep off water, lines and buildings. In a
+  clicked block the fronts stand back from the roads round it and the new streets end on those roads' middles.
+
+**The test beside the real places** (`real/made.ts`, `made.py`): each template fills a square of open land,
+measured by the tool that measured the real samples. 0 of 27 values outside the range of its real places (by
+a tenth; shares by three points). Row houses: 55.8 a hectare (real 30.9 to 60.6), built on 33.9 % (20.1 to
+49.3), usual footprint 59 m² (40 to 70), big against small 2.0 (1.7 to 2.0), sharing a wall 98 % (97.2 to
+99.2), fronts 13 m (12 to 15). Houses on lots: 17.4 (13.5 to 27.7), 25.7 % (23.6 to 30.4), 132 m² (75 to 144),
+3.8 (3.6 to 5.2), fronts 28 (24 to 34). Courtyards: 15.0 (9.1 to 28.1), 38.4 % (29.4 to 59.5), 242 m² (82 to
+484), 2.6 (2.1 to 8.0), 99.7 % (94.1 to 98.8), fronts 20 (13 to 58).
+
+**Checked.** Type check; `npm test` (971 pass, 0 fail; five new); build. In the test browser at 1,916 × 1,118,
+a map of 2 × 1.2 km with four blocks between roads, a lake and a great building: a block clicked with each
+template (1,585, 498, 444 buildings), a number changed, another try; rows round the lake and the building; an
+area drawn, a street round its edge, turned to 30°; all kept (4,792 buildings, 59 streets); five undos took all
+back, five redos brought the same; 0 errors. An ordinary map: 0 pixels differ. Faults found by looking and
+mended: a clicked block's outline collapsed; Keep lay below the panel's bottom; sliver houses; houses on lots
+too unequal in width; gaps at courtyard corners. Pictures: `docs/research/city-maps/c3a/`.
+
+**Not done, known.** Seven of the ten templates; the app offering what fits a place; Save as my template; made
+again round what is locked; numbers painted over the map; Divide (later parts of C3). All is straight and
+square (real places: 85 to 98 % square to the street). Streets do not bridge water. Roads crossing a drawn
+area are kept off, not built along. A square area has no "length": its blocks run north.
+
 ### D399. City maps, step C2, sixth part: guides and symmetry; C2 done (12 December 2026)
 
 **Why.** The plan's helpers for "a place that never was": no template, but shapes no real city has made as
