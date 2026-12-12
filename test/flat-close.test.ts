@@ -113,9 +113,9 @@ test('the close-up of buildings and land (D417): roofs worked out from a footpri
   assert.equal(kindsOf(w).get('building', 'house').roof, 'front');
   assert.equal(kindsOf(w).get('building', 'warehouse').roof, 'flat');
   assert.equal(kindsOf(w).get('building', 'castle').roof, undefined);
-  w.applyDiffs(changeKind(w, 'building', 'house', { roof: '' }).diffs);
+  changeKind(w, 'building', 'house', { roof: '' });
   assert.equal(roofOfKind(kindsOf(w).get('building', 'house').roof), null);
   assert.equal(kindsOf(w).get('area', 'park').hedge, undefined);
-  w.applyDiffs(changeKind(w, 'area', 'park', { hedge: 1.5, edgeTrees: 12 }).diffs);
+  changeKind(w, 'area', 'park', { hedge: 1.5, edgeTrees: 12 });
   assert.equal(kindsOf(w).get('area', 'park').hedge, 1.5); assert.equal(kindsOf(w).get('area', 'park').edgeTrees, 12);
 });

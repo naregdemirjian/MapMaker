@@ -153,3 +153,23 @@ export function edgeSpots(ring: readonly number[], every: number, inset: number)
   }
   return out;
 }
+
+/** An area's outline moved inside it by d, corner by corner, and closed (its first point again at the end). */
+export function insetRing(ring: readonly number[], d: number): number[] {
+  const n = ring.length >> 1, out: number[] = [];
+  if (n < 3) return out;
+  let area = 0;
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += ring[2 * i] * ring[2 * j + 1] - ring[2 * j] * ring[2 * i + 1]; }
+  const sign = area >= 0 ? 1 : -1;
+  for (let i = 0; i < n; i++) {
+    const h = (i + n - 1) % n, j = (i + 1) % n;
+    let ax = ring[2 * i] - ring[2 * h], ay = ring[2 * i + 1] - ring[2 * h + 1], bx = ring[2 * j] - ring[2 * i], by = ring[2 * j + 1] - ring[2 * i + 1];
+    const al = Math.hypot(ax, ay), bl = Math.hypot(bx, by);
+    if (al < 1e-9 || bl < 1e-9) continue;
+    ax /= al; ay /= al; bx /= bl; by /= bl;
+    const n1x = -ay * sign, n1y = ax * sign, n2x = -by * sign, n2y = bx * sign, k = d / Math.max(0.3, 1 + n1x * n2x + n1y * n2y);
+    out.push(ring[2 * i] + (n1x + n2x) * k, ring[2 * i + 1] + (n1y + n2y) * k);
+  }
+  if (out.length >= 2) out.push(out[0], out[1]);
+  return out;
+}

@@ -11,7 +11,7 @@ import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
-import { closeUpOf, laneLines, closePlaces, closeSpots, roofOf, roofOfKind, edgeSpots, type CloseUp } from '../domain/flat-close.ts';
+import { closeUpOf, laneLines, closePlaces, closeSpots, roofOf, roofOfKind, edgeSpots, insetRing, type CloseUp } from '../domain/flat-close.ts';
 import { symbolPaths } from './flat-symbols.ts';
 import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
 
@@ -608,11 +608,19 @@ export class FlatPainter {
         }
       }
       // The close-up (D417): a hedge round its edge and trees along it, inside the area.
-      const hedge = near > 0 && t.props.close !== false ? Math.min(50, Number(cov.hedge) || 0) : 0, every = near > 0 && t.props.close !== false ? Math.min(1000, Number(cov.edgeTrees) || 0) : 0;
+      const shows = near > 0 && t.props.close !== false && t.props.real !== true, hedge = shows ? Math.min(50, Number(cov.hedge) || 0) : 0, every = shows ? Math.min(1000, Number(cov.edgeTrees) || 0) : 0;
       if (hedge > 0 || every > 0) {
         c.globalAlpha *= near;
         const green = (cov.own ? null : pal.treeLine) ?? pal.treeEdge;
-        if (hedge > 0) { c.strokeStyle = green; c.lineWidth = 2 * hedge * x.a; c.lineJoin = 'round'; c.stroke(p); }
+        // (Drawn as a line of the kind Hedge is, half its width inside the edge: made real, D418, it looks the same.)
+        if (hedge > 0) {
+          const key = `h${hedge}`;
+          let e = this.hedges.get(t);
+          if (!e || e.key !== key) this.hedges.set(t, (e = { key, ring: insetRing(t.geom, hedge / 2) }));
+          const w = hedge * x.a, hp = new Path2D();
+          for (let i = 0; i < e.ring.length; i += 2) { const px = x.e + e.ring[i] * x.a, py = x.f - e.ring[i + 1] * x.a; if (i) hp.lineTo(px, py); else hp.moveTo(px, py); }
+          c.strokeStyle = roadClass('hedge').fill; c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash([0.1, Math.max(2, w * 1.6)]); c.lineWidth = Math.max(1.6, w * 1.2); c.stroke(hp); c.setLineDash([]);
+        }
         if (every > 0) {
           const inset = hedge + 2.2, key = `${every}|${inset}`;
           let e = this.edgeTrees.get(t);
@@ -749,6 +757,7 @@ export class FlatPainter {
     return this.close >= version ? Math.max(0, Math.min(1, (x.a - 1.2) / 1.2)) : 0;
   }
   private edgeTrees = new WeakMap<Thing, { key: string; spots: number[] }>();
+  private hedges = new WeakMap<Thing, { key: string; ring: number[] }>();
   private drawRoads(c: CanvasRenderingContext2D, world: World, spaceId: string, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const roads = things.filter((t) => t.kind === 'road' && meets(bboxOf(t), vb));
     if (!roads.length) return;
@@ -776,7 +785,8 @@ export class FlatPainter {
     const paving = pavingOf(pal);
     for (const group of groups) {
     if (near > 0) {
-      const ups = group.map((t) => [t, closeOf(t)] as const).filter((e): e is readonly [Thing, CloseUp] => !!e[1]);
+      // (A street made real, D418, has its pavement, trees and lamps as things of the map: only its lane lines are drawn.)
+      const ups = group.map((t) => [t, t.props.real === true ? null : closeOf(t)] as const).filter((e): e is readonly [Thing, CloseUp] => !!e[1]);
       c.save(); c.globalAlpha *= near;
       // Pavements: an edge, then the paving, under every carriageway of the group, so they join at corners.
       for (const pass of [0, 1]) for (const [t, cu] of ups) {
@@ -952,15 +962,26 @@ export class FlatPainter {
   }
 
   private drawSymbols(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const crowns = new Path2D();
+    let anyCrown = false;
     c.save();
     for (const t of things) {
       if (t.kind !== 'symbol') continue;
       const [sx, sy] = t.geom;
       if (sx < vb[0] || sx > vb[2] || sy < vb[1] || sy > vb[3]) continue;
       const size = symbolPx(t, x);
+      // Drawn in plan (D418): a tree's crown or a post, true to size on the ground, gone when too small to see.
+      if (t.props.plan === 'crown' || t.props.plan === 'post') {
+        if (size < 1.6) continue;
+        const px = x.e + sx * x.a, py = x.f - sy * x.a, r = size / 2;
+        if (t.props.plan === 'post' || t.props.colour) { c.beginPath(); c.arc(px, py, t.props.plan === 'post' ? Math.max(1.3, r) : r, 0, Math.PI * 2); c.fillStyle = String(t.props.colour ?? pal.ink); c.fill(); }
+        else { crowns.moveTo(px + r, py); crowns.arc(px, py, r, 0, Math.PI * 2); anyCrown = true; }
+        continue;
+      }
       if (size < 5) continue;
       drawSymbol(c, String(t.props.sym ?? 'marker'), x.e + sx * x.a, x.f - sy * x.a, size, String(t.props.colour ?? pal.ink), pal.halo, Number(t.props.rot ?? 0), t.props.file ? String(t.props.file) : null);
     }
+    if (anyCrown) { c.fillStyle = pal.treeFill ?? pal.tree; c.fill(crowns); c.strokeStyle = pal.treeLine ?? pal.treeEdge; c.lineWidth = 0.8; c.stroke(crowns); }
     c.restore();
   }
 
@@ -974,7 +995,7 @@ export class FlatPainter {
     const placed: Array<[number, number, number, number]> = [];
     const free = (b: [number, number, number, number]) => !placed.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
     // Symbols keep their room.
-    for (const t of things) if (t.kind === 'symbol') { const s = symbolPx(t, x); if (s >= 5) { const px = x.e + t.geom[0] * x.a, py = x.f - t.geom[1] * x.a; placed.push([px - s / 2, py - s / 2, px + s / 2, py + s / 2]); } }
+    for (const t of things) if (t.kind === 'symbol' && !t.props.plan) { const s = symbolPx(t, x); if (s >= 5) { const px = x.e + t.geom[0] * x.a, py = x.f - t.geom[1] * x.a; placed.push([px - s / 2, py - s / 2, px + s / 2, py + s / 2]); } }
     c.save();
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
@@ -1162,6 +1183,8 @@ function contourLinesAt(hs: Heights, level: number, stride: number): number[][] 
 export function symbolPx(t: Thing, x: PlanXform): number {
   // (Readable at every zoom: at least 13 px, at most 44, whatever its size on the ground.)
   const m = Number(t.props.size ?? 30) * x.a;
+  // (One drawn in plan, D418, a crown or a post, is as large as it is on the ground.)
+  if (t.props.plan === 'crown' || t.props.plan === 'post') return m;
   return Math.max(13, Math.min(44, m));
 }
 

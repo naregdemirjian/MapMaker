@@ -293,6 +293,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   being the outline's first side, where Fill and Strip start a house) drawn at the end of `drawBuildings`; a
   land kind's `hedge` and `edgeTrees` (`edgeSpots`) drawn in `drawLand` inside the area's clip. `nearOf(x,
   version)`: a map whose `close` is 1 shows the streets' part only.
+  **Make real** (D418, `src/domain/flat-real.ts`): `canMakeReal(thing, version)`, `closeAsThings` (pure: trees and
+  lamps as symbols with `plan` `crown` or `post` and a true `size`; a street's pavement an area `yard`; an area's
+  hedge a line `hedge` along `insetRing`; level and years carried; spots on other roads left out by a grid of the
+  roads near), `makeReal` (one step: the chosen marked `real: true`, the things added as rows; at most
+  `REAL_MOST`). The painter draws no pavement, trees or lamps for a road marked `real`, no hedge or edge trees
+  for an area; `drawSymbols` and `symbolPx` draw a symbol with `plan` true to size. The button: `FlatReal.tsx`
+  (in the chosen thing's and the many things' panels). Domain code that needs the map's kinds calls `useKinds`.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

@@ -13,6 +13,7 @@ import type { FlatToolState } from '../flat-tool-state.ts';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
 import { LevelsSection, ThingStanding } from './FlatLevels.tsx';
+import { MakeReal } from './FlatReal.tsx';
 import { LayoutOptions } from './FlatLayout.tsx';
 import { DivideOptions } from './FlatDivide.tsx';
 import { StripOptions } from './FlatStrip.tsx';
@@ -534,7 +535,8 @@ export function FlatThingProperties({ id }: { id: string }) {
       </>}
       {t.kind === 'symbol' && <>
         <label>Symbol</label><SymbolPicker value={String(t.props.sym ?? 'marker')} onChange={(sym) => up({ sym }, 'Change the symbol')} />
-        <label>Size on the ground (m)<input type="number" min={1} value={Number(t.props.size ?? 30)} onChange={(e) => up({ size: num(e.target.value, 1, 1e6, 30) }, 'Change the size')} /></label>
+        <label title="A symbol keeps a readable size at every distance. A crown or a post is drawn from above, as large as it is on the ground, and is gone from far out">Drawn as<select value={t.props.plan === 'crown' || t.props.plan === 'post' ? String(t.props.plan) : ''} onChange={(e) => up({ plan: e.target.value || undefined }, 'Change how it is drawn')} data-testid="flat-symbol-plan"><option value="">Its symbol</option><option value="crown">A tree's crown, true to size</option><option value="post">A post, true to size</option></select></label>
+        <label>Size on the ground (m)<input type="number" min={0.1} step="any" value={Number(t.props.size ?? 30)} onChange={(e) => up({ size: num(e.target.value, 0.1, 1e6, 30) }, 'Change the size')} data-testid="flat-symbol-size" /></label>
         <label>Turned (°)<input type="number" value={Number(t.props.rot ?? 0)} onChange={(e) => up({ rot: num(e.target.value, -360, 360, 0) }, 'Turn the symbol')} /></label>
         <label>Colour<input type="color" value={String(t.props.colour ?? '#2b2620')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} /></label>
         <OwnPicture value={t.props.file ? String(t.props.file) : ''} onChange={(file) => up({ file: file || undefined }, file ? 'Give the symbol a picture of your own' : 'Back to the drawn symbol')} />
@@ -561,6 +563,7 @@ export function FlatThingProperties({ id }: { id: string }) {
         {t.props.pin ? <label>Note<textarea value={String(t.props.note ?? '')} onChange={(e) => up({ note: e.target.value }, 'Change the note')} /></label> : null}
       </>}
       <ThingStanding thing={t} />
+      <MakeReal things={[t]} />
       <SaveAsKind thing={t} />
       {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => void saveAsStamp([t.id], t.name)} title="Kept in this project; placed again with the Stamp tool, anywhere, turned and at any size" data-testid="flat-thing-stamp">Save as a stamp…</button>}
       <label className="check" title="Locked: it cannot be moved, reshaped or deleted, by hand or by a maker, until it is unlocked"><input type="checkbox" checked={locked} onChange={(e) => up({ locked: e.target.checked ? true : undefined }, e.target.checked ? 'Lock' : 'Unlock')} data-testid="flat-thing-locked" /> Locked</label>

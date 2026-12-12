@@ -277,3 +277,9 @@ lane lines, the middle one solid), `3-road-and-boulevard` (a road of two lanes),
 flat, none; and a park's corner), `5-park-hedge-and-trees` (the kind Park given a hedge and trees round its
 edge), `6-flat-roofs` (warehouses drawn by hand, one of six corners), `7-off-film-old` (the tick off; the
 film and old looks).
+
+## Step C5, third part (D418): Make real
+
+`c5c/`: two streets, a road across, a park. `1-before` (the close-up, drawn from the kinds),
+`2-all-made-real` (the same place, every tree, lamp, pavement and hedge now a thing), `3-a-tree-chosen` (its
+settings at the right: drawn as a crown, 3.6 m), `4-a-tree-moved`, `5-park-corner`, `6-from-far`.

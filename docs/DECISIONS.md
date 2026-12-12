@@ -61,6 +61,39 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D418. City maps, step C5, third part: Make real (12 December 2026)
+
+**Why.** The plan: "Make real turns the close-up of a street, a block or a district into ordinary things of
+the map, kept and yours: move a tree, take one out, give them years."
+
+**What.**
+- With a street, an area or many things chosen (Select; Shift and a box; Find's "Choose them"), the panel at
+  the right has **Make its close-up real** (Make their…). One step, undone like any.
+- Every tree and lamp becomes a thing of the map (a symbol **drawn in plan**: a crown or a post, as large as
+  it is on the ground, gone from far out); a street's pavement becomes a paved area under it (the kind Yards
+  and squares); an area's hedge becomes a line of the kind Hedge. Each carries the level and the years of what
+  it stood along. No tree or lamp is put on a road that crosses (the close-up hides those too).
+- The street or area is marked and from then on no longer follows its kind in these (change the kind's trees
+  afterwards and it stays as made); its lane lines stay drawn. A roof is no thing: roofs stay with the kind.
+- The close-up's hedge is now drawn as a Hedge line is (a row of dots), so that made real it looks the same.
+- A symbol's settings have **Drawn as**: its symbol, a tree's crown, a post; so the user's own trees can be
+  set one by one with the Symbols tool as well.
+- At most 20,000 new things at once (each is a row of the map); more is refused with the count, nothing
+  changed. Locked things are left as they are.
+
+**Checked**: type check; `test/flat-real.test.ts` (2: a street of 100 m with a road across gives 18 trees, 2 lamps, a
+pavement of the right width, the years carried, the mark, not twice, one undo; a park's hedge and 16 trees, the level
+carried; version 1 maps, locked things, too many, a map without the close-up refused); `npm test` (1,014 pass, 0
+fail); build; the test browser at 1,916 × 1,118 (three runs, 0 errors): one street made real (264 trees, 40 lamps, 1
+pavement), a tree clicked and dragged away, another deleted, all undone; four things chosen with a box and made real
+(642 trees, 80 lamps, 3 pavements, 1 hedge); the kind's trees changed afterwards, the map the same; dragged near at 60
+frames a second; the film look. Pictures: `docs/research/city-maps/c5c/`.
+
+**Not built**: Make real for a district of more than 20,000 trees at once (do it part by part); roofs and
+lane lines as things. **Seen and left**: a pavement made real loses its kerb line; zooming five steps with
+the wheel, the point under the mouse ended some 12 pixels off (not looked into; it may be the trial's own
+arithmetic).
+
 ### D417. City maps, step C5, second part: the close-up of buildings and of land (12 December 2026)
 
 **Why.** The plan's close-up names roofs and hedges beside pavements and trees (D416 did the streets).
@@ -82,13 +115,13 @@ Follows from D2. The test drives the real interface exactly as a person would.
   ticked under version 1 keeps showing streets only; ticked off and on it shows all. New maps show all.
 - Drawn only; the map holds what it held (1,410 things before and after every change of kind).
 
-**Checked**: type check; `test/flat-close.test.ts` (4: this part's test covers ridges along the front, the
-length and across, hips, a pyramid, no ridge on six corners, the flat roof's edge on an L-shape either way
-round, trees round an edge, the kinds' starters and changes); `npm test` (1,012 pass, 0 fail); build; the test browser at
-1,916 × 1,118 (two runs, 0 errors): row houses, houses on lots, courtyard blocks, a park, two warehouses
-drawn by hand (one of six corners); every roof chosen in turn for the kind House; the park kind given a hedge
-of 1.5 m and trees every 10 m; dragged near at 61 frames a second, none long; the tick off and undone; the
-film and old looks. Pictures: `docs/research/city-maps/c5b/`.
+**Checked**: type check; `test/flat-close.test.ts` (4: this part's test covers ridges along the front, the length and
+across, hips, a pyramid, no ridge on six corners, the flat roof's edge on an L-shape either way round, trees round an
+edge, the kinds' starters and changes); `npm test` (1,012 pass, 0 fail); build; the test browser at 1,916 × 1,118 (two
+runs, 0 errors): row houses, houses on lots, courtyard blocks, a park, two warehouses drawn by hand (one of six
+corners); every roof chosen in turn for the kind House; the park kind given a hedge of 1.5 m and trees every 10 m;
+dragged near at 61 frames a second, none long; the tick off and undone; the film and old looks. Pictures:
+`docs/research/city-maps/c5b/`.
 
 **Seen and left**: a courtyard block's corner houses show ridges that do not meet; the older makers
 (Buildings → Along a road, Fill a block) were not looked at for which side they start at.
