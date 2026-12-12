@@ -16,6 +16,8 @@ import { layoutNumbersFor } from './flat-tool-state.ts';
 import { thingsInBox, thingsByIds, transformThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
 import { repeatPlacements, repeatGround, repeatThings, repeatOnMap, stampRoom, stampSides, type Placement, type RepeatPlace, type RepeatAsk } from '../domain/flat-repeat.ts';
 import { KIND_GROUP, type FlatKind } from '../domain/flat.ts';
+import { connectGround, connectWay, connectBox, connectOnMap, type ConnectWay } from '../domain/flat-connect.ts';
+import { overWater } from '../domain/flat-kinds.ts';
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 
 type Pt = [number, number];
@@ -209,6 +211,12 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       store.execute((w) => placeStamp(w, store.spaceId, st, q, { turn: tool.stamp.turn, scale: tool.stamp.scale / 100, join: tool.stamp.join && !e.altKey, onto: (things) => onLevel(w, things), name: store.world!.get('flat_kind', `stamp:${tool.stamp.id}`)?.name }));
       return true;
     }
+    case 'connect': {
+      // The places the line is to pass, click by click; as the pen, a click near a line lands on it if the kind joins.
+      if (!store.flatDraft.length && store.flatConnect) store.set({ flatConnect: null });
+      addDraftPoint(!e.altKey && meetsOf(roadClass(tool.connect.cls)) === 'join' ? snapToRoad(store.world!, store.spaceId, q[0], q[1], 8 * mpp) ?? q : q);
+      return true;
+    }
     case 'repeat': {
       const r = tool.repeat;
       if (r.where === 'chosen') return true;
@@ -339,6 +347,10 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Enter') { keepLayout(); return true; }
     if (e.key === 'Escape') { store.set({ flatLayout: null }); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'connect' && connectPlace() && !store.flatDraft.length) {
+    if (e.key === 'Enter') { keepConnect(); return true; }
+    if (e.key === 'Escape') { store.set({ flatConnect: null }); redraw(); return true; }
+  }
   if (store.tool === 'build' && store.flatTool.step === 'repeat' && repeatPlaceNow() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepRepeat(); return true; }
     if (e.key === 'Escape') { cancelRepeat(); return true; }
@@ -374,7 +386,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' ? null : step === 'layout' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -385,6 +397,7 @@ function finishDraft(): void {
   store.set({ flatDraft: [] });
   const n = g.length / 2;
   if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
+  if (tool.step === 'connect') { if (n >= 2) store.set({ flatConnect: { space: store.spaceId, points: g }, flatTool: { ...tool, connect: { ...tool.connect, alt: 0 } } }); redraw(); return; }
   if (tool.step === 'repeat') { if (tool.repeat.where === 'line' ? n >= 2 : n >= 3) setRepeatPlace(tool.repeat.where === 'line' ? { line: g } : { area: g }); redraw(); return; }
   const things: NewThing[] = [];
   let label = '';
@@ -497,6 +510,41 @@ export function keepLayout(): void {
   const r = store.execute((w) => layOut(w, store.spaceId, place, ask, { replace, onto: (things) => onLevel(w, things) }));
   store.set({ flatLayout: null });
   if (r) store.toast(`${r.roads.toLocaleString('en')} road${r.roads === 1 ? '' : 's'} laid${r.greens ? ` and ${r.greens} green${r.greens === 1 ? '' : 's'}` : ''}. They are ordinary lines now: choose one with Select to bend or delete it. Undo takes the whole layout back.`, 'info');
+  redraw();
+}
+
+// ------------------------------------------------------------------------------------------------ Connect (D398)
+
+/** The places a line is being connected through, on the map in view. */
+export function connectPlace() { const p = store.flatConnect; return p && p.space === store.spaceId ? p : null; }
+let connected: { key: string; way: ConnectWay | null } | null = null;
+/**
+ * The way the line would take: through the places finished, or (while they are still being clicked) through those
+ * clicked so far. Kept until something changes.
+ */
+export function connectTried(): ConnectWay | null {
+  const here = flatHere(), w = store.world;
+  const points = store.flatTool.step === 'connect' && store.flatDraft.length >= 4 ? store.flatDraft : connectPlace()?.points;
+  if (!here || !w || !points || points.length < 4) return null;
+  const c = store.flatTool.connect, hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
+  const key = JSON.stringify([c, points, store.spaceId, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
+  if (connected?.key !== key) {
+    const bounds: [number, number, number, number] = [-here.f.width / 2, -here.f.height / 2, here.f.width / 2, here.f.height / 2];
+    const g = connectGround(w, store.spaceId, connectBox(points, bounds), c.offBuilt);
+    connected = { key, way: connectWay(g, points, { water: overWater(roadClass(c.cls)), steep: here.f.ground ? c.steep : 0, offBuilt: c.offBuilt, width: c.width, alt: c.alt }) };
+  }
+  return connected.way;
+}
+/** Keep the way tried: one line of the kind, in one step. */
+export function keepConnect(): void {
+  const here = flatHere(), way = connectPlace() ? connectTried() : null;
+  if (!here || !way) return;
+  if (here.f.layers.find((l) => l.group === 'roads')?.locked) { store.toast('The roads layer is locked: unlock it in Layers to lay a line on it.', 'info'); return; }
+  const c = store.flatTool.connect;
+  const ids = store.execute((w) => connectOnMap(w, store.spaceId, way, c.cls, { width: c.width, onto: (things) => onLevel(w, things) }));
+  if (!ids) return;
+  store.set({ flatConnect: null });
+  store.toast('Connected. It is an ordinary line now: choose it with Select to bend or delete it.');
   redraw();
 }
 
@@ -778,6 +826,18 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       const ux = Math.cos(ang), uy = Math.sin(ang), dx = b[0] - a[0], dy = b[1] - a[1];
       line(rectRing(mid[0], mid[1], Math.abs(dx * ux + dy * uy), Math.abs(-dx * uy + dy * ux), ang), true, '#1a73e8', 1.5);
     }
+  }
+  // Connect being tried (D398): the way the line would take, and the places it passes.
+  if (store.tool === 'build' && store.flatTool.step === 'connect') {
+    const way = connectTried(), place = connectPlace();
+    if (way) {
+      const sm = smoothRoad({ geom: way.line, props: {} } as unknown as Thing);
+      ctx.beginPath();
+      for (let i = 0; i < sm.length; i += 2) { const sc = toScreen(view, sm[i], sm[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.strokeStyle = '#d9661a'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    if (place && !store.flatDraft.length) handles(place.points);
   }
   // Repeat being tried (D397): the line, area or ring, and each thing as it would lie (a great many: a dot each).
   if (store.tool === 'build' && store.flatTool.step === 'repeat') {

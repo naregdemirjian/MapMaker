@@ -140,3 +140,10 @@ both sides, before Keep), `2-rows-in-a-park` (in rows in an area on the map), `3
 by lot, sizes by lot, kept off the street and the houses), `4-a-ring-round-a-lake` (houses round a ring, facing
 out), `5-all-kept` (all kept, and trees placed on eight houses chosen), `6-a-great-many-tried` (6,250 houses
 tried: a dot each).
+
+## Step C2, fifth part (D398): Connect
+
+`c2e/`: the app at 1,916 × 1,118, a hilly map of 12 × 8 km. `1-a-way-found` (three places clicked: the way
+through them, before Keep), `2-another-way` (Another way), `3-anywhere-straight-over-the-hills` (shunning no
+slope), `4-all-kept` (the road kept; a line of a kind that runs on over water across the lake; a street past
+the houses), `5-close-at-the-houses` (close in: the street goes round the houses).

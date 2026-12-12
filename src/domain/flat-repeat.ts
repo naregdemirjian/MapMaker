@@ -50,14 +50,14 @@ function mulberry(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x
 /** What of the map the placing keeps off: water, and what is built (lines and buildings) within a box. */
 export interface RepeatGround { water(x: number, y: number): boolean; built(x: number, y: number, r: number): boolean }
 const CELL = 64;
-export function repeatGround(world: World, spaceId: string, box: BBox, o: { water: boolean; built: boolean }): RepeatGround {
+export function repeatGround(world: World, spaceId: string, box: BBox, o: { water: boolean; built: boolean; lines?: boolean }): RepeatGround {
   const lg = o.water ? layoutGround(world, spaceId) : null;
   const cells = new Map<number, number[]>(), shapes: Array<{ ring: boolean; g: number[]; half: number; box: BBox }> = [];
   const key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
   if (o.built) {
     const reach = 40;
     for (const t of thingsIn(world, spaceId, [box[0] - reach, box[1] - reach, box[2] + reach, box[3] + reach])) {
-      if (t.kind !== 'road' && t.kind !== 'building') continue;
+      if (t.kind !== 'building' && (t.kind !== 'road' || o.lines === false)) continue;
       const ring = t.kind === 'building', g = ring ? t.geom : smoothRoad(t as Thing), half = ring ? 0 : Number(t.props.width ?? roadClass(t.props.cls).width) / 2;
       const at = shapes.push({ ring, g, half, box: bboxOf(t as Thing) }) - 1;
       // (Indexed by the cells each of its sides passes, widened by the reach: a long line costs what it covers.)

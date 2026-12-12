@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D398. City maps, step C2, fifth part: Connect (12 December 2026)
+
+**Why.** The plan's "Connect": the user says which places a road, a railway or a canal joins and of what kind;
+finding its way over the ground (round the hill, across the river at one place, past the houses) is the labour
+the app takes over. Where it goes stays the user's: the places, their order, the kind, and which way is kept.
+
+**What.** A tool **Connect** (under Make).
+- Click the places in their order (two or more; double click or Enter ends); a way through them is shown at once
+  and follows the pointer. A click on a line starts or ends on it, if the kind joins lines (Alt: just there).
+- The **kind** is any line kind (the user's own too) and its **width**. What the kind says about water decides
+  the water: a kind that bridges or tunnels goes round, or crosses where that is much shorter; a kind that runs
+  on over water (a ferry line) goes straight over.
+- **Shuns slopes** (per cent, where the map has ground): it goes round steeper ground where it can, the more the
+  steeper; 0: straight over the hills. **Keeps off buildings**, with a little room.
+- The panel says the length, the steepest slope on the way and the metres over water. **Another way** shows up
+  to four other ways (then the first again); **Keep** (Enter) lays it as one ordinary line of that kind, bridges
+  drawn by themselves as the kind says; **Cancel** (Esc); one undo.
+- How: the ground is read on a grid over the places (some 50,000 cells), the cheapest way from cell to cell is
+  found, then pulled straight where a straight piece costs no more, and bends too small for a road taken out.
+
+**Checked.** Type check; `npm test` (960 pass, 0 fail; four new tests: straight on open flat ground; water by the
+kind; round buildings; round a hill, and another way); build. In the test browser at 1,916 × 1,118, a hilly
+map of 12 × 8 km with a lake, a river and 24 houses: through three places 14.4 km with one bridge (straight
+over the hills 11.7 km; shunning 3 % 20.9 km); two other ways (16.1, 15.7 km), after five the first again; kept
+as one road that starts where clicked; a kind of the user's own that runs on over water crossed the lake
+(1.7 km over water); a street led past the houses; undo and redo; 0 errors. An ordinary map: 0 pixels differ. Pictures:
+`docs/research/city-maps/c2e/`.
+
+**Tried and mended.** The first way hugged the lake's shore and brushed a house (room beside water and buildings
+added); it turned to and fro every 8 m to climb more gently (bends smaller than a road can make are taken out).
+
+**Not done, known.** The slope is a liking, not a wall: on rough ground the steepest stretch is above what was
+asked (12 % for 6 % here), and the panel says so. Another way on open flat ground is only a line beside the
+first. The line does not cut itself into the lines it crosses, and whether it goes over or under them is its
+kind's place in the drawing order. It does not remember its places (it cannot be found again with one moved).
+
 ### D397. City maps, step C2, fourth part: Repeat (12 December 2026)
 
 **Why.** The plan's third move ("draw it, save it, repeat it"): a thing or a stamp placed "as often and as varied

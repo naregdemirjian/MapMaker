@@ -169,6 +169,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   seed; `repeatGround`: water and what is built, indexed by 64 m cells; `repeatOnMap`). The step `repeat`;
   `store.flatRepeat` (what was chosen when the tool was taken, as a stamp and as places, and the place tried);
   `enterRepeat`, `repeatTried`, `keepRepeat` in `flat-tool.ts`; the panel `FlatRepeat.tsx`.
+  (D398) **Connect**: `src/domain/flat-connect.ts` (`connectGround`: heights, water, buildings; `connectWay`:
+  pure, a grid of some 50,000 cells over `connectBox`, A* with costs for water by the kind, buildings, room
+  beside both and slope, then straightened; `connectOnMap`: one line). The step `connect`; `store.flatConnect`
+  (the places); `connectTried`, `keepConnect` in `flat-tool.ts`; the panel `FlatConnect.tsx`.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

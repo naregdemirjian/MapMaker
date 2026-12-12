@@ -20,6 +20,8 @@ export interface FlatToolState {
   stamp: { id: string; turn: number; scale: number; join: boolean };
   /** Repeat (D397): its numbers; the stamps drawn from (`what`), whether the things chosen are one of them (`own`); whether the line or area is one clicked on the map (`pick`). */
   repeat: RepeatAsk & { what: string[]; own: boolean; pick: boolean };
+  /** Connect (D398): the kind of line and its width, the steepest slope it likes (per cent; 0: any), whether it keeps off buildings, which way (0: the cheapest). */
+  connect: { cls: string; width: number; steep: number; offBuilt: boolean; alt: number };
 }
 export const layoutNumbersFor = (long: number) => Object.fromEntries(LAYOUTS.map((l) => [l.id, layoutDefaults(l.id, long)])) as Record<LayoutId, LayoutNumbers>;
 
@@ -35,5 +37,6 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   pictures: { mode: 'ground', file: '', opacity: 1, blend: 'source-over' },
   stamp: { id: '', turn: 0, scale: 100, join: true },
   repeat: { ...REPEAT_DEFAULTS, what: [], own: false, pick: false },
+  connect: { cls: 'road', width: 8, steep: 6, offBuilt: true, alt: 0 },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
 };
