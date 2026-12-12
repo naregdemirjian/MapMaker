@@ -44,6 +44,10 @@ export const COVERS: Cover[] = [
   { id: 'rock', name: 'Rock', fill: '#dedad2', mark: 'rgba(100,95,88,0.6)', pattern: 'rocks', spacing: 12, film: '#2e2d2b' },
   { id: 'built', name: 'Built land', fill: '#e7ddd2', mark: '#c9b9a8', pattern: 'none', spacing: 10, film: '#26262a' },
   { id: 'yard', name: 'Yards and squares', fill: '#ece6dc', mark: '#cdbfae', pattern: 'none', spacing: 10, edge: '#cdbfae', film: '#202023' },
+  // (For the sites, D414.)
+  { id: 'pitch', name: 'Sports pitch', fill: '#bfe3a4', mark: '#ffffff', pattern: 'none', spacing: 10, edge: '#ffffff', edgeWidth: 1.4, film: '#22382a' },
+  { id: 'parking', name: 'Car park', fill: '#e2e0dc', mark: '#bdb8b0', pattern: 'none', spacing: 10, edge: '#bdb8b0', film: '#2a2a2c' },
+  { id: 'cemetery', name: 'Cemetery', fill: '#d9e6cc', mark: 'rgba(90,110,80,0.55)', pattern: 'dots', spacing: 6, edge: '#9fb38c', film: '#232b24' },
 ];
 
 export interface BuildingClass { id: string; name: string; landmark: boolean; symbol?: string; /** A colour of its own (unset: the look's). */ colour?: string; /** How high it stands, m, and its floors: any number (D393). */ height?: number; floors?: number; level?: string }

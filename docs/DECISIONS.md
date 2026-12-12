@@ -61,6 +61,51 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D414. City maps, step C4, seventh part: the sites (12 December 2026)
+
+**Why.** The plan's C4 row: "the strip templates … and the sites": a park, a square, a sports ground, a school,
+a cemetery, a car park, a market: bounded places of a city that are neither a district nor a strip.
+
+**What.** A maker **Site** under Make (after Strip).
+- Choose one of seven starting points, then **draw its outline** on the map (Enter closes it), or **click a
+  place**: an area of land (it stays as it is and the rest is made on it) or the land closed in by streets.
+- It is tried on the map; nothing is there before **Keep** (Enter). **Try another**, **Cancel** (Esc). What is
+  kept is ordinary land, lines and buildings; one undo takes it all back.
+- Its parts, each with a tick and its numbers and kinds (yours too): the ground; a line round it (wall, hedge,
+  fence); paths (metres a hectare, a round inside the edge, straight in a grid or winding); trees in clumps
+  (share of the ground); pitches (how many at most, their size, with the sizes measured to choose from);
+  buildings (share built on, in how many); a car park's aisles (one every so many metres); stalls in double
+  rows. Change a number and it is "Your own site".
+- Three new starter kinds of land: sports pitch, car park, cemetery.
+
+**Measured first** (`real/sites.py`, `sites.json`: a 3 km square in each of Paris, London, Berlin, Vienna,
+Barcelona, New York, Buenos Aires, Melbourne; quarter to three-quarter marks).
+- 138 parks: 0.7 to 2.3 ha; paths 313 to 625 m a hectare (middle 435); parks over 4 ha 137 to 348 (258); built
+  on 0.3 %; 20 to 66 trees a hectare where single trees are mapped.
+- 12 cemeteries: 1 to 5 ha; paths 281 to 648 (441); one to four buildings of about 100 m².
+- 208 schools: 0.3 to 0.74 ha; built on 17.5 to 49 % (34); one to three buildings, the biggest about
+  1,045 m²; a third have a pitch (7 to 16 % of the ground).
+- 82 car parks: 0.18 to 0.35 ha; 51 with aisles mapped: 405 to 683 m a hectare (594: one every 16.8 m).
+- 77 squares at least 40 m wide: 0.17 to 0.4 ha, about 108 × 49 m; trees on half (middle 9 a hectare).
+- 13 marketplaces: 0.1 to 0.6 ha of open ground. Pitches: tennis 23.8 × 10.9 m (the true court 23.77 × 10.97:
+  the measuring is sound), basketball 23 × 13.4, small football 27.5 × 16, netball 30.3 × 15.2.
+- **Guesses, said so in the app**: a market's stalls (3 m, rows 4 m apart: stalls are not mapped); the share
+  under trees (worked out from tree counts); the sports ground's full football pitch (100 × 64 m, the game's
+  rules). Buenos Aires is thinly mapped.
+
+**Not built, knowingly.** Ponds (water is drawn under land, so a pond in a park would not show); playgrounds
+(2 % of a park); single trees; a site kept in the library or remembered as a fill is; paths joined to the
+streets outside; what already stands inside the outline is not kept off.
+
+**Faults seen and mended.** A narrow car park got one aisle (now as many as the width holds, spread evenly);
+a wall round a site had its corners cut round (it follows the outline now); a number box was cut off.
+**Seen, not mended**: Properties says "That is no longer on the map." after an undo takes the chosen thing.
+
+**Checked.** Type check; three new tests; `npm test` (1,007 pass, 0 fail); build. In the test browser at 1,916 × 1,118: a
+park tried (12 ha, 455 m of path a hectare), another, paths changed, nothing on the map before Keep, kept by
+Enter, undo and redo; all seven kept; an area clicked; a block between streets clicked; Esc; 0 errors.
+Pictures: `docs/research/city-maps/c4g/`.
+
 ### D413. City maps, step C4, sixth part: looks of your own (12 December 2026)
 
 **Why.** The plan: "a look says how each kind is drawn and changes nothing on the map… change a colour once and

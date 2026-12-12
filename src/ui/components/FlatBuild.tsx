@@ -19,6 +19,7 @@ import { StripOptions } from './FlatStrip.tsx';
 import { FindOptions } from './FlatFind.tsx';
 import { NamesFromList } from './FlatNames.tsx';
 import { LookChooser, APP_LOOKS } from './FlatLooks.tsx';
+import { SiteOptions } from './FlatSite.tsx';
 import { StampOptions, FlatManyProperties, saveAsStamp } from './FlatStamps.tsx';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
@@ -76,6 +77,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   repeat: '<rect x="3" y="4" width="6" height="6"/><rect x="15" y="4" width="6" height="6"/><rect x="3" y="14" width="6" height="6"/><rect x="15" y="14" width="6" height="6"/><path d="M11 7h2M11 17h2"/>',
   find: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/>',
   strip: '<path d="M3 7c5-3 9 3 18 0"/><path d="M3 12c5-3 9 3 18 0" stroke-width="1.2"/><path d="M3 17c5-3 9 3 18 0" stroke-width="1.2" stroke-dasharray="3 2"/>',
+  site: '<path d="M4 5h16v14H4z"/><path d="M4 12c4-3 8 3 16 0" stroke-width="1.2"/><circle cx="9" cy="8.5" r="1.6"/><circle cx="15.5" cy="16" r="1.6"/>',
   divide: '<path d="M3 4h18v16H3z"/><path d="M3 12h18M8 4v8M13 4v8M17 12v8M10 12v8" stroke-width="1.2"/>',
   guides: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v20M2 12h20" stroke-dasharray="2.2 2.2"/>',
 }).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
@@ -89,7 +91,7 @@ function useSteps() {
   const go = (step: BuildStep) => {
     // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
     if (step === 'repeat') enterRepeat();
-    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatFillOld: null, flatStrip: null, flatDivide: null, flatMany: step === 'names' ? store.flatMany : [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
+    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatFillOld: null, flatStrip: null, flatSite: null, flatDivide: null, flatMany: step === 'names' ? store.flatMany : [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
   };
   return { s, here, go };
 }
@@ -210,6 +212,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'stamp' && <StampOptions f={f} />}
       {t.step === 'repeat' && <RepeatOptions f={f} />}
       {t.step === 'strip' && <StripOptions f={f} />}
+      {t.step === 'site' && <SiteOptions />}
       {t.step === 'find' && <FindOptions f={f} spaceId={spaceId} />}
       {t.step === 'divide' && <DivideOptions f={f} />}
       {t.step === 'guides' && <GuideOptions f={f} spaceId={spaceId} />}

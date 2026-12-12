@@ -44,8 +44,8 @@ first buildings, and the first row against the rows behind.
 - Wide avenues are drawn on the map as several lines, so the usual street width reads too wide there: use the narrow
   and the wide end (`front_p10`, `front_p90`) or the commonest (`front_common`).
 - Floors are mapped for under a tenth of the buildings in half the places.
-- Not measured: quays, marinas, riversides, parks, squares, sports grounds; the lanes, pavements and trees of a
-  street; lots.
+- Not measured: quays, marinas, riversides; the lanes, pavements and trees of a street; lots. (Parks, squares,
+  schools, cemeteries, car parks, markets and pitches: below, D414.)
 
 ## Whole cities, old walled towns, skylines (D389)
 
@@ -106,3 +106,14 @@ the larger its footprint (168 m² under 30 m, 2,800 m² over 200 m).
 - Heights: Manhattan's are mapped for 99 % of the buildings; central Chicago's for 59 %, mostly as floors (3.5 m a
   floor here), so its low buildings are under-counted. A tower mapped in parts takes its tallest part.
 - One to four places of each sort: starting numbers for templates, not statistics.
+
+## Sites (D414)
+
+`sites.py` (`fetch`, `measure`): a 3 km square in each of eight cities (Paris, London, Berlin, Vienna,
+Barcelona, New York, Buenos Aires, Melbourne), downloaded into `sdata/` (95 MB, not kept here); `sites.json`
+holds the summary, the pitches and every site. For each park, cemetery, school, car park, square and
+marketplace: its size, the metres of path or aisle inside it, the share built on, its buildings, pitches,
+trees. The results are in D414. Tennis courts measure 23.8 × 10.9 m against the true 23.77 × 10.97. Buenos
+Aires is thinly mapped; stalls of markets and the ground under trees are not mapped anywhere.
+
+    python3 sites.py fetch && python3 sites.py measure

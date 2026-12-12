@@ -1186,6 +1186,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-options.side label.inline > select { flex: 1 1 0; min-width: 0; width: auto; margin: 0; }
 .flat-options.side label.inline > input:not([type=checkbox]):not([type=range]) { flex: 1 1 0; min-width: 0; width: auto; margin: 0 0 0 auto; display: block; }
 .flat-options.side label.inline > input[type=number] { flex: 0 0 76px; }
+.flat-options.side label.inline.site-num > input[type=number] { flex: 0 0 62px; }
 .flat-options.side label.inline > input[type=range] { flex: 1 1 0; min-width: 0; }
 .flat-options.side label.check.inline { color: var(--text); }
 .flat-options.side > button, .flat-options.side > label.file-button { text-align: center; margin: 0; }

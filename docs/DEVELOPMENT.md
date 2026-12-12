@@ -227,6 +227,17 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the share of shared walls, of houses on the cross streets, the spread of the fronts and long buildings lying
   both ways; gaps and open lots along each side of each street between the streets across. `fillLike` in
   `flat-tool.ts`; `flatTool.fill.like`; the template id `like` in the panel.
+- **Sites** (D414, `src/domain/flat-site.ts`): `SiteRecipe` (ground, edge, paths, trees, pitches, buildings,
+  aisles, stalls: kinds and numbers), `SITE_TEMPLATES` (seven, their hints quoting the measurements),
+  `siteFrom` (cleaned), `PITCH_SIZES`, `siteIn(outline, recipe, seed)` → `SiteMade` (areas, lines, buildings
+  and what to tell: hectares, metres of path, pitches, share built, stalls): a frame along the outline's long
+  side; buildings from one corner, pitches from the other; stalls in double rows; aisles as many as the width
+  holds; a path round inside the edge, then a grid or winding paths until the metres asked; lines cut where
+  they would cross a building or a pitch; tree clumps off everything. `siteOnMap` (one step, `Site: <name>`).
+  The step `site` in `MAKE_STEPS`; `flatTool.site` (`template`, `r`, `seed`, `pick`); the store's `flatSite`
+  (`space`, `outline`, `on`: the area clicked, which keeps its ground); `sitePlace`, `siteTried` (kept per
+  settings), `sitePick`, `keepSite` in `flat-tool.ts`; the panel `FlatSite.tsx`. Three starter kinds of land
+  (`pitch`, `parking`, `cemetery`). The measurements: `docs/research/city-maps/real/sites.py`, `sites.json`.
 - **Looks of your own** (D413, `src/domain/flat-looks.ts`): a row of `flat_kind` of the block `look`
   (`SAVED_BLOCKS`), props `{ base, colours }`: `myLooks`, `myLook`, `addLook`, `changeLook` (a part given as
   null goes back), `deleteLook`, `makeLookFor` (made and set on a map in one step), `coloursFrom` (cleaned),

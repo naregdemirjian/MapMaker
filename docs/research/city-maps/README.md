@@ -248,3 +248,10 @@ the names written on the map), `4-library` (the lists in the library).
 `c4f/`: a small town on ground with a sea. `1-before-topographic`, `2-my-look-and-its-colours` (a look made
 from Topographic and its colours changed to a night; the panel at the side), `3-close-in`, `4-a-copy-changed`
 (a copy of it with other buildings).
+
+## Step C4, seventh part (D414): the sites
+
+`c4g/`: a grid of streets on ground with a sea. `1-park-tried` (a park tried in a drawn outline; the panel
+with its parts), `2-block-clicked` (a cemetery tried in a block between streets, clicked), `3-all-kept` (a
+park, a cemetery, a school, a square, a car park, a market, a sports ground kept), `4-close-in` (the cemetery,
+the market, a school).
