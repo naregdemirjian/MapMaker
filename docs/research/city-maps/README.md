@@ -235,3 +235,10 @@ clicked, 30 m off either way; below: moved onto the water's edge).
 `c4d/`: a district of row houses filled north of a railway, a park in it. `1-found-and-chosen` (buildings
 within 60 m of the railway: 136, chosen; at the right what can be done to them, "Change them all" among it),
 `2-changed-together` (made halls), `3-kept-questions` (two kept, with their counts).
+
+## Step C4, fifth part (D412): names from your lists
+
+`c4e/`: a district of row houses, three parks and a lake by hand. `1-list-and-streets-chosen` (a list of twelve
+street names typed and kept; the 21 streets found and chosen), `2-streets-named` (close in: the names along
+the streets, the list's and more like them), `3-parks-named-by-lot` (three parks named from a second list,
+the names written on the map), `4-library` (the lists in the library).

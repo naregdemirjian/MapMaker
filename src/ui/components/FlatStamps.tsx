@@ -7,6 +7,7 @@ import { transformThings, copyThings, lockThings, stampOf, saveStamp, myStamps, 
 import { flatManyThings, chooseFlat } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { ManyChange } from './FlatFind.tsx';
+import { ManyNames } from './FlatNames.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const WORDS: Record<FlatKind, [string, string]> = { road: ['line', 'lines'], area: ['area of land', 'areas of land'], building: ['building', 'buildings'], river: ['river', 'rivers'], lake: ['lake', 'lakes'], symbol: ['symbol', 'symbols'], name: ['name', 'names'], picture: ['picture', 'pictures'] };
@@ -60,6 +61,7 @@ export function FlatManyProperties({ f, spaceId }: { f: FlatSettings; spaceId: s
         <button className="small danger" disabled={!free} onClick={() => { const keep = things.filter((t) => t.props.locked === true).map((t) => t.id); let done = false; s.execute((w) => { const r = removeThings(w, ids); done = true; return r; }); if (done) chooseFlat(keep); }} data-testid="many-delete">Delete</button>
       </div>
       <ManyChange things={things} />
+      <ManyNames />
       <button className="small" onClick={() => void saveAsStamp(ids)} title="Kept in this project as they lie together; placed again with the Stamp tool, anywhere, turned and at any size" data-testid="many-stamp">Save as a stamp…</button>
       <div className="muted small-hint">Drag one of them to move them all. Shift and a click adds a thing or takes it out; Shift and a drag adds what a box touches. Esc lets them go; the Delete key takes them away.</div>
     </div>

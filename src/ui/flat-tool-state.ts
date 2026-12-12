@@ -16,7 +16,8 @@ export interface FlatToolState {
   roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number };
   buildings: { mode: 'draw' | 'block' | 'along'; cls: string; frontage: number; depth: number; gap: number };
   symbols: { sym: string; size: number };
-  names: { nk: string; text: string };
+  /** Names: the kind and text of a name placed by a click; and naming from a list (D412): the list, and how. */
+  names: { nk: string; text: string; list: string; lot: boolean; again: boolean; more: boolean; show: boolean; seed: number };
   pictures: { mode: 'ground' | 'screen' | 'pin' | 'trace'; file: string; opacity: number; blend: string };
   /** The Layout maker (D394): the layout chosen, each layout's numbers, the kinds it lays, and what the numbers were last fitted to. */
   layout: { id: LayoutId; numbers: Record<LayoutId, LayoutNumbers>; main: string; wide: string; cover: string; steep: number; seed: number; replace: boolean; fitted: number };
@@ -47,7 +48,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   roads: { mode: 'road', cls: 'road', width: 8, straight: false, join: true, bridges: true, spacing: 70, angle: 0 },
   buildings: { mode: 'along', cls: 'house', frontage: 9, depth: 11, gap: 3 },
   symbols: { sym: 'religious-christian', size: 0 },
-  names: { nk: 'town', text: '' },
+  names: { nk: 'town', text: '', list: '', lot: false, again: false, more: false, show: false, seed: 1 },
   pictures: { mode: 'ground', file: '', opacity: 1, blend: 'source-over' },
   stamp: { id: '', turn: 0, scale: 100, join: true },
   repeat: { ...REPEAT_DEFAULTS, what: [], own: false, pick: false },

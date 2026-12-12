@@ -227,6 +227,14 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the share of shared walls, of houses on the cross streets, the spread of the fronts and long buildings lying
   both ways; gaps and open lots along each side of each street between the streets across. `fillLike` in
   `flat-tool.ts`; `flatTool.fill.like`; the template id `like` in the panel.
+- **Names from lists** (D412, `src/domain/flat-names.ts`): a list is a row of `flat_kind` of the block `names`
+  (`SAVED_BLOCKS`, so packs carry it): `nameLists`, `saveNameList`, `deleteNameList`, `namesFromText` (one to a
+  line, each once). `nameThings(world, spaceId, ids, list, { lot, more, again, show, seed })` names many in one
+  step: the biggest first, `namesInUse` (counted once per change of the tables) kept out; `show` (a name kind)
+  adds a text inside each closed outline (`insideOf`). `namesFor`, `moreLike` (names of several words joined
+  anew; one word: a chain of letters). The panel `FlatNames.tsx` (`NamesFromList` in the step Names;
+  `ManyNames` in the panel for many chosen); `flatTool.names.list/lot/again/more/show/seed`. Opening Names
+  keeps the things chosen (every other step lets them go).
 - **Find** (D411, `src/domain/flat-find.ts`): `Question` (the rules), `questionFrom` (checked), `findThings(world,
   spaceId, q)` (ids; one walk through `eachThing`, kept by the tables' revisions and the question; `near` by
   an index of the near things' pieces in squares, and the rings of areas and lakes), `keptQuestions`,

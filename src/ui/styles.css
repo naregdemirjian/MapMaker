@@ -1329,3 +1329,8 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .many-change { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
 .many-change .many-row { flex-wrap: wrap; }
 .many-change label.inline { margin: 0; }
+.names-list { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.names-list textarea { width: 100%; min-height: 96px; resize: vertical; font: inherit; line-height: 1.35; }
+.names-row { display: flex; align-items: center; gap: 5px; }
+.names-list > input { width: 100%; margin: 0; }
+.flat-options:not(.side) .names-list > * { flex: 1 1 100%; }

@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D412. City maps, step C4, fifth part: names from your lists (12 December 2026)
+
+**Why.** The plan's maker Names: "a list or samples of yours, and what to name → names from them, kept out of
+each other's way", and "name" among what is done to all that Find found. The app writes no names (D387): it
+hands yours out.
+
+**What.** In **Names**, below the name placed by a click: "Names from a list of yours".
+- **A list**: your names typed or pasted, one to a line (a name twice counts once). Kept under a name it is in
+  the library, listed there, and goes out and in with a pack. The panel counts how many of its names are not
+  yet on this map.
+- **Name what is chosen** (one step, one undo): each chosen thing without a name takes a name of the list that
+  no thing on the map carries; no name is given twice. The biggest thing takes the first name (the longest
+  street, the largest park), or the names go **by lot** (undo and name again: another draw). What has a name
+  keeps it unless "Also those with a name"; what is locked stays; texts on the map and pictures are no things
+  to name. A list too short leaves the rest without a name, and the panel says how many beforehand.
+- **More like these when the list runs out** (off at first): new names put together from the parts of yours
+  only. Names of several words are taken apart and joined anew ("Mill Lane", "Church Street" → "Mill Street");
+  the part that repeats is found by counting, at the end or at the front ("Rue…", "Avenue…"). Names of one
+  word give new words from their own runs of letters, of the samples' lengths.
+- **Write the names on the map**: each area, lake and building named gets its name as a text of the kind
+  chosen above, inside its outline. Roads and rivers carry their names along them as before.
+- The panel for many chosen things has "Name them from a list…": it opens Names with them still chosen (so:
+  Find, Choose them, Name them).
+
+**Measured.** A district of 21 streets: a list of 12 named the 12 longest, 9 left; with "more like these" all
+21, none twice (Lantern Lane, Cooper Street, Mill Quay… beside the twelve). Three parks by lot from a list of
+five, their names written on the map.
+
+**Not built, knowingly.** Names shown on the map before they are kept (it is one undo). A named area drawing
+its own name (kept maps would change: a text is placed instead, and does not follow a later change of the
+name). A street in several pieces takes a name for each piece. With symmetry on, the mirrored parts do not
+follow. A list is used as typed even when not kept.
+
+**Checked.** Type check; four new tests (lists kept, written over, in a pack and out; the biggest first, no
+name twice, names on the map skipped, rows and packed things, undo; the named, the locked and texts left; names
+written inside outlines; more like these from the given parts only); `npm test` (1,001 pass, 0 fail); build. In the test
+browser at 1,916 × 1,118: the runs above; the list kept and chosen again; undo and redo; the library's list of
+lists; 0 errors. Pictures: `docs/research/city-maps/c4e/`.
+
 ### D411. City maps, step C4, fourth part: Find, and change together (12 December 2026)
 
 **Why.** The plan: "ask by rule and see the count and the places… then do one thing to all that was found… a

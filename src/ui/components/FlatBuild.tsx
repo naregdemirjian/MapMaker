@@ -17,6 +17,7 @@ import { LayoutOptions } from './FlatLayout.tsx';
 import { DivideOptions } from './FlatDivide.tsx';
 import { StripOptions } from './FlatStrip.tsx';
 import { FindOptions } from './FlatFind.tsx';
+import { NamesFromList } from './FlatNames.tsx';
 import { StampOptions, FlatManyProperties, saveAsStamp } from './FlatStamps.tsx';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
@@ -89,7 +90,7 @@ function useSteps() {
   const go = (step: BuildStep) => {
     // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
     if (step === 'repeat') enterRepeat();
-    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatFillOld: null, flatStrip: null, flatDivide: null, flatMany: [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
+    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatFillOld: null, flatStrip: null, flatDivide: null, flatMany: step === 'names' ? store.flatMany : [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
   };
   return { s, here, go };
 }
@@ -270,6 +271,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         <KindChooser block="name" value={t.names.nk} onChoose={(k) => set('names', { nk: k.id })} testId="name-kind" />
         <label className="inline">Name <input value={t.names.text} placeholder="asked when you click" onChange={(e) => set('names', { text: e.target.value })} data-testid="name-text" /></label>
         <span className="muted">Click to place it. Roads and rivers with a name carry it along them.</span>
+        <NamesFromList f={f} spaceId={spaceId} />
       </>}
       {t.step === 'pictures' && <PictureOptions />}
       {t.step === 'sheet' && <SheetOptions f={f} spaceId={spaceId} />}
