@@ -6,7 +6,8 @@ import type { World } from '../world-model/world.ts';
 import { store } from './store.ts';
 import type { View } from '../render-engine/camera.ts';
 import { rotatePoint } from '../render-engine/camera.ts';
-import { planXform, symbolPx, paletteOf } from '../render-engine/flat-draw.ts';
+import { planXform, symbolPx, paletteOf, heightColour } from '../render-engine/flat-draw.ts';
+import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain/flat-skyline.ts';
 import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
@@ -139,6 +140,8 @@ type Drag =
   | { kind: 'move'; id: string; from: Pt; to: Pt; moved: number }
   | { kind: 'pick'; from: Pt; to: Pt; at: Pt; moved: number }
   | { kind: 'radius'; from: Pt }
+  | { kind: 'reach'; index: number }
+  | { kind: 'peak'; index: number }
   | { kind: 'guide'; from: Pt; to: Pt }
   | { kind: 'move-many'; from: Pt; to: Pt; moved: number }
   | { kind: 'point'; id: string; index: number; to: Pt };
@@ -265,6 +268,21 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       addDraftPoint(q);
       return true;
     }
+    case 'skyline': {
+      // A press on a peak picks it up; on its ring, the ring; elsewhere it places a peak, and dragged on from there
+      // says how far the heights fall away.
+      const peaks = (skylinePlace()?.peaks ?? []).slice();
+      for (let k = peaks.length - 1; k >= 0; k--) {
+        const d = Math.hypot(q[0] - peaks[k].x, q[1] - peaks[k].y);
+        if (d <= 9 * mpp) { drag = { kind: 'peak', index: k }; return true; }
+        if (Math.abs(d - peaks[k].reach) <= 6 * mpp) { drag = { kind: 'reach', index: k }; return true; }
+      }
+      peaks.push({ x: q[0], y: q[1], height: tool.skyline.height, reach: tool.skyline.reach });
+      store.set({ flatSkyline: { space: store.spaceId, peaks } });
+      drag = { kind: 'reach', index: peaks.length - 1 };
+      redraw();
+      return true;
+    }
     case 'site': {
       // The place: an area or a block of the map, clicked; or its outline, click by click.
       if (tool.site.pick && !store.flatDraft.length) { sitePick(view, p, q); return true; }
@@ -326,6 +344,16 @@ export function flatMove(view: View, p: Pt): boolean {
     case 'point': drag.to = q; redraw(); return true;
     case 'radius': { const r = Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]); if (r >= 4 * metresPerPx(view)) store.set({ flatTool: { ...store.flatTool, repeat: { ...store.flatTool.repeat, radius: Math.round(r * 10) / 10 } } }); redraw(); return true; }
     case 'centre': if (layoutPlace()) store.set({ flatLayout: { ...layoutPlace()!, centre: q } }); redraw(); return true;
+    case 'reach': case 'peak': {
+      const index = drag.index, place = skylinePlace(), pk = place?.peaks[index];
+      if (!place || !pk) return true;
+      const r = Math.hypot(q[0] - pk.x, q[1] - pk.y);
+      if (drag.kind === 'reach' && r < 8 * metresPerPx(view)) return true;
+      const next = drag.kind === 'reach' ? { ...pk, reach: Math.max(10, Math.round(r)) } : { ...pk, x: q[0], y: q[1] };
+      store.set({ flatSkyline: { ...place, peaks: place.peaks.map((o, k) => (k === index ? next : o)) } });
+      redraw();
+      return true;
+    }
   }
   if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp' || (store.flatTool.step === 'fill' && store.flatTool.fill.paint) || flatHere()?.f.symmetry)) redraw();
   return false;
@@ -335,6 +363,14 @@ export function flatUp(view: View, p: Pt): boolean {
   const d = drag;
   drag = { kind: 'none' };
   if (d.kind === 'none' || !flatHere()) { free = false; return false; }
+  if (d.kind === 'reach' || d.kind === 'peak') {
+    // (Let go: the heights are worked out now, and the panel shows them.)
+    free = false;
+    const place = skylinePlace();
+    if (place) store.set({ flatSkyline: { ...place } });
+    redraw();
+    return true;
+  }
   if (d.kind === 'centre' || d.kind === 'radius') { free = false; redraw(); return true; }
   if (d.kind === 'guide') {
     const here = flatHere()!, g = guideFrom(d.from, d.to, metresPerPx(view));
@@ -444,6 +480,10 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Enter') { keepSite(); return true; }
     if (e.key === 'Escape') { store.set({ flatSite: null }); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'skyline' && skylinePlace()) {
+    if (e.key === 'Enter') { keepSkyline(); return true; }
+    if (e.key === 'Escape') { store.set({ flatSkyline: null }); redraw(); return true; }
+  }
   if (store.tool === 'build' && store.flatTool.step === 'strip' && stripPlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepStrip(); return true; }
     if (e.key === 'Escape') { store.set({ flatStrip: null }); redraw(); return true; }
@@ -487,7 +527,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'strip' || step === 'site' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'strip' || step === 'site' || step === 'skyline' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -736,6 +776,41 @@ export function fillTried(): FillMade | null {
   }
   return filled.made;
 }
+// ------------------------------------------------------------------------------------------------ Skyline (D419)
+
+/** The peaks a skyline is tried with, on the map in view. */
+export function skylinePlace() { const p = store.flatSkyline; return p && p.space === store.spaceId && p.peaks.length ? p : null; }
+/** Whether a peak or its ring is being dragged (the heights are worked out when it is let go). */
+export function skylineDragged(): boolean { return drag.kind === 'reach' || drag.kind === 'peak'; }
+let skied: { key: string; made: SkylineMade | null; error: string } | null = null;
+/** What the peaks would give the buildings: kept until the peaks, the numbers or the map change. */
+export function skylineTried(): { made: SkylineMade | null; error: string } | null {
+  const place = skylinePlace(), w = store.world;
+  if (!place || !w || skylineDragged()) return null;
+  const t = store.flatTool.skyline, key = JSON.stringify([place, t.low, t.rise, t.keepHand, t.seed, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind')]);
+  if (skied?.key !== key) {
+    try { skied = { key, made: skylineOf(w, store.spaceId, place.peaks, { low: t.low, rise: t.rise, keepHand: t.keepHand, seed: t.seed }), error: '' }; }
+    catch (e) { skied = { key, made: null, error: e instanceof Error ? e.message : String(e) }; }
+  }
+  return skied;
+}
+/** Keep what is tried: the buildings get their heights in one step, and the map shows heights from then on. */
+export function keepSkyline(): void {
+  const here = flatHere(), made = skylineTried()?.made;
+  if (!here || !made || !(made.rises.length + made.back.length)) return;
+  if (lockedFor(['building'])) return;
+  const n = store.execute((w) => {
+    const a = skylineOnMap(w, made);
+    if (here.f.heights) return a;
+    const b = setFlat(w, store.spaceId, { heights: true });
+    return { label: a.label, diffs: [...a.diffs, ...b.diffs], result: a.result };
+  });
+  if (!n) return;
+  store.set({ flatSkyline: null });
+  store.toast(`${made.rises.length.toLocaleString('en')} building${made.rises.length === 1 ? '' : 's'} given a height; the tallest ${made.tallest} m.${here.f.heights ? '' : ' The map shows heights now (the tick "Heights" at the top).'}`);
+  redraw();
+}
+
 // ------------------------------------------------------------------------------------------------ Site (D414)
 
 /** The place a site is tried in, on the map in view. */
@@ -1373,6 +1448,34 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     if (place && !store.flatDraft.length) line(place.outline, true, '#1a73e8', 1.5, [6, 4]);
     const old = fillOld();
     if (old && !store.flatDraft.length) line(old.fill.outline, true, '#d9661a', 2.5, [9, 5]);
+  }
+  // A skyline being tried (D419): each building that would get a height, in its height's colour; each peak and its reach.
+  if (store.tool === 'build' && store.flatTool.step === 'skyline') {
+    const place = skylinePlace(), tried = place ? skylineTried() : null, here = flatHere();
+    if (tried?.made && here && store.world) {
+      const pal = paletteOf(store.world, here.f), W = ctx.canvas.width, H = ctx.canvas.height, far = mpp > 1.5;
+      const by = new Map<number, Path2D>();
+      for (const { t, h } of tried.made.rises) {
+        const b = bboxOf(t), p0 = toScreen(view, b[0], b[3]), p1 = toScreen(view, b[2], b[1]);
+        if (Math.max(p0[0], p1[0]) < 0 || Math.max(p0[1], p1[1]) < 0 || Math.min(p0[0], p1[0]) > W || Math.min(p0[1], p1[1]) > H) continue;
+        const k = heightStep(h);
+        let p = by.get(k);
+        if (!p) by.set(k, (p = new Path2D()));
+        if (far) { p.rect(Math.min(p0[0], p1[0]) - 0.4, Math.min(p0[1], p1[1]) - 0.4, Math.abs(p1[0] - p0[0]) + 0.8, Math.abs(p1[1] - p0[1]) + 0.8); continue; }
+        for (let i = 0; i < t.geom.length; i += 2) { const sc = toScreen(view, t.geom[i], t.geom[i + 1]); if (i) p.lineTo(sc[0], sc[1]); else p.moveTo(sc[0], sc[1]); }
+        p.closePath();
+      }
+      for (const [k, p] of by) { ctx.fillStyle = k ? heightColour(pal, k) : pal.building; ctx.fill(p); if (!far) { ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 0.7; ctx.stroke(p); } }
+    }
+    for (const pk of place?.peaks ?? []) {
+      const c0 = toScreen(view, pk.x, pk.y), r = pk.reach / mpp;
+      ctx.beginPath(); ctx.arc(c0[0], c0[1], r, 0, Math.PI * 2);
+      ctx.setLineDash([7, 5]); ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 3.5; ctx.stroke(); ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(c0[0], c0[1], 6, 0, Math.PI * 2); ctx.fillStyle = '#ffb347'; ctx.fill(); ctx.strokeStyle = '#3a2408'; ctx.lineWidth = 2; ctx.stroke();
+      const text = `${pk.height.toLocaleString('en')} m`;
+      ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(text, c0[0], c0[1] - 9); ctx.fillStyle = '#fff'; ctx.fillText(text, c0[0], c0[1] - 9);
+    }
   }
   // A site being tried (D414): its outline, and what would be made in it.
   if (store.tool === 'build' && store.flatTool.step === 'site') {

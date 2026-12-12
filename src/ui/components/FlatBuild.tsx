@@ -21,6 +21,7 @@ import { FindOptions } from './FlatFind.tsx';
 import { NamesFromList } from './FlatNames.tsx';
 import { LookChooser, APP_LOOKS } from './FlatLooks.tsx';
 import { SiteOptions } from './FlatSite.tsx';
+import { SkylineOptions } from './FlatSkyline.tsx';
 import { StampOptions, FlatManyProperties, saveAsStamp } from './FlatStamps.tsx';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
@@ -79,6 +80,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   find: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/>',
   strip: '<path d="M3 7c5-3 9 3 18 0"/><path d="M3 12c5-3 9 3 18 0" stroke-width="1.2"/><path d="M3 17c5-3 9 3 18 0" stroke-width="1.2" stroke-dasharray="3 2"/>',
   site: '<path d="M4 5h16v14H4z"/><path d="M4 12c4-3 8 3 16 0" stroke-width="1.2"/><circle cx="9" cy="8.5" r="1.6"/><circle cx="15.5" cy="16" r="1.6"/>',
+  skyline: '<path d="M3 20h18"/><path d="M5 20v-6h3v6M10 20V5h4v15M16 20v-9h3v9"/>',
   divide: '<path d="M3 4h18v16H3z"/><path d="M3 12h18M8 4v8M13 4v8M17 12v8M10 12v8" stroke-width="1.2"/>',
   guides: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v20M2 12h20" stroke-dasharray="2.2 2.2"/>',
 }).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
@@ -92,7 +94,7 @@ function useSteps() {
   const go = (step: BuildStep) => {
     // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
     if (step === 'repeat') enterRepeat();
-    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatFillOld: null, flatStrip: null, flatSite: null, flatDivide: null, flatMany: step === 'names' ? store.flatMany : [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
+    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatFillOld: null, flatStrip: null, flatSite: null, flatSkyline: null, flatDivide: null, flatMany: step === 'names' ? store.flatMany : [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
   };
   return { s, here, go };
 }
@@ -186,6 +188,8 @@ export function FlatTop() {
     <span className="flat-top">
       <LookChooser spaceId={spaceId} />
       <label className="check inline" title="The close-up: the pavements, lane lines, trees and lamps each kind of line says it has, drawn when you come near (from about 1 m to a pixel). They follow the kinds: change a kind and every line of it shows it. Nothing is added to the map"><input type="checkbox" checked={f.close > 0} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { close: e.target.checked ? CLOSE_VERSION : 0 }, e.target.checked ? 'Show the close-up' : 'Hide the close-up'))} data-testid="flat-close" /> Close-up</label>
+      <label className="check inline" title="Heights: every building coloured by how high it stands (the low ones as ever), with its shadow. Nothing on the map is changed"><input type="checkbox" checked={f.heights} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { heights: e.target.checked }, e.target.checked ? 'Show the heights' : 'Hide the heights'))} data-testid="flat-heights" /> Heights</label>
+      {f.heights && <label className="inline" title="The hour of the day the shadows are drawn at (a spring day; a guess of the app's to pick shadows by)">at<select value={f.hour} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { hour: Number(e.target.value) }, 'Change the hour of the shadows'))} data-testid="flat-hour">{[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((h) => <option key={h} value={h}>{h}:00</option>)}</select></label>}
       <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="flat-send">Send to…</button>
     </span>
   );
@@ -215,6 +219,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'repeat' && <RepeatOptions f={f} />}
       {t.step === 'strip' && <StripOptions f={f} />}
       {t.step === 'site' && <SiteOptions />}
+      {t.step === 'skyline' && <SkylineOptions />}
       {t.step === 'find' && <FindOptions f={f} spaceId={spaceId} />}
       {t.step === 'divide' && <DivideOptions f={f} />}
       {t.step === 'guides' && <GuideOptions f={f} spaceId={spaceId} />}

@@ -496,6 +496,8 @@ export class AppStore {
   flatStrip: { space: string; line: number[] } | null = null;
   /** The place a site is tried in (D414): its outline; `on`: an area of the map that was clicked (it stays as it is). */
   flatSite: { space: string; outline: number[]; on?: string } | null = null;
+  /** Skyline (D419): the peaks being tried: where, how high, how far the heights fall away. */
+  flatSkyline: { space: string; peaks: Array<{ x: number; y: number; height: number; reach: number }> } | null = null;
   /** Divide (D404): the block or area being cut into lots (`of`: the area of the map it is, if it is one). */
   flatDivide: { space: string; outline: number[]; of: string | null } | null = null;
   /** Fill: a remembered fill clicked on (D407), offered to be changed or taken out; `block`: the block or area the click would fill else. */

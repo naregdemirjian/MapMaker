@@ -1187,6 +1187,10 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-options.side label.inline > input:not([type=checkbox]):not([type=range]) { flex: 1 1 0; min-width: 0; width: auto; margin: 0 0 0 auto; display: block; }
 .flat-options.side label.inline > input[type=number] { flex: 0 0 76px; }
 .flat-options.side label.inline.site-num > input[type=number] { flex: 0 0 62px; }
+/* Skyline (D419): a long label may take two lines beside its number. */
+.flat-options.side label.inline.sky-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.flat-options.side label.inline.sky-num > span { flex: 1 1 auto; min-width: 0; white-space: normal; }
+.flat-options.side label.inline.sky-num > input[type=number] { flex: 0 0 66px; min-width: 0; width: 66px; }
 .flat-options.side label.inline > input[type=range] { flex: 1 1 0; min-width: 0; }
 .flat-options.side label.check.inline { color: var(--text); }
 .flat-options.side > button, .flat-options.side > label.file-button { text-align: center; margin: 0; }

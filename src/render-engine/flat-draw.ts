@@ -11,6 +11,7 @@ import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
+import { heightStep, shadowOf, HEIGHT_STEPS } from '../domain/flat-skyline.ts';
 import { closeUpOf, laneLines, closePlaces, closeSpots, roofOf, roofOfKind, edgeSpots, insetRing, type CloseUp } from '../domain/flat-close.ts';
 import { symbolPaths } from './flat-symbols.ts';
 import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
@@ -150,6 +151,78 @@ export class FlatPainter {
   private fade = 1;
   /** The close-up's version the map being drawn shows (D416; 0: none). */
   private close = 0;
+  /** Heights seen on the map being drawn (D419): buildings coloured by their height; how a shadow falls for a height of 1 (0, 0: none). */
+  private heights = false;
+  private sun: [number, number] = [0, 0];
+  private highs = new WeakMap<Thing, number>();
+  private highsRev = -1;
+  private shadowLayer: OffscreenCanvas | null = null;
+  /** How high a thing stands, m (0: not known), kept while the kinds are the same. */
+  private highOf(t: Thing): number {
+    let h = this.highs.get(t);
+    if (h === undefined) this.highs.set(t, (h = heightOf(t) ?? 0));
+    return h;
+  }
+  /** A building's colour: its own, its kind's or the look's; with heights seen, the colour of its height's step (the lowest as ever). */
+  private buildingFill(props: Record<string, unknown>, k: { colour?: string; landmark: boolean }, pal: FlatPalette, high: number): string {
+    const step = this.heights ? heightStep(high) : 0;
+    return step ? heightColour(pal, step) : String(props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
+  }
+  /**
+   * The shadows of the buildings (D419), under them: each footprint drawn out the way the sun throws it, all in one
+   * even shade (drawn apart and laid on once, so shadows that cross are no darker).
+   */
+  private drawShadows(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const [sx, sy] = this.sun;
+    if (!sx && !sy) return;
+    const shade = lightOf(pal.paper) ? 0.24 : 0.42, cv = c.canvas as { width?: number; height?: number } | undefined;
+    // (Each shadow is filled by itself on a sheet of its own, and the sheet laid on once: one path of them all took
+    // ten times as long, and laid on one by one they would darken each other.)
+    const sheet = typeof OffscreenCanvas !== 'undefined' && !!cv && cv.width! > 0 && cv.height! > 0 && typeof c.getTransform === 'function';
+    let g = c, any = false;
+    const begin = () => {
+      any = true;
+      if (!sheet) { c.save(); c.globalAlpha *= shade; c.fillStyle = '#000'; return; }
+      if (!this.shadowLayer || this.shadowLayer.width !== cv!.width || this.shadowLayer.height !== cv!.height) this.shadowLayer = new OffscreenCanvas(cv!.width!, cv!.height!);
+      g = this.shadowLayer.getContext('2d') as unknown as CanvasRenderingContext2D;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv!.width!, cv!.height!);
+      g.setTransform(c.getTransform()); g.fillStyle = '#000';
+    };
+    const X = (v: number) => x.e + v * x.a, Y = (v: number) => x.f - v * x.a;
+    for (const t of things) {
+      if (t.kind !== 'building') continue;
+      const h = this.highOf(t);
+      if (!(h > 0)) continue;
+      const dx = sx * h, dy = sy * h;
+      if (Math.hypot(dx, dy) * x.a < 1.5) continue;
+      const b = bboxOf(t);
+      if (!meets([Math.min(b[0], b[0] + dx), Math.min(b[1], b[1] + dy), Math.max(b[2], b[2] + dx), Math.max(b[3], b[3] + dy)], vb)) continue;
+      if (!any) begin();
+      const q = t.geom, m = q.length;
+      let area = 0;
+      for (let i = 0; i < m; i += 2) { const j = (i + 2) % m; area += q[i] * q[j + 1] - q[j] * q[i + 1]; }
+      // (Every piece turns the same way, so together they fill as one shape: the footprint where the roof's
+      // shadow falls, and each wall's between it and the wall.)
+      g.beginPath();
+      if (area >= 0) { g.moveTo(X(q[0] + dx), Y(q[1] + dy)); for (let i = 2; i < m; i += 2) g.lineTo(X(q[i] + dx), Y(q[i + 1] + dy)); }
+      else { g.moveTo(X(q[m - 2] + dx), Y(q[m - 1] + dy)); for (let i = m - 4; i >= 0; i -= 2) g.lineTo(X(q[i] + dx), Y(q[i + 1] + dy)); }
+      g.closePath();
+      for (let i = 0; i < m; i += 2) {
+        const j = (i + 2) % m, ax = q[i], ay = q[i + 1], bx = q[j], by = q[j + 1], turn = (bx - ax) * dy - (by - ay) * dx;
+        if (Math.abs(turn) < 1e-6) continue;
+        g.moveTo(X(ax), Y(ay));
+        if (turn > 0) { g.lineTo(X(bx), Y(by)); g.lineTo(X(bx + dx), Y(by + dy)); g.lineTo(X(ax + dx), Y(ay + dy)); }
+        else { g.lineTo(X(ax + dx), Y(ay + dy)); g.lineTo(X(bx + dx), Y(by + dy)); g.lineTo(X(bx), Y(by)); }
+        g.closePath();
+      }
+      g.fill();
+    }
+    if (!any) return;
+    if (!sheet) { c.restore(); return; }
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= shade; c.drawImage(this.shadowLayer!, 0, 0);
+    c.restore();
+  }
   /** Whether a thing is on the map now: standing in the year seen, and not on a level that is hidden. */
   seen(f: FlatSettings, t: { kind: string; props: Record<string, unknown> }): boolean {
     return standsIn(t, this.year) && !(f.levels.length > 0 && f.others === 'hidden' && levelOf(f, t) !== f.front);
@@ -222,7 +295,7 @@ export class FlatPainter {
   private drawFar(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox, group: 'under' | 'over', passes: Set<string>): void {
     const level = Math.max(0, Math.min(8, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
     const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
-    const sig = `${world.tableRevision('flat_kind')}|${this.viewKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
+    const sig = `${world.tableRevision('flat_kind')}|${this.viewKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
     const rev = world.tableRevision('flat_chunk');
     // The pictures that hold something of this group in the view.
     const need = new Map<string, [number, number]>();
@@ -315,7 +388,7 @@ export class FlatPainter {
       for (const s of chunkFar(r).specks) {
         if (!shows(s.layer) || !mine({ kind: 'building', props: s.props })) continue;
         any = true;
-        { const k = buildingClass(s.props.cls); cc.fillStyle = String(s.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building)); }
+        { const k = buildingClass(s.props.cls), step = f.heights && !this.only ? heightStep(heightOf({ kind: 'building', props: s.props })) : 0; cc.fillStyle = step ? heightColour(pal, step) : String(s.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building)); }
         const at = s.at;
         for (let k = 0; k < at.length; k += 4) { const w = at[k + 2] * a + 2 * grow, h = at[k + 3] * a + 2 * grow; cc.fillRect(x.e + at[k] * a - w / 2, x.f - at[k + 1] * a - h / 2, w, h); }
       }
@@ -701,6 +774,9 @@ export class FlatPainter {
     const scene = this.scene(world, spaceId, f, x, vb);
     const W = f.width / 2, H = f.height / 2;
     this.close = this.only ? 0 : f.close;
+    this.heights = !this.only && f.heights;
+    this.sun = this.heights ? shadowOf(f.hour) : [0, 0];
+    { const rev = world.tableRevision('flat_kind'); if (rev !== this.highsRev) { this.highs = new WeakMap(); this.highsRev = rev; } }
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
     if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
@@ -870,6 +946,7 @@ export class FlatPainter {
 
   private drawBuildings(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const mpp = 1 / x.a;
+    if (this.heights) this.drawShadows(c, things, pal, x, vb);
     // Zoomed out (a house a few pixels across), houses merge into blocks as printed maps draw them: each one a
     // block a little larger than itself, drawn straight (one path of 30,000 overlapping shapes, stroked, took
     // seconds; D381).
@@ -884,7 +961,7 @@ export class FlatPainter {
         if (t.kind !== 'building') continue;
         const b = bboxOf(t);
         if (!meets(b, vb)) continue;
-        const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
+        const k = buildingClass(t.props.cls), fill = this.buildingFill(t.props, k, pal, this.heights ? this.highOf(t) : 0);
         let a = byColour.get(fill);
         if (!a) byColour.set(fill, (a = []));
         if (!far || !isPackedId(t.id)) { a.push(x.e + b[0] * x.a - grow, x.f - b[3] * x.a - grow, (b[2] - b[0]) * x.a + 2 * grow, (b[3] - b[1]) * x.a + 2 * grow); continue; }
@@ -942,7 +1019,7 @@ export class FlatPainter {
           for (let i = 0; i < r.lines.length; i += 4) { lines.moveTo(x.e + r.lines[i] * x.a, x.f - r.lines[i + 1] * x.a); lines.lineTo(x.e + r.lines[i + 2] * x.a, x.f - r.lines[i + 3] * x.a); }
         }
       }
-      const fill = String(t.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
+      const fill = this.buildingFill(t.props, k, pal, this.heights ? this.highOf(t) : 0);
       let e = byColour.get(fill);
       if (!e) byColour.set(fill, (e = { p: new Path2D(), n: 0 }));
       const g = t.geom, p = e.p;
@@ -1140,6 +1217,18 @@ function pavingOf(pal: FlatPalette): { pave: string; kerb: string } {
   let p = pavings.get(key);
   if (!p) { p = { pave: mixHex(paper, pal.ink, 0.11), kerb: mixHex(paper, pal.ink, 0.38) }; pavings.set(key, p); }
   return p;
+}
+/** The colour of a step of height (D419): from the look's building colour through orange, to dark on light paper and to pale on dark. */
+const highColours = new Map<string, string>();
+export function heightColour(pal: FlatPalette, step: number): string {
+  const key = `${pal.building}|${pal.paper}|${step}`;
+  let c = highColours.get(key);
+  if (!c) {
+    const t = Math.min(1, step / HEIGHT_STEPS.length), [mid, end] = lightOf(pal.paper) ? ['#d9541e', '#3a1038'] : ['#e8843a', '#fff1b8'];
+    c = t <= 0.5 ? mixHex(pal.building, mid, Math.min(1, 0.25 + 1.5 * t)) : mixHex(mid, end, (t - 0.5) * 2);
+    highColours.set(key, c);
+  }
+  return c;
 }
 function mixHex(a: string, b: string, t: number): string {
   const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -1369,7 +1458,7 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
   return out.slice(0, 24);
 }
 import { symbolName } from './flat-symbols.ts';
-import { kindsInUse, useKinds, levelOf, overWater, meetsOf, type NameKind } from '../domain/flat-kinds.ts';
+import { kindsInUse, useKinds, levelOf, heightOf, overWater, meetsOf, type NameKind } from '../domain/flat-kinds.ts';
 void ringArea; void pointInRing;
 /** The colour of a name of a kind: the look's ink, water or land colour, or the kind's own. */
 const nameColour = (k: NameKind, pal: FlatPalette, along = false): string => (k.colour === 'water' ? pal.bank : k.colour === 'land' ? (along ? pal.ink : '#4d6b3a') : k.colour.startsWith('#') ? k.colour : pal.ink);

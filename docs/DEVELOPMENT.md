@@ -300,6 +300,18 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `REAL_MOST`). The painter draws no pavement, trees or lamps for a road marked `real`, no hedge or edge trees
   for an area; `drawSymbols` and `symbolPx` draw a symbol with `plan` true to size. The button: `FlatReal.tsx`
   (in the chosen thing's and the many things' panels). Domain code that needs the map's kinds calls `useKinds`.
+  **Skyline and heights seen** (D419, `src/domain/flat-skyline.ts`): `skylineOf(world, space, peaks, ask)` is pure
+  (the buildings within the peaks' reach; `skyAt` the most a peak allows at a place, by the table `FALL` of real
+  skylines; each building's place by footprint and by a lot drawn from where it stands, ranked, so exactly the share
+  asked stays; `SPREAD` shapes the heights under the highest) and returns those that rise and those that go back;
+  `skylineOnMap` writes them in one step (`height` in whole metres and `sky: 1`; packed buildings through
+  `changePacked`, the fill's mark kept). The tool: step `skyline`, `store.flatSkyline` (the peaks), drags `reach` and
+  `peak` in `flat-tool.ts`, `skylineTried` (kept by a key with the tables' revisions; not worked out while dragging),
+  `keepSkyline` (joined with `setFlat({ heights: true })`), the panel `FlatSkyline.tsx`. The view: map settings
+  `heights` and `hour`; the painter's `buildingFill` (`heightStep`, `heightColour`), also for the far pictures'
+  specks (their `sig` carries it); `drawShadows` at the start of `drawBuildings` (each shadow filled by itself on a
+  sheet of its own, laid on once; `shadowOf(hour)` gives the throw for a height of 1). Ticks `flat-heights`,
+  `flat-hour` in `FlatTop`.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

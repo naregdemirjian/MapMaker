@@ -283,3 +283,10 @@ film and old looks).
 `c5c/`: two streets, a road across, a park. `1-before` (the close-up, drawn from the kinds),
 `2-all-made-real` (the same place, every tree, lamp, pavement and hedge now a thing), `3-a-tree-chosen` (its
 settings at the right: drawn as a crown, 3.6 m), `4-a-tree-moved`, `5-park-corner`, `6-from-far`.
+
+## Step C6, first part (D419): Skyline, and heights seen
+
+`c6a/`: a city of 28,439 buildings, 6 by 3.5 km. `1-the-city-before`, `2-two-peaks-tried` (a peak of 220 m
+falling away over 1,400 m and one of 90 m over 600 m; the panel at the left), `3-kept-the-whole-city` (4,311
+buildings given a height, coloured by it), `4-the-middle`, `5-nearer`, `6-near` (the shadows at 13:00),
+`7-at-nine`, `8-at-five-in-the-evening`, `9-the-film-look`.

@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D419. City maps, step C6, first part: Skyline, and heights seen (12 December 2026)
+
+**Why.** The plan's C6 begins with heights: peaks the user places, three numbers of theirs, and the heights seen "by
+colour with shadows at an hour you pick".
+
+**What.**
+- **Skyline** (a tool under Make): a press on the map places a peak; dragged outwards it says how far the heights fall
+  away. Each peak has two numbers (how high, how far), can be dragged, its ring too, or taken away; as many peaks as
+  wanted.
+- Every building inside gets its height from the peaks (the most any of them allows there), its footprint and a draw
+  by lot, with the user's three numbers: how many stay as they are (50 in 100 at first), how much the larger rise
+  above the smaller (60), whether heights typed by hand are kept (they are). The largest building beside a peak stands
+  as high as the peak says.
+- How heights fall away is from the real skylines of D389. In the test's city, round a peak of 200 m, nine buildings
+  in ten stand under 159 m within 150 m (real: 136), under 54 m at 300 to 600 m (50), under 26 m at 1 to 2 km (26);
+  beside the tower 59 in 100 stay under 30 m (real: 56).
+- Tried on the map in each height's colour, with the count (inside, given a height, the tallest, half under, nine in
+  ten under); Keep (Enter), Try another, Cancel (Esc); one undo. No building is made or moved: each gets a height in
+  whole metres, marked as the skyline's, so a later skyline goes over an earlier one (a building that now stays goes
+  back to its kind's height) and a typed height is told from it.
+- **Heights** (a tick at the top, beside Close-up; put on when a skyline is kept, in the same step): buildings
+  coloured by height in ten steps (under 8 m as ever; through orange to dark on light paper, to pale on the dark
+  looks), at every distance; and their shadows at an hour chosen beside it (7 to 17; 13 at first). It changes nothing
+  on the map.
+
+**Checked**: type check; `test/flat-skyline.test.ts` (3: the fall, the colours, the shadow; 40,000 buildings against
+the real numbers, the same again changing nothing, one undo; typed heights kept or not, locked ones left, an earlier
+skyline taken back); `npm test` (1,017 pass, 0 fail); build; the test browser at 1,916 × 1,118 (three runs, the last
+with 0 errors), a city of 28,439 buildings: a peak pressed and dragged to 1,400 m, a second by a click (9,361 inside,
+4,311 given a height, the tallest 220 m, half under 18 m, nine in ten under 45 m); the numbers changed; the ring and
+the peak dragged; Esc; kept with Enter; three hours; heights hidden and shown; four looks; a second skyline over the
+first; undone and done again. Dragged with heights shown: 54 frames a second (the whole city), 56, 58, 60 nearer. In
+Node, 273,428 buildings inside one reach: tried in 0.5 s, kept in 0.6 s. Pictures: `docs/research/city-maps/c6a/`.
+
+**Guesses of the app's**: the sun (a spring day at 45° north); the starting numbers; the fall between the measured
+distances. **Not built**: a brush for heights (the plan names one); the side view and the tilted map (next); a legend
+of the colours; heights in Send to…. Shadows are not drawn in the far pictures of a great city (over 20,000 things in
+view at 5 m a pixel or more); they fall as on flat ground. A fill changed afterwards makes its buildings anew, without
+the skyline's heights. **Seen and left**: with heights shown, dragging at the middle distance ran at 56 frames a
+second (60 without; a drawing 20 ms against 4). (All shadows as one shape: 90 ms, not kept.)
+
 ### D418. City maps, step C5, third part: Make real (12 December 2026)
 
 **Why.** The plan: "Make real turns the close-up of a street, a block or a district into ordinary things of

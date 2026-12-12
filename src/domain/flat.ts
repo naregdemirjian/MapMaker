@@ -83,7 +83,7 @@ export const DRAW_ORDER: FlatGroup[] = ['ground', 'water', 'land', 'pictures', '
 export const groupName = (g: FlatGroup) => GROUPS.find((x) => x.id === g)!.name;
 
 /** The build bar's steps, in making order. */
-export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'fill' | 'strip' | 'site' | 'connect' | 'stamp' | 'repeat' | 'divide' | 'guides' | 'find';
+export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'fill' | 'strip' | 'site' | 'skyline' | 'connect' | 'stamp' | 'repeat' | 'divide' | 'guides' | 'find';
 export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'ground', name: 'Ground', hint: 'Heights: hills, valleys, the coast; contours, colours by height and hill shading are drawn for you' },
   { id: 'water', name: 'Water', hint: 'Rivers that run downhill and widen to their mouth, lakes, the sea' },
@@ -102,6 +102,7 @@ export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = 
   { id: 'fill', name: 'Fill', hint: 'An area, or a block between streets, filled with streets and buildings from a recipe: a template measured in real cities to start from, every number yours to change' },
   { id: 'strip', name: 'Strip', hint: 'Bands side by side along a line you draw, a shore, a bank, a road: sand, a walk, a road, a row of buildings; templates measured on real seafronts to start from, every band yours to change' },
   { id: 'site', name: 'Site', hint: 'One bounded place inside an outline you give: a park, a square, a sports ground, a school, a cemetery, a car park, a market; templates measured on real cities to start from, every number yours to change' },
+  { id: 'skyline', name: 'Skyline', hint: 'Heights for the buildings you have: click where the city peaks, say how high it stands there and how far the heights fall away; each building inside gets its height from the peaks, its footprint and a draw by lot' },
   { id: 'connect', name: 'Connect', hint: 'Click two places or more: a line of the kind you choose finds its way between them, round hills, over water as its kind says, off buildings' },
   { id: 'stamp', name: 'Stamp', hint: 'Things you chose and saved together, placed again with one click: turned, at any size, their lines joined to what they meet' },
   { id: 'repeat', name: 'Repeat', hint: 'A stamp, or the things you chose, placed again and again: along a line, in an area, round a ring, on the things chosen; as often and as varied as you say' },
@@ -181,6 +182,8 @@ export interface FlatSettings {
   own: string;
   /** The close-up (D416): the version of its routine this map shows near in (0: none; kept maps had none). */
   close: number;
+  /** Heights seen (D419): buildings coloured by how high they stand, with their shadows at an hour of the day (5 to 19). */
+  heights: boolean; hour: number;
   /** The step of the build bar last worked on. */
   step: BuildStep;
   /** The sheet (D381 step 5): frame, title, legend, scale bar, north arrow. */
@@ -227,7 +230,7 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
     width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
-    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, step: isStep(f.step) ? f.step : 'ground',
+    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, heights: f.heights === true, hour: num(f.hour, 13, 5, 19), step: isStep(f.step) ? f.step : 'ground',
     levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
     guides, guidesShown: f.guidesShown !== false, snap: f.snap !== false, symmetry: symGuide && (symGuide.kind === 'line' || symGuide.kind === 'ways') ? { guide: sy!.guide, run: sy!.run } : null,
     sheet: { on: !!sh.on, title: typeof sh.title === 'string' ? sh.title.slice(0, 200) : '', subtitle: typeof sh.subtitle === 'string' ? sh.subtitle.slice(0, 300) : '', frame: sh.frame !== false, legend: sh.legend !== false, scale: sh.scale !== false, north: sh.north !== false, grid: !!sh.grid },

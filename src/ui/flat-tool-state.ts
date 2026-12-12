@@ -37,6 +37,8 @@ export interface FlatToolState {
   strip: { template: string; bands: Band[]; /** 0: the drier side; 1, -1: left, right of the line as drawn; 2: both sides, the first band on the line. */ side: 0 | 1 | -1 | 2; seed: number; /** The line is moved onto the water's edge where it runs near it. */ shore: boolean };
   /** Site (D414): the template begun from, the recipe as it is now, the lot, and whether a click takes an area or a block of the map (else the outline is drawn). */
   site: { template: string; r: SiteRecipe; seed: number; pick: boolean };
+  /** Skyline (D419): a new peak's height and reach (m), how many buildings stay as they are and how much the larger rise above the smaller (per cent), whether heights set by hand are kept, the lot. */
+  skyline: { height: number; reach: number; low: number; rise: number; keepHand: boolean; seed: number };
   divide: LotsAsk & { way: 'lots' | 'cut'; areas: boolean; cover: string; lines: boolean; line: string; seed: number };
   /** Guides (D399): which one is drawn next, and how many ways a new centre gets. */
   guides: { draw: 'line' | 'circle' | 'grid' | 'ways'; n: number };
@@ -60,6 +62,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   find: { q: { what: 'any' } },
   strip: { template: 'beach-walk', bands: STRIP_TEMPLATES.find((t) => t.id === 'beach-walk')!.bands.map((b) => ({ ...b })), side: 0, seed: 1, shore: true },
   site: { template: 'park', r: { ...siteTemplate('park').recipe }, seed: 1, pick: false },
+  skyline: { height: 150, reach: 1500, low: 50, rise: 60, keepHand: true, seed: 1 },
   divide: { way: 'lots', wide: 12, deep: 30, back: false, unequal: 1.5, ends: true, turn: null, areas: true, cover: 'yard', lines: false, line: 'hedge', seed: 1 },
   guides: { draw: 'ways', n: 8 },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
