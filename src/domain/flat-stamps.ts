@@ -2,7 +2,7 @@
 // step; a selection kept as a stamp in the project (the library) and placed again, anywhere, turned and at a size.
 import type { World } from '../world-model/world.ts';
 import { run, type CommandResult } from './commands.ts';
-import { flatOf, thingsIn, thingById, addThings, layerFor, partsOfThings, PACKED_KINDS, type NewThing, type Thing, type FlatKind } from './flat.ts';
+import { flatOf, thingsIn, thingById, addThings, layerFor, partsOfThings, ownProps, PACKED_KINDS, type NewThing, type Thing, type FlatKind } from './flat.ts';
 import { symmetryOf, expandSymmetry, followed } from './flat-guides.ts';
 import { addPacked, changePacked, isPackedId, chunkThings } from './flat-chunks.ts';
 import { bboxOf, smoothRoad, riverOutline, pointInRing, snapToRoad, type BBox } from './flat-things.ts';
@@ -115,6 +115,26 @@ export function transformThings(world: World, spaceId: string, ids: readonly str
       again.forEach((a, k) => { if (a.at >= 0) out[a.at] = made[k]; });
     }
     return out;
+  });
+}
+
+/**
+ * Change a setting of many things in one step (D411): `patch` holds the settings to give them; a value of null takes
+ * the setting away. What is locked stays. A thing changed so is changed by hand: a fill no longer counts it its own.
+ */
+export function changeThings(world: World, ids: readonly string[], patch: Record<string, unknown>, label?: string): CommandResult<number> {
+  const things = thingsByIds(world, ids).filter((t): t is Thing => !!t && t.props.locked !== true);
+  if (ids.length && !things.length) throw new Error(ids.length === 1 ? 'It is locked: unlock it to change it.' : 'They are locked: unlock them to change them.');
+  return run(world, label ?? `Change ${things.length === 1 ? things[0].name || `the ${things[0].kind}` : `${things.length.toLocaleString('en')} things`}`, (tx) => {
+    const packed = new Map<string, Partial<Pick<Thing, 'props'>>>();
+    for (const t of things) {
+      const props: Record<string, unknown> = { ...ownProps(t.props) };
+      for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined) delete props[k]; else props[k] = v; }
+      if (isPackedId(t.id)) packed.set(t.id, { props });
+      else { const row = tx.world.get('flat_thing', t.id); if (row) tx.update('flat_thing', { ...row, props: JSON.stringify(props) }); }
+    }
+    if (packed.size) changePacked(tx, packed);
+    return things.length;
   });
 }
 

@@ -227,6 +227,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the share of shared walls, of houses on the cross streets, the spread of the fronts and long buildings lying
   both ways; gaps and open lots along each side of each street between the streets across. `fillLike` in
   `flat-tool.ts`; `flatTool.fill.like`; the template id `like` in the panel.
+- **Find** (D411, `src/domain/flat-find.ts`): `Question` (the rules), `questionFrom` (checked), `findThings(world,
+  spaceId, q)` (ids; one walk through `eachThing`, kept by the tables' revisions and the question; `near` by
+  an index of the near things' pieces in squares, and the rings of areas and lakes), `keptQuestions`,
+  `keepQuestion`, `dropQuestion` (rows of `flat_tile` with `space_id = <map>#find`). `changeThings(world, ids,
+  patch)` in `flat-stamps.ts`: a setting given to many or taken away (null), packed or not, the locked left,
+  the fill's mark dropped. The panel `FlatFind.tsx` (`FindOptions`; `ManyChange`, shown in the panel for many
+  chosen); `flatTool.find.q`; the step `find` in `HELP_STEPS`.
 - **A wall, gates, a square** (D410, `src/domain/flat-walled.ts`): a recipe's `wall` (a line kind), `gates`
   (a number) or `gateAt` (each so far round the outline, 0 to 1: the user's clicks), `square`. `fillArea` hands
   such a recipe to `walledFill(fill, outline, r, seed, o)`: the plain fill inside `insetRing(outline,

@@ -83,7 +83,7 @@ export const DRAW_ORDER: FlatGroup[] = ['ground', 'water', 'land', 'pictures', '
 export const groupName = (g: FlatGroup) => GROUPS.find((x) => x.id === g)!.name;
 
 /** The build bar's steps, in making order. */
-export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'fill' | 'strip' | 'connect' | 'stamp' | 'repeat' | 'divide' | 'guides';
+export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'fill' | 'strip' | 'connect' | 'stamp' | 'repeat' | 'divide' | 'guides' | 'find';
 export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'ground', name: 'Ground', hint: 'Heights: hills, valleys, the coast; contours, colours by height and hill shading are drawn for you' },
   { id: 'water', name: 'Water', hint: 'Rivers that run downhill and widen to their mouth, lakes, the sea' },
@@ -110,6 +110,7 @@ export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = 
 /** The helpers below the makers (D399): they put nothing on the map themselves. */
 export const HELP_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'guides', name: 'Guides', hint: 'Lines, circles, grids and ways round a centre that your pens land on; symmetry: what you draw in one part appears in the others, until you make them separate' },
+  { id: 'find', name: 'Find', hint: 'Ask by rule and see how many answer: of a kind, bigger than, taller than, built before, on steep ground, inside an area, near a kind, made by a fill or by hand. Choose what is found and change it together; keep a question as a counter of your own' },
 ];
 
 /**

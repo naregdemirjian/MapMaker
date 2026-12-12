@@ -475,7 +475,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'fill' || step === 'strip' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'strip' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 

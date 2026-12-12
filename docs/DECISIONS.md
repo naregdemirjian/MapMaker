@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D411. City maps, step C4, fourth part: Find, and change together (12 December 2026)
+
+**Why.** The plan: "ask by rule and see the count and the places… then do one thing to all that was found… a
+question can be kept and stays up to date. The app asks no such question by itself." It replaces the "check
+the city" a city program would do on its own (D387): the user asks, the app counts.
+
+**What.** A helper **Find**, below Guides.
+- **Rules**, all of which must hold: the sort of thing; its kind; its size (a building's or area's ground, a
+  line's length); how high (its own height, its kind's, three metres a floor); built from a year, before a
+  year; the ground at its middle, how high and how steep (maps with ground); within so many metres of a sort
+  and kind (inside an area or lake counts as near it); inside the outlines chosen at that moment; made by
+  hand, by a fill, by one fill; locked or not; its name. What is on a hidden layer is not found.
+- **The count** follows as rules are typed. **Choose them** makes what was found the things chosen: their
+  outlines on the map, and at the right all that many chosen things can have done: move, turn, size, copy,
+  lock, delete, save as a stamp.
+- **Change them all** (new, for any many chosen): their kind (when all are of one sort), a height for the
+  buildings among them, a year built and gone; each one step, one undo. What is locked stays. Things of a fill
+  changed so count as changed by hand (D407).
+- **Kept questions**: a question kept under a name stays on its map, listed with its count as the map is
+  now (above 400,000 things: counted when clicked). A click asks it again; × lets it go.
+
+**Measured.** A district of 6,426 row houses on ground with a sea: "buildings within 60 m of the railway" 136;
+"within 100 m of another building" (5,974 of 5,997 things) answered in some 140 ms with the typing.
+
+**Not built, knowingly.** "Streets that end at the rail" (ends meeting a kind) and other rules about how
+things join. Rules joined by "or". A stamp placed on each thing found (Repeat's "on the things chosen" does
+it once they are chosen). Naming many at once. The places are shown by choosing them, not before.
+
+**Faults seen and mended.** In the panel for many chosen, two older number boxes ran under their buttons.
+
+**Checked.** Type check; three new tests (every rule but the ground's; changed together, the locked left, a
+fill's things let go; questions kept, written over, let go, checked when read); `npm test` (997 pass, 0 fail);
+build. In the test browser at 1,916 × 1,118: the rules above on a filled district, the ground's two among
+them; chosen, made halls 25 m high built in 1900 (three steps); two questions kept, one followed through a
+delete and its undo; inside a park chosen (452), deleted; kept after the project was opened again; 0 errors.
+Pictures: `docs/research/city-maps/c4d/`.
+
 ### D410. City maps, step C4, third part: the old town inside a wall (12 December 2026)
 
 **Why.** The plan: "you draw the wall and click the gates; the app fills the inside", with numbers from the 15

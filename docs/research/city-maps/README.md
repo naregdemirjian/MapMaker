@@ -229,3 +229,9 @@ clicked, 30 m off either way; below: moved onto the water's edge).
 `c4c/`: a wall of twelve corners clicked on an empty map, a main road passing. `1-walled-town-tried`,
 `2-a-gate-clicked` (a sixth gate where the wall was clicked, on its south side), `3-kept`,
 `4-close-in-at-a-gate` (the wall, a gate with its lane, the lane inside the wall, the square).
+
+## Step C4, fourth part (D411): Find, and change together
+
+`c4d/`: a district of row houses filled north of a railway, a park in it. `1-found-and-chosen` (buildings
+within 60 m of the railway: 136, chosen; at the right what can be done to them, "Change them all" among it),
+`2-changed-together` (made halls), `3-kept-questions` (two kept, with their counts).

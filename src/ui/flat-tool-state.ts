@@ -1,5 +1,6 @@
 // What the Build tool of a flat map (D381) holds between uses: the step worked on and each step's options.
 import { STRIP_TEMPLATES, type Band } from '../domain/flat-strip.ts';
+import type { Question } from '../domain/flat-find.ts';
 import type { LotsAsk } from '../domain/flat-divide.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import type { GroundBrush, GroundRecipe } from '../domain/flat-ground.ts';
@@ -28,6 +29,8 @@ export interface FlatToolState {
   /** Fill (D400): the template last taken, the recipe as it stands now, which try, and whether the area is clicked on the map (a block, an area) or drawn. */
   fill: { template: string; recipe: Recipe; seed: number; pick: boolean; /** The brush of "how dense" (D405): on or off, its per cent, its radius in metres. */ paint: boolean; dense: number; brush: number; /** "Like there" (D408): the next place given is measured, not filled. */ like: boolean };
   /** Divide (D404): into lots (a block or an area clicked) or along a line drawn; the lots' numbers; what is made (areas of a cover, lines of a kind); which try. */
+  /** Find (D411): the question being asked. */
+  find: { q: Question };
   /** Strip (D409): the template begun from, the bands (the user's to change), the side they lie on (0: the drier), which try. */
   strip: { template: string; bands: Band[]; side: 0 | 1 | -1; seed: number; /** The line is moved onto the water's edge where it runs near it. */ shore: boolean };
   divide: LotsAsk & { way: 'lots' | 'cut'; areas: boolean; cover: string; lines: boolean; line: string; seed: number };
@@ -50,6 +53,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   repeat: { ...REPEAT_DEFAULTS, what: [], own: false, pick: false },
   connect: { cls: 'road', width: 8, steep: 6, offBuilt: true, alt: 0 },
   fill: { template: FILL_TEMPLATES[0].id, recipe: { ...FILL_TEMPLATES[0].recipe }, seed: 1, pick: true, paint: false, dense: 40, brush: 150, like: false },
+  find: { q: { what: 'any' } },
   strip: { template: 'beach-walk', bands: STRIP_TEMPLATES.find((t) => t.id === 'beach-walk')!.bands.map((b) => ({ ...b })), side: 0, seed: 1, shore: true },
   divide: { way: 'lots', wide: 12, deep: 30, back: false, unequal: 1.5, ends: true, turn: null, areas: true, cover: 'yard', lines: false, line: 'hedge', seed: 1 },
   guides: { draw: 'ways', n: 8 },

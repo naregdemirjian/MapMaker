@@ -6,6 +6,7 @@ import { removeThings, formatLength, type FlatSettings, type FlatKind } from '..
 import { transformThings, copyThings, lockThings, stampOf, saveStamp, myStamps, deleteStamp, boxOfThings } from '../../domain/flat-stamps.ts';
 import { flatManyThings, chooseFlat } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
+import { ManyChange } from './FlatFind.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const WORDS: Record<FlatKind, [string, string]> = { road: ['line', 'lines'], area: ['area of land', 'areas of land'], building: ['building', 'buildings'], river: ['river', 'rivers'], lake: ['lake', 'lakes'], symbol: ['symbol', 'symbols'], name: ['name', 'names'], picture: ['picture', 'pictures'] };
@@ -44,12 +45,12 @@ export function FlatManyProperties({ f, spaceId }: { f: FlatSettings; spaceId: s
       <h3><span data-testid="flat-many-count">{things.length.toLocaleString('en')}</span> things chosen</h3>
       <div className="muted" data-testid="flat-many-kinds">{[...counts].map(([k, n]) => `${n.toLocaleString('en')} ${WORDS[k][n === 1 ? 0 : 1]}`).join(', ')}{box ? ` · ${formatLength(box[2] - box[0], f.unit)} × ${formatLength(box[3] - box[1], f.unit)}` : ''}{locked ? ` · ${locked.toLocaleString('en')} locked` : ''}</div>
       <div className="many-row">
-        <label className="inline">Turn by <input type="number" min={1} max={359} value={turn} onChange={(e) => setTurn(num(e.target.value, 1, 359, 15))} data-testid="many-turn" /> °</label>
+        <label className="inline">Turn by <input type="number" min={1} max={359} value={turn} style={{ width: 66, flex: 'none' }} onChange={(e) => setTurn(num(e.target.value, 1, 359, 15))} data-testid="many-turn" /> °</label>
         <button className="small" disabled={!free} onClick={() => change({ turn: -turn }, 'Turn them')} title="Turn them to the left, about their middle" data-testid="many-turn-left">↺</button>
         <button className="small" disabled={!free} onClick={() => change({ turn }, 'Turn them')} title="Turn them to the right, about their middle" data-testid="many-turn-right">↻</button>
       </div>
       <div className="many-row">
-        <label className="inline">Size <input type="number" min={1} max={10000} value={size} onChange={(e) => setSize(num(e.target.value, 1, 10000, 100))} data-testid="many-size" /> %</label>
+        <label className="inline">Size <input type="number" min={1} max={10000} value={size} style={{ width: 66, flex: 'none' }} onChange={(e) => setSize(num(e.target.value, 1, 10000, 100))} data-testid="many-size" /> %</label>
         <button className="small" disabled={!free || size === 100} onClick={() => change({ scale: size / 100 }, 'Resize them')} title="Make them that much larger or smaller, about their middle" data-testid="many-resize">Resize</button>
       </div>
       <div className="many-buttons">
@@ -58,6 +59,7 @@ export function FlatManyProperties({ f, spaceId }: { f: FlatSettings; spaceId: s
         {locked > 0 && <button className="small" onClick={() => s.execute((w) => lockThings(w, ids, false))} data-testid="many-unlock">Unlock</button>}
         <button className="small danger" disabled={!free} onClick={() => { const keep = things.filter((t) => t.props.locked === true).map((t) => t.id); let done = false; s.execute((w) => { const r = removeThings(w, ids); done = true; return r; }); if (done) chooseFlat(keep); }} data-testid="many-delete">Delete</button>
       </div>
+      <ManyChange things={things} />
       <button className="small" onClick={() => void saveAsStamp(ids)} title="Kept in this project as they lie together; placed again with the Stamp tool, anywhere, turned and at any size" data-testid="many-stamp">Save as a stamp…</button>
       <div className="muted small-hint">Drag one of them to move them all. Shift and a click adds a thing or takes it out; Shift and a drag adds what a box touches. Esc lets them go; the Delete key takes them away.</div>
     </div>

@@ -1320,3 +1320,12 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .strip-band-head b { flex: 1 1 auto; font-weight: 600; }
 .strip-add { flex-wrap: wrap; }
 .strip-band-head .nowrap { white-space: nowrap; }
+.find-row { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+.find-row > input[type=number] { flex: 1 1 0; min-width: 0; width: auto; margin: 0; }
+.find-row > select { flex: 1 1 0; min-width: 0; width: auto; margin: 0; }
+.find-kept { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.find-kept-row { display: flex; align-items: baseline; gap: 6px; }
+.find-kept-row > button:first-child { flex: 1 1 auto; text-align: left; }
+.many-change { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.many-change .many-row { flex-wrap: wrap; }
+.many-change label.inline { margin: 0; }
