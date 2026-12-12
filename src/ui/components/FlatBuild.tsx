@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
-import { BUILD_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
+import { BUILD_STEPS, MAKE_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
@@ -12,6 +12,7 @@ import type { FlatToolState } from '../flat-tool-state.ts';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
 import { LevelsSection, ThingStanding } from './FlatLevels.tsx';
+import { LayoutOptions } from './FlatLayout.tsx';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 
@@ -58,6 +59,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   names: '<path d="M5 8V5h14v3M12 5v14M9 19h6"/>',
   pictures: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 16l5-5 4 4 3-2 6 5"/><circle cx="16" cy="9" r="1.3"/>',
   sheet: '<rect x="4" y="3" width="16" height="18"/><rect x="7" y="6" width="10" height="9"/><path d="M7 18h6"/>',
+  layout: '<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/><path d="M12 12V3M12 12l8 4M12 12l-8 4"/>',
 }).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
 const SELECT_ICON = { __html: '<path d="M6 3l12 10-6 1 4 7-3 1-3-7-4 4z"/>' };
 const LIBRARY_ICON = { __html: '<path d="M4 4h3v12H4zM8.5 4h3v12h-3zM13.2 5.2l2.8-.8 2.6 11-2.8.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' };
@@ -66,7 +68,7 @@ const Icon = ({ html }: { html: { __html: string } }) => <svg aria-hidden="true"
 function useSteps() {
   const s = useStore();
   const here = useFlat();
-  const go = (step: BuildStep) => { s.set({ flatTool: { ...s.flatTool, step }, tool: 'build', flatDraft: [] }); };
+  const go = (step: BuildStep) => { s.set({ flatTool: { ...s.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null }); };
   return { s, here, go };
 }
 
@@ -90,6 +92,15 @@ export function BuildTools() {
           return (
             <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}${done ? ' (the map has some)' : ''}\n${st.hint}`} data-testid={`build-${st.id}`}>
               <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>{done && <i className="build-dot" data-testid={`build-done-${st.id}`} />}
+            </button>
+          );
+        })}
+        <span className="build-title">Make</span>
+        {MAKE_STEPS.map((st) => {
+          const on = s.tool === 'build' && s.flatTool.step === st.id;
+          return (
+            <button key={st.id} className={`build-step ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}\n${st.hint}`} data-testid={`build-${st.id}`}>
+              <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>
             </button>
           );
         })}
@@ -121,6 +132,11 @@ export function BuildBar() {
             <span className="build-num">{done ? '✓' : i + 1}</span>{st.name}
           </button>
         );
+      })}
+      <span className="build-title build-title-make">Make</span>
+      {MAKE_STEPS.map((st) => {
+        const on = s.tool === 'build' && s.flatTool.step === st.id;
+        return <button key={st.id} className={`build-step ${on ? 'on' : ''}`} onClick={() => go(st.id)} title={st.hint} data-testid={`build-${st.id}`}>{st.name}</button>;
       })}
     </div>
   );
@@ -154,13 +170,14 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
   const { f, spaceId } = here;
   const t = s.flatTool;
   const set = <K extends keyof FlatToolState>(k: K, patch: Partial<FlatToolState[K]>) => s.set({ flatTool: { ...t, [k]: { ...(t[k] as object), ...patch } } });
-  const step = BUILD_STEPS.find((x) => x.id === t.step)!;
+  const step = [...BUILD_STEPS, ...MAKE_STEPS].find((x) => x.id === t.step)!;
   const n = s.flatDraft.length / 2;
   const drafting = n > 0 && <span className="muted" data-testid="flat-draft">{n} point{n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up</span>;
   return (
     <div className={side ? 'flat-options side' : 'toolbar sub flat-options'} data-testid="flat-options">
       <b className="flat-step-name">{step.name}</b>
       {t.step === 'ground' && <GroundOptions f={f} spaceId={spaceId} />}
+      {t.step === 'layout' && <LayoutOptions f={f} />}
       {t.step === 'water' && <>
         <span className="seg">{([['river', 'River'], ['stream', 'Stream'], ['lake', 'Lake'], ['draw-lake', 'Draw a lake']] as const).map(([id, name]) => <button key={id} className={`small ${t.water.mode === id ? 'on' : ''}`} onClick={() => { set('water', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`water-${id}`}>{name}</button>)}</span>
         {(t.water.mode === 'river' || t.water.mode === 'stream') && <>

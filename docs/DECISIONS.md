@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D394. City maps, step C2, first part: a layout of main roads for a whole city (12 December 2026)
+
+**Why.** A city of 50 km cannot be drawn road by road (D389). Its main roads come the way the rest does: outline,
+choose, make it yours. The user invents; the layout only saves the drawing (D387).
+
+**What.** A new group **Make** in the tools column, with **Layout**. Click round a part of the map (or "The whole
+map"); the layout chosen is shown in the outline at once and follows every number as it is typed. Six layouts,
+each with its small picture: Grid of main roads; Rings and spokes; Grown along old roads; Along the shore; Mesh of
+motorways; Sectors. Each has the plan's numbers (how far apart, how many, turned, bends, a bypass, a half ring, a
+green middle), and two kinds of line of the user's own choosing (main and wide; "+ New kind…" is there). A click
+or a drag on the map moves the centre; **Try another** draws again by lot; **Keep** (Enter) lays it; Cancel (Esc).
+- **Fitted to the ground**: roads stop at the outline, the sea and lakes, cross rivers (as bridges), and main
+  roads keep off ground steeper than a number (wide roads go anywhere).
+- **Ordinary things**: what is kept is lines (and, for Sectors, areas) like hand-drawn ones: Select bends, moves
+  and deletes them. One Undo takes a whole layout back. It lays no district, centre or name.
+- **Keeps what is there and joins to it**: a road's end that stops close to a road already there lands on it.
+  **Replace roads there** (off unless ticked) takes away the roads inside the outline first, cut at the outline:
+  so a part of a city gets another layout.
+- **Save as my layout…** keeps the layout with its numbers and kinds under a name, in the project.
+- The numbers start from the real cities measured (a main road every 1,600 m, sectors of 1,900 m, a wide road
+  every 5 km) for an outline of 16 km and more; in a smaller outline the distances are smaller in proportion.
+
+**Checked.** Type check; `npm test` (944 pass, 0 fail; six new tests: inside the outline, the same asking gives the
+same roads, the distances asked, not in sea or lake, rivers crossed, fewer main roads on steep ground, one undo,
+joined ends, a part replaced, layouts saved); build. In the test browser at 1,916 × 1,118 on a coast of 24 × 15 km:
+all six tried (17 to 34 roads, 157 to 305 km), the centre moved, numbers changed, kept (0.4 s), a part given
+Sectors in place of the roads there, two undos and a redo, a layout saved under a name, the tools along the top;
+0 errors. An ordinary map: 0 pixels differ on the map. Pictures: `docs/research/city-maps/c2a/`.
+
+**Not done, known.** Roads are not eased over the ground (they keep off steep ground, they do not wind round it).
+A ring or a spoke is moved by its numbers before Keep, by hand after. "Along the shore" follows every water in
+the outline, a short stream too. "The ways out of the city" of Grown are drawn by lot, not clicked. Saved layouts
+are not in packs yet. Whether the layouts read as their forms on rough ground was looked at on one coast only.
+The rest of C2 (pens that join, Connect, stamps, Repeat, guides) is to come.
+
 ### D393. City maps, step C1, third part: any height, levels, years; the library and packs (12 December 2026)
 
 **Why.** The design (D387): nothing fixed by the app. A building may be 2 km high, a line may run under the

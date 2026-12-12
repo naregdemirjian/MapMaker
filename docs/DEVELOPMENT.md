@@ -150,6 +150,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   a map's `levels`, `front`, `others` in its flat settings. The painter draws what `seen` says (the timeline's year,
   hidden levels) level by level (`eachLevel`); `MapRenderer.render` sets `flatPainter.year`. The interface:
   `FlatLevels.tsx` (levels in Layers, a thing's height, level and years), `FlatLibrary.tsx` (the library and packs).
+  (D394) **Layouts**: `src/domain/flat-layout.ts` holds the six layouts (`LAYOUTS` with their fields,
+  `layoutDefaults`, `layoutLines`: pure geometry cut to the outline, the water and steep ground; `layOut`: the
+  command; `myLayouts`, `saveLayout`: rows of `flat_kind` with the block `layout`). The tool: the step `layout`
+  (`MAKE_STEPS` in `flat.ts`), `store.flatLayout` (the outline and centre while tried), `layoutTried` and
+  `keepLayout` in `flat-tool.ts`, the panel `FlatLayout.tsx`. A new maker goes the same way.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

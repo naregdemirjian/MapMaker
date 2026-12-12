@@ -109,3 +109,11 @@ follows), `2-an-app-kind-changed` (the app's Road made wide and blue: the roads 
 `2-a-level-in-front` (a level "Underground" in front with two lines on it, the ground faint), `3-ground-in-front`
 (the same with the ground in front), `4-year-2000-gone` and `5-year-1920-stands` (a building built 1900 and gone
 1950, at two years of the timeline), `6-library` (the library, "Mine only").
+
+## Step C2, first part (D394): a layout of main roads
+
+`c2a/`: the app at 1,916 × 1,118, a coast of 24 × 15 km. `1-the-tool` (Layout in the new group Make: the six
+layouts, Rings and spokes tried in an outline), `2-the-six-layouts` (each of the six tried in the same outline),
+`3-a-part-given-another` (rings kept; then the east given Sectors in place of the roads there),
+`4-whole-map-and-saved` (the whole map as the outline, Grown along old roads; a layout saved as "Old capital"),
+`5-tools-along-the-top` (the same tool with the Tools panel closed).

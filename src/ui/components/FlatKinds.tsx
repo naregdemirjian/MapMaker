@@ -26,7 +26,7 @@ const SERIF = '"Georgia", serif', SANS = '"Inter", system-ui, sans-serif';
  * The kind of what a tool makes: the list of kinds, "+ New kind…" (a copy of the chosen one under a name of yours),
  * and "Change…", which opens the chosen kind's settings right here.
  */
-export function KindChooser<B extends KindBlock>({ block, value, onChoose, testId }: { block: B; value: string; onChoose: (k: KindOf[B]) => void; testId: string }) {
+export function KindChooser<B extends KindBlock>({ block, value, onChoose, testId, label = 'Kind', tag = '' }: { block: B; value: string; onChoose: (k: KindOf[B]) => void; testId: string; /** What the chooser is for, where a panel has two ("Main roads"); `tag` tells their buttons apart. */ label?: string; tag?: string }) {
   const s = useStore();
   const [open, setOpen] = useState(false);
   if (!s.world) return null;
@@ -38,11 +38,11 @@ export function KindChooser<B extends KindBlock>({ block, value, onChoose, testI
     if (id) { onChoose(kindsOf(s.world!).get(block, id)); setOpen(true); }
   };
   return (
-    <div className="kind-chooser" data-testid={`kinds-${block}`}>
-      <label className="inline">Kind<select value={now.id} onChange={(e) => onChoose(kinds.get(block, e.target.value))} data-testid={testId}>{kinds.listed(block, value).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <div className="kind-chooser" data-testid={`kinds-${block}${tag}`}>
+      <label className="inline">{label}<select value={now.id} onChange={(e) => onChoose(kinds.get(block, e.target.value))} data-testid={testId}>{kinds.listed(block, value).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <div className="kind-buttons">
-        <button className="small link" onClick={() => void make()} title={`A kind of ${one} of your own: a copy of ${now.name} to change as you like`} data-testid={`kind-new-${block}`}>+ New kind…</button>
-        <button className={`small link ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} title={`The settings of ${now.name}: change them and everything of this kind follows`} data-testid={`kind-change-${block}`}>{open ? 'Done' : 'Change…'}</button>
+        <button className="small link" onClick={() => void make()} title={`A kind of ${one} of your own: a copy of ${now.name} to change as you like`} data-testid={`kind-new-${block}${tag}`}>+ New kind…</button>
+        <button className={`small link ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} title={`The settings of ${now.name}: change them and everything of this kind follows`} data-testid={`kind-change-${block}${tag}`}>{open ? 'Done' : 'Change…'}</button>
       </div>
       {open && <KindEditor block={block} id={now.id} onChoose={onChoose} />}
     </div>

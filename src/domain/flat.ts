@@ -82,7 +82,7 @@ export const DRAW_ORDER: FlatGroup[] = ['ground', 'water', 'land', 'pictures', '
 export const groupName = (g: FlatGroup) => GROUPS.find((x) => x.id === g)!.name;
 
 /** The build bar's steps, in making order. */
-export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet';
+export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout';
 export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'ground', name: 'Ground', hint: 'Heights: hills, valleys, the coast; contours, colours by height and hill shading are drawn for you' },
   { id: 'water', name: 'Water', hint: 'Rivers that run downhill and widen to their mouth, lakes, the sea' },
@@ -93,6 +93,11 @@ export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> =
   { id: 'names', name: 'Names', hint: 'Place names, districts, water, heights: they keep out of each other\'s way' },
   { id: 'pictures', name: 'Pictures', hint: 'Your own photos, pictures and animations, on the ground or on the screen; photo pins; a scan to trace' },
   { id: 'sheet', name: 'Sheet', hint: 'Frame, title, legend, scale bar and north arrow' },
+];
+
+/** The makers (D394 on): tools that lay many things at once from a few choices; what they make is ordinary things. */
+export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
+  { id: 'layout', name: 'Layout', hint: 'The main roads of a whole city, or of a part of one, in one of six ways real cities are laid out; then yours to change' },
 ];
 
 /** A layer of a flat map: in a group, with a name of the user's; shown or hidden, locked or not. */

@@ -1,6 +1,7 @@
 // What the Build tool of a flat map (D381) holds between uses: the step worked on and each step's options.
 import type { BuildStep } from '../domain/flat.ts';
 import type { GroundBrush, GroundRecipe } from '../domain/flat-ground.ts';
+import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutNumbers } from '../domain/flat-layout.ts';
 
 export interface FlatToolState {
   step: BuildStep;
@@ -12,7 +13,10 @@ export interface FlatToolState {
   symbols: { sym: string; size: number };
   names: { nk: string; text: string };
   pictures: { mode: 'ground' | 'screen' | 'pin' | 'trace'; file: string; opacity: number; blend: string };
+  /** The Layout maker (D394): the layout chosen, each layout's numbers, the kinds it lays, and what the numbers were last fitted to. */
+  layout: { id: LayoutId; numbers: Record<LayoutId, LayoutNumbers>; main: string; wide: string; cover: string; steep: number; seed: number; replace: boolean; fitted: number };
 }
+export const layoutNumbersFor = (long: number) => Object.fromEntries(LAYOUTS.map((l) => [l.id, layoutDefaults(l.id, long)])) as Record<LayoutId, LayoutNumbers>;
 
 export const DEFAULT_FLAT_TOOL: FlatToolState = {
   step: 'ground',
@@ -24,4 +28,5 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   symbols: { sym: 'religious-christian', size: 0 },
   names: { nk: 'town', text: '' },
   pictures: { mode: 'ground', file: '', opacity: 1, blend: 'source-over' },
+  layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
 };

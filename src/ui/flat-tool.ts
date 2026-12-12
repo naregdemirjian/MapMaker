@@ -11,6 +11,8 @@ import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings,
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
+import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
+import { layoutNumbersFor } from './flat-tool-state.ts';
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 
 type Pt = [number, number];
@@ -44,14 +46,13 @@ const metresPerPx = (view: View) => { const sp = store.world!.get('map_space', s
  * Add things to the map worked on. On a map with levels of its own they go on the level in front (D393), but for a
  * thing whose kind has a level of its own, and one that was given a level.
  */
-function addOnLevel(world: World, things: NewThing[], label?: string) {
+function onLevel(world: World, things: NewThing[]): NewThing[] {
   const f = flatHere()?.f;
-  if (f && f.levels.length && f.front !== GROUND_LEVEL) {
-    useKinds(world);
-    things = things.map((t) => (t.props?.lvl !== undefined || kindOfThing({ kind: t.kind, props: t.props ?? {} })?.level ? t : { ...t, props: { ...(t.props ?? {}), lvl: f.front } }));
-  }
-  return addThings(world, store.spaceId, things, label);
+  if (!f || !f.levels.length || f.front === GROUND_LEVEL) return things;
+  useKinds(world);
+  return things.map((t) => (t.props?.lvl !== undefined || kindOfThing({ kind: t.kind, props: t.props ?? {} })?.level ? t : { ...t, props: { ...(t.props ?? {}), lvl: f.front } }));
 }
+function addOnLevel(world: World, things: NewThing[], label?: string) { return addThings(world, store.spaceId, onLevel(world, things), label); }
 
 export function flatThingAt(view: View, p: Pt): string | null {
   const here = flatHere();
@@ -93,6 +94,7 @@ const chosen = (): Thing | null => (store.selection?.kind === 'flat' ? thingById
 
 type Drag =
   | { kind: 'none' }
+  | { kind: 'centre' }
   | { kind: 'stroke'; points: Pt[] }
   | { kind: 'box'; from: Pt; to: Pt }
   | { kind: 'move'; id: string; from: Pt; to: Pt; moved: number }
@@ -144,6 +146,11 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       addDraftPoint(tool.roads.join ? snapToRoad(store.world!, store.spaceId, q[0], q[1], 8 * mpp) ?? q : q);
       return true;
     case 'land': addDraftPoint(q); return true;
+    case 'layout':
+      // First the outline is clicked round; then a press sets the centre, and a drag moves it.
+      if (!layoutPlace()) { addDraftPoint(q); return true; }
+      if (layoutKind(tool.layout.id).centre) { store.set({ flatLayout: { ...layoutPlace()!, centre: q } }); drag = { kind: 'centre' }; redraw(); }
+      return true;
     case 'buildings':
       if (tool.buildings.mode === 'draw') { drag = { kind: 'box', from: q, to: q }; return true; }
       if (tool.buildings.mode === 'along') { housesAlongNear(q, mpp); return true; }
@@ -168,6 +175,7 @@ export function flatMove(view: View, p: Pt): boolean {
     case 'box': drag.to = q; redraw(); return true;
     case 'move': drag.to = q; drag.moved = Math.max(drag.moved, Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]) / metresPerPx(view)); redraw(); return true;
     case 'point': drag.to = q; redraw(); return true;
+    case 'centre': if (layoutPlace()) store.set({ flatLayout: { ...layoutPlace()!, centre: q } }); redraw(); return true;
   }
   if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground')) redraw();
   return false;
@@ -177,6 +185,7 @@ export function flatUp(view: View, p: Pt): boolean {
   const d = drag;
   drag = { kind: 'none' };
   if (d.kind === 'none' || !flatHere()) return false;
+  if (d.kind === 'centre') { redraw(); return true; }
   const q = toPlan(view, p) ?? (d.kind === 'stroke' ? d.points[d.points.length - 1] : [0, 0]);
   const tool = store.flatTool;
   if (d.kind === 'stroke') {
@@ -227,6 +236,10 @@ export function flatKey(e: KeyboardEvent): boolean {
   const tag = (e.target as HTMLElement | null)?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
   if (store.flatLineup && e.key === 'Escape') { store.set({ flatLineup: null }); redraw(); return true; }
+  if (store.tool === 'build' && store.flatTool.step === 'layout' && layoutPlace() && !store.flatDraft.length) {
+    if (e.key === 'Enter') { keepLayout(); return true; }
+    if (e.key === 'Escape') { store.set({ flatLayout: null }); redraw(); return true; }
+  }
   if (store.tool === 'build' && store.flatDraft.length) {
     if (e.key === 'Enter') { finishDraft(); return true; }
     if (e.key === 'Escape') { store.set({ flatDraft: [] }); redraw(); return true; }
@@ -239,7 +252,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' ? null : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' ? null : step === 'layout' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -249,6 +262,7 @@ function finishDraft(): void {
   if (!here) return;
   store.set({ flatDraft: [] });
   const n = g.length / 2;
+  if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
   const things: NewThing[] = [];
   let label = '';
   switch (tool.step) {
@@ -279,6 +293,57 @@ function finishDraft(): void {
   }
   const ids = store.execute((w) => addOnLevel(w, things, label));
   if (ids && ids.length === 1) store.set({ selection: { kind: 'flat', id: ids[0] } });
+  redraw();
+}
+
+// ------------------------------------------------------------------------------------------------ the Layout maker (D394)
+
+/** An outline is there: the layout is tried in it. Its numbers are fitted to the outline's size when that is new. */
+export function startLayout(outline: number[]): void {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < outline.length; i += 2) { x0 = Math.min(x0, outline[i]); x1 = Math.max(x1, outline[i]); y0 = Math.min(y0, outline[i + 1]); y1 = Math.max(y1, outline[i + 1]); }
+  const long = Math.max(x1 - x0, y1 - y0), l = store.flatTool.layout, was = l.fitted;
+  // (Numbers the user set stay for an outline of about the same size; for one much larger or smaller they start anew.)
+  const refit = !was || long > was * 1.6 || long < was / 1.6;
+  store.set({ flatLayout: { space: store.spaceId, outline, centre: ringCentre(outline) }, ...(refit ? { flatTool: { ...store.flatTool, layout: { ...l, numbers: layoutNumbersFor(long), fitted: long } } } : {}) });
+}
+/** The whole map as the outline. */
+export function layoutWholeMap(): void {
+  const f = flatHere()?.f;
+  if (!f) return;
+  const w = f.width / 2, h = f.height / 2;
+  store.set({ flatDraft: [] });
+  startLayout([-w, -h, w, -h, w, h, -w, h]);
+  redraw();
+}
+/** The place a layout is being tried in, on the map in view (one begun on another map is not this map's). */
+export function layoutPlace() { const p = store.flatLayout; return p && p.space === store.spaceId ? p : null; }
+export function layoutAsk(): LayoutAsk { const l = store.flatTool.layout; return { id: l.id, numbers: l.numbers[l.id], main: l.main, wide: l.wide, cover: l.cover, steep: l.steep, seed: l.seed }; }
+let tried: { key: string; made: LayoutMade; km: number } | null = null;
+/** What the layout chosen lays in the outline, with the numbers as they are now (kept until something changes). */
+export function layoutTried(): { made: LayoutMade; km: number } | null {
+  const here = flatHere(), place = layoutPlace(), w = store.world;
+  if (!here || !place || !w) return null;
+  const ask = layoutAsk(), hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
+  const key = JSON.stringify([ask, place.outline, place.centre, store.spaceId, w.tableRevision('flat_thing'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
+  if (tried?.key !== key) {
+    const made = layoutLines(layoutGround(w, store.spaceId), place, ask);
+    let m = 0;
+    for (const r of made.roads) for (let i = 2; i < r.line.length; i += 2) m += Math.hypot(r.line[i] - r.line[i - 2], r.line[i + 1] - r.line[i - 1]);
+    tried = { key, made, km: m / 1000 };
+  }
+  return tried;
+}
+/** Keep the layout tried: its roads become ordinary lines of the map, in one step that Undo takes back whole. */
+export function keepLayout(): void {
+  const here = flatHere(), place = layoutPlace(), t = layoutTried();
+  if (!here || !place || !t) return;
+  if (here.f.layers.find((l) => l.group === 'roads')?.locked) { store.toast('The roads layer is locked: unlock it in Layers to lay roads on it.', 'info'); return; }
+  if (!t.made.roads.length && !t.made.greens.length) { store.toast(t.made.note || 'Nothing fits in that outline: draw it larger, or make the distances smaller.', 'info'); return; }
+  const ask = layoutAsk(), replace = store.flatTool.layout.replace;
+  const r = store.execute((w) => layOut(w, store.spaceId, place, ask, { replace, onto: (things) => onLevel(w, things) }));
+  store.set({ flatLayout: null });
+  if (r) store.toast(`${r.roads.toLocaleString('en')} road${r.roads === 1 ? '' : 's'} laid${r.greens ? ` and ${r.greens} green${r.greens === 1 ? '' : 's'}` : ''}. They are ordinary lines now: choose one with Select to bend or delete it. Undo takes the whole layout back.`, 'info');
   redraw();
 }
 
@@ -424,9 +489,29 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   // The line or area being drawn, on to the pointer.
   if (store.tool === 'build' && store.flatDraft.length) {
     const g = cursor ? [...store.flatDraft, cursor[0], cursor[1]] : store.flatDraft;
-    const area = ['land', 'buildings'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake');
+    const area = ['land', 'buildings', 'layout'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake');
     line(g, area, '#1a73e8', 2, area ? [6, 4] : []);
     handles(store.flatDraft);
+  }
+  // A layout being tried (D394): its outline, its roads as they would lie (wide ones thicker), its greens, its centre.
+  if (store.tool === 'build' && store.flatTool.step === 'layout' && layoutPlace()) {
+    const place = layoutPlace()!, t = layoutTried();
+    line(place.outline, true, '#1a73e8', 1.5, [6, 4]);
+    if (t) {
+      ctx.fillStyle = 'rgba(110,170,90,0.55)';
+      for (const g of t.made.greens) { ctx.beginPath(); for (let i = 0; i < g.length; i += 2) { const s = toScreen(view, g[i], g[i + 1]); if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); } ctx.closePath(); ctx.fill(); }
+      const pass = (wide: boolean, colour: string, width: number) => {
+        ctx.beginPath();
+        for (const r of t.made.roads) { if (r.wide !== wide) continue; for (let i = 0; i < r.line.length; i += 2) { const s = toScreen(view, r.line[i], r.line[i + 1]); if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); } }
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = width + 2.2; ctx.stroke();
+        ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke();
+      };
+      pass(false, '#3d3a36', 1.4); pass(true, '#d9661a', 3);
+    }
+    if (layoutKind(store.flatTool.layout.id).centre) {
+      const s = toScreen(view, place.centre[0], place.centre[1]);
+      ctx.beginPath(); ctx.arc(s[0], s[1], 6, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#1a73e8'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
   }
   // The ground brush.
   if (store.tool === 'build' && store.flatTool.step === 'ground' && store.flatTool.ground.mode === 'brush' && cursor) {

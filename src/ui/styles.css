@@ -1260,3 +1260,27 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .send-target .small { font-size: 11px; }
 .send-done { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); }
 .send-done code { word-break: break-all; }
+
+/* The Layout maker's panel (D394): the six layouts, each with its small picture. */
+.layout-options { display: flex; flex-flow: row wrap; align-items: center; gap: 7px 5px; }
+.layout-options > * { flex: 1 1 100%; min-width: 0; box-sizing: border-box; }
+.layout-list { display: flex; flex-direction: column; gap: 2px; }
+.layout-item { display: flex; align-items: center; gap: 7px; height: auto; min-height: 32px; padding: 3px 5px; text-align: left; background: none; border-color: transparent; color: var(--text); }
+.layout-item:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
+.layout-item.on, .layout-item.on:hover:not(:disabled) { background: var(--panel2); border-color: var(--accent); }
+.layout-item svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; }
+.layout-item svg .w { stroke: #d9661a; stroke-width: 2.2; }
+.layout-item svg .s { stroke: #4a90d9; stroke-width: 2.4; }
+.layout-item svg .g { fill: #7daa60; stroke: none; }
+.layout-item b { font-weight: 500; font-size: 12px; line-height: 1.2; white-space: normal; min-width: 0; }
+.layout-mine { display: flex; align-items: center; justify-content: space-between; padding: 0 5px; }
+.layout-buttons { display: flex; gap: 5px; }
+.layout-buttons button { flex: 1 1 auto; }
+.layout-options label.inline > input[type=number] { min-width: 62px; }
+.build-bar .build-title-make { margin-left: 10px; }
+/* (Along the top, with the Tools panel closed: the same choices in a row.) */
+.flat-options:not(.side) .layout-options { gap: 6px 10px; }
+.flat-options:not(.side) .layout-options > * { flex: none; }
+.flat-options:not(.side) .layout-list { flex-direction: row; flex-wrap: wrap; }
+.flat-options:not(.side) .layout-item svg { display: none; }
+.flat-options:not(.side) .layout-item { min-height: 0; }
