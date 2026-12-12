@@ -92,9 +92,9 @@ year kept when spread again (2,037 given, 1 kept); three undos; Esc. Dragged wit
 **Tried and not kept**: the trial's shapes built anew each frame (35 and 40 frames a second); gathered once as
 outlines for every distance (23 for the whole city): far off they are plain boxes now.
 **Not built**: a brush for years; years made uneven by lot (the edge of growth is a clean line); a line shown in part
-(a long road is one thing: it shows whole from the date its first part is); years gone (what was pulled down); outlines kept with the map to
-change later (draw them again); the outlines' corners dragged. **Not checked in the app**: areas (in the test only); a
-city of hundreds of thousands (the limit is 600,000 things inside, a guess).
+(a long road is one thing: it shows whole from the date its first part is); years gone (what was pulled down);
+outlines kept with the map to change later (draw them again); the outlines' corners dragged. **Not checked in the
+app**: areas (in the test only); a city of hundreds of thousands (the limit is 600,000 things inside, a guess).
 
 ### D422. City maps, step C6, fourth part: working in a year (12 December 2026)
 
