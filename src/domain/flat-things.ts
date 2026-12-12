@@ -5,24 +5,13 @@
 import type { World } from '../world-model/world.ts';
 import { flatOf, thingsOf, thingsIn, type Thing, type NewThing } from './flat.ts';
 import { heightsOf, heightAt, lakeOutline, type Heights } from './flat-ground.ts';
+import { roadClass, coverOf, kindsEpoch } from './flat-kinds.ts';
+export { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, sizeForMap, type RoadClass, type Cover, type BuildingClass, type NameKind } from './flat-kinds.ts';
 
 export type BBox = [number, number, number, number];
 
 // ------------------------------------------------------------------------------------------------ roads
 
-export interface RoadClass { id: string; name: string; width: number; rank: number; style: 'road' | 'dash' | 'rail' | 'wall' | 'hedge'; fill: string; casing?: string; minPx: number; hideBelow: number }
-export const ROAD_CLASSES: RoadClass[] = [
-  { id: 'main', name: 'Main road', width: 12, rank: 6, style: 'road', fill: '#f6d36b', casing: '#8a6a32', minPx: 1.6, hideBelow: 0 },
-  { id: 'road', name: 'Road', width: 8, rank: 5, style: 'road', fill: '#ffffff', minPx: 1.2, hideBelow: 0 },
-  { id: 'street', name: 'Street', width: 6, rank: 4, style: 'road', fill: '#ffffff', minPx: 0.8, hideBelow: 0.25 },
-  { id: 'lane', name: 'Lane', width: 4, rank: 3, style: 'road', fill: '#fbf8f0', minPx: 0.6, hideBelow: 0.4 },
-  { id: 'track', name: 'Track', width: 3, rank: 2, style: 'dash', fill: '#8a6a45', minPx: 0.8, hideBelow: 0.3 },
-  { id: 'path', name: 'Path', width: 1.5, rank: 1, style: 'dash', fill: '#7a5a3a', minPx: 0.7, hideBelow: 0.2 },
-  { id: 'rail', name: 'Railway', width: 3, rank: 7, style: 'rail', fill: '#222222', minPx: 1.5, hideBelow: 0 },
-  { id: 'wall', name: 'Wall', width: 2.5, rank: 0, style: 'wall', fill: '#4f4036', minPx: 1, hideBelow: 0.1 },
-  { id: 'hedge', name: 'Hedge or fence', width: 2, rank: 0, style: 'hedge', fill: '#5f8a45', minPx: 1, hideBelow: 0.25 },
-];
-export const roadClass = (id: unknown): RoadClass => ROAD_CLASSES.find((k) => k.id === id) ?? ROAD_CLASSES[1];
 
 /** Chaikin's corner cutting: a road drawn through clicked points made smooth (its ends kept). */
 export function chaikin(g: number[], passes = 3): number[] {
@@ -51,56 +40,17 @@ export function smoothRoad(t: Thing): number[] {
 
 // ------------------------------------------------------------------------------------------------ land cover
 
-export interface Cover { id: string; name: string; fill: string; mark: string; pattern: 'trees' | 'rows' | 'dots' | 'tufts' | 'marsh' | 'rocks' | 'none'; spacing: number; tree?: string; treeEdge?: string; edge?: string; edgeWidth?: number; dash?: number[]; film?: string }
-export const COVERS: Cover[] = [
-  { id: 'wood', name: 'Wood', fill: '#cfe2b6', mark: '#7da462', pattern: 'trees', spacing: 11, tree: '#a9cc8d', treeEdge: '#6c9856', film: '#1e3524' },
-  { id: 'pine', name: 'Pine wood', fill: '#c4dab4', mark: '#5f8a55', pattern: 'trees', spacing: 8, tree: '#8fb87f', treeEdge: '#4f7d48', film: '#1a3122' },
-  { id: 'orchard', name: 'Orchard', fill: '#e1ebbf', mark: '#86a868', pattern: 'trees', spacing: 9, tree: '#c3db9f', treeEdge: '#86a868', film: '#2a3424' },
-  { id: 'scrub', name: 'Scrub', fill: '#e2e8c4', mark: '#97ad74', pattern: 'trees', spacing: 18, tree: '#cbdcaa', treeEdge: '#97ad74', film: '#28302a' },
-  { id: 'field', name: 'Fields', fill: '#efe6c2', mark: 'rgba(170,150,95,0.55)', pattern: 'rows', spacing: 7, edge: '#97b070', edgeWidth: 1.4, dash: [1, 2.5], film: '#2a2a22' },
-  { id: 'meadow', name: 'Meadow', fill: '#e6eec8', mark: 'rgba(110,150,80,0.6)', pattern: 'tufts', spacing: 14, film: '#252c22' },
-  { id: 'marsh', name: 'Marsh', fill: '#dce9df', mark: 'rgba(60,120,150,0.6)', pattern: 'marsh', spacing: 12, film: '#1c2a2a' },
-  { id: 'park', name: 'Park', fill: '#d4e8bf', mark: '#84a96b', pattern: 'trees', spacing: 30, tree: '#b3d39b', treeEdge: '#7aa262', edge: '#9fbf86', film: '#1f3024' },
-  { id: 'garden', name: 'Gardens', fill: '#e3edcb', mark: '#9cb985', pattern: 'trees', spacing: 16, tree: '#c8dfb2', treeEdge: '#9cb985', film: '#262f25' },
-  { id: 'sand', name: 'Sand', fill: '#f2e4b8', mark: 'rgba(170,140,80,0.55)', pattern: 'dots', spacing: 8, film: '#34301f' },
-  { id: 'rock', name: 'Rock', fill: '#dedad2', mark: 'rgba(100,95,88,0.6)', pattern: 'rocks', spacing: 12, film: '#2e2d2b' },
-  { id: 'built', name: 'Built land', fill: '#e7ddd2', mark: '#c9b9a8', pattern: 'none', spacing: 10, film: '#26262a' },
-  { id: 'yard', name: 'Yards and squares', fill: '#ece6dc', mark: '#cdbfae', pattern: 'none', spacing: 10, edge: '#cdbfae', film: '#202023' },
-];
-export const coverOf = (id: unknown): Cover => COVERS.find((k) => k.id === id) ?? COVERS[0];
 
 // ------------------------------------------------------------------------------------------------ buildings and names
 
-export interface BuildingClass { id: string; name: string; landmark: boolean; symbol?: string }
-export const BUILDING_CLASSES: BuildingClass[] = [
-  { id: 'house', name: 'House', landmark: false }, { id: 'barn', name: 'Barn or shed', landmark: false }, { id: 'hall', name: 'Hall', landmark: false },
-  { id: 'warehouse', name: 'Warehouse', landmark: false }, { id: 'church', name: 'Church', landmark: true, symbol: 'religious-christian' },
-  { id: 'temple', name: 'Temple', landmark: true, symbol: 'place-of-worship' }, { id: 'castle', name: 'Castle', landmark: true, symbol: 'castle' },
-  { id: 'tower', name: 'Tower', landmark: true, symbol: 'tower' }, { id: 'mill', name: 'Mill', landmark: true, symbol: 'windmill' },
-  { id: 'lighthouse', name: 'Lighthouse', landmark: true, symbol: 'lighthouse' }, { id: 'townhall', name: 'Town hall', landmark: true, symbol: 'town-hall' },
-  { id: 'ruin', name: 'Ruin', landmark: true, symbol: 'ruins' },
-];
-export const buildingClass = (id: unknown): BuildingClass => BUILDING_CLASSES.find((k) => k.id === id) ?? BUILDING_CLASSES[0];
 
-/** Kinds of names: their size on the ground for a map 6 km across (scaled with the map), font and manner. */
-export interface NameKind { id: string; name: string; size: number; font: string; weight: string; italic: boolean; caps: boolean; spacing: number; colour: 'ink' | 'water' | 'land'; centred: boolean; /** On the screen, px: never smaller or larger, whatever the zoom. */ px: [number, number] }
-export const NAME_KINDS: NameKind[] = [
-  { id: 'town', name: 'Town or city', size: 72, font: '"Georgia", serif', weight: '600', italic: false, caps: true, spacing: 0.32, colour: 'ink', centred: true, px: [15, 46] },
-  { id: 'village', name: 'Village', size: 42, font: '"Georgia", serif', weight: '600', italic: false, caps: false, spacing: 0, colour: 'ink', centred: false, px: [12, 28] },
-  { id: 'district', name: 'District', size: 34, font: '"Inter", system-ui, sans-serif', weight: '500', italic: false, caps: true, spacing: 0.45, colour: 'ink', centred: true, px: [11, 30] },
-  { id: 'place', name: 'Place', size: 26, font: '"Inter", system-ui, sans-serif', weight: '500', italic: false, caps: false, spacing: 0, colour: 'ink', centred: false, px: [10, 18] },
-  { id: 'water', name: 'Water', size: 38, font: '"Georgia", serif', weight: '400', italic: true, caps: false, spacing: 0, colour: 'water', centred: true, px: [11, 28] },
-  { id: 'land', name: 'Wood, hill or field', size: 30, font: '"Georgia", serif', weight: '400', italic: true, caps: false, spacing: 0, colour: 'land', centred: true, px: [11, 24] },
-  { id: 'label', name: 'Label', size: 22, font: '"Inter", system-ui, sans-serif', weight: '400', italic: false, caps: false, spacing: 0, colour: 'ink', centred: true, px: [10, 18] },
-];
-export const nameKind = (id: unknown): NameKind => NAME_KINDS.find((k) => k.id === id) ?? NAME_KINDS[3];
-/** A size for a name or a symbol on a map of this size (metres), from its size on a map 6 km across. */
-export const sizeForMap = (base: number, mapLong: number) => Math.round(base * Math.max(0.05, mapLong / 6000) * 10) / 10;
 
 // ------------------------------------------------------------------------------------------------ geometry
 
-const bboxCache = new WeakMap<Thing, BBox>();
+let bboxCache = new WeakMap<Thing, BBox>(), bboxEpoch = 0;
 export function bboxOf(t: Thing): BBox {
+  // (A road's box is as wide as its kind says: when the kinds change, the boxes are worked out again.)
+  if (bboxEpoch !== kindsEpoch) { bboxCache = new WeakMap(); bboxEpoch = kindsEpoch; }
   let b = bboxCache.get(t);
   if (b) return b;
   const g = t.kind === 'road' ? smoothRoad(t) : t.geom;

@@ -5,11 +5,12 @@ import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { BUILD_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
-import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
+import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { packedCounts } from '../../domain/flat-chunks.ts';
+import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 
@@ -169,12 +170,12 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         {drafting}
       </>}
       {t.step === 'land' && <>
-        <label className="inline">Kind<select value={t.land.cover} onChange={(e) => set('land', { cover: e.target.value })} data-testid="land-cover">{COVERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <KindChooser block="area" value={t.land.cover} onChoose={(k) => set('land', { cover: k.id })} testId="land-cover" />
         <span className="muted">{n ? '' : 'Click round the area; trees and patterns fill it, kept off roads, houses and water.'}</span>{drafting}
       </>}
       {t.step === 'roads' && <>
         <span className="seg">{([['road', 'Draw'], ['grid', 'Street grid']] as const).map(([id, name]) => <button key={id} className={`small ${t.roads.mode === id ? 'on' : ''}`} onClick={() => set('roads', { mode: id })} data-testid={`roads-${id}`}>{name}</button>)}</span>
-        <label className="inline">Kind<select value={t.roads.cls} onChange={(e) => set('roads', { cls: e.target.value, width: roadClass(e.target.value).width })} data-testid="road-class">{ROAD_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <KindChooser block="road" value={t.roads.cls} onChoose={(k) => set('roads', { cls: k.id, width: k.width })} testId="road-class" />
         <label className="inline">Width <input type="number" min={0.5} max={200} step={0.5} value={t.roads.width} onChange={(e) => set('roads', { width: num(e.target.value, 0.5, 200, 8) })} data-testid="road-width" /> m</label>
         {t.roads.mode === 'grid' ? <>
           <label className="inline" title="How far apart the streets are">Every <input type="number" min={10} max={5000} value={t.roads.spacing} onChange={(e) => set('roads', { spacing: num(e.target.value, 10, 5000, 70) })} /> m</label>
@@ -189,7 +190,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       </>}
       {t.step === 'buildings' && <>
         <span className="seg">{([['along', 'Along a road'], ['block', 'Fill a block'], ['draw', 'Draw one']] as const).map(([id, name]) => <button key={id} className={`small ${t.buildings.mode === id ? 'on' : ''}`} onClick={() => { set('buildings', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`buildings-${id}`}>{name}</button>)}</span>
-        {t.buildings.mode === 'draw' ? <label className="inline">Kind<select value={t.buildings.cls} onChange={(e) => set('buildings', { cls: e.target.value })} data-testid="building-class">{BUILDING_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label> : <>
+        {t.buildings.mode === 'draw' ? <KindChooser block="building" value={t.buildings.cls} onChoose={(k) => set('buildings', { cls: k.id })} testId="building-class" /> : <>
           <label className="inline" title="How wide each house's front is (varied a little)">Fronts <input type="number" min={2} max={200} value={t.buildings.frontage} onChange={(e) => set('buildings', { frontage: num(e.target.value, 2, 200, 9) })} /> m</label>
           <label className="inline" title="How deep the houses are">Deep <input type="number" min={2} max={200} value={t.buildings.depth} onChange={(e) => set('buildings', { depth: num(e.target.value, 2, 200, 11) })} /> m</label>
           <label className="inline" title="The gap between houses (0: a terrace)">Gaps <input type="number" min={0} max={200} value={t.buildings.gap} onChange={(e) => set('buildings', { gap: num(e.target.value, 0, 200, 3) })} /> m</label>
@@ -202,7 +203,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         <span className="muted">Click to place it.</span>
       </>}
       {t.step === 'names' && <>
-        <label className="inline">Kind<select value={t.names.nk} onChange={(e) => set('names', { nk: e.target.value })} data-testid="name-kind">{NAME_KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+        <KindChooser block="name" value={t.names.nk} onChoose={(k) => set('names', { nk: k.id })} testId="name-kind" />
         <label className="inline">Name <input value={t.names.text} placeholder="asked when you click" onChange={(e) => set('names', { text: e.target.value })} data-testid="name-text" /></label>
         <span className="muted">Click to place it. Roads and rivers with a name carry it along them.</span>
       </>}
@@ -440,7 +441,7 @@ export function FlatThingProperties({ id }: { id: string }) {
       <label>Name<input value={t.name} onChange={(e) => s.execute((w) => updateThing(w, t.id, { name: e.target.value }, 'Rename'))} data-testid="flat-thing-name" placeholder={t.kind === 'road' || t.kind === 'river' ? 'shown along it' : ''} /></label>
       {layers.length > 1 && <label>Layer<select value={t.layer} onChange={(e) => s.execute((w) => updateThing(w, t.id, { layer: e.target.value }, 'Move to another layer'))}>{layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       {t.kind === 'road' && <>
-        <label>Kind<select value={roadClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value, width: roadClass(e.target.value).width }, 'Change the road')} data-testid="flat-road-class">{ROAD_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Kind<select value={roadClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value, width: undefined }, 'Change the road')} data-testid="flat-road-class">{kindOptions(s.world!, 'road', t.props.cls)}</select></label>
         <label>Width (m)<input type="number" min={0.5} step={0.5} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onChange={(e) => up({ width: num(e.target.value, 0.5, 500, 8) }, 'Change the width')} data-testid="flat-road-width" /></label>
         <label className="check"><input type="checkbox" checked={t.props.bridges !== false} onChange={(e) => up({ bridges: e.target.checked }, 'Bridges')} /> Bridges over water</label>
         <label className="check"><input type="checkbox" checked={!!t.props.straight} onChange={(e) => up({ straight: e.target.checked }, 'Straight')} /> Straight</label>
@@ -451,13 +452,13 @@ export function FlatThingProperties({ id }: { id: string }) {
         <label>At its mouth (m)<input type="number" min={0.5} value={Number(t.props.mouth ?? 12)} onChange={(e) => up({ mouth: num(e.target.value, 0.5, 20000, 12) }, 'Change the river')} data-testid="flat-river-mouth" /></label>
       </div>}
       {t.kind === 'area' && <>
-        <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{COVERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{kindOptions(s.world!, 'area', t.props.cover)}</select></label>
         <label>Spacing of its trees or pattern (m)<input type="number" min={1} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onChange={(e) => up({ spacing: num(e.target.value, 1, 10000, 10) }, 'Change the spacing')} /></label>
         <label>Seed<input type="number" min={1} value={Number(t.props.seed ?? 1)} onChange={(e) => up({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) }, 'Change the seed')} /></label>
       </>}
       {t.kind === 'building' && <>
-        <label>Kind<select value={buildingClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value }, 'Change the building')}>{BUILDING_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <label>Colour<input type="color" value={String(t.props.colour ?? '#8f7b69')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} /></label>
+        <label>Kind<select value={buildingClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value }, 'Change the building')}>{kindOptions(s.world!, 'building', t.props.cls)}</select></label>
+        <label>Colour<input type="color" value={String(t.props.colour ?? buildingClass(t.props.cls).colour ?? '#8f7b69')} onChange={(e) => up({ colour: e.target.value }, 'Change the colour')} /></label>
       </>}
       {t.kind === 'symbol' && <>
         <label>Symbol</label><SymbolPicker value={String(t.props.sym ?? 'marker')} onChange={(sym) => up({ sym }, 'Change the symbol')} />
@@ -467,7 +468,7 @@ export function FlatThingProperties({ id }: { id: string }) {
         <OwnPicture value={t.props.file ? String(t.props.file) : ''} onChange={(file) => up({ file: file || undefined }, file ? 'Give the symbol a picture of your own' : 'Back to the drawn symbol')} />
       </>}
       {t.kind === 'name' && <>
-        <label>Kind<select value={nameKind(t.props.nk).id} onChange={(e) => up({ nk: e.target.value }, 'Change the name')}>{NAME_KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+        <label>Kind<select value={nameKind(t.props.nk).id} onChange={(e) => up({ nk: e.target.value }, 'Change the name')}>{kindOptions(s.world!, 'name', t.props.nk)}</select></label>
         <label>Size on the ground (m)<input type="number" min={0.5} value={Number(t.props.size ?? nameKind(t.props.nk).size)} onChange={(e) => up({ size: num(e.target.value, 0.5, 1e6, 30) }, 'Change the size')} data-testid="flat-name-size" /></label>
         <label>Turned (°)<input type="number" value={Number(t.props.rot ?? 0)} onChange={(e) => up({ rot: num(e.target.value, -360, 360, 0) }, 'Turn the name')} /></label>
         <label className="check"><input type="checkbox" checked={!!t.props.fixed} onChange={(e) => up({ fixed: e.target.checked }, e.target.checked ? 'Keep it where it is' : 'Let it move out of the way')} /> Stays where put</label>
@@ -487,6 +488,7 @@ export function FlatThingProperties({ id }: { id: string }) {
         </>}
         {t.props.pin ? <label>Note<textarea value={String(t.props.note ?? '')} onChange={(e) => up({ note: e.target.value }, 'Change the note')} /></label> : null}
       </>}
+      <SaveAsKind thing={t} />
       <button className="small danger" onClick={() => { s.execute((w) => removeThings(w, [t.id])); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>
       <div className="muted small-hint">Drag it to move it; drag its points to reshape it (Alt+click a point takes it away). Delete key takes it away.</div>
     </div>

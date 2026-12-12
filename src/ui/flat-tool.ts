@@ -170,7 +170,7 @@ export function flatUp(view: View, p: Pt): boolean {
     const a = d.from, b = q;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) { redraw(); return true; }
     if (tool.step === 'roads') {
-      const r = tool.roads, roads = streetGrid(a, b, r.spacing, r.angle, r.cls).map((t) => ({ ...t, props: { ...t.props, width: r.width, bridges: r.bridges } }));
+      const r = tool.roads, roads = streetGrid(a, b, r.spacing, r.angle, r.cls).map((t) => ({ ...t, props: { ...t.props, ...(r.width !== roadClass(r.cls).width ? { width: r.width } : {}), bridges: r.bridges } }));
       store.execute((w) => addThings(w, store.spaceId, roads, `Add a grid of ${roads.length} streets`));
     } else {
       // A building squared to the street nearest it (or to the map), its corners where the drag began and ended.
@@ -238,7 +238,7 @@ function finishDraft(): void {
   switch (tool.step) {
     case 'roads':
       if (n < 2) return;
-      things.push({ kind: 'road', props: { cls: tool.roads.cls, width: tool.roads.width, straight: tool.roads.straight, bridges: tool.roads.bridges }, geom: g });
+      things.push({ kind: 'road', props: { cls: tool.roads.cls, ...(tool.roads.width !== roadClass(tool.roads.cls).width ? { width: tool.roads.width } : {}), straight: tool.roads.straight, bridges: tool.roads.bridges }, geom: g });
       label = `Add a ${roadClass(tool.roads.cls).name.toLowerCase()}`;
       break;
     case 'land':

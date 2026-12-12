@@ -1,6 +1,7 @@
 // Interface state and the bridge between the interface, the in-memory world and the data service.
 // Commands run locally first (so the map updates immediately), then are saved in order; if saving
 // fails, the local change is reversed and the project reloaded from disk.
+import { useKinds } from '../domain/flat-kinds.ts';
 import { DEFAULT_FLAT_TOOL, type FlatToolState } from './flat-tool-state.ts';
 import { flatOf, flatFit, radiusOf } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
@@ -574,6 +575,7 @@ export class AppStore {
   subscribe = (cb: () => void) => { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; };
   /** Everything follows a change: the map at once and every panel. */
   notify() {
+    useKinds(this.world);
     // (A branch viewed that is no longer there, deleted or undone: the main timeline is shown instead.)
     if (this.world && this.branch !== MAIN_BRANCH && !this.world.get('branch', this.branch)) this.useBranch(MAIN_BRANCH);
     clearTimeout(this.catchUp);

@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D392. City maps, step C1, second part: kinds of your own (12 December 2026)
+
+**Why.** The design's rule (D387): the user invents, the software builds. Until now a line could be one of nine
+kinds, land one of thirteen, a building one of twelve, a name one of seven, all fixed in the program.
+
+**What.** Those lists are now the **starter kinds**; a kind is a named set of settings, nothing more, kept in
+the project (table `flat_kind`, format 12; `src/domain/flat-kinds.ts`). In the tool's panel, under Kind:
+**+ New kind…** (a copy of the chosen kind under a name of yours) and **Change…**, which opens the kind's
+settings right there; the map follows each change at once, and each is one undo step.
+
+| Block | A kind holds |
+|---|---|
+| Lines | name; drawn as a band, dashes, railway, solid line or dots; width; colour; edges; drawn over; shown far out |
+| Land | name; colour; pattern and its colour; spacing; a line round it |
+| Buildings | name; a colour of its own or the look's; stands out |
+| Names | name; size; letters; bold, slanted, capitals, spread; the look's colour or its own |
+
+- **Save as a kind…** on a chosen thing: a new kind with that thing's settings (three actions: draw, set, save).
+- **One thing may differ**: its own settings win. A line now carries a width only when it differs from its kind's;
+  lines and names drawn before, which carried their kind's width or size, follow when the kind changes (those set
+  otherwise stay).
+- **Delete**: the kind leaves the list, its things stay as they are. **Join into…**: its things are the other
+  kind's. Neither rewrites a thing (a city has two million): a deleted kind is marked, a joined one points at the
+  other. A changed starter kind has **As it came**.
+- **Looks**: a colour the user chose is drawn in every look; a kind left with the app's colours is recoloured by
+  the looks as before.
+- `roadClass(id)` and its like look up the kinds in use, set by `useKinds(world)` (the painter, the store).
+
+**Checked.** In the test browser at 1,916 × 1,118: a kind made, changed (its line follows), a starter changed and
+set back, kinds of land, building and name, Save as a kind, Delete (the line stays), Join, two undos, another look,
+the project opened again (kinds kept); 0 errors. An ordinary map made before and after: not one pixel differs on
+the map. Tests: `test/flat-kinds.test.ts` (5). Pictures: `docs/research/city-maps/c1b/`.
+
+**Not yet.** Height and level, years (the next part); how a kind meets others, what the makers do with it, its
+close-up (C2, C3, C5); a kind's name as the layer's name in what is sent out; the map key names buildings as
+"Buildings" and "Landmarks", not by kind. Whether making a kind is short enough is the user's to say.
+
 ### D391. City maps, step C1, first part: a city's size (12 December 2026)
 
 **Why.** The plan's first unknown: a flat map of 50 × 50 km with 2 million buildings, drawn smoothly. Measured

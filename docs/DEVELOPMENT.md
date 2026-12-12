@@ -140,6 +140,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   rows. Read a map's things with `thingsIn` (a box), `eachThing`, `thingCount`, `packedCounts` (`flat.ts`):
   `thingsOf` gives the rows only. `FlatPainter.scene()` chooses near, far (kept pictures from `chunkFar`,
   `drawFar`) or exact (exports). Measured at 2.38 million things: `test/flat-city.test.ts`, D391.
+  (D392) **Kinds of your own**: `src/domain/flat-kinds.ts` holds the starter kinds (the lists that were in
+  `flat-things.ts`), the project's own (`flat_kind`; a row with a starter's id is that starter changed; `gone`,
+  `into_id`), `kindsOf(world)`, `useKinds(world)` and the commands (`addKind`, `changeKind`, `deleteKind`,
+  `joinKind`, `resetKind`). `roadClass(id)`, `coverOf`, `buildingClass`, `nameKind` read the kinds in use: call
+  `useKinds(world)` first where a world is worked on outside the painter and the store. The interface:
+  `src/ui/components/FlatKinds.tsx` (`KindChooser` in the tools' panel, `SaveAsKind` in a thing's settings).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

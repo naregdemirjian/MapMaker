@@ -95,3 +95,10 @@ top), `3-every-tool` (the choices of each of the nine tools), `4-tools-floating`
 `c1/`: the app at 1,916 × 1,118 with a test pattern of 2,318,336 buildings and 62,500 streets on 50 × 50 km (a
 pattern to measure with, not a maker: nothing in the app makes it). `1-whole-city`, `2-a-quarter`, `3-streets`,
 `4-houses`, `5-one-house-chosen` (one of the two million, chosen with Select).
+
+## Step C1, second part (D392): kinds of your own
+
+`c1b/`: the app at 1,916 × 1,118. `1-a-kind-of-your-own` (a line kind "Maglev" made and widened: its line
+follows), `2-an-app-kind-changed` (the app's Road made wide and blue: the roads drawn before follow),
+`3-land-building-name` (kinds of land, building and name of one's own, in another look), `4-deleted-and-joined`
+(Maglev deleted: its line stays; "Avenue" joined into Main road).

@@ -84,13 +84,15 @@ export interface FlatTileRow { id: string; space_id: string; i: number; j: numbe
  * domain/flat-chunks.ts). Key: `${space_id}:${i}:${j}`. Added in file format 11.
  */
 export interface FlatChunkRow { id: string; space_id: string; i: number; j: number; head: Json; data: Json }
+/** A kind of line, land, building or name the user made or changed (D392): `id` is `<block>:<kind_id>`. */
+export interface FlatKindRow { id: string; block: string; kind_id: string; name: string; props: Json; gone: number; into_id: string; created_seq: number }
 export interface BranchRow { id: string; name: string; parent_id: string; from_day: number; from_ms: number; color: string; notes: string; created_seq: number }
 
 export interface Rows {
   meta: MetaRow; map_space: MapSpaceRow; entity_type: EntityTypeRow; entity: EntityRow; layer: LayerRow;
   event_type: EventTypeRow; event: EventRow; effect: EffectRow; sequence: SequenceRow;
   event_group: EventGroupRow; event_group_member: EventGroupMemberRow; entity_group: EntityGroupRow;
-  feature: FeatureRow; relation: RelationRow; branch: BranchRow; story: StoryRow; flat_thing: FlatThingRow; flat_tile: FlatTileRow; flat_chunk: FlatChunkRow;
+  feature: FeatureRow; relation: RelationRow; branch: BranchRow; story: StoryRow; flat_thing: FlatThingRow; flat_tile: FlatTileRow; flat_chunk: FlatChunkRow; flat_kind: FlatKindRow;
   vertex: VertexRow; segment: SegmentRow; face: FaceRow;
 }
 export type TableName = keyof Rows;
@@ -123,6 +125,7 @@ export const TABLES: { [K in TableName]: TableDef } = {
   flat_thing: { key: 'id', columns: { id: 'text', space_id: 'text', layer: 'text', kind: 'text', name: 'text', props: 'text', geom: 'text', created_seq: 'int' } },
   flat_tile: { key: 'id', columns: { id: 'text', space_id: 'text', i: 'int', j: 'int', data: 'text' } },
   flat_chunk: { key: 'id', columns: { id: 'text', space_id: 'text', i: 'int', j: 'int', head: 'text', data: 'text' } },
+  flat_kind: { key: 'id', columns: { id: 'text', block: 'text', kind_id: 'text', name: 'text', props: 'text', gone: 'int', into_id: 'text', created_seq: 'int' } },
   vertex: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', lon: 'int', lat: 'int' } },
   segment: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', a: 'int', b: 'int', left_face: 'int', right_face: 'int' } },
   face: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', parent_id: 'int?', is_leaf: 'int' } },
@@ -151,9 +154,10 @@ export function invertDiffs(diffs: RowDiff[]): RowDiff[] {
  * 9: story lines, the timeline's second view with its own looks, pictures and notes (table story, D379).
  * 10: flat maps' own things and ground (tables flat_thing and flat_tile, D381).
  * 11: things of a flat map kept by the square kilometre (table flat_chunk, D391).
+ * 12: kinds of lines, land, buildings and names the user made or changed (table flat_kind, D392).
  * Older files are upgraded when opened (see ProjectDb.migrate), after an automatic backup.
  */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 /** A row with values for any columns it predates (old backups, old undo history). */
 export function withDefaults<T extends AnyRow>(table: TableName, row: T): T {

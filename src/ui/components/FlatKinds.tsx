@@ -1,0 +1,143 @@
+// Kinds of your own (D392): in a tool's panel, the kind is chosen, made new and changed; a chosen thing is saved as
+// a kind. A kind is a named set of settings: change it and everything of that kind follows.
+import { useState } from 'react';
+import { useStore } from '../store.ts';
+import { flatOf, updateThing, type Thing } from '../../domain/flat.ts';
+import { kindsOf, addKind, changeKind, deleteKind, joinKind, resetKind, sizeForMap, KIND_BLOCKS, type KindBlock, type KindOf, type RoadClass, type Cover, type BuildingClass, type NameKind } from '../../domain/flat-kinds.ts';
+
+/** Any colour as #rrggbb (a colour box shows nothing else). */
+export function hexOf(colour: string | undefined, fallback = '#888888'): string {
+  if (!colour) return fallback;
+  if (/^#[0-9a-f]{6}$/i.test(colour)) return colour;
+  if (/^#[0-9a-f]{3}$/i.test(colour)) return `#${[...colour.slice(1)].map((c) => c + c).join('')}`;
+  const m = /rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(colour);
+  return m ? `#${[m[1], m[2], m[3]].map((v) => Math.max(0, Math.min(255, Number(v))).toString(16).padStart(2, '0')).join('')}` : fallback;
+}
+const mix = (a: string, b: string, k: number) => { const p = (h: string) => [1, 3, 5].map((i) => parseInt(hexOf(h).slice(i, i + 2), 16)); const x = p(a), y = p(b); return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')}`; };
+const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+
+const LINE_STYLES: Array<[RoadClass['style'], string]> = [['road', 'Band'], ['dash', 'Dashes'], ['rail', 'Railway'], ['wall', 'Solid line'], ['hedge', 'Dots']];
+const PATTERNS: Array<[Cover['pattern'], string]> = [['none', 'Plain'], ['trees', 'Trees'], ['rows', 'Rows'], ['dots', 'Dots'], ['tufts', 'Tufts'], ['marsh', 'Marsh'], ['rocks', 'Rocks']];
+const SERIF = '"Georgia", serif', SANS = '"Inter", system-ui, sans-serif';
+
+/**
+ * The kind of what a tool makes: the list of kinds, "+ New kind…" (a copy of the chosen one under a name of yours),
+ * and "Change…", which opens the chosen kind's settings right here.
+ */
+export function KindChooser<B extends KindBlock>({ block, value, onChoose, testId }: { block: B; value: string; onChoose: (k: KindOf[B]) => void; testId: string }) {
+  const s = useStore();
+  const [open, setOpen] = useState(false);
+  if (!s.world) return null;
+  const kinds = kindsOf(s.world), now = kinds.get(block, value), one = KIND_BLOCKS.find((b) => b.id === block)!.one;
+  const make = async () => {
+    const name = await s.askText('New kind', `Name of the new kind of ${one} (it starts as a copy of ${now.name})`, '', 'Make it');
+    if (!name?.trim()) return;
+    const id = s.execute((w) => addKind(w, block, name, { from: now.id }));
+    if (id) { onChoose(kindsOf(s.world!).get(block, id)); setOpen(true); }
+  };
+  return (
+    <div className="kind-chooser" data-testid={`kinds-${block}`}>
+      <label className="inline">Kind<select value={now.id} onChange={(e) => onChoose(kinds.get(block, e.target.value))} data-testid={testId}>{kinds.listed(block, value).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <div className="kind-buttons">
+        <button className="small link" onClick={() => void make()} title={`A kind of ${one} of your own: a copy of ${now.name} to change as you like`} data-testid={`kind-new-${block}`}>+ New kind…</button>
+        <button className={`small link ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} title={`The settings of ${now.name}: change them and everything of this kind follows`} data-testid={`kind-change-${block}`}>{open ? 'Done' : 'Change…'}</button>
+      </div>
+      {open && <KindEditor block={block} id={now.id} onChoose={onChoose} />}
+    </div>
+  );
+}
+
+/** A kind's settings; every change is one step that can be undone, and the map follows at once. */
+function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id: string; onChoose: (k: KindOf[B]) => void }) {
+  const s = useStore();
+  const kinds = kindsOf(s.world!), e = kinds.entry(block, id), k = e.kind;
+  const sp = s.world!.get('map_space', s.spaceId), f = flatOf(sp), long = f ? Math.max(f.width, f.height) : 6000;
+  const set = (patch: Record<string, unknown>) => { s.execute((w) => changeKind(w, block, k.id, patch as Partial<KindOf[B]>)); onChoose(kindsOf(s.world!).get(block, k.id)); };
+  const others = kinds.listed(block).filter((o) => o.id !== k.id);
+  const [joining, setJoining] = useState(false);
+  const road = k as RoadClass, cover = k as Cover, bld = k as BuildingClass, nm = k as NameKind;
+  return (
+    <div className="kind-editor" data-testid="kind-editor">
+      <label>Name<input value={k.name} onChange={(ev) => ev.target.value.trim() && set({ name: ev.target.value })} data-testid="kind-name" /></label>
+      {block === 'road' && <>
+        <label>Drawn as<select value={road.style} onChange={(ev) => set({ style: ev.target.value })} data-testid="kind-style">{LINE_STYLES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+        <label>Width (m)<input type="number" min={0.1} max={2000} step={0.5} value={road.width} onChange={(ev) => set({ width: num(ev.target.value, 0.1, 2000, road.width) })} data-testid="kind-width" /></label>
+        <label>Colour<input type="color" value={hexOf(road.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true })} data-testid="kind-colour" /></label>
+        {road.style === 'road' && <label>Edges<input type="color" value={hexOf(road.casing, '#8a8a8a')} onChange={(ev) => set({ casing: ev.target.value, own: true })} /></label>}
+        <label title="Lines with a higher number are drawn over those with a lower one">Drawn over<input type="number" min={0} max={99} step={1} value={road.rank} onChange={(ev) => set({ rank: Math.round(num(ev.target.value, 0, 99, road.rank)) })} /></label>
+        <label className="check" title="Off: it leaves the map when it would be thinner than a hair"><input type="checkbox" checked={road.hideBelow === 0} onChange={(ev) => set({ hideBelow: ev.target.checked ? 0 : 0.25 })} /> Shown from far out</label>
+      </>}
+      {block === 'area' && <>
+        <label>Colour<input type="color" value={hexOf(cover.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true, film: undefined })} data-testid="kind-colour" /></label>
+        <label>Pattern<select value={cover.pattern} onChange={(ev) => set({ pattern: ev.target.value })} data-testid="kind-pattern">{PATTERNS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+        {cover.pattern !== 'none' && <>
+          <label>Pattern's colour<input type="color" value={hexOf(cover.mark)} onChange={(ev) => set({ mark: ev.target.value, treeEdge: ev.target.value, tree: mix(cover.fill, ev.target.value, 0.45), own: true })} /></label>
+          <label>Spacing (m)<input type="number" min={1} max={10000} value={cover.spacing} onChange={(ev) => set({ spacing: num(ev.target.value, 1, 10000, cover.spacing) })} data-testid="kind-spacing" /></label>
+        </>}
+        <label className="check"><input type="checkbox" checked={!!cover.edge} onChange={(ev) => set({ edge: ev.target.checked ? hexOf(cover.mark) : undefined, dash: undefined })} /> A line round it</label>
+      </>}
+      {block === 'building' && <>
+        <label className="check" title="Off: the colour of the map's look"><input type="checkbox" checked={!!bld.colour} onChange={(ev) => set({ colour: ev.target.checked ? '#8f7b69' : undefined })} data-testid="kind-own-colour" /> A colour of its own</label>
+        {bld.colour && <label>Colour<input type="color" value={hexOf(bld.colour)} onChange={(ev) => set({ colour: ev.target.value })} data-testid="kind-colour" /></label>}
+        <label className="check" title="Drawn stronger, and kept on the map from far out"><input type="checkbox" checked={bld.landmark} onChange={(ev) => set({ landmark: ev.target.checked })} /> Stands out</label>
+      </>}
+      {block === 'name' && <>
+        <label title="How large the letters are on the ground, on this map">Size (m)<input type="number" min={0.1} max={1e6} value={sizeForMap(nm.size, long)} onChange={(ev) => set({ size: Math.round((num(ev.target.value, 0.1, 1e6, nm.size) / Math.max(0.05, long / 6000)) * 100) / 100 })} data-testid="kind-size" /></label>
+        <label>Letters<select value={nm.font.includes('Georgia') ? 'serif' : 'sans'} onChange={(ev) => set({ font: ev.target.value === 'serif' ? SERIF : SANS })}><option value="serif">With serifs</option><option value="sans">Plain</option></select></label>
+        <label className="check"><input type="checkbox" checked={Number(nm.weight) >= 600} onChange={(ev) => set({ weight: ev.target.checked ? '600' : '400' })} /> Bold</label>
+        <label className="check"><input type="checkbox" checked={nm.italic} onChange={(ev) => set({ italic: ev.target.checked })} /> Slanted</label>
+        <label className="check"><input type="checkbox" checked={nm.caps} onChange={(ev) => set({ caps: ev.target.checked })} /> Capitals</label>
+        <label className="check"><input type="checkbox" checked={nm.spacing > 0} onChange={(ev) => set({ spacing: ev.target.checked ? 0.35 : 0 })} /> Letters spread out</label>
+        <label>Colour<select value={nm.colour.startsWith('#') ? 'own' : nm.colour} onChange={(ev) => set({ colour: ev.target.value === 'own' ? '#2b2620' : ev.target.value })}><option value="ink">The look's ink</option><option value="water">The look's water</option><option value="land">The look's green</option><option value="own">A colour of its own</option></select></label>
+        {nm.colour.startsWith('#') && <label>Its colour<input type="color" value={hexOf(nm.colour)} onChange={(ev) => set({ colour: ev.target.value })} data-testid="kind-colour" /></label>}
+      </>}
+      <div className="kind-buttons">
+        {others.length > 0 && <button className="small link" onClick={() => setJoining(!joining)} title="Its things become another kind's, and this kind is gone" data-testid="kind-join">Join into…</button>}
+        {others.length > 0 && <button className="small link danger" onClick={() => { s.execute((w) => deleteKind(w, block, k.id)); onChoose(others[0]); }} title="The kind leaves the list; the things of this kind stay as they are" data-testid="kind-delete">Delete</button>}
+        {e.starter && e.changed && <button className="small link" onClick={() => { s.execute((w) => resetKind(w, block, k.id)); onChoose(kindsOf(s.world!).get(block, k.id)); }} title="This kind as it came with Map Maker" data-testid="kind-reset">As it came</button>}
+      </div>
+      {joining && <label>Join {k.name} into<select value="" onChange={(ev) => { const into = ev.target.value; if (!into) return; s.execute((w) => joinKind(w, block, k.id, into)); setJoining(false); onChoose(kindsOf(s.world!).get(block, into)); }} data-testid="kind-join-into"><option value="">choose a kind…</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
+      <p className="muted small">Everything of this kind follows. One thing can still differ: its own settings win.</p>
+    </div>
+  );
+}
+
+const BLOCK_OF: Partial<Record<Thing['kind'], KindBlock>> = { road: 'road', area: 'area', building: 'building', name: 'name' };
+const KIND_PROP: Record<KindBlock, string> = { road: 'cls', area: 'cover', building: 'cls', name: 'nk' };
+
+/**
+ * "Save as a kind…" (the short way to a kind: draw a thing, set it as you like, save it): a new kind with the
+ * thing's kind and what the thing itself was given; the thing is of that kind from then on.
+ */
+export function SaveAsKind({ thing }: { thing: Thing }) {
+  const s = useStore();
+  const block = BLOCK_OF[thing.kind];
+  if (!block || !s.world) return null;
+  const save = async () => {
+    const kinds = kindsOf(s.world!), from = kinds.get(block, thing.props[KIND_PROP[block]]);
+    const name = await s.askText('Save as a kind', 'Name of the new kind', thing.name || '', 'Save');
+    if (!name?.trim()) return;
+    const f = flatOf(s.world!.get('map_space', s.spaceId)), long = f ? Math.max(f.width, f.height) : 6000;
+    const p = thing.props, own: Record<string, unknown> = {};
+    // (What the thing was given itself goes into the kind, and the thing then simply follows it.)
+    if (block === 'road' && typeof p.width === 'number') own.width = p.width;
+    if (block === 'area' && typeof p.spacing === 'number') own.spacing = p.spacing;
+    if (block === 'building' && typeof p.colour === 'string') own.colour = p.colour;
+    if (block === 'name') { if (typeof p.size === 'number') own.size = Math.round((p.size / Math.max(0.05, long / 6000)) * 100) / 100; if (typeof p.colour === 'string') own.colour = p.colour; }
+    s.execute((w) => {
+      const a = addKind(w, block, name, { from: from.id, settings: own as Partial<KindOf[typeof block]> });
+      const now: Record<string, unknown> = { [KIND_PROP[block]]: a.result };
+      if (block === 'road') now.width = undefined;
+      if (block === 'area') now.spacing = undefined;
+      if (block === 'building' || (block === 'name' && typeof p.colour === 'string')) now.colour = undefined;
+      const b = updateThing(w, thing.id, { props: now });
+      return { label: `Save as the kind ${name.trim()}`, diffs: [...a.diffs, ...b.diffs], result: a.result };
+    });
+  };
+  return <button className="small" onClick={() => void save()} title="A new kind with this thing's settings, to draw more of the same; change the kind later and they all follow" data-testid="save-as-kind">Save as a kind…</button>;
+}
+
+/** The kinds a chosen thing can be: those in the list, and its own if that was deleted since. */
+export function kindOptions(world: import('../../world-model/world.ts').World, block: KindBlock, value: unknown) {
+  return kindsOf(world).listed(block, value).map((c) => <option key={c.id} value={c.id}>{c.name}</option>);
+}

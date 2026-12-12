@@ -9,7 +9,7 @@ import { flatOf, thingsOf, shownThing, radiusOf, roundLength, SHEET_MARGIN, SHEE
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
-import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
+import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { symbolPaths } from './flat-symbols.ts';
 import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
 
@@ -78,7 +78,7 @@ interface GroundPicture { key: string; canvas: HTMLCanvasElement | OffscreenCanv
 /** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
 export function flatContentKey(world: World, spaceId: string): string {
   const sp = world.get('map_space', spaceId);
-  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
+  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('flat_kind')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
 }
 /** Whether a flat map has a video or an animation on the ground (its kept picture changes with the moment, D386). */
 export function flatMoves(world: World, spaceId: string): boolean {
@@ -173,7 +173,7 @@ export class FlatPainter {
   private drawFar(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox, group: 'under' | 'over', passes: Set<string>): void {
     const level = Math.max(0, Math.min(8, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
     const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
-    const sig = `${f.look}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
+    const sig = `${world.tableRevision('flat_kind')}|${f.look}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
     const rev = world.tableRevision('flat_chunk');
     // The pictures that hold something of this group in the view.
     const need = new Map<string, [number, number]>();
@@ -261,7 +261,7 @@ export class FlatPainter {
       for (const s of chunkFar(r).specks) {
         if (!shows(s.layer)) continue;
         any = true;
-        cc.fillStyle = String(s.props.colour ?? (buildingClass(s.props.cls).landmark ? pal.landmark : pal.building));
+        { const k = buildingClass(s.props.cls); cc.fillStyle = String(s.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building)); }
         const at = s.at;
         for (let k = 0; k < at.length; k += 4) { const w = at[k + 2] * a + 2 * grow, h = at[k + 3] * a + 2 * grow; cc.fillRect(x.e + at[k] * a - w / 2, x.f - at[k + 1] * a - h / 2, w, h); }
       }
@@ -281,6 +281,7 @@ export class FlatPainter {
 
   /** The paper, the ground, water, land and pictures on the ground: under the districts' fills. */
   under(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>, background: boolean, seconds = 0): void {
+    useKinds(world);
     const sp = world.get('map_space', spaceId), f = flatOf(sp);
     if (!sp || !f) return;
     const t0 = performance.now();
@@ -515,9 +516,9 @@ export class FlatPainter {
     for (const t of areas) {
       const cov = coverOf(t.props.cover);
       const p = ringPath(t.geom, x);
-      c.fillStyle = pal.coverFill ?? (f2(pal) ? cov.film : null) ?? cov.fill;
+      c.fillStyle = (cov.own ? null : pal.coverFill ?? (f2(pal) ? cov.film : null)) ?? cov.fill;
       c.fill(p);
-      const ink = pal.coverInk ?? cov.mark;
+      const ink = (cov.own ? null : pal.coverInk) ?? cov.mark;
       c.save();
       c.clip(p);
       const spacing = Number(t.props.spacing ?? cov.spacing);
@@ -546,13 +547,13 @@ export class FlatPainter {
             else if (cov.pattern === 'marsh') { const s = Math.max(2, sizes); c.moveTo(px - s, py); c.lineTo(px + s, py); c.moveTo(px - s * 0.5, py - s * 0.5); c.lineTo(px + s * 0.5, py - s * 0.5); }
             else if (cov.pattern === 'rocks') { const s = Math.max(1.5, sizes * 0.6); c.moveTo(px - s, py + s * 0.6); c.lineTo(px, py - s * 0.6); c.lineTo(px + s, py + s * 0.6); }
           }
-          if (cov.pattern === 'trees') { c.fillStyle = pal.treeFill ?? cov.tree ?? pal.tree; c.fill(); c.strokeStyle = pal.treeLine ?? cov.treeEdge ?? pal.treeEdge; c.lineWidth = r > 2 ? 0.8 : 0.5; c.stroke(); }
+          if (cov.pattern === 'trees') { c.fillStyle = (cov.own ? null : pal.treeFill) ?? cov.tree ?? pal.tree; c.fill(); c.strokeStyle = (cov.own ? null : pal.treeLine) ?? cov.treeEdge ?? pal.treeEdge; c.lineWidth = r > 2 ? 0.8 : 0.5; c.stroke(); }
           else if (cov.pattern === 'dots') { c.fillStyle = ink; c.fill(); }
           else { c.strokeStyle = ink; c.lineWidth = 0.8; c.stroke(); }
         }
       }
       c.restore();
-      if (cov.edge) { c.strokeStyle = pal.coverInk ?? cov.edge; c.lineWidth = cov.edgeWidth ?? 0.8; if (cov.dash) c.setLineDash(cov.dash); c.stroke(p); c.setLineDash([]); }
+      if (cov.edge) { c.strokeStyle = (cov.own ? null : pal.coverInk) ?? cov.edge; c.lineWidth = cov.edgeWidth ?? 0.8; if (cov.dash) c.setLineDash(cov.dash); c.stroke(p); c.setLineDash([]); }
     }
     c.restore();
   }
@@ -609,6 +610,7 @@ export class FlatPainter {
    * picture that slides while the map is dragged (D381: 30,000 buildings).
    */
   overShapes(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>): void {
+    useKinds(world);
     const sp = world.get('map_space', spaceId), f = flatOf(sp);
     if (!sp || !f) return;
     const t0 = performance.now();
@@ -627,6 +629,7 @@ export class FlatPainter {
 
   /** Names (placed apart from each other and the symbols), pictures on the screen, and the sheet or the map's edge. */
   overTop(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>, seconds = 0): void {
+    useKinds(world);
     const sp = world.get('map_space', spaceId), f = flatOf(sp);
     if (!sp || !f) return;
     const t0 = performance.now();
@@ -666,8 +669,8 @@ export class FlatPainter {
     const paths = new Map<Thing, Path2D>();
     const widthPx = (t: Thing) => { const k = roadClass(t.props.cls); return Math.max(k.minPx, Number(t.props.width ?? k.width) * x.a); };
     // (A look of its own recolours the roads: their fills, casings, tracks and railways.)
-    const fillOf = (k: ReturnType<typeof roadClass>) => (k.id === 'main' ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
-    const casingOf = (k: ReturnType<typeof roadClass>) => (pal.mainRoad ? pal.roadCasing : k.casing ?? pal.roadCasing);
+    const fillOf = (k: ReturnType<typeof roadClass>) => (k.own ? undefined : k.main ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
+    const casingOf = (k: ReturnType<typeof roadClass>) => (pal.mainRoad && !k.own ? pal.roadCasing : k.casing ?? pal.roadCasing);
     for (const t of ranked) paths.set(t, linePath(smoothRoad(t), x));
     for (const t of ranked) {
       const k = roadClass(t.props.cls), w = widthPx(t);
@@ -677,7 +680,7 @@ export class FlatPainter {
     for (const t of ranked) {
       const k = roadClass(t.props.cls), w = widthPx(t), p = paths.get(t)!;
       if (Number(t.props.width ?? k.width) * x.a < k.hideBelow) continue;
-      if (k.style === 'road') { c.strokeStyle = w < 2.2 ? (k.id === 'main' ? fillOf(k) : casingOf(k)) : fillOf(k); c.lineWidth = w; c.stroke(p); }
+      if (k.style === 'road') { c.strokeStyle = w < 2.2 ? (k.main || k.own ? fillOf(k) : casingOf(k)) : fillOf(k); c.lineWidth = w; c.stroke(p); }
       else if (k.style === 'dash') { c.strokeStyle = fillOf(k); c.lineWidth = Math.max(0.8, w * 0.5); c.setLineDash([Math.max(3, w * 2), Math.max(2, w * 1.4)]); c.stroke(p); c.setLineDash([]); }
       else if (k.style === 'rail') { c.strokeStyle = fillOf(k); c.lineWidth = Math.max(1.5, w); c.stroke(p); if (w >= 2.5) { c.strokeStyle = '#fff'; c.lineWidth = Math.max(0.8, w * 0.5); c.lineCap = 'butt'; c.setLineDash([w * 3, w * 3]); c.stroke(p); c.setLineDash([]); c.lineCap = 'round'; } }
       else if (k.style === 'wall') { c.strokeStyle = k.fill; c.lineWidth = Math.max(1.2, w); c.stroke(p); }
@@ -716,7 +719,7 @@ export class FlatPainter {
         if (t.kind !== 'building') continue;
         const b = bboxOf(t);
         if (!meets(b, vb)) continue;
-        const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
+        const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
         let a = byColour.get(fill);
         if (!a) byColour.set(fill, (a = []));
         if (!far || !isPackedId(t.id)) { a.push(x.e + b[0] * x.a - grow, x.f - b[3] * x.a - grow, (b[2] - b[0]) * x.a + 2 * grow, (b[3] - b[1]) * x.a + 2 * grow); continue; }
@@ -743,7 +746,7 @@ export class FlatPainter {
         p.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a);
         for (let i = 2; i < g.length; i += 2) p.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a);
         p.closePath();
-        c.fillStyle = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
+        c.fillStyle = String(t.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
         c.fill(p);
         if (mpp < 1.2) { c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.stroke(p); }
       }
@@ -760,7 +763,7 @@ export class FlatPainter {
       if (t.kind !== 'building') continue;
       const b = bboxOf(t);
       if (!meets(b, vb)) continue;
-      const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
+      const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
       let e = byColour.get(fill);
       if (!e) byColour.set(fill, (e = { p: new Path2D(), n: 0 }));
       const g = t.geom, p = e.p;
@@ -816,7 +819,7 @@ export class FlatPainter {
       const ax = x.e + t.geom[0] * x.a, ay = x.f - t.geom[1] * x.a;
       if (t.geom.length >= 4) {
         // Along a line (a river, a range, a road drawn as a name): letters follow it.
-        if (alongLine(c, text, t.geom, x, size, String(t.props.colour ?? (k.colour === 'water' ? pal.bank : pal.ink)), pal.halo, spacing, placed)) this.lastNames.push({ id: t.id, box: placed[placed.length - 1] });
+        if (alongLine(c, text, t.geom, x, size, String(t.props.colour ?? nameColour(k, pal, true)), pal.halo, spacing, placed)) this.lastNames.push({ id: t.id, box: placed[placed.length - 1] });
         continue;
       }
       // A point's name: where it was put, or beside it (right, left, above, below) where that is free.
@@ -828,7 +831,7 @@ export class FlatPainter {
         if (!free(b)) continue;
         placed.push(b);
         this.lastNames.push({ id: t.id, box: b });
-        drawText(c, text, ax + dx, ay + dy, String(t.props.colour ?? (k.colour === 'water' ? pal.bank : k.colour === 'land' ? '#4d6b3a' : pal.ink)), pal.halo, spacing, size, Number(t.props.rot ?? 0));
+        drawText(c, text, ax + dx, ay + dy, String(t.props.colour ?? nameColour(k, pal)), pal.halo, spacing, size, Number(t.props.rot ?? 0));
         break;
       }
     }
@@ -1107,10 +1110,12 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
     else if (t.kind === 'lake') lakes = true;
     else if (t.kind === 'building') { if (buildingClass(t.props.cls).landmark) landmarks = true; else buildings = true; }
   }
-  for (const k of [...ROAD_CLASSES].reverse()) if (roads.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h, pal) => { c.save(); c.lineCap = 'butt'; c.strokeStyle = k.casing ?? pal.roadCasing; c.lineWidth = h * 0.8; c.beginPath(); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke(); if (k.style === 'road') { c.strokeStyle = k.fill; c.lineWidth = h * 0.5; c.stroke(); } if (k.style === 'dash') { c.strokeStyle = pal.paper; c.lineWidth = h * 0.85; c.setLineDash([2, 3]); c.stroke(); } c.restore(); } });
+  // (The app's kinds in their old order, then the user's own.)
+  const lines = [...kindsInUse().by.road.values()].filter((e) => !e.into);
+  for (const k of [...lines.filter((e) => e.starter).reverse(), ...lines.filter((e) => !e.starter)].map((e) => e.kind)) if (roads.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h, pal) => { c.save(); c.lineCap = 'butt'; c.strokeStyle = k.casing ?? pal.roadCasing; c.lineWidth = h * 0.8; c.beginPath(); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke(); if (k.style === 'road') { c.strokeStyle = k.fill; c.lineWidth = h * 0.5; c.stroke(); } if (k.style === 'dash') { c.strokeStyle = pal.paper; c.lineWidth = h * 0.85; c.setLineDash([2, 3]); c.stroke(); } c.restore(); } });
   if (buildings) out.push({ name: 'Buildings', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.building; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
   if (landmarks) out.push({ name: 'Landmarks', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.landmark; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
-  for (const k of COVERS) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } } });
+  for (const k of kindsInUse().all('area')) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } } });
   if (rivers) out.push({ name: 'River', draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.bank; c.lineWidth = h * 0.35; c.beginPath(); c.moveTo(x, y + h * 0.7); c.quadraticCurveTo(x + w / 2, y, x + w, y + h * 0.5); c.stroke(); } });
   if (lakes) out.push({ name: 'Lake', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.water; c.strokeStyle = pal.bank; c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); c.stroke(); } });
   if (f.ground?.contours) out.push({ name: `Contours${f.ground.interval ? ` every ${f.ground.interval} m` : ''}`, draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.contour; c.lineWidth = 0.8; for (const k of [0.25, 0.6, 0.95]) { c.beginPath(); c.moveTo(x, y + h * k); c.quadraticCurveTo(x + w / 2, y + h * (k - 0.3), x + w, y + h * k); c.stroke(); } } });
@@ -1118,4 +1123,7 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
   return out.slice(0, 24);
 }
 import { symbolName } from './flat-symbols.ts';
-void ringArea; void pointInRing; void BUILDING_CLASSES; void NAME_KINDS;
+import { kindsInUse, useKinds, type NameKind } from '../domain/flat-kinds.ts';
+void ringArea; void pointInRing;
+/** The colour of a name of a kind: the look's ink, water or land colour, or the kind's own. */
+const nameColour = (k: NameKind, pal: FlatPalette, along = false): string => (k.colour === 'water' ? pal.bank : k.colour === 'land' ? (along ? pal.ink : '#4d6b3a') : k.colour.startsWith('#') ? k.colour : pal.ink);
