@@ -27,7 +27,8 @@ import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
 import { FillOptions } from './FlatFill.tsx';
 import { GuideOptions, SymmetryNote } from './FlatGuides.tsx';
-import { enterRepeat } from '../flat-tool.ts';
+import { enterRepeat, deleteFlat } from '../flat-tool.ts';
+import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 
@@ -179,6 +180,19 @@ export function BuildBar() {
 }
 
 /** Along the top, in the studios' bar (D390): the map's look, and sending it to other software. */
+/** "Work in this year" (D422): what is drawn is built in the timeline's year, what is deleted is gone from it. */
+function WorkYear() {
+  const s = useStore();
+  const sp = s.world?.get('map_space', s.spaceId);
+  if (!sp) return null;
+  const year = calendarOfSpace(sp).toCivil(s.time).year;
+  return (
+    <label className="check inline" title={`Working in a year: with this ticked, what you draw or make is built in the year the timeline shows (now ${year}); what you delete is gone from that year on and not erased (go back on the timeline and it stands again); a new fill replaces what stood in its place. Unticked, things have no years unless you type them`}>
+      <input type="checkbox" checked={s.flatFromYear} onChange={(e) => s.set({ flatFromYear: e.target.checked })} data-testid="flat-from-year" /> Work in {year}
+    </label>
+  );
+}
+
 export function FlatTop() {
   const s = useStore();
   const here = useFlat();
@@ -191,6 +205,7 @@ export function FlatTop() {
       <label className="check inline" title="Heights: every building coloured by how high it stands (the low ones as ever), with its shadow. Nothing on the map is changed"><input type="checkbox" checked={f.heights} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { heights: e.target.checked }, e.target.checked ? 'Show the heights' : 'Hide the heights'))} data-testid="flat-heights" /> Heights</label>
       {f.heights && <label className="inline" title="The hour of the day the shadows are drawn at (a spring day; a guess of the app's to pick shadows by)">at<select value={f.hour} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { hour: Number(e.target.value) }, 'Change the hour of the shadows'))} data-testid="flat-hour">{[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((h) => <option key={h} value={h}>{h}:00</option>)}</select></label>}
       <label className="check inline" title="The map tilted: every building whose height is known stands up from the plan, as far up the picture as it is high; the plan under it stays true. Nothing on the map is changed"><input type="checkbox" checked={f.tilt} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { tilt: e.target.checked }, e.target.checked ? 'Tilt the map' : 'The map flat again'))} data-testid="flat-tilt" /> Tilted</label>
+      <WorkYear />
       <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="flat-send">Send to…</button>
     </span>
   );
@@ -573,7 +588,7 @@ export function FlatThingProperties({ id }: { id: string }) {
       <SaveAsKind thing={t} />
       {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => void saveAsStamp([t.id], t.name)} title="Kept in this project; placed again with the Stamp tool, anywhere, turned and at any size" data-testid="flat-thing-stamp">Save as a stamp…</button>}
       <label className="check" title="Locked: it cannot be moved, reshaped or deleted, by hand or by a maker, until it is unlocked"><input type="checkbox" checked={locked} onChange={(e) => up({ locked: e.target.checked ? true : undefined }, e.target.checked ? 'Lock' : 'Unlock')} data-testid="flat-thing-locked" /> Locked</label>
-      <button className="small danger" disabled={locked} onClick={() => { s.execute((w) => removeThings(w, [t.id])); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>
+      <button className="small danger" disabled={locked} onClick={() => { deleteFlat([t.id]); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>
       <div className="muted small-hint">{locked ? 'Locked: it stays where it is, as it is, until unlocked.' : 'Drag it to move it; drag its points to reshape it (Alt+click a point takes it away). Delete key takes it away.'}</div>
     </div>
   );

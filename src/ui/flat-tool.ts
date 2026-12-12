@@ -8,6 +8,7 @@ import type { View } from '../render-engine/camera.ts';
 import { rotatePoint } from '../render-engine/camera.ts';
 import { planXform, symbolPx, paletteOf, heightColour } from '../render-engine/flat-draw.ts';
 import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain/flat-skyline.ts';
+import { builtIn, goneFrom, stoodIn } from '../domain/flat-years.ts';
 import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
@@ -62,10 +63,28 @@ const metresPerPx = (view: View) => { const sp = store.world!.get('map_space', s
  * thing whose kind has a level of its own, and one that was given a level.
  */
 function onLevel(world: World, things: NewThing[]): NewThing[] {
+  // (Working in a year, D422: what is made is built in the year the timeline shows.)
+  const year = workYear();
+  if (year !== null) things = builtIn(things, year);
   const f = flatHere()?.f;
   if (!f || !f.levels.length || f.front === GROUND_LEVEL) return things;
   useKinds(world);
   return things.map((t) => (t.props?.lvl !== undefined || kindOfThing({ kind: t.kind, props: t.props ?? {} })?.level ? t : { ...t, props: { ...(t.props ?? {}), lvl: f.front } }));
+}
+/** The year worked in (D422): the timeline's, when "work in this year" is on; else none. */
+export function workYear(): number | null { return store.flatFromYear && flatHere() ? store.renderer?.flatPainter.year ?? null : null; }
+/**
+ * Delete things of the map worked on, in one step: working in a year, they are gone from that year on and not
+ * erased (those made that very year are). Says what happened; returns whether anything did.
+ */
+export function deleteFlat(ids: readonly string[]): boolean {
+  if (!ids.length) return false;
+  const year = workYear();
+  let done = false;
+  if (year === null) { store.execute((w) => { const r = removeThings(w, [...ids]); done = true; return r; }); return done; }
+  const r = store.execute((w) => { const q = goneFrom(w, store.spaceId, ids, year); done = true; return q; });
+  if (done && r && r.gone) store.toast(`Gone from ${year}, not erased: ${r.gone.toLocaleString('en')} thing${r.gone === 1 ? '' : 's'}. In the years before, ${r.gone === 1 ? 'it stands' : 'they stand'} as ever.`, 'info');
+  return done;
 }
 function addOnLevel(world: World, things: NewThing[], label?: string) { return addThings(world, store.spaceId, onLevel(world, things), label); }
 
@@ -474,7 +493,9 @@ export function flatDouble(): boolean {
 export function flatKey(e: KeyboardEvent): boolean {
   if (!flatHere() || store.pageNow() !== 'map') return false;
   const tag = (e.target as HTMLElement | null)?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
+  // (A tick box just ticked is not a box being typed in: the map's keys go on working, but for its own space bar.)
+  const ticked = tag === 'INPUT' && (e.target as HTMLInputElement).type === 'checkbox' && e.key !== ' ';
+  if ((tag === 'INPUT' && !ticked) || tag === 'TEXTAREA' || tag === 'SELECT') return false;
   if (store.flatLineup && e.key === 'Escape') { store.set({ flatLineup: null }); redraw(); return true; }
   if ((e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey && (store.tool === 'build' || store.tool === 'select') && !store.flatDraft.length) return pickUp();
   if (store.tool === 'build' && store.flatTool.step === 'layout' && layoutPlace() && !store.flatDraft.length) {
@@ -529,9 +550,7 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Delete' || e.key === 'Backspace') {
       const ids = many().things.map((t) => t.id), locked = many().things.filter((t) => t.props.locked === true).map((t) => t.id);
       // (What is locked stays, and stays chosen.)
-      let done = false;
-      if (ids.length) store.execute((w) => { const r = removeThings(w, ids); done = true; return r; });
-      if (done) chooseFlat(locked);
+      if (deleteFlat(ids)) chooseFlat(locked);
       return true;
     }
   }
@@ -539,7 +558,7 @@ export function flatKey(e: KeyboardEvent): boolean {
     const id = store.selection.id;
     const t = thingById(store.world!, id);
     if (t?.props.locked === true) { store.toast('It is locked: unlock it in its settings to delete it.', 'info'); return true; }
-    if (t) { store.execute((w) => removeThings(w, [id])); store.set({ selection: null }); return true; }
+    if (t) { deleteFlat([id]); store.set({ selection: null }); return true; }
   }
   return false;
 }
@@ -763,12 +782,16 @@ export function fillTried(): FillMade | null {
   if (!here || !w || !place) return null;
   const t = fillShown(), hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
   const paint = paintOf(w, store.spaceId);
-  const key = JSON.stringify([t.recipe, t.seed, place, paint?.any ? paint.key : '', w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
+  const key = JSON.stringify([t.recipe, t.seed, place, workYear(), paint?.any ? paint.key : '', w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
   if (filled?.key !== key) {
     const g = place.outline, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < g.length; i += 2) { box[0] = Math.min(box[0], g[i]); box[1] = Math.min(box[1], g[i + 1]); box[2] = Math.max(box[2], g[i]); box[3] = Math.max(box[3], g[i + 1]); }
     // (A remembered fill being changed, D407: what would go with it counts as not there.)
-    const fixed = fixedLayers(), not = place.again ? fillGoes({ id: place.again }, (th) => !fixed.has(th.layer)) : undefined;
+    // (Working in a year, D422: what the fill will replace, and what is gone by then, counts as not there too.)
+    const fixed = fixedLayers(), year = place.again ? null : workYear();
+    const going = year === null ? null : new Set(stoodIn(w, store.spaceId, g, year, (th) => shownThing(here.f, th) && !fixed.has(th.layer)));
+    const not = place.again ? fillGoes({ id: place.again }, (th) => !fixed.has(th.layer))
+      : going ? (th: Thing) => going.has(th.id) || (typeof th.props.gone === 'number' && th.props.gone <= year!) : undefined;
     const all = repeatGround(w, store.spaceId, box, { water: true, built: true, not }), solid = repeatGround(w, store.spaceId, box, { water: true, built: true, lines: false, not });
     const half = Number(roadClass(t.recipe.street).width) / 2;
     const made = fillArea(g, t.recipe, t.seed, {
@@ -1047,14 +1070,22 @@ export function keepFill(): void {
   const name = tpl && sameRecipe(tpl.recipe, t.recipe) ? (tpl.mine ? tpl.name : tpl.name.toLowerCase()) : 'your recipe';
   const remember = { template: t.template, outline: place.outline, inset: place.inset, recipe: t.recipe, seed: t.seed };
   const again = place.again && fillsOf(store.world!, store.spaceId).some((f) => f.id === place.again) ? place.again : null;
-  const ids = store.execute((w) => (again
-    ? changeFillOnMap(w, store.spaceId, again, made, name, { ok: (th) => !fixed.has(th.layer), onto: (things) => onLevel(w, things), remember })
-    : fillOnMap(w, store.spaceId, made, name, (things) => onLevel(w, things), remember)));
+  // (Working in a year, D422: a new fill replaces what stood in its outline: those are gone from that year.)
+  const year = workYear();
+  let replaced = 0;
+  const ids = store.execute((w) => {
+    if (again) return changeFillOnMap(w, store.spaceId, again, made, name, { ok: (th) => !fixed.has(th.layer), onto: (things) => onLevel(w, things), remember });
+    const stood = year === null ? [] : stoodIn(w, store.spaceId, place.outline, year, (th) => shownThing(here.f, th) && !fixed.has(th.layer));
+    const before = stood.length ? goneFrom(w, store.spaceId, stood, year!) : null;
+    replaced = before ? before.result.gone + before.result.erased : 0;
+    const r = fillOnMap(w, store.spaceId, made, name, (things) => onLevel(w, things), remember);
+    return before ? { label: r.label, diffs: [...before.diffs, ...r.diffs], result: r.result } : r;
+  });
   if (!ids) return;
   const w = store.world!;
   lastFill = { space: place.space, outline: place.outline, inset: place.inset, ...(again ? { again } : {}), things: w.tableRevision('flat_thing'), chunks: w.tableRevision('flat_chunk') };
   store.set({ flatFill: null });
-  store.toast(`Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.`);
+  store.toast(`Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.${replaced ? ` What stood there (${replaced.toLocaleString('en')}) is gone from ${year}.` : ''}`);
   redraw();
 }
 

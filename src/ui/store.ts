@@ -498,6 +498,8 @@ export class AppStore {
   flatSite: { space: string; outline: number[]; on?: string } | null = null;
   /** The side view (D420): the line it looks along (x0, y0, x1, y1), how far either side counts (m), heights drawn so many times taller; `drawing`: the line is being dragged. */
   flatSide: { space: string; line: number[]; band: number; tall: number; drawing?: boolean } | null = null;
+  /** Working in a year (D422): what is drawn on a flat map is built in the year the timeline shows; what is deleted is gone from it. */
+  flatFromYear = false;
   /** The next drag on the map draws the side view's line. */
   flatSideDraw = false;
   /** Skyline (D419): the peaks being tried: where, how high, how far the heights fall away. */

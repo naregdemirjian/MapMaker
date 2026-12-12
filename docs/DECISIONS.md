@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D422. City maps, step C6, fourth part: working in a year (12 December 2026)
+
+**Why.** The plan: "working in a year": a map's history made by working at a year on the timeline, not by typing years
+into each thing's settings (the years a thing is built and gone are in since D393).
+
+**What.**
+- A tick **Work in 1850** at the top (it names the year the timeline shows). Unticked, all is as before.
+- Ticked, **what is drawn or made is built that year**: a street, a building, a stamp, a layout, a fill, a strip, a
+  site (every way of adding goes through one place). In the years before it is not on the map.
+- Ticked, **what is deleted is gone from that year on, not erased** (the Delete key, the Delete buttons, many at
+  once): go back on the timeline and it stands. A note says so. A thing made that very year, or later, is erased: it
+  never stood before.
+- Ticked, **a fill kept over standing buildings replaces them**: those inside its outline (and lines wholly inside)
+  are gone from that year, the new ones built that year, in one undo step. What is locked or on a fixed layer stays
+  and is built round, as before; so does what is built in a later year.
+- The map's keys work straight after a tick box at the top is ticked (they did nothing until the map was clicked).
+
+**Checked**: type check; `test/flat-years.test.ts` (2: built and gone by year, erased when made that year, locked
+things, one undo; what a fill replaces); `npm test` (1,020 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0
+errors), a town of 508 houses and 15 streets: in 1850 a street and a hall drawn (built 1850), a block filled anew (12
+houses gone from 1850, 11 buildings built 1850; one undo takes both back, redo brings both); in 1900 a house and the
+hall deleted (gone from 1900), a building drawn and deleted (erased; undone), 53 things chosen in a box deleted
+(gone); the map seen in 1840, 1870 and 1950; unticked, a delete erases; ticked again, the Delete key works at once.
+Pictures: `docs/research/city-maps/c6d/`.
+
+**Not built**: the tick is not kept with the project (off at each start, so nothing happens unasked); a fill changed
+afterwards (D407) remakes its things without the year; moving or reshaping a thing in a year changes it in all years;
+the ground's heights and the sea's level have no years yet (the plan's "ground and sea by year"); years spread between
+outlines. **A choice of the app's**: the year is the timeline's, in the map's calendar. **Not checked in the app**: a
+stamp, a layout, a strip and a site made in a year (they go the same way as the street and the fill).
+
 ### D421. City maps, step C6, third part: the map tilted (12 December 2026)
 
 **Why.** The plan's third way to see heights: "the map tilted" ("the buildings' drawing with a slanted camera (WebGL

@@ -324,6 +324,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   near and the middle branch): buildings with a height, sorted far to near along `TILT`, each its walls whose
   outward side faces the viewer (`wallColour`: darker the less it faces the light) and its roof; not in the far
   pictures, not in Send to…. The tick: `flat-tilt` in `FlatTop`.
+  **Working in a year** (D422): `src/domain/flat-years.ts`: `builtIn` (new things get `built`), `goneFrom` (things get
+  `gone`; those built that year or later are removed; locked stay; twins go along), `stoodIn` (what a fill replaces).
+  The tick `flat-from-year` (`WorkYear` in `FlatTop`) sets `store.flatFromYear` (transient); `workYear()` in
+  `flat-tool.ts` is the painter's year when ticked. `onLevel` (every way the interface adds things) applies `builtIn`;
+  `deleteFlat` (the Delete key and buttons) uses `goneFrom`; `fillTried` counts what stood as not there and `keepFill`
+  joins `goneFrom` with `fillOnMap` in one step. `flatKey` no longer ignores keys while a tick box has the focus.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

@@ -302,3 +302,10 @@ strip over the map shows what stands along it, in true proportion), `2-heights-d
 
 `c6c/`: the same city with two peaks. `1-flat-the-whole-city`, then tilted: `2-tilted-one-step-nearer`,
 `3-the-middle`, `4-nearer`, `5-near`, `6-without-the-heights-colours`, `7-the-film-look`, `8-the-old-look`.
+
+## Step C6, fourth part (D422): working in a year
+
+`c6d/`: a town of 508 houses. `1-the-old-town` (no years: it was always there), `2-a-fill-tried-in-1850` (with "Work
+in 1850" ticked: a street and a hall drawn, a block of courtyards tried over standing houses), `3-in-1850` (kept: the
+12 houses are gone from 1850), `4-in-1900` (the hall and two blocks deleted in 1900, a works built), `5-back-in-1840`
+(the old town stands whole), `6-in-1870`.

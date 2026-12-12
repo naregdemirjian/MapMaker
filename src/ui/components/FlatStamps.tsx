@@ -2,9 +2,9 @@
 // lock, delete, save as a stamp), and the Stamp tool's choices (the stamps of the project; turned, size, joins).
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
-import { removeThings, formatLength, type FlatSettings, type FlatKind } from '../../domain/flat.ts';
+import { formatLength, type FlatSettings, type FlatKind } from '../../domain/flat.ts';
 import { transformThings, copyThings, lockThings, stampOf, saveStamp, myStamps, deleteStamp, boxOfThings } from '../../domain/flat-stamps.ts';
-import { flatManyThings, chooseFlat } from '../flat-tool.ts';
+import { flatManyThings, chooseFlat, deleteFlat } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { ManyChange } from './FlatFind.tsx';
 import { ManyNames } from './FlatNames.tsx';
@@ -59,7 +59,7 @@ export function FlatManyProperties({ f, spaceId }: { f: FlatSettings; spaceId: s
         <button className="small" onClick={copy} title="Copies beside them, chosen: drag them where they belong" data-testid="many-copy">Copy</button>
         {free > 0 && <button className="small" onClick={() => s.execute((w) => lockThings(w, ids, true))} title="Locked: they cannot be moved, reshaped or deleted, by hand or by a maker, until unlocked" data-testid="many-lock">Lock</button>}
         {locked > 0 && <button className="small" onClick={() => s.execute((w) => lockThings(w, ids, false))} data-testid="many-unlock">Unlock</button>}
-        <button className="small danger" disabled={!free} onClick={() => { const keep = things.filter((t) => t.props.locked === true).map((t) => t.id); let done = false; s.execute((w) => { const r = removeThings(w, ids); done = true; return r; }); if (done) chooseFlat(keep); }} data-testid="many-delete">Delete</button>
+        <button className="small danger" disabled={!free} onClick={() => { const keep = things.filter((t) => t.props.locked === true).map((t) => t.id); if (deleteFlat(ids)) chooseFlat(keep); }} data-testid="many-delete">Delete</button>
       </div>
       <ManyChange things={things} />
       <MakeReal things={things} />
