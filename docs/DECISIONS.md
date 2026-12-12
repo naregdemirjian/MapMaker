@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D409. City maps, step C4, second part: strips along a shore (12 December 2026)
+
+**Why.** A seafront is bands side by side: sand, a walk, a road, the first row of houses. Drawing each along a
+bending shore by hand is slow; the plan gives it to a maker with templates from the measured seafronts (D388).
+
+**What.** A maker **Strip**, after Fill. The user clicks a line (a shore, a bank, a road); the bands lie beside
+it, the first next to it, tried on the map; Keep (Enter), Try another, Cancel (Esc); one Undo. What is made is
+ordinary things: areas, lines, buildings.
+- **A band** is land of a cover, a line of a kind (in the middle of its room), a row of buildings (width,
+  depth, gap, how unequal; fronts towards the line), or room left empty. Each has its kind chooser and its
+  widths; bands are added, taken out, moved nearer the line. Kinds of the user's own are offered like any.
+- **Four templates**, their numbers from the 14 seafronts in `real/numbers.json`: **Beach** (sand 95 m; the
+  twelve beaches' middle 98, 35 to 204); **Coast walk** (no sand; road at 25 m, fronts at 50; Havana 24 and 47,
+  Mumbai 29 and 58); **Beach and coast walk** (sand 90, road 22 m behind it, fronts 56; Nice, Rio, Brighton,
+  Tel Aviv: road 18 to 42, fronts 49 to 76; front row 330 m², theirs 334); **Beach and park** (sand 150, a
+  park with a path, road 86 m behind the sand, fronts 96; Santa Monica, Venice, Miami Beach, Bondi: road 64
+  to 121, fronts 71 to 128; front row 225 m², theirs 223). A changed template is called "your own strip".
+- **The side**: the drier one (probed at 15, 45 and 100 m), or left or right as the user says.
+- **Follow the shore** (on at first, a tick): where the line runs within 80 m of water it is moved onto the
+  water's edge, so the sand begins at the water however roughly the line was clicked. Elsewhere, as drawn.
+- Buildings keep off water and off what is on the map. Locked layers refuse Keep.
+
+**Faults seen and mended.** A line clicked every 300 m left slivers of bare ground between sand and sea, or
+sand in the sea: hence "follow the shore". The road and houses 250 m back copied every turn of the shore, with
+kinks at its bends: a band is now the smoother the further from the line (evened over half its distance).
+
+**Not built, knowingly.** The plan's other strips (quay, marina, river walk, boulevard, main street, town wall,
+a line with stops): not measured yet. Strips saved to the library. A strip is not remembered as a fill is.
+Bands do not stop at what is there (sand runs over a road). Houses are plain boxes of one kind.
+
+**Checked.** Type check; three new tests (widths, order and side on a straight line; a bent shore: nothing
+folds, no house on its neighbour or on the sand; the dry side, the shore followed, one undo); `npm test`
+(990 pass, 0 fail); build. In the test browser at 1,916 × 1,118, a 4 × 2.4 km map with a sea: a shore clicked
+30 m off either way, followed; the four templates tried (150, 0, 126 and 177 buildings on 3.7 km); a width
+changed, a band out, a row added, the other side, Try another; kept by Enter (182 things), one Undo, Redo; a
+second strip inland not moved to water; Esc; 0 errors. Pictures: `docs/research/city-maps/c4b/`.
+
 ### D408. City maps, step C4, first part: "like there" (12 December 2026)
 
 **Why.** The plan calls it the heart of the design: point at a place you made by hand, the app measures it,

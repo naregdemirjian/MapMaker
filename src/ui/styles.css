@@ -1314,3 +1314,9 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-options:not(.side) .layout-list { flex-direction: row; flex-wrap: wrap; }
 .flat-options:not(.side) .layout-item svg { display: none; }
 .flat-options:not(.side) .layout-item { min-height: 0; }
+.strip-bands { display: flex; flex-direction: column; gap: 6px; }
+.strip-band { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px; border: 1px solid var(--line, #3a3a3a); border-radius: 4px; }
+.strip-band-head { display: flex; align-items: baseline; gap: 6px; }
+.strip-band-head b { flex: 1 1 auto; font-weight: 600; }
+.strip-add { flex-wrap: wrap; }
+.strip-band-head .nowrap { white-space: nowrap; }

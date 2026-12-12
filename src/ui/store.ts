@@ -491,6 +491,8 @@ export class AppStore {
   flatConnect: { space: string; points: number[] } | null = null;
   /** Fill (D400) on a flat map: the area being filled while it is tried; `inset`: its outline lies so far inside the middles of the streets round it (a block clicked). */
   flatFill: { space: string; outline: number[]; inset: number; /** The remembered fill being changed (D407): its things count as not there. */ again?: string } | null = null;
+  /** Strip (D409): the line the bands are tried along. */
+  flatStrip: { space: string; line: number[] } | null = null;
   /** Divide (D404): the block or area being cut into lots (`of`: the area of the map it is, if it is one). */
   flatDivide: { space: string; outline: number[]; of: string | null } | null = null;
   /** Fill: a remembered fill clicked on (D407), offered to be changed or taken out; `block`: the block or area the click would fill else. */

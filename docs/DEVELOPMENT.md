@@ -227,6 +227,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the share of shared walls, of houses on the cross streets, the spread of the fronts and long buildings lying
   both ways; gaps and open lots along each side of each street between the streets across. `fillLike` in
   `flat-tool.ts`; `flatTool.fill.like`; the template id `like` in the panel.
+- **Strip** (D409, `src/domain/flat-strip.ts`): `Band` (land, line, row, gap), `STRIP_TEMPLATES`,
+  `stripAlong(line, bands, side, seed, {keepBuilding})` (pure: the line smoothed and made dense, each band's
+  edges the line moved sideways, folds left out, evened over half the distance; a row's houses set along its
+  front line), `drySide`, `toShore(line, wet, reach)` (each point to the water's edge across the line, the
+  offsets evened), `stripOnMap` (one step). `store.flatStrip` (the line), `flatTool.strip` (template, bands,
+  side, seed, shore); `stripPlace`, `stripTried` (cached), `stripSideNow`, `stripMoved`, `keepStrip` in
+  `flat-tool.ts`; the panel `FlatStrip.tsx`.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

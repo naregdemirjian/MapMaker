@@ -216,3 +216,10 @@ a veil, the hall showing through), `3-changed` (kept: the hall still there, the 
 `c4a/`: a village as if made by hand (left) measured, and an area filled like it. `1-like-there-tried` (the
 panel's numbers are the village's; the area tried), `2-the-village-and-the-fill` (kept), `3-close-in` (the
 village's edge on the left, the fill on the right).
+
+## Step C4, second part (D409): strips along a shore
+
+`c4b/`: a 4 × 2.4 km map with a sea, the shore clicked roughly. `1-beach-and-coast-walk-tried` (the panel:
+templates, side, each band), `2-beach-and-park-tried`, `3-bands-of-your-own` (the sand narrower, a park out, a
+second row of buildings), `4-kept`, `5-close-in`, `6-as-drawn-and-following-the-shore` (above: the line as
+clicked, 30 m off either way; below: moved onto the water's edge).

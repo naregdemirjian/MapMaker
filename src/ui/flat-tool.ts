@@ -12,6 +12,7 @@ import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, w
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
 import { likeThere } from '../domain/flat-like.ts';
+import { stripAlong, stripOnMap, drySide, toShore, STRIP_TEMPLATES, type StripMade } from '../domain/flat-strip.ts';
 import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, fillsOf, fillAt, fillThings, takeOutFill, changeFillOnMap, fillGoes, type FillMade, type Recipe, type Filled } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
@@ -249,6 +250,12 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       addDraftPoint(q);
       return true;
     }
+    case 'strip': {
+      // The line the bands follow, click by click.
+      if (!store.flatDraft.length && store.flatStrip) store.set({ flatStrip: null });
+      addDraftPoint(q);
+      return true;
+    }
     case 'divide': {
       // Into lots: a block or an area clicked. Along a line: the line, click by click.
       if (tool.divide.way === 'lots') { dividePick(view, p, q); return true; }
@@ -417,6 +424,10 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Enter') { changeOldFill(); return true; }
     if (e.key === 'Escape') { store.set({ flatFillOld: null }); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'strip' && stripPlace() && !store.flatDraft.length) {
+    if (e.key === 'Enter') { keepStrip(); return true; }
+    if (e.key === 'Escape') { store.set({ flatStrip: null }); redraw(); return true; }
+  }
   if (store.tool === 'build' && store.flatTool.step === 'divide' && dividePlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepDivide(); return true; }
     if (e.key === 'Escape') { store.set({ flatDivide: null }); redraw(); return true; }
@@ -456,7 +467,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'fill' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'fill' || step === 'strip' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -468,6 +479,7 @@ function finishDraft(): void {
   const n = g.length / 2;
   if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
   if (tool.step === 'fill') { if (n >= 3) { if (tool.fill.like) fillLike(g); else store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 } }); } redraw(); return; }
+  if (tool.step === 'strip') { if (n >= 2) store.set({ flatStrip: { space: store.spaceId, line: g } }); redraw(); return; }
   if (tool.step === 'divide') { if (n >= 2) cutAlong(g); redraw(); return; }
   if (tool.step === 'connect') { if (n >= 2) store.set({ flatConnect: { space: store.spaceId, points: g }, flatTool: { ...tool, connect: { ...tool.connect, alt: 0 } } }); redraw(); return; }
   if (tool.step === 'repeat') { if (tool.repeat.where === 'line' ? n >= 2 : n >= 3) setRepeatPlace(tool.repeat.where === 'line' ? { line: g } : { area: g }); redraw(); return; }
@@ -701,6 +713,55 @@ export function fillTried(): FillMade | null {
   }
   return filled.made;
 }
+// ------------------------------------------------------------------------------------------------ Strip (D409)
+
+/** The line the bands are tried along, on the map in view. */
+export function stripPlace() { const p = store.flatStrip; return p && p.space === store.spaceId ? p : null; }
+let stripped: { key: string; made: StripMade; side: 1 | -1; line: number[]; moved: number } | null = null;
+/** What the bands would make along the line: kept until something changes. Buildings keep off water and off what is on the map. */
+export function stripTried(): StripMade | null {
+  const here = flatHere(), w = store.world, place = stripPlace();
+  if (!here || !w || !place) return null;
+  const t = store.flatTool.strip, hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
+  const key = JSON.stringify([t.bands, t.side, t.seed, t.shore, place, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
+  if (stripped?.key !== key) {
+    const drawn = place.line, room = t.bands.reduce((s, b) => s + (b.what === 'row' ? b.depth : b.width), 0) + 110, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < drawn.length; i += 2) { box[0] = Math.min(box[0], drawn[i] - room); box[1] = Math.min(box[1], drawn[i + 1] - room); box[2] = Math.max(box[2], drawn[i] + room); box[3] = Math.max(box[3], drawn[i + 1] + room); }
+    const all = repeatGround(w, store.spaceId, box, { water: true, built: true });
+    const shore = t.shore ? toShore(drawn, (x, y) => all.water(x, y)) : { line: drawn, moved: 0 }, g = shore.moved > 0 ? shore.line : drawn;
+    const side = t.side || drySide(g, (x, y) => all.water(x, y));
+    const made = stripAlong(g, t.bands, side, t.seed, {
+      keepBuilding: (ring) => {
+        let mx = 0, my = 0;
+        for (let i = 0; i < ring.length; i += 2) { mx += ring[i] / (ring.length / 2); my += ring[i + 1] / (ring.length / 2); if (all.water(ring[i], ring[i + 1]) || all.built(ring[i], ring[i + 1], 1)) return false; }
+        return !all.water(mx, my) && !all.built(mx, my, 1);
+      },
+    });
+    stripped = { key, made, side, line: g, moved: shore.moved };
+  }
+  return stripped.made;
+}
+/** The side the bands lie on now (where the panel says "the dry side": the one found). */
+export function stripSideNow(): 1 | -1 { stripTried(); return stripped?.side ?? 1; }
+/** How many metres of the line were moved onto the water's edge. */
+export function stripMoved(): number { stripTried(); return stripped?.moved ?? 0; }
+/** Keep what is tried: its land, lines and buildings, ordinary things, in one step. */
+export function keepStrip(): void {
+  const here = flatHere(), made = stripPlace() ? stripTried() : null;
+  if (!here || !made) return;
+  const kinds: FlatKind[] = [];
+  if (made.areas.length) kinds.push('area');
+  if (made.lines.length) kinds.push('road');
+  if (made.buildings.length) kinds.push('building');
+  if (lockedFor(kinds)) return;
+  const t = store.flatTool.strip, tpl = STRIP_TEMPLATES.find((x) => x.id === t.template), name = tpl && JSON.stringify(tpl.bands) === JSON.stringify(t.bands) ? tpl.name.toLowerCase() : 'your bands';
+  const ids = store.execute((w) => stripOnMap(w, store.spaceId, made, name, (things) => onLevel(w, things)));
+  if (!ids) return;
+  store.set({ flatStrip: null });
+  store.toast(`Made: ${made.areas.length} area${made.areas.length === 1 ? '' : 's'} of land, ${made.lines.length} line${made.lines.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.`);
+  redraw();
+}
+
 // ------------------------------------------------------------------------------------------------ Divide (D404)
 
 /** The block or area being divided, on the map in view. */
@@ -1128,7 +1189,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     const g = cursor ? [...store.flatDraft, cursor[0], cursor[1]] : store.flatDraft;
     const area = ['land', 'buildings', 'layout', 'fill'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
     // (With symmetry on, D399: the same line or area as it will lie in the other parts.)
-    if (sym && !['layout', 'connect', 'repeat', 'fill', 'divide'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
+    if (sym && !['layout', 'connect', 'repeat', 'fill', 'strip', 'divide'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
     line(g, area, '#1a73e8', 2, area ? [6, 4] : []);
     handles(store.flatDraft);
   }
@@ -1232,6 +1293,27 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     if (place && !store.flatDraft.length) line(place.outline, true, '#1a73e8', 1.5, [6, 4]);
     const old = fillOld();
     if (old && !store.flatDraft.length) line(old.fill.outline, true, '#d9661a', 2.5, [9, 5]);
+  }
+  // A strip being tried (D409): its line, and each band as it would lie.
+  if (store.tool === 'build' && store.flatTool.step === 'strip') {
+    const place = stripPlace(), made = place && !store.flatDraft.length ? stripTried() : null;
+    if (made) {
+      for (const a of made.areas) {
+        ctx.beginPath();
+        for (let i = 0; i < a.geom.length; i += 2) { const sc = toScreen(view, a.geom[i], a.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+        ctx.closePath(); ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = coverOf(a.props!.cover).fill; ctx.fill(); ctx.restore();
+        ctx.strokeStyle = 'rgba(217,102,26,0.9)'; ctx.lineWidth = 1; ctx.stroke();
+      }
+      for (const l of made.lines) {
+        ctx.beginPath();
+        for (let i = 0; i < l.geom.length; i += 2) { const sc = toScreen(view, l.geom[i], l.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+        ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(217,102,26,0.85)'; ctx.lineWidth = Math.max(1.5, Number(roadClass(l.props!.cls).width) / mpp); ctx.stroke();
+      }
+      ctx.beginPath();
+      for (const b of made.buildings) { for (let i = 0; i < b.geom.length; i += 2) { const sc = toScreen(view, b.geom[i], b.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); } ctx.closePath(); }
+      ctx.fillStyle = 'rgba(217,102,26,0.45)'; ctx.fill(); ctx.strokeStyle = 'rgba(150,60,10,0.9)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    if (place && !store.flatDraft.length) line(made && stripped ? stripped.line : place.line, false, '#1a73e8', 2, [6, 4]);
   }
   // Divide being tried (D404): the area, its lots and the lines between them.
   if (store.tool === 'build' && store.flatTool.step === 'divide') {
