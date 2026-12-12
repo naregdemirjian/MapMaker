@@ -386,7 +386,7 @@ export function layOut(world: World, spaceId: string, place: LayoutPlace, ask: L
   const ob = boxOfRing(place.outline), long = Math.max(ob[2] - ob[0], ob[3] - ob[1]);
   const gone: string[] = [], kept: NewThing[] = [];
   if (o.replace) for (const t of thingsIn(world, spaceId, ob)) {
-    if (t.kind !== 'road') continue;
+    if (t.kind !== 'road' || t.props.locked === true) continue;
     const b = bboxOf(t);
     if (b[2] < ob[0] || b[0] > ob[2] || b[3] < ob[1] || b[1] > ob[3]) continue;
     const g = t.props.straight ? t.geom : smoothRoad(t), parts = outsideRing(g, place.outline, Math.max(1, long / 2000));

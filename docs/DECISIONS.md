@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D395. City maps, step C2, second part: the pens and the lock (12 December 2026)
+
+**Why.** The plan's "By hand": the line pen joins what it meets as its kind says and makes the bridge or tunnel by
+itself; a key draws free of all help; a key picks up a kind; a building of any outline; a lock that every maker
+respects. The user's kinds decide, not the app.
+
+**What.**
+- **A kind of line says two things more** (in its settings): **Over water**: a bridge (as before), a tunnel, or
+  it runs on as it is; **Other lines**: joins them (as before), passes over, or passes under. A tunnel is drawn
+  as dashes under the water, the line itself on dry ground only. A kind that passes over is drawn after the
+  others with its own edges, so it cuts across them as a flyover does; one that passes under is drawn first. The
+  kinds that came with the app are as they were.
+- **The line pen** follows the kind: it lands on the lines it meets only if its kind joins; its box reads
+  "Tunnels under water" for a tunnelling kind. **Alt held: free of all help** (no landing on lines).
+- **The key I** picks up the kind of the thing under the mouse (a line with its width, land, a building, a name,
+  a symbol, water): its tool is taken with that kind.
+- **A building of any outline**: in "Draw one", click its corners (double-click finishes); dragging a rectangle
+  stays.
+- **Lock a thing** (its settings, "Locked"): it is chosen as any other but cannot be moved, reshaped or deleted,
+  by hand or by a maker (a layout laid "in place of the roads there" leaves it whole), until unlocked. Its name
+  and kind can still be set. A layer's lock is as before.
+
+**Checked.** Type check; `npm test` (947 pass, 0 fail; three new tests: the kinds' two settings and their way
+through a pack, the dry stretches and the stretch over water of a line across a lake, the lock by hand and under
+a maker); build. In the test browser at 1,916 × 1,118: a kind "Metro" (tunnel, passes under) and a kind "Flyover"
+(bridge, passes over) made and drawn across a lake and streets; a road's end clicked 4 m from a street lands on
+it, with Alt it stays where clicked; I over the metro takes the Roads tool with that kind and width; a building of
+five corners drawn; a locked road stays under a drag and under Delete; 0 errors. An ordinary map: 0 pixels differ
+on the map. Pictures: `docs/research/city-maps/c2b/`.
+
+**Not done, known.** Passing over and under is the order of drawing: a line passes over every line it crosses,
+not some. A tunnel shows under water only (not through a hill). Locking an area, or many things at once, comes
+with choosing many (next part). "Parts on top of each other" of a building are two buildings with their heights;
+heights are not drawn before C6. Far out (a whole city in view) kept squares draw their lines the plain way.
+
 ### D394. City maps, step C2, first part: a layout of main roads for a whole city (12 December 2026)
 
 **Why.** A city of 50 km cannot be drawn road by road (D389). Its main roads come the way the rest does: outline,

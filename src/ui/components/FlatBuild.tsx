@@ -6,6 +6,7 @@ import { Api } from '../api.ts';
 import { BUILD_STEPS, MAKE_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
+import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
@@ -204,10 +205,12 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
           <label className="inline" title="How the grid is turned">Turned <input type="number" min={-90} max={90} value={t.roads.angle} onChange={(e) => set('roads', { angle: num(e.target.value, -90, 90, 0) })} />°</label>
           <span className="muted">Drag a rectangle: streets fill it.</span>
         </> : <>
-          <label className="check inline"><input type="checkbox" checked={t.roads.join} onChange={(e) => set('roads', { join: e.target.checked })} /> Joins roads it meets</label>
-          <label className="check inline"><input type="checkbox" checked={t.roads.bridges} onChange={(e) => set('roads', { bridges: e.target.checked })} /> Bridges over water</label>
+          {meetsOf(roadClass(t.roads.cls)) === 'join'
+            ? <label className="check inline" title="Each point clicked near a line lands on it. Hold Alt to draw free of all help."><input type="checkbox" checked={t.roads.join} onChange={(e) => set('roads', { join: e.target.checked })} /> Joins roads it meets</label>
+            : <span className="muted" data-testid="road-meets">Passes {meetsOf(roadClass(t.roads.cls))} the lines it meets (its kind says so).</span>}
+          {overWater(roadClass(t.roads.cls)) !== 'none' && <label className="check inline" title="Made by itself where the line crosses water, as its kind says"><input type="checkbox" checked={t.roads.bridges} onChange={(e) => set('roads', { bridges: e.target.checked })} data-testid="road-bridges" /> {overWater(roadClass(t.roads.cls)) === 'tunnel' ? 'Tunnels under water' : 'Bridges over water'}</label>}
           <label className="check inline"><input type="checkbox" checked={t.roads.straight} onChange={(e) => set('roads', { straight: e.target.checked })} /> Straight</label>
-          {drafting || <span className="muted">Click its points; double-click to finish.</span>}
+          {drafting || <span className="muted">Click its points; double-click to finish. Alt: free of all help. I: pick up the kind under the mouse.</span>}
         </>}
       </>}
       {t.step === 'buildings' && <>
@@ -217,7 +220,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
           <label className="inline" title="How deep the houses are">Deep <input type="number" min={2} max={200} value={t.buildings.depth} onChange={(e) => set('buildings', { depth: num(e.target.value, 2, 200, 11) })} /> m</label>
           <label className="inline" title="The gap between houses (0: a terrace)">Gaps <input type="number" min={0} max={200} value={t.buildings.gap} onChange={(e) => set('buildings', { gap: num(e.target.value, 0, 200, 3) })} /> m</label>
         </>}
-        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street: houses along both sides.' : t.buildings.mode === 'block' ? 'Click in a block of streets: houses along its edges, yards behind. Or click round any block, Enter to finish.' : 'Drag out a building: it is squared to the nearest street.'}</span>{drafting}
+        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street: houses along both sides.' : t.buildings.mode === 'block' ? 'Click in a block of streets: houses along its edges, yards behind. Or click round any block, Enter to finish.' : 'Drag out a building: it is squared to the nearest street. Or click its corners, for any outline; double-click finishes.'}</span>{drafting}
       </>}
       {t.step === 'symbols' && <>
         <SymbolPicker value={t.symbols.sym} onChange={(sym) => set('symbols', { sym })} />
@@ -455,7 +458,7 @@ export function FlatThingProperties({ id }: { id: string }) {
   if (!here || !t) return <div className="muted pad">That is no longer on the map.</div>;
   const { f } = here;
   const up = (patch: Record<string, unknown>, label: string) => s.execute((w) => updateThing(w, t.id, { props: patch }, label));
-  const layers = f.layers.filter((l) => l.group === KIND_GROUP[t.kind]);
+  const layers = f.layers.filter((l) => l.group === KIND_GROUP[t.kind]), locked = t.props.locked === true;
   const what = t.kind === 'road' ? roadClass(t.props.cls).name : t.kind === 'area' ? coverOf(t.props.cover).name : t.kind === 'building' ? buildingClass(t.props.cls).name : t.kind === 'name' ? nameKind(t.props.nk).name : t.kind === 'symbol' ? symbolName(String(t.props.sym)) : t.kind === 'picture' ? (t.props.pin ? 'Photo pin' : 'Picture') : t.kind === 'river' ? 'River' : 'Lake';
   const size = t.kind === 'road' ? formatLength(lineLength(smoothRoad(t)), f.unit) : t.kind === 'river' ? formatLength(lineLength(t.geom), f.unit) : t.kind === 'area' || t.kind === 'lake' || t.kind === 'building' ? `${Math.round(ringArea(t.geom)).toLocaleString('en')} m²` : '';
   return (
@@ -466,7 +469,7 @@ export function FlatThingProperties({ id }: { id: string }) {
       {t.kind === 'road' && <>
         <label>Kind<select value={roadClass(t.props.cls).id} onChange={(e) => up({ cls: e.target.value, width: undefined }, 'Change the road')} data-testid="flat-road-class">{kindOptions(s.world!, 'road', t.props.cls)}</select></label>
         <label>Width (m)<input type="number" min={0.5} step={0.5} value={Number(t.props.width ?? roadClass(t.props.cls).width)} onChange={(e) => up({ width: num(e.target.value, 0.5, 500, 8) }, 'Change the width')} data-testid="flat-road-width" /></label>
-        <label className="check"><input type="checkbox" checked={t.props.bridges !== false} onChange={(e) => up({ bridges: e.target.checked }, 'Bridges')} /> Bridges over water</label>
+        {overWater(roadClass(t.props.cls)) !== 'none' && <label className="check"><input type="checkbox" checked={t.props.bridges !== false} onChange={(e) => up({ bridges: e.target.checked }, 'Bridges')} /> {overWater(roadClass(t.props.cls)) === 'tunnel' ? 'Tunnels under water' : 'Bridges over water'}</label>}
         <label className="check"><input type="checkbox" checked={!!t.props.straight} onChange={(e) => up({ straight: e.target.checked }, 'Straight')} /> Straight</label>
         <label className="check"><input type="checkbox" checked={t.props.label !== false} onChange={(e) => up({ label: e.target.checked }, 'Name along it')} /> Its name along it</label>
       </>}
@@ -513,8 +516,9 @@ export function FlatThingProperties({ id }: { id: string }) {
       </>}
       <ThingStanding thing={t} />
       <SaveAsKind thing={t} />
-      <button className="small danger" onClick={() => { s.execute((w) => removeThings(w, [t.id])); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>
-      <div className="muted small-hint">Drag it to move it; drag its points to reshape it (Alt+click a point takes it away). Delete key takes it away.</div>
+      <label className="check" title="Locked: it cannot be moved, reshaped or deleted, by hand or by a maker, until it is unlocked"><input type="checkbox" checked={locked} onChange={(e) => up({ locked: e.target.checked ? true : undefined }, e.target.checked ? 'Lock' : 'Unlock')} data-testid="flat-thing-locked" /> Locked</label>
+      <button className="small danger" disabled={locked} onClick={() => { s.execute((w) => removeThings(w, [t.id])); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>
+      <div className="muted small-hint">{locked ? 'Locked: it stays where it is, as it is, until unlocked.' : 'Drag it to move it; drag its points to reshape it (Alt+click a point takes it away). Delete key takes it away.'}</div>
     </div>
   );
 }

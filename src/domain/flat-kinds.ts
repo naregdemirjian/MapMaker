@@ -13,7 +13,10 @@ import { flatOf } from './flat.ts';
 
 // ------------------------------------------------------------------------------------------------ the starter kinds
 
-export interface RoadClass { id: string; name: string; width: number; rank: number; style: 'road' | 'dash' | 'rail' | 'wall' | 'hedge'; fill: string; casing?: string; minPx: number; hideBelow: number; /** Drawn as a main road: its colour kept when thin, the looks' main colour. */ main?: boolean; /** Its colours are the user's: no look recolours it. */ own?: boolean; /** How high it stands, m (a wall, a deck); the level it lies on (D393). */ height?: number; level?: string }
+export interface RoadClass { id: string; name: string; width: number; rank: number; style: 'road' | 'dash' | 'rail' | 'wall' | 'hedge'; fill: string; casing?: string; minPx: number; hideBelow: number; /** Drawn as a main road: its colour kept when thin, the looks' main colour. */ main?: boolean; /** Its colours are the user's: no look recolours it. */ own?: boolean; /** How high it stands, m (a wall, a deck); the level it lies on (D393). */ height?: number; level?: string; /** Over water (D395): a bridge, a tunnel, or it runs on as it is. Unset: a bridge, but for walls and hedges. */ water?: 'bridge' | 'tunnel' | 'none'; /** Other lines it meets (D395): it joins them, or passes over or under them. Unset: joins. */ meets?: 'join' | 'over' | 'under' }
+/** What a kind of line does over water, and with the lines it meets (D395). */
+export const overWater = (k: RoadClass): 'bridge' | 'tunnel' | 'none' => k.water ?? (k.style === 'hedge' || k.style === 'wall' ? 'none' : 'bridge');
+export const meetsOf = (k: RoadClass): 'join' | 'over' | 'under' => k.meets ?? 'join';
 export const ROAD_CLASSES: RoadClass[] = [
   { id: 'main', name: 'Main road', main: true, width: 12, rank: 6, style: 'road', fill: '#f6d36b', casing: '#8a6a32', minPx: 1.6, hideBelow: 0 },
   { id: 'road', name: 'Road', width: 8, rank: 5, style: 'road', fill: '#ffffff', minPx: 1.2, hideBelow: 0 },

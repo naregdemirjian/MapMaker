@@ -1,6 +1,6 @@
 // The Build tool of a flat map (D381) on the map: what a press, a drag, a click, a double-click and the keys do in each
 // step of the build bar, choosing and moving things with Select, and what is shown while drawing.
-import { useKinds, kindOfThing } from '../domain/flat-kinds.ts';
+import { useKinds, kindOfThing, meetsOf } from '../domain/flat-kinds.ts';
 import { GROUND_LEVEL } from '../domain/flat.ts';
 import type { World } from '../world-model/world.ts';
 import { store } from './store.ts';
@@ -101,6 +101,8 @@ type Drag =
   | { kind: 'point'; id: string; index: number; to: Pt };
 let drag: Drag = { kind: 'none' };
 let cursor: Pt | null = null;
+/** Where the pointer was last, on the view (for the key that picks up the kind under it). */
+let pointer: { view: View; p: Pt } | null = null;
 
 /** Whether this map and tool take the pointer (a flat map, in Map Studio, with the Build tool or Select). */
 export function flatTakes(): boolean { return !!flatHere() && (store.tool === 'build' || store.tool === 'select') && store.pageNow() === 'map'; }
@@ -118,6 +120,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
   if (store.tool === 'select') {
     const t = chosen();
     if (!t) return false;
+    // (A locked thing, D395, is chosen as any other but stays where it is: the drag moves the map.)
+    if (t.props.locked === true) return false;
     if (t.kind !== 'symbol' && t.kind !== 'name' && t.kind !== 'picture' && t.geom.length >= 4) {
       for (let i = 0; i < t.geom.length; i += 2) if (Math.hypot(t.geom[i] - q[0], t.geom[i + 1] - q[1]) <= 6 * mpp) {
         if (e.altKey && t.geom.length > (t.kind === 'road' || t.kind === 'river' ? 4 : 6)) { store.execute((w) => updateThing(w, t.id, { geom: [...t.geom.slice(0, i), ...t.geom.slice(i + 2)] }, 'Take a point away')); return true; }
@@ -143,7 +147,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       return true;
     case 'roads':
       if (tool.roads.mode === 'grid') { drag = { kind: 'box', from: q, to: q }; return true; }
-      addDraftPoint(tool.roads.join ? snapToRoad(store.world!, store.spaceId, q[0], q[1], 8 * mpp) ?? q : q);
+      // The pen joins the lines it meets if its kind does (D395); with Alt held it draws free of all help.
+      addDraftPoint(tool.roads.join && !e.altKey && meetsOf(roadClass(tool.roads.cls)) === 'join' ? snapToRoad(store.world!, store.spaceId, q[0], q[1], 8 * mpp) ?? q : q);
       return true;
     case 'land': addDraftPoint(q); return true;
     case 'layout':
@@ -169,6 +174,7 @@ export function flatMove(view: View, p: Pt): boolean {
   if (!flatHere()) return false;
   const q = toPlan(view, p);
   cursor = q;
+  pointer = { view, p };
   if (!q) return false;
   switch (drag.kind) {
     case 'stroke': { const last = drag.points[drag.points.length - 1]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) > metresPerPx(view) * 3) drag.points.push(q); redraw(); return true; }
@@ -193,7 +199,11 @@ export function flatUp(view: View, p: Pt): boolean {
     store.execute((w) => sculptGround(w, store.spaceId, { brush: g.brush, points: d.points, radius: g.radius, strength: g.strength, interval: flatHere()!.f.ground?.interval || undefined, seed: g.seed }));
   } else if (d.kind === 'box') {
     const a = d.from, b = q;
-    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) { redraw(); return true; }
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
+      // (No drag: in "Draw one" the click is a corner of a building of any outline, D395.)
+      if (tool.step === 'buildings' && tool.buildings.mode === 'draw') addDraftPoint(a);
+      redraw(); return true;
+    }
     if (tool.step === 'roads') {
       const r = tool.roads, roads = streetGrid(a, b, r.spacing, r.angle, r.cls).map((t) => ({ ...t, props: { ...t.props, ...(r.width !== roadClass(r.cls).width ? { width: r.width } : {}), bridges: r.bridges } }));
       store.execute((w) => addOnLevel(w, roads, `Add a grid of ${roads.length} streets`));
@@ -236,6 +246,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   const tag = (e.target as HTMLElement | null)?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
   if (store.flatLineup && e.key === 'Escape') { store.set({ flatLineup: null }); redraw(); return true; }
+  if ((e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey && (store.tool === 'build' || store.tool === 'select') && !store.flatDraft.length) return pickUp();
   if (store.tool === 'build' && store.flatTool.step === 'layout' && layoutPlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepLayout(); return true; }
     if (e.key === 'Escape') { store.set({ flatLayout: null }); redraw(); return true; }
@@ -247,7 +258,9 @@ export function flatKey(e: KeyboardEvent): boolean {
   }
   if ((e.key === 'Delete' || e.key === 'Backspace') && store.selection?.kind === 'flat') {
     const id = store.selection.id;
-    if (thingById(store.world!, id)) { store.execute((w) => removeThings(w, [id])); store.set({ selection: null }); return true; }
+    const t = thingById(store.world!, id);
+    if (t?.props.locked === true) { store.toast('It is locked: unlock it in its settings to delete it.', 'info'); return true; }
+    if (t) { store.execute((w) => removeThings(w, [id])); store.set({ selection: null }); return true; }
   }
   return false;
 }
@@ -287,13 +300,43 @@ function finishDraft(): void {
         if (!made.length) { store.toast('No house fits in that block: draw it larger, or make the houses smaller.', 'info'); redraw(); return; }
         things.push(...made);
         label = `Fill a block with ${made.length} houses`;
-      } else { things.push({ kind: 'building', props: { cls: tool.buildings.cls }, geom: g }); label = 'Add a building'; }
+      } else {
+        const k = buildingClass(tool.buildings.cls);
+        things.push({ kind: 'building', props: { cls: k.id }, geom: g });
+        if (k.symbol) { let sx = 0, sy = 0; for (let i = 0; i < g.length; i += 2) { sx += g[i]; sy += g[i + 1]; } things.push({ kind: 'symbol', props: { sym: k.symbol, size: sizeForMap(30, Math.max(here.f.width, here.f.height)) }, geom: [sx / n, sy / n] }); }
+        label = `Add a ${k.name.toLowerCase()}`;
+      }
       break;
     default: return;
   }
   const ids = store.execute((w) => addOnLevel(w, things, label));
   if (ids && ids.length === 1) store.set({ selection: { kind: 'flat', id: ids[0] } });
   redraw();
+}
+
+/**
+ * The key I (D395): the kind of the thing under the pointer is picked up. Its tool is taken with that kind, so the
+ * next thing drawn is of it.
+ */
+function pickUp(): boolean {
+  const here = flatHere();
+  if (!here || !pointer) return false;
+  const id = flatThingAt(pointer.view, pointer.p), t = id ? thingById(store.world!, id) : null;
+  if (!t) { store.toast('Point at a thing on the map and press I: its kind is picked up.', 'info'); return true; }
+  const ft = store.flatTool;
+  let next: typeof ft | null = null, name = '';
+  if (t.kind === 'road') { const k = roadClass(t.props.cls); next = { ...ft, step: 'roads', roads: { ...ft.roads, mode: 'road', cls: k.id, width: Number(t.props.width ?? k.width), straight: !!t.props.straight, bridges: t.props.bridges !== false } }; name = k.name; }
+  else if (t.kind === 'area') { const k = coverOf(t.props.cover); next = { ...ft, step: 'land', land: { cover: k.id } }; name = k.name; }
+  else if (t.kind === 'building') { const k = buildingClass(t.props.cls); next = { ...ft, step: 'buildings', buildings: { ...ft.buildings, mode: 'draw', cls: k.id } }; name = k.name; }
+  else if (t.kind === 'name') { const k = nameKind(t.props.nk); next = { ...ft, step: 'names', names: { ...ft.names, nk: k.id } }; name = k.name; }
+  else if (t.kind === 'symbol') { next = { ...ft, step: 'symbols', symbols: { sym: String(t.props.sym ?? 'marker'), size: Number(t.props.size ?? 0) } }; name = 'that symbol'; }
+  else if (t.kind === 'river') { next = { ...ft, step: 'water', water: { ...ft.water, mode: 'river', source: Number(t.props.source ?? ft.water.source), mouth: Number(t.props.mouth ?? ft.water.mouth) } }; name = 'a river as that one'; }
+  else if (t.kind === 'lake') { next = { ...ft, step: 'water', water: { ...ft.water, mode: 'draw-lake' } }; name = 'a lake'; }
+  if (!next) return true;
+  store.set({ tool: 'build', flatTool: next, flatDraft: [], flatLayout: null });
+  store.toast(`Picked up: ${name}. What you draw next is of it.`, 'info');
+  redraw();
+  return true;
 }
 
 // ------------------------------------------------------------------------------------------------ the Layout maker (D394)
@@ -548,9 +591,10 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
         line([...corner(-w / 2, -h / 2), ...corner(w / 2, -h / 2), ...corner(w / 2, h / 2), ...corner(-w / 2, h / 2)], true, '#1a73e8', 2, [6, 4]);
       }
     } else {
-      line(g, t.kind === 'area' || t.kind === 'building' || t.kind === 'lake', '#1a73e8', 2);
+      const locked = t.props.locked === true;
+      line(g, t.kind === 'area' || t.kind === 'building' || t.kind === 'lake', locked ? '#e8a020' : '#1a73e8', 2, locked ? [7, 4] : []);
       const pd = drag;
-      handles(g, pd.kind === 'point' ? pd.index : -1);
+      if (!locked) handles(g, pd.kind === 'point' ? pd.index : -1);
     }
   }
   ctx.restore();

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useStore } from '../store.ts';
 import { flatOf, updateThing, type Thing } from '../../domain/flat.ts';
-import { kindsOf, addKind, changeKind, deleteKind, joinKind, resetKind, sizeForMap, KIND_BLOCKS, type KindBlock, type KindOf, type RoadClass, type Cover, type BuildingClass, type NameKind } from '../../domain/flat-kinds.ts';
+import { kindsOf, addKind, changeKind, deleteKind, joinKind, resetKind, sizeForMap, overWater, meetsOf, KIND_BLOCKS, type KindBlock, type KindOf, type RoadClass, type Cover, type BuildingClass, type NameKind } from '../../domain/flat-kinds.ts';
 
 /** Any colour as #rrggbb (a colour box shows nothing else). */
 export function hexOf(colour: string | undefined, fallback = '#888888'): string {
@@ -69,6 +69,8 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
         <label title="Lines with a higher number are drawn over those with a lower one">Drawn over<input type="number" min={0} max={99} step={1} value={road.rank} onChange={(ev) => set({ rank: Math.round(num(ev.target.value, 0, 99, road.rank)) })} /></label>
         <label className="check" title="Off: it leaves the map when it would be thinner than a hair"><input type="checkbox" checked={road.hideBelow === 0} onChange={(ev) => set({ hideBelow: ev.target.checked ? 0 : 0.25 })} /> Shown from far out</label>
         <label title="How high it stands (a wall, a deck): any number. Empty: not said">Height (m)<input type="number" value={road.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /></label>
+        <label title="What lines of this kind do where they cross the sea, a lake or a river: made by itself as they are drawn">Over water<select value={overWater(road)} onChange={(ev) => set({ water: ev.target.value })} data-testid="kind-water"><option value="bridge">A bridge</option><option value="tunnel">A tunnel</option><option value="none">Runs on as it is</option></select></label>
+        <label title="What lines of this kind do with the lines they meet: join them (the pen lands on them), or pass over them (drawn on top, as a flyover) or under them">Other lines<select value={meetsOf(road)} onChange={(ev) => set({ meets: ev.target.value })} data-testid="kind-meets"><option value="join">Joins them</option><option value="over">Passes over</option><option value="under">Passes under</option></select></label>
       </>}
       {block === 'area' && <>
         <label>Colour<input type="color" value={hexOf(cover.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true, film: undefined })} data-testid="kind-colour" /></label>

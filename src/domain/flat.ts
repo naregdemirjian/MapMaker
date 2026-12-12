@@ -328,11 +328,13 @@ export function addThings(world: World, spaceId: string, things: NewThing[], lab
   });
 }
 
-/** Change a thing: its name, layer, what it is, its points. */
+const LOCKED_MOVE = 'It is locked: unlock it in its settings to move or reshape it.';
+/** Change a thing: its name, layer, what it is, its points. A locked thing (D395) keeps its points. */
 export function updateThing(world: World, id: string, patch: { name?: string; layer?: string; props?: Record<string, unknown>; geom?: number[] }, label?: string): CommandResult<void> {
   if (isPackedId(id)) {
     const th = packedById(world, id);
     if (!th) throw new Error('That thing is no longer there.');
+    if (patch.geom && th.props.locked === true && patch.props?.locked !== false) throw new Error(LOCKED_MOVE);
     const c: Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> = {};
     if (patch.name !== undefined) c.name = patch.name.slice(0, 200);
     if (patch.layer !== undefined) c.layer = patch.layer;
@@ -342,6 +344,7 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
   }
   const row = world.get('flat_thing', id);
   if (!row) throw new Error('That thing is no longer there.');
+  if (patch.geom && propsOf(row).locked === true && patch.props?.locked !== false) throw new Error(LOCKED_MOVE);
   const next: FlatThingRow = { ...row };
   if (patch.name !== undefined) next.name = patch.name.slice(0, 200);
   if (patch.layer !== undefined) next.layer = patch.layer;
@@ -352,6 +355,10 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
 
 /** Take things off a flat map (one undo step). */
 export function removeThings(world: World, ids: string[], label?: string): CommandResult<void> {
+  // What is locked (D395) stays: by hand and for every maker.
+  const all = ids.length;
+  ids = ids.filter((id) => thingById(world, id)?.props.locked !== true);
+  if (all && !ids.length) throw new Error(all === 1 ? 'It is locked: unlock it in its settings to delete it.' : 'They are locked: unlock them to delete them.');
   return run(world, label ?? (ids.length === 1 ? `Delete ${thingById(world, ids[0])?.name || 'a thing'}` : `Delete ${ids.length.toLocaleString('en')} things`), (tx) => {
     const packed = new Map<string, null>();
     for (const id of ids) if (isPackedId(id)) packed.set(id, null); else tx.remove('flat_thing', id);

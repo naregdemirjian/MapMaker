@@ -155,6 +155,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   command; `myLayouts`, `saveLayout`: rows of `flat_kind` with the block `layout`). The tool: the step `layout`
   (`MAKE_STEPS` in `flat.ts`), `store.flatLayout` (the outline and centre while tried), `layoutTried` and
   `keepLayout` in `flat-tool.ts`, the panel `FlatLayout.tsx`. A new maker goes the same way.
+  (D395) **Pens and lock**: a line kind's `water` (`overWater(k)`: bridge, tunnel, none) and `meets`
+  (`meetsOf(k)`: join, over, under) in `flat-kinds.ts`; `drawRoads` draws under, joining, over in that order and
+  a tunnel from `dryRuns`. A thing's `props.locked`: `updateThing` refuses new points, `removeThings` leaves it;
+  a maker must skip locked things. The pen's keys (Alt, I) are in `flat-tool.ts` (`pickUp`).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

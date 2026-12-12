@@ -703,13 +703,20 @@ export class FlatPainter {
     // (A look of its own recolours the roads: their fills, casings, tracks and railways.)
     const fillOf = (k: ReturnType<typeof roadClass>) => (k.own ? undefined : k.main ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
     const casingOf = (k: ReturnType<typeof roadClass>) => (pal.mainRoad && !k.own ? pal.roadCasing : k.casing ?? pal.roadCasing);
-    for (const t of ranked) paths.set(t, linePath(smoothRoad(t), x));
-    for (const t of ranked) {
+    // (A kind that tunnels under water, D395: its line is drawn on dry ground only, the tunnel as dashes.)
+    const tunnels = (t: Thing, k: ReturnType<typeof roadClass>) => t.props.bridges !== false && overWater(k) === 'tunnel';
+    const runsPath = (runs: number[][]) => { const p = new Path2D(); for (const r of runs) { p.moveTo(x.e + r[0] * x.a, x.f - r[1] * x.a); for (let i = 2; i < r.length; i += 2) p.lineTo(x.e + r[i] * x.a, x.f - r[i + 1] * x.a); } return p; };
+    for (const t of ranked) { const k = roadClass(t.props.cls); paths.set(t, tunnels(t, k) && bridgeSpans(t, water).length ? runsPath(dryRuns(t, water)) : linePath(smoothRoad(t), x)); }
+    // Kinds that pass under the lines they meet are drawn first, those that pass over last (D395): each group
+    // with its own edges, so that a line passing over cuts across the ones below as a flyover does.
+    const groups = ranked.some((t) => meetsOf(roadClass(t.props.cls)) !== 'join') ? (['under', 'join', 'over'] as const).map((m) => ranked.filter((t) => meetsOf(roadClass(t.props.cls)) === m)) : [ranked];
+    for (const group of groups) {
+    for (const t of group) {
       const k = roadClass(t.props.cls), w = widthPx(t);
       if (Number(t.props.width ?? k.width) * x.a < k.hideBelow) continue;
       if (k.style === 'road' && w >= 2.2) { c.strokeStyle = casingOf(k); c.lineWidth = w + Math.max(1, Math.min(3, w * 0.22)) * 2; c.stroke(paths.get(t)!); }
     }
-    for (const t of ranked) {
+    for (const t of group) {
       const k = roadClass(t.props.cls), w = widthPx(t), p = paths.get(t)!;
       if (Number(t.props.width ?? k.width) * x.a < k.hideBelow) continue;
       if (k.style === 'road') { c.strokeStyle = w < 2.2 ? (k.main || k.own ? fillOf(k) : casingOf(k)) : fillOf(k); c.lineWidth = w; c.stroke(p); }
@@ -718,7 +725,10 @@ export class FlatPainter {
       else if (k.style === 'wall') { c.strokeStyle = k.fill; c.lineWidth = Math.max(1.2, w); c.stroke(p); }
       else if (k.style === 'hedge') { c.strokeStyle = k.fill; c.lineWidth = Math.max(1, w); c.setLineDash([0.1, Math.max(2, w * 1.6)]); c.lineWidth = Math.max(1.6, w * 1.2); c.stroke(p); c.setLineDash([]); }
       // Bridges where the road crosses water: the deck over the water, its parapets, the ends turned out.
-      if (t.props.bridges !== false && k.style !== 'hedge' && k.style !== 'wall') {
+      if (tunnels(t, k)) {
+        const sp = runsPath(bridgeSpans(t, water));
+        c.save(); c.lineCap = 'butt'; c.globalAlpha = 0.75; c.strokeStyle = k.style === 'road' ? casingOf(k) : fillOf(k); c.lineWidth = Math.max(1, Math.min(w * 0.4, 4)); c.setLineDash([5, 4]); c.stroke(sp); c.restore();
+      } else if (t.props.bridges !== false && overWater(k) === 'bridge') {
         for (const span of bridgeSpans(t, water)) {
           const sp = new Path2D();
           sp.moveTo(x.e + span[0] * x.a, x.f - span[1] * x.a);
@@ -731,6 +741,7 @@ export class FlatPainter {
           c.restore();
         }
       }
+    }
     }
     c.restore();
   }
@@ -1128,6 +1139,30 @@ export function bridgeSpans(t: Thing, water: ReturnType<typeof waterIndex>): num
   bridgeCache.set(t, { key: water.key, spans: out });
   return out;
 }
+/** The parts of a road on dry ground, between its crossings of water (for a kind that tunnels under water, D395). */
+const dryCache = new WeakMap<Thing, { key: string; runs: number[][] }>();
+export function dryRuns(t: Thing, water: ReturnType<typeof waterIndex>): number[][] {
+  const kept = dryCache.get(t);
+  if (kept && kept.key === water.key) return kept.runs;
+  const g = smoothRoad(t), runs: number[][] = [], step = Math.max(1, water.step);
+  let cur: number[] | null = null, last: [number, number] | null = null;
+  for (let i = 0; i + 2 < g.length; i += 2) {
+    const ax = g[i], ay = g[i + 1], bx = g[i + 2], by = g[i + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+    for (let k = 0; k <= n; k++) {
+      if (k === 0 && i > 0) continue;
+      const px = ax + ((bx - ax) * k) / n, py = ay + ((by - ay) * k) / n;
+      // (Only the ends of a dry stretch and the road's own corners are kept: the line stays as it was drawn.)
+      if (isWaterAt(water, px, py)) { if (cur && last) cur.push(last[0], last[1]); cur = null; last = null; }
+      else if (!cur) { cur = [px, py]; runs.push(cur); last = null; }
+      else if (k === n) { cur.push(px, py); last = null; }
+      else last = [px, py];
+    }
+  }
+  if (cur && last) cur.push(last[0], last[1]);
+  const out = runs.filter((r) => r.length >= 4);
+  dryCache.set(t, { key: water.key, runs: out });
+  return out;
+}
 
 /** The legend's rows: one for each kind of thing the map shows. */
 function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: string; draw: (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, pal: FlatPalette) => void }> {
@@ -1155,7 +1190,7 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
   return out.slice(0, 24);
 }
 import { symbolName } from './flat-symbols.ts';
-import { kindsInUse, useKinds, levelOf, type NameKind } from '../domain/flat-kinds.ts';
+import { kindsInUse, useKinds, levelOf, overWater, meetsOf, type NameKind } from '../domain/flat-kinds.ts';
 void ringArea; void pointInRing;
 /** The colour of a name of a kind: the look's ink, water or land colour, or the kind's own. */
 const nameColour = (k: NameKind, pal: FlatPalette, along = false): string => (k.colour === 'water' ? pal.bank : k.colour === 'land' ? (along ? pal.ink : '#4d6b3a') : k.colour.startsWith('#') ? k.colour : pal.ink);

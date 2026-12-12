@@ -117,3 +117,10 @@ layouts, Rings and spokes tried in an outline), `2-the-six-layouts` (each of the
 `3-a-part-given-another` (rings kept; then the east given Sectors in place of the roads there),
 `4-whole-map-and-saved` (the whole map as the outline, Grown along old roads; a layout saved as "Old capital"),
 `5-tools-along-the-top` (the same tool with the Tools panel closed).
+
+## Step C2, second part (D395): the pens and the lock
+
+`c2b/`: the app at 1,916 × 1,118, a quarter of 4 × 3 km. `1-tunnel-flyover-bridge` (close in: a kind that tunnels
+under the lake and passes under the streets; a kind that bridges it and passes over them; an ordinary road that
+bridges and joins), `2-the-whole-map` (the same, whole), `3-a-locked-road` (a road locked: its outline dashed, no
+points to drag, Delete off).
