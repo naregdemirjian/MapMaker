@@ -25,7 +25,7 @@ export interface FlatToolState {
   /** Connect (D398): the kind of line and its width, the steepest slope it likes (per cent; 0: any), whether it keeps off buildings, which way (0: the cheapest). */
   connect: { cls: string; width: number; steep: number; offBuilt: boolean; alt: number };
   /** Fill (D400): the template last taken, the recipe as it stands now, which try, and whether the area is clicked on the map (a block, an area) or drawn. */
-  fill: { template: string; recipe: Recipe; seed: number; pick: boolean };
+  fill: { template: string; recipe: Recipe; seed: number; pick: boolean; /** The brush of "how dense" (D405): on or off, its per cent, its radius in metres. */ paint: boolean; dense: number; brush: number };
   /** Divide (D404): into lots (a block or an area clicked) or along a line drawn; the lots' numbers; what is made (areas of a cover, lines of a kind); which try. */
   divide: LotsAsk & { way: 'lots' | 'cut'; areas: boolean; cover: string; lines: boolean; line: string; seed: number };
   /** Guides (D399): which one is drawn next, and how many ways a new centre gets. */
@@ -46,7 +46,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   stamp: { id: '', turn: 0, scale: 100, join: true },
   repeat: { ...REPEAT_DEFAULTS, what: [], own: false, pick: false },
   connect: { cls: 'road', width: 8, steep: 6, offBuilt: true, alt: 0 },
-  fill: { template: FILL_TEMPLATES[0].id, recipe: { ...FILL_TEMPLATES[0].recipe }, seed: 1, pick: true },
+  fill: { template: FILL_TEMPLATES[0].id, recipe: { ...FILL_TEMPLATES[0].recipe }, seed: 1, pick: true, paint: false, dense: 40, brush: 150 },
   divide: { way: 'lots', wide: 12, deep: 30, back: false, unequal: 1.5, ends: true, turn: null, areas: true, cover: 'yard', lines: false, line: 'hedge', seed: 1 },
   guides: { draw: 'ways', n: 8 },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },

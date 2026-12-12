@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D405. City maps, step C3, sixth part: a number painted over the map, "how dense" (12 December 2026)
+
+**Why.** The plan: "numbers painted over the map": brush a number in broad strokes, and the recipes read it.
+
+**What.**
+- **Paint how dense**, in Fill's panel: a brush (its per cent, its radius). Drag over the map: there, only so
+  many lots in a hundred of those a recipe would build are built (100: all, as where nothing is painted; 0:
+  none, a place kept clear). The edge of a stroke is soft. The paint shows while Fill is open, darker where
+  less is built; a stroke shows as it will lie while the button is down. Clear the paint; each stroke one undo.
+- **Every fill made afterwards follows it**, any template, any recipe: which lots stay empty is drawn by lot,
+  the same for the same place and try (Try another draws again). What is on the map already stays as it is.
+- It is the map's own: a coarse grid over the whole map (96 cells along its longer side: 21 m on a 2 km map,
+  520 m on one of 50 km), kept with the map, not a thing, not in the library.
+
+**Not built, knowingly.** One painted number, not "any number of your own", and no "how high": heights come
+with the Skyline (C6); which other numbers a user wants painted is the user's to say. Streets do not follow
+the paint (a place painted 0 keeps its streets). Fill by fill, not live: paint over a kept fill changes nothing.
+
+**Checked.** Type check; `npm test` (982 pass, 0 fail; three new); build. In the test browser at 1,916 × 1,118:
+houses on lots in a block, unpainted 512; a stroke of 40 % down its west side and a spot of 0 %: 402, thin in
+the west, the spot empty; a third stroke (20 %) across the next block, row houses over it thinned along it;
+both kept (1,659 buildings); the paint cleared (the map the same), undo brought it back; 0 errors. The ground's
+heights are untouched by paint (a test). Pictures: `docs/research/city-maps/c3f/`.
+
 ### D404. City maps, step C3, fifth part: Divide (12 December 2026)
 
 **Why.** The plan's maker Divide: "lots along its streets; or any area cut along lines you draw".

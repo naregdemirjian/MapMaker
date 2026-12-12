@@ -208,6 +208,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   passes from side to side, each part cut by the rest of the line), `divideOnMap`, `cutOnMap` (each several
   commands, their diffs joined into one step). The step `divide`; `store.flatDivide`; `dividePick`,
   `divideTried`, `keepDivide`, `cutAlong` in `flat-tool.ts`; the panel `FlatDivide.tsx`.
+- **A number painted over the map** (D405, `src/domain/flat-paint.ts`): "how dense", a grid of bytes (0 to 100;
+  `PAINT_CELLS` along the longer side) in one row of `flat_tile` whose id and `space_id` are the map's id and
+  `#dense` (so `heightsOf` never reads it). `paintOf`, `denseAt` (between the cells' middles), `builtAt` (by
+  lot from the place and the try), `painted` (a stroke, pure: also the picture of the stroke in hand),
+  `paintDense`, `clearPaint`. Fill reads it in `fillTried`'s `keepBuilding`; the brush is a `stroke` drag in
+  the step `fill` (`flatTool.fill.paint`, `dense`, `brush`).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

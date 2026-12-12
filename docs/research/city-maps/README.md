@@ -192,3 +192,9 @@ block), `3-kept-twice` (kept in two blocks; the button that takes the last fill 
 opens: lots all round, the inside whole), `2-a-field-into-fields` (the field tried as 14 unequal fields with
 hedges; two blocks kept: lots with hedges, back-to-back rows with walls), `3-all-kept` (the fields kept; the
 park and the wood cut along a bent line).
+
+## Step C3, sixth part (D405): "how dense", painted
+
+`c3f/`: the same map. `1-a-stroke-in-hand` (two strokes painted, a third while the button is down; the block
+tried with houses on lots, thin where 40 % is painted, empty where 0 %), `2-the-fill-follows` (the same with
+the brush put down), `3-kept` (that block and row houses over the third stroke, kept).

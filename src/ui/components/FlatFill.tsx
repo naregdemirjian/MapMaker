@@ -8,6 +8,7 @@ import { FILL_TEMPLATES, STANDS, templateOf, sameRecipe, myRecipes, saveRecipe, 
 import { fillPlace, fillTried, keepFill, fillLast, changeLastFill } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
+import { paintOf, clearPaint } from '../../domain/flat-paint.ts';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
@@ -30,7 +31,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
   const number = (key: 'short' | 'long' | 'bent' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open' | 'askew' | 'cover' | 'joined' | 'onFront', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
     <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key] ?? 0} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key] ?? 0) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
   );
-  const hectares = made ? made.area / 10000 : 0;
+  const hectares = made ? made.area / 10000 : 0, paint = s.world ? paintOf(s.world, s.spaceId) : null;
   return (
     <div className="layout-options fill-options" data-testid="fill-options">
       <div className="layout-list" data-testid="fill-templates">
@@ -54,6 +55,13 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [] }); set({ pick: true }); }} data-testid="fill-pick" title="Click inside a block closed in by roads or water, or on an area of land: it is filled">Click a block</button>
         <button className={`small ${t.pick ? '' : 'on'}`} onClick={() => set({ pick: false })} data-testid="fill-draw" title="Click round the area to fill; double-click the last point">Draw the area</button>
       </span>
+      <label className="check inline" title="A brush for the whole map, in broad strokes: where you paint, only so many lots in a hundred of those a recipe would build are built (100: all, as where nothing is painted; 0: none). Every fill made afterwards follows it; what is on the map already stays"><input type="checkbox" checked={t.paint} onChange={(e) => { s.set({ flatDraft: [] }); set({ paint: e.target.checked }); }} data-testid="fill-paint" /> Paint how dense</label>
+      {t.paint && <>
+        <label className="inline" title="So many lots in a hundred are built where you paint (100: as the recipe says; 0: none)">Built <input type="number" min={0} max={100} step={5} value={t.dense} onChange={(e) => set({ dense: num(e.target.value, 0, 100, t.dense) })} data-testid="fill-dense" /> %</label>
+        <label className="inline" title={`The brush's radius. The paint is in broad strokes: its cells are ${paint ? Math.round(paint.cell).toLocaleString('en') : '?'} m on this map`}>Brush <input type="number" min={1} max={20000} step={10} value={t.brush} onChange={(e) => set({ brush: num(e.target.value, 1, 20000, t.brush) })} data-testid="fill-brush" /> m</label>
+        <span className="muted" data-testid="fill-paint-hint">Drag over the map. Darker: less is built there. Paint 100 % to take it off again.</span>
+        <button className="small link" disabled={!paint?.any} onClick={() => s.execute((w) => clearPaint(w, s.spaceId))} data-testid="fill-paint-clear" title="Take all the paint off this map (what is built stays)">Clear the paint</button>
+      </>}
       {made && <span className="muted" data-testid="fill-made">{made.streets.length.toLocaleString('en')} street{made.streets.length === 1 ? '' : 's'} · {made.buildings.length.toLocaleString('en')} building{made.buildings.length === 1 ? '' : 's'}{made.buildings.length && hectares > 0 ? ` · ${(made.buildings.length / hectares).toFixed(1)} a hectare · built on ${Math.round((made.covered / made.area) * 100)} %` : ''}{made.cut ? ' · no more in one fill: fill the rest in a second go' : ''}</span>}
       {!place && !n && fillLast() && <button className="small" onClick={changeLastFill} data-testid="fill-change-last" title="Takes back the fill just kept and puts its area back, with the recipe below: change a number or choose another template, then Keep again">Take the last fill back and change it</button>}
       {!place ? (
@@ -65,7 +73,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
           <button className="small" onClick={() => set({ seed: t.seed + 1 })} data-testid="fill-another" title="The same recipe, drawn by lot again: other sizes, other lots left open">Try another</button>
           <button className="small" onClick={() => s.set({ flatFill: null })} data-testid="fill-cancel" title="Give this area up (Esc); nothing is made">Cancel</button>
         </div>
-        <span className="muted">Streets stop at water and at buildings; buildings keep off water and off what is on the map.</span>
+        <span className="muted">Streets stop at water and at buildings; buildings keep off water and off what is on the map{paint?.any ? ', and are fewer where less is painted' : ''}.</span>
       </>}
       <label className="check inline"><input type="checkbox" checked={r.streets} onChange={(e) => rec({ streets: e.target.checked })} data-testid="fill-streets" /> Streets</label>
       {r.streets && <>

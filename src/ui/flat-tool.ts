@@ -9,6 +9,7 @@ import { rotatePoint } from '../render-engine/camera.ts';
 import { planXform, symbolPx } from '../render-engine/flat-draw.ts';
 import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
+import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
 import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, type FillMade, type Recipe } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
@@ -240,7 +241,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       return true;
     }
     case 'fill': {
-      // A block between streets or an area of the map, clicked; or the area drawn, click by click.
+      // The brush of "how dense": a stroke. Else a block between streets or an area of the map, clicked; or the area drawn, click by click.
+      if (tool.fill.paint) { drag = { kind: 'stroke', points: [q] }; redraw(); return true; }
       if (tool.fill.pick && !store.flatDraft.length) { fillPick(view, p, q); return true; }
       if (!store.flatDraft.length && store.flatFill) store.set({ flatFill: null });
       addDraftPoint(q);
@@ -301,7 +303,7 @@ export function flatMove(view: View, p: Pt): boolean {
     case 'radius': { const r = Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]); if (r >= 4 * metresPerPx(view)) store.set({ flatTool: { ...store.flatTool, repeat: { ...store.flatTool.repeat, radius: Math.round(r * 10) / 10 } } }); redraw(); return true; }
     case 'centre': if (layoutPlace()) store.set({ flatLayout: { ...layoutPlace()!, centre: q } }); redraw(); return true;
   }
-  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp' || flatHere()?.f.symmetry)) redraw();
+  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp' || (store.flatTool.step === 'fill' && store.flatTool.fill.paint) || flatHere()?.f.symmetry)) redraw();
   return false;
 }
 
@@ -343,7 +345,9 @@ export function flatUp(view: View, p: Pt): boolean {
   const up = toPlan(view, p), q: Pt = up ? (d.kind === 'box' ? guided(up, view) : up) : d.kind === 'stroke' ? d.points[d.points.length - 1] : [0, 0];
   free = false;
   const tool = store.flatTool;
-  if (d.kind === 'stroke') {
+  if (d.kind === 'stroke' && tool.step === 'fill') {
+    store.execute((w) => paintDense(w, store.spaceId, d.points, tool.fill.brush, tool.fill.dense));
+  } else if (d.kind === 'stroke') {
     const g = tool.ground;
     store.execute((w) => sculptGround(w, store.spaceId, { brush: g.brush, points: d.points, radius: g.radius, strength: g.strength, interval: flatHere()!.f.ground?.interval || undefined, seed: g.seed }));
   } else if (d.kind === 'box') {
@@ -643,7 +647,8 @@ export function fillTried(): FillMade | null {
   const here = flatHere(), w = store.world, place = fillPlace();
   if (!here || !w || !place) return null;
   const t = fillShown(), hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
-  const key = JSON.stringify([t.recipe, t.seed, place, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
+  const paint = paintOf(w, store.spaceId);
+  const key = JSON.stringify([t.recipe, t.seed, place, paint?.any ? paint.key : '', w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
   if (filled?.key !== key) {
     const g = place.outline, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < g.length; i += 2) { box[0] = Math.min(box[0], g[i]); box[1] = Math.min(box[1], g[i + 1]); box[2] = Math.max(box[2], g[i]); box[3] = Math.max(box[3], g[i + 1]); }
@@ -660,7 +665,8 @@ export function fillTried(): FillMade | null {
           mx += ring[i] / (ring.length / 2); my += ring[i + 1] / (ring.length / 2);
           if (all.water(ring[i], ring[i + 1]) || all.built(ring[i], ring[i + 1], 1) || all.water(ex, ey) || all.built(ex, ey, 1)) return false;
         }
-        return !all.water(mx, my) && !all.built(mx, my, 1);
+        // (Where "how dense" is painted, so many lots in a hundred are built: D405.)
+        return !all.water(mx, my) && !all.built(mx, my, 1) && builtAt(paint, mx, my, t.seed);
       },
     });
     made.streets = joinEnds(w, store.spaceId, made.streets, place.inset ? place.inset + 10 : 20);
@@ -1096,6 +1102,22 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   }
   // Fill being tried (D400): the area, and the streets and buildings as they would lie.
   if (store.tool === 'build' && store.flatTool.step === 'fill') {
+    // "How dense" as painted (D405), and as the stroke in hand would leave it: the less is built, the darker.
+    const paint = paintOf(store.world!, store.spaceId), ft = store.flatTool.fill;
+    if (paint && (paint.any || (drag.kind === 'stroke' && ft.paint))) {
+      const v = drag.kind === 'stroke' && ft.paint ? painted(paint, drag.points, ft.brush, ft.dense) : paint.v;
+      for (let r = 0; r < paint.rows; r++) for (let c = 0; c < paint.cols; c++) {
+        const val = v[r * paint.cols + c];
+        if (val >= 100) continue;
+        const x = paint.x0 + c * paint.cell, y = paint.y0 - r * paint.cell, a = toScreen(view, x, y), b2 = toScreen(view, x + paint.cell, y), c2 = toScreen(view, x + paint.cell, y - paint.cell), d2 = toScreen(view, x, y - paint.cell);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b2[0], b2[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(d2[0], d2[1]); ctx.closePath();
+        ctx.fillStyle = `rgba(40,50,120,${(0.08 + 0.42 * (1 - val / 100)).toFixed(3)})`; ctx.fill();
+      }
+    }
+    if (ft.paint && cursor) {
+      const sc = toScreen(view, cursor[0], cursor[1]), rr = Math.max(ft.brush, (paint?.cell ?? 0) * 0.75) / mpp;
+      ctx.beginPath(); ctx.arc(sc[0], sc[1], rr, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#28327a'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
     const place = fillPlace(), made = place && !store.flatDraft.length ? fillTried() : null;
     if (made) {
       const W = ctx.canvas.width, H = ctx.canvas.height;
