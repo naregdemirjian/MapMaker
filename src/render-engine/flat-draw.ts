@@ -5,10 +5,10 @@
 // projection times the hidden sphere's radius, D44).
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
-import { flatOf, flatIn, thingsOf, shownThing, standsIn, hasYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
-import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
+import { heightsOf, groundIn, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
 import { heightStep, shadowOf, lightOf as lightFrom, HEIGHT_STEPS, TILT } from '../domain/flat-skyline.ts';
@@ -132,6 +132,7 @@ function ghostOf(c: CanvasRenderingContext2D): CanvasRenderingContext2D {
 
 export class FlatPainter {
   private ground = new Map<string, GroundPicture>();
+  private groundKept = new Map<string, GroundPicture>();
   /** Set while sending to other software (D384): only this layer or part is drawn (hidden layers too). */
   only: FlatOnly | null = null;
   /** Whose videos are drawn: the working view's or an export's (each seeks its own, D386). */
@@ -233,7 +234,11 @@ export class FlatPainter {
   /** Whether a thing lies on the level in front (on a map without levels of its own: always). */
   inFront(f: FlatSettings, t: { kind: string; props: Record<string, unknown> }): boolean { return !f.levels.length || f.others === 'full' || levelOf(f, t) === f.front; }
   /** What of the timeline's date changes a map's picture: its year, if anything on the map has years. */
-  viewKey(world: World, spaceId: string): string { return hasYears(world, spaceId) ? String(this.year) : ''; }
+  viewKey(world: World, spaceId: string): string {
+    // (The sea's level and the ground's changes in force in the year shown, D424 and D426: a map with none says the same in every year.)
+    const g = flatOf(world.get('map_space', spaceId))?.ground;
+    return `${hasYears(world, spaceId) ? String(this.year) : ''}${g ? `|${seaIn(g, this.year)}|${groundIn(world, spaceId, this.year)}` : ''}`;
+  }
   /** Draw lists of things level by level: the levels behind faintly first, the level in front over them. */
   private eachLevel(c: CanvasRenderingContext2D, f: FlatSettings, lists: () => Iterable<readonly Thing[]>, fn: (things: readonly Thing[]) => void): void {
     if (!f.levels.length || f.others !== 'faint') { for (const things of lists()) fn(things); return; }
@@ -453,6 +458,11 @@ export class FlatPainter {
     const slot = part === 'both' ? spaceId : `${spaceId}|${part}`;
     let gp = this.ground.get(slot);
     if (gp && gp.key === key) return gp;
+    // (The pictures before are kept, three of them: going back and forth between years of another ground, D426,
+    // or another sea, D424, shows each at once after its first time. Not for the largest grounds: their memory.)
+    const back = this.groundKept.get(key);
+    if (gp && hs.cols * hs.rows <= 3e6) { this.groundKept.set(gp.key, gp); while (this.groundKept.size > 3) this.groundKept.delete(this.groundKept.keys().next().value!); }
+    if (back) { this.groundKept.delete(key); this.ground.set(slot, back); return back; }
     // (Contours and tops depend on the heights alone: kept when only the colours change.)
     const same = gp && gp.key.startsWith(`${hs.key}|`);
     gp = { key, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };

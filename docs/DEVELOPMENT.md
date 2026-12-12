@@ -351,6 +351,17 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `roadTags`). Both in `DataExportDialog` (`Search.tsx`: `data-gltf`, `data-osm`), written through the server's
   `data-export` (which now takes `.gltf` and `.osm`). The validator and the viewer used for the check are not in the
   repository (`gltf-validator`, `three`, in a scratch folder).
+  **The ground by year** (D426): in `flat-ground.ts`. Rows of `flat_tile` under the map's name with `#ground@<year>`
+  (`datedOf`, kept by the table's revision): each a tile whole, as it stands from that year on. `heightsOf(world,
+  spaceId, year = yearShown())` lays the map's own tiles, then each year's up to the year asked; its key ends with the
+  years in force (`|y1900,2000`), and `Heights.year` is the year asked. `writeTiles(…, from)`: the keeping seen takes
+  the new tile as it is, the others to be changed move by the difference (`from` null on a map with years: all of
+  them; a year: that year's, made from the one before it if new, and the later ones). `groundYears`, `groundYearGone`,
+  `groundIn` (the key of the years in force), `hasGroundTiles`. `sculptGround` (`from` in its options), `applyRecipe`,
+  `heightsFromPicture` take the year; the app gives `workYear()`. `FlatPainter.viewKey` names the year's sea and
+  `groundIn`, so the kept layers are drawn again when either changes (it named only the things' years: the fault of
+  D424); `groundKept` holds the last three ground pictures. The panel: `GroundYears` in `FlatBuild.tsx`. `findThings`
+  keeps its answers by the heights' key when the question is of the ground.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

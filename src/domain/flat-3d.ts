@@ -91,7 +91,7 @@ export function flatGltf(world: World, spaceId: string, year: number | null): Fl
   useKinds(world);
   const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), year);
   if (!sp || !f) throw new Error('That is not a flat map.');
-  const hs: Heights | null = f.ground ? heightsOf(world, spaceId) : null;
+  const hs: Heights | null = f.ground ? heightsOf(world, spaceId, year) : null;
   const ground = (x: number, y: number) => (hs ? heightAt(hs, x, y) : 0);
   const zOf = new Map(f.levels.map((l) => [l.id, l.z]));
   const meshes = new Map<string, Mesh>();

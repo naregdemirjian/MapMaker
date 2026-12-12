@@ -112,10 +112,11 @@ export function findThings(world: World, spaceId: string, question: Question): s
   const q = questionFrom(question), rev = `${world.tableRevision('flat_thing')}/${world.tableRevision('flat_chunk')}/${world.tableRevision('flat_tile')}/${world.tableRevision('map_space')}/${world.tableRevision('flat_kind')}`;
   let c = kept.get(world);
   if (!c || c.rev !== rev) kept.set(world, (c = { rev, by: new Map() }));
-  const key = `${spaceId}|${JSON.stringify(q)}`, had = c.by.get(key);
+  const ground = q.groundMin !== undefined || q.groundMax !== undefined || q.steeper !== undefined, hs = ground ? heightsOf(world, spaceId) : null;
+  // (A question of the ground is answered for the ground of the year shown, D426.)
+  const key = `${spaceId}|${JSON.stringify(q)}|${hs?.key ?? ''}`, had = c.by.get(key);
   if (had) return had;
   const shown = (t: Thing) => shownThing(f, t);
-  const ground = q.groundMin !== undefined || q.groundMax !== undefined || q.steeper !== undefined, hs = ground ? heightsOf(world, spaceId) : null;
   const near = q.near ? nearIndex(world, spaceId, q.near, shown) : null;
   const text = q.name?.toLowerCase(), sizeAsked = q.sizeMin !== undefined || q.sizeMax !== undefined, highAsked = q.highMin !== undefined || q.highMax !== undefined, builtAsked = q.builtBefore !== undefined || q.builtFrom !== undefined;
   const ids: string[] = [];

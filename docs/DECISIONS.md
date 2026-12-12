@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D426. City maps, step C6, eighth part: the ground by year (12 December 2026)
+
+**Why.** The plan: "ground and sea by year". A harbour is dug, a hill levelled, land won from the sea: the user says
+when, and the map before that year keeps the old ground.
+
+**What.**
+- **Work in <year> ticked** (D422), what the Ground tools do holds from that year on: the brushes, "Make it" (it then
+  reads "Make it from 1900"), a height picture, the valley a new river cuts. Before that year the ground stays as it
+  was; the undo list says "Lower the ground from 1900".
+- **The Ground panel lists the years**: "Ground from 1900: 33 ha, up 25 m, down 60 m", each with × to take that year's
+  changes away (later years keep their own). Not working in a year, a stroke changes every year alike (as moving a
+  thing does, D422); the panel says so.
+- **The map follows the timeline**: colours, shading, contours, spot heights, the shore; with them the makers that
+  read the ground, the side view, Find's questions of height and slope, and the 3D file (D425).
+- **How it is kept**: a square of ground changed in a year is kept a second time, whole, under that year (rows beside
+  the map's own; the project's form is unchanged). The ground seen takes exactly the heights the brush gave; later
+  keepings of the square move by the difference. A map with no years reads and is written as before.
+
+**Faults found by looking, and mended.** (1) **A fault of D424**: the picture did not follow the year when nothing on
+the map had a year of its own (the sea by year showed only after another change; D424's pictures 2 and 3 were one
+picture). The kept picture now knows the sea's level and the ground's years in force; D424's pictures were taken
+again. (2) Contours of another year were kept under a key that began like the new one. (3) A year with another ground
+took 0.75 s to show each time: the last three pictures of the ground are kept (grounds up to 3 million cells), so
+going back and forth takes 0.06 s after the first time.
+
+**Checked**: type check; `test/flat-ground-years.test.ts` (3: a stroke in a year and its undo; years lying on each
+other, no year, a year taken away, the whole ground from a year; a map with no years as before); `npm test` (1,031
+pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): a coast town of 13,936 houses; in 1900 a harbour
+dug and a mole raised with the brushes, in 2000 land won from the sea and a hill flattened; seen in 1850, 1950, 2000;
+a stroke with no year; 1900 taken away (2000 kept its own) and undone; the whole ground made anew from 2100 and
+undone; the picture by year with nothing changed between (ground and sea); dragging 61 frames a second. Pictures:
+`docs/research/city-maps/c6h/`.
+
+**Not checked in the app** (tests only): a river's valley and a height picture in a year; the side view and the 3D
+file across a change of ground. **Seen and left**: houses and streets on ground dug away still stand (give them a year
+gone, D422); lakes and rivers drawn before do not follow a later ground; the first showing of another ground takes
+0.75 s on this map; the ground steps at its year. **Not built**: taking one year's change away in one place only;
+GeoPackage (the last piece of C6).
+
 ### D425. City maps, step C6, seventh part: a flat map as a 3D file and as an OpenStreetMap file (12 December 2026)
 
 **Why.** The plan: "glTF, OSM and GeoPackage under your kinds' names": the city into Blender, Houdini, Unreal and

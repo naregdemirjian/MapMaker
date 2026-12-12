@@ -328,3 +328,13 @@ years side by side).
 `c6g/`: the city of 28,439 buildings with a skyline. `1-the-export-window` (Export data, with the two new files ticked
 and written), then the 3D file opened in a viewer (three.js): `2-the-3d-file-in-a-viewer`, `3-its-centre` (the wall of
 9 m round it), `4-low-from-the-west`.
+
+## Step C6, eighth part (D426): the ground by year
+
+`c6h/`: a coast town of 13,936 houses. `1-in-1850-as-made`; working in 1900, `2-in-1900-a-harbour-dug-a-mole-raised`
+(the brushes; the panel lists "Ground from 1900"); `3-in-1950-the-harbour-only`; working in 2000,
+`4-in-2000-land-won-from-the-sea`; `5-back-in-1850-nothing-changed`; `6-in-2050-with-1900-taken-away` (2000 keeps its
+own); `7-in-2100-the-ground-made-anew` ("Make it from 2100"); `8-nearer-the-harbour-in-1950` and
+`9-nearer-the-same-place-in-1850`; `10-the-same-shore-in-three-years` (1850, 1950, 2000 side by side).
+
+`c6f/` (D424) was photographed again: its pictures 2 and 3 had been one picture (the fault D426 mended).

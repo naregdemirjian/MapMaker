@@ -264,7 +264,7 @@ export function layoutLines(ground: LayoutGround, place: LayoutPlace, ask: Layou
       if (!f) { made.note = 'No sea, lake or river in or near the outline: this layout follows a shore.'; break; }
       const follow = Math.round(N.follow), top = (follow + 0.5) * apart, hh = new Float32Array(f.d.length);
       for (let i = 0; i < hh.length; i++) hh[i] = Math.min(f.d[i] + 0.55 * apart, top);
-      const field: Heights = { cols: f.cols, rows: f.rows, cell: f.cell, x0: f.x0, y0: f.y0, h: hh, key: '', min: 0.55 * apart, max: top };
+      const field: Heights = { cols: f.cols, rows: f.rows, cell: f.cell, x0: f.x0, y0: f.y0, h: hh, key: '', min: 0.55 * apart, max: top, year: null };
       const firsts: number[][] = [];
       for (const c of contourLines(field, apart)) {
         const k = Math.round(c.level / apart);

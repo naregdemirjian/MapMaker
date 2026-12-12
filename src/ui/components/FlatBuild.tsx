@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
-import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
+import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval, hasGroundTiles, groundYears, groundYearGone } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
@@ -45,7 +45,7 @@ function useFlat(): { f: FlatSettings; spaceId: string } | null {
 /** Whether a step has something on the map (its dot among the building tools). */
 function stepDone(step: BuildStep, f: FlatSettings, spaceId: string): boolean {
   const w = store.world!;
-  if (step === 'ground') return !!f.ground && w.rows('flat_tile').some((t) => t.space_id === spaceId);
+  if (step === 'ground') return !!f.ground && hasGroundTiles(w, spaceId);
   if (step === 'sheet') return f.sheet.on;
   if (thingsOf(w, spaceId).some((t) => KIND_GROUP[t.kind] === step || (step === 'water' && (t.kind === 'river' || t.kind === 'lake')))) return true;
   // (What is kept by the square kilometre, D391: its sorts are counted in the squares' heads.)
@@ -327,6 +327,24 @@ function SeaLevels({ g, spaceId }: { g: NonNullable<FlatSettings['ground']>; spa
   </>;
 }
 
+const areaText = (m2: number) => (m2 >= 1e6 ? `${(m2 / 1e6).toLocaleString('en', { maximumFractionDigits: 1 })} km²` : m2 >= 1e4 ? `${(m2 / 1e4).toLocaleString('en', { maximumFractionDigits: 1 })} ha` : `${Math.round(m2).toLocaleString('en')} m²`);
+/** The years from which the ground changes (D426): each with what it changed, and a way to take it back. */
+function GroundYears({ spaceId, now, from }: { spaceId: string; now: number; from: number | null }) {
+  const s = useStore();
+  const years = groundYears(s.world!, spaceId);
+  const high = (v: number) => `${Math.round(Math.abs(v) * 10) / 10} m`;
+  return <>
+    {from !== null && <span className="muted" data-testid="ground-year-note">Working in {now}: what you raise, dig or make changes the ground from {now} on. Before {now} it stays as it was.</span>}
+    {years.map((y) => (
+      <span className="ground-year" key={y.year} data-testid={`ground-year-${y.year}`} title={`From ${y.year} on the ground is changed here: ${areaText(y.area)}${y.up > 0 ? `, raised by up to ${high(y.up)}` : ''}${y.down < 0 ? `, dug by up to ${high(y.down)}` : ''}. Move the timeline before ${y.year} to see it as it was`}>
+        <span>Ground from {y.year}: {areaText(y.area)}{y.up > 0 ? `, up ${high(y.up)}` : ''}{y.down < 0 ? `, down ${high(y.down)}` : ''}</span>
+        <button className="small" onClick={() => s.execute((w) => groundYearGone(w, spaceId, y.year))} title={`Take the ground's changes from ${y.year} away (later years keep their own)`} data-testid={`ground-year-remove-${y.year}`}>×</button>
+      </span>
+    ))}
+    {from === null && years.length > 0 && <span className="muted" data-testid="ground-year-all">Not working in a year: a stroke changes the ground in every year alike.</span>}
+  </>;
+}
+
 function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const s = useStore();
   const t = s.flatTool.ground;
@@ -334,6 +352,8 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   if (!f.ground) return <><span className="muted">This map has no ground of its own yet (a flat map made before).</span><button className="small primary" onClick={() => s.execute((w) => setFlat(w, spaceId, { ground: {}, look: f.look === 'plain' ? 'topographic' : f.look }, 'Give the map its ground'))} data-testid="ground-on">Give it ground</button></>;
   const g = f.ground;
   const hs = heightsOf(s.world!, spaceId);
+  // (Working in a year, what is made or brushed changes the ground from that year on, D426.)
+  const sp = s.world?.get('map_space', spaceId), now = sp ? calendarOfSpace(sp).toCivil(s.time).year : 0, from = s.flatFromYear ? now : null;
   const pick = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -344,7 +364,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       for (let i = 0; i < grey.length; i++) grey[i] = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) / 255;
       const low = Number(await s.askText('Height picture', 'Height of black (metres)', '0', 'Next')), high = Number(await s.askText('Height picture', 'Height of white (metres)', String(t.relief), 'Use it'));
       if (!Number.isFinite(low) || !Number.isFinite(high)) return;
-      s.execute((w) => heightsFromPicture(w, spaceId, grey, bmp.width, bmp.height, low, high));
+      s.execute((w) => heightsFromPicture(w, spaceId, grey, bmp.width, bmp.height, low, high, from));
     } catch (e) { s.toast(`That picture could not be read: ${(e as Error).message}`, 'error'); }
   };
   return <>
@@ -354,7 +374,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       <label className="inline" title="From the lowest ground to the highest">Relief <input type="number" min={1} max={9000} value={t.relief} onChange={(e) => set({ relief: num(e.target.value, 1, 9000, 60) })} data-testid="ground-relief" /> m</label>
       <label className="inline seed" title="The same seed makes the same ground">Seed <input type="number" min={1} value={t.seed} onChange={(e) => set({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="ground-seed" /></label>
       <button className="small seed-again" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Another seed">⟳</button>
-      <button className="small primary" onClick={() => s.execute((w) => applyRecipe(w, spaceId, t.recipe, t.seed, t.relief))} data-testid="ground-make">Make it</button>
+      <button className="small primary" onClick={() => s.execute((w) => applyRecipe(w, spaceId, t.recipe, t.seed, t.relief, from))} data-testid="ground-make" title={from === null ? undefined : `Working in ${now}: the ground is made anew from ${now} on; before, it stays as it was`}>{from === null ? 'Make it' : `Make it from ${now}`}</button>
       <label className="file-button small" title="A height picture: dark low, light high (PNG, JPEG)">Height picture…<input type="file" accept="image/*" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} data-testid="ground-picture" /></label>
     </> : <>
       <label className="inline"><select value={t.brush} onChange={(e) => set({ brush: e.target.value as FlatToolState['ground']['brush'] })} data-testid="ground-brush" title={GROUND_BRUSHES.find((b) => b.id === t.brush)?.hint}>{GROUND_BRUSHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
@@ -362,6 +382,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       <label className="inline">Strength <input type="number" min={0.1} max={9000} value={t.strength} onChange={(e) => set({ strength: num(e.target.value, 0.1, 9000, 10) })} data-testid="ground-strength" /> m</label>
     </>}
     <SeaLevels g={g} spaceId={spaceId} />
+    <GroundYears spaceId={spaceId} now={now} from={from} />
     <label className="inline" title="Contours every so many metres (Auto: chosen for the map's heights)">Contours<select value={g.interval} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { ground: { interval: Number(e.target.value) } }, 'Change the contours'))} data-testid="ground-interval">
       <option value={0}>Auto{hs ? ` (${autoInterval(hs.max - Math.min(hs.min, g.sea))} m)` : ''}</option>{[1, 2, 5, 10, 25, 50, 100, 250, 500].map((v) => <option key={v} value={v}>every {v} m</option>)}
     </select></label>

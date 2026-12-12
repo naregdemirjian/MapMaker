@@ -452,7 +452,7 @@ export function flatUp(view: View, p: Pt): boolean {
     store.execute((w) => paintDense(w, store.spaceId, d.points, tool.fill.brush, tool.fill.dense));
   } else if (d.kind === 'stroke') {
     const g = tool.ground;
-    store.execute((w) => sculptGround(w, store.spaceId, { brush: g.brush, points: d.points, radius: g.radius, strength: g.strength, interval: flatHere()!.f.ground?.interval || undefined, seed: g.seed }));
+    store.execute((w) => sculptGround(w, store.spaceId, { brush: g.brush, points: d.points, radius: g.radius, strength: g.strength, interval: flatHere()!.f.ground?.interval || undefined, seed: g.seed, from: workYear() }));
   } else if (d.kind === 'box') {
     const a = d.from, b = q;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
@@ -1242,7 +1242,7 @@ function addRiver(line: number[]): void {
     if (!carve) return r;
     // (The valley it cuts, in the same step: one undo takes both back.)
     const tx = new Tx(wd);
-    writeTiles(tx, store.spaceId, carve.hs, carve.h, carve.box);
+    writeTiles(tx, store.spaceId, carve.hs, carve.h, carve.box, workYear());
     return { ...r, diffs: [...r.diffs, ...tx.finish()] };
   });
   if (ids?.length) store.set({ selection: { kind: 'flat', id: ids[0] } });

@@ -341,6 +341,8 @@ export function flatIn<T extends FlatSettings | null>(f: T, year: number | null)
 let yearNow: number | null = null;
 export function useYear(year: number | null): void { yearNow = year; }
 export function seaNow(g: FlatGround): number { return seaIn(g, yearNow); }
+/** The year the map is shown in (null: no year). */
+export function yearShown(): number | null { return yearNow; }
 /** The sea's level from a year on set to a number of the user's, or (null) that year's level taken away. */
 export function seaFrom(world: World, spaceId: string, year: number, sea: number | null, label?: string): CommandResult<void> {
   const now = flatOf(world.get('map_space', spaceId));

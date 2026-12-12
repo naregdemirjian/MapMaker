@@ -1372,3 +1372,5 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-options.side label.inline.sea-year > input[type=number] { flex: 1 1 60px; min-width: 56px; padding-left: 5px; padding-right: 3px; appearance: textfield; -moz-appearance: textfield; }
 .sea-year input::-webkit-outer-spin-button, .sea-year input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .sea-year button { padding: 0 6px; }
+.ground-year { display: flex; align-items: center; gap: 5px; justify-content: space-between; font-size: 12px; }
+.ground-year button { padding: 0 6px; }

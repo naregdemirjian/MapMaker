@@ -363,7 +363,7 @@ function reverseRing(r: number[]): number[] { const out: number[] = []; for (let
  */
 export function blockAt(world: World, spaceId: string, x: number, y: number, reach = 320): number[] | null {
   const cell = Math.max(0.5, reach / 400), n = Math.ceil((2 * reach) / cell);
-  const hs: Heights = { cols: n, rows: n, cell, x0: x - (n * cell) / 2, y0: y + (n * cell) / 2, h: new Float32Array(n * n), key: '', min: 0, max: 1 };
+  const hs: Heights = { cols: n, rows: n, cell, x0: x - (n * cell) / 2, y0: y + (n * cell) / 2, h: new Float32Array(n * n), key: '', min: 0, max: 1, year: null };
   // (A road or river closes the block along its edge; a lake fills its cells.)
   const line = (g: number[], half: number) => {
     // (The block's edge a pavement's width from the road's: houses there are clear of it, as housesAlong asks.)
