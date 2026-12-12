@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D420. City maps, step C6, second part: the side view (12 December 2026)
+
+**Why.** The plan: "the side view along a line you draw (drag a top and the building is that high; on many levels the
+same view is a cut through decks and tunnels)".
+
+**What.**
+- In the Skyline tool, **Side view along a line…**: press on the map where it begins, drag to where it ends. The line
+  stays on the map (A to B, and how far either side it takes in); a strip over the top of the map shows what stands
+  along it from the side: the ground under the line (the sea, if it dips below), every building within 60 m either
+  side (a number of the user's) from the ground where it stands to its top, the farther the paler, the near drawn over
+  the far.
+- In true proportion; heights can be drawn 2, 4 or 10 times taller for a long line. **Other side** looks from the
+  line's other side. With heights shown on the map, the buildings have the same colours here.
+- Pointing at a building says its name and height; a click chooses it (its settings at the right); **its top dragged
+  sets its height** (one step, undone like any; it counts as set by hand from then on). A building of no known height
+  is drawn 4 m high, faint, with a broken edge. A locked building's top does not move.
+- Roads and areas on a level above or below the ground are drawn as slabs at their level: a deck crossed end on, a
+  tunnel along the line under the ground. Buildings on a level stand on it.
+- The view follows the map: layers hidden and the year seen leave things out; it stays open with any tool until
+  closed. Nothing is kept of it in the project.
+- The heights of a skyline now fade out at the edge of a peak's reach (they stopped at a tenth of the peak, which
+  showed as a ring from far): in the test's city nine in ten under 159, 54 and 25 m at the three distances (real: 136,
+  50, 26).
+
+**Checked**: type check; `test/flat-side.test.ts` (1: what is within the band and what is not, the extent along the
+line, base and top, three metres a floor, no height, far to near and turned round, a deck end on and a tunnel 6 m
+down, what is at a place, a filter, a line of no length); `npm test` (1,018 pass, 0 fail); build; the test browser at
+1,916 × 1,118 (two runs, 0 errors), the city of D419 with one peak: a line of 3,200 m dragged across it (554
+buildings; 1,664 within 200 m); heights twice as tall; the other side; a line of 660 m (128 buildings); a building
+pointed at (31 m), clicked (chosen, its settings shown), its top dragged up 60 pixels (101 m; one step "Set the
+height: 101 m", no longer the skyline's), undone (31 m, the skyline's again); the film look; closed. Pictures:
+`docs/research/city-maps/c6b/`.
+
+**Not checked in the app**: decks and tunnels in the strip (the test covers what is worked out); a map with hills
+under the line. **Not built**: the strip's height changed by dragging; the line's ends dragged afterwards (draw
+another); roofs' shapes; more than 6,000 things in one view (the farthest are left out, and it says so). **Seen and
+left**: the heights at the left are the ground's (a building 220 m high on ground at 50 m tops at 270).
+
 ### D419. City maps, step C6, first part: Skyline, and heights seen (12 December 2026)
 
 **Why.** The plan's C6 begins with heights: peaks the user places, three numbers of theirs, and the heights seen "by

@@ -43,6 +43,10 @@ export function SkylineOptions() {
         <label className="inline sky-num" title="How much the larger buildings rise above the smaller: 0, by lot alone; 100, by the size of the footprint alone (real towers stand on the largest footprints)"><span>Larger rise higher %</span> <input type="number" min={0} max={100} step={5} value={t.rise} onChange={(e) => set({ rise: num(e.target.value, 0, 100, t.rise) })} data-testid="skyline-rise" /></label>
         <label className="check" title="A building whose height or floors you typed yourself keeps them"><input type="checkbox" checked={t.keepHand} onChange={(e) => set({ keepHand: e.target.checked })} data-testid="skyline-keep-hand" /> Keep heights set by hand</label>
       </div>
+      <div className="strip-band">
+        <b>From the side</b>
+        <button className={`small ${s.flatSideDraw ? 'on' : ''}`} onClick={() => s.set({ flatSideDraw: !s.flatSideDraw })} data-testid="skyline-side" title="Press on the map where the view begins and drag to where it ends: the buildings along that line are shown from the side, over the map. Drag a top there to set a height">{s.flatSideDraw ? 'Now drag a line on the map…' : s.flatSide ? 'Another line…' : 'Side view along a line…'}</button>
+      </div>
       {place && skylineDragged() && <span className="muted">Let go to see the heights.</span>}
       {tried?.error && <span className="muted warn" data-testid="skyline-error">{tried.error}</span>}
       {made && <span className="muted" data-testid="skyline-made">

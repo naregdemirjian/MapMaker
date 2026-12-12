@@ -1187,6 +1187,13 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-options.side label.inline > input:not([type=checkbox]):not([type=range]) { flex: 1 1 0; min-width: 0; width: auto; margin: 0 0 0 auto; display: block; }
 .flat-options.side label.inline > input[type=number] { flex: 0 0 76px; }
 .flat-options.side label.inline.site-num > input[type=number] { flex: 0 0 62px; }
+/* The side view (D420): a strip over the top of the map. */
+.flat-side { position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; flex-direction: column; background: var(--panel, #1e1e1e); border-bottom: 1px solid var(--line, #3a3a3a); box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+.flat-side-head { flex: 0 0 26px; display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.flat-side-head .grow { flex: 1 1 auto; }
+.flat-side-head .muted { overflow: hidden; text-overflow: ellipsis; }
+.flat-side-head input[type=number] { width: 64px; }
+.flat-side canvas { display: block; touch-action: none; }
 /* Skyline (D419): a long label may take two lines beside its number. */
 .flat-options.side label.inline.sky-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .flat-options.side label.inline.sky-num > span { flex: 1 1 auto; min-width: 0; white-space: normal; }

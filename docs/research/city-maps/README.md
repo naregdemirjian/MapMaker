@@ -290,3 +290,10 @@ settings at the right: drawn as a crown, 3.6 m), `4-a-tree-moved`, `5-park-corne
 falling away over 1,400 m and one of 90 m over 600 m; the panel at the left), `3-kept-the-whole-city` (4,311
 buildings given a height, coloured by it), `4-the-middle`, `5-nearer`, `6-near` (the shadows at 13:00),
 `7-at-nine`, `8-at-five-in-the-evening`, `9-the-film-look`.
+
+## Step C6, second part (D420): the side view
+
+`c6b/`: the same city with one peak of 220 m. `1-across-the-city` (a line of 3,200 m from A to B on the map; the
+strip over the map shows what stands along it, in true proportion), `2-heights-drawn-twice-as-tall`,
+`3-a-building-chosen` (a line of 660 m; a building clicked in the strip, its settings at the right),
+`4-its-top-dragged` (from 31 to 101 m), `5-the-film-look`.

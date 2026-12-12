@@ -496,6 +496,10 @@ export class AppStore {
   flatStrip: { space: string; line: number[] } | null = null;
   /** The place a site is tried in (D414): its outline; `on`: an area of the map that was clicked (it stays as it is). */
   flatSite: { space: string; outline: number[]; on?: string } | null = null;
+  /** The side view (D420): the line it looks along (x0, y0, x1, y1), how far either side counts (m), heights drawn so many times taller; `drawing`: the line is being dragged. */
+  flatSide: { space: string; line: number[]; band: number; tall: number; drawing?: boolean } | null = null;
+  /** The next drag on the map draws the side view's line. */
+  flatSideDraw = false;
   /** Skyline (D419): the peaks being tried: where, how high, how far the heights fall away. */
   flatSkyline: { space: string; peaks: Array<{ x: number; y: number; height: number; reach: number }> } | null = null;
   /** Divide (D404): the block or area being cut into lots (`of`: the area of the map it is, if it is one). */

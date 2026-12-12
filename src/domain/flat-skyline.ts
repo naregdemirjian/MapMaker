@@ -31,7 +31,7 @@ export const SKYLINE_ASK: SkylineAsk = { low: 50, rise: 60, keepHand: true, seed
 export const SKYLINE_MOST = 400_000;
 
 /** How high the highest stand at a share of the reach from a peak, as a share of the peak (real skylines, above). */
-const FALL: ReadonlyArray<readonly [number, number]> = [[0, 1], [0.075, 1], [0.225, 0.32], [0.75, 0.19], [1, 0.1]];
+const FALL: ReadonlyArray<readonly [number, number]> = [[0, 1], [0.075, 1], [0.225, 0.32], [0.75, 0.19], [1, 0.04]];
 /** How the heights of those that rise are spread under the highest (1: evenly; more: few high, many lower). */
 const SPREAD = 1.5;
 /** Where a building of no known height starts from, m. */

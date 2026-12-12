@@ -141,6 +141,7 @@ type Drag =
   | { kind: 'pick'; from: Pt; to: Pt; at: Pt; moved: number }
   | { kind: 'radius'; from: Pt }
   | { kind: 'reach'; index: number }
+  | { kind: 'side'; from: Pt }
   | { kind: 'peak'; index: number }
   | { kind: 'guide'; from: Pt; to: Pt }
   | { kind: 'move-many'; from: Pt; to: Pt; moved: number }
@@ -271,6 +272,13 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'skyline': {
       // A press on a peak picks it up; on its ring, the ring; elsewhere it places a peak, and dragged on from there
       // says how far the heights fall away.
+      // (The side view's line, D420: pressed where it begins, let go where it ends.)
+      if (store.flatSideDraw) {
+        const old = store.flatSide?.space === store.spaceId ? store.flatSide : null;
+        store.set({ flatSide: { space: store.spaceId, line: [q[0], q[1], q[0], q[1]], band: old?.band ?? 60, tall: old?.tall ?? 1, drawing: true } });
+        drag = { kind: 'side', from: q };
+        return true;
+      }
       const peaks = (skylinePlace()?.peaks ?? []).slice();
       for (let k = peaks.length - 1; k >= 0; k--) {
         const d = Math.hypot(q[0] - peaks[k].x, q[1] - peaks[k].y);
@@ -344,6 +352,7 @@ export function flatMove(view: View, p: Pt): boolean {
     case 'point': drag.to = q; redraw(); return true;
     case 'radius': { const r = Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]); if (r >= 4 * metresPerPx(view)) store.set({ flatTool: { ...store.flatTool, repeat: { ...store.flatTool.repeat, radius: Math.round(r * 10) / 10 } } }); redraw(); return true; }
     case 'centre': if (layoutPlace()) store.set({ flatLayout: { ...layoutPlace()!, centre: q } }); redraw(); return true;
+    case 'side': { const sd = store.flatSide; if (sd) store.set({ flatSide: { ...sd, line: [drag.from[0], drag.from[1], q[0], q[1]] } }); redraw(); return true; }
     case 'reach': case 'peak': {
       const index = drag.index, place = skylinePlace(), pk = place?.peaks[index];
       if (!place || !pk) return true;
@@ -363,6 +372,14 @@ export function flatUp(view: View, p: Pt): boolean {
   const d = drag;
   drag = { kind: 'none' };
   if (d.kind === 'none' || !flatHere()) { free = false; return false; }
+  if (d.kind === 'side') {
+    free = false;
+    const sd = store.flatSide;
+    if (sd && Math.hypot(sd.line[2] - sd.line[0], sd.line[3] - sd.line[1]) >= 12 * metresPerPx(view)) store.set({ flatSide: { ...sd, drawing: false }, flatSideDraw: false });
+    else { store.set({ flatSide: null }); store.toast('Press where the side view begins and drag to where it ends.', 'info'); }
+    redraw();
+    return true;
+  }
   if (d.kind === 'reach' || d.kind === 'peak') {
     // (Let go: the heights are worked out now, and the panel shows them.)
     free = false;
@@ -1448,6 +1465,21 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     if (place && !store.flatDraft.length) line(place.outline, true, '#1a73e8', 1.5, [6, 4]);
     const old = fillOld();
     if (old && !store.flatDraft.length) line(old.fill.outline, true, '#d9661a', 2.5, [9, 5]);
+  }
+  // The side view's line (D420): from A to B, and how far either side it takes in.
+  if (store.flatSide && store.flatSide.space === store.spaceId) {
+    const sd = store.flatSide, [ax, ay, bx, by] = sd.line, L = Math.hypot(bx - ax, by - ay);
+    if (L > 0) {
+      const nx = -(by - ay) / L * sd.band, ny = (bx - ax) / L * sd.band;
+      line([ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, ax - nx, ay - ny], true, 'rgba(255,255,255,0.75)', 1, [4, 5]);
+      line([ax, ay, bx, by], false, '#fff', 2);
+      ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const [name, px, py] of [['A', ax, ay], ['B', bx, by]] as const) {
+        const sc = toScreen(view, px, py);
+        ctx.beginPath(); ctx.arc(sc[0], sc[1], 9, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#111'; ctx.fillText(name, sc[0], sc[1] + 0.5);
+      }
+    }
   }
   // A skyline being tried (D419): each building that would get a height, in its height's colour; each peak and its reach.
   if (store.tool === 'build' && store.flatTool.step === 'skyline') {

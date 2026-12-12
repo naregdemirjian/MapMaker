@@ -1,5 +1,6 @@
 import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-select.ts';
 import { calendarNow } from '../calendar-now.ts';
+import { FlatSideView } from './FlatSide.tsx';
 import { MAIN_BRANCH } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -2097,6 +2098,7 @@ export function MapView() {
         data-testid="map-canvas"
       />
       {!presentation && <MapHud view={view} />}
+      {!presentation && <FlatSideView />}
       {!presentation && s.adjust && <SmartAdjustPanel />}
       {!presentation && s.compare.on && s.mode === 'world' && <CompareBar />}
       {s.viewSettings.showSpeed && (
