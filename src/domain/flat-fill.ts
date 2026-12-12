@@ -3,7 +3,7 @@
 // real cities (`docs/research/city-maps/real/`): a starting point, every number shown and changed. Nothing is on
 // the map before Keep; what is made is ordinary things.
 import type { World } from '../world-model/world.ts';
-import type { CommandResult } from './commands.ts';
+import { run, type CommandResult } from './commands.ts';
 import { thingsIn, type NewThing, type Thing } from './flat.ts';
 import { addMany } from './flat-stamps.ts';
 import { ringsOverlap, pointInRing, ringArea, smoothRoad } from './flat-things.ts';
@@ -406,4 +406,71 @@ export function fillOnMap(world: World, spaceId: string, made: FillMade, name: s
   const things = [...made.streets, ...made.buildings];
   if (!things.length) throw new Error('Nothing would be made there: the area is too small for this recipe, or everything in it is taken.');
   return addMany(world, spaceId, onto ? onto(things) : things, `Fill with ${name}`);
+}
+
+// ------------------------------------------------------------------------------------------------ templates of your own (D403)
+
+/** A recipe kept under a name ("Save as my template…"): it belongs to the project, and goes with its library into a pack. */
+export interface MyRecipe { id: string; name: string; recipe: Recipe }
+const RECIPE_BLOCK = 'recipe';
+/** A recipe as kept or brought in, made whole: every number within its bounds, what is missing as in the first template. */
+export function recipeFrom(json: unknown): Recipe | null {
+  const j = json as Partial<Record<keyof Recipe, unknown>> | null;
+  if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+  const d = FILL_TEMPLATES[0].recipe;
+  const n = (v: unknown, lo: number, hi: number, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt);
+  const id = (v: unknown, dflt: string) => (typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : dflt);
+  const r: Recipe = {
+    streets: j.streets !== false, short: n(j.short, 10, 2000, d.short), long: n(j.long, 10, 4000, d.long), turn: typeof j.turn === 'number' && Number.isFinite(j.turn) ? n(j.turn, 0, 180, 0) : null,
+    street: id(j.street, d.street), edge: j.edge === true, buildings: j.buildings !== false, stand: STANDS.some((s) => s.id === j.stand) ? (j.stand as Stand) : d.stand, kind: id(j.kind, d.kind),
+    fronts: n(j.fronts, 0, 400, d.fronts), width: n(j.width, 2, 400, d.width), depth: n(j.depth, 2, 400, d.depth), gap: n(j.gap, 0, 200, 0), unequal: n(j.unequal, 1, 30, 1),
+    row: n(j.row, 0, 200, 0), open: n(j.open, 0, 95, 0), ends: j.ends !== false,
+  };
+  const bent = n(j.bent, 0, 100, 0), askew = n(j.askew, 0, 45, 0), cover = n(j.cover, 1, 90, 0), joined = n(j.joined, 0, 100, 0), onFront = n(j.onFront, 0, 100, 0);
+  if (bent) r.bent = bent;
+  if (askew) r.askew = askew;
+  if (cover) r.cover = cover;
+  if (joined) r.joined = joined;
+  if (onFront) r.onFront = onFront;
+  return r;
+}
+/** Whether two recipes ask for the same (however each was written down). */
+export const sameRecipe = (a: Recipe, b: Recipe) => JSON.stringify(recipeFrom(a)) === JSON.stringify(recipeFrom(b));
+/** The project's own templates, in the order they were saved. */
+export function myRecipes(world: World): MyRecipe[] {
+  const out: MyRecipe[] = [];
+  for (const row of [...world.rows('flat_kind')].sort((a, b) => a.created_seq - b.created_seq)) {
+    if (row.block !== RECIPE_BLOCK || row.gone) continue;
+    try { const recipe = recipeFrom(JSON.parse(row.props)); if (recipe) out.push({ id: row.kind_id, name: row.name, recipe }); } catch { /* a row that cannot be read is left out */ }
+  }
+  return out;
+}
+/** A template by what the Fill tool calls it: one of the app's by its id, one of yours as `my:` and its id. */
+export function templateOf(world: World | null | undefined, id: string): { id: string; name: string; hint: string; recipe: Recipe; mine: boolean } | null {
+  if (id.startsWith('my:')) {
+    const m = world ? myRecipes(world).find((x) => x.id === id.slice(3)) : null;
+    return m ? { id, name: m.name, hint: 'A template of yours', recipe: m.recipe, mine: true } : null;
+  }
+  const t = FILL_TEMPLATES.find((x) => x.id === id);
+  return t ? { id: t.id, name: t.name, hint: t.hint, recipe: t.recipe, mine: false } : null;
+}
+/** Keep a recipe under a name (the same name again: written over). Returns its id. */
+export function saveRecipe(world: World, name: string, recipe: Recipe): CommandResult<string> {
+  const n = name.trim().replace(/\s+/g, ' ').slice(0, 60), whole = recipeFrom(recipe);
+  if (!n) throw new Error('A template needs a name.');
+  if (!whole) throw new Error('There is no recipe to keep.');
+  return run(world, `Save the template ${n}`, (tx) => {
+    const was = tx.world.rows('flat_kind').find((x) => x.block === RECIPE_BLOCK && !x.gone && x.name.toLowerCase() === n.toLowerCase());
+    const props = JSON.stringify(whole);
+    if (was) { tx.update('flat_kind', { ...was, props }); return was.kind_id; }
+    let id = n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'template';
+    for (let k = 2; tx.world.get('flat_kind', `${RECIPE_BLOCK}:${id}`); k++) id = `${id.replace(/-\d+$/, '')}-${k}`;
+    tx.insert('flat_kind', { id: `${RECIPE_BLOCK}:${id}`, block: RECIPE_BLOCK, kind_id: id, name: n, props, gone: 0, into_id: '', created_seq: tx.world.rows('flat_kind').reduce((m, x) => Math.max(m, x.created_seq), 0) + 1 });
+    return id;
+  });
+}
+export function deleteRecipe(world: World, id: string): CommandResult<void> {
+  const row = world.get('flat_kind', `${RECIPE_BLOCK}:${id}`);
+  if (!row) throw new Error('That template is no longer there.');
+  return run(world, `Delete the template ${row.name}`, (tx) => { tx.remove('flat_kind', row.id); });
 }

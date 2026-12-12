@@ -9,7 +9,7 @@ import { rotatePoint } from '../render-engine/camera.ts';
 import { planXform, symbolPx } from '../render-engine/flat-draw.ts';
 import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
-import { fillArea, fillOnMap, joinEnds, fillTemplate, plainRing, type FillMade } from '../domain/flat-fill.ts';
+import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, type FillMade, type Recipe } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
@@ -620,12 +620,17 @@ function fillPick(view: View, p: Pt, q: Pt): void {
   store.set({ flatFill: { space: store.spaceId, ...place } });
   redraw();
 }
+/** The recipe on the map: the one in the panel, or, while a template in the list is pointed at, that one's (D403). */
+export function fillShown(): { recipe: Recipe; seed: number; peek: boolean } {
+  const t = store.flatTool.fill, peek = store.flatFillPeek && fillPlace() ? templateOf(store.world, store.flatFillPeek) : null;
+  return peek ? { recipe: peek.recipe, seed: 1, peek: true } : { recipe: t.recipe, seed: t.seed, peek: false };
+}
 let filled: { key: string; made: FillMade } | null = null;
 /** What the recipe would make in the area: kept until something changes. Streets stop at water and at buildings; buildings keep off water, lines and buildings. */
 export function fillTried(): FillMade | null {
   const here = flatHere(), w = store.world, place = fillPlace();
   if (!here || !w || !place) return null;
-  const t = store.flatTool.fill, hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
+  const t = fillShown(), hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
   const key = JSON.stringify([t.recipe, t.seed, place, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
   if (filled?.key !== key) {
     const g = place.outline, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -651,17 +656,35 @@ export function fillTried(): FillMade | null {
   }
   return filled.made;
 }
+let lastFill: { space: string; outline: number[]; inset: number; things: number; chunks: number } | null = null;
+/** The fill kept last, while nothing on the map has changed since (D403): it can be taken back with its area put back. */
+export function fillLast() {
+  const w = store.world, l = lastFill;
+  return l && w && l.space === store.spaceId && w.tableRevision('flat_thing') === l.things && w.tableRevision('flat_chunk') === l.chunks && store.journal.canUndo && (store.journal.undoLabel ?? '').startsWith('Fill with') ? l : null;
+}
+/** Take the last fill back and put its area back, with the recipe in the panel: to change a number and keep again. */
+export function changeLastFill(): void {
+  const l = fillLast();
+  if (!l) return;
+  lastFill = null;
+  store.undo();
+  store.set({ flatFill: { space: l.space, outline: l.outline, inset: l.inset } });
+  redraw();
+}
 /** Keep what is tried: its streets and buildings, ordinary things, in one step. */
 export function keepFill(): void {
+  if (store.flatFillPeek) store.set({ flatFillPeek: null });
   const here = flatHere(), made = fillPlace() ? fillTried() : null;
   if (!here || !made) return;
   const kinds: FlatKind[] = [];
   if (made.streets.length) kinds.push('road');
   if (made.buildings.length) kinds.push('building');
   if (lockedFor(kinds)) return;
-  const t = store.flatTool.fill, tpl = fillTemplate(t.template);
-  const ids = store.execute((w) => fillOnMap(w, store.spaceId, made, JSON.stringify(tpl.recipe) === JSON.stringify(t.recipe) ? tpl.name.toLowerCase() : 'your recipe', (things) => onLevel(w, things)));
+  const t = store.flatTool.fill, tpl = templateOf(store.world, t.template);
+  const ids = store.execute((w) => fillOnMap(w, store.spaceId, made, tpl && sameRecipe(tpl.recipe, t.recipe) ? (tpl.mine ? tpl.name : tpl.name.toLowerCase()) : 'your recipe', (things) => onLevel(w, things)));
   if (!ids) return;
+  const place = fillPlace()!, w = store.world!;
+  lastFill = { space: place.space, outline: place.outline, inset: place.inset, things: w.tableRevision('flat_thing'), chunks: w.tableRevision('flat_chunk') };
   store.set({ flatFill: null });
   store.toast(`Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.`);
   redraw();
@@ -1015,7 +1038,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       const W = ctx.canvas.width, H = ctx.canvas.height;
       ctx.beginPath();
       for (const s of made.streets) for (let i = 0; i < s.geom.length; i += 2) { const sc = toScreen(view, s.geom[i], s.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
-      ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(217,102,26,0.8)'; ctx.lineWidth = Math.max(1.5, Number(roadClass(store.flatTool.fill.recipe.street).width) / mpp); ctx.stroke();
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(217,102,26,0.8)'; ctx.lineWidth = Math.max(1.5, Number(roadClass(fillShown().recipe.street).width) / mpp); ctx.stroke();
       ctx.beginPath();
       for (const b of made.buildings) {
         const a = toScreen(view, b.geom[0], b.geom[1]);

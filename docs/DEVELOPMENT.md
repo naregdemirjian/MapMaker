@@ -197,6 +197,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   (D402) Seven templates. The stand `free`: per block, sizes drawn until `Recipe.cover` per cent of its ground
   is reached, the biggest placed first, up to 160 tries each (by lot inside the block; `joined`: against one
   placed before; `onFront`: on a side's front line). `made.ts` fills a whole number of blocks each way.
+  (D403) Templates of the user's own: rows of `flat_kind` with the block `recipe` (`myRecipes`, `saveRecipe`,
+  `deleteRecipe`; `recipeFrom` makes one read from a file whole; `sameRecipe`; `templateOf`: the app's by its
+  id, the user's as `my:` and its id), carried by packs (`SAVED_BLOCKS`). `store.flatFillPeek`: the template
+  pointed at; `fillShown` gives the recipe on the map. `fillLast`, `changeLastFill`: the last fill, while the
+  tables' revisions are as it left them, undone with its area put back.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

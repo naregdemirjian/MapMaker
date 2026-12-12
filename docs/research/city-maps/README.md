@@ -179,3 +179,9 @@ block), `2-bent-streets-turned-houses` (houses on lots, off square 10°, streets
 `c3c/`: the same map. `1-slabs-tried` (slabs and towers tried in a block; the numbers of the free stand at
 the left), `2-slabs-joined-sheds` (slabs; slabs with more built on and most against another; sheds by own
 numbers), `3-beside-the-real-places` (the seven templates beside the real ranges).
+
+## Step C3, fourth part (D403): templates of your own
+
+`c3d/`: the same map. `1-my-template-saved` (a recipe of my own tried in a block and saved as "My village"),
+`2-pointing-at-another` ("My village" first in the list; the pointer on courtyards shows them in the same
+block), `3-kept-twice` (kept in two blocks; the button that takes the last fill back).

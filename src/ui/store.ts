@@ -491,6 +491,8 @@ export class AppStore {
   flatConnect: { space: string; points: number[] } | null = null;
   /** Fill (D400) on a flat map: the area being filled while it is tried; `inset`: its outline lies so far inside the middles of the streets round it (a block clicked). */
   flatFill: { space: string; outline: number[]; inset: number } | null = null;
+  /** Fill: the template pointed at in the list, shown on the map in the area chosen (D403). */
+  flatFillPeek: string | null = null;
   /** Repeat (D397) on a flat map: the things chosen when the tool was taken (as a stamp, and their places), and where it is being tried. */
   flatRepeat: { space: string; own: import('../domain/flat-stamps.ts').Stamp | null; at: number[]; place: import('../domain/flat-repeat.ts').RepeatPlace | null } | null = null;
   /** The Layout maker's place while a layout is tried (D394): the map it is on, the outline drawn and the centre. Null: none yet. */

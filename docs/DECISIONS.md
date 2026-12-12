@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D403. City maps, step C3, fourth part: templates of your own; a template shown in place (12 December 2026)
+
+**Why.** The plan's "pick, choose, make it yours": keep a recipe as a template of your own, yours first in the
+list, each shown for the very place, a number changed after keeping.
+
+**What.**
+- **Save as my template…** keeps the recipe in the panel, with all its numbers and kinds, under a name of the
+  user's, in the project. Yours stand first in Fill's list, each with a × to delete it (what it filled stays);
+  the same name again writes it over. They are listed in the Library (Fill templates) and go with it in a pack.
+- **Pointing at a template** in the list, with an area chosen, shows on the map what it would make in that very
+  area, with its numbers (streets, buildings, a hectare, built on); the pointer away, the panel's recipe shows
+  again. A click chooses it and keeps the area.
+- **Take the last fill back and change it**: after Keep, while nothing on the map has changed since, one button
+  undoes that fill and puts its area back with the recipe: change a number or the template, then Keep again.
+
+**Not built, knowingly.**
+- "Best fit first": for fabrics no fact of a place was found that says one template fits it better than
+  another (the strips along a shore have such facts: C4). All are listed, yours first; pointing shows each.
+- What Fill made does not remember how it was made (as Repeat, D397): a mark on each of two million buildings
+  costs storage, and without marks a fill's buildings cannot be told from ones drawn. So only the last fill has
+  the button; an older one is deleted and filled again.
+- "Made again round what is locked or drawn" needs nothing new: Fill keeps off all that is on the map (D400).
+
+**Checked.** Type check; `npm test` (974 pass, 0 fail; one new); build. In the test browser at 1,916 × 1,118: a
+recipe of my own tried in a block (515 buildings), saved as "My village", first in the list; pointing at
+courtyards showed 447 buildings there, at slabs 51, the pointer away mine again; kept; taken back (8 things
+again, the area back), houses made wider (395), kept; my template in a second block (515, the step named "Fill
+with My village"); deleted from the list (the map the same), undo brought it back; the project shut and opened
+again: still there; 0 errors. Pictures: `docs/research/city-maps/c3d/`.
+
 ### D402. City maps, step C3, third part: buildings free in open ground; slabs and towers (12 December 2026)
 
 **Why.** The plan's templates of buildings that stand free: slabs and towers, sheds, big stores.

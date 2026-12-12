@@ -4,8 +4,8 @@
 // until Keep.
 import { useStore } from '../store.ts';
 import type { FlatSettings } from '../../domain/flat.ts';
-import { FILL_TEMPLATES, STANDS, fillTemplate, lengthOf, type Recipe, type Stand } from '../../domain/flat-fill.ts';
-import { fillPlace, fillTried, keepFill } from '../flat-tool.ts';
+import { FILL_TEMPLATES, STANDS, templateOf, sameRecipe, myRecipes, saveRecipe, deleteRecipe, lengthOf, type Recipe, type Stand } from '../../domain/flat-fill.ts';
+import { fillPlace, fillTried, keepFill, fillLast, changeLastFill } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 
@@ -17,7 +17,16 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
   const set = (patch: Partial<FlatToolState['fill']>) => s.set({ flatTool: { ...s.flatTool, fill: { ...s.flatTool.fill, ...patch } } });
   const rec = (patch: Partial<Recipe>) => set({ recipe: { ...r, ...patch } });
   const made = place && !n ? fillTried() : null;
-  const tpl = fillTemplate(t.template), asIs = JSON.stringify(tpl.recipe) === JSON.stringify(r);
+  const tpl = templateOf(s.world, t.template), asIs = !!tpl && sameRecipe(tpl.recipe, r), mine = s.world ? myRecipes(s.world) : [];
+  // Pointing at a template shows it on the map in the area chosen; leaving it shows the panel's recipe again.
+  const peek = (id: string) => ({ onPointerEnter: () => { if (place) s.set({ flatFillPeek: id }); }, onPointerLeave: () => { if (s.flatFillPeek) s.set({ flatFillPeek: null }); } });
+  const choose = (id: string, recipe: Recipe) => { s.set({ flatFillPeek: null }); set({ template: id, recipe: { ...recipe }, seed: 1 }); };
+  const save = async () => {
+    const name = await s.askText('Save as my template', 'Its name (this recipe with all its numbers and kinds, kept in this project)', tpl?.mine ? tpl.name : `My ${(tpl?.name ?? 'template').toLowerCase()}`, 'Save');
+    if (!name?.trim()) return;
+    const id = s.execute((w) => saveRecipe(w, name, r));
+    if (id) set({ template: `my:${id}` });
+  };
   const number = (key: 'short' | 'long' | 'bent' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open' | 'askew' | 'cover' | 'joined' | 'onFront', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
     <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key] ?? 0} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key] ?? 0) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
   );
@@ -25,18 +34,28 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
   return (
     <div className="layout-options fill-options" data-testid="fill-options">
       <div className="layout-list" data-testid="fill-templates">
+        {mine.map((m) => (
+          <span key={m.id} className="layout-mine fill-mine" data-testid="fill-mine">
+            <button className={`layout-item ${t.template === `my:${m.id}` && asIs ? 'on' : ''}`} title={`Yours: ${STANDS.find((x) => x.id === m.recipe.stand)?.name ?? ''}, with the numbers and kinds you saved`} onClick={() => choose(`my:${m.id}`, m.recipe)} {...peek(`my:${m.id}`)} data-testid={`fill-template-my-${m.id}`}>
+              <svg width={30} height={30} viewBox="0 0 30 30" dangerouslySetInnerHTML={{ __html: PICTURES[STAND_PICTURE[m.recipe.stand]] ?? '' }} /><b>{m.name}</b>
+            </button>
+            <button className="small link" aria-label={`Delete the template ${m.name}`} title="Delete this template of yours (what it filled stays)" onClick={() => s.execute((w) => deleteRecipe(w, m.id))} data-testid={`fill-delete-${m.id}`}>×</button>
+          </span>
+        ))}
         {FILL_TEMPLATES.map((x) => (
-          <button key={x.id} className={`layout-item ${t.template === x.id && asIs ? 'on' : ''}`} title={x.hint} onClick={() => set({ template: x.id, recipe: { ...x.recipe }, seed: 1 })} data-testid={`fill-template-${x.id}`}>
+          <button key={x.id} className={`layout-item ${t.template === x.id && asIs ? 'on' : ''}`} title={x.hint} onClick={() => choose(x.id, x.recipe)} {...peek(x.id)} data-testid={`fill-template-${x.id}`}>
             <svg width={30} height={30} viewBox="0 0 30 30" dangerouslySetInnerHTML={{ __html: PICTURES[x.id] ?? '' }} /><b>{x.name}</b>
           </button>
         ))}
       </div>
-      <span className="muted" data-testid="fill-from">{asIs ? `${tpl.name}, as measured. Every number below is yours to change.` : `Your own recipe (begun from ${tpl.name}).`}</span>
+      <span className="muted" data-testid="fill-from">{asIs && tpl ? (tpl.mine ? `${tpl.name}: a template of yours.` : `${tpl.name}, as measured. Every number below is yours to change.`) : tpl ? `Your own recipe (begun from ${tpl.name}).` : 'Your own recipe.'}{place ? ' Point at a template to see it here.' : ''}</span>
+      <button className="small link" onClick={() => void save()} data-testid="fill-save" title="Keep this recipe with all its numbers and kinds under a name of yours, in this project: it stands first in this list, and goes with your library into a pack">Save as my template…</button>
       <span className="seg" data-testid="fill-where">
         <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [] }); set({ pick: true }); }} data-testid="fill-pick" title="Click inside a block closed in by roads or water, or on an area of land: it is filled">Click a block</button>
         <button className={`small ${t.pick ? '' : 'on'}`} onClick={() => set({ pick: false })} data-testid="fill-draw" title="Click round the area to fill; double-click the last point">Draw the area</button>
       </span>
       {made && <span className="muted" data-testid="fill-made">{made.streets.length.toLocaleString('en')} street{made.streets.length === 1 ? '' : 's'} · {made.buildings.length.toLocaleString('en')} building{made.buildings.length === 1 ? '' : 's'}{made.buildings.length && hectares > 0 ? ` · ${(made.buildings.length / hectares).toFixed(1)} a hectare · built on ${Math.round((made.covered / made.area) * 100)} %` : ''}{made.cut ? ' · no more in one fill: fill the rest in a second go' : ''}</span>}
+      {!place && !n && fillLast() && <button className="small" onClick={changeLastFill} data-testid="fill-change-last" title="Takes back the fill just kept and puts its area back, with the recipe below: change a number or choose another template, then Keep again">Take the last fill back and change it</button>}
       {!place ? (
         <span className="muted" data-testid="fill-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up`
           : t.pick ? 'Click inside a block closed in by roads or water, or on an area of land.' : 'Click round the area to fill; double-click the last point.'}</span>
@@ -79,6 +98,8 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
   );
 }
 
+/** The picture of a template of the user's own: by how its buildings stand. */
+const STAND_PICTURE: Record<Stand, string> = { row: 'rows', lot: 'lots', court: 'courts', free: 'slabs' };
 /** A small picture of each template: its streets and how its buildings stand. */
 const PICTURES: Record<string, string> = {
   slabs: '<path class="w" d="M2 2h26v26H2z" style="stroke-width:1.2"/><path d="M6 7h9M19 6v8M7 13l8 1.500M6 20h6M16 18v7M21 20l5-1M22 24h4" style="stroke-width:2.6;stroke-linecap:butt"/>',

@@ -285,8 +285,8 @@ export interface Pack {
   /** What else was saved (D396): stamps and layouts, each as it is kept. */
   saved?: Array<{ block: SavedBlock; id: string; name: string; props: Record<string, unknown> }>;
 }
-/** The other things a library keeps beside kinds, as rows of the same table: stamps (D396) and layouts (D394). */
-export const SAVED_BLOCKS = ['stamp', 'layout'] as const;
+/** The other things a library keeps beside kinds, as rows of the same table: stamps (D396), layouts (D394) and Fill's templates (D403). */
+export const SAVED_BLOCKS = ['stamp', 'layout', 'recipe'] as const;
 export type SavedBlock = (typeof SAVED_BLOCKS)[number];
 const isSaved = (b: unknown): b is SavedBlock => (SAVED_BLOCKS as readonly unknown[]).includes(b);
 /** A project's library as a pack: the kinds the user made, and the app's kinds as the user changed them. */

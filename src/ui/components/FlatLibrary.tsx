@@ -7,6 +7,7 @@ import { useStore } from '../store.ts';
 import { kindsOf, restoreKind, packOf, packFrom, importPack, KIND_BLOCKS } from '../../domain/flat-kinds.ts';
 import { myStamps, deleteStamp } from '../../domain/flat-stamps.ts';
 import { myLayouts, deleteLayout, layoutKind } from '../../domain/flat-layout.ts';
+import { myRecipes, deleteRecipe, STANDS } from '../../domain/flat-fill.ts';
 
 export function FlatLibraryDialog() {
   const s = useStore();
@@ -14,8 +15,8 @@ export function FlatLibraryDialog() {
   const close = () => s.set({ dialog: null });
   if (!s.world) return null;
   const kinds = kindsOf(s.world);
-  const stamps = myStamps(s.world), layouts = myLayouts(s.world);
-  const own = packOf(s.world, 'Library').kinds.length + stamps.length + layouts.length;
+  const stamps = myStamps(s.world), layouts = myLayouts(s.world), recipes = myRecipes(s.world);
+  const own = packOf(s.world, 'Library').kinds.length + stamps.length + layouts.length + recipes.length;
   const save = async () => {
     const name = await s.askText('Save as a pack', 'Name of the pack (one file, to bring into another project)', 'My library', 'Save');
     if (!name?.trim()) return;
@@ -80,10 +81,21 @@ export function FlatLibraryDialog() {
               </div>
             ))}
           </div>
+          <div className="library-block" data-testid="library-recipes">
+            <h4>Fill templates</h4>
+            {recipes.length === 0 && <div className="muted">None yet: in the Fill tool, "Save as my template".</div>}
+            {recipes.map((m) => (
+              <div key={m.id} className="library-kind">
+                <span className="library-name">{m.name}</span>
+                <span className="muted small">{STANDS.find((x) => x.id === m.recipe.stand)?.name}</span>
+                <button className="small link" onClick={() => s.execute((w) => deleteRecipe(w, m.id))} data-testid={`library-recipe-delete-${m.id}`}>Delete</button>
+              </div>
+            ))}
+          </div>
         </div>
         <div className="modal-actions">
-          <label className="file-button" title="Kinds, stamps and layouts from a pack: new ones are added, ones this project has are brought up to date">Bring in a pack…<input type="file" accept=".json,application/json" onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ''; }} data-testid="library-bring" /></label>
-          <button disabled={!own} onClick={() => void save()} title={own ? 'Your kinds (and the app\'s as you changed them), your stamps and your layouts, in one file' : 'Nothing of your own to save yet'} data-testid="library-save">Save as a pack…</button>
+          <label className="file-button" title="Kinds, stamps, layouts and Fill templates from a pack: new ones are added, ones this project has are brought up to date">Bring in a pack…<input type="file" accept=".json,application/json" onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ''; }} data-testid="library-bring" /></label>
+          <button disabled={!own} onClick={() => void save()} title={own ? 'Your kinds (and the app\'s as you changed them), your stamps, your layouts and your Fill templates, in one file' : 'Nothing of your own to save yet'} data-testid="library-save">Save as a pack…</button>
           <button className="primary" onClick={close}>Done</button>
         </div>
       </div>

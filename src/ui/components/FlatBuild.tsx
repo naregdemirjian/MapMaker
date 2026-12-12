@@ -83,7 +83,7 @@ function useSteps() {
   const go = (step: BuildStep) => {
     // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
     if (step === 'repeat') enterRepeat();
-    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatMany: [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
+    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatMany: [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
   };
   return { s, here, go };
 }

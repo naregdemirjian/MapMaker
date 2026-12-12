@@ -1274,6 +1274,8 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .layout-item svg .g { fill: #7daa60; stroke: none; }
 .layout-item b { font-weight: 500; font-size: 12px; line-height: 1.2; white-space: normal; min-width: 0; }
 .layout-mine { display: flex; align-items: center; justify-content: space-between; padding: 0 5px; }
+.fill-mine { padding: 0 3px 0 0; gap: 3px; }
+.fill-mine .layout-item { flex: 1 1 auto; min-width: 0; }
 .layout-buttons { display: flex; gap: 5px; }
 .layout-buttons button { flex: 1 1 auto; }
 .layout-options label.inline > input[type=number] { min-width: 62px; }

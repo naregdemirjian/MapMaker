@@ -6,7 +6,8 @@ import { invertDiffs } from '../src/world-model/schema.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { createFlatPlan, addThings, thingsOf, thingsIn, thingCount } from '../src/domain/flat.ts';
 import { pointInRing, ringsOverlap, blockAt } from '../src/domain/flat-things.ts';
-import { FILL_TEMPLATES, fillTemplate, fillArea, fillOnMap, joinEnds, lengthOf, plainRing } from '../src/domain/flat-fill.ts';
+import { FILL_TEMPLATES, fillTemplate, fillArea, fillOnMap, joinEnds, lengthOf, plainRing, myRecipes, saveRecipe, deleteRecipe, recipeFrom, sameRecipe, templateOf, type Recipe } from '../src/domain/flat-fill.ts';
+import { kindsOf, packOf, packFrom, importPack } from '../src/domain/flat-kinds.ts';
 
 const project = () => { const w = new World(); cmd.seedProject(w, 'Fill'); const id = createFlatPlan(w, { name: 'City', width: 8000, height: 6000 }).result; return { w, id }; };
 const rect = (x0: number, y0: number, x1: number, y1: number) => [x0, y0, x1, y0, x1, y1, x0, y1];
@@ -198,4 +199,40 @@ test('on the map: ordinary things in one step, one undo; a great many go into th
   assert.ok(thingsIn(w, id, [-100, -100, 100, 100]).some((t) => t.kind === 'building'));
   w.applyDiffs(invertDiffs(rb.diffs));
   assert.equal(thingCount(w, id), rows);
+});
+
+test('templates of your own: saved under a name, written over, deleted, carried by a pack (D403)', () => {
+  const { w } = project();
+  const mine: Recipe = { ...fillTemplate('lots').recipe, short: 70, width: 12, askew: 6, street: 'lane' };
+  const first = saveRecipe(w, '  My  village ', mine).result;
+  assert.deepEqual(myRecipes(w).map((m) => [m.id, m.name, m.recipe.short, m.recipe.street, m.recipe.askew]), [[first, 'My village', 70, 'lane', 6]]);
+  assert.ok(sameRecipe(myRecipes(w)[0].recipe, mine), 'what comes back asks for the same');
+  assert.deepEqual(fillArea(rect(-300, -116, 300, 116), myRecipes(w)[0].recipe, 3), fillArea(rect(-300, -116, 300, 116), mine, 3));
+  // The same name again: written over. Another name: a second one, after the first.
+  assert.equal(saveRecipe(w, 'my village', { ...mine, short: 90 }).result, first);
+  saveRecipe(w, 'Harbour sheds', { ...fillTemplate('slabs').recipe, cover: 30 });
+  assert.deepEqual(myRecipes(w).map((m) => [m.name, m.recipe.short, m.recipe.cover]), [['My village', 90, undefined], ['Harbour sheds', 95, 30]]);
+  assert.throws(() => saveRecipe(w, '   ', mine), /name/);
+  // By what the tool calls it: the app's by its id, yours as my: and its id.
+  assert.deepEqual([templateOf(w, 'rows')?.name, templateOf(w, 'rows')?.mine, templateOf(w, `my:${first}`)?.name, templateOf(w, `my:${first}`)?.mine, templateOf(w, 'my:none'), templateOf(w, 'none')], ['Row houses', false, 'My village', true, null, null]);
+  // A template is not a kind of line or building.
+  assert.equal(kindsOf(w).listed('road').length, 9);
+  // What cannot be read whole is made whole: numbers within their bounds, what is missing as in the first template.
+  const odd = recipeFrom({ short: 1, long: 99999, stand: 'pile', street: 'a b', unequal: 0, bent: 500, cover: 'much' })!;
+  assert.deepEqual([odd.short, odd.long, odd.stand, odd.street, odd.unequal, odd.bent, odd.cover, odd.turn, odd.streets, odd.buildings], [10, 4000, 'row', 'street', 1, 100, undefined, null, true, true]);
+  assert.equal(recipeFrom(null), null);
+  assert.equal(recipeFrom([1, 2]), null);
+  for (const t of FILL_TEMPLATES) assert.deepEqual(recipeFrom(t.recipe), { ...recipeFrom(t.recipe), ...t.recipe }, `${t.id} is read back as it is`);
+  // A pack carries them into another project; brought in again they are written over; one undo takes a delete back.
+  const pack = packFrom(JSON.parse(JSON.stringify(packOf(w, 'Mine'))))!;
+  assert.deepEqual(pack.saved!.map((x) => [x.block, x.name]), [['recipe', 'My village'], ['recipe', 'Harbour sheds']]);
+  const other = new World(); cmd.seedProject(other, 'Other');
+  assert.deepEqual(importPack(other, pack).result, { added: 2, changed: 0 });
+  assert.deepEqual(myRecipes(other).map((m) => [m.name, m.recipe.short]), [['My village', 90], ['Harbour sheds', 95]]);
+  assert.deepEqual(importPack(other, pack).result, { added: 0, changed: 2 });
+  const d = deleteRecipe(w, first);
+  assert.deepEqual(myRecipes(w).map((m) => m.name), ['Harbour sheds']);
+  w.applyDiffs(invertDiffs(d.diffs));
+  assert.equal(myRecipes(w).length, 2);
+  assert.throws(() => deleteRecipe(w, 'none'), /no longer/);
 });
