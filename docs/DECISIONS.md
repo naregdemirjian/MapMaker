@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D402. City maps, step C3, third part: buildings free in open ground; slabs and towers (12 December 2026)
+
+**Why.** The plan's templates of buildings that stand free: slabs and towers, sheds, big stores.
+
+**What.**
+- **A fourth way to stand** in Fill: **free, in open ground**. Buildings are placed inside each block by lot,
+  along it or across it, the biggest first, until so much of its ground is built on (**Built on**, per cent) or
+  no more find room; none nearer a street's middle than half the fronts, none nearer another than the gap.
+- **Against another** (per cent): so many stand against another, on in line with it or square to it at its end.
+  **On the street front** (per cent): so many stand with their front on a street's front line.
+- **A seventh template**: slabs and towers in open ground. It passes its test beside five real places: 1.5 a
+  hectare (real 1.1 to 4.3), built on 16.0 % (12.4 to 22.4), usual footprint 684 m² (129 to 1,082), big
+  against small 14.8 (13 to 47), sharing a wall 23 % (1 to 63), square to the street 87 % (41 to 88). The
+  seven together: 0 of 63 values outside the real ranges.
+
+**Tried and not kept: sheds and yards, big stores and car parks, as templates** (two trials). Sheds (one real
+place): 5 of 9 values outside by a little (0.9 a hectare for 1.1; built on 28 % for 32; usual footprint 1,337
+m² for 1,632; big against small 65 for 88; fronts 43 m for 39). Big stores (two real places): 3 outside (0.9 a
+hectare for 0.7 to 0.8; built on 17 % for 25 to 33; big against small 14 for 12.3 to 12.7). The cause: real
+sheds and stores are a few giants among many small ones, and one number for "the big against the small"
+cannot say that; stores also want their car parks drawn. Both can be made with the free stand and the user's
+own numbers (tried in the app: sheds, 1.1 a hectare, built on 33 %).
+
+**Checked.** Type check; `npm test` (973 pass, 0 fail; one new); build. In the test browser at 1,916 × 1,118:
+slabs in a clicked block (51 buildings, built on 16 %); built on 25 % and 60 % against another in a second
+(53, 20 %: no more found room); sheds by own numbers in a third (32, 33 %); the numbers shown follow the way
+of standing; three undos took all back; 0 errors. Pictures: `docs/research/city-maps/c3c/`.
+
+**Not done, known.** Built on stops near 20 to 27 % where the gap is wide (placing by lot is no packer; the
+panel shows what was reached). Closes (streets that end) are not made. The rest of C3 as in D400.
+
 ### D401. City maps, step C3, second part: three more templates; bent streets, off square (12 December 2026)
 
 **Why.** The plan's ten fabric templates: three more, and the two numbers they need, which are the user's to

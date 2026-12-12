@@ -10,11 +10,12 @@ import { ringsOverlap, pointInRing, ringArea, smoothRoad } from './flat-things.t
 import { simplify } from './flat-ground.ts';
 
 /** How the buildings stand: wall to wall in rows; each on its lot; round a court; (more with the later templates). */
-export type Stand = 'row' | 'lot' | 'court';
+export type Stand = 'row' | 'lot' | 'court' | 'free';
 export const STANDS: Array<{ id: Stand; name: string; hint: string }> = [
   { id: 'row', name: 'In rows, wall to wall', hint: 'Houses share their side walls and stand in rows along the streets, yards behind' },
   { id: 'lot', name: 'Each on its lot', hint: 'Each house stands free on its own lot, a gap to the next' },
   { id: 'court', name: 'Round a court', hint: 'Buildings wall to wall all round the block, a courtyard inside' },
+  { id: 'free', name: 'Free, in open ground', hint: 'Buildings stand free inside the block, placed by lot along it or across it, until so much of its ground is built on' },
 ];
 export interface Recipe {
   /** Streets: made or not; a block from street middle to street middle, its short and its long side (m); which way
@@ -36,6 +37,10 @@ export interface Recipe {
   row: number; open: number; ends: boolean;
   /** Off square by lot, by up to so many degrees (0: square): each on its lot, the house is turned off the street; wall to wall, the side walls of a side of a block lean. */
   askew?: number;
+  /** Free in open ground: so much of a block's ground is built on (per cent); so many buildings in a hundred stand against another. */
+  cover?: number; joined?: number;
+  /** Free in open ground: so many buildings in a hundred stand with their front on a street's front line, the rest inside the block. */
+  onFront?: number;
 }
 /** The templates so far: three fabrics. `family`: the real places it was measured from (`numbers.json`). */
 export const FILL_TEMPLATES: Array<{ id: string; name: string; hint: string; family: string; recipe: Recipe }> = [
@@ -51,6 +56,8 @@ export const FILL_TEMPLATES: Array<{ id: string; name: string; hint: string; fam
     recipe: { streets: true, short: 62, long: 130, turn: null, street: 'lane', edge: false, bent: 60, buildings: true, stand: 'court', kind: 'house', fronts: 8, width: 10, depth: 22, gap: 0, unequal: 20, row: 0, open: 2, ends: true, askew: 14 } },
   { id: 'lanes', name: 'Small houses on narrow lanes', family: 'Small houses, narrow lanes', hint: 'Small houses close together, each a little off the lane it stands on (measured in Tokyo and Nairobi)',
     recipe: { streets: true, short: 54, long: 95, turn: null, street: 'lane', edge: false, buildings: true, stand: 'lot', kind: 'house', fronts: 10, width: 7.4, depth: 10.5, gap: 0.6, unequal: 7, row: 0, open: 3, ends: true, askew: 14 } },
+  { id: 'slabs', name: 'Slabs and towers in open ground', family: 'Slabs and towers in open ground', hint: 'Long slabs and towers standing free in open ground, along their block or across it, some joined end to end (measured in New York, Brasília, Berlin, Singapore, Moscow)',
+    recipe: { streets: true, short: 95, long: 240, turn: null, street: 'street', edge: false, buildings: true, stand: 'free', kind: 'house', fronts: 30, width: 60, depth: 13, gap: 12, unequal: 20, row: 0, open: 0, ends: true, askew: 12, cover: 17, joined: 20 } },
 ];
 export const fillTemplate = (id: string) => FILL_TEMPLATES.find((t) => t.id === id) ?? FILL_TEMPLATES[0];
 
@@ -213,6 +220,64 @@ export function fillArea(outline: readonly number[], r: Recipe, seed: number, o:
       for (let k = 0; k < n; k++) { const a = k * 2, c = ((k + 1) % n) * 2; if (distSeg(x, y, p[a], p[a + 1], p[c], p[c + 1]) < eh[k] - 0.02) return false; }
       return true;
     };
+    if (r.stand === 'free') {
+      // Free in open ground: sizes drawn until the block's share is reached, the biggest placed first, each by lot
+      // along the block or across it, off the streets by the fronts and off the others by the gap; some against another.
+      const blockArea = Math.abs(ringArea(p)), target = (blockArea * Math.max(0, Math.min(90, r.cover ?? 20))) / 100, unit = Math.max(4, r.width * r.depth);
+      const lead = edges[0], la = lead.k * 2, lc = ((lead.k + 1) % n) * 2, bx = (p[lc] - p[la]) / lead.len, by = (p[lc + 1] - p[la + 1]) / lead.len;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
+      const want: number[] = [];
+      for (let sum = 0; sum < target && want.length < 500; ) { const a = Math.min(blockArea * 0.4, target - sum + unit * 0.2, unit * Math.max(0.08, Math.min(9, Math.exp(gauss() * sig)))); want.push(a); sum += a; }
+      want.sort((x, y) => y - x);
+      // (One that stands against another makes two that do, but not every one drawn finds room against another.)
+      const gap = Math.max(0.5, r.gap), joined = Math.max(0, Math.min(100, r.joined ?? 0)) * 0.75, onFront = Math.max(0, Math.min(100, r.onFront ?? 0));
+      let all = 0;
+      for (const e of edges) all += e.len;
+      const free: Array<{ ring: number[]; cx: number; cy: number; fx: number; fy: number; hw: number; hd: number }> = [];
+      for (const area of want) {
+        if (made.cut) break;
+        const against = free.length > 0 && rnd() * 100 < joined, front = !against && rnd() * 100 < onFront;
+        for (let tries = 0; tries < 160; tries++) {
+          const k = Math.sqrt(area / unit) * (tries < 110 ? 1 : 0.8), hw = (r.width * k) / 2, hd = (r.depth * k) / 2;
+          const host = against && tries < 60 ? free[Math.floor(rnd() * free.length)] : null;
+          let fx: number, fy: number, cx: number, cy: number;
+          if (host) {
+            // (Against another: on in line with it, a little to one side, or square to it at its end.)
+            const end = rnd() < 0.5 ? 1 : -1, square = rnd() < 0.5;
+            fx = square ? -host.fy : host.fx; fy = square ? host.fx : host.fy;
+            const along = host.hw + (square ? hd : hw), side = (rnd() * 2 - 1) * Math.max(0, (square ? hw : hd) - host.hd) + (square ? 0 : (rnd() * 2 - 1) * Math.min(hd, host.hd) * 0.6);
+            cx = host.cx + host.fx * end * along - host.fy * side; cy = host.cy + host.fy * end * along + host.fx * side;
+          } else if (front && tries < 60) {
+            // (On a street's front line: along a side of the block drawn by its length, its wide side to the street.)
+            let pick = rnd() * all, e = edges[0];
+            for (const x of edges) { if (pick < x.len) { e = x; break; } pick -= x.len; }
+            const a = e.k * 2, c = ((e.k + 1) % n) * 2, ex = (p[c] - p[a]) / e.len, ey = (p[c + 1] - p[a + 1]) / e.len, t = eh[(e.k + n - 1) % n] + hw + rnd() * Math.max(0, e.len - eh[(e.k + n - 1) % n] - eh[(e.k + 1) % n] - 2 * hw);
+            fx = ex; fy = ey;
+            cx = p[a] + ex * t - ey * (eh[e.k] + hd + 0.01); cy = p[a + 1] + ey * t + ex * (eh[e.k] + hd + 0.01);
+          } else {
+            const across = rnd() < 0.5, turn = (rnd() * 2 - 1) * askew, ct = Math.cos(turn), st = Math.sin(turn), ax = across ? -by : bx, ay = across ? bx : by;
+            fx = ax * ct - ay * st; fy = ax * st + ay * ct;
+            cx = x0 + rnd() * (x1 - x0); cy = y0 + rnd() * (y1 - y0);
+          }
+          const gx = -fy, gy = fx;
+          const q = [cx - fx * hw - gx * hd, cy - fy * hw - gy * hd, cx + fx * hw - gx * hd, cy + fy * hw - gy * hd, cx + fx * hw + gx * hd, cy + fy * hw + gy * hd, cx - fx * hw + gx * hd, cy - fy * hw + gy * hd];
+          let ok = inside(cx, cy);
+          for (let m = 0; m < 8 && ok; m += 2) ok = inside(q[m], q[m + 1]) && inside((q[m] + q[(m + 2) % 8]) / 2, (q[m + 1] + q[(m + 3) % 8]) / 2);
+          for (let m = 0; m < free.length && ok; m++) if (ringsOverlap(q, free[m].ring, free[m] === host ? -0.05 : gap)) ok = false;
+          if (!ok) continue;
+          const g: number[] = [];
+          for (let m = 0; m < 8; m += 2) g.push(...back(q[m], q[m + 1]));
+          if (o.keepBuilding && !o.keepBuilding(g)) continue;
+          if (made.buildings.length >= FILL_MOST) { made.cut = true; break; }
+          free.push({ ring: q, cx, cy, fx, fy, hw, hd });
+          made.buildings.push({ kind: 'building', props: { cls: r.kind }, geom: g });
+          areas.push(4 * hw * hd);
+          break;
+        }
+      }
+      continue;
+    }
     const depthRow = r.depth * (0.95 + 0.1 * rnd());
     // (Wall to wall, off square: the side walls of a block lean alike, by lot, as lots laid out askew of their streets.)
     const lean = r.stand !== 'lot' && askew ? Math.tan((rnd() * 2 - 1) * askew) : 0;

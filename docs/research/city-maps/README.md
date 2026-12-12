@@ -173,3 +173,9 @@ The test: `node --experimental-strip-types real/made.ts <folder>`, then `python3
 block), `2-bent-streets-turned-houses` (houses on lots, off square 10°, streets bent 40 %, in a drawn area),
 `3-all-kept` (towers, old centre, lanes, row houses on bent streets, the drawn area), `4-close-in`,
 `5-beside-the-real-places` (the six templates' squares and numbers beside the real ranges).
+
+## Step C3, third part (D402): buildings free in open ground
+
+`c3c/`: the same map. `1-slabs-tried` (slabs and towers tried in a block; the numbers of the free stand at
+the left), `2-slabs-joined-sheds` (slabs; slabs with more built on and most against another; sheds by own
+numbers), `3-beside-the-real-places` (the seven templates beside the real ranges).

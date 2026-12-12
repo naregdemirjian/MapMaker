@@ -194,6 +194,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   and `Recipe.askew` (each on its lot: the house turned, set back until its foremost corner is on the front
   line; wall to wall: one lean a block, the back corners moved along the street). Both optional in a recipe
   (absent: 0). `joinEnds` carries on the ends of lines of any number of points.
+  (D402) Seven templates. The stand `free`: per block, sizes drawn until `Recipe.cover` per cent of its ground
+  is reached, the biggest placed first, up to 160 tries each (by lot inside the block; `joined`: against one
+  placed before; `onFront`: on a side's front line). `made.ts` fills a whole number of blocks each way.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

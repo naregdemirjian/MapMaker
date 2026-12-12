@@ -12,7 +12,9 @@ mkdirSync(out, { recursive: true });
 const KX = 111320, KY = 110574, H = 500, R = 700;
 const geo = (g: number[]) => { const p = []; for (let i = 0; i < g.length; i += 2) p.push({ lat: g[i + 1] / KY, lon: g[i] / KX }); return p; };
 for (const t of FILL_TEMPLATES) {
-  const made = fillArea([-R, -R, R, -R, R, R, -R, R], { ...t.recipe, turn: 0 }, 1);
+  // (The square a whole number of blocks each way, as near 1.4 km as that allows: no block is stretched to fit.)
+  const RU = (Math.max(1, Math.round((2 * R) / t.recipe.long)) * t.recipe.long) / 2, RV = (Math.max(1, Math.round((2 * R) / t.recipe.short)) * t.recipe.short) / 2;
+  const made = fillArea([-RV, -RU, RV, -RU, RV, RU, -RV, RU], { ...t.recipe, turn: 0 }, 1);
   const elements = [
     ...made.buildings.map((b) => ({ type: 'way', tags: { building: 'yes' }, geometry: geo([...b.geom, b.geom[0], b.geom[1]]) })),
     ...made.streets.map((s) => ({ type: 'way', tags: { highway: 'residential' }, geometry: geo(s.geom) })),

@@ -106,6 +106,36 @@ test('off the straight and the square: bent streets, houses turned off the stree
   assert.ok(leaning > old.buildings.length * 0.6, `${leaning} of ${old.buildings.length} lean`);
 });
 
+test('free in open ground: built on as the recipe says, off the streets and each other, some against another, some on the front', () => {
+  const out = rect(-480, -380, 480, 380), r = { ...fillTemplate('slabs').recipe, turn: 90 };
+  const made = fillArea(out, r, 1);
+  const blocks = made.blocks.reduce((x, g) => x + areaOf(g), 0), built = made.buildings.reduce((x, b) => x + areaOf(b.geom), 0);
+  assert.ok(made.buildings.length > 60 && Math.abs(built / blocks - 0.17) < 0.04, `${made.buildings.length} buildings, built on ${((100 * built) / blocks).toFixed(1)} %`);
+  assert.ok(Math.abs(made.covered - built) < built * 0.01);
+  // Off the streets by half the fronts; off each other by the gap, but those that stand against another.
+  for (const b of made.buildings) for (let i = 0; i < 8; i += 2) assert.ok(toStreet(made.streets, b.geom[i], b.geom[i + 1]) > 14.95);
+  let touching = 0, near = 0;
+  for (let i = 0; i < made.buildings.length; i++) {
+    let touches = false;
+    for (let j = 0; j < made.buildings.length; j++) {
+      if (i === j) continue;
+      assert.ok(!ringsOverlap(made.buildings[i].geom, made.buildings[j].geom, -0.2), `${i} and ${j} overlap`);
+      if (ringsOverlap(made.buildings[i].geom, made.buildings[j].geom, 0.2)) touches = true; else if (ringsOverlap(made.buildings[i].geom, made.buildings[j].geom, 11.5)) near++;
+    }
+    if (touches) touching++;
+  }
+  assert.equal(near, 0, 'none nearer than the gap but those against another');
+  assert.ok(touching > made.buildings.length * 0.08 && touching < made.buildings.length * 0.4, `${touching} of ${made.buildings.length} against another`);
+  // None against another, when the recipe says none; more built on, when it says more; on the street front, most there.
+  const alone = fillArea(out, { ...r, joined: 0 }, 1);
+  for (let i = 0; i < alone.buildings.length; i++) for (let j = i + 1; j < alone.buildings.length; j++) assert.ok(!ringsOverlap(alone.buildings[i].geom, alone.buildings[j].geom, 11.5));
+  assert.ok(fillArea(out, { ...r, cover: 30, gap: 4 }, 1).covered > made.covered * 1.25);
+  const front = fillArea(out, { ...r, joined: 0, askew: 0, onFront: 100, width: 30, depth: 12, unequal: 2 }, 1);
+  let on = 0;
+  for (const b of front.buildings) { let d = Infinity; for (let i = 0; i < 8; i += 2) d = Math.min(d, toStreet(front.streets, b.geom[i], b.geom[i + 1])); if (d < 15.1) on++; }
+  assert.ok(on > front.buildings.length * 0.6, `${on} of ${front.buildings.length} on the front`);
+});
+
 test('an odd outline: streets and buildings stay inside it; streets are cut where they may not pass; buildings where they may not stand', () => {
   const out = [-400, -200, 100, -300, 420, 0, 150, 330, -350, 250], r = fillTemplate('lots').recipe;
   const made = fillArea(out, r, 1);

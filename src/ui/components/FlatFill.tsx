@@ -18,7 +18,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
   const rec = (patch: Partial<Recipe>) => set({ recipe: { ...r, ...patch } });
   const made = place && !n ? fillTried() : null;
   const tpl = fillTemplate(t.template), asIs = JSON.stringify(tpl.recipe) === JSON.stringify(r);
-  const number = (key: 'short' | 'long' | 'bent' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open' | 'askew', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
+  const number = (key: 'short' | 'long' | 'bent' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open' | 'askew' | 'cover' | 'joined' | 'onFront', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
     <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key] ?? 0} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key] ?? 0) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
   );
   const hectares = made ? made.area / 10000 : 0;
@@ -62,15 +62,18 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
       {r.buildings && <>
         <KindChooser block="building" value={r.kind} onChoose={(k) => rec({ kind: k.id })} testId="fill-kind" />
         <label className="inline" title={STANDS.find((x) => x.id === r.stand)?.hint}><select value={r.stand} onChange={(e) => rec({ stand: e.target.value as Stand })} data-testid="fill-stand">{STANDS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-        {number('fronts', 'Fronts', 0, 400, 'm apart', 'From the fronts on one side of a street to the fronts on the other: each front stands half of this from the street\'s middle', 0.5)}
+        {number('fronts', 'Fronts', 0, 400, 'm apart', r.stand === 'free' ? 'The least from the fronts on one side of a street to the fronts on the other: no building stands nearer the street\'s middle than half of this' : 'From the fronts on one side of a street to the fronts on the other: each front stands half of this from the street\'s middle', 0.5)}
+        {r.stand === 'free' && number('cover', 'Built on', 1, 90, '%', 'So much of each block\'s ground is built on: buildings are placed until it is reached, or no more find room')}
         {number('width', 'Wide', 2, 400, 'm', 'A building\'s usual width along the street', 0.1)}
         {number('depth', 'Deep', 2, 400, 'm', 'A building\'s usual depth, from its front to its back', 0.5)}
-        {r.stand === 'lot' && number('gap', 'Gap', 0.5, 200, 'm', 'The usual gap between one house and the next', 0.5)}
+        {(r.stand === 'lot' || r.stand === 'free') && number('gap', 'Gap', 0.5, 200, 'm', r.stand === 'free' ? 'The least gap between one building and the next' : 'The usual gap between one house and the next', 0.5)}
         {number('unequal', 'Big against small', 1, 30, '×', 'How unequal the buildings are: the footprints of the biggest tenth against those of the smallest tenth (1: all alike)', 0.1)}
         {r.stand === 'row' && number('row', 'Rows of', 0, 200, 'houses', 'A row is so many houses, then a narrow way through (0: rows unbroken)')}
-        {number('askew', 'Off square', 0, 45, '°', r.stand === 'lot' ? 'Each house is turned off its street by lot, by up to so many degrees (0: square to it)' : 'The side walls of a block lean by lot, by up to so many degrees, as lots laid out askew of their streets (0: square)')}
-        {number('open', 'Lots left open', 0, 95, '%', 'So many lots in a hundred stay empty, drawn by lot')}
-        <label className="check inline" title="Buildings along a block's short ends too"><input type="checkbox" checked={r.ends} onChange={(e) => rec({ ends: e.target.checked })} data-testid="fill-ends" /> On the short ends too</label>
+        {r.stand === 'free' && number('joined', 'Against another', 0, 100, '%', 'So many buildings in a hundred stand against another: on in line with it, or square to it at its end')}
+        {r.stand === 'free' && number('onFront', 'On the street front', 0, 100, '%', 'So many buildings in a hundred stand with their front on a street\'s front line; the rest stand inside the block')}
+        {number('askew', 'Off square', 0, 45, '°', r.stand === 'free' ? 'Each building stands along its block or across it, turned off that by lot, by up to so many degrees' : r.stand === 'lot' ? 'Each house is turned off its street by lot, by up to so many degrees (0: square to it)' : 'The side walls of a block lean by lot, by up to so many degrees, as lots laid out askew of their streets (0: square)')}
+        {r.stand !== 'free' && number('open', 'Lots left open', 0, 95, '%', 'So many lots in a hundred stay empty, drawn by lot')}
+        {r.stand !== 'free' && <label className="check inline" title="Buildings along a block's short ends too"><input type="checkbox" checked={r.ends} onChange={(e) => rec({ ends: e.target.checked })} data-testid="fill-ends" /> On the short ends too</label>}
       </>}
     </div>
   );
@@ -78,6 +81,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
 
 /** A small picture of each template: its streets and how its buildings stand. */
 const PICTURES: Record<string, string> = {
+  slabs: '<path class="w" d="M2 2h26v26H2z" style="stroke-width:1.2"/><path d="M6 7h9M19 6v8M7 13l8 1.500M6 20h6M16 18v7M21 20l5-1M22 24h4" style="stroke-width:2.6;stroke-linecap:butt"/>',
   towers: '<path class="w" d="M2 2v26M15 2v26M28 2v26M2 2h26M2 28h26" style="stroke-width:1.4"/><path d="M6.500 4v9M6.500 15v4M6.500 21v5M10.500 4v4M10.500 10v16M19.500 4v14M19.500 20v6M23.500 4v6M23.500 12v14" style="stroke-width:3.4;stroke-linecap:butt"/>',
   old: '<path class="w" d="M2 9l9 2 8-3 9 2M2 20l10-1 7 3 9-2M11 2l1 9-1 8 2 9M20 2l-1 6 1 14-2 6" style="stroke-width:1.2"/><path d="M3.500 4l5 1-0.500 3-5-1zM13.500 4l4 0.500-0.500 2-4 0.500zM22 4h5v3l-5-1zM3.500 12l5 1.500-0.500 4-5 0.500zM14 13l4-1 0.500 6-4.500-1.500zM22 11l5 1v5l-5 1zM3.500 23h6l0.500 4h-6.500zM15 23l2.500 1-0.500 3h-3zM22 24l5-1v4h-5z" fill="currentColor" stroke="none"/>',
   lanes: '<path class="w" d="M2 3h26M2 15h26M2 27h26" style="stroke-width:1"/><path d="M3 5l3 0.500v3l-3-0.500zM8 5.500l3-1v3.500l-3 0.500zM13 5h3.500v3l-3.500 0.500zM18.500 5.500l3-0.500 0.500 3-3 0.500zM24 5l3 0.500v3h-3zM3 10l3.500 0.500v3h-3.500zM8.500 10.500l3-0.500v3l-3 0.500zM14 10l3 0.500-0.500 3-3-0.500zM19 10.500h3.500v2.500l-3.500 0.500zM24.500 10l2.500 0.500v3l-3-0.500zM3 17l3 0.500v3l-3-0.500zM8 17.500l3-1v3.500l-3 0.500zM13 17h3.500v3l-3.500 0.500zM18.500 17.500l3-0.500 0.500 3-3 0.500zM24 17l3 0.500v3h-3zM3 22l3.500 0.500v3h-3.500zM8.500 22.500l3-0.500v3l-3 0.500zM14 22l3 0.500-0.500 3-3-0.500zM19 22.500h3.500v2.500l-3.500 0.500zM24.500 22l2.500 0.500v3l-3-0.500z" fill="currentColor" stroke="none"/>',
