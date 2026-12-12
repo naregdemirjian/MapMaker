@@ -1,4 +1,5 @@
 // What the Build tool of a flat map (D381) holds between uses: the step worked on and each step's options.
+import type { LotsAsk } from '../domain/flat-divide.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import type { GroundBrush, GroundRecipe } from '../domain/flat-ground.ts';
 import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutNumbers } from '../domain/flat-layout.ts';
@@ -25,6 +26,8 @@ export interface FlatToolState {
   connect: { cls: string; width: number; steep: number; offBuilt: boolean; alt: number };
   /** Fill (D400): the template last taken, the recipe as it stands now, which try, and whether the area is clicked on the map (a block, an area) or drawn. */
   fill: { template: string; recipe: Recipe; seed: number; pick: boolean };
+  /** Divide (D404): into lots (a block or an area clicked) or along a line drawn; the lots' numbers; what is made (areas of a cover, lines of a kind); which try. */
+  divide: LotsAsk & { way: 'lots' | 'cut'; areas: boolean; cover: string; lines: boolean; line: string; seed: number };
   /** Guides (D399): which one is drawn next, and how many ways a new centre gets. */
   guides: { draw: 'line' | 'circle' | 'grid' | 'ways'; n: number };
 }
@@ -44,6 +47,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   repeat: { ...REPEAT_DEFAULTS, what: [], own: false, pick: false },
   connect: { cls: 'road', width: 8, steep: 6, offBuilt: true, alt: 0 },
   fill: { template: FILL_TEMPLATES[0].id, recipe: { ...FILL_TEMPLATES[0].recipe }, seed: 1, pick: true },
+  divide: { way: 'lots', wide: 12, deep: 30, back: false, unequal: 1.5, ends: true, turn: null, areas: true, cover: 'yard', lines: false, line: 'hedge', seed: 1 },
   guides: { draw: 'ways', n: 8 },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
 };

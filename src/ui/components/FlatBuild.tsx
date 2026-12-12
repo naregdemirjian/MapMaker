@@ -14,6 +14,7 @@ import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
 import { LevelsSection, ThingStanding } from './FlatLevels.tsx';
 import { LayoutOptions } from './FlatLayout.tsx';
+import { DivideOptions } from './FlatDivide.tsx';
 import { StampOptions, FlatManyProperties, saveAsStamp } from './FlatStamps.tsx';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
@@ -71,6 +72,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   connect: '<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7 17c4-1 2-8 6-9s3-1 4-1.500"/>',
   stamp: '<path d="M9 3h6l-1 8h4v5H6v-5h4zM5 20h14"/>',
   repeat: '<rect x="3" y="4" width="6" height="6"/><rect x="15" y="4" width="6" height="6"/><rect x="3" y="14" width="6" height="6"/><rect x="15" y="14" width="6" height="6"/><path d="M11 7h2M11 17h2"/>',
+  divide: '<path d="M3 4h18v16H3z"/><path d="M3 12h18M8 4v8M13 4v8M17 12v8M10 12v8" stroke-width="1.2"/>',
   guides: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v20M2 12h20" stroke-dasharray="2.2 2.2"/>',
 }).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
 const SELECT_ICON = { __html: '<path d="M6 3l12 10-6 1 4 7-3 1-3-7-4 4z"/>' };
@@ -83,7 +85,7 @@ function useSteps() {
   const go = (step: BuildStep) => {
     // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
     if (step === 'repeat') enterRepeat();
-    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatMany: [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
+    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatConnect: null, flatFill: null, flatFillPeek: null, flatDivide: null, flatMany: [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
   };
   return { s, here, go };
 }
@@ -207,6 +209,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'connect' && <ConnectOptions f={f} />}
       {t.step === 'stamp' && <StampOptions f={f} />}
       {t.step === 'repeat' && <RepeatOptions f={f} />}
+      {t.step === 'divide' && <DivideOptions f={f} />}
       {t.step === 'guides' && <GuideOptions f={f} spaceId={spaceId} />}
       {t.step !== 'guides' && <SymmetryNote f={f} />}
       {t.step === 'water' && <>

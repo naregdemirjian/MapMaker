@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D404. City maps, step C3, fifth part: Divide (12 December 2026)
+
+**Why.** The plan's maker Divide: "lots along its streets; or any area cut along lines you draw".
+
+**What.** A tool **Divide** among the makers, with two ways.
+- **Into lots.** Click a block closed in by roads or water, or an area of land. It is cut into lots along its
+  sides: so wide and so deep (at first 12 × 30 m, all round, the inside left whole; where a block is no deeper
+  than two lots the rows meet in its middle); **Back to back** (each row to the middle, however deep); **Short
+  ends too**; **Unequal** (the widths drawn by lot, Try another draws again); which way the rows run. Made:
+  **each lot an area** (of a cover of the user's; an area of the map that is divided gives its lots its own
+  cover and settings, and they take its place), **lines between the lots** (a hedge, a wall: a kind of the
+  user's), or both. Tried on the map as the numbers change; Keep, Try another, Cancel; one undo.
+- **Along a line.** Draw a line across: every area it passes right through, shown and not locked, falls into
+  parts along it, each with its cover and settings; the greatest part keeps the name. A bent line cuts along
+  its bends; a line that passes through twice cuts twice. One undo joins them again.
+- The lots together are the area (each lot is cut to the outline).
+
+**Checked.** Type check; `npm test` (979 pass, 0 fail; five new); build. In the test browser at 1,916 × 1,118:
+a block clicked (167 lots of 355 m² as the tool opens); 20 × 40 m with hedges (101 lots, 100 lines), kept; a
+second block back to back, walls only, the rows turned (36 lots, 35 lines), kept; a field of the map into 14
+unequal fields with hedges, of the field's own cover, the field itself gone; a bent line across a park and the
+wood under it (2 areas into 4, the park's name on its greater part); a line across nothing says so; four undos
+took all back; 0 errors. Pictures: `docs/research/city-maps/c3e/`.
+
+**Not done, known.** Lots follow the block's own frame (one direction), not each of its sides: a block far from
+a rectangle gets lots cut off askew at its slanted sides. Fill's buildings do not stand on Divide's lots (Fill
+lays its own). A lake or a river is not cut. The line cuts every area it crosses, also one lying under another
+(draw it shorter to spare that one). A cut between two parts of the same cover shows only by the cover's edge.
+
 ### D403. City maps, step C3, fourth part: templates of your own; a template shown in place (12 December 2026)
 
 **Why.** The plan's "pick, choose, make it yours": keep a recipe as a template of your own, yours first in the

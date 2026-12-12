@@ -9,6 +9,7 @@ import { rotatePoint } from '../render-engine/camera.ts';
 import { planXform, symbolPx } from '../render-engine/flat-draw.ts';
 import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
+import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
 import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, type FillMade, type Recipe } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
@@ -245,6 +246,12 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       addDraftPoint(q);
       return true;
     }
+    case 'divide': {
+      // Into lots: a block or an area clicked. Along a line: the line, click by click.
+      if (tool.divide.way === 'lots') { dividePick(view, p, q); return true; }
+      addDraftPoint(q);
+      return true;
+    }
     case 'connect': {
       // The places the line is to pass, click by click; as the pen, a click near a line lands on it if the kind joins.
       if (!store.flatDraft.length && store.flatConnect) store.set({ flatConnect: null });
@@ -401,6 +408,10 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Enter') { keepFill(); return true; }
     if (e.key === 'Escape') { store.set({ flatFill: null }); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'divide' && dividePlace() && !store.flatDraft.length) {
+    if (e.key === 'Enter') { keepDivide(); return true; }
+    if (e.key === 'Escape') { store.set({ flatDivide: null }); redraw(); return true; }
+  }
   if (store.tool === 'build' && store.flatTool.step === 'repeat' && repeatPlaceNow() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepRepeat(); return true; }
     if (e.key === 'Escape') { cancelRepeat(); return true; }
@@ -436,7 +447,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'fill' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'fill' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -448,6 +459,7 @@ function finishDraft(): void {
   const n = g.length / 2;
   if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
   if (tool.step === 'fill') { if (n >= 3) store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 } }); redraw(); return; }
+  if (tool.step === 'divide') { if (n >= 2) cutAlong(g); redraw(); return; }
   if (tool.step === 'connect') { if (n >= 2) store.set({ flatConnect: { space: store.spaceId, points: g }, flatTool: { ...tool, connect: { ...tool.connect, alt: 0 } } }); redraw(); return; }
   if (tool.step === 'repeat') { if (tool.repeat.where === 'line' ? n >= 2 : n >= 3) setRepeatPlace(tool.repeat.where === 'line' ? { line: g } : { area: g }); redraw(); return; }
   const things: NewThing[] = [];
@@ -656,6 +668,57 @@ export function fillTried(): FillMade | null {
   }
   return filled.made;
 }
+// ------------------------------------------------------------------------------------------------ Divide (D404)
+
+/** The block or area being divided, on the map in view. */
+export function dividePlace() { const p = store.flatDivide; return p && p.space === store.spaceId ? p : null; }
+/** A click: the area of land clicked, or the block closed in by roads and water there (the smaller of the two). */
+function dividePick(view: View, p: Pt, q: Pt): void {
+  const w = store.world!, id = flatThingAt(view, p), t = id ? thingById(w, id) : null;
+  let place: { outline: number[]; of: string | null } | null = null;
+  for (const reach of [320, 1000]) {
+    const ring = blockAt(w, store.spaceId, q[0], q[1], reach);
+    if (!ring) continue;
+    place = { outline: plainRing(ring, Math.max(1.2, reach / 400)), of: null };
+    break;
+  }
+  if (t && t.kind === 'area' && t.geom.length >= 6 && (!place || areaOfRing(t.geom) < areaOfRing(place.outline))) place = { outline: t.geom.slice(), of: t.id };
+  if (!place) { store.toast('Nothing to divide here: click an area of land, or land closed in by roads or water (up to some 2 km across).', 'info'); return; }
+  store.set({ flatDivide: { space: store.spaceId, ...place } });
+  redraw();
+}
+let divided: { key: string; made: Divided } | null = null;
+/** The lots the numbers make of the area: kept until a number or the area changes. */
+export function divideTried(): Divided | null {
+  const place = dividePlace();
+  if (!place) return null;
+  const d = store.flatTool.divide, key = JSON.stringify([place.outline, d.wide, d.deep, d.back, d.unequal, d.ends, d.turn, d.seed]);
+  if (divided?.key !== key) divided = { key, made: lotsOf(place.outline, d, d.seed) };
+  return divided.made;
+}
+/** Keep the lots: areas, lines between them, or both; one step. */
+export function keepDivide(): void {
+  const place = dividePlace(), made = place ? divideTried() : null, d = store.flatTool.divide;
+  if (!flatHere() || !place || !made) return;
+  const kinds: FlatKind[] = [];
+  if (d.areas) kinds.push('area');
+  if (d.lines) kinds.push('road');
+  if (lockedFor(kinds)) return;
+  const ids = store.execute((w) => divideOnMap(w, store.spaceId, made, { areas: d.areas, cover: d.cover, lines: d.lines, line: d.line, of: place.of, onto: (things) => onLevel(w, things) }));
+  if (!ids) return;
+  store.set({ flatDivide: null });
+  store.toast(`Divided: ${d.areas ? `${made.lots.length.toLocaleString('en')} lot${made.lots.length === 1 ? '' : 's'}` : ''}${d.areas && d.lines ? ', ' : ''}${d.lines ? `${made.lines.length.toLocaleString('en')} line${made.lines.length === 1 ? '' : 's'} between them` : ''}. They are ordinary things now; one Undo takes them all back.`);
+  redraw();
+}
+/** A line drawn with "along a line": every area it passes through from edge to edge, shown and not locked, is cut. */
+function cutAlong(line: number[]): void {
+  const here = flatHere();
+  if (!here) return;
+  const locked = new Set(here.f.layers.filter((l) => l.locked).map((l) => l.id));
+  const r = store.execute((w) => cutOnMap(w, store.spaceId, line, (t) => shownThing(here.f, t) && !locked.has(t.layer)));
+  if (r) store.toast(`Cut: ${r.cut === 1 ? 'one area' : `${r.cut} areas`} into ${r.parts} parts, each with its cover and settings. One Undo joins them again.`);
+}
+
 let lastFill: { space: string; outline: number[]; inset: number; things: number; chunks: number } | null = null;
 /** The fill kept last, while nothing on the map has changed since (D403): it can be taken back with its area put back. */
 export function fillLast() {
@@ -980,7 +1043,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     const g = cursor ? [...store.flatDraft, cursor[0], cursor[1]] : store.flatDraft;
     const area = ['land', 'buildings', 'layout', 'fill'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
     // (With symmetry on, D399: the same line or area as it will lie in the other parts.)
-    if (sym && !['layout', 'connect', 'repeat', 'fill'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
+    if (sym && !['layout', 'connect', 'repeat', 'fill', 'divide'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
     line(g, area, '#1a73e8', 2, area ? [6, 4] : []);
     handles(store.flatDraft);
   }
@@ -1051,6 +1114,17 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       if (mpp < 2.5) { ctx.strokeStyle = '#8f3f0a'; ctx.lineWidth = 1; ctx.stroke(); }
     }
     if (place && !store.flatDraft.length) line(place.outline, true, '#1a73e8', 1.5, [6, 4]);
+  }
+  // Divide being tried (D404): the area, its lots and the lines between them.
+  if (store.tool === 'build' && store.flatTool.step === 'divide') {
+    const place = dividePlace(), made = place ? divideTried() : null, d = store.flatTool.divide;
+    if (made) {
+      ctx.beginPath();
+      for (const g of made.lots) { for (let i = 0; i < g.length; i += 2) { const sc = toScreen(view, g[i], g[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); } ctx.closePath(); }
+      if (d.areas) { ctx.fillStyle = 'rgba(217,102,26,0.16)'; ctx.fill(); }
+      ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(217,102,26,0.9)'; ctx.lineWidth = d.lines ? 1.8 : 1; ctx.stroke();
+    }
+    if (place) line(place.outline, true, '#1a73e8', 1.5, [6, 4]);
   }
   // Repeat being tried (D397): the line, area or ring, and each thing as it would lie (a great many: a dot each).
   if (store.tool === 'build' && store.flatTool.step === 'repeat') {

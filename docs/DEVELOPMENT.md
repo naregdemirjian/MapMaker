@@ -202,6 +202,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   id, the user's as `my:` and its id), carried by packs (`SAVED_BLOCKS`). `store.flatFillPeek`: the template
   pointed at; `fillShown` gives the recipe on the map. `fillLast`, `changeLastFill`: the last fill, while the
   tables' revisions are as it left them, undone with its area put back.
+- **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
+  side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
+  the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it
+  passes from side to side, each part cut by the rest of the line), `divideOnMap`, `cutOnMap` (each several
+  commands, their diffs joined into one step). The step `divide`; `store.flatDivide`; `dividePick`,
+  `divideTried`, `keepDivide`, `cutAlong` in `flat-tool.ts`; the panel `FlatDivide.tsx`.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

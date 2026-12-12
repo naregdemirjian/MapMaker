@@ -185,3 +185,10 @@ numbers), `3-beside-the-real-places` (the seven templates beside the real ranges
 `c3d/`: the same map. `1-my-template-saved` (a recipe of my own tried in a block and saved as "My village"),
 `2-pointing-at-another` ("My village" first in the list; the pointer on courtyards shows them in the same
 block), `3-kept-twice` (kept in two blocks; the button that takes the last fill back).
+
+## Step C3, fifth part (D404): Divide
+
+`c3e/`: the same map with a wood, a field and a park. `1-a-block-into-lots` (a block clicked, as the tool
+opens: lots all round, the inside whole), `2-a-field-into-fields` (the field tried as 14 unequal fields with
+hedges; two blocks kept: lots with hedges, back-to-back rows with walls), `3-all-kept` (the fields kept; the
+park and the wood cut along a bent line).
