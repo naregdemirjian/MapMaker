@@ -344,6 +344,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   writes it back whole). The painter's `under`, `overShapes`, `overTop` take `flatIn(flatOf(sp), this.year)`. The year
   shown is also kept by `useYear` (set by the renderer each frame and by `flatHere`), read by `seaNow` in
   `waterIndex`, `layoutGround` and `sideView`. The panel: `SeaLevels` in `FlatBuild.tsx`.
+  **3D and OSM files** (D425): `src/domain/flat-3d.ts`: `flatGltf(world, spaceId, year)` (a `Mesh` for each kind's
+  name: `prism` for buildings and lines with a height, ribbons for lines, `sheet` with `earClip` for areas and water,
+  the ground thinned to 400 heights a side, the sea; one buffer as base64 in the file; glTF's y up, north -z);
+  `src/domain/flat-osm.ts`: `flatOsm` (nodes and ways at latitude 0, longitude 0; `COVER_TAGS`, `ROAD_TAGS`,
+  `roadTags`). Both in `DataExportDialog` (`Search.tsx`: `data-gltf`, `data-osm`), written through the server's
+  `data-export` (which now takes `.gltf` and `.osm`). The validator and the viewer used for the check are not in the
+  repository (`gltf-validator`, `three`, in a scratch folder).
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

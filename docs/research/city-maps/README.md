@@ -322,3 +322,9 @@ in 1850" ticked: a street and a hall drawn, a block of courtyards tried over sta
 `1-in-1850-the-sea-at-0`, `2-in-1950-the-sea-at-8`, `3-in-2000-the-sea-at-20` (the list of years in the Ground panel
 at the left), `4-in-2100-the-sea-at-35`, `5-nearer-in-1850`, `6-nearer-in-2000`, `7-the-sea-rises-1850-to-2100` (four
 years side by side).
+
+## Step C6, seventh part (D425): a flat map as a 3D file and as an OpenStreetMap file
+
+`c6g/`: the city of 28,439 buildings with a skyline. `1-the-export-window` (Export data, with the two new files ticked
+and written), then the 3D file opened in a viewer (three.js): `2-the-3d-file-in-a-viewer`, `3-its-centre` (the wall of
+9 m round it), `4-low-from-the-west`.

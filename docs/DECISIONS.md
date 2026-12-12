@@ -61,6 +61,39 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D425. City maps, step C6, seventh part: a flat map as a 3D file and as an OpenStreetMap file (12 December 2026)
+
+**Why.** The plan: "glTF, OSM and GeoPackage under your kinds' names": the city into Blender, Houdini, Unreal and
+Unity (glTF is the safe way in; Blender's Blosm and Houdini's Labs read OSM files).
+
+**What.**
+- **Export data** (the Maps list) offers two more files for a flat map, as it stands in the year of the date chosen,
+  only what is shown: **3D (glTF)** and **OpenStreetMap (.osm)**. They are written beside the others in the project's
+  exports.
+- **The 3D file**: every building raised from the ground to its height, on its level; lines as ribbons of their width
+  (a wall or any line with a height stands up); areas, lakes and rivers as sheets; the ground from its heights; the
+  sea of that year. Each kind is a mesh of its own under its name ("Buildings: Hall", "Lines: Street", "Areas: Park")
+  in its colour. Metres; one file, nothing beside it. A building of no known height is written 4 m high, and the
+  window says how many there are.
+- **The OpenStreetMap file**: buildings (height, floors, the year built and gone), lines (a road by its kind, a
+  railway, a wall, a hedge; its width; a bridge or a tunnel by its level), areas (a park, a wood, fields… for the
+  built-in kinds), water and names. Each carries its kind's name as `mapmaker:kind`. The map lies at latitude 0,
+  longitude 0, true to size.
+
+**Checked**: type check; `test/flat-3d.test.ts` (4: a ring cut into triangles; the 3D file read back: each kind a
+mesh, the heights, no face inside out, a year; on hilly ground and on a level; the OSM file read back: tags, closed
+buildings, true sizes); `npm test` (1,028 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): the city
+of 28,439 buildings with a skyline, a lake, a park and a wall exported in 6 s (3D: 34 MB, 571,270 triangles under 8
+names; OSM: 16 MB, 28,546 ways). **The 3D file passes the Khronos glTF validator** (0 errors, 0 warnings) and opens in
+three.js (pictures); the OSM file reads back as XML with every corner present, 5,940 × 3,360 m. Pictures:
+`docs/research/city-maps/c6g/`.
+
+**Not checked**: Blender, Houdini, Unreal and Unity themselves (none can be run here); how Blosm and Labs take the OSM
+file. **Not built**: GeoPackage (it needs the server's SQLite and a binary file: a part of its own; QGIS reads the
+GeoJSON meanwhile); roofs' shapes, symbols and pictures in 3D; areas laid over hills follow the ground only at their
+corners; more than 250,000 buildings in one 3D file (it says so and stops); kinds of the user's own count as plain
+`area`, or a road by its width, in the OSM file ("a kind says what it counts as" is not a setting yet).
+
 ### D424. City maps, step C6, sixth part: the sea by year (12 December 2026)
 
 **Why.** The plan: "Ground and sea by year: land you raise or dig, and the sea's height, can each have a year (your
