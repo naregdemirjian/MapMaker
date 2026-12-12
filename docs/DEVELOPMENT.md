@@ -227,6 +227,14 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the share of shared walls, of houses on the cross streets, the spread of the fronts and long buildings lying
   both ways; gaps and open lots along each side of each street between the streets across. `fillLike` in
   `flat-tool.ts`; `flatTool.fill.like`; the template id `like` in the panel.
+- **A wall, gates, a square** (D410, `src/domain/flat-walled.ts`): a recipe's `wall` (a line kind), `gates`
+  (a number) or `gateAt` (each so far round the outline, 0 to 1: the user's clicks), `square`. `fillArea` hands
+  such a recipe to `walledFill(fill, outline, r, seed, o)`: the plain fill inside `insetRing(outline,
+  wallRoom(r))`, then the square (the block nearest the middle: its buildings out, an area), the wall (the
+  outline in pieces between the gates, `FillMade.walls`), a street through each gate to the nearest street
+  (`FillMade.gates`: where they stand). `toggleGate` (a click on the wall), `ringDistance`. `fillOnMap` puts
+  areas and walls on the map with the rest; `saveRecipe` leaves `gateAt` out. In `flat-tool.ts`: the click on
+  the wall (the Fill press), `noGates` (a new place), the overlay's wall and gates.
 - **Strip** (D409, `src/domain/flat-strip.ts`): `Band` (land, line, row, gap), `STRIP_TEMPLATES`,
   `stripAlong(line, bands, side, seed, {keepBuilding})` (pure: the line smoothed and made dense, each band's
   edges the line moved sideways, folds left out, evened over half the distance; a row's houses set along its

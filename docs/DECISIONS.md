@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D410. City maps, step C4, third part: the old town inside a wall (12 December 2026)
+
+**Why.** The plan: "you draw the wall and click the gates; the app fills the inside", with numbers from the 15
+real walled towns measured for D389 (`real/oldtowns.json`). Any era with the same tools.
+
+**What.** In Fill, a ninth template, **Old town inside a wall**, and three things any recipe may have:
+- **A wall round it**: a line of the kind chosen (the wall kind at first; a hedge, a kind of the user's own)
+  where the outline runs; streets and buildings begin half a street and 1.5 m inside it.
+- **Gates**: a number (as many, each where a street ends at the wall, spread round it; Try another moves
+  them), or **a click on the wall** on the map: a gate there; a click on a gate closes it. A gate is a gap
+  (6.6 m with this template) and a street through it, from 12 m outside to the nearest street inside.
+- **A square in the middle**: the block nearest the middle left open, paved (yards and squares).
+- The template: blocks 63 × 101 m (the towns' middle 63 × 101), bent lanes with a lane inside the wall, 15 %
+  dead ends, fronts 11 m apart (11.4), buildings wall to wall round the blocks, 12 × 15.5 m, unequal 8 (7.7),
+  5 gates (5), a square. All shown in the panel, all the user's to change.
+- The wall, the gate streets and the square belong to the fill: remembered, changed and taken out with it.
+  Gates clicked belong to their place: a new place starts without them, a saved template does not keep them.
+
+**Measured.** A town of 52 hectares (the real ones' middle 53), three tries: 19.6 to 20.0 buildings a hectare
+(real: middle 16.9, half of them 8.9 to 24.5), built on 35 to 36 % (34 to 57 % in most; middle 40), the usual
+footprint 148 to 153 m² (middle 146), the square 4,400 to 7,000 m² (1,700 to 14,500; middle some 3,800).
+By the tool that measured the real places (`made.py`): 39.5 % built on, the big against the small 5.1 (real
+3.9 to 23.6), blocks 69 × 116 m (48 to 87 by 82 to 149), fronts 13 m apart (6 to 22); the other eight
+templates still 0 outside their ranges. Not compared: crossings and dead ends a km²; the towers of a wall.
+
+**Not built, knowingly.** Main streets from gate to gate (a gate's street stops at the first lane). Towers,
+a moat, a second wall. A square of a size asked for (it is one block). "Town wall with gates" as a strip of its
+own (a wall alone: untick Streets and Buildings). The plan's other sites (park, sports ground, cemetery, car
+park, market): not measured.
+
+**Faults seen and mended.** The earlier fill's count called wall lines streets.
+
+**Checked.** Type check; four new tests (a ring moved inwards; the town against the real numbers, the wall on
+the outline less its gates, a street through each gate, nothing built at the wall or on the square; gates by
+click; kept, remembered, taken out, a saved template without the clicks); `npm test` (994 pass, 0 fail); build.
+In the test browser at 1,916 × 1,118: a wall of twelve corners clicked, tried (880 buildings, 5 gates); a gate
+by a click, closed by a click; by number again, 8 gates; the square off and on; kept (916 things), Undo, Redo;
+offered again by a click inside, changed without its wall, undone; 0 errors. Pictures:
+`docs/research/city-maps/c4c/`.
+
 ### D409. City maps, step C4, second part: strips along a shore (12 December 2026)
 
 **Why.** A seafront is bands side by side: sand, a walk, a road, the first row of houses. Drawing each along a

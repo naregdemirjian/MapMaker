@@ -223,3 +223,9 @@ village's edge on the left, the fill on the right).
 templates, side, each band), `2-beach-and-park-tried`, `3-bands-of-your-own` (the sand narrower, a park out, a
 second row of buildings), `4-kept`, `5-close-in`, `6-as-drawn-and-following-the-shore` (above: the line as
 clicked, 30 m off either way; below: moved onto the water's edge).
+
+## Step C4, third part (D410): the old town inside a wall
+
+`c4c/`: a wall of twelve corners clicked on an empty map, a main road passing. `1-walled-town-tried`,
+`2-a-gate-clicked` (a sixth gate where the wall was clicked, on its south side), `3-kept`,
+`4-close-in-at-a-gate` (the wall, a gate with its lane, the lane inside the wall, the square).

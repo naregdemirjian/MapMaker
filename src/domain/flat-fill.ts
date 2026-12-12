@@ -7,6 +7,7 @@ import { run, type CommandResult } from './commands.ts';
 import { thingsIn, removeThings, type NewThing, type Thing } from './flat.ts';
 import { addMany } from './flat-stamps.ts';
 import { ringsOverlap, pointInRing, ringArea, smoothRoad } from './flat-things.ts';
+import { walledFill } from './flat-walled.ts';
 import { simplify } from './flat-ground.ts';
 
 /** How the buildings stand: wall to wall in rows; each on its lot; round a court; (more with the later templates). */
@@ -45,6 +46,12 @@ export interface Recipe {
   cover?: number; joined?: number;
   /** Free in open ground: so many buildings in a hundred stand with their front on a street's front line, the rest inside the block. */
   onFront?: number;
+  /** A wall round it (D410): a line of this kind along the outline, the fill a little inside it (absent: none). */
+  wall?: string;
+  /** Gates in the wall: so many, at streets' ends, spread round it; or where the user clicked (each so far round the outline, 0 to 1). */
+  gates?: number; gateAt?: number[];
+  /** A square: the block nearest the middle is left open, paved. */
+  square?: boolean;
 }
 /** The templates so far: eight fabrics. `family`: the real places it was measured from (`numbers.json`). */
 export const FILL_TEMPLATES: Array<{ id: string; name: string; hint: string; family: string; recipe: Recipe }> = [
@@ -60,6 +67,8 @@ export const FILL_TEMPLATES: Array<{ id: string; name: string; hint: string; fam
     recipe: { streets: true, short: 80, long: 190, turn: null, street: 'road', edge: false, buildings: true, stand: 'row', kind: 'hall', fronts: 20, width: 22, depth: 25, gap: 0, unequal: 24, row: 0, open: 8, ends: true } },
   { id: 'old', name: 'Old centre', family: 'Old centre', hint: 'Small blocks between narrow bent streets, built up wall to wall, very unequal (measured in Amsterdam and Rome)',
     recipe: { streets: true, short: 62, long: 130, turn: null, street: 'lane', edge: false, bent: 60, buildings: true, stand: 'court', kind: 'house', fronts: 8, width: 10, depth: 22, gap: 0, unequal: 20, row: 0, open: 2, ends: true, askew: 14 } },
+  { id: 'walled', name: 'Old town inside a wall', family: 'Old town inside a wall', hint: 'A wall where you draw it, gates, a lane inside the wall, small blocks between narrow bent lanes built up wall to wall, a square in the middle (measured in 15 walled towns, among them Lucca, Siena, York, Tallinn, Dubrovnik, Pingyao, Khiva)',
+    recipe: { streets: true, short: 63, long: 101, turn: null, street: 'lane', edge: true, bent: 50, closes: 15, buildings: true, stand: 'court', kind: 'house', fronts: 11, width: 12, depth: 15.5, gap: 0, unequal: 8, row: 0, open: 4, ends: true, askew: 14, wall: 'wall', gates: 5, square: true } },
   { id: 'lanes', name: 'Small houses on narrow lanes', family: 'Small houses, narrow lanes', hint: 'Small houses close together, each a little off the lane it stands on (measured in Tokyo and Nairobi)',
     recipe: { streets: true, short: 54, long: 95, turn: null, street: 'lane', edge: false, buildings: true, stand: 'lot', kind: 'house', fronts: 10, width: 7.4, depth: 10.5, gap: 0.6, unequal: 7, row: 0, open: 3, ends: true, askew: 14 } },
   { id: 'slabs', name: 'Slabs and towers in open ground', family: 'Slabs and towers in open ground', hint: 'Long slabs and towers standing free in open ground, along their block or across it, some joined end to end (measured in New York, Brasília, Berlin, Singapore, Moscow)',
@@ -68,7 +77,7 @@ export const FILL_TEMPLATES: Array<{ id: string; name: string; hint: string; fam
 export const fillTemplate = (id: string) => FILL_TEMPLATES.find((t) => t.id === id) ?? FILL_TEMPLATES[0];
 
 /** What a fill made (before Keep): streets, buildings, the blocks between the streets, and what it comes to. */
-export interface FillMade { streets: NewThing[]; buildings: NewThing[]; blocks: number[][]; area: number; covered: number; usual: number; /** More buildings than one fill makes: the first so many. */ cut: boolean }
+export interface FillMade { streets: NewThing[]; buildings: NewThing[]; /** A wall's lines, a square's area, where the gates are (x, y, …): D410. */ walls?: NewThing[]; areas?: NewThing[]; gates?: number[]; blocks: number[][]; area: number; covered: number; usual: number; /** More buildings than one fill makes: the first so many. */ cut: boolean }
 /** The most buildings one fill makes. */
 export const FILL_MOST = 200_000;
 
@@ -109,7 +118,8 @@ const distSeg = (px: number, py: number, ax: number, ay: number, bx: number, by:
  * of a building's outline whether it may stand there (off water, off what is on the map already). `inset`: the
  * outline lies so far inside the middles of the streets round it (a block clicked on the map lies at their edges).
  */
-export function fillArea(outline: readonly number[], r: Recipe, seed: number, o: { inset?: number; streetFree?: (x: number, y: number) => boolean; keepBuilding?: (ring: number[]) => boolean } = {}): FillMade {
+export function fillArea(outline: readonly number[], r: Recipe, seed: number, o: { inset?: number; streetFree?: (x: number, y: number) => boolean; keepBuilding?: (ring: number[]) => boolean; /** The fill alone, without its wall and square (as `walledFill` asks for it). */ plain?: boolean } = {}): FillMade {
+  if ((r.wall || r.square) && !o.plain) return walledFill(fillArea as never, outline, r, seed, o);
   const made: FillMade = { streets: [], buildings: [], blocks: [], area: 0, covered: 0, usual: 0, cut: false };
   if (outline.length < 6) return made;
   const b = (r.turn ?? lengthOf(outline)) * RAD, ux = Math.sin(b), uy = Math.cos(b), vx = uy, vy = -ux;
@@ -461,7 +471,7 @@ export function joinEnds(world: World, spaceId: string, streets: NewThing[], rea
 
 /** Put what a fill made on the map: one step. */
 export function fillOnMap(world: World, spaceId: string, made: FillMade, name: string, onto?: (things: NewThing[]) => NewThing[], remember?: Omit<Filled, 'id' | 'name' | 'n'>): CommandResult<string[]> {
-  let things = [...made.streets, ...made.buildings];
+  let things = [...(made.areas ?? []), ...made.streets, ...(made.walls ?? []), ...made.buildings];
   if (!things.length) throw new Error('Nothing would be made there: the area is too small for this recipe, or everything in it is taken.');
   if (!remember) return addMany(world, spaceId, onto ? onto(things) : things, `Fill with ${name}`);
   // Remembered (D407): its things carry its id, and how it was made is kept beside the map.
@@ -570,6 +580,11 @@ export function recipeFrom(json: unknown): Recipe | null {
   if (cover) r.cover = cover;
   if (joined) r.joined = joined;
   if (onFront) r.onFront = onFront;
+  if (typeof j.wall === 'string' && /^[\w-]{1,40}$/.test(j.wall)) r.wall = j.wall;
+  const gates = Math.round(n(j.gates, 0, 200, 0));
+  if (gates) r.gates = gates;
+  if (Array.isArray(j.gateAt)) { const at = j.gateAt.filter((v): v is number => typeof v === 'number' && v >= 0 && v <= 1).slice(0, 200).map((v) => Math.round(v * 1e5) / 1e5); if (at.length) r.gateAt = at; }
+  if (j.square === true) r.square = true;
   return r;
 }
 /** Whether two recipes ask for the same (however each was written down). */
@@ -594,7 +609,8 @@ export function templateOf(world: World | null | undefined, id: string): { id: s
 }
 /** Keep a recipe under a name (the same name again: written over). Returns its id. */
 export function saveRecipe(world: World, name: string, recipe: Recipe): CommandResult<string> {
-  const n = name.trim().replace(/\s+/g, ' ').slice(0, 60), whole = recipeFrom(recipe);
+  // (Gates clicked belong to the place they were clicked on, not to a template.)
+  const n = name.trim().replace(/\s+/g, ' ').slice(0, 60), whole = recipeFrom({ ...recipe, gateAt: undefined });
   if (!n) throw new Error('A template needs a name.');
   if (!whole) throw new Error('There is no recipe to keep.');
   return run(world, `Save the template ${n}`, (tx) => {

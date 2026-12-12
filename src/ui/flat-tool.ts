@@ -12,6 +12,7 @@ import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, w
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
 import { likeThere } from '../domain/flat-like.ts';
+import { toggleGate, ringDistance } from '../domain/flat-walled.ts';
 import { stripAlong, stripOnMap, drySide, toShore, STRIP_TEMPLATES, type StripMade } from '../domain/flat-strip.ts';
 import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, fillsOf, fillAt, fillThings, takeOutFill, changeFillOnMap, fillGoes, type FillMade, type Recipe, type Filled } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
@@ -245,6 +246,13 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'fill': {
       // The brush of "how dense": a stroke. Else a block between streets or an area of the map, clicked; or the area drawn, click by click.
       if (tool.fill.paint) { drag = { kind: 'stroke', points: [q] }; redraw(); return true; }
+      // A click on the wall of what is tried (D410): a gate there, or the gate there closed.
+      if (!store.flatDraft.length && tool.fill.recipe.wall && fillPlace() && ringDistance(fillPlace()!.outline, q[0], q[1]) <= 9 * metresPerPx(view)) {
+        const made = fillTried();
+        store.set({ flatTool: { ...tool, fill: { ...tool.fill, recipe: { ...tool.fill.recipe, ...toggleGate(fillPlace()!.outline, tool.fill.recipe, made?.gates ?? [], q[0], q[1]) } } } });
+        redraw();
+        return true;
+      }
       if (tool.fill.pick && !store.flatDraft.length) { fillPick(view, p, q); return true; }
       if (!store.flatDraft.length && (store.flatFill || store.flatFillOld)) { cancelFill(); }
       addDraftPoint(q);
@@ -478,7 +486,7 @@ function finishDraft(): void {
   store.set({ flatDraft: [] });
   const n = g.length / 2;
   if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
-  if (tool.step === 'fill') { if (n >= 3) { if (tool.fill.like) fillLike(g); else store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 } }); } redraw(); return; }
+  if (tool.step === 'fill') { if (n >= 3) { if (tool.fill.like) fillLike(g); else store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 }, ...noGates() }); } redraw(); return; }
   if (tool.step === 'strip') { if (n >= 2) store.set({ flatStrip: { space: store.spaceId, line: g } }); redraw(); return; }
   if (tool.step === 'divide') { if (n >= 2) cutAlong(g); redraw(); return; }
   if (tool.step === 'connect') { if (n >= 2) store.set({ flatConnect: { space: store.spaceId, points: g }, flatTool: { ...tool, connect: { ...tool.connect, alt: 0 } } }); redraw(); return; }
@@ -638,6 +646,8 @@ export function keepConnect(): void {
 export function fillPlace() { const p = store.flatFill; return p && p.space === store.spaceId ? p : null; }
 const areaOfRing = (g: number[]) => { let a = 0; for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) a += g[j] * g[i + 1] - g[i] * g[j + 1]; return Math.abs(a) / 2; };
 /** A click with "a block or an area": the block of land closed in by roads and water there, or the area of land clicked (the smaller of the two). */
+/** For a new place: the gates clicked on the last one go (D410). */
+const noGates = () => (store.flatTool.fill.recipe.gateAt ? { flatTool: { ...store.flatTool, fill: { ...store.flatTool.fill, recipe: { ...store.flatTool.fill.recipe, gateAt: undefined } } } } : {});
 function fillPick(view: View, p: Pt, q: Pt): void {
   const w = store.world!, id = flatThingAt(view, p), t = id ? thingById(w, id) : null;
   let place: { outline: number[]; inset: number } | null = null;
@@ -658,7 +668,7 @@ function fillPick(view: View, p: Pt, q: Pt): void {
   const old = fillAt(w, store.spaceId, q[0], q[1]);
   if (old) { store.set({ flatFill: null, flatFillPeek: null, flatFillOld: { space: store.spaceId, id: old.fill.id, block: place } }); redraw(); return; }
   if (!place) { store.toast('No block here: click land closed in by roads or water (up to some 2 km across), or an area of land; or choose "Draw the area" and click round it.', 'info'); return; }
-  store.set({ flatFill: { space: store.spaceId, ...place }, flatFillOld: null });
+  store.set({ flatFill: { space: store.spaceId, ...place }, flatFillOld: null, ...noGates() });
   redraw();
 }
 /** "Like there" (D408): the place inside an outline is measured, and its numbers are the recipe in the panel. Nothing is made. */
@@ -821,7 +831,7 @@ export function fillOld(): { fill: Filled; streets: number; buildings: number; s
   if (!fill) return null;
   const things = fillThings(w, o.space, fill), fixed = fixedLayers();
   let streets = 0, buildings = 0, stay = 0;
-  for (const t of things) { if (t.props.locked === true || fixed.has(t.layer)) stay++; else if (t.kind === 'building') buildings++; else streets++; }
+  for (const t of things) { if (t.props.locked === true || fixed.has(t.layer)) stay++; else if (t.kind === 'building') buildings++; else if (t.kind === 'road' && t.props.cls !== fill.recipe.wall) streets++; }
   return { fill, streets, buildings, stay, block: o.block };
 }
 /** The layers that are locked: what lies on them is fixed for every maker. */
@@ -849,7 +859,7 @@ export function takeOutOldFill(): void {
 export function fillOldBlock(): void {
   const o = fillOld();
   if (!o?.block) return;
-  store.set({ flatFillOld: null, flatFill: { space: store.spaceId, ...o.block } });
+  store.set({ flatFillOld: null, flatFill: { space: store.spaceId, ...o.block }, ...noGates() });
   redraw();
 }
 /** Give up the area in hand: nothing is made, nothing changed. */
@@ -880,8 +890,9 @@ export function keepFill(): void {
   const here = flatHere(), made = fillPlace() ? fillTried() : null;
   if (!here || !made) return;
   const kinds: FlatKind[] = [];
-  if (made.streets.length) kinds.push('road');
+  if (made.streets.length || made.walls?.length) kinds.push('road');
   if (made.buildings.length) kinds.push('building');
+  if (made.areas?.length) kinds.push('area');
   if (lockedFor(kinds)) return;
   const t = store.flatTool.fill, tpl = templateOf(store.world, t.template);
   const place = fillPlace()!, fixed = fixedLayers();
@@ -1276,6 +1287,12 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
         }
       }
       const W = ctx.canvas.width, H = ctx.canvas.height;
+      // (A square left open, D410.)
+      for (const a of made.areas ?? []) {
+        ctx.beginPath();
+        for (let i = 0; i < a.geom.length; i += 2) { const sc = toScreen(view, a.geom[i], a.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+        ctx.closePath(); ctx.save(); ctx.globalAlpha = 0.8; ctx.fillStyle = coverOf(a.props!.cover).fill; ctx.fill(); ctx.restore();
+      }
       ctx.beginPath();
       for (const s of made.streets) for (let i = 0; i < s.geom.length; i += 2) { const sc = toScreen(view, s.geom[i], s.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
       ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(217,102,26,0.8)'; ctx.lineWidth = Math.max(1.5, Number(roadClass(fillShown().recipe.street).width) / mpp); ctx.stroke();
@@ -1289,6 +1306,13 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       }
       ctx.fillStyle = 'rgba(217,102,26,0.4)'; ctx.fill();
       if (mpp < 2.5) { ctx.strokeStyle = '#8f3f0a'; ctx.lineWidth = 1; ctx.stroke(); }
+      // (The wall and its gates, D410.)
+      if (made.walls?.length) {
+        ctx.beginPath();
+        for (const s of made.walls) for (let i = 0; i < s.geom.length; i += 2) { const sc = toScreen(view, s.geom[i], s.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+        ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.strokeStyle = '#7a3206'; ctx.lineWidth = Math.max(3, Number(roadClass(fillShown().recipe.wall ?? 'wall').width) / mpp); ctx.stroke();
+        for (let i = 0; i < (made.gates?.length ?? 0); i += 2) { const sc = toScreen(view, made.gates![i], made.gates![i + 1]); ctx.beginPath(); ctx.arc(sc[0], sc[1], 5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#7a3206'; ctx.lineWidth = 2; ctx.stroke(); }
+      }
     }
     if (place && !store.flatDraft.length) line(place.outline, true, '#1a73e8', 1.5, [6, 4]);
     const old = fillOld();
