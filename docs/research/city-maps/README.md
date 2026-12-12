@@ -83,3 +83,9 @@ future: Reach, the raised line); `cdraw.js` draws it in a look and a year; `cfig
 a small version of the generator to fill an area, the lots as a Voronoi of the buildings, the isometric 3D, the
 bands along a shore for picture 10);
 `cscenes.js` runs the scenes; `page.html` loads them all.
+
+## Step C0 (D390): the tools to the left
+
+`c0/`: the app itself at 1,916 × 1,118, a new 20 × 14 km flat map. `1-before` (the two bars along the top),
+`2-after` (the column of tools at the left, the chosen tool's choices beside it, the look and Send to… along the
+top), `3-every-tool` (the choices of each of the nine tools), `4-tools-floating` (the Tools panel over the map).

@@ -13,7 +13,7 @@ export const STACKS: Record<string, Tool[]> = { territory: ['lasso', 'pen', 'pol
 export const stackOf = (id: Tool): string | null => Object.keys(STACKS).find((k) => STACKS[k].includes(id)) ?? null;
 
 export const TOOLS: ToolInfo[] = [
-  { id: 'build', key: 'B', group: 'land', name: 'Build', hint: 'Make a flat map step by step, in the build bar above: its ground, water, land, roads, buildings, symbols, names, pictures and sheet. Middle or right button drags the map; Enter finishes a line or an area, Backspace takes back its last point, Esc gives it up.' },
+  { id: 'build', key: 'B', group: 'land', name: 'Build', hint: 'Make a flat map with the building tools at the left, in any order: its ground, water, land, roads, buildings, symbols, names, pictures and sheet. Middle or right button drags the map; Enter finishes a line or an area, Backspace takes back its last point, Esc gives it up.' },
   { id: 'select', key: 'V', group: 'select', name: 'Select', hint: 'Click to inspect a place; drag to move the map; wheel to zoom. Several countries: Ctrl+click adds or removes one, Shift+drag a box round them, Ctrl+Shift+drag over them.' },
   { id: 'lasso', key: 'B', group: 'draw', name: 'Territory brush', hint: 'Draw around an area freehand. It is given to the owner chosen on the right.' },
   { id: 'polygon', key: 'G', group: 'draw', name: 'Precise shape', hint: 'Click for a corner, press and drag for a curve; click the line to add a point; drag points and handles to reshape (Alt: one handle alone). Click the first point, double-click or Enter to finish; Esc to cancel.' },

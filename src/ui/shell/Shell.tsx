@@ -5,6 +5,7 @@ import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
 import { SearchBox } from '../components/Search.tsx';
 import { MapChooser } from './Bars.tsx';
 import { TOOLS } from '../tools.ts';
+import { FlatTop } from '../components/FlatBuild.tsx';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
 export function StudioBar() {
@@ -28,6 +29,7 @@ export function StudioBar() {
       )}
       <MapChooser />
       <div className="spacer" />
+      <FlatTop />
       <SearchBox />
       <button disabled={!s.journal.canUndo} title={s.journal.undoLabel ? `Undo: ${s.journal.undoLabel} (Ctrl+Z)` : 'Nothing to undo'} onClick={() => s.undo()} data-testid="undo">Undo</button>
       <button disabled={!s.journal.canRedo} title={s.journal.redoLabel ? `Redo: ${s.journal.redoLabel} (Ctrl+Y)` : 'Nothing to redo'} onClick={() => s.redo()} data-testid="redo">Redo</button>

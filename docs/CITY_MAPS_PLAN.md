@@ -409,12 +409,14 @@ has something of.
   library. What was a second bar along the top is here.
 - **On the right**: the chosen thing's properties, and the layers.
 - **Along the top only**: the pages, the map's name, the look, search, undo, Send to…. **Below**: the timeline.
-- The map has the rest. Today's flat maps have two bars along the top, the building steps and the chosen step's
+- The map has the rest. Before step C0 flat maps had two bars along the top, the building steps and the chosen step's
   choices (`docs/research/flat-maps/step1/3-town.jpg`): together about 70 of the 1,118 pixels of height at the
-  user's size (read off that picture). The column is some 25 pixels wider than today's narrow strip on the left (a
-  guess, settled in step C0).
+  user's size (read off that picture).
 
-Moving the two bars is step C0: the same tools, the same keys, nothing removed.
+Moving the two bars was step C0 (**done**, D390, 12 December; pictures `docs/research/city-maps/c0/`): the same
+tools, the same keys, nothing removed. Measured in the app: the map's room went from 1,280 × 812 to 1,044 × 880
+pixels in the first arrangement of panels (68 taller, 236 narrower: the column and the choices beside it are 280
+wide, the old strip 44); with the Tools panel floating over the map, 1,328 × 880.
 
 The picture shows Fill at work on the old rail yards: the area outlined, one of the maker's recipes chosen, version
 2 of 3, the main roads, the rail and a locked building kept; on the right the area's years and the maker's own two
@@ -510,7 +512,6 @@ the city pinned into its region and planet.
 - Whether a layout fitted to rough ground still reads as its form; the layouts are drawn in the concept, not built.
 - The close-up's speed near in, and how it comes and goes between far and near without a jump.
 - The tilted map's speed with many buildings; how the side view reads on many levels.
-- Whether every choice of today's second bar fits the panel beside the column without crowding it (to see in C0).
 
 ## The steps
 
@@ -521,7 +522,7 @@ planets unchanged.
 
 | # | Step | After it, the user can | Sessions |
 |---|---|---|---|
-| C0 | The tools to the left | today's flat maps with the building tools in a column on the left and each tool's choices beside it; nothing removed | about 1 |
+| C0 | The tools to the left (**done**, D390) | today's flat maps with the building tools in a column on the left and each tool's choices beside it; nothing removed | about 1 |
 | C1 | City-size, kinds of your own | a flat map of 50 × 50 km with 2 million buildings, measured first (tiles, WebGL if needed); make, copy and change kinds of lines, areas, buildings and names (the fixed lists become starter kinds); any height and level; a year built and gone on everything; the library and packs | about 3 |
 | C2 | Draw, connect, repeat; layouts | pens that join by kind, bridges and tunnels by themselves; Connect; stamps; Repeat along a line, in an area, on what was found; lock; guides and symmetry; **a layout of main roads** for a whole city or a part, made yours | about 4 |
 | C3 | Fill, with the first templates | recipes; fill an area with streets, lots and buildings, or one part only; **pick, choose, make it yours** with the ten fabric templates, each passing its test beside the real places; try another; made again round what is locked or drawn; numbers painted over the map; Divide | about 3 |

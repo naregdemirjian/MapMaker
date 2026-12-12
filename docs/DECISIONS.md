@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D390. City maps, step C0: the building tools to the left (12 December 2026)
+
+**Why.** The user's wish of 11 December ("the building tools are on the left side, not the top"), the first step of
+the city design (D389): the same tools, the same keys, nothing removed.
+
+**What.** In Map Studio, on a flat map, the Tools panel at the left holds a column of the tools (Select, then Build:
+Ground to Sheet), each with its picture and name and a dot where the map has something of it; beside the column the
+chosen tool's choices, one under another (what the second bar along the top held). The look and Send to… are in the
+studios' bar along the top. The two bars along the top are gone there.
+
+- The Tools panel is as wide as the tools need (280 pixels: the column 100, the choices 180) while they are in
+  it; the width kept in a workspace is not changed, so other maps and pages have their narrow strip as before, and
+  kept workspaces need no change. Wide, the panel shows its name and its menu (float, close).
+- With the Tools panel closed or behind another panel, the building tools and their choices are along the top as
+  before D390: they are never out of reach. Floating, the panel holds the column and the choices.
+- History, Looks, and every other kind of map: unchanged. Keys unchanged (B, V). The test names of the steps and
+  of their choices are the same (`build-<step>`, `flat-options`, `flat-look`, `flat-send`).
+- No law changed: maps kept in a project are as they were.
+
+**Measured** (the test browser, 1,916 × 1,118, the first arrangement of panels, a new 20 × 14 km map):
+
+| | before | after | Tools floating |
+|---|---|---|---|
+| The map's room | 1,280 × 812 | 1,044 × 880 | 1,328 × 880 |
+
+68 pixels taller, 236 narrower: **12 % less room for the map** in the first arrangement (the design guessed 25
+pixels of width; the choices beside the column cost the rest). With the Tools panel floating over the map, or the
+Maps panel dragged narrower, the map has more room than before. Told to the user; theirs to weigh.
+
+**Checked**: type check, 925 tests, the build; in the test browser every tool's choices looked at (no name cut,
+nothing beyond the panel), a river and a road drawn, the look changed and Send to… opened from the top, the edge of
+the panel dragged, Reset workspace, the panel closed and floating, History with the same map, an Earth map: no
+errors. Pictures: `docs/research/city-maps/c0/`. Not run: the long suites, a Windows build.
+
+**Not known.** How the column reads with the city steps' further tools (Make, Guides, Find: some 17 rows of 31
+pixels fit 880 of height).
+
 ### D389. City maps: the whole city (tools on the left, layouts, any era, heights, close-up detail); a design
 
 **Why.** The user's fuller brief (11 December): "study how modern cities are built and the different layouts of

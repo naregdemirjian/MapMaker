@@ -130,6 +130,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   a city's main roads (six, from 24 real cities measured); old-town templates (15 walled towns); Skyline, the side
   view and the tilted map (two real centres of towers); detail in two depths (the structure kept, the close-up drawn
   from the kind, "Make real"); guides and symmetry; steps C0 to C6, about twenty sessions.
+  (D390) **Step C0, the tools to the left**: on a flat map in Map Studio the Tools panel draws `BuildTools`
+  (`FlatBuild.tsx`: the column of tools, and `FlatToolOptions` beside it) in place of the strip, and is 280 pixels
+  wide meanwhile (`buildToolsLeft`, `BUILD_TOOLS_W`; `Dock.tsx` widens the panel without changing the kept
+  layout); `FlatTop` puts the look and Send to… in the studios' bar; with the Tools panel out of view `App.tsx`
+  shows the bars along the top as before (`BuildBar`, the options bar). Pictures: `docs/research/city-maps/c0/`.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

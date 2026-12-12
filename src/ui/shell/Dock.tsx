@@ -8,6 +8,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore, store, type MenuItem } from '../store.ts';
+import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { dockPanel, floatPanel, placeFloat, resizeAt, activate, topStacks, visiblePanels, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
 import { panelInfo, type Page } from './studios.ts';
 import { PanelContent, panelTitle } from './panels.tsx';
@@ -164,15 +165,18 @@ function Edge({ node, index }: { node: DockSplit; index: number }) {
 }
 
 function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<string> }) {
+  const wide = buildToolsLeft(useStore());
   if (node.kind === 'stack') return <StackView s={node} page={page} top={top.has(node.id)} />;
   const row = node.dir === 'row';
+  // (D390) The Tools panel is as wide as a flat map's building tools need: the column, and the choices beside it.
+  const least = (c: DockNode) => Math.max(leastOf(c, row ? 'w' : 'h'), row && wide && c.kind === 'stack' && c.active === 'tools' ? BUILD_TOOLS_W : 0);
   return (
     <div className={`dock-split ${row ? 'dock-row' : 'dock-col'}`}>
       {node.children.map((c, i) => (
         <Fragment key={c.id}>
           {i > 0 && <Edge node={node} index={i - 1} />}
-          <div className="dock-cell" data-least={leastOf(c, row ? 'w' : 'h')}
-            style={{ flex: c.size > 0 ? `0 0 ${c.size}px` : '1 1 0px', [row ? 'minWidth' : 'minHeight']: leastOf(c, row ? 'w' : 'h') }}>
+          <div className="dock-cell" data-least={least(c)}
+            style={{ flex: c.size > 0 ? `0 0 ${Math.max(c.size, least(c))}px` : '1 1 0px', [row ? 'minWidth' : 'minHeight']: least(c) }}>
             <NodeView node={c} page={page} top={top} />
           </div>
         </Fragment>
@@ -187,7 +191,9 @@ function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<st
  * scrolls to them.
  */
 function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; page: Page; onEmptyPress?: (e: React.PointerEvent<HTMLDivElement>) => void }) {
-  const lone = holder.panels.length === 1 && (panelInfo(holder.panels[0])?.minW ?? MIN_W) < 80;
+  // (A narrow panel alone shows a grip for a tab; the Tools panel as wide as a flat map's building tools, D390, its name.)
+  const wide = buildToolsLeft(useStore()) && holder.active === 'tools';
+  const lone = holder.panels.length === 1 && (panelInfo(holder.panels[0])?.minW ?? MIN_W) < 80 && !wide;
   const strip = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = strip.current, on = el?.querySelector<HTMLElement>('.dock-tab.on');

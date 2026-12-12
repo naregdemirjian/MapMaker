@@ -1,5 +1,5 @@
-// The flat maps' workspace (D381): the build bar along the top of Map Studio (the steps in making order, the look),
-// each step's options, the layers grouped by kind, and the properties of the map and of the thing chosen.
+// The flat maps' workspace (D381, D390): the building tools in a column at the left of Map Studio (the steps in
+// making order) with each step's options beside it, the look and Send to… along the top, the layers grouped by kind, and the properties of the map and of the thing chosen.
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
@@ -9,6 +9,8 @@ import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf,
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
+import type { World } from '../../world-model/world.ts';
+import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 
 export const LOOKS: Array<{ id: FlatLookId; name: string }> = [
   { id: 'topographic', name: 'Topographic' }, { id: 'old', name: 'Old map' }, { id: 'blueprint', name: 'Blueprint' }, { id: 'film', name: 'Film (dark)' }, { id: 'plain', name: 'Plain (as before)' },
@@ -21,7 +23,7 @@ function useFlat(): { f: FlatSettings; spaceId: string } | null {
   return f ? { f, spaceId: s.spaceId } : null;
 }
 
-/** Whether a step has something on the map (its tick on the build bar). */
+/** Whether a step has something on the map (its dot among the building tools). */
 function stepDone(step: BuildStep, f: FlatSettings, spaceId: string): boolean {
   const w = store.world!;
   if (step === 'ground') return !!f.ground && w.rows('flat_tile').some((t) => t.space_id === spaceId);
@@ -29,13 +31,77 @@ function stepDone(step: BuildStep, f: FlatSettings, spaceId: string): boolean {
   return thingsOf(w, spaceId).some((t) => KIND_GROUP[t.kind] === step || (step === 'water' && (t.kind === 'river' || t.kind === 'lake')));
 }
 
-/** The build bar: the steps of making a flat map, in order; any can be taken at any time. */
-export function BuildBar() {
+/** How wide the building tools are at the left: the column of tools and, beside it, the chosen tool's choices. */
+export const BUILD_TOOLS_W = 280;
+
+/**
+ * Whether the building tools stand at the left (D390): in Map Studio, on a flat map, with the Tools panel in view.
+ * With that panel closed or behind another, they stay along the top as before, so that they are never out of reach.
+ */
+export function buildToolsLeft(s: { pageNow(): string; world: World | null; spaceId: string; dockNow(): DockLayout }): boolean {
+  return s.pageNow() === 'map' && s.world?.get('map_space', s.spaceId)?.kind === 'plane' && visiblePanels(s.dockNow()).includes('tools');
+}
+
+// A picture for each step (drawn as the tools' icons are: 24 by 24, in lines).
+const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Object.entries({
+  ground: '<path d="M2 19l6-10 4 6 3-4 7 8z"/>',
+  water: '<path d="M3 9c3-3 5 3 9 0s6 3 9 0M3 15c3-3 5 3 9 0s6 3 9 0"/>',
+  land: '<path d="M12 21v-6M12 3l-6 8h4l-3 4h10l-3-4h4z"/>',
+  roads: '<path d="M8 21L10 3M16 21L14 3M12 5v3M12 11v3M12 17v3"/>',
+  buildings: '<path d="M4 21V8l7-4v17M11 10h9v11M3 21h18M14 14h3M14 17h3"/>',
+  symbols: '<path d="M12 21s-6-6.5-6-11a6 6 0 0112 0c0 4.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',
+  names: '<path d="M5 8V5h14v3M12 5v14M9 19h6"/>',
+  pictures: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 16l5-5 4 4 3-2 6 5"/><circle cx="16" cy="9" r="1.3"/>',
+  sheet: '<rect x="4" y="3" width="16" height="18"/><rect x="7" y="6" width="10" height="9"/><path d="M7 18h6"/>',
+}).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
+const SELECT_ICON = { __html: '<path d="M6 3l12 10-6 1 4 7-3 1-3-7-4 4z"/>' };
+const Icon = ({ html }: { html: { __html: string } }) => <svg aria-hidden="true" width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinejoin="round" strokeLinecap="round" dangerouslySetInnerHTML={html} />;
+
+function useSteps() {
   const s = useStore();
   const here = useFlat();
+  const go = (step: BuildStep) => { s.set({ flatTool: { ...s.flatTool, step }, tool: 'build', flatDraft: [] }); };
+  return { s, here, go };
+}
+
+/**
+ * The building tools at the left (D390): a column of them, each with its picture and name and a dot where the map
+ * has something of it, and beside the column the chosen tool's choices. Any tool can be taken at any time.
+ */
+export function BuildTools() {
+  const { s, here, go } = useSteps();
   if (!here) return null;
   const { f, spaceId } = here;
-  const go = (step: BuildStep) => { s.set({ flatTool: { ...s.flatTool, step }, tool: 'build', flatDraft: [] }); };
+  return (
+    <div className="build-tools" data-testid="tool-strip">
+      <div className="build-col" role="toolbar" aria-label="Tools" aria-orientation="vertical" data-testid="build-bar">
+        <button className={`build-step ${s.tool === 'select' ? 'on' : ''}`} aria-pressed={s.tool === 'select'} onClick={() => s.set({ tool: 'select' })} title="Select (V)&#10;Click a thing to choose it and change it at the right; drag to move the map; wheel to zoom." data-testid="tool-select">
+          <Icon html={SELECT_ICON} /><span className="build-name">Select</span>
+        </button>
+        <span className="build-title">Build</span>
+        {BUILD_STEPS.map((st) => {
+          const on = s.tool === 'build' && s.flatTool.step === st.id, done = stepDone(st.id, f, spaceId);
+          return (
+            <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}${done ? ' (the map has some)' : ''}\n${st.hint}`} data-testid={`build-${st.id}`}>
+              <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>{done && <i className="build-dot" data-testid={`build-done-${st.id}`} />}
+            </button>
+          );
+        })}
+      </div>
+      <div className="build-side" data-testid="build-side">
+        {s.tool === 'build' ? <FlatToolOptions side /> : (
+          <div className="flat-options side"><b className="flat-step-name">Select</b><span className="muted">Click a thing on the map to choose it: its settings are at the right. Drag to move the map; the wheel zooms.</span></div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The building tools along the top, as before D390: shown only while the Tools panel is closed or out of view. */
+export function BuildBar() {
+  const { s, here, go } = useSteps();
+  if (!here) return null;
+  const { f, spaceId } = here;
   return (
     <div className="build-bar" data-testid="build-bar">
       <span className="build-title">Build</span>
@@ -47,21 +113,32 @@ export function BuildBar() {
           </button>
         );
       })}
-      <span className="spacer" />
+    </div>
+  );
+}
+
+/** Along the top, in the studios' bar (D390): the map's look, and sending it to other software. */
+export function FlatTop() {
+  const s = useStore();
+  const here = useFlat();
+  if (!here || s.pageNow() !== 'map') return null;
+  const { f, spaceId } = here;
+  return (
+    <span className="flat-top">
       <label className="inline">Look
         <select value={f.look} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { look: e.target.value as FlatLookId }, 'Change the look'))} data-testid="flat-look">
           {LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
       </label>
       <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="flat-send">Send to…</button>
-    </div>
+    </span>
   );
 }
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
-/** The options of the step being worked on (in the tool's options bar). */
-export function FlatToolOptions() {
+/** The options of the step being worked on: beside the column of tools (`side`), or in the tool's options bar. */
+export function FlatToolOptions({ side = false }: { side?: boolean }) {
   const s = useStore();
   const here = useFlat();
   if (!here) return null;
@@ -72,7 +149,7 @@ export function FlatToolOptions() {
   const n = s.flatDraft.length / 2;
   const drafting = n > 0 && <span className="muted" data-testid="flat-draft">{n} point{n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up</span>;
   return (
-    <div className="toolbar sub flat-options" data-testid="flat-options">
+    <div className={side ? 'flat-options side' : 'toolbar sub flat-options'} data-testid="flat-options">
       <b className="flat-step-name">{step.name}</b>
       {t.step === 'ground' && <GroundOptions f={f} spaceId={spaceId} />}
       {t.step === 'water' && <>
@@ -157,8 +234,8 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
     {t.mode === 'make' ? <>
       <label className="inline"><select value={t.recipe} onChange={(e) => set({ recipe: e.target.value as FlatToolState['ground']['recipe'] })} data-testid="ground-recipe" title={GROUND_RECIPES.find((r) => r.id === t.recipe)?.hint}>{GROUND_RECIPES.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
       <label className="inline" title="From the lowest ground to the highest">Relief <input type="number" min={1} max={9000} value={t.relief} onChange={(e) => set({ relief: num(e.target.value, 1, 9000, 60) })} data-testid="ground-relief" /> m</label>
-      <label className="inline" title="The same seed makes the same ground">Seed <input type="number" min={1} value={t.seed} onChange={(e) => set({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="ground-seed" /></label>
-      <button className="small" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Another seed">⟳</button>
+      <label className="inline seed" title="The same seed makes the same ground">Seed <input type="number" min={1} value={t.seed} onChange={(e) => set({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="ground-seed" /></label>
+      <button className="small seed-again" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Another seed">⟳</button>
       <button className="small primary" onClick={() => s.execute((w) => applyRecipe(w, spaceId, t.recipe, t.seed, t.relief))} data-testid="ground-make">Make it</button>
       <label className="file-button small" title="A height picture: dark low, light high (PNG, JPEG)">Height picture…<input type="file" accept="image/*" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} data-testid="ground-picture" /></label>
     </> : <>

@@ -12,7 +12,7 @@ import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
 import { TopBar, Toasts } from './shell/Bars.tsx';
 import { ToolOptions } from './shell/Tools.tsx';
-import { BuildBar } from './components/FlatBuild.tsx';
+import { BuildBar, buildToolsLeft } from './components/FlatBuild.tsx';
 import { drawingNow } from './panels/DrawingLooks.tsx';
 import { QuickStart } from './panels/Properties.tsx';
 import { ShortcutsDialog } from './shell/MenuBar.tsx';
@@ -94,13 +94,15 @@ export function App() {
 
   if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Toasts />{s.busy && <div className="busy">{s.busy}</div>}</>;
   const page = s.pageNow();
+  // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
+  const left = buildToolsLeft(s);
 
   return (
     <div className={`app mode-${s.mode} page-${page}`}>
       <TopBar />
       <StudioBar />
-      {page === 'map' && <BuildBar />}
-      {hasTools(page) && <ToolOptions />}
+      {page === 'map' && !left && <BuildBar />}
+      {hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
       <DockArea />
       <StatusBar />
       <HistoryPlayer />
