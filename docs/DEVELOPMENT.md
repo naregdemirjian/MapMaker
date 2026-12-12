@@ -338,6 +338,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `yearsTried` (cached by key), `keepYears`, and the overlay (`yearShapes`: the trial's shapes gathered once in plan
   metres and laid on the view by a transform; boxes when far). The panel: `FlatYears.tsx`. A thing's Built box clears
   `spr`.
+  **The sea by year** (D424): `FlatGround.seas` (optional, sorted `{year, sea}`; cleaned by `flatOf`, left out when
+  empty), `seaIn(g, year)`, `flatIn(f, year)` (the settings with that year's sea; the same object when it is the map's
+  own), `seaFrom` (a year's level set or taken away, through `setFlat`). `flatOf` stays the map as stored (`setFlat`
+  writes it back whole). The painter's `under`, `overShapes`, `overTop` take `flatIn(flatOf(sp), this.year)`. The year
+  shown is also kept by `useYear` (set by the renderer each frame and by `flatHere`), read by `seaNow` in
+  `waterIndex`, `layoutGround` and `sideView`. The panel: `SeaLevels` in `FlatBuild.tsx`.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

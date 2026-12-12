@@ -53,7 +53,7 @@ import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, sha
 import { disasterThings } from '../domain/disaster-things.ts';
 import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
-import { flatOf } from '../domain/flat.ts';
+import { flatOf, useYear } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, FLAT_UNDER, FLAT_OVER, flatContentKey, flatMoves, type FlatPass } from './flat-draw.ts';
 
 type LabelEntity = { name: string; style?: string; color?: string; type_id?: string };
@@ -2006,7 +2006,7 @@ export class MapRenderer {
     if (view.camera.projection === 'globe') { this.renderGlobe(ctx, view, world, engine, spaceId, t, opts); return; }
     const style = opts.style ?? DEFAULT_STYLE;
     // (A flat map is seen in the timeline's year: what has a year built or gone stands or not by it, D393.)
-    { const sp0 = world.get('map_space', spaceId); this.flatPainter.year = sp0?.kind === 'plane' ? calendarOfSpace(sp0).toCivil(t).year : null; }
+    { const sp0 = world.get('map_space', spaceId); this.flatPainter.year = sp0?.kind === 'plane' ? calendarOfSpace(sp0).toCivil(t).year : null; if (sp0?.kind === 'plane') useYear(this.flatPainter.year); }
     const arr = world.arrangement(spaceId);
     const u = view.unit;
     this.frameUnit = u;

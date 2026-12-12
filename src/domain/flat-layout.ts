@@ -5,7 +5,7 @@
 // user's kinds and nothing else: no district, no centre, no name. What it makes is the user's to bend and delete.
 import type { World } from '../world-model/world.ts';
 import { run, type CommandResult } from './commands.ts';
-import { flatOf, thingsOf, thingsIn, addThings, removeThings, type NewThing, type Thing } from './flat.ts';
+import { flatOf, thingsOf, thingsIn, addThings, removeThings, seaNow, type NewThing, type Thing } from './flat.ts';
 import { heightsOf, heightAt, noise, contourLines, smoothLine, simplify, type Heights } from './flat-ground.ts';
 import { pointInRing, bboxOf, smoothRoad, riverOutline, lineLength, snapToRoad, type BBox } from './flat-things.ts';
 
@@ -81,7 +81,7 @@ export interface LayoutMade { roads: Array<{ line: number[]; wide: boolean }>; g
 export interface LayoutGround { hs: Heights | null; sea: number; lakes: Array<{ ring: number[]; box: BBox }>; rivers: Array<{ ring: number[]; box: BBox }> }
 export function layoutGround(world: World, spaceId: string): LayoutGround {
   const f = flatOf(world.get('map_space', spaceId));
-  const g: LayoutGround = { hs: f?.ground ? heightsOf(world, spaceId) : null, sea: f?.ground?.sea ?? 0, lakes: [], rivers: [] };
+  const g: LayoutGround = { hs: f?.ground ? heightsOf(world, spaceId) : null, sea: f?.ground ? seaNow(f.ground) : 0, lakes: [], rivers: [] };
   for (const t of thingsOf(world, spaceId)) {
     if (t.kind === 'lake' && t.geom.length >= 6) g.lakes.push({ ring: t.geom, box: bboxOf(t) });
     else if (t.kind === 'river' && t.geom.length >= 4) g.rivers.push({ ring: riverOutline(t), box: bboxOf(t) });

@@ -1367,3 +1367,8 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .years-legend { display: flex; align-items: center; gap: 2px; font-size: 11px; color: var(--muted, #9aa3ad); }
 .years-legend i { flex: 1 1 0; height: 9px; min-width: 6px; }
 .years-legend span { padding: 0 4px; }
+/* The sea by year (D424): a year's level in the Ground panel. */
+.flat-options.side label.inline.sea-year { display: flex; align-items: center; gap: 5px; }
+.flat-options.side label.inline.sea-year > input[type=number] { flex: 1 1 60px; min-width: 56px; padding-left: 5px; padding-right: 3px; appearance: textfield; -moz-appearance: textfield; }
+.sea-year input::-webkit-outer-spin-button, .sea-year input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sea-year button { padding: 0 6px; }

@@ -315,3 +315,10 @@ in 1850" ticked: a street and a hall drawn, a block of courtyards tried over sta
 `c6e/`: the city of 28,439 buildings. `1-one-outline` (the old town's edge in 1700), `2-four-outlines-tried` (1700,
 1800, 1900, 2000: every thing in the colour of its year), `3-nearer`, then kept and the timeline moved: `4-in-1700`,
 `5-in-1800`, `6-in-1850`, `7-in-1900`, `8-in-1850-nearer`, `9-the-town-grows-1700-to-1950` (six years side by side).
+
+## Step C6, sixth part (D424): the sea by year
+
+`c6f/`: a coast with a town of 13,936 houses; the sea at 8 m from 1900, 20 m from 2000, 35 m from 2100.
+`1-in-1850-the-sea-at-0`, `2-in-1950-the-sea-at-8`, `3-in-2000-the-sea-at-20` (the list of years in the Ground panel
+at the left), `4-in-2100-the-sea-at-35`, `5-nearer-in-1850`, `6-nearer-in-2000`, `7-the-sea-rises-1850-to-2100` (four
+years side by side).

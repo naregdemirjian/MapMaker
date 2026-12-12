@@ -154,6 +154,8 @@ export interface FlatGround {
   colours: boolean; shading: boolean; contours: boolean; spots: boolean;
   /** Where the light comes from for hill shading, degrees clockwise from north. */
   light: number;
+  /** The sea by year (D424): from each year on the sea stands at its level; before the first of them, at `sea`. Sorted by year; left out when there is none. */
+  seas?: Array<{ year: number; sea: number }>;
 }
 export const DEFAULT_GROUND: FlatGround = { cell: 5, base: 20, sea: 0, interval: 0, colours: true, shading: true, contours: true, spots: true, light: 315 };
 /** The cell size for a map of this size: about a million cells (2 to 5 m for a town, coarser for a region). */
@@ -225,6 +227,7 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
     cell: num(gr.cell, groundCellFor(width, height), 0.5, 100000), base: num(gr.base, DEFAULT_GROUND.base, -11000, 9000), sea: num(gr.sea, 0, -11000, 9000),
     interval: num(gr.interval, 0, 0, 5000), colours: gr.colours !== false, shading: gr.shading !== false, contours: gr.contours !== false, spots: gr.spots !== false,
     light: num(gr.light, 315, 0, 360),
+    ...(Array.isArray(gr.seas) && gr.seas.length ? { seas: cleanSeas(gr.seas) } : {}),
   } : null;
   const looks: FlatLookId[] = ['plain', 'topographic', 'old', 'blueprint', 'film'];
   const sh: Partial<FlatSheet> = f.sheet ?? {};
@@ -316,6 +319,36 @@ function makeSpace(tx: Tx, name: string, radiusKm: number, widthKm: number): str
 }
 
 /** Change a flat map's settings (size, unit, look, layers, ground, sheet): one undo step. */
+function cleanSeas(list: unknown[]): Array<{ year: number; sea: number }> {
+  const by = new Map<number, number>();
+  for (const e of list as Array<{ year?: unknown; sea?: unknown }>) if (e && Number.isFinite(Number(e.year)) && Number.isFinite(Number(e.sea))) by.set(Math.round(Number(e.year)), Math.max(-11000, Math.min(9000, Number(e.sea))));
+  return [...by].map(([year, sea]) => ({ year, sea })).sort((a, b) => a.year - b.year);
+}
+/** The sea's level in a year (D424): the latest level given from a year on; before them all, or with no year, the map's own. */
+export function seaIn(g: FlatGround, year: number | null): number {
+  let sea = g.sea;
+  if (year !== null && g.seas) for (const e of g.seas) { if (e.year > year) break; sea = e.sea; }
+  return sea;
+}
+/** A map's settings as they stand in a year: the sea at that year's level (the same settings when it is the map's own). */
+export function flatIn<T extends FlatSettings | null>(f: T, year: number | null): T {
+  if (!f || !f.ground) return f;
+  const sea = seaIn(f.ground, year);
+  return sea === f.ground.sea ? f : ({ ...f, ground: { ...f.ground, sea } } as T);
+}
+// The year the map is shown in: set by the drawing each frame, so that what works on the map (water for the makers,
+// the side view) takes the sea as it is seen. No year (tests, Node): the map's own sea.
+let yearNow: number | null = null;
+export function useYear(year: number | null): void { yearNow = year; }
+export function seaNow(g: FlatGround): number { return seaIn(g, yearNow); }
+/** The sea's level from a year on set to a number of the user's, or (null) that year's level taken away. */
+export function seaFrom(world: World, spaceId: string, year: number, sea: number | null, label?: string): CommandResult<void> {
+  const now = flatOf(world.get('map_space', spaceId));
+  if (!now?.ground) throw new Error('This map has no ground of its own: the sea has no level here.');
+  const y = Math.round(year), rest = (now.ground.seas ?? []).filter((e) => e.year !== y);
+  const seas = cleanSeas(sea === null ? rest : [...rest, { year: y, sea }]);
+  return setFlat(world, spaceId, { ground: { seas: seas.length ? seas : undefined } }, label ?? (sea === null ? `The sea's level from ${y} taken away` : `The sea from ${y}: ${sea} m`));
+}
 export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatSettings, 'ground' | 'sheet'>> & { ground?: Partial<FlatGround> | null; sheet?: Partial<FlatSheet> }, label = 'Change the flat map'): CommandResult<void> {
   const sp = world.get('map_space', spaceId);
   const now = flatOf(sp);

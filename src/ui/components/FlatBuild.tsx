@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
-import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
+import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
@@ -303,6 +303,30 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
   );
 }
 
+/**
+ * The sea's level, and its levels by year (D424): from a year of the user's on the sea stands at a number of theirs;
+ * the map shows the shore of the year the timeline stands at. Working in a year, the Sea box sets that year's level.
+ */
+function SeaLevels({ g, spaceId }: { g: NonNullable<FlatSettings['ground']>; spaceId: string }) {
+  const s = useStore();
+  const sp = s.world?.get('map_space', spaceId);
+  const now = sp ? calendarOfSpace(sp).toCivil(s.time).year : 0, working = s.flatFromYear;
+  const level = (v: string, d: number) => num(v, -11000, 9000, d);
+  const shown = seaIn(g, now), seas = g.seas ?? [];
+  return <>
+    <label className="inline" title={working ? `Working in ${now}: the number you type is the sea's level from ${now} on; before, it stays as it was` : 'Ground below it is sea'}>{working ? `Sea from ${now}` : 'Sea'} <input type="number" step={1} value={working ? shown : g.sea}
+      onChange={(e) => s.execute((w) => (working ? seaFrom(w, spaceId, now, level(e.target.value, shown)) : setFlat(w, spaceId, { ground: { sea: level(e.target.value, 0) } }, 'Change the sea level')))} data-testid="ground-sea" /> m</label>
+    {seas.map((e) => (
+      <label className="inline sea-year" key={e.year} title={`From ${e.year} on the sea stands at this level, until the next year below`} data-testid={`sea-year-${e.year}`}>From {e.year} <input type="number" step={1} value={e.sea}
+        onChange={(ev) => s.execute((w) => seaFrom(w, spaceId, e.year, level(ev.target.value, e.sea)))} data-testid={`sea-year-level-${e.year}`} /> m
+        <button className="small" onClick={() => s.execute((w) => seaFrom(w, spaceId, e.year, null))} title="Take this year's level away" data-testid={`sea-year-remove-${e.year}`}>×</button></label>
+    ))}
+    {!seas.some((e) => e.year === now) && <button className="small" onClick={() => s.execute((w) => seaFrom(w, spaceId, now, shown))} data-testid="sea-year-add"
+      title={`The sea can stand at another level from a year on: this adds ${now} (the year the timeline shows) to the list, for you to type its level. The map shows the shore of the year the timeline stands at; nothing else changes`}>Sea from {now} on…</button>}
+    {seas.length > 0 && shown !== g.sea && <span className="muted" data-testid="sea-year-now">The map shows {now}: the sea at {shown} m.</span>}
+  </>;
+}
+
 function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const s = useStore();
   const t = s.flatTool.ground;
@@ -337,7 +361,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       <label className="inline">Size <input type="number" min={1} max={1e6} value={t.radius} onChange={(e) => set({ radius: num(e.target.value, 1, 1e6, 150) })} data-testid="ground-size" /> m</label>
       <label className="inline">Strength <input type="number" min={0.1} max={9000} value={t.strength} onChange={(e) => set({ strength: num(e.target.value, 0.1, 9000, 10) })} data-testid="ground-strength" /> m</label>
     </>}
-    <label className="inline" title="Ground below it is sea">Sea <input type="number" step={1} value={g.sea} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { ground: { sea: num(e.target.value, -11000, 9000, 0) } }, 'Change the sea level'))} data-testid="ground-sea" /> m</label>
+    <SeaLevels g={g} spaceId={spaceId} />
     <label className="inline" title="Contours every so many metres (Auto: chosen for the map's heights)">Contours<select value={g.interval} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { ground: { interval: Number(e.target.value) } }, 'Change the contours'))} data-testid="ground-interval">
       <option value={0}>Auto{hs ? ` (${autoInterval(hs.max - Math.min(hs.min, g.sea))} m)` : ''}</option>{[1, 2, 5, 10, 25, 50, 100, 250, 500].map((v) => <option key={v} value={v}>every {v} m</option>)}
     </select></label>

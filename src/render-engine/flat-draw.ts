@@ -5,7 +5,7 @@
 // projection times the hidden sphere's radius, D44).
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
-import { flatOf, thingsOf, shownThing, standsIn, hasYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { flatOf, flatIn, thingsOf, shownThing, standsIn, hasYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
@@ -413,7 +413,7 @@ export class FlatPainter {
   /** The paper, the ground, water, land and pictures on the ground: under the districts' fills. */
   under(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>, background: boolean, seconds = 0): void {
     useKinds(world);
-    const sp = world.get('map_space', spaceId), f = flatOf(sp);
+    const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
     const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 40);
@@ -770,7 +770,7 @@ export class FlatPainter {
    */
   overShapes(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>): void {
     useKinds(world);
-    const sp = world.get('map_space', spaceId), f = flatOf(sp);
+    const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
     const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
@@ -795,7 +795,7 @@ export class FlatPainter {
   /** Names (placed apart from each other and the symbols), pictures on the screen, and the sheet or the map's edge. */
   overTop(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>, seconds = 0): void {
     useKinds(world);
-    const sp = world.get('map_space', spaceId), f = flatOf(sp);
+    const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
     const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);

@@ -10,7 +10,7 @@ import { planXform, symbolPx, paletteOf, heightColour } from '../render-engine/f
 import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain/flat-skyline.ts';
 import { spreadOf, spreadOnMap, type SpreadMade } from '../domain/flat-spread.ts';
 import { builtIn, goneFrom, stoodIn } from '../domain/flat-years.ts';
-import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
+import { flatOf, flatIn, useYear, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
@@ -37,7 +37,8 @@ let redraw: () => void = () => {};
 /** The map view asks to be drawn again through this. */
 export function setFlatRedraw(f: () => void): void { redraw = f; }
 
-const flatHere = () => { const sp = store.world?.get('map_space', store.spaceId); return sp?.kind === 'plane' ? { sp, f: flatOf(sp)! } : null; };
+// (The settings as they stand in the year shown, D424: the sea at that year's level. Nothing here writes the sea back.)
+const flatHere = () => { const sp = store.world?.get('map_space', store.spaceId); if (sp?.kind !== 'plane') return null; const year = store.renderer?.flatPainter.year ?? null; useYear(year); return { sp, f: flatIn(flatOf(sp)!, year) }; };
 
 /** A place on the view (its own pixels, turned as the view is) in plan metres. */
 export function toPlan(view: View, p: Pt): Pt | null {

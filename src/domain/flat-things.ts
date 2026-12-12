@@ -3,7 +3,7 @@
 // water is (for bridges, and to keep trees off it); trees and patterns scattered in an area from a seed; and the
 // generators that save the slow part: a street grid, houses along a road, a block filled with houses.
 import type { World } from '../world-model/world.ts';
-import { flatOf, thingsOf, thingsIn, type Thing, type NewThing } from './flat.ts';
+import { flatOf, thingsOf, thingsIn, seaNow, type Thing, type NewThing } from './flat.ts';
 import { heightsOf, heightAt, lakeOutline, type Heights } from './flat-ground.ts';
 import { roadClass, coverOf, kindsEpoch } from './flat-kinds.ts';
 export { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, sizeForMap, type RoadClass, type Cover, type BuildingClass, type NameKind } from './flat-kinds.ts';
@@ -137,7 +137,8 @@ const waterCache = new WeakMap<World, Map<string, WaterIndex>>();
 /** Where the water of a flat map is: the sea (its ground below the sea level), lakes, rivers. */
 export function waterIndex(world: World, spaceId: string): WaterIndex {
   const sp = world.get('map_space', spaceId), f = flatOf(sp), hs = heightsOf(world, spaceId);
-  const key = `${world.tableRevision('flat_thing')}|${hs?.key ?? ''}|${f?.ground?.sea ?? 0}`;
+  const sea = f?.ground ? seaNow(f.ground) : 0;
+  const key = `${world.tableRevision('flat_thing')}|${hs?.key ?? ''}|${sea}`;
   let m = waterCache.get(world);
   if (!m) waterCache.set(world, (m = new Map()));
   const kept = m.get(spaceId);
@@ -149,7 +150,7 @@ export function waterIndex(world: World, spaceId: string): WaterIndex {
     else if (t.kind === 'river') { const r = riverOutline(t); rings.push({ ring: r, box: bboxOf(t) }); finest = Math.min(finest, Number(t.props.mouth ?? 12)); }
   }
   const step = Math.max(0.5, Math.min(hs?.cell ?? 5, finest / 3, 5));
-  const w: WaterIndex = { key, step, hs: f?.ground ? hs : null, sea: f?.ground?.sea ?? 0, rings };
+  const w: WaterIndex = { key, step, hs: f?.ground ? hs : null, sea, rings };
   m.set(spaceId, w);
   return w;
 }

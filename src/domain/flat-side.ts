@@ -5,7 +5,7 @@
 // is drawn), so the near ones are drawn over the far. Nothing is changed: a height dragged in the view is set with
 // the ordinary change of a thing.
 import type { World } from '../world-model/world.ts';
-import { thingsIn, flatOf, type Thing } from './flat.ts';
+import { thingsIn, flatOf, seaNow, type Thing } from './flat.ts';
 import { heightOf, levelOf, useKinds } from './flat-kinds.ts';
 import { heightsOf, heightAt } from './flat-ground.ts';
 
@@ -49,7 +49,7 @@ export function sideView(world: World, spaceId: string, line: readonly number[],
   if (!f || !(L > 0)) return out;
   const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, w = Math.max(1, band);
   const hs = heightsOf(world, spaceId), at = (x: number, y: number) => (hs ? heightAt(hs, x, y) : 0);
-  out.sea = hs && f.ground ? f.ground.sea : null;
+  out.sea = hs && f.ground ? seaNow(f.ground) : null;
   out.step = Math.max(L / 600, 0.5);
   for (let k = 0; k * out.step <= L + 1e-6; k++) { const d = Math.min(L, k * out.step); out.ground.push(at(x0 + ux * d, y0 + uy * d)); }
   const zOf = new Map(f.levels.map((l) => [l.id, l.z]));

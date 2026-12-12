@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D424. City maps, step C6, sixth part: the sea by year (12 December 2026)
+
+**Why.** The plan: "Ground and sea by year: land you raise or dig, and the sea's height, can each have a year (your
+numbers). The app redraws the shore and changes nothing else." The sea's half is built here: a flood, a rising sea, a
+drained bay through a story's years.
+
+**What.**
+- In the Ground panel, under the Sea box: **Sea from 1900 on…** adds the year the timeline shows to a list; each year
+  in the list has a level of yours (metres) and a × to take it away. From that year on the sea stands at that level,
+  until the next year in the list; before the first, at the map's own level (the Sea box).
+- **The map shows the shore of the year the timeline stands at**: the sea's colour, the coast line, the contours and
+  the spot heights. A line under the list says which level is shown.
+- With "Work in <year>" ticked (D422), the Sea box itself sets that year's level.
+- What works on the map takes the sea as it is seen: the makers keep off the water of the year shown, a river drawn
+  runs down to it, the side view draws it.
+- Nothing else changes: no thing is moved or erased (a house under the later sea still stands there); a map with no
+  years in the list is stored exactly as before.
+
+**Checked**: type check; `test/flat-sea-years.test.ts` (2: levels by year set, changed, undone, taken away, the map as
+stored before when the last is gone; the water the makers see and the side view's sea by the year shown); `npm test`
+(TESTS); build; the test browser at 1,916 × 1,118 (0 errors), a coast with a town of 13,936 houses: the sea at 8 m
+from 1900 and 20 m from 2000, seen in 1850, 1950, 2000; working in 2100 the Sea box typed to 35 m; that year taken
+away, two undos; the map's own level typed with the years kept; another year shown in 32 ms; dragged at 51 and 61
+frames a second. Pictures: `docs/research/city-maps/c6f/`.
+
+**Not built**: the ground's heights by year (land raised or dug with a year: it needs the ground kept in dated layers,
+a step of its own); the sea rising smoothly between two years (it steps at each year); lakes and rivers by the sea's
+year (as things they have years of their own, D393). **Not checked in the app**: a fill, a layout or a river made in a
+year with a higher sea (the test shows the water they are given). **Seen and fixed**: a year's number box too narrow
+for two digits.
+
 ### D423. City maps, step C6, fifth part: years spread between outlines (12 December 2026)
 
 **Why.** The plan's maker **Years**: "outlines at dates, a brush, or a number: a year for everything inside, spread in
