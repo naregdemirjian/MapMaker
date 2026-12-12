@@ -218,6 +218,15 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `repeatGround` and `joinEnds` a `not`, so its things count as not there; the overlay lays a veil of the
   look's paper over the area and draws what stays, `filled.stays`); `fillOld`, `changeOldFill`,
   `takeOutOldFill`, `fillOldBlock`, `cancelFill` in `flat-tool.ts`.
+- **"Like there"** (D408, `src/domain/flat-like.ts`): `likePlace(lines, buildings, outline, base)` (pure) and
+  `likeThere(world, spaceId, outline, base, ok)`. The streets' parts in or near the outline (pieces of 25 m);
+  the two ways they run (the length-weighted bearing, period 90°); each way's lines gathered by their offset,
+  the usual step a block's side; bent from the turn of the parts off their way (the straighter way); dead ends
+  from line ends well inside that meet no other line. Each building against the nearer of its two streets (a
+  corner to the long streets): width, depth, turn, front; walls shared by a grid of neighbours; the stand from
+  the share of shared walls, of houses on the cross streets, the spread of the fronts and long buildings lying
+  both ways; gaps and open lots along each side of each street between the streets across. `fillLike` in
+  `flat-tool.ts`; `flatTool.fill.like`; the template id `like` in the panel.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

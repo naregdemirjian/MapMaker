@@ -11,6 +11,7 @@ import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings,
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
+import { likeThere } from '../domain/flat-like.ts';
 import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, fillsOf, fillAt, fillThings, takeOutFill, changeFillOnMap, fillGoes, type FillMade, type Recipe, type Filled } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
@@ -466,7 +467,7 @@ function finishDraft(): void {
   store.set({ flatDraft: [] });
   const n = g.length / 2;
   if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
-  if (tool.step === 'fill') { if (n >= 3) store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 } }); redraw(); return; }
+  if (tool.step === 'fill') { if (n >= 3) { if (tool.fill.like) fillLike(g); else store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 } }); } redraw(); return; }
   if (tool.step === 'divide') { if (n >= 2) cutAlong(g); redraw(); return; }
   if (tool.step === 'connect') { if (n >= 2) store.set({ flatConnect: { space: store.spaceId, points: g }, flatTool: { ...tool, connect: { ...tool.connect, alt: 0 } } }); redraw(); return; }
   if (tool.step === 'repeat') { if (tool.repeat.where === 'line' ? n >= 2 : n >= 3) setRepeatPlace(tool.repeat.where === 'line' ? { line: g } : { area: g }); redraw(); return; }
@@ -636,11 +637,26 @@ function fillPick(view: View, p: Pt, q: Pt): void {
     break;
   }
   if (t && t.kind === 'area' && t.geom.length >= 6 && (!place || areaOfRing(t.geom) < areaOfRing(place.outline))) place = { outline: t.geom.slice(), inset: 0 };
+  // "Like there" (D408): the place clicked is measured, not filled.
+  if (store.flatTool.fill.like) {
+    if (place) fillLike(place.outline); else store.toast('No block here to measure: click land closed in by roads or water, or an area of land; or choose "Draw the area" and click round the place.', 'info');
+    return;
+  }
   // A fill made here before (D407) is offered first: to be changed, or taken out.
   const old = fillAt(w, store.spaceId, q[0], q[1]);
   if (old) { store.set({ flatFill: null, flatFillPeek: null, flatFillOld: { space: store.spaceId, id: old.fill.id, block: place } }); redraw(); return; }
   if (!place) { store.toast('No block here: click land closed in by roads or water (up to some 2 km across), or an area of land; or choose "Draw the area" and click round it.', 'info'); return; }
   store.set({ flatFill: { space: store.spaceId, ...place }, flatFillOld: null });
+  redraw();
+}
+/** "Like there" (D408): the place inside an outline is measured, and its numbers are the recipe in the panel. Nothing is made. */
+export function fillLike(outline: number[]): void {
+  const here = flatHere(), w = store.world;
+  if (!here || !w) return;
+  const t = store.flatTool.fill, like = likeThere(w, store.spaceId, outline, t.recipe, (th) => shownThing(here.f, th));
+  if (!like.streets && !like.buildings) { store.toast('Nothing to measure there: no streets and no buildings inside. Click a block of a place you made, or draw round it.', 'info'); return; }
+  store.set({ flatFill: null, flatFillOld: null, flatFillPeek: null, flatDraft: [], flatTool: { ...store.flatTool, fill: { ...t, like: false, template: 'like', recipe: like.recipe, seed: 1 } } });
+  store.toast(`Measured: ${like.streets.toLocaleString('en')} street${like.streets === 1 ? '' : 's'}, ${like.buildings.toLocaleString('en')} building${like.buildings === 1 ? '' : 's'}. The numbers in the panel are that place's now: change any, then give the place to fill.${like.missing.length ? ` Not found there, so left as it was: ${like.missing.join('; ')}.` : ''}`);
   redraw();
 }
 /** The recipe on the map: the one in the panel, or, while a template in the list is pointed at, that one's (D403). */

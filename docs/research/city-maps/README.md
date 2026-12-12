@@ -210,3 +210,9 @@ its end), `4-beside-the-real` (all eight templates beside their real places, nin
 `c3h/`: two blocks filled, one row house made a hall by hand. `1-an-earlier-fill-offered` (a click inside the
 row houses: its outline, Change it, Take it out), `2-being-changed` (courtyards tried over it: the old under
 a veil, the hall showing through), `3-changed` (kept: the hall still there, the courtyards round it).
+
+## Step C4, first part (D408): "like there"
+
+`c4a/`: a village as if made by hand (left) measured, and an area filled like it. `1-like-there-tried` (the
+panel's numbers are the village's; the area tried), `2-the-village-and-the-fill` (kept), `3-close-in` (the
+village's edge on the left, the fill on the right).

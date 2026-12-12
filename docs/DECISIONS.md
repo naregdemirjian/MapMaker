@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D408. City maps, step C4, first part: "like there" (12 December 2026)
+
+**Why.** The plan calls it the heart of the design: point at a place you made by hand, the app measures it,
+and that is a recipe; so the app's filling follows your invention and not its own.
+
+**What.** In Fill, **Like a place on the map…**: the next place given (a block clicked, or an area drawn round
+it) is measured, not filled. Nothing is made; the recipe's numbers in the panel become that place's, each
+shown and the user's to change, to save as a template of their own, and to fill with anywhere.
+- **Measured**: the streets (ways only: no railway, wall or hedge): which two ways they run, how far apart
+  each way (a block's short and long side), their kind, how bent, how many end; the buildings: their kind (the
+  most common), width along their street and depth, how unequal (the biggest tenth against the smallest),
+  how far their fronts stand from the street, how far off square, the gap between them, how many lots are
+  open, whether they share walls, stand round the block or free, and how much ground is built on.
+- **What a place does not show stays as it was** and is said: no streets (buildings free, no streets made);
+  one street only (a block as big as the place).
+- **The numbers are those Fill needs to make the like**, where the two differ: wall to wall the mean width;
+  turned houses a wider house and the gap of those that stand square; free buildings the mean size.
+
+**Measured.** Each of the eight templates filled (1.2 × 0.9 km), measured back over another recipe: blocks
+within 8 %, fronts within 2 m, houses within 16 %, the stand the same (wall to wall: in rows or round the
+block), bent, dead ends, off square, open lots, gaps close; **filled like it, as many buildings (within 15 %)
+and as much ground built on (within 3 points)**. A village as if made by hand (seven wandering lanes, 297
+unequal cottages, some turned, some lots empty; 13.0 a hectare): measured 69 × 262 m blocks, cottages
+12.3 × 7.7 m, fronts 12.5 m apart, 12° off square; filled like it: 15.7 a hectare, the same to the eye close in.
+
+**Faults seen and mended.** Cross streets came out zigzag where the village's are straight (its long lanes
+wander): Fill bends both ways alike, so the straighter way counts; the long lanes' wander is lost. Long
+street parts were in or out of the place whole: now in pieces of 25 m.
+
+**Not built, knowingly.** One kind of building (the most common), not kinds in shares: a recipe has one.
+Heights (C6). The lanes' own wander; closes that curve. A place whose streets run every way is read as a grid
+of its two commonest ways. How odd an example it can follow is not known.
+
+**Checked.** Type check; `npm test` (987 pass, 0 fail; three new; run before the last mend, after which the
+type check and the three were run again); build. In the test browser at 1,916 × 1,118: the village measured by
+an area drawn round it and by one block clicked (nearly the same numbers); the map unchanged by measuring; an
+area filled like it, kept; a click on nothing says so; 0 errors. Pictures: `docs/research/city-maps/c4a/`.
+
 ### D407. City maps, step C3, eighth part: a fill remembers how it was made (12 December 2026)
 
 **Why.** The plan: what a maker made "remembers how it was made, so it can be made again with one number
