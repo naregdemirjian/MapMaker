@@ -319,6 +319,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   and up times `tall`; a click `chooseFlat`, a top dragged `updateThing` with `height` and no `sky`). The line:
   `store.flatSide` (transient), drawn by the drag `side` in the Skyline step when `store.flatSideDraw`; shown on
   the map by `drawFlatOverlay` with any tool.
+  **The map tilted** (D421): the map setting `tilt`; `TILT` (where a height of 1 is drawn from its foot, on the
+  plan) and `lightOf(hour)` in `flat-skyline.ts`; the painter's `drawRaised` at the end of `drawBuildings` (both the
+  near and the middle branch): buildings with a height, sorted far to near along `TILT`, each its walls whose
+  outward side faces the viewer (`wallColour`: darker the less it faces the light) and its roof; not in the far
+  pictures, not in Send to…. The tick: `flat-tilt` in `FlatTop`.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

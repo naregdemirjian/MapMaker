@@ -1237,6 +1237,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .studio-bar .flat-top { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
 .studio-bar .flat-top label.inline { color: var(--muted); margin: 0; }
 .studio-bar .flat-top select { margin: 0; width: auto; }
+.studio-bar .flat-top button, .studio-bar .flat-top label.inline { white-space: nowrap; flex: 0 0 auto; }
 .flat-options .flat-step-name { white-space: nowrap; margin-right: 4px; }
 .flat-options .seg { display: inline-flex; }
 .flat-options .seg button { border-radius: 0; margin: 0 -1px 0 0; }

@@ -6,7 +6,7 @@ import * as cmd from '../src/domain/commands.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import { createFlatPlan, addThings, thingsIn, updateThing, type Thing, type NewThing } from '../src/domain/flat.ts';
 import { heightOf, useKinds } from '../src/domain/flat-kinds.ts';
-import { skylineOf, skylineOnMap, fallAt, skyAt, heightStep, shadowOf, SKYLINE_ASK, HEIGHT_STEPS, type Peak } from '../src/domain/flat-skyline.ts';
+import { skylineOf, skylineOnMap, fallAt, skyAt, heightStep, shadowOf, lightOf, SKYLINE_ASK, HEIGHT_STEPS, type Peak } from '../src/domain/flat-skyline.ts';
 
 /** A city of 6 by 6 km: a building every 30 m, its footprint 60 to 900 m² by a fixed draw; kept by the square km. */
 function city(): { w: World; sp: string } {
@@ -44,6 +44,11 @@ test('how heights fall away from a peak; the colour steps; the shadow at an hour
   assert.ok(morning[0] < 0 && evening[0] > 0, 'west in the morning, east in the evening');
   assert.ok(Math.hypot(...evening) > Math.hypot(...shadowOf(15)), 'longer late in the day');
   assert.deepEqual(shadowOf(23), [0, 0]);
+  // The light on the walls of the tilted map: from the sun's side; with no hour, from the south-west.
+  assert.ok(Math.abs(lightOf(12)[0]) < 1e-9 && Math.abs(lightOf(12)[1] + 1) < 1e-9, 'at noon from the south');
+  assert.ok(lightOf(16)[0] < 0 && lightOf(8)[0] > 0);
+  assert.deepEqual(lightOf(null), [-0.6, -0.8]);
+  assert.deepEqual(lightOf(23), [-0.6, -0.8]);
 });
 
 test('a skyline round one peak: as real skylines fall away; most stay low; one step, undone whole', () => {

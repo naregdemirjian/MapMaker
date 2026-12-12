@@ -297,3 +297,8 @@ buildings given a height, coloured by it), `4-the-middle`, `5-nearer`, `6-near` 
 strip over the map shows what stands along it, in true proportion), `2-heights-drawn-twice-as-tall`,
 `3-a-building-chosen` (a line of 660 m; a building clicked in the strip, its settings at the right),
 `4-its-top-dragged` (from 31 to 101 m), `5-the-film-look`.
+
+## Step C6, third part (D421): the map tilted
+
+`c6c/`: the same city with two peaks. `1-flat-the-whole-city`, then tilted: `2-tilted-one-step-nearer`,
+`3-the-middle`, `4-nearer`, `5-near`, `6-without-the-heights-colours`, `7-the-film-look`, `8-the-old-look`.

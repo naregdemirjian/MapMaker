@@ -70,6 +70,16 @@ export function shadowOf(hour: number): [number, number] {
   return [Math.sin(A) * len, Math.cos(A) * len];
 }
 
+/**
+ * The map tilted (D421): where a height of 1 is drawn from its foot, on the plan (east, north): half its length up the
+ * picture and a little to the right, so that two walls of a building show (a choice of the app's).
+ */
+export const TILT: readonly [number, number] = [0.5 * Math.sin(22 * Math.PI / 180), 0.5 * Math.cos(22 * Math.PI / 180)];
+/** Where the light comes from for the walls of the tilted map (east, north; a length of 1): the sun's side at an hour, or the south-west. */
+export function lightOf(hour: number | null): [number, number] {
+  const s = hour === null ? [0, 0] : shadowOf(hour), l = Math.hypot(s[0], s[1]);
+  return l > 0 ? [-s[0] / l, -s[1] / l] : [-0.6, -0.8];
+}
 /** A draw by lot that is a building's own: from where it stands, so the same skyline gives the same heights again. */
 function hash(id: string, seed: number): number {
   let h = (2166136261 ^ Math.imul(seed | 0, 2654435761)) >>> 0;

@@ -11,7 +11,7 @@ import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
-import { heightStep, shadowOf, HEIGHT_STEPS } from '../domain/flat-skyline.ts';
+import { heightStep, shadowOf, lightOf as lightFrom, HEIGHT_STEPS, TILT } from '../domain/flat-skyline.ts';
 import { closeUpOf, laneLines, closePlaces, closeSpots, roofOf, roofOfKind, edgeSpots, insetRing, type CloseUp } from '../domain/flat-close.ts';
 import { symbolPaths } from './flat-symbols.ts';
 import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
@@ -154,6 +154,9 @@ export class FlatPainter {
   /** Heights seen on the map being drawn (D419): buildings coloured by their height; how a shadow falls for a height of 1 (0, 0: none). */
   private heights = false;
   private sun: [number, number] = [0, 0];
+  /** The map tilted (D421), and where the light comes from for the walls. */
+  private tilt = false;
+  private light: [number, number] = [-0.6, -0.8];
   private highs = new WeakMap<Thing, number>();
   private highsRev = -1;
   private shadowLayer: OffscreenCanvas | null = null;
@@ -776,6 +779,8 @@ export class FlatPainter {
     this.close = this.only ? 0 : f.close;
     this.heights = !this.only && f.heights;
     this.sun = this.heights ? shadowOf(f.hour) : [0, 0];
+    this.tilt = !this.only && f.tilt;
+    this.light = lightFrom(this.heights ? f.hour : null);
     { const rev = world.tableRevision('flat_kind'); if (rev !== this.highsRev) { this.highs = new WeakMap(); this.highsRev = rev; } }
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
@@ -944,6 +949,52 @@ export class FlatPainter {
     c.restore();
   }
 
+  /**
+   * The map tilted (D421): each building of a known height drawn standing, over the plan: its walls that face
+   * the viewer from the ground up, then its roof, as far up the picture (and a little to the right) as `TILT`
+   * says for its height; the far ones first, so the near stand before them. The plan under it stays true to scale.
+   */
+  private drawRaised(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const [tx, ty] = TILT, tl = Math.hypot(tx, ty);
+    const list: Array<{ t: Thing; h: number; near: number }> = [];
+    for (const t of things) {
+      if (t.kind !== 'building') continue;
+      const h = this.highOf(t);
+      if (!(h > 0) || h * tl * x.a < 1.5) continue;
+      const b = bboxOf(t);
+      if (!meets([b[0], b[1], b[2] + h * tx, b[3] + h * ty], vb)) continue;
+      list.push({ t, h, near: b[0] * tx + b[1] * ty });
+    }
+    if (!list.length) return;
+    list.sort((p, q) => q.near - p.near);
+    const [lx, ly] = this.light, edge = x.a > 0.8;
+    c.save();
+    c.lineJoin = 'round'; c.lineWidth = 0.6; c.strokeStyle = pal.buildingEdge;
+    for (const { t, h } of list) {
+      const k = buildingClass(t.props.cls), fill = this.buildingFill(t.props, k, pal, h), g = t.geom, m = g.length, ux = h * tx * x.a, uy = h * ty * x.a;
+      let area = 0;
+      for (let i = 0; i < m; i += 2) { const j = (i + 2) % m; area += g[i] * g[j + 1] - g[j] * g[i + 1]; }
+      const turn = area >= 0 ? 1 : -1;
+      for (let i = 0; i < m; i += 2) {
+        const j = (i + 2) % m, ex = g[j] - g[i], ey = g[j + 1] - g[i + 1];
+        // (A wall is seen if its outward side faces the viewer: away from where the heights are drawn to.)
+        const nx = ey * turn, ny = -ex * turn;
+        if (!(nx * tx + ny * ty < 0)) continue;
+        const len = Math.hypot(nx, ny) || 1, lit = Math.max(0, (nx * lx + ny * ly) / len);
+        const x1 = x.e + g[i] * x.a, y1 = x.f - g[i + 1] * x.a, x2 = x.e + g[j] * x.a, y2 = x.f - g[j + 1] * x.a;
+        c.fillStyle = wallColour(fill, lit);
+        c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineTo(x2 + ux, y2 - uy); c.lineTo(x1 + ux, y1 - uy); c.closePath(); c.fill();
+        if (edge) c.stroke();
+      }
+      // (Without the heights' colours a roof is a little lighter than its building, to tell it from the walls.)
+      c.fillStyle = this.heights ? fill : roofColour(fill);
+      c.beginPath(); c.moveTo(x.e + g[0] * x.a + ux, x.f - g[1] * x.a - uy);
+      for (let i = 2; i < m; i += 2) c.lineTo(x.e + g[i] * x.a + ux, x.f - g[i + 1] * x.a - uy);
+      c.closePath(); c.fill();
+      if (edge) c.stroke();
+    }
+    c.restore();
+  }
   private drawBuildings(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const mpp = 1 / x.a;
     if (this.heights) this.drawShadows(c, things, pal, x, vb);
@@ -976,6 +1027,7 @@ export class FlatPainter {
       c.save();
       for (const [fill, a] of byColour) { c.fillStyle = fill; for (let i = 0; i < a.length; i += 4) c.fillRect(a[i], a[i + 1], a[i + 2], a[i + 3]); }
       c.restore();
+      if (this.tilt) this.drawRaised(c, things, pal, x, vb);
       return;
     }
     if (this.only) {
@@ -1036,6 +1088,7 @@ export class FlatPainter {
       c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.lineCap = 'round'; c.stroke(lines);
     }
     c.restore();
+    if (this.tilt) this.drawRaised(c, things, pal, x, vb);
   }
 
   private drawSymbols(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
@@ -1217,6 +1270,20 @@ function pavingOf(pal: FlatPalette): { pave: string; kerb: string } {
   let p = pavings.get(key);
   if (!p) { p = { pave: mixHex(paper, pal.ink, 0.11), kerb: mixHex(paper, pal.ink, 0.38) }; pavings.set(key, p); }
   return p;
+}
+/** A wall's colour on the tilted map (D421): the building's, darker the less it faces the light. */
+const wallColours = new Map<string, string>();
+function wallColour(fill: string, lit: number): string {
+  const q = Math.round(lit * 6), key = `${fill}|${q}`;
+  let c = wallColours.get(key);
+  if (!c) { c = mixHex(fill, '#000000', 0.5 - 0.27 * (q / 6)); if (wallColours.size > 4000) wallColours.clear(); wallColours.set(key, c); }
+  return c;
+}
+const roofColours = new Map<string, string>();
+function roofColour(fill: string): string {
+  let c = roofColours.get(fill);
+  if (!c) { c = mixHex(fill, '#ffffff', 0.22); if (roofColours.size > 2000) roofColours.clear(); roofColours.set(fill, c); }
+  return c;
 }
 /** The colour of a step of height (D419): from the look's building colour through orange, to dark on light paper and to pale on dark. */
 const highColours = new Map<string, string>();

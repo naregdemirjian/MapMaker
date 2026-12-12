@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D421. City maps, step C6, third part: the map tilted (12 December 2026)
+
+**Why.** The plan's third way to see heights: "the map tilted" ("the buildings' drawing with a slanted camera (WebGL
+if needed)").
+
+**What.**
+- A tick **Tilted** at the top, beside Heights. Every building whose height is known stands up from the plan: its
+  walls that face the viewer, then its roof, drawn half as far up the picture as it is high and a little to the right,
+  so two walls of a building show; the far ones first, the near before them. The plan under it (streets, land, names)
+  stays as it is, true to scale: nothing is squeezed, so everything is still drawn, clicked and measured where it was.
+- Walls are the building's colour, darker the less they face the light: the sun's side at the hour chosen when heights
+  are shown, else the south-west. With Heights ticked the roofs keep the heights' colours and the shadows stay on the
+  ground; Tilted works without it too.
+- It is drawn on the same canvas as the map (no WebGL was needed): buildings a pixel and a half high or less stay
+  flat. A setting of the map, one undo step; nothing on the map is changed; kept maps are flat until ticked.
+- The top bar's buttons no longer break onto two lines when it is full.
+
+**Checked**: type check; `test/flat-skyline.test.ts` (the light: from the south at noon, the south-west with no hour);
+`npm test` (1,018 pass, 0 fail); build; the test browser at 1,916 × 1,118 (three runs, 0 errors), the city of D419
+with two peaks (4,154 buildings with a height): tilted and seen at five distances; at four in the afternoon; without
+the heights' colours; the film and old looks; flat again; undone. Dragged tilted: 59 frames a second (the whole city,
+where the far pictures show it flat), 53 and 54 at the next two steps (11 and 5 frames longer than 50 ms; one drawing
+28 and 25 ms), 58 and 60 near. Pictures: `docs/research/city-maps/c6c/`.
+
+**Tried and not kept**: heights drawn straight up the picture (only one wall of a square building shows: towers read
+as flat bars).
+**Choices of the app's**: half the height, 22° to the right; without the heights' colours a roof a little lighter than
+its walls. **Not built**: the direction and the steepness as numbers of the user's; a click on a standing building's
+wall or roof (a click still takes what is on the plan there); roofs' shapes on standing buildings; the tilt in the far
+pictures of a great city and in Send to…; the ground's hills (buildings stand as on a flat plan). **Seen and left**:
+the middle distances drag at 53 frames a second with some long frames; a tall building hides what stands behind it.
+
 ### D420. City maps, step C6, second part: the side view (12 December 2026)
 
 **Why.** The plan: "the side view along a line you draw (drag a top and the building is that high; on many levels the
