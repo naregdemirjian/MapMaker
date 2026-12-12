@@ -89,6 +89,12 @@ pavement), a tree clicked and dragged away, another deleted, all undone; four th
 (642 trees, 80 lamps, 3 pavements, 1 hedge); the kind's trees changed afterwards, the map the same; dragged near at 60
 frames a second; the film look. Pictures: `docs/research/city-maps/c5c/`.
 
+**The speed with the close-up, at 2 million buildings** (the city of D391 again, 1,916 × 1,118, the close-up
+ticked): made in 15 s; dragged at 61 frames a second (the whole city), 50 and 55 at the two middle steps (7
+and 6 frames longer than 50 ms), 59 to 60 where the close-up comes in (one drawing takes 12 ms at most there;
+3 ms without roofs and pavements); opened again in 4.5 s; 0 errors. **C5 is done** (the map was drawn piece by
+piece since D391).
+
 **Not built**: Make real for a district of more than 20,000 trees at once (do it part by part); roofs and
 lane lines as things. **Seen and left**: a pavement made real loses its kerb line; zooming five steps with
 the wheel, the point under the mouse ended some 12 pixels off (not looked into; it may be the trial's own

@@ -95,8 +95,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386).
   The plan's "later" waits for the user.
-- **City maps** (design D387 to D389, `docs/CITY_MAPS_PLAN.md`): steps C0 to C6; C0 to C4
-  done (D390–D415); C5 begun (D416–D418). Real cities: `docs/research/city-maps/real/`.
+- **City maps** (design D387 to D389, `docs/CITY_MAPS_PLAN.md`): steps C0 to C6; C0 to C5
+  done (D390–D418); next C6. Real cities: `docs/research/city-maps/real/`.
 
 ## The user
 
