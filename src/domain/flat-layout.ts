@@ -91,6 +91,9 @@ export function layoutGround(world: World, spaceId: string): LayoutGround {
 const inRings = (rs: LayoutGround['lakes'], x: number, y: number) => { for (const r of rs) if (x >= r.box[0] && x <= r.box[2] && y >= r.box[1] && y <= r.box[3] && pointInRing(r.ring, x, y)) return true; return false; };
 const isSea = (g: LayoutGround, x: number, y: number) => !!g.hs && heightAt(g.hs, x, y) < g.sea;
 
+/** Whether a place is water: the sea, a lake, a river. */
+export const wetAt = (g: LayoutGround, x: number, y: number): boolean => isSea(g, x, y) || inRings(g.lakes, x, y) || inRings(g.rivers, x, y);
+
 type Pt = [number, number];
 function mulberry(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const boxOfRing = (g: number[]): BBox => { const b: BBox = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < g.length; i += 2) { b[0] = Math.min(b[0], g[i]); b[1] = Math.min(b[1], g[i + 1]); b[2] = Math.max(b[2], g[i]); b[3] = Math.max(b[3], g[i + 1]); } return b; };

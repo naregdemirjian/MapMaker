@@ -132,3 +132,11 @@ points to drag, Delete off).
 moved, turned 30°, made 70 %), `4-the-stamp-held` (the Stamp tool: the stamp shown at the pointer),
 `5-three-placed` (placed three times: one joined to the road beside it, one turned a quarter at half size),
 `6-the-library` (the library lists the stamp).
+
+## Step C2, fourth part (D397): Repeat
+
+`c2d/`: the app at 1,916 × 1,118. `1-trees-along-a-road-tried` (a tree chosen, repeated along a road on the map,
+both sides, before Keep), `2-rows-in-a-park` (in rows in an area on the map), `3-strayed-off-the-street` (strayed
+by lot, sizes by lot, kept off the street and the houses), `4-a-ring-round-a-lake` (houses round a ring, facing
+out), `5-all-kept` (all kept, and trees placed on eight houses chosen), `6-a-great-many-tried` (6,250 houses
+tried: a dot each).

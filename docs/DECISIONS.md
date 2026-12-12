@@ -61,6 +61,39 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D397. City maps, step C2, fourth part: Repeat (12 December 2026)
+
+**Why.** The plan's third move ("draw it, save it, repeat it"): a thing or a stamp placed "as often and as varied
+as you say": trees along an avenue and in a park, houses along a street, lamps, stalls, towers round a square.
+What is repeated is the user's own; the app only does the placing.
+
+**What.** A tool **Repeat** (under Make).
+- **What**: the thing or things chosen with Select when the tool is taken ("What I chose"), and the project's
+  stamps. Several ticked: each placing draws one of them by lot.
+- **Where**: **along a line** (drawn, or one on the map clicked: a line or a river), fitted evenly to its length,
+  on it or to its side, on both sides, turned with it; **in an area** (drawn, or land, a lake or a building
+  clicked) in rows any distance apart and turned any way; **round a ring** (press at the centre, drag the
+  radius), turned to face out; **on what I chose** (a stamp on each of the things chosen).
+- **How varied**: Strays (each one off its place by lot), Turned by lot, Size by lot; **Keeps off water**; **Keeps
+  off what is built** (lines and buildings, by the room the thing needs).
+- As every maker: shown on the map as the numbers change, **Try another** (another draw by lot), **Keep** (Enter),
+  **Cancel** (Esc); nothing is on the map before Keep; one undo takes all back. What it placed is ordinary
+  things, on the level in front; more than 4,000 at once are kept by the square kilometre (D391).
+
+**Checked.** Type check; `npm test` (956 pass, 0 fail; four new tests: along a line, in an area and by lot,
+a ring and things chosen, kept off water and off what is built with 10,000 houses in one step); build. In the
+test browser at 1,916 × 1,118: a tree chosen and repeated along a road on the map on both sides (132), in a park
+on the map in rows (378), then strayed and off its street and houses (358; another draw 356); a house along a
+drawn line, turned with it; 24 houses round a lake, facing out; a stamp on each of 8 houses chosen by a box; undo
+and redo; 6,250 houses tried as dots and kept in 0.55 s; 0 errors. An ordinary map: 0 pixels differ. Pictures:
+`docs/research/city-maps/c2d/`.
+
+**Not done, known.** "On everything found" waits for Find (C4): "on what I chose" stands in. No shares between
+several stamps (each is as likely). Keeping off what is built looks at each one's middle and room, not its
+shape. What Repeat made does not remember how it was made (it cannot be made again with one number changed).
+A row of houses is not fitted to lots or to a street's side: that is Fill (C3). Seen from far out, single
+houses are drawn as upright blocks (D381), so a turned house shows turned only close in.
+
 ### D396. City maps, step C2, third part: many things at once, and stamps (12 December 2026)
 
 **Why.** The plan's "Repeat" and "Draw" need a way to take many things in hand: move a quarter, copy it, lock it,

@@ -15,6 +15,8 @@ import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
 import { LevelsSection, ThingStanding } from './FlatLevels.tsx';
 import { LayoutOptions } from './FlatLayout.tsx';
 import { StampOptions, FlatManyProperties, saveAsStamp } from './FlatStamps.tsx';
+import { RepeatOptions } from './FlatRepeat.tsx';
+import { enterRepeat } from '../flat-tool.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 
@@ -63,6 +65,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   sheet: '<rect x="4" y="3" width="16" height="18"/><rect x="7" y="6" width="10" height="9"/><path d="M7 18h6"/>',
   layout: '<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/><path d="M12 12V3M12 12l8 4M12 12l-8 4"/>',
   stamp: '<path d="M9 3h6l-1 8h4v5H6v-5h4zM5 20h14"/>',
+  repeat: '<rect x="3" y="4" width="6" height="6"/><rect x="15" y="4" width="6" height="6"/><rect x="3" y="14" width="6" height="6"/><rect x="15" y="14" width="6" height="6"/><path d="M11 7h2M11 17h2"/>',
 }).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
 const SELECT_ICON = { __html: '<path d="M6 3l12 10-6 1 4 7-3 1-3-7-4 4z"/>' };
 const LIBRARY_ICON = { __html: '<path d="M4 4h3v12H4zM8.5 4h3v12h-3zM13.2 5.2l2.8-.8 2.6 11-2.8.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' };
@@ -71,7 +74,11 @@ const Icon = ({ html }: { html: { __html: string } }) => <svg aria-hidden="true"
 function useSteps() {
   const s = useStore();
   const here = useFlat();
-  const go = (step: BuildStep) => { s.set({ flatTool: { ...s.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatMany: [] }); };
+  const go = (step: BuildStep) => {
+    // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
+    if (step === 'repeat') enterRepeat();
+    store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatMany: [], ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : { flatRepeat: null }) });
+  };
   return { s, here, go };
 }
 
@@ -182,6 +189,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'ground' && <GroundOptions f={f} spaceId={spaceId} />}
       {t.step === 'layout' && <LayoutOptions f={f} />}
       {t.step === 'stamp' && <StampOptions f={f} />}
+      {t.step === 'repeat' && <RepeatOptions f={f} />}
       {t.step === 'water' && <>
         <span className="seg">{([['river', 'River'], ['stream', 'Stream'], ['lake', 'Lake'], ['draw-lake', 'Draw a lake']] as const).map(([id, name]) => <button key={id} className={`small ${t.water.mode === id ? 'on' : ''}`} onClick={() => { set('water', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`water-${id}`}>{name}</button>)}</span>
         {(t.water.mode === 'river' || t.water.mode === 'stream') && <>

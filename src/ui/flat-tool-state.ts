@@ -2,6 +2,7 @@
 import type { BuildStep } from '../domain/flat.ts';
 import type { GroundBrush, GroundRecipe } from '../domain/flat-ground.ts';
 import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutNumbers } from '../domain/flat-layout.ts';
+import { REPEAT_DEFAULTS, type RepeatAsk } from '../domain/flat-repeat.ts';
 
 export interface FlatToolState {
   step: BuildStep;
@@ -17,6 +18,8 @@ export interface FlatToolState {
   layout: { id: LayoutId; numbers: Record<LayoutId, LayoutNumbers>; main: string; wide: string; cover: string; steep: number; seed: number; replace: boolean; fitted: number };
   /** The Stamp tool (D396): the stamp held, turned (degrees clockwise), its size (per cent), whether its lines join. */
   stamp: { id: string; turn: number; scale: number; join: boolean };
+  /** Repeat (D397): its numbers; the stamps drawn from (`what`), whether the things chosen are one of them (`own`); whether the line or area is one clicked on the map (`pick`). */
+  repeat: RepeatAsk & { what: string[]; own: boolean; pick: boolean };
 }
 export const layoutNumbersFor = (long: number) => Object.fromEntries(LAYOUTS.map((l) => [l.id, layoutDefaults(l.id, long)])) as Record<LayoutId, LayoutNumbers>;
 
@@ -31,5 +34,6 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   names: { nk: 'town', text: '' },
   pictures: { mode: 'ground', file: '', opacity: 1, blend: 'source-over' },
   stamp: { id: '', turn: 0, scale: 100, join: true },
+  repeat: { ...REPEAT_DEFAULTS, what: [], own: false, pick: false },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
 };

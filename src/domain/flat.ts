@@ -82,7 +82,7 @@ export const DRAW_ORDER: FlatGroup[] = ['ground', 'water', 'land', 'pictures', '
 export const groupName = (g: FlatGroup) => GROUPS.find((x) => x.id === g)!.name;
 
 /** The build bar's steps, in making order. */
-export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'stamp';
+export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'stamp' | 'repeat';
 export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'ground', name: 'Ground', hint: 'Heights: hills, valleys, the coast; contours, colours by height and hill shading are drawn for you' },
   { id: 'water', name: 'Water', hint: 'Rivers that run downhill and widen to their mouth, lakes, the sea' },
@@ -99,6 +99,7 @@ export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> =
 export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'layout', name: 'Layout', hint: 'The main roads of a whole city, or of a part of one, in one of six ways real cities are laid out; then yours to change' },
   { id: 'stamp', name: 'Stamp', hint: 'Things you chose and saved together, placed again with one click: turned, at any size, their lines joined to what they meet' },
+  { id: 'repeat', name: 'Repeat', hint: 'A stamp, or the things you chose, placed again and again: along a line, in an area, round a ring, on the things chosen; as often and as varied as you say' },
 ];
 
 /** A layer of a flat map: in a group, with a name of the user's; shown or hidden, locked or not. */

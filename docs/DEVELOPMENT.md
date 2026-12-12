@@ -165,6 +165,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   with the block `stamp`). `store.flatMany` holds the ids chosen together (`chooseFlat`, `flatManyThings` in
   `flat-tool.ts`; the drags `pick` and `move-many`); the step `stamp`; the panels in `FlatStamps.tsx`. A pack's
   `saved` carries the rows of the blocks `stamp` and `layout` (`SAVED_BLOCKS` in `flat-kinds.ts`).
+  (D397) **Repeat**: `src/domain/flat-repeat.ts` (`repeatPlacements`: pure, from a place, the numbers and a
+  seed; `repeatGround`: water and what is built, indexed by 64 m cells; `repeatOnMap`). The step `repeat`;
+  `store.flatRepeat` (what was chosen when the tool was taken, as a stamp and as places, and the place tried);
+  `enterRepeat`, `repeatTried`, `keepRepeat` in `flat-tool.ts`; the panel `FlatRepeat.tsx`.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

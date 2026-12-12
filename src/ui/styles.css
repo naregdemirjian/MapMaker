@@ -1284,6 +1284,10 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .many-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 6px 0; }
 .many-buttons button, .flat-many > button { margin: 0; }
 .flat-many > button { margin-bottom: 6px; }
+.repeat-title { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.repeat-options .layout-item { justify-content: space-between; }
+.repeat-options .seg { display: flex; flex-wrap: wrap; gap: 3px; }
+.repeat-options .seg button { flex: 1 1 auto; }
 .stamp-line { display: flex; align-items: center; gap: 2px; }
 .stamp-line .layout-item { flex: 1 1 auto; justify-content: space-between; min-width: 0; }
 .stamp-line .layout-item b { overflow: hidden; text-overflow: ellipsis; }

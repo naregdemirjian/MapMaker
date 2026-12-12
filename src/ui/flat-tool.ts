@@ -13,7 +13,9 @@ import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, 
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
 import { layoutNumbersFor } from './flat-tool-state.ts';
-import { thingsInBox, thingsByIds, transformThings, stampById, stampThings, placeStamp } from '../domain/flat-stamps.ts';
+import { thingsInBox, thingsByIds, transformThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
+import { repeatPlacements, repeatGround, repeatThings, repeatOnMap, stampRoom, stampSides, type Placement, type RepeatPlace, type RepeatAsk } from '../domain/flat-repeat.ts';
+import { KIND_GROUP, type FlatKind } from '../domain/flat.ts';
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 
 type Pt = [number, number];
@@ -125,6 +127,7 @@ type Drag =
   | { kind: 'box'; from: Pt; to: Pt }
   | { kind: 'move'; id: string; from: Pt; to: Pt; moved: number }
   | { kind: 'pick'; from: Pt; to: Pt; at: Pt; moved: number }
+  | { kind: 'radius'; from: Pt }
   | { kind: 'move-many'; from: Pt; to: Pt; moved: number }
   | { kind: 'point'; id: string; index: number; to: Pt };
 let drag: Drag = { kind: 'none' };
@@ -202,7 +205,26 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'stamp': {
       const st = stampById(store.world!, tool.stamp.id);
       if (!st) { store.toast('No stamp is held: choose things with Select (Shift and a box round them), then "Save as a stamp".', 'info'); return true; }
+      if (lockedFor(st.things.map((x) => x.kind))) return true;
       store.execute((w) => placeStamp(w, store.spaceId, st, q, { turn: tool.stamp.turn, scale: tool.stamp.scale / 100, join: tool.stamp.join && !e.altKey, onto: (things) => onLevel(w, things), name: store.world!.get('flat_kind', `stamp:${tool.stamp.id}`)?.name }));
+      return true;
+    }
+    case 'repeat': {
+      const r = tool.repeat;
+      if (r.where === 'chosen') return true;
+      // A ring: the press is its centre, the drag its radius.
+      if (r.where === 'ring') { setRepeatPlace({ centre: q }); drag = { kind: 'radius', from: q }; redraw(); return true; }
+      // A line or an area on the map, clicked; or drawn, click by click.
+      if (r.pick && !store.flatDraft.length) {
+        const id = flatThingAt(view, p), t = id ? thingById(store.world!, id) : null;
+        if (r.where === 'line') { if (t && (t.kind === 'road' || t.kind === 'river')) setRepeatPlace({ line: t.kind === 'road' ? smoothRoad(t) : t.geom.slice() }); else store.toast('Click a line or a river on the map: the things are placed along it.', 'info'); }
+        else if (t && (t.kind === 'area' || t.kind === 'lake' || t.kind === 'building')) setRepeatPlace({ area: t.geom.slice() });
+        else store.toast('Click an area of land, a lake or a building on the map: the things are placed inside it.', 'info');
+        redraw();
+        return true;
+      }
+      if (!store.flatDraft.length) setRepeatPlace(null);
+      addDraftPoint(q);
       return true;
     }
     case 'symbols': placeSymbol(q); return true;
@@ -224,6 +246,7 @@ export function flatMove(view: View, p: Pt): boolean {
     case 'pick': case 'move-many': drag.to = q; drag.moved = Math.max(drag.moved, Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]) / metresPerPx(view)); redraw(); return true;
     case 'move': drag.to = q; drag.moved = Math.max(drag.moved, Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]) / metresPerPx(view)); redraw(); return true;
     case 'point': drag.to = q; redraw(); return true;
+    case 'radius': { const r = Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]); if (r >= 4 * metresPerPx(view)) store.set({ flatTool: { ...store.flatTool, repeat: { ...store.flatTool.repeat, radius: Math.round(r * 10) / 10 } } }); redraw(); return true; }
     case 'centre': if (layoutPlace()) store.set({ flatLayout: { ...layoutPlace()!, centre: q } }); redraw(); return true;
   }
   if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp')) redraw();
@@ -234,7 +257,7 @@ export function flatUp(view: View, p: Pt): boolean {
   const d = drag;
   drag = { kind: 'none' };
   if (d.kind === 'none' || !flatHere()) return false;
-  if (d.kind === 'centre') { redraw(); return true; }
+  if (d.kind === 'centre' || d.kind === 'radius') { redraw(); return true; }
   if (d.kind === 'pick') {
     const had = store.flatMany.length ? [...many().set] : store.selection?.kind === 'flat' ? [store.selection.id] : [];
     if (d.moved < 4) {
@@ -316,6 +339,10 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Enter') { keepLayout(); return true; }
     if (e.key === 'Escape') { store.set({ flatLayout: null }); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'repeat' && repeatPlaceNow() && !store.flatDraft.length) {
+    if (e.key === 'Enter') { keepRepeat(); return true; }
+    if (e.key === 'Escape') { cancelRepeat(); return true; }
+  }
   if (store.tool === 'build' && store.flatDraft.length) {
     if (e.key === 'Enter') { finishDraft(); return true; }
     if (e.key === 'Escape') { store.set({ flatDraft: [] }); redraw(); return true; }
@@ -347,7 +374,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' ? null : step === 'layout' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' ? null : step === 'layout' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -358,6 +385,7 @@ function finishDraft(): void {
   store.set({ flatDraft: [] });
   const n = g.length / 2;
   if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
+  if (tool.step === 'repeat') { if (tool.repeat.where === 'line' ? n >= 2 : n >= 3) setRepeatPlace(tool.repeat.where === 'line' ? { line: g } : { area: g }); redraw(); return; }
   const things: NewThing[] = [];
   let label = '';
   switch (tool.step) {
@@ -469,6 +497,99 @@ export function keepLayout(): void {
   const r = store.execute((w) => layOut(w, store.spaceId, place, ask, { replace, onto: (things) => onLevel(w, things) }));
   store.set({ flatLayout: null });
   if (r) store.toast(`${r.roads.toLocaleString('en')} road${r.roads === 1 ? '' : 's'} laid${r.greens ? ` and ${r.greens} green${r.greens === 1 ? '' : 's'}` : ''}. They are ordinary lines now: choose one with Select to bend or delete it. Undo takes the whole layout back.`, 'info');
+  redraw();
+}
+
+// ------------------------------------------------------------------------------------------------ Repeat (D397)
+
+/** A layer that is locked and would take one of these kinds: said, and true. */
+function lockedFor(kinds: readonly FlatKind[]): boolean {
+  const l = flatHere()?.f.layers.find((x) => x.locked && kinds.some((k) => KIND_GROUP[k] === x.group));
+  if (l) store.toast(`The layer ${l.name} is locked: unlock it in Layers to put things on it.`, 'info');
+  return !!l;
+}
+const niceSpacing = (v: number) => (v < 10 ? Math.max(1, Math.round(v)) : v < 100 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10);
+/** The distance a stamp is first repeated at: a little more than its greater side. */
+export const spacingFor = (st: Stamp) => niceSpacing(Math.max(...stampSides(st)) * 1.5 + 1);
+/**
+ * Take the Repeat tool: the things chosen with Select (if any) are what it repeats, as they lie together, and
+ * their places are where "On what I chose" puts a stamp.
+ */
+export function enterRepeat(): void {
+  const w = store.world;
+  if (!w || !flatHere()) return;
+  const ids = store.flatMany.length ? many().things.map((t) => t.id) : store.selection?.kind === 'flat' ? [store.selection.id] : [];
+  let own: Stamp | null = null;
+  const at: number[] = [];
+  if (ids.length) {
+    try { own = stampOf(w, ids); } catch { own = null; }
+    for (const t of thingsByIds(w, ids)) if (t) { const b = bboxOf(t); at.push((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); }
+  }
+  const r = store.flatTool.repeat, what = r.what.filter((id) => stampById(w, id));
+  store.set({
+    flatRepeat: { space: store.spaceId, own, at, place: null },
+    flatTool: { ...store.flatTool, repeat: { ...r, what, own: !!own, where: r.where === 'chosen' ? 'line' : r.where, ...(own ? { spacing: spacingFor(own) } : {}) } },
+  });
+}
+/** What the Repeat tool holds for the map in view. */
+export const repeatHeld = () => { const h = store.flatRepeat; return h && h.space === store.spaceId ? h : null; };
+function setRepeatPlace(place: RepeatPlace | null): void {
+  const h = repeatHeld() ?? { space: store.spaceId, own: null, at: [] as number[], place: null };
+  store.set({ flatRepeat: { ...h, place } });
+}
+/** Where it is being tried now, for the place chosen in the panel (null: not said yet). */
+export function repeatPlaceNow(): RepeatPlace | null {
+  const h = repeatHeld(), where = store.flatTool.repeat.where;
+  if (!h) return null;
+  if (where === 'chosen') return h.at.length ? { at: h.at } : null;
+  const p = h.place;
+  return p && (where === 'line' ? p.line : where === 'area' ? p.area : p.centre) ? p : null;
+}
+/** The stamps it draws from: the things chosen (if ticked), then the stamps ticked. */
+export function repeatStamps(): Array<{ name: string; stamp: Stamp }> {
+  const w = store.world!, r = store.flatTool.repeat, h = repeatHeld(), out: Array<{ name: string; stamp: Stamp }> = [];
+  if (r.own && h?.own) out.push({ name: 'what was chosen', stamp: h.own });
+  for (const id of r.what) { const st = stampById(w, id); if (st) out.push({ name: w.get('flat_kind', `stamp:${id}`)?.name ?? 'the stamp', stamp: st }); }
+  return out;
+}
+let repeated: { key: string; held: object | null; list: Placement[]; cut: boolean; things: number; ghost: NewThing[] | null; stamps: Stamp[]; name: string } | null = null;
+/** What Repeat would place, with the numbers as they are now (kept until something changes). */
+export function repeatTried(): { list: Placement[]; cut: boolean; things: number; ghost: NewThing[] | null; stamps: Stamp[]; name: string } | null {
+  const here = flatHere(), w = store.world, place = repeatPlaceNow(), h = repeatHeld();
+  if (!here || !w || !place) return null;
+  const r = store.flatTool.repeat, from = repeatStamps();
+  if (!from.length) return null;
+  const hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
+  const key = JSON.stringify([r, place.at ? 0 : place, store.spaceId, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
+  if (!repeated || repeated.key !== key || repeated.held !== h) {
+    const ask: RepeatAsk = r, stamps = from.map((x) => x.stamp);
+    const pts = place.line ?? place.area ?? place.at ?? [place.centre![0] - r.radius, place.centre![1] - r.radius, place.centre![0] + r.radius, place.centre![1] + r.radius];
+    const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity], pad = Math.abs(r.side) + r.spacing + 50;
+    for (let i = 0; i + 1 < pts.length; i += 2) { box[0] = Math.min(box[0], pts[i] - pad); box[1] = Math.min(box[1], pts[i + 1] - pad); box[2] = Math.max(box[2], pts[i] + pad); box[3] = Math.max(box[3], pts[i + 1] + pad); }
+    const ground = r.offWater || r.offBuilt ? repeatGround(w, store.spaceId, box, { water: r.offWater, built: r.offBuilt }) : undefined;
+    const { list, cut } = repeatPlacements(place, ask, stamps.map(stampRoom), ground);
+    let things = 0;
+    for (const p of list) things += stamps[p.which].things.length;
+    repeated = { key, held: h, list, cut, things, ghost: things <= 5000 ? repeatThings(stamps, list) : null, stamps, name: from.length === 1 ? from[0].name : `${from.length} stamps` };
+  }
+  return repeated;
+}
+/** Keep what is tried: on the map, in one step. */
+export function keepRepeat(): void {
+  const h = repeatHeld(), t = repeatTried();
+  if (!h || !t) return;
+  if (!t.list.length) { store.toast('Nothing is placed there: make the distance smaller, or let it stand on water or on what is built.', 'info'); return; }
+  if (lockedFor([...new Set(t.stamps.flatMap((st) => st.things.map((x) => x.kind)))])) return;
+  const made = store.execute((w) => repeatOnMap(w, store.spaceId, t.stamps, t.list, { onto: (things) => onLevel(w, things), name: t.name }));
+  if (!made) return;
+  // (Kept: the place is let go, so that the next line or area starts afresh; the things chosen were used.)
+  store.set({ flatRepeat: { ...h, place: null, ...(store.flatTool.repeat.where === 'chosen' ? { at: [] } : {}) } });
+  store.toast(`Placed ${t.list.length.toLocaleString('en')} time${t.list.length === 1 ? '' : 's'}${t.things !== t.list.length ? ` (${t.things.toLocaleString('en')} things)` : ''}. They are ordinary things now; Undo takes them all back.`);
+  redraw();
+}
+export function cancelRepeat(): void {
+  const h = repeatHeld();
+  if (h) store.set({ flatRepeat: { ...h, place: null, ...(store.flatTool.repeat.where === 'chosen' ? { at: [] } : {}) }, flatDraft: [] });
   redraw();
 }
 
@@ -619,7 +740,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   // The line or area being drawn, on to the pointer.
   if (store.tool === 'build' && store.flatDraft.length) {
     const g = cursor ? [...store.flatDraft, cursor[0], cursor[1]] : store.flatDraft;
-    const area = ['land', 'buildings', 'layout'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake');
+    const area = ['land', 'buildings', 'layout'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
     line(g, area, '#1a73e8', 2, area ? [6, 4] : []);
     handles(store.flatDraft);
   }
@@ -656,6 +777,31 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ang = streetDirection(store.world!, store.spaceId, mid[0], mid[1], 60) ?? 0;
       const ux = Math.cos(ang), uy = Math.sin(ang), dx = b[0] - a[0], dy = b[1] - a[1];
       line(rectRing(mid[0], mid[1], Math.abs(dx * ux + dy * uy), Math.abs(-dx * uy + dy * ux), ang), true, '#1a73e8', 1.5);
+    }
+  }
+  // Repeat being tried (D397): the line, area or ring, and each thing as it would lie (a great many: a dot each).
+  if (store.tool === 'build' && store.flatTool.step === 'repeat') {
+    const place = repeatPlaceNow(), t = repeatTried();
+    if (place?.line) line(place.line, false, '#1a73e8', 1.5, [6, 4]);
+    if (place?.area) line(place.area, true, '#1a73e8', 1.5, [6, 4]);
+    if (place?.centre) {
+      const sc = toScreen(view, place.centre[0], place.centre[1]), rr = store.flatTool.repeat.radius / mpp;
+      ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.arc(sc[0], sc[1], rr, 0, Math.PI * 2); ctx.strokeStyle = '#1a73e8'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(sc[0], sc[1], 5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#1a73e8'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+    if (t?.ghost) {
+      ctx.beginPath();
+      for (const g of t.ghost) {
+        if (g.kind === 'symbol' || g.kind === 'name' || g.kind === 'picture') { const sc = toScreen(view, g.geom[0], g.geom[1]), rad = g.kind === 'symbol' ? Math.max(2.5, Math.min(40, Number(g.props?.size ?? 30) / mpp / 2)) : 6; ctx.moveTo(sc[0] + rad, sc[1]); ctx.arc(sc[0], sc[1], rad, 0, Math.PI * 2); continue; }
+        for (let j = 0; j < g.geom.length; j += 2) { const sc = toScreen(view, g.geom[j], g.geom[j + 1]); if (j) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+        if (g.kind === 'area' || g.kind === 'building' || g.kind === 'lake') ctx.closePath();
+      }
+      ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = '#d9661a'; ctx.lineWidth = 1.4; ctx.stroke();
+    } else if (t) {
+      ctx.fillStyle = '#d9661a';
+      const n = t.list.length, every = Math.max(1, Math.ceil(n / 60000));
+      for (let i = 0; i < n; i += every) { const sc = toScreen(view, t.list[i].x, t.list[i].y); ctx.fillRect(sc[0] - 1.5, sc[1] - 1.5, 3, 3); }
     }
   }
   // A stamp held (D396): its things as they would lie at the pointer.
