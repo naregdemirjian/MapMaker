@@ -27,6 +27,7 @@ export const ROAD_CLASSES: RoadClass[] = [
   { id: 'rail', name: 'Railway', width: 3, rank: 7, style: 'rail', fill: '#222222', minPx: 1.5, hideBelow: 0 },
   { id: 'wall', name: 'Wall', width: 2.5, rank: 0, style: 'wall', fill: '#4f4036', minPx: 1, hideBelow: 0.1 },
   { id: 'hedge', name: 'Hedge or fence', width: 2, rank: 0, style: 'hedge', fill: '#5f8a45', minPx: 1, hideBelow: 0.25 },
+  { id: 'trees', name: 'Row of trees', width: 5, rank: 0, style: 'hedge', fill: '#6f9f58', minPx: 1, hideBelow: 0.25 },
 ];
 
 export interface Cover { id: string; name: string; fill: string; mark: string; pattern: 'trees' | 'rows' | 'dots' | 'tufts' | 'marsh' | 'rocks' | 'none'; spacing: number; tree?: string; treeEdge?: string; edge?: string; edgeWidth?: number; dash?: number[]; film?: string; /** Its colours are the user's: no look recolours it. */ own?: boolean; level?: string }

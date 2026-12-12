@@ -61,6 +61,59 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D415. City maps, step C4, eighth part: the other strips (12 December 2026)
+
+**Why.** The plan's Strip maker lists a quay, a marina, a riverside walk, a boulevard, a main street and a line
+with stops, "measured first where they are not". With them C4 is through.
+
+**What.** Eight more starting strips in the **Strip** maker, and three things it could not do before.
+- **Both sides** (beside Dry side, Left, Right): for a road and what stands along it. Band 1 lies on the line
+  itself (a road along it, or land half at either side), the other bands at both sides of it. Along a road
+  that is there already, band 1 is made Empty.
+- A band **Piers**: land reaching out at the other side of the line (the water), each so long and wide, one
+  every so many metres; in a bay that closes, piers that would meet are left out.
+- A band **Stops**: a platform beside the line, so long and wide, one every so many metres.
+- A new starter kind of line, **Row of trees** (round crowns 6 m across, 8 m apart: the real spacing).
+- The strips: **Quay** (paved quay 24 m, warehouses 26 × 31 m, a road), **Marina** (piers 91 m long, 43 m
+  apart, a paved quay), **Riverside walk** (a walk at the water, trees, a road at 27 m, fronts at 41 m),
+  **Boulevard** (30 m from front to front: main road, a row of trees at either side, fronts 14 m long),
+  **Avenue with a middle walk** (60 m: a walk, four rows of trees, a road at either side), **Main street**
+  (19 m; fronts 8 m long, wall to wall), **Tram line with stops** (every 250 m, platforms 44 × 2.8 m),
+  **Metro line with stations** (every 520 m, platforms 118 × 8 m). Every band is the user's to change.
+
+**Measured first** (`real/strips.py`, `strips.json`; quarter to three-quarter marks of the places' middles).
+- 26 boulevards (Paris, Vienna, Berlin, Barcelona, Madrid, Boston, New York…): 36 to 72 m from front to front
+  (middle 61; nine of them near 30 m); trees 8.1 m apart (6.9 to 9.6) in 4 rows (2.8 to 6.5), at half the
+  way from the middle to the fronts; fronts 14 m long (12 to 16), buildings 31 m deep; a walk in the middle
+  in about a third. The tool is sound: Haussmann 29.8 m (true 30), Champs-Élysées 70.4 (70), Unter den Linden
+  60.8 (60), Park Avenue 42.7 (42.7).
+- 29 main streets (Oxford Street to Totnes and Galena): 18.9 m from front to front (13.5 to 23.2); fronts 8 m
+  long (8 to 10); buildings 25.5 m deep (20 to 32); trees in 6 of 29.
+- 22 city rivers: the first fronts 41 m from the water (21 to 53); a road between on two thirds of the bank,
+  27 m from the water (15 to 34); a walk at the water on nine tenths (3.8 m from it); front buildings 22 m
+  long (15 to 37), 33 m deep.
+- 19 old port quays: fronts 24.5 m from the water (17 to 33); front buildings 26 m long (16 to 32), 31 m deep
+  (25 to 37); a road between water and fronts on 39 %.
+- 15 marinas: main piers 91 m long (87 to 124), 43 m apart (38 to 47); side piers 14 m long.
+- Stops in 8 cities, to the nearest other stop: tram 252 m (232 to 277), metro 518 m (473 to 681), railway
+  917 m (4 cities). Platforms: tram 44 m × 2.8, metro 118 m × 8.3, railway 196 m × 9.5.
+- **Guesses, said so in the app**: the gaps between a quay's warehouses and the road behind them; a marina's
+  quay width and its piers' width (mapped in two marinas: 3.5 and 4.6 m); the trees of the riverside walk.
+  "To the nearest other stop" is shorter than along one line where lines cross.
+
+**Not built, knowingly.** A marina's berths (side piers) and what lies behind it; station buildings and
+symbols at stops (names are never invented); crossings where a strip meets a street (the strip's buildings
+keep off what is there; its roads cross); a strip that follows a road already drawn by clicking it.
+
+**Faults seen and mended.** Piers crossed each other in a bay.
+
+**Checked.** Type check; the strip tests (both sides, land or room first, piers at either side, in a bay,
+stops, every starter strip as wide as it says); `npm test` (1,008 pass, 0 fail; three older tests counted
+nine starter kinds of line: ten now); build. In the test browser at
+1,916 × 1,118 on a 4 × 2.4 km coast: quay, marina and riverside walk along the shore, a boulevard 3.4 km long
+(485 buildings), one side alone and back, a band changed, a main street, an avenue, a tram and a metro line,
+all kept; undo and redo; band 1 Empty; Esc; 0 errors. Pictures: `docs/research/city-maps/c4h/`.
+
 ### D414. City maps, step C4, seventh part: the sites (12 December 2026)
 
 **Why.** The plan's C4 row: "the strip templates … and the sites": a park, a square, a sports ground, a school,

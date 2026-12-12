@@ -6,14 +6,14 @@ import * as cmd from '../src/domain/commands.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import { createFlatPlan, thingsOf } from '../src/domain/flat.ts';
 import { ringArea, ringsOverlap, pointInRing, lineLength } from '../src/domain/flat-things.ts';
-import { STRIP_TEMPLATES, stripTemplate, stripAlong, stripOnMap, drySide, toShore, bandRoom, type Band } from '../src/domain/flat-strip.ts';
+import { STRIP_TEMPLATES, stripTemplate, stripAlong, stripOnMap, stripRoom, drySide, toShore, bandRoom, type Band } from '../src/domain/flat-strip.ts';
 
 const span = (g: number[], k: 0 | 1) => { let lo = Infinity, hi = -Infinity; for (let i = k; i < g.length; i += 2) { lo = Math.min(lo, g[i]); hi = Math.max(hi, g[i]); } return [lo, hi]; };
 const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
 
 test('along a straight line each band lies where its width says, in order, on the side asked', () => {
   const line = [0, 0, 1000, 0];
-  for (const t of STRIP_TEMPLATES) for (const side of [1, -1] as const) {
+  for (const t of STRIP_TEMPLATES.filter((x) => !x.both && x.bands.every((b) => b.what !== 'piers' && b.what !== 'stops'))) for (const side of [1, -1] as const) {
     const m = stripAlong(line, t.bands, side, 1);
     assert.equal(m.length, 1000);
     assert.equal(m.room, t.bands.reduce((s, b) => s + bandRoom(b), 0));
@@ -112,4 +112,63 @@ test('the dry side is the one away from the water; on the map a strip is ordinar
   w.applyDiffs(invertDiffs(step.diffs));
   assert.equal(thingsOf(w, id).length, before);
   assert.throws(() => stripOnMap(w, id, stripAlong([0, 0, 800, 0], [{ what: 'gap', width: 30 }], 1, 1), 'nothing'), /Nothing would be made/);
+});
+
+test('at both sides the first band lies on the line and the rest at either side; piers reach out at the other side; stops come at their distance (D415)', () => {
+  const line = [0, 0, 1000, 0];
+  const street: Band[] = [{ what: 'line', cls: 'main', width: 14 }, { what: 'line', cls: 'trees', width: 3 }, { what: 'gap', width: 5 }, { what: 'row', kind: 'house', width: 14, depth: 20, gap: 0, unequal: 1 }];
+  const m = stripAlong(line, street, 1, 1, { both: true });
+  assert.equal(m.room, 14 + 2 * (3 + 5 + 20));
+  assert.equal(stripRoom(street), 42);
+  assert.deepEqual(m.lines.map((l) => `${l.props!.cls} ${l.geom[1]}`).sort(), ['main 0', 'trees -8.5', 'trees 8.5']);
+  const left = m.buildings.filter((h) => span(h.geom, 1)[0] > 0), right = m.buildings.filter((h) => span(h.geom, 1)[1] < 0);
+  assert.equal(left.length, 71); assert.equal(right.length, 71); assert.equal(m.buildings.length, 142);
+  for (const h of left) assert.deepEqual(span(h.geom, 1), [15, 35]);
+  for (const h of right) assert.deepEqual(span(h.geom, 1), [-35, -15]);
+  // The side asked makes no difference at both sides; one side alone is as before.
+  assert.deepEqual(stripAlong(line, street, -1, 1, { both: true }).lines.length, 3);
+  assert.equal(stripAlong(line, street, 1, 1).lines.length, 2);
+  // Land first: half of it at either side of the line. Room first: nothing on the line, the rest further out.
+  const walk = stripAlong(line, [{ what: 'land', cover: 'yard', width: 10 }, { what: 'line', cls: 'lane', width: 5 }], 1, 1, { both: true });
+  assert.equal(walk.areas.length, 1);
+  assert.deepEqual(span(walk.areas[0].geom, 1), [-5, 5]);
+  assert.deepEqual(walk.lines.map((l) => l.geom[1]).sort((a, b) => a - b), [-7.5, 7.5]);
+  const empty = stripAlong(line, [{ what: 'gap', width: 10 }, { what: 'line', cls: 'lane', width: 5 }], 1, 1, { both: true });
+  assert.deepEqual(empty.lines.map((l) => l.geom[1]).sort((a, b) => a - b), [-7.5, 7.5]);
+  // Piers: land at the other side of the line, one every so far; they take no room; none at both sides.
+  const quay: Band[] = [{ what: 'piers', cover: 'yard', width: 4, length: 60, every: 100 }, { what: 'land', cover: 'sand', width: 20 }];
+  for (const side of [1, -1] as const) {
+    const q = stripAlong(line, quay, side, 1), piers = q.areas.filter((a) => a.props!.cover === 'yard');
+    assert.equal(q.room, 20);
+    assert.equal(piers.length, 10);
+    piers.forEach((a, k) => {
+      assert.deepEqual(span(a.geom, 1).map((v) => v * side + 0).sort((x, y) => x - y), [-60, 0]);
+      assert.deepEqual(span(a.geom, 0), [k * 100 + 48, k * 100 + 52]);
+    });
+    assert.deepEqual(span(q.areas.find((a) => a.props!.cover === 'sand')!.geom, 1).map((v) => v * side + 0).sort((x, y) => x - y), [0, 20]);
+  }
+  assert.equal(stripAlong(line, quay, 1, 1, { both: true }).areas.filter((a) => a.props!.cover === 'yard').length, 0);
+  // In a bay the piers' far ends do not meet: those that would come nearer than half their distance are left out.
+  const bay: number[] = [];
+  for (let k = 0; k <= 40; k++) bay.push(150 * Math.cos(Math.PI * (1 - k / 40)), 150 - 150 * Math.sin(Math.PI * (k / 40)));
+  const inBay = stripAlong(bay, [{ what: 'piers', cover: 'yard', width: 3, length: 100, every: 40 }], -1, 1, { straight: true }).areas;
+  const ends = inBay.map((a) => [(a.geom[4] + a.geom[6]) / 2, (a.geom[5] + a.geom[7]) / 2]);
+  assert.ok(inBay.length >= 3 && inBay.length < 12, `${inBay.length} piers in the bay`);
+  for (let i = 1; i < ends.length; i++) assert.ok(Math.hypot(ends[i][0] - ends[i - 1][0], ends[i][1] - ends[i - 1][1]) >= 20, `piers ${i - 1} and ${i} meet`);
+  // Stops: platforms beside the line at both sides, one every so far; one on a short line; none on one shorter than a platform.
+  const rail: Band[] = [{ what: 'line', cls: 'rail', width: 6 }, { what: 'stops', cover: 'yard', width: 5, length: 120, every: 500 }];
+  const s = stripAlong(line, rail, 1, 1, { both: true });
+  assert.equal(s.lines.length, 1);
+  assert.deepEqual(s.areas.map((a) => [...span(a.geom, 0), ...span(a.geom, 1)].join(' ')).sort(), ['190 310 -8 -3', '190 310 3 8', '690 810 -8 -3', '690 810 3 8']);
+  assert.equal(stripAlong([0, 0, 300, 0], rail, 1, 1, { both: true }).areas.length, 2);
+  assert.equal(stripAlong([0, 0, 100, 0], rail, 1, 1, { both: true }).areas.length, 0);
+  // Every starter strip makes something along a line, and is as wide as it says.
+  for (const t of STRIP_TEMPLATES) {
+    const made = stripAlong(line, t.bands, 1, 1, { both: !!t.both });
+    assert.ok(made.areas.length + made.lines.length + made.buildings.length > 0, t.id);
+    assert.equal(made.room, stripRoom(t.bands, !!t.both), t.id);
+    let lo = 0, hi = 0;
+    for (const g of [...made.areas, ...made.lines, ...made.buildings]) { if (t.bands.some((b) => b.what === 'piers') && g.kind === 'area' && span(g.geom, 1)[0] < -0.01) continue; lo = Math.min(lo, span(g.geom, 1)[0]); hi = Math.max(hi, span(g.geom, 1)[1]); }
+    assert.ok(hi - lo <= made.room + 0.02, `${t.id}: ${hi - lo} m across for ${made.room}`);
+  }
 });

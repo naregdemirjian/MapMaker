@@ -276,6 +276,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   offsets evened), `stripOnMap` (one step). `store.flatStrip` (the line), `flatTool.strip` (template, bands,
   side, seed, shore); `stripPlace`, `stripTried` (cached), `stripSideNow`, `stripMoved`, `keepStrip` in
   `flat-tool.ts`; the panel `FlatStrip.tsx`.
+  **D415**: bands `piers` (land out at the other side of the line, one every so far; far ends kept apart) and
+  `stops` (platforms beside the line); `both` in `stripAlong`'s options and on a template (band 1 on the line
+  itself, the rest at both sides; `flatTool.strip.side` 2); `stripRoom(bands, both)` (the whole width); the
+  starter line kind `trees` (style dots); eight more templates from `docs/research/city-maps/real/strips.json`.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

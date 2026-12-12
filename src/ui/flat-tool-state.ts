@@ -34,7 +34,7 @@ export interface FlatToolState {
   /** Find (D411): the question being asked. */
   find: { q: Question };
   /** Strip (D409): the template begun from, the bands (the user's to change), the side they lie on (0: the drier), which try. */
-  strip: { template: string; bands: Band[]; side: 0 | 1 | -1; seed: number; /** The line is moved onto the water's edge where it runs near it. */ shore: boolean };
+  strip: { template: string; bands: Band[]; /** 0: the drier side; 1, -1: left, right of the line as drawn; 2: both sides, the first band on the line. */ side: 0 | 1 | -1 | 2; seed: number; /** The line is moved onto the water's edge where it runs near it. */ shore: boolean };
   /** Site (D414): the template begun from, the recipe as it is now, the lot, and whether a click takes an area or a block of the map (else the outline is drawn). */
   site: { template: string; r: SiteRecipe; seed: number; pick: boolean };
   divide: LotsAsk & { way: 'lots' | 'cut'; areas: boolean; cover: string; lines: boolean; line: string; seed: number };

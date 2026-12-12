@@ -13,7 +13,7 @@ import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-p
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
 import { likeThere } from '../domain/flat-like.ts';
 import { toggleGate, ringDistance, insetRing } from '../domain/flat-walled.ts';
-import { stripAlong, stripOnMap, drySide, toShore, STRIP_TEMPLATES, type StripMade } from '../domain/flat-strip.ts';
+import { stripAlong, stripOnMap, stripRoom, drySide, toShore, STRIP_TEMPLATES, type StripMade } from '../domain/flat-strip.ts';
 import { SITE_TEMPLATES, siteIn, siteOnMap, type SiteMade } from '../domain/flat-site.ts';
 import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, fillsOf, fillAt, fillThings, takeOutFill, changeFillOnMap, fillGoes, type FillMade, type Recipe, type Filled } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
@@ -790,12 +790,13 @@ export function stripTried(): StripMade | null {
   const t = store.flatTool.strip, hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
   const key = JSON.stringify([t.bands, t.side, t.seed, t.shore, place, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
   if (stripped?.key !== key) {
-    const drawn = place.line, room = t.bands.reduce((s, b) => s + (b.what === 'row' ? b.depth : b.width), 0) + 110, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    const drawn = place.line, both = t.side === 2, room = stripRoom(t.bands) + t.bands.reduce((m, b) => Math.max(m, b.what === 'piers' ? b.length : 0), 0) + 110, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < drawn.length; i += 2) { box[0] = Math.min(box[0], drawn[i] - room); box[1] = Math.min(box[1], drawn[i + 1] - room); box[2] = Math.max(box[2], drawn[i] + room); box[3] = Math.max(box[3], drawn[i + 1] + room); }
     const all = repeatGround(w, store.spaceId, box, { water: true, built: true });
-    const shore = t.shore ? toShore(drawn, (x, y) => all.water(x, y)) : { line: drawn, moved: 0 }, g = shore.moved > 0 ? shore.line : drawn;
-    const side = t.side || drySide(g, (x, y) => all.water(x, y));
+    const shore = t.shore && !both ? toShore(drawn, (x, y) => all.water(x, y)) : { line: drawn, moved: 0 }, g = shore.moved > 0 ? shore.line : drawn;
+    const side = t.side === 1 || t.side === -1 ? t.side : both ? 1 : drySide(g, (x, y) => all.water(x, y));
     const made = stripAlong(g, t.bands, side, t.seed, {
+      both,
       keepBuilding: (ring) => {
         let mx = 0, my = 0;
         for (let i = 0; i < ring.length; i += 2) { mx += ring[i] / (ring.length / 2); my += ring[i + 1] / (ring.length / 2); if (all.water(ring[i], ring[i + 1]) || all.built(ring[i], ring[i + 1], 1)) return false; }

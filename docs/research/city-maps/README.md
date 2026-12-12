@@ -255,3 +255,10 @@ from Topographic and its colours changed to a night; the panel at the side), `3-
 with its parts), `2-block-clicked` (a cemetery tried in a block between streets, clicked), `3-all-kept` (a
 park, a cemetery, a school, a square, a car park, a market, a sports ground kept), `4-close-in` (the cemetery,
 the market, a school).
+
+## Step C4, eighth part (D415): the other strips
+
+`c4h/`: a coast of 4 × 2.4 km. `1-boulevard-tried` (a boulevard tried along a drawn line; the panel with its
+bands, "Both"), `2-all-kept` (a quay, a marina and a riverside walk along the shore; a boulevard, a main
+street, an avenue; a tram and a metro line), `3-boulevard-and-main-street`, `4-marina`,
+`5-avenue-tram-metro`, `6-riverside-walk`, `7-quay-tried`.

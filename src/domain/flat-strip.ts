@@ -18,11 +18,23 @@ export type Band =
   /** A row of buildings, their fronts towards the line: each so wide and deep, a gap between, as unequal as said. */
   | { what: 'row'; kind: string; width: number; depth: number; gap: number; unequal: number }
   /** Room left as it is. */
-  | { what: 'gap'; width: number };
-export interface StripTemplate { id: string; name: string; hint: string; bands: Band[] }
-/** The room a band takes across the strip, metres. */
-export const bandRoom = (b: Band) => Math.max(0, b.what === 'row' ? b.depth : b.width);
-export const BAND_NAMES: Record<Band['what'], string> = { land: 'Land', line: 'Line', row: 'Buildings', gap: 'Empty' };
+  | { what: 'gap'; width: number }
+  /** Piers out from the line at its other side (the water): land of a cover, each so wide and long, one every so many metres. */
+  | { what: 'piers'; cover: string; width: number; length: number; every: number }
+  /** Stops along the line: a platform of a cover, so wide and long, one every so many metres. */
+  | { what: 'stops'; cover: string; width: number; length: number; every: number };
+/** `both`: the bands lie at both sides of the line, the first one on the line itself (a road with what stands along it). */
+export interface StripTemplate { id: string; name: string; hint: string; bands: Band[]; both?: boolean }
+/** The room a band takes across the strip, metres (piers take none: they lie at the other side). */
+export const bandRoom = (b: Band) => Math.max(0, b.what === 'row' ? b.depth : b.what === 'piers' ? 0 : b.width);
+export const BAND_NAMES: Record<Band['what'], string> = { land: 'Land', line: 'Line', row: 'Buildings', gap: 'Empty', piers: 'Piers', stops: 'Stops' };
+/** The whole width of a strip: at both sides, the first band lies on the line and the others twice. */
+export function stripRoom(bands: readonly Band[], both = false): number {
+  const all = bands.reduce((s, b) => s + bandRoom(b), 0);
+  if (!both || !bands.length) return all;
+  const first = bands[0].what === 'row' || bands[0].what === 'stops' || bands[0].what === 'piers' ? 0 : bandRoom(bands[0]);
+  return first + 2 * (all - first);
+}
 
 /**
  * The starter strips, from 14 real seafronts measured across the shore every 20 m (`numbers.json`, "fronts"): the
@@ -37,6 +49,24 @@ export const STRIP_TEMPLATES: StripTemplate[] = [
     bands: [{ what: 'land', cover: 'sand', width: 90 }, { what: 'land', cover: 'yard', width: 10 }, { what: 'line', cls: 'road', width: 24 }, { what: 'gap', width: 22 }, { what: 'row', kind: 'house', width: 20, depth: 16.5, gap: 4, unequal: 3 }] },
   { id: 'beach-park', name: 'Beach and park', hint: 'Wide sand, a park with a path behind it, a road, the first fronts at the road (measured in Santa Monica, Venice, Miami Beach, Bondi)',
     bands: [{ what: 'land', cover: 'sand', width: 150 }, { what: 'land', cover: 'park', width: 35 }, { what: 'line', cls: 'path', width: 6 }, { what: 'land', cover: 'park', width: 35 }, { what: 'line', cls: 'road', width: 20 }, { what: 'row', kind: 'house', width: 15, depth: 15, gap: 5, unequal: 4 }] },
+  // The other strips (D415), from 57 real streets, 41 river banks and quays, 15 marinas and the stops of 8 cities
+  // (`strips.json`). Where the map does not show a thing, the hint says it is a guess.
+  { id: 'quay', name: 'Quay', hint: 'A paved quay to the water\'s edge, warehouses at its back, a road behind them. Real old port quays (19): the first fronts 25 m from the water (17 to 33), the buildings 26 m long and 31 m deep; the gaps between them and the road behind are a guess',
+    bands: [{ what: 'land', cover: 'yard', width: 24 }, { what: 'row', kind: 'warehouse', width: 26, depth: 31, gap: 6, unequal: 3 }, { what: 'line', cls: 'road', width: 14 }] },
+  { id: 'marina', name: 'Marina', hint: 'Piers out into the water and a paved quay. Real marinas (15): piers 91 m long (87 to 124), 43 m apart (38 to 47), 3 m wide where their width is mapped (two marinas). The berths between the piers are not made; the quay\'s width is a guess',
+    bands: [{ what: 'piers', cover: 'yard', width: 3, length: 91, every: 43 }, { what: 'land', cover: 'yard', width: 12 }] },
+  { id: 'riverside', name: 'Riverside walk', hint: 'A walk at the water, a row of trees, a road, then the first fronts. Real city rivers (22): a walk at the water along nine tenths of the bank, a road 27 m from the water (15 to 34) along two thirds, the first fronts at 41 m (21 to 53), the buildings 22 m long and 33 m deep',
+    bands: [{ what: 'land', cover: 'yard', width: 10 }, { what: 'line', cls: 'trees', width: 6 }, { what: 'line', cls: 'road', width: 22 }, { what: 'gap', width: 3 }, { what: 'row', kind: 'house', width: 22, depth: 33, gap: 0, unequal: 2.5 }] },
+  { id: 'boulevard', name: 'Boulevard', both: true, hint: 'A main road, a row of trees at either side, pavements, unbroken fronts. Real boulevards of the narrower kind (nine, most in Paris): 30 m from front to front, the trees 8.5 m from the middle and 8 m apart, fronts 14 m long, buildings 31 m deep',
+    bands: [{ what: 'line', cls: 'main', width: 14 }, { what: 'line', cls: 'trees', width: 3 }, { what: 'gap', width: 5 }, { what: 'row', kind: 'house', width: 14, depth: 31, gap: 0, unequal: 2 }] },
+  { id: 'avenue', name: 'Avenue with a middle walk', both: true, hint: 'A walk in the middle, trees, a road at either side, trees again, pavements, fronts. Real wide boulevards (26 measured: 36 to 72 m from front to front, the middle 61): four rows of trees (3 to 6.5), the trees 8 m apart; a walk in the middle in a third of them',
+    bands: [{ what: 'land', cover: 'yard', width: 16 }, { what: 'line', cls: 'trees', width: 3 }, { what: 'line', cls: 'road', width: 10 }, { what: 'line', cls: 'trees', width: 3 }, { what: 'gap', width: 6 }, { what: 'row', kind: 'house', width: 14, depth: 31, gap: 0, unequal: 2 }] },
+  { id: 'main-street', name: 'Main street', both: true, hint: 'A road with buildings wall to wall at both sides. Real main streets (29, from Oxford Street to small towns): 19 m from front to front (13.5 to 23), fronts 8 m long (8 to 10), buildings 25 m deep (20 to 32); trees in one of five',
+    bands: [{ what: 'line', cls: 'road', width: 10 }, { what: 'gap', width: 4.5 }, { what: 'row', kind: 'house', width: 8, depth: 25, gap: 0, unequal: 2 }] },
+  { id: 'tram', name: 'Tram line with stops', both: true, hint: 'A track with a platform at either side at each stop. Real tram stops (8 cities): 250 m from the nearest other stop (230 to 280), platforms 44 m long (42 to 46) and 2.8 m wide',
+    bands: [{ what: 'line', cls: 'rail', width: 7 }, { what: 'stops', cover: 'yard', width: 2.8, length: 44, every: 250 }] },
+  { id: 'metro', name: 'Metro line with stations', both: true, hint: 'A track with a platform at either side at each station. Real metro stations (6 cities): 520 m from the nearest other one (470 to 680), platforms 118 m long (113 to 128) and 8 m wide. Railways: platforms 160 to 275 m long, 9.5 m wide',
+    bands: [{ what: 'line', cls: 'rail', width: 9 }, { what: 'stops', cover: 'yard', width: 8, length: 118, every: 520 }] },
 ];
 export const stripTemplate = (id: string) => STRIP_TEMPLATES.find((t) => t.id === id) ?? STRIP_TEMPLATES[0];
 
@@ -92,40 +122,61 @@ function beside(r: { p: number[]; n: number[] }, d: number, side: number): numbe
 
 /**
  * The bands along a line: what each would make. `side`: 1, the bands lie to the left of the way the line was drawn;
- * -1, to the right. `keepBuilding`: whether a building may stand (off water, off what is there). Pure but for it.
+ * -1, to the right. `both`: at both sides, the first band (a line, land or room) on the line itself, half of it at
+ * either side. `keepBuilding`: whether a building may stand (off water, off what is there). Pure but for it.
  */
-export function stripAlong(line: readonly number[], bands: readonly Band[], side: 1 | -1, seed: number, o: { straight?: boolean; keepBuilding?: (ring: number[]) => boolean } = {}): StripMade {
-  const made: StripMade = { areas: [], lines: [], buildings: [], length: 0, room: bands.reduce((s, b) => s + bandRoom(b), 0) };
+export function stripAlong(line: readonly number[], bands: readonly Band[], side: 1 | -1, seed: number, o: { straight?: boolean; both?: boolean; keepBuilding?: (ring: number[]) => boolean } = {}): StripMade {
+  const made: StripMade = { areas: [], lines: [], buildings: [], length: 0, room: stripRoom(bands, !!o.both) };
   if (line.length < 4) return made;
   const r = ready(line, !!o.straight), rnd = mulberry(seed * 2654435761 + 11);
   made.length = lineLength(r.p);
   const gauss = () => { let u = 0; for (let k = 0; k < 6; k++) u += rnd(); return (u - 3) / Math.sqrt(0.5); };
-  let at = 0;
-  for (const b of bands) {
-    const room = bandRoom(b), d0 = at, d1 = at + room;
-    at = d1;
-    if (room <= 0 || b.what === 'gap') continue;
+  /** Points along a line by their distance from its start (asked in rising order). */
+  const walker = (c: number[]) => {
+    let seg = 0, done = 0;
+    return (t: number): [number, number] => {
+      while (seg + 5 < c.length && done + Math.hypot(c[seg + 2] - c[seg], c[seg + 3] - c[seg + 1]) < t) { done += Math.hypot(c[seg + 2] - c[seg], c[seg + 3] - c[seg + 1]); seg += 2; }
+      const l = Math.hypot(c[seg + 2] - c[seg], c[seg + 3] - c[seg + 1]) || 1, f = Math.max(0, Math.min(1, (t - done) / l));
+      return [c[seg] + (c[seg + 2] - c[seg]) * f, c[seg + 1] + (c[seg + 3] - c[seg + 1]) * f];
+    };
+  };
+  /** Boxes along a line, each so long, their far side `deep` metres to the side `sd`: one every `every` metres. */
+  const boxes = (c: number[], long: number, deep: number, every: number, sd: number, cover: string, clear = 0) => {
+    const L = lineLength(c), n = Math.max(1, Math.round(L / Math.max(long + 1, every))), at = walker(c);
+    if (c.length < 4 || L < long || deep <= 0) return;
+    let last: [number, number] | null = null;
+    for (let k = 0; k < n && made.areas.length < 20_000; k++) {
+      const t = Math.max(0, Math.min(L - long, (k + 0.5) * (L / n) - long / 2)), p0 = at(t), p1 = at(t + long), ch = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      if (ch < long * 0.8) continue;
+      const ux = (p1[0] - p0[0]) / ch, uy = (p1[1] - p0[1]) / ch, nx = -uy * sd, ny = ux * sd;
+      // (In a bend that closes, the far ends would meet: one that comes too near the last is left out.)
+      const far: [number, number] = [(p0[0] + p1[0]) / 2 + nx * deep, (p0[1] + p1[1]) / 2 + ny * deep];
+      if (clear > 0 && last && Math.hypot(far[0] - last[0], far[1] - last[1]) < clear) continue;
+      last = far;
+      made.areas.push({ kind: 'area', props: { cover }, geom: [p0[0], p0[1], p1[0], p1[1], p1[0] + nx * deep, p1[1] + ny * deep, p0[0] + nx * deep, p0[1] + ny * deep].map(r2) });
+    }
+  };
+  const lay = (b: Band, d0: number, sd: 1 | -1) => {
+    const room = bandRoom(b), d1 = d0 + room;
+    if (b.what === 'gap') return;
+    if (b.what === 'piers') { if (!o.both) boxes(r.p, Math.max(0.5, b.width), b.length, b.every, -sd, b.cover, b.every * 0.5); return; }
+    if (room <= 0) return;
+    if (b.what === 'stops') { boxes(beside(r, d0, sd), Math.max(2, b.length), b.width, b.every, sd, b.cover); return; }
     if (b.what === 'land') {
-      const a = beside(r, d0, side), c = beside(r, d1, side);
-      if (a.length < 4 || c.length < 4) continue;
+      const a = beside(r, d0, sd), c = beside(r, d1, sd);
+      if (a.length < 4 || c.length < 4) return;
       const ring = a.slice();
       for (let i = c.length - 2; i >= 0; i -= 2) ring.push(c[i], c[i + 1]);
       const g = simplify(ring, 0.4).map(r2);
       if (g.length >= 6) made.areas.push({ kind: 'area', props: { cover: b.cover }, geom: g });
     } else if (b.what === 'line') {
-      const g = simplify(beside(r, (d0 + d1) / 2, side), 0.3).map(r2);
+      const g = simplify(beside(r, (d0 + d1) / 2, sd), 0.3).map(r2);
       if (g.length >= 4) made.lines.push({ kind: 'road', props: { cls: b.cls, straight: true }, geom: g });
     } else {
       // A row: along its front line, house after house, each with its front on the line and its depth away from it.
-      const c = beside(r, d0, side), L = lineLength(c);
-      if (c.length < 4 || b.width < 2) continue;
-      const sig = Math.log(Math.max(1, b.unequal)) / 2.563, gap = Math.max(0, b.gap);
-      let seg = 0, done = 0;
-      const pointAt = (t: number): [number, number] => {
-        while (seg + 5 < c.length && done + Math.hypot(c[seg + 2] - c[seg], c[seg + 3] - c[seg + 1]) < t) { done += Math.hypot(c[seg + 2] - c[seg], c[seg + 3] - c[seg + 1]); seg += 2; }
-        const l = Math.hypot(c[seg + 2] - c[seg], c[seg + 3] - c[seg + 1]) || 1, f = Math.max(0, Math.min(1, (t - done) / l));
-        return [c[seg] + (c[seg + 2] - c[seg]) * f, c[seg + 1] + (c[seg + 3] - c[seg + 1]) * f];
-      };
+      const c = beside(r, d0, sd), L = lineLength(c);
+      if (c.length < 4 || b.width < 2) return;
+      const sig = Math.log(Math.max(1, b.unequal)) / 2.563, gap = Math.max(0, b.gap), pointAt = walker(c);
       for (let t = gap / 2; t < L && made.buildings.length < 50_000;) {
         const size = Math.exp(gauss() * sig), w = Math.max(2, Math.min(b.width * 2.2, b.width * Math.sqrt(size))), d = Math.max(2, Math.min(b.depth, b.depth * Math.sqrt(size)));
         if (t + w > L) break;
@@ -133,12 +184,34 @@ export function stripAlong(line: readonly number[], bands: readonly Band[], side
         t += w + gap;
         // (Where the front line folds in a bend there is no room for a house.)
         if (ch < w * 0.8) continue;
-        const ux = (p1[0] - p0[0]) / ch, uy = (p1[1] - p0[1]) / ch, nx = -uy * side, ny = ux * side;
+        const ux = (p1[0] - p0[0]) / ch, uy = (p1[1] - p0[1]) / ch, nx = -uy * sd, ny = ux * sd;
         const q = [p0[0], p0[1], p0[0] + ux * w, p0[1] + uy * w, p0[0] + ux * w + nx * d, p0[1] + uy * w + ny * d, p0[0] + nx * d, p0[1] + ny * d].map(r2);
         if (o.keepBuilding && !o.keepBuilding(q)) continue;
         made.buildings.push({ kind: 'building', props: { cls: b.kind }, geom: q });
       }
     }
+  };
+  let from = 0, rest: readonly Band[] = bands;
+  if (o.both && bands.length && (bands[0].what === 'line' || bands[0].what === 'land' || bands[0].what === 'gap')) {
+    // The first band on the line itself: a line along it, or land half at either side.
+    const b = bands[0], half = bandRoom(b) / 2;
+    if (b.what === 'line') {
+      const g = simplify(r.p, 0.3).map(r2);
+      if (g.length >= 4) made.lines.push({ kind: 'road', props: { cls: b.cls, straight: true }, geom: g });
+    } else if (b.what === 'land' && half > 0) {
+      const a = beside(r, half, 1), c = beside(r, half, -1);
+      if (a.length >= 4 && c.length >= 4) {
+        const ring = a.slice();
+        for (let i = c.length - 2; i >= 0; i -= 2) ring.push(c[i], c[i + 1]);
+        const g = simplify(ring, 0.4).map(r2);
+        if (g.length >= 6) made.areas.push({ kind: 'area', props: { cover: b.cover }, geom: g });
+      }
+    }
+    from = half; rest = bands.slice(1);
+  }
+  for (const sd of (o.both ? [1, -1] : [side]) as Array<1 | -1>) {
+    let at = from;
+    for (const b of rest) { lay(b, at, sd); at += bandRoom(b); }
   }
   return made;
 }

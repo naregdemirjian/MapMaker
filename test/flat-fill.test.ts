@@ -218,7 +218,7 @@ test('templates of your own: saved under a name, written over, deleted, carried 
   // By what the tool calls it: the app's by its id, yours as my: and its id.
   assert.deepEqual([templateOf(w, 'rows')?.name, templateOf(w, 'rows')?.mine, templateOf(w, `my:${first}`)?.name, templateOf(w, `my:${first}`)?.mine, templateOf(w, 'my:none'), templateOf(w, 'none')], ['Row houses', false, 'My village', true, null, null]);
   // A template is not a kind of line or building.
-  assert.equal(kindsOf(w).listed('road').length, 9);
+  assert.equal(kindsOf(w).listed('road').length, 10);
   // What cannot be read whole is made whole: numbers within their bounds, what is missing as in the first template.
   const odd = recipeFrom({ short: 1, long: 99999, stand: 'pile', street: 'a b', unequal: 0, bent: 500, cover: 'much' })!;
   assert.deepEqual([odd.short, odd.long, odd.stand, odd.street, odd.unequal, odd.bent, odd.cover, odd.turn, odd.streets, odd.buildings], [10, 4000, 'row', 'street', 1, 100, undefined, null, true, true]);

@@ -44,8 +44,8 @@ first buildings, and the first row against the rows behind.
 - Wide avenues are drawn on the map as several lines, so the usual street width reads too wide there: use the narrow
   and the wide end (`front_p10`, `front_p90`) or the commonest (`front_common`).
 - Floors are mapped for under a tenth of the buildings in half the places.
-- Not measured: quays, marinas, riversides; the lanes, pavements and trees of a street; lots. (Parks, squares,
-  schools, cemeteries, car parks, markets and pitches: below, D414.)
+- Not measured: the lanes and pavements of a street; lots. (Parks, squares, schools, cemeteries, car parks,
+  markets and pitches: below, D414; quays, marinas, riversides, boulevards, main streets, stops: D415.)
 
 ## Whole cities, old walled towns, skylines (D389)
 
@@ -117,3 +117,22 @@ trees. The results are in D414. Tennis courts measure 23.8 × 10.9 m against the
 Aires is thinly mapped; stalls of markets and the ground under trees are not mapped anywhere.
 
     python3 sites.py fetch && python3 sites.py measure
+
+## Strips (D415)
+
+`strips.py` (`fetch`, `measure`): 57 named streets (28 boulevards, 29 main streets), 41 banks (22 city rivers,
+19 old port quays), 15 marinas and the stops of 8 cities, each a small square downloaded into `tdata/` (80 MB,
+not kept here); `strips.json` holds every place and a summary.
+- A street: every 2 m along it, across to the first building at either side: the width from front to front,
+  the fronts' lengths (stretches of one building), the buildings' depths, the roads across the section, a walk
+  in its middle third, and the trees between the fronts (how far from the middle, how far apart in their row).
+- A bank: every 5 m along the water's edge, inland to the first building (not across water): how far the
+  fronts, a road and a walk are from the water; the front buildings' length and depth; the trees between.
+- A marina: its piers' lengths, the distance between neighbours side by side, the side piers.
+- Stops: tram stops, metro and railway stations (one for all points of a name within 150 m): the distance to
+  the nearest other one; platforms' lengths and widths.
+The results are in D415. Checks against known widths: Boulevard Haussmann 29.8 m (30), Champs-Élysées 70.4
+(70), Unter den Linden 60.8 (60), Park Avenue 42.7 (42.7). Two streets read too wide (Madrid's Gran Vía,
+Mariahilfer Straße: squares along them); the middles of 26 and 29 streets carry them.
+
+    python3 strips.py fetch && python3 strips.py measure

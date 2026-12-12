@@ -160,7 +160,7 @@ test('a layout of your own is kept under a name, in the project, beside the kind
   assert.deepEqual(myLayouts(w).map((m) => [m.name, m.ask.numbers.spokes ?? m.ask.numbers.follow]), [['My capital', 12], ['Harbour town', 5]]);
   assert.throws(() => saveLayout(w, '   ', a), /name/);
   // The kinds are as they were: a layout is not a kind of line.
-  assert.equal(kindsOf(w).listed('road').length, 9);
+  assert.equal(kindsOf(w).listed('road').length, 10);
   assert.equal(packOf(w, 'Mine').kinds.length, 0);
   const d = deleteLayout(w, first);
   assert.deepEqual(myLayouts(w).map((m) => m.name), ['Harbour town']);

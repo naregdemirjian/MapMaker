@@ -132,7 +132,7 @@ test('a stamp: things as they lay together, kept in the project, placed again tu
   assert.deepEqual(myStamps(w).map((s) => s.count), [2]);
   assert.equal(stampById(w, sid)!.things.length, 2);
   assert.throws(() => saveStamp(w, '  ', stamp), /name/);
-  assert.equal(kindsOf(w).listed('road').length, 9);
+  assert.equal(kindsOf(w).listed('road').length, 10);
   // Placed on the map in one step; with "join", its street's end that stops 6 m short of a road lands on it.
   const n = thingsOf(w, id).length;
   const p = placeStamp(w, id, stamp, [894, 0], { join: true, name: 'Mill Lane' });
