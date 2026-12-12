@@ -5,7 +5,7 @@
 import { useStore } from '../store.ts';
 import type { FlatSettings } from '../../domain/flat.ts';
 import { FILL_TEMPLATES, STANDS, templateOf, sameRecipe, myRecipes, saveRecipe, deleteRecipe, lengthOf, type Recipe, type Stand } from '../../domain/flat-fill.ts';
-import { fillPlace, fillTried, keepFill, fillLast, changeLastFill } from '../flat-tool.ts';
+import { fillPlace, fillTried, keepFill, fillLast, changeLastFill, fillOld, changeOldFill, takeOutOldFill, fillOldBlock, cancelFill } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 import { paintOf, clearPaint } from '../../domain/flat-paint.ts';
@@ -32,6 +32,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
     <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key] ?? 0} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key] ?? 0) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
   );
   const hectares = made ? made.area / 10000 : 0, paint = s.world ? paintOf(s.world, s.spaceId) : null;
+  const old = !place && !n ? fillOld() : null;
   return (
     <div className="layout-options fill-options" data-testid="fill-options">
       <div className="layout-list" data-testid="fill-templates">
@@ -63,16 +64,26 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         <button className="small link" disabled={!paint?.any} onClick={() => s.execute((w) => clearPaint(w, s.spaceId))} data-testid="fill-paint-clear" title="Take all the paint off this map (what is built stays)">Clear the paint</button>
       </>}
       {made && <span className="muted" data-testid="fill-made">{made.streets.length.toLocaleString('en')} street{made.streets.length === 1 ? '' : 's'} · {made.buildings.length.toLocaleString('en')} building{made.buildings.length === 1 ? '' : 's'}{made.buildings.length && hectares > 0 ? ` · ${(made.buildings.length / hectares).toFixed(1)} a hectare · built on ${Math.round((made.covered / made.area) * 100)} %` : ''}{made.cut ? ' · no more in one fill: fill the rest in a second go' : ''}</span>}
-      {!place && !n && fillLast() && <button className="small" onClick={changeLastFill} data-testid="fill-change-last" title="Takes back the fill just kept and puts its area back, with the recipe below: change a number or choose another template, then Keep again">Take the last fill back and change it</button>}
-      {!place ? (
+      {old && <div className="fill-old" data-testid="fill-old">
+        <span data-testid="fill-old-what"><b>Filled before</b> with {old.fill.name}: {old.streets.toLocaleString('en')} street{old.streets === 1 ? '' : 's'}, {old.buildings.toLocaleString('en')} building{old.buildings === 1 ? '' : 's'} still as made{old.stay ? `; ${old.stay.toLocaleString('en')} locked` : ''}.</span>
+        <button className="small primary" onClick={changeOldFill} data-testid="fill-old-change" title="Its area and its recipe come back in hand (Enter): change a number, try another, choose another template. Nothing leaves the map before Keep; what you locked or changed by hand since stays, and the fill is made round it">Change it</button>
+        <div className="layout-buttons">
+          <button className="small" onClick={takeOutOldFill} data-testid="fill-old-out" title="Take what this fill made off the map: all but what you locked or changed by hand since. One Undo brings it back">Take it out</button>
+          <button className="small" onClick={cancelFill} data-testid="fill-old-cancel" title="Leave it as it is (Esc)">Not this</button>
+        </div>
+        {old.block && <button className="small link" onClick={fillOldBlock} data-testid="fill-old-block" title="Leave that fill as it is, and fill only the block you clicked: buildings keep off what is there">Fill only the block clicked</button>}
+      </div>}
+      {!place && !n && !old && fillLast() && <button className="small" onClick={changeLastFill} data-testid="fill-change-last" title="Takes back the fill just kept and puts its area back, with the recipe below: change a number or choose another template, then Keep again">Take the last fill back and change it</button>}
+      {old ? null : !place ? (
         <span className="muted" data-testid="fill-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up`
           : t.pick ? 'Click inside a block closed in by roads or water, or on an area of land.' : 'Click round the area to fill; double-click the last point.'}</span>
       ) : <>
         <button className="small primary" onClick={keepFill} disabled={!made || (!made.streets.length && !made.buildings.length)} data-testid="fill-keep" title="Put these streets and buildings on the map (Enter). One Undo takes them back.">Keep</button>
         <div className="layout-buttons">
           <button className="small" onClick={() => set({ seed: t.seed + 1 })} data-testid="fill-another" title="The same recipe, drawn by lot again: other sizes, other lots left open">Try another</button>
-          <button className="small" onClick={() => s.set({ flatFill: null })} data-testid="fill-cancel" title="Give this area up (Esc); nothing is made">Cancel</button>
+          <button className="small" onClick={cancelFill} data-testid="fill-cancel" title="Give this area up (Esc); nothing is made, nothing changed">Cancel</button>
         </div>
+        {place.again && <span className="muted" data-testid="fill-again">Changing the fill made here before: on Keep it goes and this comes, in one step. What you locked or changed by hand stays.</span>}
         <span className="muted">Streets stop at water and at buildings; buildings keep off water and off what is on the map{paint?.any ? ', and are fewer where less is painted' : ''}.</span>
       </>}
       <label className="check inline"><input type="checkbox" checked={r.streets} onChange={(e) => rec({ streets: e.target.checked })} data-testid="fill-streets" /> Streets</label>

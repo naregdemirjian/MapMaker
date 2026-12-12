@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D407. City maps, step C3, eighth part: a fill remembers how it was made (12 December 2026)
+
+**Why.** The plan: what a maker made "remembers how it was made, so it can be made again with one number
+changed", "round what is locked or drawn". Until now only the fill kept last could be taken back (D403).
+
+**What.**
+- **Every fill kept is remembered**: its area, its recipe, which try. With Fill open, a click inside an
+  earlier fill shows its outline and offers it: **Change it** (Enter), **Take it out**, **Not this** (Esc), or
+  **Fill only the block clicked** (that fill left as it is).
+- **Change it**: the area and the recipe are back in hand, as when it was first tried: change a number, Try
+  another, another template. **Nothing leaves the map before Keep**: the old fill lies under a veil of the
+  paper, the new is tried over it as if the old were not there. Keep: the old goes and the new comes, **one
+  step, one Undo**. Cancel: nothing changed.
+- **What you locked or changed by hand stays**, and the new fill is built round it: a thing of a fill that is
+  reshaped, moved, renamed, given another kind or layer is the user's own from then on; a copy or a stamp of
+  one is too. A locked thing stays where it is. What stays shows through the veil as it is.
+- **Take it out**: all the fill made and is still its own, off the map in one step.
+- Kept with the map (one small row a fill, beside the paint); the things carry the fill's mark in their
+  settings, which costs next to nothing where they are kept by the square kilometre. Maps made before have no
+  remembered fills; nothing of theirs changes.
+
+**Not built, knowingly.** A fill does not refit itself when a road beside it moves (the plan's switch, "off at
+first"): the user changes it. Divide, Layout and Repeat do not remember yet. A later fill laid inside an
+earlier one is found first where they overlap. Streets changed by hand stay, and new streets may cross them,
+as they cross any road drawn in the area.
+
+**Tried and not kept.** Taking the old fill off at "Change it" and putting it back by Undo on Cancel: two
+Undo steps for one change, and a district gone if the tool was left midway. Built first, replaced by the veil.
+
+**Checked.** Type check; `npm test` (984 pass, 0 fail; one new); build. In the test browser at 1,916 × 1,118: row houses and
+houses on lots kept in two blocks; one row house made a hall by hand, one locked; a click in the row houses:
+offered (11 streets, 1,583 buildings still as made); Change it: the map still the same; courtyards tried over
+it (438), kept: the hall and the locked house still there, the courtyards round them; one Undo: as before the
+change; Redo; change, Try another, Esc: nothing changed; only the block clicked; the lots taken out and
+brought back by Undo; the last fill taken back where it had changed an earlier one; the project opened
+again: still remembered; 0 errors. Pictures: `docs/research/city-maps/c3h/`.
+
 ### D406. City maps, step C3, seventh part: streets that end; houses in closes (12 December 2026)
 
 **Why.** The eighth of the measured fabrics, "houses on lots, closes" (Santa Clarita, Auckland), needs streets

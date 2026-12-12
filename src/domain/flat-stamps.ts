@@ -62,7 +62,9 @@ export function transformed(t: { kind: FlatKind; props: Record<string, unknown>;
   const turn = xf.turn ?? 0, k = xf.scale ?? 1, a = (-turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), [ox, oy] = xf.about ?? [0, 0], dx = xf.dx ?? 0, dy = xf.dy ?? 0;
   const geom = t.geom.slice();
   for (let i = 0; i + 1 < geom.length; i += 2) { const x = (geom[i] - ox) * k, y = (geom[i + 1] - oy) * k; geom[i] = r2(ox + x * c - y * s + dx); geom[i + 1] = r2(oy + x * s + y * c + dy); }
+  // (Moved or copied by hand, a thing is no longer what a fill made, D407.)
   const props = { ...t.props };
+  delete props.fill;
   const num = (key: string, d?: number) => (typeof props[key] === 'number' ? (props[key] as number) : d);
   // (A picture on the ground turns with the rest, and a symbol that was itself turned: a boat, an arrow. A name and
   // an upright symbol stay upright, to be read.)
@@ -165,8 +167,8 @@ export function stampOf(world: World, ids: readonly string[]): Stamp {
   const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2, things: Stamp['things'] = [];
   for (const t of thingsByIds(world, ids)) {
     if (!t || (t.kind === 'picture' && t.props.on === 'screen')) continue;
-    const { lvl: _a, locked: _b, ...props } = t.props;
-    void _a; void _b;
+    const { lvl: _a, locked: _b, fill: _c, ...props } = t.props;
+    void _a; void _b; void _c;
     things.push({ kind: t.kind, ...(t.name ? { name: t.name } : {}), props, geom: t.geom.map((v, i) => r2(v - (i % 2 ? cy : cx))) });
   }
   return { things, w: r2(box[2] - box[0]), h: r2(box[3] - box[1]) };

@@ -204,3 +204,9 @@ the brush put down), `3-kept` (that block and row houses over the third stroke, 
 `c3g/`: `1-closes-tried` (the eighth template, houses on lots in closes, tried in a drawn area), `2-kept`
 (kept, beside row houses with 60 dead ends in a hundred), `3-close-in` (a street that stops, a house across
 its end), `4-beside-the-real` (all eight templates beside their real places, nine numbers each).
+
+## Step C3, eighth part (D407): a fill remembers how it was made
+
+`c3h/`: two blocks filled, one row house made a hall by hand. `1-an-earlier-fill-offered` (a click inside the
+row houses: its outline, Change it, Take it out), `2-being-changed` (courtyards tried over it: the old under
+a veil, the hall showing through), `3-changed` (kept: the hall still there, the courtyards round it).

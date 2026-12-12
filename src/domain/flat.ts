@@ -381,6 +381,10 @@ function partsFollow(tx: Tx, world: World, spaceId: string, before: Thing, after
 }
 
 const LOCKED_MOVE = 'It is locked: unlock it in its settings to move or reshape it.';
+/** A thing's settings without the mark of the fill that made it (D407): a thing changed by hand is the user's own, and stays when its fill is changed. */
+export const ownProps = (props: Record<string, unknown>): Record<string, unknown> => { if (!('fill' in props)) return props; const { fill: _f, ...rest } = props; void _f; return rest; };
+/** Whether a change is one made to the thing itself (locking and unlocking are not). */
+const byHand = (patch: { name?: string; layer?: string; props?: Record<string, unknown>; geom?: number[] }) => patch.geom !== undefined || patch.name !== undefined || patch.layer !== undefined || (!!patch.props && Object.keys(patch.props).some((k) => k !== 'locked'));
 /** Change a thing: its name, layer, what it is, its points. A locked thing (D395) keeps its points. */
 export function updateThing(world: World, id: string, patch: { name?: string; layer?: string; props?: Record<string, unknown>; geom?: number[] }, label?: string): CommandResult<void> {
   if (isPackedId(id)) {
@@ -391,6 +395,7 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
     if (patch.name !== undefined) c.name = patch.name.slice(0, 200);
     if (patch.layer !== undefined) c.layer = patch.layer;
     if (patch.props) c.props = { ...th.props, ...patch.props };
+    if ('fill' in th.props && byHand(patch) && patch.props?.fill === undefined) c.props = ownProps(c.props ?? th.props);
     if (patch.geom) c.geom = patch.geom.map(round2);
     return run(world, label ?? `Change ${th.name || `the ${th.kind}`}`, (tx) => {
       const all = new Map<string, Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> | null>([[id, c]]);
@@ -405,6 +410,7 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
   if (patch.name !== undefined) next.name = patch.name.slice(0, 200);
   if (patch.layer !== undefined) next.layer = patch.layer;
   if (patch.props) next.props = JSON.stringify({ ...propsOf(row), ...patch.props });
+  if (byHand(patch) && patch.props?.fill === undefined && 'fill' in propsOf(row)) next.props = JSON.stringify(ownProps(propsOf(next)));
   if (patch.geom) next.geom = JSON.stringify(patch.geom.map(round2));
   // (As it was, to find its other parts where they lie.)
   const th = thingById(world, id);

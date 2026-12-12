@@ -2,9 +2,9 @@
 // user's own kinds; a template is a recipe that comes with the app, named by what it is, its numbers measured in
 // real cities (`docs/research/city-maps/real/`): a starting point, every number shown and changed. Nothing is on
 // the map before Keep; what is made is ordinary things.
-import type { World } from '../world-model/world.ts';
+import { newId, type World } from '../world-model/world.ts';
 import { run, type CommandResult } from './commands.ts';
-import { thingsIn, type NewThing, type Thing } from './flat.ts';
+import { thingsIn, removeThings, type NewThing, type Thing } from './flat.ts';
 import { addMany } from './flat-stamps.ts';
 import { ringsOverlap, pointInRing, ringArea, smoothRoad } from './flat-things.ts';
 import { simplify } from './flat-ground.ts';
@@ -427,13 +427,13 @@ export function plainRing(ring: readonly number[], tol: number): number[] {
  * The streets a fill made, their ends carried on to the road they stop short of (within `reach` metres, straight
  * on): a street of a block clicked on the map ends at the edge of the road round it, and belongs on its middle.
  */
-export function joinEnds(world: World, spaceId: string, streets: NewThing[], reach: number): NewThing[] {
+export function joinEnds(world: World, spaceId: string, streets: NewThing[], reach: number, not?: (t: Thing) => boolean): NewThing[] {
   if (!streets.length) return streets;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const s of streets) for (let i = 0; i < s.geom.length; i += 2) { x0 = Math.min(x0, s.geom[i]); x1 = Math.max(x1, s.geom[i]); y0 = Math.min(y0, s.geom[i + 1]); y1 = Math.max(y1, s.geom[i + 1]); }
   const segs: number[] = [];
   for (const t of thingsIn(world, spaceId, [x0 - reach, y0 - reach, x1 + reach, y1 + reach])) {
-    if (t.kind !== 'road') continue;
+    if (t.kind !== 'road' || not?.(t)) continue;
     const g = smoothRoad(t as Thing);
     for (let i = 0; i + 3 < g.length; i += 2) if (Math.max(g[i], g[i + 2]) >= x0 - reach && Math.min(g[i], g[i + 2]) <= x1 + reach && Math.max(g[i + 1], g[i + 3]) >= y0 - reach && Math.min(g[i + 1], g[i + 3]) <= y1 + reach) segs.push(g[i], g[i + 1], g[i + 2], g[i + 3]);
   }
@@ -460,10 +460,88 @@ export function joinEnds(world: World, spaceId: string, streets: NewThing[], rea
 }
 
 /** Put what a fill made on the map: one step. */
-export function fillOnMap(world: World, spaceId: string, made: FillMade, name: string, onto?: (things: NewThing[]) => NewThing[]): CommandResult<string[]> {
-  const things = [...made.streets, ...made.buildings];
+export function fillOnMap(world: World, spaceId: string, made: FillMade, name: string, onto?: (things: NewThing[]) => NewThing[], remember?: Omit<Filled, 'id' | 'name' | 'n'>): CommandResult<string[]> {
+  let things = [...made.streets, ...made.buildings];
   if (!things.length) throw new Error('Nothing would be made there: the area is too small for this recipe, or everything in it is taken.');
-  return addMany(world, spaceId, onto ? onto(things) : things, `Fill with ${name}`);
+  if (!remember) return addMany(world, spaceId, onto ? onto(things) : things, `Fill with ${name}`);
+  // Remembered (D407): its things carry its id, and how it was made is kept beside the map.
+  const id = newId('fl'), n = fillsOf(world, spaceId).reduce((m, f) => Math.max(m, f.n), 0) + 1;
+  things = things.map((t) => ({ ...t, props: { ...t.props, fill: id } }));
+  const add = addMany(world, spaceId, onto ? onto(things) : things, `Fill with ${name}`);
+  const rec = run(world, add.label, (tx) => { tx.insert('flat_tile', { id: fillRow(spaceId, id), space_id: fillsSpace(spaceId), i: n, j: 0, data: JSON.stringify({ name, template: remember.template, outline: remember.outline.map(r2), inset: remember.inset, recipe: remember.recipe, seed: remember.seed }) }); });
+  return { label: add.label, diffs: [...add.diffs, ...rec.diffs], result: add.result };
+}
+
+// ------------------------------------------------------------------------------------------------ fills remembered (D407)
+
+/**
+ * A fill as it was kept: where, with which recipe, which try. What it made carries its id (`props.fill`) until a
+ * thing is changed by hand: then it is the user's own. So a fill can be changed long afterwards, round what was
+ * locked or changed. (Kept in one row each beside the ground's tiles, under the map's id and `#fill`: the map's own.)
+ */
+export interface Filled { id: string; name: string; template: string; outline: number[]; inset: number; recipe: Recipe; seed: number; /** Its number among the map's fills: later ones are found first. */ n: number }
+const fillsSpace = (spaceId: string) => `${spaceId}#fill`;
+const fillRow = (spaceId: string, id: string) => `${spaceId}#fill#${id}`;
+let fillsKept: { world: World; rev: number; by: Map<string, Filled[]> } | null = null;
+/** The fills a map remembers, the latest first. */
+export function fillsOf(world: World, spaceId: string): readonly Filled[] {
+  const rev = world.tableRevision('flat_tile');
+  if (!fillsKept || fillsKept.world !== world || fillsKept.rev !== rev) {
+    const by = new Map<string, Filled[]>();
+    for (const row of world.rows('flat_tile')) {
+      if (!row.space_id.endsWith('#fill')) continue;
+      try {
+        const j = JSON.parse(row.data) as Partial<Filled>, recipe = recipeFrom(j.recipe);
+        if (!recipe || !Array.isArray(j.outline) || j.outline.length < 6 || j.outline.some((v) => typeof v !== 'number' || !Number.isFinite(v))) continue;
+        const space = row.space_id.slice(0, -5), list = by.get(space) ?? [];
+        list.push({ id: row.id.slice(row.id.lastIndexOf('#') + 1), name: String(j.name ?? 'a recipe'), template: String(j.template ?? ''), outline: j.outline, inset: Number(j.inset) || 0, recipe, seed: Number(j.seed) || 1, n: row.i });
+        by.set(space, list);
+      } catch { /* (a row that cannot be read is no fill) */ }
+    }
+    for (const list of by.values()) list.sort((a, b) => b.n - a.n);
+    fillsKept = { world, rev, by };
+  }
+  return fillsKept.by.get(spaceId) ?? [];
+}
+/** What a remembered fill made and is still its own (not changed by hand since). */
+export function fillThings(world: World, spaceId: string, fill: Filled): Thing[] {
+  const g = fill.outline, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < g.length; i += 2) { box[0] = Math.min(box[0], g[i] - 60); box[1] = Math.min(box[1], g[i + 1] - 60); box[2] = Math.max(box[2], g[i] + 60); box[3] = Math.max(box[3], g[i + 1] + 60); }
+  return thingsIn(world, spaceId, box).filter((t) => t.props.fill === fill.id);
+}
+/** The remembered fill at a place: the latest whose area holds the point and that still has things of its own. */
+export function fillAt(world: World, spaceId: string, x: number, y: number): { fill: Filled; things: Thing[] } | null {
+  for (const fill of fillsOf(world, spaceId)) {
+    if (!pointInRing(fill.outline, x, y)) continue;
+    const things = fillThings(world, spaceId, fill);
+    if (things.length) return { fill, things };
+  }
+  return null;
+}
+/** Which of a remembered fill's things go when it is taken out or changed: its own, but for those locked (or those `ok` leaves out: on a locked layer). */
+export const fillGoes = (fill: Pick<Filled, 'id'>, ok: (t: Thing) => boolean = () => true) => (t: Thing) => t.props.fill === fill.id && t.props.locked !== true && ok(t);
+/**
+ * Take a remembered fill out (one step): its things, but for those locked or changed by hand since (and those `ok`
+ * leaves out: on a locked layer), and its record. Returns how many went and how many of its own stay.
+ */
+export function takeOutFill(world: World, spaceId: string, id: string, ok: (t: Thing) => boolean = () => true): CommandResult<{ taken: number; left: number }> {
+  const fill = fillsOf(world, spaceId).find((f) => f.id === id);
+  if (!fill) throw new Error('That fill is no longer remembered.');
+  const all = fillThings(world, spaceId, fill), free = all.filter(fillGoes(fill, ok));
+  const label = `Take out the fill with ${fill.name}`;
+  const gone = free.length ? removeThings(world, free.map((t) => t.id), label) : null;
+  const rec = run(world, label, (tx) => { tx.remove('flat_tile', fillRow(spaceId, id)); });
+  return { label, diffs: [...(gone?.diffs ?? []), ...rec.diffs], result: { taken: free.length, left: all.length - free.length } };
+}
+/**
+ * Change a remembered fill (one step): what it made goes (but for what is locked or was changed by hand), what was
+ * tried in its place comes, remembered in its turn. `made` is to be tried with the going things counted as not there.
+ */
+export function changeFillOnMap(world: World, spaceId: string, id: string, made: FillMade, name: string, o: { ok?: (t: Thing) => boolean; onto?: (things: NewThing[]) => NewThing[]; remember: Omit<Filled, 'id' | 'name' | 'n'> }): CommandResult<string[]> {
+  if (!made.streets.length && !made.buildings.length) throw new Error('Nothing would be made there: the area is too small for this recipe, or everything in it is taken.');
+  const out = takeOutFill(world, spaceId, id, o.ok);
+  const add = fillOnMap(world, spaceId, made, name, o.onto, o.remember);
+  return { label: add.label, diffs: [...out.diffs, ...add.diffs], result: add.result };
 }
 
 // ------------------------------------------------------------------------------------------------ templates of your own (D403)

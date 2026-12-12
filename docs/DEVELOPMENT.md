@@ -208,6 +208,16 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `Recipe.ends` and the stand allow). The blocks' faces are found from the streets as laid, so two blocks
   join round a shut end. A house on its lot much narrower than the recipe's width (under six tenths) is held
   to a depth of two and a half times its width, before and after the turn off square.
+  (D407) Fills remembered: `fillOnMap` with `remember` marks each thing (`props.fill`, the fill's id) and
+  writes a record (`Filled`: name, template, outline, inset, recipe, seed) in one row of `flat_tile` whose
+  `space_id` is the map's id and `#fill` (`i`: its number among the map's fills). `fillsOf` (latest first),
+  `fillThings`, `fillAt` (the latest whose outline holds the point and that still has things), `fillGoes`,
+  `takeOutFill`, `changeFillOnMap` (out and in, one step). A thing loses the mark when it is changed by hand:
+  in `updateThing` (anything but locking; `ownProps`), in `transformed` (moves, copies), in `stampOf`.
+  `store.flatFillOld` (the fill offered), `store.flatFill.again` (the fill being changed: `fillTried` gives
+  `repeatGround` and `joinEnds` a `not`, so its things count as not there; the overlay lays a veil of the
+  look's paper over the area and draws what stays, `filled.stays`); `fillOld`, `changeOldFill`,
+  `takeOutOldFill`, `fillOldBlock`, `cancelFill` in `flat-tool.ts`.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

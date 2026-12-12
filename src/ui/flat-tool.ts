@@ -6,12 +6,12 @@ import type { World } from '../world-model/world.ts';
 import { store } from './store.ts';
 import type { View } from '../render-engine/camera.ts';
 import { rotatePoint } from '../render-engine/camera.ts';
-import { planXform, symbolPx } from '../render-engine/flat-draw.ts';
+import { planXform, symbolPx, PALETTES } from '../render-engine/flat-draw.ts';
 import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
-import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, type FillMade, type Recipe } from '../domain/flat-fill.ts';
+import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, fillsOf, fillAt, fillThings, takeOutFill, changeFillOnMap, fillGoes, type FillMade, type Recipe, type Filled } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
@@ -244,7 +244,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       // The brush of "how dense": a stroke. Else a block between streets or an area of the map, clicked; or the area drawn, click by click.
       if (tool.fill.paint) { drag = { kind: 'stroke', points: [q] }; redraw(); return true; }
       if (tool.fill.pick && !store.flatDraft.length) { fillPick(view, p, q); return true; }
-      if (!store.flatDraft.length && store.flatFill) store.set({ flatFill: null });
+      if (!store.flatDraft.length && (store.flatFill || store.flatFillOld)) { cancelFill(); }
       addDraftPoint(q);
       return true;
     }
@@ -410,7 +410,11 @@ export function flatKey(e: KeyboardEvent): boolean {
   }
   if (store.tool === 'build' && store.flatTool.step === 'fill' && fillPlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepFill(); return true; }
-    if (e.key === 'Escape') { store.set({ flatFill: null }); redraw(); return true; }
+    if (e.key === 'Escape') { cancelFill(); return true; }
+  }
+  if (store.tool === 'build' && store.flatTool.step === 'fill' && fillOld() && !store.flatDraft.length) {
+    if (e.key === 'Enter') { changeOldFill(); return true; }
+    if (e.key === 'Escape') { store.set({ flatFillOld: null }); redraw(); return true; }
   }
   if (store.tool === 'build' && store.flatTool.step === 'divide' && dividePlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepDivide(); return true; }
@@ -632,8 +636,11 @@ function fillPick(view: View, p: Pt, q: Pt): void {
     break;
   }
   if (t && t.kind === 'area' && t.geom.length >= 6 && (!place || areaOfRing(t.geom) < areaOfRing(place.outline))) place = { outline: t.geom.slice(), inset: 0 };
+  // A fill made here before (D407) is offered first: to be changed, or taken out.
+  const old = fillAt(w, store.spaceId, q[0], q[1]);
+  if (old) { store.set({ flatFill: null, flatFillPeek: null, flatFillOld: { space: store.spaceId, id: old.fill.id, block: place } }); redraw(); return; }
   if (!place) { store.toast('No block here: click land closed in by roads or water (up to some 2 km across), or an area of land; or choose "Draw the area" and click round it.', 'info'); return; }
-  store.set({ flatFill: { space: store.spaceId, ...place } });
+  store.set({ flatFill: { space: store.spaceId, ...place }, flatFillOld: null });
   redraw();
 }
 /** The recipe on the map: the one in the panel, or, while a template in the list is pointed at, that one's (D403). */
@@ -641,7 +648,7 @@ export function fillShown(): { recipe: Recipe; seed: number; peek: boolean } {
   const t = store.flatTool.fill, peek = store.flatFillPeek && fillPlace() ? templateOf(store.world, store.flatFillPeek) : null;
   return peek ? { recipe: peek.recipe, seed: 1, peek: true } : { recipe: t.recipe, seed: t.seed, peek: false };
 }
-let filled: { key: string; made: FillMade } | null = null;
+let filled: { key: string; made: FillMade; /** Where an earlier fill is being changed: the buildings and lines in the area that stay. */ stays: Thing[] } | null = null;
 /** What the recipe would make in the area: kept until something changes. Streets stop at water and at buildings; buildings keep off water, lines and buildings. */
 export function fillTried(): FillMade | null {
   const here = flatHere(), w = store.world, place = fillPlace();
@@ -652,7 +659,9 @@ export function fillTried(): FillMade | null {
   if (filled?.key !== key) {
     const g = place.outline, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < g.length; i += 2) { box[0] = Math.min(box[0], g[i]); box[1] = Math.min(box[1], g[i + 1]); box[2] = Math.max(box[2], g[i]); box[3] = Math.max(box[3], g[i + 1]); }
-    const all = repeatGround(w, store.spaceId, box, { water: true, built: true }), solid = repeatGround(w, store.spaceId, box, { water: true, built: true, lines: false });
+    // (A remembered fill being changed, D407: what would go with it counts as not there.)
+    const fixed = fixedLayers(), not = place.again ? fillGoes({ id: place.again }, (th) => !fixed.has(th.layer)) : undefined;
+    const all = repeatGround(w, store.spaceId, box, { water: true, built: true, not }), solid = repeatGround(w, store.spaceId, box, { water: true, built: true, lines: false, not });
     const half = Number(roadClass(t.recipe.street).width) / 2;
     const made = fillArea(g, t.recipe, t.seed, {
       inset: place.inset,
@@ -669,8 +678,10 @@ export function fillTried(): FillMade | null {
         return !all.water(mx, my) && !all.built(mx, my, 1) && builtAt(paint, mx, my, t.seed);
       },
     });
-    made.streets = joinEnds(w, store.spaceId, made.streets, place.inset ? place.inset + 10 : 20);
-    filled = { key, made };
+    made.streets = joinEnds(w, store.spaceId, made.streets, place.inset ? place.inset + 10 : 20, not);
+    // (Of what stays, what lies under the veil: a corner of a building, a point of a line or the middle of one of its parts, inside the area.)
+    const under = (th: Thing) => { const q = th.geom; for (let i = 0; i < q.length; i += 2) { if (pointInRing(g, q[i], q[i + 1])) return true; if (th.kind === 'road' && i + 3 < q.length && pointInRing(g, (q[i] + q[i + 2]) / 2, (q[i + 1] + q[i + 3]) / 2)) return true; } return false; };
+    filled = { key, made, stays: not ? thingsIn(w, store.spaceId, box).filter((th) => (th.kind === 'building' || th.kind === 'road') && !not(th) && shownThing(here.f, th) && under(th)).slice(0, 4000) : [] };
   }
   return filled.made;
 }
@@ -725,7 +736,52 @@ function cutAlong(line: number[]): void {
   if (r) store.toast(`Cut: ${r.cut === 1 ? 'one area' : `${r.cut} areas`} into ${r.parts} parts, each with its cover and settings. One Undo joins them again.`);
 }
 
-let lastFill: { space: string; outline: number[]; inset: number; things: number; chunks: number } | null = null;
+/** The remembered fill clicked on (D407), with what is still its own on the map. */
+export function fillOld(): { fill: Filled; streets: number; buildings: number; stay: number; block: { outline: number[]; inset: number } | null } | null {
+  const o = store.flatFillOld, w = store.world, here = flatHere();
+  if (!o || !w || !here || o.space !== store.spaceId) return null;
+  const fill = fillsOf(w, o.space).find((f) => f.id === o.id);
+  if (!fill) return null;
+  const things = fillThings(w, o.space, fill), fixed = fixedLayers();
+  let streets = 0, buildings = 0, stay = 0;
+  for (const t of things) { if (t.props.locked === true || fixed.has(t.layer)) stay++; else if (t.kind === 'building') buildings++; else streets++; }
+  return { fill, streets, buildings, stay, block: o.block };
+}
+/** The layers that are locked: what lies on them is fixed for every maker. */
+const fixedLayers = () => new Set((flatHere()?.f.layers ?? []).filter((l) => l.locked).map((l) => l.id));
+/** Change a remembered fill: its area and its recipe are back in hand, and it is tried as if its things were not there. Nothing leaves the map before Keep. */
+export function changeOldFill(): void {
+  const o = fillOld();
+  if (!o) return;
+  const f = o.fill;
+  store.set({ flatFillOld: null, flatFillPeek: null, flatFill: { space: store.spaceId, outline: f.outline.slice(), inset: f.inset, again: f.id }, flatTool: { ...store.flatTool, fill: { ...store.flatTool.fill, template: f.template, recipe: { ...f.recipe }, seed: f.seed, paint: false } } });
+  redraw();
+}
+/** Take a remembered fill out: one Undo brings it back. */
+export function takeOutOldFill(): void {
+  const o = fillOld();
+  if (!o) return;
+  const fixed = fixedLayers();
+  const r = store.execute((w) => takeOutFill(w, store.spaceId, o.fill.id, (t) => !fixed.has(t.layer)));
+  if (!r) return;
+  store.set({ flatFillOld: null });
+  store.toast(`Taken out: ${r.taken.toLocaleString('en')} thing${r.taken === 1 ? '' : 's'}${r.left ? ` (${r.left.toLocaleString('en')} locked stay${r.left === 1 ? 's' : ''})` : ''}. What you changed by hand stays. One Undo brings them back.`);
+  redraw();
+}
+/** Fill the block clicked, inside the remembered fill, and leave that fill as it is. */
+export function fillOldBlock(): void {
+  const o = fillOld();
+  if (!o?.block) return;
+  store.set({ flatFillOld: null, flatFill: { space: store.spaceId, ...o.block } });
+  redraw();
+}
+/** Give up the area in hand: nothing is made, nothing changed. */
+export function cancelFill(): void {
+  store.set({ flatFill: null, flatFillOld: null, flatFillPeek: null });
+  redraw();
+}
+
+let lastFill: { space: string; outline: number[]; inset: number; again?: string; things: number; chunks: number } | null = null;
 /** The fill kept last, while nothing on the map has changed since (D403): it can be taken back with its area put back. */
 export function fillLast() {
   const w = store.world, l = lastFill;
@@ -737,7 +793,8 @@ export function changeLastFill(): void {
   if (!l) return;
   lastFill = null;
   store.undo();
-  store.set({ flatFill: { space: l.space, outline: l.outline, inset: l.inset } });
+  // (Where the last fill changed an earlier one, that one is back, and is the one being changed again.)
+  store.set({ flatFill: { space: l.space, outline: l.outline, inset: l.inset, ...(l.again ? { again: l.again } : {}) } });
   redraw();
 }
 /** Keep what is tried: its streets and buildings, ordinary things, in one step. */
@@ -750,10 +807,16 @@ export function keepFill(): void {
   if (made.buildings.length) kinds.push('building');
   if (lockedFor(kinds)) return;
   const t = store.flatTool.fill, tpl = templateOf(store.world, t.template);
-  const ids = store.execute((w) => fillOnMap(w, store.spaceId, made, tpl && sameRecipe(tpl.recipe, t.recipe) ? (tpl.mine ? tpl.name : tpl.name.toLowerCase()) : 'your recipe', (things) => onLevel(w, things)));
+  const place = fillPlace()!, fixed = fixedLayers();
+  const name = tpl && sameRecipe(tpl.recipe, t.recipe) ? (tpl.mine ? tpl.name : tpl.name.toLowerCase()) : 'your recipe';
+  const remember = { template: t.template, outline: place.outline, inset: place.inset, recipe: t.recipe, seed: t.seed };
+  const again = place.again && fillsOf(store.world!, store.spaceId).some((f) => f.id === place.again) ? place.again : null;
+  const ids = store.execute((w) => (again
+    ? changeFillOnMap(w, store.spaceId, again, made, name, { ok: (th) => !fixed.has(th.layer), onto: (things) => onLevel(w, things), remember })
+    : fillOnMap(w, store.spaceId, made, name, (things) => onLevel(w, things), remember)));
   if (!ids) return;
-  const place = fillPlace()!, w = store.world!;
-  lastFill = { space: place.space, outline: place.outline, inset: place.inset, things: w.tableRevision('flat_thing'), chunks: w.tableRevision('flat_chunk') };
+  const w = store.world!;
+  lastFill = { space: place.space, outline: place.outline, inset: place.inset, ...(again ? { again } : {}), things: w.tableRevision('flat_thing'), chunks: w.tableRevision('flat_chunk') };
   store.set({ flatFill: null });
   store.toast(`Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.`);
   redraw();
@@ -1120,6 +1183,21 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     }
     const place = fillPlace(), made = place && !store.flatDraft.length ? fillTried() : null;
     if (made) {
+      // A fill being changed (D407): what is there now lies under a veil of the paper, what is tried over it.
+      if (place?.again) {
+        ctx.beginPath();
+        for (let i = 0; i < place.outline.length; i += 2) { const sc = toScreen(view, place.outline[i], place.outline[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+        ctx.closePath(); ctx.save(); ctx.globalAlpha = 0.86; ctx.fillStyle = PALETTES[here.f.look]?.paper ?? '#f4f0e4'; ctx.fill(); ctx.restore();
+        // (What stays, the roads round it and what was locked or changed by hand, shows through as it is.)
+        const ink = PALETTES[here.f.look]?.ink ?? '#2b2620';
+        for (const th of filled?.stays ?? []) {
+          ctx.beginPath();
+          for (let i = 0; i < th.geom.length; i += 2) { const sc = toScreen(view, th.geom[i], th.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+          ctx.save(); ctx.globalAlpha = 0.6;
+          if (th.kind === 'building') { ctx.closePath(); ctx.fillStyle = ink; ctx.fill(); } else { ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, Number(th.props.width ?? roadClass(th.props.cls).width) / mpp); ctx.stroke(); }
+          ctx.restore();
+        }
+      }
       const W = ctx.canvas.width, H = ctx.canvas.height;
       ctx.beginPath();
       for (const s of made.streets) for (let i = 0; i < s.geom.length; i += 2) { const sc = toScreen(view, s.geom[i], s.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
@@ -1136,6 +1214,8 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       if (mpp < 2.5) { ctx.strokeStyle = '#8f3f0a'; ctx.lineWidth = 1; ctx.stroke(); }
     }
     if (place && !store.flatDraft.length) line(place.outline, true, '#1a73e8', 1.5, [6, 4]);
+    const old = fillOld();
+    if (old && !store.flatDraft.length) line(old.fill.outline, true, '#d9661a', 2.5, [9, 5]);
   }
   // Divide being tried (D404): the area, its lots and the lines between them.
   if (store.tool === 'build' && store.flatTool.step === 'divide') {

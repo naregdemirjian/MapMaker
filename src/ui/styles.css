@@ -1276,6 +1276,7 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .layout-mine { display: flex; align-items: center; justify-content: space-between; padding: 0 5px; }
 .fill-mine { padding: 0 3px 0 0; gap: 3px; }
 .fill-mine .layout-item { flex: 1 1 auto; min-width: 0; }
+.fill-old { display: flex; flex-direction: column; gap: 5px; padding: 6px; border: 1px solid #d9661a; border-radius: 4px; }
 .layout-buttons { display: flex; gap: 5px; }
 .layout-buttons button { flex: 1 1 auto; }
 .layout-options label.inline > input[type=number] { min-width: 62px; }

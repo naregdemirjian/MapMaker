@@ -490,9 +490,11 @@ export class AppStore {
   /** Connect (D398) on a flat map: the places the line is to pass, while its way is tried. */
   flatConnect: { space: string; points: number[] } | null = null;
   /** Fill (D400) on a flat map: the area being filled while it is tried; `inset`: its outline lies so far inside the middles of the streets round it (a block clicked). */
-  flatFill: { space: string; outline: number[]; inset: number } | null = null;
+  flatFill: { space: string; outline: number[]; inset: number; /** The remembered fill being changed (D407): its things count as not there. */ again?: string } | null = null;
   /** Divide (D404): the block or area being cut into lots (`of`: the area of the map it is, if it is one). */
   flatDivide: { space: string; outline: number[]; of: string | null } | null = null;
+  /** Fill: a remembered fill clicked on (D407), offered to be changed or taken out; `block`: the block or area the click would fill else. */
+  flatFillOld: { space: string; id: string; block: { outline: number[]; inset: number } | null } | null = null;
   /** Fill: the template pointed at in the list, shown on the map in the area chosen (D403). */
   flatFillPeek: string | null = null;
   /** Repeat (D397) on a flat map: the things chosen when the tool was taken (as a stamp, and their places), and where it is being tried. */

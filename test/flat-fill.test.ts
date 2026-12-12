@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { World } from '../src/world-model/world.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import * as cmd from '../src/domain/commands.ts';
-import { createFlatPlan, addThings, thingsOf, thingsIn, thingCount } from '../src/domain/flat.ts';
+import { createFlatPlan, addThings, updateThing, thingById, thingsOf, thingsIn, thingCount } from '../src/domain/flat.ts';
+import { transformThings, copyThings, lockThings, stampOf } from '../src/domain/flat-stamps.ts';
+import { paintOf } from '../src/domain/flat-paint.ts';
 import { pointInRing, ringsOverlap, blockAt } from '../src/domain/flat-things.ts';
-import { FILL_TEMPLATES, fillTemplate, fillArea, fillOnMap, joinEnds, lengthOf, plainRing, myRecipes, saveRecipe, deleteRecipe, recipeFrom, sameRecipe, templateOf, type Recipe } from '../src/domain/flat-fill.ts';
+import { FILL_TEMPLATES, fillTemplate, fillArea, fillOnMap, joinEnds, lengthOf, plainRing, myRecipes, saveRecipe, deleteRecipe, recipeFrom, sameRecipe, templateOf, fillsOf, fillAt, fillThings, fillGoes, takeOutFill, changeFillOnMap, type Recipe } from '../src/domain/flat-fill.ts';
 import { kindsOf, packOf, packFrom, importPack } from '../src/domain/flat-kinds.ts';
 
 const project = () => { const w = new World(); cmd.seedProject(w, 'Fill'); const id = createFlatPlan(w, { name: 'City', width: 8000, height: 6000 }).result; return { w, id }; };
@@ -263,4 +265,78 @@ test('closes: streets that stop short of the street they would meet, a house acr
   assert.ok(tpl.streets.length > 12 && tpl.buildings.length > 800);
   assert.notDeepEqual(fillArea(out, { ...base, closes: 50 }, 2).streets, some.streets);
   assert.equal(recipeFrom({ ...base, closes: 250 })!.closes, 100);
+});
+
+test('a fill remembered: changed afterwards round what was locked or changed by hand; taken out; one undo each (D407)', () => {
+  const { w, id } = project();
+  const out = rect(-300, -116, 300, 116), r = fillTemplate('rows').recipe, made = fillArea(out, r, 1), all = made.streets.length + made.buildings.length;
+  const before = thingCount(w, id), tiles = [...w.rows('flat_tile')].length;
+  // A fill kept without being remembered is as before: no mark, no record.
+  const plain = fillOnMap(w, id, made, 'row houses');
+  assert.ok(thingsOf(w, id).every((t) => !('fill' in t.props)));
+  assert.equal(fillsOf(w, id).length, 0);
+  w.applyDiffs(invertDiffs(plain.diffs));
+  // Remembered: where, the recipe, the try; its things carry its id. One step, one undo.
+  const kept = fillOnMap(w, id, made, 'row houses', undefined, { template: 'rows', outline: out, inset: 0, recipe: r, seed: 1 });
+  assert.equal(kept.label, 'Fill with row houses');
+  const f = fillsOf(w, id)[0];
+  assert.deepEqual([fillsOf(w, id).length, f.name, f.template, f.seed, f.inset, f.outline, sameRecipe(f.recipe, r)], [1, 'row houses', 'rows', 1, 0, out, true]);
+  assert.equal(fillThings(w, id, f).length, all);
+  assert.deepEqual([fillAt(w, id, 10, 30)?.fill.id, fillAt(w, id, 500, 0)], [f.id, null]);
+  // (The record is the map's own: neither ground nor paint.)
+  assert.equal([...w.rows('flat_tile')].length, tiles + 1);
+  assert.equal(paintOf(w, id)?.any, false);
+  w.applyDiffs(invertDiffs(kept.diffs));
+  assert.deepEqual([thingCount(w, id), fillsOf(w, id).length], [before, 0]);
+  w.applyDiffs(kept.diffs);
+  // By hand: one reshaped, one named, one moved, one copied; they are the user's own now. One locked: still the fill's, and fixed.
+  const bs = fillThings(w, id, f).filter((t) => t.kind === 'building');
+  updateThing(w, bs[0].id, { geom: bs[0].geom.map((v, i) => v + (i % 2 ? 0 : 0.5)) });
+  updateThing(w, bs[1].id, { name: 'The inn' });
+  transformThings(w, id, [bs[2].id], { dx: 0.5, dy: 0 });
+  const copy = copyThings(w, id, [bs[3].id], 0, 0.5).result[0];
+  lockThings(w, [bs[4].id], true);
+  for (const b of [bs[0].id, bs[1].id, bs[2].id, copy]) assert.equal('fill' in thingById(w, b)!.props, false);
+  assert.deepEqual([thingById(w, bs[3].id)!.props.fill, thingById(w, bs[4].id)!.props.fill, thingById(w, bs[4].id)!.props.locked], [f.id, f.id, true]);
+  assert.ok(stampOf(w, [bs[3].id]).things.every((t) => !('fill' in t.props)), 'a stamp of its things carries no mark');
+  assert.equal(fillThings(w, id, f).length, all - 3);
+  // Changed: tried with what goes counted as not there; what stays is built round. One step.
+  const goes = fillGoes(f), stay = thingsIn(w, id, [-400, -200, 400, 200]).filter((t) => t.kind === 'building' && !goes(t));
+  assert.equal(stay.length, 5);
+  const r2 = { ...r, width: 9 }, tried = fillArea(out, r2, 2, { keepBuilding: (ring) => !stay.some((t) => ringsOverlap(ring, t.geom)) });
+  const n = thingCount(w, id), ch = changeFillOnMap(w, id, f.id, tried, 'your recipe', { remember: { template: 'rows', outline: out, inset: 0, recipe: r2, seed: 2 } });
+  assert.equal(ch.label, 'Fill with your recipe');
+  assert.equal(thingCount(w, id), n - (all - 4) + tried.streets.length + tried.buildings.length);
+  for (const t of stay) assert.ok(thingById(w, t.id), 'what was locked or changed by hand is still there');
+  const g = fillsOf(w, id)[0];
+  assert.deepEqual([fillsOf(w, id).length, g.id !== f.id, g.name, g.recipe.width, g.seed], [1, true, 'your recipe', 9, 2]);
+  assert.equal(fillThings(w, id, g).length, tried.streets.length + tried.buildings.length);
+  const bsNew = fillThings(w, id, g).filter((t) => t.kind === 'building');
+  for (const t of stay) for (const b of bsNew) assert.ok(!ringsOverlap(t.geom, b.geom));
+  w.applyDiffs(invertDiffs(ch.diffs));
+  assert.deepEqual([thingCount(w, id), fillsOf(w, id).map((x) => x.id), fillThings(w, id, f).length], [n, [f.id], all - 3]);
+  assert.throws(() => changeFillOnMap(w, id, f.id, fillArea(rect(0, 0, 8, 8), r, 1), 'x', { remember: { template: 'rows', outline: out, inset: 0, recipe: r, seed: 1 } }), /Nothing would be made/);
+  assert.equal(fillThings(w, id, f).length, all - 3, 'a change that makes nothing takes nothing out');
+  // A later fill over the same ground is found first; each is taken out by itself, what is locked stays.
+  const later = fillOnMap(w, id, fillArea(rect(-50, -40, 50, 40), { ...fillTemplate('lots').recipe, streets: false }, 1), 'houses on lots', undefined, { template: 'lots', outline: rect(-50, -40, 50, 40), inset: 0, recipe: fillTemplate('lots').recipe, seed: 1 });
+  assert.equal(fillAt(w, id, 0, 0)?.fill.name, 'houses on lots');
+  assert.equal(fillAt(w, id, 200, 30)?.fill.id, f.id);
+  w.applyDiffs(invertDiffs(later.diffs));
+  const gone = takeOutFill(w, id, f.id);
+  assert.deepEqual(gone.result, { taken: all - 4, left: 1 });
+  assert.equal(gone.label, 'Take out the fill with row houses');
+  assert.deepEqual([thingCount(w, id), fillsOf(w, id).length, fillAt(w, id, 10, 30)], [n - (all - 4), 0, null]);
+  assert.throws(() => takeOutFill(w, id, f.id), /no longer remembered/);
+  w.applyDiffs(invertDiffs(gone.diffs));
+  assert.deepEqual([thingCount(w, id), fillsOf(w, id).length], [n, 1]);
+  // A great many (kept by the square): remembered and taken out the same.
+  const { w: w2, id: id2 } = project();
+  const big = fillArea(rect(-700, -500, 700, 500), r, 1);
+  fillOnMap(w2, id2, big, 'row houses', undefined, { template: 'rows', outline: rect(-700, -500, 700, 500), inset: 0, recipe: r, seed: 1 });
+  const fb = fillsOf(w2, id2)[0], one = fillThings(w2, id2, fb).find((t) => t.kind === 'building' && t.id.includes('#'))!;
+  assert.equal(fillThings(w2, id2, fb).length, big.streets.length + big.buildings.length);
+  updateThing(w2, one.id, { props: { cls: 'shop' } });
+  assert.equal(fillThings(w2, id2, fb).length, big.streets.length + big.buildings.length - 1);
+  assert.deepEqual(takeOutFill(w2, id2, fb.id).result, { taken: big.streets.length + big.buildings.length - 1, left: 0 });
+  assert.equal(thingCount(w2, id2), 1);
 });
