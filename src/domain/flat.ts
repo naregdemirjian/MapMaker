@@ -174,6 +174,8 @@ export interface FlatSettings {
   ground: FlatGround | null;
   /** How it is drawn ('plain': as flat maps were before, the dark plan). */
   look: FlatLookId;
+  /** A look of the user's own (D413) drawn in place of it: its id in the library ('' or gone: none). `look` is then the look it was made from. */
+  own: string;
   /** The step of the build bar last worked on. */
   step: BuildStep;
   /** The sheet (D381 step 5): frame, title, legend, scale bar, north arrow. */
@@ -220,7 +222,7 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
     width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
-    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', step: isStep(f.step) ? f.step : 'ground',
+    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', step: isStep(f.step) ? f.step : 'ground',
     levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
     guides, guidesShown: f.guidesShown !== false, snap: f.snap !== false, symmetry: symGuide && (symGuide.kind === 'line' || symGuide.kind === 'ways') ? { guide: sy!.guide, run: sy!.run } : null,
     sheet: { on: !!sh.on, title: typeof sh.title === 'string' ? sh.title.slice(0, 200) : '', subtitle: typeof sh.subtitle === 'string' ? sh.subtitle.slice(0, 300) : '', frame: sh.frame !== false, legend: sh.legend !== false, scale: sh.scale !== false, north: sh.north !== false, grid: !!sh.grid },

@@ -1334,3 +1334,16 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .names-row { display: flex; align-items: center; gap: 5px; }
 .names-list > input { width: 100%; margin: 0; }
 .flat-options:not(.side) .names-list > * { flex: 1 1 100%; }
+.modal.flat-look { width: 340px; }
+.look-title { display: flex; align-items: center; gap: 8px; }
+.look-title > input { flex: 1 1 auto; min-width: 0; }
+.look-group { margin: 10px 0 0; }
+.look-group > h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.look-row { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+.look-row > .look-name { flex: 1 1 auto; min-width: 0; }
+.look-row > button { flex: none; white-space: nowrap; }
+.look-actions { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; }
+.look-row input[type=color] { width: 30px; height: 22px; padding: 0; flex: none; }
+.look-row input[type=range] { width: 110px; flex: none; }
+.look-many { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; max-width: 100px; }
+.look-many input[type=color] { width: 22px; }

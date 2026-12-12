@@ -227,6 +227,14 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   the share of shared walls, of houses on the cross streets, the spread of the fronts and long buildings lying
   both ways; gaps and open lots along each side of each street between the streets across. `fillLike` in
   `flat-tool.ts`; `flatTool.fill.like`; the template id `like` in the panel.
+- **Looks of your own** (D413, `src/domain/flat-looks.ts`): a row of `flat_kind` of the block `look`
+  (`SAVED_BLOCKS`), props `{ base, colours }`: `myLooks`, `myLook`, `addLook`, `changeLook` (a part given as
+  null goes back), `deleteLook`, `makeLookFor` (made and set on a map in one step), `coloursFrom` (cleaned),
+  `LOOK_PARTS` (what the panel shows). A map's settings carry `own` (the look's id; `look` is then its base).
+  The painter: `paletteOf(world, f)` (the base's palette with the colours changed, kept per revision of
+  `flat_kind`; `base` set on it) and `lookKey(world, f)` in the keys of the kept ground and far pictures.
+  The panel `FlatLooks.tsx` (`FlatLookDialog`, the dialog `flat-look`, at the side; `LookChooser` in the top
+  bar).
 - **Names from lists** (D412, `src/domain/flat-names.ts`): a list is a row of `flat_kind` of the block `names`
   (`SAVED_BLOCKS`, so packs carry it): `nameLists`, `saveNameList`, `deleteNameList`, `namesFromText` (one to a
   line, each once). `nameThings(world, spaceId, ids, list, { lot, more, again, show, seed })` names many in one

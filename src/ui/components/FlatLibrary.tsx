@@ -1,5 +1,5 @@
 // Your library (D393): everything you saved, kept in the project. Kinds, stamps (D396), layouts (D394), Fill's
-// templates (D403) and lists of names (D412) today (looks come with their step). A library goes out as a pack, one
+// templates (D403), lists of names (D412) and looks (D413). A library goes out as a pack, one
 // file, and into another project.
 import { useState } from 'react';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
@@ -9,6 +9,7 @@ import { myStamps, deleteStamp } from '../../domain/flat-stamps.ts';
 import { myLayouts, deleteLayout, layoutKind } from '../../domain/flat-layout.ts';
 import { myRecipes, deleteRecipe, STANDS } from '../../domain/flat-fill.ts';
 import { nameLists, deleteNameList } from '../../domain/flat-names.ts';
+import { myLooks, deleteLook } from '../../domain/flat-looks.ts';
 
 export function FlatLibraryDialog() {
   const s = useStore();
@@ -16,8 +17,8 @@ export function FlatLibraryDialog() {
   const close = () => s.set({ dialog: null });
   if (!s.world) return null;
   const kinds = kindsOf(s.world);
-  const stamps = myStamps(s.world), layouts = myLayouts(s.world), recipes = myRecipes(s.world), lists = nameLists(s.world);
-  const own = packOf(s.world, 'Library').kinds.length + stamps.length + layouts.length + recipes.length + lists.length;
+  const stamps = myStamps(s.world), layouts = myLayouts(s.world), recipes = myRecipes(s.world), lists = nameLists(s.world), looks = myLooks(s.world);
+  const own = packOf(s.world, 'Library').kinds.length + stamps.length + layouts.length + recipes.length + lists.length + looks.length;
   const save = async () => {
     const name = await s.askText('Save as a pack', 'Name of the pack (one file, to bring into another project)', 'My library', 'Save');
     if (!name?.trim()) return;
@@ -104,10 +105,21 @@ export function FlatLibraryDialog() {
               </div>
             ))}
           </div>
+          <div className="library-block" data-testid="library-looks">
+            <h4>Looks</h4>
+            {looks.length === 0 && <div className="muted">None yet: beside Look at the top, "Colours…".</div>}
+            {looks.map((m) => (
+              <div key={m.id} className="library-kind">
+                <span className="library-name">{m.name}</span>
+                <span className="muted small">{Object.keys(m.colours).length} changed</span>
+                <button className="small link" onClick={() => s.execute((w) => deleteLook(w, m.id))} title="The maps drawn in it show the look it was made from" data-testid={`library-look-delete-${m.id}`}>Delete</button>
+              </div>
+            ))}
+          </div>
         </div>
         <div className="modal-actions">
-          <label className="file-button" title="Kinds, stamps, layouts, Fill templates and lists of names from a pack: new ones are added, ones this project has are brought up to date">Bring in a pack…<input type="file" accept=".json,application/json" onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ''; }} data-testid="library-bring" /></label>
-          <button disabled={!own} onClick={() => void save()} title={own ? 'Your kinds (and the app\'s as you changed them), your stamps, your layouts, your Fill templates and your lists of names, in one file' : 'Nothing of your own to save yet'} data-testid="library-save">Save as a pack…</button>
+          <label className="file-button" title="Kinds, stamps, layouts, Fill templates, lists of names and looks from a pack: new ones are added, ones this project has are brought up to date">Bring in a pack…<input type="file" accept=".json,application/json" onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ''; }} data-testid="library-bring" /></label>
+          <button disabled={!own} onClick={() => void save()} title={own ? 'Your kinds (and the app\'s as you changed them), your stamps, your layouts, your Fill templates, your lists of names and your looks, in one file' : 'Nothing of your own to save yet'} data-testid="library-save">Save as a pack…</button>
           <button className="primary" onClick={close}>Done</button>
         </div>
       </div>

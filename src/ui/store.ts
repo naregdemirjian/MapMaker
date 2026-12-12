@@ -69,6 +69,7 @@ export type DialogName =
   | 'event-types'
   | 'flat-send'
   | 'flat-library'
+  | 'flat-look'
   | 'getting-started'
   | 'give-regions'
   | 'zones'

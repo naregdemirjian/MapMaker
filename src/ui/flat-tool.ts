@@ -6,7 +6,7 @@ import type { World } from '../world-model/world.ts';
 import { store } from './store.ts';
 import type { View } from '../render-engine/camera.ts';
 import { rotatePoint } from '../render-engine/camera.ts';
-import { planXform, symbolPx, PALETTES } from '../render-engine/flat-draw.ts';
+import { planXform, symbolPx, paletteOf } from '../render-engine/flat-draw.ts';
 import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
@@ -1275,9 +1275,9 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       if (place?.again) {
         ctx.beginPath();
         for (let i = 0; i < place.outline.length; i += 2) { const sc = toScreen(view, place.outline[i], place.outline[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
-        ctx.closePath(); ctx.save(); ctx.globalAlpha = 0.86; ctx.fillStyle = PALETTES[here.f.look]?.paper ?? '#f4f0e4'; ctx.fill(); ctx.restore();
+        ctx.closePath(); ctx.save(); ctx.globalAlpha = 0.86; ctx.fillStyle = paletteOf(store.world, here.f).paper; ctx.fill(); ctx.restore();
         // (What stays, the roads round it and what was locked or changed by hand, shows through as it is.)
-        const ink = PALETTES[here.f.look]?.ink ?? '#2b2620';
+        const ink = paletteOf(store.world, here.f).ink;
         for (const th of filled?.stays ?? []) {
           ctx.beginPath();
           for (let i = 0; i < th.geom.length; i += 2) { const sc = toScreen(view, th.geom[i], th.geom[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }

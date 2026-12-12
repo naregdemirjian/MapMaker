@@ -1,0 +1,110 @@
+// Looks of your own (D413): at the side, with the map in view. The app's five looks stay as they are; a look of
+// yours is made from one of them, and each colour changed shows on the map at once (and on every map that uses the
+// look). Kept in the library, so it goes out and in with a pack.
+import { useStore } from '../store.ts';
+import { flatOf, setFlat, type FlatLookId } from '../../domain/flat.ts';
+import { LOOK_PARTS, myLook, myLooks, makeLookFor, changeLook, deleteLook, type MyLook } from '../../domain/flat-looks.ts';
+import { PALETTES, paletteOf } from '../../render-engine/flat-draw.ts';
+import { hexOf } from './FlatKinds.tsx';
+
+export const APP_LOOKS: Array<{ id: FlatLookId; name: string }> = [
+  { id: 'topographic', name: 'Topographic' }, { id: 'old', name: 'Old map' }, { id: 'blueprint', name: 'Blueprint' }, { id: 'film', name: 'Film (dark)' }, { id: 'plain', name: 'Plain (as before)' },
+];
+const GROUPS = [...new Set(LOOK_PARTS.map((p) => p.group))];
+/** How see-through a colour is (1: not at all). */
+const alphaOf = (c: string) => { const m = /rgba\([^)]*,\s*([\d.]+)\s*\)$/.exec(c); return m ? Number(m[1]) : 1; };
+/** A colour picked (#rrggbb), as see-through as the one it stands for. */
+const withAlpha = (hex: string, like: string | undefined) => { const a = like ? alphaOf(like) : 1; return a >= 1 ? hex : `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`; };
+
+export function FlatLookDialog() {
+  const s = useStore();
+  const w = s.world, f = flatOf(w?.get('map_space', s.spaceId));
+  const close = () => s.set({ dialog: null });
+  if (!w || !f) return null;
+  const spaceId = s.spaceId, mine = myLook(w, f.own), baseId = mine?.base ?? f.look, base = PALETTES[baseId], pal = paletteOf(w, f) as unknown as Record<string, unknown>;
+  const baseName = APP_LOOKS.find((l) => l.id === baseId)?.name ?? 'Topographic';
+  const make = async (from?: MyLook) => {
+    const name = await s.askText('A look of your own', 'Its name (kept in your library)', from ? `${from.name} 2` : `My ${baseName.toLowerCase().replace(/ \(.*/, '')}`, 'Make it');
+    if (name?.trim()) s.execute((wd) => makeLookFor(wd, spaceId, name, baseId, from?.colours ?? {}));
+  };
+  const set = (key: string, v: string | string[] | number | null) => { if (mine) s.execute((wd) => changeLook(wd, mine.id, { colours: { [key]: v } })); };
+  const changed = (key: string) => !!mine && key in mine.colours;
+  const back = (key: string) => changed(key) && <button className="small link" title={`As in ${baseName}`} onClick={() => set(key, null)} data-testid={`look-back-${key}`}>as it was</button>;
+  const one = (key: string, name: string, optional?: boolean, hint?: string) => {
+    const now = pal[key] as string | undefined, was = (base as unknown as Record<string, string | undefined>)[key];
+    return (
+      <div key={key} className="look-row" title={hint ?? (optional && !now ? 'Off: each kind shows its own colour' : undefined)}>
+        <span className="look-name">{name}</span>
+        {optional && !was && <input type="checkbox" checked={!!now} title="Off: each kind shows its own colour" onChange={(e) => set(key, e.target.checked ? '#888888' : null)} data-testid={`look-on-${key}`} />}
+        {now ? <input type="color" value={hexOf(now)} onChange={(e) => set(key, withAlpha(e.target.value, now))} data-testid={`look-${key}`} /> : <span className="muted small">each kind's own</span>}
+        {(!optional || !!was) && back(key)}
+      </div>
+    );
+  };
+  const many = (key: 'land' | 'sea', name: string) => {
+    const now = pal[key] as string[];
+    return (
+      <div key={key} className="look-row">
+        <span className="look-name">{name}</span>
+        <span className="look-many">{now.map((c, i) => <input key={i} type="color" value={hexOf(c)} onChange={(e) => set(key, now.map((x, j) => (j === i ? e.target.value : x)))} data-testid={`look-${key}-${i}`} />)}</span>
+        {back(key)}
+      </div>
+    );
+  };
+  return (
+    <div className="modal-back see-through">
+      <div className="modal flat-look" role="dialog" aria-label="The look's colours" data-testid="flat-look-dialog">
+        <div className="modal-head"><h2>The look's colours</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        {!mine && <>
+          <p className="muted">{baseName} is one of the app's looks and stays as it is. To change its colours, make a look of your own from it: this map is then drawn in yours.</p>
+          <div className="buttons"><button className="primary" onClick={() => void make()} data-testid="look-make">Make a look of my own from {baseName}…</button></div>
+          {myLooks(w).length > 0 && <p className="muted">Or choose one of yours under Look, at the top.</p>}
+        </>}
+        {mine && <>
+          <label className="look-title">Name<input key={mine.id} defaultValue={mine.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== mine.name) s.execute((wd) => changeLook(wd, mine.id, { name: v })); e.target.value = myLook(s.world, mine.id)?.name ?? mine.name; }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} data-testid="look-name" /></label>
+          <p className="muted">Made from {baseName}. A colour changed here shows on the map at once, and on every map drawn in this look; nothing on the maps themselves changes.</p>
+          <div className="look-actions">
+            <button className="small" onClick={() => void make(mine)} title="Another look of yours that begins as this one" data-testid="look-copy">Copy as a new look…</button>
+            <button className="small link danger" onClick={() => { s.execute((wd) => deleteLook(wd, mine.id)); }} title={`The maps drawn in it show ${baseName} again`} data-testid="look-delete">Delete this look</button>
+          </div>
+          {GROUPS.map((g) => (
+            <section key={g} className="look-group">
+              <h4>{g}</h4>
+              {LOOK_PARTS.filter((p) => p.group === g).map((p) => (p.key === 'land' || p.key === 'sea' ? many(p.key, p.name) : one(p.key, p.name, p.optional, p.hint)))}
+              {g === 'Paper and ground' && (
+                <div className="look-row" title="How strongly the light and shade of the hills show">
+                  <span className="look-name">Shading</span>
+                  <input type="range" min={0} max={1.5} step={0.05} value={Number(pal.shade)} onChange={(e) => set('shade', Number(e.target.value))} data-testid="look-shade" />
+                  {back('shade')}
+                </div>
+              )}
+            </section>
+          ))}
+        </>}
+      </div>
+    </div>
+  );
+}
+
+/** The Look chooser along the top: the app's looks, yours, and the way to their colours. */
+export function LookChooser({ spaceId }: { spaceId: string }) {
+  const s = useStore();
+  const w = s.world, f = flatOf(w?.get('map_space', spaceId));
+  if (!w || !f) return null;
+  const mine = myLooks(w), now = myLook(w, f.own);
+  const choose = (v: string) => {
+    if (v.startsWith('my:')) { const l = mine.find((x) => x.id === v.slice(3)); if (l) s.execute((wd) => setFlat(wd, spaceId, { look: l.base, own: l.id }, 'Change the look')); }
+    else s.execute((wd) => setFlat(wd, spaceId, { look: v as FlatLookId, own: '' }, 'Change the look'));
+  };
+  return (
+    <>
+      <label className="inline">Look
+        <select value={now ? `my:${now.id}` : f.look} onChange={(e) => choose(e.target.value)} data-testid="flat-look">
+          {APP_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          {mine.length > 0 && <optgroup label="Yours">{mine.map((l) => <option key={l.id} value={`my:${l.id}`}>{l.name}</option>)}</optgroup>}
+        </select>
+      </label>
+      <button className="small" onClick={() => s.set({ dialog: s.dialog === 'flat-look' ? null : 'flat-look' })} title="The colours of this look; make a look of your own and change them" data-testid="flat-look-colours">Colours…</button>
+    </>
+  );
+}

@@ -10,6 +10,7 @@ import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, headOf, packedCount
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
+import { myLook } from '../domain/flat-looks.ts';
 import { symbolPaths } from './flat-symbols.ts';
 import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
 
@@ -46,6 +47,8 @@ export interface FlatPalette {
   /** Looks that recolour what is drawn on the map (unset: each kind's own colours). */
   mainRoad?: string; roadFill?: string; track?: string; rail?: string;
   coverFill?: string; coverInk?: string; treeFill?: string; treeLine?: string;
+  /** Set on a look of the user's own (D413): the app's look it was made from. */
+  base?: FlatLookId;
 }
 export const PALETTES: Record<FlatLookId, FlatPalette> = {
   plain: { desk: '#1b2430', paper: '#1f3b57', frame: '#7d8b99', ink: '#f2f4f6', halo: 'rgba(15,25,38,0.85)', land: ['#5a7a5a', '#6f8a5c', '#8a8f62', '#9a8a6c', '#a89a88'], sea: ['#2f5f86', '#1c4466'], contour: 'rgba(230,220,190,0.45)', depth: 'rgba(170,210,240,0.4)', coast: '#9cc8e6', water: '#3f7fb5', bank: '#8fc0e6', building: '#c9b8a6', buildingEdge: '#8a7a6a', landmark: '#e6d2b8', roadCasing: '#3a3a3a', tree: '#4f7f4a', treeEdge: '#2f5a2f', shade: 0.75 },
@@ -57,6 +60,24 @@ export const PALETTES: Record<FlatLookId, FlatPalette> = {
   film: { desk: '#060708', paper: '#121417', frame: '#55595e', ink: '#f5f1e8', halo: 'rgba(10,11,13,0.9)', land: ['#1d2420', '#222a24', '#2a2f27', '#30302a', '#373531'], sea: ['#0e1a24', '#0a131b'], contour: 'rgba(200,180,140,0.22)', depth: 'rgba(80,140,200,0.25)', coast: '#4d7ea6', water: '#13283a', bank: '#4d7ea6', building: '#3b3a38', buildingEdge: '#5a5853', landmark: '#d9a441', roadCasing: '#000000', tree: '#23402a', treeEdge: '#2f5a37', shade: 0.6,
     mainRoad: '#d9a441', roadFill: '#77736b', track: '#8a8478', rail: '#c9c4b8', coverInk: 'rgba(200,200,170,0.28)', treeFill: '#2c4a33', treeLine: '#1a2e20' },
 };
+
+const ownPalettes = new WeakMap<World, { rev: number; by: Map<string, FlatPalette> }>();
+/** The colours a flat map is drawn in: its look's, or those of a look of the user's own (D413: the look it was made from, with the colours changed). */
+export function paletteOf(world: World | null | undefined, f: Pick<FlatSettings, 'look' | 'own'>): FlatPalette {
+  const mine = world && f.own ? myLook(world, f.own) : undefined;
+  if (!world || !mine) return PALETTES[f.look] ?? PALETTES.topographic;
+  const rev = world.tableRevision('flat_kind');
+  let c = ownPalettes.get(world);
+  if (!c || c.rev !== rev) ownPalettes.set(world, (c = { rev, by: new Map() }));
+  let p = c.by.get(mine.id);
+  if (!p) c.by.set(mine.id, (p = { ...PALETTES[mine.base], ...(mine.colours as Partial<FlatPalette>), base: mine.base }));
+  return p;
+}
+/** A map's look as a word, for the pictures kept between frames: another word, and they are drawn again. */
+export function lookKey(world: World | null | undefined, f: Pick<FlatSettings, 'look' | 'own'>): string {
+  const mine = world && f.own ? myLook(world, f.own) : undefined;
+  return mine ? `${mine.base}/${mine.id}/${hashText(JSON.stringify(mine.colours))}` : f.look;
+}
 
 /** Plan metres → view pixels: x' = e + a·x, y' = f − a·y. */
 export interface PlanXform { a: number; e: number; f: number; R: number }
@@ -198,7 +219,7 @@ export class FlatPainter {
   private drawFar(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox, group: 'under' | 'over', passes: Set<string>): void {
     const level = Math.max(0, Math.min(8, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
     const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
-    const sig = `${world.tableRevision('flat_kind')}|${this.viewKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${f.look}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
+    const sig = `${world.tableRevision('flat_kind')}|${this.viewKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
     const rev = world.tableRevision('flat_chunk');
     // The pictures that hold something of this group in the view.
     const need = new Map<string, [number, number]>();
@@ -306,7 +327,7 @@ export class FlatPainter {
   shapesMs = 0;
   topMs = 0;
 
-  look(f: FlatSettings): FlatPalette { return PALETTES[f.look] ?? PALETTES.topographic; }
+  look(world: World, f: FlatSettings): FlatPalette { return paletteOf(world, f); }
 
   // ---------------------------------------------------------------------------------------------- under the districts
 
@@ -316,7 +337,7 @@ export class FlatPainter {
     const sp = world.get('map_space', spaceId), f = flatOf(sp);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 40);
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 40);
     const W = f.width / 2, H = f.height / 2;
     c.save();
     if (passes.has('flat-ground')) {
@@ -349,7 +370,7 @@ export class FlatPainter {
    */
   private groundPicture(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, hs: Heights, part: 'both' | 'colours' | 'shading' = 'both'): GroundPicture {
     const g = f.ground!;
-    const key = `${hs.key}|${f.look}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}`;
+    const key = `${hs.key}|${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}`;
     const slot = part === 'both' ? spaceId : `${spaceId}|${part}`;
     let gp = this.ground.get(slot);
     if (gp && gp.key === key) return gp;
@@ -645,7 +666,7 @@ export class FlatPainter {
     const sp = world.get('map_space', spaceId), f = flatOf(sp);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
     const scene = this.scene(world, spaceId, f, x, vb);
     const W = f.width / 2, H = f.height / 2;
     c.save();
@@ -664,7 +685,7 @@ export class FlatPainter {
     const sp = world.get('map_space', spaceId), f = flatOf(sp);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
     // (All the things shown: names keep apart from symbols and names of other layers, and the legend lists them.
     // Near in, the squares' things with them: a street of a city carries its name as any road does.)
     let things: readonly Thing[] = this.shownOf(world, spaceId, f);
@@ -973,7 +994,7 @@ export class FlatPainter {
 
 // ------------------------------------------------------------------------------------------------ helpers
 
-const f2 = (pal: FlatPalette) => pal === PALETTES.film;
+const f2 = (pal: FlatPalette) => pal === PALETTES.film || pal.base === 'film';
 /** The sheet's paper: the look's, but light on the plain look (whose map paper is the sea's blue). */
 const sheetPaper = (pal: FlatPalette) => (pal.paper === '#1f3b57' ? '#f4f0e4' : pal.paper);
 

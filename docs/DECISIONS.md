@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D413. City maps, step C4, sixth part: looks of your own (12 December 2026)
+
+**Why.** The plan: "a look says how each kind is drawn and changes nothing on the map… change a colour once and
+the whole city follows; keep looks of your own", and looks are part of the library.
+
+**What.** Beside **Look** at the top: **Colours…**, a panel at the side with the map in view.
+- The app's five looks stay as they are. **Make a look of my own from…** copies the one the map shows under a
+  name of yours; the map is then drawn in it (one step, one undo).
+- **Its colours**, each shown on the map as it is picked: paper, land from low to high, height lines, frame,
+  around the map, how strong the shading is; sea shallow and deep, shore line, depth lines, rivers and lakes,
+  their banks; buildings, their edges, landmarks; road edges; names and symbols and the glow round them. Main
+  roads, other roads, tracks, railways, areas of land, their patterns, trees: each with a tick, off meaning
+  "each kind shows its own colour" (as in Topographic). **As it was** puts one part back. A colour that is
+  see-through stays as see-through as it was.
+- Its name can be changed; **Copy as a new look**; **Delete** (maps drawn in it show the look it was made
+  from). The Look chooser lists the app's looks and yours.
+- A look of yours is in the library (listed there) and goes out and in with a pack. Every map of the project
+  can use it and follows each change to it. Nothing on a map changes; kept maps are drawn as before until a
+  look of yours is chosen for them.
+- A kind that has a colour of its own keeps it in every look, as before.
+
+**Measured.** A night look made from Topographic on a 3 × 2 km town with ground: 27 parts changed, each shown
+within some 100 ms.
+
+**Not built, knowingly.** The city looks the plan names as starters (heights by colour, figure-ground, night):
+the last two can be made with colours now; heights by colour needs a rule, not a colour (with heights, C6).
+Widths, patterns and lettering by look (they are the kinds'). The number of land colours stays that of the
+look it was made from. A colour dragged in the picker makes an undo step at each move (as for kinds).
+
+**Faults seen and mended.** The name box showed the old name after a rename.
+
+**Checked.** Type check; three new tests (made for a map in one step and undone; colours changed, cleaned, put
+back; the app's looks untouched; kept pictures told; another map; a pack; deleted); `npm test` (1,004 pass, 0 fail); build.
+In the test browser at 1,916 × 1,118: made, 27 colours changed, a part back, undo, close in, an app's look
+and mine again, a copy changed and renamed, deleted and undone, the library's list, the project opened again;
+0 errors. Not tried: Send to… and a poster in a look of one's own (they draw through the same painter).
+Pictures: `docs/research/city-maps/c4f/`.
+
 ### D412. City maps, step C4, fifth part: names from your lists (12 December 2026)
 
 **Why.** The plan's maker Names: "a list or samples of yours, and what to name → names from them, kept out of

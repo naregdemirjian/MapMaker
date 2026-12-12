@@ -18,6 +18,7 @@ import { DivideOptions } from './FlatDivide.tsx';
 import { StripOptions } from './FlatStrip.tsx';
 import { FindOptions } from './FlatFind.tsx';
 import { NamesFromList } from './FlatNames.tsx';
+import { LookChooser, APP_LOOKS } from './FlatLooks.tsx';
 import { StampOptions, FlatManyProperties, saveAsStamp } from './FlatStamps.tsx';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
@@ -27,9 +28,7 @@ import { enterRepeat } from '../flat-tool.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 
-export const LOOKS: Array<{ id: FlatLookId; name: string }> = [
-  { id: 'topographic', name: 'Topographic' }, { id: 'old', name: 'Old map' }, { id: 'blueprint', name: 'Blueprint' }, { id: 'film', name: 'Film (dark)' }, { id: 'plain', name: 'Plain (as before)' },
-];
+export const LOOKS = APP_LOOKS;
 
 function useFlat(): { f: FlatSettings; spaceId: string } | null {
   const s = useStore();
@@ -182,11 +181,7 @@ export function FlatTop() {
   const { f, spaceId } = here;
   return (
     <span className="flat-top">
-      <label className="inline">Look
-        <select value={f.look} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { look: e.target.value as FlatLookId }, 'Change the look'))} data-testid="flat-look">
-          {LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-      </label>
+      <LookChooser spaceId={spaceId} />
       <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="flat-send">Send to…</button>
     </span>
   );
