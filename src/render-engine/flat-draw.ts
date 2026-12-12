@@ -11,7 +11,7 @@ import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
-import { closeUpOf, laneLines, closePlaces, closeSpots, type CloseUp } from '../domain/flat-close.ts';
+import { closeUpOf, laneLines, closePlaces, closeSpots, roofOf, roofOfKind, edgeSpots, type CloseUp } from '../domain/flat-close.ts';
 import { symbolPaths } from './flat-symbols.ts';
 import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
 
@@ -566,7 +566,7 @@ export class FlatPainter {
   private drawLand(c: CanvasRenderingContext2D, world: World, spaceId: string, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const areas = things.filter((t) => t.kind === 'area' && meets(bboxOf(t), vb));
     if (!areas.length) return;
-    const water = waterIndex(world, spaceId);
+    const water = waterIndex(world, spaceId), near = this.nearOf(x, 2);
     c.save();
     for (const t of areas) {
       const cov = coverOf(t.props.cover);
@@ -605,6 +605,26 @@ export class FlatPainter {
           if (cov.pattern === 'trees') { c.fillStyle = (cov.own ? null : pal.treeFill) ?? cov.tree ?? pal.tree; c.fill(); c.strokeStyle = (cov.own ? null : pal.treeLine) ?? cov.treeEdge ?? pal.treeEdge; c.lineWidth = r > 2 ? 0.8 : 0.5; c.stroke(); }
           else if (cov.pattern === 'dots') { c.fillStyle = ink; c.fill(); }
           else { c.strokeStyle = ink; c.lineWidth = 0.8; c.stroke(); }
+        }
+      }
+      // The close-up (D417): a hedge round its edge and trees along it, inside the area.
+      const hedge = near > 0 && t.props.close !== false ? Math.min(50, Number(cov.hedge) || 0) : 0, every = near > 0 && t.props.close !== false ? Math.min(1000, Number(cov.edgeTrees) || 0) : 0;
+      if (hedge > 0 || every > 0) {
+        c.globalAlpha *= near;
+        const green = (cov.own ? null : pal.treeLine) ?? pal.treeEdge;
+        if (hedge > 0) { c.strokeStyle = green; c.lineWidth = 2 * hedge * x.a; c.lineJoin = 'round'; c.stroke(p); }
+        if (every > 0) {
+          const inset = hedge + 2.2, key = `${every}|${inset}`;
+          let e = this.edgeTrees.get(t);
+          if (!e || e.key !== key) this.edgeTrees.set(t, (e = { key, spots: edgeSpots(t.geom, every, inset) }));
+          const r = 2 * x.a;
+          c.beginPath();
+          for (let i = 0; i < e.spots.length; i += 2) {
+            const px = x.e + e.spots[i] * x.a, py = x.f - e.spots[i + 1] * x.a;
+            if (px < -r || py < -r || px > c.canvas.width + r || py > c.canvas.height + r) continue;
+            c.moveTo(px + r, py); c.arc(px, py, r, 0, Math.PI * 2);
+          }
+          c.fillStyle = (cov.own ? null : pal.treeFill) ?? pal.tree; c.fill(); c.strokeStyle = green; c.lineWidth = 0.8; c.stroke();
         }
       }
       c.restore();
@@ -723,6 +743,12 @@ export class FlatPainter {
     if (!e || e.key !== key) this.spots.set(t, (e = { key, spots: closeSpots(smoothRoad(t), width, cu) }));
     return e.spots;
   }
+  /** How much of the close-up shows (0 to 1): none on a map without it, or with a version before the part asked for
+   *  (1: streets, D416; 2: roofs and land's edges, D417); coming in from 1.2 to 2.4 pixels a metre. */
+  private nearOf(x: PlanXform, version: number): number {
+    return this.close >= version ? Math.max(0, Math.min(1, (x.a - 1.2) / 1.2)) : 0;
+  }
+  private edgeTrees = new WeakMap<Thing, { key: string; spots: number[] }>();
   private drawRoads(c: CanvasRenderingContext2D, world: World, spaceId: string, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const roads = things.filter((t) => t.kind === 'road' && meets(bboxOf(t), vb));
     if (!roads.length) return;
@@ -744,7 +770,7 @@ export class FlatPainter {
     // with its own edges, so that a line passing over cuts across the ones below as a flyover does.
     const groups = ranked.some((t) => meetsOf(roadClass(t.props.cls)) !== 'join') ? (['under', 'join', 'over'] as const).map((m) => ranked.filter((t) => meetsOf(roadClass(t.props.cls)) === m)) : [ranked];
     // The close-up (D416): what each kind says lies beside and on its lines, coming in as one comes near.
-    const near = this.close > 0 ? Math.max(0, Math.min(1, (x.a - 1.2) / 1.2)) : 0;
+    const near = this.nearOf(x, 1);
     const closeOf = (t: Thing): CloseUp | null => (near > 0 && t.props.close !== false ? closeUpOf(roadClass(t.props.cls)) : null);
     const metres = (t: Thing) => Number(t.props.width ?? roadClass(t.props.cls).width);
     const paving = pavingOf(pal);
@@ -888,11 +914,25 @@ export class FlatPainter {
     c.lineJoin = 'miter';
     const edge = mpp < 1.2;
     const flush = (fill: string, e: { p: Path2D; n: number }) => { c.fillStyle = fill; c.fill(e.p); if (edge) { c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.stroke(e.p); } };
+    // The close-up (D417): each kind's roof, its slopes lit from the north-west, over the buildings' own colours.
+    const near = this.nearOf(x, 2), light = new Path2D(), dark = new Path2D(), lines = new Path2D();
+    let roofs = 0;
+    const poly = (p: Path2D, q: number[]) => { p.moveTo(x.e + q[0] * x.a, x.f - q[1] * x.a); for (let i = 2; i < q.length; i += 2) p.lineTo(x.e + q[i] * x.a, x.f - q[i + 1] * x.a); p.closePath(); };
     for (const t of things) {
       if (t.kind !== 'building') continue;
       const b = bboxOf(t);
       if (!meets(b, vb)) continue;
-      const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
+      const k = buildingClass(t.props.cls);
+      if (near > 0 && k.roof && t.props.close !== false) {
+        const kind = roofOfKind(k.roof), r = kind ? roofOf(t.geom, kind) : null;
+        if (r) {
+          roofs++;
+          for (const q of r.light) poly(light, q);
+          for (const q of r.dark) poly(dark, q);
+          for (let i = 0; i < r.lines.length; i += 4) { lines.moveTo(x.e + r.lines[i] * x.a, x.f - r.lines[i + 1] * x.a); lines.lineTo(x.e + r.lines[i + 2] * x.a, x.f - r.lines[i + 3] * x.a); }
+        }
+      }
+      const fill = String(t.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
       let e = byColour.get(fill);
       if (!e) byColour.set(fill, (e = { p: new Path2D(), n: 0 }));
       const g = t.geom, p = e.p;
@@ -902,6 +942,12 @@ export class FlatPainter {
       if (++e.n >= 400) { flush(fill, e); byColour.set(fill, { p: new Path2D(), n: 0 }); }
     }
     for (const [fill, e] of byColour) if (e.n) flush(fill, e);
+    if (roofs) {
+      c.globalAlpha *= near;
+      c.fillStyle = 'rgba(255,255,255,0.16)'; c.fill(light);
+      c.fillStyle = 'rgba(0,0,0,0.13)'; c.fill(dark);
+      c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.lineCap = 'round'; c.stroke(lines);
+    }
     c.restore();
   }
 

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useStore } from '../store.ts';
 import { flatOf, updateThing, type Thing } from '../../domain/flat.ts';
+import { ROOFS, roofOfKind } from '../../domain/flat-close.ts';
 import { kindsOf, addKind, changeKind, deleteKind, joinKind, resetKind, sizeForMap, overWater, meetsOf, KIND_BLOCKS, type KindBlock, type KindOf, type RoadClass, type Cover, type BuildingClass, type NameKind } from '../../domain/flat-kinds.ts';
 
 /** Any colour as #rrggbb (a colour box shows nothing else). */
@@ -85,6 +86,9 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
           <label>Spacing (m)<input type="number" min={1} max={10000} value={cover.spacing} onChange={(ev) => set({ spacing: num(ev.target.value, 1, 10000, cover.spacing) })} data-testid="kind-spacing" /></label>
         </>}
         <label className="check"><input type="checkbox" checked={!!cover.edge} onChange={(ev) => set({ edge: ev.target.checked ? hexOf(cover.mark) : undefined, dash: undefined })} /> A line round it</label>
+        <b className="kind-group" title="Drawn only when you come near, on maps that show the close-up; nothing is added to the map">Close-up</b>
+        <label title="A hedge round its edge, so wide. Empty or 0: none">Hedge (m)<input type="number" min={0} max={50} step={0.5} value={cover.hedge || ''} onChange={(ev) => set({ hedge: blank(ev.target.value) ?? 0 })} data-testid="kind-hedge" /></label>
+        <label title="A tree round its edge every so many metres. Empty or 0: none">Trees every (m)<input type="number" min={0} max={1000} step={1} value={cover.edgeTrees || ''} onChange={(ev) => set({ edgeTrees: blank(ev.target.value) ?? 0 })} data-testid="kind-edge-trees" /></label>
       </>}
       {block === 'building' && <>
         <label className="check" title="Off: the colour of the map's look"><input type="checkbox" checked={!!bld.colour} onChange={(ev) => set({ colour: ev.target.checked ? '#8f7b69' : undefined })} data-testid="kind-own-colour" /> A colour of its own</label>
@@ -92,6 +96,8 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
         <label className="check" title="Drawn stronger, and kept on the map from far out"><input type="checkbox" checked={bld.landmark} onChange={(ev) => set({ landmark: ev.target.checked })} /> Stands out</label>
         <label title="How high buildings of this kind stand: any number. Empty: not said">Height (m)<input type="number" value={bld.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /></label>
         <label title="Their floors: any number. Empty: not said">Floors<input type="number" value={bld.floors ?? ''} onChange={(ev) => set({ floors: blank(ev.target.value) })} data-testid="kind-floors" /></label>
+        <b className="kind-group" title="Drawn only when you come near, on maps that show the close-up; nothing is added to the map">Close-up</b>
+        <label title="The roof drawn on buildings of this kind close in. A ridge or a hipped roof shows on buildings of four corners; a flat roof's edge on any. The front is the side at the street on houses the makers lay, and the side drawn first on one drawn by hand">Roof<select value={roofOfKind(bld.roof) ?? ''} onChange={(ev) => set({ roof: ev.target.value })} data-testid="kind-roof"><option value="">None</option>{ROOFS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
       </>}
       {block === 'name' && <>
         <label title="How large the letters are on the ground, on this map">Size (m)<input type="number" min={0.1} max={1e6} value={sizeForMap(nm.size, long)} onChange={(ev) => set({ size: Math.round((num(ev.target.value, 0.1, 1e6, nm.size) / Math.max(0.05, long / 6000)) * 100) / 100 })} data-testid="kind-size" /></label>

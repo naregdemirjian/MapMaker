@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D417. City maps, step C5, second part: the close-up of buildings and of land (12 December 2026)
+
+**Why.** The plan's close-up names roofs and hedges beside pavements and trees (D416 did the streets).
+
+**What.**
+- A kind of building has a **Roof** (Buildings → Draw one → Change this kind → Close-up): none, **a ridge
+  along its front**, a ridge along its length, a ridge across it, **hipped**, or **flat with an edge**. Close in,
+  the slopes turned to the north-west are drawn lighter and the others darker, over the building's own colour,
+  with the ridge and hip lines. Change it and every building of the kind follows.
+- "The front" is the first side of the outline: the makers (Fill, Strip) start every house at its street, so
+  a row of houses gets one ridge along the row, as real rows have. On a building drawn by hand it is the side
+  drawn first.
+- A ridge or a hipped roof is worked out for outlines of four corners only; other shapes show none (**not
+  built**: roofs of L-shapes and courtyards). A flat roof's edge is drawn inside any outline.
+- A kind of land has a **Hedge** (m wide, round its edge, inside) and **Trees every** (m, round its edge).
+- The starters: House a ridge along its front, Barn and Church a ridge along their length, Warehouse flat;
+  the others and all land none. These are guesses of what is usual; each is one click to change.
+- **The close-up has a version** (D416's is 1: streets; this is 2: roofs and land's edges too). A map
+  ticked under version 1 keeps showing streets only; ticked off and on it shows all. New maps show all.
+- Drawn only; the map holds what it held (1,410 things before and after every change of kind).
+
+**Checked**: type check; `test/flat-close.test.ts` (4: this part's test covers ridges along the front, the
+length and across, hips, a pyramid, no ridge on six corners, the flat roof's edge on an L-shape either way
+round, trees round an edge, the kinds' starters and changes); `npm test` (1,012 pass, 0 fail); build; the test browser at
+1,916 × 1,118 (two runs, 0 errors): row houses, houses on lots, courtyard blocks, a park, two warehouses
+drawn by hand (one of six corners); every roof chosen in turn for the kind House; the park kind given a hedge
+of 1.5 m and trees every 10 m; dragged near at 61 frames a second, none long; the tick off and undone; the
+film and old looks. Pictures: `docs/research/city-maps/c5b/`.
+
+**Seen and left**: a courtyard block's corner houses show ridges that do not meet; the older makers
+(Buildings → Along a road, Fill a block) were not looked at for which side they start at.
+
 ### D416. City maps, step C5, first part: the close-up of streets; the speed measured again (12 December 2026)
 
 **Why.** The plan's C5: "each kind's close-up", and the speed measured again at 2 million buildings. A city of
@@ -95,12 +127,12 @@ near: 61 frames a second, none long.
 real** (a street's close-up made into ordinary things; `close: false` on a thing is kept for it); the close-up
 in Send to…; the speed with close-ups in the 2-million city (the trial was a small quarter).
 
-**Checked**: type check; `test/flat-close.test.ts` (3: the kinds' close-ups, own and changed kinds; lane
-lines, places, spots; new and kept maps, the tick one step, nothing added); `npm test` (1,011 pass, 0
-fail); build; the test browser at 1,916 × 1,118 (three runs, 0 errors): a boulevard, a main street, streets, a road, a path; far
-and near; the Street kind given trees, lamps and a wider pavement; the tick off and undone; three looks.
-Pictures: `docs/research/city-maps/c5a/`. Seen and left: a crown stays within the pavement (true crowns
-overhang); a dead end's pavement goes round its end.
+**Checked**: type check; `test/flat-close.test.ts` (3: the kinds' close-ups, own and changed kinds; lane lines,
+places, spots; new and kept maps, the tick one step, nothing added); `npm test` (1,011 pass, 0 fail); build; the test
+browser at 1,916 × 1,118 (three runs, 0 errors): a boulevard, a main street, streets, a road, a path; far and near;
+the Street kind given trees, lamps and a wider pavement; the tick off and undone; three looks. Pictures:
+`docs/research/city-maps/c5a/`. Seen and left: a crown stays within the pavement (true crowns overhang); a dead end's
+pavement goes round its end.
 
 ### D415. City maps, step C4, eighth part: the other strips (12 December 2026)
 

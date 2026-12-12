@@ -30,7 +30,7 @@ export const ROAD_CLASSES: RoadClass[] = [
   { id: 'trees', name: 'Row of trees', width: 5, rank: 0, style: 'hedge', fill: '#6f9f58', minPx: 1, hideBelow: 0.25 },
 ];
 
-export interface Cover { id: string; name: string; fill: string; mark: string; pattern: 'trees' | 'rows' | 'dots' | 'tufts' | 'marsh' | 'rocks' | 'none'; spacing: number; tree?: string; treeEdge?: string; edge?: string; edgeWidth?: number; dash?: number[]; film?: string; /** Its colours are the user's: no look recolours it. */ own?: boolean; level?: string }
+export interface Cover { id: string; name: string; fill: string; mark: string; pattern: 'trees' | 'rows' | 'dots' | 'tufts' | 'marsh' | 'rocks' | 'none'; spacing: number; tree?: string; treeEdge?: string; edge?: string; edgeWidth?: number; dash?: number[]; film?: string; /** The close-up (D417): a hedge so wide round its edge, m; a tree every so many metres round its edge. */ hedge?: number; edgeTrees?: number; /** Its colours are the user's: no look recolours it. */ own?: boolean; level?: string }
 export const COVERS: Cover[] = [
   { id: 'wood', name: 'Wood', fill: '#cfe2b6', mark: '#7da462', pattern: 'trees', spacing: 11, tree: '#a9cc8d', treeEdge: '#6c9856', film: '#1e3524' },
   { id: 'pine', name: 'Pine wood', fill: '#c4dab4', mark: '#5f8a55', pattern: 'trees', spacing: 8, tree: '#8fb87f', treeEdge: '#4f7d48', film: '#1a3122' },
@@ -51,10 +51,10 @@ export const COVERS: Cover[] = [
   { id: 'cemetery', name: 'Cemetery', fill: '#d9e6cc', mark: 'rgba(90,110,80,0.55)', pattern: 'dots', spacing: 6, edge: '#9fb38c', film: '#232b24' },
 ];
 
-export interface BuildingClass { id: string; name: string; landmark: boolean; symbol?: string; /** A colour of its own (unset: the look's). */ colour?: string; /** How high it stands, m, and its floors: any number (D393). */ height?: number; floors?: number; level?: string }
+export interface BuildingClass { id: string; name: string; landmark: boolean; symbol?: string; /** A colour of its own (unset: the look's). */ colour?: string; /** How high it stands, m, and its floors: any number (D393). */ height?: number; floors?: number; level?: string; /** The close-up (D417): the roof drawn on it close in ('front', 'ridge', 'across', 'hip', 'flat'; unset: none). */ roof?: string }
 export const BUILDING_CLASSES: BuildingClass[] = [
-  { id: 'house', name: 'House', landmark: false }, { id: 'barn', name: 'Barn or shed', landmark: false }, { id: 'hall', name: 'Hall', landmark: false },
-  { id: 'warehouse', name: 'Warehouse', landmark: false }, { id: 'church', name: 'Church', landmark: true, symbol: 'religious-christian' },
+  { id: 'house', name: 'House', landmark: false, roof: 'front' }, { id: 'barn', name: 'Barn or shed', landmark: false, roof: 'ridge' }, { id: 'hall', name: 'Hall', landmark: false },
+  { id: 'warehouse', name: 'Warehouse', landmark: false, roof: 'flat' }, { id: 'church', name: 'Church', landmark: true, symbol: 'religious-christian', roof: 'ridge' },
   { id: 'temple', name: 'Temple', landmark: true, symbol: 'place-of-worship' }, { id: 'castle', name: 'Castle', landmark: true, symbol: 'castle' },
   { id: 'tower', name: 'Tower', landmark: true, symbol: 'tower' }, { id: 'mill', name: 'Mill', landmark: true, symbol: 'windmill' },
   { id: 'lighthouse', name: 'Lighthouse', landmark: true, symbol: 'lighthouse' }, { id: 'townhall', name: 'Town hall', landmark: true, symbol: 'town-hall' },

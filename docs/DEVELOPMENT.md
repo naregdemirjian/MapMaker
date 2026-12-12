@@ -288,6 +288,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   after each road's fill. Spots are cached by thing. Not when `only` is set (Send to…); a thing with
   `props.close === false` has none (kept for Make real). The tick: `flat-close` in `FlatTop`; the fields in
   `FlatKinds.tsx`. A tick box in focus lets Ctrl shortcuts through (`App.tsx`).
+  **D417** (version 2): a building kind's `roof` (`front`, `ridge`, `across`, `hip`, `flat`; `roofOf(outline,
+  roof)` gives the lit and the shaded slopes and the lines; ridges and hips for four corners only, the front
+  being the outline's first side, where Fill and Strip start a house) drawn at the end of `drawBuildings`; a
+  land kind's `hedge` and `edgeTrees` (`edgeSpots`) drawn in `drawLand` inside the area's clip. `nearOf(x,
+  version)`: a map whose `close` is 1 shows the streets' part only.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

@@ -164,7 +164,7 @@ export function groundCellFor(widthM: number, heightM: number): number {
 
 export type FlatLookId = 'plain' | 'topographic' | 'old' | 'blueprint' | 'film';
 /** The close-up routine's version (D416): a map keeps the one it shows, so it looks the same after an update; 0: none. */
-export const CLOSE_VERSION = 1;
+export const CLOSE_VERSION = 2;
 /** The settings that make a flat map a map of its own (map_space.settings.flat). */
 export interface FlatSettings {
   /** Width and height, metres. */

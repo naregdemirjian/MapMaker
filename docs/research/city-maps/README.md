@@ -269,3 +269,11 @@ street, an avenue; a tram and a metro line), `3-boulevard-and-main-street`, `4-m
 lane lines, the middle one solid), `3-road-and-boulevard` (a road of two lanes), `4-trees-and-lamps-from-the-kind`
 (the kind Street given trees every 9 m, lamps every 30 m and a pavement of 3 m: every street follows),
 `5-close-up-off` (the tick off: as maps were), `6-three-looks` (topographic, film, old).
+
+## Step C5, second part (D417): the close-up of buildings and land
+
+`c5b/`: six blocks of 400 × 300 m. `1-row-houses` (one ridge along each row), `2-houses-on-lots`,
+`3-courtyard-blocks`, `4-the-roofs-to-choose` (the kind House with a ridge along its length, across, hipped,
+flat, none; and a park's corner), `5-park-hedge-and-trees` (the kind Park given a hedge and trees round its
+edge), `6-flat-roofs` (warehouses drawn by hand, one of six corners), `7-off-film-old` (the tick off; the
+film and old looks).
