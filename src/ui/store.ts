@@ -504,6 +504,8 @@ export class AppStore {
   flatSideDraw = false;
   /** Skyline (D419): the peaks being tried: where, how high, how far the heights fall away. */
   flatSkyline: { space: string; peaks: Array<{ x: number; y: number; height: number; reach: number }> } | null = null;
+  /** Years (D423): the outlines being tried, each the town's edge at a date. */
+  flatYears: { space: string; outlines: Array<{ year: number; ring: number[] }> } | null = null;
   /** Divide (D404): the block or area being cut into lots (`of`: the area of the map it is, if it is one). */
   flatDivide: { space: string; outline: number[]; of: string | null } | null = null;
   /** Fill: a remembered fill clicked on (D407), offered to be changed or taken out; `block`: the block or area the click would fill else. */

@@ -8,6 +8,7 @@ import type { View } from '../render-engine/camera.ts';
 import { rotatePoint } from '../render-engine/camera.ts';
 import { planXform, symbolPx, paletteOf, heightColour } from '../render-engine/flat-draw.ts';
 import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain/flat-skyline.ts';
+import { spreadOf, spreadOnMap, type SpreadMade } from '../domain/flat-spread.ts';
 import { builtIn, goneFrom, stoodIn } from '../domain/flat-years.ts';
 import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
@@ -310,6 +311,11 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       redraw();
       return true;
     }
+    case 'years': {
+      // An outline of the town's edge at a date, click by click.
+      addDraftPoint(q);
+      return true;
+    }
     case 'site': {
       // The place: an area or a block of the map, clicked; or its outline, click by click.
       if (tool.site.pick && !store.flatDraft.length) { sitePick(view, p, q); return true; }
@@ -518,6 +524,10 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Enter') { keepSite(); return true; }
     if (e.key === 'Escape') { store.set({ flatSite: null }); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'years' && yearsPlace() && !store.flatDraft.length) {
+    if (e.key === 'Enter') { keepYears(); return true; }
+    if (e.key === 'Escape') { store.set({ flatYears: null }); redraw(); return true; }
+  }
   if (store.tool === 'build' && store.flatTool.step === 'skyline' && skylinePlace()) {
     if (e.key === 'Enter') { keepSkyline(); return true; }
     if (e.key === 'Escape') { store.set({ flatSkyline: null }); redraw(); return true; }
@@ -563,7 +573,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'strip' || step === 'site' || step === 'skyline' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'strip' || step === 'site' || step === 'skyline' || step === 'years' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -577,6 +587,7 @@ function finishDraft(): void {
   if (tool.step === 'fill') { if (n >= 3) { if (tool.fill.like) fillLike(g); else store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 }, ...noGates() }); } redraw(); return; }
   if (tool.step === 'strip') { if (n >= 2) store.set({ flatStrip: { space: store.spaceId, line: g } }); redraw(); return; }
   if (tool.step === 'site') { if (n >= 3) store.set({ flatSite: { space: store.spaceId, outline: g } }); redraw(); return; }
+  if (tool.step === 'years') { if (n >= 3) store.set({ flatYears: { space: store.spaceId, outlines: [...(yearsPlace()?.outlines ?? []), { year: nextYear(), ring: g }] } }); redraw(); return; }
   if (tool.step === 'divide') { if (n >= 2) cutAlong(g); redraw(); return; }
   if (tool.step === 'connect') { if (n >= 2) store.set({ flatConnect: { space: store.spaceId, points: g }, flatTool: { ...tool, connect: { ...tool.connect, alt: 0 } } }); redraw(); return; }
   if (tool.step === 'repeat') { if (tool.repeat.where === 'line' ? n >= 2 : n >= 3) setRepeatPlace(tool.repeat.where === 'line' ? { line: g } : { area: g }); redraw(); return; }
@@ -854,6 +865,43 @@ export function keepSkyline(): void {
 // ------------------------------------------------------------------------------------------------ Site (D414)
 
 /** The place a site is tried in, on the map in view. */
+// -------------------------------------------------------------------------------------------------- Years (D423)
+
+/** The outlines years are tried with, on the map in view. */
+export function yearsPlace() { const p = store.flatYears; return p && p.space === store.spaceId && p.outlines.length ? p : null; }
+/** The date the next outline drawn gets: the one typed, else the timeline's year. */
+export function nextYear(): number { return store.flatTool.years.year ?? store.renderer?.flatPainter.year ?? 0; }
+let spreadTried: { key: string; made: SpreadMade | null; error: string } | null = null;
+/** The shapes of a trial's things by the colour of their year, gathered once (see the overlay). */
+let yearShapes: { made: SpreadMade; turned: boolean; far: boolean; grow: number; fills: Path2D[]; strokes: Path2D[] } | null = null;
+/** What the outlines would give the things inside: kept until the outlines, the ticks or the map change. */
+export function yearsTried(): { made: SpreadMade | null; error: string } | null {
+  const place = yearsPlace(), w = store.world;
+  if (!place || !w) return null;
+  const t = store.flatTool.years, key = JSON.stringify([place, t.buildings, t.lines, t.areas, t.keepHand, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk')]);
+  if (spreadTried?.key !== key) {
+    try { spreadTried = { key, made: spreadOf(w, store.spaceId, place.outlines, { buildings: t.buildings, lines: t.lines, areas: t.areas, keepHand: t.keepHand }), error: '' }; }
+    catch (e) { spreadTried = { key, made: null, error: e instanceof Error ? e.message : String(e) }; }
+  }
+  return spreadTried;
+}
+/** Keep what is tried: the things inside get their years in one step. */
+export function keepYears(): void {
+  const here = flatHere(), made = yearsTried()?.made;
+  if (!here || !made || !made.gives.length) return;
+  const kinds = new Set(made.gives.map((g) => g.t.kind));
+  if (lockedFor([...kinds] as FlatKind[])) return;
+  const n = store.execute((w) => spreadOnMap(w, made));
+  if (!n) return;
+  store.set({ flatYears: null });
+  const now = store.renderer?.flatPainter.year ?? null, hidden = now === null ? 0 : made.gives.filter((g) => g.year > now).length;
+  store.toast(`${n.toLocaleString('en')} thing${n === 1 ? '' : 's'} given a year, ${made.from === made.to ? made.from : `${made.from} to ${made.to}`}. Move the timeline to see the town grow.${hidden ? ` The timeline stands at ${now}: ${hidden.toLocaleString('en')} of them are not built yet.` : ''}`, 'info');
+  redraw();
+}
+/** A colour for a year between the earliest and the latest of a trial: dark and cool for the old, bright and warm for the new. */
+export const YEAR_RAMP = ['#2c2a6b', '#3f4fa0', '#2f86a8', '#3aa98a', '#8fbf4d', '#e0c23c', '#f0943a', '#e5533a'];
+function yearStep(year: number, from: number, to: number): number { return to > from ? Math.max(0, Math.min(YEAR_RAMP.length - 1, Math.floor(((year - from) / (to - from)) * YEAR_RAMP.length))) : 0; }
+
 export function sitePlace() { const p = store.flatSite; return p && p.space === store.spaceId ? p : null; }
 let sited: { key: string; made: SiteMade } | null = null;
 /** What the recipe would make in the place: kept until something changes. An area of the map that was clicked keeps its own ground. */
@@ -1377,9 +1425,9 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   // The line or area being drawn, on to the pointer.
   if (store.tool === 'build' && store.flatDraft.length) {
     const g = cursor ? [...store.flatDraft, cursor[0], cursor[1]] : store.flatDraft;
-    const area = ['land', 'buildings', 'layout', 'fill', 'site'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
+    const area = ['land', 'buildings', 'layout', 'fill', 'site', 'years'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
     // (With symmetry on, D399: the same line or area as it will lie in the other parts.)
-    if (sym && !['layout', 'connect', 'repeat', 'fill', 'strip', 'site', 'divide'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
+    if (sym && !['layout', 'connect', 'repeat', 'fill', 'strip', 'site', 'years', 'divide'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
     line(g, area, '#1a73e8', 2, area ? [6, 4] : []);
     handles(store.flatDraft);
   }
@@ -1538,6 +1586,46 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       const text = `${pk.height.toLocaleString('en')} m`;
       ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(text, c0[0], c0[1] - 9); ctx.fillStyle = '#fff'; ctx.fillText(text, c0[0], c0[1] - 9);
+    }
+  }
+  // Years being tried (D423): each thing that would get a year in its year's colour; each outline and its date.
+  if (store.tool === 'build' && store.flatTool.step === 'years') {
+    const place = yearsPlace(), made = place ? yearsTried()?.made ?? null : null;
+    if (made && made.gives.length) {
+      // (Many thousands of things: their shapes are gathered once for a trial, in the plan's metres, and each frame
+      // only laid on the view. A turned view gathers them anew, on the view.)
+      const tf = planXform(view, radiusOf(store.world!.get('map_space', store.spaceId)!)), far = mpp > 1.5, turned = view.rotation !== 0;
+      // (Far off a building is a box a little grown, so that a pixel of it shows: made anew when the size of the view changes.)
+      const grow = far ? Math.round(Math.log2(mpp) * 4) : 0;
+      if (yearShapes?.made !== made || yearShapes.turned !== turned || yearShapes.far !== far || yearShapes.grow !== grow || turned) {
+        const fills = YEAR_RAMP.map(() => new Path2D()), strokes = YEAR_RAMP.map(() => new Path2D());
+        const at = (x: number, y: number): Pt => (turned ? toScreen(view, x, y) : [x, y]);
+        for (const { t, year } of made.gives) {
+          if (t.kind !== 'road' && t.kind !== 'building') continue;
+          const p = (t.kind === 'road' ? strokes : fills)[yearStep(year, made.from, made.to)];
+          if (far && !turned && t.kind === 'building') { const b = bboxOf(t), m = 0.4 * mpp; p.rect(b[0] - m, b[1] - m, b[2] - b[0] + 2 * m, b[3] - b[1] + 2 * m); continue; }
+          for (let i = 0; i < t.geom.length; i += 2) { const sc = at(t.geom[i], t.geom[i + 1]); if (i) p.lineTo(sc[0], sc[1]); else p.moveTo(sc[0], sc[1]); }
+          if (t.kind === 'building') p.closePath();
+        }
+        yearShapes = { made, turned, far, grow, fills, strokes };
+      }
+      const unit = turned ? 1 : mpp;
+      ctx.save();
+      if (!turned) ctx.transform(tf.a, 0, 0, -tf.a, tf.e, tf.f);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      YEAR_RAMP.forEach((c, k) => { ctx.strokeStyle = c; ctx.lineWidth = Math.max(1.6, Math.min(6, 5 / mpp)) * unit; ctx.stroke(yearShapes!.strokes[k]); });
+      YEAR_RAMP.forEach((c, k) => { ctx.fillStyle = c; ctx.fill(yearShapes!.fills[k]); if (!far) { ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 0.7 * unit; ctx.stroke(yearShapes!.fills[k]); } });
+      ctx.restore();
+    } else yearShapes = null;
+    for (const o of place?.outlines ?? []) {
+      let top = 0;
+      ctx.beginPath();
+      for (let i = 0; i < o.ring.length; i += 2) { const sc = toScreen(view, o.ring[i], o.ring[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); if (o.ring[i + 1] > o.ring[top + 1]) top = i; }
+      ctx.closePath();
+      ctx.setLineDash([7, 5]); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3.5; ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+      const at = toScreen(view, o.ring[top], o.ring[top + 1]), text = String(o.year);
+      ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(text, at[0], at[1] - 5); ctx.fillStyle = '#fff'; ctx.fillText(text, at[0], at[1] - 5);
     }
   }
   // A site being tried (D414): its outline, and what would be made in it.

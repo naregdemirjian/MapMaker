@@ -39,6 +39,8 @@ export interface FlatToolState {
   site: { template: string; r: SiteRecipe; seed: number; pick: boolean };
   /** Skyline (D419): a new peak's height and reach (m), how many buildings stay as they are and how much the larger rise above the smaller (per cent), whether heights set by hand are kept, the lot. */
   skyline: { height: number; reach: number; low: number; rise: number; keepHand: boolean; seed: number };
+  /** Years (D423): the next outline's date (null: the timeline's year), which things get years, whether years set by hand are kept. */
+  years: { year: number | null; buildings: boolean; lines: boolean; areas: boolean; keepHand: boolean };
   divide: LotsAsk & { way: 'lots' | 'cut'; areas: boolean; cover: string; lines: boolean; line: string; seed: number };
   /** Guides (D399): which one is drawn next, and how many ways a new centre gets. */
   guides: { draw: 'line' | 'circle' | 'grid' | 'ways'; n: number };
@@ -63,6 +65,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   strip: { template: 'beach-walk', bands: STRIP_TEMPLATES.find((t) => t.id === 'beach-walk')!.bands.map((b) => ({ ...b })), side: 0, seed: 1, shore: true },
   site: { template: 'park', r: { ...siteTemplate('park').recipe }, seed: 1, pick: false },
   skyline: { height: 150, reach: 1500, low: 50, rise: 60, keepHand: true, seed: 1 },
+  years: { year: null, buildings: true, lines: true, areas: true, keepHand: true },
   divide: { way: 'lots', wide: 12, deep: 30, back: false, unequal: 1.5, ends: true, turn: null, areas: true, cover: 'yard', lines: false, line: 'hedge', seed: 1 },
   guides: { draw: 'ways', n: 8 },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },

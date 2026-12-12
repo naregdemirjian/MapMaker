@@ -309,3 +309,9 @@ strip over the map shows what stands along it, in true proportion), `2-heights-d
 in 1850" ticked: a street and a hall drawn, a block of courtyards tried over standing houses), `3-in-1850` (kept: the
 12 houses are gone from 1850), `4-in-1900` (the hall and two blocks deleted in 1900, a works built), `5-back-in-1840`
 (the old town stands whole), `6-in-1870`.
+
+## Step C6, fifth part (D423): years spread between outlines
+
+`c6e/`: the city of 28,439 buildings. `1-one-outline` (the old town's edge in 1700), `2-four-outlines-tried` (1700,
+1800, 1900, 2000: every thing in the colour of its year), `3-nearer`, then kept and the timeline moved: `4-in-1700`,
+`5-in-1800`, `6-in-1850`, `7-in-1900`, `8-in-1850-nearer`, `9-the-town-grows-1700-to-1950` (six years side by side).

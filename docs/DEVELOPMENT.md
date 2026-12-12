@@ -330,6 +330,14 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `flat-tool.ts` is the painter's year when ticked. `onLevel` (every way the interface adds things) applies `builtIn`;
   `deleteFlat` (the Delete key and buttons) uses `goneFrom`; `fillTried` counts what stood as not there and `keepFill`
   joins `goneFrom` with `fillOnMap` in one step. `flatKey` no longer ignores keys while a tick box has the focus.
+  **Years** (D423): `src/domain/flat-spread.ts`: `yearAt` (the earliest date whose outline holds a place; between it
+  and the date before by the distances to the two edges), `spreadOf` (buildings by their middle, lines by their first
+  part, areas wholly inside by their last corner; hand years, locked things and things gone before stay; `by`: how
+  many stand by each date), `spreadOnMap` (sets `built` and the mark `spr: 1`; packed things by `changePacked`). The
+  step `years`: `store.flatYears` (the outlines), `flatTool.years`; in `flat-tool.ts` `yearsPlace`, `nextYear`,
+  `yearsTried` (cached by key), `keepYears`, and the overlay (`yearShapes`: the trial's shapes gathered once in plan
+  metres and laid on the view by a transform; boxes when far). The panel: `FlatYears.tsx`. A thing's Built box clears
+  `spr`.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

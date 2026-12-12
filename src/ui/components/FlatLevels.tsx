@@ -62,7 +62,7 @@ export function ThingStanding({ thing }: { thing: Thing }) {
         {f.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select></label>}
       <div className="two">
-        <label title="The year it was built: before that year it is not on the map. Empty: it was always there">Built (year)<input type="number" value={numOrBlank(p.built)} onChange={(e) => up({ built: typed(e.target.value) }, 'Change the year built')} data-testid="thing-built" /></label>
+        <label title="The year it was built: before that year it is not on the map. Empty: it was always there">Built (year)<input type="number" value={numOrBlank(p.built)} onChange={(e) => up({ built: typed(e.target.value), spr: undefined }, 'Change the year built')} data-testid="thing-built" /></label>
         <label title="The year it was gone: from that year on it is not on the map. Empty: it stands">Gone (year)<input type="number" value={numOrBlank(p.gone)} onChange={(e) => up({ gone: typed(e.target.value) }, 'Change the year gone')} data-testid="thing-gone" /></label>
       </div>
     </div>

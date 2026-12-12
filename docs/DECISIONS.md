@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D423. City maps, step C6, fifth part: years spread between outlines (12 December 2026)
+
+**Why.** The plan's maker **Years**: "outlines at dates, a brush, or a number: a year for everything inside, spread in
+between". A city of thousands of buildings gets its history from a few outlines, not thing by thing.
+
+**What.**
+- A maker **Years** at the left (under Skyline). Draw where the town's edge lay at a date of your own (click its
+  corners, Enter closes it); draw more for other dates. Each outline's date can be changed in the list, or the outline
+  taken away.
+- **Everything inside gets the year it was built**: inside the first outline, that outline's date; between two
+  outlines, a year between their dates by how far it lies from the one edge towards the other. One outline alone gives
+  everything inside one year. What lies outside all outlines is not touched.
+- Buildings go by their middle; a line is there from the date its first part is; an area wholly inside from the date
+  its last corner is (one that reaches outside is left alone). Water, names, symbols and pictures get no year. Ticks
+  say which of the three get years.
+- A year typed by hand, or given by working in a year (D422), is kept (a tick; on at first). Years the maker gave are
+  its own to change when it is used again. Locked things stay.
+- It is tried on the map first: every thing in the colour of its year, with the count standing by each date; Keep
+  (Enter) or Cancel (Esc); one undo. Then the timeline shows the town grow. Nothing is made, moved or erased.
+
+**Checked**: type check; `test/flat-spread.test.ts` (2: the years by place, nested outlines and two old villages; a
+town with a hand year, a locked house, a line, a park, a forest reaching outside, a packed house; one undo); `npm
+test` (TESTS); build; the test browser at 1,916 × 1,118 (0 errors), the city of 28,439 buildings and 104 roads:
+outlines of 1700, 1800, 1900 and 2000 (standing by 1700: 290 things, by 1800: 2,038, by 1900: 13,540, by 2000:
+28,543); a date changed; lines unticked; kept in 0.3 s; the map seen in 1700, 1750, 1800, 1850, 1900, 1950; a hand
+year kept when spread again (2,037 given, 1 kept); three undos; Esc. Dragged with all 28,543 tried: 53 frames a second
+(the whole city), 47 nearer. Pictures: `docs/research/city-maps/c6e/`.
+
+**Tried and not kept**: the trial's shapes built anew each frame (35 and 40 frames a second); gathered once as
+outlines for every distance (23 for the whole city): far off they are plain boxes now.
+**Not built**: a brush for years; years made uneven by lot (the edge of growth is a clean line); a line shown in part
+(a long road is one thing: it shows whole from the date its first part is); years gone (what was pulled down); outlines kept with the map to
+change later (draw them again); the outlines' corners dragged. **Not checked in the app**: areas (in the test only); a
+city of hundreds of thousands (the limit is 600,000 things inside, a guess).
+
 ### D422. City maps, step C6, fourth part: working in a year (12 December 2026)
 
 **Why.** The plan: "working in a year": a map's history made by working at a year on the timeline, not by typing years
