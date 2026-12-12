@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D393. City maps, step C1, third part: any height, levels, years; the library and packs (12 December 2026)
+
+**Why.** The design (D387): nothing fixed by the app. A building may be 2 km high, a line may run under the
+ground or in the air, anything may have been built in one year and gone in another; and what the user saved
+should move from one project to the next.
+
+**What.**
+
+- **Height**: a building has a height and floors, a line and an area a height; on the thing or on its kind (the
+  thing's own wins). Any number, below the ground too; nothing checks it. Kept and sent out with the data; the map
+  does not draw it yet (the side view and the tilted map are step C6).
+- **Levels**: in Layers, **+ Level** makes a level of the user's own, with a name and how far it lies above or
+  below the ground. One level is **in front**: drawn in full, chosen with the pointer, and what is drawn goes on
+  it; the others are faint, hidden, or as the one in front. A kind may have a level of its own (a metro line under
+  ground whatever is in front). A level deleted: its things lie on the ground, none is touched.
+- **Years**: every thing has **Built** and **Gone** (years, both optional). The map shows what stands in the
+  timeline's year, in the map's calendar; a map with no years does not change with the timeline. A square of a
+  city notes whether it has years, so two million buildings are not read to find out.
+- **The library** (the Library button under the tools): the project's kinds in one place, "Mine only", deleted
+  kinds brought back; **Save as a pack…** writes the user's kinds and the app's as changed into one file, **Bring
+  in a pack…** adds them to another project (a kind it has already is brought up to date, not doubled; one undo).
+
+A thing's level is kept as `lvl` (a lake's `level` is its water's height). `FlatPainter` has `year`, `seen`,
+`inFront`, `eachLevel`; `flat.ts` has `addLevel`, `changeLevel`, `deleteLevel`, `standsIn`, `hasYears`;
+`flat-kinds.ts` has `levelOf`, `heightOf`, `packOf`, `packFrom`, `importPack`.
+
+**Checked.** In the test browser at 1,916 × 1,118: a height of 2,000 m and 400 floors typed; a level made, lines
+drawn on it (the ground faint behind), the ground in front again, the others hidden, a hidden line not chosen by a
+click; a building built 1900 and gone 1950 at the years 2000, 1920 and 1890; a pack saved and brought into a second
+project; 0 errors. An ordinary map before and after: not one pixel differs on the map. Tests:
+`test/flat-levels.test.ts` (3), packs in `test/flat-kinds.test.ts`. Pictures: `docs/research/city-maps/c1c/`.
+
+**Limits, and not yet.** A thing gone in the timeline's year cannot be chosen until the timeline is moved back
+(it stays chosen while it is being changed). Names show for the level in front only where the others are faint.
+Years are typed one thing at a time: brushed, spread and "working in a year" are step C6, as are ground and sea
+by year. The library holds kinds only: stamps, recipes, looks and lists of names come with their steps.
+
 ### D392. City maps, step C1, second part: kinds of your own (12 December 2026)
 
 **Why.** The design's rule (D387): the user invents, the software builds. Until now a line could be one of nine

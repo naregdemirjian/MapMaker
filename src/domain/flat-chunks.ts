@@ -14,6 +14,8 @@ const KINDS: FlatKind[] = ['building', 'road', 'area', 'river', 'lake', 'symbol'
 
 /** What is known of a square without reading its things: how many, where, on which layers, of which sorts. */
 export interface ChunkHead {
+  /** Something in the square has a year built or gone (D393). */
+  years?: 1;
   /** How many things. */
   n: number;
   /** The number the next thing put here gets (numbers are never used twice, so an id always means the same thing). */
@@ -158,6 +160,7 @@ function write(spaceId: string, i: number, j: number, things: readonly Thing[], 
     head.layers[th.layer] = (head.layers[th.layer] ?? 0) + 1;
     const s = sortOf(th);
     head.sorts[s] = (head.sorts[s] ?? 0) + 1;
+    if (typeof th.props.built === 'number' || typeof th.props.gone === 'number') head.years = 1;
   }
   head.box = head.box.map((v) => Math.round(v * 100) / 100) as ChunkHead['box'];
   return { id: chunkId(spaceId, i, j), space_id: spaceId, i, j, head: JSON.stringify(head), data: JSON.stringify({ L, P, t } satisfies ChunkData) };

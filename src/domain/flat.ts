@@ -150,7 +150,14 @@ export interface FlatSettings {
   step: BuildStep;
   /** The sheet (D381 step 5): frame, title, legend, scale bar, north arrow. */
   sheet: FlatSheet;
+  /** Levels of the user's own (D393), beside the ground: a thing lies on one (`props.lvl`; absent: the ground). */
+  levels: FlatLevel[];
+  /** The level in front ('ground' or a level's id), and how the others show. */
+  front: string; others: 'full' | 'faint' | 'hidden';
 }
+/** A level the user named: where it lies against the ground in metres (below: negative), for 3D later. */
+export interface FlatLevel { id: string; name: string; z: number }
+export const GROUND_LEVEL = 'ground';
 export interface FlatSheet { on: boolean; title: string; subtitle: string; frame: boolean; legend: boolean; scale: boolean; north: boolean; grid: boolean }
 export const DEFAULT_SHEET: FlatSheet = { on: false, title: '', subtitle: '', frame: true, legend: true, scale: true, north: true, grid: false };
 
@@ -176,9 +183,11 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   } : null;
   const looks: FlatLookId[] = ['plain', 'topographic', 'old', 'blueprint', 'film'];
   const sh: Partial<FlatSheet> = f.sheet ?? {};
+  const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
     width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
     look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', step: isStep(f.step) ? f.step : 'ground',
+    levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
     sheet: { on: !!sh.on, title: typeof sh.title === 'string' ? sh.title.slice(0, 200) : '', subtitle: typeof sh.subtitle === 'string' ? sh.subtitle.slice(0, 300) : '', frame: sh.frame !== false, legend: sh.legend !== false, scale: sh.scale !== false, north: sh.north !== false, grid: !!sh.grid },
   };
 }
@@ -448,4 +457,49 @@ export function thingCount(world: World, spaceId: string): number {
 export function shownThing(f: FlatSettings, t: Thing): boolean {
   const l = f.layers.find((x) => x.id === t.layer);
   return !!l && !l.hidden && !f.hidden.includes(l.group);
+}
+
+// ------------------------------------------------------------------------------------------------ levels and years (D393)
+
+/** A new level of the user's own; it comes to the front. */
+export function addLevel(world: World, spaceId: string, name: string, z = 0): CommandResult<string> {
+  const f = flatOf(world.get('map_space', spaceId));
+  if (!f) throw new Error('That is not a flat map.');
+  const n = name.trim().slice(0, 80);
+  if (!n) throw new Error('A level needs a name.');
+  const id = newId('lv');
+  const r = setFlat(world, spaceId, { levels: [...f.levels, { id, name: n, z: Number.isFinite(z) ? z : 0 }], front: id }, `New level: ${n}`);
+  return { ...r, result: id };
+}
+/** Rename a level, or say where it lies. */
+export function changeLevel(world: World, spaceId: string, id: string, patch: { name?: string; z?: number }): CommandResult<void> {
+  const f = flatOf(world.get('map_space', spaceId));
+  if (!f?.levels.some((l) => l.id === id)) throw new Error('That level is not there.');
+  if (patch.name !== undefined && !patch.name.trim()) throw new Error('A level needs a name.');
+  return setFlat(world, spaceId, { levels: f.levels.map((l) => (l.id === id ? { ...l, ...(patch.name !== undefined ? { name: patch.name.trim().slice(0, 80) } : {}), ...(patch.z !== undefined && Number.isFinite(patch.z) ? { z: patch.z } : {}) } : l)) }, 'Change the level');
+}
+/** Take a level away: what lay on it lies on the ground from then on (nothing is deleted; undo brings the level back). */
+export function deleteLevel(world: World, spaceId: string, id: string): CommandResult<void> {
+  const f = flatOf(world.get('map_space', spaceId));
+  if (!f?.levels.some((l) => l.id === id)) throw new Error('That level is not there.');
+  return setFlat(world, spaceId, { levels: f.levels.filter((l) => l.id !== id), front: f.front === id ? GROUND_LEVEL : f.front }, 'Delete the level');
+}
+/** Whether a thing stands in a year: built by then, and not yet gone (no year given: always). */
+export function standsIn(t: { props: Record<string, unknown> }, year: number | null): boolean {
+  if (year === null) return true;
+  const b = t.props.built, g = t.props.gone;
+  return !(typeof b === 'number' && year < b) && !(typeof g === 'number' && year >= g);
+}
+const yearsCache = new WeakMap<World, { key: string; by: Map<string, boolean> }>();
+/** Whether anything on a flat map has a year built or gone (then the map changes with the timeline). */
+export function hasYears(world: World, spaceId: string): boolean {
+  const key = `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}`;
+  let c = yearsCache.get(world);
+  if (!c || c.key !== key) yearsCache.set(world, (c = { key, by: new Map() }));
+  let v = c.by.get(spaceId);
+  if (v === undefined) {
+    v = thingsOf(world, spaceId).some((t) => typeof t.props.built === 'number' || typeof t.props.gone === 'number') || chunksOf(world, spaceId).some((r) => !!headOf(r).years);
+    c.by.set(spaceId, v);
+  }
+  return v;
 }

@@ -14,6 +14,8 @@ export function hexOf(colour: string | undefined, fallback = '#888888'): string 
   return m ? `#${[m[1], m[2], m[3]].map((v) => Math.max(0, Math.min(255, Number(v))).toString(16).padStart(2, '0')).join('')}` : fallback;
 }
 const mix = (a: string, b: string, k: number) => { const p = (h: string) => [1, 3, 5].map((i) => parseInt(hexOf(h).slice(i, i + 2), 16)); const x = p(a), y = p(b); return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')}`; };
+/** A number typed, or nothing (an empty box means "not said"). */
+const blank = (v: string): number | undefined => { const n = Number(v); return v.trim() !== '' && Number.isFinite(n) ? n : undefined; };
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
 const LINE_STYLES: Array<[RoadClass['style'], string]> = [['road', 'Band'], ['dash', 'Dashes'], ['rail', 'Railway'], ['wall', 'Solid line'], ['hedge', 'Dots']];
@@ -66,6 +68,7 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
         {road.style === 'road' && <label>Edges<input type="color" value={hexOf(road.casing, '#8a8a8a')} onChange={(ev) => set({ casing: ev.target.value, own: true })} /></label>}
         <label title="Lines with a higher number are drawn over those with a lower one">Drawn over<input type="number" min={0} max={99} step={1} value={road.rank} onChange={(ev) => set({ rank: Math.round(num(ev.target.value, 0, 99, road.rank)) })} /></label>
         <label className="check" title="Off: it leaves the map when it would be thinner than a hair"><input type="checkbox" checked={road.hideBelow === 0} onChange={(ev) => set({ hideBelow: ev.target.checked ? 0 : 0.25 })} /> Shown from far out</label>
+        <label title="How high it stands (a wall, a deck): any number. Empty: not said">Height (m)<input type="number" value={road.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /></label>
       </>}
       {block === 'area' && <>
         <label>Colour<input type="color" value={hexOf(cover.fill)} onChange={(ev) => set({ fill: ev.target.value, own: true, film: undefined })} data-testid="kind-colour" /></label>
@@ -80,6 +83,8 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
         <label className="check" title="Off: the colour of the map's look"><input type="checkbox" checked={!!bld.colour} onChange={(ev) => set({ colour: ev.target.checked ? '#8f7b69' : undefined })} data-testid="kind-own-colour" /> A colour of its own</label>
         {bld.colour && <label>Colour<input type="color" value={hexOf(bld.colour)} onChange={(ev) => set({ colour: ev.target.value })} data-testid="kind-colour" /></label>}
         <label className="check" title="Drawn stronger, and kept on the map from far out"><input type="checkbox" checked={bld.landmark} onChange={(ev) => set({ landmark: ev.target.checked })} /> Stands out</label>
+        <label title="How high buildings of this kind stand: any number. Empty: not said">Height (m)<input type="number" value={bld.height ?? ''} onChange={(ev) => set({ height: blank(ev.target.value) })} data-testid="kind-height" /></label>
+        <label title="Their floors: any number. Empty: not said">Floors<input type="number" value={bld.floors ?? ''} onChange={(ev) => set({ floors: blank(ev.target.value) })} data-testid="kind-floors" /></label>
       </>}
       {block === 'name' && <>
         <label title="How large the letters are on the ground, on this map">Size (m)<input type="number" min={0.1} max={1e6} value={sizeForMap(nm.size, long)} onChange={(ev) => set({ size: Math.round((num(ev.target.value, 0.1, 1e6, nm.size) / Math.max(0.05, long / 6000)) * 100) / 100 })} data-testid="kind-size" /></label>
@@ -91,6 +96,7 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
         <label>Colour<select value={nm.colour.startsWith('#') ? 'own' : nm.colour} onChange={(ev) => set({ colour: ev.target.value === 'own' ? '#2b2620' : ev.target.value })}><option value="ink">The look's ink</option><option value="water">The look's water</option><option value="land">The look's green</option><option value="own">A colour of its own</option></select></label>
         {nm.colour.startsWith('#') && <label>Its colour<input type="color" value={hexOf(nm.colour)} onChange={(ev) => set({ colour: ev.target.value })} data-testid="kind-colour" /></label>}
       </>}
+      {f && f.levels.length > 0 && <label title="The level things of this kind lie on, whatever level is in front">Level<select value={(k as { level?: string }).level ?? ''} onChange={(ev) => set({ level: ev.target.value || undefined })} data-testid="kind-level"><option value="">the one in front</option><option value="ground">Ground</option>{f.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       <div className="kind-buttons">
         {others.length > 0 && <button className="small link" onClick={() => setJoining(!joining)} title="Its things become another kind's, and this kind is gone" data-testid="kind-join">Join into…</button>}
         {others.length > 0 && <button className="small link danger" onClick={() => { s.execute((w) => deleteKind(w, block, k.id)); onChoose(others[0]); }} title="The kind leaves the list; the things of this kind stay as they are" data-testid="kind-delete">Delete</button>}

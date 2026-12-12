@@ -1,0 +1,71 @@
+// Any height, any level, a year built and gone (D393): the map's levels (in Layers), and a chosen thing's height,
+// level and years (in its settings). Nothing here is checked or limited: the numbers are the user's.
+import { useStore } from '../store.ts';
+import { flatOf, setFlat, addLevel, changeLevel, deleteLevel, updateThing, GROUND_LEVEL, type FlatSettings, type Thing } from '../../domain/flat.ts';
+import { kindOfThing, levelOf } from '../../domain/flat-kinds.ts';
+
+/** A number typed, or nothing (an empty box means "not set"). */
+const typed = (v: string): number | undefined => { const n = Number(v); return v.trim() !== '' && Number.isFinite(n) ? n : undefined; };
+
+/** The levels of a flat map: which is in front, how the others show, and levels of your own. */
+export function LevelsSection({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
+  const s = useStore();
+  const add = async () => {
+    const name = await s.askText('New level', 'Name of the level (for example "Underground" or "Deck at 300 m")', '', 'Make it');
+    if (name?.trim()) s.execute((w) => addLevel(w, spaceId, name));
+  };
+  const front = (id: string) => s.execute((w) => setFlat(w, spaceId, { front: id }, 'Bring a level to the front'));
+  return (
+    <div className="flat-levels" data-testid="flat-levels">
+      <div className="flat-group-head"><span className="flat-group-name">LEVELS</span><button className="small link" onClick={() => void add()} title="A level of your own: under ground, in the air, on the water, anything" data-testid="level-new">+ Level</button></div>
+      {f.levels.length === 0 ? <div className="muted small-hint">Everything lies on the ground. Add a level for what lies under it or over it.</div> : <>
+        {[...f.levels].sort((a, b) => b.z - a.z).filter((l) => l.z >= 0).map((l) => <LevelRow key={l.id} f={f} spaceId={spaceId} id={l.id} />)}
+        <label className="flat-level-row" data-testid="level-ground"><input type="radio" name="flat-level-front" checked={f.front === GROUND_LEVEL} onChange={() => front(GROUND_LEVEL)} /> <span className="flat-layer-name">Ground</span></label>
+        {[...f.levels].sort((a, b) => b.z - a.z).filter((l) => l.z < 0).map((l) => <LevelRow key={l.id} f={f} spaceId={spaceId} id={l.id} />)}
+        <label className="inline">The other levels<select value={f.others} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { others: e.target.value as FlatSettings['others'] }, 'Show the other levels'))} data-testid="level-others"><option value="faint">faint</option><option value="hidden">hidden</option><option value="full">as the one in front</option></select></label>
+        <div className="muted small-hint">What you draw goes on the level in front; a kind can have a level of its own.</div>
+      </>}
+    </div>
+  );
+}
+function LevelRow({ f, spaceId, id }: { f: FlatSettings; spaceId: string; id: string }) {
+  const s = useStore();
+  const l = f.levels.find((x) => x.id === id)!;
+  return (
+    <div className="flat-level-row" data-testid="level-row">
+      <input type="radio" name="flat-level-front" checked={f.front === l.id} onChange={() => s.execute((w) => setFlat(w, spaceId, { front: l.id }, 'Bring a level to the front'))} title="In front: drawn in full, and what you draw goes here" />
+      <span className="flat-layer-name" title="Double-click to rename" onDoubleClick={async () => { const n = await s.askText('Rename level', 'Name of the level', l.name, 'Rename'); if (n?.trim()) s.execute((w) => changeLevel(w, spaceId, l.id, { name: n })); }}>{l.name}</span>
+      <label className="inline" title="How far above the ground it lies (below: a minus); for the side view and 3D"><input type="number" value={l.z} onChange={(e) => { const z = typed(e.target.value); if (z !== undefined) s.execute((w) => changeLevel(w, spaceId, l.id, { z })); }} data-testid="level-z" /> m</label>
+      <button className="small link" onClick={() => s.execute((w) => deleteLevel(w, spaceId, l.id))} title="Take the level away: what lay on it lies on the ground then">×</button>
+    </div>
+  );
+}
+
+/** A chosen thing's height, floors, level and years. */
+export function ThingStanding({ thing }: { thing: Thing }) {
+  const s = useStore();
+  const f = flatOf(s.world?.get('map_space', s.spaceId));
+  if (!f) return null;
+  const k = kindOfThing(thing) as { height?: number; floors?: number; level?: string } | null;
+  const up = (patch: Record<string, unknown>, label: string) => s.execute((w) => updateThing(w, thing.id, { props: patch }, label));
+  const p = thing.props, tall = thing.kind === 'building' || thing.kind === 'road' || thing.kind === 'area';
+  const numOrBlank = (v: unknown) => (typeof v === 'number' ? v : '');
+  return (
+    <div className="flat-standing" data-testid="flat-standing">
+      {tall && <div className="two">
+        <label title="How high it stands: any number. Empty: its kind's">Height (m)<input type="number" value={numOrBlank(p.height)} placeholder={k?.height !== undefined ? String(k.height) : ''} onChange={(e) => up({ height: typed(e.target.value) }, 'Change the height')} data-testid="thing-height" /></label>
+        {thing.kind === 'building' && <label title="Its floors: any number. Empty: its kind's">Floors<input type="number" value={numOrBlank(p.floors)} placeholder={k?.floors !== undefined ? String(k.floors) : ''} onChange={(e) => up({ floors: typed(e.target.value) }, 'Change the floors')} data-testid="thing-floors" /></label>}
+      </div>}
+      {f.levels.length > 0 && <label>Level<select value={typeof p.lvl === 'string' && (p.lvl === GROUND_LEVEL || f.levels.some((l) => l.id === p.lvl)) ? p.lvl : ''} onChange={(e) => up({ lvl: e.target.value || undefined }, 'Move to another level')} data-testid="thing-level">
+        <option value="">{k ? `Its kind's (${levelName(f, levelOf(f, { kind: thing.kind, props: { ...p, lvl: undefined } }))})` : 'Ground'}</option>
+        {k && <option value={GROUND_LEVEL}>Ground</option>}
+        {f.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+      </select></label>}
+      <div className="two">
+        <label title="The year it was built: before that year it is not on the map. Empty: it was always there">Built (year)<input type="number" value={numOrBlank(p.built)} onChange={(e) => up({ built: typed(e.target.value) }, 'Change the year built')} data-testid="thing-built" /></label>
+        <label title="The year it was gone: from that year on it is not on the map. Empty: it stands">Gone (year)<input type="number" value={numOrBlank(p.gone)} onChange={(e) => up({ gone: typed(e.target.value) }, 'Change the year gone')} data-testid="thing-gone" /></label>
+      </div>
+    </div>
+  );
+}
+export const levelName = (f: FlatSettings, id: string) => (id === GROUND_LEVEL ? 'Ground' : f.levels.find((l) => l.id === id)?.name ?? 'Ground');

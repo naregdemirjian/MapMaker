@@ -68,6 +68,7 @@ export type DialogName =
   | 'poster'
   | 'event-types'
   | 'flat-send'
+  | 'flat-library'
   | 'getting-started'
   | 'give-regions'
   | 'zones'

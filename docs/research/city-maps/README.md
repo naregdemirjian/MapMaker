@@ -102,3 +102,10 @@ pattern to measure with, not a maker: nothing in the app makes it). `1-whole-cit
 follows), `2-an-app-kind-changed` (the app's Road made wide and blue: the roads drawn before follow),
 `3-land-building-name` (kinds of land, building and name of one's own, in another look), `4-deleted-and-joined`
 (Maglev deleted: its line stays; "Avenue" joined into Main road).
+
+## Step C1, third part (D393): heights, levels, years, the library
+
+`c1c/`: the app at 1,916 × 1,118. `1-height-and-floors` (a building 2,000 m high with 400 floors, typed),
+`2-a-level-in-front` (a level "Underground" in front with two lines on it, the ground faint), `3-ground-in-front`
+(the same with the ground in front), `4-year-2000-gone` and `5-year-1920-stands` (a building built 1900 and gone
+1950, at two years of the timeline), `6-library` (the library, "Mine only").

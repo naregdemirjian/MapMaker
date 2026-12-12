@@ -13,7 +13,7 @@ import { flatOf } from './flat.ts';
 
 // ------------------------------------------------------------------------------------------------ the starter kinds
 
-export interface RoadClass { id: string; name: string; width: number; rank: number; style: 'road' | 'dash' | 'rail' | 'wall' | 'hedge'; fill: string; casing?: string; minPx: number; hideBelow: number; /** Drawn as a main road: its colour kept when thin, the looks' main colour. */ main?: boolean; /** Its colours are the user's: no look recolours it. */ own?: boolean }
+export interface RoadClass { id: string; name: string; width: number; rank: number; style: 'road' | 'dash' | 'rail' | 'wall' | 'hedge'; fill: string; casing?: string; minPx: number; hideBelow: number; /** Drawn as a main road: its colour kept when thin, the looks' main colour. */ main?: boolean; /** Its colours are the user's: no look recolours it. */ own?: boolean; /** How high it stands, m (a wall, a deck); the level it lies on (D393). */ height?: number; level?: string }
 export const ROAD_CLASSES: RoadClass[] = [
   { id: 'main', name: 'Main road', main: true, width: 12, rank: 6, style: 'road', fill: '#f6d36b', casing: '#8a6a32', minPx: 1.6, hideBelow: 0 },
   { id: 'road', name: 'Road', width: 8, rank: 5, style: 'road', fill: '#ffffff', minPx: 1.2, hideBelow: 0 },
@@ -26,7 +26,7 @@ export const ROAD_CLASSES: RoadClass[] = [
   { id: 'hedge', name: 'Hedge or fence', width: 2, rank: 0, style: 'hedge', fill: '#5f8a45', minPx: 1, hideBelow: 0.25 },
 ];
 
-export interface Cover { id: string; name: string; fill: string; mark: string; pattern: 'trees' | 'rows' | 'dots' | 'tufts' | 'marsh' | 'rocks' | 'none'; spacing: number; tree?: string; treeEdge?: string; edge?: string; edgeWidth?: number; dash?: number[]; film?: string; /** Its colours are the user's: no look recolours it. */ own?: boolean }
+export interface Cover { id: string; name: string; fill: string; mark: string; pattern: 'trees' | 'rows' | 'dots' | 'tufts' | 'marsh' | 'rocks' | 'none'; spacing: number; tree?: string; treeEdge?: string; edge?: string; edgeWidth?: number; dash?: number[]; film?: string; /** Its colours are the user's: no look recolours it. */ own?: boolean; level?: string }
 export const COVERS: Cover[] = [
   { id: 'wood', name: 'Wood', fill: '#cfe2b6', mark: '#7da462', pattern: 'trees', spacing: 11, tree: '#a9cc8d', treeEdge: '#6c9856', film: '#1e3524' },
   { id: 'pine', name: 'Pine wood', fill: '#c4dab4', mark: '#5f8a55', pattern: 'trees', spacing: 8, tree: '#8fb87f', treeEdge: '#4f7d48', film: '#1a3122' },
@@ -43,7 +43,7 @@ export const COVERS: Cover[] = [
   { id: 'yard', name: 'Yards and squares', fill: '#ece6dc', mark: '#cdbfae', pattern: 'none', spacing: 10, edge: '#cdbfae', film: '#202023' },
 ];
 
-export interface BuildingClass { id: string; name: string; landmark: boolean; symbol?: string; /** A colour of its own (unset: the look's). */ colour?: string }
+export interface BuildingClass { id: string; name: string; landmark: boolean; symbol?: string; /** A colour of its own (unset: the look's). */ colour?: string; /** How high it stands, m, and its floors: any number (D393). */ height?: number; floors?: number; level?: string }
 export const BUILDING_CLASSES: BuildingClass[] = [
   { id: 'house', name: 'House', landmark: false }, { id: 'barn', name: 'Barn or shed', landmark: false }, { id: 'hall', name: 'Hall', landmark: false },
   { id: 'warehouse', name: 'Warehouse', landmark: false }, { id: 'church', name: 'Church', landmark: true, symbol: 'religious-christian' },
@@ -54,7 +54,7 @@ export const BUILDING_CLASSES: BuildingClass[] = [
 ];
 
 /** Kinds of names: their size on the ground for a map 6 km across (scaled with the map), font and manner. */
-export interface NameKind { id: string; name: string; size: number; font: string; weight: string; italic: boolean; caps: boolean; spacing: number; /** The look's ink, water or land colour, or a colour of its own (#rrggbb). */ colour: string; centred: boolean; /** On the screen, px: never smaller or larger, whatever the zoom. */ px: [number, number] }
+export interface NameKind { id: string; name: string; size: number; font: string; weight: string; italic: boolean; caps: boolean; spacing: number; /** The look's ink, water or land colour, or a colour of its own (#rrggbb). */ colour: string; centred: boolean; /** On the screen, px: never smaller or larger, whatever the zoom. */ px: [number, number]; level?: string }
 export const NAME_KINDS: NameKind[] = [
   { id: 'town', name: 'Town or city', size: 72, font: '"Georgia", serif', weight: '600', italic: false, caps: true, spacing: 0.32, colour: 'ink', centred: true, px: [15, 46] },
   { id: 'village', name: 'Village', size: 42, font: '"Georgia", serif', weight: '600', italic: false, caps: false, spacing: 0, colour: 'ink', centred: false, px: [12, 28] },
@@ -145,6 +145,28 @@ export const roadClass = (id: unknown): RoadClass => inUse.get('road', id);
 export const coverOf = (id: unknown): Cover => inUse.get('area', id);
 export const buildingClass = (id: unknown): BuildingClass => inUse.get('building', id);
 export const nameKind = (id: unknown): NameKind => inUse.get('name', id);
+
+const KIND_OF_THING: Record<string, [KindBlock, string] | undefined> = { road: ['road', 'cls'], area: ['area', 'cover'], building: ['building', 'cls'], name: ['name', 'nk'] };
+/** The kind of a thing, if it is of a block that has kinds. */
+export function kindOfThing(t: { kind: string; props: Record<string, unknown> }): AnyKind | null {
+  const b = KIND_OF_THING[t.kind];
+  return b ? inUse.get(b[0], t.props[b[1]]) : null;
+}
+/** The level a thing lies on (D393): its own, else its kind's, else the ground; a level that is no more: the ground. */
+export function levelOf(f: { levels: ReadonlyArray<{ id: string }> }, t: { kind: string; props: Record<string, unknown> }): string {
+  if (!f.levels.length) return 'ground';
+  // (A thing's own level is `lvl`: a lake's `level` is its water's height.)
+  const own = t.props.lvl ?? kindOfThing(t)?.level;
+  return typeof own === 'string' && f.levels.some((l) => l.id === own) ? own : 'ground';
+}
+/** How high a thing stands, metres: its own height, its kind's, or three metres a floor; unknown: null. */
+export function heightOf(t: { kind: string; props: Record<string, unknown> }): number | null {
+  const k = kindOfThing(t) as { height?: number; floors?: number } | null;
+  const h = t.props.height ?? k?.height;
+  if (typeof h === 'number') return h;
+  const fl = t.props.floors ?? k?.floors;
+  return typeof fl === 'number' ? fl * 3 : null;
+}
 
 // ------------------------------------------------------------------------------------------------ changing them
 
@@ -248,4 +270,49 @@ export function resetKind(world: World, block: KindBlock, id: string): CommandRe
   const e = kindsOf(world).by[block].get(id) as KindEntry | undefined;
   if (!e?.starter) throw new Error('Only a kind that came with the app can be set back.');
   return run(world, `${e.kind.name} as it came`, (tx) => tx.remove('flat_kind', rowId(block, id)));
+}
+
+// ------------------------------------------------------------------------------------------------ the library, and packs (D393)
+
+/** A pack: a library in one file, to bring into another project. (Kinds today; stamps, recipes, looks and names later.) */
+export const PACK_KIND = 'mapmaker-pack';
+export interface Pack { kind: typeof PACK_KIND; version: 1; name: string; kinds: Array<{ block: KindBlock; id: string; name: string; settings: Record<string, unknown> }> }
+/** A project's library as a pack: the kinds the user made, and the app's kinds as the user changed them. */
+export function packOf(world: World, name: string): Pack {
+  const k = kindsOf(world), out: Pack = { kind: PACK_KIND, version: 1, name: cleanName(name) || 'Library', kinds: [] };
+  for (const b of KIND_BLOCKS) for (const e of k.by[b.id].values()) {
+    if (e.gone || e.into || (e.starter && !e.changed)) continue;
+    // (A level belongs to one map, not to the library.)
+    const { id, name: n, level: _l, ...settings } = e.kind as unknown as Record<string, unknown>;
+    void _l;
+    out.kinds.push({ block: b.id, id: String(id), name: String(n), settings });
+  }
+  return out;
+}
+/** What a file holds, if it is a pack. */
+export function packFrom(json: unknown): Pack | null {
+  const j = json as Partial<Pack> | null;
+  if (!j || typeof j !== 'object' || j.kind !== PACK_KIND || !Array.isArray(j.kinds)) return null;
+  const kinds = j.kinds.filter((x) => x && KIND_BLOCKS.some((b) => b.id === x.block) && typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) && typeof x.name === 'string' && cleanName(x.name) && x.settings && typeof x.settings === 'object')
+    .map((x) => ({ block: x.block, id: x.id, name: cleanName(x.name), settings: { ...x.settings } }));
+  return { kind: PACK_KIND, version: 1, name: typeof j.name === 'string' ? cleanName(j.name) : 'Library', kinds };
+}
+/**
+ * Bring a pack into a project (one undo step): a kind the project does not have is added; one it has (the same
+ * kind brought in before, or an app's kind) takes the pack's settings and name.
+ */
+export function importPack(world: World, pack: Pack): CommandResult<{ added: number; changed: number }> {
+  return run(world, `Bring in the pack ${pack.name}`, (tx) => {
+    let added = 0, changed = 0;
+    for (const x of pack.kinds) {
+      const { id: _i, name: _n, level: _l, ...settings } = x.settings as Record<string, unknown>;
+      void _i; void _n; void _l;
+      const has = kindsOf(tx.world).by[x.block].get(x.id) as KindEntry | undefined;
+      const { id: _a, name: _b, ...base } = (has?.kind ?? kindsOf(tx.world).get(x.block, FALLBACK[x.block])) as unknown as Record<string, unknown>;
+      void _a; void _b;
+      put(tx, x.block, x.id, { name: x.name, props: { ...base, ...settings }, gone: false, into: '' });
+      if (has) changed++; else added++;
+    }
+    return { added, changed };
+  });
 }

@@ -5,7 +5,7 @@
 // projection times the hidden sphere's radius, D44).
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
-import { flatOf, thingsOf, shownThing, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { flatOf, thingsOf, shownThing, standsIn, hasYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
@@ -118,7 +118,32 @@ export class FlatPainter {
   /** Whether a part of the map (not a layer's things) is drawn now. */
   private drawsPart(p: FlatPart): boolean { return !this.only || this.only.part === p; }
   /** The things kept singly that are shown (and the layer drawn alone, though hidden). */
-  private shownOf(world: World, spaceId: string, f: FlatSettings): Thing[] { return thingsOf(world, spaceId).filter((t) => shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)); }
+  private shownOf(world: World, spaceId: string, f: FlatSettings): Thing[] { return thingsOf(world, spaceId).filter((t) => (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.seen(f, t)); }
+
+  // ---------------------------------------------------------------------------------------------- levels and years (D393)
+
+  /** The year the map is seen in (the timeline's; null: no year, everything stands). */
+  year: number | null = null;
+  /** How strongly things are drawn just now (those not on the level in front: faintly). */
+  private fade = 1;
+  /** Whether a thing is on the map now: standing in the year seen, and not on a level that is hidden. */
+  seen(f: FlatSettings, t: { kind: string; props: Record<string, unknown> }): boolean {
+    return standsIn(t, this.year) && !(f.levels.length > 0 && f.others === 'hidden' && levelOf(f, t) !== f.front);
+  }
+  /** Whether a thing lies on the level in front (on a map without levels of its own: always). */
+  inFront(f: FlatSettings, t: { kind: string; props: Record<string, unknown> }): boolean { return !f.levels.length || f.others === 'full' || levelOf(f, t) === f.front; }
+  /** What of the timeline's date changes a map's picture: its year, if anything on the map has years. */
+  viewKey(world: World, spaceId: string): string { return hasYears(world, spaceId) ? String(this.year) : ''; }
+  /** Draw lists of things level by level: the levels behind faintly first, the level in front over them. */
+  private eachLevel(c: CanvasRenderingContext2D, f: FlatSettings, lists: () => Iterable<readonly Thing[]>, fn: (things: readonly Thing[]) => void): void {
+    if (!f.levels.length || f.others !== 'faint') { for (const things of lists()) fn(things); return; }
+    for (const front of [false, true]) {
+      c.save();
+      this.fade = front ? 1 : 0.28; c.globalAlpha *= this.fade;
+      for (const things of lists()) { const part = things.filter((t) => (levelOf(f, t) === f.front) === front); if (part.length) fn(part); }
+      c.restore(); this.fade = 1;
+    }
+  }
 
   // ---------------------------------------------------------------------------------------------- a city's numbers
   //
@@ -153,7 +178,7 @@ export class FlatPainter {
     const far = !exact && CHUNK_M * x.a < FAR_PX && n > FAR_COUNT;
     this.lastCity.mode = far ? 'far' : exact ? 'exact' : 'near';
     if (far) return { far, one: true, lists: () => [rows] };
-    const shown = (t: Thing) => (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.draws(t);
+    const shown = (t: Thing) => (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.draws(t) && this.seen(f, t);
     if (squares.length <= 150) {
       const all: Thing[] = [];
       for (const r of squares) for (const t of chunkThings(r)) if (shown(t)) all.push(t);
@@ -173,7 +198,7 @@ export class FlatPainter {
   private drawFar(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox, group: 'under' | 'over', passes: Set<string>): void {
     const level = Math.max(0, Math.min(8, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
     const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
-    const sig = `${world.tableRevision('flat_kind')}|${f.look}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
+    const sig = `${world.tableRevision('flat_kind')}|${this.viewKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${f.look}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
     const rev = world.tableRevision('flat_chunk');
     // The pictures that hold something of this group in the view.
     const need = new Map<string, [number, number]>();
@@ -249,8 +274,13 @@ export class FlatPainter {
     const hidden = new Map<string, boolean>();
     const shows = (layer: string) => { let h = hidden.get(layer); if (h === undefined) { const l = f.layers.find((q) => q.id === layer); hidden.set(layer, (h = !l || !!l.hidden || f.hidden.includes(l.group))); } return !h; };
     // (Each square from its far summary: the lines and areas as they are, the buildings as specks.)
+    // (The levels behind faintly first, the level in front over them: as near in, D393.)
+    const faint = f.levels.length > 0 && f.others === 'faint';
+    for (const front of faint ? [false, true] : [true]) {
+    cc.globalAlpha = faint && !front ? 0.28 : 1;
+    const mine = (t: { kind: string; props: Record<string, unknown> }) => this.seen(f, t) && (!faint || (levelOf(f, t) === f.front) === front);
     for (const r of rows) {
-      const far = chunkFar(r), rest = far.rest.filter((t) => shows(t.layer));
+      const far = chunkFar(r), rest = far.rest.filter((t) => shows(t.layer) && mine(t));
       if (rest.length) {
         any = true;
         if (group === 'under') { if (passes.has('flat-water')) this.drawWater(cc, rest, pal, x, vb); if (passes.has('flat-land')) this.drawLand(cc, world, spaceId, rest, pal, x, vb); }
@@ -259,12 +289,13 @@ export class FlatPainter {
     }
     if (group === 'over' && passes.has('flat-buildings')) for (const r of rows) {
       for (const s of chunkFar(r).specks) {
-        if (!shows(s.layer)) continue;
+        if (!shows(s.layer) || !mine({ kind: 'building', props: s.props })) continue;
         any = true;
         { const k = buildingClass(s.props.cls); cc.fillStyle = String(s.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building)); }
         const at = s.at;
         for (let k = 0; k < at.length; k += 4) { const w = at[k + 2] * a + 2 * grow, h = at[k + 3] * a + 2 * grow; cc.fillRect(x.e + at[k] * a - w / 2, x.f - at[k + 1] * a - h / 2, w, h); }
       }
+    }
     }
     return any ? cv : null;
   }
@@ -304,8 +335,8 @@ export class FlatPainter {
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
     const scene = this.scene(world, spaceId, f, x, vb);
     if (scene.far && (passes.has('flat-water') || passes.has('flat-land'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'under', passes);
-    if (passes.has('flat-water')) for (const things of scene.lists()) this.drawWater(c, things, pal, x, vb);
-    if (passes.has('flat-land')) for (const things of scene.lists()) this.drawLand(c, world, spaceId, things, pal, x, vb);
+    if (passes.has('flat-water')) this.eachLevel(c, f, scene.lists, (things) => this.drawWater(c, things, pal, x, vb));
+    if (passes.has('flat-land')) this.eachLevel(c, f, scene.lists, (things) => this.drawLand(c, world, spaceId, things, pal, x, vb));
     if (passes.has('flat-pictures')) this.drawPictures(c, this.shownOf(world, spaceId, f).filter((t) => this.draws(t)), x, vb, 'ground', view, seconds);
     c.restore();
     this.lastMs = performance.now() - t0;
@@ -620,9 +651,9 @@ export class FlatPainter {
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
     if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
-    if (passes.has('flat-roads')) for (const things of scene.lists()) this.drawRoads(c, world, spaceId, things, pal, x, vb);
-    if (passes.has('flat-buildings')) for (const things of scene.lists()) this.drawBuildings(c, things, pal, x, vb);
-    if (passes.has('flat-symbols')) this.drawSymbols(c, this.shownOf(world, spaceId, f).filter((t) => this.draws(t)), pal, x, vb);
+    if (passes.has('flat-roads')) this.eachLevel(c, f, scene.lists, (things) => this.drawRoads(c, world, spaceId, things, pal, x, vb));
+    if (passes.has('flat-buildings')) this.eachLevel(c, f, scene.lists, (things) => this.drawBuildings(c, things, pal, x, vb));
+    if (passes.has('flat-symbols')) { const syms = this.shownOf(world, spaceId, f).filter((t) => this.draws(t)); this.eachLevel(c, f, () => [syms], (things) => this.drawSymbols(c, things, pal, x, vb)); }
     c.restore();
     this.shapesMs = performance.now() - t0;
   }
@@ -640,13 +671,14 @@ export class FlatPainter {
     const squares = chunksIn(world, spaceId, vb);
     if (squares.length && squares.length <= 150 && (this.only || this.mediaChannel === 'export' || CHUNK_M * x.a >= FAR_PX || squares.reduce((n, r) => n + headOf(r).n, 0) <= FAR_COUNT)) {
       const all: Thing[] = [];
-      for (const r of squares) for (const t of chunkThings(r)) if (t.name && (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer))) all.push(t);
+      for (const r of squares) for (const t of chunkThings(r)) if (t.name && (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.seen(f, t)) all.push(t);
       things = [...all, ...things];
     }
     const W = f.width / 2, H = f.height / 2;
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
-    if (passes.has('flat-names') && (!this.only || this.only.layer || this.only.part === 'along')) this.drawNames(c, view, world, spaceId, things, pal, x, vb);
+    // (Names of the level in front only, where the others are faint: a faint name is only in the way.)
+    if (passes.has('flat-names') && (!this.only || this.only.layer || this.only.part === 'along')) this.drawNames(c, view, world, spaceId, f.levels.length ? things.filter((t) => this.inFront(f, t)) : things, pal, x, vb);
     c.restore();
     if (passes.has('flat-sheet') && f.sheet.on) { if (this.drawsPart('sheet')) this.drawSheet(c, view, world, spaceId, f, chunksOf(world, spaceId).length ? [...things, ...sortsAsThings(world, spaceId, f)] : things, pal, x); }
     else if (passes.has('flat-ground') && f.look !== 'plain' && this.drawsPart('sheet')) {
@@ -1123,7 +1155,7 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
   return out.slice(0, 24);
 }
 import { symbolName } from './flat-symbols.ts';
-import { kindsInUse, useKinds, type NameKind } from '../domain/flat-kinds.ts';
+import { kindsInUse, useKinds, levelOf, type NameKind } from '../domain/flat-kinds.ts';
 void ringArea; void pointInRing;
 /** The colour of a name of a kind: the look's ink, water or land colour, or the kind's own. */
 const nameColour = (k: NameKind, pal: FlatPalette, along = false): string => (k.colour === 'water' ? pal.bank : k.colour === 'land' ? (along ? pal.ink : '#4d6b3a') : k.colour.startsWith('#') ? k.colour : pal.ink);

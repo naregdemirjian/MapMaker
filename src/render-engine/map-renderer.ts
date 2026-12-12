@@ -38,7 +38,7 @@ import { cityShown, placeMetaOf, DEFAULT_CITY_FILTER, type CityFilter } from '..
 import { lookedEntity, groupLookOf } from '../domain/group-looks.ts';
 import { drawingsOf, drawingShows, type Drawing, type LL as DrawLL, type Pt as DrawPt } from '../domain/drawings.ts';
 import { paintDrawings } from './drawings.ts';
-import { cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
+import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../presentation/sequence.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
@@ -2005,6 +2005,8 @@ export class MapRenderer {
   render(ctx: CanvasRenderingContext2D, view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions): void {
     if (view.camera.projection === 'globe') { this.renderGlobe(ctx, view, world, engine, spaceId, t, opts); return; }
     const style = opts.style ?? DEFAULT_STYLE;
+    // (A flat map is seen in the timeline's year: what has a year built or gone stands or not by it, D393.)
+    { const sp0 = world.get('map_space', spaceId); this.flatPainter.year = sp0?.kind === 'plane' ? calendarOfSpace(sp0).toCivil(t).year : null; }
     const arr = world.arrangement(spaceId);
     const u = view.unit;
     this.frameUnit = u;
@@ -2126,7 +2128,7 @@ export class MapRenderer {
       const gridStep = opts.passes.has('graticule') && view.camera.projection === 'flat' && space?.radius_m ? Math.floor(Math.log10(view.width / view.projection.scale()) * 3) : 0;
       const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || lakesShape || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}${lakesShape ? `|pl:${lakeKey}` : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}${terrain.nest ? `|n:${terrain.nest.key}` : ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
       const landStyle = opts.basemapStyle ?? DEFAULT_BASEMAP_STYLE;
-      const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}${flatUnder ? `|flat:${FLAT_UNDER.filter((p) => opts.passes.has(p)).join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}|${this.flatPainter.tilesEpoch}${flatMoves(world, spaceId) ? `|${opts.mediaSeconds ?? 0}|${opts.mediaChannel ?? 'live'}` : ''}` : ''}`, `${gridStep}`);
+      const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}${flatUnder ? `|flat:${FLAT_UNDER.filter((p) => opts.passes.has(p)).join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}|${this.flatPainter.tilesEpoch}|${this.flatPainter.viewKey(world, spaceId)}${flatMoves(world, spaceId) ? `|${opts.mediaSeconds ?? 0}|${opts.mediaChannel ?? 'live'}` : ''}` : ''}`, `${gridStep}`);
       // (One kept picture per combination of parts: an export draws several passes of each frame.)
       base = { name: `base:${wantsBackground ? 'o' : ''}${wantsTerrain ? 't' : ''}${opts.passes.has('graticule') ? 'g' : ''}${wantsLand ? 'l' : ''}`, key: baseKey, draw: (c) => {
         if (wantsBackground) {
@@ -2878,7 +2880,7 @@ export class MapRenderer {
     if (flatHere) {
       // (Roads, buildings and symbols kept as a picture that slides while the map is dragged; names placed every frame.)
       const shapes = (['flat-roads', 'flat-buildings', 'flat-symbols'] as const).filter((p) => opts.passes.has(p));
-      if (shapes.length) this.layered('flat-shapes', ctx, partKey(`flat-shapes|${shapes.join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}|${this.flatPainter.tilesEpoch}`), at, (c) => this.flatPainter.overShapes(c, view, world, spaceId, opts.passes));
+      if (shapes.length) this.layered('flat-shapes', ctx, partKey(`flat-shapes|${shapes.join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}|${this.flatPainter.tilesEpoch}|${this.flatPainter.viewKey(world, spaceId)}`), at, (c) => this.flatPainter.overShapes(c, view, world, spaceId, opts.passes));
       if ((['flat-names', 'flat-pictures', 'flat-sheet', 'flat-ground'] as const).some((p) => opts.passes.has(p))) this.flatPainter.overTop(ctx, view, world, spaceId, opts.passes, opts.mediaSeconds ?? 0);
     }
     this.lastCities = cities.map((c) => ({ entity: c.entity, name: c.name, x: c.x, y: c.y, lon: c.lon, lat: c.lat, moving: false, named: c.drawn, box: c.box, size: c.size, weight: c.weight, dot: c.r }));

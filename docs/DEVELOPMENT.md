@@ -146,6 +146,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `joinKind`, `resetKind`). `roadClass(id)`, `coverOf`, `buildingClass`, `nameKind` read the kinds in use: call
   `useKinds(world)` first where a world is worked on outside the painter and the store. The interface:
   `src/ui/components/FlatKinds.tsx` (`KindChooser` in the tools' panel, `SaveAsKind` in a thing's settings).
+  (D393) **Heights, levels, years, packs**: a thing's `props.height`, `floors`, `lvl` (its level), `built`, `gone`;
+  a map's `levels`, `front`, `others` in its flat settings. The painter draws what `seen` says (the timeline's year,
+  hidden levels) level by level (`eachLevel`); `MapRenderer.render` sets `flatPainter.year`. The interface:
+  `FlatLevels.tsx` (levels in Layers, a thing's height, level and years), `FlatLibrary.tsx` (the library and packs).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

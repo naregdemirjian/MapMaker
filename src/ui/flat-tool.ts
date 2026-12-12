@@ -1,5 +1,8 @@
 // The Build tool of a flat map (D381) on the map: what a press, a drag, a click, a double-click and the keys do in each
 // step of the build bar, choosing and moving things with Select, and what is shown while drawing.
+import { useKinds, kindOfThing } from '../domain/flat-kinds.ts';
+import { GROUND_LEVEL } from '../domain/flat.ts';
+import type { World } from '../world-model/world.ts';
 import { store } from './store.ts';
 import type { View } from '../render-engine/camera.ts';
 import { rotatePoint } from '../render-engine/camera.ts';
@@ -37,6 +40,19 @@ const metresPerPx = (view: View) => { const sp = store.world!.get('map_space', s
 // ------------------------------------------------------------------------------------------------ choosing
 
 /** The thing under a place of the view: names and symbols first, then buildings, roads, water, pictures, land. */
+/**
+ * Add things to the map worked on. On a map with levels of its own they go on the level in front (D393), but for a
+ * thing whose kind has a level of its own, and one that was given a level.
+ */
+function addOnLevel(world: World, things: NewThing[], label?: string) {
+  const f = flatHere()?.f;
+  if (f && f.levels.length && f.front !== GROUND_LEVEL) {
+    useKinds(world);
+    things = things.map((t) => (t.props?.lvl !== undefined || kindOfThing({ kind: t.kind, props: t.props ?? {} })?.level ? t : { ...t, props: { ...(t.props ?? {}), lvl: f.front } }));
+  }
+  return addThings(world, store.spaceId, things, label);
+}
+
 export function flatThingAt(view: View, p: Pt): string | null {
   const here = flatHere();
   if (!here) return null;
@@ -46,7 +62,7 @@ export function flatThingAt(view: View, p: Pt): string | null {
   const mpp = metresPerPx(view), tol = 5 * mpp;
   // (The things kept singly, and those of the squares under the pointer, D391: last, so that what was drawn by hand
   // over a city's made things is chosen first.)
-  const things = thingsIn(store.world!, store.spaceId, [q[0] - tol, q[1] - tol, q[0] + tol, q[1] + tol]).filter((t) => shownThing(here.f, t) && !here.f.layers.find((l) => l.id === t.layer)?.locked);
+  const things = thingsIn(store.world!, store.spaceId, [q[0] - tol, q[1] - tol, q[0] + tol, q[1] + tol]).filter((t) => shownThing(here.f, t) && !here.f.layers.find((l) => l.id === t.layer)?.locked && store.renderer.flatPainter.seen(here.f, t) && store.renderer.flatPainter.inFront(here.f, t));
   for (const n of store.renderer.flatPainter.lastNames) if (ux >= n.box[0] && ux <= n.box[2] && uy >= n.box[1] && uy <= n.box[3] && things.some((t) => t.id === n.id)) return n.id;
   const x = planXform(view, radiusOf(here.sp));
   const order: Array<(t: Thing) => boolean> = [
@@ -171,7 +187,7 @@ export function flatUp(view: View, p: Pt): boolean {
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) { redraw(); return true; }
     if (tool.step === 'roads') {
       const r = tool.roads, roads = streetGrid(a, b, r.spacing, r.angle, r.cls).map((t) => ({ ...t, props: { ...t.props, ...(r.width !== roadClass(r.cls).width ? { width: r.width } : {}), bridges: r.bridges } }));
-      store.execute((w) => addThings(w, store.spaceId, roads, `Add a grid of ${roads.length} streets`));
+      store.execute((w) => addOnLevel(w, roads, `Add a grid of ${roads.length} streets`));
     } else {
       // A building squared to the street nearest it (or to the map), its corners where the drag began and ended.
       const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -179,7 +195,7 @@ export function flatUp(view: View, p: Pt): boolean {
       const ux = Math.cos(ang), uy = Math.sin(ang), dx = b[0] - a[0], dy = b[1] - a[1];
       const w = Math.abs(dx * ux + dy * uy), dd = Math.abs(-dx * uy + dy * ux);
       const k = buildingClass(tool.buildings.cls);
-      store.execute((wd) => addThings(wd, store.spaceId, [{ kind: 'building', props: { cls: k.id }, geom: rectRing(mid[0], mid[1], Math.max(2, w), Math.max(2, dd), ang) }, ...(k.symbol ? [{ kind: 'symbol' as const, props: { sym: k.symbol, size: sizeForMap(30, Math.max(flatHere()!.f.width, flatHere()!.f.height)) }, geom: [mid[0], mid[1]] }] : [])], `Add a ${k.name.toLowerCase()}`));
+      store.execute((wd) => addOnLevel(wd, [{ kind: 'building', props: { cls: k.id }, geom: rectRing(mid[0], mid[1], Math.max(2, w), Math.max(2, dd), ang) }, ...(k.symbol ? [{ kind: 'symbol' as const, props: { sym: k.symbol, size: sizeForMap(30, Math.max(flatHere()!.f.width, flatHere()!.f.height)) }, geom: [mid[0], mid[1]] }] : [])], `Add a ${k.name.toLowerCase()}`));
     }
   } else if (d.kind === 'move') {
     const t = thingById(store.world!, d.id);
@@ -261,7 +277,7 @@ function finishDraft(): void {
       break;
     default: return;
   }
-  const ids = store.execute((w) => addThings(w, store.spaceId, things, label));
+  const ids = store.execute((w) => addOnLevel(w, things, label));
   if (ids && ids.length === 1) store.set({ selection: { kind: 'flat', id: ids[0] } });
   redraw();
 }
@@ -273,7 +289,7 @@ function addRiver(line: number[]): void {
   const props = { source: stream ? 1 : w.source, mouth: stream ? Math.min(4, w.mouth) : w.mouth, carve: w.carve };
   const carve = w.carve > 0 ? carveAlong(store.world!, store.spaceId, line, w.carve, Math.max(props.mouth * 4, 40)) : null;
   const ids = store.execute((wd) => {
-    const r = addThings(wd, store.spaceId, [{ kind: 'river', props, geom: line }], stream ? 'Add a stream' : 'Add a river');
+    const r = addOnLevel(wd, [{ kind: 'river', props, geom: line }], stream ? 'Add a stream' : 'Add a river');
     if (!carve) return r;
     // (The valley it cuts, in the same step: one undo takes both back.)
     const tx = new Tx(wd);
@@ -298,7 +314,7 @@ function makeLake(q: Pt): void {
   const h0 = heightAt(hs, q[0], q[1]), level = Math.min(h0 + store.flatTool.water.rise, spillLevel(hs, q[0], q[1], store.flatTool.water.rise, here.f.ground.sea) - 0.02);
   const ring = level > h0 + 0.05 ? lakeOutline(hs, q[0], q[1], level) : null;
   if (!ring || ring.length < 6) { store.toast('No hollow here: water would run away downhill. Click in a hollow (dig one with Ground → Brushes → Lower), or draw a lake by hand.', 'info'); return; }
-  const ids = store.execute((w) => addThings(w, store.spaceId, [{ kind: 'lake', props: { level }, geom: ring }], 'Add a lake'));
+  const ids = store.execute((w) => addOnLevel(w, [{ kind: 'lake', props: { level }, geom: ring }], 'Add a lake'));
   if (ids?.length) store.set({ selection: { kind: 'flat', id: ids[0] } });
 }
 
@@ -308,7 +324,7 @@ function fillBlockAt(q: Pt): boolean {
   const b = store.flatTool.buildings;
   const made = fillBlock(store.world!, store.spaceId, ring, { frontage: b.frontage, depth: b.depth, gap: b.gap, seed: seedOf(ring.join(',')) });
   if (!made.length) { store.toast('No house fits in that block: make the houses smaller.', 'info'); return true; }
-  store.execute((w) => addThings(w, store.spaceId, made, `Fill a block with ${made.length} houses`));
+  store.execute((w) => addOnLevel(w, made, `Fill a block with ${made.length} houses`));
   return true;
 }
 
@@ -331,13 +347,13 @@ function housesAlongNear(q: Pt, mpp: number): void {
   const b = store.flatTool.buildings, k = roadClass(road.t.props.cls);
   const made = housesAlong(store.world!, store.spaceId, smoothRoad(road.t), { roadWidth: Number(road.t.props.width ?? k.width), frontage: b.frontage, depth: b.depth, gap: b.gap, setback: 1.5, sides: 'both', seed: seedOf(road.t.id) + store.world!.tableRevision('flat_thing'), skipId: road.t.id });
   if (!made.length) { store.toast('No room for houses along that road.', 'info'); return; }
-  store.execute((w) => addThings(w, store.spaceId, made, `Build ${made.length} houses along ${road.t.name || 'the road'}`));
+  store.execute((w) => addOnLevel(w, made, `Build ${made.length} houses along ${road.t.name || 'the road'}`));
 }
 
 function placeSymbol(q: Pt): void {
   const here = flatHere()!, s = store.flatTool.symbols;
   const size = s.size > 0 ? s.size : sizeForMap(30, Math.max(here.f.width, here.f.height));
-  const ids = store.execute((w) => addThings(w, store.spaceId, [{ kind: 'symbol', props: { sym: s.sym, size }, geom: q }], 'Add a symbol'));
+  const ids = store.execute((w) => addOnLevel(w, [{ kind: 'symbol', props: { sym: s.sym, size }, geom: q }], 'Add a symbol'));
   if (ids?.length) store.set({ selection: { kind: 'flat', id: ids[0] } });
 }
 
@@ -346,7 +362,7 @@ async function placeName(q: Pt): Promise<void> {
   const text = n.text.trim() || (await store.askText('A name', `The ${k.name.toLowerCase()}'s name`, '', 'Place it'))?.trim();
   if (!text) return;
   const size = sizeForMap(k.size, Math.max(here.f.width, here.f.height));
-  const ids = store.execute((w) => addThings(w, store.spaceId, [{ kind: 'name', name: text, props: { nk: k.id, size }, geom: q }], `Add the name "${text}"`));
+  const ids = store.execute((w) => addOnLevel(w, [{ kind: 'name', name: text, props: { nk: k.id, size }, geom: q }], `Add the name "${text}"`));
   if (ids?.length) store.set({ selection: { kind: 'flat', id: ids[0] } });
 }
 
@@ -372,7 +388,7 @@ async function placePicture(view: View, p: Pt, q: Pt): Promise<void> {
     const ratio = img && img.naturalWidth ? img.naturalHeight / img.naturalWidth : vid && vid.videoWidth ? vid.videoHeight / vid.videoWidth : 0.66;
     thing = { kind: 'picture', props: { file: pic.file, on: 'ground', w, h: w * ratio, rot: 0, opacity: pic.mode === 'trace' ? 0.5 : pic.opacity, blend: pic.blend, trace: pic.mode === 'trace' }, geom: q };
   }
-  const ids = store.execute((w) => addThings(w, store.spaceId, [thing], pic.mode === 'pin' ? 'Pin a photo' : pic.mode === 'trace' ? 'Put a scan to trace' : 'Add a picture'));
+  const ids = store.execute((w) => addOnLevel(w, [thing], pic.mode === 'pin' ? 'Pin a photo' : pic.mode === 'trace' ? 'Put a scan to trace' : 'Add a picture'));
   if (ids?.length) store.set({ selection: { kind: 'flat', id: ids[0] } });
 }
 

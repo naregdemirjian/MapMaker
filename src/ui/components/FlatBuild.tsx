@@ -11,6 +11,7 @@ import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts'
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
+import { LevelsSection, ThingStanding } from './FlatLevels.tsx';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 
@@ -59,6 +60,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   sheet: '<rect x="4" y="3" width="16" height="18"/><rect x="7" y="6" width="10" height="9"/><path d="M7 18h6"/>',
 }).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
 const SELECT_ICON = { __html: '<path d="M6 3l12 10-6 1 4 7-3 1-3-7-4 4z"/>' };
+const LIBRARY_ICON = { __html: '<path d="M4 4h3v12H4zM8.5 4h3v12h-3zM13.2 5.2l2.8-.8 2.6 11-2.8.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' };
 const Icon = ({ html }: { html: { __html: string } }) => <svg aria-hidden="true" width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinejoin="round" strokeLinecap="round" dangerouslySetInnerHTML={html} />;
 
 function useSteps() {
@@ -91,6 +93,9 @@ export function BuildTools() {
             </button>
           );
         })}
+        <button className="build-step build-library" onClick={() => s.set({ dialog: 'flat-library' })} title="Your library&#10;The kinds of this project in one place; saved as a pack (one file), brought into another project." data-testid="tool-library">
+          <Icon html={LIBRARY_ICON} /><span className="build-name">Library</span>
+        </button>
       </div>
       <div className="build-side" data-testid="build-side">
         {s.tool === 'build' ? <FlatToolOptions side /> : (
@@ -379,6 +384,7 @@ export function FlatLayers() {
         );
       })}
       <div className="muted small-hint">Layers are grouped by kind. The same groups and names are used in every export: Photoshop folders, Illustrator and Inkscape layers, After Effects layers.</div>
+      <LevelsSection f={f} spaceId={spaceId} />
     </div>
   );
 }
@@ -488,6 +494,7 @@ export function FlatThingProperties({ id }: { id: string }) {
         </>}
         {t.props.pin ? <label>Note<textarea value={String(t.props.note ?? '')} onChange={(e) => up({ note: e.target.value }, 'Change the note')} /></label> : null}
       </>}
+      <ThingStanding thing={t} />
       <SaveAsKind thing={t} />
       <button className="small danger" onClick={() => { s.execute((w) => removeThings(w, [t.id])); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>
       <div className="muted small-hint">Drag it to move it; drag its points to reshape it (Alt+click a point takes it away). Delete key takes it away.</div>

@@ -119,3 +119,42 @@ test('kinds are kept with the project and read back the same', () => {
   useKinds(null);
   assert.equal(nameKind('town').caps, true, 'no project: the starter kinds');
 });
+
+test('the library goes out as a pack and into another project: new kinds added, known ones brought up to date, one undo', async () => {
+  const { packOf, packFrom, importPack } = await import('../src/domain/flat-kinds.ts');
+  const { w } = project();
+  const mag = addKind(w, 'road', 'Maglev', { from: 'rail', settings: { width: 14, fill: '#e0218a', own: true, level: 'lv_x' } }).result;
+  const dome = addKind(w, 'building', 'Dome', { from: 'hall', settings: { colour: '#7b4fd6', height: 90 } }).result;
+  const gone = addKind(w, 'area', 'Mistake').result;
+  deleteKind(w, 'area', gone);
+  changeKind(w, 'road', 'street', { width: 9 });
+  const pack = packOf(w, '  My  world ');
+  assert.equal(pack.name, 'My world');
+  assert.deepEqual(pack.kinds.map((k) => `${k.block}/${k.name}`).sort(), ['building/Dome', 'road/Maglev', 'road/Street']);
+  assert.equal(pack.kinds.find((k) => k.id === mag)!.settings.level, undefined, 'a level belongs to a map, not to the library');
+  // Through a file and back.
+  const read = packFrom(JSON.parse(JSON.stringify(pack)))!;
+  assert.deepEqual(read, pack);
+  assert.equal(packFrom({ kind: 'something else', kinds: [] }), null);
+  assert.equal(packFrom(null), null);
+  assert.equal(packFrom({ kind: 'mapmaker-pack', kinds: [{ block: 'road', id: 'bad id!', name: 'x', settings: {} }, { block: 'nothing', id: 'a', name: 'x', settings: {} }] })!.kinds.length, 0);
+  // Into another project.
+  const other = new World(); cmd.seedProject(other, 'Other');
+  const r = importPack(other, read);
+  assert.deepEqual(r.result, { added: 2, changed: 1 });
+  const k = kindsOf(other);
+  assert.equal(k.get('road', mag).name, 'Maglev');
+  assert.equal(k.get('road', mag).fill, '#e0218a');
+  assert.equal(k.get('road', mag).style, 'rail');
+  assert.equal(k.get('building', dome).height, 90);
+  assert.equal(k.get('road', 'street').width, 9);
+  assert.ok(k.entry('road', 'street').changed);
+  // Brought in again after a change at home: brought up to date, not doubled.
+  changeKind(w, 'road', mag, { width: 20 });
+  const again = importPack(other, packOf(w, 'My world'));
+  assert.deepEqual(again.result, { added: 0, changed: 3 });
+  assert.equal(kindsOf(other).get('road', mag).width, 20);
+  assert.equal(kindsOf(other).listed('road').filter((x) => x.name === 'Maglev').length, 1);
+  other.applyDiffs(invertDiffs(again.diffs)); other.applyDiffs(invertDiffs(r.diffs));
+  assert.equal(other.rows('flat_kind').length, 0, 'undone: as it was');
+});
