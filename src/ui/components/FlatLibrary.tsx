@@ -1,9 +1,12 @@
-// Your library (D393): everything you saved, kept in the project. Kinds today (stamps, recipes, looks and lists of
-// names come with their steps). A library goes out as a pack, one file, and into another project.
+// Your library (D393): everything you saved, kept in the project. Kinds, stamps (D396) and layouts (D394) today
+// (recipes, looks and lists of names come with their steps). A library goes out as a pack, one file, and into
+// another project.
 import { useState } from 'react';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
 import { useStore } from '../store.ts';
 import { kindsOf, restoreKind, packOf, packFrom, importPack, KIND_BLOCKS } from '../../domain/flat-kinds.ts';
+import { myStamps, deleteStamp } from '../../domain/flat-stamps.ts';
+import { myLayouts, deleteLayout, layoutKind } from '../../domain/flat-layout.ts';
 
 export function FlatLibraryDialog() {
   const s = useStore();
@@ -11,7 +14,8 @@ export function FlatLibraryDialog() {
   const close = () => s.set({ dialog: null });
   if (!s.world) return null;
   const kinds = kindsOf(s.world);
-  const own = packOf(s.world, 'Library').kinds.length;
+  const stamps = myStamps(s.world), layouts = myLayouts(s.world);
+  const own = packOf(s.world, 'Library').kinds.length + stamps.length + layouts.length;
   const save = async () => {
     const name = await s.askText('Save as a pack', 'Name of the pack (one file, to bring into another project)', 'My library', 'Save');
     if (!name?.trim()) return;
@@ -28,14 +32,14 @@ export function FlatLibraryDialog() {
     try { json = JSON.parse(await file.text()); } catch { /* not a pack */ }
     const pack = packFrom(json);
     if (!pack) { s.toast('That file is not a pack.', 'error'); return; }
-    if (!pack.kinds.length) { s.toast('That pack is empty.', 'error'); return; }
+    if (!pack.kinds.length && !pack.saved?.length) { s.toast('That pack is empty.', 'error'); return; }
     const r = s.execute((w) => importPack(w, pack));
     if (r) s.toast(`${pack.name}: ${r.added} added${r.changed ? `, ${r.changed} brought up to date` : ''}.`);
   };
   return (
     <DialogFrame title="Your library" testId="flat-library" onClose={close} wide>
       <div className="flat-library">
-        <p className="muted">The kinds of this project. They are made and changed in each tool's panel, under Kind.</p>
+        <p className="muted">What this project keeps of yours. Kinds are made and changed in each tool's panel, under Kind; stamps with Select; layouts in the Layout tool.</p>
         <label className="check"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} data-testid="library-mine" /> Mine only</label>
         <div className="library-blocks">
           {KIND_BLOCKS.map((b) => {
@@ -54,10 +58,32 @@ export function FlatLibraryDialog() {
               </div>
             );
           })}
+          <div className="library-block" data-testid="library-stamps">
+            <h4>Stamps</h4>
+            {stamps.length === 0 && <div className="muted">None yet: choose things with Select (Shift and a box), then "Save as a stamp".</div>}
+            {stamps.map((m) => (
+              <div key={m.id} className="library-kind">
+                <span className="library-name">{m.name}</span>
+                <span className="muted small">{m.count.toLocaleString('en')} thing{m.count === 1 ? '' : 's'}, {Math.round(m.w).toLocaleString('en')} × {Math.round(m.h).toLocaleString('en')} m</span>
+                <button className="small link" onClick={() => s.execute((w) => deleteStamp(w, m.id))} data-testid={`library-stamp-delete-${m.id}`}>Delete</button>
+              </div>
+            ))}
+          </div>
+          <div className="library-block" data-testid="library-layouts">
+            <h4>Layouts</h4>
+            {layouts.length === 0 && <div className="muted">None yet: in the Layout tool, "Save as my layout".</div>}
+            {layouts.map((m) => (
+              <div key={m.id} className="library-kind">
+                <span className="library-name">{m.name}</span>
+                <span className="muted small">{layoutKind(m.ask.id).name}</span>
+                <button className="small link" onClick={() => s.execute((w) => deleteLayout(w, m.id))} data-testid={`library-layout-delete-${m.id}`}>Delete</button>
+              </div>
+            ))}
+          </div>
         </div>
         <div className="modal-actions">
-          <label className="file-button" title="Kinds from a pack: new ones are added, ones this project has are brought up to date">Bring in a pack…<input type="file" accept=".json,application/json" onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ''; }} data-testid="library-bring" /></label>
-          <button disabled={!own} onClick={() => void save()} title={own ? 'Your kinds, and the app\'s as you changed them, in one file' : 'Nothing of your own to save yet'} data-testid="library-save">Save as a pack…</button>
+          <label className="file-button" title="Kinds, stamps and layouts from a pack: new ones are added, ones this project has are brought up to date">Bring in a pack…<input type="file" accept=".json,application/json" onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ''; }} data-testid="library-bring" /></label>
+          <button disabled={!own} onClick={() => void save()} title={own ? 'Your kinds (and the app\'s as you changed them), your stamps and your layouts, in one file' : 'Nothing of your own to save yet'} data-testid="library-save">Save as a pack…</button>
           <button className="primary" onClick={close}>Done</button>
         </div>
       </div>

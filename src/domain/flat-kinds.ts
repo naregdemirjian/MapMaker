@@ -279,7 +279,16 @@ export function resetKind(world: World, block: KindBlock, id: string): CommandRe
 
 /** A pack: a library in one file, to bring into another project. (Kinds today; stamps, recipes, looks and names later.) */
 export const PACK_KIND = 'mapmaker-pack';
-export interface Pack { kind: typeof PACK_KIND; version: 1; name: string; kinds: Array<{ block: KindBlock; id: string; name: string; settings: Record<string, unknown> }> }
+export interface Pack {
+  kind: typeof PACK_KIND; version: 1; name: string;
+  kinds: Array<{ block: KindBlock; id: string; name: string; settings: Record<string, unknown> }>;
+  /** What else was saved (D396): stamps and layouts, each as it is kept. */
+  saved?: Array<{ block: SavedBlock; id: string; name: string; props: Record<string, unknown> }>;
+}
+/** The other things a library keeps beside kinds, as rows of the same table: stamps (D396) and layouts (D394). */
+export const SAVED_BLOCKS = ['stamp', 'layout'] as const;
+export type SavedBlock = (typeof SAVED_BLOCKS)[number];
+const isSaved = (b: unknown): b is SavedBlock => (SAVED_BLOCKS as readonly unknown[]).includes(b);
 /** A project's library as a pack: the kinds the user made, and the app's kinds as the user changed them. */
 export function packOf(world: World, name: string): Pack {
   const k = kindsOf(world), out: Pack = { kind: PACK_KIND, version: 1, name: cleanName(name) || 'Library', kinds: [] };
@@ -290,6 +299,12 @@ export function packOf(world: World, name: string): Pack {
     void _l;
     out.kinds.push({ block: b.id, id: String(id), name: String(n), settings });
   }
+  const saved: NonNullable<Pack['saved']> = [];
+  for (const r of [...world.rows('flat_kind')].sort((x, y) => x.created_seq - y.created_seq)) {
+    if (!isSaved(r.block) || r.gone) continue;
+    try { const props = JSON.parse(r.props); if (props && typeof props === 'object') saved.push({ block: r.block, id: r.kind_id, name: r.name, props }); } catch { /* left out */ }
+  }
+  if (saved.length) out.saved = saved;
   return out;
 }
 /** What a file holds, if it is a pack. */
@@ -298,7 +313,9 @@ export function packFrom(json: unknown): Pack | null {
   if (!j || typeof j !== 'object' || j.kind !== PACK_KIND || !Array.isArray(j.kinds)) return null;
   const kinds = j.kinds.filter((x) => x && KIND_BLOCKS.some((b) => b.id === x.block) && typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) && typeof x.name === 'string' && cleanName(x.name) && x.settings && typeof x.settings === 'object')
     .map((x) => ({ block: x.block, id: x.id, name: cleanName(x.name), settings: { ...x.settings } }));
-  return { kind: PACK_KIND, version: 1, name: typeof j.name === 'string' ? cleanName(j.name) : 'Library', kinds };
+  const saved = (Array.isArray(j.saved) ? j.saved : []).filter((x) => x && isSaved(x.block) && typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) && typeof x.name === 'string' && cleanName(x.name) && x.props && typeof x.props === 'object' && !Array.isArray(x.props))
+    .map((x) => ({ block: x.block, id: x.id, name: cleanName(x.name).slice(0, 60), props: x.props }));
+  return { kind: PACK_KIND, version: 1, name: typeof j.name === 'string' ? cleanName(j.name) : 'Library', kinds, ...(saved.length ? { saved } : {}) };
 }
 /**
  * Bring a pack into a project (one undo step): a kind the project does not have is added; one it has (the same
@@ -315,6 +332,14 @@ export function importPack(world: World, pack: Pack): CommandResult<{ added: num
       void _a; void _b;
       put(tx, x.block, x.id, { name: x.name, props: { ...base, ...settings }, gone: false, into: '' });
       if (has) changed++; else added++;
+    }
+    // Stamps and layouts: one of the same name (or brought in before) is written over, another is added.
+    for (const x of pack.saved ?? []) {
+      const rows = tx.world.rows('flat_kind');
+      const was = rows.find((r) => r.block === x.block && r.kind_id === x.id) ?? rows.find((r) => r.block === x.block && !r.gone && r.name.toLowerCase() === x.name.toLowerCase());
+      const props = JSON.stringify(x.props);
+      if (was) { tx.update('flat_kind', { ...was, name: x.name, props, gone: 0 }); changed++; }
+      else { tx.insert('flat_kind', { id: `${x.block}:${x.id}`, block: x.block, kind_id: x.id, name: x.name, props, gone: 0, into_id: '', created_seq: rows.reduce((m, r) => Math.max(m, r.created_seq), 0) + 1 }); added++; }
     }
     return { added, changed };
   });

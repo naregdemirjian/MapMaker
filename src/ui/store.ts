@@ -485,6 +485,8 @@ export class AppStore {
   /** The Build tool of a flat map (D381): its step and each step's options; the points of what is being drawn (plan metres). */
   flatTool: FlatToolState = DEFAULT_FLAT_TOOL;
   flatDraft: number[] = [];
+  /** Many things of a flat map chosen at once (D396): Shift and a box, or Shift and a click, with Select. */
+  flatMany: string[] = [];
   /** The Layout maker's place while a layout is tried (D394): the map it is on, the outline drawn and the centre. Null: none yet. */
   flatLayout: { space: string; outline: number[]; centre: [number, number] } | null = null;
   /** A picture on a flat map being lined up (D386): the points clicked so far, a point on the picture and where it belongs, twice. */

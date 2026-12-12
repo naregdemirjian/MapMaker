@@ -14,6 +14,7 @@ import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
 import { LevelsSection, ThingStanding } from './FlatLevels.tsx';
 import { LayoutOptions } from './FlatLayout.tsx';
+import { StampOptions, FlatManyProperties, saveAsStamp } from './FlatStamps.tsx';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 
@@ -61,6 +62,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   pictures: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 16l5-5 4 4 3-2 6 5"/><circle cx="16" cy="9" r="1.3"/>',
   sheet: '<rect x="4" y="3" width="16" height="18"/><rect x="7" y="6" width="10" height="9"/><path d="M7 18h6"/>',
   layout: '<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/><path d="M12 12V3M12 12l8 4M12 12l-8 4"/>',
+  stamp: '<path d="M9 3h6l-1 8h4v5H6v-5h4zM5 20h14"/>',
 }).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
 const SELECT_ICON = { __html: '<path d="M6 3l12 10-6 1 4 7-3 1-3-7-4 4z"/>' };
 const LIBRARY_ICON = { __html: '<path d="M4 4h3v12H4zM8.5 4h3v12h-3zM13.2 5.2l2.8-.8 2.6 11-2.8.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' };
@@ -69,7 +71,7 @@ const Icon = ({ html }: { html: { __html: string } }) => <svg aria-hidden="true"
 function useSteps() {
   const s = useStore();
   const here = useFlat();
-  const go = (step: BuildStep) => { s.set({ flatTool: { ...s.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null }); };
+  const go = (step: BuildStep) => { s.set({ flatTool: { ...s.flatTool, step }, tool: 'build', flatDraft: [], flatLayout: null, flatMany: [] }); };
   return { s, here, go };
 }
 
@@ -111,7 +113,7 @@ export function BuildTools() {
       </div>
       <div className="build-side" data-testid="build-side">
         {s.tool === 'build' ? <FlatToolOptions side /> : (
-          <div className="flat-options side"><b className="flat-step-name">Select</b><span className="muted">Click a thing on the map to choose it: its settings are at the right. Drag to move the map; the wheel zooms.</span></div>
+          <div className="flat-options side"><b className="flat-step-name">Select</b><span className="muted">Click a thing on the map to choose it: its settings are at the right. Drag to move the map; the wheel zooms.</span><span className="muted" data-testid="select-many-hint">Many at once: hold Shift and drag a box round them, or Shift and click them one by one. Then move, turn, copy or lock them together, or save them as a stamp.</span></div>
         )}
       </div>
     </div>
@@ -179,6 +181,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       <b className="flat-step-name">{step.name}</b>
       {t.step === 'ground' && <GroundOptions f={f} spaceId={spaceId} />}
       {t.step === 'layout' && <LayoutOptions f={f} />}
+      {t.step === 'stamp' && <StampOptions f={f} />}
       {t.step === 'water' && <>
         <span className="seg">{([['river', 'River'], ['stream', 'Stream'], ['lake', 'Lake'], ['draw-lake', 'Draw a lake']] as const).map(([id, name]) => <button key={id} className={`small ${t.water.mode === id ? 'on' : ''}`} onClick={() => { set('water', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`water-${id}`}>{name}</button>)}</span>
         {(t.water.mode === 'river' || t.water.mode === 'stream') && <>
@@ -451,6 +454,11 @@ function OwnUnit({ value, onChange, onDone }: { value: { name: string; metres: s
 }
 
 /** The thing chosen on a flat map: what it is, its name, its layer, its kind's settings. */
+/** The panel for many things of a flat map chosen together (D396). */
+export function FlatManyPanel() {
+  const here = useFlat();
+  return here ? <FlatManyProperties f={here.f} spaceId={here.spaceId} /> : null;
+}
 export function FlatThingProperties({ id }: { id: string }) {
   const s = useStore();
   const here = useFlat();
@@ -516,6 +524,7 @@ export function FlatThingProperties({ id }: { id: string }) {
       </>}
       <ThingStanding thing={t} />
       <SaveAsKind thing={t} />
+      {!(t.kind === 'picture' && t.props.on === 'screen') && <button className="small" onClick={() => void saveAsStamp([t.id], t.name)} title="Kept in this project; placed again with the Stamp tool, anywhere, turned and at any size" data-testid="flat-thing-stamp">Save as a stamp…</button>}
       <label className="check" title="Locked: it cannot be moved, reshaped or deleted, by hand or by a maker, until it is unlocked"><input type="checkbox" checked={locked} onChange={(e) => up({ locked: e.target.checked ? true : undefined }, e.target.checked ? 'Lock' : 'Unlock')} data-testid="flat-thing-locked" /> Locked</label>
       <button className="small danger" disabled={locked} onClick={() => { s.execute((w) => removeThings(w, [t.id])); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button>
       <div className="muted small-hint">{locked ? 'Locked: it stays where it is, as it is, until unlocked.' : 'Drag it to move it; drag its points to reshape it (Alt+click a point takes it away). Delete key takes it away.'}</div>

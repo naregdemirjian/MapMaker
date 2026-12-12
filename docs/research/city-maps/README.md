@@ -124,3 +124,11 @@ layouts, Rings and spokes tried in an outline), `2-the-six-layouts` (each of the
 under the lake and passes under the streets; a kind that bridges it and passes over them; an ordinary road that
 bridges and joins), `2-the-whole-map` (the same, whole), `3-a-locked-road` (a road locked: its outline dashed, no
 points to drag, Delete off).
+
+## Step C2, third part (D396): many things at once, and stamps
+
+`c2c/`: the app at 1,916 × 1,118, a quarter of 4 × 3 km. `1-a-box-round-things` (Shift and a drag),
+`2-many-chosen` (29 things chosen, their panel at the right), `3-a-copy-moved-turned-smaller` (a copy of them
+moved, turned 30°, made 70 %), `4-the-stamp-held` (the Stamp tool: the stamp shown at the pointer),
+`5-three-placed` (placed three times: one joined to the road beside it, one turned a quarter at half size),
+`6-the-library` (the library lists the stamp).

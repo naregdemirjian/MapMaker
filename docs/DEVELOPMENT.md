@@ -159,6 +159,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   (`meetsOf(k)`: join, over, under) in `flat-kinds.ts`; `drawRoads` draws under, joining, over in that order and
   a tunnel from `dryRuns`. A thing's `props.locked`: `updateThing` refuses new points, `removeThings` leaves it;
   a maker must skip locked things. The pen's keys (Alt, I) are in `flat-tool.ts` (`pickUp`).
+  (D396) **Many at once, and stamps**: `src/domain/flat-stamps.ts` (`thingsInBox`, `thingsByIds`,
+  `transformThings`: move, turn, scale in one step, packed things re-homed, so ids change and are returned;
+  `lockThings`, `copyThings`, `addMany`; `stampOf`, `stampThings`, `placeStamp`, `saveStamp`: rows of `flat_kind`
+  with the block `stamp`). `store.flatMany` holds the ids chosen together (`chooseFlat`, `flatManyThings` in
+  `flat-tool.ts`; the drags `pick` and `move-many`); the step `stamp`; the panels in `FlatStamps.tsx`. A pack's
+  `saved` carries the rows of the blocks `stamp` and `layout` (`SAVED_BLOCKS` in `flat-kinds.ts`).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

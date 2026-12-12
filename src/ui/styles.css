@@ -1277,6 +1277,16 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .layout-buttons { display: flex; gap: 5px; }
 .layout-buttons button { flex: 1 1 auto; }
 .layout-options label.inline > input[type=number] { min-width: 62px; }
+/* Many chosen, and stamps (D396). */
+.many-row { display: flex; align-items: center; gap: 5px; margin: 5px 0; }
+.many-row label.inline { flex: none; display: flex; align-items: center; gap: 5px; margin: 0; white-space: nowrap; }
+.many-row label.inline > input[type=number] { flex: none; width: 66px; }
+.many-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 6px 0; }
+.many-buttons button, .flat-many > button { margin: 0; }
+.flat-many > button { margin-bottom: 6px; }
+.stamp-line { display: flex; align-items: center; gap: 2px; }
+.stamp-line .layout-item { flex: 1 1 auto; justify-content: space-between; min-width: 0; }
+.stamp-line .layout-item b { overflow: hidden; text-overflow: ellipsis; }
 .build-bar .build-title-make { margin-left: 10px; }
 /* (Along the top, with the Tools panel closed: the same choices in a row.) */
 .flat-options:not(.side) .layout-options { gap: 6px 10px; }

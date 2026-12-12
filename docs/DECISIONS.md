@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D396. City maps, step C2, third part: many things at once, and stamps (12 December 2026)
+
+**Why.** The plan's "Repeat" and "Draw" need a way to take many things in hand: move a quarter, copy it, lock it,
+and keep a group the user made (a square, a housing block, a junction) to place again. The user's own things
+become the tool; nothing is offered that the user did not make.
+
+**What.**
+- **Choosing many** (with Select): **Shift and a drag** draws a box, and everything it touches is chosen (shown,
+  in front, not on a locked layer); **Shift and a click** adds a thing or takes it out. A click without Shift, or
+  Esc, lets them go.
+- **Many in hand**: drag one and all move; at the right: **Turn by** (left, right, about their middle), **Size**
+  (per cent), **Copy** (the copies beside them, chosen, ready to drag), **Lock / Unlock**, **Delete** (also the
+  Delete key), **Save as a stamp**. Each is one step of undo. What is locked stays and stays chosen. Things kept
+  by the square kilometre (D391) go to the squares they now lie in.
+- **A stamp** is things as they lay together, kept in the project under a name (also from one thing's settings).
+  The tool **Stamp** (under Make) lists the stamps; the one held is shown at the pointer, and **each click
+  places it**: **Turned** (the R key turns it by 15°, Shift+R back), **Size**, **Joins the lines it meets** (an
+  end of one of its lines that stops close to a line on the map lands on it; Alt places it free). Placed, it is
+  ordinary things; one undo takes one stamp back.
+- Turned, a picture on the ground and a symbol that was itself turned turn with the rest; **a name and an upright
+  symbol stay upright**. Scaled, sizes in metres grow too (a symbol, letters, a line's width, a river).
+- **The library** lists the stamps and the saved layouts (D394), each with Delete, and **a pack carries them**
+  with the kinds into another project (one of the same name is brought up to date).
+
+**Checked.** Type check; `npm test` (952 pass, 0 fail; five new tests: the things a box touches; many moved,
+turned, scaled, locked with one undo; copies, and 5,000 packed houses moved from square to square and back; a
+stamp kept, placed turned and smaller, its line joined; a pack with a stamp and a layout into another project);
+build. In the test browser at 1,916 × 1,118, a quarter of 4 × 3 km: a box chose 29 things; Shift and a click took
+one out and put it back; a drag moved all by the 500 m, 400 m asked and one undo took them back; a copy moved,
+turned 30° and made 70 %; locked, Delete left them; a stamp saved, placed three times (one landed on a road 8 m
+away, one turned a quarter at half size); the library lists it; 6,000 packed houses chosen by one box in 0.24 s
+and moved together in 0.35 s; 0 errors. An ordinary map: 0 pixels differ on the map. Pictures: `docs/research/city-maps/c2c/`.
+
+**Not done, known.** No lasso (a box only) and no "all of this kind". Moving many does not carry the roads'
+joins beyond them (a road left behind stays where it was). A stamp does not carry kinds into another project
+by itself: the pack does. A stamp of several thousand things is shown at the pointer as its box only. Many
+chosen on one map stay named if another map is opened (the panel then says they are no longer there).
+
 ### D395. City maps, step C2, second part: the pens and the lock (12 December 2026)
 
 **Why.** The plan's "By hand": the line pen joins what it meets as its kind says and makes the bridge or tunnel by

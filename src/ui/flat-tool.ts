@@ -13,6 +13,7 @@ import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, 
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
 import { layoutNumbersFor } from './flat-tool-state.ts';
+import { thingsInBox, thingsByIds, transformThings, stampById, stampThings, placeStamp } from '../domain/flat-stamps.ts';
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 
 type Pt = [number, number];
@@ -90,6 +91,31 @@ function insidePicture(t: Thing, q: Pt): boolean {
 }
 const chosen = (): Thing | null => (store.selection?.kind === 'flat' ? thingById(store.world!, store.selection.id) ?? null : null);
 
+// Many chosen at once (D396): read once for each change of the choice or of the map.
+let manyKept: { ids: string[]; world: World; rev: string; things: Thing[]; boxes: Array<[number, number, number, number]>; set: Set<string> } | null = null;
+function many() {
+  const w = store.world!, ids = store.flatMany, rev = `${w.tableRevision('flat_thing')}/${w.tableRevision('flat_chunk')}/${store.spaceId}`;
+  if (manyKept && manyKept.ids === ids && manyKept.world === w && manyKept.rev === rev) return manyKept;
+  const here = flatHere();
+  const things = ids.length && here ? thingsByIds(w, ids).filter((t): t is Thing => !!t && here.f.layers.some((l) => l.id === t.layer)) : [];
+  manyKept = { ids, world: w, rev, things, boxes: things.map((t) => bboxOf(t)), set: new Set(things.map((t) => t.id)) };
+  return manyKept;
+}
+/** The things chosen together on the flat map viewed (those still there). */
+export const flatManyThings = (): readonly Thing[] => (store.flatMany.length ? many().things : []);
+/** Choose these: none, one (as a click chooses it) or many. */
+export function chooseFlat(ids: readonly string[]): void {
+  const u = [...new Set(ids)];
+  if (u.length <= 1) store.set({ flatMany: [], selection: u.length ? { kind: 'flat', id: u[0] } : store.selection?.kind === 'flat' ? null : store.selection });
+  else store.set({ flatMany: u, selection: null, multi: null });
+  redraw();
+}
+/** What Select may choose: shown, in front, not on a locked layer. */
+function choosable(): (t: Thing) => boolean {
+  const here = flatHere()!, p = store.renderer.flatPainter;
+  return (t) => shownThing(here.f, t) && !here.f.layers.find((l) => l.id === t.layer)?.locked && p.seen(here.f, t) && p.inFront(here.f, t);
+}
+
 // ------------------------------------------------------------------------------------------------ the pointer
 
 type Drag =
@@ -98,6 +124,8 @@ type Drag =
   | { kind: 'stroke'; points: Pt[] }
   | { kind: 'box'; from: Pt; to: Pt }
   | { kind: 'move'; id: string; from: Pt; to: Pt; moved: number }
+  | { kind: 'pick'; from: Pt; to: Pt; at: Pt; moved: number }
+  | { kind: 'move-many'; from: Pt; to: Pt; moved: number }
   | { kind: 'point'; id: string; index: number; to: Pt };
 let drag: Drag = { kind: 'none' };
 let cursor: Pt | null = null;
@@ -118,6 +146,14 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
   if (store.flatLineup) { lineUpClick(q); return true; }
   // Select: a chosen thing's point, or the thing itself, is picked up and moved.
   if (store.tool === 'select') {
+    // Shift: a box dragged round things chooses them all; a click adds a thing to those chosen, or takes it out.
+    if (e.shiftKey) { drag = { kind: 'pick', from: q, to: q, at: p, moved: 0 }; return true; }
+    // Many chosen: a press on one of them picks them all up (elsewhere the map moves; a click there lets them go).
+    if (store.flatMany.length) {
+      const hit = flatThingAt(view, p);
+      if (hit && many().set.has(hit)) { drag = { kind: 'move-many', from: q, to: q, moved: 0 }; return true; }
+      return false;
+    }
     const t = chosen();
     if (!t) return false;
     // (A locked thing, D395, is chosen as any other but stays where it is: the drag moves the map.)
@@ -163,6 +199,12 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       if (!store.flatDraft.length && fillBlockAt(q)) return true;
       addDraftPoint(q);
       return true;
+    case 'stamp': {
+      const st = stampById(store.world!, tool.stamp.id);
+      if (!st) { store.toast('No stamp is held: choose things with Select (Shift and a box round them), then "Save as a stamp".', 'info'); return true; }
+      store.execute((w) => placeStamp(w, store.spaceId, st, q, { turn: tool.stamp.turn, scale: tool.stamp.scale / 100, join: tool.stamp.join && !e.altKey, onto: (things) => onLevel(w, things), name: store.world!.get('flat_kind', `stamp:${tool.stamp.id}`)?.name }));
+      return true;
+    }
     case 'symbols': placeSymbol(q); return true;
     case 'names': void placeName(q); return true;
     case 'pictures': void placePicture(view, p, q); return true;
@@ -179,11 +221,12 @@ export function flatMove(view: View, p: Pt): boolean {
   switch (drag.kind) {
     case 'stroke': { const last = drag.points[drag.points.length - 1]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) > metresPerPx(view) * 3) drag.points.push(q); redraw(); return true; }
     case 'box': drag.to = q; redraw(); return true;
+    case 'pick': case 'move-many': drag.to = q; drag.moved = Math.max(drag.moved, Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]) / metresPerPx(view)); redraw(); return true;
     case 'move': drag.to = q; drag.moved = Math.max(drag.moved, Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]) / metresPerPx(view)); redraw(); return true;
     case 'point': drag.to = q; redraw(); return true;
     case 'centre': if (layoutPlace()) store.set({ flatLayout: { ...layoutPlace()!, centre: q } }); redraw(); return true;
   }
-  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground')) redraw();
+  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp')) redraw();
   return false;
 }
 
@@ -192,6 +235,28 @@ export function flatUp(view: View, p: Pt): boolean {
   drag = { kind: 'none' };
   if (d.kind === 'none' || !flatHere()) return false;
   if (d.kind === 'centre') { redraw(); return true; }
+  if (d.kind === 'pick') {
+    const had = store.flatMany.length ? [...many().set] : store.selection?.kind === 'flat' ? [store.selection.id] : [];
+    if (d.moved < 4) {
+      const hit = flatThingAt(view, d.at);
+      if (hit) chooseFlat(had.includes(hit) ? had.filter((id) => id !== hit) : [...had, hit]);
+    } else {
+      const box: [number, number, number, number] = [Math.min(d.from[0], d.to[0]), Math.min(d.from[1], d.to[1]), Math.max(d.from[0], d.to[0]), Math.max(d.from[1], d.to[1])];
+      chooseFlat([...had, ...thingsInBox(store.world!, store.spaceId, box, choosable())]);
+    }
+    redraw();
+    return true;
+  }
+  if (d.kind === 'move-many') {
+    if (d.moved >= 3) {
+      const ids = many().things.map((t) => t.id);
+      // (Things kept by the square kilometre have new ids where they now lie: the choice follows them.)
+      const now = store.execute((w) => transformThings(w, store.spaceId, ids, { dx: d.to[0] - d.from[0], dy: d.to[1] - d.from[1] }));
+      if (now) chooseFlat(now);
+    }
+    redraw();
+    return true;
+  }
   const q = toPlan(view, p) ?? (d.kind === 'stroke' ? d.points[d.points.length - 1] : [0, 0]);
   const tool = store.flatTool;
   if (d.kind === 'stroke') {
@@ -256,6 +321,23 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Escape') { store.set({ flatDraft: [] }); redraw(); return true; }
     if (e.key === 'Backspace') { store.set({ flatDraft: store.flatDraft.slice(0, -2) }); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'stamp' && (e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    // R turns the stamp held an eighth of a quarter clockwise; with Shift, back.
+    const t = store.flatTool.stamp;
+    store.set({ flatTool: { ...store.flatTool, stamp: { ...t, turn: (((t.turn + (e.shiftKey ? -15 : 15)) % 360) + 360) % 360 } } });
+    redraw(); return true;
+  }
+  if (store.flatMany.length) {
+    if (e.key === 'Escape') { chooseFlat([]); return true; }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      const ids = many().things.map((t) => t.id), locked = many().things.filter((t) => t.props.locked === true).map((t) => t.id);
+      // (What is locked stays, and stays chosen.)
+      let done = false;
+      if (ids.length) store.execute((w) => { const r = removeThings(w, ids); done = true; return r; });
+      if (done) chooseFlat(locked);
+      return true;
+    }
+  }
   if ((e.key === 'Delete' || e.key === 'Backspace') && store.selection?.kind === 'flat') {
     const id = store.selection.id;
     const t = thingById(store.world!, id);
@@ -265,7 +347,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' ? null : step === 'layout' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' ? null : step === 'layout' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -528,6 +610,11 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     ctx.setLineDash(dash); ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = width + 2; ctx.stroke();
     ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke(); ctx.setLineDash([]);
   };
+  // A thing's shape in one stroke: a ring, a line, or a small ring for what stands at one place.
+  const outline = (kind: string, g: number[], colour: string, width: number) => {
+    if (kind === 'symbol' || kind === 'name' || kind === 'picture') { const sc = toScreen(view, g[0], g[1]); ctx.beginPath(); ctx.arc(sc[0], sc[1], 7, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = width + 2; ctx.stroke(); ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke(); return; }
+    line(g, kind === 'area' || kind === 'building' || kind === 'lake', colour, width);
+  };
   const handles = (g: number[], hot = -1) => { for (let i = 0; i < g.length; i += 2) { const s = toScreen(view, g[i], g[i + 1]); ctx.fillStyle = i / 2 === hot ? '#ffb020' : '#fff'; ctx.strokeStyle = '#1a73e8'; ctx.lineWidth = 1.5; ctx.fillRect(s[0] - 3.5, s[1] - 3.5, 7, 7); ctx.strokeRect(s[0] - 3.5, s[1] - 3.5, 7, 7); } };
   // The line or area being drawn, on to the pointer.
   if (store.tool === 'build' && store.flatDraft.length) {
@@ -570,6 +657,51 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       const ux = Math.cos(ang), uy = Math.sin(ang), dx = b[0] - a[0], dy = b[1] - a[1];
       line(rectRing(mid[0], mid[1], Math.abs(dx * ux + dy * uy), Math.abs(-dx * uy + dy * ux), ang), true, '#1a73e8', 1.5);
     }
+  }
+  // A stamp held (D396): its things as they would lie at the pointer.
+  if (store.tool === 'build' && store.flatTool.step === 'stamp' && cursor) {
+    const st = stampById(store.world!, store.flatTool.stamp.id), o = store.flatTool.stamp;
+    if (st) {
+      const k = o.scale / 100, things = st.things.length > 3000 ? [] : stampThings(st, cursor[0], cursor[1], o.turn, k);
+      for (const t of things) outline(t.kind, t.geom, '#1a73e8', 1);
+      if (!things.length) { const a = (-o.turn * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a), w = (st.w * k) / 2, h = (st.h * k) / 2; line([[-w, -h], [w, -h], [w, h], [-w, h]].flatMap(([x, y]) => [cursor![0] + x * c - y * sn, cursor![1] + x * sn + y * c]), true, '#1a73e8', 1.5, [6, 4]); }
+    }
+  }
+  // Many chosen: each one's outline (those in view; a great many: the box round them), moved where dragged.
+  if (store.flatMany.length) {
+    const m = many(), dx = drag.kind === 'move-many' ? drag.to[0] - drag.from[0] : 0, dy = drag.kind === 'move-many' ? drag.to[1] - drag.from[1] : 0;
+    const c0 = toPlan(view, [0, 0]), c1 = toPlan(view, [view.width, 0]), c2 = toPlan(view, [view.width, view.height]), c3 = toPlan(view, [0, view.height]);
+    if (c0 && c1 && c2 && c3) {
+      const vb = [Math.min(c0[0], c1[0], c2[0], c3[0]) - dx, Math.min(c0[1], c1[1], c2[1], c3[1]) - dy, Math.max(c0[0], c1[0], c2[0], c3[0]) - dx, Math.max(c0[1], c1[1], c2[1], c3[1]) - dy];
+      const seen: number[] = [];
+      const all = [Infinity, Infinity, -Infinity, -Infinity];
+      m.boxes.forEach((b, i) => { all[0] = Math.min(all[0], b[0]); all[1] = Math.min(all[1], b[1]); all[2] = Math.max(all[2], b[2]); all[3] = Math.max(all[3], b[3]); if (b[2] >= vb[0] && b[0] <= vb[2] && b[3] >= vb[1] && b[1] <= vb[3]) seen.push(i); });
+      if (seen.length <= 3000) {
+        // (Thin, all in two strokes: the map under them stays readable, and thousands cost little.)
+        for (const lockedOnes of [false, true]) {
+          ctx.beginPath();
+          for (const i of seen) {
+            const t = m.things[i];
+            if ((t.props.locked === true) !== lockedOnes) continue;
+            const g = t.geom;
+            if (t.kind === 'symbol' || t.kind === 'name' || t.kind === 'picture') { const sc = toScreen(view, g[0] + dx, g[1] + dy); ctx.moveTo(sc[0] + 7, sc[1]); ctx.arc(sc[0], sc[1], 7, 0, Math.PI * 2); continue; }
+            for (let j = 0; j < g.length; j += 2) { const sc = toScreen(view, g[j] + dx, g[j + 1] + dy); if (j) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+            if (t.kind === 'area' || t.kind === 'building' || t.kind === 'lake') ctx.closePath();
+          }
+          ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.strokeStyle = lockedOnes ? '#d98a00' : '#1a73e8'; ctx.lineWidth = 1.4; ctx.stroke();
+        }
+      }
+      if (seen.length > 3000 || m.things.length > 1) line([all[0] + dx, all[1] + dy, all[2] + dx, all[1] + dy, all[2] + dx, all[3] + dy, all[0] + dx, all[3] + dy], true, '#1a73e8', 1, [5, 5]);
+    }
+  }
+  // The box being dragged round things to choose them.
+  if (drag.kind === 'pick' && drag.moved >= 4) {
+    const a = drag.from, b = drag.to;
+    const ring = [a[0], a[1], b[0], a[1], b[0], b[1], a[0], b[1]];
+    ctx.beginPath(); for (let i = 0; i < 8; i += 2) { const sc = toScreen(view, ring[i], ring[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); } ctx.closePath();
+    ctx.fillStyle = 'rgba(26,115,232,0.12)'; ctx.fill();
+    line(ring, true, '#1a73e8', 1.2, [5, 4]);
   }
   // The thing chosen: its outline, its points (drag one to move it; Alt+click takes it away), moved where dragged.
   const t = chosen();

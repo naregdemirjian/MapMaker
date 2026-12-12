@@ -15,6 +15,8 @@ export interface FlatToolState {
   pictures: { mode: 'ground' | 'screen' | 'pin' | 'trace'; file: string; opacity: number; blend: string };
   /** The Layout maker (D394): the layout chosen, each layout's numbers, the kinds it lays, and what the numbers were last fitted to. */
   layout: { id: LayoutId; numbers: Record<LayoutId, LayoutNumbers>; main: string; wide: string; cover: string; steep: number; seed: number; replace: boolean; fitted: number };
+  /** The Stamp tool (D396): the stamp held, turned (degrees clockwise), its size (per cent), whether its lines join. */
+  stamp: { id: string; turn: number; scale: number; join: boolean };
 }
 export const layoutNumbersFor = (long: number) => Object.fromEntries(LAYOUTS.map((l) => [l.id, layoutDefaults(l.id, long)])) as Record<LayoutId, LayoutNumbers>;
 
@@ -28,5 +30,6 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   symbols: { sym: 'religious-christian', size: 0 },
   names: { nk: 'town', text: '' },
   pictures: { mode: 'ground', file: '', opacity: 1, blend: 'source-over' },
+  stamp: { id: '', turn: 0, scale: 100, join: true },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
 };

@@ -1757,6 +1757,8 @@ export function MapView() {
       if (hitFeature) { store.set({ selection: { kind: 'feature', id: hitFeature } }); return; }
       // (D381) A thing of a flat map under the pointer.
       const hitFlat = s.tool === 'select' && flatTakes() ? flatThingAt(view, [d.startX, d.startY]) : null;
+      // (A click without Shift lets go of many chosen together, D396.)
+      if (store.flatMany.length) store.set({ flatMany: [] });
       if (hitFlat) { store.set({ selection: { kind: 'flat', id: hitFlat }, multi: null }); return; }
       // (A river drawn on the map, D220: its water under the pointer, a few pixels either side.)
       const hitRiver = s.tool === 'select' ? riverAt(d.startX, d.startY) : null;
