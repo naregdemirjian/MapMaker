@@ -236,3 +236,31 @@ test('templates of your own: saved under a name, written over, deleted, carried 
   assert.equal(myRecipes(w).length, 2);
   assert.throws(() => deleteRecipe(w, 'none'), /no longer/);
 });
+
+test('closes: streets that stop short of the street they would meet, a house across the end; none asked, nothing changes (D406)', () => {
+  const out = rect(-476, -255, 476, 255), base: Recipe = { ...fillTemplate('lots').recipe, short: 85, long: 238, turn: 90 };
+  const plain = fillArea(out, base, 1), none = fillArea(out, { ...base, closes: 0 }, 1), some = fillArea(out, { ...base, closes: 50 }, 1);
+  assert.deepEqual(none, plain, 'no closes asked: the same streets and buildings as before');
+  // The streets along the long sides fall into more pieces; the cross streets run through as before.
+  const along = (m: typeof plain) => m.streets.filter((s) => Math.abs(s.geom[1] - s.geom[s.geom.length - 1]) < 0.01), across = (m: typeof plain) => m.streets.filter((s) => Math.abs(s.geom[0] - s.geom[s.geom.length - 2]) < 0.01);
+  assert.equal(along(plain).length, 5);
+  assert.deepEqual(across(some), across(plain));
+  assert.ok(along(some).length > along(plain).length + 5, `more pieces (${along(some).length})`);
+  // Every piece ends at the outline, on a cross street, or short of one by the same distance; none is closed at both ends.
+  const xs = [-476, -238, 0, 238, 476], stop = 28 + 13.5;
+  let ended = 0;
+  for (const s of along(some)) {
+    const a = s.geom[0], b = s.geom[s.geom.length - 2], at = (x: number) => xs.some((c) => Math.abs(c - x) < 0.02), short = (x: number) => xs.some((c) => Math.abs(Math.abs(c - x) - stop) < 0.02);
+    assert.ok((at(a) || short(a)) && (at(b) || short(b)), `a piece from ${a} to ${b}`);
+    assert.ok(at(a) || at(b) || xs.some((c) => c > Math.min(a, b) && c < Math.max(a, b)), 'a street is never shut off from every other');
+    if (short(a)) ended++;
+    if (short(b)) ended++;
+  }
+  assert.ok(ended >= 6, `streets that end (${ended})`);
+  // A house stands across an end inside the area: more buildings than the same recipe without (ends on), none on a street.
+  assert.ok(some.buildings.length > plain.buildings.length);
+  const tpl = fillArea(rect(-600, -500, 600, 500), { ...fillTemplate('closes').recipe, turn: 90 }, 1);
+  assert.ok(tpl.streets.length > 12 && tpl.buildings.length > 800);
+  assert.notDeepEqual(fillArea(out, { ...base, closes: 50 }, 2).streets, some.streets);
+  assert.equal(recipeFrom({ ...base, closes: 250 })!.closes, 100);
+});

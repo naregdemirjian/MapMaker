@@ -23,6 +23,10 @@ export interface Recipe {
   streets: boolean; short: number; long: number; turn: number | null; street: string;
   /** Streets bent by lot: each crossing moved by up to so many per cent of a third of its block (0: straight). */
   bent?: number;
+  /** Streets that end (closes): so many stretches in a hundred of the streets along the blocks' long sides stop short
+   * of the street they would meet, at one of their ends by lot; a house stands across the end where houses stand on
+   * the blocks' short ends (0 or absent: every street runs through). */
+  closes?: number;
   /** A street along the outline too (for an area drawn in open land; a block between streets has them already). */
   edge: boolean;
   /** Buildings: made or not; how they stand; their kind. */
@@ -42,12 +46,14 @@ export interface Recipe {
   /** Free in open ground: so many buildings in a hundred stand with their front on a street's front line, the rest inside the block. */
   onFront?: number;
 }
-/** The templates so far: three fabrics. `family`: the real places it was measured from (`numbers.json`). */
+/** The templates so far: eight fabrics. `family`: the real places it was measured from (`numbers.json`). */
 export const FILL_TEMPLATES: Array<{ id: string; name: string; hint: string; family: string; recipe: Recipe }> = [
   { id: 'rows', name: 'Row houses', family: 'Row houses', hint: 'Narrow houses wall to wall along both sides of long blocks, yards behind (measured in Philadelphia, London, Amsterdam)',
     recipe: { streets: true, short: 58, long: 150, turn: null, street: 'street', edge: false, buildings: true, stand: 'row', kind: 'house', fronts: 13, width: 5.2, depth: 12, gap: 0, unequal: 2, row: 9, open: 6, ends: false } },
   { id: 'lots', name: 'Houses on lots, on a grid', family: 'Houses on lots, grid', hint: 'A house on each lot, set back from the street, on a grid of long blocks (measured in Chicago, Portland, Lakewood, near Paris, Auckland)',
     recipe: { streets: true, short: 82, long: 200, turn: null, street: 'street', edge: false, buildings: true, stand: 'lot', kind: 'house', fronts: 28, width: 10, depth: 13.5, gap: 2, unequal: 4, row: 0, open: 3, ends: true } },
+  { id: 'closes', name: 'Houses on lots, in closes', family: 'Houses on lots, closes', hint: 'Bigger houses on bigger lots, a little off their streets; many streets end short of the next, a house across the end (measured in Santa Clarita and Auckland)',
+    recipe: { streets: true, short: 85, long: 238, turn: null, street: 'street', edge: false, bent: 15, closes: 30, buildings: true, stand: 'lot', kind: 'house', fronts: 30, width: 14, depth: 17.5, gap: 5, unequal: 3, row: 0, open: 11, ends: true, askew: 12 } },
   { id: 'courts', name: 'Blocks round courtyards', family: 'Blocks round courtyards', hint: 'Buildings wall to wall round every block, courtyards inside (measured in Barcelona, Paris, Berlin, Amsterdam, Madrid)',
     recipe: { streets: true, short: 110, long: 140, turn: null, street: 'street', edge: false, buildings: true, stand: 'court', kind: 'house', fronts: 20, width: 15, depth: 18, gap: 0, unequal: 4, row: 0, open: 2, ends: true } },
   { id: 'towers', name: 'Towers on a grid', family: 'Towers on a grid', hint: 'Big buildings wall to wall, very unequal, filling the blocks of a grid (measured in New York, Chicago, Hong Kong)',
@@ -132,6 +138,7 @@ export function fillArea(outline: readonly number[], r: Recipe, seed: number, o:
   const at = (i: number, j: number) => i * (nv + 1) + j;
 
   // The streets: every line of the grid but the outermost, the parts of it inside the outline.
+  const rndC = mulberry(seed * 15485863 + 3), half0c = Math.max(0, r.fronts) / 2, endHouses: number[][] = [];
   if (r.streets) {
     const street = (g: number[]) => { if (g.length >= 4) made.streets.push({ kind: 'road', props: { cls: r.street, straight: true }, geom: g }); };
     // (A line of the frame as a street or several: cut where it may not pass, each free stretch of 12 m or more kept.)
@@ -182,7 +189,41 @@ export function fillArea(outline: readonly number[], r: Recipe, seed: number, o:
       }
       flush();
     };
-    for (let j = 1; j < nv; j++) { const p: number[] = []; for (let i = 0; i <= nu; i++) p.push(NU[at(i, j)], NV[at(i, j)]); through(p); }
+    const closes = Math.max(0, Math.min(100, r.closes ?? 0)) / 100;
+    for (let j = 1; j < nv; j++) {
+      const p: number[] = [];
+      for (let i = 0; i <= nu; i++) p.push(NU[at(i, j)], NV[at(i, j)]);
+      if (!closes) { through(p); continue; }
+      // Closes: a stretch from one crossing to the next may stop short of one of the two (never of both); the house
+      // across its end stands in the row of the street it does not reach.
+      const hw = Math.min(r.width, r.fronts - 2 * Math.max(1, r.gap)), hd = Math.max(2, r.depth);
+      /** The end of a close at the crossing `ci`, the close leaving it along (dx, dy): the house across it, its front
+       * half the fronts from the cross street as that bends, and how far from the crossing the street stops (the
+       * house's back half the fronts from its end). At the outline there is no house. */
+      const endAt = (ci: number, dx: number, dy: number): number => {
+        if (ci <= 0 || ci >= nu) return 2 * half0c + hd;
+        const cx = NU[at(ci, j)], cy = NV[at(ci, j)], nx = -dy, ny = dx;
+        const off = (x: number, y: number) => Math.min(distSeg(x, y, NU[at(ci, j - 1)], NV[at(ci, j - 1)], cx, cy), distSeg(x, y, cx, cy, NU[at(ci, j + 1)], NV[at(ci, j + 1)]));
+        let front = half0c;
+        for (let pass = 0; pass < 4; pass++) {
+          const fx = cx + dx * front, fy = cy + dy * front, lack = half0c - Math.min(off(fx - (nx * hw) / 2, fy - (ny * hw) / 2), off(fx + (nx * hw) / 2, fy + (ny * hw) / 2));
+          if (lack <= 0.01) break;
+          front += lack * 1.1 + 0.02;
+        }
+        const fx = cx + dx * front, fy = cy + dy * front, ex = fx + dx * hd, ey = fy + dy * hd;
+        if (hw >= 2) endHouses.push([fx - (nx * hw) / 2, fy - (ny * hw) / 2, fx + (nx * hw) / 2, fy + (ny * hw) / 2, ex + (nx * hw) / 2, ey + (ny * hw) / 2, ex - (nx * hw) / 2, ey - (ny * hw) / 2]);
+        return front + hd + half0c;
+      };
+      let run: number[] = [p[0], p[1]];
+      for (let i = 0; i < nu; i++) {
+        const ax = p[i * 2], ay = p[i * 2 + 1], bx = p[i * 2 + 2], by = p[i * 2 + 3], len = Math.hypot(bx - ax, by - ay);
+        const shut = len > 3 * (2 * half0c + hd) && rndC() < closes ? (rndC() < 0.5 ? 'a' : 'b') : '';
+        if (!shut) { run.push(bx, by); continue; }
+        const dx = (bx - ax) / len, dy = (by - ay) / len;
+        if (shut === 'a') { const stop = endAt(i, dx, dy); if (run.length >= 4) through(run); run = [ax + dx * stop, ay + dy * stop, bx, by]; } else { const stop = endAt(i + 1, -dx, -dy); run.push(bx - dx * stop, by - dy * stop); through(run); run = [bx, by]; }
+      }
+      if (run.length >= 4) through(run);
+    }
     for (let i = 1; i < nu; i++) { const p: number[] = []; for (let j = 0; j <= nv; j++) p.push(NU[at(i, j)], NV[at(i, j)]); through(p); }
     if (r.edge) { const g: number[] = []; for (let i = 0; i < ring.length; i += 2) g.push(...back(ring[i], ring[i + 1])); g.push(g[0], g[1]); made.streets.push({ kind: 'road', props: { cls: r.street, straight: true }, geom: g }); }
   }
@@ -312,7 +353,11 @@ export function fillArea(outline: readonly number[], r: Recipe, seed: number, o:
         const size = r.stand === 'lot' ? sizes[k] : 1, turn = r.stand === 'lot' && askew ? (rnd() * 2 - 1) * askew : 0;
         let w = r.stand === 'lot' ? Math.min(slot - gap, r.width * Math.sqrt(size)) : slot;
         let d = r.stand === 'lot' ? Math.max(r.depth * 0.5, Math.min(r.depth * 2.2, (r.width * r.depth * size) / Math.max(1, w))) : r.stand === 'row' ? depthRow : r.depth;
+        // (A house much narrower than usual, on a narrow lot, is no deeper than two and a half times its width: no
+        // sliver running back from the street.)
+        if (r.stand === 'lot' && w < r.width * 0.6) d = Math.min(d, Math.max(r.depth * 0.5, w * 2.5));
         if (turn) { const ct = Math.cos(turn), st = Math.abs(Math.sin(turn)), fits = (slot - gap - d * st) / ct; if (fits < w && fits >= 2) { d = Math.min(r.depth * 2.2, (w * d) / fits); w = fits; } }
+        if (r.stand === 'lot' && w < r.width * 0.6) d = Math.min(d, Math.max(r.depth * 0.5, w * 2.5));
         const mid = t + slot / 2;
         t += slot;
         if (w < 2 || rnd() * 100 < r.open) continue;
@@ -320,7 +365,8 @@ export function fillArea(outline: readonly number[], r: Recipe, seed: number, o:
         // Clear of the buildings along the block's other sides; those of its own row stand wall to wall. A house on
         // its lot that finds no room is tried twice more, smaller.)
         let q: number[] = [], ok = false;
-        for (let tries = r.stand === 'lot' ? 3 : 1; tries > 0 && !ok; tries--, d *= 0.72, w *= 0.92) {
+        // (Made shallower it is made narrower too, so that no house becomes a sliver along its street.)
+        for (let tries = r.stand === 'lot' ? 3 : 1; tries > 0 && !ok; tries--, d *= 0.72, w = Math.min(w * 0.92, d * 2.2)) {
           const ct = Math.cos(turn), st = Math.sin(turn), hw = w / 2, hd = d / 2, fore = Math.abs(st) * hw + ct * hd;
           const cx = p[a] + ex * mid + nx * (half + fore), cy = p[a + 1] + ey * mid + ny * (half + fore);
           const fx = ex * ct + nx * st, fy = ey * ct + ny * st, gx = -ex * st + nx * ct, gy = -ey * st + ny * ct;
@@ -340,6 +386,18 @@ export function fillArea(outline: readonly number[], r: Recipe, seed: number, o:
         made.buildings.push({ kind: 'building', props: { cls: r.kind }, geom: g });
       }
     }
+  }
+  // The houses across the ends of closes: in the row of the street the close does not reach, facing it.
+  if (r.ends && (r.stand === 'lot' || r.stand === 'row')) for (const q of endHouses) {
+    if (made.buildings.length >= FILL_MOST) continue;
+    let ok = true;
+    for (let m = 0; m < 8 && ok; m += 2) ok = pointInRing(ring, q[m], q[m + 1]);
+    if (!ok) continue;
+    const g: number[] = [];
+    for (let m = 0; m < 8; m += 2) g.push(...back(q[m], q[m + 1]));
+    if (o.keepBuilding && !o.keepBuilding(g)) continue;
+    areas.push(Math.abs(ringArea(q)));
+    made.buildings.push({ kind: 'building', props: { cls: r.kind }, geom: g });
   }
   made.covered = areas.reduce((x, y) => x + y, 0);
   areas.sort((x, y) => x - y);
@@ -426,6 +484,8 @@ export function recipeFrom(json: unknown): Recipe | null {
     fronts: n(j.fronts, 0, 400, d.fronts), width: n(j.width, 2, 400, d.width), depth: n(j.depth, 2, 400, d.depth), gap: n(j.gap, 0, 200, 0), unequal: n(j.unequal, 1, 30, 1),
     row: n(j.row, 0, 200, 0), open: n(j.open, 0, 95, 0), ends: j.ends !== false,
   };
+  const closes = n(j.closes, 0, 100, 0);
+  if (closes) r.closes = closes;
   const bent = n(j.bent, 0, 100, 0), askew = n(j.askew, 0, 45, 0), cover = n(j.cover, 1, 90, 0), joined = n(j.joined, 0, 100, 0), onFront = n(j.onFront, 0, 100, 0);
   if (bent) r.bent = bent;
   if (askew) r.askew = askew;

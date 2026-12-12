@@ -198,3 +198,9 @@ park and the wood cut along a bent line).
 `c3f/`: the same map. `1-a-stroke-in-hand` (two strokes painted, a third while the button is down; the block
 tried with houses on lots, thin where 40 % is painted, empty where 0 %), `2-the-fill-follows` (the same with
 the brush put down), `3-kept` (that block and row houses over the third stroke, kept).
+
+## Step C3, seventh part (D406): streets that end
+
+`c3g/`: `1-closes-tried` (the eighth template, houses on lots in closes, tried in a drawn area), `2-kept`
+(kept, beside row houses with 60 dead ends in a hundred), `3-close-in` (a street that stops, a house across
+its end), `4-beside-the-real` (all eight templates beside their real places, nine numbers each).

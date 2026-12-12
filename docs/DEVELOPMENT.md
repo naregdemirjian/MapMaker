@@ -202,6 +202,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   id, the user's as `my:` and its id), carried by packs (`SAVED_BLOCKS`). `store.flatFillPeek`: the template
   pointed at; `fillShown` gives the recipe on the map. `fillLast`, `changeLastFill`: the last fill, while the
   tables' revisions are as it left them, undone with its area put back.
+  (D406) Eight templates. `Recipe.closes` (per cent; optional, absent: 0): in `fillArea` the long streets are
+  laid in runs; a stretch between two crossings is by lot left shut at one end (`endAt`: how far from the
+  crossing it stops, and the quad of the house across its end, added after the blocks' buildings where
+  `Recipe.ends` and the stand allow). The blocks' faces are found from the streets as laid, so two blocks
+  join round a shut end. A house on its lot much narrower than the recipe's width (under six tenths) is held
+  to a depth of two and a half times its width, before and after the turn off square.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

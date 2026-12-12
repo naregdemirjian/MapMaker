@@ -28,7 +28,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
     const id = s.execute((w) => saveRecipe(w, name, r));
     if (id) set({ template: `my:${id}` });
   };
-  const number = (key: 'short' | 'long' | 'bent' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open' | 'askew' | 'cover' | 'joined' | 'onFront', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
+  const number = (key: 'short' | 'long' | 'bent' | 'closes' | 'fronts' | 'width' | 'depth' | 'gap' | 'unequal' | 'row' | 'open' | 'askew' | 'cover' | 'joined' | 'onFront', label: string, lo: number, hi: number, unit: string, hint: string, step = 1) => (
     <label className="inline" title={hint}>{label} <input type="number" min={lo} max={hi} step={step} value={r[key] ?? 0} onChange={(e) => rec({ [key]: num(e.target.value, lo, hi, r[key] ?? 0) } as Partial<Recipe>)} data-testid={`fill-${key}`} /> {unit}</label>
   );
   const hectares = made ? made.area / 10000 : 0, paint = s.world ? paintOf(s.world, s.spaceId) : null;
@@ -83,6 +83,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         <label className="check inline" title="The blocks' long sides run along the area's own length"><input type="checkbox" checked={r.turn === null} onChange={(e) => rec({ turn: e.target.checked ? null : place ? lengthOf(place.outline) : 0 })} data-testid="fill-turn-auto" /> Along the area's length</label>
         {r.turn !== null && <label className="inline" title="Which way the blocks' long sides run: degrees clockwise from north">Long sides run <input type="number" min={0} max={180} value={r.turn} onChange={(e) => rec({ turn: num(e.target.value, 0, 180, 0) })} data-testid="fill-turn" /> °</label>}
         {number('bent', 'Bent', 0, 100, '%', 'Streets bent by lot: each crossing is moved by up to so much of a third of its block (0: straight). Try another bends them another way')}
+        {number('closes', 'Dead ends', 0, 100, '%', 'Closes: so many stretches in a hundred of the streets along the blocks\' long sides stop short of the street they would meet (0: every street runs through). A house stands across the end where houses stand on the short ends too')}
         <label className="check inline" title="A street along the area's outline too: for an area in open land (a block between streets has them already)"><input type="checkbox" checked={r.edge} onChange={(e) => rec({ edge: e.target.checked })} data-testid="fill-edge" /> A street round the edge</label>
       </>}
       <label className="check inline"><input type="checkbox" checked={r.buildings} onChange={(e) => rec({ buildings: e.target.checked })} data-testid="fill-buildings" /> Buildings</label>
@@ -115,6 +116,7 @@ const PICTURES: Record<string, string> = {
   old: '<path class="w" d="M2 9l9 2 8-3 9 2M2 20l10-1 7 3 9-2M11 2l1 9-1 8 2 9M20 2l-1 6 1 14-2 6" style="stroke-width:1.2"/><path d="M3.500 4l5 1-0.500 3-5-1zM13.500 4l4 0.500-0.500 2-4 0.500zM22 4h5v3l-5-1zM3.500 12l5 1.500-0.500 4-5 0.500zM14 13l4-1 0.500 6-4.500-1.500zM22 11l5 1v5l-5 1zM3.500 23h6l0.500 4h-6.500zM15 23l2.500 1-0.500 3h-3zM22 24l5-1v4h-5z" fill="currentColor" stroke="none"/>',
   lanes: '<path class="w" d="M2 3h26M2 15h26M2 27h26" style="stroke-width:1"/><path d="M3 5l3 0.500v3l-3-0.500zM8 5.500l3-1v3.500l-3 0.500zM13 5h3.500v3l-3.500 0.500zM18.500 5.500l3-0.500 0.500 3-3 0.500zM24 5l3 0.500v3h-3zM3 10l3.500 0.500v3h-3.500zM8.500 10.500l3-0.500v3l-3 0.500zM14 10l3 0.500-0.500 3-3-0.500zM19 10.500h3.500v2.500l-3.500 0.500zM24.500 10l2.500 0.500v3l-3-0.500zM3 17l3 0.500v3l-3-0.500zM8 17.500l3-1v3.500l-3 0.500zM13 17h3.500v3l-3.500 0.500zM18.500 17.500l3-0.500 0.500 3-3 0.500zM24 17l3 0.500v3h-3zM3 22l3.500 0.500v3h-3.500zM8.500 22.500l3-0.500v3l-3 0.500zM14 22l3 0.500-0.500 3-3-0.500zM19 22.500h3.500v2.500l-3.500 0.500zM24.500 22l2.500 0.500v3l-3-0.500z" fill="currentColor" stroke="none"/>',
   rows: '<path class="w" d="M2 3h26M2 15h26M2 27h26" style="stroke-width:1.6"/><path d="M4 5.500h22M4 12.500h22M4 17.500h22M4 24.500h22" style="stroke-width:3;stroke-dasharray:2.400 0.600"/>',
+  closes: '<path class="w" d="M3 2v26M27 2v26M3 9h17M10 21h17" style="stroke-width:1.6"/><path d="M6 4.500h17M6 13.500h15M9 16.500h15M9 25.500h15" style="stroke-width:2.800;stroke-dasharray:3 2.400"/><path d="M22 7.500h3v3h-3zM5 19.500h3v3h-3z" fill="currentColor" stroke="none"/>',
   lots: '<path class="w" d="M2 3h26M2 15h26M2 27h26" style="stroke-width:1.6"/><path d="M4 6.500h22M4 11.500h22M4 18.500h22M4 23.500h22" style="stroke-width:2.6;stroke-dasharray:2.600 2.200"/>',
   courts: '<path class="w" d="M2 2v26M15 2v26M28 2v26M2 2h26M2 15h26M2 28h26" style="stroke-width:1.4"/><path d="M4.500 4.500h8v8h-8zM17.500 4.500h8v8h-8zM4.500 17.500h8v8h-8zM17.500 17.500h8v8h-8z" style="stroke-width:2.2"/>',
 };

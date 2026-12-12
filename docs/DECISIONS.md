@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D406. City maps, step C3, seventh part: streets that end; houses in closes (12 December 2026)
+
+**Why.** The eighth of the measured fabrics, "houses on lots, closes" (Santa Clarita, Auckland), needs streets
+that stop short: no recipe could make one.
+
+**What.**
+- **Dead ends**, a number in any recipe (per cent; at 0 a fill is the same to the last point as without
+  the number: a test). Each stretch of a street along the blocks' long sides, between two crossings, is
+  by that chance left shut at one end (which end by lot; never both, never a stretch shorter than three
+  times a front and a house's depth). The street stops a house's depth and more short of the cross street; **a house
+  stands across its end**, facing down it, set back so that it keeps off a bent cross street. The two blocks
+  beside a shut end join round it, so the cross street there has houses all along. Try another draws again.
+- **The eighth template, "Houses on lots, in closes"**: blocks 85 × 238 m, 30 dead ends in a hundred,
+  streets bent 15, houses 14 × 17.5 m on fronts 30 m apart, 12° off square, 11 lots in a hundred left open.
+  Beside the two real places (their range in brackets): 10.1 buildings a hectare (6.6 to 9.5), built on
+  24.6 % (22 to 26.6), the usual house 229 m² (219 to 257), big against small 3.1 (1.8 to 4.5), sharing a
+  wall 0 % (1.2 to 2.9), fronts 32.6 m apart (25 to 35), a block 89 × 252 m (85 × 238), square to the
+  street 81.9 % (68.7 to 79.7). All nine inside by the test's rule; all eight templates: 0 of 72 outside.
+- **A fault mended on the way**: on a very narrow lot a house on its lot could come out a sliver (7 × 33 m).
+  A house much narrower than the recipe's is now no deeper than two and a half times its width.
+
+**Tried and not kept.** 45 dead ends with streets bent 30: blocks merged to 164 × 264 m (outside). 30 with
+bent 30: 94 × 266 (just outside). The sliver limit for every house on a lot: the narrow lanes' ground built on
+fell to 34.6 % (real 38.7 to 40.3); kept for the narrow ones only.
+
+**Not built, knowingly.** Only the streets along the long sides end; a street that stops at the area's edge
+gets no house across; no turning circle, no curved close, no closes branching off closes. The real closes
+curve: these are straight streets that stop.
+
+**Checked.** Type check; `npm test` (983 pass, 0 fail; one new); build. The test beside the real places: 0 outside. In the test
+browser at 1,916 × 1,118: the template tried in a drawn area (20 streets, 818 buildings, 10.8 a hectare),
+"Dead ends" showing 30; row houses with 60 dead ends in a hundred: 22 streets against 11 with none, 1,585
+buildings both; kept; two undos took all back; 0 errors. Pictures: `docs/research/city-maps/c3g/`.
+
 ### D405. City maps, step C3, sixth part: a number painted over the map, "how dense" (12 December 2026)
 
 **Why.** The plan: "numbers painted over the map": brush a number in broad strokes, and the recipes read it.
