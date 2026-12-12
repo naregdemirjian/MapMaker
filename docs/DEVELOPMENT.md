@@ -280,6 +280,14 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `stops` (platforms beside the line); `both` in `stripAlong`'s options and on a template (band 1 on the line
   itself, the rest at both sides; `flatTool.strip.side` 2); `stripRoom(bands, both)` (the whole width); the
   starter line kind `trees` (style dots); eight more templates from `docs/research/city-maps/real/strips.json`.
+- **The close-up** (D416, `src/domain/flat-close.ts`): a line kind's `pave`, `lanes`, `treesEvery`, `lampsEvery`
+  (`RoadClass`; 0 or absent: none; a stored row is merged over its starter, so "none" is 0). `closeUpOf(kind)`,
+  `laneLines`, `closePlaces`, `closeSpots` (pure). Drawn in `drawRoads` of `flat-draw.ts` when the map's
+  `FlatSettings.close` is above 0 (`CLOSE_VERSION`; new maps have it, kept maps 0) and a metre is more than
+  1.2 pixels (whole from 2.4): per group pavements, then trees and lamps, under the carriageways; lane lines
+  after each road's fill. Spots are cached by thing. Not when `only` is set (Send to…); a thing with
+  `props.close === false` has none (kept for Make real). The tick: `flat-close` in `FlatTop`; the fields in
+  `FlatKinds.tsx`. A tick box in focus lets Ctrl shortcuts through (`App.tsx`).
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

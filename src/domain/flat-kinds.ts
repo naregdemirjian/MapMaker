@@ -13,14 +13,14 @@ import { flatOf } from './flat.ts';
 
 // ------------------------------------------------------------------------------------------------ the starter kinds
 
-export interface RoadClass { id: string; name: string; width: number; rank: number; style: 'road' | 'dash' | 'rail' | 'wall' | 'hedge'; fill: string; casing?: string; minPx: number; hideBelow: number; /** Drawn as a main road: its colour kept when thin, the looks' main colour. */ main?: boolean; /** Its colours are the user's: no look recolours it. */ own?: boolean; /** How high it stands, m (a wall, a deck); the level it lies on (D393). */ height?: number; level?: string; /** Over water (D395): a bridge, a tunnel, or it runs on as it is. Unset: a bridge, but for walls and hedges. */ water?: 'bridge' | 'tunnel' | 'none'; /** Other lines it meets (D395): it joins them, or passes over or under them. Unset: joins. */ meets?: 'join' | 'over' | 'under' }
+export interface RoadClass { id: string; name: string; width: number; rank: number; style: 'road' | 'dash' | 'rail' | 'wall' | 'hedge'; fill: string; casing?: string; minPx: number; hideBelow: number; /** Drawn as a main road: its colour kept when thin, the looks' main colour. */ main?: boolean; /** Its colours are the user's: no look recolours it. */ own?: boolean; /** How high it stands, m (a wall, a deck); the level it lies on (D393). */ height?: number; level?: string; /** Over water (D395): a bridge, a tunnel, or it runs on as it is. Unset: a bridge, but for walls and hedges. */ water?: 'bridge' | 'tunnel' | 'none'; /** Other lines it meets (D395): it joins them, or passes over or under them. Unset: joins. */ meets?: 'join' | 'over' | 'under'; /** The close-up (D416), drawn when one comes near: a pavement at either side, m; lanes marked on it; a tree and a lamp every so many metres at either side (0 or absent: none). */ pave?: number; lanes?: number; treesEvery?: number; lampsEvery?: number }
 /** What a kind of line does over water, and with the lines it meets (D395). */
 export const overWater = (k: RoadClass): 'bridge' | 'tunnel' | 'none' => k.water ?? (k.style === 'hedge' || k.style === 'wall' ? 'none' : 'bridge');
 export const meetsOf = (k: RoadClass): 'join' | 'over' | 'under' => k.meets ?? 'join';
 export const ROAD_CLASSES: RoadClass[] = [
-  { id: 'main', name: 'Main road', main: true, width: 12, rank: 6, style: 'road', fill: '#f6d36b', casing: '#8a6a32', minPx: 1.6, hideBelow: 0 },
-  { id: 'road', name: 'Road', width: 8, rank: 5, style: 'road', fill: '#ffffff', minPx: 1.2, hideBelow: 0 },
-  { id: 'street', name: 'Street', width: 6, rank: 4, style: 'road', fill: '#ffffff', minPx: 0.8, hideBelow: 0.25 },
+  { id: 'main', name: 'Main road', main: true, width: 12, rank: 6, style: 'road', fill: '#f6d36b', casing: '#8a6a32', minPx: 1.6, hideBelow: 0, pave: 4, lanes: 4 },
+  { id: 'road', name: 'Road', width: 8, rank: 5, style: 'road', fill: '#ffffff', minPx: 1.2, hideBelow: 0, pave: 3, lanes: 2 },
+  { id: 'street', name: 'Street', width: 6, rank: 4, style: 'road', fill: '#ffffff', minPx: 0.8, hideBelow: 0.25, pave: 2 },
   { id: 'lane', name: 'Lane', width: 4, rank: 3, style: 'road', fill: '#fbf8f0', minPx: 0.6, hideBelow: 0.4 },
   { id: 'track', name: 'Track', width: 3, rank: 2, style: 'dash', fill: '#8a6a45', minPx: 0.8, hideBelow: 0.3 },
   { id: 'path', name: 'Path', width: 1.5, rank: 1, style: 'dash', fill: '#7a5a3a', minPx: 0.7, hideBelow: 0.2 },

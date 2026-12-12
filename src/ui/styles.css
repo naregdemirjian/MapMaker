@@ -1216,9 +1216,11 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .kind-editor { display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 6px; margin: 2px 0 4px; border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: 3px; background: var(--panel2); }
 .kind-editor > label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); white-space: nowrap; font-size: 12px; }
 .kind-editor > label > input:not([type=checkbox]), .kind-editor > label > select { flex: 1 1 0; min-width: 0; width: auto; margin: 0 0 0 auto; }
-.kind-editor > label > input[type=number] { flex: 0 0 70px; }
+.kind-editor > label > input[type=number] { flex: 0 1 70px; min-width: 46px; }
 .kind-editor > label > input[type=color] { flex: 0 0 44px; height: 22px; padding: 0 2px; }
 .kind-editor > label.check { color: var(--text); white-space: normal; }
+.kind-editor > b.kind-group { font-size: 12px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.studio-bar .flat-top label.check.inline { color: var(--text); white-space: nowrap; }
 .kind-editor > p { margin: 2px 0 0; font-size: 11px; line-height: 1.4; white-space: normal; }
 .flat-options.side .symbol-picker .popover.symbol-grid { position: fixed; top: auto; left: auto; margin-top: 2px; }
 .studio-bar .flat-top { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }

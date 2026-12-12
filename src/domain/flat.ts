@@ -163,6 +163,8 @@ export function groundCellFor(widthM: number, heightM: number): number {
 // ------------------------------------------------------------------------------------------------ a flat map's settings
 
 export type FlatLookId = 'plain' | 'topographic' | 'old' | 'blueprint' | 'film';
+/** The close-up routine's version (D416): a map keeps the one it shows, so it looks the same after an update; 0: none. */
+export const CLOSE_VERSION = 1;
 /** The settings that make a flat map a map of its own (map_space.settings.flat). */
 export interface FlatSettings {
   /** Width and height, metres. */
@@ -177,6 +179,8 @@ export interface FlatSettings {
   look: FlatLookId;
   /** A look of the user's own (D413) drawn in place of it: its id in the library ('' or gone: none). `look` is then the look it was made from. */
   own: string;
+  /** The close-up (D416): the version of its routine this map shows near in (0: none; kept maps had none). */
+  close: number;
   /** The step of the build bar last worked on. */
   step: BuildStep;
   /** The sheet (D381 step 5): frame, title, legend, scale bar, north arrow. */
@@ -223,7 +227,7 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
     width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
-    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', step: isStep(f.step) ? f.step : 'ground',
+    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, step: isStep(f.step) ? f.step : 'ground',
     levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
     guides, guidesShown: f.guidesShown !== false, snap: f.snap !== false, symmetry: symGuide && (symGuide.kind === 'line' || symGuide.kind === 'ways') ? { guide: sy!.guide, run: sy!.run } : null,
     sheet: { on: !!sh.on, title: typeof sh.title === 'string' ? sh.title.slice(0, 200) : '', subtitle: typeof sh.subtitle === 'string' ? sh.subtitle.slice(0, 300) : '', frame: sh.frame !== false, legend: sh.legend !== false, scale: sh.scale !== false, north: sh.north !== false, grid: !!sh.grid },
@@ -288,7 +292,7 @@ export function createFlatPlan(world: World, o: { name: string; width: number; h
   return run(world, `Create flat map "${o.name}"`, (tx) => {
     const id = makeSpace(tx, o.name, radiusKm, longer);
     const sp = tx.world.get('map_space', id)!;
-    const flat: Partial<FlatSettings> = { width: o.width, height: o.height, unit: o.unit ?? UNITS[0], look: 'topographic', step: 'ground', ground: o.ground === false ? null : { ...DEFAULT_GROUND, cell: groundCellFor(o.width, o.height) } };
+    const flat: Partial<FlatSettings> = { width: o.width, height: o.height, unit: o.unit ?? UNITS[0], look: 'topographic', close: CLOSE_VERSION, step: 'ground', ground: o.ground === false ? null : { ...DEFAULT_GROUND, cell: groundCellFor(o.width, o.height) } };
     tx.update('map_space', { ...sp, settings: JSON.stringify({ ...worldSettings(sp), flat }) });
     return id;
   });

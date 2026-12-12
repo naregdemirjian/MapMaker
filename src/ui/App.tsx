@@ -51,7 +51,9 @@ export function App() {
     s.loadApp().catch((e: Error) => s.toast(`Cannot reach the Map Maker service: ${e.message}`, 'error'));
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // A tick box just clicked keeps the keyboard, and has no use for Ctrl+Z itself: undo and the like still work there.
+      const tick = tag === 'INPUT' && (e.target as HTMLInputElement).type === 'checkbox' && (e.ctrlKey || e.metaKey);
+      if ((tag === 'INPUT' && !tick) || tag === 'TEXTAREA' || tag === 'SELECT') return;
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
       if (!store.pending && !(e.target as HTMLElement)?.isContentEditable) {
         const c = commandForKey(e);

@@ -11,6 +11,7 @@ import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
+import { closeUpOf, laneLines, closePlaces, closeSpots, type CloseUp } from '../domain/flat-close.ts';
 import { symbolPaths } from './flat-symbols.ts';
 import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
 
@@ -147,6 +148,8 @@ export class FlatPainter {
   year: number | null = null;
   /** How strongly things are drawn just now (those not on the level in front: faintly). */
   private fade = 1;
+  /** The close-up's version the map being drawn shows (D416; 0: none). */
+  private close = 0;
   /** Whether a thing is on the map now: standing in the year seen, and not on a level that is hidden. */
   seen(f: FlatSettings, t: { kind: string; props: Record<string, unknown> }): boolean {
     return standsIn(t, this.year) && !(f.levels.length > 0 && f.others === 'hidden' && levelOf(f, t) !== f.front);
@@ -669,6 +672,7 @@ export class FlatPainter {
     const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
     const scene = this.scene(world, spaceId, f, x, vb);
     const W = f.width / 2, H = f.height / 2;
+    this.close = this.only ? 0 : f.close;
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
     if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
@@ -711,6 +715,14 @@ export class FlatPainter {
     this.topMs = performance.now() - t0;
   }
 
+  /** A line's trees and lamps, kept while the line and its kind's numbers stay as they are. */
+  private spots = new WeakMap<Thing, { key: string; spots: { trees: number[]; lamps: number[] } }>();
+  private spotsOf(t: Thing, width: number, cu: CloseUp): { trees: number[]; lamps: number[] } {
+    const key = `${width}|${cu.pave}|${cu.trees}|${cu.lamps}`;
+    let e = this.spots.get(t);
+    if (!e || e.key !== key) this.spots.set(t, (e = { key, spots: closeSpots(smoothRoad(t), width, cu) }));
+    return e.spots;
+  }
   private drawRoads(c: CanvasRenderingContext2D, world: World, spaceId: string, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const roads = things.filter((t) => t.kind === 'road' && meets(bboxOf(t), vb));
     if (!roads.length) return;
@@ -731,7 +743,47 @@ export class FlatPainter {
     // Kinds that pass under the lines they meet are drawn first, those that pass over last (D395): each group
     // with its own edges, so that a line passing over cuts across the ones below as a flyover does.
     const groups = ranked.some((t) => meetsOf(roadClass(t.props.cls)) !== 'join') ? (['under', 'join', 'over'] as const).map((m) => ranked.filter((t) => meetsOf(roadClass(t.props.cls)) === m)) : [ranked];
+    // The close-up (D416): what each kind says lies beside and on its lines, coming in as one comes near.
+    const near = this.close > 0 ? Math.max(0, Math.min(1, (x.a - 1.2) / 1.2)) : 0;
+    const closeOf = (t: Thing): CloseUp | null => (near > 0 && t.props.close !== false ? closeUpOf(roadClass(t.props.cls)) : null);
+    const metres = (t: Thing) => Number(t.props.width ?? roadClass(t.props.cls).width);
+    const paving = pavingOf(pal);
     for (const group of groups) {
+    if (near > 0) {
+      const ups = group.map((t) => [t, closeOf(t)] as const).filter((e): e is readonly [Thing, CloseUp] => !!e[1]);
+      c.save(); c.globalAlpha *= near;
+      // Pavements: an edge, then the paving, under every carriageway of the group, so they join at corners.
+      for (const pass of [0, 1]) for (const [t, cu] of ups) {
+        if (!cu.pave) continue;
+        c.strokeStyle = pass ? paving.pave : paving.kerb; c.lineWidth = (metres(t) + 2 * cu.pave) * x.a + (pass ? 0 : 1.6);
+        c.stroke(paths.get(t)!);
+      }
+      // Trees and lamps: under the carriageways too, so a road that crosses covers those in its way.
+      const crowns = new Map<number, Path2D>(), posts = new Path2D();
+      let anyPost = false;
+      for (const [t, cu] of ups) {
+        if (!cu.trees && !cu.lamps) continue;
+        const sp = this.spotsOf(t, metres(t), cu), r = closePlaces(metres(t), cu).treeR * x.a;
+        let p = crowns.get(r);
+        for (let i = 0; i < sp.trees.length; i += 2) {
+          const px = sp.trees[i], py = sp.trees[i + 1];
+          if (px < vb[0] || px > vb[2] || py < vb[1] || py > vb[3]) continue;
+          if (!p) crowns.set(r, (p = new Path2D()));
+          const sx = x.e + px * x.a, sy = x.f - py * x.a;
+          p.moveTo(sx + r, sy); p.arc(sx, sy, r, 0, Math.PI * 2);
+        }
+        const lr = Math.max(1.3, 0.35 * x.a);
+        for (let i = 0; i < sp.lamps.length; i += 2) {
+          const px = sp.lamps[i], py = sp.lamps[i + 1];
+          if (px < vb[0] || px > vb[2] || py < vb[1] || py > vb[3]) continue;
+          const sx = x.e + px * x.a, sy = x.f - py * x.a;
+          posts.moveTo(sx + lr, sy); posts.arc(sx, sy, lr, 0, Math.PI * 2); anyPost = true;
+        }
+      }
+      for (const p of crowns.values()) { c.fillStyle = pal.treeFill ?? pal.tree; c.fill(p); c.strokeStyle = pal.treeLine ?? pal.treeEdge; c.lineWidth = 0.8; c.stroke(p); }
+      if (anyPost) { c.fillStyle = pal.ink; c.fill(posts); }
+      c.restore();
+    }
     for (const t of group) {
       const k = roadClass(t.props.cls), w = widthPx(t);
       if (Number(t.props.width ?? k.width) * x.a < k.hideBelow) continue;
@@ -741,6 +793,19 @@ export class FlatPainter {
       const k = roadClass(t.props.cls), w = widthPx(t), p = paths.get(t)!;
       if (Number(t.props.width ?? k.width) * x.a < k.hideBelow) continue;
       if (k.style === 'road') { c.strokeStyle = w < 2.2 ? (k.main || k.own ? fillOf(k) : casingOf(k)) : fillOf(k); c.lineWidth = w; c.stroke(p); }
+      // Lane lines (the close-up): from the outermost pair inwards, each pair a wide stroke with the road's own
+      // colour over its middle; a road drawn later covers them where it crosses.
+      const cu = k.style === 'road' && w >= 6 ? closeOf(t) : null;
+      if (cu && cu.lanes >= 2) {
+        const fill = fillOf(k), mark = Math.max(0.8, 0.15 * x.a), dash = [3 * x.a, 6 * x.a];
+        c.save(); c.globalAlpha *= near; c.lineCap = 'butt';
+        for (const l of laneLines(metres(t), cu.lanes).filter((e) => e.off >= -1e-9).sort((a, b) => b.off - a.off)) {
+          c.strokeStyle = lightOf(fill) ? CLOSE.markDark : CLOSE.markLight; c.setLineDash(l.dashed ? dash : []);
+          c.lineWidth = 2 * l.off * x.a + mark; c.stroke(p);
+          if (l.off > 1e-9) { c.setLineDash([]); c.strokeStyle = fill; c.lineWidth = 2 * l.off * x.a - mark; c.stroke(p); }
+        }
+        c.restore();
+      }
       else if (k.style === 'dash') { c.strokeStyle = fillOf(k); c.lineWidth = Math.max(0.8, w * 0.5); c.setLineDash([Math.max(3, w * 2), Math.max(2, w * 1.4)]); c.stroke(p); c.setLineDash([]); }
       else if (k.style === 'rail') { c.strokeStyle = fillOf(k); c.lineWidth = Math.max(1.5, w); c.stroke(p); if (w >= 2.5) { c.strokeStyle = '#fff'; c.lineWidth = Math.max(0.8, w * 0.5); c.lineCap = 'butt'; c.setLineDash([w * 3, w * 3]); c.stroke(p); c.setLineDash([]); c.lineCap = 'round'; } }
       else if (k.style === 'wall') { c.strokeStyle = k.fill; c.lineWidth = Math.max(1.2, w); c.stroke(p); }
@@ -998,6 +1063,30 @@ const f2 = (pal: FlatPalette) => pal === PALETTES.film || pal.base === 'film';
 /** The sheet's paper: the look's, but light on the plain look (whose map paper is the sea's blue). */
 const sheetPaper = (pal: FlatPalette) => (pal.paper === '#1f3b57' ? '#f4f0e4' : pal.paper);
 
+/** The close-up's own colours (D416): lane lines on a light and on a dark road. */
+const CLOSE = { markDark: '#b3aea3', markLight: '#ffffff' };
+/** Paving and its kerb in a look's colours: its paper, a little and somewhat more towards its ink (pale grey on a light
+ *  map, dark grey on a dark one). */
+const pavings = new Map<string, { pave: string; kerb: string }>();
+function pavingOf(pal: FlatPalette): { pave: string; kerb: string } {
+  const paper = sheetPaper(pal), key = paper + pal.ink;
+  let p = pavings.get(key);
+  if (!p) { p = { pave: mixHex(paper, pal.ink, 0.11), kerb: mixHex(paper, pal.ink, 0.38) }; pavings.set(key, p); }
+  return p;
+}
+function mixHex(a: string, b: string, t: number): string {
+  const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return a;
+  const p = rgb(a), q = rgb(b);
+  return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+/** Whether a colour is light (a lane line on it is then drawn darker). Colours that are not #rgb or #rrggbb count as light. */
+function lightOf(colour: string): boolean {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour);
+  if (!m) return true;
+  const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1], n = parseInt(h, 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.8;
+}
 function ringPath(g: number[], x: PlanXform): Path2D {
   const p = new Path2D();
   if (g.length < 6) return p;

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
-import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
+import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
@@ -184,6 +184,7 @@ export function FlatTop() {
   return (
     <span className="flat-top">
       <LookChooser spaceId={spaceId} />
+      <label className="check inline" title="The close-up: the pavements, lane lines, trees and lamps each kind of line says it has, drawn when you come near (from about 1 m to a pixel). They follow the kinds: change a kind and every line of it shows it. Nothing is added to the map"><input type="checkbox" checked={f.close > 0} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { close: e.target.checked ? CLOSE_VERSION : 0 }, e.target.checked ? 'Show the close-up' : 'Hide the close-up'))} data-testid="flat-close" /> Close-up</label>
       <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="flat-send">Send to…</button>
     </span>
   );

@@ -61,6 +61,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D416. City maps, step C5, first part: the close-up of streets; the speed measured again (12 December 2026)
+
+**Why.** The plan's C5: "each kind's close-up", and the speed measured again at 2 million buildings. A city of
+a million houses cannot hold every pavement and tree as a thing; so the kind says what lies along its lines,
+and the map draws it only when one is near.
+
+**What.**
+- A kind of line has a **Close-up** (in its settings, Roads → Change this kind): **Pavement** (m, at either
+  side), **Lanes** (lines marked between them; the middle one solid from four lanes on), **Trees every** (m,
+  at both sides), **Lamps every** (m, one side and the other in turn). Empty or 0: none. Change the number
+  and every line of the kind follows; one's own kinds have them too.
+- It is drawn only, never kept as things: the map holds what it held (301 things before and after). It comes
+  in between 0.8 and 0.4 m a pixel, so far out nothing changes. Pavements join at corners; a road that
+  crosses covers the trees, lamps and lane lines in its way. Paving takes the look's colours (pale on a
+  light map, dark on the film look), the crowns the look's trees.
+- A tick **Close-up** at the top, beside Look (one step, undone like any). **New maps show it; a kept map
+  does not until it is ticked** (kept maps never change by themselves; the map keeps the close-up's version,
+  `CLOSE_VERSION` 1, so a later change to how it is drawn is a new version). Not drawn in Send to….
+- The starters: Main road pavement 4 m and 4 lanes, Road 3 m and 2 lanes, Street 2 m; no trees or lamps
+  (the user's to say). **The pavement widths are guesses**; the lanes are measured: 28 boulevards carry 2.9
+  lanes a mapped line (2.1 to 3.6), 23 main streets 2.0 (1.7 to 3.0), from D415's data.
+- **A fault mended on the way**: after a click on any tick box, Ctrl+Z did nothing (the box kept the
+  keyboard). Undo and the other Ctrl shortcuts now work there.
+
+**The speed measured again** (the city of D391 on today's build, at 1,916 × 1,118): 2,318,336 buildings and
+62,500 streets made in 24 s; dragged at 59 frames a second (the whole city), 47 and 52 at the two middle
+steps (9 and 13 frames longer than 50 ms), 59 to 60 nearer; opened again in 9.9 s with the trial's waits
+(D391: 5.7 s); the project 165 MB. Nothing has grown slower since C1. With the close-up, a small quarter
+near: 61 frames a second, none long.
+
+**Not built yet (C5's other parts)**: the close-up of buildings (roofs) and of land (hedges, rows); **Make
+real** (a street's close-up made into ordinary things; `close: false` on a thing is kept for it); the close-up
+in Send to…; the speed with close-ups in the 2-million city (the trial was a small quarter).
+
+**Checked**: type check; `test/flat-close.test.ts` (3: the kinds' close-ups, own and changed kinds; lane
+lines, places, spots; new and kept maps, the tick one step, nothing added); `npm test` (1,011 pass, 0
+fail); build; the test browser at 1,916 × 1,118 (three runs, 0 errors): a boulevard, a main street, streets, a road, a path; far
+and near; the Street kind given trees, lamps and a wider pavement; the tick off and undone; three looks.
+Pictures: `docs/research/city-maps/c5a/`. Seen and left: a crown stays within the pavement (true crowns
+overhang); a dead end's pavement goes round its end.
+
 ### D415. City maps, step C4, eighth part: the other strips (12 December 2026)
 
 **Why.** The plan's Strip maker lists a quay, a marina, a riverside walk, a boulevard, a main street and a line

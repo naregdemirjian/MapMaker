@@ -262,3 +262,10 @@ the market, a school).
 bands, "Both"), `2-all-kept` (a quay, a marina and a riverside walk along the shore; a boulevard, a main
 street, an avenue; a tram and a metro line), `3-boulevard-and-main-street`, `4-marina`,
 `5-avenue-tram-metro`, `6-riverside-walk`, `7-quay-tried`.
+
+## Step C5, first part (D416): the close-up of streets
+
+`c5a/`: a quarter of 1.6 × 1 km. `1-from-far` (the whole map: no close-up), `2-boulevard-near` (pavements,
+lane lines, the middle one solid), `3-road-and-boulevard` (a road of two lanes), `4-trees-and-lamps-from-the-kind`
+(the kind Street given trees every 9 m, lamps every 30 m and a pavement of 3 m: every street follows),
+`5-close-up-off` (the tick off: as maps were), `6-three-looks` (topographic, film, old).
