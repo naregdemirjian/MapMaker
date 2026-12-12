@@ -7,6 +7,7 @@ import { World, Tx, newId } from '../world-model/world.ts';
 import type { FlatThingRow, MapSpaceRow } from '../world-model/schema.ts';
 import { worldSettings } from '../world-model/world-settings.ts';
 import { flatRadiusKm } from '../render-engine/camera.ts';
+import { cleanGuide, symmetryOf, expandSymmetry, siblingsOf, followed, type Sibling } from './flat-guides.ts';
 import { addPacked, changePacked, removePackedWhere, packedById, isPackedId, chunksOf, chunksIn, chunkThings, headOf } from './flat-chunks.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: import('../world-model/schema.ts').RowDiff[]; result: T }
@@ -82,7 +83,7 @@ export const DRAW_ORDER: FlatGroup[] = ['ground', 'water', 'land', 'pictures', '
 export const groupName = (g: FlatGroup) => GROUPS.find((x) => x.id === g)!.name;
 
 /** The build bar's steps, in making order. */
-export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'connect' | 'stamp' | 'repeat';
+export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'connect' | 'stamp' | 'repeat' | 'guides';
 export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'ground', name: 'Ground', hint: 'Heights: hills, valleys, the coast; contours, colours by height and hill shading are drawn for you' },
   { id: 'water', name: 'Water', hint: 'Rivers that run downhill and widen to their mouth, lakes, the sea' },
@@ -102,6 +103,21 @@ export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = 
   { id: 'stamp', name: 'Stamp', hint: 'Things you chose and saved together, placed again with one click: turned, at any size, their lines joined to what they meet' },
   { id: 'repeat', name: 'Repeat', hint: 'A stamp, or the things you chose, placed again and again: along a line, in an area, round a ring, on the things chosen; as often and as varied as you say' },
 ];
+
+/** The helpers below the makers (D399): they put nothing on the map themselves. */
+export const HELP_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
+  { id: 'guides', name: 'Guides', hint: 'Lines, circles, grids and ways round a centre that your pens land on; symmetry: what you draw in one part appears in the others, until you make them separate' },
+];
+
+/**
+ * A guide (D399): drawn over the map, never part of it. A line runs on through its two points; a grid's lines lie
+ * `step` apart, turned by `angle`; the ways go out from a centre, the first at `angle` (degrees clockwise from north).
+ */
+export type Guide =
+  | { id: string; kind: 'line'; a: [number, number]; b: [number, number] }
+  | { id: string; kind: 'circle'; c: [number, number]; r: number }
+  | { id: string; kind: 'grid'; c: [number, number]; step: number; angle: number }
+  | { id: string; kind: 'ways'; c: [number, number]; n: number; angle: number; mirror?: boolean };
 
 /** A layer of a flat map: in a group, with a name of the user's; shown or hidden, locked or not. */
 export interface FlatLayer { id: string; group: FlatGroup; name: string; hidden?: boolean; locked?: boolean }
@@ -162,6 +178,10 @@ export interface FlatSettings {
   levels: FlatLevel[];
   /** The level in front ('ground' or a level's id), and how the others show. */
   front: string; others: 'full' | 'faint' | 'hidden';
+  /** Guides (D399), whether they show, and whether the pens land on them. */
+  guides: Guide[]; guidesShown: boolean; snap: boolean;
+  /** The symmetry that is on: round which guide, and the beginning of the mark its parts carry. */
+  symmetry: { guide: string; run: string } | null;
 }
 /** A level the user named: where it lies against the ground in metres (below: negative), for 3D later. */
 export interface FlatLevel { id: string; name: string; z: number }
@@ -191,11 +211,14 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   } : null;
   const looks: FlatLookId[] = ['plain', 'topographic', 'old', 'blueprint', 'film'];
   const sh: Partial<FlatSheet> = f.sheet ?? {};
+  const guides: Guide[] = Array.isArray(f.guides) ? f.guides.map(cleanGuide).filter((g): g is Guide => !!g).slice(0, 200) : [];
+  const sy = f.symmetry, symGuide = sy && typeof sy.guide === 'string' && typeof sy.run === 'string' ? guides.find((g) => g.id === sy.guide) : null;
   const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
     width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
     look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', step: isStep(f.step) ? f.step : 'ground',
     levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
+    guides, guidesShown: f.guidesShown !== false, snap: f.snap !== false, symmetry: symGuide && (symGuide.kind === 'line' || symGuide.kind === 'ways') ? { guide: sy!.guide, run: sy!.run } : null,
     sheet: { on: !!sh.on, title: typeof sh.title === 'string' ? sh.title.slice(0, 200) : '', subtitle: typeof sh.subtitle === 'string' ? sh.subtitle.slice(0, 300) : '', frame: sh.frame !== false, legend: sh.legend !== false, scale: sh.scale !== false, north: sh.north !== false, grid: !!sh.grid },
   };
 }
@@ -310,25 +333,49 @@ export const PACKED_KINDS: FlatKind[] = ['building', 'road', 'area'];
  * Put things on a flat map (one undo step, however many). Returns their ids. `packed`: kept by the square
  * kilometre and not a row each (D391), for what is made in great numbers; the things are the same either way.
  */
-export function addThings(world: World, spaceId: string, things: NewThing[], label?: string, o: { packed?: boolean } = {}): CommandResult<string[]> {
+export function addThings(world: World, spaceId: string, things: NewThing[], label?: string, o: { packed?: boolean; symmetry?: boolean } = {}): CommandResult<string[]> {
   const f = flatOf(world.get('map_space', spaceId));
   if (!f) throw new Error('That is not a flat map.');
   for (const t of things) if (!t.geom.length || t.geom.length % 2 || t.geom.some((v) => !Number.isFinite(v))) throw new Error('A thing needs its points.');
+  // With symmetry on (D399) each thing is put in every part; the ids returned are those of the things given.
+  const asked = things.length;
+  if (o.symmetry !== false && f.symmetry) things = expandSymmetry(symmetryOf(f), things);
   return run(world, label ?? (things.length === 1 ? `Add ${things[0].name || `a ${things[0].kind}`}` : `Add ${things.length.toLocaleString('en')} things`), (tx) => {
     if (o.packed) {
       if (things.some((t) => !PACKED_KINDS.includes(t.kind))) throw new Error('Only buildings, lines and areas are kept by the square kilometre.');
       // (The layer of each kind is looked up once, not two million times.)
       const layers = new Map<string, string>();
       const layerOf = (t: NewThing) => { const k = `${t.kind}|${t.layer ?? ''}`; let l = layers.get(k); if (!l) layers.set(k, (l = layerFor(f, t.kind, t.layer))); return l; };
-      return addPacked(tx, spaceId, things.map((t) => ({ kind: t.kind, layer: layerOf(t), name: (t.name ?? '').slice(0, 200), props: t.props ?? {}, geom: t.geom })));
+      return addPacked(tx, spaceId, things.map((t) => ({ kind: t.kind, layer: layerOf(t), name: (t.name ?? '').slice(0, 200), props: t.props ?? {}, geom: t.geom }))).slice(0, asked);
     }
     let seq = tx.world.nextSeq('flat_thing');
     return things.map((t) => {
       const id = newId('ft');
       tx.insert('flat_thing', { id, space_id: spaceId, layer: layerFor(f, t.kind, t.layer), kind: t.kind, name: (t.name ?? '').slice(0, 200), props: JSON.stringify(t.props ?? {}), geom: JSON.stringify(t.geom.map(round2)), created_seq: seq++ });
       return id;
-    });
+    }).slice(0, asked);
   });
+}
+
+/** The map a thing is on. */
+const spaceOfThing = (world: World, id: string): string => (isPackedId(id) ? world.get('flat_chunk', id.slice(0, id.indexOf('#')))?.space_id : world.get('flat_thing', id)?.space_id) ?? '';
+/** The other parts of things, where symmetry is on (D399); none otherwise. */
+export function partsOfThings(world: World, spaceId: string, things: readonly Thing[]): Sibling[] {
+  const f = flatOf(world.get('map_space', spaceId)), s = f?.symmetry ? symmetryOf(f) : null;
+  if (!s || !things.some((t) => typeof t.props.twin === 'string')) return [];
+  return siblingsOf(s, things, (box) => thingsIn(world, spaceId, box));
+}
+/** The other parts of a thing follow a change to it (those not locked). */
+function partsFollow(tx: Tx, world: World, spaceId: string, before: Thing, after: { name: string; layer: string; props: Record<string, unknown>; geom: number[] }, packed: Map<string, Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> | null>): void {
+  const f = flatOf(world.get('map_space', spaceId)), s = f?.symmetry ? symmetryOf(f) : null;
+  if (!s) return;
+  for (const sib of partsOfThings(world, spaceId, [before])) {
+    if (sib.thing.props.locked === true) continue;
+    const n = followed(s, sib, after);
+    if (isPackedId(sib.thing.id)) { packed.set(sib.thing.id, n); continue; }
+    const row = world.get('flat_thing', sib.thing.id);
+    if (row) tx.update('flat_thing', { ...row, name: n.name, layer: n.layer, props: JSON.stringify(n.props), geom: JSON.stringify(n.geom.map(round2)) });
+  }
 }
 
 const LOCKED_MOVE = 'It is locked: unlock it in its settings to move or reshape it.';
@@ -343,7 +390,11 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
     if (patch.layer !== undefined) c.layer = patch.layer;
     if (patch.props) c.props = { ...th.props, ...patch.props };
     if (patch.geom) c.geom = patch.geom.map(round2);
-    return run(world, label ?? `Change ${th.name || `the ${th.kind}`}`, (tx) => { changePacked(tx, new Map([[id, c]])); });
+    return run(world, label ?? `Change ${th.name || `the ${th.kind}`}`, (tx) => {
+      const all = new Map<string, Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> | null>([[id, c]]);
+      if (typeof th.props.twin === 'string') partsFollow(tx, world, spaceOfThing(world, id), th, { name: c.name ?? th.name, layer: c.layer ?? th.layer, props: c.props ?? th.props, geom: c.geom ?? th.geom }, all);
+      changePacked(tx, all);
+    });
   }
   const row = world.get('flat_thing', id);
   if (!row) throw new Error('That thing is no longer there.');
@@ -353,7 +404,15 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
   if (patch.layer !== undefined) next.layer = patch.layer;
   if (patch.props) next.props = JSON.stringify({ ...propsOf(row), ...patch.props });
   if (patch.geom) next.geom = JSON.stringify(patch.geom.map(round2));
-  return run(world, label ?? `Change ${row.name || `the ${row.kind}`}`, (tx) => { tx.update('flat_thing', next); });
+  // (As it was, to find its other parts where they lie.)
+  const th = thingById(world, id);
+  return run(world, label ?? `Change ${row.name || `the ${row.kind}`}`, (tx) => {
+    tx.update('flat_thing', next);
+    if (!th || typeof th.props.twin !== 'string') return;
+    const packed = new Map<string, Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> | null>();
+    partsFollow(tx, world, row.space_id, th, { name: next.name, layer: next.layer, props: propsOf(next), geom: geomOf(next) }, packed);
+    if (packed.size) changePacked(tx, packed);
+  });
 }
 
 /** Take things off a flat map (one undo step). */
@@ -361,6 +420,9 @@ export function removeThings(world: World, ids: string[], label?: string): Comma
   // What is locked (D395) stays: by hand and for every maker.
   const all = ids.length;
   ids = ids.filter((id) => thingById(world, id)?.props.locked !== true);
+  // (With symmetry on, D399, a thing's other parts go with it.)
+  const marked = ids.map((id) => thingById(world, id)).filter((t): t is Thing => !!t && typeof t.props.twin === 'string');
+  if (marked.length) { const gone = new Set(ids); for (const sib of partsOfThings(world, spaceOfThing(world, marked[0].id), marked)) if (sib.thing.props.locked !== true && !gone.has(sib.thing.id)) { gone.add(sib.thing.id); ids.push(sib.thing.id); } }
   if (all && !ids.length) throw new Error(all === 1 ? 'It is locked: unlock it in its settings to delete it.' : 'They are locked: unlock them to delete them.');
   return run(world, label ?? (ids.length === 1 ? `Delete ${thingById(world, ids[0])?.name || 'a thing'}` : `Delete ${ids.length.toLocaleString('en')} things`), (tx) => {
     const packed = new Map<string, null>();

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
-import { BUILD_STEPS, MAKE_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
+import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
@@ -17,6 +17,7 @@ import { LayoutOptions } from './FlatLayout.tsx';
 import { StampOptions, FlatManyProperties, saveAsStamp } from './FlatStamps.tsx';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
+import { GuideOptions, SymmetryNote } from './FlatGuides.tsx';
 import { enterRepeat } from '../flat-tool.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
@@ -68,6 +69,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   connect: '<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7 17c4-1 2-8 6-9s3-1 4-1.500"/>',
   stamp: '<path d="M9 3h6l-1 8h4v5H6v-5h4zM5 20h14"/>',
   repeat: '<rect x="3" y="4" width="6" height="6"/><rect x="15" y="4" width="6" height="6"/><rect x="3" y="14" width="6" height="6"/><rect x="15" y="14" width="6" height="6"/><path d="M11 7h2M11 17h2"/>',
+  guides: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v20M2 12h20" stroke-dasharray="2.2 2.2"/>',
 }).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
 const SELECT_ICON = { __html: '<path d="M6 3l12 10-6 1 4 7-3 1-3-7-4 4z"/>' };
 const LIBRARY_ICON = { __html: '<path d="M4 4h3v12H4zM8.5 4h3v12h-3zM13.2 5.2l2.8-.8 2.6 11-2.8.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' };
@@ -116,13 +118,22 @@ export function BuildTools() {
             </button>
           );
         })}
+        <span className="build-title build-gap" />
+        {HELP_STEPS.map((st) => {
+          const on = s.tool === 'build' && s.flatTool.step === st.id, done = f.guides.length > 0;
+          return (
+            <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}${f.symmetry ? ' (symmetry is on)' : done ? ' (the map has some)' : ''}\n${st.hint}`} data-testid={`build-${st.id}`}>
+              <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>{done && <i className={`build-dot ${f.symmetry ? 'sym' : ''}`} data-testid={`build-done-${st.id}`} />}
+            </button>
+          );
+        })}
         <button className="build-step build-library" onClick={() => s.set({ dialog: 'flat-library' })} title="Your library&#10;The kinds of this project in one place; saved as a pack (one file), brought into another project." data-testid="tool-library">
           <Icon html={LIBRARY_ICON} /><span className="build-name">Library</span>
         </button>
       </div>
       <div className="build-side" data-testid="build-side">
         {s.tool === 'build' ? <FlatToolOptions side /> : (
-          <div className="flat-options side"><b className="flat-step-name">Select</b><span className="muted">Click a thing on the map to choose it: its settings are at the right. Drag to move the map; the wheel zooms.</span><span className="muted" data-testid="select-many-hint">Many at once: hold Shift and drag a box round them, or Shift and click them one by one. Then move, turn, copy or lock them together, or save them as a stamp.</span></div>
+          <div className="flat-options side"><b className="flat-step-name">Select</b><span className="muted">Click a thing on the map to choose it: its settings are at the right. Drag to move the map; the wheel zooms.</span><span className="muted" data-testid="select-many-hint">Many at once: hold Shift and drag a box round them, or Shift and click them one by one. Then move, turn, copy or lock them together, or save them as a stamp.</span><SymmetryNote f={f} /></div>
         )}
       </div>
     </div>
@@ -146,7 +157,7 @@ export function BuildBar() {
         );
       })}
       <span className="build-title build-title-make">Make</span>
-      {MAKE_STEPS.map((st) => {
+      {[...MAKE_STEPS, ...HELP_STEPS].map((st) => {
         const on = s.tool === 'build' && s.flatTool.step === st.id;
         return <button key={st.id} className={`build-step ${on ? 'on' : ''}`} onClick={() => go(st.id)} title={st.hint} data-testid={`build-${st.id}`}>{st.name}</button>;
       })}
@@ -182,7 +193,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
   const { f, spaceId } = here;
   const t = s.flatTool;
   const set = <K extends keyof FlatToolState>(k: K, patch: Partial<FlatToolState[K]>) => s.set({ flatTool: { ...t, [k]: { ...(t[k] as object), ...patch } } });
-  const step = [...BUILD_STEPS, ...MAKE_STEPS].find((x) => x.id === t.step)!;
+  const step = [...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === t.step)!;
   const n = s.flatDraft.length / 2;
   const drafting = n > 0 && <span className="muted" data-testid="flat-draft">{n} point{n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up</span>;
   return (
@@ -193,6 +204,8 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'connect' && <ConnectOptions f={f} />}
       {t.step === 'stamp' && <StampOptions f={f} />}
       {t.step === 'repeat' && <RepeatOptions f={f} />}
+      {t.step === 'guides' && <GuideOptions f={f} spaceId={spaceId} />}
+      {t.step !== 'guides' && <SymmetryNote f={f} />}
       {t.step === 'water' && <>
         <span className="seg">{([['river', 'River'], ['stream', 'Stream'], ['lake', 'Lake'], ['draw-lake', 'Draw a lake']] as const).map(([id, name]) => <button key={id} className={`small ${t.water.mode === id ? 'on' : ''}`} onClick={() => { set('water', { mode: id }); s.set({ flatDraft: [] }); }} data-testid={`water-${id}`}>{name}</button>)}</span>
         {(t.water.mode === 'river' || t.water.mode === 'stream') && <>
@@ -483,6 +496,7 @@ export function FlatThingProperties({ id }: { id: string }) {
   return (
     <div className="flat-thing" data-testid="flat-thing">
       <h3>{t.name || what} <span className="muted">· {what}{size ? ` · ${size}` : ''}</span></h3>
+      {f.symmetry && typeof t.props.twin === 'string' && t.props.twin.startsWith(`${f.symmetry.run}:`) && <p className="muted" data-testid="flat-thing-parts">One part of a symmetry: what you change here changes in the other parts too.</p>}
       <label>Name<input value={t.name} onChange={(e) => s.execute((w) => updateThing(w, t.id, { name: e.target.value }, 'Rename'))} data-testid="flat-thing-name" placeholder={t.kind === 'road' || t.kind === 'river' ? 'shown along it' : ''} /></label>
       {layers.length > 1 && <label>Layer<select value={t.layer} onChange={(e) => s.execute((w) => updateThing(w, t.id, { layer: e.target.value }, 'Move to another layer'))}>{layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       {t.kind === 'road' && <>

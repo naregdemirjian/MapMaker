@@ -147,3 +147,11 @@ tried: a dot each).
 through them, before Keep), `2-another-way` (Another way), `3-anywhere-straight-over-the-hills` (shunning no
 slope), `4-all-kept` (the road kept; a line of a kind that runs on over water across the lake; a street past
 the houses), `5-close-at-the-houses` (close in: the street goes round the houses).
+
+## Step C2, sixth part (D399): guides and symmetry
+
+`c2f/`: the app at 1,916 × 1,118, a map of 4 × 3 km. `1-guides` (eight ways round a centre, two circles, a
+grid, a line; their list at the left), `2-drawing-in-one-part` (symmetry of eight on: a road being drawn, shown
+in the other seven parts), `3-eight-parts` (three roads, an area, a building and a symbol, each drawn once),
+`4-one-moved-all-moved` (one building moved: all eight moved), `5-a-mirror` (symmetry across a line: an area
+drawn at the right of it), `6-guides-hidden` (the map alone).

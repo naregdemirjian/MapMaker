@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D399. City maps, step C2, sixth part: guides and symmetry; C2 done (12 December 2026)
+
+**Why.** The plan's helpers for "a place that never was": no template, but shapes no real city has made as
+quick as ones every city has. The shape is the user's; the app only keeps the pen on it and repeats the hand.
+
+**What.** A tool **Guides** (below Make).
+- **A guide** is a line (through two places, running on), a circle, a grid (any distance apart, turned any
+  way) or a number of ways round a centre: pressed and dragged on the map, its numbers changed in the list,
+  taken away with ×. Guides are drawn over the map in the app only: never part of it, never in a picture or an
+  export. They can be hidden.
+- **Pens land on them**: a place clicked within 8 pixels of a guide lands on it, first where two guides cross,
+  at a centre or at a line's point. So do the makers' places (Connect, Repeat, Stamp, Layout) and a point
+  dragged with Select. Alt held: free of them.
+- **Symmetry**: on a guide of ways (so many parts, "Mirrored too" for twice as many) or on a line (a mirror).
+  While it is on, what is drawn, placed or made in one part is put in the others too, with every tool; what is
+  changed, moved, turned or deleted in one part is so in the others; one undo each. The line being drawn shows
+  in the other parts as it is drawn. Every tool's panel says that symmetry is on, with **Make separate**:
+  from then on each part is its own. The parts are ordinary things from the first (a mark ties them, dead once
+  made separate), so layers, kinds, exports and kept maps know nothing of symmetry.
+
+**Checked.** Type check; `npm test` (966 pass, 0 fail; six new tests: landing on each guide; a map keeps its
+guides and a kept map has none; put in every part; changed, moved, deleted, a locked part stays; made separate;
+8,000 kept by the square kilometre); build. In the test browser at 1,916 × 1,118, a map of 4 × 3 km: five
+guides drawn, one changed, two taken away; a road clicked 6 pixels off landed on the crossing (0, 600) and on
+the circle, with Alt it did not; with symmetry of eight on, three roads drawn were 24, an area, a building and a
+symbol eight each, a symbol at the centre one; one building moved: all eight moved, undone by one undo; one
+deleted: all eight, undone; made separate: one moved alone; a mirror line: an area drawn appeared mirrored;
+guides hidden; 0 errors. An ordinary map: 0 pixels differ. Pictures: `docs/research/city-maps/c2f/`.
+
+**Not done, known.** A mirrored picture is turned, not flipped. Parts moved together by a box are left as
+moved (no longer tied) unless the move keeps the symmetry. Locking one part locks all. A layout made with
+symmetry on is made in every part too. Roads of different parts meeting at a way are not cut into each other.
+A dead mark stays in a thing's data (two small fields in a data export). Guides are not kept in a pack. Far
+out, houses are drawn as upright blocks (D381): a turned part shows turned only close in.
+
+**C2 is done** (D394 to D399), but Repeat "on everything found", which comes with Find (C4).
+
 ### D398. City maps, step C2, fifth part: Connect (12 December 2026)
 
 **Why.** The plan's "Connect": the user says which places a road, a railway or a canal joins and of what kind;

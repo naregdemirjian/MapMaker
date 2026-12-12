@@ -2,7 +2,8 @@
 // step; a selection kept as a stamp in the project (the library) and placed again, anywhere, turned and at a size.
 import type { World } from '../world-model/world.ts';
 import { run, type CommandResult } from './commands.ts';
-import { flatOf, thingsIn, thingById, addThings, layerFor, PACKED_KINDS, type NewThing, type Thing, type FlatKind } from './flat.ts';
+import { flatOf, thingsIn, thingById, addThings, layerFor, partsOfThings, PACKED_KINDS, type NewThing, type Thing, type FlatKind } from './flat.ts';
+import { symmetryOf, expandSymmetry, followed } from './flat-guides.ts';
 import { addPacked, changePacked, isPackedId, chunkThings } from './flat-chunks.ts';
 import { bboxOf, smoothRoad, riverOutline, pointInRing, snapToRoad, type BBox } from './flat-things.ts';
 import { roadClass } from './flat-kinds.ts';
@@ -87,17 +88,29 @@ export function transformThings(world: World, spaceId: string, ids: readonly str
   if (ids.length && !free.length) throw new Error(ids.length === 1 ? 'It is locked: unlock it in its settings to move it.' : 'They are locked: unlock them to move them.');
   return run(world, label ?? (free.length === 1 ? `Move ${free[0].name || `the ${free[0].kind}`}` : `Move ${free.length.toLocaleString('en')} things`), (tx) => {
     const out = [...ids], gone = new Map<string, null>(), again: Array<{ at: number; t: Thing; props: Record<string, unknown>; geom: number[] }> = [];
+    // (With symmetry on, D399, the other parts of what is moved follow; parts moved together are left as moved.)
+    const sym = f.symmetry ? symmetryOf(f) : null, parts = sym ? partsOfThings(world, spaceId, free) : [];
+    const after = new Map<string, { props: Record<string, unknown>; geom: number[] }>();
     things.forEach((t, at) => {
       if (!t || t.props.locked === true) return;
       const n = transformed(t, xf);
+      after.set(t.id, n);
       if (isPackedId(t.id)) { gone.set(t.id, null); again.push({ at, t, ...n }); return; }
       const row = tx.world.get('flat_thing', t.id);
       if (row) tx.update('flat_thing', { ...row, props: JSON.stringify(n.props), geom: JSON.stringify(n.geom) });
     });
+    for (const sib of parts) {
+      const a = after.get(sib.of.id);
+      if (!sym || !a || sib.thing.props.locked === true) continue;
+      const n = followed(sym, sib, { name: sib.of.name, layer: sib.of.layer, ...a });
+      if (isPackedId(sib.thing.id)) { gone.set(sib.thing.id, null); again.push({ at: -1, t: sib.thing, props: n.props, geom: n.geom }); continue; }
+      const row = tx.world.get('flat_thing', sib.thing.id);
+      if (row) tx.update('flat_thing', { ...row, props: JSON.stringify(n.props), geom: JSON.stringify(n.geom) });
+    }
     if (gone.size) {
       changePacked(tx, gone);
       const made = addPacked(tx, spaceId, again.map((a) => ({ kind: a.t.kind, layer: a.t.layer, name: a.t.name, props: a.props, geom: a.geom })));
-      again.forEach((a, k) => { out[a.at] = made[k]; });
+      again.forEach((a, k) => { if (a.at >= 0) out[a.at] = made[k]; });
     }
     return out;
   });
@@ -129,11 +142,14 @@ export function copyThings(world: World, spaceId: string, ids: readonly string[]
 }
 /** Add things; a great many (of the kinds that can be) go into the squares, the rest singly: one step. */
 export function addMany(world: World, spaceId: string, things: NewThing[], label: string): CommandResult<string[]> {
-  if (things.length <= 4000) return addThings(world, spaceId, things, label);
   const f = flatOf(world.get('map_space', spaceId));
   if (!f) throw new Error('That is not a flat map.');
+  // (With symmetry on, D399, each thing is put in every part: counted here, so that a great many still go into squares.)
+  const asked = things.length;
+  if (f.symmetry) things = expandSymmetry(symmetryOf(f), things);
+  if (things.length <= 4000) { const r = addThings(world, spaceId, things, label, { symmetry: false }); return { ...r, result: r.result.slice(0, asked) }; }
   const single = things.filter((t) => !PACKED_KINDS.includes(t.kind)), packed = things.filter((t) => PACKED_KINDS.includes(t.kind));
-  const a = single.length ? addThings(world, spaceId, single, label) : null;
+  const a = single.length ? addThings(world, spaceId, single, label, { symmetry: false }) : null;
   const b = run(world, label, (tx) => addPacked(tx, spaceId, packed.map((t) => ({ kind: t.kind, layer: layerFor(f, t.kind, t.layer), name: (t.name ?? '').slice(0, 200), props: t.props ?? {}, geom: t.geom }))));
   return { label, diffs: [...(a?.diffs ?? []), ...b.diffs], result: [...(a?.result ?? []), ...b.result] };
 }

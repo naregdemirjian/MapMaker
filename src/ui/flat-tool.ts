@@ -18,6 +18,8 @@ import { repeatPlacements, repeatGround, repeatThings, repeatOnMap, stampRoom, s
 import { KIND_GROUP, type FlatKind } from '../domain/flat.ts';
 import { connectGround, connectWay, connectBox, connectOnMap, type ConnectWay } from '../domain/flat-connect.ts';
 import { overWater } from '../domain/flat-kinds.ts';
+import { setFlat, type Guide } from '../domain/flat.ts';
+import { snapToGuides, symmetryOf, opPoints, bearingOf } from '../domain/flat-guides.ts';
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 
 type Pt = [number, number];
@@ -130,12 +132,33 @@ type Drag =
   | { kind: 'move'; id: string; from: Pt; to: Pt; moved: number }
   | { kind: 'pick'; from: Pt; to: Pt; at: Pt; moved: number }
   | { kind: 'radius'; from: Pt }
+  | { kind: 'guide'; from: Pt; to: Pt }
   | { kind: 'move-many'; from: Pt; to: Pt; moved: number }
   | { kind: 'point'; id: string; index: number; to: Pt };
 let drag: Drag = { kind: 'none' };
 let cursor: Pt | null = null;
 /** Where the pointer was last, on the view (for the key that picks up the kind under it). */
 let pointer: { view: View; p: Pt } | null = null;
+
+/** Alt held at the press: the pen is free of the guides until it is let go. */
+let free = false;
+/** Where a pen's place lands: on a guide near it (D399), if the guides show and the map says pens land on them. */
+function guided(q: Pt, view: View): Pt {
+  const f = flatHere()?.f;
+  if (free || !f || !f.snap || !f.guidesShown || !f.guides.length) return q;
+  if (store.tool === 'build' && store.flatTool.step === 'ground') return q;
+  return snapToGuides(f.guides, q[0], q[1], 8 * metresPerPx(view)) ?? q;
+}
+/** A guide from a press and where it was let go, as the Guides tool is set. */
+function guideFrom(a: Pt, b: Pt, mpp: number): Guide | null {
+  const o = store.flatTool.guides, d = Math.hypot(b[0] - a[0], b[1] - a[1]), r = (v: number) => Math.round(v * 100) / 100;
+  const id = `g${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, dragged = d >= 4 * mpp;
+  if (o.draw === 'ways') return { id, kind: 'ways', c: a, n: Math.max(1, Math.min(72, Math.round(o.n))), angle: dragged ? Math.round(bearingOf(a[0], a[1], b[0], b[1]) * 10) / 10 : 0 };
+  if (!dragged) return null;
+  if (o.draw === 'line') return { id, kind: 'line', a, b };
+  if (o.draw === 'circle') return { id, kind: 'circle', c: a, r: r(d) };
+  return { id, kind: 'grid', c: a, step: r(d), angle: Math.round((bearingOf(a[0], a[1], b[0], b[1]) % 90) * 10) / 10 };
+}
 
 /** Whether this map and tool take the pointer (a flat map, in Map Studio, with the Build tool or Select). */
 export function flatTakes(): boolean { return !!flatHere() && (store.tool === 'build' || store.tool === 'select') && store.pageNow() === 'map'; }
@@ -144,7 +167,7 @@ export function flatTakes(): boolean { return !!flatHere() && (store.tool === 'b
 export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean; shiftKey: boolean }): boolean {
   const here = flatHere();
   if (!here || e.button !== 0 || store.pageNow() !== 'map') return false;
-  const q = toPlan(view, p);
+  let q = toPlan(view, p);
   if (!q) return false;
   const mpp = metresPerPx(view);
   // A picture being lined up (D386): a point on it, where it belongs; a second pair; then it is moved, scaled, turned.
@@ -174,6 +197,9 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
   }
   if (store.tool !== 'build') return false;
   const tool = store.flatTool, step = tool.step;
+  // (The pens and the makers land on the guides, D399; with Alt held they are free of them.)
+  free = e.altKey;
+  q = guided(q, view);
   const locked = here.f.layers.find((l) => l.group === groupOfStep(step))?.locked;
   if (locked) { store.toast('That layer is locked: unlock it in Layers to draw on it.', 'info'); return true; }
   switch (step) {
@@ -235,6 +261,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       addDraftPoint(q);
       return true;
     }
+    case 'guides': drag = { kind: 'guide', from: q, to: q }; return true;
     case 'symbols': placeSymbol(q); return true;
     case 'names': void placeName(q); return true;
     case 'pictures': void placePicture(view, p, q); return true;
@@ -244,11 +271,13 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
 
 export function flatMove(view: View, p: Pt): boolean {
   if (!flatHere()) return false;
-  const q = toPlan(view, p);
+  const raw = toPlan(view, p);
+  const q = raw && (store.tool === 'build' || drag.kind === 'point') ? guided(raw, view) : raw;
   cursor = q;
   pointer = { view, p };
   if (!q) return false;
   switch (drag.kind) {
+    case 'guide': drag.to = q; redraw(); return true;
     case 'stroke': { const last = drag.points[drag.points.length - 1]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) > metresPerPx(view) * 3) drag.points.push(q); redraw(); return true; }
     case 'box': drag.to = q; redraw(); return true;
     case 'pick': case 'move-many': drag.to = q; drag.moved = Math.max(drag.moved, Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]) / metresPerPx(view)); redraw(); return true;
@@ -257,15 +286,23 @@ export function flatMove(view: View, p: Pt): boolean {
     case 'radius': { const r = Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]); if (r >= 4 * metresPerPx(view)) store.set({ flatTool: { ...store.flatTool, repeat: { ...store.flatTool.repeat, radius: Math.round(r * 10) / 10 } } }); redraw(); return true; }
     case 'centre': if (layoutPlace()) store.set({ flatLayout: { ...layoutPlace()!, centre: q } }); redraw(); return true;
   }
-  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp')) redraw();
+  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp' || flatHere()?.f.symmetry)) redraw();
   return false;
 }
 
 export function flatUp(view: View, p: Pt): boolean {
   const d = drag;
   drag = { kind: 'none' };
-  if (d.kind === 'none' || !flatHere()) return false;
-  if (d.kind === 'centre' || d.kind === 'radius') { redraw(); return true; }
+  if (d.kind === 'none' || !flatHere()) { free = false; return false; }
+  if (d.kind === 'centre' || d.kind === 'radius') { free = false; redraw(); return true; }
+  if (d.kind === 'guide') {
+    const here = flatHere()!, g = guideFrom(d.from, d.to, metresPerPx(view));
+    free = false;
+    if (g) store.execute((w) => setFlat(w, store.spaceId, { guides: [...here.f.guides, g], guidesShown: true }, 'Add a guide'));
+    else store.toast('Press where it begins and drag: a line through two places, a circle from its centre, a grid from one crossing to the next.', 'info');
+    redraw();
+    return true;
+  }
   if (d.kind === 'pick') {
     const had = store.flatMany.length ? [...many().set] : store.selection?.kind === 'flat' ? [store.selection.id] : [];
     if (d.moved < 4) {
@@ -288,7 +325,8 @@ export function flatUp(view: View, p: Pt): boolean {
     redraw();
     return true;
   }
-  const q = toPlan(view, p) ?? (d.kind === 'stroke' ? d.points[d.points.length - 1] : [0, 0]);
+  const up = toPlan(view, p), q: Pt = up ? (d.kind === 'box' ? guided(up, view) : up) : d.kind === 'stroke' ? d.points[d.points.length - 1] : [0, 0];
+  free = false;
   const tool = store.flatTool;
   if (d.kind === 'stroke') {
     const g = tool.ground;
@@ -386,7 +424,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   return false;
 }
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
@@ -779,6 +817,54 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     ctx.setLineDash(dash); ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = width + 2; ctx.stroke();
     ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke(); ctx.setLineDash([]);
   };
+  // The guides (D399): thin lines over the map, across the whole view; the one symmetry is on about is stronger.
+  const f = here.f, sym = f.symmetry ? symmetryOf(f) : null;
+  if ((store.tool === 'build' || store.tool === 'select') && f.guidesShown && (f.guides.length || drag.kind === 'guide')) {
+    const c0 = toPlan(view, [0, 0]), c1 = toPlan(view, [view.width, 0]), c2 = toPlan(view, [view.width, view.height]), c3 = toPlan(view, [0, view.height]);
+    if (c0 && c1 && c2 && c3) {
+      const corners = [c0, c1, c2, c3], mx = (c0[0] + c2[0]) / 2, my = (c0[1] + c2[1]) / 2, L = Math.hypot(c2[0] - c0[0], c2[1] - c0[1]);
+      const seg = (ax: number, ay: number, bx: number, by: number) => { const a = toScreen(view, ax, ay), b = toScreen(view, bx, by); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); };
+      // (A line through a place in a direction, as much of it as the view can show.)
+      const through = (x: number, y: number, dx: number, dy: number, half = false) => { const t = (mx - x) * dx + (my - y) * dy; if (half) { if (t + L > 0) seg(x, y, x + dx * (t + L), y + dy * (t + L)); } else seg(x + dx * (t - L), y + dy * (t - L), x + dx * (t + L), y + dy * (t + L)); };
+      const dot = (x: number, y: number) => { const a = toScreen(view, x, y); ctx.moveTo(a[0] + 3, a[1]); ctx.arc(a[0], a[1], 3, 0, Math.PI * 2); };
+      const drawn = drag.kind === 'guide' ? guideFrom(drag.from, drag.to, mpp) : null;
+      // (Within the map's own rectangle: guides are for what is on it.)
+      ctx.save();
+      ctx.beginPath();
+      [[-f.width / 2, -f.height / 2], [f.width / 2, -f.height / 2], [f.width / 2, f.height / 2], [-f.width / 2, f.height / 2]].forEach(([x, y], i) => { const a = toScreen(view, x, y); if (i) ctx.lineTo(a[0], a[1]); else ctx.moveTo(a[0], a[1]); });
+      ctx.closePath(); ctx.clip();
+      for (const g of drawn ? [...f.guides, drawn] : f.guides) {
+        const on = !!sym && f.symmetry!.guide === g.id;
+        ctx.beginPath();
+        if (g.kind === 'line') { const l = Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) || 1; through(g.a[0], g.a[1], (g.b[0] - g.a[0]) / l, (g.b[1] - g.a[1]) / l); dot(g.a[0], g.a[1]); dot(g.b[0], g.b[1]); }
+        else if (g.kind === 'circle') { for (let k = 0; k <= 120; k++) { const a = toScreen(view, g.c[0] + g.r * Math.cos((k * Math.PI) / 60), g.c[1] + g.r * Math.sin((k * Math.PI) / 60)); if (k) ctx.lineTo(a[0], a[1]); else ctx.moveTo(a[0], a[1]); } dot(g.c[0], g.c[1]); }
+        else if (g.kind === 'ways') {
+          for (let k = 0; k < g.n; k++) { const a = ((g.angle + (360 * k) / g.n) * Math.PI) / 180; through(g.c[0], g.c[1], Math.sin(a), Math.cos(a), true); }
+          dot(g.c[0], g.c[1]);
+        } else {
+          // (A grid: the lines of both ways that cross the view; too close to tell apart, every few of them.)
+          const a = (g.angle * Math.PI) / 180, every = Math.max(1, Math.ceil((7 * mpp) / g.step));
+          for (const [ux, uy] of [[Math.sin(a), Math.cos(a)], [Math.cos(a), -Math.sin(a)]]) {
+            const ps = corners.map((c) => (c[0] - g.c[0]) * ux + (c[1] - g.c[1]) * uy), lo = Math.ceil(Math.min(...ps) / g.step), hi = Math.floor(Math.max(...ps) / g.step);
+            for (let k = Math.ceil(lo / every) * every; k <= hi; k += every) through(g.c[0] + ux * g.step * k, g.c[1] + uy * g.step * k, uy, -ux);
+          }
+        }
+        // (Thin, and the one symmetry is on about in long dashes: what lies under a guide still shows.)
+        ctx.setLineDash(g === drawn ? [5, 4] : on ? [11, 6] : []);
+        if (g.kind !== 'grid') { ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2.2; ctx.stroke(); }
+        ctx.strokeStyle = on ? '#c2185b' : g.kind === 'grid' ? 'rgba(0,151,167,0.5)' : '#0097a7'; ctx.lineWidth = on ? 1.3 : 1; ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+  }
+  // With symmetry on: where the pointer is in the other parts (what is placed here is placed there too).
+  if (sym && store.tool === 'build' && cursor && store.flatTool.step !== 'guides' && store.flatTool.step !== 'ground' && store.flatTool.step !== 'sheet') {
+    ctx.beginPath();
+    for (let k = 1; k < sym.ops.length; k++) { const q = opPoints(cursor, sym, sym.ops[k]), a = toScreen(view, q[0], q[1]); ctx.moveTo(a[0] - 5, a[1]); ctx.lineTo(a[0] + 5, a[1]); ctx.moveTo(a[0], a[1] - 5); ctx.lineTo(a[0], a[1] + 5); }
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = '#c2185b'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
   // A thing's shape in one stroke: a ring, a line, or a small ring for what stands at one place.
   const outline = (kind: string, g: number[], colour: string, width: number) => {
     if (kind === 'symbol' || kind === 'name' || kind === 'picture') { const sc = toScreen(view, g[0], g[1]); ctx.beginPath(); ctx.arc(sc[0], sc[1], 7, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = width + 2; ctx.stroke(); ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke(); return; }
@@ -789,6 +875,8 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   if (store.tool === 'build' && store.flatDraft.length) {
     const g = cursor ? [...store.flatDraft, cursor[0], cursor[1]] : store.flatDraft;
     const area = ['land', 'buildings', 'layout'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
+    // (With symmetry on, D399: the same line or area as it will lie in the other parts.)
+    if (sym && !['layout', 'connect', 'repeat'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
     line(g, area, '#1a73e8', 2, area ? [6, 4] : []);
     handles(store.flatDraft);
   }

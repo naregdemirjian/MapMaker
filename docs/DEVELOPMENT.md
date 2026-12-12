@@ -173,6 +173,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   pure, a grid of some 50,000 cells over `connectBox`, A* with costs for water by the kind, buildings, room
   beside both and slope, then straightened; `connectOnMap`: one line). The step `connect`; `store.flatConnect`
   (the places); `connectTried`, `keepConnect` in `flat-tool.ts`; the panel `FlatConnect.tsx`.
+  (D399) **Guides and symmetry**: `src/domain/flat-guides.ts` (pure: `snapToGuides`; `symmetryOf`, the parts as
+  `SymOp`s (mirrored or not, then turned), `expandSymmetry`, `siblingsOf`, `followed`). A map's settings hold
+  `guides`, `guidesShown`, `snap` and `symmetry` (`{ guide, run }`). `addThings` puts a thing in every part
+  (`{ symmetry: false }`: as given); `updateThing`, `removeThings` and `transformThings` carry the other parts,
+  found where they must lie by the mark `props.twin` (`<run>:<n>`) and `props.twinAt`. In `flat-tool.ts`:
+  `guided` (every pen's place), the drag `guide`, the guides and the other parts' pointers on the overlay. The
+  step `guides` (`HELP_STEPS`); the panel `FlatGuides.tsx` (`SymmetryNote` in every tool's panel).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any
