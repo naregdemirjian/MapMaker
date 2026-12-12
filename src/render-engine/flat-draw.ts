@@ -6,6 +6,8 @@
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
 import { flatOf, thingsOf, shownThing, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
+import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { symbolPaths } from './flat-symbols.ts';
@@ -16,6 +18,23 @@ export type FlatPass = 'flat-ground' | 'flat-water' | 'flat-land' | 'flat-pictur
 export const FLAT_PASSES: FlatPass[] = ['flat-ground', 'flat-water', 'flat-land', 'flat-pictures', 'flat-roads', 'flat-buildings', 'flat-symbols', 'flat-names', 'flat-sheet'];
 export const FLAT_UNDER: FlatPass[] = ['flat-ground', 'flat-water', 'flat-land', 'flat-pictures'];
 export const FLAT_OVER: FlatPass[] = ['flat-roads', 'flat-buildings', 'flat-symbols', 'flat-names', 'flat-sheet'];
+
+/** A square is drawn from far pictures when it is under this many pixels a side and the view holds more things than this. */
+const FAR_PX = 200, FAR_COUNT = 20_000;
+/** A kept picture of a city from far (D391): of `rows`, right while they and `sig` (the look, what is shown) are the same. */
+interface FarTile { sig: string; rev: number; rows: FlatChunkRow[]; canvas: HTMLCanvasElement | OffscreenCanvas | null; used: number }
+/** One thing of each sort the squares hold, for the legend (which lists what the map shows). */
+function sortsAsThings(world: World, spaceId: string, f: FlatSettings): Thing[] {
+  const out: Thing[] = [];
+  const counts = packedCounts(world, spaceId);
+  const hidden = (layer: string) => { const l = f.layers.find((q) => q.id === layer); return !l || !!l.hidden || f.hidden.includes(l.group); };
+  if (Object.keys(counts.layers).every(hidden)) return out;
+  for (const s of Object.keys(counts.sorts)) {
+    const [kind, sort] = s.split('/');
+    out.push({ id: '', layer: '', kind: kind as Thing['kind'], name: '', props: kind === 'area' ? { cover: sort } : { cls: sort }, geom: [], seq: 0 });
+  }
+  return out;
+}
 
 /** The colours of a look. */
 export interface FlatPalette {
@@ -59,7 +78,7 @@ interface GroundPicture { key: string; canvas: HTMLCanvasElement | OffscreenCanv
 /** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
 export function flatContentKey(world: World, spaceId: string): string {
   const sp = world.get('map_space', spaceId);
-  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
+  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
 }
 /** Whether a flat map has a video or an animation on the ground (its kept picture changes with the moment, D386). */
 export function flatMoves(world: World, spaceId: string): boolean {
@@ -98,8 +117,157 @@ export class FlatPainter {
   private draws(t: Thing): boolean { return !this.only || (!!this.only.layer && t.layer === this.only.layer); }
   /** Whether a part of the map (not a layer's things) is drawn now. */
   private drawsPart(p: FlatPart): boolean { return !this.only || this.only.part === p; }
-  /** The things shown (and the layer drawn alone, though hidden). */
+  /** The things kept singly that are shown (and the layer drawn alone, though hidden). */
   private shownOf(world: World, spaceId: string, f: FlatSettings): Thing[] { return thingsOf(world, spaceId).filter((t) => shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)); }
+
+  // ---------------------------------------------------------------------------------------------- a city's numbers
+  //
+  // What is kept by the square kilometre (D391) is drawn in one of three ways. Near in (few squares in view): its
+  // things are drawn with the things kept singly, by the same routines, so they look the same. Far out: from kept
+  // pictures of 256 pixels, each of one square or of 2, 4, 8… squares a side, made once by those same routines and
+  // laid on the view (two million buildings are then some sixty pictures). For a picture made of the map (an export,
+  // a poster, a layer sent to other software): always the things themselves, a few squares at a time.
+
+  /** Called when far pictures have been made after a drawing that lacked them (the view is then drawn again). */
+  onTiles: (() => void) | null = null;
+  /** Changes whenever a far picture is made: kept pictures of the map drawn before are no longer right. */
+  tilesEpoch = 0;
+  /** How the last drawing took the squares' things: 'near', 'far', 'exact' ('' with none); how many far pictures it made. */
+  lastCity = { mode: '' as '' | 'near' | 'far' | 'exact', made: 0, pending: 0, makeMs: 0 };
+  private tiles = new Map<string, FarTile>();
+  private wanted: Array<() => void> = [];
+  private tilesTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * What to draw of a map in a view: whether its squares are drawn from far pictures, and its things in lists to
+   * draw one after another (one list, but for a picture of a great part of a city: then some squares at a time, the
+   * things kept singly last).
+   */
+  private scene(world: World, spaceId: string, f: FlatSettings, x: PlanXform, vb: BBox): { far: boolean; lists: () => Iterable<Thing[]>; one: boolean } {
+    const rows = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
+    const squares = chunksIn(world, spaceId, vb);
+    if (!squares.length) { this.lastCity.mode = ''; return { far: false, one: true, lists: () => [rows] }; }
+    const exact = !!this.only || this.mediaChannel === 'export';
+    let n = 0;
+    for (const r of squares) n += headOf(r).n;
+    const far = !exact && CHUNK_M * x.a < FAR_PX && n > FAR_COUNT;
+    this.lastCity.mode = far ? 'far' : exact ? 'exact' : 'near';
+    if (far) return { far, one: true, lists: () => [rows] };
+    const shown = (t: Thing) => (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.draws(t);
+    if (squares.length <= 150) {
+      const all: Thing[] = [];
+      for (const r of squares) for (const t of chunkThings(r)) if (shown(t)) all.push(t);
+      for (const t of rows) all.push(t);
+      return { far, one: true, lists: () => [all] };
+    }
+    return { far, one: false, lists: function* () {
+      for (let k = 0; k < squares.length; k += 40) { const part: Thing[] = []; for (const r of squares.slice(k, k + 40)) for (const t of chunkThings(r)) if (shown(t)) part.push(t); yield part; }
+      yield rows;
+    } };
+  }
+
+  /**
+   * Lay the far pictures of a view: `group` 'under' (water and land) or 'over' (roads and buildings). A picture not
+   * made yet is made now if there is time left in this drawing (8 ms), else soon after: `onTiles` then says so.
+   */
+  private drawFar(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox, group: 'under' | 'over', passes: Set<string>): void {
+    const level = Math.max(0, Math.min(8, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
+    const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
+    const sig = `${f.look}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
+    const rev = world.tableRevision('flat_chunk');
+    // The pictures that hold something of this group in the view.
+    const need = new Map<string, [number, number]>();
+    for (const r of chunksIn(world, spaceId, vb)) {
+      const h = headOf(r);
+      if (!Object.keys(h.sorts).some((s) => sorts.includes(s.split('/')[0]))) continue;
+      for (let I = Math.floor(Math.max(h.box[0], vb[0]) / S); I <= Math.floor(Math.min(h.box[2], vb[2]) / S); I++) for (let J = Math.floor(Math.max(h.box[1], vb[1]) / S); J <= Math.floor(Math.min(h.box[3], vb[3]) / S); J++) need.set(`${I}:${J}`, [I, J]);
+    }
+    const t0 = performance.now();
+    const stamp = ++this.tileClock;
+    if (group === 'under') { this.wanted = []; this.lastCity.made = 0; }
+    c.save();
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    for (const [key, [I, J]] of need) {
+      const id = `${spaceId}|${group}|${level}|${key}`, box: BBox = [I * S, J * S, (I + 1) * S, (J + 1) * S];
+      let tile = this.tiles.get(id);
+      const make = () => {
+        const m0 = performance.now();
+        const rows = chunksIn(world, spaceId, box);
+        const made: FarTile = { sig, rev, rows, canvas: this.farPicture(world, spaceId, f, pal, x.R, box, rows, group, passes), used: stamp };
+        this.tiles.set(id, made);
+        this.lastCity.made++;
+        this.lastCity.makeMs += performance.now() - m0;
+        return made;
+      };
+      // (A picture is right while its squares are the same rows and the look and what is shown are the same.)
+      let fresh = !!tile && tile.sig === sig;
+      if (fresh && tile!.rev !== rev) { const rows = chunksIn(world, spaceId, box); fresh = rows.length === tile!.rows.length && rows.every((r, k) => r === tile!.rows[k]); if (fresh) tile!.rev = rev; }
+      if (!fresh) { if (performance.now() - t0 < 8) tile = make(); else this.wanted.push(make); }
+      if (!tile) continue;
+      tile.used = stamp;
+      if (!tile.canvas) continue;
+      const px0 = Math.round(x.e + box[0] * x.a), px1 = Math.round(x.e + box[2] * x.a), py0 = Math.round(x.f - box[3] * x.a), py1 = Math.round(x.f - box[1] * x.a);
+      c.drawImage(tile.canvas as CanvasImageSource, px0, py0, px1 - px0, py1 - py0);
+    }
+    c.restore();
+    this.lastCity.pending = this.wanted.length;
+    // Pictures not made in time: made a few at a time between drawings, the view drawn again as they come.
+    if (this.wanted.length && !this.tilesTimer && typeof setTimeout === 'function') {
+      // (Some 25 ms of making at a time, so the pointer stays alive; the view is drawn again, which costs as much as
+      // a picture or two, four times a second and when all are made.)
+      let told = performance.now();
+      const step = () => {
+        this.tilesTimer = null;
+        const s0 = performance.now();
+        let any = false;
+        while (this.wanted.length && performance.now() - s0 < 25) { this.wanted.shift()!(); any = true; }
+        if (any) this.tilesEpoch++;
+        if (!this.wanted.length || performance.now() - told > 250) { told = performance.now(); this.onTiles?.(); }
+        if (this.wanted.length && !this.tilesTimer) this.tilesTimer = setTimeout(step, 0);
+      };
+      this.tilesTimer = setTimeout(step, 0);
+    }
+    // (The pictures longest unused go when there are many: 420 of 256 × 256 are 110 MB.)
+    if (this.tiles.size > 420) {
+      const old = [...this.tiles].sort((a, b) => a[1].used - b[1].used);
+      for (const [k] of old.slice(0, this.tiles.size - 360)) this.tiles.delete(k);
+    }
+  }
+  private tileClock = 0;
+
+  /** A far picture: the squares' things of a box of the plan, drawn by the map's own routines at 256 pixels. */
+  private farPicture(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, R: number, box: BBox, rows: FlatChunkRow[], group: 'under' | 'over', passes: Set<string>): HTMLCanvasElement | OffscreenCanvas | null {
+    if (!rows.length) return null;
+    const N = 256, a = N / (box[2] - box[0]);
+    const cv: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
+    const cc = cv.getContext('2d') as CanvasRenderingContext2D | null;
+    if (!cc) return null;
+    const x: PlanXform = { a, e: -box[0] * a, f: box[3] * a, R };
+    const pad = 4 / a, vb: BBox = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
+    let any = false;
+    const mpp = 1 / a, grow = mpp <= 6 ? Math.min(1.1, 1.6 / mpp + 0.35) : 0;
+    const hidden = new Map<string, boolean>();
+    const shows = (layer: string) => { let h = hidden.get(layer); if (h === undefined) { const l = f.layers.find((q) => q.id === layer); hidden.set(layer, (h = !l || !!l.hidden || f.hidden.includes(l.group))); } return !h; };
+    // (Each square from its far summary: the lines and areas as they are, the buildings as specks.)
+    for (const r of rows) {
+      const far = chunkFar(r), rest = far.rest.filter((t) => shows(t.layer));
+      if (rest.length) {
+        any = true;
+        if (group === 'under') { if (passes.has('flat-water')) this.drawWater(cc, rest, pal, x, vb); if (passes.has('flat-land')) this.drawLand(cc, world, spaceId, rest, pal, x, vb); }
+        else if (passes.has('flat-roads')) this.drawRoads(cc, world, spaceId, rest, pal, x, vb);
+      }
+    }
+    if (group === 'over' && passes.has('flat-buildings')) for (const r of rows) {
+      for (const s of chunkFar(r).specks) {
+        if (!shows(s.layer)) continue;
+        any = true;
+        cc.fillStyle = String(s.props.colour ?? (buildingClass(s.props.cls).landmark ? pal.landmark : pal.building));
+        const at = s.at;
+        for (let k = 0; k < at.length; k += 4) { const w = at[k + 2] * a + 2 * grow, h = at[k + 3] * a + 2 * grow; cc.fillRect(x.e + at[k] * a - w / 2, x.f - at[k + 1] * a - h / 2, w, h); }
+      }
+    }
+    return any ? cv : null;
+  }
   /** The last names placed (for choosing them with the pointer). */
   lastNames: Array<{ id: string; box: [number, number, number, number] }> = [];
   /** How long the last drawings took, ms (for the speed check): under the districts, the shapes over them, the names. */
@@ -133,10 +301,11 @@ export class FlatPainter {
     }
     // (Everything on the map is cut at its edge.)
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
-    const things = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
-    if (passes.has('flat-water')) this.drawWater(c, things, pal, x, vb);
-    if (passes.has('flat-land')) this.drawLand(c, world, spaceId, things, pal, x, vb);
-    if (passes.has('flat-pictures')) this.drawPictures(c, things, x, vb, 'ground', view, seconds);
+    const scene = this.scene(world, spaceId, f, x, vb);
+    if (scene.far && (passes.has('flat-water') || passes.has('flat-land'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'under', passes);
+    if (passes.has('flat-water')) for (const things of scene.lists()) this.drawWater(c, things, pal, x, vb);
+    if (passes.has('flat-land')) for (const things of scene.lists()) this.drawLand(c, world, spaceId, things, pal, x, vb);
+    if (passes.has('flat-pictures')) this.drawPictures(c, this.shownOf(world, spaceId, f).filter((t) => this.draws(t)), x, vb, 'ground', view, seconds);
     c.restore();
     this.lastMs = performance.now() - t0;
   }
@@ -362,9 +531,9 @@ export class FlatPainter {
           c.stroke();
         }
       } else if (cov.pattern !== 'none') {
-        const pts = scatterInArea(world, spaceId, t, spacing, water);
         const r = spacing * 0.42 * x.a;
         if (r >= 0.6) {
+          const pts = scatterInArea(world, spaceId, t, spacing, water);
           c.beginPath();
           const sizes = r;
           for (let i = 0; i < pts.length; i += 3) {
@@ -444,13 +613,14 @@ export class FlatPainter {
     if (!sp || !f) return;
     const t0 = performance.now();
     const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
-    const things = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
+    const scene = this.scene(world, spaceId, f, x, vb);
     const W = f.width / 2, H = f.height / 2;
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
-    if (passes.has('flat-roads')) this.drawRoads(c, world, spaceId, things, pal, x, vb);
-    if (passes.has('flat-buildings')) this.drawBuildings(c, things, pal, x, vb);
-    if (passes.has('flat-symbols')) this.drawSymbols(c, things, pal, x, vb);
+    if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
+    if (passes.has('flat-roads')) for (const things of scene.lists()) this.drawRoads(c, world, spaceId, things, pal, x, vb);
+    if (passes.has('flat-buildings')) for (const things of scene.lists()) this.drawBuildings(c, things, pal, x, vb);
+    if (passes.has('flat-symbols')) this.drawSymbols(c, this.shownOf(world, spaceId, f).filter((t) => this.draws(t)), pal, x, vb);
     c.restore();
     this.shapesMs = performance.now() - t0;
   }
@@ -461,14 +631,21 @@ export class FlatPainter {
     if (!sp || !f) return;
     const t0 = performance.now();
     const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
-    // (All the things shown: names keep apart from symbols and names of other layers, and the legend lists them.)
-    const things = this.shownOf(world, spaceId, f);
+    // (All the things shown: names keep apart from symbols and names of other layers, and the legend lists them.
+    // Near in, the squares' things with them: a street of a city carries its name as any road does.)
+    let things: readonly Thing[] = this.shownOf(world, spaceId, f);
+    const squares = chunksIn(world, spaceId, vb);
+    if (squares.length && squares.length <= 150 && (this.only || this.mediaChannel === 'export' || CHUNK_M * x.a >= FAR_PX || squares.reduce((n, r) => n + headOf(r).n, 0) <= FAR_COUNT)) {
+      const all: Thing[] = [];
+      for (const r of squares) for (const t of chunkThings(r)) if (t.name && (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer))) all.push(t);
+      things = [...all, ...things];
+    }
     const W = f.width / 2, H = f.height / 2;
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
     if (passes.has('flat-names') && (!this.only || this.only.layer || this.only.part === 'along')) this.drawNames(c, view, world, spaceId, things, pal, x, vb);
     c.restore();
-    if (passes.has('flat-sheet') && f.sheet.on) { if (this.drawsPart('sheet')) this.drawSheet(c, view, world, spaceId, f, things, pal, x); }
+    if (passes.has('flat-sheet') && f.sheet.on) { if (this.drawsPart('sheet')) this.drawSheet(c, view, world, spaceId, f, chunksOf(world, spaceId).length ? [...things, ...sortsAsThings(world, spaceId, f)] : things, pal, x); }
     else if (passes.has('flat-ground') && f.look !== 'plain' && this.drawsPart('sheet')) {
       // The map's edge.
       c.save(); c.strokeStyle = pal.frame; c.lineWidth = 1.2; c.strokeRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.restore();
@@ -529,8 +706,11 @@ export class FlatPainter {
     // block a little larger than itself, drawn straight (one path of 30,000 overlapping shapes, stroked, took
     // seconds; D381).
     // (Sent to other software, D384: each house its own shape, to edit.)
+    // Far out (from 6 m a pixel), a house made in great numbers (kept by the square kilometre) is a speck of its
+    // true area, so a city reads as a grain, denser where it is built closer, and not as one flat patch (D391).
+    // Houses kept singly stay blocks at every distance, as kept maps drew them.
     if (mpp > 1.5 && !this.only) {
-      const grow = Math.min(1.1, 1.6 / mpp + 0.35);
+      const grow = Math.min(1.1, 1.6 / mpp + 0.35), far = mpp > 6;
       const byColour = new Map<string, number[]>();
       for (const t of things) {
         if (t.kind !== 'building') continue;
@@ -539,7 +719,14 @@ export class FlatPainter {
         const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
         let a = byColour.get(fill);
         if (!a) byColour.set(fill, (a = []));
-        a.push(x.e + b[0] * x.a - grow, x.f - b[3] * x.a - grow, (b[2] - b[0]) * x.a + 2 * grow, (b[3] - b[1]) * x.a + 2 * grow);
+        if (!far || !isPackedId(t.id)) { a.push(x.e + b[0] * x.a - grow, x.f - b[3] * x.a - grow, (b[2] - b[0]) * x.a + 2 * grow, (b[3] - b[1]) * x.a + 2 * grow); continue; }
+        const bw = b[2] - b[0], bh = b[3] - b[1], g = t.geom;
+        // (A house turned to its street fills less than its box: the speck is shrunk to its true area.)
+        let area = 0;
+        for (let i = 0, n = g.length; i < n; i += 2) { const j = (i + 2) % n; area += g[i] * g[j + 1] - g[j] * g[i + 1]; }
+        const s = bw > 0 && bh > 0 ? Math.sqrt(Math.min(1, Math.abs(area) / 2 / (bw * bh))) : 1;
+        const w = bw * s * x.a, h = bh * s * x.a;
+        a.push(x.e + ((b[0] + b[2]) / 2) * x.a - w / 2, x.f - ((b[1] + b[3]) / 2) * x.a - h / 2, w, h);
       }
       c.save();
       for (const [fill, a] of byColour) { c.fillStyle = fill; for (let i = 0; i < a.length; i += 4) c.fillRect(a[i], a[i + 1], a[i + 2], a[i + 3]); }
@@ -563,28 +750,26 @@ export class FlatPainter {
       c.restore();
       return;
     }
-    const byColour = new Map<string, Path2D>();
-    const edges = new Path2D();
-    let any = false;
+    // (Some hundreds of houses to a path: one path of thousands of shapes takes many times longer to fill.)
+    const byColour = new Map<string, { p: Path2D; n: number }>();
+    c.save();
+    c.lineJoin = 'miter';
+    const edge = mpp < 1.2;
+    const flush = (fill: string, e: { p: Path2D; n: number }) => { c.fillStyle = fill; c.fill(e.p); if (edge) { c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.stroke(e.p); } };
     for (const t of things) {
       if (t.kind !== 'building') continue;
       const b = bboxOf(t);
       if (!meets(b, vb)) continue;
       const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
-      let p = byColour.get(fill);
-      if (!p) byColour.set(fill, (p = new Path2D()));
-      const g = t.geom;
+      let e = byColour.get(fill);
+      if (!e) byColour.set(fill, (e = { p: new Path2D(), n: 0 }));
+      const g = t.geom, p = e.p;
       p.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a);
       for (let i = 2; i < g.length; i += 2) p.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a);
       p.closePath();
-      if (mpp < 1.2) { edges.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a); for (let i = 2; i < g.length; i += 2) edges.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a); edges.closePath(); }
-      any = true;
+      if (++e.n >= 400) { flush(fill, e); byColour.set(fill, { p: new Path2D(), n: 0 }); }
     }
-    if (!any) return;
-    c.save();
-    c.lineJoin = 'miter';
-    for (const [fill, p] of byColour) c.fillStyle = fill, c.fill(p);
-    if (mpp < 1.2) { c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.stroke(edges); }
+    for (const [fill, e] of byColour) if (e.n) flush(fill, e);
     c.restore();
   }
 

@@ -4,7 +4,7 @@ import { store } from './store.ts';
 import type { View } from '../render-engine/camera.ts';
 import { rotatePoint } from '../render-engine/camera.ts';
 import { planXform, symbolPx } from '../render-engine/flat-draw.ts';
-import { flatOf, thingsOf, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
+import { flatOf, thingsOf, thingsIn, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
@@ -44,7 +44,9 @@ export function flatThingAt(view: View, p: Pt): string | null {
   if (!q) return null;
   const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
   const mpp = metresPerPx(view), tol = 5 * mpp;
-  const things = thingsOf(store.world!, store.spaceId).filter((t) => shownThing(here.f, t) && !here.f.layers.find((l) => l.id === t.layer)?.locked);
+  // (The things kept singly, and those of the squares under the pointer, D391: last, so that what was drawn by hand
+  // over a city's made things is chosen first.)
+  const things = thingsIn(store.world!, store.spaceId, [q[0] - tol, q[1] - tol, q[0] + tol, q[1] + tol]).filter((t) => shownThing(here.f, t) && !here.f.layers.find((l) => l.id === t.layer)?.locked);
   for (const n of store.renderer.flatPainter.lastNames) if (ux >= n.box[0] && ux <= n.box[2] && uy >= n.box[1] && uy <= n.box[3] && things.some((t) => t.id === n.id)) return n.id;
   const x = planXform(view, radiusOf(here.sp));
   const order: Array<(t: Thing) => boolean> = [
@@ -323,7 +325,8 @@ function lineUpClick(q: Pt): void {
 }
 
 function housesAlongNear(q: Pt, mpp: number): void {
-  const road = thingsOf(store.world!, store.spaceId).filter((t) => t.kind === 'road').map((t) => ({ t, d: nearestOnLine(smoothRoad(t), q[0], q[1]).d })).sort((a, b) => a.d - b.d)[0];
+  const near = Math.max(30, 20 * mpp);
+  const road = thingsIn(store.world!, store.spaceId, [q[0] - near, q[1] - near, q[0] + near, q[1] + near]).filter((t) => t.kind === 'road').map((t) => ({ t, d: nearestOnLine(smoothRoad(t), q[0], q[1]).d })).sort((a, b) => a.d - b.d)[0];
   if (!road || road.d > Math.max(30, 20 * mpp)) { store.toast('Click a road or street: houses are built along both sides of it.', 'info'); return; }
   const b = store.flatTool.buildings, k = roadClass(road.t.props.cls);
   const made = housesAlong(store.world!, store.spaceId, smoothRoad(road.t), { roadWidth: Number(road.t.props.width ?? k.width), frontage: b.frontage, depth: b.depth, gap: b.gap, setback: 1.5, sides: 'both', seed: seedOf(road.t.id) + store.world!.tableRevision('flat_thing'), skipId: road.t.id });

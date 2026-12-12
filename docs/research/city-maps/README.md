@@ -89,3 +89,9 @@ bands along a shore for picture 10);
 `c0/`: the app itself at 1,916 × 1,118, a new 20 × 14 km flat map. `1-before` (the two bars along the top),
 `2-after` (the column of tools at the left, the chosen tool's choices beside it, the look and Send to… along the
 top), `3-every-tool` (the choices of each of the nine tools), `4-tools-floating` (the Tools panel over the map).
+
+## Step C1, first part (D391): a city's size
+
+`c1/`: the app at 1,916 × 1,118 with a test pattern of 2,318,336 buildings and 62,500 streets on 50 × 50 km (a
+pattern to measure with, not a maker: nothing in the app makes it). `1-whole-city`, `2-a-quarter`, `3-streets`,
+`4-houses`, `5-one-house-chosen` (one of the two million, chosen with Select).

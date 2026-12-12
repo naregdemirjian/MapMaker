@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D391. City maps, step C1, first part: a city's size (12 December 2026)
+
+**Why.** The plan's first unknown: a flat map of 50 × 50 km with 2 million buildings, drawn smoothly. Measured
+first, a thing a row cannot do it: 200,000 buildings as rows take 162 MB of memory and 48 MB of project text, so
+2 million would take 1.6 GB and a text of 480 MB (the project is read as one text; the engine's limit is 512 MB).
+
+**What.** Things made in great numbers are kept **by the square kilometre** (table `flat_chunk`, format 11,
+`src/domain/flat-chunks.ts`): one row a square, its things packed (centimetres from the square's corner; layers and
+settings listed once) with a summary beside (how many, of which sorts, on which layers). Each is still a thing with
+its own id: chosen, changed, moved, deleted and undone alone, one square written each time. Things drawn by hand
+stay rows; a map without squares is read, kept and drawn exactly as before (pictures of an ordinary map before
+and after: equal pixel for pixel). `addThings(…, { packed: true })` is the door the makers of later steps use;
+nothing in the interface makes a city yet. Drawn three ways (`flat-draw.ts`): **near**, the squares in view join
+the rows through the same routines; **far** (a square under 200 pixels and over 20,000 things in view), kept
+pictures of 256 pixels for 1, 2, 4… squares a side, made in steps of 25 ms so the map never waits, a house a
+speck of its true area; **exact**, for Send to… and exports, always the things themselves, 40 squares at a time.
+Layers' counts, the tools' done marks, picking, houses along a street, snapping, the data export and Send to…
+read the squares too.
+
+**Measured** (the app in the test browser, no graphics card, 1,916 × 1,118; a test pattern of 2,318,336 buildings
+and 62,500 streets on 50 × 50 km, made through the door above in 29 s):
+
+| | |
+|---|---|
+| The project on disk | 165 MB |
+| Opened again: the map on screen; the whole city drawn | 3 s; 2.7 s more |
+| Memory | 300 to 450 MB |
+| Dragging, frames a second: whole city; three steps in; near | 57; 41 to 52; 53 to 61 (pass 30) |
+| One house: renamed and changed; deleted; undone | 4 ms; 3 ms; restored |
+| Send to… at 4,000 pixels, everything | 58 to 65 s |
+
+**Limits.** A wood's trees keep clear of hand-drawn streets and houses only; streets' names of packed streets
+show near in only; a thing moved across its square's edge stays in its square. Not measured: the user's computer;
+filling (C3); a city with many kinds and names. Tried and not kept: all houses far out as one path (2.5 s a
+drawing); far pictures made from the things themselves (7.4 s for the city; from the squares' summaries 2.7 s).
+Houses kept singly are blocks far out as before; only packed ones are specks. Tests: `test/flat-city.test.ts`
+(4); 929 pass. Pictures: `docs/research/city-maps/c1/`.
+
 ### D390. City maps, step C0: the building tools to the left (12 December 2026)
 
 **Why.** The user's wish of 11 December ("the building tools are on the left side, not the top"), the first step of

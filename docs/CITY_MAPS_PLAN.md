@@ -495,15 +495,16 @@ the city pinned into its region and planet.
 
 ## Not known yet (to measure or try before building on it)
 
-- Drawing 2 million buildings smoothly at the user's map size (pass: 30 frames a second when panning, on the user's
-  computer). The flat maps drag at 60 frames a second with 30,000 buildings (D381, measured without a graphics card).
+- Drawing 2 million buildings smoothly at the user's map size (pass: 30 frames a second when panning): **measured
+  (D391)**, 41 to 61 frames a second with 2.38 million things, in a test browser without a graphics card; not yet
+  on the user's computer.
 - Fill at size: the concept filled 0.58 km² in 0.3 to 0.4 seconds and made its whole 24 × 15 km in about 7 seconds
   (one thread, a browser here); 50 × 50 km at once is a guess of one to two minutes, in the background.
 - How close "like there" comes to the eye; and how odd an example it can follow.
 - Whether making a kind is truly three actions, and whether the list of settings is short enough to be read at a
   glance (to try with the user on the first kinds).
 - How a flat picture reads with many levels over each other.
-- The size of a saved city: a guess of 100 to 200 MB for 2 million buildings.
+- The size of a saved city: **measured (D391)**, 165 MB for 2.38 million things (plain houses and streets).
 - Whether Blender, Houdini and Unreal read our OSM and glTF as expected.
 - Whether a template's result passes for the real thing: none is built; the test above will say.
 - Templates not measured yet: quays, marinas, riversides, parks, squares, sports grounds; the lanes, pavements and
@@ -523,7 +524,7 @@ planets unchanged.
 | # | Step | After it, the user can | Sessions |
 |---|---|---|---|
 | C0 | The tools to the left (**done**, D390) | today's flat maps with the building tools in a column on the left and each tool's choices beside it; nothing removed | about 1 |
-| C1 | City-size, kinds of your own | a flat map of 50 × 50 km with 2 million buildings, measured first (tiles, WebGL if needed); make, copy and change kinds of lines, areas, buildings and names (the fixed lists become starter kinds); any height and level; a year built and gone on everything; the library and packs | about 3 |
+| C1 | City-size, kinds of your own (**city-size done**, D391) | a flat map of 50 × 50 km with 2 million buildings, measured first (done: kept by the square kilometre, kept pictures far out; no WebGL needed); make, copy and change kinds of lines, areas, buildings and names (the fixed lists become starter kinds); any height and level; a year built and gone on everything; the library and packs | about 3 |
 | C2 | Draw, connect, repeat; layouts | pens that join by kind, bridges and tunnels by themselves; Connect; stamps; Repeat along a line, in an area, on what was found; lock; guides and symmetry; **a layout of main roads** for a whole city or a part, made yours | about 4 |
 | C3 | Fill, with the first templates | recipes; fill an area with streets, lots and buildings, or one part only; **pick, choose, make it yours** with the ten fabric templates, each passing its test beside the real places; try another; made again round what is locked or drawn; numbers painted over the map; Divide | about 3 |
 | C4 | Shores, sites, old towns; like there; find and change | the strip templates (measured first where they are not) and the sites; the old town inside a wall; fill "like there"; Find and change, with kept questions; names from your lists; looks of your own | about 3 |

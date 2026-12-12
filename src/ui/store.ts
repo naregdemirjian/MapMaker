@@ -1150,6 +1150,8 @@ export class AppStore {
       this.reliefStates.clear();
       this.groundStates.clear();
       setAssetBase(`/api/projects/${encodeURIComponent(id)}/assets/`, () => this.notify());
+      // (D391) A city's pictures from far are made a few at a time: the map is drawn again as they come.
+      this.renderer.flatPainter.onTiles = () => this.notify();
       this.projectDir = data.dir;
       this.journal = data.journal;
       const spaces = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order);

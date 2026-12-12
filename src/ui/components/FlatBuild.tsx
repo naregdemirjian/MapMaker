@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
-import { BUILD_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
+import { BUILD_STEPS, GROUPS, UNITS, flatOf, thingsOf, thingCount, thingById, setFlat, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, autoInterval } from '../../domain/flat-ground.ts';
 import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
+import { packedCounts } from '../../domain/flat-chunks.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 
@@ -28,7 +29,9 @@ function stepDone(step: BuildStep, f: FlatSettings, spaceId: string): boolean {
   const w = store.world!;
   if (step === 'ground') return !!f.ground && w.rows('flat_tile').some((t) => t.space_id === spaceId);
   if (step === 'sheet') return f.sheet.on;
-  return thingsOf(w, spaceId).some((t) => KIND_GROUP[t.kind] === step || (step === 'water' && (t.kind === 'river' || t.kind === 'lake')));
+  if (thingsOf(w, spaceId).some((t) => KIND_GROUP[t.kind] === step || (step === 'water' && (t.kind === 'river' || t.kind === 'lake')))) return true;
+  // (What is kept by the square kilometre, D391: its sorts are counted in the squares' heads.)
+  return Object.keys(packedCounts(w, spaceId).sorts).some((s) => { const k = s.split('/')[0] as keyof typeof KIND_GROUP; return KIND_GROUP[k] === step || (step === 'water' && (k === 'river' || k === 'lake')); });
 }
 
 /** How wide the building tools are at the left: the column of tools and, beside it, the chosen tool's choices. */
@@ -331,8 +334,8 @@ export function FlatLayers() {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   if (!here) return null;
   const { f, spaceId } = here;
-  const things = thingsOf(s.world!, spaceId);
-  const count = (layer: string) => things.reduce((n, t) => n + (t.layer === layer ? 1 : 0), 0);
+  const things = thingsOf(s.world!, spaceId), packed = packedCounts(s.world!, spaceId);
+  const count = (layer: string) => things.reduce((n, t) => n + (t.layer === layer ? 1 : 0), packed.layers[layer] ?? 0);
   const toggleGroup = (g: FlatGroup) => s.execute((w) => setFlat(w, spaceId, { hidden: f.hidden.includes(g) ? f.hidden.filter((x) => x !== g) : [...f.hidden, g] }, `${f.hidden.includes(g) ? 'Show' : 'Hide'} ${GROUPS.find((x) => x.id === g)!.name}`));
   return (
     <div className="flat-layers" data-testid="flat-layers">
@@ -366,7 +369,7 @@ export function FlatLayers() {
                     <button className={`small link ${l.locked ? 'on' : ''}`} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { locked: !l.locked }))} title={l.locked ? 'Locked: click to unlock' : 'Lock it (nothing on it can be chosen or drawn)'}>{l.locked ? '🔒' : '🔓'}</button>
                     <button className="small link" disabled={i === 0} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: -1 }))} title="Up">↑</button>
                     <button className="small link" disabled={i === layers.length - 1} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: 1 }))} title="Down">↓</button>
-                    {layers.length > 1 && <button className="small link" onClick={() => { if (confirm(`Delete the layer "${l.name}" and ${count(l.id) === 1 ? 'the one thing' : `the ${count(l.id)} things`} on it?`)) s.execute((w) => deleteLayer(w, spaceId, l.id)); }} title="Delete the layer and what is on it">×</button>}
+                    {layers.length > 1 && <button className="small link" onClick={() => { if (confirm(`Delete the layer "${l.name}" and ${count(l.id) === 1 ? 'the one thing' : `the ${count(l.id).toLocaleString('en')} things`} on it?`)) s.execute((w) => deleteLayer(w, spaceId, l.id)); }} title="Delete the layer and what is on it">×</button>}
                   </div>
                 ))}
               </div>
@@ -389,7 +392,7 @@ export function FlatMapProperties() {
   if (!here) return null;
   const { f, spaceId } = here;
   const u = f.unit;
-  const things = thingsOf(s.world!, spaceId);
+  const things = { length: thingCount(s.world!, spaceId) };
   return (
     <div className="flat-map-props" data-testid="flat-map-props">
       <div className="two">

@@ -3,7 +3,7 @@
 // water is (for bridges, and to keep trees off it); trees and patterns scattered in an area from a seed; and the
 // generators that save the slow part: a street grid, houses along a road, a block filled with houses.
 import type { World } from '../world-model/world.ts';
-import { flatOf, thingsOf, type Thing, type NewThing } from './flat.ts';
+import { flatOf, thingsOf, thingsIn, type Thing, type NewThing } from './flat.ts';
 import { heightsOf, heightAt, lakeOutline, type Heights } from './flat-ground.ts';
 
 export type BBox = [number, number, number, number];
@@ -316,8 +316,11 @@ export function housesAlong(world: World, spaceId: string, line: number[], o: { 
   const out: NewThing[] = [];
   const water = waterIndex(world, spaceId);
   const rnd = mulberry(o.seed);
-  const others = thingsOf(world, spaceId).filter((t) => (t.kind === 'road' && t.id !== o.skipId) || t.kind === 'building');
   const g = line, rings: number[][] = [];
+  // (The roads and buildings near the line, a city's made ones among them: D391.)
+  const reach = o.roadWidth + o.setback + o.depth + o.frontage + 60, lb: BBox = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i + 1 < g.length; i += 2) { lb[0] = Math.min(lb[0], g[i] - reach); lb[1] = Math.min(lb[1], g[i + 1] - reach); lb[2] = Math.max(lb[2], g[i] + reach); lb[3] = Math.max(lb[3], g[i + 1] + reach); }
+  const others = thingsIn(world, spaceId, lb).filter((t) => (t.kind === 'road' && t.id !== o.skipId) || t.kind === 'building');
   const clear = (ring: number[]) => {
     for (let i = 0; i < ring.length; i += 2) if (isWaterAt(water, ring[i], ring[i + 1])) return false;
     const box = ringBox(ring);
@@ -427,7 +430,7 @@ export function blockAt(world: World, spaceId: string, x: number, y: number, rea
     }
   };
   const box: BBox = [hs.x0, hs.y0 - n * cell, hs.x0 + n * cell, hs.y0];
-  for (const t of thingsOf(world, spaceId)) {
+  for (const t of thingsIn(world, spaceId, box)) {
     const b = bboxOf(t);
     if (b[2] < box[0] || b[0] > box[2] || b[3] < box[1] || b[1] > box[3]) continue;
     if (t.kind === 'road') line(smoothRoad(t), Number(t.props.width ?? roadClass(t.props.cls).width) / 2);
@@ -446,7 +449,7 @@ export function blockAt(world: World, spaceId: string, x: number, y: number, rea
 /** The direction (radians) of the road nearest a place, within `reach` metres; null when none is that close. */
 export function streetDirection(world: World, spaceId: string, x: number, y: number, reach: number): number | null {
   let best: { d: number; ang: number } | null = null;
-  for (const t of thingsOf(world, spaceId)) {
+  for (const t of thingsIn(world, spaceId, [x - reach, y - reach, x + reach, y + reach])) {
     if (t.kind !== 'road') continue;
     const g = smoothRoad(t), n = nearestOnLine(g, x, y);
     if (n.d <= reach && (!best || n.d < best.d)) { const i = n.seg * 2; best = { d: n.d, ang: Math.atan2(g[i + 3] - g[i + 1], g[i + 2] - g[i]) }; }
@@ -457,7 +460,7 @@ export function streetDirection(world: World, spaceId: string, x: number, y: num
 /** The nearest point of any road to a place within `reach` (for joining roads at shared points). */
 export function snapToRoad(world: World, spaceId: string, x: number, y: number, reach: number, skip?: string): [number, number] | null {
   let best: { d: number; p: [number, number] } | null = null;
-  for (const t of thingsOf(world, spaceId)) {
+  for (const t of thingsIn(world, spaceId, [x - reach, y - reach, x + reach, y + reach])) {
     if (t.kind !== 'road' || t.id === skip) continue;
     // Its points first (ends and corners: real junctions), then anywhere along it.
     for (let i = 0; i < t.geom.length; i += 2) { const d = Math.hypot(t.geom[i] - x, t.geom[i + 1] - y); if (d <= reach && (!best || d < best.d * 0.6)) best = { d, p: [t.geom[i], t.geom[i + 1]] }; }

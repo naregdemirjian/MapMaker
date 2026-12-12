@@ -135,6 +135,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   wide meanwhile (`buildToolsLeft`, `BUILD_TOOLS_W`; `Dock.tsx` widens the panel without changing the kept
   layout); `FlatTop` puts the look and Send to… in the studios' bar; with the Tools panel out of view `App.tsx`
   shows the bars along the top as before (`BuildBar`, the options bar). Pictures: `docs/research/city-maps/c0/`.
+  (D391) **City size**: things made in great numbers are kept by the square kilometre (`flat_chunk`,
+  `src/domain/flat-chunks.ts`; ids `<square>#<n>`; `addThings(…, { packed: true })`), things drawn by hand stay
+  rows. Read a map's things with `thingsIn` (a box), `eachThing`, `thingCount`, `packedCounts` (`flat.ts`):
+  `thingsOf` gives the rows only. `FlatPainter.scene()` chooses near, far (kept pictures from `chunkFar`,
+  `drawFar`) or exact (exports). Measured at 2.38 million things: `test/flat-city.test.ts`, D391.
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

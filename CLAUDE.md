@@ -9,7 +9,7 @@ change it when the user changes a wish.
   start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D391.**
+  trying a thing again. **The next number is D392.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -95,8 +95,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386).
   The plan's "later" waits for the user.
-- **City maps** (design D387 to D389, `docs/CITY_MAPS_PLAN.md`): steps C0 to C6; C0, the tools at
-  the left, done (D390); next C1. Real cities measured: `docs/research/city-maps/real/`.
+- **City maps** (design D387 to D389, `docs/CITY_MAPS_PLAN.md`): steps C0 to C6; C0 (D390) and
+  C1's size (D391) done; next C1's kinds. Real cities measured: `docs/research/city-maps/real/`.
 
 ## The user
 

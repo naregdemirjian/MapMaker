@@ -7,6 +7,7 @@ import { World, Tx, newId } from '../world-model/world.ts';
 import type { FlatThingRow, MapSpaceRow } from '../world-model/schema.ts';
 import { worldSettings } from '../world-model/world-settings.ts';
 import { flatRadiusKm } from '../render-engine/camera.ts';
+import { addPacked, changePacked, removePackedWhere, packedById, isPackedId, chunksOf, chunksIn, chunkThings, headOf } from './flat-chunks.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: import('../world-model/schema.ts').RowDiff[]; result: T }
 function run<T>(world: World, label: string, fn: (tx: Tx) => T): CommandResult<T> {
@@ -285,14 +286,27 @@ export function layerFor(f: FlatSettings, kind: FlatKind, asked?: string): strin
   return (l ?? f.layers.find((x) => x.group === g))!.id;
 }
 
-/** Put things on a flat map (one undo step, however many). Returns their ids. */
-export function addThings(world: World, spaceId: string, things: NewThing[], label?: string): CommandResult<string[]> {
+/** The kinds of thing that can be kept by the square kilometre (D391): what a city has in great numbers. */
+export const PACKED_KINDS: FlatKind[] = ['building', 'road', 'area'];
+
+/**
+ * Put things on a flat map (one undo step, however many). Returns their ids. `packed`: kept by the square
+ * kilometre and not a row each (D391), for what is made in great numbers; the things are the same either way.
+ */
+export function addThings(world: World, spaceId: string, things: NewThing[], label?: string, o: { packed?: boolean } = {}): CommandResult<string[]> {
   const f = flatOf(world.get('map_space', spaceId));
   if (!f) throw new Error('That is not a flat map.');
+  for (const t of things) if (!t.geom.length || t.geom.length % 2 || t.geom.some((v) => !Number.isFinite(v))) throw new Error('A thing needs its points.');
   return run(world, label ?? (things.length === 1 ? `Add ${things[0].name || `a ${things[0].kind}`}` : `Add ${things.length.toLocaleString('en')} things`), (tx) => {
+    if (o.packed) {
+      if (things.some((t) => !PACKED_KINDS.includes(t.kind))) throw new Error('Only buildings, lines and areas are kept by the square kilometre.');
+      // (The layer of each kind is looked up once, not two million times.)
+      const layers = new Map<string, string>();
+      const layerOf = (t: NewThing) => { const k = `${t.kind}|${t.layer ?? ''}`; let l = layers.get(k); if (!l) layers.set(k, (l = layerFor(f, t.kind, t.layer))); return l; };
+      return addPacked(tx, spaceId, things.map((t) => ({ kind: t.kind, layer: layerOf(t), name: (t.name ?? '').slice(0, 200), props: t.props ?? {}, geom: t.geom })));
+    }
     let seq = tx.world.nextSeq('flat_thing');
     return things.map((t) => {
-      if (!t.geom.length || t.geom.length % 2 || t.geom.some((v) => !Number.isFinite(v))) throw new Error('A thing needs its points.');
       const id = newId('ft');
       tx.insert('flat_thing', { id, space_id: spaceId, layer: layerFor(f, t.kind, t.layer), kind: t.kind, name: (t.name ?? '').slice(0, 200), props: JSON.stringify(t.props ?? {}), geom: JSON.stringify(t.geom.map(round2)), created_seq: seq++ });
       return id;
@@ -302,6 +316,16 @@ export function addThings(world: World, spaceId: string, things: NewThing[], lab
 
 /** Change a thing: its name, layer, what it is, its points. */
 export function updateThing(world: World, id: string, patch: { name?: string; layer?: string; props?: Record<string, unknown>; geom?: number[] }, label?: string): CommandResult<void> {
+  if (isPackedId(id)) {
+    const th = packedById(world, id);
+    if (!th) throw new Error('That thing is no longer there.');
+    const c: Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> = {};
+    if (patch.name !== undefined) c.name = patch.name.slice(0, 200);
+    if (patch.layer !== undefined) c.layer = patch.layer;
+    if (patch.props) c.props = { ...th.props, ...patch.props };
+    if (patch.geom) c.geom = patch.geom.map(round2);
+    return run(world, label ?? `Change ${th.name || `the ${th.kind}`}`, (tx) => { changePacked(tx, new Map([[id, c]])); });
+  }
   const row = world.get('flat_thing', id);
   if (!row) throw new Error('That thing is no longer there.');
   const next: FlatThingRow = { ...row };
@@ -314,7 +338,11 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
 
 /** Take things off a flat map (one undo step). */
 export function removeThings(world: World, ids: string[], label?: string): CommandResult<void> {
-  return run(world, label ?? (ids.length === 1 ? `Delete ${world.get('flat_thing', ids[0])?.name || 'a thing'}` : `Delete ${ids.length} things`), (tx) => { for (const id of ids) tx.remove('flat_thing', id); });
+  return run(world, label ?? (ids.length === 1 ? `Delete ${thingById(world, ids[0])?.name || 'a thing'}` : `Delete ${ids.length.toLocaleString('en')} things`), (tx) => {
+    const packed = new Map<string, null>();
+    for (const id of ids) if (isPackedId(id)) packed.set(id, null); else tx.remove('flat_thing', id);
+    if (packed.size) changePacked(tx, packed);
+  });
 }
 
 /** A new layer in a group. */
@@ -347,6 +375,7 @@ export function deleteLayer(world: World, spaceId: string, id: string): CommandR
   if (f.layers.filter((x) => x.group === l.group).length < 2) throw new Error(`${groupName(l.group)} keeps one layer at least.`);
   return run(world, `Delete layer "${l.name}"`, (tx) => {
     for (const t of tx.world.all('flat_thing')) if (t.space_id === spaceId && t.layer === id) tx.remove('flat_thing', t.id);
+    removePackedWhere(tx, spaceId, (t) => t.layer === id, (h) => !!h.layers[id]);
     tx.update('map_space', { ...sp, settings: JSON.stringify({ ...worldSettings(sp), flat: { ...f, layers: f.layers.filter((x) => x.id !== id) } }) });
   });
 }
@@ -380,9 +409,40 @@ function thingIndex(world: World) {
   thingCache.set(world, c);
   return c;
 }
-/** The things on a flat map, in the order made. */
+/**
+ * The things on a flat map that are kept singly, in the order made: what is drawn by hand, and everything of a map
+ * that is not a city. What is kept by the square kilometre (D391) is not among them: see `thingsIn` and `eachThing`.
+ */
 export const thingsOf = (world: World, spaceId: string): readonly Thing[] => thingIndex(world).by.get(spaceId) ?? [];
-export const thingById = (world: World, id: string): Thing | undefined => thingIndex(world).rows.get(id);
+export const thingById = (world: World, id: string): Thing | undefined => (isPackedId(id) ? packedById(world, id) : thingIndex(world).rows.get(id));
+
+/**
+ * The things that may show in a box of the plan (metres): those of the squares with something in it, then the
+ * things kept singly (all of them, on top). Not cut to the box thing by thing: what draws them does that.
+ */
+export function thingsIn(world: World, spaceId: string, box: readonly [number, number, number, number]): Thing[] {
+  const out: Thing[] = [];
+  for (const r of chunksIn(world, spaceId, box)) for (const t of chunkThings(r)) out.push(t);
+  for (const t of thingsOf(world, spaceId)) out.push(t);
+  return out;
+}
+/** How many things the squares with something in a box hold (without reading them). */
+export function packedNear(world: World, spaceId: string, box: readonly [number, number, number, number]): number {
+  let n = 0;
+  for (const r of chunksIn(world, spaceId, box)) n += headOf(r).n;
+  return n;
+}
+/** Every thing of a flat map, one after another (a city's two million are not all held at once). */
+export function eachThing(world: World, spaceId: string, fn: (t: Thing) => void): void {
+  for (const r of chunksOf(world, spaceId)) for (const t of chunkThings(r)) fn(t);
+  for (const t of thingsOf(world, spaceId)) fn(t);
+}
+/** How many things a flat map has in all. */
+export function thingCount(world: World, spaceId: string): number {
+  let n = thingsOf(world, spaceId).length;
+  for (const r of chunksOf(world, spaceId)) n += headOf(r).n;
+  return n;
+}
 
 /** Whether a thing is shown: its layer and its group shown. */
 export function shownThing(f: FlatSettings, t: Thing): boolean {

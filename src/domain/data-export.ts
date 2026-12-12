@@ -11,7 +11,7 @@ import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { isFeatureKind } from '../render-engine/feature-style.ts';
 import { relationKind } from './relations.ts';
 import { groupsOfEvent, featureKind } from './commands.ts';
-import { flatOf, planOf, thingsOf, KIND_GROUP } from './flat.ts';
+import { flatOf, planOf, eachThing, KIND_GROUP } from './flat.ts';
 
 type Position = [number, number];
 interface GeoFeature { type: 'Feature'; geometry: { type: string; coordinates: unknown } | null; properties: Record<string, unknown> }
@@ -155,17 +155,17 @@ export function mapGeoJSON(world: World, engine: Engine, spaceId: string, t: Ins
     const toPlan = (c: unknown): unknown => (Array.isArray(c) && typeof c[0] === 'number' ? planOf(c[0] as number, c[1] as number, R).map(cm) : Array.isArray(c) ? c.map(toPlan) : c);
     for (const f of features) if (f.geometry) f.geometry = { type: f.geometry.type, coordinates: toPlan(f.geometry.coordinates) };
     const layerName = new Map(flat.layers.map((l) => [l.id, l.name]));
-    for (const th of thingsOf(world, spaceId)) {
+    eachThing(world, spaceId, (th) => {
       const g = th.geom, pts: Position[] = [];
       for (let i = 0; i + 1 < g.length; i += 2) pts.push([cm(g[i]), cm(g[i + 1])]);
-      if (!pts.length) continue;
+      if (!pts.length) return;
       const ring = () => (pts.length && (pts[0][0] !== pts[pts.length - 1][0] || pts[0][1] !== pts[pts.length - 1][1]) ? [...pts, pts[0]] : pts);
       const geometry = th.kind === 'road' || th.kind === 'river' ? { type: 'LineString', coordinates: pts }
         : (th.kind === 'area' || th.kind === 'lake' || th.kind === 'building') && pts.length >= 3 ? { type: 'Polygon', coordinates: [ring()] }
         : { type: 'Point', coordinates: pts[0] };
       const { sym, ...rest } = th.props as Record<string, unknown>;
       features.push({ type: 'Feature', geometry, properties: { layer: layerName.get(th.layer) ?? '', group: KIND_GROUP[th.kind], kind: th.kind, id: th.id, name: th.name, ...(sym ? { symbol: sym } : {}), ...rest } });
-    }
+    });
     return { type: 'FeatureCollection', features, properties: { map: space.name, date: isoDate(t), units: 'metres (x east, y north of the map\'s middle)', width_m: flat.width, height_m: flat.height, unit: flat.unit.name, unit_metres: flat.unit.metres, made_by: 'Map Maker' } };
   }
   return { type: 'FeatureCollection', features, properties: { map: space?.name ?? '', date: isoDate(t), radius_km: space?.radius_m ? space.radius_m / 1000 : null, made_by: 'Map Maker' } };
