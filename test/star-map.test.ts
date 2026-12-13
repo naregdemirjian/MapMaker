@@ -282,8 +282,11 @@ test('the star-map camera: light-years on screen, exact round trips, zooming abo
 
 test('a star map survives saving, reopening and undo, stars and all; the file format says so', () => {
   const dir = mkdtempSync(join(tmpdir(), 'mapmaker-stars-'));
+  // Every registry is closed before the folder is removed: Windows will not delete a file that is still open.
+  const regs: ProjectRegistry[] = [];
+  const registry = () => { const r = new ProjectRegistry(dir); regs.push(r); return r; };
   try {
-    const reg = new ProjectRegistry(dir);
+    const reg = registry();
     const info = reg.create('Star Film');
     const db = reg.get(info.id);
     const world = World.fromSnapshot(db.snapshot());
@@ -300,7 +303,7 @@ test('a star map survives saving, reopening and undo, stars and all; the file fo
     save(cmd.toggleStarLane(world, spaceId, vega.id, own));
     reg.closeAll();
 
-    const db2 = new ProjectRegistry(dir).get(info.id);
+    const db2 = registry().get(info.id);
     const snap = db2.snapshot();
     assert.equal(snap.meta!.find((m) => m.key === 'schema_version')!.value, String(SCHEMA_VERSION));
     assert.equal(SCHEMA_VERSION, 4);
@@ -324,6 +327,7 @@ test('a star map survives saving, reopening and undo, stars and all; the file fo
     w2.applyDiffs(db2.undo()!.diffs);
     assert.equal(new Engine(w2).valueAtPoint(spaceId, layerId, planeVec(0, 0), Y(2000)), null);
   } finally {
+    for (const r of regs) r.closeAll();
     rmSync(dir, { recursive: true, force: true });
   }
 });

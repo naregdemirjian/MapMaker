@@ -132,8 +132,10 @@ The approved roadmap has 14 stages (0–13). Where each stands:
 
 ## Tests
 
-All pass as of 13 December 2026 on Linux (124 unit and randomised tests, 17 + 10 + 11 + 5 interface steps). The result
-of the Windows run (GitHub Actions) for this branch has not been seen yet: check it before relying on Windows.
+All pass as of 13 December 2026 on Linux (124 unit and randomised tests, 17 + 10 + 11 + 5 interface steps). On Windows
+(GitHub Actions) the two earlier star-map commits of this branch failed one unit test, for a reason in the test itself:
+it deleted its temporary folder while a project file was still open, which Windows refuses. The star tests now close
+every project file first. Check the Windows run of the latest commit before relying on Windows.
 
 | Suite | Count | What it proves |
 | --- | --- | --- |

@@ -330,9 +330,12 @@ function downgradeToFormat3(dbFile: string, starSettings: Record<string, unknown
 
 test('opening a format 3 project upgrades it once, after a backup, and older backups and versions still restore', () => {
   const dir = mkdtempSync(join(tmpdir(), 'mapmaker-upgrade-'));
+  // Every registry is closed before the folder is removed: Windows will not delete a file that is still open.
+  const regs: ProjectRegistry[] = [];
+  const registry = (dataDir?: string) => { const r = new ProjectRegistry(dir, dataDir); regs.push(r); return r; };
   try {
     const vega = hyg('Vega'), sirius = hyg('Sirius');
-    const reg = new ProjectRegistry(dir);
+    const reg = registry();
     const info = reg.create('Old film');
     const db = reg.get(info.id);
     const world = World.fromSnapshot(db.snapshot());
@@ -359,7 +362,7 @@ test('opening a format 3 project upgrades it once, after a backup, and older bac
     assert.equal(readSnapshot(dbFile).star!.length, 0);
     for (const f of readdirSync(join(projectDir, 'backups'))) rmSync(join(projectDir, 'backups', f));
 
-    const reg2 = new ProjectRegistry(dir, join(root, 'data'));
+    const reg2 = registry(join(root, 'data'));
     const db2 = reg2.get(info.id);
     const backups = db2.backups();
     assert.equal(backups.length, 1, 'the file as it was is backed up before it is changed');
@@ -386,7 +389,7 @@ test('opening a format 3 project upgrades it once, after a backup, and older bac
     reg2.closeAll();
 
     // Opening again upgrades nothing and makes no second upgrade backup.
-    const reg3 = new ProjectRegistry(dir, join(root, 'data'));
+    const reg3 = registry(join(root, 'data'));
     const db3 = reg3.get(info.id);
     assert.equal(db3.backups().length, 1);
     assert.equal(db3.snapshot().star!.length, 978);
@@ -400,6 +403,7 @@ test('opening a format 3 project upgrades it once, after a backup, and older bac
     assert.deepEqual(diffSnapshots(db3.snapshot(), older).filter((d) => d.table === 'star' || d.table === 'star_group' || d.table === 'star_group_member' || d.table === 'map_space'), []);
     reg3.closeAll();
   } finally {
+    for (const r of regs) r.closeAll();
     rmSync(dir, { recursive: true, force: true });
   }
 });
