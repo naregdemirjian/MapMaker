@@ -4,7 +4,8 @@ import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, add, fromJSONValue, toJSONValue, fromStore, compare, gregorian, type Precision } from '../../core-time/index.ts';
 import { defaultShot, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, type ShotSettings, type Ease } from '../../presentation/sequence.ts';
-import { PASS_DEFS, runExport } from '../../presentation/export-driver.ts';
+import { passDefsFor, runExport } from '../../presentation/export-driver.ts';
+import { isStarMap } from '../../world-model/star-map.ts';
 import { PROJECTIONS, type ProjectionName } from '../../render-engine/camera.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { DateField, NumberField } from './Panels.tsx';
@@ -52,7 +53,7 @@ export function ShotEditor() {
   const shot = currentShot();
   const row = s.shotId ? w.get('sequence', s.shotId) : null;
   const [name, setName] = useState(row?.name ?? '');
-  const [passes, setPasses] = useState<string[]>(['background', 'land', 'fills', 'borders', 'labels', 'overlays', 'beauty']);
+  const [passes, setPasses] = useState<string[]>(['background', 'land', 'fills', 'borders', 'stars', 'star-names', 'labels', 'overlays', 'beauty']);
   const [progress, setProgress] = useState<null | { done: number; total: number; label: string }>(null);
   const [result, setResult] = useState<null | { dir: string; frames: number; seconds: number }>(null);
   const cancel = useRef(false);
@@ -82,6 +83,9 @@ export function ShotEditor() {
     keys[idx] = { ...keys[idx], at: toJSONValue(t) };
     update({ time: keys });
   };
+  const starMap = isStarMap(w.get('map_space', shot.spaceId));
+  const passDefs = passDefsFor(w, shot.spaceId);
+  const chosen = passDefs.filter((d) => passes.includes(d.name)).length;
   const res = RESOLUTIONS.find((r) => r.width === shot.width && r.height === shot.height)?.id ?? 'custom';
   const dateOverlay = shot.overlays.find((o) => o.kind === 'date');
   const title = shot.overlays.find((o) => o.id === 'title');
@@ -131,9 +135,9 @@ export function ShotEditor() {
           <button onClick={() => setCameraKey('start')} data-testid="set-start-view">Use this view at the start</button>
           <button onClick={() => setCameraKey('end')} data-testid="set-end-view">Use this view at the end</button>
         </div>
-        <label>Projection<select value={shot.camera[0].camera.projection} onChange={(e) => update({ camera: shot.camera.map((k) => ({ ...k, camera: { ...k.camera, projection: e.target.value as ProjectionName } })) })}>
+        {!starMap && <label>Projection<select value={shot.camera[0].camera.projection} onChange={(e) => update({ camera: shot.camera.map((k) => ({ ...k, camera: { ...k.camera, projection: e.target.value as ProjectionName } })) })}>
           {PROJECTIONS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select></label>
+        </select></label>}
         <label>Rotation (degrees)<input type="number" value={Math.round(liveCamera.rotation)} onChange={(e) => s.set({ presentCamera: { ...liveCamera, rotation: Number(e.target.value) } })} /></label>
         <h4>Text</h4>
         <label className="check"><input type="checkbox" checked={!!dateOverlay} onChange={(e) => update({ overlays: e.target.checked ? [...shot.overlays, defaultShot(shot.spaceId, liveCamera, startT, endT, shot.fps, seconds).overlays[0]] : shot.overlays.filter((o) => o.kind !== 'date') })} /> Show the date</label>
@@ -146,14 +150,14 @@ export function ShotEditor() {
           update({ overlays: text ? [...rest, { id: 'title', kind: 'text', text, x: 0.5, y: 0.1, size: 56, color: '#f4efe6', background: null, align: 'center', inFrame: 0, outFrame: shot.frames - 1, fade: Math.round(shot.fps / 2), datePrecision: 'day' }] : rest });
         }} /></label>
         <h4>Look</h4>
-        <label className="check"><input type="checkbox" checked={shot.graticule} onChange={(e) => update({ graticule: e.target.checked })} /> Latitude and longitude grid</label>
-        <label className="check"><input type="checkbox" checked={shot.labels} onChange={(e) => update({ labels: e.target.checked })} /> Country labels</label>
+        <label className="check"><input type="checkbox" checked={shot.graticule} onChange={(e) => update({ graticule: e.target.checked })} /> {starMap ? 'Distance rings (every 10 light-years)' : 'Latitude and longitude grid'}</label>
+        <label className="check"><input type="checkbox" checked={shot.labels} onChange={(e) => update({ labels: e.target.checked })} /> {starMap ? 'Territory labels' : 'Country labels'}</label>
         <label className="check"><input type="checkbox" checked={shot.transparent} onChange={(e) => update({ transparent: e.target.checked })} /> Transparent background (beauty pass)</label>
         <h4>Export for Premiere</h4>
-        {PASS_DEFS.map((d) => (
+        {passDefs.map((d) => (
           <label key={d.name} className="check"><input type="checkbox" checked={passes.includes(d.name)} onChange={(e) => setPasses(e.target.checked ? [...passes, d.name] : passes.filter((p) => p !== d.name))} /> {d.label}</label>
         ))}
-        <p className="muted">{shot.frames} frames × {passes.length} passes at {shot.width} x {shot.height}, PNG with transparency.</p>
+        <p className="muted">{shot.frames} frames × {chosen} passes at {shot.width} x {shot.height}, PNG with transparency.</p>
         {progress ? (
           <div className="progress"><div className="bar"><div style={{ width: `${(100 * progress.done) / progress.total}%` }} /></div>
             <span>{progress.label}: {progress.done} / {progress.total}</span><button onClick={() => (cancel.current = true)}>Cancel</button></div>

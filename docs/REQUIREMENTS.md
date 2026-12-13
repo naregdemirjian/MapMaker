@@ -63,9 +63,10 @@ status. Last updated: 16 November 2026 (version 0.2.0 plus the Earth basemap, se
 | Several independent worlds with their own maps, layers and territorial history | Tested | `geometry-worlds`, `e2e/workflows` step 6 | |
 | Fictional planet with custom geography, no real data needed | Partial | `geometry-worlds`, `e2e/workflows` | Territories can be drawn on a blank world of any radius. Terrain and planet generation not implemented (Stage 8) |
 | No Earth-specific assumptions | Tested | `geometry-worlds` (areas follow each world's radius) | |
-| Custom projections | Partial | `camera`, `e2e/workflows` step 8 | Four projections for shots. The world-building view has no projection choice; flat (non-spherical) coordinate systems are not implemented |
+| Custom projections | Partial | `camera`, `e2e/workflows` step 8 | Four projections for shots. The world-building view has no projection choice; flat maps exist for star maps only (D24) |
 | Separate timelines per world | Tested | `geometry-worlds`, `event-groups`, `e2e/workflows` step 7 | Territorial history is per world. Events belong to the project and are grouped by the user (D8): the timeline shows the chosen groups; an event can be in several |
-| Moon, planets, solar system, exoplanets, nearby stars (50 light-years), Milky Way, galaxies | Not implemented | | Blank spheres with correct radii only (Stages 8, 11) |
+| Nearby stars (50 light-years) | Tested | `star-map`, `e2e/star-map` | A flat map in light-years with the 978 HYG stars, names, heights, star details, territory with full history, shots and export with separate star passes (D23–D26). Not yet: proper motion, links from a star to its system, your own invented stars |
+| Moon, planets, solar system, exoplanets, Milky Way, galaxies | Not implemented | | Blank spheres with correct radii only (Stages 8, 11) |
 
 ## Time and history
 

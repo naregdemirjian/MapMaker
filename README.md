@@ -28,6 +28,8 @@ while Map Maker is closed. Don't keep projects inside OneDrive or Dropbox while 
 ## What it can do now (version 0.2.0 and later)
 
 - Create projects and worlds (Earth, the Moon, planets or your own), countries and factions.
+- Star maps: the Sun's neighbourhood out to 50 light-years with 978 real stars, with territories, history, animation
+  and export exactly as on a planet (stars and star names export as their own layers).
 - Draw territory freehand or point by point, and correct borders by dragging their points.
 - Record history as dated events; move through time and see the map exactly as it was on any date, from millennia down
   to milliseconds.
@@ -38,7 +40,7 @@ while Map Maker is closed. Don't keep projects inside OneDrive or Dropbox while 
   end at the coast; today's borders can be shown as a drawing guide.
 - Undo and redo, named versions, automatic backups, and recovery of a damaged project from its latest healthy backup.
 
-Not there yet: terrain, rivers and cities, military fronts, routes, environmental events, space maps and more.
+Not there yet: terrain, rivers and cities, military fronts, routes, environmental events, solar-system and galaxy maps and more.
 See `docs/REQUIREMENTS.md`.
 
 ## For development

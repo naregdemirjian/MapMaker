@@ -141,6 +141,7 @@ export class ProjectDb {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       // 1 -> 2: the event group tables, already created (empty) by the table definitions above.
+      // 2 -> 3: star maps; nothing stored changes shape.
       this.db.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(String(SCHEMA_VERSION));
       this.db.exec('COMMIT');
     } catch (e) {

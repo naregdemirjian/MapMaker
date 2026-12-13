@@ -4,6 +4,8 @@ import * as cmd from '../../domain/commands.ts';
 import { type Instant, gregorian, fromStore, formatYear, compare, NEG_INF } from '../../core-time/index.ts';
 import { BASE_EVENT_ID, type EffectRow } from '../../world-model/schema.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
+import { isStarMap, starMapSettings, lonLatToPlane, steradiansToSquareLy } from '../../world-model/star-map.ts';
+import { shownStars, nearestStar, STAR_CLASS_NAMES } from '../../render-engine/stars.ts';
 import { parseJSON, leafDescendants, type Resolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { stepChange } from './Timeline.tsx';
@@ -85,6 +87,14 @@ export function TopBar() {
   );
 }
 
+/** Choices for hiding faint stars (by absolute magnitude; the Sun is 4.85). */
+const STAR_LIMITS: Array<{ value: number | null; name: string }> = [
+  { value: null, name: 'All catalogued stars' },
+  { value: 12, name: 'Without the faintest dwarfs' },
+  { value: 9, name: 'Brighter stars only' },
+  { value: 6, name: 'Sun-like and brighter' },
+];
+
 const TOOLS: Array<{ id: Tool; name: string; hint: string }> = [
   { id: 'select', name: 'Select', hint: 'Click to inspect a place; drag to move the map; wheel to zoom; Alt+wheel to rotate.' },
   { id: 'lasso', name: 'Territory brush', hint: 'Draw around an area freehand. It is given to the owner chosen on the right.' },
@@ -151,6 +161,7 @@ export function Outliner() {
   const layers = w.all('layer').filter((l) => l.space_id === s.spaceId).sort((a, b) => a.sort_order - b.sort_order);
   const types = w.all('entity_type');
   const currentSpace = w.get('map_space', s.spaceId);
+  const starCfg = starMapSettings(currentSpace);
   const political = w.all('entity').filter((e) => e.type_id === 'polity' || e.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
   const others = w.all('entity').filter((e) => e.type_id !== 'polity' && e.type_id !== 'faction' && e.type_id !== 'body').sort((a, b) => a.name.localeCompare(b.name));
   const events = w.all('event').filter((e) => e.id !== BASE_EVENT_ID).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
@@ -170,10 +181,28 @@ export function Outliner() {
       <Section title="Worlds" onAdd={() => s.set({ dialog: 'new-world' })} addLabel="World">
         {w.all('map_space').sort((a, b) => a.sort_order - b.sort_order).map((sp) => (
           <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}`} onClick={() => s.set({ spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' })}>
-            {sp.name}<span className="muted"> · radius {Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km</span>
+            {sp.name}<span className="muted"> · {isStarMap(sp) ? 'star map, 50 light-years' : `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</span>
           </div>
         ))}
-        {currentSpace && (
+        {currentSpace && starCfg && (
+          <div className="world-options" data-testid="star-options">
+            <label className="check" title="The catalogued stars within 50 light-years of the Sun (HYG database). Untick for a wholly invented neighbourhood.">
+              <input type="checkbox" data-testid="star-catalogue-toggle" checked={starCfg.catalogue === 'hyg'}
+                onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { catalogue: e.target.checked ? 'hyg' : 'none' }))} /> Real stars
+            </label>
+            {starCfg.catalogue === 'hyg' && <>
+              <label className="check"><input type="checkbox" data-testid="star-names-toggle" checked={starCfg.names} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { names: e.target.checked }))} /> Star names</label>
+              <label className="check" title="The map is flat: each star is shown where it lies over the plane of the galaxy. This writes how far above (↑) or below (↓) that plane it really is, in light-years.">
+                <input type="checkbox" data-testid="star-heights-toggle" checked={starCfg.heights} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { heights: e.target.checked }))} /> Heights above and below the plane
+              </label>
+              <label title="Most nearby stars are dim red dwarfs. Hide them for a cleaner map.">Stars shown<select data-testid="star-faintest" value={String(starCfg.faintest)} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { faintest: e.target.value === 'null' ? null : Number(e.target.value) }))}>
+                {STAR_LIMITS.map((l) => <option key={String(l.value)} value={String(l.value)}>{l.name}{s.stars ? ` (${shownStars(s.stars, { ...starCfg, faintest: l.value }).length})` : ''}</option>)}
+              </select></label>
+            </>}
+            <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
+          </div>
+        )}
+        {currentSpace && !starCfg && (
           <div className="world-options">
             <label className="check" title="Land, lakes and coastlines from Natural Earth, drawn under the territories">
               <input type="checkbox" data-testid="basemap-toggle" checked={basemapSourceOf(currentSpace) === 'natural-earth'}
@@ -196,7 +225,7 @@ export function Outliner() {
             {l.id === s.layerId && <span className="muted"> · drawing here</span>}
           </div>
         ))}
-        {layers.filter((l) => l.id === s.layerId && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth').map((l) => (
+        {layers.filter((l) => l.id === s.layerId && currentSpace && !starCfg && basemapSourceOf(currentSpace) === 'natural-earth').map((l) => (
           <label key={`clip-${l.id}`} className="check layer-option" title="Territory painted over the sea or lakes is not shown there. Untick for sea claims or maritime zones.">
             <input type="checkbox" data-testid="clip-to-land" checked={parseJSON<{ clipToLand?: boolean }>(l.style, {}).clipToLand !== false}
               onChange={(e) => s.execute((wd) => cmd.setLayerClipToLand(wd, l.id, e.target.checked))} /> Territory ends at the coast
@@ -271,7 +300,11 @@ function EntityPanel({ id }: { id: string }) {
   const [notes, setNotes] = useState(e?.notes ?? '');
   useEffect(() => { setName(e?.name ?? ''); setNotes(e?.notes ?? ''); }, [id, e?.name, e?.notes]);
   if (!e) return null;
-  const radius = w.get('map_space', s.spaceId)?.radius_m ?? 6371000;
+  const space = w.get('map_space', s.spaceId);
+  const radius = space?.radius_m ?? 6371000;
+  const areaText = (sr: number) => (isStarMap(space)
+    ? `about ${Math.round(steradiansToSquareLy(sr)).toLocaleString()} square light-years on the map`
+    : `${Math.round(sr * (radius / 1000) ** 2).toLocaleString()} km²`);
   let areaSr = 0, parcels = 0;
   if (s.layerId) {
     const arr = w.arrangement(s.spaceId);
@@ -285,7 +318,7 @@ function EntityPanel({ id }: { id: string }) {
       <label>Colour<input type="color" value={e.color} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { color: ev.target.value }))} /></label>
       <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))}>{w.all('entity_type').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} /></label>
-      <div className="stat">On {fmt(s.time)}: {parcels ? `${Math.round(areaSr * (radius / 1000) ** 2).toLocaleString()} km²` : 'no territory'} </div>
+      <div className="stat">On {fmt(s.time)}: {parcels ? areaText(areaSr) : 'no territory'} </div>
       {(e.type_id === 'polity' || e.type_id === 'faction') && <button onClick={() => s.set({ paintValue: id, tool: 'lasso' })}>Draw territory for {e.name}</button>}
       <h4>Territorial changes</h4>
       {[...new Set(changes.map((f) => f.event_id))].map((eid) => w.get('event', eid)).filter((ev) => !!ev).sort((a, b) => a!.start_day - b!.start_day || a!.start_ms - b!.start_ms).map((ev) => (
@@ -426,10 +459,25 @@ function PointPanel({ lon, lat }: { lon: number; lat: number }) {
   const ev = a ? w.get('event', a.eventId) : null;
   const next = s.engine!.nextChange(s.spaceId, s.layerId, [face], s.time);
   const owner = value ? w.get('entity', value) : null;
+  const starCfg = starMapSettings(w.get('map_space', s.spaceId));
+  const [px, py] = starCfg ? lonLatToPlane(lon, lat) : [0, 0];
+  const star = starCfg && s.stars ? nearestStar(shownStars(s.stars, starCfg), px, py, Infinity) : null;
   return (
     <div className="panel" data-testid="point-panel">
       <h3>Place</h3>
-      <div className="muted">{lat.toFixed(4)}°, {lon.toFixed(4)}°</div>
+      {starCfg ? <>
+        <div className="muted">{Math.hypot(px, py).toFixed(2)} light-years from the Sun on the map</div>
+        {star && (() => {
+          const away = Math.hypot(star.x - px, star.y - py);
+          return (
+            <div className="stat" data-testid="point-star">
+              <div>{away < 0.05 ? 'Star: ' : 'Nearest star: '}<b>{star.name}</b>{star.designation && <span className="muted"> ({star.designation})</span>}</div>
+              {away >= 0.05 && <div>{away.toFixed(2)} light-years from here on the map</div>}
+              <div className="muted">{STAR_CLASS_NAMES[star.cls]}{star.id !== 0 && <>; {star.distance.toFixed(1)} light-years from the Sun, {Math.abs(star.height).toFixed(1)} {star.height >= 0 ? 'above' : 'below'} the plane</>}</div>
+            </div>
+          );
+        })()}
+      </> : <div className="muted">{lat.toFixed(4)}°, {lon.toFixed(4)}°</div>}
       <div className="stat" data-testid="point-owner">
         On {fmt(s.time, 'minute')}: {owner ? <><span className="swatch" style={{ background: owner.color }} /> <b>{owner.name}</b></> : <b>nobody</b>}
       </div>

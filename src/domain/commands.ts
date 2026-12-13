@@ -10,6 +10,7 @@ import {
 } from '../world-model/schema.ts';
 import type { Vec3 } from '../geo-kernel/vec.ts';
 import { worldSettings, type BasemapSource } from '../world-model/world-settings.ts';
+import { DEFAULT_STAR_MAP, isStarMap, starMapSettings, type StarMapSettings } from '../world-model/star-map.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: RowDiff[]; result: T }
 
@@ -90,6 +91,38 @@ function createWorldIn(tx: Tx, name: string, radiusKm: number, basemap: BasemapS
   return spaceId;
 }
 
+/**
+ * A nearby-stars map: a flat map in light-years with the Sun at the centre, the real stars of the
+ * catalogue (or none, for an invented neighbourhood) and its own territories and history.
+ */
+export function createStarMap(world: World, name: string, stars: Partial<StarMapSettings> = {}): CommandResult<string> {
+  return run(world, `Create star map "${name}"`, (tx) => {
+    const w = tx.world;
+    const spaceId = newId('space');
+    const root = w.ids.next('face');
+    tx.insert('map_space', {
+      id: spaceId, name, kind: 'plane', body_id: null, radius_m: null, unit: 'ly', parent_space_id: null,
+      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...stars } }),
+    });
+    tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
+    tx.insert('layer', {
+      id: newId('layer'), space_id: spaceId, kind: 'partition', name: 'Political', sort_order: 0, visible: 1,
+      style: JSON.stringify({ fillOpacity: 0.5, borderWidth: 1.4 }), export_pass: 'political',
+    });
+    return spaceId;
+  });
+}
+
+/** Change what a star map shows of its stars (the catalogue, names, heights, the faintest stars). */
+export function setStarMapOptions(world: World, spaceId: string, patch: Partial<StarMapSettings>): CommandResult {
+  const space = world.get('map_space', spaceId);
+  const current = starMapSettings(space);
+  if (!space || !current) throw new Error('That star map no longer exists.');
+  return run(world, `Change the stars shown on "${space.name}"`, (tx) => {
+    tx.update('map_space', { ...space, settings: JSON.stringify({ ...worldSettings(space), stars: { ...current, ...patch } }) });
+  });
+}
+
 export function createWorld(world: World, name: string, radiusKm: number, basemap: BasemapSource = 'none'): CommandResult<string> {
   if (!(radiusKm > 0)) throw new Error('A world needs a positive radius.');
   return run(world, `Create world "${name}"`, (tx) => createWorldIn(tx, name, radiusKm, basemap));
@@ -99,6 +132,7 @@ export function createWorld(world: World, name: string, radiusKm: number, basema
 export function setWorldBasemap(world: World, spaceId: string, basemap: BasemapSource): CommandResult {
   const space = world.get('map_space', spaceId);
   if (!space) throw new Error('That world no longer exists.');
+  if (isStarMap(space) && basemap !== 'none') throw new Error("A star map cannot show Earth's geography.");
   const label = basemap === 'none' ? `Hide Earth's geography on "${space.name}"` : `Show Earth's geography on "${space.name}"`;
   return run(world, label, (tx) => { tx.update('map_space', { ...space, settings: JSON.stringify({ ...worldSettings(space), basemap }) }); });
 }

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import {
-  makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, type View, type Camera,
+  makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
+import { shownStars, nearestStar, STAR_CLASS_NAMES, type Star } from '../../render-engine/stars.ts';
+import { isStarMap, starMapSettings, lonLatToPlane } from '../../world-model/star-map.ts';
 import { DEFAULT_STYLE, type PassName } from '../../render-engine/map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
@@ -42,6 +44,7 @@ export function MapView() {
   const [polygon, setPolygon] = useState<Pt[]>([]);
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [hoverVertex, setHoverVertex] = useState<number | null>(null);
+  const [hoverStar, setHoverStar] = useState<{ star: Star; x: number; y: number } | null>(null);
   const [, force] = useState(0);
   const presentation = s.mode === 'present';
   const shot = presentation ? currentShot() : null;
@@ -73,12 +76,12 @@ export function MapView() {
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.setTransform(dpr, 0, 0, dpr, frame.x * dpr, frame.y * dpr);
     const layers = s.world.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && (shot ? (shot.layers.length ? shot.layers.includes(l.id) : l.visible) : l.visible)).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
-    const passes = new Set<PassName>(['background', 'land', 'fills', 'borders']);
+    const passes = new Set<PassName>(['background', 'land', 'fills', 'borders', 'stars', 'starNames']);
     const basemap = basemapSourceOf(s.world.get('map_space', s.spaceId)) === 'natural-earth' ? s.basemap : null;
     if (!shot || shot.graticule) passes.add('graticule');
     if (!shot || shot.labels) passes.add('labels');
     try {
-      s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders });
+      s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, stars: s.stars, referenceBorders: !shot && s.referenceBorders });
     } catch (e) {
       console.error(e);
     }
@@ -223,11 +226,24 @@ export function MapView() {
     }
     if (d.kind === 'vertex') { d.moved += 1; setCursor(p); return; }
     if (polygon.length) setCursor(p);
+    updateHoverStar(p);
     if (s.tool === 'vertex' && s.world && !presentation) {
       const ll = screenToLonLat(view, p[0], p[1]);
       const vid = ll ? s.world.arrangement(s.spaceId).nearestVertex(lonLatToVec(ll[0], ll[1]), 8 * radiansPerPixel(view)) : null;
       if (vid !== hoverVertex) setHoverVertex(vid);
     }
+  }
+
+  /** The star under the pointer on a star map (its details are shown beside it). */
+  function updateHoverStar(p: Pt) {
+    const cfg = s.world && s.stars ? starMapSettings(s.world.get('map_space', s.spaceId)) : null;
+    const ll = cfg ? screenToLonLat(view, p[0], p[1]) : null;
+    let star: Star | null = null;
+    if (cfg && ll) {
+      const [x, y] = lonLatToPlane(ll[0], ll[1]);
+      star = nearestStar(shownStars(s.stars!, cfg), x, y, 9 * lightYearsPerPixel(view));
+    }
+    if (star?.id !== hoverStar?.star.id) setHoverStar(star ? { star, x: p[0] + frame.x, y: p[1] + frame.y } : null);
   }
 
   function onPointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -325,8 +341,17 @@ export function MapView() {
         onPointerUp={onPointerUp}
         onDoubleClick={onDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
+        onPointerLeave={() => setHoverStar(null)}
         data-testid="map-canvas"
       />
+      {hoverStar && drag.current.kind === 'none' && (
+        <div className="star-tip" style={{ left: hoverStar.x + 14, top: hoverStar.y + 10 }} data-testid="star-tip">
+          <b>{hoverStar.star.name}</b>{hoverStar.star.designation && <span className="muted"> · {hoverStar.star.designation}</span>}
+          <div>{STAR_CLASS_NAMES[hoverStar.star.cls]}{hoverStar.star.spectrum && hoverStar.star.cls !== '?' ? `, ${hoverStar.star.spectrum}` : ''}</div>
+          {hoverStar.star.id !== 0 && <div>{hoverStar.star.distance.toFixed(1)} light-years from the Sun</div>}
+          {hoverStar.star.id !== 0 && <div>{Math.abs(hoverStar.star.height).toFixed(1)} light-years {hoverStar.star.height >= 0 ? 'above' : 'below'} the map's plane</div>}
+        </div>
+      )}
       {!presentation && <MapHud view={view} />}
     </div>
   );
@@ -334,17 +359,20 @@ export function MapView() {
 
 function MapHud({ view }: { view: View }) {
   const s = useStore();
-  const radius = s.world?.get('map_space', s.spaceId)?.radius_m ?? 6371000;
-  const kmPerPx = (radius / 1000) * radiansPerPixel(view);
+  const space = s.world?.get('map_space', s.spaceId);
+  const star = isStarMap(space);
+  const radius = space?.radius_m ?? 6371000;
+  // The scale bar is in light-years on a star map and in kilometres on a planet.
+  const kmPerPx = star ? lightYearsPerPixel(view) : (radius / 1000) * radiansPerPixel(view);
   const target = kmPerPx * 120;
   const nice = [1, 2, 5].flatMap((m) => [0.01, 0.1, 1, 10, 100, 1000, 10000].map((e) => m * e)).sort((a, b) => a - b).filter((x) => x <= target).pop() ?? target;
   return (
     <div className="map-hud">
-      <div className="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
+      <div className="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
       <div className="hud-buttons">
         <button title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
         <button title="Zoom out" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
-        <button title="Whole world" onClick={() => s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 })}>⌂</button>
+        <button title={star ? 'Whole neighbourhood, centred on the Sun' : 'Whole world'} onClick={() => s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 })}>⌂</button>
       </div>
     </div>
   );

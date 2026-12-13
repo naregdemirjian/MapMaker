@@ -4,7 +4,11 @@ import type { MapSpaceRow } from './schema.ts';
 /** The reference geography a world shows under its territories. */
 export type BasemapSource = 'natural-earth' | 'none';
 
-export interface WorldSettings { projection?: string; basemap?: BasemapSource }
+export interface WorldSettings {
+  projection?: string; basemap?: BasemapSource;
+  /** Star maps only (see star-map.ts). */
+  stars?: { catalogue?: string; names?: boolean; heights?: boolean; faintest?: number | null };
+}
 
 export const EARTH_RADIUS_KM = 6371.0088;
 

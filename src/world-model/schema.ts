@@ -77,8 +77,10 @@ export function invertDiffs(diffs: RowDiff[]): RowDiff[] {
 
 /**
  * The project file format. 1: first release. 2: event groups (tables event_group, event_group_member).
+ * 3: star maps (map spaces of kind 'plane' with their own parcel map); no table changes, but older
+ * versions of Map Maker cannot show such a map, so they must refuse the file.
  * Older files are upgraded when opened (see ProjectDb.migrate), after an automatic backup.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const BASE_EVENT_ID = 'evt_base';
 export const MAIN_BRANCH = 'main';

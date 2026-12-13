@@ -7,7 +7,9 @@ import { World } from '../world-model/world.ts';
 import { Engine } from '../temporal-engine/engine.ts';
 import type { CommandResult } from '../domain/commands.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue } from '../core-time/index.ts';
-import { type Camera, defaultCamera, PROJECTIONS } from '../render-engine/camera.ts';
+import { type Camera, defaultCamera, defaultStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
+import { loadStarCatalogue, type StarCatalogue } from '../render-engine/stars.ts';
+import { isStarMap } from '../world-model/star-map.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
 import { loadBasemap, type Basemap } from '../render-engine/basemap.ts';
 import type { Vec3 } from '../geo-kernel/vec.ts';
@@ -66,6 +68,8 @@ class AppStore {
   readonly renderer = new MapRenderer();
   /** Earth's geography (Natural Earth), loaded once in the background. */
   basemap: Basemap | null = null;
+  /** The nearby-stars catalogue (HYG), loaded once in the background. */
+  stars: StarCatalogue | null = null;
   /** Show present-day country borders over the land while drawing (never exported). */
   referenceBorders = false;
   private queue: Promise<unknown> = Promise.resolve();
@@ -99,8 +103,10 @@ class AppStore {
       if (!v) return;
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
-        const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n)) && PROJECTIONS.some((p) => p.id === c.projection);
-        if (ok && w.get('map_space', k)) this.cameras.set(k, c);
+        const space = w.get('map_space', k);
+        const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n))
+          && (isStarMap(space) ? c.projection === 'starPlane' : PROJECTIONS.some((p) => p.id === c.projection));
+        if (ok && space) this.cameras.set(k, c);
       }
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
       if (v.time) this.time = fromJSONValue(v.time as Parameters<typeof fromJSONValue>[0]);
@@ -117,13 +123,14 @@ class AppStore {
 
   get camera(): Camera {
     let c = this.cameras.get(this.spaceId);
-    if (!c) { c = defaultCamera(); this.cameras.set(this.spaceId, c); }
+    if (!c) { c = isStarMap(this.world?.get('map_space', this.spaceId)) ? defaultStarCamera() : defaultCamera(); this.cameras.set(this.spaceId, c); }
     return c;
   }
   setCamera(c: Camera) { this.cameras.set(this.spaceId, c); this.notify(); }
 
   async loadApp() {
     loadBasemap().then((b) => this.set({ basemap: b }), (e: Error) => this.toast(e.message, 'error'));
+    loadStarCatalogue().then((c) => this.set({ stars: c }), (e: Error) => this.toast(e.message, 'error'));
     const info = await Api.app();
     this.appVersion = info.version;
     this.projectsDir = info.projectsDir;

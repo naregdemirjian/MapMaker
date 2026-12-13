@@ -104,7 +104,7 @@ test('a version 1 project file is upgraded when opened: backup first, content in
     const db2 = reg2.get(info.id);
     const meta = () => Object.fromEntries(db2.snapshot().meta!.map((m) => [m.key, m.value]));
     assert.equal(meta().schema_version, String(SCHEMA_VERSION));
-    assert.equal(SCHEMA_VERSION, 2);
+    assert.equal(SCHEMA_VERSION, 3);
     // A backup taken before upgrading still holds the file exactly as version 1 wrote it.
     const versionOf = (f: string) => { const d = new DatabaseSync(f, { readOnly: true }); try { return (d.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value; } finally { d.close(); } };
     const preUpgrade = db2.backups().filter((b) => versionOf(b.file) === '1');

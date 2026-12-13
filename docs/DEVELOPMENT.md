@@ -7,7 +7,13 @@ Companion files: [REQUIREMENTS.md](REQUIREMENTS.md) (checklist against the maste
 The approved architecture is the Claude Doc "Map Maker — Technical Architecture & Development Plan"
 (https://claude.ai/artifact/2JShAV3AWt6iECtNgBTsJN). All twelve of its decisions were approved on 15 November 2026. A full copy is in `docs/ARCHITECTURE.md`: read it before building any new stage. The user's original specification will be added as `docs/SPECIFICATION.md`.
 
-## Status at a glance (16 November 2026, version 0.2.0 + Earth basemap)
+## Status at a glance (13 December 2026, version 0.2.0 + Earth basemap + star maps)
+
+- **Nearby-stars maps done (13 December, branch `claude/youthful-lovelace-81yw8i`, not yet merged).** "+ World" offers
+  a star map: the Sun's neighbourhood to 50 light-years with the 978 HYG stars, seen from above the galactic plane.
+  Territory, history, transitions, shots and export work on it exactly as on a planet, with stars and star names as
+  their own export passes. Only the nearby-stars map was asked for (D23): no solar system or galaxy maps. The plane
+  reuses the sphere kernel through the gnomonic projection (D24). Project file format 3.
 
 - **Earth basemap done (second session, 16 November).** Natural Earth land, lakes and coastlines are drawn under the
   territories, with present-day borders as an optional drawing guide; a "Data sources and credits" dialog; exports carry
@@ -49,10 +55,11 @@ For development (Linux or Windows, Node 22.18 or newer):
 | `npm run dist:win` | Builds the Windows installer into `release/` (on Windows; on Linux it needs Wine) |
 | `xvfb-run -a node --disable-warning=ExperimentalWarning e2e/desktop.e2e.ts` | The 5-step desktop app test (build first) |
 | `node --disable-warning=ExperimentalWarning dist/server.mjs --port 4317 --projects <folder> [--open]` | Runs the app |
-| `npm test` | 100 unit, randomised and scenario tests |
+| `npm test` | 108 unit, randomised and scenario tests |
 | `node --disable-warning=ExperimentalWarning test/geo-kernel.stress.ts <seeds> <rings>` | Long randomised kernel run |
 | `node --disable-warning=ExperimentalWarning e2e/vertical-slice.e2e.ts` | The 17-step interface test in Chrome (build first); screenshots in `e2e/output/` |
 | `node --disable-warning=ExperimentalWarning e2e/workflows.e2e.ts` | The 10-step workflow and export-inspection test; screenshots in `e2e/output/workflows/` |
+| `node --disable-warning=ExperimentalWarning e2e/star-map.e2e.ts` | The 7-step star map test (build first); screenshots in `e2e/output/star-map/` |
 | `node --disable-warning=ExperimentalWarning test/perf.bench.ts 100 300 1000 [--keep <folder>]` | Performance benchmark (minutes at 1000) |
 | `node node_modules/typescript/bin/tsc -p tsconfig.json` | Type check (must report nothing) |
 
@@ -61,6 +68,8 @@ Run `npm install` once per fresh checkout. (Offline sessions without package ins
 
 Map data: `data/natural-earth/ne-110m.json` and `ne-50m.json` are committed, so nothing is downloaded at run time.
 `node scripts/fetch-natural-earth.mjs` re-downloads Natural Earth and regenerates them and `data/datasets.json`.
+`data/stars/hyg-50ly.json` is the committed star catalogue; `node scripts/fetch-hyg.mjs` re-downloads HYG (from Codeberg)
+and regenerates it.
 
 TypeScript runs directly under Node's type stripping: imports carry `.ts` extensions, type-only imports use
 `import type`, and enums or constructor parameter properties are not allowed.
@@ -71,13 +80,13 @@ TypeScript runs directly under Node's type stripping: imports carry `.ts` extens
 | --- | --- | --- |
 | `src/core-time/` | Instants and calendars | An instant is (whole days since 1970, milliseconds in the day): exact to the millisecond across ±24 trillion years. Proleptic Gregorian calendar with astronomical years (year 0 = 1 BCE). |
 | `src/geo-kernel/` | The parcel map on a sphere | One planar subdivision per world: fixed-point vertices (1e-7 degree), exact orientation predicates, snapping and noding, parcel lineage (a split parcel becomes the parent of its pieces, which inherit its history), point location, validated vertex moves. Poles and the 180° line need no special cases. |
-| `src/world-model/` | Tables and the in-memory world | Every row type, the diff format (`before`/`after` per row) used for saving and undo, and transactions. |
+| `src/world-model/` | Tables and the in-memory world | Every row type, the diff format (`before`/`after` per row) used for saving and undo, and transactions. `star-map.ts`: how a star map's plane (light-years) sits on the kernel's sphere, and each star map's settings. |
 | `src/temporal-engine/` | Reconstructs history | Compiles events into per-parcel timelines; answers "who holds this place at time t" exactly, including mid-transition; detects simultaneous, overlapping, stale and broken changes. Caches are rebuilt from the tables and never saved. |
 | `src/domain/commands.ts` | Every user action | Each command returns its row diffs, which become one undo step. |
 | `src/desktop/` | Desktop app | Electron main process: hosts the data service in-process and opens the interface in its own window. |
 | `src/server/` | Local data service | SQLite project file (WAL, full sync, integrity check on open), journal for undo and redo, versions, rolling backups, export writer, HTTP bound to this computer only. |
-| `src/render-engine/` | Drawing the map | Camera and projections (d3-geo), the map renderer (fills, borders, labels, transitions), the Earth basemap (`basemap.ts`: decoding, choice of detail, culling to the view), stroke processing for the freehand brush. |
-| `data/` | Shipped map data | Natural Earth basemap files and `datasets.json` (source, version, licence, credit of every dataset); copied to `dist/ui/data/` by the build. |
+| `src/render-engine/` | Drawing the map | Camera and projections (d3-geo), the map renderer (fills, borders, labels, transitions), the Earth basemap (`basemap.ts`: decoding, choice of detail, culling to the view), the stars of a star map (`stars.ts`: catalogue, star sizes and colours, names, distance rings), stroke processing for the freehand brush. The `starPlane` projection in `camera.ts` is the flat star-map view. |
+| `data/` | Shipped map data | Natural Earth basemap files, the nearby-stars catalogue (`stars/hyg-50ly.json`) and `datasets.json` (source, version, licence, credit of every dataset); copied to `dist/ui/data/` by the build. |
 | `src/presentation/` | Shots and export | Shot settings (time remap, camera keys, overlays) and the export driver that renders frames off screen at the exact output size. |
 | `src/export/` | Files on disk | PNG encoder, export folders, `manifest.json`, `COMPOSITING_GUIDE.txt`. |
 | `src/ui/` | The interface | React. `store.ts` holds the session state and saves every command; components for the map, timeline, panels, dialogs and presentation mode. |
@@ -100,11 +109,13 @@ The approved roadmap has 14 stages (0–13). Where each stands:
 | 4 Layers, entities, lore | Started | Unlimited custom layers (territory kind), alternative versions of events | Area, line and point layers; relationships; lifespans; cities; search; GeoJSON and CSV export |
 | 5 First shots and export | Mostly done | Shots, time remap, start and end camera, date and title overlays, PNG sequences with passes and transparency at any resolution up to 8K and every listed frame rate, preview, manifest, compositing guide, deterministic output | Multi-key camera, styles, version-pinned shots, the Premiere checklist on the user's PC |
 | 6 Transitions | Started | Advancing front and fade; borders and labels follow the animation | Arrival-time fields, front keyframes, more styles, the approved per-event "out of sync" override |
-| 7–13 | Not started | | Military and movement, terrain, environment, presentation polish, space maps (nearby stars to 50 light-years), smart brushes, branches and calendars |
+| 11 Space maps | Started early (D23) | Nearby-stars map: HYG stars to 50 light-years, names, heights, star details, territory and history, shots, star export passes | Proper motion, invented stars, links to system maps; solar system, exoplanets, Milky Way, galaxies (not asked for yet) |
+| 7–10, 12–13 | Not started | | Military and movement, terrain, environment, presentation polish, smart brushes, branches and calendars |
 
 ## Tests
 
-All pass as of 16 November 2026, on Linux and on Windows (100 unit and randomised tests, 17 + 10 + 5 interface steps).
+All pass as of 13 December 2026 on Linux (108 unit and randomised tests, 17 + 10 + 7 + 5 interface steps). The star map
+tests have not yet run on Windows: the GitHub Actions run for this branch will do that.
 
 | Suite | Count | What it proves |
 | --- | --- | --- |
@@ -123,6 +134,8 @@ All pass as of 16 November 2026, on Linux and on Windows (100 unit and randomise
 | `e2e/vertical-slice.e2e.ts` | 17 steps | The vertical slice in Chrome: projects, drawing, Earth's geography and data sources, border points, versions, events, dates, version restore and undo, full restart, animation, export with data credits, identical re-export, 1080p, coastline clipping |
 | `e2e/desktop.e2e.ts` | 5 steps | The Electron app: own window, own data service on this computer only, project written to disk, one copy at a time, close and reopen with contents intact |
 | `test/event-groups.test.ts` | 4 | Event group commands with undo (several groups per event, filter rules, deletion keeps events, alternatives keep groups); a version 1 project file upgraded on opening (backup first, content and undo history intact, old backups restorable without rolling the format back); a file from a newer version refused untouched |
+| `test/star-map.test.ts` | 8 | The plane and the kernel's sphere convert exactly and match the gnomonic projection; straight borders are single parcel edges; the catalogue (978 stars, known stars at published distances and directions, companions); star filters and nearest star; star map commands with undo; interstellar territory with history and area; the star-map camera (round trips, zoom about the cursor, exact panning, preview equals 8K); saving, reopening and undo in format 3 |
+| `e2e/star-map.e2e.ts` | 7 steps | A star map in Chrome: creation beside Earth; real stars in place with details on hover and click; zooming; territory and a dated change; star options with undo; export with stars and star names as their own passes, the catalogue credited, passes stacking to the full picture; reopening |
 | `e2e/workflows.e2e.ts` | 10 steps | Precise shapes; occupation layer; hiding layers; alternative versions; annexation; deleting and undoing events; fades; a second world; a camera move at 2.39:1 and 25 fps with frame timing, history in the pixels and pass stacking checked; square size, Natural Earth projection, 23.976 fps, transparency |
 
 Checked by hand: 4K and 8K exports; the unzipped package starts and works; requests from other hosts are refused.
@@ -187,6 +200,14 @@ Remaining bottlenecks:
 | 15–16 Nov 2026 | Stage work from an empty folder: time system and kernel; world model, engine and commands; data service; interface; end-to-end fixes; documentation (0.1.0) | `2a564fc` → `0966b07` |
 | 16 Nov 2026 | Testing and refinement: scenario, geometry, world, recovery, camera and A/B tests; second interface test; benchmark; 11 defects fixed; performance work (0.2.0) | `6a3c64a` → `343d84c` |
 | 16 Nov 2026 (2nd) | Package installs work; Natural Earth basemap (land, lakes, coastlines, present-day borders guide), land export pass, data sources dialog and export credits; coastline clipping with land-aware labels; real React types (D4 reversed); desktop app, Windows installer and Windows test run (D2 reversed); Windows fix; event groups and the first file-format upgrade | `071deac` → latest |
+| 13 Dec 2026 | Nearby-stars maps (D23–D26): HYG catalogue conversion, plane maps on the sphere kernel, star drawing, names, heights, star details, star map options, star export passes and credits, file format 3, tests | branch `claude/youthful-lovelace-81yw8i` |
+
+## Known issue found this session (not star-specific)
+
+A freehand stroke that crosses existing borders is sometimes refused with "This outline crosses or folds back on
+itself" although it does not (about 8% of random overlapping strokes in a quick trial, the same on planets and star
+maps). Drawing the stroke again usually works. Likely cause: the 4-pixel snapping pulls the new outline onto closely
+spaced points of the old border, and the D17 safety check then refuses it. Not yet investigated.
 
 ## Next priorities
 

@@ -1,12 +1,15 @@
 // Camera and projections. The map is always flat; the camera chooses the projection, the centre,
 // the zoom and a 2D rotation. Layouts are defined for a 1920-pixel-wide design frame and scale with
 // the output size, so a preview and an 8K export show exactly the same picture.
-import { geoEquirectangular, geoEqualEarth, geoMercator, geoNaturalEarth1, type GeoProjection } from 'd3-geo';
+import { geoEquirectangular, geoEqualEarth, geoMercator, geoNaturalEarth1, geoGnomonic, type GeoProjection } from 'd3-geo';
+import { LY_PER_UNIT } from '../world-model/star-map.ts';
 
-export type ProjectionName = 'equirectangular' | 'equalEarth' | 'naturalEarth' | 'mercator';
+/** 'starPlane' is the flat plane of a star map (see world-model/star-map.ts); the others are for planets. */
+export type ProjectionName = 'equirectangular' | 'equalEarth' | 'naturalEarth' | 'mercator' | 'starPlane';
 export interface Camera { lon: number; lat: number; zoom: number; rotation: number; projection: ProjectionName }
 
 export const DESIGN_WIDTH = 1920;
+/** The projections offered for planets. */
 export const PROJECTIONS: Array<{ id: ProjectionName; name: string }> = [
   { id: 'equirectangular', name: 'Equirectangular (whole planet, poles included)' },
   { id: 'equalEarth', name: 'Equal Earth (world overview)' },
@@ -15,6 +18,14 @@ export const PROJECTIONS: Array<{ id: ProjectionName; name: string }> = [
 ];
 
 export const defaultCamera = (): Camera => ({ lon: 0, lat: 0, zoom: 0, rotation: 0, projection: 'equirectangular' });
+/** The whole neighbourhood of a star map, the Sun at the centre. */
+export const defaultStarCamera = (): Camera => ({ lon: 0, lat: 0, zoom: 0, rotation: 0, projection: 'starPlane' });
+
+/** Light-years across the frame of a star map at zoom 0 (the 50 light-year neighbourhood fits a 16:9 frame). */
+export const STAR_VIEW_WIDTH_LY = 200;
+/** Star maps can be drawn on out to this angle of the kernel's sphere (about 360 light-years). */
+const STAR_CLIP_DEGREES = 20;
+const STAR_MAX_ZOOM = 12;
 
 const factories = { equirectangular: geoEquirectangular, equalEarth: geoEqualEarth, naturalEarth: geoNaturalEarth1, mercator: geoMercator };
 
@@ -30,6 +41,7 @@ export interface View {
 }
 
 export function makeView(cam: Camera, width: number, height: number): View {
+  if (cam.projection === 'starPlane') return makeStarView(cam, width, height);
   const p = factories[cam.projection]().precision(0.25).rotate([-cam.lon, 0]).scale(1).translate([0, 0]);
   if (cam.projection === 'mercator') p.clipExtent(null);
   const a = p([cam.lon - 179.999, 0]), b = p([cam.lon + 179.999, 0]);
@@ -43,11 +55,33 @@ export function makeView(cam: Camera, width: number, height: number): View {
   return { projection: p, width, height, rotation: cam.rotation, unit, camera: cam, key: `${cam.projection}|${cam.lon}|${cam.lat}|${cam.zoom}|${cam.rotation}|${width}x${height}` };
 }
 
+/**
+ * The view of a star map. The projection stays centred on the map's origin, so the plane never
+ * shifts under its parcels; the camera only slides and scales it.
+ */
+function makeStarView(cam: Camera, width: number, height: number): View {
+  const scale = ((width * 0.96) / (STAR_VIEW_WIDTH_LY / LY_PER_UNIT)) * Math.pow(2, cam.zoom);
+  const p = geoGnomonic().precision(0.25).clipAngle(STAR_CLIP_DEGREES).rotate([0, 0]).scale(scale).translate([0, 0]);
+  const c = p([cam.lon, cam.lat]) ?? [0, 0];
+  p.translate([width / 2 - c[0], height / 2 - c[1]]);
+  return { projection: p, width, height, rotation: cam.rotation, unit: width / DESIGN_WIDTH, camera: cam, key: `starPlane|${cam.lon}|${cam.lat}|${cam.zoom}|${cam.rotation}|${width}x${height}` };
+}
+
+/** Light-years covered by one screen pixel of a star map (at the centre of the map). */
+export function lightYearsPerPixel(v: View): number {
+  return LY_PER_UNIT / v.projection.scale();
+}
+
 /** Screen pixel -> [lon, lat] (or null when outside the map). */
 export function screenToLonLat(v: View, x: number, y: number): [number, number] | null {
   const [ux, uy] = rotatePoint(x, y, v.width / 2, v.height / 2, -v.rotation);
   const r = v.projection.invert?.([ux, uy]);
   if (!r || !Number.isFinite(r[0]) || !Number.isFinite(r[1]) || Math.abs(r[1]) > 90.0001) return null;
+  if (v.camera.projection === 'starPlane') {
+    // A star map ends where it stops being drawn; the plane itself has no curved edge to check.
+    const cosc = Math.cos((r[0] * Math.PI) / 180) * Math.cos((r[1] * Math.PI) / 180);
+    return cosc < Math.cos(((STAR_CLIP_DEGREES - 0.5) * Math.PI) / 180) ? null : [r[0], r[1]];
+  }
   // reject points outside the projected sphere (pseudo-cylindrical projections have curved edges)
   const back = v.projection(r);
   if (!back || Math.hypot(back[0] - ux, back[1] - uy) > 1) return null;
@@ -74,6 +108,13 @@ export function radiansPerPixel(v: View): number {
 }
 
 export function panCamera(cam: Camera, v: View, dx: number, dy: number): Camera {
+  if (cam.projection === 'starPlane') {
+    // Exact on the plane: the new centre is the point now dx, dy away from the middle of the screen.
+    const c = screenToLonLat(v, v.width / 2 - dx, v.height / 2 - dy);
+    if (!c) return cam;
+    const far = Math.hypot(c[0], c[1]) / (STAR_CLIP_DEGREES - 2);
+    return { ...cam, lon: far > 1 ? c[0] / far : c[0], lat: far > 1 ? c[1] / far : c[1] };
+  }
   const [ux, uy] = rotatePoint(dx, dy, 0, 0, -cam.rotation);
   const degPerPx = (180 / Math.PI) / v.projection.scale();
   let lon = cam.lon - ux * degPerPx;
@@ -86,7 +127,7 @@ export function panCamera(cam: Camera, v: View, dx: number, dy: number): Camera 
 export function zoomCameraAt(cam: Camera, width: number, height: number, x: number, y: number, delta: number): Camera {
   const v0 = makeView(cam, width, height);
   const anchor = screenToLonLat(v0, x, y);
-  const next: Camera = { ...cam, zoom: Math.max(-1, Math.min(22, cam.zoom + delta)) };
+  const next: Camera = { ...cam, zoom: Math.max(-1, Math.min(cam.projection === 'starPlane' ? STAR_MAX_ZOOM : 22, cam.zoom + delta)) };
   if (!anchor) return next;
   // Move the map so the point that was under the cursor is under it again. Panning is linear in
   // degrees, which is exact for the equirectangular projection and close for the others, so the

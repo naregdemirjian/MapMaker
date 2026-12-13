@@ -1,4 +1,5 @@
-// The in-memory world: ordinary tables plus one parcel map (Arrangement) per sphere map space.
+// The in-memory world: ordinary tables plus one parcel map (Arrangement) per map space. Plane spaces
+// (star maps) use the same parcel map as spheres: see world-model/star-map.ts.
 // It is a replica of the project database. It changes only through row diffs: either recorded by a
 // transaction (a command being executed) or applied from storage (load, undo, redo).
 import { Arrangement, type IdSource, type KernelTable, type KernelRow } from '../geo-kernel/arrangement.ts';
@@ -36,7 +37,6 @@ export class World {
     }
     for (const t of ['vertex', 'segment', 'face'] as const) for (const r of s[t] ?? []) w.counters[t] = Math.max(w.counters[t], r.id);
     for (const sp of w.all('map_space')) {
-      if (sp.kind !== 'sphere') continue;
       const by = <T extends { space_id: string }>(rows: T[] | undefined) => (rows ?? []).filter((r) => r.space_id === sp.id);
       w.arrangements.set(sp.id, Arrangement.fromRows(sp.id, sp.root_face, by(s.vertex), by(s.segment), by(s.face), w.ids));
     }
@@ -83,7 +83,7 @@ export class World {
     if (d.table === 'map_space') {
       const sp = (d.after ?? d.before) as MapSpaceRow;
       if (!d.after) this.arrangements.delete(sp.id);
-      else if (sp.kind === 'sphere') {
+      else {
         const arr = this.arrangements.get(sp.id);
         if (arr) arr.rootFace = sp.root_face;
         else this.arrangements.set(sp.id, Arrangement.fromRows(sp.id, sp.root_face, [], [], [], this.ids));

@@ -155,3 +155,36 @@ left out of step with what the screen shows.
 ### D13. Backups are restored like versions
 
 Restoring a version or a backup is recorded as a new step, so it can be undone.
+
+### D23. Star maps are built before military movement and terrain, and only the nearby stars (decided by the user, 13 December 2026)
+
+The roadmap puts space maps in Stage 11, after Stages 7 and 8. The user asked to start on star maps now and to limit
+this work to the nearby-stars map: no solar-system maps, Milky Way or other galaxies yet, and no links between maps.
+A star map with territory needs none of the stages it was scheduled after; only travel between worlds does.
+
+### D24. A star map's plane is the kernel's sphere seen through the gnomonic projection
+
+The architecture calls for "a plane version of the same kernel". Instead of a second kernel, a star map uses the
+existing one unchanged: its plane is the tangent plane of the kernel's sphere at longitude 0, latitude 0, at 1,000
+light-years per unit (`src/world-model/star-map.ts`). In the gnomonic projection every straight line on the plane is
+exactly a great-circle arc, so parcel edges are straight lines on the map, and painting, border points, history,
+transitions, labels and export work without any star-map code of their own. The 50 light-year neighbourhood covers
+under 3° of that sphere, so distances and areas measured on the sphere match the plane to about a third of a percent
+(an expanding front is a circle to the same accuracy). Positions are stored to about a millionth of a light-year.
+Territory can be drawn out to about 360 light-years from the Sun. The map space has kind `plane`, unit `ly`, no radius
+and no body. Project files with a star map are format 3 so that older versions refuse them cleanly.
+
+### D25. Stars are reference data; the map looks down on the galactic plane
+
+Like the Earth basemap (D19), the star catalogue is reference data outside the parcel map: it never changes history,
+and each star map chooses whether to show it. Stars keep their true 3D positions (galactic coordinates) and are shown
+where they lie over the galactic plane, seen from the north with the galactic centre at the top and the Sun at the
+centre. Height above or below the plane can be written after each name. Territories are drawn in the plane, as the
+architecture says: a deliberate 2D simplification, so two stars that look adjacent can be far apart in height.
+
+### D26. The HYG catalogue is CC BY-SA 4.0
+
+HYG v4.4 (978 stars within 50 light-years) is licensed Creative Commons Attribution-ShareAlike, not public domain. The
+credit line is in the Data sources dialog and is written into the manifest and compositing guide of every export that
+shows the catalogue. The film's end credits must carry it. The catalogue combines Hipparcos, Yale and Gliese: it has no
+brown dwarfs and misses many faint red dwarfs found since, so the real neighbourhood is fuller than the map.
