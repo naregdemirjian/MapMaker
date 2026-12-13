@@ -94,7 +94,7 @@ far pictures that change (0.5 to 1.9 s, the app not held up).
 
 **Checked**: type check; `test/flat-find.test.ts` (a city by the square answers 42 questions as the same things kept
 singly do, hidden layers and a changed thing among them); `test/flat-year-bands.test.ts`; `test/flat-strips.test.ts`
-(the small picture: far pictures in steps, an export still every house); `npm test` (TESTCOUNT pass, 0 fail); build;
+(the small picture: far pictures in steps, an export still every house); `npm test` (1,039 pass, 0 fail); build;
 the test browser: 63 of 63 pictures of years equal to the same year drawn afresh (283,299 buildings, heights seen);
 the big city timed again in every look, no slower anywhere; the small picture looked at
 (`docs/research/city-maps/c7b/`). A guess: that a graphics card changes none of this for the worse.
