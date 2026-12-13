@@ -147,6 +147,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `eachShape(row, fn)`; `findThings` does. `chunkYears(row)`, `mapYears`, `yearBand`: pictures are kept within a
   band of years (`viewKey`; each far picture by its own squares' years; `test/flat-year-bands.test.ts`). A small
   picture of the working view sets the painter's `sketch` (far pictures in steps, wait for `lastCity.pending`).
+  (D430) The three files of a flat map (`flatGltf`, `flatOsm`, `flatLayers`) take a plan box last: only the part
+  (`eachThingIn`); Export data gives the view's (`viewBox`). Limits: `GLTF_MOST`, `OSM_MOST`, `GPKG_MOST`.
   (D392) **Kinds of your own**: `src/domain/flat-kinds.ts` holds the starter kinds (the lists that were in
   `flat-things.ts`), the project's own (`flat_kind`; a row with a starter's id is that starter changed; `gone`,
   `into_id`), `kindsOf(world)`, `useKinds(world)` and the commands (`addKind`, `changeKind`, `deleteKind`,

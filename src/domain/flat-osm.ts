@@ -4,7 +4,7 @@
 // importers know for what its kind counts as (a building, a road, water…), its own numbers (height, floors, width,
 // years), and its kind's name of the user's under `mapmaker:kind`. Only what stands in the year asked and is shown.
 import type { World } from '../world-model/world.ts';
-import { flatOf, eachThing, shownThing, standsIn, type Thing } from './flat.ts';
+import { flatOf, eachThingIn, shownThing, standsIn, type Thing } from './flat.ts';
 import { useKinds, roadClass, coverOf, buildingClass, heightOf, levelOf, type RoadClass } from './flat-kinds.ts';
 
 const DEG = 111319.49079327357;
@@ -33,8 +33,14 @@ const num = (v: number) => String(Math.round(v * 100) / 100);
 
 export interface FlatOsm { text: string; nodes: number; ways: number; buildings: number; lines: number; areas: number; waters: number; names: number }
 
-/** The flat map as it stands in a year (null: every year's things), as an .osm file's text. */
-export function flatOsm(world: World, spaceId: string, year: number | null): FlatOsm {
+/** The most buildings, lines, areas and waters written into one file (some 600 bytes each: a text cannot be longer). */
+export const OSM_MOST = 500_000;
+
+/**
+ * The flat map as it stands in a year (null: every year's things), as an .osm file's text; with `box` (plan metres)
+ * only the things that meet it.
+ */
+export function flatOsm(world: World, spaceId: string, year: number | null, box: readonly [number, number, number, number] | null = null): FlatOsm {
   useKinds(world);
   const sp = world.get('map_space', spaceId), f = flatOf(sp);
   if (!sp || !f) throw new Error('That is not a flat map.');
@@ -48,12 +54,12 @@ export function flatOsm(world: World, spaceId: string, year: number | null): Fla
     const refs: number[] = [];
     for (let i = 0; i + 1 < g.length; i += 2) refs.push(at(g[i], g[i + 1]));
     if (closed) { if (g.length >= 4 && g[0] === g[g.length - 2] && g[1] === g[g.length - 1]) { refs.pop(); nodes.pop(); id--; out.nodes--; } refs.push(refs[0]); }
-    out.ways++;
+    if (++out.ways > OSM_MOST) throw new Error(`More than ${OSM_MOST.toLocaleString('en')} things: too many for one OpenStreetMap file. Tick “Only the part of the map in view” (zoom in to the part first), or hide layers you do not need, and export again.`);
     ways.push(` <way id="${++id}" visible="true" version="1">\n${refs.map((r) => `  <nd ref="${r}"/>\n`).join('')}${tagsOf(tags)} </way>`);
   };
   const years = (t: Thing): Array<[string, unknown]> => [['start_date', typeof t.props.built === 'number' ? t.props.built : undefined], ['end_date', typeof t.props.gone === 'number' ? t.props.gone : undefined]];
   const levelTags = (z: number): Array<[string, unknown]> => (z > 0 ? [['bridge', 'yes'], ['layer', 1]] : z < 0 ? [['tunnel', 'yes'], ['layer', -1]] : []);
-  eachThing(world, spaceId, (t: Thing) => {
+  eachThingIn(world, spaceId, box, (t: Thing) => {
     if (!shownThing(f, t) || !standsIn(t, year)) return;
     const z = zOf.get(levelOf(f, t)) ?? 0, g = t.geom;
     if (t.kind === 'building' && g.length >= 6) {
@@ -80,7 +86,8 @@ export function flatOsm(world: World, spaceId: string, year: number | null): Fla
     }
   });
   if (!out.ways && !out.names) throw new Error('Nothing on this map to write: no building, line, area, water or name that is shown.');
-  const w = f.width / 2 / DEG, h = f.height / 2 / DEG;
-  out.text = `<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6" generator="Map Maker">\n <bounds minlat="${(-h).toFixed(7)}" minlon="${(-w).toFixed(7)}" maxlat="${h.toFixed(7)}" maxlon="${w.toFixed(7)}"/>\n${nodes.join('\n')}\n${ways.join('\n')}\n</osm>\n`;
+  const w = f.width / 2, h = f.height / 2;
+  const b = (box ? [Math.max(-w, box[0]), Math.max(-h, box[1]), Math.min(w, box[2]), Math.min(h, box[3])] : [-w, -h, w, h]).map((v) => (v / DEG).toFixed(7));
+  out.text = `<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6" generator="Map Maker">\n <bounds minlat="${b[1]}" minlon="${b[0]}" maxlat="${b[3]}" maxlon="${b[2]}"/>\n${nodes.join('\n')}\n${ways.join('\n')}\n</osm>\n`;
   return out;
 }

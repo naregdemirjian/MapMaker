@@ -89,7 +89,7 @@ export function planXform(view: View, radiusM: number): PlanXform {
   return { a: s / radiusM, e: t[0], f: t[1], R: radiusM };
 }
 /** The plan box in view (plan metres), with a margin of `pad` pixels. */
-function viewBox(x: PlanXform, view: View, pad = 0): BBox {
+export function viewBox(x: PlanXform, view: View, pad = 0): BBox {
   const r = view.rotation ? Math.hypot(view.width, view.height) / 2 : 0;
   const cx = view.width / 2, cy = view.height / 2, hw = (r || view.width / 2) + pad, hh = (r || view.height / 2) + pad;
   return [(cx - hw - x.e) / x.a, (x.f - (cy + hh)) / x.a, (cx + hw - x.e) / x.a, (x.f - (cy - hh)) / x.a];

@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D430. City maps: a great city goes to 3D tools and QGIS a part at a time (13 December 2026)
+
+**Why.** Found in D428's trial: of the city of 2.3 million buildings the OpenStreetMap file worked for 17 seconds
+and then failed with "Invalid string length" (the file would be 1.4 GB; a text cannot be that long); the GeoPackage
+and the 3D file stopped at their limits (600,000 things, 250,000 buildings) and said to hide layers, which does not
+help when the city is in one layer. So a great city could not be sent on at all. And no 3D tool takes two million
+buildings in one file.
+
+**What.**
+- **"Only the part of the map in view"**, a choice in Export data under the three files of a flat map (3D, .osm,
+  GeoPackage): the things that meet the view are written (a road that reaches into it whole), the 3D file's ground
+  and sea cut to the part, the GeoPackage's contours those that pass through it, the .osm file's bounds the part.
+  The files are named `…_part`; the window says how large the part is.
+- `eachThingIn(world, map, box, fn)` in `flat.ts`; `flatGltf`, `flatOsm`, `flatLayers` take the box last.
+- **The OpenStreetMap file has a limit too** (`OSM_MOST`, 500,000 things, some 300 MB) and says so in 2 seconds.
+  All three limits now say what to do: tick the choice (zoom in to the part first), or hide layers.
+
+**Looked into, nothing to mend**: the side view and Skyline, which "did nothing" in the first trial: the trial's own
+clicks were off the map. At city size the side view across 7 km comes in 0.25 s; a peak reaching 3 km (46,295
+buildings) in 0.16 s, kept in 1.4 s; a reach of 20 km says plainly that it is too wide (400,000 buildings).
+
+**Measured** (the same city; the view 8.0 by 6.8 km, 85,276 things): .osm 3.2 s (50 MB), GeoPackage 1.7 s (20 MB),
+3D 4.4 s (70 MB, 913,634 triangles); the app held up for 0.5 to 1.9 s of each.
+
+**Checked**: type check; `test/flat-3d.test.ts` (a part: the three files hold what meets it, the ground under it, a
+building as high as in the whole; a city by the square as the same things kept singly); `npm test` (TESTCOUNT pass,
+0 fail); build; the test browser: the three files of the part written and opened again (the GeoPackage's tables
+counted, the 3D file's extent, the .osm file's bounds); pictures in `docs/research/city-maps/c7c/`. Not checked:
+the files of a part in Blender or QGIS themselves (their form is the one checked in D425 and D427).
+
 ### D429. City maps at city size: Find, the years and the project's small picture made lighter (13 December 2026)
 
 **Why.** The second step after D428's timing of the city of 2.3 million buildings: what a user waits for there.

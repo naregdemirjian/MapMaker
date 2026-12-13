@@ -4,7 +4,7 @@
 // year. Plan metres, x east and y north of the map's middle. Only what stands in the year asked and is shown.
 // The file itself is written by the server (`src/server/gpkg.ts`): a GeoPackage is a database.
 import type { World } from '../world-model/world.ts';
-import { flatOf, flatIn, eachThing, shownThing, standsIn, type Thing } from './flat.ts';
+import { flatOf, flatIn, eachThingIn, shownThing, standsIn, type Thing } from './flat.ts';
 import { useKinds, roadClass, coverOf, buildingClass, heightOf, levelOf } from './flat-kinds.ts';
 import { heightsOf, contourLines, autoInterval } from './flat-ground.ts';
 
@@ -24,8 +24,11 @@ const T = (name: string) => ({ name, type: 'TEXT' as const }), R = (name: string
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const cm = (v: number) => Math.round(v * 100) / 100;
 
-/** The flat map as it stands in a year (null: every year's things), as a GeoPackage's layers. */
-export function flatLayers(world: World, spaceId: string, year: number | null): FlatGpkg {
+/**
+ * The flat map as it stands in a year (null: every year's things), as a GeoPackage's layers; with `box` (plan metres)
+ * only the things and the contours that meet it.
+ */
+export function flatLayers(world: World, spaceId: string, year: number | null, box: readonly [number, number, number, number] | null = null): FlatGpkg {
   useKinds(world);
   const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), year);
   if (!sp || !f) throw new Error('That is not a flat map.');
@@ -35,10 +38,10 @@ export function flatLayers(world: World, spaceId: string, year: number | null): 
   const out: FlatGpkg = { layers: [], things: 0, buildings: 0, lines: 0, areas: 0, waters: 0, contours: 0 };
   const built = (t: Thing) => num(t.props.built), gone = (t: Thing) => num(t.props.gone), name = (t: Thing) => t.name || null;
   const add = (l: GpkgLayer, t: Thing, values: GpkgValue[]) => {
-    if (++out.things > GPKG_MOST) throw new Error(`This map has more than ${GPKG_MOST.toLocaleString('en')} things to write: too many for one GeoPackage from here. Hide some layers and export again.`);
+    if (++out.things > GPKG_MOST) throw new Error(`This map has more than ${GPKG_MOST.toLocaleString('en')} things to write: too many for one GeoPackage from here. Tick “Only the part of the map in view” (zoom in to the part first), or hide layers you do not need, and export again.`);
     l.rows.push({ geom: t.geom.map(cm), values });
   };
-  eachThing(world, spaceId, (t: Thing) => {
+  eachThingIn(world, spaceId, box, (t: Thing) => {
     if (!shownThing(f, t) || !standsIn(t, year)) return;
     const lv = level.get(levelOf(f, t)), g = t.geom, on = layerName.get(t.layer) ?? null;
     if (t.kind === 'building' && g.length >= 6) {
@@ -74,6 +77,7 @@ export function flatLayers(world: World, spaceId: string, year: number | null): 
     const l = layer('Ground: Contours', 'LINESTRING', [R('height_m'), I('below_sea')]);
     for (const c of contourLines(hs, interval, Math.max(1, Math.ceil(Math.max(hs.cols, hs.rows) / 2000)))) for (const line of c.lines) {
       if (line.length < 4) continue;
+      if (box) { let any = false; for (let i = 0; i + 1 < line.length && !any; i += 2) any = line[i] >= box[0] && line[i] <= box[2] && line[i + 1] >= box[1] && line[i + 1] <= box[3]; if (!any) continue; }
       out.contours++;
       l.rows.push({ geom: line.map(cm), values: [c.level, c.level < g.sea ? 1 : 0] });
     }

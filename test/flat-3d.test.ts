@@ -127,3 +127,38 @@ test('a flat map as an OpenStreetMap file: ways with the tags importers know, th
   assert.ok(/<tag k="place" v="locality"\/>\n\s*<tag k="name" v="Old Town"\/>/.test(x));
   assert.equal(flatOsm(w, sp, 1850).buildings, 2);
 });
+
+test('a part of a flat map (D430): the three files hold what meets the part, on its ground; a city by the square alike', async () => {
+  const { flatLayers } = await import('../src/domain/flat-gpkg.ts');
+  const box = [-10, -30, 45, 15] as const; // the hall, the L house, a stretch of High Street, the name; not the rest
+  const { w, sp } = town(true);
+  const osm = flatOsm(w, sp, null, box);
+  assert.deepEqual([osm.buildings, osm.lines, osm.areas, osm.waters, osm.names], [2, 1, 0, 0, 1]);
+  assert.ok(/<way[\s\S]*High Street/.test(osm.text), 'a line that reaches into the part is written whole');
+  const b = /<bounds minlat="([-\d.]+)" minlon="([-\d.]+)" maxlat="([-\d.]+)" maxlon="([-\d.]+)"/.exec(osm.text)!.slice(1).map((v) => Number(v) * 111319.49079);
+  assert.ok(Math.abs(b[0] + 30) < 0.02 && Math.abs(b[1] + 10) < 0.02 && Math.abs(b[2] - 15) < 0.02 && Math.abs(b[3] - 45) < 0.02, 'the file says the part it holds');
+  const whole = read(flatGltf(w, sp, null).text).meshes, part = read(flatGltf(w, sp, null, box).text).meshes;
+  assert.deepEqual([...part.keys()].sort(), ['Buildings: Hall', 'Buildings: House', 'Ground', 'Lines: Street'].sort());
+  const hs = heightsOf(w, sp)!, g = part.get('Ground')!, all = whole.get('Ground')!;
+  assert.ok(g.min[0] >= box[0] - 2 * hs.cell && g.max[0] <= box[2] + 2 * hs.cell && g.min[0] <= box[0] && g.max[0] >= box[2], `the ground under the part (${g.min[0]} to ${g.max[0]})`);
+  assert.ok(g.idx.length < all.idx.length / 10 && g.idx.length >= 6);
+  assert.ok(facesAgree(g));
+  assert.ok(Math.abs(part.get('Buildings: Hall')!.max[1] - whole.get('Buildings: Hall')!.max[1]) < 1e-6, 'a building stands as high as in the whole');
+  const layers = flatLayers(w, sp, null, box);
+  assert.deepEqual([layers.things, layers.buildings, layers.lines, layers.areas, layers.waters], [4, 2, 1, 0, 0]);
+  assert.ok(layers.contours <= flatLayers(w, sp, null).contours);
+  // A city kept by the square: the same things as when they are kept singly.
+  const houses: NewThing[] = [];
+  for (let y = -1400; y < 1400; y += 90) for (let x = -1400; x < 1400; x += 90) houses.push({ kind: 'building', props: { cls: 'house' }, geom: rect(x, y, x + 20, y + 20) });
+  const counts = [false, true].map((packed) => {
+    const c = new World();
+    cmd.seedProject(c, 'C');
+    const id = createFlatPlan(c, { name: 'City', width: 3000, height: 3000 }).result;
+    addThings(c, id, houses, 'Houses', { packed });
+    const at = [-250, 180, 1130, 640] as const;
+    return [flatOsm(c, id, null, at).buildings, flatLayers(c, id, null, at).buildings, flatGltf(c, id, null, at).buildings, flatOsm(c, id, null).buildings];
+  });
+  const want = houses.filter((h) => h.geom[0] <= 1130 && h.geom[2] >= -250 && h.geom[1] <= 640 && h.geom[5] >= 180).length;
+  assert.deepEqual(counts[0], [want, want, want, houses.length]);
+  assert.deepEqual(counts[1], counts[0]);
+});

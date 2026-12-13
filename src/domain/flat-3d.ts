@@ -4,7 +4,7 @@
 // under the kind's name, in the kind's colour, so that Blender, Houdini, Unreal and Unity show the user's own
 // kinds. Metres; y is up, x east, north is -z (glTF's way). Only what stands in the year asked and is shown.
 import type { World } from '../world-model/world.ts';
-import { flatOf, flatIn, eachThing, shownThing, standsIn, type Thing } from './flat.ts';
+import { flatOf, flatIn, eachThingIn, shownThing, standsIn, type Thing } from './flat.ts';
 import { heightsOf, heightAt, planX, planY, type Heights } from './flat-ground.ts';
 import { useKinds, roadClass, coverOf, buildingClass, heightOf, levelOf } from './flat-kinds.ts';
 import { riverOutline, densify } from './flat-things.ts';
@@ -86,8 +86,11 @@ export interface Flat3D {
   names: string[];
 }
 
-/** The flat map as it stands in a year (null: every year's things), as a glTF file's text. */
-export function flatGltf(world: World, spaceId: string, year: number | null): Flat3D {
+/**
+ * The flat map as it stands in a year (null: every year's things), as a glTF file's text; with `box` (plan metres)
+ * only the things that meet it, on that part of the ground.
+ */
+export function flatGltf(world: World, spaceId: string, year: number | null, box: readonly [number, number, number, number] | null = null): Flat3D {
   useKinds(world);
   const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), year);
   if (!sp || !f) throw new Error('That is not a flat map.');
@@ -119,13 +122,13 @@ export function flatGltf(world: World, spaceId: string, year: number | null): Fl
     const t = earClip(ring);
     for (let i = 0; i < t.length; i += 3) m.tri(at + t[i], at + t[i + 1], at + t[i + 2]);
   };
-  eachThing(world, spaceId, (t: Thing) => {
+  eachThingIn(world, spaceId, box, (t: Thing) => {
     if (!shownThing(f, t) || !standsIn(t, year)) return;
     const z = zOf.get(levelOf(f, t)) ?? 0;
     if (t.kind === 'building' && t.geom.length >= 6) {
       const ring = ringOf(t.geom);
       if (ring.length < 6) return;
-      if (++out.buildings > GLTF_MOST) throw new Error(`More than ${GLTF_MOST.toLocaleString('en')} buildings: too many for one 3D file. Hide layers you do not need, and export again.`);
+      if (++out.buildings > GLTF_MOST) throw new Error(`More than ${GLTF_MOST.toLocaleString('en')} buildings: too many for one 3D file. Tick “Only the part of the map in view” (zoom in to the part first), or hide layers you do not need, and export again.`);
       const k = buildingClass(t.props.cls), h = heightOf(t);
       if (h === null) out.unknown++;
       let foot = Infinity, cx = 0, cy = 0;
@@ -177,12 +180,20 @@ export function flatGltf(world: World, spaceId: string, year: number | null): Fl
   });
   // The ground, from its heights (thinned to at most GROUND_MOST along the longer side), and the sea over it.
   if (hs && f.ground) {
-    const step = Math.max(1, Math.ceil(Math.max(hs.cols, hs.rows) / GROUND_MOST));
+    // (Of a part of the map: the ground under it, a cell more each way.)
+    let c0 = 0, c1 = hs.cols - 1, r0 = 0, r1 = hs.rows - 1;
+    if (box) {
+      const xs: number[] = [], ys: number[] = [];
+      for (let c = 0; c < hs.cols; c++) { const x = planX(hs, c); if (x >= box[0] - hs.cell && x <= box[2] + hs.cell) xs.push(c); }
+      for (let r = 0; r < hs.rows; r++) { const y = planY(hs, r); if (y >= box[1] - hs.cell && y <= box[3] + hs.cell) ys.push(r); }
+      if (xs.length >= 2 && ys.length >= 2) { c0 = xs[0]; c1 = xs[xs.length - 1]; r0 = ys[0]; r1 = ys[ys.length - 1]; }
+    }
+    const step = Math.max(1, Math.ceil(Math.max(c1 - c0 + 1, r1 - r0 + 1) / GROUND_MOST));
     const cs: number[] = [], rs: number[] = [];
-    for (let c = 0; c < hs.cols; c += step) cs.push(c);
-    if (cs[cs.length - 1] !== hs.cols - 1) cs.push(hs.cols - 1);
-    for (let r = 0; r < hs.rows; r += step) rs.push(r);
-    if (rs[rs.length - 1] !== hs.rows - 1) rs.push(hs.rows - 1);
+    for (let c = c0; c <= c1; c += step) cs.push(c);
+    if (cs[cs.length - 1] !== c1) cs.push(c1);
+    for (let r = r0; r <= r1; r += step) rs.push(r);
+    if (rs[rs.length - 1] !== r1) rs.push(r1);
     const m = mesh('Ground', '#d8d2b6'), at = m.pos.length / 3, W = cs.length, d = hs.cell * step;
     for (const r of rs) for (const c of cs) {
       const x = planX(hs, c), y = planY(hs, r);
@@ -193,7 +204,8 @@ export function flatGltf(world: World, spaceId: string, year: number | null): Fl
     for (let j = 0; j + 1 < rs.length; j++) for (let i = 0; i + 1 < W; i++) { const p = at + j * W + i; m.tri(p, p + W, p + W + 1); m.tri(p, p + W + 1, p + 1); }
     if (hs.min < f.ground.sea) {
       const s = mesh('Sea', '#7fb2de', true), w = f.width / 2, h = f.height / 2, lv = f.ground.sea;
-      const a = s.v(-w, lv, -h, 0, 1, 0), b = s.v(w, lv, -h, 0, 1, 0), c = s.v(w, lv, h, 0, 1, 0), e = s.v(-w, lv, h, 0, 1, 0);
+      const x0 = box ? Math.max(-w, box[0]) : -w, x1 = box ? Math.min(w, box[2]) : w, y0 = box ? Math.max(-h, box[1]) : -h, y1 = box ? Math.min(h, box[3]) : h;
+      const a = s.v(x0, lv, y0, 0, 1, 0), b = s.v(x1, lv, y0, 0, 1, 0), c = s.v(x1, lv, y1, 0, 1, 0), e = s.v(x0, lv, y1, 0, 1, 0);
       s.tri(a, b, c); s.tri(a, c, e);
     }
   }

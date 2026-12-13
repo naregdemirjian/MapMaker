@@ -355,3 +355,9 @@ QGIS reads with, reads back out of it: every layer, the buildings coloured by th
 
 No change to what is seen. `c7b/the-projects-small-picture-of-the-city`: the project's small picture of the city of
 2.3 million buildings, now made from far pictures a few at a time (drawing it held the app up for 5 seconds).
+
+## After the plan (D430): a great city sent on a part at a time
+
+`c7c/`: the city of 2.3 million buildings in Export data. `1-the-whole-city-is-too-much-said-plainly` (the three
+files' limits, each saying what to do), `2-the-part-in-view-written` (the choice ticked: 83,600 buildings as a 3D
+file).

@@ -581,6 +581,21 @@ export function eachThing(world: World, spaceId: string, fn: (t: Thing) => void)
   for (const r of chunksOf(world, spaceId)) for (const t of chunkThings(r)) fn(t);
   for (const t of thingsOf(world, spaceId)) fn(t);
 }
+/**
+ * Go through the things of a part of a flat map (D430): those whose own box meets `box` (plan metres); without a box,
+ * all of them.
+ */
+export function eachThingIn(world: World, spaceId: string, box: readonly [number, number, number, number] | null, fn: (t: Thing) => void): void {
+  if (!box) { eachThing(world, spaceId, fn); return; }
+  const meets = (t: Thing) => {
+    const g = t.geom;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i + 1 < g.length; i += 2) { if (g[i] < x0) x0 = g[i]; if (g[i] > x1) x1 = g[i]; if (g[i + 1] < y0) y0 = g[i + 1]; if (g[i + 1] > y1) y1 = g[i + 1]; }
+    return x0 <= box[2] && x1 >= box[0] && y0 <= box[3] && y1 >= box[1];
+  };
+  for (const r of chunksIn(world, spaceId, box)) for (const t of chunkThings(r)) if (meets(t)) fn(t);
+  for (const t of thingsOf(world, spaceId)) if (meets(t)) fn(t);
+}
 /** How many things a flat map has in all. */
 export function thingCount(world: World, spaceId: string): number {
   let n = thingsOf(world, spaceId).length;
