@@ -1191,8 +1191,10 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .flat-side { position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; flex-direction: column; background: var(--panel, #1e1e1e); border-bottom: 1px solid var(--line, #3a3a3a); box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
 .flat-side-head { flex: 0 0 26px; display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 12px; white-space: nowrap; overflow: hidden; }
 .flat-side-head .grow { flex: 1 1 auto; }
-.flat-side-head .muted { overflow: hidden; text-overflow: ellipsis; }
-.flat-side-head input[type=number] { width: 64px; }
+/* (D431) On a narrow map the sentence gives way, not the controls. */
+.flat-side-head .muted { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.flat-side-head label, .flat-side-head button, .flat-side-head b { flex: 0 0 auto; }
+.flat-side-head input[type=number] { width: 64px; min-width: 64px; }
 .flat-side canvas { display: block; touch-action: none; }
 /* Skyline (D419): a long label may take two lines beside its number. */
 .flat-options.side label.inline.sky-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
