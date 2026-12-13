@@ -143,6 +143,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   (D428) While a map is dragged the kept pictures slide and only the strips they lack are drawn (the renderer's paint
   region): `drawnBoxes` gives the painter each strip's plan box, `eachBox` cuts the drawing at it, and `scene()` takes
   far or near from the whole view. `test/flat-strips.test.ts`.
+  (D429) Ask a city's squares without unpacking them: `chunkAsk(row)` (columns: kind, layer, details, order) and
+  `eachShape(row, fn)`; `findThings` does. `chunkYears(row)`, `mapYears`, `yearBand`: pictures are kept within a
+  band of years (`viewKey`; each far picture by its own squares' years; `test/flat-year-bands.test.ts`). A small
+  picture of the working view sets the painter's `sketch` (far pictures in steps, wait for `lastCity.pending`).
   (D392) **Kinds of your own**: `src/domain/flat-kinds.ts` holds the starter kinds (the lists that were in
   `flat-things.ts`), the project's own (`flat_kind`; a row with a starter's id is that starter changed; `gone`,
   `into_id`), `kindsOf(world)`, `useKinds(world)` and the commands (`addKind`, `changeKind`, `deleteKind`,

@@ -71,3 +71,39 @@ for (const packed of [false, true]) test(`a strip ahead of the view holds its ho
   try { painter.overShapes(moved.c, view, w, id, passes); } finally { setPaintRegion(null); }
   assert.equal(moved.rects.length, ahead.rects.length, 'the same strip, the same houses');
 });
+
+test('a small picture of the working view takes a city from far pictures, made a few at a time (D429)', async () => {
+  const { w, id, n } = town(true);
+  const sp = w.get('map_space', id)!, f = flatOf(sp)!, R = radiusOf(sp);
+  const view = makeView({ ...flatCamera(), ...flatFit(f, R, 640, 360) }, 640, 360);
+  const passes = new Set(['flat-buildings']);
+  // (Node has no canvas: far pictures are made on stand-ins.)
+  const g = globalThis as { OffscreenCanvas?: unknown };
+  const had = g.OffscreenCanvas;
+  let pictures = 0;
+  g.OffscreenCanvas = class { width: number; height: number; constructor(W: number, H: number) { this.width = W; this.height = H; pictures++; } getContext() { return noting(this.width, this.height).c; } };
+  try {
+    // An export draws every house itself.
+    const exact = new FlatPainter();
+    exact.mediaChannel = 'export';
+    exact.overShapes(noting(640, 360).c, view, w, id, passes);
+    assert.equal(exact.lastCity.mode, 'exact');
+    assert.equal(pictures, 0);
+    // The small picture: drawn as an export is, but from far pictures, which come in steps.
+    const small = new FlatPainter();
+    small.mediaChannel = 'export';
+    small.sketch = true;
+    const first = noting(640, 360);
+    small.overShapes(first.c, view, w, id, passes);
+    assert.equal(small.lastCity.mode, 'far');
+    assert.equal(first.rects.length, 0, 'no house is drawn on the picture itself');
+    for (let k = 0; k < 2000 && small.lastCity.pending; k++) await new Promise((done) => setTimeout(done, 2));
+    assert.equal(small.lastCity.pending, 0, 'all of them come');
+    assert.ok(pictures >= 12 && pictures <= 169, `some dozens of far pictures for ${n} houses (${pictures})`);
+    // Drawn again, nothing more is made.
+    const before = pictures;
+    small.overShapes(noting(640, 360).c, view, w, id, passes);
+    assert.equal(pictures, before);
+    assert.equal(small.lastCity.pending, 0);
+  } finally { g.OffscreenCanvas = had; }
+});

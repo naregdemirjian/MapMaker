@@ -350,3 +350,8 @@ QGIS reads with, reads back out of it: every layer, the buildings coloured by th
 `c7a/`: a town of 31,040 houses dragged down and to the right, the button still held.
 `1-before-dragged-a-band-without-its-houses` (the band at the left and the top stayed until the next zoom),
 `2-after-dragged-every-house-there`.
+
+## After the plan (D429): Find, the years and the small picture at city size
+
+No change to what is seen. `c7b/the-projects-small-picture-of-the-city`: the project's small picture of the city of
+2.3 million buildings, now made from far pictures a few at a time (drawing it held the app up for 5 seconds).

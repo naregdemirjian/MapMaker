@@ -8,7 +8,7 @@ import type { FlatThingRow, MapSpaceRow } from '../world-model/schema.ts';
 import { worldSettings } from '../world-model/world-settings.ts';
 import { flatRadiusKm } from '../render-engine/camera.ts';
 import { cleanGuide, symmetryOf, expandSymmetry, siblingsOf, followed, type Sibling } from './flat-guides.ts';
-import { addPacked, changePacked, removePackedWhere, packedById, isPackedId, chunksOf, chunksIn, chunkThings, headOf } from './flat-chunks.ts';
+import { addPacked, changePacked, removePackedWhere, packedById, isPackedId, chunksOf, chunksIn, chunkThings, headOf, chunkYears } from './flat-chunks.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: import('../world-model/schema.ts').RowDiff[]; result: T }
 function run<T>(world: World, label: string, fn: (tx: Tx) => T): CommandResult<T> {
@@ -624,6 +624,24 @@ export function standsIn(t: { props: Record<string, unknown> }, year: number | n
   if (year === null) return true;
   const b = t.props.built, g = t.props.gone;
   return !(typeof b === 'number' && year < b) && !(typeof g === 'number' && year >= g);
+}
+const mapYearsCache = new WeakMap<World, { key: string; by: Map<string, readonly number[]> }>();
+/**
+ * The years in which something on a flat map is built or gone, each once, rising (D429): between two of them the
+ * map's things look the same, so its pictures are kept while the timeline moves there.
+ */
+export function mapYears(world: World, spaceId: string): readonly number[] {
+  const key = `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}`;
+  let c = mapYearsCache.get(world);
+  if (!c || c.key !== key) mapYearsCache.set(world, (c = { key, by: new Map() }));
+  let v = c.by.get(spaceId);
+  if (!v) {
+    const set = new Set<number>();
+    for (const t of thingsOf(world, spaceId)) { if (typeof t.props.built === 'number') set.add(t.props.built); if (typeof t.props.gone === 'number') set.add(t.props.gone); }
+    for (const r of chunksOf(world, spaceId)) for (const y of chunkYears(r)) set.add(y);
+    c.by.set(spaceId, (v = [...set].sort((p, q) => p - q)));
+  }
+  return v;
 }
 const yearsCache = new WeakMap<World, { key: string; by: Map<string, boolean> }>();
 /** Whether anything on a flat map has a year built or gone (then the map changes with the timeline). */

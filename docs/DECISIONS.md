@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D429. City maps at city size: Find, the years and the project's small picture made lighter (13 December 2026)
+
+**Why.** The second step after D428's timing of the city of 2.3 million buildings: what a user waits for there.
+Each question of Find held the app up for 1.1 to 3.4 seconds (and it is asked again at every change of the window);
+every change of the year drew the whole view anew, though most years change nothing in it. **Found by looking at the
+timings**: 20 seconds after a project opens, every ten minutes after and at closing, the app stood still for 5 seconds:
+the project's small picture (D372) drew all 2.3 million buildings at once.
+
+**What.**
+- **Find reads a city's squares by columns** (`chunkAsk`, `eachShape` in `flat-chunks.ts`; `findThings`): kinds, layers
+  and the places of the details from the square's text, no thing unpacked; a question about details is answered once
+  for each different set of details in a square; sizes and middles of a square are kept once made. The same answers
+  in the same order.
+- **A picture is kept until a year in which something changes.** Each square says the years its things are built or
+  gone in (`ys` in its head; read from its details where an older square lacks it); `mapYears`, `yearBand`. The
+  painter's key holds the band of the year, not the year; each far picture is judged by its own squares' years.
+- **The project's small picture takes a city from far pictures** made a few at a time (`sketch` on the painter;
+  `drawThumbnail` draws again when they are there), a dozen across at most. Near in it is drawn as before.
+- Far pictures asked for and no longer wanted (the map zoomed near) are let go; the count still to come is true.
+
+**Measured** (2,317,775 buildings, 1,916 × 1,118, headless, no graphics card; before → after). Find, in the app:
+buildings 1,468 → 870 to 940 ms the first time; 20 m or more 1,205 → 183; built before 1900 1,176 → 175; the ground
+above 40 m 3,413 → 1,370 to 1,530 (another height after it 590). The year changed near in: 380 to 480 ms with the
+app held up for 115 to 127 ms → 300 ms, not held up; dragging in a year of the past, where houses turn to blocks,
+33 → 60 frames a second. The small picture: the app held up 5.0 to 5.8 s → 0.3 s at most.
+
+**Not done, knowingly** (each hours of work for a wait a user meets seldom): a stroke of the ground brush on a ground
+50 km wide holds the app up for half a second (the contours and the ground's picture are made whole again); a
+question "within so many metres of a road" takes 5 to 8 seconds at this size; the year changed from far redraws the
+far pictures that change (0.5 to 1.9 s, the app not held up).
+
+**Checked**: type check; `test/flat-find.test.ts` (a city by the square answers 42 questions as the same things kept
+singly do, hidden layers and a changed thing among them); `test/flat-year-bands.test.ts`; `test/flat-strips.test.ts`
+(the small picture: far pictures in steps, an export still every house); `npm test` (TESTCOUNT pass, 0 fail); build;
+the test browser: 63 of 63 pictures of years equal to the same year drawn afresh (283,299 buildings, heights seen);
+the big city timed again in every look, no slower anywhere; the small picture looked at
+(`docs/research/city-maps/c7b/`). A guess: that a graphics card changes none of this for the worse.
+
 ### D428. City maps: a dragged map lost its buildings at the edge; dragging made lighter (13 December 2026)
 
 **Why.** The user asked for what else matters in the city maps, with testing and optimising. The city of 2.3 million

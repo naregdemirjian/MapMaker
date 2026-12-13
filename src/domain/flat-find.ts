@@ -6,7 +6,9 @@
 import type { World } from '../world-model/world.ts';
 import { newId } from '../world-model/world.ts';
 import { run, type CommandResult } from './commands.ts';
-import { flatOf, eachThing, shownThing, type FlatKind, type Thing } from './flat.ts';
+import type { FlatChunkRow } from '../world-model/schema.ts';
+import { flatOf, thingsOf, shownThing, type FlatKind, type Thing } from './flat.ts';
+import { chunksOf, chunkAsk, eachShape, headOf, CHUNK_KINDS } from './flat-chunks.ts';
 import { kindOfThing, heightOf } from './flat-kinds.ts';
 import { heightsOf, heightAt } from './flat-ground.ts';
 import { lineLength, pointInRing, ringArea, segDist } from './flat-things.ts';
@@ -70,36 +72,68 @@ export const ruleCount = (q: Question) => Object.keys(questionFrom(q)).length - 
 const middle = (g: number[]): [number, number] => { let x = 0, y = 0; for (let i = 0; i < g.length; i += 2) { x += g[i]; y += g[i + 1]; } const n = g.length / 2 || 1; return [x / n, y / n]; };
 const closed = (kind: string) => kind === 'building' || kind === 'area' || kind === 'lake';
 
+/**
+ * A thing's middle and its size (the ground a closed shape covers, a line's length; NaN: it has none), for the
+ * squares of a city kept in columns while the square is the same (D429: 24 bytes a thing, made when a question
+ * first asks where or how big).
+ */
+const sizeOf = (kind: string, g: number[]): number => (closed(kind) ? ringArea(g) : kind === 'road' || kind === 'river' ? lineLength(g) : NaN);
+const shapes = new WeakMap<FlatChunkRow, { mid: Float64Array; size: Float64Array }>();
+function shapesOf(row: FlatChunkRow): { mid: Float64Array; size: Float64Array } {
+  let sh = shapes.get(row);
+  if (sh) return sh;
+  const a = chunkAsk(row);
+  sh = { mid: new Float64Array(2 * a.n), size: new Float64Array(a.n) };
+  const made = sh;
+  eachShape(row, (i, g) => { const m = middle(g); made.mid[2 * i] = m[0]; made.mid[2 * i + 1] = m[1]; made.size[i] = sizeOf(CHUNK_KINDS[a.kind[i]], g); });
+  shapes.set(row, sh);
+  return sh;
+}
+
 /** What is near: the pieces of the things asked for, in squares, so that each thing asks only its own neighbourhood. */
-function nearIndex(world: World, spaceId: string, near: NonNullable<Question['near']>, shown: (t: Thing) => boolean) {
-  const cell = Math.max(20, near.within), by = new Map<string, number[]>(), ids: string[] = [];
+function nearIndex(world: World, spaceId: string, near: NonNullable<Question['near']>, shown: (layer: string) => boolean) {
+  const cell = Math.max(20, near.within), by = new Map<number, number[]>(), ids: string[] = [];
   // (What lies inside an area or a lake is near it, however far its edge.)
   const rings: Array<{ id: string; g: number[]; box: [number, number, number, number] }> = [];
-  const key = (i: number, j: number) => `${i},${j}`;
-  eachThing(world, spaceId, (t) => {
-    if (t.kind !== near.what || !shown(t) || (near.kind && kindOfThing(t)?.id !== near.kind)) return;
-    const g = t.geom, n = g.length / 2, at = ids.length;
-    ids.push(t.id);
+  // (A number for a cell: a text for each took most of the time in a city.)
+  const key = (i: number, j: number) => (i + 1048576) * 2097152 + (j + 1048576);
+  const put = (id: string, kind: string, g: number[]) => {
+    const n = g.length / 2, at = ids.length;
+    ids.push(id);
     const piece = (ax: number, ay: number, bx: number, by2: number) => {
       const i0 = Math.floor((Math.min(ax, bx) - near.within) / cell), i1 = Math.floor((Math.max(ax, bx) + near.within) / cell), j0 = Math.floor((Math.min(ay, by2) - near.within) / cell), j1 = Math.floor((Math.max(ay, by2) + near.within) / cell);
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = key(i, j); let list = by.get(k); if (!list) by.set(k, (list = [])); list.push(ax, ay, bx, by2, at); }
     };
     if (n === 1) piece(g[0], g[1], g[0], g[1]);
     for (let i = 0; i + 1 < n; i++) piece(g[2 * i], g[2 * i + 1], g[2 * i + 2], g[2 * i + 3]);
-    if (closed(t.kind) && n > 2) piece(g[2 * n - 2], g[2 * n - 1], g[0], g[1]);
-    if ((t.kind === 'area' || t.kind === 'lake') && n > 2) { const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < g.length; i += 2) { b[0] = Math.min(b[0], g[i]); b[1] = Math.min(b[1], g[i + 1]); b[2] = Math.max(b[2], g[i]); b[3] = Math.max(b[3], g[i + 1]); } rings.push({ id: t.id, g, box: b }); }
-  });
-  return (t: Thing): boolean => {
-    const g = t.geom, pts: number[] = [];
+    if (closed(kind) && n > 2) piece(g[2 * n - 2], g[2 * n - 1], g[0], g[1]);
+    if ((kind === 'area' || kind === 'lake') && n > 2) { const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < g.length; i += 2) { b[0] = Math.min(b[0], g[i]); b[1] = Math.min(b[1], g[i + 1]); b[2] = Math.max(b[2], g[i]); b[3] = Math.max(b[3], g[i + 1]); } rings.push({ id, g: g.slice(), box: b }); }
+  };
+  // (A city's squares: only those with a thing of the sort, their shapes read without making a thing of each.)
+  for (const r of chunksOf(world, spaceId)) {
+    if (!Object.keys(headOf(r).sorts).some((s) => s.split('/')[0] === near.what)) continue;
+    const a = chunkAsk(r), ok = a.layers.map(shown), kinds = new Map<number, boolean>();
+    eachShape(r, (i, g) => {
+      if (CHUNK_KINDS[a.kind[i]] !== near.what || !ok[a.layer[i]]) return;
+      if (near.kind) { let v = kinds.get(a.prop[i]); if (v === undefined) kinds.set(a.prop[i], (v = kindOfThing({ kind: near.what, props: a.props[a.prop[i]] })?.id === near.kind)); if (!v) return; }
+      put(`${r.id}#${a.seq[i]}`, near.what, g);
+    });
+  }
+  for (const t of thingsOf(world, spaceId)) if (t.kind === near.what && shown(t.layer) && !(near.kind && kindOfThing(t)?.id !== near.kind)) put(t.id, t.kind, t.geom);
+  /** Whether a shape is near one of them (`id`: its own, so that it is not near itself; null: it is not of their sort). */
+  return (g: number[], id: (() => string) | null): boolean => {
+    const pts: number[] = [];
     for (let i = 0; i < g.length; i += 2) { pts.push(g[i], g[i + 1]); if (i + 3 < g.length) pts.push((g[i] + g[i + 2]) / 2, (g[i + 1] + g[i + 3]) / 2); }
     const m = middle(g);
     pts.push(m[0], m[1]);
+    let me: string | null = null;
+    const mine = (other: string) => id !== null && other === (me ??= id());
     for (let p = 0; p < pts.length; p += 2) {
       const list = by.get(key(Math.floor(pts[p] / cell), Math.floor(pts[p + 1] / cell)));
       if (!list) continue;
-      for (let k = 0; k < list.length; k += 5) if (ids[list[k + 4]] !== t.id && segDist(pts[p], pts[p + 1], list[k], list[k + 1], list[k + 2], list[k + 3]) <= near.within) return true;
+      for (let k = 0; k < list.length; k += 5) if (segDist(pts[p], pts[p + 1], list[k], list[k + 1], list[k + 2], list[k + 3]) <= near.within && !mine(ids[list[k + 4]])) return true;
     }
-    for (const r of rings) if (r.id !== t.id && m[0] >= r.box[0] && m[0] <= r.box[2] && m[1] >= r.box[1] && m[1] <= r.box[3] && pointInRing(r.g, m[0], m[1])) return true;
+    for (const r of rings) if (m[0] >= r.box[0] && m[0] <= r.box[2] && m[1] >= r.box[1] && m[1] <= r.box[3] && pointInRing(r.g, m[0], m[1]) && !mine(r.id)) return true;
     return false;
   };
 }
@@ -116,36 +150,64 @@ export function findThings(world: World, spaceId: string, question: Question): s
   // (A question of the ground is answered for the ground of the year shown, D426.)
   const key = `${spaceId}|${JSON.stringify(q)}|${hs?.key ?? ''}`, had = c.by.get(key);
   if (had) return had;
-  const shown = (t: Thing) => shownThing(f, t);
+  const shown = (layer: string) => shownThing(f, { layer } as Thing);
   const near = q.near ? nearIndex(world, spaceId, q.near, shown) : null;
   const text = q.name?.toLowerCase(), sizeAsked = q.sizeMin !== undefined || q.sizeMax !== undefined, highAsked = q.highMin !== undefined || q.highMax !== undefined, builtAsked = q.builtBefore !== undefined || q.builtFrom !== undefined;
+  // The rules, each asked of what it reads: a thing's sort and properties, its size, the place of its middle.
+  const byProps = (t: { kind: string; props: Record<string, unknown> }): boolean => {
+    if (q.kind && kindOfThing(t)?.id !== q.kind) return false;
+    if (q.locked !== undefined && (t.props.locked === true) !== q.locked) return false;
+    if (q.made === 'hand' ? 'fill' in t.props : q.made === 'fill' ? !('fill' in t.props) : q.made ? t.props.fill !== q.made : false) return false;
+    if (builtAsked) { const b = t.props.built; if (typeof b !== 'number' || (q.builtBefore !== undefined && !(b < q.builtBefore)) || (q.builtFrom !== undefined && !(b >= q.builtFrom))) return false; }
+    if (highAsked) { const h = t.kind === 'building' ? heightOf(t) : null; if (h === null || (q.highMin !== undefined && h < q.highMin) || (q.highMax !== undefined && h > q.highMax)) return false; }
+    return true;
+  };
+  const bySize = (s: number): boolean => !(Number.isNaN(s) || (q.sizeMin !== undefined && s < q.sizeMin) || (q.sizeMax !== undefined && s > q.sizeMax));
+  const placed = !!q.inside || ground;
+  const byPlace = (mx: number, my: number): boolean => {
+    if (q.inside && !q.inside.some((r) => pointInRing(r, mx, my))) return false;
+    if (ground) {
+      if (!hs) return false;
+      const h = heightAt(hs, mx, my);
+      if ((q.groundMin !== undefined && h < q.groundMin) || (q.groundMax !== undefined && h > q.groundMax)) return false;
+      if (q.steeper !== undefined) { const d = hs.cell, sx = (heightAt(hs, mx + d, my) - heightAt(hs, mx - d, my)) / (2 * d), sy = (heightAt(hs, mx, my + d) - heightAt(hs, mx, my - d)) / (2 * d); if (!(Math.hypot(sx, sy) * 100 > q.steeper)) return false; }
+    }
+    return true;
+  };
+  // (A thing is not near itself: asked only where the things sought are of the sort they are to be near.)
+  const selfNear = !!q.near && (q.what === 'any' || q.what === q.near.what);
   const ids: string[] = [];
-  eachThing(world, spaceId, (t) => {
-    if (q.what !== 'any' && t.kind !== q.what) return;
-    if (!shown(t)) return;
-    if (q.kind && kindOfThing(t)?.id !== q.kind) return;
-    if (q.locked !== undefined && (t.props.locked === true) !== q.locked) return;
-    if (q.made === 'hand' ? 'fill' in t.props : q.made === 'fill' ? !('fill' in t.props) : q.made ? t.props.fill !== q.made : false) return;
-    if (text && !t.name.toLowerCase().includes(text)) return;
-    if (builtAsked) { const b = t.props.built; if (typeof b !== 'number' || (q.builtBefore !== undefined && !(b < q.builtBefore)) || (q.builtFrom !== undefined && !(b >= q.builtFrom))) return; }
-    if (highAsked) { const h = t.kind === 'building' ? heightOf(t) : null; if (h === null || (q.highMin !== undefined && h < q.highMin) || (q.highMax !== undefined && h > q.highMax)) return; }
-    if (sizeAsked) {
-      const s = closed(t.kind) ? ringArea(t.geom) : t.kind === 'road' || t.kind === 'river' ? lineLength(t.geom) : null;
-      if (s === null || (q.sizeMin !== undefined && s < q.sizeMin) || (q.sizeMax !== undefined && s > q.sizeMax)) return;
-    }
-    if (q.inside || ground) {
-      const m = middle(t.geom);
-      if (q.inside && !q.inside.some((r) => pointInRing(r, m[0], m[1]))) return;
-      if (ground) {
-        if (!hs) return;
-        const h = heightAt(hs, m[0], m[1]);
-        if ((q.groundMin !== undefined && h < q.groundMin) || (q.groundMax !== undefined && h > q.groundMax)) return;
-        if (q.steeper !== undefined) { const d = hs.cell, sx = (heightAt(hs, m[0] + d, m[1]) - heightAt(hs, m[0] - d, m[1])) / (2 * d), sy = (heightAt(hs, m[0], m[1] + d) - heightAt(hs, m[0], m[1] - d)) / (2 * d); if (!(Math.hypot(sx, sy) * 100 > q.steeper)) return; }
-      }
-    }
-    if (near && !near(t)) return;
+  // A city's squares (D429), by their columns: the rules of sort, layer and properties are asked once for each
+  // layer and each set of properties of a square, the others of the things those leave; no thing is made.
+  const K = CHUNK_KINDS.length;
+  for (const r of chunksOf(world, spaceId)) {
+    if (q.what !== 'any' && !Object.keys(headOf(r).sorts).some((s) => s.split('/')[0] === q.what)) continue;
+    const a = chunkAsk(r), ok = a.layers.map(shown), told = new Uint8Array(a.props.length * K);
+    const first = (i: number): boolean => {
+      const k = a.kind[i], kind = CHUNK_KINDS[k];
+      if (q.what !== 'any' && kind !== q.what) return false;
+      if (!ok[a.layer[i]]) return false;
+      const at = a.prop[i] * K + k;
+      if (!told[at]) told[at] = byProps({ kind, props: a.props[a.prop[i]] }) ? 1 : 2;
+      if (told[at] === 2) return false;
+      return !(text && !(a.names.get(i) ?? '').toLowerCase().includes(text));
+    };
+    const sh = sizeAsked || placed ? shapesOf(r) : null;
+    const second = (i: number): boolean => !(sizeAsked && !bySize(sh!.size[i])) && !(placed && !byPlace(sh!.mid[2 * i], sh!.mid[2 * i + 1]));
+    if (near) eachShape(r, (i, g) => { if (first(i) && second(i) && near(g, selfNear && CHUNK_KINDS[a.kind[i]] === q.near!.what ? () => `${r.id}#${a.seq[i]}` : null)) ids.push(`${r.id}#${a.seq[i]}`); });
+    else for (let i = 0; i < a.n; i++) if (first(i) && second(i)) ids.push(`${r.id}#${a.seq[i]}`);
+  }
+  // The things kept singly.
+  for (const t of thingsOf(world, spaceId)) {
+    if (q.what !== 'any' && t.kind !== q.what) continue;
+    if (!shown(t.layer)) continue;
+    if (!byProps(t)) continue;
+    if (text && !t.name.toLowerCase().includes(text)) continue;
+    if (sizeAsked && !bySize(sizeOf(t.kind, t.geom))) continue;
+    if (placed) { const m = middle(t.geom); if (!byPlace(m[0], m[1])) continue; }
+    if (near && !near(t.geom, selfNear && t.kind === q.near!.what ? () => t.id : null)) continue;
     ids.push(t.id);
-  });
+  }
   c.by.set(key, ids);
   return ids;
 }

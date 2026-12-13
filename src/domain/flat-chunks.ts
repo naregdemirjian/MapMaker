@@ -16,6 +16,8 @@ const KINDS: FlatKind[] = ['building', 'road', 'area', 'river', 'lake', 'symbol'
 export interface ChunkHead {
   /** Something in the square has a year built or gone (D393). */
   years?: 1;
+  /** The years its things are built or gone in, each once, rising (D429; a square written before has `years` alone). */
+  ys?: number[];
   /** How many things. */
   n: number;
   /** The number the next thing put here gets (numbers are never used twice, so an id always means the same thing). */
@@ -130,6 +132,84 @@ export function chunkFar(row: FlatChunkRow): ChunkFar {
   return far;
 }
 
+const noYears: readonly number[] = [];
+const yearsOf = new WeakMap<FlatChunkRow, readonly number[]>();
+/** The years in which something of a square is built or gone, each once, rising: between two of them it looks the same (D429). */
+export function chunkYears(row: FlatChunkRow): readonly number[] {
+  const h = headOf(row);
+  if (!h.years) return noYears;
+  if (h.ys) return h.ys;
+  let ys = yearsOf.get(row);
+  if (!ys) {
+    // (A square written before the years were listed in its head: read from its things' properties.)
+    const set = new Set<number>();
+    for (const p of chunkAsk(row).props) { if (typeof p.built === 'number') set.add(p.built); if (typeof p.gone === 'number') set.add(p.gone); }
+    yearsOf.set(row, (ys = [...set].sort((p, q) => p - q)));
+  }
+  return ys;
+}
+/** How many of some rising years have come by a year: the same number, the same things standing. */
+export function yearBand(years: readonly number[], year: number | null): number {
+  if (year === null) return 0;
+  let lo = 0, hi = years.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (years[mid] <= year) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+
+/**
+ * A square for asking about its things (D429): their sorts, layers, properties and names in columns, read straight
+ * from the square's text without making a thing of each, and kept while the square is the same (some 11 bytes a
+ * thing: all of a city of two million, 25 MB). Things stand in it in the order `chunkThings` gives them.
+ */
+export interface ChunkAsk {
+  n: number;
+  /** Each thing's sort (its place in `CHUNK_KINDS`), its layer (in `layers`), its properties (in `props`) and its number (its id is `<square>#<number>`). */
+  kind: Uint8Array; layer: Uint16Array; prop: Uint32Array; seq: Uint32Array;
+  layers: string[]; props: Array<Record<string, unknown>>;
+  /** The names of the things that have one, by their place. */
+  names: Map<number, string>;
+}
+export const CHUNK_KINDS: readonly FlatKind[] = KINDS;
+const asks = new WeakMap<FlatChunkRow, ChunkAsk>();
+export function chunkAsk(row: FlatChunkRow): ChunkAsk {
+  let ask = asks.get(row);
+  if (ask) return ask;
+  let d: ChunkData;
+  try { d = JSON.parse(row.data) as ChunkData; } catch { d = { L: [], P: [], t: [] }; }
+  const n = d.t.length;
+  ask = { n, kind: new Uint8Array(n), layer: new Uint16Array(n), prop: new Uint32Array(n), seq: new Uint32Array(n), layers: d.L, names: new Map(),
+    props: d.P.map((p) => { try { return Object.freeze(JSON.parse(p)) as Record<string, unknown>; } catch { return {}; } }) };
+  // (A layer or properties the text does not name: none, as `chunkThings` reads them.)
+  const noLayer = ask.layers.length, noProps = ask.props.length;
+  ask.layers = [...ask.layers, '']; ask.props.push({});
+  for (let i = 0; i < n; i++) {
+    const a = d.t[i], k = a[1] as number, l = a[2] as number, p = a[3] as number;
+    ask.seq[i] = a[0] as number;
+    ask.kind[i] = KINDS[k] ? k : 0;
+    ask.layer[i] = d.L[l] !== undefined ? l : noLayer;
+    ask.prop[i] = p >= 0 && p < noProps ? p : noProps;
+    if (typeof a[4] === 'string' && a[4]) ask.names.set(i, a[4]);
+  }
+  asks.set(row, ask);
+  return ask;
+}
+/**
+ * A square's shapes one after another, in the order of `chunkThings`, without making a thing of each: `fn` gets each
+ * thing's place and its points in an array that is used again for the next (copy it to keep it).
+ */
+export function eachShape(row: FlatChunkRow, fn: (i: number, geom: number[]) => void): void {
+  let d: ChunkData;
+  try { d = JSON.parse(row.data) as ChunkData; } catch { return; }
+  const ox = row.i * CHUNK_M, oy = row.j * CHUNK_M, geom: number[] = [];
+  for (let i = 0; i < d.t.length; i++) {
+    const a = d.t[i];
+    geom.length = 0;
+    let x = 0, y = 0;
+    for (let k = 5; k + 1 < a.length; k += 2) { x += a[k] as number; y += a[k + 1] as number; geom.push(ox + x / 100, oy + y / 100); }
+    fn(i, geom);
+  }
+}
+
 /** A square's row from its things (null: none left). */
 function write(spaceId: string, i: number, j: number, things: readonly Thing[], next: number): FlatChunkRow | null {
   if (!things.length) return null;
@@ -137,6 +217,7 @@ function write(spaceId: string, i: number, j: number, things: readonly Thing[], 
   // (The same properties, as most houses of a street have, are the same object or the same text: written once.)
   const seen = new Map<object, number>();
   const head: ChunkHead = { n: things.length, next, box: [Infinity, Infinity, -Infinity, -Infinity], layers: {}, sorts: {} };
+  const ys = new Set<number>();
   const ox = i * CHUNK_M, oy = j * CHUNK_M, t: Array<Array<number | string>> = [];
   for (const th of things) {
     let l = li.get(th.layer);
@@ -160,8 +241,10 @@ function write(spaceId: string, i: number, j: number, things: readonly Thing[], 
     head.layers[th.layer] = (head.layers[th.layer] ?? 0) + 1;
     const s = sortOf(th);
     head.sorts[s] = (head.sorts[s] ?? 0) + 1;
-    if (typeof th.props.built === 'number' || typeof th.props.gone === 'number') head.years = 1;
+    if (typeof th.props.built === 'number') { head.years = 1; ys.add(th.props.built); }
+    if (typeof th.props.gone === 'number') { head.years = 1; ys.add(th.props.gone); }
   }
+  if (ys.size) head.ys = [...ys].sort((p, q) => p - q);
   head.box = head.box.map((v) => Math.round(v * 100) / 100) as ChunkHead['box'];
   return { id: chunkId(spaceId, i, j), space_id: spaceId, i, j, head: JSON.stringify(head), data: JSON.stringify({ L, P, t } satisfies ChunkData) };
 }

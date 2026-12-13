@@ -109,3 +109,78 @@ test('a question kept: under a name, on its map, its count following the map; wr
   assert.deepEqual(questionFrom({ what: 'road', kind: 'rail', near: { what: 'building', kind: 'hall', within: 12 }, locked: false, name: ' Mill ', made: 'hand' }), { what: 'road', kind: 'rail', near: { what: 'building', within: 12, kind: 'hall' }, made: 'hand', locked: false, name: 'Mill' });
   assert.deepEqual([ruleCount({ what: 'any' }), ruleCount({ what: 'building', kind: 'hall', highMin: 3 })], [0, 2]);
 });
+
+// D429: a city's things are kept by the square kilometre, and Find reads them in columns without making a thing of
+// each. The same things kept singly on another map must answer every question alike.
+test('a city kept by the square answers as the same things kept singly do', async () => {
+  const { applyRecipe } = await import('../src/domain/flat-ground.ts');
+  const { setFlat } = await import('../src/domain/flat.ts');
+  let seed = 3; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const half = (v: number) => Math.round(v * 2) / 2;
+  const things: NewThing[] = [];
+  for (let y = -1400; y <= 1400; y += 70) things.push({ kind: 'road', props: { cls: y === 0 ? 'rail' : y % 350 === 0 ? 'main' : 'street' }, geom: [-2400, y, 2400, y], ...(y % 700 === 0 ? { name: `Long Row ${y}` } : {}) });
+  for (let x = -2400; x <= 2400; x += 400) things.push({ kind: 'road', props: { cls: 'lane' }, geom: [x, -1400, x, -700, x + 30, 0, x, 1400] });
+  for (let k = 0; k < 6; k++) things.push({ kind: 'area', props: { cover: k % 2 ? 'park' : 'wood' }, geom: box(-2000 + k * 800, 900 - k * 300, 300 + 40 * k, 180), name: k === 2 ? 'Old Park' : '' });
+  for (let k = 0; k < 2600; k++) {
+    const cx = half(-2300 + rnd() * 4600), cy = half(-1350 + rnd() * 2700), wd = half(6 + rnd() * 30), d = half(6 + rnd() * 20), r = rnd();
+    const props: Record<string, unknown> = { cls: r < 0.15 ? 'hall' : 'house' };
+    if (rnd() < 0.4) props.height = Math.round(4 + rnd() * 60);
+    else if (rnd() < 0.3) props.floors = 1 + Math.floor(rnd() * 9);
+    if (rnd() < 0.6) props.built = 1700 + 50 * Math.floor(rnd() * 7);
+    if (rnd() < 0.1) props.locked = true;
+    if (rnd() < 0.3) props.fill = rnd() < 0.5 ? 'f1' : 'f2';
+    things.push({ kind: 'building', props, geom: box(cx, cy, wd, d), ...(rnd() < 0.02 ? { name: `Hall of ${k}` } : {}) });
+  }
+  const lake: NewThing = { kind: 'lake', props: {}, geom: box(-600, -400, 500, 300) };
+  const make = (packed: boolean) => {
+    const w = new World(); cmd.seedProject(w, 'Find');
+    const id = createFlatPlan(w, { name: 'City', width: 5000, height: 3000, ground: true }).result;
+    applyRecipe(w, id, 'hills', 3, 60);
+    addThings(w, id, things, 'A city', { packed });
+    addThings(w, id, [lake], 'A lake');
+    return { w, id };
+  };
+  const a = make(false), b = make(true);
+  assert.equal(b.w.all('flat_thing').length, 1, 'kept by the square: only the lake is a row');
+  assert.ok(b.w.all('flat_chunk').length >= 15);
+  const keyOf = (t: Thing) => `${t.kind}|${t.name}|${t.geom.map((v) => v.toFixed(2)).join(',')}`;
+  const answers = (m: { w: World; id: string }, q: Question) => { const by = new Map(all(m.w, m.id).map((t) => [t.id, keyOf(t)])); return findThings(m.w, m.id, q).map((i) => by.get(i) ?? `?${i}`).sort(); };
+  const ring = box(300, 200, 1500, 900);
+  const questions: Question[] = [
+    { what: 'any' }, { what: 'building' }, { what: 'road' }, { what: 'area' }, { what: 'lake' }, { what: 'river' },
+    { what: 'building', kind: 'hall' }, { what: 'road', kind: 'rail' }, { what: 'area', kind: 'park' },
+    { what: 'building', sizeMin: 300 }, { what: 'building', sizeMax: 90.25 }, { what: 'road', sizeMin: 3000 }, { what: 'any', sizeMin: 400, sizeMax: 60000 },
+    { what: 'building', highMin: 20 }, { what: 'building', highMax: 9 }, { what: 'any', highMin: 30 },
+    { what: 'building', builtBefore: 1850 }, { what: 'building', builtFrom: 1900, builtBefore: 2000 }, { what: 'any', builtFrom: 1700 },
+    { what: 'building', locked: true }, { what: 'building', locked: false, kind: 'hall' },
+    { what: 'building', made: 'hand' }, { what: 'building', made: 'fill' }, { what: 'building', made: 'f1' },
+    { what: 'any', name: 'row' }, { what: 'building', name: 'hall of 1' }, { what: 'area', name: 'park' },
+    { what: 'building', inside: [ring] }, { what: 'any', inside: [ring, box(-1800, -900, 600, 500)] },
+    { what: 'building', groundMin: 20 }, { what: 'building', groundMax: 15 }, { what: 'building', steeper: 4 }, { what: 'road', groundMin: 10, steeper: 1 },
+    { what: 'building', near: { what: 'road', kind: 'rail', within: 40 } }, { what: 'building', near: { what: 'road', within: 6 } },
+    { what: 'building', near: { what: 'building', within: 3 } }, { what: 'building', near: { what: 'building', kind: 'hall', within: 25 } },
+    { what: 'building', near: { what: 'lake', within: 30 } }, { what: 'building', near: { what: 'area', kind: 'park', within: 0 } },
+    { what: 'road', near: { what: 'area', within: 20 } }, { what: 'any', near: { what: 'road', kind: 'lane', within: 10 } },
+    { what: 'building', kind: 'house', highMin: 12, builtBefore: 1900, sizeMin: 120, inside: [ring], near: { what: 'road', within: 30 }, groundMin: 5 },
+  ];
+  const counts: number[] = [];
+  for (const q of questions) {
+    const x = answers(a, q), y = answers(b, q);
+    assert.deepEqual(y, x, `the same answer to ${JSON.stringify(q).slice(0, 120)}`);
+    counts.push(x.length);
+  }
+  assert.ok(counts.filter((c) => c > 0).length >= questions.length - 2, `the questions find something (${counts.join(' ')})`);
+  assert.ok(counts[35] > 0 && counts[35] < 2600, 'a building is not near itself');
+  // A layer hidden: its things are found on neither map.
+  for (const m of [a, b]) { const f = flatOf(m.w.get('map_space', m.id))!; changeLayer(m.w, m.id, f.layers.find((l) => l.group === 'roads')!.id, { hidden: true }); }
+  for (const q of [{ what: 'any' }, { what: 'road' }, { what: 'building', near: { what: 'road', within: 6 } }] as Question[]) assert.deepEqual(answers(b, q), answers(a, q));
+  assert.equal(n(b.w, b.id, { what: 'road' }), 0);
+  for (const m of [a, b]) setFlat(m.w, m.id, { hidden: ['buildings'] });
+  assert.deepEqual([n(a.w, a.id, { what: 'building' }), n(b.w, b.id, { what: 'building' })], [0, 0]);
+  // A thing of a square changed: the square is read anew, the others are not.
+  setFlat(b.w, b.id, { hidden: [] });
+  const before = n(b.w, b.id, { what: 'building', highMin: 200 });
+  const one = findThings(b.w, b.id, { what: 'building' })[7];
+  changeThings(b.w, [one], { height: 250 });
+  assert.equal(n(b.w, b.id, { what: 'building', highMin: 200 }), before + 1);
+});

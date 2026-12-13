@@ -6,8 +6,8 @@
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
-import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
-import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
+import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, groundIn, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
@@ -26,7 +26,7 @@ export const FLAT_OVER: FlatPass[] = ['flat-roads', 'flat-buildings', 'flat-symb
 /** A square is drawn from far pictures when it is under this many pixels a side and the view holds more things than this. */
 const FAR_PX = 200, FAR_COUNT = 20_000;
 /** A kept picture of a city from far (D391): of `rows`, right while they and `sig` (the look, what is shown) are the same. */
-interface FarTile { sig: string; rev: number; rows: FlatChunkRow[]; canvas: HTMLCanvasElement | OffscreenCanvas | null; used: number }
+interface FarTile { sig: string; rev: number; rows: FlatChunkRow[]; years: number[]; band: number; canvas: HTMLCanvasElement | OffscreenCanvas | null; used: number }
 /** One thing of each sort the squares hold, for the legend (which lists what the map shows). */
 function sortsAsThings(world: World, spaceId: string, f: FlatSettings): Thing[] {
   const out: Thing[] = [];
@@ -172,6 +172,11 @@ export class FlatPainter {
   only: FlatOnly | null = null;
   /** Whose videos are drawn: the working view's or an export's (each seeks its own, D386). */
   mediaChannel: MediaChannel = 'live';
+  /**
+   * Set for a small picture of the working view (D429): though drawn as an export is, a great city's squares come from
+   * far pictures made a few at a time (`lastCity.pending` says how many are still to come), so the app is not held up.
+   */
+  sketch = false;
   /** Whether a thing is drawn now. */
   private draws(t: Thing): boolean { return !this.only || (!!this.only.layer && t.layer === this.only.layer); }
   /** Whether a part of the map (not a layer's things) is drawn now. */
@@ -268,11 +273,17 @@ export class FlatPainter {
   }
   /** Whether a thing lies on the level in front (on a map without levels of its own: always). */
   inFront(f: FlatSettings, t: { kind: string; props: Record<string, unknown> }): boolean { return !f.levels.length || f.others === 'full' || levelOf(f, t) === f.front; }
-  /** What of the timeline's date changes a map's picture: its year, if anything on the map has years. */
+  /**
+   * What of the timeline's date changes a map's picture: how many of the years in which something on it is built or
+   * gone have come (D429: between two such years nothing changes, and the pictures are kept), and its sea and ground.
+   */
   viewKey(world: World, spaceId: string): string {
-    // (The sea's level and the ground's changes in force in the year shown, D424 and D426: a map with none says the same in every year.)
+    return `${hasYears(world, spaceId) ? yearBand(mapYears(world, spaceId), this.year) : ''}${this.stillKey(world, spaceId)}`;
+  }
+  /** The sea's level and the ground's changes in force in the year shown (D424, D426): a map with none says the same in every year. */
+  private stillKey(world: World, spaceId: string): string {
     const g = flatOf(world.get('map_space', spaceId))?.ground;
-    return `${hasYears(world, spaceId) ? String(this.year) : ''}${g ? `|${seaIn(g, this.year)}|${groundIn(world, spaceId, this.year)}` : ''}`;
+    return g ? `|${seaIn(g, this.year)}|${groundIn(world, spaceId, this.year)}` : '';
   }
   /** Draw lists of things level by level: the levels behind faintly first, the level in front over them. */
   private eachLevel(c: CanvasRenderingContext2D, f: FlatSettings, lists: () => Iterable<readonly Thing[]>, fn: (things: readonly Thing[]) => void): void {
@@ -313,10 +324,12 @@ export class FlatPainter {
     // (Far or near is said by the whole view, so a strip of it is drawn as the rest was.)
     const inView = chunksIn(world, spaceId, whole), squares = whole === vb ? inView : chunksIn(world, spaceId, vb);
     if (!inView.length && !squares.length) { this.lastCity.mode = ''; return { far: false, one: true, lists: () => [rows] }; }
-    const exact = !!this.only || this.mediaChannel === 'export';
+    const exact = !!this.only || (this.mediaChannel === 'export' && !this.sketch);
     let n = 0;
     for (const r of inView) n += headOf(r).n;
     const far = !exact && CHUNK_M * x.a < FAR_PX && n > FAR_COUNT;
+    // (Near in, the far pictures asked for and not yet made are no longer wanted.)
+    if (!far && !exact && !paintRegionNow() && this.wanted.size) { this.wanted.clear(); this.lastCity.pending = 0; }
     this.lastCity.mode = far ? 'far' : exact ? 'exact' : 'near';
     if (far) return { far, one: true, lists: () => [rows] };
     const shown = (t: Thing) => (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.draws(t) && this.seen(f, t);
@@ -337,9 +350,12 @@ export class FlatPainter {
    * made yet is made now if there is time left in this drawing (8 ms), else soon after: `onTiles` then says so.
    */
   private drawFar(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox, group: 'under' | 'over', passes: Set<string>): void {
-    const level = Math.max(0, Math.min(8, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
+    // (A small picture takes smaller pictures than its size asks for, a dozen across at most: each is soon made.)
+    const fine = this.sketch ? Math.max(0, Math.ceil(Math.log2(Math.max(vb[2] - vb[0], vb[3] - vb[1]) / 12 / CHUNK_M))) : 8;
+    const level = Math.max(0, Math.min(8, fine, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
     const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
-    const sig = `${world.tableRevision('flat_kind')}|${this.viewKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
+    // (The year is not in it: each picture says for itself whether the year shown changes it, by its own squares' years.)
+    const sig = `${world.tableRevision('flat_kind')}|${this.stillKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
     const rev = world.tableRevision('flat_chunk');
     // The pictures that hold something of this group in the view.
     const need = new Map<string, [number, number]>();
@@ -360,14 +376,15 @@ export class FlatPainter {
       const make = () => {
         const m0 = performance.now();
         const rows = chunksIn(world, spaceId, box);
-        const made: FarTile = { sig, rev, rows, canvas: this.farPicture(world, spaceId, f, pal, x.R, box, rows, group, passes), used: stamp };
+        const years = [...new Set(rows.flatMap((r) => chunkYears(r) as number[]))].sort((p, q) => p - q);
+        const made: FarTile = { sig, rev, rows, years, band: yearBand(years, this.year), canvas: this.farPicture(world, spaceId, f, pal, x.R, box, rows, group, passes), used: stamp };
         this.tiles.set(id, made);
         this.lastCity.made++;
         this.lastCity.makeMs += performance.now() - m0;
         return made;
       };
       // (A picture is right while its squares are the same rows and the look and what is shown are the same.)
-      let fresh = !!tile && tile.sig === sig;
+      let fresh = !!tile && tile.sig === sig && tile.band === yearBand(tile.years, this.year);
       if (fresh && tile!.rev !== rev) { const rows = chunksIn(world, spaceId, box); fresh = rows.length === tile!.rows.length && rows.every((r, k) => r === tile!.rows[k]); if (fresh) tile!.rev = rev; }
       if (!fresh) { if (performance.now() - t0 < 8) { tile = make(); this.wanted.delete(id); } else this.wanted.set(id, make); }
       if (!tile) continue;
@@ -389,6 +406,7 @@ export class FlatPainter {
         let any = false;
         while (this.wanted.size && performance.now() - s0 < 25) { const [id, make] = this.wanted.entries().next().value!; this.wanted.delete(id); make(); any = true; }
         if (any) this.tilesEpoch++;
+        this.lastCity.pending = this.wanted.size;
         if (!this.wanted.size || performance.now() - told > 250) { told = performance.now(); this.onTiles?.(); }
         if (this.wanted.size && !this.tilesTimer) this.tilesTimer = setTimeout(step, 0);
       };
@@ -856,7 +874,7 @@ export class FlatPainter {
     // Near in, the squares' things with them: a street of a city carries its name as any road does.)
     let things: readonly Thing[] = this.shownOf(world, spaceId, f);
     const squares = chunksIn(world, spaceId, vb);
-    if (squares.length && squares.length <= 150 && (this.only || this.mediaChannel === 'export' || CHUNK_M * x.a >= FAR_PX || squares.reduce((n, r) => n + headOf(r).n, 0) <= FAR_COUNT)) {
+    if (squares.length && squares.length <= 150 && (this.only || (this.mediaChannel === 'export' && !this.sketch) || CHUNK_M * x.a >= FAR_PX || squares.reduce((n, r) => n + headOf(r).n, 0) <= FAR_COUNT)) {
       const all: Thing[] = [];
       for (const r of squares) for (const t of chunkThings(r)) if (t.name && (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.seen(f, t)) all.push(t);
       things = [...all, ...things];
