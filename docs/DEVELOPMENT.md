@@ -147,8 +147,9 @@ The approved roadmap has 14 stages (0–13). Where each stands:
 ## Tests
 
 All pass as of 13 December 2026 on Linux (150 unit and randomised tests, 17 + 10 + 13 + 5 interface steps). On
-Windows (GitHub Actions) the stage 1 commit `da803b2` passed every step: all unit tests, all four interface suites and
-the installer build. Check the Windows run of the latest commit before relying on Windows.
+Windows (GitHub Actions) the stage 1 commit `da803b2` and the stage 2 commit `48c64ea` each passed every step: type
+check, all unit tests, all four interface suites and the installer build. Check the Windows run of the latest commit
+before relying on Windows.
 
 | Suite | Count | What it proves |
 | --- | --- | --- |
