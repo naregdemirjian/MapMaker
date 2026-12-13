@@ -81,7 +81,8 @@ looked at with scratch scripts, which are not kept). A later change could break 
 **Noted, not changed**: after a building is drawn with "Draw one", Properties still shows the thing chosen before.
 
 **Checked**: the new test three times and at another window size (1,500 × 900); the long suite on a snapshot of
-this commit (`sh scripts/check-all.sh`): `npm test` 1,040 pass, 0 fail; the interface tests: being run as this is written. Pictures: `docs/research/city-maps/c7d/`.
+this commit (`sh scripts/check-all.sh`): all passed: `npm test` 1,040 pass, 0 fail; the interface tests 25 of 25,
+133 of 133, 16 of 16, the city's 11 of 11, the desktop app's 8 of 8. Pictures: `docs/research/city-maps/c7d/`.
 
 ### D430. City maps: a great city goes to 3D tools and QGIS a part at a time (13 December 2026)
 
@@ -108,8 +109,8 @@ buildings) in 0.16 s, kept in 1.4 s; a reach of 20 km says plainly that it is to
 3D 4.4 s (70 MB, 913,634 triangles); the app held up for 0.5 to 1.9 s of each.
 
 **Checked**: type check; `test/flat-3d.test.ts` (a part: the three files hold what meets it, the ground under it, a
-building as high as in the whole; a city by the square as the same things kept singly); the files' own tests (8
-pass; all of `npm test` with the long suite, D431); build; the test browser: the three files of the part written and opened again (the GeoPackage's tables
+building as high as in the whole; a city by the square as the same things kept singly); `npm test` (1,040
+pass, 0 fail, with D431's long suite); build; the test browser: the three files of the part written and opened again (the GeoPackage's tables
 counted, the 3D file's extent, the .osm file's bounds); pictures in `docs/research/city-maps/c7c/`. Not checked:
 the files of a part in Blender or QGIS themselves (their form is the one checked in D425 and D427).
 
