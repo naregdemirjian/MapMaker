@@ -83,7 +83,7 @@ layers; it was the last piece of C6, and with it the city-maps plan (C0 to C6) i
 
 **Checked**: type check; `test/flat-gpkg.test.ts` (3: the layers by kind and by year, kinds of the user's own, a
 bridge's level; the file read back as a database: the standard's tables, shapes, the index; names made safe); `npm
-test` (NPMTEST); build; the test browser at 1,916 × 1,118 (0 errors): the city of 28,439 buildings with a skyline, a
+test` (1,034 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): the city of 28,439 buildings with a skyline, a
 lake, a park, a wall, a river and names exported in 0.7 s (7 MB, 10 layers, 28,549 things, 118 contours). **The file
 was read with GDAL 3.12** (the library QGIS reads GeoPackages with): all 10 layers, every thing, the columns, the
 reference system in metres, a search by a box through the index; **GDAL's GeoPackage checker passes it**; a shape
