@@ -94,6 +94,14 @@ a { color: var(--accent); cursor: pointer; }
 .annex select { width: 100%; margin: 3px 0; }
 .timeline { height: 100%; background: #10161d; position: relative; }
 .timeline canvas { display: block; cursor: col-resize; }
+.timeline { display: flex; }
+.timeline-canvas { flex: 1; min-width: 0; height: 100%; overflow: hidden; }
+.time-tools { flex: none; width: 196px; padding: 6px 8px; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
+.time-tools .line { display: flex; gap: 4px; }
+.time-tools .line button { flex: 1; padding: 3px 4px; white-space: nowrap; }
+.time-tools .line select { flex: 1; min-width: 0; width: auto; margin: 0; padding: 2px 4px; }
+.time-tools .marked { font-size: 12px; line-height: 1.35; }
+.time-tools .marked button.link { display: block; }
 .shot-timeline { display: flex; align-items: center; }
 .shot-controls { display: flex; align-items: center; gap: 8px; padding: 0 14px; width: 100%; }
 .frame-slider { flex: 1; width: auto !important; }
@@ -286,3 +294,14 @@ label.check.indent { margin: 4px 0 4px 18px; }
 .toolbar.options label.inline { margin: 0 3px; }
 .toolbar.options select { max-width: 160px; }
 .toolbar.options .brush-settings .popover { position: fixed; top: auto; left: auto; margin-top: 4px; }
+
+/* Changing borders over time: the panel of the tool that writes history, and an event's star dates */
+.panel.gen .stat.warn { color: var(--accent2); }
+.panel.gen label.check { margin: 6px 0 2px; }
+.duration { display: flex; gap: 4px; min-width: 0; }
+.duration input { flex: 1; min-width: 0; width: 40px; }
+.two > label { min-width: 0; }
+.duration select { width: auto; flex: none; margin: 0; }
+.star-dates { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 5px; padding: 2px 4px; }
+.star-dates .row { gap: 6px; padding: 1px 0; }
+.star-dates .row input { width: 118px; flex: none; margin: 0; padding: 2px 5px; }

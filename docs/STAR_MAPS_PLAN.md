@@ -1,7 +1,7 @@
 # Map Maker — Star maps overhaul: design and plan
 
 **Status: approved by the user on 13 December 2026, with the answers recorded under "Your answers" at the end.
-Stages 1 (foundations) and 2 (borders from stars) are built; stages 3 to 8 are not started.** Written 13 December 2026.
+Stages 1 (foundations), 2 (borders from stars) and 3 (changing borders) are built; stages 4 to 8 are not started.** Written 13 December 2026.
 
 This is the design and plan for the next version of star maps. The star maps that exist today are described in
 `DEVELOPMENT.md` and decisions D23 to D27 in `DECISIONS.md`. The mock-up pictures were made by the throwaway
@@ -476,7 +476,7 @@ You try the result on your own project before the next stage starts.
 | --- | --- | --- |
 | 1. Foundations (**built**) | Stars you can rename, hide, rank and group. Your own stars: added by hand, moved, deleted, and generated as whole fields. The real stars as an exact starting template. Search and multi-select. The new workspace with its four modes. Format 4 with automatic upgrade. The refused-stroke fault fixed | Large |
 | 2. Borders from stars (**built**) | Claiming stars. Generated borders with reach, roundness, bridging, strength and gaps. All eight statuses. Handles, drawn areas, treaty lines. The choice between setting up and a change on a date (brought forward from stage 3) | Large |
-| 3. Changing borders | Wave, front, split, merge, retreat, reach change. The five change styles. Ghost, gains and losses, history ribbon | Large |
+| 3. Changing borders (**built**) | Wave, front, split, merge, retreat, reach change. The five change styles. Ghost, gains and losses, history ribbon | Large |
 | 4. The look | The ten style categories and four levels. Six themes. Glows, curved names, shipped typefaces, theme files | Large |
 | 5. Routes, places, regions | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
 | 6. Depth | Tilt view, slab, depth tint, side strip, slice | Medium |
@@ -559,3 +559,22 @@ Built on 13 December 2026. Open a star map and choose **Territory**. What you ca
 - **Old projects** are brought to format 5 automatically when opened, after a backup. Territory drawn by hand in stage 1 is kept and shown.
 
 Not in stage 2: a star changing hands moves the border in one step, without animation (the change styles are stage 3, with the tools that write whole campaigns for you); themes and finer control of the look are stage 4. Planet maps keep their earlier screen.
+
+### Stage 3 as built
+
+Built on 13 December 2026. Open a star map, choose **Territory**, and give some stars to two or three powers first (stage 2). What you can try:
+
+- **Expansion wave (W)**: choose the power above the map (or press its number), then click the star it spreads from. The panel on the right asks how far it spreads and either a speed in light-years a year or a date to finish by; whether it travels freely or only along lanes; and whether it only takes stars nobody holds. The map shows the plan at once: each star that would be taken is ringed and numbered in the order it falls.
+- **War front (F)**: choose the attacker, then drag an arrow the way the attack goes (Shift+drag adds another arrow). The stars the arrow passes fall in the order it reaches them, between the start date and the date the war ends. "Occupied first" shows them as occupied while the war lasts and changes their owner on the day it ends. A width limits the front to stars near the arrow.
+- **From a power's panel** ("Change it over time"): **Expand…**, **Fall back…** (it lets go of its furthest stars first and keeps those near a star you click), **Attack…**, **Split off stars…** (click its stars, Shift+drag to loop many, or take a whole sector; they found a new power with the name and colour you give, or join one that exists), **Merge with…** (two powers become one of them, or a new one), **Change its reach…** (its border swells or shrinks from a date, and no star changes hands).
+- **From a treaty line's panel**: **Hand over the stars across this line…**: everything one power holds on one side passes to another on a date.
+- **Before you accept**: every tool says in a sentence what it would do, and **Play it** runs the date through the plan on the map and brings it back. Nothing is written until **Accept** (or Enter). **Cancel** (or Esc) puts the tool down.
+- **After you accept**: the whole thing is one event on the timeline and one step of Undo, however many stars it moved. Select the event: its panel lists every star with its date, and each date can be changed; **Run the tool again…** opens the tool with the same settings to change them and write the event afresh.
+- **Borders move.** Between two dates the border is on its way and arrives exactly on the date. With nothing selected, "How changes of border look" sets the style for the whole map: **Flow** (the border slides to its new shape), **Bloom** (new territory swells out from the stars taken), **Front line** (a bright line sweeps across with hatching behind it), **Fade** (old colours dissolve into new) or **Cut** (at once); how long a change takes; and its pace. Any event can have its own, in its panel. Shots and exports show exactly the same movement.
+- **Beside the timeline**: **Play** runs the date forward at the speed you choose (click the timeline or press Esc to stop). **Ghost** marks today's date and then shows its border as a broken outline while you move to another date. **Gains** stripes the space won since the marked date green and the space lost red; select a power to see only its own. **Count** draws how many stars each power holds, year by year. The marked date is the small flag on the timeline; drag it, or use "Mark the map's date instead".
+- **History ribbon**: click a star with Select and a strip along the top of the timeline shows who held it through time.
+
+Different from the plan as written: a break-away picks its stars by clicking, by a Shift+drag loop or by sector, from the power's panel, and a cession starts from an existing treaty line, so no separate tools were needed for them. The clock of a wave "at a speed" starts at the edge of what the power already holds, so the first star falls soon after the start date and not after the wave has crossed its own territory.
+
+Not in stage 3: during a Flow, the things drawn on top of territory (hatching of occupied and disputed ground, sector lines, neutral strips, spheres, alliance outlines) switch from old to new half-way through; only the outlines and fills slide. Themes and finer control of the look are stage 4. Planet maps keep their earlier screen.
+

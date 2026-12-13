@@ -18,6 +18,8 @@ import { drawStars, drawStarNames, drawStarGrid, drawStarLanes, shownStars, type
 import { starMapSettings } from '../world-model/star-map.ts';
 import { starScene } from '../world-model/stars.ts';
 import { borderScene, type BorderScene } from '../star-borders/scene.ts';
+import { borderFrame, type BorderFrame } from '../star-borders/motion.ts';
+import { NEW_POWER, type PlanView } from '../star-borders/plan.ts';
 import { isPower, isZone, type BorderSettings } from '../star-borders/settings.ts';
 import { StarBorderPainter, lighten, type BorderAids } from './star-borders.ts';
 
@@ -67,6 +69,14 @@ export interface RenderOptions {
   borderPreview?: { layerId: string; settings: BorderSettings } | null;
   /** Editing aids on a star map: handles and treaty lines, and which one is selected (never part of an export). */
   borderAids?: BorderAids | null;
+  /** A plan being looked at before it is accepted (a wave, a front…): its changes are drawn as if they were recorded. */
+  borderPlan?: PlanView | null;
+  /** Editing aid: the borders of this other date as a faint outline over today's (never part of an export). */
+  borderGhost?: Instant | null;
+  /** Editing aid: space won and lost since this date, tinted (for one power, or for all). Never part of an export. */
+  borderCompare?: { since: Instant; power: string | null } | null;
+  /** Draw borders as they stand on the date, without showing a change that is under way. */
+  borderStill?: boolean;
 }
 
 export interface LabelInfo {
@@ -169,7 +179,8 @@ export class MapRenderer {
     }
 
     const entities = new Map(world.all('entity').map((e) => [e.id, e]));
-    const colorOf = (v: string | null) => (v ? entities.get(v)?.color ?? '#888888' : null);
+    const planned = opts.borderPlan?.plan.newPower ?? null;
+    const colorOf = (v: string | null) => (v ? (v === NEW_POWER && planned ? planned.color : entities.get(v)?.color ?? '#888888') : null);
     const labels: LabelInfo[] = [];
 
     // Draw in the same order whether everything is drawn at once or pass by pass (as exported):
@@ -177,7 +188,7 @@ export class MapRenderer {
     // exported passes in Premiere then reproduces the full picture exactly, with several layers too.
     const drawsLayers = opts.passes.has('fills') || opts.passes.has('borders') || opts.passes.has('labels');
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean };
-    const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; tg: ReturnType<MapRenderer['transitionGroups']>; clip: boolean; bs: BorderScene | null }> = [];
+    const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; tg: ReturnType<MapRenderer['transitionGroups']>; clip: boolean; bs: BorderScene | null; bf: BorderFrame | null }> = [];
     // The stars pass needs to know who holds what even when it is drawn on its own (as exported).
     const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starNames') || !!opts.borderAids);
     for (const layerId of drawsLayers || needsBorders ? opts.layerIds : []) {
@@ -188,7 +199,8 @@ export class MapRenderer {
       // A star map's borders are worked out from its held stars (see star-borders/). Those shapes then
       // stand in for the parcels of powers and neutral zones; parcels given to anything else draw as ever.
       const preview = opts.borderPreview?.layerId === layerId ? opts.borderPreview.settings : null;
-      const bs = starCfg ? borderScene(world, engine, spaceId, layerId, t, preview ? { settings: preview, coarse: 2 } : {}) : null;
+      const bf = starCfg ? borderFrame(world, engine, spaceId, layerId, t, preview ? { settings: preview, coarse: 2 } : { plan: opts.borderPlan, still: opts.borderStill }) : null;
+      const bs = bf?.scene ?? null;
       if (bs) {
         const covered = (v: string | null): boolean => { const e = v ? entities.get(v) : null; return !!e && (isPower(e) || isZone(e)); };
         const rest = new Map<number, FaceState>();
@@ -197,15 +209,19 @@ export class MapRenderer {
       }
       // Coastline clipping: territory ends at the coast unless the layer is set to cover the sea.
       const clip = !!opts.basemap && ls.clipToLand !== false;
-      prepared.push({ ls, states, tg: this.transitionGroups(view, arr, engine, states, t), clip, bs });
+      prepared.push({ ls, states, tg: this.transitionGroups(view, arr, engine, states, t), clip, bs, bf });
     }
 
     const land = (): Path2D => this.basemapPainter.pathsFor(view, opts.basemap!).land;
-    if (opts.passes.has('fills')) for (const { ls, states, tg, clip, bs } of prepared) {
+    const spare = (slot: number): CanvasRenderingContext2D => this.scratch(ctx, slot);
+    /** The picture names are placed on: part-way through a change, the nearer of before and after (or the sliding borders themselves). */
+    const named = (bf: BorderFrame | null): BorderScene | null => (bf?.motion ? bf.motion.between ?? (bf.motion.p < 0.5 ? bf.motion.from : bf.motion.to) : bf?.scene ?? null);
+    if (opts.passes.has('fills')) for (const { ls, states, tg, clip, bs, bf } of prepared) {
       // Each layer is painted fully opaque in a scratch buffer and laid onto the map once at the
       // layer's opacity: neighbouring parcels then never show seams, and fades mix correctly.
       const lc = this.scratch(ctx);
-      if (bs) this.borderPainter.drawFills(lc, view, bs, colorOf);
+      if (bf?.motion) this.borderPainter.drawFillsMoving(lc, view, bf.motion, colorOf, spare);
+      else if (bs) this.borderPainter.drawFills(lc, view, bs, colorOf);
       const byColor = new Map<string, number[]>();
       for (const [face, st] of states) {
         const c = colorOf(tg.of.has(face) ? st.transition!.from : st.value);
@@ -236,12 +252,21 @@ export class MapRenderer {
       }
     }
 
-    if (opts.passes.has('borders')) for (const { ls, states, tg, clip, bs } of prepared) {
+    if (opts.passes.has('borders')) for (const { ls, states, tg, clip, bs, bf } of prepared) {
       ctx.save();
       if (clip) ctx.clip(land());
       this.drawBorders(ctx, view, arr, states, tg, style, (ls.borderWidth ?? style.borderWidth) * u);
       ctx.restore();
-      if (bs) this.borderPainter.drawLines(ctx, view, bs, (ls.borderWidth ?? style.borderWidth) * u, colorOf);
+      if (bf?.motion) this.borderPainter.drawLinesMoving(ctx, view, bf.motion, (ls.borderWidth ?? style.borderWidth) * u, colorOf, spare);
+      else if (bs) this.borderPainter.drawLines(ctx, view, bs, (ls.borderWidth ?? style.borderWidth) * u, colorOf);
+    }
+    // Editing aids that compare today with another date.
+    if (starCfg && (opts.borderCompare || opts.borderGhost)) for (const { bs } of prepared) {
+      if (!bs) continue;
+      const at = (when: Instant): BorderScene | null => { const o = borderScene(world, engine, spaceId, bs.layerId, when, { plan: opts.borderPlan }); return o && o.key !== bs.key ? o : null; };
+      const then = opts.borderCompare ? at(opts.borderCompare.since) : null, ghost = opts.borderGhost ? at(opts.borderGhost) : null;
+      if (then) this.borderPainter.drawCompare(ctx, view, bs, then, opts.borderCompare!.power, spare);
+      if (ghost) this.borderPainter.drawGhost(ctx, view, ghost);
     }
 
     if (starCfg && scene && scene.stars.length && (opts.passes.has('lanes') || opts.passes.has('stars') || opts.passes.has('starNames'))) {
@@ -260,7 +285,7 @@ export class MapRenderer {
       // Star names keep clear of the names written on territories, whether or not those are drawn in
       // this picture (so the star-names pass of an export matches the full picture exactly).
       const taken: Array<[number, number, number, number]> = [];
-      for (const { bs } of prepared) if (bs && bs.settings.names) for (const l of this.borderPainter.labels(view, bs)) taken.push(this.labelBox(ctx, l, style).box);
+      for (const { bf } of prepared) { const ns = named(bf); if (ns && ns.settings.names) for (const l of this.borderPainter.labels(view, ns)) taken.push(this.labelBox(ctx, l, style).box); }
       if (opts.passes.has('lanes')) drawStarLanes(ctx, view, stars, starCfg, starStyle);
       if (opts.passes.has('stars')) drawStars(ctx, view, opts.showHiddenStars ? shownStars(scene, starCfg, true) : stars, scene, starCfg, marks);
       if (opts.passes.has('starNames') && starCfg.names) drawStarNames(ctx, view, stars, scene, starCfg, starStyle, marks.known, taken);
@@ -268,9 +293,10 @@ export class MapRenderer {
 
     if (opts.borderAids) for (const { bs } of prepared) if (bs) this.borderPainter.drawAids(ctx, view, bs, opts.borderAids, colorOf);
 
-    if (opts.passes.has('labels')) for (const { states, clip, bs } of prepared) {
+    if (opts.passes.has('labels')) for (const { states, clip, bf } of prepared) {
       labels.push(...this.layerLabels(view, arr, states, entities, clip ? landMaskOf(opts.basemap!) : null));
-      if (bs) labels.push(...this.borderPainter.labels(view, bs));
+      const ns = named(bf);
+      if (ns) labels.push(...this.borderPainter.labels(view, ns));
     }
 
     if (opts.passes.has('labels')) this.drawLabels(ctx, labels, style, u);
@@ -363,19 +389,18 @@ export class MapRenderer {
     lc.restore();
   }
 
-  private scratchCanvas: OffscreenCanvas | null = null;
-  private scratchCtx: CanvasRenderingContext2D | null = null;
+  private scratchCtxs: Array<CanvasRenderingContext2D | undefined> = [];
 
-  /** A cleared buffer the size of the target, with the target's current transform. */
-  private scratch(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D {
+  /** A cleared buffer the size of the target, with the target's current transform. Slot 0 is the layer's own buffer; the others are spares used while a change of border is drawn. */
+  private scratch(ctx: CanvasRenderingContext2D, slot = 0): CanvasRenderingContext2D {
     const w = ctx.canvas.width, h = ctx.canvas.height;
-    if (!this.scratchCanvas || this.scratchCanvas.width !== w || this.scratchCanvas.height !== h) {
-      this.scratchCanvas = new OffscreenCanvas(w, h);
+    let sc = this.scratchCtxs[slot];
+    if (!sc || sc.canvas.width !== w || sc.canvas.height !== h) {
+      const canvas = new OffscreenCanvas(w, h);
       // Match the target's memory placement so copying between them stays cheap.
       const willReadFrequently = !!ctx.getContextAttributes?.().willReadFrequently;
-      this.scratchCtx = this.scratchCanvas.getContext('2d', { willReadFrequently }) as unknown as CanvasRenderingContext2D;
+      sc = this.scratchCtxs[slot] = canvas.getContext('2d', { willReadFrequently }) as unknown as CanvasRenderingContext2D;
     }
-    const sc = this.scratchCtx!;
     sc.setTransform(1, 0, 0, 1, 0, 0);
     sc.globalAlpha = 1;
     sc.globalCompositeOperation = 'source-over';

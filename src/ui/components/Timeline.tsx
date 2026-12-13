@@ -6,9 +6,30 @@ import {
 import { BASE_EVENT_ID } from '../../world-model/schema.ts';
 import * as cmd from '../../domain/commands.ts';
 import { GroupFilter, eventFilterSet } from './EventGroups.tsx';
+import { starMapSettings, lonLatToPlane } from '../../world-model/star-map.ts';
+import { nearestStar, type Star } from '../../world-model/stars.ts';
+import { shownStars } from '../../render-engine/stars.ts';
+import { isPower } from '../../star-borders/settings.ts';
 
 const RULER = 26;
 const LANE = 20;
+/** Heights of the two strips a star map can add above the events. */
+const RIBBON = 18;
+const COUNT = 52;
+const PLAY_RATES = [0.1, 0.5, 1, 5, 20, 100, 500];
+
+/** The one star that is selected, if a star map with borders from stars is being worked on (for the history ribbon). */
+function ribbonStar(): Star | null {
+  const st = store, sel = st.selection;
+  if (!st.world || !st.onStarMap || !st.layerId || !st.borderSettings.on || !sel) return null;
+  if (sel.kind === 'stars') return sel.ids.length === 1 ? st.scene.byId.get(sel.ids[0]) ?? null : null;
+  if (sel.kind !== 'point') return null;
+  const cfg = starMapSettings(st.world.get('map_space', st.spaceId));
+  if (!cfg) return null;
+  const [x, y] = lonLatToPlane(sel.lon, sel.lat);
+  const near = nearestStar(shownStars(st.scene, cfg), x, y, Infinity);
+  return near && Math.hypot(near.x - x, near.y - y) < 0.05 ? near : null;
+}
 
 type Unit = { years: number; kind: 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second' | 'ms'; step: number };
 
@@ -78,8 +99,9 @@ export function Timeline() {
   const wrap = useRef<HTMLDivElement | null>(null);
   const [w, setW] = useState(800);
   const [h, setH] = useState(150);
-  const drag = useRef<null | { kind: 'scrub' } | { kind: 'pan'; x: number; start: number; end: number }>(null);
+  const drag = useRef<null | { kind: 'scrub' } | { kind: 'mark' } | { kind: 'pan'; x: number; start: number; end: number }>(null);
   const bars = useRef<Array<{ id: string; x0: number; x1: number; y: number }>>([]);
+  const lanesTop = useRef(RULER);
 
   useEffect(() => {
     const el = wrap.current!;
@@ -121,6 +143,76 @@ export function Timeline() {
       const x = xOf(toApproxYear(t));
       if (x >= 0 && x <= w) ctx.fillRect(x - 0.5, RULER - 4, 1.5, 4);
     }
+    // A star map's own strips: who held the selected star through time, and how many stars each power holds.
+    let top = RULER;
+    const star = ribbonStar();
+    const colorOf = (id: string | null) => (id ? s.world!.get('entity', id)?.color ?? '#888' : null);
+    const clampX = (t: Instant) => { const y = toApproxYear(t); return Number.isFinite(y) ? Math.max(-2, Math.min(w + 2, xOf(y))) : y < 0 ? -2 : w + 2; };
+    if (star) {
+      const claims = s.engine!.claimHistory(s.layerId, star.id, 'owner');
+      ctx.fillStyle = '#0c1117';
+      ctx.fillRect(0, top + 3, w, RIBBON - 6);
+      claims.forEach((c, i) => {
+        const col = colorOf(c.value);
+        if (!col) return;
+        const x0 = clampX(c.t), x1 = i + 1 < claims.length ? clampX(claims[i + 1].t) : w + 2;
+        if (x1 <= 0 || x0 >= w || x1 <= x0) return;
+        ctx.fillStyle = col;
+        ctx.fillRect(x0, top + 3, x1 - x0, RIBBON - 6);
+      });
+      ctx.font = '600 10.5px "Segoe UI", Inter, Arial, sans-serif';
+      const text = `Who held ${star.name}`;
+      const tw = ctx.measureText(text).width;
+      ctx.fillStyle = 'rgba(16,22,29,0.78)';
+      ctx.fillRect(0, top + 3, tw + 12, RIBBON - 6);
+      ctx.fillStyle = '#dfe7ee';
+      ctx.fillText(text, 6, top + RIBBON / 2);
+      top += RIBBON;
+    }
+    if (s.starCount && s.onStarMap && s.layerId) {
+      const rows = s.engine!.ownerCounts(s.layerId);
+      const powers = s.world.all('entity').filter((e) => isPower(e)).sort((a, b) => a.name.localeCompare(b.name));
+      let most = 1;
+      for (const r of rows) { let n = 0; for (const v of r.counts.values()) n += v; most = Math.max(most, n); }
+      const base = top + COUNT - 4, scale = (COUNT - 10) / most;
+      ctx.fillStyle = '#0c1117';
+      ctx.fillRect(0, top + 3, w, COUNT - 6);
+      rows.forEach((r, i) => {
+        const x0 = clampX(r.t), x1 = i + 1 < rows.length ? clampX(rows[i + 1].t) : w + 2;
+        if (x1 <= 0 || x0 >= w || x1 <= x0) return;
+        let y = base;
+        for (const p of powers) {
+          const n = r.counts.get(p.id) ?? 0;
+          if (!n) continue;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(x0, y - n * scale, x1 - x0 + 0.5, n * scale);
+          y -= n * scale;
+        }
+      });
+      // The numbers on the map's date, beside the playhead's place.
+      const now = s.engine!.claimState(s.layerId, s.time).stars;
+      const held = new Map<string, number>();
+      for (const c of now.values()) if (c.owner) held.set(c.owner, (held.get(c.owner) ?? 0) + 1);
+      ctx.font = '10.5px "Segoe UI", Inter, Arial, sans-serif';
+      let lx = 6;
+      const head = 'Stars held';
+      ctx.fillStyle = 'rgba(16,22,29,0.78)';
+      ctx.fillRect(0, top + 3, Math.min(w, 70 + powers.filter((p) => held.get(p.id)).length * 34), 15);
+      ctx.fillStyle = '#aab6c3';
+      ctx.fillText(head, lx, top + 11);
+      lx += ctx.measureText(head).width + 8;
+      for (const p of powers) {
+        const n = held.get(p.id);
+        if (!n || lx > w - 40) continue;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(lx, top + 7, 8, 8);
+        ctx.fillStyle = '#e8eef4';
+        ctx.fillText(String(n), lx + 11, top + 11);
+        lx += 17 + ctx.measureText(String(n)).width;
+      }
+      top += COUNT;
+    }
+    lanesTop.current = top;
     // event bars in lanes
     const filter = eventFilterSet();
     const events = s.world.all('event').filter((e) => e.id !== BASE_EVENT_ID && cmd.eventShown(s.world!, e.id, filter)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
@@ -138,7 +230,7 @@ export function Timeline() {
       const label = e.variant_group && !e.variant_active ? `${e.name} (inactive alternative)` : e.name;
       const tw = ctx.measureText(label).width;
       laneEnds[lane] = Math.max(x1, x0 + tw + 10);
-      const y = RULER + 6 + lane * LANE;
+      const y = top + 6 + lane * LANE;
       if (y + LANE > h) continue;
       const selected = s.selection?.kind === 'event' && s.selection.id === e.id;
       const recording = s.recordEventId === e.id;
@@ -152,6 +244,18 @@ export function Timeline() {
       ctx.fillText(label, Math.max(x0, 0) + (x1 - x0 > tw + 8 ? 4 : x1 - x0 + 4), y + (LANE - 6) / 2);
       ctx.globalAlpha = 1;
       bars.current.push({ id: e.id, x0, x1: Math.max(x1, x0 + tw + 8), y });
+    }
+    // The date the map is compared with (ghost, gains and losses).
+    if ((s.compare.ghost || s.compare.gains) && s.compare.at && s.onStarMap) {
+      const mx = xOf(toApproxYear(s.compare.at));
+      ctx.strokeStyle = '#9ad1ff';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(mx, 0); ctx.lineTo(mx, h); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#9ad1ff';
+      ctx.beginPath(); ctx.moveTo(mx, 1); ctx.lineTo(mx + 9, 5); ctx.lineTo(mx, 9); ctx.fill();
+      ctx.lineWidth = 1;
     }
     // playhead
     const px = xOf(toApproxYear(s.time));
@@ -179,6 +283,8 @@ export function Timeline() {
     e.currentTarget.setPointerCapture(e.pointerId);
     const x = localX(e), y = localY(e);
     if (e.button === 1 || e.button === 2 || e.shiftKey) { drag.current = { kind: 'pan', x, start, end }; return; }
+    const c = store.compare;
+    if ((c.ghost || c.gains) && c.at && store.onStarMap && y < RULER && Math.abs(x - xOf(toApproxYear(c.at))) < 7 && Math.abs(x - xOf(toApproxYear(store.time))) > 7) { drag.current = { kind: 'mark' }; return; }
     const hit = bars.current.find((b) => x >= b.x0 && x <= b.x1 && y >= b.y && y <= b.y + LANE - 6);
     if (hit) {
       const ev = store.world!.get('event', hit.id)!;
@@ -186,6 +292,7 @@ export function Timeline() {
       return;
     }
     drag.current = { kind: 'scrub' };
+    if (store.timePlaying) store.stopPlay();
     store.setTime(timeAtX(x));
   }
 
@@ -194,6 +301,7 @@ export function Timeline() {
     if (!d) return;
     const x = localX(e);
     if (d.kind === 'scrub') store.setTime(timeAtX(x));
+    else if (d.kind === 'mark') store.set({ compare: { ...store.compare, at: timeAtX(x) } });
     else {
       const dy = ((x - d.x) / w) * (d.end - d.start);
       store.set({ timeline: { start: d.start - dy, end: d.end - dy } });
@@ -223,18 +331,54 @@ export function Timeline() {
   });
 
   return (
-    <div className="timeline" ref={wrap}>
-      <canvas
-        ref={ref}
-        style={{ width: w, height: h }}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={() => (drag.current = null)}
-        onDoubleClick={() => { store.fitTimeline(); store.notify(); }}
-        onContextMenu={(e) => e.preventDefault()}
-        data-testid="timeline"
-      />
+    <div className="timeline">
+      {s.onStarMap && <TimeTools />}
+      <div className="timeline-canvas" ref={wrap}>
+        <canvas
+          ref={ref}
+          style={{ width: w, height: h }}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={() => (drag.current = null)}
+          onDoubleClick={() => { store.fitTimeline(); store.notify(); }}
+          onContextMenu={(e) => e.preventDefault()}
+          data-testid="timeline"
+        />
+      </div>
       <GroupFilter />
+    </div>
+  );
+}
+
+/** Beside a star map's timeline: play the history, and see change while you work. */
+function TimeTools() {
+  const s = useStore();
+  const c = s.compare;
+  const borders = s.borderSettings.on && !!s.layerId;
+  const flip = (key: 'ghost' | 'gains') => {
+    const on = !c[key];
+    s.set({ compare: { ...c, [key]: on, at: c.at ?? s.time } });
+    if (on && (!c.at || compare(c.at, s.time) === 0)) s.toast(`${gregorian.format(c.at ?? s.time, 'day')} is marked. Move the date to compare with it.`);
+  };
+  return (
+    <div className="time-tools" data-testid="time-tools">
+      <div className="line">
+        <button className={s.timePlaying ? 'on' : ''} onClick={() => s.togglePlay()} title="Run the map's date forward from where it stands, to watch the borders change. Click the timeline, or press Esc, to stop." data-testid="time-play">{s.timePlaying ? '■ Stop' : '▶ Play'}</button>
+        <select value={s.playRate} onChange={(e) => s.set({ playRate: Number(e.target.value) })} title="How fast the date runs: years of story for each second" data-testid="time-rate">
+          {PLAY_RATES.map((v) => <option key={v} value={v}>{v} {v === 1 ? 'year' : 'years'}/s</option>)}
+        </select>
+      </div>
+      <div className="line">
+        <button className={c.ghost ? 'on' : ''} disabled={!borders} onClick={() => flip('ghost')} title="Ghost: the border of the marked date, as a faint outline over today's" data-testid="time-ghost">Ghost</button>
+        <button className={c.gains ? 'on' : ''} disabled={!borders} onClick={() => flip('gains')} title="Gains and losses: space won since the marked date is tinted green, space lost red. With a power selected, only its own." data-testid="time-gains">± Gains</button>
+        <button className={s.starCount ? 'on' : ''} disabled={!borders} onClick={() => s.set({ starCount: !s.starCount })} title="Star count: a graph of how many stars each power holds, year by year" data-testid="time-count">Count</button>
+      </div>
+      {(c.ghost || c.gains) && c.at && (
+        <div className="marked" data-testid="time-marked">
+          <span className="muted">Compared with</span> <b>{gregorian.format(c.at, 'day')}</b>
+          <button className="link" disabled={compare(c.at, s.time) === 0} onClick={() => s.set({ compare: { ...c, at: s.time } })} title="Compare with the date the map shows now instead. The flag on the timeline can also be dragged." data-testid="time-mark">Mark the map's date instead</button>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@
 import type { View } from './camera.ts';
 import { LY_PER_UNIT } from '../world-model/star-map.ts';
 import type { BorderScene, ScenePower } from '../star-borders/scene.ts';
+import type { Motion } from '../star-borders/motion.ts';
 import type { Ring } from '../star-borders/grid.ts';
 
 export interface BorderLabel { text: string; x: number; y: number; size: number; color?: string; italic?: boolean; light?: boolean; spacing?: number; major?: boolean }
@@ -58,6 +59,39 @@ export function lighten(hex: string, amount: number): string {
 }
 
 const NEUTRAL = '#8a93a8';
+const GAINED = '#4fd18b', LOST = '#ff6b6b';
+
+/** A spare buffer the size of the picture, cleared, with the picture's own transform (see MapRenderer.scratch). */
+export type Spare = (slot: number) => CanvasRenderingContext2D;
+
+/** Everything except the given shape (use with the even-odd rule). */
+function outsideOf(shape: Path2D): Path2D {
+  const p = new Path2D();
+  p.rect(-1e6, -1e6, 2e6, 2e6);
+  p.addPath(shape);
+  return p;
+}
+
+/** Lay buffer b over buffer a so the result is a·(1−p) + b·p: a true dissolve, in which whatever is the same in both stays exactly as it was. */
+function dissolve(a: CanvasRenderingContext2D, b: CanvasRenderingContext2D, p: number): void {
+  a.save();
+  a.setTransform(1, 0, 0, 1, 0, 0);
+  a.globalCompositeOperation = 'destination-out';
+  a.globalAlpha = p;
+  a.fillStyle = '#000';
+  a.fillRect(0, 0, a.canvas.width, a.canvas.height);
+  a.globalCompositeOperation = 'lighter';
+  a.drawImage(b.canvas as CanvasImageSource, 0, 0);
+  a.restore();
+}
+
+/** Wipe everything inside the current clip. */
+function wipe(c: CanvasRenderingContext2D): void {
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+  c.restore();
+}
 
 interface Paths {
   key: string;
@@ -75,13 +109,15 @@ interface Paths {
 
 export class StarBorderPainter {
   private cache = new Map<string, Paths>();
+  private cacheView = '';
   private patterns = new Map<string, CanvasPattern | null>();
 
   /** The screen paths of a layer's borders, kept until the view or the shapes change. */
   private paths(view: View, scene: BorderScene): Paths {
     const key = `${view.key}|${scene.key}`;
-    const hit = this.cache.get(scene.layerId);
-    if (hit?.key === key) return hit;
+    if (this.cacheView !== view.key) { this.cache.clear(); this.cacheView = view.key; }
+    const hit = this.cache.get(scene.key);
+    if (hit) return hit;
     const m = mappingOf(view);
     const shown = scene.powers.filter((p) => !p.hidden);
     const c: Paths = {
@@ -96,8 +132,9 @@ export class StarBorderPainter {
       alliances: scene.alliances.map((a) => smoothPath(a.rings, m)),
       known: scene.knownEdge.length ? smoothPath(scene.knownEdge, m) : null,
     };
-    if (this.cache.size > 12) this.cache.clear();
-    this.cache.set(scene.layerId, c);
+    // A few pictures are kept at once: the one before and the one after a change are both drawn while it happens.
+    if (this.cache.size >= 10) this.cache.delete(this.cache.keys().next().value!);
+    this.cache.set(scene.key, c);
     return c;
   }
 
@@ -251,6 +288,207 @@ export class StarBorderPainter {
       ctx.setLineDash([]);
     });
     ctx.restore();
+  }
+
+  /** The part of the map a change has reached so far: round the stars that changed hands (bloom), or behind the sweeping line (front). */
+  private reached(m: Mapping, motion: Motion): Path2D {
+    const p = new Path2D();
+    if (motion.style === 'bloom') {
+      const r = Math.max(0.01, motion.radius * m.k);
+      for (const s of motion.stars) { const x = m.tx + s.x * m.k, y = m.ty - s.y * m.k; p.moveTo(x + r, y); p.arc(x, y, r, 0, Math.PI * 2); }
+      return p;
+    }
+    const [a, b] = this.frontLine(m, motion), [hx, hy] = motion.heading, far = 2e5;
+    p.moveTo(a[0], a[1]); p.lineTo(b[0], b[1]); p.lineTo(b[0] - hx * far, b[1] + hy * far); p.lineTo(a[0] - hx * far, a[1] + hy * far); p.closePath();
+    return p;
+  }
+
+  /** The two far ends of a sweeping front's line, on the screen. */
+  private frontLine(m: Mapping, motion: Motion): [[number, number], [number, number]] {
+    const [hx, hy] = motion.heading, far = 1e5;
+    const x = m.tx + hx * motion.along * m.k, y = m.ty - hy * motion.along * m.k;
+    return [[x + hy * far, y + hx * far], [x - hy * far, y - hx * far]];
+  }
+
+  /**
+   * The ground each part of a change covers, as shapes to clip to: what the new owner gains (its new
+   * shape less its old), what is given up to nobody, or the ground newly occupied or disputed.
+   */
+  private changed(view: View, motion: Motion): Array<{ show: Path2D; less: Path2D | null; winner: string | null; loser: string | null }> {
+    const from = this.paths(view, motion.from), to = this.paths(view, motion.to), out: Array<{ show: Path2D; less: Path2D | null; winner: string | null; loser: string | null }> = [];
+    const seen = new Set<string>();
+    for (const s of motion.stars) {
+      const before = motion.from.claims.stars.get(s.id), after = motion.to.claims.stars.get(s.id);
+      const o1 = before?.owner ?? null, o2 = after?.owner ?? null;
+      if (o1 !== o2) {
+        const key = `${o1}>${o2}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (o2 && to.territory.get(o2)) out.push({ show: to.territory.get(o2)!, less: from.territory.get(o2) ?? null, winner: o2, loser: o1 });
+        else if (o1 && from.territory.get(o1)) out.push({ show: from.territory.get(o1)!, less: to.territory.get(o1) ?? null, winner: null, loser: o1 });
+        continue;
+      }
+      for (const [list, by, old] of [[to.occupied, after?.occupier, from.occupied], [to.disputed, after?.rival, from.disputed]] as const) {
+        const was = list === to.occupied ? before?.occupier ?? null : before?.rival ?? null;
+        if ((by ?? null) === was) continue;
+        const key = `${o2}~${by ?? ''}~${was ?? ''}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        for (const o of by ? list : old) if (o.power.id === o2 && o.by === (by ?? was)) out.push({ show: o.path, less: null, winner: by ?? null, loser: null });
+      }
+    }
+    return out;
+  }
+
+  /** The fills while a change is under way (see drawFills for the buffer they go into). */
+  drawFillsMoving(lc: CanvasRenderingContext2D, view: View, motion: Motion, colorOf: ColorOf, spare: Spare): void {
+    if (motion.between) return this.drawFills(lc, view, motion.between, colorOf);
+    this.drawFills(lc, view, motion.from, colorOf);
+    if (motion.style === 'fade') {
+      const other = spare(1);
+      this.drawFills(other, view, motion.to, colorOf);
+      dissolve(lc, other, motion.p);
+      return;
+    }
+    const c = this.paths(view, motion.to), reached = this.reached(c.m, motion);
+    lc.save();
+    lc.clip(reached);
+    wipe(lc);
+    this.drawFills(lc, view, motion.to, colorOf);
+    if (motion.style === 'front') {
+      // Behind the line the ground is freshly taken: hatched in its old owner's colour, thinning as the change completes.
+      for (const part of this.changed(view, motion)) {
+        const old = part.loser && part.winner ? colorOf(part.loser) : null;
+        const hatch = old ? this.stripes(lc, old, view.unit, false, c.m) : null;
+        if (!hatch) continue;
+        lc.save();
+        lc.clip(part.show, 'evenodd');
+        if (part.less) lc.clip(outsideOf(part.less), 'evenodd');
+        lc.globalAlpha = 0.85 * (1 - motion.p);
+        lc.fillStyle = hatch;
+        lc.fillRect(-1e5, -1e5, 2e5, 2e5);
+        lc.restore();
+      }
+    }
+    lc.restore();
+  }
+
+  /** The lines while a change is under way. */
+  drawLinesMoving(ctx: CanvasRenderingContext2D, view: View, motion: Motion, width: number, colorOf: ColorOf, spare: Spare): void {
+    if (motion.between) return this.drawLines(ctx, view, motion.between, width, colorOf);
+    const one = spare(1);
+    this.drawLines(one, view, motion.from, width, colorOf);
+    if (motion.style === 'fade') {
+      const other = spare(2);
+      this.drawLines(other, view, motion.to, width, colorOf);
+      dissolve(one, other, motion.p);
+    } else {
+      const c = this.paths(view, motion.to), reached = this.reached(c.m, motion);
+      one.save();
+      one.clip(reached);
+      wipe(one);
+      this.drawLines(one, view, motion.to, width, colorOf);
+      one.restore();
+      // The moving edge itself: the swelling border of a bloom, or the bright line of a front.
+      const [a, b] = this.frontLine(c.m, motion);
+      for (const part of this.changed(view, motion)) {
+        const color = colorOf(part.winner ?? part.loser) ?? NEUTRAL;
+        one.save();
+        one.clip(part.show, 'evenodd');
+        if (part.less) one.clip(outsideOf(part.less), 'evenodd');
+        one.lineCap = 'round';
+        if (motion.style === 'front') {
+          const edge = new Path2D();
+          edge.moveTo(a[0], a[1]); edge.lineTo(b[0], b[1]);
+          one.strokeStyle = rgba(lighten(color, 0.6), 0.3);
+          one.lineWidth = width * 9;
+          one.stroke(edge);
+          one.strokeStyle = lighten(color, 0.85);
+          one.lineWidth = width * 2.8;
+          one.stroke(edge);
+        } else {
+          one.strokeStyle = rgba(lighten(color, 0.45), 0.25);
+          one.lineWidth = width * 6;
+          one.stroke(reached);
+          one.strokeStyle = lighten(color, 0.45);
+          one.lineWidth = width * 2.4;
+          one.stroke(reached);
+        }
+        one.restore();
+      }
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(one.canvas as CanvasImageSource, 0, 0);
+    ctx.restore();
+  }
+
+  /** The borders of another date as a faint broken outline over today's (an editing aid, never part of an export). */
+  drawGhost(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene): void {
+    const c = this.paths(view, scene), u = view.unit;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (const p of scene.powers) {
+      const path = c.territory.get(p.id);
+      if (!path) continue;
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(6,8,14,0.5)';
+      ctx.lineWidth = 3.4 * u;
+      ctx.stroke(path);
+      ctx.setLineDash([7 * u, 5 * u]);
+      ctx.strokeStyle = rgba(lighten(p.color, 0.88), 0.95);
+      ctx.lineWidth = 1.6 * u;
+      ctx.stroke(path);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Space won and lost since another date, tinted over the map (an editing aid, never part of an
+   * export). With a power given: what it has gained in one colour and what it has lost in another.
+   * Without: everything that has a new holder, and everything given up to nobody.
+   */
+  drawCompare(ctx: CanvasRenderingContext2D, view: View, now: BorderScene, then: BorderScene, powerId: string | null, spare: Spare): void {
+    const a = this.paths(view, then), b = this.paths(view, now);
+    const tint = (add: Path2D[], cut: Path2D[], color: string): void => {
+      if (!add.length) return;
+      const s = spare(1);
+      s.fillStyle = color;
+      for (const p of add) s.fill(p, 'evenodd');
+      s.globalCompositeOperation = 'destination-out';
+      s.fillStyle = '#000';
+      for (const p of cut) { s.fill(p, 'evenodd'); s.lineWidth = Math.max(1, view.unit); s.stroke(p); }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      // A light wash, then stripes: the holder's own colour still shows between them.
+      ctx.globalAlpha = 0.2;
+      ctx.drawImage(s.canvas as CanvasImageSource, 0, 0);
+      const cw = s.canvas.width, ch = s.canvas.height, gap = Math.max(6, Math.round(9 * view.unit));
+      s.save();
+      s.setTransform(1, 0, 0, 1, 0, 0);
+      s.lineWidth = gap * 0.55;
+      s.strokeStyle = '#000';
+      s.beginPath();
+      for (let x = -ch; x < cw; x += gap) { s.moveTo(x, ch); s.lineTo(x + ch, 0); }
+      s.stroke();
+      s.restore();
+      s.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 0.62;
+      ctx.drawImage(s.canvas as CanvasImageSource, 0, 0);
+      ctx.restore();
+    };
+    const one = (m: Map<string, Path2D>, id: string): Path2D[] => (m.get(id) ? [m.get(id)!] : []);
+    if (powerId) {
+      tint(one(b.territory, powerId), one(a.territory, powerId), GAINED);
+      tint(one(a.territory, powerId), one(b.territory, powerId), LOST);
+      return;
+    }
+    for (const id of b.territory.keys()) {
+      const t1 = then.powerById.get(id)?.territory, t2 = now.powerById.get(id)?.territory;
+      if (t1 && t2 && t1.area === t2.area && t1.rings.length === t2.rings.length && t1.bbox.every((v, i) => v === t2.bbox[i])) continue;
+      tint(one(b.territory, id), one(a.territory, id), GAINED);
+    }
+    tint([...a.territory.values()], [...b.territory.values()], LOST);
   }
 
   /** Handles and treaty lines, for the editing view. */

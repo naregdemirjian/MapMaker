@@ -672,6 +672,173 @@ try {
     await h.saved();
   });
 
+  await h.step('History written by tools: a wave, its look and dates, running it again, a war front; play, ghost, gains, star count', async () => {
+    await page.getByTestId('mode-territory').click();
+    await setDate('2500');
+    const events = () => read<number>('s.world.all("event").length');
+    const held = (who: string, date: string) => read<number>(`(() => { const t = { day: Math.round((${date} - 1970) * 365.2425), ms: 0 }; const id = s.world.all("entity").find((e) => e.name === "${who}").id; return [...s.engine.claimState(s.layerId, t).stars.values()].filter((c) => c.owner === id).length; })()`);
+    const before = await events(), had = await held(UNION, '2600');
+    // From the Union's panel: it spreads out from the Sun.
+    await page.getByTestId('entity-row').filter({ hasText: UNION }).click();
+    await page.getByTestId('power-wave').click();
+    await page.getByTestId('plan-panel').waitFor();
+    assert.equal(await read('s.tool'), 'wave');
+    assert.match(await text('plan-problem'), /Click the star/);
+    await page.getByTestId('plan-accept').isDisabled();
+    const sun = await where('Sun');
+    await page.mouse.click(sun[0], sun[1]);
+    await page.getByTestId('plan-summary').waitFor();
+    await setNumber('plan-range-number', '9');
+    await setNumber('plan-speed-number', '0.5');
+    await until('s.planView && s.planView.plan.recipe.range === 9 && s.planView.plan.recipe.speed === 0.5');
+    const planned = await read<{ n: number; first: string; last: string; firstDay: number; lastDay: number }>('({ n: s.planView.plan.order.length, first: s.scene.byId.get(s.planView.plan.order[0].star).name, last: s.scene.byId.get(s.planView.plan.order.at(-1).star).name, firstDay: s.planView.plan.order[0].at.day, lastDay: s.planView.plan.order.at(-1).at.day })');
+    const yearOf = (day: number) => Math.floor(day / 365.2425 + 1970);
+    assert.ok(planned.n >= 3, `several unclaimed stars lie within 9 light-years of the Sun (${planned.n})`);
+    assert.match(await text('plan-summary'), new RegExp(`${UNION} expands from Sun.*${planned.n} stars change hands`));
+    assert.equal(await events(), before, 'looking at it writes nothing');
+    assert.equal((await claim(planned.first, '2600'))?.owner, null);
+    await h.screenshot('wave-plan');
+    // Play it: the date runs through the plan and comes back.
+    await page.getByTestId('plan-play').click();
+    await until('s.timePlaying');
+    await page.waitForTimeout(700);
+    assert.ok(await read<number>('s.time.day') > await read<number>('s.planView.plan.start.day'), 'the date is running');
+    await page.getByTestId('plan-play').click();
+    await until('!s.timePlaying && s.time.day === s.planView.plan.start.day');
+    // Enter accepts: one event, however many stars.
+    await blur();
+    await page.keyboard.press('Enter');
+    await until('s.gen === null && s.selection && s.selection.kind === "event"');
+    assert.equal(await events(), before + 1);
+    const waveId = await read<string>('s.selection.id');
+    assert.equal(await read(`s.world.get("event", "${waveId}").name`), `${UNION} expands from Sun`);
+    assert.equal((await claim(planned.last, '2499'))?.owner, null);
+    assert.equal((await claim(planned.last, '2600'))?.owner, UNION);
+    assert.equal(await held(UNION, '2600'), had + planned.n);
+    // Each star on its own date: the nearest is taken while the furthest is still nobody's.
+    assert.ok(planned.lastDay - planned.firstDay > 800, 'the wave takes years to cross');
+    assert.equal((await claim(planned.first, String(yearOf(planned.firstDay) + 1)))?.owner, UNION);
+    assert.equal((await claim(planned.last, String(yearOf(planned.lastDay) - 1)))?.owner, null);
+    // The event: how its changes look, and the date of each star.
+    await page.getByTestId('event-changes').waitFor();
+    assert.equal(await page.getByTestId('star-date-row').count(), planned.n);
+    await page.getByTestId('event-change-style').selectOption('bloom');
+    await until(`JSON.parse(s.world.get("event", "${waveId}").presentation).change.style === "bloom"`);
+    const firstDate = page.getByTestId('star-date').first();
+    await firstDate.fill('2501');
+    await firstDate.press('Enter');
+    await page.waitForFunction(([n]) => (window as any).__mapmaker.claimOf(n, '2502')?.owner !== null, [planned.first] as const);
+    assert.equal((await claim(planned.first, '2500'))?.owner, null);
+    // Run the tool again with a wider range: the same event, written afresh.
+    await page.getByTestId('event-rerun').click();
+    await page.getByTestId('plan-panel').waitFor();
+    assert.match(await text('plan-panel'), /running it again/);
+    await setNumber('plan-range-number', '11');
+    await until('s.planView.plan.recipe.range === 11');
+    const more = await read<number>('s.planView.plan.order.length');
+    assert.ok(more > planned.n, 'a wider wave takes more stars');
+    await page.getByTestId('plan-accept').click();
+    await until('s.gen === null');
+    assert.equal(await events(), before + 1, 'no second event');
+    assert.equal(await held(UNION, '2600'), had + more);
+    assert.equal(await read(`JSON.parse(s.world.get("event", "${waveId}").presentation).change.style`), 'bloom', 'its look is kept');
+    await h.screenshot('wave-written');
+
+    // Ghost, gains and losses, star count; the history ribbon of one star.
+    await setDate('2500');
+    await page.getByTestId('time-ghost').click();
+    await page.getByTestId('time-gains').click();
+    await page.getByTestId('time-count').click();
+    assert.match(await text('time-marked'), /Compared with\s*1 January 2500/);
+    await setDate('2560');
+    assert.deepEqual(await read('[s.compare.ghost, s.compare.gains, s.starCount, s.compare.at.day < s.time.day]'), [true, true, true, true]);
+    await page.keyboard.press('v');
+    const got = await where(planned.first);
+    await page.mouse.click(got[0], got[1]);
+    await page.getByTestId('point-panel').waitFor();
+    await pointerAway();
+    await h.screenshot('ghost-gains-count');
+    await page.getByTestId('time-ghost').click();
+    await page.getByTestId('time-gains').click();
+    assert.equal(await page.getByTestId('time-marked').count(), 0);
+    // Play the history from the timeline, and stop it.
+    await setDate('2500');
+    await page.getByTestId('time-rate').selectOption('20');
+    await page.getByTestId('time-play').click();
+    await until('s.timePlaying');
+    await page.waitForFunction(() => (window as any).__mapmaker.store.time.day > Math.round((2503 - 1970) * 365.2425));
+    await page.getByTestId('time-play').click();
+    await until('!s.timePlaying');
+
+    // A war front: the League attacks along an arrow, and the stars it passes fall in order.
+    await setDate('2600');
+    await page.keyboard.press('f');
+    await page.keyboard.press('2');
+    assert.deepEqual(await read('[s.tool, s.world.get("entity", s.paintValue).name]'), ['front', LEAGUE]);
+    const vega = await star('Vega');
+    const a = await h.toPage(at(vega.x * 1.2, vega.y * 1.2)), b = await h.toPage(at(-vega.x * 0.6, -vega.y * 0.6));
+    await page.mouse.move(a[0], a[1]);
+    await page.mouse.down();
+    await page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 4 });
+    await page.mouse.move(b[0], b[1], { steps: 4 });
+    await page.mouse.up();
+    await page.getByTestId('plan-summary').waitFor();
+    assert.match(await text('plan-summary'), new RegExp(`${LEAGUE} advances`));
+    await page.getByTestId('plan-defender').selectOption(await read<string>(`s.world.all("entity").find((e) => e.name === "${UNION}").id`));
+    await page.getByTestId('plan-occupy').check();
+    await until('s.planView.plan.recipe.occupy && s.planView.plan.recipe.defender');
+    const war = await read<{ n: number; first: string; start: number; end: number }>('({ n: s.planView.plan.order.length, first: s.scene.byId.get(s.planView.plan.order[0].star).name, start: s.planView.plan.start.day, end: s.planView.plan.end.day })');
+    assert.ok(war.n >= 3 && war.end > war.start, `the arrow passes several of the Union's stars (${war.n})`);
+    await h.screenshot('front-plan');
+    await page.getByTestId('plan-accept').click();
+    await until('s.gen === null');
+    assert.equal(await events(), before + 2);
+    const during = await claim(war.first, String(yearOf(war.end) - 1));
+    assert.deepEqual([during?.owner, during?.occupier], [UNION, LEAGUE], 'occupied while the war lasts');
+    const peace = await claim(war.first, String(yearOf(war.end) + 2));
+    assert.deepEqual([peace?.owner, peace?.occupier], [LEAGUE, null], 'and the League\'s at the peace');
+    assert.equal(await read('JSON.parse(s.world.get("event", s.selection.id).presentation).change.style'), 'front');
+    await read(`s.setTime({ day: ${Math.round((war.start + war.end) / 2)}, ms: 0 })`);
+    await pointerAway();
+    await h.screenshot('front-mid-war');
+    // A tool can be opened and put down again with Esc; nothing is written.
+    await page.getByTestId('entity-row').filter({ hasText: LEAGUE }).click();
+    await page.getByTestId('power-merge').click();
+    await page.getByTestId('plan-panel').waitFor();
+    await blur();
+    await page.keyboard.press('Escape');
+    await until('s.gen === null');
+    assert.equal(await events(), before + 2);
+    // A break-away: Shift+drag loops the stars round the Sun into it, and accepting founds the new power.
+    await setDate('2700');
+    const holder = (await claim('Sun', '2700'))!.owner!;
+    await page.getByTestId('entity-row').filter({ hasText: holder }).click();
+    await page.getByTestId('power-split').click();
+    await page.getByTestId('plan-panel').waitFor();
+    assert.match(await text('plan-problem'), /Give the new power a name/);
+    const s0 = await where('Sun');
+    await page.keyboard.down('Shift');
+    await page.mouse.move(s0[0] - 70, s0[1] - 70);
+    await page.mouse.down();
+    for (const [dx, dy] of [[70, -70], [70, 70], [-70, 70], [-70, -60]]) await page.mouse.move(s0[0] + dx, s0[1] + dy, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    await until('s.gen && s.gen.recipe.stars.length >= 1');
+    const name = page.getByTestId('plan-name');
+    await name.fill('Free Stars');
+    await name.press('Enter');
+    await page.getByTestId('plan-summary').waitFor();
+    assert.match(await text('plan-summary'), new RegExp(`Free Stars breaks away from ${holder}`));
+    const powersBefore = await read<number>('s.world.all("entity").filter((e) => e.type_id === "polity" || e.type_id === "faction").length');
+    await page.getByTestId('plan-accept').click();
+    await until('s.gen === null');
+    assert.equal(await read<number>('s.world.all("entity").filter((e) => e.type_id === "polity" || e.type_id === "faction").length'), powersBefore + 1);
+    assert.equal((await claim('Sun', '2701'))?.owner, 'Free Stars');
+    assert.equal((await claim('Sun', '2699'))?.owner, holder);
+    await page.keyboard.press('v');
+    await h.saved();
+  });
+
   await h.step('Style mode: names, heights, fewer stars, the size of the map; undo', async () => {
     await page.getByTestId('mode-style').click();
     await page.getByTestId('star-options').waitFor();

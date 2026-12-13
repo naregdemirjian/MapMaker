@@ -9,6 +9,8 @@ import { starScene, type Star } from '../world-model/stars.ts';
 import { borderSettings, shapeOf, inForce, isPower, isZone, type BorderSettings, type Handle, type TreatyLine } from './settings.ts';
 import { generateBorders, grownRings, type BorderInput, type BorderResult, type GenArea, type GenPower, type GenStar, type Territory, type Strip, type Zone } from './generate.ts';
 import type { Ring } from './grid.ts';
+import { planClaims, NEW_POWER, type PlanView } from './plan.ts';
+import type { EntityRow } from '../world-model/schema.ts';
 
 export interface ScenePower { id: string; name: string; color: string; hidden: boolean; territory: Territory; stars: number }
 export interface SceneZone extends Zone { name: string; color: string }
@@ -45,11 +47,13 @@ export interface BorderSceneOptions {
   settings?: BorderSettings | null;
   /** 2: a quicker, coarser pass. */
   coarse?: number;
+  /** A plan being looked at before it is accepted: its changes are laid over the recorded history. */
+  plan?: PlanView | null;
 }
 
 /** The reach of one star: its own value or its holder's, times what its rank adds. */
-export function starReach(b: BorderSettings, star: Pick<Star, 'id' | 'rank'>, powerId: string): number {
-  return (b.stars[star.id]?.reach ?? shapeOf(b, powerId).reach) * (b.rankReach[star.rank] ?? 1);
+export function starReach(b: BorderSettings, star: Pick<Star, 'id' | 'rank'>, powerId: string, dated?: Map<string, number>): number {
+  return (b.stars[star.id]?.reach ?? dated?.get(powerId) ?? shapeOf(b, powerId).reach) * (b.rankReach[star.rank] ?? 1);
 }
 
 interface Kept { quick: Map<string, BorderScene>; byContent: Map<string, BorderScene>; memo: Map<string, Float32Array>; serial: number }
@@ -67,12 +71,15 @@ export function borderScene(world: World, engine: Engine, spaceId: string, layer
   let k = kept.get(world);
   if (!k) kept.set(world, (k = { quick: new Map(), byContent: new Map(), memo: new Map(), serial: 0 }));
   const coarse = opts.coarse ?? 1;
-  const quickKey = opts.settings ? '' : `${world.revision}|${layerId}|${t.day}|${t.ms}|${coarse}`;
+  const pv = opts.plan && opts.plan.plan.recipe.layerId === layerId ? opts.plan : null;
+  const quickKey = opts.settings ? '' : `${world.revision}|${layerId}|${t.day}|${t.ms}|${coarse}|${pv ? `${pv.plan.key}|${pv.replaces ?? ''}` : ''}`;
   if (quickKey) { const hit = k.quick.get(quickKey); if (hit) return hit; }
 
   const scene = starScene(world, spaceId);
-  const claims = engine.claimState(layerId, t);
+  let claims = engine.claimState(layerId, t, pv?.replaces ?? undefined);
+  if (pv) claims = planClaims(claims, pv.plan, t);
   const entities = new Map(world.all('entity').map((e) => [e.id, e]));
+  if (pv?.plan.newPower) entities.set(NEW_POWER, { id: NEW_POWER, type_id: 'polity', name: pv.plan.newPower.name, color: pv.plan.newPower.color } as EntityRow);
   const handles = b.handles.filter((h) => inForce(h, t) && (h.power === null || isPower(entities.get(h.power))));
   const lines = b.lines.filter((l) => inForce(l, t));
   const alliances = b.alliances.filter((a) => inForce(a, t));
@@ -85,7 +92,7 @@ export function borderScene(world: World, engine: Engine, spaceId: string, layer
     const s = scene.byId.get(id);
     if (!s || !c.owner || !isPower(entities.get(c.owner))) continue;
     stars.push({
-      id, x: s.x, y: s.y, power: c.owner, reach: starReach(b, s, c.owner), strength: b.stars[id]?.strength ?? 1,
+      id, x: s.x, y: s.y, power: c.owner, reach: starReach(b, s, c.owner, claims.reach), strength: b.stars[id]?.strength ?? 1,
       occupier: c.occupier && isPower(entities.get(c.occupier)) ? c.occupier : null,
       rival: c.rival && isPower(entities.get(c.rival)) ? c.rival : null,
       sector: sectorOf(id),
@@ -111,7 +118,7 @@ export function borderScene(world: World, engine: Engine, spaceId: string, layer
     if (isPower(e) && !holders.has(e.id)) holders.set(e.id, 0);
   }
 
-  const powers: GenPower[] = [...holders.keys()].sort().map((id) => ({ id, ...shapeOf(b, id) }));
+  const powers: GenPower[] = [...holders.keys()].sort().map((id) => { const shape = shapeOf(b, id); return { id, ...shape, reach: claims.reach.get(id) ?? shape.reach }; });
   const input: BorderInput = {
     powers, stars,
     handles: handles.map((h) => ({ x: h.x, y: h.y, power: h.power, kind: h.kind, radius: h.radius })),
@@ -142,7 +149,7 @@ export function borderScene(world: World, engine: Engine, spaceId: string, layer
       const s = scene.byId.get(id);
       if (!s || !c.sphere || !isPower(entities.get(c.sphere)) || c.owner === c.sphere) continue;
       const l = sphereStars.get(c.sphere) ?? [];
-      l.push({ x: s.x, y: s.y, r: starReach(b, s, c.sphere) });
+      l.push({ x: s.x, y: s.y, r: starReach(b, s, c.sphere, claims.reach) });
       sphereStars.set(c.sphere, l);
     }
     const spheres: BorderScene['spheres'] = [];

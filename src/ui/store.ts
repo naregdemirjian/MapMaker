@@ -6,8 +6,10 @@ import { Api, ApiError, type JournalState, type ProjectInfo } from './api.ts';
 import { World } from '../world-model/world.ts';
 import { Engine, type ClaimSlot } from '../temporal-engine/engine.ts';
 import type { CommandResult, ClaimMode } from '../domain/commands.ts';
-import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, compare } from '../core-time/index.ts';
-import { borderSettings, type BorderSettings } from '../star-borders/settings.ts';
+import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, compare, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
+import { borderSettings, lookWith, type BorderSettings } from '../star-borders/settings.ts';
+import { buildPlan, parseRecipe, DAYS_PER_YEAR, type Recipe, type PlanView } from '../star-borders/plan.ts';
+import { applyPlan } from '../domain/commands.ts';
 import { borderScene, type BorderScene } from '../star-borders/scene.ts';
 import { type Camera, defaultCamera, defaultStarCamera, fitStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
 import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
@@ -19,7 +21,9 @@ import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 export type Mode = 'world' | 'present';
 /** The territory tools. A planet has the first four; a star map's Territory mode has them all. */
-export type Tool = 'select' | 'lasso' | 'polygon' | 'vertex' | 'claim' | 'handle' | 'treaty' | 'measure';
+export type Tool = 'select' | 'lasso' | 'polygon' | 'vertex' | 'claim' | 'handle' | 'treaty' | 'wave' | 'front' | 'measure';
+/** A history-writing tool being filled in: its recipe, and the event it stands in for when a tool is run again. */
+export interface GenDraft { recipe: Recipe; replaces: string | null }
 /** The working modes of a star map (its fourth mode, Shots, is the presentation mode every world has). */
 export type StarMode = 'stars' | 'territory' | 'style';
 /** The tools of a star map's Stars mode. */
@@ -124,6 +128,19 @@ class AppStore {
   treatyDraft: Array<[number, number]> = [];
   /** Border settings being tried while a slider or a handle is dragged (not yet saved). */
   borderPreview: { layerId: string; settings: BorderSettings } | null = null;
+  // ---- star maps, Territory mode: changing borders
+  /** The tool that writes history being filled in (a wave, a front, a split…): shown on the map before it is accepted. */
+  gen: GenDraft | null = null;
+  /** Another date to compare today with: its borders as a ghost outline, and space won and lost since then. */
+  compare: { at: Instant | null; ghost: boolean; gains: boolean } = { at: null, ghost: false, gains: false };
+  /** The timeline shows a graph of how many stars each power holds. */
+  starCount = false;
+  /** The map's date is running forward, at this many years of the story a second. */
+  timePlaying = false;
+  playRate = 5;
+  private playFrame = 0;
+  private playEnd: { until: Instant; back: Instant | null; rate: number } | null = null;
+  private planMemo: { key: string; view: PlanView } | null = null;
   /** Show present-day country borders over the land while drawing (never exported). */
   referenceBorders = false;
   private queue: Promise<unknown> = Promise.resolve();
@@ -216,6 +233,106 @@ class AppStore {
     if (ev) return { kind: 'new', eventId: ev.id, at: compare(this.time, fromStore(ev.start_day, ev.start_ms)) > 0 ? this.time : null };
     return this.claimWhen === 'change' ? { kind: 'auto', t: this.time } : { kind: 'correct', t: this.time };
   }
+  /** The plan of the tool being filled in, worked out on the map as it stands (null: no tool is open). */
+  get planView(): PlanView | null {
+    if (!this.gen || !this.world || !this.engine || !this.onStarMap) return null;
+    const key = `${this.world.revision}|${this.spaceId}|${JSON.stringify(this.gen)}`;
+    if (this.planMemo?.key !== key) this.planMemo = { key, view: { plan: buildPlan(this.world, this.engine, this.spaceId, this.gen.recipe, this.gen.replaces), replaces: this.gen.replaces } };
+    return this.planMemo.view;
+  }
+  /** Open a history-writing tool with a recipe (the map shows what it would do until it is accepted or cancelled). */
+  startGen(recipe: Recipe, replaces: string | null = null) { this.stopPlay(); this.set({ gen: { recipe, replaces } }); }
+  /** Change part of the open tool's recipe. */
+  patchGen(patch: Partial<Recipe>) { if (this.gen) this.set({ gen: { ...this.gen, recipe: { ...this.gen.recipe, ...patch } as Recipe } }); }
+  cancelGen() { this.stopPlay(); if (this.gen) this.set({ gen: null }); }
+  /** Accept the open tool's plan: it becomes one event, which is then selected. */
+  acceptGen(): string | undefined {
+    const pv = this.planView;
+    if (!pv) return undefined;
+    if (pv.plan.problem) { this.toast(pv.plan.problem, 'error'); return undefined; }
+    this.stopPlay();
+    const r = this.execute((w) => applyPlan(w, this.spaceId, pv.plan, pv.replaces));
+    if (!r) return undefined;
+    const n = pv.plan.order.length;
+    this.set({ gen: null, selection: { kind: 'event', id: r.eventId }, ...(r.powerId ? { paintValue: r.powerId } : {}) });
+    this.fitTimelineTo(pv.plan.start, pv.plan.end);
+    this.toast(pv.replaces ? 'The event was written again.' : n ? `Written as one event: ${n} star${n === 1 ? '' : 's'}.` : 'Written as one event.');
+    return r.eventId;
+  }
+  /** Open the tool that wrote an event again, with the recipe it was made from. */
+  rerun(eventId: string): boolean {
+    const ev = this.world?.get('event', eventId);
+    const recipe = ev ? parseRecipe(ev.fields) : null;
+    const layer = recipe ? this.world!.get('layer', recipe.layerId) : null;
+    if (!ev || !recipe || !layer) return false;
+    if (layer.space_id !== this.spaceId) this.switchSpace(layer.space_id);
+    this.setStarMode('territory');
+    this.set({ layerId: layer.id, time: fromStore(recipe.start[0], recipe.start[1]), tool: recipe.kind === 'wave' || recipe.kind === 'retreat' ? 'wave' : recipe.kind === 'front' ? 'front' : 'select', gen: { recipe, replaces: eventId }, recordEventId: null });
+    return true;
+  }
+  /** Play the open tool's plan on the map: the date runs through it and then comes back. */
+  playPreview() {
+    const pv = this.planView;
+    if (!pv || pv.plan.problem) return;
+    const plan = pv.plan, back = this.time;
+    const lead = plan.end ? 0 : Math.min(lookWith(this.borderSettings.change, plan.look).days, 20 * DAYS_PER_YEAR);
+    const from = addMs(plan.start, -lead * MS_PER_DAY), until = plan.end ?? plan.start;
+    const years = diffMs(from, until) / MS_PER_DAY / DAYS_PER_YEAR;
+    if (!(years > 0)) return;
+    this.time = from;
+    this.startPlay({ until, back, rate: years / (plan.end ? 5 : 2.5) });
+  }
+  /** Start or stop the map's date running forward. */
+  togglePlay(on = !this.timePlaying) { if (on) this.startPlay(null); else this.stopPlay(); }
+  private startPlay(end: { until: Instant; back: Instant | null; rate: number } | null) {
+    this.stopPlay();
+    this.playEnd = end ?? { until: gregorian.fromCivil({ year: Math.floor(this.timeline.end) }), back: null, rate: 0 };
+    if (compare(this.time, this.playEnd.until) >= 0) { this.playEnd = null; return; }
+    this.timePlaying = true;
+    let last = performance.now();
+    const step = (now: number): void => {
+      const end = this.playEnd;
+      if (!this.timePlaying || !end) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      let t = addMs(this.time, (end.rate || this.playRate) * dt * DAYS_PER_YEAR * MS_PER_DAY);
+      if (compare(t, end.until) >= 0) {
+        t = end.until;
+        this.time = t;
+        this.timePlaying = false;
+        this.playEnd = null;
+        this.notify();
+        // A preview rests on its last picture for a moment, then the date goes back to where it was.
+        if (end.back) setTimeout(() => { if (!this.timePlaying && compare(this.time, end.until) === 0) this.setTime(end.back!); }, 900);
+        return;
+      }
+      this.time = t;
+      this.notify();
+      this.playFrame = requestAnimationFrame(step);
+    };
+    this.notify();
+    this.playFrame = requestAnimationFrame(step);
+  }
+  stopPlay() {
+    if (!this.timePlaying) return;
+    cancelAnimationFrame(this.playFrame);
+    const back = this.playEnd?.back ?? null;
+    this.timePlaying = false;
+    this.playEnd = null;
+    if (back) this.time = back;
+    this.notify();
+  }
+  /** Widen the timeline, if need be, to show a span of time. */
+  fitTimelineTo(a: Instant, b: Instant | null) {
+    const year = (t: Instant): number => t.day / 365.2425 + 1970;
+    const lo = year(a), hi = year(b ?? a), pad = Math.max(2, (hi - lo) * 0.1);
+    const { start, end } = this.timeline;
+    // Out of sight, at the very edge, or too small to see: show the span with room on both sides.
+    if (lo - pad < start || hi + pad > end || (hi - lo) < (end - start) * 0.04) {
+      const room = Math.max(10, (hi - lo) * 0.75);
+      this.set({ timeline: { start: lo - room, end: hi + room } });
+    }
+  }
   /** The selected stars' ids (none unless stars are what is selected). */
   get starIds(): string[] { return this.selection?.kind === 'stars' ? this.selection.ids : []; }
 
@@ -223,7 +340,7 @@ class AppStore {
   switchSpace(id: string) {
     if (!this.world?.get('map_space', id)) return;
     const layer = this.world.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
-    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], laneFrom: null, contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', tool: 'select', treatyDraft: [], borderPreview: null });
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], laneFrom: null, contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', tool: 'select', treatyDraft: [], borderPreview: null, gen: null, timePlaying: false, compare: { at: null, ghost: false, gains: false } });
   }
 
   /** Select stars: replacing the selection, adding to it, or flipping each one in or out of it. */
@@ -239,7 +356,7 @@ class AppStore {
   /** Change mode on a star map, dropping whatever the new mode has no use for. */
   setStarMode(mode: StarMode) {
     const keep = this.selection && (mode === 'stars' ? this.selection.kind === 'stars' || this.selection.kind === 'starGroup' : mode === 'territory' ? this.selection.kind !== 'stars' && this.selection.kind !== 'starGroup' : false);
-    this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null, treatyDraft: [], measure: [], borderPreview: null });
+    this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null, treatyDraft: [], measure: [], borderPreview: null, gen: mode === 'territory' ? this.gen : null, timePlaying: false });
   }
 
   /** Bring a star to the middle of the view (zooming in if the view is far out). */
@@ -309,6 +426,9 @@ class AppStore {
       this.paintValue = null;
       this.treatyDraft = [];
       this.borderPreview = null;
+      this.gen = null;
+      this.timePlaying = false;
+      this.compare = { at: null, ghost: false, gains: false };
       this.halted = false;
       this.offline = null;
       this.fitTimeline();
@@ -427,6 +547,7 @@ class AppStore {
     if (this.laneFrom && !this.world.get('star', this.laneFrom)) this.laneFrom = null;
     if (this.paintValue && !this.world.get('entity', this.paintValue)) this.paintValue = null;
     if (this.borderPreview && !this.world.get('layer', this.borderPreview.layerId)) this.borderPreview = null;
+    if (this.gen && (!this.world.get('layer', this.gen.recipe.layerId) || (this.gen.replaces && !this.world.get('event', this.gen.replaces)))) this.gen = null;
     if (!s) return;
     if (s.kind === 'handle' || s.kind === 'treaty' || s.kind === 'alliance') {
       const b = this.borderSettings;

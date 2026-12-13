@@ -18,9 +18,10 @@ import {
 import { seedToRow, isStarClass, starGroupStyle, type StarSeed } from '../world-model/stars.ts';
 import { ZONE_ENTITY_TYPE } from '../world-model/star-upgrade.ts';
 import {
-  borderSettings, styleWithBorders, clampTo, pairKey, isPower, LIMITS,
-  type BorderSettings, type PowerShape, type PowerBorder, type Handle, type TreatyLine, type Alliance, type StoredInstant,
+  borderSettings, styleWithBorders, clampTo, pairKey, isPower, LIMITS, CHANGE_STYLES, CHANGE_EASES, MAX_CHANGE_DAYS, parseChangeLook,
+  type BorderSettings, type PowerShape, type PowerBorder, type Handle, type TreatyLine, type Alliance, type StoredInstant, type ChangeLook, type EventChangeLook,
 } from '../star-borders/settings.ts';
+import { NEW_POWER, type ChangePlan } from '../star-borders/plan.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: RowDiff[]; result: T }
 
@@ -896,16 +897,16 @@ function appendClaims(tx: Tx, effectId: string, entries: ClaimResolution['stars'
   const ef = tx.world.get('effect', effectId)!;
   const res = parseJSON<Partial<ClaimResolution>>(ef.resolution, {});
   const stars = Array.isArray(res.stars) ? res.stars : [];
-  tx.patch('effect', effectId, { resolution: JSON.stringify({ stars: [...stars, ...entries] } satisfies ClaimResolution) });
+  tx.patch('effect', effectId, { resolution: JSON.stringify({ ...res, stars: [...stars, ...entries] } satisfies ClaimResolution) });
 }
 
-function insertClaimEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; at: Instant | null; entries: ClaimResolution['stars'] }): string {
+function insertClaimEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; at: Instant | null; entries: ClaimResolution['stars']; reach?: ClaimResolution['reach'] }): string {
   const id = newId('eff');
   const at = o.at ? toStore(o.at) : null;
   tx.insert('effect', {
     id, event_id: o.eventId, ordinal: nextOrdinal(tx.world, o.eventId), kind: 'claim', space_id: o.spaceId, layer_id: o.layerId,
     at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent: JSON.stringify({ op: 'claim' }),
-    resolution: JSON.stringify({ stars: o.entries } satisfies ClaimResolution), basis_hash: '',
+    resolution: JSON.stringify((o.reach?.length ? { stars: o.entries, reach: o.reach } : { stars: o.entries }) satisfies ClaimResolution), basis_hash: '',
   });
   return id;
 }
@@ -999,6 +1000,111 @@ export function claimStars(world: World, engine: Engine, o: ClaimInput): Command
   });
 }
 
+// ---------------------------------------------------------------- changes of border written by a tool
+// A wave, a front, a retreat, a cession, a split, a merger or a change of reach is worked out as a
+// plan first (star-borders/plan.ts) and looked at on the map. Accepting it writes one event: every
+// star's change on its own date inside it, and the recipe kept with it so the tool can be run again.
+
+/** Accept a plan as one event. `replaces`: the event a re-run stands in for (its changes on this layer are rewritten, its name and look kept). */
+export function applyPlan(world: World, spaceId: string, plan: ChangePlan, replaces: string | null = null): CommandResult<{ eventId: string; powerId: string | null }> {
+  if (plan.problem) throw new Error(plan.problem);
+  const layer = world.get('layer', plan.recipe.layerId);
+  if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition' || !starMapSettings(world.get('map_space', spaceId))) throw new Error('This only works on a territory layer of a star map.');
+  const old = replaces ? world.get('event', replaces) : null;
+  if (replaces && (!old || old.id === BASE_EVENT_ID)) throw new Error('The event to run again no longer exists.');
+  for (const s of plan.steps) {
+    if (s.value && s.value !== NEW_POWER && !isPower(world.get('entity', s.value))) throw new Error('A power in this plan no longer exists.');
+    for (const id of s.stars) if (world.get('star', id)?.space_id !== spaceId) throw new Error('A star in this plan no longer exists.');
+  }
+  if (plan.steps.some((s) => s.value === NEW_POWER) && !plan.newPower) throw new Error('The plan names a new power but does not say what to call it.');
+  return run(world, plan.name, (tx) => {
+    let powerId: string | null = null;
+    if (plan.newPower) {
+      powerId = newId('ent');
+      tx.insert('entity', { id: powerId, type_id: 'polity', branch_id: MAIN_BRANCH, name: plan.newPower.name.trim(), color: plan.newPower.color || suggestColor(world), notes: '', created_seq: world.nextSeq('entity') });
+    }
+    // Once made, the new power is an ordinary one: a re-run of the recipe finds it by its id.
+    const recipe = plan.recipe.kind === 'split' && powerId ? { ...plan.recipe, into: powerId } : plan.recipe;
+    const fields = JSON.stringify({ gen: recipe });
+    let eventId: string;
+    if (old) {
+      eventId = old.id;
+      for (const ef of world.all('effect').filter((f) => f.event_id === old.id && f.kind === 'claim' && f.layer_id === layer.id)) tx.remove('effect', ef.id);
+      const [sd, sm] = toStore(plan.start), end = plan.end ? toStore(plan.end) : null;
+      tx.update('event', { ...old, start_day: sd, start_ms: sm, end_day: end ? end[0] : null, end_ms: end ? end[1] : null, fields });
+    } else {
+      eventId = insertEventIn(tx, { name: plan.name, type_id: plan.type, start: plan.start, end: plan.end });
+      tx.patch('event', eventId, { fields, presentation: JSON.stringify(Object.keys(plan.look).length ? { change: plan.look } : {}) });
+    }
+    const dated = new Map<string, { at: Instant; entries: ClaimResolution['stars']; reach: NonNullable<ClaimResolution['reach']> }>();
+    const on = (at: Instant) => {
+      const key = `${at.day}:${at.ms}`;
+      let g = dated.get(key);
+      if (!g) dated.set(key, (g = { at, entries: [], reach: [] }));
+      return g;
+    };
+    for (const s of plan.steps) on(s.at).entries.push([s.stars, s.slot, s.value === NEW_POWER ? powerId : s.value]);
+    for (const r of plan.reach) on(r.at).reach.push([r.power, r.reach]);
+    for (const g of [...dated.values()].sort((a, b) => compare(a.at, b.at))) {
+      insertClaimEffect(tx, { eventId, spaceId, layerId: layer.id, at: compare(g.at, plan.start) === 0 ? null : g.at, entries: g.entries, reach: g.reach });
+    }
+    return { eventId, powerId };
+  });
+}
+
+/** Move the date on which one star changes inside an event (a star of a wave or a front, say), keeping everything else as written. */
+export function moveClaimDate(world: World, o: { eventId: string; layerId: string; starId: string; from: Instant; to: Instant }): CommandResult {
+  const ev = world.get('event', o.eventId);
+  if (!ev || ev.id === BASE_EVENT_ID) throw new Error('That event no longer exists.');
+  const start = fromStore(ev.start_day, ev.start_ms);
+  if (compare(o.to, start) < 0) throw new Error('A change cannot come before its event starts. Move the start of the event first.');
+  if (compare(o.to, o.from) === 0) return run(world, 'Change the date', () => undefined);
+  const name = world.get('star', o.starId)?.name ?? 'a star';
+  return run(world, `Change the date ${name} changes hands`, (tx) => {
+    const moved: ClaimResolution['stars'] = [];
+    let spaceId = '';
+    for (const ef of world.all('effect').filter((f) => f.event_id === ev.id && f.kind === 'claim' && f.layer_id === o.layerId)) {
+      if (compare(effectTime(ef, ev), o.from) !== 0) continue;
+      spaceId = ef.space_id ?? '';
+      const res = parseJSON<Partial<ClaimResolution>>(ef.resolution, {});
+      const keep: ClaimResolution['stars'] = [];
+      for (const [stars, slot, value] of Array.isArray(res.stars) ? res.stars : []) {
+        if (!stars.includes(o.starId)) { keep.push([stars, slot, value]); continue; }
+        moved.push([[o.starId], slot, value]);
+        const rest = stars.filter((id) => id !== o.starId);
+        if (rest.length) keep.push([rest, slot, value]);
+      }
+      if (!keep.length && !res.reach?.length) tx.remove('effect', ef.id);
+      else tx.patch('effect', ef.id, { resolution: JSON.stringify({ ...res, stars: keep }) });
+    }
+    if (!moved.length) throw new Error('That star does not change on that date in this event.');
+    const stored = toStore(o.to), atStart = compare(o.to, start) === 0;
+    const same = world.all('effect').find((f) => f.event_id === ev.id && f.kind === 'claim' && f.layer_id === o.layerId && compare(effectTime(f, ev), o.to) === 0);
+    if (same) appendClaims(tx, same.id, moved);
+    else insertClaimEffect(tx, { eventId: ev.id, spaceId, layerId: o.layerId, at: atStart ? null : o.to, entries: moved });
+    // The event grows to hold a change moved past its end.
+    const end = ev.end_day !== null && ev.end_ms !== null ? fromStore(ev.end_day, ev.end_ms) : start;
+    if (compare(o.to, end) > 0) tx.patch('event', ev.id, { end_day: stored[0], end_ms: stored[1] });
+  });
+}
+
+/** How an event's own border changes look. A value given as null goes back to following the map's. */
+export function setEventChangeLook(world: World, eventId: string, patch: { [K in keyof EventChangeLook]?: EventChangeLook[K] | null }): CommandResult {
+  const ev = world.get('event', eventId);
+  if (!ev) throw new Error('That event no longer exists.');
+  if (patch.style && !CHANGE_STYLES.includes(patch.style)) throw new Error('That is not a way a change can look.');
+  if (patch.ease && !CHANGE_EASES.includes(patch.ease)) throw new Error('That is not a way a change can move.');
+  if (patch.days !== undefined && patch.days !== null && !(Number.isFinite(patch.days) && patch.days >= 0)) throw new Error('That is not a length of time.');
+  return run(world, 'Change how the change looks', (tx) => {
+    const all = parseJSON<Record<string, unknown>>(ev.presentation, {});
+    const look: Record<string, unknown> = { ...parseChangeLook(all.change) };
+    for (const [k, v] of Object.entries(patch)) { if (v === null) delete look[k]; else if (v !== undefined) look[k] = k === 'days' ? Math.min(MAX_CHANGE_DAYS, v as number) : v; }
+    const next = { ...all };
+    if (Object.keys(look).length) next.change = look; else delete next.change;
+    tx.patch('event', eventId, { presentation: JSON.stringify(next) });
+  });
+}
+
 // ---------------------------------------------------------------- how borders are shaped
 // Reach, roundness and the rest are rules for drawing, kept with the layer (star-borders/settings.ts).
 // They are not history: they apply on every date.
@@ -1026,12 +1132,13 @@ const SHAPE_WORDS: Record<keyof PowerShape | 'sphere' | 'known' | 'gap', string>
   reach: 'reach', roundness: 'roundness', bridging: 'bridging', strength: 'strength', tidy: 'tidying', sphere: 'sphere of influence', known: 'known space', gap: 'gap',
 };
 
-export interface MapBorderPatch extends Partial<PowerShape> { on?: boolean; gap?: number; rings?: boolean; names?: boolean; rankReach?: [number, number, number]; known?: string | null }
+export interface MapBorderPatch extends Partial<PowerShape> { on?: boolean; gap?: number; rings?: boolean; names?: boolean; rankReach?: [number, number, number]; known?: string | null; change?: Partial<ChangeLook> }
 
 /** Change the values every power starts from, and the map-wide switches. */
 export function setMapBorders(world: World, layerId: string, patch: MapBorderPatch, label?: string): CommandResult {
   const keys = Object.keys(patch) as Array<keyof MapBorderPatch>;
   const auto = patch.on !== undefined ? (patch.on ? 'Work borders out from held stars' : 'Stop working borders out from held stars')
+    : patch.change ? 'Change how border changes look'
     : keys.length === 1 && keys[0] in SHAPE_WORDS ? `Change the ${SHAPE_WORDS[keys[0] as keyof typeof SHAPE_WORDS]} of every power` : 'Change how borders are drawn';
   return changeBorders(world, layerId, label ?? auto, (b) => {
     for (const k of SHAPE_KEYS) { const v = patch[k]; if (v !== undefined) { if (!finite(v)) throw new Error('That is not a number.'); b.defaults = { ...b.defaults, [k]: clampTo(k, v) }; } }
@@ -1043,6 +1150,13 @@ export function setMapBorders(world: World, layerId: string, patch: MapBorderPat
     if (patch.known !== undefined) {
       if (patch.known && patch.known !== 'all' && !isPower(world.get('entity', patch.known))) throw new Error('That power no longer exists.');
       b.known = patch.known;
+    }
+    if (patch.change) {
+      const c = patch.change;
+      if (c.style !== undefined && !CHANGE_STYLES.includes(c.style)) throw new Error('That is not a way a change can look.');
+      if (c.ease !== undefined && !CHANGE_EASES.includes(c.ease)) throw new Error('That is not a way a change can move.');
+      if (c.days !== undefined && !(finite(c.days) && c.days >= 0)) throw new Error('That is not a length of time.');
+      b.change = { style: c.style ?? b.change.style, days: c.days !== undefined ? Math.min(MAX_CHANGE_DAYS, c.days) : b.change.days, ease: c.ease ?? b.change.ease };
     }
   });
 }

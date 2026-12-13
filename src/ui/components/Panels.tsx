@@ -399,6 +399,9 @@ function describeEffect(s: ReturnType<typeof useStore>, f: EffectRow): string {
         : g.slot === 'occupier' ? (g.value ? `${stars(g.stars)} occupied by ${name(g.value)}` : `occupation of ${stars(g.stars)} ends`)
         : g.slot === 'rival' ? (g.value ? `${stars(g.stars)} disputed by ${name(g.value)}` : `dispute over ${stars(g.stars)} ends`)
         : g.value ? `${stars(g.stars)} in the sphere of ${name(g.value)}` : `${stars(g.stars)} leave every sphere`));
+    for (const [power, reach] of Array.isArray(res.reach) ? res.reach : []) {
+      parts.push(reach === null ? `the reach of ${name(power)} returns to its usual value` : `the reach of ${name(power)} becomes ${Number(reach.toFixed(2))} light-years`);
+    }
     return `${layer}: ${parts.join('; ') || 'nothing'}${when}`;
   }
   const res = parseJSON<Resolution>(f.resolution, { set: [] });
@@ -410,7 +413,7 @@ function describeEffect(s: ReturnType<typeof useStore>, f: EffectRow): string {
   return `${layer}: ${parts.join('; ')}${when}`;
 }
 
-export function EventPanel({ id }: { id: string }) {
+export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode }) {
   const s = useStore();
   const w = s.world!;
   const e = w.get('event', id);
@@ -418,7 +421,9 @@ export function EventPanel({ id }: { id: string }) {
   const [desc, setDesc] = useState(e?.description ?? '');
   const [annexFrom, setAnnexFrom] = useState('');
   const [annexTo, setAnnexTo] = useState('');
+  const [allEffects, setAllEffects] = useState(false);
   useEffect(() => { setName(e?.name ?? ''); setDesc(e?.description ?? ''); }, [id, e?.name, e?.description]);
+  useEffect(() => setAllEffects(false), [id]);
   if (!e) return null;
   const base = id === BASE_EVENT_ID;
   const effects = w.all('effect').filter((f) => f.event_id === id).sort((a, b) => a.ordinal - b.ordinal);
@@ -454,8 +459,10 @@ export function EventPanel({ id }: { id: string }) {
           {end && <button onClick={() => s.setTime(end)}>Go to end</button>}
         </div>
       </>}
+      {!base && extra}
       <h4>Changes</h4>
-      {effects.map((f) => (
+      {effects.length > 8 && !allEffects && <div className="muted" data-testid="effects-folded">{effects.length} dated changes, one after another. <button className="link" onClick={() => setAllEffects(true)}>Show them all</button></div>}
+      {(effects.length > 8 && !allEffects ? [] : effects).map((f) => (
         <div key={f.id} className="effect">
           <div>{describeEffect(s, f)}</div>
           {!base && f.layer_id && (

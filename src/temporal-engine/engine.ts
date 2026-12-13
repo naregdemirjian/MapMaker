@@ -44,7 +44,11 @@ export interface FaceState {
 export type ClaimSlot = 'owner' | 'occupier' | 'rival' | 'sphere';
 export const CLAIM_SLOTS: ClaimSlot[] = ['owner', 'occupier', 'rival', 'sphere'];
 /** What a claim effect stores: lists of stars, the slot they change and the power put there (null clears it). */
-export interface ClaimResolution { stars: Array<[string[], ClaimSlot, string | null]> }
+export interface ClaimResolution {
+  stars: Array<[string[], ClaimSlot, string | null]>;
+  /** Changes of reach on this date: a power and its new reach in light-years (null: back to what its settings say). */
+  reach?: Array<[string, number | null]>;
+}
 
 /** One dated claim on one star. Ordered among claims exactly as assignments are among parcels. */
 export interface Claim {
@@ -148,6 +152,10 @@ export class Engine {
   private effectAssignments = new Map<string, Assignment[]>();
   /** Claims on stars: per layer, per star and slot (`${starId}|${slot}`), in order. */
   private claimLines = new Map<string, Map<string, Claim[]>>();
+  /** Dated changes of reach: per layer, per power, in order. */
+  private reachLines = new Map<string, Map<string, ReachClaim[]>>();
+  /** The dated moments at which who holds what (or a reach) changes: per layer, in order, one entry a moment. */
+  private claimTimes = new Map<string, ClaimChange[]>();
   private changeTimes: Instant[] = [];
   private conflictList: Conflict[] = [];
   /** Problems found in the history, always current with the tables. */
@@ -174,6 +182,8 @@ export class Engine {
     this.timelines.clear();
     this.effectAssignments.clear();
     this.claimLines.clear();
+    this.reachLines.clear();
+    this.claimTimes.clear();
     this.claimCache.clear();
     this.conflictList = [];
     const events = new Map(w.all('event').map((e) => [e.id, e]));
@@ -189,8 +199,15 @@ export class Engine {
       if (!layer || !arr) { this.conflictList.push({ kind: 'broken', effectId: ef.id, eventId: ev.id, message: 'This change refers to a layer or map that no longer exists.' }); continue; }
       const t = effectTime(ef, ev);
       if (ef.kind === 'claim') {
-        this.compileClaims(ef, ev, layer.id, t);
-        if (t.day !== -Infinity) times.set(`${t.day}:${t.ms}`, t);
+        const any = this.compileClaims(ef, ev, layer.id, t);
+        if (t.day !== -Infinity) {
+          times.set(`${t.day}:${t.ms}`, t);
+          if (any) {
+            const l = this.claimTimes.get(layer.id);
+            const c: ClaimChange = { t, eventId: ev.id };
+            if (l) l.push(c); else this.claimTimes.set(layer.id, [c]);
+          }
+        }
         continue;
       }
       const spec = parseJSON<TransitionSpec | null>(ef.transition, null);
@@ -219,23 +236,47 @@ export class Engine {
       });
       this.effectAssignments.set(ef.id, list);
       if (compiled && compiled.origin) compiled.maxDist = this.regionMaxDistance(arr, list.map((a) => a.face), compiled.origin);
-      if (t.day !== -Infinity) times.set(`${t.day}:${t.ms}`, t);
+      if (t.day !== -Infinity) {
+        times.set(`${t.day}:${t.ms}`, t);
+        // An area drawn by hand on a star map moves the generated borders too, so it is a moment they change.
+        if (list.length) {
+          const l = this.claimTimes.get(layer.id);
+          const c: ClaimChange = { t, eventId: ev.id };
+          if (l) l.push(c); else this.claimTimes.set(layer.id, [c]);
+        }
+      }
       if (compiled && end) times.set(`${end.day}:${end.ms}`, end);
     }
     for (const lm of this.timelines.values()) for (const tl of lm.values()) tl.sort(orderCmp);
     for (const lm of this.claimLines.values()) for (const tl of lm.values()) tl.sort(orderCmp);
+    for (const lm of this.reachLines.values()) for (const tl of lm.values()) tl.sort(orderCmp);
+    for (const [layerId, l] of this.claimTimes) {
+      l.sort((a, b) => compare(a.t, b.t));
+      // One entry a moment: the last event recorded there speaks for it.
+      this.claimTimes.set(layerId, l.filter((c, i) => i === l.length - 1 || compare(c.t, l[i + 1].t) !== 0));
+    }
     this.changeTimes = [...times.values()].sort(compare);
     this.compiledRevision = w.revision;
     this.detectConflicts(effects, events);
   }
 
   /** Add one claim effect's entries to the claim timelines. Stars that no longer exist are passed over. */
-  private compileClaims(ef: EffectRow, ev: EventRow, layerId: string, t: Instant): void {
+  private compileClaims(ef: EffectRow, ev: EventRow, layerId: string, t: Instant): boolean {
     const w = this.world;
     const res = parseJSON<Partial<ClaimResolution>>(ef.resolution, {});
     let lm = this.claimLines.get(layerId);
     if (!lm) this.claimLines.set(layerId, (lm = new Map()));
-    let broken = false;
+    let broken = false, any = false;
+    (Array.isArray(res.reach) ? res.reach : []).forEach((item, entry) => {
+      if (!Array.isArray(item) || typeof item[0] !== 'string' || !(item[1] === null || (typeof item[1] === 'number' && Number.isFinite(item[1]) && item[1] > 0))) return;
+      if (!w.get('entity', item[0])) { broken = true; return; }
+      let rm = this.reachLines.get(layerId);
+      if (!rm) this.reachLines.set(layerId, (rm = new Map()));
+      const c: ReachClaim = { t, value: item[1], effectId: ef.id, eventId: ev.id, precedence: ev.precedence, eventSeq: ev.created_seq, ordinal: ef.ordinal, entry, power: item[0] };
+      const tl = rm.get(item[0]);
+      if (tl) tl.push(c); else rm.set(item[0], [c]);
+      any = true;
+    });
     (Array.isArray(res.stars) ? res.stars : []).forEach((item, entry) => {
       if (!Array.isArray(item) || !Array.isArray(item[0]) || !CLAIM_SLOTS.includes(item[1])) return;
       const [stars, slot, value] = item;
@@ -246,9 +287,11 @@ export class Engine {
         const key = `${star}|${slot}`;
         const tl = lm!.get(key);
         if (tl) tl.push(c); else lm!.set(key, [c]);
+        any = true;
       }
     });
     if (broken) this.conflictList.push({ kind: 'broken', effectId: ef.id, eventId: ev.id, message: 'This change gives stars to someone who no longer exists.' });
+    return any;
   }
 
   /** The latest claim on one slot of a star at or before t (null: never set). */
@@ -271,21 +314,26 @@ export class Engine {
    * that no longer exist count as nobody; an occupier or rival counts only while the star has an
    * owner other than itself. Recent answers are reused; callers must not modify the result.
    */
-  claimState(layerId: string, t: Instant): ClaimState {
+  claimState(layerId: string, t: Instant, without?: string): ClaimState {
     this.ensure();
     const key = `${layerId}|${t.day}|${t.ms}`;
-    const hit = this.claimCache.get(key);
+    const hit = without ? undefined : this.claimCache.get(key);
     if (hit) return hit;
-    const w = this.world;
-    const stars = new Map<string, StarClaim>();
-    const raw = new Map<string, StarClaim>();
-    for (const [k, tl] of this.claimLines.get(layerId) ?? []) {
+    /** The latest entry of a line at or before t, passing over the event left out. */
+    const latest = <T extends { t: Instant; eventId: string }>(tl: T[]): T | null => {
       let lo = 0, hi = tl.length - 1, idx = -1;
       while (lo <= hi) {
         const mid = (lo + hi) >> 1;
         if (compare(tl[mid].t, t) <= 0) { idx = mid; lo = mid + 1; } else hi = mid - 1;
       }
-      const v = idx >= 0 ? tl[idx].value : null;
+      if (without) while (idx >= 0 && tl[idx].eventId === without) idx--;
+      return idx >= 0 ? tl[idx] : null;
+    };
+    const w = this.world;
+    const stars = new Map<string, StarClaim>();
+    const raw = new Map<string, StarClaim>();
+    for (const [k, tl] of this.claimLines.get(layerId) ?? []) {
+      const v = latest(tl)?.value ?? null;
       if (!v || !w.get('entity', v)) continue;
       const cut = k.lastIndexOf('|');
       const star = k.slice(0, cut), slot = k.slice(cut + 1) as ClaimSlot;
@@ -304,10 +352,70 @@ export class Engine {
       stars.set(id, c);
       parts.push(`${id}:${c.owner ?? ''}:${c.occupier ?? ''}:${c.rival ?? ''}:${c.sphere ?? ''}`);
     }
-    const state: ClaimState = { stars, key: hashText(parts.join(';')) };
+    const reach = new Map<string, number>();
+    for (const [power, tl] of this.reachLines.get(layerId) ?? []) {
+      const v = latest(tl)?.value ?? null;
+      if (v !== null && w.get('entity', power)) reach.set(power, v);
+    }
+    for (const id of [...reach.keys()].sort()) parts.push(`~${id}:${reach.get(id)}`);
+    const state: ClaimState = { stars, reach, key: hashText(parts.join(';')) };
+    if (without) return state;
     if (this.claimCache.size >= 16) this.claimCache.delete(this.claimCache.keys().next().value!);
     this.claimCache.set(key, state);
     return state;
+  }
+
+  /** The dated moments at which who holds what changes on a layer, in order (each with the event that speaks for it). */
+  claimChanges(layerId: string): ClaimChange[] {
+    this.ensure();
+    return this.claimTimes.get(layerId) ?? [];
+  }
+
+  /** The first change on a layer after t, and the last at or before it. */
+  claimChangeAfter(layerId: string, t: Instant): ClaimChange | null {
+    const l = this.claimChanges(layerId);
+    let lo = 0, hi = l.length - 1, idx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (compare(l[mid].t, t) > 0) { idx = mid; hi = mid - 1; } else lo = mid + 1;
+    }
+    return idx >= 0 ? l[idx] : null;
+  }
+  claimChangeAtOrBefore(layerId: string, t: Instant): ClaimChange | null {
+    const l = this.claimChanges(layerId);
+    let lo = 0, hi = l.length - 1, idx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (compare(l[mid].t, t) <= 0) { idx = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return idx >= 0 ? l[idx] : null;
+  }
+
+  /**
+   * How many stars each power holds through time: the count as things are set up, then after every
+   * dated change of owner (for the star-count graph).
+   */
+  ownerCounts(layerId: string): Array<{ t: Instant; counts: Map<string, number> }> {
+    this.ensure();
+    const w = this.world;
+    const all: Claim[] = [];
+    for (const [k, tl] of this.claimLines.get(layerId) ?? []) if (k.endsWith('|owner')) all.push(...tl);
+    all.sort(orderCmp);
+    const holder = new Map<string, string | null>(), counts = new Map<string, number>();
+    const out: Array<{ t: Instant; counts: Map<string, number> }> = [];
+    let i = 0;
+    while (i < all.length) {
+      const t = all[i].t;
+      for (; i < all.length && compare(all[i].t, t) === 0; i++) {
+        const c = all[i], was = holder.get(c.star) ?? null, now = c.value && w.get('entity', c.value) ? c.value : null;
+        if (was === now) continue;
+        if (was) counts.set(was, (counts.get(was) ?? 1) - 1);
+        if (now) counts.set(now, (counts.get(now) ?? 0) + 1);
+        holder.set(c.star, now);
+      }
+      out.push({ t, counts: new Map([...counts].filter(([, n]) => n > 0)) });
+    }
+    return out;
   }
 
   /** The claim on one star at time t (nobody's if nothing is recorded). */
@@ -573,7 +681,15 @@ export class Engine {
 }
 
 /** Who holds the stars of a layer at one moment, with a short key that changes whenever the answer does. */
-export interface ClaimState { stars: Map<string, StarClaim>; key: string }
+export interface ClaimState {
+  stars: Map<string, StarClaim>;
+  /** Powers whose reach was changed on a date, and what it is now (light-years). */
+  reach: Map<string, number>;
+  key: string;
+}
+/** One dated moment at which claims change, and the event that says how the change looks. */
+export interface ClaimChange { t: Instant; eventId: string }
+interface ReachClaim { t: Instant; value: number | null; effectId: string; eventId: string; precedence: number; eventSeq: number; ordinal: number; entry: number; power: string }
 
 export function hashText(s: string): string {
   let h1 = 0x811c9dc5, h2 = 0x9e3779b9;

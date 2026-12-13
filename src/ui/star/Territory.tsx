@@ -14,7 +14,8 @@ import { CLAIM_SLOTS, parseJSON, type ClaimSlot, type ClaimResolution, type Reso
 import { fromStore, toStore, compare } from '../../core-time/index.ts';
 import { isPower, isZone, shapeOf, pairKey, inForce, LIMITS, type PowerShape, type StoredInstant } from '../../star-borders/settings.ts';
 import { starReach } from '../../star-borders/scene.ts';
-import { TERRITORY_TOOLS, SLOT_WORDS, zonesOf, claimOf, giveStars, newEntity, previewBorders, neighboursOf, handleName, tidyNumber, holderAt } from './territory.ts';
+import { TERRITORY_TOOLS, SLOT_WORDS, zonesOf, claimOf, giveStars, newEntity, previewBorders, neighboursOf, handleName, tidyNumber, holderAt, startChange, startCession } from './territory.ts';
+import { GenPanel, MapChangeLook, EventChanges } from './Changes.tsx';
 import * as cmd from '../../domain/commands.ts';
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
@@ -193,6 +194,20 @@ export function TerritoryOptions() {
             {SWEEPS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
           </select>
         </>}
+        {t === 'wave' && (s.gen && (s.gen.recipe.kind === 'wave' || s.gen.recipe.kind === 'retreat')
+          ? <span className="muted">{s.planView?.plan.problem ?? s.planView?.plan.name} · set it up in the panel on the right, then <b>Accept</b>.</span>
+          : <>
+            {power && <span className="swatch big" style={{ background: power.color }} />}
+            <label className="inline" title="The power that spreads. Keys 1 to 9 choose it."><PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Whoever holds the star" testId="wave-power" /></label>
+            <span className="muted">Click the star it spreads from.</span>
+          </>)}
+        {t === 'front' && (s.gen?.recipe.kind === 'front'
+          ? <span className="muted">{s.planView?.plan.problem ?? s.planView?.plan.name} · set it up in the panel on the right, then <b>Accept</b>.</span>
+          : <>
+            {power && <span className="swatch big" style={{ background: power.color }} />}
+            <label className="inline" title="The attacker. Keys 1 to 9 choose it.">Attacker <PowerSelect value={power?.id ?? null} onChange={(id) => s.set({ paintValue: id })} none="Whoever holds where the arrow starts" testId="front-power" /></label>
+            <span className="muted">Drag an arrow the way the attack goes.</span>
+          </>)}
         {t === 'handle' && <>
           <span className="seg">
             <button className={s.newHandle.kind === 'pull' ? 'on' : ''} onClick={() => s.set({ newHandle: { ...s.newHandle, kind: 'pull' } })} title="The chosen power's border reaches out to the handle, as if it held a star there" data-testid="handle-pull">Pull out</button>
@@ -234,15 +249,17 @@ export function TerritoryInspector() {
   const e = sel?.kind === 'entity' ? s.world!.get('entity', sel.id) : null;
   return (
     <aside className="right" data-testid="territory-inspector">
+      {s.gen ? <GenPanel /> : <>
       {(!sel || (sel.kind === 'entity' && !e)) && <BordersPanel />}
       {e && isPower(e) && <PowerPanel key={e.id} id={e.id} />}
       {e && isZone(e) && <ZonePanel key={e.id} id={e.id} />}
       {e && !isPower(e) && !isZone(e) && <EntityPanel id={e.id} />}
-      {sel?.kind === 'event' && <EventPanel id={sel.id} />}
+      {sel?.kind === 'event' && <EventPanel id={sel.id} extra={<EventChanges id={sel.id} />} />}
       {sel?.kind === 'point' && <PlacePanel lon={sel.lon} lat={sel.lat} />}
       {sel?.kind === 'handle' && <HandlePanel key={sel.id} id={sel.id} />}
       {sel?.kind === 'treaty' && <TreatyPanel key={sel.id} id={sel.id} />}
       {sel?.kind === 'alliance' && <AlliancePanel key={sel.id} id={sel.id} />}
+      </>}
     </aside>
   );
 }
@@ -331,12 +348,16 @@ function BordersPanel() {
           </select>
         </label>
         {b.known && !powers.some((p) => (b.powers[p.id]?.known ?? 0) > 0 && (b.known === 'all' || b.known === p.id)) && <div className="muted small-note">No distance is set yet: open a power and give it a “Known space” distance.</div>}
+        <h4>How changes of border look</h4>
+        <MapChangeLook />
+        <div className="muted small-note">Any event can have its own: select it on the timeline.</div>
         <h4>How to work</h4>
         <ol className="steps">
           <li>Make the <b>powers</b> in the list on the left.</li>
           <li>Pick <b>Claim stars</b> <span className="kbd">C</span>, press a power's number, and click or sweep across its stars. The border draws itself.</li>
           <li>Shape it with the sliders: here for every power, or in a power's own panel.</li>
           <li>To make history, move the date, choose <b>Change on…</b> at the top of the list on the left, and claim again.</li>
+          <li>Or let a tool write it: <b>Wave</b> <span className="kbd">W</span>, <b>War front</b> <span className="kbd">F</span>, or the buttons in a power's panel.</li>
         </ol>
       </> : <p className="muted">Only areas drawn by hand are shown, as on a planet. Stars keep whoever holds them, so the borders return as they were when this is switched back on.</p>}
     </div>
@@ -398,6 +419,15 @@ function PowerPanel({ id }: { id: string }) {
       <div className="buttons">
         <button onClick={() => s.set({ paintValue: id, tool: 'claim', claim: { ...s.claim, slot: 'owner' } })} data-testid="power-claim">Claim stars for {e.name}</button>
         <button onClick={() => s.set({ paintValue: id, tool: 'lasso' })} title="Give it an area whatever stars lie in it">Draw an area</button>
+      </div>
+      <h4>Change it over time</h4>
+      <div className="buttons" data-testid="power-changes">
+        <button onClick={() => startChange('wave', id)} title="It spreads from a star, taking the stars around it nearest first, each on its own date" data-testid="power-wave">Expand…</button>
+        <button onClick={() => startChange('retreat', id)} title="It falls back towards a star, letting go of the furthest stars first" data-testid="power-retreat">Fall back…</button>
+        <button onClick={() => { s.set({ paintValue: id, tool: 'front' }); s.toast('Drag an arrow on the map, the way the attack goes.'); }} title="It attacks along arrows you draw: stars fall in the order the front reaches them" data-testid="power-front">Attack…</button>
+        <button onClick={() => startChange('split', id)} title="Some of its stars become a new power, or join another" data-testid="power-split">Split off stars…</button>
+        <button onClick={() => startChange('merge', id)} title="It and another power become one" data-testid="power-merge">Merge with…</button>
+        <button onClick={() => startChange('reach', id)} title="Its border swells or shrinks from a date on, with no star changing hands" data-testid="power-reach-change">Change its reach…</button>
       </div>
       {b.on && <>
         <h4>Its border</h4>
@@ -621,6 +651,7 @@ function TreatyPanel({ id }: { id: string }) {
         <StoredDate label="Until" value={l.until} onChange={(v) => up({ until: v })} testId="treaty-until" />
       </div>
       <div className="muted small-note">A treaty signed in 2310 starts in 2310: before that date the borders ignore the line.</div>
+      <div className="buttons"><button onClick={() => startCession(id)} title="Every star on one side of the line passes from one power to another on a date: a cession" data-testid="treaty-cede">Hand over the stars across this line…</button></div>
       <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteTreatyLine(wd, s.layerId, id)); }} data-testid="treaty-delete">Remove this line</button>
     </div>
   );

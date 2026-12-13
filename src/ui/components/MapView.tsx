@@ -7,7 +7,8 @@ import { shownStars, laneShape, starRadius } from '../../render-engine/stars.ts'
 import { nearestStar, neighboursOf, starDistance, distanceFromCentreText, STAR_CLASS_NAMES, STAR_RANKS, type Star } from '../../world-model/stars.ts';
 import { isStarMap, starMapSettings, lonLatToPlane, planeToLonLat } from '../../world-model/star-map.ts';
 import { STAR_TOOLS, filterStars, addStarAt, deleteSelectedStars, newGroup } from '../star/tools.ts';
-import { TERRITORY_TOOLS, giveStars, unclaimed, previewBorders, holderAt, standingOf } from '../star/territory.ts';
+import { TERRITORY_TOOLS, giveStars, unclaimed, previewBorders, holderAt, standingOf, waveClick, frontArrow } from '../star/territory.ts';
+import { NEW_POWER } from '../../star-borders/plan.ts';
 import { StarContextMenu } from '../star/StarMenus.tsx';
 import { ClaimContextMenu, finishTreatyLine } from '../star/Territory.tsx';
 import { isPower } from '../../star-borders/settings.ts';
@@ -36,7 +37,9 @@ type Drag =
   /** Territory mode of a star map, Claim tool: the stars swept so far, and whether they are being released. */
   | { kind: 'claimPaint'; ids: Set<string>; release: boolean }
   /** Territory mode of a star map: a border handle, or one point of the selected treaty line, being dragged (light-years on the map). */
-  | { kind: 'grip'; what: 'handle' | 'linePoint'; id: string; index: number; x: number; y: number; moved: number };
+  | { kind: 'grip'; what: 'handle' | 'linePoint'; id: string; index: number; x: number; y: number; moved: number }
+  /** The Front tool: an arrow being dragged, in light-years on the map. */
+  | { kind: 'arrow'; from: [number, number]; to: [number, number]; moved: number; add: boolean };
 
 export function currentShot(): ShotSettings | null {
   const w = store.world;
@@ -51,6 +54,18 @@ export function frameRect(shot: ShotSettings, w: number, h: number) {
   let fw = w - 24, fh = fw / aspect;
   if (fh > h - 24) { fh = h - 24; fw = fh * aspect; }
   return { x: (w - fw) / 2, y: (h - fh) / 2, w: Math.max(1, fw), h: Math.max(1, fh) };
+}
+
+/** The box or loop being dragged round stars. */
+function selectionOutline(ctx: CanvasRenderingContext2D, d: { shape: 'box' | 'lasso'; points: Pt[] }): void {
+  if (d.points.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = '#ffd166'; ctx.fillStyle = 'rgba(255,209,102,0.12)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  if (d.shape === 'box') ctx.rect(d.points[0][0], d.points[0][1], d.points[1][0] - d.points[0][0], d.points[1][1] - d.points[0][1]);
+  else { ctx.moveTo(d.points[0][0], d.points[0][1]); for (const q of d.points.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); }
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
 }
 
 export function MapView() {
@@ -121,6 +136,9 @@ export function MapView() {
       s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, {
         passes, transparent: !!shot?.transparent, layerIds: layers, basemap, showHiddenStars: starsMode && s.showHiddenStars, referenceBorders: !shot && s.referenceBorders,
         borderPreview: shot ? null : s.borderPreview, borderAids: territoryMode ? { selected: picked } : null,
+        borderPlan: shot ? null : s.planView,
+        borderGhost: !shot && s.compare.ghost ? s.compare.at : null,
+        borderCompare: !shot && s.compare.gains && s.compare.at ? { since: s.compare.at, power: s.selection?.kind === 'entity' && isPower(s.world.get('entity', s.selection.id)) ? s.selection.id : null } : null,
       });
     } catch (e) {
       console.error(e);
@@ -199,15 +217,7 @@ export function MapView() {
         const g = s.brushGroupId ? scene.groupById.get(s.brushGroupId) : null;
         for (const id of d.ids) { const st = scene.byId.get(id); if (st) ring(ctx, v, st, d.member ? g?.color ?? '#7bdcb5' : '#ff8a8a', 2.5, 9, d.member ? [] : [3, 3]); }
       }
-      if (d.kind === 'starSelect' && d.points.length > 1) {
-        ctx.save();
-        ctx.strokeStyle = '#ffd166'; ctx.fillStyle = 'rgba(255,209,102,0.12)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        if (d.shape === 'box') ctx.rect(d.points[0][0], d.points[0][1], d.points[1][0] - d.points[0][0], d.points[1][1] - d.points[0][1]);
-        else { ctx.moveTo(d.points[0][0], d.points[0][1]); for (const q of d.points.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); }
-        ctx.fill(); ctx.stroke();
-        ctx.restore();
-      }
+      if (d.kind === 'starSelect') selectionOutline(ctx, d);
       if (hoverStar && d.kind === 'none' && !s.starIds.includes(hoverStar.id)) ring(ctx, v, hoverStar, 'rgba(255,255,255,0.7)', 1.2);
     }
     const from = s.laneFrom && starsMode && s.starTool === 'lane' ? scene.byId.get(s.laneFrom) : null;
@@ -277,7 +287,9 @@ export function MapView() {
         ctx.restore();
       }
     }
-    if (tool === 'select' && hoverStar && d.kind === 'none') ring(ctx, v, hoverStar, 'rgba(255,255,255,0.7)', 1.2);
+    if ((tool === 'select' || tool === 'wave') && hoverStar && d.kind === 'none') ring(ctx, v, hoverStar, 'rgba(255,255,255,0.7)', 1.2);
+    drawPlanOverlay(ctx, v);
+    if (territoryMode && d.kind === 'starSelect') selectionOutline(ctx, d);
     // A treaty line being drawn: its points so far, and on to the pointer.
     if (tool === 'treaty' && s.treatyDraft.length) {
       const pts = s.treatyDraft.map(([x, y]) => at(x, y)).filter((p): p is [number, number] => !!p);
@@ -290,6 +302,63 @@ export function MapView() {
       for (const p of pts) { ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
     }
+  }
+
+  /** The open history-writing tool, marked on the map: the stars it changes in the order they change, and what it was given (a starting star, arrows, a line). */
+  function drawPlanOverlay(ctx: CanvasRenderingContext2D, v: View) {
+    const pv = s.planView, d = drag.current, w = s.world!;
+    const at = (x: number, y: number) => lonLatToScreen(v, ...planeToLonLat(x, y));
+    const arrow = (a: [number, number], b: [number, number], colour: string) => {
+      const p = at(a[0], a[1]), q = at(b[0], b[1]);
+      if (!p || !q) return;
+      const ang = Math.atan2(q[1] - p[1], q[0] - p[0]), head = 13;
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const [style, width] of [['rgba(8,10,18,0.75)', 6], [colour, 2.6]] as const) {
+        ctx.strokeStyle = style; ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
+        ctx.moveTo(q[0] - head * Math.cos(ang - 0.45), q[1] - head * Math.sin(ang - 0.45)); ctx.lineTo(q[0], q[1]); ctx.lineTo(q[0] - head * Math.cos(ang + 0.45), q[1] - head * Math.sin(ang + 0.45));
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    if (d.kind === 'arrow' && d.moved > 2) arrow(d.from, d.to, '#ffd166');
+    if (!pv) return;
+    const plan = pv.plan, r = plan.recipe;
+    if (r.kind === 'front') for (const a of r.arrows) arrow([a[0], a[1]], [a[2], a[3]], '#ffd166');
+    if (r.kind === 'cession' && r.line.length > 1) {
+      const pts = r.line.map(([x, y]) => at(x, y)).filter((p): p is [number, number] => !!p);
+      ctx.save();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      ctx.stroke();
+      ctx.restore();
+    }
+    const origin = r.kind === 'wave' ? scene.byId.get(r.origin) : r.kind === 'retreat' ? scene.byId.get(r.towards) : null;
+    if (origin) { ring(ctx, v, origin, '#ffd166', 2.2, 10); ring(ctx, v, origin, '#ffd166', 1.2, 15, [3, 3]); }
+    // Each star the plan changes: ringed in its new holder's colour (a broken ring until the map's date reaches its turn), numbered in order.
+    const numbered = plan.order.length <= 80 && plan.order.some((o) => compare(o.at, plan.start) !== 0);
+    ctx.save();
+    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    plan.order.forEach((o, i) => {
+      const st = scene.byId.get(o.star);
+      if (!st) return;
+      const colour = o.value === NEW_POWER ? plan.newPower?.color ?? '#ffffff' : o.value ? w.get('entity', o.value)?.color ?? '#ffffff' : '#ff8a8a';
+      const done = compare(o.at, time) <= 0;
+      ring(ctx, v, st, colour, done ? 2.4 : 1.6, 9, done && o.value ? [] : [3, 3]);
+      const p = numbered ? lonLatToScreen(v, st.lon, st.lat) : null;
+      if (p) {
+        const label = String(i + 1);
+        ctx.fillStyle = 'rgba(8,10,18,0.8)';
+        ctx.beginPath(); ctx.arc(p[0] + 14, p[1] - 12, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe9a6';
+        ctx.fillText(label, p[0] + 14, p[1] - 11.5);
+      }
+    });
+    ctx.restore();
   }
 
   function drawEditingOverlay(ctx: CanvasRenderingContext2D, v: View) {
@@ -471,7 +540,13 @@ export function MapView() {
         const ids = starsUnder(p);
         if (ids.length) { drag.current = { kind: 'claimPaint', ids: new Set(ids), release: e.altKey }; force((n) => n + 1); return; }
       }
-      if (tool === 'claim' || tool === 'handle' || tool === 'treaty' || tool === 'measure') { drag.current = pan(); return; }
+      if (tool === 'front') {
+        const at = planeAt(p);
+        if (at) { drag.current = { kind: 'arrow', from: at, to: at, moved: 0, add: e.shiftKey }; return; }
+      }
+      // With a break-away being planned, Shift+drag loops many stars into it at once (Alt takes them out).
+      if (s.gen?.recipe.kind === 'split' && e.shiftKey) { drag.current = { kind: 'starSelect', shape: 'lasso', points: [p, p] }; return; }
+      if (tool === 'claim' || tool === 'handle' || tool === 'treaty' || tool === 'measure' || tool === 'wave' || tool === 'front') { drag.current = pan(); return; }
     }
     const wantsPan = e.button === 1 || e.button === 2 || presentation || tool === 'select' || e.shiftKey;
     if (!presentation && e.button === 0 && tool === 'vertex') {
@@ -526,6 +601,11 @@ export function MapView() {
       if (s.claim.brush > 0) setCursor(p); else if (grew) force((n) => n + 1);
       return;
     }
+    if (d.kind === 'arrow') {
+      const at = planeAt(p);
+      if (at) { d.to = at; d.moved += 1; force((n) => n + 1); }
+      return;
+    }
     if (d.kind === 'grip') {
       const at = planeAt(p);
       if (!at) return;
@@ -563,7 +643,10 @@ export function MapView() {
     const pl = planeAt(at), star = starAt(at);
     const round = (v: number) => Math.round(v * 1000) / 1000;
     if (tool === 'measure') { measureClick(at); return; }
-    if (tool === 'claim') return; // stars are claimed by pressing on them; a click on empty space does nothing
+    if (tool === 'claim' || tool === 'front') return; // stars are claimed by pressing on them, a front is dragged; a click does nothing
+    if (tool === 'wave') { if (star) waveClick(star.id); else store.toast('Click a star: the one the wave starts from, or the one a retreat falls back towards.'); return; }
+    // While stars are being picked for a new power, a click on a star puts it in or takes it out.
+    if (s.gen?.recipe.kind === 'split' && star) { const r = s.gen.recipe; store.patchGen({ stars: r.stars.includes(star.id) ? r.stars.filter((id) => id !== star.id) : [...r.stars, star.id] }); return; }
     if (tool === 'treaty') {
       if (!pl) { store.toast('That is outside the map.', 'error'); return; }
       const last = s.treatyDraft[s.treatyDraft.length - 1];
@@ -645,9 +728,16 @@ export function MapView() {
     if (d.kind === 'starSelect') {
       const [a, b] = [d.points[0], d.points[d.points.length - 1]];
       const small = d.shape === 'box' ? Math.hypot(b[0] - a[0], b[1] - a[1]) < 4 : d.points.length < 4;
-      if (small) { starClick(a, true); force((n) => n + 1); return; }
+      if (small) { if (starsMode) starClick(a, true); force((n) => n + 1); return; }
       const outline: Pt[] = d.shape === 'box' ? [a, [b[0], a[1]], b, [a[0], b[1]]] : d.points;
       const ids = pickable.filter((st) => { const q = lonLatToScreen(view, st.lon, st.lat); return !!q && inside(outline, q); }).map((st) => st.id);
+      const split = territoryMode && store.gen?.recipe.kind === 'split' ? store.gen.recipe : null;
+      if (split) {
+        const looped = new Set(ids);
+        if (ids.length) store.patchGen({ stars: e.altKey ? split.stars.filter((id) => !looped.has(id)) : [...new Set([...split.stars, ...ids])] });
+        force((n) => n + 1);
+        return;
+      }
       if (ids.length) store.selectStars(ids, 'add'); else force((n) => n + 1);
       return;
     }
@@ -679,6 +769,12 @@ export function MapView() {
       let ids = [...d.ids];
       if (slot === 'owner' && value && s.claim.onlyFree) ids = unclaimed(ids);
       if (ids.length) giveStars(ids, value, slot, d.ids.size > 1);
+      return;
+    }
+    if (d.kind === 'arrow') {
+      const round = (v: number) => Math.round(v * 100) / 100;
+      if (d.moved > 2 && Math.hypot(d.to[0] - d.from[0], d.to[1] - d.from[1]) > 6 * lightYearsPerPixel(view)) frontArrow([round(d.from[0]), round(d.from[1]), round(d.to[0]), round(d.to[1])], d.add);
+      force((n) => n + 1);
       return;
     }
     if (d.kind === 'grip') {
@@ -746,7 +842,8 @@ export function MapView() {
       // While a dialog or the finder is open, the keys belong to it.
       if (document.querySelector('.modal-back, .palette-back')) return;
       if (e.key === 'Escape') {
-        const busy = drag.current.kind !== 'none' || polygon.length > 0 || !!store.laneFrom || store.measure.length > 0 || !!store.contextMenu || store.treatyDraft.length > 0;
+        const busy = drag.current.kind !== 'none' || polygon.length > 0 || !!store.laneFrom || store.measure.length > 0 || !!store.contextMenu || store.treatyDraft.length > 0 || !!store.gen || store.timePlaying;
+        if (store.timePlaying) store.stopPlay(); else if (drag.current.kind === 'none' && !polygon.length && !store.treatyDraft.length && !store.contextMenu) store.cancelGen();
         setPolygon([]); setCursor(null); drag.current = { kind: 'none' };
         // Escape first abandons whatever is half done; pressed again, it clears the selection.
         if (busy) store.set({ laneFrom: null, measure: [], contextMenu: null, treatyDraft: [], borderPreview: null });
@@ -764,12 +861,13 @@ export function MapView() {
           // A number chooses the power (0: nobody) and, from a tool that gives nothing, picks up the Claim tool.
           if (/^[0-9]$/.test(e.key)) {
             const o = e.key === '0' ? null : powersOf(store.world!)[Number(e.key) - 1];
-            const gives = store.tool === 'claim' || store.tool === 'handle' || store.tool === 'lasso' || store.tool === 'polygon';
+            const gives = store.tool === 'claim' || store.tool === 'handle' || store.tool === 'lasso' || store.tool === 'polygon' || store.tool === 'wave' || store.tool === 'front';
             if (o || e.key === '0') store.set({ paintValue: o ? o.id : null, tool: gives ? store.tool : 'claim', treatyDraft: [], measure: [] });
           }
         }
       }
       if (territoryMode && e.key === 'Enter' && store.treatyDraft.length) { e.preventDefault(); finishTreatyLine(); }
+      else if (territoryMode && e.key === 'Enter' && store.gen && !polygon.length) { e.preventDefault(); store.acceptGen(); }
       if (territoryMode && (e.key === 'Delete' || e.key === 'Backspace') && tool !== 'vertex') {
         const sel = store.selection;
         if (sel?.kind === 'handle') { e.preventDefault(); store.execute((w) => cmd.deleteHandle(w, store.layerId, sel.id)); }

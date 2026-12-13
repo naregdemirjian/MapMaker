@@ -345,3 +345,59 @@ The Territory screen of a star map was rebuilt (planets keep theirs, as D30 says
 - **Exports are unchanged in structure**: generated fills go in the fills pass and border lines in the borders pass,
   names in labels, and the passes still stack to the full picture.
 
+### D35. Tools that write history make one event from a recipe (star maps overhaul, stage 3; 13 December 2026)
+
+Seven tools write border history on a star map: expansion wave, retreat, war front, cession across a treaty line,
+break-away (split), merger, and change of reach.
+
+- **A tool is a recipe, and a recipe makes a plan.** What the user chooses (power, starting star, arrows, dates,
+  speed…) is a small record; `buildPlan` turns it, with the project as it stands, into a plan: which star goes to whom
+  on which date. Building a plan changes nothing, so the map can show it, and play it, before anything is written.
+- **Accepting writes one event**: one dated change inside it for every distinct date, however many stars. A war of
+  forty stars is one bar on the timeline and one undo step.
+- **The event keeps its recipe**, so the tool can be opened again from the event with the same settings; writing it
+  again replaces that event's star changes and keeps its name, groups and look. The plan for a re-run is worked out
+  as if the event had never happened.
+- **A wave's clock starts at the edge of what the power already holds**, not at the starting star, so the first star
+  falls one stride after the start date. Distances are real distances in space (depth counted); "along lanes" follows
+  the lanes drawn in Stars mode by the shortest way.
+- **A front** takes the stars its arrows pass, in the order the arrows reach them. With "occupied first" a star shows
+  as occupied when the front reaches it and changes owner on the day the war ends.
+- **Reach is dated too.** A change of reach is stored beside star claims (the same kind of change, no new file
+  format); it overrides the power's slider value from that date until another change of reach. No star changes hands.
+- **A new power in a plan** (a break-away or a merger into a new power) is a stand-in until the plan is accepted;
+  then it is an ordinary power.
+- **The power chosen above the map wins.** For the Wave and War front tools the power in the tool's strip is the one
+  that acts; only with none chosen does the tool take whoever holds the star or the ground that was clicked.
+- Project file format stays 5: the additions are optional fields that older projects simply do not have.
+
+### D36. How a border change is shown (star maps overhaul, stage 3)
+
+- **A change arrives on its date.** It is shown over a stretch of time *before* its date and is complete exactly on
+  it. So the date in the history is the date the map shows the new border, and a change made on the map's date is
+  seen at once. The stretch never starts before the change that precedes it; inside an event that takes time (a war,
+  a wave) each star's change runs from the one before it, so the border never stands still between two stars.
+- **Five styles**: Flow (the border slides from the old shape to the new; the default), Bloom (the new territory
+  swells out from the stars that changed hands), Front line (a bright line sweeps across with hatching behind it),
+  Fade (the old colours dissolve into the new), Cut (at once). The map sets the default style, length (one year) and
+  pace; any event may set its own.
+- **Flow is worked out, not stored.** For each power whose shape differs between two dates, the distance-to-border
+  of both shapes is blended and the outline traced again, about half a millisecond a frame once set up. Exports use
+  exactly the same picture as the screen.
+- **Who holds a star does not change until the date.** During the stretch before it, panels, the star count and
+  lookups still give the old holder; only the drawing is on its way.
+- An area drawn by hand on a star map is a moment the border changes too, and is shown the same way. (The older
+  "advancing front" and "fade" settings of a hand-drawn change apply to planet maps.)
+
+### D37. Seeing change while working (star maps overhaul, stage 3)
+
+- Beside a star map's timeline: **Play** (the date runs forward at a chosen number of years a second), **Ghost**
+  (the border of a marked date as a broken outline), **Gains** (space won since the marked date striped green, space
+  lost striped red; with a power selected, only its own) and **Count** (a graph of how many stars each power holds
+  through time). The marked date is a flag on the timeline and can be dragged.
+- With one star selected, a **ribbon** along the top of the timeline shows who held it through time.
+- These are aids for working: none of them appears in a shot or an export.
+- In Territory mode the tools are Select, Claim, Border handle, Treaty line, Wave (W), War front (F), Area brush,
+  Precise area, Area points, Measure. Retreat, break-away, merger and change of reach start from a power's panel;
+  a cession starts from a treaty line's panel.
+

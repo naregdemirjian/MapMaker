@@ -9,12 +9,16 @@ import type { BorderScene } from '../../star-borders/scene.ts';
 import { planeToLonLat } from '../../world-model/star-map.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import * as cmd from '../../domain/commands.ts';
+import { type Instant, add } from '../../core-time/index.ts';
+import { storedAt, type Recipe, type WaveRecipe, type RetreatRecipe } from '../../star-borders/plan.ts';
 
 export const TERRITORY_TOOLS: Array<{ id: Tool; name: string; key: string; icon: string; hint: string }> = [
   { id: 'select', name: 'Select', key: 'V', icon: '➤', hint: 'Click a star, a territory, a handle or a treaty line to open it. Drag to move the map, wheel to zoom. Right-click a star to give it to a power.' },
   { id: 'claim', name: 'Claim stars', key: 'C', icon: '⚑', hint: 'Click a star, or drag across several, to give them to the power chosen above the map. Hold Alt to release them instead. Keys 1 to 9 choose the power, 0 nobody.' },
   { id: 'handle', name: 'Border handle', key: 'H', icon: '◈', hint: 'Click empty space to place a handle: it pulls the chosen power\'s border out to it, or pushes borders away. Drag a handle to move it.' },
   { id: 'treaty', name: 'Treaty line', key: 'T', icon: '╱', hint: 'Click points to draw a line that borders may not cross; double-click or Enter finishes it, Esc cancels. Drag the points of a selected line to reshape it.' },
+  { id: 'wave', name: 'Wave', key: 'W', icon: '◎', hint: 'Click the star an expansion starts from: the power spreads from it star by star, nearest first. In the panel on the right it can be turned into a retreat. Nothing is written until you accept.' },
+  { id: 'front', name: 'War front', key: 'F', icon: '➹', hint: 'Drag an arrow from where an attack starts to how far it gets: the stars it passes fall in order. Shift+drag adds another arrow. Nothing is written until you accept.' },
   { id: 'lasso', name: 'Area brush', key: 'B', icon: '✎', hint: 'Draw around an area freehand to give it to a power whatever stars lie in it, or to mark a neutral zone nobody may hold.' },
   { id: 'polygon', name: 'Precise area', key: 'P', icon: '⬠', hint: 'Click the corners of an area; double-click or Enter to finish; Esc to cancel.' },
   { id: 'vertex', name: 'Area points', key: 'E', icon: '◇', hint: 'Drag a corner of a hand-drawn area to correct its shape for all time. Double-click an edge to add a corner; Delete removes the one under the cursor.' },
@@ -154,4 +158,67 @@ export function standingOf(star: { id: string; x: number; y: number }) {
   const get = (id: string | null) => (id && w ? w.get('entity', id) ?? null : null);
   const owner = get(c.owner);
   return { owner, occupier: get(c.occupier), rival: get(c.rival), sphere: get(c.sphere), inside: owner ? null : get(holderAt(star.x, star.y)) };
+}
+
+// ------------------------------------------------------------------ tools that write history
+
+const yearsOn = (t: Instant, n: number): Instant => add(t, Math.round(n * 365.25));
+const isP = (id: string | null | undefined): id is string => !!id && isPower(store.world?.get('entity', id));
+/** The power chosen above the map ('' when none, or when what is chosen is not a power). */
+const powerInHand = (): string => (isP(store.paintValue) ? store.paintValue : '');
+
+export function waveRecipe(power: string, origin: string): WaveRecipe {
+  const reach = store.borderSettings.defaults.reach;
+  return { kind: 'wave', layerId: store.layerId, start: storedAt(store.time), power, origin, range: Math.round(3 * reach), timing: 'speed', speed: 0.5, end: null, via: 'space', onlyFree: true };
+}
+export function retreatRecipe(power: string, towards: string): RetreatRecipe {
+  return { kind: 'retreat', layerId: store.layerId, start: storedAt(store.time), power, towards, keep: store.borderSettings.defaults.reach, end: storedAt(yearsOn(store.time, 20)), via: 'space', giveTo: null };
+}
+
+/** The Wave tool's click on a star: the star a wave starts from, or the one a retreat falls back towards. */
+export function waveClick(starId: string): void {
+  const g = store.gen?.recipe, owner = claimOf(starId).owner;
+  if (g?.kind === 'wave') { store.patchGen({ origin: starId, ...(g.power ? {} : { power: owner ?? powerInHand() }) }); return; }
+  if (g?.kind === 'retreat') { store.patchGen({ towards: starId, ...(g.power ? {} : { power: owner ?? powerInHand() }) }); return; }
+  // The power chosen above the map spreads; with none chosen, whoever holds the star that was clicked.
+  store.startGen(waveRecipe(powerInHand() || (isP(owner) ? owner : ''), starId));
+}
+
+/** The War front tool's arrow, once dragged: a new front, or the arrow of the one being planned (replacing it, or added to it). */
+export function frontArrow(arrow: [number, number, number, number], another: boolean): void {
+  const g = store.gen?.recipe;
+  if (g?.kind === 'front') { store.patchGen({ arrows: another ? [...g.arrows, arrow] : [arrow] }); return; }
+  const tail = holderAt(arrow[0], arrow[1]), head = holderAt(arrow[2], arrow[3]);
+  // The attacker chosen above the map; with none chosen, whoever holds the ground the arrow starts from.
+  const attacker = powerInHand() || (isP(tail) ? tail : '');
+  store.startGen({ kind: 'front', layerId: store.layerId, start: storedAt(store.time), end: storedAt(yearsOn(store.time, 5)), attacker, defender: isP(head) && head !== attacker ? head : null, arrows: [arrow], via: 'space', width: 0, occupy: false });
+}
+
+/** Open one of the tools that start from a power: a retreat, a split, a merger or a change of reach, on the map's date. */
+export function startChange(kind: 'wave' | 'retreat' | 'split' | 'merge' | 'reach', powerId: string): void {
+  const w = store.world;
+  if (!w || !store.layerId) return;
+  const start = storedAt(store.time), layerId = store.layerId;
+  let recipe: Recipe;
+  if (kind === 'wave') recipe = waveRecipe(powerId, '');
+  else if (kind === 'retreat') recipe = retreatRecipe(powerId, '');
+  else if (kind === 'split') recipe = { kind, layerId, start, from: powerId, stars: [], into: null, name: '', color: cmd.suggestColor(w) };
+  else if (kind === 'merge') {
+    const other = w.all('entity').filter((e) => isPower(e) && e.id !== powerId).sort((a, b) => a.name.localeCompare(b.name))[0];
+    recipe = { kind, layerId, start, a: powerId, b: other?.id ?? '', into: 'a', name: '', color: cmd.suggestColor(w) };
+  } else recipe = { kind, layerId, start, power: powerId, reach: Number((store.engine?.claimState(layerId, store.time).reach.get(powerId) ?? store.borderSettings.powers[powerId]?.reach ?? store.borderSettings.defaults.reach).toFixed(1)) };
+  store.set({ tool: kind === 'wave' || kind === 'retreat' ? 'wave' : 'select' });
+  store.startGen(recipe);
+}
+
+/** Open the tool that hands the stars on one side of a treaty line from one power to another. */
+export function startCession(lineId: string): void {
+  const l = store.borderSettings.lines.find((x) => x.id === lineId), w = store.world;
+  if (!l || !w || !store.engine) return;
+  // Start from whoever holds most stars on the map just now.
+  const counts = new Map<string, number>();
+  for (const c of store.engine.claimState(store.layerId, store.time).stars.values()) if (c.owner) counts.set(c.owner, (counts.get(c.owner) ?? 0) + 1);
+  const from = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  store.set({ tool: 'select' });
+  store.startGen({ kind: 'cession', layerId: store.layerId, start: storedAt(store.time), line: l.points, from, to: null, side: 1 });
 }

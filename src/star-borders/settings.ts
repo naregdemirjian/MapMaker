@@ -2,7 +2,7 @@
 // are stored with it (layer.style, under "borders"). Who holds which star is not here: that is history
 // (claim effects, see temporal-engine/engine.ts). Everything here is a rule for turning held stars
 // into shapes, and applies on every date unless it carries dates of its own.
-import type { LayerRow, EntityRow } from '../world-model/schema.ts';
+import type { LayerRow, EntityRow, EventRow } from '../world-model/schema.ts';
 import { type Instant, compare, fromStore } from '../core-time/index.ts';
 
 /** The five numbers that shape a power's border. */
@@ -63,9 +63,31 @@ export interface TreatyLine extends Dated {
 /** Several powers shown as one bloc, with one outline round all of them. */
 export interface Alliance extends Dated { id: string; name: string; color: string; members: string[] }
 
+/**
+ * How a change of border looks while it happens. Flow: the border slides from its old shape to the new.
+ * Bloom: the new territory swells outward from the stars that changed hands. Front: a bright line
+ * sweeps across, with hatching behind it. Fade: the old picture dissolves into the new. Cut: at once.
+ */
+export type ChangeStyle = 'flow' | 'bloom' | 'front' | 'fade' | 'cut';
+export const CHANGE_STYLES: ChangeStyle[] = ['flow', 'bloom', 'front', 'fade', 'cut'];
+export type ChangeEase = 'smooth' | 'linear' | 'in' | 'out';
+export const CHANGE_EASES: ChangeEase[] = ['smooth', 'linear', 'in', 'out'];
+export interface ChangeLook {
+  style: ChangeStyle;
+  /** How long the change takes to show, in days of the story, ending on the date of the change itself. */
+  days: number;
+  ease: ChangeEase;
+}
+/** What one event sets for its own changes; anything left out follows the map. `heading` is the way a front sweeps (radians, 0 = towards +x). */
+export interface EventChangeLook extends Partial<ChangeLook> { heading?: number }
+export const DEFAULT_CHANGE: ChangeLook = { style: 'flow', days: 365, ease: 'smooth' };
+export const MAX_CHANGE_DAYS = 365250;
+
 export interface BorderSettings {
   /** Borders are worked out from held stars. Off: only areas drawn by hand show. */
   on: boolean;
+  /** How a change of border looks unless its event says otherwise. */
+  change: ChangeLook;
   /** The values every power starts from. */
   defaults: PowerShape;
   /** How much further ordinary, major and capital stars reach (multipliers of the power's reach). */
@@ -100,7 +122,7 @@ export function clampTo(key: keyof typeof LIMITS, v: number): number {
 }
 
 export const DEFAULT_BORDERS: BorderSettings = {
-  on: true, defaults: DEFAULT_SHAPE, rankReach: [1, 1.2, 1.5], gap: 0, rings: true, names: true,
+  on: true, change: DEFAULT_CHANGE, defaults: DEFAULT_SHAPE, rankReach: [1, 1.2, 1.5], gap: 0, rings: true, names: true,
   powers: {}, stars: {}, pairs: {}, handles: [], lines: [], alliances: [], known: null,
 };
 
@@ -121,6 +143,37 @@ function shape(v: Record<string, unknown>): Partial<PowerShape> {
   return out;
 }
 
+/** Read a stored change look: only what is there and makes sense. */
+export function parseChangeLook(raw: unknown): EventChangeLook {
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out: EventChangeLook = {};
+  if (CHANGE_STYLES.includes(v.style as ChangeStyle)) out.style = v.style as ChangeStyle;
+  if (typeof v.days === 'number' && Number.isFinite(v.days) && v.days >= 0) out.days = Math.min(MAX_CHANGE_DAYS, v.days);
+  if (CHANGE_EASES.includes(v.ease as ChangeEase)) out.ease = v.ease as ChangeEase;
+  if (typeof v.heading === 'number' && Number.isFinite(v.heading)) out.heading = v.heading;
+  return out;
+}
+
+/** What an event sets for how its own border changes look (kept with the event, under "change"). */
+export function eventChangeLook(ev: Pick<EventRow, 'presentation'> | null | undefined): EventChangeLook {
+  if (!ev || !ev.presentation || ev.presentation === '{}') return {};
+  try { return parseChangeLook((JSON.parse(ev.presentation) as Record<string, unknown> | null)?.change); } catch { return {}; }
+}
+
+/** A complete look: what `own` sets, and `base` for the rest. */
+export function lookWith(base: ChangeLook, own: EventChangeLook): ChangeLook {
+  return { style: own.style ?? base.style, days: own.days ?? base.days, ease: own.ease ?? base.ease };
+}
+
+/** How far along a change is shown at a raw fraction of its time (0 to 1). */
+export function easeChange(ease: ChangeEase, f: number): number {
+  const x = f <= 0 ? 0 : f >= 1 ? 1 : f;
+  if (ease === 'linear') return x;
+  if (ease === 'in') return x * x;
+  if (ease === 'out') return 1 - (1 - x) * (1 - x);
+  return x * x * (3 - 2 * x);
+}
+
 /** Read stored border settings: defaults filled in, anything damaged or out of range put right. */
 export function parseBorders(raw: unknown): BorderSettings {
   const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -128,6 +181,7 @@ export function parseBorders(raw: unknown): BorderSettings {
   const rr = Array.isArray(b.rankReach) ? b.rankReach : [];
   const out: BorderSettings = {
     on: b.on !== false,
+    change: lookWith(DEFAULT_CHANGE, parseChangeLook(b.change)),
     defaults: { ...DEFAULT_SHAPE, ...shape(d) },
     rankReach: [0, 1, 2].map((i) => num(rr[i], 'rankReach', DEFAULT_BORDERS.rankReach[i])) as [number, number, number],
     gap: num(b.gap, 'gap', 0), rings: b.rings !== false, names: b.names !== false,
