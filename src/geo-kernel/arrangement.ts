@@ -29,6 +29,8 @@ export interface IdSource { next(table: KernelTable): number }
 export interface PathStep { seg: number; fwd: boolean }
 
 export class TopologyError extends Error {}
+/** The shape holds no area at the zoom it was drawn at (nothing is wrong with the map). */
+export class TooSmallError extends TopologyError {}
 
 interface Topology {
   segIds: number[]; // k -> segment id; half-edges 2k (a->b) and 2k+1 (b->a)
@@ -57,6 +59,10 @@ export class Arrangement {
   private log: Map<string, RowChange> | null = null;
   private rootBefore = 0;
   private topo: Topology | null = null;
+  /** While a path is being inserted: what each replaced segment became, and what the insertion created. */
+  private splitLog: Map<number, PathStep[]> | null = null;
+  private madeVertices: number[] | null = null;
+  private madeSegments: number[] | null = null;
   /** Bumped on every geometric change; renderers use it to invalidate caches. */
   revision = 0;
   /**
@@ -266,6 +272,7 @@ export class Arrangement {
     const [lon, lat] = vecToE7(p);
     const id = this.ids.next('vertex');
     this.putVertex({ id, space_id: this.spaceId, lon, lat });
+    this.madeVertices?.push(id);
     return id;
   }
 
@@ -299,15 +306,22 @@ export class Arrangement {
     const existing = this.nearestVertex(p, Math.max(tol * 0.01, MIN_SNAP));
     const x = existing ?? this.newVertex(p);
     if (x === s.a || x === s.b) return x;
-    this.splitSegmentAtVertex(segId, x, tol);
+    this.splitSegmentAtVertex(segId, x);
     return x;
   }
 
-  private splitSegmentAtVertex(segId: number, x: number, tol: number): void {
+  /**
+   * Replace a segment by two halves meeting at vertex x. The halves are only fitted exactly (never
+   * pulled onto other nearby points), so a border that is already there keeps its shape.
+   */
+  private splitSegmentAtVertex(segId: number, x: number): void {
     const s = this.segments.get(segId)!;
     this.deleteSegment(segId);
-    this.insertPiece(s.a, x, tol, s.left_face, s.right_face, 0);
-    this.insertPiece(x, s.b, tol, s.left_face, s.right_face, 0);
+    const halves = [
+      ...this.insertPiece(s.a, x, MIN_SNAP, s.left_face, s.right_face, 0, null),
+      ...this.insertPiece(x, s.b, MIN_SNAP, s.left_face, s.right_face, 0, null),
+    ];
+    this.splitLog?.set(segId, halves);
   }
 
   // ---------------------------------------------------------------- insertion with noding
@@ -320,24 +334,109 @@ export class Arrangement {
    */
   insertPath(points: Vec3[], opts: { closed: boolean; snap: number }): PathStep[] {
     const tol = Math.max(opts.snap, MIN_SNAP);
-    const ids: number[] = [];
-    for (const p of points) {
-      const id = this.vertexFor(p, tol);
-      if (ids.length === 0 || ids[ids.length - 1] !== id) ids.push(id);
+    this.splitLog = new Map();
+    this.madeVertices = [];
+    this.madeSegments = [];
+    try {
+      const ids: number[] = [];
+      for (const p of points) {
+        const id = this.vertexFor(p, tol);
+        if (ids.length === 0 || ids[ids.length - 1] !== id) ids.push(id);
+      }
+      if (opts.closed && ids.length > 1 && ids[0] !== ids[ids.length - 1]) ids.push(ids[0]);
+      if (opts.closed && ids.length < 4) throw new TooSmallError('The shape is too small to form an area at this zoom level.');
+      const raw: PathStep[] = [];
+      for (let i = 0; i + 1 < ids.length; i++) raw.push(...this.insertPiece(ids[i], ids[i + 1], tol, 0, 0, 0, null));
+      // A later piece may have cut a segment an earlier piece went along: follow what it became.
+      let walk: PathStep[] = [];
+      for (const st of raw) this.followSplits(st, walk, 0);
+      // Fitting a drawn outline to borders that are already there can tie it in tiny knots (it reaches
+      // the same point twice within the snapping distance). They are not part of what was drawn.
+      if (opts.closed) walk = this.untieKnots(walk, 4 * tol);
+      // Nothing is enclosed by a piece walked out and back again: take those out, and with them
+      // whatever this insertion created only for them.
+      const net = new Map<number, number>();
+      for (const st of walk) net.set(st.seg, (net.get(st.seg) ?? 0) + (st.fwd ? 1 : -1));
+      for (const id of this.madeSegments) if (this.segments.has(id) && (net.get(id) ?? 0) === 0) this.deleteSegment(id);
+      for (const id of this.madeVertices) if (this.vertices.has(id) && (this.incident.get(id)?.size ?? 0) === 0) this.dropVertex(id);
+      const path = walk.filter((st) => (net.get(st.seg) ?? 0) !== 0);
+      this.rebuildFaces();
+      return path;
+    } finally {
+      this.splitLog = null;
+      this.madeVertices = null;
+      this.madeSegments = null;
     }
-    if (opts.closed && ids.length > 1 && ids[0] !== ids[ids.length - 1]) ids.push(ids[0]);
-    if (opts.closed && ids.length < 4) throw new TopologyError('The shape is too small to form an area at this zoom level.');
-    const path: PathStep[] = [];
-    for (let i = 0; i + 1 < ids.length; i++) {
-      // Endpoints may have been moved into existing segments by later snapping; vertices persist.
-      path.push(...this.insertPiece(ids[i], ids[i + 1], tol, 0, 0, 0));
-    }
-    this.rebuildFaces();
-    return path;
   }
 
-  /** Insert one arc u->w, splitting at crossings and routing through nearby vertices. */
-  private insertPiece(u: number, w: number, tol: number, left: number, right: number, depth: number): PathStep[] {
+  private followSplits(st: PathStep, out: PathStep[], depth: number): void {
+    const parts = this.segments.has(st.seg) ? undefined : this.splitLog?.get(st.seg);
+    if (!parts) { out.push(st); return; }
+    if (depth > 64) throw new TopologyError('This shape could not be fitted to the borders already here. Draw it slightly differently.');
+    if (st.fwd) for (const p of parts) this.followSplits(p, out, depth + 1);
+    else for (let i = parts.length - 1; i >= 0; i--) this.followSplits({ seg: parts[i].seg, fwd: !parts[i].fwd }, out, depth + 1);
+  }
+
+  /** Remove the loops of a closed walk that come back to a point within `maxLength` (radians) of walking. */
+  private untieKnots(walk: PathStep[], maxLength: number): PathStep[] {
+    const end = (st: PathStep, far: boolean) => { const s = this.segments.get(st.seg)!; return st.fwd === far ? s.b : s.a; };
+    const len = (st: PathStep) => { const s = this.segments.get(st.seg)!; return angle(this.v(s.a), this.v(s.b)); };
+    const pass = (steps: PathStep[]): PathStep[] => {
+      const out: PathStep[] = [];
+      // For each vertex, the positions in `out` at which the walk stood on it (position k is before step k).
+      const at = new Map<number, number[]>();
+      const stand = (v: number, pos: number) => { const l = at.get(v); if (l) l.push(pos); else at.set(v, [pos]); };
+      if (steps.length) stand(end(steps[0], false), 0);
+      steps.forEach((st, index) => {
+        out.push(st);
+        const v = end(st, true);
+        const seen = at.get(v);
+        const back = seen && seen.length ? seen[seen.length - 1] : -1;
+        let cut = back >= 0;
+        if (cut && back === 0 && index === steps.length - 1) cut = false; // the outline closing on itself
+        if (cut) {
+          let total = 0;
+          for (let i = out.length - 1; i >= back && total <= maxLength; i--) total += len(out[i]);
+          cut = total <= maxLength;
+        }
+        if (!cut) { stand(v, out.length); return; }
+        // Forget the places stood on inside the loop, then stand where it began.
+        for (let pos = out.length - 1; pos > back; pos--) at.get(end(out[pos - 1], true))?.pop();
+        out.length = back;
+      });
+      return out;
+    };
+    let out = pass(walk);
+    if (out.length > 2) {
+      // Start again half-way round, so a knot lying across the starting point is found too.
+      const h = out.length >> 1;
+      out = pass([...out.slice(h), ...out.slice(0, h)]);
+    }
+    return out;
+  }
+
+  private dropVertex(id: number): void {
+    const row = this.vertices.get(id);
+    if (!row) return;
+    this.record('vertex', id, { ...row }, null);
+    this.unindexVertex(id);
+    this.incident.delete(id);
+    this.revision++;
+  }
+
+  /**
+   * Insert one arc u->w.
+   *
+   * With `route` above the minimum (a drawn outline), the arc is first led along what is already
+   * there: where it runs within that distance of an existing border it follows that border point by
+   * point, and otherwise it steps across to the nearby point it passes closest to, at most once per
+   * `route` of length. That keeps a new outline exactly on a border it is drawn along, however finely
+   * that border was drawn, without weaving through every point of a detailed area.
+   *
+   * At the minimum distance the arc is fitted exactly: it is led through any point lying on it and
+   * cut where it crosses other segments. `skip` holds the points this arc was already led through.
+   */
+  private insertPiece(u: number, w: number, route: number, left: number, right: number, depth: number, skip: Set<number> | null): PathStep[] {
     if (u === w) return [];
     const existing = this.segmentBetween(u, w);
     if (existing !== undefined) {
@@ -346,39 +445,71 @@ export class Arrangement {
     }
     const pu = this.v(u), pw = this.v(w);
     if (angle(pu, pw) > Math.PI * 0.95) throw new TopologyError('A segment is too long; densify the input first.');
-    const [lo, hi] = arcBox(pu, pw, tol);
-    const splits: Array<{ t: number; id: number }> = [];
-
-    if (depth < 24) {
-      for (const x of this.vgrid.query(lo, hi)) {
-        if (x === u || x === w) continue;
-        const d = distanceToArc(this.v(x), pu, pw);
-        if (d.interior && d.dist <= tol) splits.push({ t: angle(pu, this.v(x)), id: x });
+    if (depth > 48) throw new TopologyError('This shape could not be fitted to the borders already here. Draw it slightly differently.');
+    const [lo, hi] = arcBox(pu, pw, route);
+    const near = new Map<number, { t: number; dist: number }>();
+    for (const x of this.vgrid.query(lo, hi)) {
+      if (x === u || x === w || skip?.has(x)) continue;
+      const d = distanceToArc(this.v(x), pu, pw);
+      if (d.interior && d.dist <= route) near.set(x, { t: angle(pu, d.closest), dist: d.dist });
+    }
+    let chain: number[] | null = null;
+    if (near.size > 0 && route > MIN_SNAP) {
+      const order = [...near.entries()].sort((p, q) => p[1].t - q[1].t || p[0] - q[0]);
+      chain = [u];
+      let c = u, tc = -Infinity, gate = -Infinity, i = 0;
+      while (c === u || this.segmentBetween(c, w) === undefined) {
+        // Follow a border that is already there, forwards along the arc.
+        let next = -1, nextDist = Infinity;
+        for (const sid of this.incident.get(c) ?? []) {
+          const s = this.segments.get(sid)!;
+          const y = s.a === c ? s.b : s.a;
+          const k = near.get(y);
+          if (k && k.t > tc && k.dist < nextDist) { next = y; nextDist = k.dist; }
+        }
+        if (next !== -1) { chain.push(next); c = next; tc = near.get(next)!.t; continue; }
+        // Otherwise step across to the point ahead that the arc passes closest to.
+        while (i < order.length && (order[i][1].t <= tc || order[i][1].t < gate)) i++;
+        if (i >= order.length) break;
+        let pick = i;
+        for (let j = i + 1; j < order.length && order[j][1].t <= order[i][1].t + route; j++) if (order[j][1].dist < order[pick][1].dist) pick = j;
+        c = order[pick][0];
+        tc = order[pick][1].t;
+        gate = tc + route;
+        chain.push(c);
       }
+      chain.push(w);
+    } else if (near.size > 0) {
+      const order = [...near.entries()].sort((p, q) => p[1].t - q[1].t || p[0] - q[0]);
+      chain = [u, ...order.map((e) => e[0]), w];
+    } else {
+      const splits: Array<{ t: number; id: number }> = [];
       for (const sid of this.sgrid.query(lo, hi)) {
         const s = this.segments.get(sid);
         if (!s || s.a === u || s.a === w || s.b === u || s.b === w) continue;
         const pa = this.v(s.a), pb = this.v(s.b);
         if (arcsCross(pu, pw, pa, pb) !== 'cross') continue;
         const X = arcIntersection(pu, pw, pa, pb);
-        let xid = this.nearestVertex(X, tol);
+        let xid = this.nearestVertex(X, MIN_SNAP);
         if (xid === null) xid = this.newVertex(X);
-        if (xid !== s.a && xid !== s.b) this.splitSegmentAtVertex(sid, xid, tol);
+        if (xid !== s.a && xid !== s.b) this.splitSegmentAtVertex(sid, xid);
         if (xid !== u && xid !== w) splits.push({ t: angle(pu, this.v(xid)), id: xid });
       }
+      if (splits.length === 0) {
+        const id = this.ids.next('segment');
+        this.putSegment({ id, space_id: this.spaceId, a: u, b: w, left_face: left, right_face: right });
+        if (left === 0 && right === 0) this.madeSegments?.push(id);
+        return [{ seg: id, fwd: true }];
+      }
+      splits.sort((p, q) => p.t - q.t || p.id - q.id);
+      chain = [u];
+      for (const s of splits) if (chain[chain.length - 1] !== s.id) chain.push(s.id);
+      if (chain[chain.length - 1] !== w) chain.push(w);
     }
-
-    if (splits.length === 0) {
-      const id = this.ids.next('segment');
-      this.putSegment({ id, space_id: this.spaceId, a: u, b: w, left_face: left, right_face: right });
-      return [{ seg: id, fwd: true }];
-    }
-    splits.sort((p, q) => p.t - q.t || p.id - q.id);
-    const chain = [u];
-    for (const s of splits) if (chain[chain.length - 1] !== s.id) chain.push(s.id);
-    if (chain[chain.length - 1] !== w) chain.push(w);
+    const used = new Set(skip);
+    for (const c of chain) used.add(c);
     const out: PathStep[] = [];
-    for (let i = 0; i + 1 < chain.length; i++) out.push(...this.insertPiece(chain[i], chain[i + 1], tol, left, right, depth + 1));
+    for (let i = 0; i + 1 < chain.length; i++) out.push(...this.insertPiece(chain[i], chain[i + 1], MIN_SNAP, left, right, depth + 1, used));
     return out;
   }
 
@@ -785,7 +916,6 @@ export class Arrangement {
     return hit.side > 0 ? hit.seg.left_face : hit.seg.right_face;
   }
 
-  /** Faces reached from the left side of a path without crossing the path (the inside of a ring). */
   /** The steps of a path whose segments are walked a net number of times (out-and-back pieces enclose nothing). */
   netPath(path: PathStep[]): PathStep[] {
     const count = new Map<number, number>();
@@ -819,26 +949,76 @@ export class Arrangement {
     return sum < 0 ? sum + full : sum;
   }
 
-  facesLeftOf(path: PathStep[]): Set<number> {
-    const barrier = new Set(path.map((s) => s.seg));
-    const start = new Set<number>();
-    for (const st of this.netPath(path)) {
-      const s = this.segments.get(st.seg)!;
-      start.add(st.fwd ? s.left_face : s.right_face);
-    }
-    const adj = new Map<number, number[]>();
+  /**
+   * The parcels a closed outline encloses, found by counting how many times the outline goes round
+   * each parcel (its winding number). The outside is level 0 and what lies on the outline's left is
+   * level 1; an outline that touches itself, as outlines fitted to existing borders often do, still
+   * gives every parcel a definite level, which following the left side alone does not.
+   *
+   * Returns the enclosed parcels, their area, the signed area (level times area, summed) for checking
+   * against pathLeftArea, and the area that is wound the wrong way or more than once (`stray`).
+   * Throws when the outline is so folded that inside and outside cannot be told apart.
+   */
+  enclosedBy(path: PathStep[]): { faces: Set<number>; area: number; signed: number; stray: number } {
+    const net = new Map<number, number>();
+    for (const st of path) net.set(st.seg, (net.get(st.seg) ?? 0) + (st.fwd ? 1 : -1));
+    let start = -1;
+    const adj = new Map<number, Array<[number, number]>>(); // face -> [neighbour, level(neighbour) - level(face)]
+    const link = (f: number, g: number, d: number) => { const l = adj.get(f); if (l) l.push([g, d]); else adj.set(f, [[g, d]]); };
+    const folded = () => new TopologyError('This outline crosses or folds back on itself. Draw it as separate shapes.');
     for (const s of this.segments.values()) {
-      if (barrier.has(s.id) || s.left_face === s.right_face) continue;
-      (adj.get(s.left_face) ?? adj.set(s.left_face, []).get(s.left_face)!).push(s.right_face);
-      (adj.get(s.right_face) ?? adj.set(s.right_face, []).get(s.right_face)!).push(s.left_face);
+      const c = net.get(s.id) ?? 0;
+      if (s.left_face === s.right_face) { if (c !== 0) throw folded(); continue; }
+      link(s.right_face, s.left_face, c);
+      link(s.left_face, s.right_face, -c);
+      if (c !== 0 && start === -1) start = s.right_face;
     }
-    const seen = new Set(start);
-    const queue = [...start];
+    if (start === -1) return { faces: new Set(), area: 0, signed: 0, stray: 0 };
+    const level = new Map<number, number>([[start, 0]]);
+    const queue = [start];
     while (queue.length) {
       const f = queue.pop()!;
-      for (const g of adj.get(f) ?? []) if (!seen.has(g)) { seen.add(g); queue.push(g); }
+      const lf = level.get(f)!;
+      for (const [g, d] of adj.get(f) ?? []) {
+        const known = level.get(g);
+        if (known === undefined) { level.set(g, lf + d); queue.push(g); } else if (known !== lf + d) throw folded();
+      }
     }
-    return seen;
+    // Area at each level. The level holding the most parcels is found by subtraction.
+    const members = new Map<number, number[]>();
+    for (const [f, l] of level) { const m = members.get(l); if (m) m.push(f); else members.set(l, [f]); }
+    let bulk = 0, bulkN = -1;
+    for (const [l, m] of members) if (m.length > bulkN) { bulk = l; bulkN = m.length; }
+    const areaAt = new Map<number, number>();
+    let rest = 0;
+    for (const [l, m] of members) {
+      if (l === bulk) continue;
+      let a = 0;
+      for (const f of m) a += this.faceArea(f);
+      areaAt.set(l, a);
+      rest += a;
+    }
+    areaAt.set(bulk, Math.max(0, 4 * Math.PI - rest));
+    // Which level is the outside? The one that leaves the least area wound the wrong way or twice.
+    const strayFor = (zero: number) => {
+      let sum = 0;
+      for (const [l, a] of areaAt) { const w = l - zero; if (w < 0) sum += -w * a; else if (w > 1) sum += (w - 1) * a; }
+      return sum;
+    };
+    let zero = 0, best = Infinity, second = Infinity;
+    for (const l of [...areaAt.keys()].sort((p, q) => p - q)) {
+      const sv = strayFor(l);
+      if (sv < best) { second = best; best = sv; zero = l; } else if (sv < second) second = sv;
+    }
+    const faces = new Set<number>();
+    let area = 0, signed = 0;
+    for (const [l, a] of areaAt) {
+      const w = l - zero;
+      signed += w * a;
+      if (w >= 1) { area += a; for (const f of members.get(l)!) faces.add(f); }
+    }
+    if (best > 1e-12 + 0.2 * area || best * 3 > second) throw folded();
+    return { faces, area, signed, stray: best };
   }
 
   leafFaces(): number[] {

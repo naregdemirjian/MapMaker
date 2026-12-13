@@ -9,6 +9,7 @@ import {
   BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind,
 } from '../world-model/schema.ts';
 import type { Vec3 } from '../geo-kernel/vec.ts';
+import { TooSmallError } from '../geo-kernel/arrangement.ts';
 import { worldSettings, type BasemapSource } from '../world-model/world-settings.ts';
 import { DEFAULT_STAR_MAP, isStarMap, starMapSettings, laneKey, type StarMapSettings } from '../world-model/star-map.ts';
 
@@ -462,22 +463,36 @@ function paintInside(tx: Tx, engine: Engine, p: PaintInput, out: number[] = []):
   // Collect each ring's inside right after inserting it: a later ring may split earlier borders,
   // and pieces of split parcels are covered through their parent (children inherit).
   const insideAll = new Set<number>();
+  const full = 4 * Math.PI;
+  let leftOut: Error | null = null;
   for (const r of rings) {
-    const path = tx.kernel(p.spaceId, (arr) => arr.insertPath(r, { closed: true, snap: p.snap }));
-    const arr = world.arrangement(p.spaceId);
-    const inside = arr.facesLeftOf(path);
-    // Safety check: the parcels about to change must cover exactly the area the outline encloses.
-    // An outline that folds back on itself, crosses itself, or collapses when snapped would otherwise
-    // be able to repaint far more than was drawn. Refusing undoes the geometry too (the command is
-    // one transaction).
-    const enclosed = arr.pathLeftArea(path);
-    const full = 4 * Math.PI;
-    if (enclosed < 1e-15 || enclosed > full - 1e-15) throw new Error('This outline encloses no area (it may be too thin at this zoom level). Draw it a little wider.');
-    let covered = 0;
-    for (const f of leafDescendants(arr, inside)) covered += arr.faceArea(f);
-    if (Math.abs(covered - enclosed) > 1e-9 + 1e-6 * enclosed) throw new Error('This outline crosses or folds back on itself. Draw it as separate shapes.');
-    for (const f of inside) insideAll.add(f);
+    let faces: Set<number>;
+    try {
+      faces = tx.kernel(p.spaceId, (arr) => {
+        const path = arr.insertPath(r, { closed: true, snap: p.snap });
+        // The parcels the outline goes round. An outline fitted to borders that are already there
+        // often touches itself; counting how many times it goes round each parcel still tells inside
+        // from outside, and an outline too folded to tell is refused there.
+        const enclosed = arr.enclosedBy(path);
+        if (enclosed.area < 1e-15 || enclosed.area > full - 1e-15) throw new TooSmallError('This outline encloses no area (it may be too thin at this zoom level). Draw it a little wider.');
+        // Safety check: the parcels about to change must add up to the area the outline encloses,
+        // worked out separately from the outline's own points. If they do not, the parcel map and
+        // the outline disagree, and painting could change far more than was drawn. Refusing undoes
+        // the geometry too.
+        let gap = (enclosed.signed - arr.pathLeftArea(path)) % full;
+        if (gap > full / 2) gap -= full; else if (gap < -full / 2) gap += full;
+        if (Math.abs(gap) > 1e-9 + 1e-6 * enclosed.area) throw new Error('This outline crosses or folds back on itself. Draw it as separate shapes.');
+        return enclosed.faces;
+      });
+    } catch (e) {
+      // A stroke that crossed itself arrives as several loops, and one of them can be too small to
+      // hold anything at this zoom. Leave that loop out (its geometry is undone) and paint the rest.
+      if (rings.length > 1 && e instanceof TooSmallError) { leftOut = e; continue; }
+      throw e;
+    }
+    for (const f of faces) insideAll.add(f);
   }
+  if (insideAll.size === 0 && leftOut) throw leftOut;
   const arr = world.arrangement(p.spaceId);
   const inside = [...leafDescendants(arr, insideAll)];
   if (p.mode.kind === 'new') {

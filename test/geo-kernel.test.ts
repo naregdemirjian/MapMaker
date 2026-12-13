@@ -96,7 +96,7 @@ test('a square splits the sphere into an inside and an outside with lineage', ()
   const outside = arr.locate(lonLatToVec(-100, -40));
   assert.notEqual(inside, outside);
   assert.equal(arr.rootFace, outside);
-  assert.deepEqual([...arr.facesLeftOf(path)], [inside]);
+  assert.deepEqual([...arr.enclosedBy(path).faces], [inside]);
   const expected = geoArea(d3Polygon(arr, inside)!);
   assert.ok(Math.abs(arr.faceArea(inside) - expected) < 1e-9);
 });
