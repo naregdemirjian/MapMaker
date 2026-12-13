@@ -7,22 +7,35 @@ import { World } from '../world-model/world.ts';
 import { Engine } from '../temporal-engine/engine.ts';
 import type { CommandResult } from '../domain/commands.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue } from '../core-time/index.ts';
-import { type Camera, defaultCamera, defaultStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
-import { loadStarCatalogue, type StarCatalogue } from '../render-engine/stars.ts';
-import { isStarMap } from '../world-model/star-map.ts';
+import { type Camera, defaultCamera, defaultStarCamera, fitStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
+import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
+import { starScene, EMPTY_SCENE, type Star, type StarClass, type StarScene } from '../world-model/stars.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
 import { loadBasemap, type Basemap } from '../render-engine/basemap.ts';
 import type { Vec3 } from '../geo-kernel/vec.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 export type Mode = 'world' | 'present';
-export type Tool = 'select' | 'lasso' | 'polygon' | 'vertex' | 'lane';
+export type Tool = 'select' | 'lasso' | 'polygon' | 'vertex';
+/** The working modes of a star map (its fourth mode, Shots, is the presentation mode every world has). */
+export type StarMode = 'stars' | 'territory' | 'style';
+/** The tools of a star map's Stars mode. */
+export type StarTool = 'select' | 'add' | 'move' | 'group' | 'lane' | 'measure';
 export type Selection =
   | { kind: 'entity'; id: string }
   | { kind: 'event'; id: string }
   | { kind: 'point'; lon: number; lat: number }
   | { kind: 'shot'; id: string }
+  | { kind: 'stars'; ids: string[] }
+  | { kind: 'starGroup'; id: string }
   | null;
+
+/** What the star list is narrowed to ('any' leaves that question open). */
+export interface StarFilter { text: string; rank: 'any' | 0 | 1 | 2; visibility: 'any' | 0 | 1 | 2; cls: 'any' | StarClass; group: 'any' | 'none' | string; source: 'any' | 'real' | 'gen' | 'own' }
+export const NO_STAR_FILTER: StarFilter = { text: '', rank: 'any', visibility: 'any', cls: 'any', group: 'any', source: 'any' };
+/** One end of a measurement on a star map: a star, or a bare place on the map (light-years). */
+export type MeasureEnd = { starId: string } | { x: number; y: number };
+export interface ContextMenu { x: number; y: number; starId: string | null; at: [number, number] | null }
 
 export type PendingEdit =
   | { kind: 'paint'; spaceId: string; layerId: string; rings: Vec3[][]; value: string | null; sample: [number, number] | null; origin: [number, number]; snap: number }
@@ -50,6 +63,9 @@ class AppStore {
   paintValue: string | null = null;
   recordEventId: string | null = null;
   cameras = new Map<string, Camera>();
+  /** Worlds whose view is still "the whole map": they are re-fitted when the map's panel changes size. */
+  private atHome = new Set<string>();
+  private mapSize: { w: number; h: number } | null = null;
   stroke: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
   pending: PendingEdit | null = null;
   toasts: Toast[] = [];
@@ -68,10 +84,28 @@ class AppStore {
   readonly renderer = new MapRenderer();
   /** Earth's geography (Natural Earth), loaded once in the background. */
   basemap: Basemap | null = null;
-  /** On a star map, a selected star shows arcs to the stars really within this many light-years (0: none). Never exported. */
+  // ---- star maps: the workspace's own state (never saved in the project)
+  starMode: StarMode = 'stars';
+  starTool: StarTool = 'select';
+  starList: 'stars' | 'groups' | 'lanes' = 'stars';
+  starFilter: StarFilter = NO_STAR_FILTER;
+  /** Shift+drag with the Select tool selects with a box or a freehand loop. */
+  selectShape: 'box' | 'lasso' = 'box';
+  /** In Stars mode hidden stars are drawn as ghosts, so they can be found and brought back. */
+  showHiddenStars = true;
+  /** The group the Group brush paints stars into. */
+  brushGroupId: string | null = null;
+  /** What the Add star tool makes. */
+  newStar: { cls: StarClass; height: number; naming: 'invented' | 'plain' } = { cls: 'G', height: 0, naming: 'invented' };
+  measure: MeasureEnd[] = [];
+  /** Lane tool: the star a new lane starts from, once it has been clicked. */
+  laneFrom: string | null = null;
+  /** A selected star shows arcs to the stars really within this many light-years (0: none). Never exported. */
   starNeighbourRange = 8;
-  /** The nearby-stars catalogue (HYG), loaded once in the background. */
-  stars: StarCatalogue | null = null;
+  palette = false;
+  contextMenu: ContextMenu | null = null;
+  /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
+  focusName = 0;
   /** Show present-day country borders over the land while drawing (never exported). */
   referenceBorders = false;
   private queue: Promise<unknown> = Promise.resolve();
@@ -98,6 +132,7 @@ class AppStore {
   private restoreView(id: string) {
     const w = this.world!;
     this.cameras = new Map();
+    this.atHome = new Set();
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
     try {
@@ -125,14 +160,63 @@ class AppStore {
 
   get camera(): Camera {
     let c = this.cameras.get(this.spaceId);
-    if (!c) { c = isStarMap(this.world?.get('map_space', this.spaceId)) ? defaultStarCamera() : defaultCamera(); this.cameras.set(this.spaceId, c); }
+    if (!c) { c = this.homeCamera(); this.cameras.set(this.spaceId, c); this.atHome.add(this.spaceId); }
     return c;
   }
-  setCamera(c: Camera) { this.cameras.set(this.spaceId, c); this.notify(); }
+  setCamera(c: Camera) { this.cameras.set(this.spaceId, c); this.atHome.delete(this.spaceId); this.notify(); }
+  /** The view that shows the whole of the current world. */
+  homeCamera(): Camera {
+    const cfg = starMapSettings(this.world?.get('map_space', this.spaceId));
+    if (cfg) return this.mapSize ? fitStarCamera(cfg.radiusLy, this.mapSize.w, this.mapSize.h) : defaultStarCamera(cfg.radiusLy);
+    return { ...defaultCamera(), projection: this.cameras.get(this.spaceId)?.projection ?? 'equirectangular' };
+  }
+  /** Show the whole of the current world, and keep showing all of it if the map's panel changes size. */
+  goHome() { this.cameras.set(this.spaceId, this.homeCamera()); this.atHome.add(this.spaceId); this.notify(); }
+  /** The map's panel reports its size, so that "the whole map" can mean the whole of this panel. */
+  setMapSize(w: number, h: number) {
+    if (this.mapSize && this.mapSize.w === w && this.mapSize.h === h) return;
+    this.mapSize = { w, h };
+    if (this.onStarMap && this.atHome.has(this.spaceId)) { this.cameras.set(this.spaceId, this.homeCamera()); this.notify(); }
+  }
+
+  /** Whether the current world is a star map (which has its own workspace). */
+  get onStarMap(): boolean { return isStarMap(this.world?.get('map_space', this.spaceId)); }
+  /** The stars and groups of the current star map (empty on a planet). */
+  get scene(): StarScene { return this.world && this.onStarMap ? starScene(this.world, this.spaceId) : EMPTY_SCENE; }
+  /** The selected stars' ids (none unless stars are what is selected). */
+  get starIds(): string[] { return this.selection?.kind === 'stars' ? this.selection.ids : []; }
+
+  /** Look at another world of the project. */
+  switchSpace(id: string) {
+    if (!this.world?.get('map_space', id)) return;
+    const layer = this.world.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], laneFrom: null, contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars' });
+  }
+
+  /** Select stars: replacing the selection, adding to it, or flipping each one in or out of it. */
+  selectStars(ids: string[], how: 'replace' | 'add' | 'toggle' = 'replace') {
+    const now = this.starIds;
+    let next: string[];
+    if (how === 'replace') next = [...new Set(ids)];
+    else if (how === 'add') next = [...new Set([...now, ...ids])];
+    else { const flip = new Set(ids); next = [...now.filter((id) => !flip.has(id)), ...ids.filter((id) => !now.includes(id))]; }
+    this.set({ selection: next.length ? { kind: 'stars', ids: next } : null });
+  }
+
+  /** Change mode on a star map, dropping whatever the new mode has no use for. */
+  setStarMode(mode: StarMode) {
+    const keep = this.selection && (mode === 'stars' ? this.selection.kind === 'stars' || this.selection.kind === 'starGroup' : mode === 'territory' ? this.selection.kind !== 'stars' && this.selection.kind !== 'starGroup' : false);
+    this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null });
+  }
+
+  /** Bring a star to the middle of the view (zooming in if the view is far out). */
+  centreOn(star: Pick<Star, 'lon' | 'lat'>, minZoom?: number) {
+    const c = this.camera;
+    this.setCamera({ ...c, lon: star.lon, lat: star.lat, zoom: minZoom === undefined ? c.zoom : Math.max(c.zoom, minZoom) });
+  }
 
   async loadApp() {
     loadBasemap().then((b) => this.set({ basemap: b }), (e: Error) => this.toast(e.message, 'error'));
-    loadStarCatalogue().then((c) => this.set({ stars: c }), (e: Error) => this.toast(e.message, 'error'));
     const info = await Api.app();
     this.appVersion = info.version;
     this.projectsDir = info.projectsDir;
@@ -182,6 +266,12 @@ class AppStore {
       this.recordEventId = null;
       this.pending = null;
       this.shotId = null;
+      this.measure = [];
+      this.laneFrom = null;
+      this.contextMenu = null;
+      this.palette = false;
+      this.brushGroupId = null;
+      this.starFilter = NO_STAR_FILTER;
       this.halted = false;
       this.offline = null;
       this.fitTimeline();
@@ -223,6 +313,7 @@ class AppStore {
       this.notify();
       return undefined;
     }
+    this.validateSelection();
     this.notify();
     if (r.diffs.length) {
       const projectId = this.projectId;
@@ -293,10 +384,19 @@ class AppStore {
 
   validateSelection() {
     const s = this.selection;
-    if (!s || !this.world) return;
+    if (!this.world) return;
+    if (this.brushGroupId && !this.world.get('star_group', this.brushGroupId)) this.brushGroupId = null;
+    this.measure = this.measure.filter((m) => !('starId' in m) || !!this.world!.get('star', m.starId));
+    if (this.laneFrom && !this.world.get('star', this.laneFrom)) this.laneFrom = null;
+    if (!s) return;
     if (s.kind === 'entity' && !this.world.get('entity', s.id)) this.selection = null;
     if (s.kind === 'event' && !this.world.get('event', s.id)) this.selection = null;
     if (s.kind === 'shot' && !this.world.get('sequence', s.id)) this.selection = null;
+    if (s.kind === 'starGroup' && !this.world.get('star_group', s.id)) this.selection = null;
+    if (s.kind === 'stars') {
+      const ids = s.ids.filter((id) => this.world!.get('star', id)?.space_id === this.spaceId);
+      if (ids.length !== s.ids.length) this.selection = ids.length ? { kind: 'stars', ids } : null;
+    }
     if (this.recordEventId && !this.world.get('event', this.recordEventId)) this.recordEventId = null;
     if (this.shotId && !this.world.get('sequence', this.shotId)) this.shotId = null;
   }

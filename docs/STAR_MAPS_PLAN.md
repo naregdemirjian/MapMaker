@@ -1,6 +1,7 @@
 # Map Maker — Star maps overhaul: design and plan
 
-**Status: proposed, awaiting approval. Nothing described here is built yet.** Written 13 December 2026.
+**Status: approved by the user on 13 December 2026, with the answers recorded under "Your answers" at the end.
+Stage 1 (foundations) is built; stages 2 to 8 are not started.** Written 13 December 2026.
 
 This is the design and plan for the next version of star maps. The star maps that exist today are described in
 `DEVELOPMENT.md` and decisions D23 to D27 in `DECISIONS.md`. The mock-up pictures were made by the throwaway
@@ -17,13 +18,15 @@ The overhaul turns star maps from a hand-drawn layer into a purpose-built tool: 
 - **Depth** gains a tilt view where stars stand at their true height.
 - **Stars** become things you can add, rename, hide, group and generate.
 
-The border method was tried on the 978 real stars for this plan, and the pictures in this document come from that trial. Nothing in the software itself has changed yet. The build is split into eight stages, borders first, and seven questions for you close the document.
+The border method was tried on the 978 real stars for this plan, and the pictures in this document come from that trial. The build is split into eight stages, borders first. The seven questions that closed the plan have been answered; the answers, and what they changed, close the document. Stage 1 is built.
 
 ![Mock-up of a finished star map: five coloured territories with glowing borders on the real nearby stars](star-maps-plan/hero.jpg)
 
 Mock-up from the trial: five invented powers on the real stars, in the Deep Field theme. The names and borders are examples only.
 
 ## Where star maps stand today
+
+This section describes star maps as they were when the plan was written, before stage 1. Stage 1 has since dealt with the Stars, Drawing reliability and Workspace rows.
 
 Star maps work today as a first version: real stars, hand-drawn territory, dated changes and film export. The weak points are territory, looks and the workspace.
 
@@ -471,14 +474,14 @@ You try the result on your own project before the next stage starts.
 
 | Stage | What you get at the end | Size |
 | --- | --- | --- |
-| 1. Foundations | Stars you can rename, hide, rank and group. Search and multi-select. The new workspace with its four modes. Format 4 with automatic upgrade. The refused-stroke fault fixed | Large |
+| 1. Foundations (**built**) | Stars you can rename, hide, rank and group. Your own stars: added by hand, moved, deleted, and generated as whole fields. The real stars as an exact starting template. Search and multi-select. The new workspace with its four modes. Format 4 with automatic upgrade. The refused-stroke fault fixed | Large |
 | 2. Borders from stars | Claiming stars. Generated borders with reach, roundness, bridging, strength and gaps. All eight statuses. Handles, drawn areas, treaty lines | Large |
 | 3. Changing borders | The date chip. Claim brush, wave, front, treaty, split, merge, retreat, reach change. The five change styles. Ghost, gains and losses, history ribbon | Large |
 | 4. The look | The ten style categories and four levels. Six themes. Glows, curved names, shipped typefaces, theme files | Large |
 | 5. Routes, places, regions | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
 | 6. Depth | Tilt view, slab, depth tint, side strip, slice | Medium |
 | 7. Shots and export | Tilt and turn camera moves, focus, timed reveals, a look for each shot, new layers and mattes, stills | Medium |
-| 8. More stars | Your own stars, the generator, spreadsheet import, the fuller real catalogue, re-centring and re-orienting | Medium |
+| 8. More stars | The real catalogue out to 100 light-years, kept exact. Spreadsheet import of your own star lists. Re-centring and re-orienting | Medium |
 
 Size is my estimate of each stage against the others, not a number of days.
 
@@ -487,7 +490,7 @@ Size is my estimate of each stage against the others, not a number of days.
 - Stage 1 comes first because borders need stars that can be selected, listed and grouped.
 - Stages 2 and 3 follow at once because borders and their changes matter most.
 - Stage 4 can swap with stage 3 if the look is needed sooner.
-- Stage 8 moves to second place if the film's stars are invented.
+- Invented stars turned out to be the main case, so making and generating stars moved from stage 8 into stage 1.
 
 ### After every stage
 
@@ -495,7 +498,7 @@ You try the result on your own project. All automatic tests pass on Linux and on
 
 ## Decisions and questions for you
 
-Seven design decisions are already taken in this plan, and seven questions need your answer before building starts.
+Seven design decisions were taken in this plan, and seven questions were put to you. Your answers follow the decisions.
 
 ### Decisions taken
 
@@ -508,15 +511,34 @@ Any of these can be reversed. Say which.
 | The tilt view has no perspective | Distances stay honest and measurable |
 | Looks are kept apart from facts | One map can take any theme, and restyling can never damage history |
 | The workspace has four modes | Each kind of work sees only its own tools |
-| Real stars stay the default. Your own stars arrive in stage 8 | The real catalogue is already in place |
+| Invented stars are the main case; the real stars are an exact starting template. Both arrive in stage 1 (changed by your answer to question 1) | Your stories are set among invented stars, and a real map must still be right |
 | Project files move to format 4 with automatic upgrade and backup | New kinds of data need a place to live |
 
-### Questions
+### Your answers
 
-1. **Real or invented stars?** Is the film's map the real stars near the Sun, invented stars, or a mix? This decides how early stage 8 comes.
-2. **How large is the story's space?** Within 50 light-years, about 100, or more?
-3. **How do ships travel?** Along fixed lanes between stars, or freely in any direction? This decides whether waves and fronts follow routes.
-4. **Which look is closest to the film?** One of the six themes, or something else. Reference pictures would help.
-5. **Will the tilt view appear in the film?** Or is it only a working aid? This decides how much polish it gets.
-6. **How many powers and border changes?** A handful, dozens, or hundreds? This tunes the tools and lists.
-7. **Is the stage order right?** Stages 1, 2, 3 first as planned, or the look earlier?
+The plan closed with seven questions. Your answers (13 December 2026), in your words, and what each changes:
+
+| Question | Your answer | What it changes |
+| --- | --- | --- |
+| 1. Real or invented stars? | "There should be an option for real (as a template) but the main priority is fake. However the real one should be 100% accurate" | Making, moving, deleting and generating stars moved from stage 8 into stage 1. A new star map offers generated stars first. The real stars are copied in exactly as catalogued and start locked in place |
+| 2. How large is the story's space? | "The real one should go up to 100 light years" | Stage 8 extends the real catalogue from 50 to 100 light-years. A map of your own can already reach 200 |
+| 3. How do ships travel? | "The ships could do however the user decides, they can make it between fixed stars, or freely, they can do anything even teleportation (like wormholes)." | Stage 5 gives routes three kinds: along lanes between stars, free paths in any direction, and jumps that join two places with nothing between. Waves and fronts in stage 3 can follow lanes or spread freely, as you choose each time |
+| 4. Which look? | "Forget about my film in specific. All of those looks good and they could be better, and there could be even more if there are any other ideas you have." | Stage 4 keeps all six themes, raises their quality, and adds more looks. The software is built for any story, not one film |
+| 5. Tilt view in the film? | "Yes the user can have a tilted view" | The tilt view in stage 6 is built to export quality, and stage 7 gives shots tilt and turn moves |
+| 6. How many powers and changes? | "It should have the capability of hundreds, however priorities 3-10" | Lists, colours and the engine are sized for hundreds of powers; the screen is tuned for three to ten (number keys 1 to 9 pick a power) |
+| 7. Is the stage order right? | "Yes the build order is right." | Stages 1, 2, 3 first, as planned |
+
+### Stage 1 as built
+
+Built on 13 December 2026. What you can try:
+
+- **New star map**: "+ World", then Star map. Choose generated stars (with a preview you can re-roll), an empty map, or the real stars.
+- **Stars mode**: click a star to rename it, rank it (ordinary, major, capital), show, dim or hide it, change its type, brightness, position and height, lock it, and write notes. Shift+drag selects many; the list has search and filters. Right-click a star for the quick menu. Ctrl+K finds any star, group, power or tool by name.
+- **Tools** (one-letter keys): Select (V), Add star (A), Move (M), Group brush (G), Lane (L), Measure (R).
+- **Groups**: any set of stars under a name and a colour, ringed on the map.
+- **Territory mode**: the present hand-drawing tools, with number keys 1 to 9 choosing who you draw for. Stage 2 replaces hand drawing with borders made from held stars.
+- **Style mode**: the present display options in one place. Themes arrive in stage 4.
+- **Shots mode**: shots and export as before.
+- **Old projects** are brought up to date automatically when opened, after a backup. Undo steps from before the upgrade are closed; versions and backups still restore.
+
+Not in stage 1: borders from stars, the border tools, themes, label placement, travel, the tilt view, and the wider real catalogue. Planet maps keep their earlier screen.

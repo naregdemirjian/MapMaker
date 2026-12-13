@@ -14,8 +14,9 @@ import type { View } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import { BasemapPainter, landMaskOf, type Basemap, type LandMask } from './basemap.ts';
-import { drawStars, drawStarNames, drawStarGrid, drawStarLanes, shownStars, type StarCatalogue } from './stars.ts';
-import { starMapSettings, STAR_MAP_RADIUS_LY } from '../world-model/star-map.ts';
+import { drawStars, drawStarNames, drawStarGrid, drawStarLanes, shownStars } from './stars.ts';
+import { starMapSettings } from '../world-model/star-map.ts';
+import { starScene } from '../world-model/stars.ts';
 
 export type PassName = 'background' | 'graticule' | 'land' | 'fills' | 'borders' | 'lanes' | 'stars' | 'starNames' | 'labels';
 /**
@@ -57,8 +58,8 @@ export interface RenderOptions {
   basemap?: Basemap | null;
   /** Present-day country borders over the land, as a drawing aid (never part of an export). */
   referenceBorders?: boolean;
-  /** The nearby-stars catalogue (the 'stars' and 'starNames' passes of a star map); null or absent draws none. */
-  stars?: StarCatalogue | null;
+  /** Editing aid on a star map: hidden stars are drawn as ghosts so they can be found and brought back (never part of an export). */
+  showHiddenStars?: boolean;
 }
 
 export interface LabelInfo { text: string; x: number; y: number; size: number }
@@ -136,15 +137,16 @@ export class MapRenderer {
       ctx.translate(-view.width / 2, -view.height / 2);
     }
     const starCfg = starMapSettings(world.get('map_space', spaceId));
+    const scene = starCfg ? starScene(world, spaceId) : null;
     const starStyle = { name: style.starName, nameHalo: style.labelHalo, grid: style.starGrid, gridText: style.starGridText, lane: style.starLane, font: style.font };
     if (starCfg) {
-      // A star map has no edge: space fills the frame, and the grid is distance rings round the Sun.
+      // A star map has no edge: space fills the frame, and the grid is distance rings round its centre.
       if (opts.passes.has('background') && !opts.transparent) {
         const far = view.width + view.height;
         ctx.fillStyle = style.space;
         ctx.fillRect(-far, -far, view.width + 2 * far, view.height + 2 * far);
       }
-      if (opts.passes.has('graticule')) drawStarGrid(ctx, view, STAR_MAP_RADIUS_LY, starStyle);
+      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, starStyle, scene!.hasReal);
     } else {
       this.drawPlanetBase(ctx, view, opts, style);
     }
@@ -211,11 +213,11 @@ export class MapRenderer {
       ctx.restore();
     }
 
-    if (starCfg && opts.stars && starCfg.catalogue === opts.stars.dataset && (opts.passes.has('lanes') || opts.passes.has('stars') || opts.passes.has('starNames'))) {
-      const stars = shownStars(opts.stars, starCfg);
+    if (starCfg && scene && scene.stars.length && (opts.passes.has('lanes') || opts.passes.has('stars') || opts.passes.has('starNames'))) {
+      const stars = shownStars(scene, starCfg);
       if (opts.passes.has('lanes')) drawStarLanes(ctx, view, stars, starCfg, starStyle);
-      if (opts.passes.has('stars')) drawStars(ctx, view, stars, starCfg);
-      if (opts.passes.has('starNames') && starCfg.names) drawStarNames(ctx, view, stars, starCfg, starStyle);
+      if (opts.passes.has('stars')) drawStars(ctx, view, opts.showHiddenStars ? shownStars(scene, starCfg, true) : stars, scene, starCfg);
+      if (opts.passes.has('starNames') && starCfg.names) drawStarNames(ctx, view, stars, scene, starCfg, starStyle);
     }
 
     if (opts.passes.has('labels')) for (const { states, clip } of prepared) labels.push(...this.layerLabels(view, arr, states, entities, clip ? landMaskOf(opts.basemap!) : null));

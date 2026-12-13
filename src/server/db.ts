@@ -6,8 +6,10 @@ import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import { mkdirSync, existsSync, readdirSync, statSync, unlinkSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { TABLES, TABLE_NAMES, SCHEMA_VERSION, type RowDiff, type TableName, type AnyRow, invertDiffs } from '../world-model/schema.ts';
+import { TABLES, TABLE_NAMES, SCHEMA_VERSION, type RowDiff, type TableName, type AnyRow, type MapSpaceRow, invertDiffs } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
+import { upgradeStarMapsTo4, upgradeSnapshotTo4 } from '../world-model/star-upgrade.ts';
+import { projectResources, type ProjectResources } from './resources.ts';
 
 export class ConflictError extends Error { status = 409; }
 /** The project file is damaged. `code: 'damaged'` lets the interface offer recovery from a backup. */
@@ -66,6 +68,7 @@ function ddl(): string {
   parts.push('CREATE INDEX IF NOT EXISTS vertex_space ON vertex(space_id);');
   parts.push('CREATE INDEX IF NOT EXISTS segment_space ON segment(space_id);');
   parts.push('CREATE INDEX IF NOT EXISTS face_space ON face(space_id);');
+  parts.push('CREATE INDEX IF NOT EXISTS star_space ON star(space_id);');
   parts.push(`CREATE TABLE IF NOT EXISTS journal (seq INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, created_at TEXT NOT NULL,
     diffs TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('fixed', 'done', 'undone'))) STRICT;`);
   parts.push(`CREATE TABLE IF NOT EXISTS version (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, kind TEXT NOT NULL,
@@ -78,16 +81,18 @@ export class ProjectDb {
   readonly db: DatabaseSync;
   private stmts = new Map<string, StatementSync>();
   private lastBackup = 0;
+  private readonly resources: ProjectResources;
 
-  private constructor(dir: string, db: DatabaseSync) {
+  private constructor(dir: string, db: DatabaseSync, resources: ProjectResources) {
     this.dir = dir;
     this.db = db;
+    this.resources = resources;
   }
 
   static databasePath(dir: string) { return join(dir, 'project.db'); }
 
   /** Open (or create) the project database in a project folder. */
-  static open(dir: string): ProjectDb {
+  static open(dir: string, resources: ProjectResources = projectResources()): ProjectDb {
     mkdirSync(dir, { recursive: true });
     const damaged = (detail: string) => new IntegrityError(`This project's file is damaged and cannot be opened safely (${detail.split('\n')[0].slice(0, 160)}).`);
     let db: DatabaseSync | undefined;
@@ -101,7 +106,7 @@ export class ProjectDb {
       try { db?.close(); } catch { /* ignore */ }
       throw damaged((e as Error).message);
     }
-    const p = new ProjectDb(dir, db);
+    const p = new ProjectDb(dir, db, resources);
     if (ok !== 'ok') { try { db.close(); } catch { /* ignore */ } throw damaged(ok); }
     try {
       p.refuseNewerFormat(); // before anything is written to the file
@@ -142,12 +147,38 @@ export class ProjectDb {
     try {
       // 1 -> 2: the event group tables, already created (empty) by the table definitions above.
       // 2 -> 3: star maps; nothing stored changes shape.
+      // 3 -> 4: stars become the project's own rows.
+      if (v < 4) this.upgradeStarMaps();
       this.db.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(String(SCHEMA_VERSION));
       this.db.exec('COMMIT');
     } catch (e) {
       this.db.exec('ROLLBACK');
       throw e;
     }
+  }
+
+  /**
+   * Format 4: copy the catalogue's stars into each star map that showed them, re-key its lanes and
+   * turn its featured stars into a group (see world-model/star-upgrade.ts). The earlier undo steps
+   * were recorded against the old form of those maps and could no longer be undone cleanly, so they
+   * become fixed history; the backup taken just before holds the project exactly as it was.
+   */
+  private upgradeStarMaps(): void {
+    const spaces = this.db.prepare('SELECT * FROM map_space').all() as unknown as MapSpaceRow[];
+    const up = upgradeStarMapsTo4(spaces, () => this.resources.starCatalogue());
+    if (up.spaces.length === 0) return;
+    for (const c of up.spaces) this.applyRow({ table: 'map_space', before: c.before, after: c.after });
+    for (const r of up.stars) this.applyRow({ table: 'star', before: null, after: r });
+    for (const r of up.groups) this.applyRow({ table: 'star_group', before: null, after: r });
+    for (const r of up.members) this.applyRow({ table: 'star_group_member', before: null, after: r });
+    this.db.exec("DELETE FROM journal WHERE state = 'undone'; UPDATE journal SET state = 'fixed' WHERE state = 'done';");
+  }
+
+  /** Read another file of this project (a version or a backup) as the current format understands it. */
+  private readOlder(file: string): Snapshot {
+    const s = readSnapshot(file);
+    const v = Number((s.meta ?? []).find((m) => m.key === 'schema_version')?.value ?? SCHEMA_VERSION);
+    return v < 4 ? upgradeSnapshotTo4(s, () => this.resources.starCatalogue()) : s;
   }
 
   close(): void {
@@ -282,7 +313,7 @@ export class ProjectDb {
   versionSnapshot(id: number): Snapshot {
     const v = this.db.prepare('SELECT file FROM version WHERE id = ?').get(id) as { file: string } | undefined;
     if (!v) throw new ConflictError('Unknown version');
-    return readSnapshot(join(this.dir, 'versions', v.file));
+    return this.readOlder(join(this.dir, 'versions', v.file));
   }
 
   /** Restore a version as a new, undoable step (nothing is destroyed). Returns the diffs applied. */
@@ -298,7 +329,7 @@ export class ProjectDb {
   restoreBackup(name: string): { diffs: RowDiff[]; journal: JournalState } {
     const file = join(this.backupDir(), name);
     if (!/^backup-[\w.\-]+\.db$/.test(name) || !existsSync(file)) throw Object.assign(new Error('That backup no longer exists.'), { status: 404 });
-    const diffs = diffSnapshots(this.snapshot(), readSnapshot(file));
+    const diffs = diffSnapshots(this.snapshot(), this.readOlder(file));
     const journal = this.commit(`Restore backup of ${statSync(file).mtime.toISOString().slice(0, 16).replace('T', ' ')}`, diffs, null);
     return { diffs, journal };
   }
@@ -359,7 +390,7 @@ export function readSnapshot(file: string): Snapshot {
 export function diffSnapshots(from: Snapshot, to: Snapshot): RowDiff[] {
   const diffs: RowDiff[] = [];
   // Deletions in reverse dependency order, inserts and updates in forward order.
-  const order: TableName[] = ['meta', 'entity_type', 'event_type', 'map_space', 'face', 'vertex', 'segment', 'layer', 'entity', 'event', 'effect', 'sequence', 'event_group', 'event_group_member'];
+  const order: TableName[] = ['meta', 'entity_type', 'event_type', 'map_space', 'face', 'vertex', 'segment', 'layer', 'entity', 'event', 'effect', 'sequence', 'event_group', 'event_group_member', 'star', 'star_group', 'star_group_member'];
   const keyedAll = (rows: AnyRow[] | undefined, t: TableName) => new Map((rows ?? []).map((r) => [(r as unknown as Record<string, string | number>)[TABLES[t].key], r]));
   // The file format version describes the file, not the project's content: never restored.
   const keyed = (rows: AnyRow[] | undefined, t: TableName) => {

@@ -1,0 +1,278 @@
+// The inspector of a star map's Stars and Style modes: everything about whatever is selected: one
+// star, many stars at once, or a group; with nothing selected, the map itself.
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from '../store.ts';
+import { NumberField } from '../components/Panels.tsx';
+import { starMapSettings } from '../../world-model/star-map.ts';
+import { STAR_CLASSES, STAR_CLASS_NAMES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, neighboursOf, starDistance, distanceFromCentreText, centreName, type Star, type StarGroup } from '../../world-model/stars.ts';
+import { STAR_COLOURS } from '../../render-engine/stars.ts';
+import { lonLatToVec } from '../../geo-kernel/vec.ts';
+import { growSelection, holderOf, newGroup } from './tools.ts';
+import * as cmd from '../../domain/commands.ts';
+
+export function StarInspector() {
+  const s = useStore();
+  const sel = s.selection;
+  const scene = s.scene;
+  const stars = sel?.kind === 'stars' ? sel.ids.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x) : [];
+  const group = sel?.kind === 'starGroup' ? scene.groupById.get(sel.id) : undefined;
+  return (
+    <aside className="right" data-testid="star-inspector">
+      {stars.length === 1 && <StarPanel star={stars[0]} />}
+      {stars.length > 1 && <BulkPanel stars={stars} />}
+      {group && <GroupPanel group={group} />}
+      {!stars.length && !group && <MapPanel />}
+    </aside>
+  );
+}
+
+/** A row of buttons where one is the current value (none lit when the selection is mixed). */
+function Choice({ options, value, onPick, testId }: { options: readonly string[]; value: number | null; onPick: (i: number) => void; testId: string }) {
+  return (
+    <div className="seg fill">
+      {options.map((o, i) => <button key={o} className={value === i ? 'on' : ''} onClick={() => value !== i && onPick(i)} data-testid={`${testId}-${i}`}>{o}</button>)}
+    </div>
+  );
+}
+
+/** A text box that saves when you press Enter or leave it. */
+function TextField({ value, onCommit, testId, focusKey, placeholder }: { value: string; onCommit: (v: string) => void; testId?: string; focusKey?: number; placeholder?: string }) {
+  const [text, setText] = useState(value);
+  const ref = useRef<HTMLInputElement | null>(null);
+  useEffect(() => setText(value), [value]);
+  useEffect(() => { if (focusKey) { ref.current?.focus(); ref.current?.select(); } }, [focusKey]);
+  const commit = () => { const t = text.trim(); if (!t) { setText(value); return; } if (t !== value) onCommit(t); };
+  return <input ref={ref} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur(); } if (e.key === 'Escape') { setText(value); (e.target as HTMLInputElement).blur(); } }} data-testid={testId} />;
+}
+
+let focusHandled = 0;
+/**
+ * Non-zero once each time the cursor has been asked into the name box (a star or group was just
+ * made, or Rename was chosen): the panel showing at that moment puts it there.
+ */
+function useFocusRequest(): number {
+  const s = useStore();
+  const key = s.focusName !== focusHandled ? s.focusName : 0;
+  useEffect(() => { focusHandled = s.focusName; });
+  return key;
+}
+
+function StarPanel({ star }: { star: Star }) {
+  const s = useStore();
+  const scene = s.scene;
+  const cfg = starMapSettings(s.world!.get('map_space', s.spaceId))!;
+  const [notes, setNotes] = useState(star.notes);
+  useEffect(() => setNotes(star.notes), [star.id, star.notes]);
+  const focusKey = useFocusRequest();
+  const up = (patch: cmd.StarPatch) => s.execute((w) => cmd.updateStars(w, [star.id], patch));
+  const lanes = cfg.lanes.filter((l) => l.includes(star.id)).map((l) => scene.byId.get(l[0] === star.id ? l[1] : l[0])).filter((o): o is Star => !!o);
+  const near = s.starNeighbourRange > 0 ? neighboursOf(scene.stars.filter((o) => o.visibility !== 2 || s.showHiddenStars), star, s.starNeighbourRange).filter((n) => n.distance > 0.05) : [];
+  const hasLane = (id: string) => cfg.lanes.some((l) => l.includes(star.id) && l.includes(id));
+  const toggleLane = (o: Star) => s.execute((w) => cmd.toggleStarLane(w, s.spaceId, star.id, o.id));
+  const holder = holderOf(star, lonLatToVec);
+  const renamed = !!star.original && star.original !== star.name;
+  return (
+    <div className="panel" data-testid="star-panel">
+      <h3><span className="dot big" style={{ background: STAR_COLOURS[star.cls] }} /> {star.name}</h3>
+      <label>Name<TextField key={star.id} value={star.name} onCommit={(name) => up({ name })} testId="star-name" focusKey={focusKey} /></label>
+      {(renamed || star.designation) && (
+        <div className="muted small-note" data-testid="star-original">
+          {renamed && <>Came as <b>{star.original}</b> · <button className="link" onClick={() => s.execute((w) => cmd.restoreStarName(w, star.id))} data-testid="star-restore-name">give that name back</button></>}
+          {renamed && star.designation ? <br /> : null}{star.designation && <>Catalogue name: {star.designation}</>}
+        </div>
+      )}
+      <label>Rank</label>
+      <Choice options={STAR_RANKS} value={star.rank} onPick={(rank) => up({ rank })} testId="star-rank" />
+      <label title="Shown: drawn and named. Dimmed: a small, unnamed background dot. Hidden: not on the map at all.">Show as</label>
+      <Choice options={STAR_VISIBILITY} value={star.visibility} onPick={(visibility) => up({ visibility })} testId="star-vis" />
+      <div className="stat column" data-testid="star-facts">
+        <div>{distanceFromCentreText(scene, star).replace(/ ly /, ' light-years ')}</div>
+        <div>Held by {holder ? <><span className="swatch" style={{ background: holder.color }} /> <b>{holder.name}</b></> : <b>nobody</b>} on the map's date</div>
+      </div>
+      <h4>Groups</h4>
+      <div className="group-checks">
+        {scene.groups.map((g) => (
+          <label key={g.id} className="check"><input type="checkbox" checked={g.members.has(star.id)} onChange={(e) => s.execute((w) => cmd.setStarGroupMembers(w, g.id, [star.id], e.target.checked))} data-testid="star-group-check" /><span className="swatch" style={{ background: g.color }} /> {g.name}</label>
+        ))}
+        <button className="link" onClick={() => newGroup([star.id])} data-testid="star-new-group">+ New group with this star</button>
+      </div>
+      <h4>The star itself</h4>
+      <div className="two">
+        <label>Type<select value={star.cls} onChange={(e) => up({ cls: e.target.value })} title={STAR_CLASS_NAMES[star.cls]} data-testid="star-type">{STAR_CLASSES.map((c) => <option key={c} value={c}>{STAR_CLASS_SHORT[c]}</option>)}</select></label>
+        <label title="Absolute magnitude: how bright the star really is. Lower is brighter; the Sun is 4.8. It sets the size of the star on the map.">Brightness<NumberField value={Math.round(star.absMag * 100) / 100} step={0.5} min={-10} max={25} onCommit={(n) => up({ abs_mag: n })} testId="star-brightness" /></label>
+      </div>
+      <h4>Position (light-years)</h4>
+      <div className="three">
+        <label title="Across the map: right is positive">Across<NumberField value={Math.round(star.x * 1000) / 1000} step={0.5} onCommit={(n) => up({ x: n })} testId="star-x" /></label>
+        <label title="Up the map: up is positive">Up<NumberField value={Math.round(star.y * 1000) / 1000} step={0.5} onCommit={(n) => up({ y: n })} testId="star-y" /></label>
+        <label title="Above (+) or below (−) the map's plane">Height<NumberField value={Math.round(star.height * 1000) / 1000} step={0.5} onCommit={(n) => up({ z: n })} testId="star-height" /></label>
+      </div>
+      <label className="check" title="A locked star cannot be dragged or given a new place. The real stars start locked, so an accurate map stays accurate.">
+        <input type="checkbox" checked={star.locked} onChange={(e) => up({ locked: e.target.checked })} data-testid="star-locked" /> Locked in place{star.source.startsWith('hyg:') ? ' (a real star, at its measured position)' : ''}
+      </label>
+      {lanes.length > 0 && <>
+        <h4>Lanes from {star.name}</h4>
+        {lanes.map((o) => (
+          <div key={o.id} className="row" onClick={() => s.selectStars([o.id])} data-testid="star-lane-row">
+            {o.name}<span className="muted"> · {starDistance(star, o).toFixed(1)} ly</span>
+            <button className="small" title="Remove this lane" onClick={(e) => { e.stopPropagation(); toggleLane(o); }}>Remove</button>
+          </div>
+        ))}
+      </>}
+      <h4>Really nearby</h4>
+      <label title="The map is flat, so stars that look close can be far apart in depth. This lists the stars truly within this distance, and draws a dashed arc to each (never exported).">Within (light-years)
+        <input type="number" min={0} max={50} step={1} value={s.starNeighbourRange} data-testid="star-neighbour-range" onChange={(e) => s.set({ starNeighbourRange: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} />
+      </label>
+      {near.slice(0, 40).map((n) => (
+        <div key={n.star.id} className="row" data-testid="star-neighbour-row" onClick={() => s.selectStars([n.star.id])}>
+          {n.star.name}<span className="muted"> · {n.distance.toFixed(1)} ly (looks like {n.onMap.toFixed(1)})</span>
+          <button className="small" onClick={(e) => { e.stopPropagation(); toggleLane(n.star); }}>{hasLane(n.star.id) ? 'Remove lane' : '+ Lane'}</button>
+        </div>
+      ))}
+      {s.starNeighbourRange > 0 && !near.length && <div className="muted">No other star is that near.</div>}
+      {near.length > 40 && <div className="muted">…and {near.length - 40} more.</div>}
+      {near.length > 0 && <button className="link" onClick={() => growSelection(s.starNeighbourRange)} data-testid="star-select-near">Select these {near.length} too</button>}
+      <label>Notes<textarea rows={4} value={notes} placeholder="Anything worth remembering. Shown on the star's hover card." onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== star.notes && up({ notes })} data-testid="star-notes" /></label>
+      <button className="danger" onClick={() => s.execute((w) => cmd.deleteStars(w, [star.id]))} data-testid="star-delete">Delete this star</button>
+    </div>
+  );
+}
+
+function BulkPanel({ stars }: { stars: Star[] }) {
+  const s = useStore();
+  const scene = s.scene;
+  const ids = stars.map((x) => x.id);
+  const same = <T,>(f: (x: Star) => T): T | null => (stars.every((x) => f(x) === f(stars[0])) ? f(stars[0]) : null);
+  const up = (patch: cmd.StarPatch) => s.execute((w) => cmd.updateStars(w, ids, patch));
+  const locked = stars.filter((x) => x.locked).length;
+  const cls = same((x) => x.cls);
+  const [range, setRange] = useState(s.starNeighbourRange || 8);
+  return (
+    <div className="panel" data-testid="bulk-panel">
+      <h3>{stars.length} stars selected</h3>
+      <div className="muted small-note">{stars.slice(0, 6).map((x) => x.name).join(', ')}{stars.length > 6 ? ` and ${stars.length - 6} more` : ''}. Whatever you change here changes all of them, as one step.</div>
+      <label>Rank</label>
+      <Choice options={STAR_RANKS} value={same((x) => x.rank)} onPick={(rank) => up({ rank })} testId="bulk-rank" />
+      <label>Show as</label>
+      <Choice options={STAR_VISIBILITY} value={same((x) => x.visibility)} onPick={(visibility) => up({ visibility })} testId="bulk-vis" />
+      <h4>Groups</h4>
+      {scene.groups.map((g) => {
+        const n = ids.filter((id) => g.members.has(id)).length;
+        return (
+          <div key={g.id} className="row plain" data-testid="bulk-group-row">
+            <span className="swatch" style={{ background: g.color }} /><span className="grow">{g.name}</span><span className="muted">{n} of {ids.length}</span>
+            <button className="small" disabled={n === ids.length} onClick={() => s.execute((w) => cmd.setStarGroupMembers(w, g.id, ids, true))} data-testid="bulk-group-add">Add</button>
+            <button className="small" disabled={n === 0} onClick={() => s.execute((w) => cmd.setStarGroupMembers(w, g.id, ids, false))} data-testid="bulk-group-remove">Remove</button>
+          </div>
+        );
+      })}
+      <button className="link" onClick={() => newGroup(ids)} data-testid="bulk-new-group">+ New group of these {ids.length} stars</button>
+      <h4>The stars themselves</h4>
+      <label>Type<select value={cls ?? ''} onChange={(e) => e.target.value && up({ cls: e.target.value })} data-testid="bulk-type">{cls === null && <option value="">(mixed)</option>}{STAR_CLASSES.map((c) => <option key={c} value={c}>{STAR_CLASS_SHORT[c]}</option>)}</select></label>
+      <div className="buttons">
+        <button disabled={locked === stars.length} onClick={() => up({ locked: true })} data-testid="bulk-lock">Lock in place</button>
+        <button disabled={locked === 0} onClick={() => up({ locked: false })} data-testid="bulk-unlock">Unlock{locked ? ` (${locked})` : ''}</button>
+      </div>
+      <h4>Grow the selection</h4>
+      <div className="row plain">
+        <span className="grow">Add the stars really within</span>
+        <input type="number" min={1} max={100} step={1} value={range} onChange={(e) => setRange(Math.max(1, Math.min(100, Number(e.target.value) || 1)))} style={{ width: 60 }} data-testid="grow-range" /> ly
+        <button className="small" onClick={() => { const n = growSelection(range); s.toast(n ? `${n} more ${n === 1 ? 'star' : 'stars'} selected.` : `No other star lies within ${range} light-years of the selection.`); }} data-testid="grow-selection">Add</button>
+      </div>
+      <button className="danger" onClick={() => s.execute((w) => cmd.deleteStars(w, ids))} data-testid="bulk-delete">Delete these {stars.length} stars</button>
+    </div>
+  );
+}
+
+function GroupPanel({ group }: { group: StarGroup }) {
+  const s = useStore();
+  const scene = s.scene;
+  const focusKey = useFocusRequest();
+  const up = (patch: Parameters<typeof cmd.updateStarGroup>[2]) => s.execute((w) => cmd.updateStarGroup(w, group.id, patch));
+  const members = scene.stars.filter((x) => group.members.has(x.id));
+  return (
+    <div className="panel" data-testid="group-panel">
+      <h3><span className="swatch big" style={{ background: group.color }} /> {group.name}</h3>
+      <label>Name<TextField key={group.id} value={group.name} onCommit={(name) => up({ name })} testId="group-name" focusKey={focusKey} /></label>
+      <label>Colour<input type="color" value={group.color} onChange={(e) => up({ color: e.target.value })} data-testid="group-colour" /></label>
+      <h4>How its stars are marked</h4>
+      <label className="check"><input type="checkbox" checked={group.style.ring} onChange={(e) => up({ ring: e.target.checked })} data-testid="group-ring" /> A ring in the group's colour</label>
+      <label className="check" title="These stars are named before ordinary stars when names compete for room"><input type="checkbox" checked={group.style.named} onChange={(e) => up({ named: e.target.checked })} data-testid="group-named" /> Their names take priority</label>
+      <label className="check"><input type="checkbox" checked={group.visible} onChange={(e) => up({ visible: e.target.checked })} data-testid="group-visible" /> Show these marks on the map</label>
+      <h4>{members.length} {members.length === 1 ? 'star' : 'stars'}</h4>
+      <div className="buttons">
+        <button disabled={!members.length} onClick={() => s.selectStars(members.map((x) => x.id))} data-testid="group-select">Select its stars</button>
+        <button onClick={() => s.set({ starTool: 'group', brushGroupId: group.id })} title="Click or drag across stars on the map to put them in this group" data-testid="group-brush">Paint with the Group brush</button>
+      </div>
+      <div className="list">
+        {members.slice(0, 200).map((x) => (
+          <div key={x.id} className="row" onClick={() => s.selectStars([x.id])} data-testid="group-member">
+            <span className="dot" style={{ background: STAR_COLOURS[x.cls] }} />{x.name}
+            <button className="small" title="Take this star out of the group" onClick={(e) => { e.stopPropagation(); s.execute((w) => cmd.setStarGroupMembers(w, group.id, [x.id], false)); }}>Remove</button>
+          </div>
+        ))}
+        {members.length > 200 && <div className="muted pad">…and {members.length - 200} more.</div>}
+        {!members.length && <div className="muted">Empty. Paint stars into it with the Group brush, or select stars and use the Groups section of their panel.</div>}
+      </div>
+      <button className="danger" onClick={() => s.execute((w) => cmd.deleteStarGroup(w, group.id))} title="The stars stay; only the group goes" data-testid="group-delete">Delete this group</button>
+    </div>
+  );
+}
+
+/** Nothing selected: the map itself, and how to begin. */
+function MapPanel() {
+  const s = useStore();
+  const scene = s.scene;
+  const space = s.world!.get('map_space', s.spaceId)!;
+  const cfg = starMapSettings(space)!;
+  const count = (v: number) => scene.stars.filter((x) => x.visibility === v).length;
+  const dimmed = count(1), hidden = count(2);
+  const ranked = (r: number) => scene.stars.filter((x) => x.rank === r).length;
+  return (
+    <div className="panel" data-testid="map-panel">
+      <h3>{space.name}</h3>
+      <div className="stat column" data-testid="map-summary">
+        <div><b>{scene.stars.length.toLocaleString()}</b> {scene.stars.length === 1 ? 'star' : 'stars'}{dimmed || hidden ? ` (${[dimmed ? `${dimmed} dimmed` : '', hidden ? `${hidden} hidden` : ''].filter((t) => t).join(', ')})` : ''}</div>
+        <div>{ranked(2)} {ranked(2) === 1 ? 'capital' : 'capitals'} · {ranked(1)} major · {scene.groups.length} {scene.groups.length === 1 ? 'group' : 'groups'} · {cfg.lanes.length} {cfg.lanes.length === 1 ? 'lane' : 'lanes'}</div>
+        <div className="muted">Reaches {cfg.radiusLy} light-years from {scene.centre ? centreName(scene) : 'its centre'}{scene.hasReal ? '; the galactic centre is at the top' : ''}.</div>
+      </div>
+      <div className="buttons">
+        <button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="add-stars">Generate or add stars…</button>
+      </div>
+      <h4>Working with stars</h4>
+      <ol className="steps">
+        <li><b>Click</b> a star to select it; its name, rank, groups and notes open here.</li>
+        <li><b>Shift+drag</b> across the map, or use the list's search and filters, to select many and change them together.</li>
+        <li><b>Right-click</b> a star for the quick menu.</li>
+        <li>Press <span className="kbd">Ctrl K</span> to find any star, group, power or tool by name.</li>
+      </ol>
+      <p className="muted">Stars are the same on every date. Who holds them, and how that changes, is drawn in <b>Territory</b> mode.</p>
+    </div>
+  );
+}
+
+/** Style mode's right-hand side: how each group marks its stars, in one place. */
+export function StyleInspector() {
+  const s = useStore();
+  const scene = s.scene;
+  return (
+    <aside className="right" data-testid="style-inspector">
+      <div className="panel">
+        <h3>Style</h3>
+        <p className="muted">The settings on the left change how this map is drawn everywhere: on screen, in every shot and in every export. They never change the stars or the history.</p>
+        <h4>Group marks</h4>
+        {scene.groups.map((g) => (
+          <div key={g.id} className="row plain" data-testid="style-group-row">
+            <input type="checkbox" checked={g.visible} title="Show or hide this group's marks" onChange={(e) => s.execute((w) => cmd.updateStarGroup(w, g.id, { visible: e.target.checked }))} />
+            <input type="color" className="mini" value={g.color} onChange={(e) => s.execute((w) => cmd.updateStarGroup(w, g.id, { color: e.target.value }))} />
+            <span className="grow">{g.name}</span>
+            <label className="check" title="A ring in the group's colour round each of its stars"><input type="checkbox" checked={g.style.ring} onChange={(e) => s.execute((w) => cmd.updateStarGroup(w, g.id, { ring: e.target.checked }))} /> Ring</label>
+          </div>
+        ))}
+        {!scene.groups.length && <div className="muted">No groups yet. Groups are made in Stars mode; each can ring its stars in its own colour.</div>}
+        <h4>Ranks</h4>
+        <div className="muted">A <b>major</b> star is drawn larger with a thin ring; a <b>capital</b> larger still, with a bold ring and four ticks. Both are named before ordinary stars. Set a star's rank in Stars mode.</div>
+      </div>
+    </aside>
+  );
+}

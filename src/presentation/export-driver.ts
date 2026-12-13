@@ -9,8 +9,8 @@ import { makeView } from '../render-engine/camera.ts';
 import { type ShotSettings, timeAt, cameraAt, overlaysAt, drawOverlays } from './sequence.ts';
 import { gregorian } from '../core-time/index.ts';
 import { basemapSourceOf, loadBasemap, loadDatasetRecords, type Basemap } from '../render-engine/basemap.ts';
-import { loadStarCatalogue, type StarCatalogue } from '../render-engine/stars.ts';
-import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
+import { isStarMap } from '../world-model/star-map.ts';
+import { starScene } from '../world-model/stars.ts';
 
 export interface ExportPassDef {
   name: string; label: string; blend: string; passes: PassName[]; overlays: boolean; background: boolean; note?: string;
@@ -44,9 +44,9 @@ export function passDefsFor(world: World, spaceId: string): ExportPassDef[] {
   return PASS_DEFS.filter((d) => !d.only || d.only === kind);
 }
 
-/** The star catalogue a shot's star map shows (loaded on first use), or null. */
-export async function starsFor(world: World, spaceId: string): Promise<StarCatalogue | null> {
-  return starMapSettings(world.get('map_space', spaceId))?.catalogue === 'hyg' ? loadStarCatalogue() : null;
+/** Whether a shot's star map shows stars that came from the catalogue of real stars (its exports then credit the catalogue). */
+export function showsRealStars(world: World, spaceId: string): boolean {
+  return isStarMap(world.get('map_space', spaceId)) && starScene(world, spaceId).hasReal;
 }
 
 /** The basemap a shot's world shows (loaded on first use), or null. */
@@ -55,14 +55,14 @@ export async function basemapFor(world: World, spaceId: string): Promise<Basemap
 }
 
 /** Render one frame of one pass into a 2D context of the given size. */
-export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null, stars: StarCatalogue | null = null): void {
+export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null): void {
   const t = timeAt(shot, frame);
   const view = makeView(cameraAt(shot, frame), width, height);
   const passes = new Set<PassName>(def.passes.filter((p) => (p !== 'graticule' || shot.graticule) && (p !== 'labels' || shot.labels)));
   ctx.clearRect(0, 0, width, height);
   if (passes.size) {
     const transparent = def.name === 'beauty' ? shot.transparent : !def.background;
-    renderer.render(ctx, view, world, engine, shot.spaceId, t, { passes, transparent, layerIds: visibleLayers(world, shot), basemap, stars });
+    renderer.render(ctx, view, world, engine, shot.spaceId, t, { passes, transparent, layerIds: visibleLayers(world, shot), basemap });
   }
   if (def.overlays) drawOverlays(ctx, width, height, overlaysAt(shot, frame, t), width / 1920, DEFAULT_STYLE.font);
 }
@@ -82,8 +82,7 @@ export async function runExport(o: {
   // Loaded before the first frame, so every frame is drawn from the same complete data.
   const basemap = await basemapFor(o.world, o.shot.spaceId);
   // Credit lines for the data drawn in these frames (written into the manifest and the guide).
-  const stars = await starsFor(o.world, o.shot.spaceId);
-  const used = [basemap ? 'natural-earth' : '', stars ? 'hyg' : ''].filter((id) => id);
+  const used = [basemap ? 'natural-earth' : '', showsRealStars(o.world, o.shot.spaceId) ? 'hyg' : ''].filter((id) => id);
   const credits = used.length ? (await loadDatasetRecords()).filter((d) => used.includes(d.id)).map((d) => `${d.name} ${d.version} (${d.licence}): ${d.credit}`) : [];
   const job = await Api.startExport(o.projectId, {
     credits,
@@ -100,7 +99,7 @@ export async function runExport(o: {
   for (let frame = f0; frame <= f1; frame++) {
     for (const def of defs) {
       if (o.isCancelled?.()) throw new Error('Export cancelled.');
-      renderFrame(ctx, renderer, o.world, o.engine, o.shot, frame, def, width, height, basemap, stars);
+      renderFrame(ctx, renderer, o.world, o.engine, o.shot, frame, def, width, height, basemap);
       const data = ctx.getImageData(0, 0, width, height).data;
       await Api.sendFrame(o.projectId, job.jobId, def.name, frame, width, height, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
       o.onProgress?.(++done, total);

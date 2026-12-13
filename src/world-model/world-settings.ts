@@ -6,10 +6,11 @@ export type BasemapSource = 'natural-earth' | 'none';
 
 export interface WorldSettings {
   projection?: string; basemap?: BasemapSource;
-  /** Star maps only (see star-map.ts). */
+  /** Star maps only (see star-map.ts). Files older than format 4 also hold `catalogue` and `featured` here. */
   stars?: {
-    catalogue?: string; names?: boolean; heights?: boolean; faintest?: number | null;
-    lanes?: unknown; featured?: unknown; laneArcs?: boolean; laneDistances?: boolean; stalks?: boolean; depthFor?: string;
+    radiusLy?: unknown; grid?: boolean; names?: boolean; heights?: boolean; faintest?: number | null;
+    lanes?: unknown; laneArcs?: boolean; laneDistances?: boolean; stalks?: boolean; depthFor?: unknown;
+    catalogue?: unknown; featured?: unknown;
   };
 }
 

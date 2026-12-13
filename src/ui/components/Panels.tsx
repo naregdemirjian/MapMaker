@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
-import { useStore, store, type Tool } from '../store.ts';
+import { useStore, type Tool, type StarMode } from '../store.ts';
+import type { World } from '../../world-model/world.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, gregorian, fromStore, formatYear, compare, NEG_INF } from '../../core-time/index.ts';
 import { BASE_EVENT_ID, type EffectRow } from '../../world-model/schema.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import { isStarMap, starMapSettings, lonLatToPlane, steradiansToSquareLy } from '../../world-model/star-map.ts';
-import { shownStars, nearestStar, neighboursOf, starDistance, STAR_CLASS_NAMES } from '../../render-engine/stars.ts';
+import { nearestStar } from '../../world-model/stars.ts';
+import { shownStars } from '../../render-engine/stars.ts';
 import { parseJSON, leafDescendants, type Resolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { stepChange } from './Timeline.tsx';
@@ -53,21 +55,29 @@ export function TopBar() {
   s.engine!.ensure();
   const conflicts = s.engine!.conflicts;
   const spaces = w.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
-  const switchSpace = (id: string) => {
-    const layer = w.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
-    s.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null });
-  };
+  const star = s.onStarMap;
   return (
     <header className="topbar">
       <div className="brand">Map Maker</div>
       <div className="project-name" title={s.projectDir}>{s.projectId}</div>
-      <div className="seg">
-        <button className={s.mode === 'world' ? 'on' : ''} onClick={() => s.set({ mode: 'world', presentCamera: null, playing: false })} data-testid="mode-world">World-building</button>
-        <button className={s.mode === 'present' ? 'on' : ''} onClick={() => s.set({ mode: 'present' })} data-testid="mode-present">Presentation</button>
-      </div>
-      <select value={s.spaceId} onChange={(e) => switchSpace(e.target.value)} title="Which world you are looking at">
+      {star ? (
+        // A star map has four modes; each shows only the tools for that kind of work.
+        <div className="seg modes" data-testid="star-modes">
+          {STAR_MODES.map((m) => (
+            <button key={m.id} className={s.mode === 'world' && s.starMode === m.id ? 'on' : ''} title={m.hint} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
+          ))}
+          <button className={s.mode === 'present' ? 'on' : ''} title="Shots: camera moves, animation and export" onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
+        </div>
+      ) : (
+        <div className="seg">
+          <button className={s.mode === 'world' ? 'on' : ''} onClick={() => s.set({ mode: 'world', presentCamera: null, playing: false })} data-testid="mode-world">World-building</button>
+          <button className={s.mode === 'present' ? 'on' : ''} onClick={() => s.set({ mode: 'present' })} data-testid="mode-present">Presentation</button>
+        </div>
+      )}
+      <select value={s.spaceId} onChange={(e) => s.switchSpace(e.target.value)} title="Which world you are looking at" data-testid="world-select">
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
+      {star && <button title="Add another world or star map to this project" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ World</button>}
       {s.mode === 'world' && (
         <div className="datebar">
           <button onClick={() => stepChange(-1)} title="Previous change">◀</button>
@@ -76,6 +86,7 @@ export function TopBar() {
         </div>
       )}
       <div className="spacer" />
+      {star && s.mode === 'world' && <button title="Find any star, group, power or tool (Ctrl+K)" onClick={() => s.set({ palette: true })} data-testid="open-palette">Find… <span className="kbd">Ctrl K</span></button>}
       <button disabled={!s.journal.canUndo} title={s.journal.undoLabel ? `Undo: ${s.journal.undoLabel} (Ctrl+Z)` : 'Nothing to undo'} onClick={() => s.undo()} data-testid="undo">Undo</button>
       <button disabled={!s.journal.canRedo} title={s.journal.redoLabel ? `Redo: ${s.journal.redoLabel} (Ctrl+Y)` : 'Nothing to redo'} onClick={() => s.redo()}>Redo</button>
       <button onClick={() => s.set({ dialog: 'versions' })} title="Save a named version, restore versions and backups">Versions</button>
@@ -87,33 +98,46 @@ export function TopBar() {
   );
 }
 
-/** Choices for hiding faint stars (by absolute magnitude; the Sun is 4.85). */
-const STAR_LIMITS: Array<{ value: number | null; name: string }> = [
-  { value: null, name: 'All catalogued stars' },
-  { value: 12, name: 'Without the faintest dwarfs' },
-  { value: 9, name: 'Brighter stars only' },
-  { value: 6, name: 'Sun-like and brighter' },
+export const STAR_MODES: Array<{ id: StarMode; name: string; hint: string }> = [
+  { id: 'stars', name: 'Stars', hint: 'Stars: add, name, rank, group and arrange the stars themselves' },
+  { id: 'territory', name: 'Territory', hint: 'Territory: who holds what, and how that changes over time' },
+  { id: 'style', name: 'Style', hint: 'Style: how the map is drawn' },
 ];
 
-const TOOLS: Array<{ id: Tool; name: string; hint: string }> = [
-  { id: 'select', name: 'Select', hint: 'Click to inspect a place; drag to move the map; wheel to zoom; Alt+wheel to rotate.' },
-  { id: 'lasso', name: 'Territory brush', hint: 'Draw around an area freehand. It is given to the owner chosen on the right.' },
-  { id: 'polygon', name: 'Precise shape', hint: 'Click points; double-click or Enter to finish; Esc to cancel.' },
-  { id: 'lane', name: 'Star lane', hint: 'Click a star, then another, to join them with a lane. Doing it again removes the lane. A lane arcs higher the further apart in depth its two stars are, and shows their real distance.' },
-  { id: 'vertex', name: 'Border points', hint: 'Drag a border point to correct the border shape for all time. Double-click a border to add a point; Delete removes the point under the cursor.' },
+/** The territory tools (the same on a planet and on a star map), with their one-letter keys on a star map. */
+export const TOOLS: Array<{ id: Tool; name: string; hint: string; key: string; icon: string }> = [
+  { id: 'select', name: 'Select', key: 'V', icon: '➤', hint: 'Click to inspect a place; drag to move the map; wheel to zoom; Alt+wheel to rotate.' },
+  { id: 'lasso', name: 'Territory brush', key: 'B', icon: '✎', hint: 'Draw around an area freehand. It is given to the owner chosen on the right.' },
+  { id: 'polygon', name: 'Precise shape', key: 'P', icon: '⬠', hint: 'Click points; double-click or Enter to finish; Esc to cancel.' },
+  { id: 'vertex', name: 'Border points', key: 'E', icon: '◇', hint: 'Drag a border point to correct the border shape for all time. Double-click a border to add a point; Delete removes the point under the cursor.' },
 ];
+
+/** The countries and factions that can hold territory, in the order they are listed (and numbered) everywhere. */
+export function powersOf(w: World) {
+  return w.all('entity').filter((e) => e.type_id === 'polity' || e.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
+}
 
 export function ToolBar() {
   const s = useStore();
-  const w = s.world!;
-  const owners = w.all('entity').filter((e) => e.type_id === 'polity' || e.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
-  const rec = s.recordEventId ? w.get('event', s.recordEventId) : null;
   return (
     <>
     <div className="toolbar">
-      {TOOLS.filter((t) => t.id !== 'lane' || isStarMap(w.get('map_space', s.spaceId))).map((t) => (
+      {TOOLS.map((t) => (
         <button key={t.id} className={s.tool === t.id ? 'on' : ''} title={t.hint} onClick={() => s.set({ tool: t.id })} data-testid={`tool-${t.id}`}>{t.name}</button>
       ))}
+      <PaintOptions />
+    </div>
+    <RecordBanner />
+    </>
+  );
+}
+
+/** Who the territory tools give land to, and how freehand outlines are cleaned up. */
+export function PaintOptions() {
+  const s = useStore();
+  const owners = powersOf(s.world!);
+  return (
+    <>
       {(s.tool === 'lasso' || s.tool === 'polygon') && (
         <>
           <label className="inline">Give to
@@ -134,15 +158,20 @@ export function ToolBar() {
           )}
         </>
       )}
-    </div>
-    {rec && (
-      <div className="record-banner" data-testid="recording">
-        <span className="rec-text">● Recording into “{rec.name}”</span>
-        <span className="muted-red">Everything you draw is added to this event{compare(s.time, fromStore(rec.start_day, rec.start_ms)) > 0 ? `, as a change on ${fmt(s.time)}` : ''}.</span>
-        <button onClick={() => s.set({ recordEventId: null })}>Stop</button>
-      </div>
-    )}
     </>
+  );
+}
+
+export function RecordBanner() {
+  const s = useStore();
+  const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null;
+  if (!rec) return null;
+  return (
+    <div className="record-banner" data-testid="recording">
+      <span className="rec-text">● Recording into “{rec.name}”</span>
+      <span className="muted-red">Everything you draw is added to this event{compare(s.time, fromStore(rec.start_day, rec.start_ms)) > 0 ? `, as a change on ${fmt(s.time)}` : ''}.</span>
+      <button onClick={() => s.set({ recordEventId: null })}>Stop</button>
+    </div>
   );
 }
 
@@ -155,7 +184,8 @@ function Section({ title, onAdd, addLabel, children }: { title: string; onAdd?: 
   );
 }
 
-export function Outliner() {
+/** The lists beside the map. `compact` (the Territory mode of a star map) leaves out the list of worlds and numbers the powers for the number keys. */
+export function Outliner({ compact }: { compact?: boolean } = {}) {
   const s = useStore();
   const w = s.world!;
   const [newEntity, setNewEntity] = useState<null | { name: string; type: string }>(null);
@@ -163,7 +193,7 @@ export function Outliner() {
   const types = w.all('entity_type');
   const currentSpace = w.get('map_space', s.spaceId);
   const starCfg = starMapSettings(currentSpace);
-  const political = w.all('entity').filter((e) => e.type_id === 'polity' || e.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
+  const political = powersOf(w);
   const others = w.all('entity').filter((e) => e.type_id !== 'polity' && e.type_id !== 'faction' && e.type_id !== 'body').sort((a, b) => a.name.localeCompare(b.name));
   const events = w.all('event').filter((e) => e.id !== BASE_EVENT_ID).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
   const createEntity = () => {
@@ -172,53 +202,21 @@ export function Outliner() {
     if (id) s.set({ selection: { kind: 'entity', id }, paintValue: newEntity.type === 'polity' || newEntity.type === 'faction' ? id : s.paintValue });
     setNewEntity(null);
   };
-  const entityRow = (e: { id: string; name: string; color: string; type_id: string }) => (
-    <div key={e.id} className={`row ${s.selection?.kind === 'entity' && s.selection.id === e.id ? 'sel' : ''}`} onClick={() => s.set({ selection: { kind: 'entity', id: e.id } })}>
+  const entityRow = (e: { id: string; name: string; color: string; type_id: string }, n = -1) => (
+    <div key={e.id} className={`row ${s.selection?.kind === 'entity' && s.selection.id === e.id ? 'sel' : ''} ${compact && s.paintValue === e.id ? 'painting' : ''}`}
+      onClick={() => s.set({ selection: { kind: 'entity', id: e.id }, ...(compact && (e.type_id === 'polity' || e.type_id === 'faction') ? { paintValue: e.id } : {}) })} data-testid="entity-row">
       <span className="swatch" style={{ background: e.color }} />{e.name}
+      {compact && n >= 0 && n < 9 && <span className="kbd right" title={`Press ${n + 1} to draw for ${e.name}`}>{n + 1}</span>}
     </div>
   );
   return (
     <aside className="left">
-      <Section title="Worlds" onAdd={() => s.set({ dialog: 'new-world' })} addLabel="World">
+      {!compact && <Section title="Worlds" onAdd={() => s.set({ dialog: 'new-world' })} addLabel="World">
         {w.all('map_space').sort((a, b) => a.sort_order - b.sort_order).map((sp) => (
-          <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}`} onClick={() => s.set({ spaceId: sp.id, layerId: w.all('layer').find((l) => l.space_id === sp.id && l.kind === 'partition')?.id ?? '' })}>
-            {sp.name}<span className="muted"> · {isStarMap(sp) ? 'star map, 50 light-years' : `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</span>
+          <div key={sp.id} className={`row ${sp.id === s.spaceId ? 'sel' : ''}`} onClick={() => s.switchSpace(sp.id)} data-testid="world-row">
+            {sp.name}<span className="muted"> · {isStarMap(sp) ? `star map, ${starMapSettings(sp)!.radiusLy} light-years` : `radius ${Math.round((sp.radius_m ?? 0) / 1000).toLocaleString()} km`}</span>
           </div>
         ))}
-        {currentSpace && starCfg && (
-          <div className="world-options" data-testid="star-options">
-            <label className="check" title="The catalogued stars within 50 light-years of the Sun (HYG database). Untick for a wholly invented neighbourhood.">
-              <input type="checkbox" data-testid="star-catalogue-toggle" checked={starCfg.catalogue === 'hyg'}
-                onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { catalogue: e.target.checked ? 'hyg' : 'none' }))} /> Real stars
-            </label>
-            {starCfg.catalogue === 'hyg' && <>
-              <label className="check"><input type="checkbox" data-testid="star-names-toggle" checked={starCfg.names} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { names: e.target.checked }))} /> Star names</label>
-              <label className="check" title="The map is flat: each star is shown where it lies over the plane of the galaxy. This writes how far above (↑) or below (↓) that plane it really is, in light-years.">
-                <input type="checkbox" data-testid="star-heights-toggle" checked={starCfg.heights} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { heights: e.target.checked }))} /> Heights above and below the plane
-              </label>
-              <label title="Most nearby stars are dim red dwarfs. Hide them for a cleaner map.">Stars shown<select data-testid="star-faintest" value={String(starCfg.faintest)} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { faintest: e.target.value === 'null' ? null : Number(e.target.value) }))}>
-                {STAR_LIMITS.map((l) => <option key={String(l.value)} value={String(l.value)}>{l.name}{s.stars ? ` (${shownStars(s.stars, { ...starCfg, faintest: l.value }).length})` : ''}</option>)}
-              </select></label>
-              <div className="option-head">Depth: how far apart stars really are</div>
-              <label className="check" title="A lane between two stars at the same height is a straight line. The further apart in height they are, the taller its arc: the arc is as long as the real journey, at the map's own scale. Make lanes with the Star lane tool.">
-                <input type="checkbox" data-testid="star-lane-arcs-toggle" checked={starCfg.laneArcs} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { laneArcs: e.target.checked }))} /> Lanes arc with depth{starCfg.lanes.length ? ` (${starCfg.lanes.length})` : ''}
-              </label>
-              <label className="check" title="The real distance between a lane's two stars, in light-years.">
-                <input type="checkbox" data-testid="star-lane-distances-toggle" checked={starCfg.laneDistances} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { laneDistances: e.target.checked }))} /> Distances on lanes
-              </label>
-              <label className="check" title="A line from each star to its real height at the map's own scale: up for above the plane, down and dashed for below.">
-                <input type="checkbox" data-testid="star-stalks-toggle" checked={starCfg.stalks} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { stalks: e.target.checked }))} /> Height stalks
-              </label>
-              {(starCfg.stalks || starCfg.heights) && (
-                <label title="Limit heights and stalks to the stars you have featured (click a star, then Feature this star).">Heights and stalks for<select data-testid="star-depth-for" value={starCfg.depthFor} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { depthFor: e.target.value === 'featured' ? 'featured' : 'all' }))}>
-                  <option value="all">All stars</option>
-                  <option value="featured">Featured stars only ({starCfg.featured.length})</option>
-                </select></label>
-              )}
-            </>}
-            <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
-          </div>
-        )}
         {currentSpace && !starCfg && (
           <div className="world-options">
             <label className="check" title="Land, lakes and coastlines from Natural Earth, drawn under the territories">
@@ -233,7 +231,7 @@ export function Outliner() {
             <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
           </div>
         )}
-      </Section>
+      </Section>}
       <Section title="Layers" onAdd={() => { const name = prompt('Name of the new layer (for example "Religion" or "Military control")'); if (name?.trim()) { const id = s.execute((wd) => cmd.createLayer(wd, s.spaceId, name.trim())); if (id) s.set({ layerId: id }); } }} addLabel="Layer">
         {layers.map((l) => (
           <div key={l.id} className={`row ${l.id === s.layerId ? 'sel' : ''}`}>
@@ -260,10 +258,10 @@ export function Outliner() {
             <button onClick={() => setNewEntity(null)}>Cancel</button>
           </div>
         )}
-        {political.map(entityRow)}
+        {political.map((e, i) => entityRow(e, i))}
         {!political.length && !newEntity && <div className="muted pad">None yet.</div>}
       </Section>
-      {others.length > 0 && <Section title="Characters, cities and others">{others.map(entityRow)}</Section>}
+      {others.length > 0 && <Section title="Characters, cities and others">{others.map((e) => entityRow(e))}</Section>}
       <Section title="Events" onAdd={() => s.set({ dialog: 'new-event' })} addLabel="Event">
         {events.filter((e) => eventVisible(w, e.id)).map((e) => (
           <div key={e.id} className={`row ${s.selection?.kind === 'event' && s.selection.id === e.id ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`}
@@ -478,54 +476,21 @@ function PointPanel({ lon, lat }: { lon: number; lat: number }) {
   const owner = value ? w.get('entity', value) : null;
   const starCfg = starMapSettings(w.get('map_space', s.spaceId));
   const [px, py] = starCfg ? lonLatToPlane(lon, lat) : [0, 0];
-  const star = starCfg && s.stars ? nearestStar(shownStars(s.stars, starCfg), px, py, Infinity) : null;
+  const scene = s.scene;
+  const star = starCfg ? nearestStar(shownStars(scene, starCfg), px, py, Infinity) : null;
+  const away = star ? Math.hypot(star.x - px, star.y - py) : 0;
   return (
     <div className="panel" data-testid="point-panel">
       <h3>Place</h3>
       {starCfg ? <>
-        <div className="muted">{Math.hypot(px, py).toFixed(2)} light-years from the Sun on the map</div>
-        {star && (() => {
-          const away = Math.hypot(star.x - px, star.y - py);
-          const onStar = away < 0.05;
-          const shown = shownStars(s.stars!, starCfg);
-          const lanes = starCfg.lanes.filter((l) => l.includes(star.id)).map((l) => s.stars!.byId.get(l[0] === star.id ? l[1] : l[0])).filter((o) => !!o);
-          const near = onStar && s.starNeighbourRange > 0 ? neighboursOf(shown, star, s.starNeighbourRange).filter((n) => n.distance > 0.05) : [];
-          const hasLane = (id: number) => starCfg.lanes.some((l) => l.includes(star.id) && l.includes(id));
-          const toggleLane = (o: { id: number; name: string }) => s.execute((wd) => cmd.toggleStarLane(wd, s.spaceId, star.id, o.id, [star.name, o.name]));
-          return (<>
-            <div className="stat column" data-testid="point-star">
-              <div>{onStar ? 'Star: ' : 'Nearest star: '}<b>{star.name}</b>{star.designation && <span className="muted"> ({star.designation})</span>}</div>
-              {!onStar && <div>{away.toFixed(2)} light-years from here on the map</div>}
-              <div className="muted">{STAR_CLASS_NAMES[star.cls]}{star.id !== 0 && <>; {star.distance.toFixed(1)} light-years from the Sun, {Math.abs(star.height).toFixed(1)} {star.height >= 0 ? 'above' : 'below'} the plane</>}</div>
-            </div>
-            {onStar && <>
-              <label className="check" title="Featured stars are ringed and always named, and heights and stalks can be limited to them.">
-                <input type="checkbox" data-testid="star-feature" checked={starCfg.featured.includes(star.id)} onChange={() => s.execute((wd) => cmd.toggleFeaturedStar(wd, s.spaceId, star.id, star.name))} /> Feature this star
-              </label>
-              {lanes.length > 0 && <>
-                <h4>Lanes from {star.name}</h4>
-                {lanes.map((o) => (
-                  <div key={o!.id} className="row" data-testid="star-lane-row">
-                    {o!.name}<span className="muted"> · {starDistance(star, o!).toFixed(1)} ly</span>
-                    <button className="small" title="Remove this lane" onClick={() => toggleLane(o!)}>Remove</button>
-                  </div>
-                ))}
-              </>}
-              <h4>Really nearby</h4>
-              <label title="The map is flat, so stars that look close can be far apart in depth. This lists the stars truly within this distance, and draws a dashed arc to each (never exported).">Within (light-years)
-                <input type="number" min={0} max={50} step={1} value={s.starNeighbourRange} data-testid="star-neighbour-range" onChange={(e) => s.set({ starNeighbourRange: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} />
-              </label>
-              {near.slice(0, 40).map((n) => (
-                <div key={n.star.id} className="row" data-testid="star-neighbour-row" onClick={() => s.set({ selection: { kind: 'point', lon: n.star.lon, lat: n.star.lat } })}>
-                  {n.star.name}<span className="muted"> · {n.distance.toFixed(1)} ly (looks like {n.onMap.toFixed(1)})</span>
-                  <button className="small" onClick={(e) => { e.stopPropagation(); toggleLane(n.star); }}>{hasLane(n.star.id) ? 'Remove lane' : '+ Lane'}</button>
-                </div>
-              ))}
-              {s.starNeighbourRange > 0 && !near.length && <div className="muted">No other shown star is that near.</div>}
-              {near.length > 40 && <div className="muted">…and {near.length - 40} more.</div>}
-            </>}
-          </>);
-        })()}
+        <div className="muted">{Math.hypot(px, py).toFixed(2)} light-years from {scene.centre ? scene.centre.name : 'the centre of the map'} on the map</div>
+        {star && (
+          <div className="stat column" data-testid="point-star">
+            <div>{away < 0.05 ? 'Star: ' : 'Nearest star: '}<b>{star.name}</b>{star.designation && <span className="muted"> ({star.designation})</span>}</div>
+            {away >= 0.05 && <div>{away.toFixed(2)} light-years from here on the map</div>}
+            <button className="link" onClick={() => { s.setStarMode('stars'); s.selectStars([star.id]); }} data-testid="point-open-star">Open {star.name} in Stars mode</button>
+          </div>
+        )}
       </> : <div className="muted">{lat.toFixed(4)}°, {lon.toFixed(4)}°</div>}
       <div className="stat" data-testid="point-owner">
         On {fmt(s.time, 'minute')}: {owner ? <><span className="swatch" style={{ background: owner.color }} /> <b>{owner.name}</b></> : <b>nobody</b>}

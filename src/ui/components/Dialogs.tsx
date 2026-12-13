@@ -9,8 +9,15 @@ import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { DateField, fmt } from './Panels.tsx';
 import { loadDatasetRecords, type DatasetRecord } from '../../render-engine/basemap.ts';
 import { GroupChecks } from './EventGroups.tsx';
+import { NewStarMapForm } from '../star/StarDialogs.tsx';
 
 function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
+  // Escape closes the dialog, and nothing behind it hears the key.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  });
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
@@ -139,32 +146,26 @@ export function NewWorldDialog() {
   const [km, setKm] = useState('6371');
   const [earth, setEarth] = useState(false);
   const [kind, setKind] = useState<'planet' | 'stars'>('planet');
-  const [realStars, setRealStars] = useState(true);
   const close = () => s.set({ dialog: null });
+  const open = (id: string) => { s.switchSpace(id); s.set({ dialog: null, mode: 'world', starMode: 'stars', starTool: 'select' }); };
   const create = () => {
-    const id = kind === 'stars'
-      ? s.execute((w) => cmd.createStarMap(w, name.trim() || 'Nearby stars', { catalogue: realStars ? 'hyg' : 'none' }))
-      : s.execute((w) => cmd.createWorld(w, name.trim() || 'New world', Number(km), earth ? 'natural-earth' : 'none'));
-    if (id) { s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null }); close(); }
+    const id = s.execute((w) => cmd.createWorld(w, name.trim() || 'New world', Number(km), earth ? 'natural-earth' : 'none'));
+    if (id) open(id);
   };
   return (
-    <Modal title="New world" onClose={close}>
+    <Modal title="New world" onClose={close} wide={kind === 'stars'}>
       <div className="seg">
         <button className={kind === 'planet' ? 'on' : ''} onClick={() => setKind('planet')} data-testid="new-world-planet">Planet or moon</button>
         <button className={kind === 'stars' ? 'on' : ''} onClick={() => setKind('stars')} data-testid="new-world-stars">Star map</button>
       </div>
-      {kind === 'stars' ? <>
-        <p className="muted">A star map shows the Sun's neighbourhood out to 50 light-years as a flat map, seen from above the plane of the galaxy with the Sun at the centre. It has its own territories and history, drawn and animated exactly as on a planet.</p>
-        <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Nearby stars" data-testid="new-world-name" /></label>
-        <label className="check"><input type="checkbox" checked={realStars} onChange={(e) => setRealStars(e.target.checked)} data-testid="new-world-real-stars" /> Start with the real stars (978 catalogued stars within 50 light-years)</label>
-      </> : <>
+      {kind === 'stars' ? <NewStarMapForm onDone={open} onCancel={close} /> : <>
       <p className="muted">A world is a planet, moon or other body with its own map, territories and history. Fictional worlds start as an empty sphere; terrain tools come in a later stage.</p>
       <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Aster Prime" /></label>
       <label>Radius (km)<input type="number" value={km} onChange={(e) => setKm(e.target.value)} /></label>
       <div className="presets">{WORLD_PRESETS.map((p) => <button key={p.name} className="small" onClick={() => { setName(p.name); setKm(String(p.km)); setEarth(p.name === 'Earth'); }}>{p.name}</button>)}</div>
       <label className="check"><input type="checkbox" checked={earth} onChange={(e) => setEarth(e.target.checked)} data-testid="new-world-earth" /> Start with Earth's geography (land, lakes and coastlines)</label>
+      <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={create} data-testid="create-world">Create world</button></div>
       </>}
-      <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={create} data-testid="create-world">{kind === 'stars' ? 'Create star map' : 'Create world'}</button></div>
     </Modal>
   );
 }

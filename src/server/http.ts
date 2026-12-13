@@ -52,7 +52,7 @@ export function openInFileBrowser(path: string): void {
 }
 
 export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry } {
-  const registry = new ProjectRegistry(opts.projectsDir);
+  const registry = new ProjectRegistry(opts.projectsDir, join(opts.staticDir, 'data'));
   const jobs = new Map<string, ExportJob>();
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {

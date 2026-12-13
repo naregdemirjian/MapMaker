@@ -6,12 +6,15 @@ import {
 } from '../temporal-engine/engine.ts';
 import { type Instant, toStore, NEG_INF, compare } from '../core-time/index.ts';
 import {
-  BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind,
+  BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind, type MapSpaceRow, type StarRow,
 } from '../world-model/schema.ts';
 import type { Vec3 } from '../geo-kernel/vec.ts';
 import { TooSmallError } from '../geo-kernel/arrangement.ts';
 import { worldSettings, type BasemapSource } from '../world-model/world-settings.ts';
-import { DEFAULT_STAR_MAP, isStarMap, starMapSettings, laneKey, type StarMapSettings } from '../world-model/star-map.ts';
+import {
+  DEFAULT_STAR_MAP, STAR_MAP_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, clampStarMapRadius, isStarMap, starMapSettings, laneKey, type StarMapSettings,
+} from '../world-model/star-map.ts';
+import { seedToRow, isStarClass, starGroupStyle, type StarSeed } from '../world-model/stars.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: RowDiff[]; result: T }
 
@@ -92,35 +95,190 @@ function createWorldIn(tx: Tx, name: string, radiusKm: number, basemap: BasemapS
   return spaceId;
 }
 
+/** What a new star map starts with. */
+export interface StarMapOptions {
+  /** How far the map reaches from its centre, in light-years. Made larger if the stars given need it. */
+  radiusLy?: number;
+  /** The stars to start with: none (an empty map), a generated field, or the real stars. */
+  stars?: StarSeed[];
+  settings?: Partial<Omit<StarMapSettings, 'radiusLy' | 'lanes'>>;
+}
+
+/** The most stars one map can hold. */
+export const MAX_STARS = 20000;
+
 /**
- * A nearby-stars map: a flat map in light-years with the Sun at the centre, the real stars of the
- * catalogue (or none, for an invented neighbourhood) and its own territories and history.
+ * A star map: a flat map in light-years with its own territories and history. Its stars are the
+ * project's own from the start, whether invented, generated or copied from the real catalogue.
  */
-export function createStarMap(world: World, name: string, stars: Partial<StarMapSettings> = {}): CommandResult<string> {
+export function createStarMap(world: World, name: string, options: StarMapOptions = {}): CommandResult<string> {
+  const seeds = options.stars ?? [];
+  if (seeds.length > MAX_STARS) throw new Error(`A star map can hold at most ${MAX_STARS.toLocaleString('en')} stars.`);
+  const reach = seeds.reduce((m, s) => Math.max(m, Math.hypot(s.x, s.y)), 0);
+  const radiusLy = clampStarMapRadius(Math.max(options.radiusLy ?? STAR_MAP_RADIUS_LY, Math.ceil(reach - 1e-6)));
+  if (reach > radiusLy + 1e-6) throw new Error(`Those stars reach ${reach.toFixed(0)} light-years from the centre; a star map can reach ${STAR_MAP_MAX_RADIUS_LY} at most.`);
   return run(world, `Create star map "${name}"`, (tx) => {
     const w = tx.world;
     const spaceId = newId('space');
     const root = w.ids.next('face');
     tx.insert('map_space', {
       id: spaceId, name, kind: 'plane', body_id: null, radius_m: null, unit: 'ly', parent_space_id: null,
-      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...stars } }),
+      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...options.settings, radiusLy, lanes: [] } }),
     });
     tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
     tx.insert('layer', {
       id: newId('layer'), space_id: spaceId, kind: 'partition', name: 'Political', sort_order: 0, visible: 1,
       style: JSON.stringify({ fillOpacity: 0.5, borderWidth: 1.4 }), export_pass: 'political',
     });
+    insertStars(tx, spaceId, seeds);
     return spaceId;
   });
 }
 
-/** Change what a star map shows of its stars (the catalogue, names, heights, the faintest stars). */
-export function setStarMapOptions(world: World, spaceId: string, patch: Partial<StarMapSettings>, label?: string): CommandResult {
+function starMapOf(world: World, spaceId: string): { space: MapSpaceRow; cfg: StarMapSettings } {
   const space = world.get('map_space', spaceId);
-  const current = starMapSettings(space);
-  if (!space || !current) throw new Error('That star map no longer exists.');
-  return run(world, label ?? `Change the stars shown on "${space.name}"`, (tx) => {
-    tx.update('map_space', { ...space, settings: JSON.stringify({ ...worldSettings(space), stars: { ...current, ...patch } }) });
+  const cfg = starMapSettings(space);
+  if (!space || !cfg) throw new Error('That star map no longer exists.');
+  return { space, cfg };
+}
+
+function writeStarSettings(tx: Tx, spaceId: string, patch: Partial<StarMapSettings>): void {
+  const { space, cfg } = starMapOf(tx.world, spaceId);
+  tx.update('map_space', { ...space, settings: JSON.stringify({ ...worldSettings(space), stars: { ...cfg, ...patch } }) });
+}
+
+/** Change how a star map shows its stars (names, heights, grid, the faintest stars, lanes' look, its size). */
+export function setStarMapOptions(world: World, spaceId: string, patch: Partial<StarMapSettings>, label?: string): CommandResult {
+  const { space } = starMapOf(world, spaceId);
+  const next = { ...patch };
+  if (next.radiusLy !== undefined) {
+    next.radiusLy = clampStarMapRadius(next.radiusLy);
+    const reach = world.all('star').filter((s) => s.space_id === spaceId).reduce((m, s) => Math.max(m, Math.hypot(s.x, s.y)), 0);
+    if (reach > next.radiusLy + 1e-6) throw new Error(`Some stars lie further out than that: the furthest is ${reach.toFixed(1)} light-years from the centre. Move or delete them first.`);
+  }
+  if (next.depthFor !== undefined && next.depthFor !== 'all' && world.get('star_group', next.depthFor)?.space_id !== spaceId) throw new Error('That group no longer exists.');
+  return run(world, label ?? `Change how "${space.name}" shows its stars`, (tx) => writeStarSettings(tx, spaceId, next));
+}
+
+function insertStars(tx: Tx, spaceId: string, seeds: StarSeed[]): string[] {
+  const world = tx.world;
+  const taken = new Set(world.all('star').filter((s) => s.space_id === spaceId).map((s) => s.name.toLowerCase()));
+  let n = 1;
+  const ids: string[] = [];
+  for (const seed of seeds) {
+    if (!Number.isFinite(seed.x) || !Number.isFinite(seed.y) || (seed.z !== undefined && !Number.isFinite(seed.z))) throw new Error('A star needs a position.');
+    let name = (seed.name ?? '').trim();
+    if (!name) { do name = `New star ${n++}`; while (taken.has(name.toLowerCase())); }
+    taken.add(name.toLowerCase());
+    const id = seed.id ?? newId('star');
+    tx.insert('star', seedToRow({ ...seed, name }, id, spaceId));
+    ids.push(id);
+  }
+  return ids;
+}
+
+/** Add stars to a map (made by hand, generated, or the real ones) as one step. Returns their ids. */
+export function addStars(world: World, spaceId: string, seeds: StarSeed[], label?: string): CommandResult<string[]> {
+  const { cfg } = starMapOf(world, spaceId);
+  if (!seeds.length) throw new Error('There are no stars to add.');
+  const have = world.all('star').filter((s) => s.space_id === spaceId).length;
+  if (have + seeds.length > MAX_STARS) throw new Error(`A star map can hold at most ${MAX_STARS.toLocaleString('en')} stars.`);
+  for (const s of seeds) if (Math.hypot(s.x, s.y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre. Make the map larger first, in Style mode under "The map reaches".`);
+  const what = seeds.length === 1 ? (seeds[0].name?.trim() ? `Add the star "${seeds[0].name.trim()}"` : 'Add a star') : `Add ${seeds.length} stars`;
+  return run(world, label ?? what, (tx) => insertStars(tx, spaceId, seeds));
+}
+
+export type StarPatch = Partial<{ name: string; rank: number; visibility: number; locked: boolean; notes: string; cls: string; spectrum: string; abs_mag: number; x: number; y: number; z: number; designation: string }>;
+
+function describeStars(world: World, ids: string[]): string {
+  if (ids.length === 1) return `"${world.get('star', ids[0])?.name ?? 'a star'}"`;
+  return `${ids.length} stars`;
+}
+
+/** Change one or many stars at once: name, rank, visibility, lock, notes, type, brightness or position. */
+export function updateStars(world: World, ids: string[], patch: StarPatch, label?: string): CommandResult {
+  const rows = ids.map((id) => world.get('star', id));
+  if (!rows.length || rows.some((r) => !r)) throw new Error('That star no longer exists.');
+  const stars = rows as StarRow[];
+  const name = patch.name?.trim();
+  if (patch.name !== undefined && !name) throw new Error('Give the star a name.');
+  if (name !== undefined && stars.length > 1) throw new Error('Rename stars one at a time.');
+  for (const k of ['x', 'y', 'z', 'abs_mag'] as const) if (patch[k] !== undefined && !Number.isFinite(patch[k])) throw new Error('That is not a number.');
+  if (patch.cls !== undefined && !isStarClass(patch.cls)) throw new Error('That is not a kind of star.');
+  const moving = patch.x !== undefined || patch.y !== undefined;
+  if (moving) {
+    const locked = stars.filter((s) => s.locked === 1 && patch.locked !== false);
+    if (locked.length) throw new Error(locked.length === 1 ? `"${locked[0].name}" is locked in place. Unlock it to move it.` : `${locked.length} of these stars are locked in place. Unlock them to move them.`);
+    const { cfg } = starMapOf(world, stars[0].space_id);
+    for (const s of stars) if (Math.hypot(patch.x ?? s.x, patch.y ?? s.y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
+  }
+  const who = describeStars(world, ids);
+  const auto = name !== undefined ? `Rename "${stars[0].name}" to "${name}"`
+    : patch.visibility !== undefined ? `${['Show', 'Dim', 'Hide'][patch.visibility] ?? 'Change'} ${who}`
+    : patch.rank !== undefined ? `Make ${who} ${['ordinary', 'major', stars.length === 1 ? 'a capital' : 'capitals'][patch.rank] ?? 'ordinary'}`
+    : patch.locked !== undefined ? `${patch.locked ? 'Lock' : 'Unlock'} ${who}`
+    : moving || patch.z !== undefined ? `Move ${who}`
+    : `Change ${who}`;
+  return run(world, label ?? auto, (tx) => {
+    for (const s of stars) {
+      const next: StarRow = { ...s };
+      if (name !== undefined && name !== s.name) { next.name = name; next.numbered = 0; }
+      if (patch.rank !== undefined) next.rank = Math.max(0, Math.min(2, Math.round(patch.rank)));
+      if (patch.visibility !== undefined) next.visibility = Math.max(0, Math.min(2, Math.round(patch.visibility)));
+      if (patch.locked !== undefined) next.locked = patch.locked ? 1 : 0;
+      if (patch.notes !== undefined) next.notes = patch.notes;
+      if (patch.cls !== undefined) next.cls = patch.cls;
+      if (patch.spectrum !== undefined) next.spectrum = patch.spectrum.trim();
+      if (patch.designation !== undefined) next.designation = patch.designation.trim();
+      if (patch.abs_mag !== undefined) next.abs_mag = patch.abs_mag;
+      if (patch.x !== undefined) next.x = patch.x;
+      if (patch.y !== undefined) next.y = patch.y;
+      if (patch.z !== undefined) next.z = patch.z;
+      tx.update('star', next);
+    }
+  });
+}
+
+/** Move stars to new places on the map (their heights stay). Locked stars refuse. */
+export function moveStars(world: World, moves: Array<{ id: string; x: number; y: number }>): CommandResult {
+  if (!moves.length) throw new Error('There is nothing to move.');
+  const stars = moves.map((m) => world.get('star', m.id));
+  if (stars.some((s) => !s)) throw new Error('That star no longer exists.');
+  const locked = (stars as StarRow[]).filter((s) => s.locked === 1);
+  if (locked.length) throw new Error(locked.length === 1 ? `"${locked[0].name}" is locked in place. Unlock it to move it.` : `${locked.length} of these stars are locked in place. Unlock them to move them.`);
+  const { cfg } = starMapOf(world, stars[0]!.space_id);
+  for (const m of moves) {
+    if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) throw new Error('That is not a place on the map.');
+    if (Math.hypot(m.x, m.y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
+  }
+  return run(world, `Move ${describeStars(world, moves.map((m) => m.id))}`, (tx) => {
+    for (const m of moves) tx.patch('star', m.id, { x: m.x, y: m.y });
+  });
+}
+
+/** Give a star back the name it came with. */
+export function restoreStarName(world: World, id: string): CommandResult {
+  const s = world.get('star', id);
+  if (!s) throw new Error('That star no longer exists.');
+  if (!s.original_name || s.original_name === s.name) throw new Error('This star already has the name it came with.');
+  // A name that is only a catalogue number goes back to being treated as one.
+  const numbered = (s.designation === '' && /^hyg:(?!0$)/.test(s.source)) || (s.source === 'gen' && /^[A-Z]{2} \d+/.test(s.original_name));
+  return run(world, `Give "${s.name}" back its name "${s.original_name}"`, (tx) => { tx.patch('star', id, { name: s.original_name, numbered: numbered ? 1 : 0 }); });
+}
+
+/** Delete stars, with their lanes and their places in groups, as one step. */
+export function deleteStars(world: World, ids: string[]): CommandResult {
+  const stars = ids.map((id) => world.get('star', id)).filter((s): s is StarRow => !!s);
+  if (!stars.length) throw new Error('That star no longer exists.');
+  const gone = new Set(stars.map((s) => s.id));
+  return run(world, `Delete ${describeStars(world, stars.map((s) => s.id))}`, (tx) => {
+    for (const m of world.all('star_group_member')) if (gone.has(m.star_id)) tx.remove('star_group_member', m.id);
+    for (const spaceId of new Set(stars.map((s) => s.space_id))) {
+      const { cfg } = starMapOf(world, spaceId);
+      const lanes = cfg.lanes.filter((l) => !gone.has(l[0]) && !gone.has(l[1]));
+      if (lanes.length !== cfg.lanes.length) writeStarSettings(tx, spaceId, { lanes });
+    }
+    for (const s of stars) tx.remove('star', s.id);
   });
 }
 
@@ -128,26 +286,95 @@ export function setStarMapOptions(world: World, spaceId: string, patch: Partial<
  * Add a lane between two stars, or remove it if it is already there. Lanes belong to the map, not to
  * its history: they are there on every date.
  */
-export function toggleStarLane(world: World, spaceId: string, a: number, b: number, names?: [string, string]): CommandResult<boolean> {
-  const current = starMapSettings(world.get('map_space', spaceId));
-  if (!current) throw new Error('That star map no longer exists.');
-  if (a === b || !Number.isInteger(a) || !Number.isInteger(b)) throw new Error('A lane joins two different stars.');
+export function toggleStarLane(world: World, spaceId: string, a: string, b: string): CommandResult<boolean> {
+  const { cfg } = starMapOf(world, spaceId);
+  const sa = world.get('star', a), sb = world.get('star', b);
+  if (!sa || !sb || sa.space_id !== spaceId || sb.space_id !== spaceId) throw new Error('That star no longer exists.');
+  if (a === b) throw new Error('A lane joins two different stars.');
   const key = laneKey(a, b);
-  const has = current.lanes.some((l) => l[0] === key[0] && l[1] === key[1]);
-  const lanes = has ? current.lanes.filter((l) => !(l[0] === key[0] && l[1] === key[1])) : [...current.lanes, key];
-  const between = names ? ` between ${names[0]} and ${names[1]}` : '';
-  const r = setStarMapOptions(world, spaceId, { lanes }, has ? `Remove the lane${between}` : `Add a lane${between}`);
+  const has = cfg.lanes.some((l) => l[0] === key[0] && l[1] === key[1]);
+  const lanes = has ? cfg.lanes.filter((l) => !(l[0] === key[0] && l[1] === key[1])) : [...cfg.lanes, key];
+  const r = run(world, `${has ? 'Remove the lane' : 'Add a lane'} between ${sa.name} and ${sb.name}`, (tx) => writeStarSettings(tx, spaceId, { lanes }));
   return { ...r, result: !has };
 }
 
-/** Feature a star (ringed, always named, and the stars depth can be limited to), or stop featuring it. */
-export function toggleFeaturedStar(world: World, spaceId: string, starId: number, name?: string): CommandResult<boolean> {
-  const current = starMapSettings(world.get('map_space', spaceId));
-  if (!current) throw new Error('That star map no longer exists.');
-  const has = current.featured.includes(starId);
-  const featured = has ? current.featured.filter((id) => id !== starId) : [...current.featured, starId];
-  const r = setStarMapOptions(world, spaceId, { featured }, has ? `Stop featuring ${name ?? 'a star'}` : `Feature ${name ?? 'a star'}`);
-  return { ...r, result: !has };
+/** Remove several lanes at once. */
+export function removeStarLanes(world: World, spaceId: string, lanes: Array<[string, string]>): CommandResult {
+  const { cfg } = starMapOf(world, spaceId);
+  const gone = new Set(lanes.map((l) => laneKey(l[0], l[1]).join('|')));
+  const kept = cfg.lanes.filter((l) => !gone.has(l.join('|')));
+  if (kept.length === cfg.lanes.length) throw new Error('Those lanes are no longer there.');
+  const n = cfg.lanes.length - kept.length;
+  return run(world, n === 1 ? 'Remove a lane' : `Remove ${n} lanes`, (tx) => writeStarSettings(tx, spaceId, { lanes: kept }));
+}
+
+// ---------------------------------------------------------------- star groups
+
+function insertStarMember(tx: Tx, groupId: string, starId: string): void {
+  const id = `${groupId}|${starId}`;
+  if (!tx.world.get('star_group_member', id)) tx.insert('star_group_member', { id, group_id: groupId, star_id: starId });
+}
+
+/** Make a group of stars on a map (a sector, an alliance, any set the user wants to handle together). */
+export function createStarGroup(world: World, spaceId: string, name: string, options: { color?: string; starIds?: string[]; ring?: boolean; named?: boolean } = {}): CommandResult<string> {
+  starMapOf(world, spaceId);
+  const n = name.trim();
+  if (!n) throw new Error('Give the group a name.');
+  const mine = world.all('star_group').filter((g) => g.space_id === spaceId);
+  if (mine.some((g) => g.name.toLowerCase() === n.toLowerCase())) throw new Error(`There is already a group called "${n}".`);
+  const members = options.starIds ?? [];
+  for (const id of members) if (world.get('star', id)?.space_id !== spaceId) throw new Error('That star no longer exists.');
+  return run(world, members.length ? `Group ${members.length === 1 ? 'a star' : `${members.length} stars`} as "${n}"` : `Create the group "${n}"`, (tx) => {
+    const id = newId('sgrp');
+    tx.insert('star_group', {
+      id, space_id: spaceId, name: n, color: options.color ?? GROUP_COLORS[mine.length % GROUP_COLORS.length], sort_order: mine.reduce((m, g) => Math.max(m, g.sort_order + 1), 0),
+      created_seq: world.nextSeq('star_group'), visible: 1, style: JSON.stringify({ ring: options.ring !== false, named: options.named === true }),
+    });
+    for (const s of members) insertStarMember(tx, id, s);
+    return id;
+  });
+}
+
+export function updateStarGroup(world: World, id: string, patch: Partial<{ name: string; color: string; visible: boolean; ring: boolean; named: boolean }>): CommandResult {
+  const g = world.get('star_group', id);
+  if (!g) throw new Error('That group no longer exists.');
+  const name = patch.name?.trim();
+  if (patch.name !== undefined && !name) throw new Error('Give the group a name.');
+  if (name && world.all('star_group').some((o) => o.id !== id && o.space_id === g.space_id && o.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already a group called "${name}".`);
+  const style = starGroupStyle(g);
+  const label = name && name !== g.name ? `Rename the group "${g.name}" to "${name}"` : patch.visible !== undefined ? `${patch.visible ? 'Show' : 'Hide'} the marks of "${g.name}"` : `Change the group "${g.name}"`;
+  return run(world, label, (tx) => {
+    tx.update('star_group', {
+      ...g, name: name ?? g.name, color: patch.color ?? g.color, visible: patch.visible === undefined ? g.visible : patch.visible ? 1 : 0,
+      style: JSON.stringify({ ring: patch.ring ?? style.ring, named: patch.named ?? style.named }),
+    });
+  });
+}
+
+/** Delete a group. Its stars stay; they only leave the group. */
+export function deleteStarGroup(world: World, id: string): CommandResult {
+  const g = world.get('star_group', id);
+  if (!g) throw new Error('That group no longer exists.');
+  return run(world, `Delete the group "${g.name}"`, (tx) => {
+    for (const m of world.all('star_group_member').filter((x) => x.group_id === id)) tx.remove('star_group_member', m.id);
+    const cfg = starMapSettings(world.get('map_space', g.space_id));
+    if (cfg && cfg.depthFor === id) writeStarSettings(tx, g.space_id, { depthFor: 'all' });
+    tx.remove('star_group', id);
+  });
+}
+
+/** Put stars into a group, or take them out of it. */
+export function setStarGroupMembers(world: World, groupId: string, starIds: string[], member: boolean): CommandResult {
+  const g = world.get('star_group', groupId);
+  if (!g) throw new Error('That group no longer exists.');
+  for (const id of starIds) if (world.get('star', id)?.space_id !== g.space_id) throw new Error('That star no longer exists.');
+  const who = describeStars(world, starIds);
+  return run(world, member ? `Add ${who} to "${g.name}"` : `Take ${who} out of "${g.name}"`, (tx) => {
+    for (const s of starIds) {
+      if (member) insertStarMember(tx, groupId, s);
+      else tx.remove('star_group_member', `${groupId}|${s}`);
+    }
+  });
 }
 
 export function createWorld(world: World, name: string, radiusKm: number, basemap: BasemapSource = 'none'): CommandResult<string> {

@@ -12,8 +12,11 @@ import { worldSettings } from './world-settings.ts';
 
 /** Light-years on the plane for a tangent of 1 (a point 45° from the centre of the kernel's sphere). */
 export const LY_PER_UNIT = 1000;
-/** How far the nearby-stars catalogue reaches (approved decision: about 50 light-years). */
+/** How far a new star map reaches from its centre unless told otherwise, in light-years. */
 export const STAR_MAP_RADIUS_LY = 50;
+/** The smallest and largest a star map can be (its radius in light-years). */
+export const STAR_MAP_MIN_RADIUS_LY = 5;
+export const STAR_MAP_MAX_RADIUS_LY = 200;
 
 const RAD = Math.PI / 180;
 
@@ -43,20 +46,19 @@ export function galacticToMap(gx: number, gy: number, gz: number): [number, numb
   return [gy === 0 ? 0 : -gy, gx, gz];
 }
 
-export type StarCatalogueId = 'hyg' | 'none';
 export interface StarMapSettings {
-  /** The real stars shown: the HYG catalogue, or none for a wholly invented neighbourhood. */
-  catalogue: StarCatalogueId;
+  /** How far the map reaches from its centre, in light-years (its grid ends there). */
+  radiusLy: number;
+  /** The rings and spokes that give the map its scale. */
+  grid: boolean;
   /** Names beside the stars. */
   names: boolean;
   /** Each star's height above or below the map's plane, written after its name. */
   heights: boolean;
   /** Stars fainter than this absolute magnitude are hidden (null shows every star). */
   faintest: number | null;
-  /** Lanes between pairs of stars (catalogue ids, the smaller id first), in the order they were made. */
-  lanes: Array<[number, number]>;
-  /** Stars picked out by the user (catalogue ids): ringed, always named, and the ones depth can be limited to. */
-  featured: number[];
+  /** Lanes between pairs of stars (star ids, the smaller id first), in the order they were made. */
+  lanes: Array<[string, string]>;
   /**
    * Lanes drawn as arcs that show depth: a lane between stars at the same height is a straight line,
    * and the further apart in height its ends are, the taller its arc. Off: every lane is straight.
@@ -66,17 +68,17 @@ export interface StarMapSettings {
   laneDistances: boolean;
   /** A stalk from each star to its real height above or below the plane, at the map's own scale. */
   stalks: boolean;
-  /** Which stars get heights and stalks: all of them, or only the featured ones. */
-  depthFor: 'all' | 'featured';
+  /** Which stars get heights and stalks: 'all' of them, or only the stars of one group (its id). */
+  depthFor: string;
 }
 
 export const DEFAULT_STAR_MAP: StarMapSettings = {
-  catalogue: 'hyg', names: true, heights: false, faintest: null,
-  lanes: [], featured: [], laneArcs: true, laneDistances: true, stalks: false, depthFor: 'all',
+  radiusLy: STAR_MAP_RADIUS_LY, grid: true, names: true, heights: false, faintest: null,
+  lanes: [], laneArcs: true, laneDistances: true, stalks: false, depthFor: 'all',
 };
 
 /** A lane's two stars in stored order (smaller id first). */
-export function laneKey(a: number, b: number): [number, number] {
+export function laneKey(a: string, b: string): [string, string] {
   return a <= b ? [a, b] : [b, a];
 }
 
@@ -99,29 +101,30 @@ export function laneArc(chord: number, dz: number): { apex: number; distance: nu
   return { apex: (lo + hi) / 2, distance };
 }
 
-/** Whether a star gets its height written and its stalk drawn, by the map's depth setting. */
-export function showsDepth(cfg: Pick<StarMapSettings, 'depthFor' | 'featured'>, starId: number): boolean {
-  return cfg.depthFor === 'all' || cfg.featured.includes(starId);
-}
-
 export function isStarMap(space: Pick<MapSpaceRow, 'kind'> | null | undefined): boolean {
   return !!space && space.kind === 'plane';
 }
 
-/** The star settings of a star map (defaults filled in), or null for a planet. */
+export function clampStarMapRadius(r: unknown): number {
+  const n = typeof r === 'number' && Number.isFinite(r) ? r : STAR_MAP_RADIUS_LY;
+  return Math.max(STAR_MAP_MIN_RADIUS_LY, Math.min(STAR_MAP_MAX_RADIUS_LY, n));
+}
+
+/** The star settings of a star map (defaults filled in, damage ignored), or null for a planet. */
 export function starMapSettings(space: Pick<MapSpaceRow, 'kind' | 'settings'> | null | undefined): StarMapSettings | null {
   if (!space || !isStarMap(space)) return null;
   const s = worldSettings(space).stars ?? {};
+  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
   return {
-    catalogue: s.catalogue === 'none' ? 'none' : 'hyg',
+    radiusLy: clampStarMapRadius(s.radiusLy),
+    grid: s.grid !== false,
     names: s.names !== false,
     heights: s.heights === true,
     faintest: typeof s.faintest === 'number' && Number.isFinite(s.faintest) ? s.faintest : null,
-    lanes: Array.isArray(s.lanes) ? s.lanes.filter((l): l is [number, number] => Array.isArray(l) && l.length === 2 && Number.isInteger(l[0]) && Number.isInteger(l[1]) && l[0] !== l[1]) : [],
-    featured: Array.isArray(s.featured) ? s.featured.filter((n): n is number => Number.isInteger(n)) : [],
+    lanes: Array.isArray(s.lanes) ? s.lanes.filter((l): l is [string, string] => Array.isArray(l) && l.length === 2 && text(l[0]) && text(l[1]) && l[0] !== l[1]) : [],
     laneArcs: s.laneArcs !== false,
     laneDistances: s.laneDistances !== false,
     stalks: s.stalks === true,
-    depthFor: s.depthFor === 'featured' ? 'featured' : 'all',
+    depthFor: text(s.depthFor) ? s.depthFor : 'all',
   };
 }

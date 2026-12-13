@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore, store } from '../store.ts';
+import { useStore, store, type MeasureEnd } from '../store.ts';
 import {
   makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
-import { shownStars, nearestStar, neighboursOf, laneShape, STAR_CLASS_NAMES, type Star } from '../../render-engine/stars.ts';
-import { isStarMap, starMapSettings, lonLatToPlane } from '../../world-model/star-map.ts';
+import { shownStars, laneShape, starRadius } from '../../render-engine/stars.ts';
+import { nearestStar, neighboursOf, starDistance, distanceFromCentreText, STAR_CLASS_NAMES, STAR_RANKS, type Star } from '../../world-model/stars.ts';
+import { isStarMap, starMapSettings, lonLatToPlane, planeToLonLat } from '../../world-model/star-map.ts';
+import { STAR_TOOLS, filterStars, addStarAt, deleteSelectedStars, newGroup, holderOf } from '../star/tools.ts';
+import { StarContextMenu } from '../star/StarMenus.tsx';
+import { TOOLS, powersOf } from './Panels.tsx';
 import { DEFAULT_STYLE, type PassName } from '../../render-engine/map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
@@ -16,9 +20,15 @@ import * as cmd from '../../domain/commands.ts';
 
 type Drag =
   | { kind: 'none' }
-  | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number }
+  | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number; button: number; add: boolean }
   | { kind: 'lasso'; points: Pt[] }
-  | { kind: 'vertex'; vid: number; x: number; y: number; moved: number };
+  | { kind: 'vertex'; vid: number; x: number; y: number; moved: number }
+  /** Stars mode, Select tool with Shift held: a box (two corners) or a freehand loop that selects the stars inside. */
+  | { kind: 'starSelect'; shape: 'box' | 'lasso'; points: Pt[] }
+  /** Stars mode, Move tool: the stars being dragged and how far (light-years on the map). */
+  | { kind: 'starMove'; ids: string[]; from: [number, number]; dx: number; dy: number; moved: number }
+  /** Stars mode, Group brush: the stars touched so far, and whether they are being put in or taken out. */
+  | { kind: 'groupPaint'; ids: Set<string>; member: boolean };
 
 export function currentShot(): ShotSettings | null {
   const w = store.world;
@@ -44,17 +54,29 @@ export function MapView() {
   const [polygon, setPolygon] = useState<Pt[]>([]);
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [hoverVertex, setHoverVertex] = useState<number | null>(null);
-  const [hoverStar, setHoverStar] = useState<{ star: Star; x: number; y: number } | null>(null);
-  /** Star lane tool: the star a new lane starts from, once it has been clicked. */
-  const [laneFrom, setLaneFrom] = useState<number | null>(null);
+  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const [, force] = useState(0);
   const presentation = s.mode === 'present';
   const shot = presentation ? currentShot() : null;
+  // A star map has its own workspace: Stars mode edits the stars, Territory mode has the drawing
+  // tools a planet has, and Style mode only looks.
+  const starCfg = starMapSettings(s.world?.get('map_space', s.spaceId));
+  const scene = s.scene;
+  const starsMode = !!starCfg && !presentation && s.starMode === 'stars';
+  const styleMode = !!starCfg && !presentation && s.starMode === 'style';
+  const tool = starsMode || styleMode ? 'select' : s.tool;
+  /** The stars that can be pointed at: those drawn, with the hidden ones too while they are shown as ghosts. */
+  const pickable = starCfg ? shownStars(scene, starCfg, starsMode && s.showHiddenStars) : [];
+  const hoverStar = hover ? scene.byId.get(hover.id) ?? null : null;
 
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setSize({ w: Math.max(50, el.clientWidth), h: Math.max(50, el.clientHeight) }));
+    const ro = new ResizeObserver(() => {
+      const next = { w: Math.max(50, el.clientWidth), h: Math.max(50, el.clientHeight) };
+      setSize(next);
+      if (store.mode === 'world') store.setMapSize(next.w, next.h);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -83,7 +105,7 @@ export function MapView() {
     if (!shot || shot.graticule) passes.add('graticule');
     if (!shot || shot.labels) passes.add('labels');
     try {
-      s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, stars: s.stars, referenceBorders: !shot && s.referenceBorders });
+      s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, showHiddenStars: starsMode && s.showHiddenStars, referenceBorders: !shot && s.referenceBorders });
     } catch (e) {
       console.error(e);
     }
@@ -115,22 +137,91 @@ export function MapView() {
     ctx.restore();
   }
 
+  /** Where a measurement's end is on the map (light-years), and its star if it is one. */
+  function measureEnd(m: MeasureEnd): { x: number; y: number; star: Star | null } | null {
+    if ('starId' in m) { const st = scene.byId.get(m.starId); return st ? { x: st.x, y: st.y, star: st } : null; }
+    return { x: m.x, y: m.y, star: null };
+  }
+
+  function ring(ctx: CanvasRenderingContext2D, v: View, star: Pick<Star, 'lon' | 'lat' | 'absMag' | 'rank'>, colour: string, width: number, grow = 6, dash: number[] = []) {
+    const p = lonLatToScreen(v, star.lon, star.lat);
+    if (!p) return;
+    ctx.save();
+    ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.arc(p[0], p[1], starRadius(star.absMag, v.camera.zoom, star.rank) * v.unit + grow, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
   function drawStarOverlay(ctx: CanvasRenderingContext2D, v: View) {
-    const cfg = s.stars ? starMapSettings(s.world!.get('map_space', s.spaceId)) : null;
-    if (!cfg || !s.stars || cfg.catalogue !== s.stars.dataset) return;
-    const shown = shownStars(s.stars, cfg);
-    // The selected star: arcs to the stars that are really near it (not merely near it on the map).
-    const sel = s.selection?.kind === 'point' ? starAtLonLat(shown, s.selection.lon, s.selection.lat) : null;
-    if (sel && s.starNeighbourRange > 0) {
+    if (!starCfg) return;
+    const d = drag.current;
+    const selected = s.starIds.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x);
+    // One selected star: arcs to the stars that are really near it (not merely near it on the map).
+    if (starsMode && selected.length === 1 && s.starNeighbourRange > 0 && d.kind !== 'starMove') {
       // Every neighbour gets its arc; the nearest few also get their distance, so the labels stay readable.
-      neighboursOf(shown, sel, s.starNeighbourRange).filter((n) => n.distance > 0.05).slice(0, 40)
-        .forEach((n, i) => overlayLane(ctx, v, sel, n.star, 'rgba(255,209,102,0.85)', true, i < 8));
+      neighboursOf(pickable, selected[0], s.starNeighbourRange).filter((n) => n.distance > 0.05).slice(0, 40)
+        .forEach((n, i) => overlayLane(ctx, v, selected[0], n.star, 'rgba(255,209,102,0.85)', true, i < 8));
     }
-    const from = laneFrom !== null && s.tool === 'lane' ? s.stars.byId.get(laneFrom) : null;
+    // The stars of the group being inspected, in the group's colour.
+    if (starsMode && s.selection?.kind === 'starGroup') {
+      const g = scene.groupById.get(s.selection.id);
+      if (g) for (const id of g.members) { const st = scene.byId.get(id); if (st) ring(ctx, v, st, g.color, 2, 9, [4, 3]); }
+    }
+    if (starsMode) {
+      const moving = d.kind === 'starMove' ? new Set(d.ids) : null;
+      for (const st of selected) {
+        if (moving?.has(st.id) && d.kind === 'starMove') {
+          // The star's new place while it is being dragged, with a line back to where it was.
+          const [lon, lat] = planeToLonLat(st.x + d.dx, st.y + d.dy);
+          const from = lonLatToScreen(v, st.lon, st.lat), to = lonLatToScreen(v, lon, lat);
+          if (from && to) { ctx.save(); ctx.strokeStyle = 'rgba(255,209,102,0.6)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(to[0], to[1]); ctx.stroke(); ctx.restore(); }
+          ring(ctx, v, { ...st, lon, lat }, '#ffd166', 2);
+          if (to) { ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(to[0], to[1], 2.5, 0, Math.PI * 2); ctx.fill(); }
+        } else ring(ctx, v, st, '#ffd166', 2);
+      }
+      if (d.kind === 'groupPaint') {
+        const g = s.brushGroupId ? scene.groupById.get(s.brushGroupId) : null;
+        for (const id of d.ids) { const st = scene.byId.get(id); if (st) ring(ctx, v, st, d.member ? g?.color ?? '#7bdcb5' : '#ff8a8a', 2.5, 9, d.member ? [] : [3, 3]); }
+      }
+      if (d.kind === 'starSelect' && d.points.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = '#ffd166'; ctx.fillStyle = 'rgba(255,209,102,0.12)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        if (d.shape === 'box') ctx.rect(d.points[0][0], d.points[0][1], d.points[1][0] - d.points[0][0], d.points[1][1] - d.points[0][1]);
+        else { ctx.moveTo(d.points[0][0], d.points[0][1]); for (const q of d.points.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); }
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      if (hoverStar && d.kind === 'none' && !s.starIds.includes(hoverStar.id)) ring(ctx, v, hoverStar, 'rgba(255,255,255,0.7)', 1.2);
+    }
+    const from = s.laneFrom && starsMode && s.starTool === 'lane' ? scene.byId.get(s.laneFrom) : null;
     if (from) {
-      const p = lonLatToScreen(v, from.lon, from.lat);
-      if (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 9, 0, Math.PI * 2); ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = 2; ctx.stroke(); }
-      if (hoverStar && hoverStar.star.id !== from.id) overlayLane(ctx, v, from, hoverStar.star, '#8fd0ff', false);
+      ring(ctx, v, from, '#8fd0ff', 2, 7);
+      if (hoverStar && hoverStar.id !== from.id) overlayLane(ctx, v, from, hoverStar, '#8fd0ff', false);
+    }
+    // A measurement: a straight line on the map between its two ends, with the distance written on it.
+    if (starsMode && s.starTool === 'measure' && s.measure.length) {
+      const a = measureEnd(s.measure[0]);
+      const end = s.measure[1] ? measureEnd(s.measure[1]) : hoverStar ? { x: hoverStar.x, y: hoverStar.y, star: hoverStar } : cursor ? (() => { const pl = planeAt(cursor); return pl ? { x: pl[0], y: pl[1], star: null } : null; })() : null;
+      if (a) {
+        const p = lonLatToScreen(v, ...planeToLonLat(a.x, a.y));
+        if (p) { ctx.fillStyle = '#9be7ff'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, Math.PI * 2); ctx.fill(); }
+        const q = end ? lonLatToScreen(v, ...planeToLonLat(end.x, end.y)) : null;
+        if (p && q && end) {
+          ctx.save();
+          ctx.strokeStyle = '#9be7ff'; ctx.lineWidth = 1.6; ctx.setLineDash(s.measure[1] ? [] : [5, 4]);
+          ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, Math.PI * 2); ctx.fill();
+          const onMap = Math.hypot(a.x - end.x, a.y - end.y);
+          const text = a.star && end.star ? `${starDistance(a.star, end.star).toFixed(2)} ly` : `${onMap.toFixed(2)} ly on the map`;
+          ctx.font = '600 12px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2 - 11;
+          ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(5,7,15,0.92)'; ctx.strokeText(text, mx, my);
+          ctx.fillStyle = '#9be7ff'; ctx.fillText(text, mx, my);
+          ctx.restore();
+        }
+      }
     }
   }
 
@@ -149,7 +240,7 @@ export function MapView() {
       const p = lonLatToScreen(v, s.selection.lon, s.selection.lat);
       if (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 5, 0, Math.PI * 2); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.stroke(); }
     }
-    if (s.tool === 'vertex') {
+    if (tool === 'vertex') {
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       let n = 0;
       for (const vr of arr.vertices.values()) {
@@ -229,23 +320,56 @@ export function MapView() {
 
   const snapRadians = () => Math.max(5e-9, 4 * radiansPerPixel(view));
 
+  /** The place on a star map under a screen point, in light-years (null off the map or on a planet). */
+  function planeAt(p: Pt): [number, number] | null {
+    const ll = starCfg ? screenToLonLat(view, p[0], p[1]) : null;
+    return ll ? lonLatToPlane(ll[0], ll[1]) : null;
+  }
+
+  /** The star under the pointer on a star map (its details are shown beside it). */
+  function starAt(p: Pt): Star | null {
+    const at = planeAt(p);
+    return at ? nearestStar(pickable, at[0], at[1], 9 * lightYearsPerPixel(view)) : null;
+  }
+
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!s.world) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = local(e);
-    const wantsPan = e.button === 1 || e.button === 2 || presentation || s.tool === 'select' || s.tool === 'lane' || (e as unknown as KeyboardEvent).shiftKey;
-    if (!presentation && e.button === 0 && s.tool === 'vertex') {
+    if (s.contextMenu) store.set({ contextMenu: null });
+    const pan = (): Drag => ({ kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1], button: e.button, add: e.shiftKey || e.ctrlKey || e.metaKey });
+    if (starsMode && e.button === 0) {
+      const star = starAt(p);
+      if (s.starTool === 'select' && e.shiftKey) { drag.current = { kind: 'starSelect', shape: s.selectShape, points: [p, p] }; return; }
+      if (s.starTool === 'move' && star) {
+        const ids = s.starIds.includes(star.id) ? s.starIds : [star.id];
+        if (!s.starIds.includes(star.id)) store.selectStars([star.id]);
+        const at = planeAt(p) ?? [star.x, star.y];
+        drag.current = { kind: 'starMove', ids, from: at, dx: 0, dy: 0, moved: 0 };
+        return;
+      }
+      if (s.starTool === 'group' && star) {
+        const g = s.brushGroupId ? scene.groupById.get(s.brushGroupId) : null;
+        drag.current = { kind: 'groupPaint', ids: new Set([star.id]), member: e.altKey ? false : !(g?.members.has(star.id)) };
+        force((n) => n + 1);
+        return;
+      }
+      drag.current = pan();
+      return;
+    }
+    const wantsPan = e.button === 1 || e.button === 2 || presentation || tool === 'select' || e.shiftKey;
+    if (!presentation && e.button === 0 && tool === 'vertex') {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (ll) {
         const vid = s.world.arrangement(s.spaceId).nearestVertex(lonLatToVec(ll[0], ll[1]), 8 * radiansPerPixel(view));
         if (vid !== null) { drag.current = { kind: 'vertex', vid, x: p[0], y: p[1], moved: 0 }; setCursor(p); return; }
       }
-      drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1] };
+      drag.current = pan();
       return;
     }
-    if (!presentation && e.button === 0 && s.tool === 'lasso') { drag.current = { kind: 'lasso', points: [p] }; force((n) => n + 1); return; }
-    if (!presentation && e.button === 0 && s.tool === 'polygon') { setPolygon((poly) => [...poly, p]); return; }
-    if (wantsPan) drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1] };
+    if (!presentation && e.button === 0 && tool === 'lasso') { drag.current = { kind: 'lasso', points: [p] }; force((n) => n + 1); return; }
+    if (!presentation && e.button === 0 && tool === 'polygon') { setPolygon((poly) => [...poly, p]); return; }
+    if (wantsPan) drag.current = pan();
   }
 
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -264,47 +388,116 @@ export function MapView() {
       return;
     }
     if (d.kind === 'vertex') { d.moved += 1; setCursor(p); return; }
-    if (polygon.length) setCursor(p);
+    if (d.kind === 'starSelect') {
+      if (d.shape === 'box') d.points[1] = p;
+      else if (Math.hypot(p[0] - d.points[d.points.length - 1][0], p[1] - d.points[d.points.length - 1][1]) > 2) d.points.push(p);
+      force((n) => n + 1);
+      return;
+    }
+    if (d.kind === 'starMove') {
+      const at = planeAt(p);
+      if (at) { d.dx = at[0] - d.from[0]; d.dy = at[1] - d.from[1]; d.moved += 1; force((n) => n + 1); }
+      return;
+    }
+    if (d.kind === 'groupPaint') {
+      const star = starAt(p);
+      if (star && !d.ids.has(star.id)) { d.ids.add(star.id); force((n) => n + 1); }
+      return;
+    }
+    if (polygon.length || (starsMode && s.starTool === 'measure' && s.measure.length === 1)) setCursor(p);
     updateHoverStar(p);
-    if (s.tool === 'vertex' && s.world && !presentation) {
+    if (tool === 'vertex' && s.world && !presentation) {
       const ll = screenToLonLat(view, p[0], p[1]);
       const vid = ll ? s.world.arrangement(s.spaceId).nearestVertex(lonLatToVec(ll[0], ll[1]), 8 * radiansPerPixel(view)) : null;
       if (vid !== hoverVertex) setHoverVertex(vid);
     }
   }
 
-  /** The star under the pointer on a star map (its details are shown beside it). */
-  function starAt(p: Pt): Star | null {
-    const cfg = s.world && s.stars ? starMapSettings(s.world.get('map_space', s.spaceId)) : null;
-    const ll = cfg ? screenToLonLat(view, p[0], p[1]) : null;
-    if (!cfg || !ll) return null;
-    const [x, y] = lonLatToPlane(ll[0], ll[1]);
-    return nearestStar(shownStars(s.stars!, cfg), x, y, 9 * lightYearsPerPixel(view));
-  }
-
   function updateHoverStar(p: Pt) {
     const star = starAt(p);
-    if (star?.id !== hoverStar?.star.id) setHoverStar(star ? { star, x: p[0] + frame.x, y: p[1] + frame.y } : null);
+    if (star?.id !== hover?.id) setHover(star ? { id: star.id, x: p[0] + frame.x, y: p[1] + frame.y } : null);
+  }
+
+  /** A click (not a drag) on a star map in Stars mode, by the tool in hand. */
+  function starClick(at: Pt, add: boolean) {
+    const star = starAt(at);
+    const t = s.starTool;
+    if (t === 'lane') {
+      // The first star clicked starts a lane, the second finishes it (or removes the lane already there).
+      if (!star) { if (!s.laneFrom) store.toast('Click a star to start a lane, then the star it leads to.'); store.set({ laneFrom: null }); return; }
+      const from = s.laneFrom ? scene.byId.get(s.laneFrom) : null;
+      if (!from) { store.set({ laneFrom: star.id }); return; }
+      store.set({ laneFrom: null });
+      if (from.id !== star.id) store.execute((w) => cmd.toggleStarLane(w, store.spaceId, from.id, star.id));
+      return;
+    }
+    if (t === 'measure') {
+      const pl = planeAt(at);
+      const end: MeasureEnd | null = star ? { starId: star.id } : pl ? { x: pl[0], y: pl[1] } : null;
+      if (end) store.set({ measure: s.measure.length >= 2 ? [end] : [...s.measure, end] });
+      return;
+    }
+    if (t === 'add' && !star) {
+      const pl = planeAt(at);
+      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      addStarAt(pl[0], pl[1]);
+      return;
+    }
+    if (t === 'group') return; // the brush acts on stars only; a click on empty space does nothing
+    if (star) store.selectStars([star.id], add ? 'toggle' : 'replace');
+    else if (!add && (s.selection?.kind === 'stars' || s.selection?.kind === 'starGroup')) store.set({ selection: null });
+  }
+
+  /** Whether a screen point lies inside a closed outline of screen points. */
+  function inside(outline: Pt[], p: Pt): boolean {
+    return pointIn(outline, p);
   }
 
   function onPointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
     drag.current = { kind: 'none' };
     const p = local(e);
-    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0) {
+    if (d.kind === 'pan' && d.moved < 4 && !presentation && d.button === 2 && starCfg && (starsMode || s.starMode === 'territory')) {
+      // A right-click that did not drag: the menu for the star (or the empty place) under the pointer.
       const star = starAt([d.startX, d.startY]);
-      if (s.tool === 'lane' && isStarMap(s.world?.get('map_space', s.spaceId))) {
-        // Star lane tool: the first star clicked starts a lane, the second finishes it (or removes the lane already there).
-        if (!star) { if (laneFrom === null) store.toast('Click a star to start a lane, then the star it leads to.'); setLaneFrom(null); return; }
-        const from = laneFrom !== null ? s.stars?.byId.get(laneFrom) : null;
-        if (!from) { setLaneFrom(star.id); return; }
-        setLaneFrom(null);
-        if (from.id !== star.id) store.execute((w) => cmd.toggleStarLane(w, store.spaceId, from.id, star.id, [from.name, star.name]));
-        return;
-      }
-      // A click on a star selects the star itself; anywhere else, the place.
+      store.set({ contextMenu: { x: d.startX + frame.x, y: d.startY + frame.y, starId: star?.id ?? null, at: planeAt([d.startX, d.startY]) } });
+      return;
+    }
+    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0) {
+      if (starsMode) { starClick([d.startX, d.startY], d.add); return; }
+      if (styleMode) return;
+      // A click on a star selects the star's own place; anywhere else, the place clicked.
+      const star = starAt([d.startX, d.startY]);
       const ll = star ? [star.lon, star.lat] : screenToLonLat(view, d.startX, d.startY);
       if (ll) store.set({ selection: { kind: 'point', lon: ll[0], lat: ll[1] } });
+      return;
+    }
+    if (d.kind === 'starSelect') {
+      const [a, b] = [d.points[0], d.points[d.points.length - 1]];
+      const small = d.shape === 'box' ? Math.hypot(b[0] - a[0], b[1] - a[1]) < 4 : d.points.length < 4;
+      if (small) { starClick(a, true); force((n) => n + 1); return; }
+      const outline: Pt[] = d.shape === 'box' ? [a, [b[0], a[1]], b, [a[0], b[1]]] : d.points;
+      const ids = pickable.filter((st) => { const q = lonLatToScreen(view, st.lon, st.lat); return !!q && inside(outline, q); }).map((st) => st.id);
+      if (ids.length) store.selectStars(ids, 'add'); else force((n) => n + 1);
+      return;
+    }
+    if (d.kind === 'starMove') {
+      if (d.moved < 2 || Math.hypot(d.dx, d.dy) < 2 * lightYearsPerPixel(view)) { force((n) => n + 1); return; }
+      const round = (v: number) => Math.round(v * 1000) / 1000;
+      const moves = d.ids.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x).map((st) => ({ id: st.id, x: round(st.x + d.dx), y: round(st.y + d.dy) }));
+      store.execute((w) => cmd.moveStars(w, moves));
+      force((n) => n + 1);
+      return;
+    }
+    if (d.kind === 'groupPaint') {
+      const ids = [...d.ids];
+      const g = s.brushGroupId ? scene.groupById.get(s.brushGroupId) : null;
+      if (!g) { if (d.member) newGroup(ids, false); }
+      else {
+        const change = ids.filter((id) => g.members.has(id) !== d.member);
+        if (change.length) store.execute((w) => cmd.setStarGroupMembers(w, g.id, change, d.member));
+      }
+      force((n) => n + 1);
       return;
     }
     if (d.kind === 'lasso') {
@@ -356,9 +549,30 @@ export function MapView() {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'Escape') { setLaneFrom(null); setPolygon([]); setCursor(null); drag.current = { kind: 'none' }; force((n) => n + 1); }
+      // While a dialog or the finder is open, the keys belong to it.
+      if (document.querySelector('.modal-back, .palette-back')) return;
+      if (e.key === 'Escape') {
+        const busy = drag.current.kind !== 'none' || polygon.length > 0 || !!store.laneFrom || store.measure.length > 0 || !!store.contextMenu;
+        setPolygon([]); setCursor(null); drag.current = { kind: 'none' };
+        // Escape first abandons whatever is half done; pressed again, it clears the selection of stars.
+        if (busy) store.set({ laneFrom: null, measure: [], contextMenu: null });
+        else if (starsMode && (store.selection?.kind === 'stars' || store.selection?.kind === 'starGroup')) store.set({ selection: null });
+        force((n) => n + 1);
+      }
+      if (starCfg && !presentation && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // One-letter keys pick the tool of the mode in hand; in Territory mode the number keys pick who is drawn for.
+        const k = e.key.toUpperCase();
+        if (store.starMode === 'stars') { const t = STAR_TOOLS.find((x) => x.key === k); if (t) store.set({ starTool: t.id, laneFrom: null, measure: [] }); }
+        if (store.starMode === 'territory') {
+          const t = TOOLS.find((x) => x.key === k);
+          if (t) store.set({ tool: t.id });
+          if (/^[1-9]$/.test(e.key)) { const o = powersOf(store.world!)[Number(e.key) - 1]; if (o) store.set({ paintValue: o.id, tool: store.tool === 'select' || store.tool === 'vertex' ? 'lasso' : store.tool }); }
+        }
+      }
+      if (starsMode && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); store.selectStars(filterStars(store.scene, store.starFilter).filter((x) => x.visibility !== 2 || store.showHiddenStars).map((x) => x.id)); }
+      if (starsMode && (e.key === 'Delete' || e.key === 'Backspace') && store.starIds.length) { e.preventDefault(); deleteSelectedStars(); }
       if (e.key === 'Enter' && polygon.length) finishPolygon();
-      if ((e.key === 'Delete' || e.key === 'Backspace') && store.tool === 'vertex' && hoverVertex !== null && !presentation) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && tool === 'vertex' && hoverVertex !== null && !presentation) {
         const vid = hoverVertex;
         setHoverVertex(null);
         store.execute((w) => cmd.removeBorderVertex(w, { spaceId: store.spaceId, vertexId: vid }));
@@ -370,8 +584,14 @@ export function MapView() {
 
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
     if (presentation) return;
-    if (s.tool === 'polygon') { finishPolygon(); return; }
-    if (s.tool === 'vertex' && s.world) {
+    if (starsMode) {
+      // A double-click on a star opens it for renaming.
+      const star = starAt(local(e));
+      if (star && s.starTool === 'select') { store.selectStars([star.id]); store.set({ focusName: store.focusName + 1 }); }
+      return;
+    }
+    if (tool === 'polygon') { finishPolygon(); return; }
+    if (tool === 'vertex' && s.world) {
       const p = local(e);
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
@@ -381,7 +601,9 @@ export function MapView() {
     }
   }
 
-  const cursorStyle = presentation ? 'grab' : s.tool === 'lane' ? (hoverStar ? 'pointer' : 'default') : s.tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : 'crosshair';
+  const starCursor = s.starTool === 'select' ? (hoverStar ? 'pointer' : 'grab') : s.starTool === 'add' ? (hoverStar ? 'pointer' : 'crosshair') : s.starTool === 'move' ? (hoverStar ? 'move' : 'grab')
+    : s.starTool === 'group' ? (hoverStar ? 'cell' : 'grab') : s.starTool === 'lane' ? (hoverStar ? 'pointer' : 'default') : 'crosshair';
+  const cursorStyle = presentation ? 'grab' : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : 'crosshair';
   return (
     <div className="map-wrap" ref={wrapRef}>
       <canvas
@@ -393,18 +615,35 @@ export function MapView() {
         onPointerUp={onPointerUp}
         onDoubleClick={onDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
-        onPointerLeave={() => setHoverStar(null)}
+        onPointerLeave={() => setHover(null)}
         data-testid="map-canvas"
       />
-      {hoverStar && drag.current.kind === 'none' && (
-        <div className="star-tip" style={{ left: hoverStar.x + 14, top: hoverStar.y + 10 }} data-testid="star-tip">
-          <b>{hoverStar.star.name}</b>{hoverStar.star.designation && <span className="muted"> · {hoverStar.star.designation}</span>}
-          <div>{STAR_CLASS_NAMES[hoverStar.star.cls]}{hoverStar.star.spectrum && hoverStar.star.cls !== '?' ? `, ${hoverStar.star.spectrum}` : ''}</div>
-          {hoverStar.star.id !== 0 && <div>{hoverStar.star.distance.toFixed(1)} light-years from the Sun</div>}
-          {hoverStar.star.id !== 0 && <div>{Math.abs(hoverStar.star.height).toFixed(1)} light-years {hoverStar.star.height >= 0 ? 'above' : 'below'} the map's plane</div>}
-        </div>
-      )}
+      {hover && hoverStar && drag.current.kind === 'none' && !s.contextMenu && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
+      {s.contextMenu && !presentation && <StarContextMenu />}
       {!presentation && <MapHud view={view} />}
+    </div>
+  );
+}
+
+/** The card beside a star the pointer rests on: what it is, where it is, who holds it and what is really near it. */
+function StarCard({ star, x, y, width }: { star: Star; x: number; y: number; width: number }) {
+  const s = useStore();
+  const scene = s.scene;
+  const groups = scene.groupsOf.get(star.id) ?? [];
+  const holder = holderOf(star, lonLatToVec);
+  const near = neighboursOf(scene.stars.filter((o) => o.visibility !== 2), star, 15).filter((n) => n.distance > 0.05).slice(0, 3);
+  const left = x + 14 + 290 > width ? Math.max(4, x - 300) : x + 14;
+  return (
+    <div className="star-tip" style={{ left, top: y + 10 }} data-testid="star-tip">
+      <b>{star.name}</b>{star.rank > 0 && <span className="tag">{STAR_RANKS[star.rank]}</span>}{star.visibility > 0 && <span className="tag dim">{star.visibility === 1 ? 'Dimmed' : 'Hidden'}</span>}
+      {(star.original && star.original !== star.name || star.designation) && <div className="muted">{[star.original !== star.name ? star.original : '', star.designation].filter((t) => t).join(' · ')}</div>}
+      <div>{STAR_CLASS_NAMES[star.cls]}{star.spectrum && star.cls !== '?' ? `, ${star.spectrum}` : ''}</div>
+      <div>{distanceFromCentreText(scene, star).replace(/ ly /, ' light-years ')}</div>
+      {Math.abs(star.height) >= 0.05 && <div>{Math.abs(star.height).toFixed(1)} light-years {star.height >= 0 ? 'above' : 'below'} the map's plane</div>}
+      <div>Held by {holder ? <><span className="swatch" style={{ background: holder.color }} /> <b>{holder.name}</b></> : 'nobody'}</div>
+      {groups.length > 0 && <div>{groups.map((g) => <span key={g.id} className="chip"><span className="swatch" style={{ background: g.color }} />{g.name}</span>)}</div>}
+      {near.length > 0 && <div className="muted">Nearest: {near.map((n) => `${n.star.name} ${n.distance.toFixed(1)} ly`).join(', ')}</div>}
+      {star.notes && <div className="note">{star.notes.length > 160 ? `${star.notes.slice(0, 160)}…` : star.notes}</div>}
     </div>
   );
 }
@@ -422,18 +661,12 @@ function MapHud({ view }: { view: View }) {
     <div className="map-hud">
       <div className="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
       <div className="hud-buttons">
-        <button title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
-        <button title="Zoom out" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
-        <button title={star ? 'Whole neighbourhood, centred on the Sun' : 'Whole world'} onClick={() => s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 })}>⌂</button>
+        <button title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
+        <button title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
+        <button title={star ? 'The whole map' : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view">⌂</button>
       </div>
     </div>
   );
-}
-
-/** The star exactly at a selected position (a click on a star selects the star's own position). */
-export function starAtLonLat(stars: Star[], lon: number, lat: number): Star | null {
-  const [x, y] = lonLatToPlane(lon, lat);
-  return nearestStar(stars, x, y, 1e-4);
 }
 
 /** A point inside a screen polygon (centroid when inside, otherwise a nearby interior point). */

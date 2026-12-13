@@ -208,3 +208,68 @@ A flat star map hides depth: two stars that look adjacent can be tens of light-y
 Lanes and featured stars are stored in the star map's settings, not in its history: they are there on every date.
 Lanes that appear, change or close at a date (trade routes, front lines) belong with line layers in Stage 4/7.
 Lanes export as their own pass ("Star lanes"); stalks and rings are part of the "Stars" pass.
+
+### D28. A star map's stars are rows of the project (star maps overhaul, stage 1; 13 December 2026)
+
+D25 treated the star catalogue as reference data that a map only chose to show. The overhaul needs stars the user owns:
+renamed, ranked, hidden, moved, grouped, invented. So from file format 4 every star of a star map is a row of the
+project (`star`), with groups (`star_group`) and memberships (`star_group_member`); a map's stars are read into one
+cached scene (`starScene`) that the renderer, the export driver and the interface all draw from. Every change to a
+star is a command with its own undo step. Consequences:
+
+- **The real stars are a starting template, exactly as catalogued.** A map made from them copies the 978 HYG stars in
+  as rows: positions to the catalogue's own precision, locked until the user unlocks them, each keeping the name it
+  came with and its catalogue name. The catalogue file is no longer read to draw a map, only to make or upgrade one.
+- **Stars are not dated.** A star is the same on every date; who holds it is history, drawn in Territory mode.
+- **Groups replace "featured stars"** (D27): a star can be in several, and heights and stalks can be limited to one.
+- **Lanes join stars by their ids**, not by catalogue numbers, so they work between invented stars.
+- **A map reaches 5 to 200 light-years** from its centre (50 by default) and cannot be made smaller than its furthest
+  star. A map holds at most 20,000 stars.
+- **Upgrade from format 3.** On opening, after a backup, each star map's catalogue is copied in (hidden-by-setting
+  becomes the same picture), featured stars become a group, and lanes are re-pointed. Star ids are derived from the
+  catalogue number and the map, so upgrading the same file twice gives the same rows. The undo history is closed at
+  the upgrade (steps before it can no longer be undone), because old steps describe settings that no longer exist;
+  versions and backups from before the upgrade still restore, upgraded as they are read. If Map Maker's own catalogue
+  file is missing, the project is refused untouched with a message to reinstall.
+- **Known limit.** Areas are measured on the kernel's sphere (D24): exact near the centre, about 1.5% low 100
+  light-years out and 6% low at 200. Distances between stars come from their own coordinates and are exact.
+
+### D29. Invented stars are the main case (decided by the user, 13 December 2026)
+
+The user's answer to the plan's first question: "There should be an option for real (as a template) but the main
+priority is fake. However the real one should be 100% accurate." So the New star map dialog offers a generated field
+first, then an empty map, then the real stars; making stars by hand and by generator moved from stage 8 of the plan
+into stage 1. The generator (`star-generator.ts`) is seeded: the same choices and field number always give the same
+stars, which is what makes the preview honest (what is shown is what is made) and re-rolling cheap. Its choices are
+count, reach, thickness (flat to thick), clustering (even to clustered), the mix of star types, and naming (invented
+names, catalogue-style numbers, or names for the brighter stars only). Stage 8 becomes the real catalogue out to 100
+light-years, import of the user's own star lists, and re-centring.
+
+### D30. Star maps have their own workspace; planets keep theirs for now
+
+The plan's workspace is built for star maps only: four modes in the top bar (Stars, Territory, Style, Shots), a tool
+rail with one-letter keys, lists on the left, the tool's options above the map, a hint bar under it with the last
+change and Undo, and an inspector on the right. Reasons for the split: Stars mode has tools a planet has no use for,
+the plan asks that planet maps keep their present screen until the star-map work has proved the layout, and keeping
+the two apart meant no planet test had to change. Territory mode on a star map reuses the planet's tools and panels
+unchanged (stage 2 replaces them); Shots is the existing presentation mode. Details worth knowing:
+
+- Stars mode never changes territory, and Style mode changes nothing on the map by pointer, so neither can damage
+  history by a stray drag.
+- "The whole map" fits the map to the panel in hand and stays fitted while the panel changes size, until the user
+  moves the view.
+- Hidden stars are off the finished map and out of every export; while editing they can be shown as ghosts so they
+  can be found and brought back.
+
+### D31. New outlines follow the borders they run along (the refused-stroke fault)
+
+A freehand stroke over existing borders was refused about one time in twelve by the D17 safety check. Cause: each
+point of the new outline snapped on its own to the nearest existing point, so along a finely drawn border the outline
+could weave through the border's points, tie small knots, and enclose a different area from the one drawn. Fix, in the
+kernel: an inserted piece that lies within the snapping distance of an existing border follows that border's own
+points; an existing edge is split where a new point lands on it; knots left by snapping are untied before the area
+check; whether a face is inside the outline is decided by winding number instead of by which side of the edges it
+lies on; and in a stroke that crosses itself, a loop too small to hold anything is skipped instead of refusing the
+whole stroke. D17's check itself is unchanged and still refuses a true figure of eight. `test/strokes.test.ts` paints
+hundreds of random strokes over existing borders on a planet and on a star map and checks each against the area drawn.
+

@@ -32,11 +32,31 @@ export interface EventGroupRow { id: string; name: string; color: string; sort_o
 /** Membership of an event in a group; an event can belong to several groups. Key: `${group_id}|${event_id}`. */
 export interface EventGroupMemberRow { id: string; group_id: string; event_id: string }
 export interface SequenceRow { id: string; name: string; created_seq: number; settings: Json }
+/**
+ * A star of a star map. Stars belong to the project: real ones are copied in from the catalogue when
+ * a map is started from them, and from then on they are the user's to rename, hide, move or delete.
+ * x and y are light-years on the map's plane and z the height above (+) or below (-) it.
+ * `original_name` is the name the star came with, real or generated ('' for one made by hand) and `designation` its
+ * catalogue designation, if any. `numbered` marks a name that is only a catalogue number: such names
+ * are written small, and only once the map is zoomed in. `system` ties the stars of one system
+ * together ('' for a single star) and `source` says where the star came from ('hyg:<n>', 'gen', 'own').
+ * rank: 0 ordinary, 1 major, 2 capital. visibility: 0 shown, 1 dimmed (a faint unnamed dot), 2 hidden.
+ */
+export interface StarRow {
+  id: string; space_id: string; name: string; original_name: string; designation: string; numbered: number;
+  x: number; y: number; z: number; cls: string; spectrum: string; abs_mag: number; system: string; source: string;
+  rank: number; visibility: number; locked: number; notes: string; style: Json;
+}
+/** A named set of stars on one star map (a sector, an alliance, anything). `style` holds how it is marked. */
+export interface StarGroupRow { id: string; space_id: string; name: string; color: string; sort_order: number; created_seq: number; visible: number; style: Json }
+/** Membership of a star in a group; a star can belong to several groups. Key: `${group_id}|${star_id}`. */
+export interface StarGroupMemberRow { id: string; group_id: string; star_id: string }
 
 export interface Rows {
   meta: MetaRow; map_space: MapSpaceRow; entity_type: EntityTypeRow; entity: EntityRow; layer: LayerRow;
   event_type: EventTypeRow; event: EventRow; effect: EffectRow; sequence: SequenceRow;
   event_group: EventGroupRow; event_group_member: EventGroupMemberRow;
+  star: StarRow; star_group: StarGroupRow; star_group_member: StarGroupMemberRow;
   vertex: VertexRow; segment: SegmentRow; face: FaceRow;
 }
 export type TableName = keyof Rows;
@@ -57,6 +77,9 @@ export const TABLES: { [K in TableName]: TableDef } = {
   sequence: { key: 'id', columns: { id: 'text', name: 'text', created_seq: 'int', settings: 'text' } },
   event_group: { key: 'id', columns: { id: 'text', name: 'text', color: 'text', sort_order: 'int', created_seq: 'int' } },
   event_group_member: { key: 'id', columns: { id: 'text', group_id: 'text', event_id: 'text' } },
+  star: { key: 'id', columns: { id: 'text', space_id: 'text', name: 'text', original_name: 'text', designation: 'text', numbered: 'int', x: 'real', y: 'real', z: 'real', cls: 'text', spectrum: 'text', abs_mag: 'real', system: 'text', source: 'text', rank: 'int', visibility: 'int', locked: 'int', notes: 'text', style: 'text' } },
+  star_group: { key: 'id', columns: { id: 'text', space_id: 'text', name: 'text', color: 'text', sort_order: 'int', created_seq: 'int', visible: 'int', style: 'text' } },
+  star_group_member: { key: 'id', columns: { id: 'text', group_id: 'text', star_id: 'text' } },
   vertex: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', lon: 'int', lat: 'int' } },
   segment: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', a: 'int', b: 'int', left_face: 'int', right_face: 'int' } },
   face: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', parent_id: 'int?', is_leaf: 'int' } },
@@ -79,8 +102,11 @@ export function invertDiffs(diffs: RowDiff[]): RowDiff[] {
  * The project file format. 1: first release. 2: event groups (tables event_group, event_group_member).
  * 3: star maps (map spaces of kind 'plane' with their own parcel map); no table changes, but older
  * versions of Map Maker cannot show such a map, so they must refuse the file.
+ * 4: stars belong to the project (tables star, star_group, star_group_member). A star map that showed
+ * the bundled catalogue gets those stars copied in; lanes refer to star rows; featured stars become
+ * a group (see world-model/star-upgrade.ts).
  * Older files are upgraded when opened (see ProjectDb.migrate), after an automatic backup.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const BASE_EVENT_ID = 'evt_base';
 export const MAIN_BRANCH = 'main';

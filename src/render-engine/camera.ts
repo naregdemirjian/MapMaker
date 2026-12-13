@@ -18,14 +18,26 @@ export const PROJECTIONS: Array<{ id: ProjectionName; name: string }> = [
 ];
 
 export const defaultCamera = (): Camera => ({ lon: 0, lat: 0, zoom: 0, rotation: 0, projection: 'equirectangular' });
-/** The whole neighbourhood of a star map, the Sun at the centre. */
-export const defaultStarCamera = (): Camera => ({ lon: 0, lat: 0, zoom: 0, rotation: 0, projection: 'starPlane' });
+/** The whole of a star map that reaches `radiusLy` light-years from its centre, with the centre in the middle. */
+export const defaultStarCamera = (radiusLy = 50): Camera => ({ lon: 0, lat: 0, zoom: Math.max(STAR_MIN_ZOOM, Math.log2(50 / Math.max(1, radiusLy))), rotation: 0, projection: 'starPlane' });
 
 /** Light-years across the frame of a star map at zoom 0 (the 50 light-year neighbourhood fits a 16:9 frame). */
 export const STAR_VIEW_WIDTH_LY = 200;
 /** Star maps can be drawn on out to this angle of the kernel's sphere (about 360 light-years). */
 const STAR_CLIP_DEGREES = 20;
 const STAR_MAX_ZOOM = 12;
+/** Far enough out to see the largest star map (200 light-years from its centre) whole. */
+const STAR_MIN_ZOOM = -2.5;
+/**
+ * A star-map view that shows the whole map (reaching `radiusLy`) in a frame of the given size,
+ * with a little room round it. (The default view suits a wide film frame; a squarer panel can show more.)
+ */
+export function fitStarCamera(radiusLy: number, width: number, height: number): Camera {
+  const cam = defaultStarCamera(radiusLy);
+  if (!(width > 50 && height > 50)) return cam;
+  const zoom = Math.log2((0.9 * Math.min(width, height) * STAR_VIEW_WIDTH_LY) / (2 * Math.max(1, radiusLy) * 0.96 * width));
+  return { ...cam, zoom: Math.max(STAR_MIN_ZOOM, Math.min(STAR_MAX_ZOOM, zoom)) };
+}
 
 const factories = { equirectangular: geoEquirectangular, equalEarth: geoEqualEarth, naturalEarth: geoNaturalEarth1, mercator: geoMercator };
 
@@ -127,7 +139,8 @@ export function panCamera(cam: Camera, v: View, dx: number, dy: number): Camera 
 export function zoomCameraAt(cam: Camera, width: number, height: number, x: number, y: number, delta: number): Camera {
   const v0 = makeView(cam, width, height);
   const anchor = screenToLonLat(v0, x, y);
-  const next: Camera = { ...cam, zoom: Math.max(-1, Math.min(cam.projection === 'starPlane' ? STAR_MAX_ZOOM : 22, cam.zoom + delta)) };
+  const star = cam.projection === 'starPlane';
+  const next: Camera = { ...cam, zoom: Math.max(star ? STAR_MIN_ZOOM : -1, Math.min(star ? STAR_MAX_ZOOM : 22, cam.zoom + delta)) };
   if (!anchor) return next;
   // Move the map so the point that was under the cursor is under it again. Panning is linear in
   // degrees, which is exact for the equirectangular projection and close for the others, so the
