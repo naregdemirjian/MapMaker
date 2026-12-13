@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D431. City maps: a kept interface test of the city tools; the long suite run (13 December 2026)
+
+**Why.** The kept interface tests held one step on flat maps and none on the city tools (D390 to D430 were each
+looked at with scratch scripts, which are not kept). A later change could break a city tool unseen.
+
+**What.**
+- **`e2e/city-maps.e2e.ts`** (11 steps, some 20 seconds): a city map made; a street and a building drawn by hand; a
+  layout tried and kept; a block filled, a strip along a road, a site; undo and redo; a skyline, the heights seen,
+  the map tilted; a building's year (not standing before, standing after; "Work in"); Find; the side view; the
+  three files for other software, of the whole and of the part in view, read back and counted; a city by the
+  square (60,000 buildings) from far, near in, and dragged (D428's band: the edge compared with the same view drawn
+  afresh). Nothing by fixed pixels: places from the plan's metres. It fails on the code before D428 and D430.
+- It is in `scripts/check-all.sh` and in the Windows build's steps.
+- **Found by it and mended**: on a narrow map the side view's "Within m" box was squeezed to nothing and showed no
+  number; now the sentence beside it gives way (`styles.css`).
+- `docs/research/city-maps/kit/big-city.cjs`: the speed trial at city size, kept so it can be run again.
+
+**Noted, not changed**: after a building is drawn with "Draw one", Properties still shows the thing chosen before.
+
+**Checked**: the new test three times and at another window size (1,500 × 900); the long suite on a snapshot of
+this commit (`sh scripts/check-all.sh`): `npm test` 1,040 pass, 0 fail; the interface tests: being run as this is written. Pictures: `docs/research/city-maps/c7d/`.
+
 ### D430. City maps: a great city goes to 3D tools and QGIS a part at a time (13 December 2026)
 
 **Why.** Found in D428's trial: of the city of 2.3 million buildings the OpenStreetMap file worked for 17 seconds

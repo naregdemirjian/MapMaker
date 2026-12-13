@@ -366,3 +366,8 @@ file).
 
 `kit/big-city.cjs` makes the city of 2.3 million buildings in the built app and times its tools (its head says how
 to run it). Its numbers are in D428 to D430.
+
+## After the plan (D431): the kept test of the city tools
+
+`c7d/`, from `e2e/city-maps.e2e.ts`: `1-the-side-view-on-a-narrow-map` (its number box readable again),
+`2-the-test-city-tilted`, `3-sixty-thousand-buildings-dragged`.
