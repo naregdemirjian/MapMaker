@@ -361,3 +361,8 @@ No change to what is seen. `c7b/the-projects-small-picture-of-the-city`: the pro
 `c7c/`: the city of 2.3 million buildings in Export data. `1-the-whole-city-is-too-much-said-plainly` (the three
 files' limits, each saying what to do), `2-the-part-in-view-written` (the choice ticked: 83,600 buildings as a 3D
 file).
+
+## The speed trial at city size
+
+`kit/big-city.cjs` makes the city of 2.3 million buildings in the built app and times its tools (its head says how
+to run it). Its numbers are in D428 to D430.
