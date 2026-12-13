@@ -83,12 +83,12 @@ layers; it was the last piece of C6, and with it the city-maps plan (C0 to C6) i
 
 **Checked**: type check; `test/flat-gpkg.test.ts` (3: the layers by kind and by year, kinds of the user's own, a
 bridge's level; the file read back as a database: the standard's tables, shapes, the index; names made safe); `npm
-test` (1,034 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): the city of 28,439 buildings with a skyline, a
-lake, a park, a wall, a river and names exported in 0.7 s (7 MB, 10 layers, 28,549 things, 118 contours). **The file
-was read with GDAL 3.12** (the library QGIS reads GeoPackages with): all 10 layers, every thing, the columns, the
-reference system in metres, a search by a box through the index; **GDAL's GeoPackage checker passes it**; a shape
-added with GDAL kept the index right. Pictures: `docs/research/city-maps/c6i/` (the third is drawn from what GDAL read
-back).
+test` (1,034 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): the city of 28,439 buildings with a
+skyline, a lake, a park, a wall, a river and names exported in 0.7 s (7 MB, 10 layers, 28,549 things, 118 contours).
+**The file was read with GDAL 3.12** (the library QGIS reads GeoPackages with): all 10 layers, every thing, the
+columns, the reference system in metres, a search by a box through the index; **GDAL's GeoPackage checker passes it**;
+a shape added with GDAL kept the index right. Pictures: `docs/research/city-maps/c6i/` (the third is drawn from what
+GDAL read back).
 
 **Not checked**: QGIS itself and ArcGIS (neither can be run here). **Not built**: more than 600,000 things in one file
 (it says so and stops: the whole is sent to the service in one piece); a look saved in the file (QGIS draws each layer
