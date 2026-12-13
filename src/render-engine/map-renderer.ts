@@ -14,15 +14,15 @@ import type { View } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import { BasemapPainter, landMaskOf, type Basemap, type LandMask } from './basemap.ts';
-import { drawStars, drawStarNames, drawStarGrid, shownStars, type StarCatalogue } from './stars.ts';
+import { drawStars, drawStarNames, drawStarGrid, drawStarLanes, shownStars, type StarCatalogue } from './stars.ts';
 import { starMapSettings, STAR_MAP_RADIUS_LY } from '../world-model/star-map.ts';
 
-export type PassName = 'background' | 'graticule' | 'land' | 'fills' | 'borders' | 'stars' | 'starNames' | 'labels';
+export type PassName = 'background' | 'graticule' | 'land' | 'fills' | 'borders' | 'lanes' | 'stars' | 'starNames' | 'labels';
 /**
  * Drawing order. The grid lies under the land, so stacked export passes match the full picture.
  * Stars and their names (star maps only) lie over the territories, so a claimed star stays visible.
  */
-export const ALL_PASSES: PassName[] = ['background', 'graticule', 'land', 'fills', 'borders', 'stars', 'starNames', 'labels'];
+export const ALL_PASSES: PassName[] = ['background', 'graticule', 'land', 'fills', 'borders', 'lanes', 'stars', 'starNames', 'labels'];
 
 export interface MapStyle {
   ocean: string;
@@ -31,6 +31,7 @@ export interface MapStyle {
   starGrid: string;
   starGridText: string;
   starName: string;
+  starLane: string;
   graticule: string;
   border: string;
   borderWidth: number;
@@ -41,7 +42,7 @@ export interface MapStyle {
 }
 
 export const DEFAULT_STYLE: MapStyle = {
-  ocean: '#14324a', space: '#05070f', starGrid: 'rgba(150,180,255,0.13)', starGridText: 'rgba(170,190,235,0.65)', starName: '#dfe6f5',
+  ocean: '#14324a', space: '#05070f', starGrid: 'rgba(150,180,255,0.13)', starGridText: 'rgba(170,190,235,0.65)', starName: '#dfe6f5', starLane: '#8fd0ff',
   graticule: 'rgba(255,255,255,0.08)', border: '#101820', borderWidth: 1.3,
   frontGlow: '#ffe9a6', labelColor: '#f4efe6', labelHalo: 'rgba(10,16,24,0.85)',
   font: '"Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif',
@@ -135,7 +136,7 @@ export class MapRenderer {
       ctx.translate(-view.width / 2, -view.height / 2);
     }
     const starCfg = starMapSettings(world.get('map_space', spaceId));
-    const starStyle = { name: style.starName, nameHalo: style.labelHalo, grid: style.starGrid, gridText: style.starGridText, font: style.font };
+    const starStyle = { name: style.starName, nameHalo: style.labelHalo, grid: style.starGrid, gridText: style.starGridText, lane: style.starLane, font: style.font };
     if (starCfg) {
       // A star map has no edge: space fills the frame, and the grid is distance rings round the Sun.
       if (opts.passes.has('background') && !opts.transparent) {
@@ -210,9 +211,10 @@ export class MapRenderer {
       ctx.restore();
     }
 
-    if (starCfg && opts.stars && (opts.passes.has('stars') || opts.passes.has('starNames'))) {
+    if (starCfg && opts.stars && starCfg.catalogue === opts.stars.dataset && (opts.passes.has('lanes') || opts.passes.has('stars') || opts.passes.has('starNames'))) {
       const stars = shownStars(opts.stars, starCfg);
-      if (opts.passes.has('stars')) drawStars(ctx, view, stars);
+      if (opts.passes.has('lanes')) drawStarLanes(ctx, view, stars, starCfg, starStyle);
+      if (opts.passes.has('stars')) drawStars(ctx, view, stars, starCfg);
       if (opts.passes.has('starNames') && starCfg.names) drawStarNames(ctx, view, stars, starCfg, starStyle);
     }
 

@@ -188,3 +188,23 @@ HYG v4.4 (978 stars within 50 light-years) is licensed Creative Commons Attribut
 credit line is in the Data sources dialog and is written into the manifest and compositing guide of every export that
 shows the catalogue. The film's end credits must carry it. The catalogue combines Hipparcos, Yale and Gliese: it has no
 brown dwarfs and misses many faint red dwarfs found since, so the real neighbourhood is fuller than the map.
+
+### D27. Depth on a flat star map: lanes that arc, stalks, and real neighbours (asked for by the user, 13 December 2026)
+
+A flat star map hides depth: two stars that look adjacent can be tens of light-years apart. Three optional aids show it.
+
+- **Lanes that arc with depth.** A lane joins two stars. Between stars at the same height it is a straight line; the
+  further apart in height they are, the taller its arc. The arc is a parabola chosen so that its drawn length equals
+  the real distance at the map's own scale (`laneArc` in `star-map.ts`), so a lane can be read literally: a longer line
+  is a longer journey. Arcs always rise towards the top of the frame. The real distance is written on each lane. Both
+  can be switched off per map (straight lanes, no numbers). A lane is drawn only while both its stars are shown.
+- **Height stalks.** A line from each star to its real height at the map's scale: up and solid for above the plane, down
+  and dashed for below.
+- **Featured stars.** Stars the user picks out are ringed and always named; heights and stalks can be limited to them,
+  which is how depth is shown "only for selected stars" in a way that also exports.
+- **Really nearby (editing aid, never exported).** Clicking a star lists the stars truly within a chosen distance, with
+  how near each only looks on the map, and draws a dashed arc to each.
+
+Lanes and featured stars are stored in the star map's settings, not in its history: they are there on every date.
+Lanes that appear, change or close at a date (trade routes, front lines) belong with line layers in Stage 4/7.
+Lanes export as their own pass ("Star lanes"); stalks and rings are part of the "Stars" pass.

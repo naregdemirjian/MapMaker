@@ -154,3 +154,5 @@ p.error { color: #ff9aa8; }
 
 .star-tip { position: absolute; z-index: 5; pointer-events: none; max-width: 280px; background: rgba(12,18,30,0.94); border: 1px solid #2e4a63; border-radius: 6px; padding: 6px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
 .modal .seg { margin-bottom: 10px; }
+.option-head { margin-top: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.stat.column { flex-direction: column; align-items: flex-start; gap: 3px; }

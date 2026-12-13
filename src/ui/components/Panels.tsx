@@ -5,7 +5,7 @@ import { type Instant, gregorian, fromStore, formatYear, compare, NEG_INF } from
 import { BASE_EVENT_ID, type EffectRow } from '../../world-model/schema.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import { isStarMap, starMapSettings, lonLatToPlane, steradiansToSquareLy } from '../../world-model/star-map.ts';
-import { shownStars, nearestStar, STAR_CLASS_NAMES } from '../../render-engine/stars.ts';
+import { shownStars, nearestStar, neighboursOf, starDistance, STAR_CLASS_NAMES } from '../../render-engine/stars.ts';
 import { parseJSON, leafDescendants, type Resolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { stepChange } from './Timeline.tsx';
@@ -99,6 +99,7 @@ const TOOLS: Array<{ id: Tool; name: string; hint: string }> = [
   { id: 'select', name: 'Select', hint: 'Click to inspect a place; drag to move the map; wheel to zoom; Alt+wheel to rotate.' },
   { id: 'lasso', name: 'Territory brush', hint: 'Draw around an area freehand. It is given to the owner chosen on the right.' },
   { id: 'polygon', name: 'Precise shape', hint: 'Click points; double-click or Enter to finish; Esc to cancel.' },
+  { id: 'lane', name: 'Star lane', hint: 'Click a star, then another, to join them with a lane. Doing it again removes the lane. A lane arcs higher the further apart in depth its two stars are, and shows their real distance.' },
   { id: 'vertex', name: 'Border points', hint: 'Drag a border point to correct the border shape for all time. Double-click a border to add a point; Delete removes the point under the cursor.' },
 ];
 
@@ -110,7 +111,7 @@ export function ToolBar() {
   return (
     <>
     <div className="toolbar">
-      {TOOLS.map((t) => (
+      {TOOLS.filter((t) => t.id !== 'lane' || isStarMap(w.get('map_space', s.spaceId))).map((t) => (
         <button key={t.id} className={s.tool === t.id ? 'on' : ''} title={t.hint} onClick={() => s.set({ tool: t.id })} data-testid={`tool-${t.id}`}>{t.name}</button>
       ))}
       {(s.tool === 'lasso' || s.tool === 'polygon') && (
@@ -198,6 +199,22 @@ export function Outliner() {
               <label title="Most nearby stars are dim red dwarfs. Hide them for a cleaner map.">Stars shown<select data-testid="star-faintest" value={String(starCfg.faintest)} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { faintest: e.target.value === 'null' ? null : Number(e.target.value) }))}>
                 {STAR_LIMITS.map((l) => <option key={String(l.value)} value={String(l.value)}>{l.name}{s.stars ? ` (${shownStars(s.stars, { ...starCfg, faintest: l.value }).length})` : ''}</option>)}
               </select></label>
+              <div className="option-head">Depth: how far apart stars really are</div>
+              <label className="check" title="A lane between two stars at the same height is a straight line. The further apart in height they are, the taller its arc: the arc is as long as the real journey, at the map's own scale. Make lanes with the Star lane tool.">
+                <input type="checkbox" data-testid="star-lane-arcs-toggle" checked={starCfg.laneArcs} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { laneArcs: e.target.checked }))} /> Lanes arc with depth{starCfg.lanes.length ? ` (${starCfg.lanes.length})` : ''}
+              </label>
+              <label className="check" title="The real distance between a lane's two stars, in light-years.">
+                <input type="checkbox" data-testid="star-lane-distances-toggle" checked={starCfg.laneDistances} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { laneDistances: e.target.checked }))} /> Distances on lanes
+              </label>
+              <label className="check" title="A line from each star to its real height at the map's own scale: up for above the plane, down and dashed for below.">
+                <input type="checkbox" data-testid="star-stalks-toggle" checked={starCfg.stalks} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { stalks: e.target.checked }))} /> Height stalks
+              </label>
+              {(starCfg.stalks || starCfg.heights) && (
+                <label title="Limit heights and stalks to the stars you have featured (click a star, then Feature this star).">Heights and stalks for<select data-testid="star-depth-for" value={starCfg.depthFor} onChange={(e) => s.execute((wd) => cmd.setStarMapOptions(wd, currentSpace.id, { depthFor: e.target.value === 'featured' ? 'featured' : 'all' }))}>
+                  <option value="all">All stars</option>
+                  <option value="featured">Featured stars only ({starCfg.featured.length})</option>
+                </select></label>
+              )}
             </>}
             <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
           </div>
@@ -469,13 +486,45 @@ function PointPanel({ lon, lat }: { lon: number; lat: number }) {
         <div className="muted">{Math.hypot(px, py).toFixed(2)} light-years from the Sun on the map</div>
         {star && (() => {
           const away = Math.hypot(star.x - px, star.y - py);
-          return (
-            <div className="stat" data-testid="point-star">
-              <div>{away < 0.05 ? 'Star: ' : 'Nearest star: '}<b>{star.name}</b>{star.designation && <span className="muted"> ({star.designation})</span>}</div>
-              {away >= 0.05 && <div>{away.toFixed(2)} light-years from here on the map</div>}
+          const onStar = away < 0.05;
+          const shown = shownStars(s.stars!, starCfg);
+          const lanes = starCfg.lanes.filter((l) => l.includes(star.id)).map((l) => s.stars!.byId.get(l[0] === star.id ? l[1] : l[0])).filter((o) => !!o);
+          const near = onStar && s.starNeighbourRange > 0 ? neighboursOf(shown, star, s.starNeighbourRange).filter((n) => n.distance > 0.05) : [];
+          const hasLane = (id: number) => starCfg.lanes.some((l) => l.includes(star.id) && l.includes(id));
+          const toggleLane = (o: { id: number; name: string }) => s.execute((wd) => cmd.toggleStarLane(wd, s.spaceId, star.id, o.id, [star.name, o.name]));
+          return (<>
+            <div className="stat column" data-testid="point-star">
+              <div>{onStar ? 'Star: ' : 'Nearest star: '}<b>{star.name}</b>{star.designation && <span className="muted"> ({star.designation})</span>}</div>
+              {!onStar && <div>{away.toFixed(2)} light-years from here on the map</div>}
               <div className="muted">{STAR_CLASS_NAMES[star.cls]}{star.id !== 0 && <>; {star.distance.toFixed(1)} light-years from the Sun, {Math.abs(star.height).toFixed(1)} {star.height >= 0 ? 'above' : 'below'} the plane</>}</div>
             </div>
-          );
+            {onStar && <>
+              <label className="check" title="Featured stars are ringed and always named, and heights and stalks can be limited to them.">
+                <input type="checkbox" data-testid="star-feature" checked={starCfg.featured.includes(star.id)} onChange={() => s.execute((wd) => cmd.toggleFeaturedStar(wd, s.spaceId, star.id, star.name))} /> Feature this star
+              </label>
+              {lanes.length > 0 && <>
+                <h4>Lanes from {star.name}</h4>
+                {lanes.map((o) => (
+                  <div key={o!.id} className="row" data-testid="star-lane-row">
+                    {o!.name}<span className="muted"> · {starDistance(star, o!).toFixed(1)} ly</span>
+                    <button className="small" title="Remove this lane" onClick={() => toggleLane(o!)}>Remove</button>
+                  </div>
+                ))}
+              </>}
+              <h4>Really nearby</h4>
+              <label title="The map is flat, so stars that look close can be far apart in depth. This lists the stars truly within this distance, and draws a dashed arc to each (never exported).">Within (light-years)
+                <input type="number" min={0} max={50} step={1} value={s.starNeighbourRange} data-testid="star-neighbour-range" onChange={(e) => s.set({ starNeighbourRange: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} />
+              </label>
+              {near.slice(0, 40).map((n) => (
+                <div key={n.star.id} className="row" data-testid="star-neighbour-row" onClick={() => s.set({ selection: { kind: 'point', lon: n.star.lon, lat: n.star.lat } })}>
+                  {n.star.name}<span className="muted"> · {n.distance.toFixed(1)} ly (looks like {n.onMap.toFixed(1)})</span>
+                  <button className="small" onClick={(e) => { e.stopPropagation(); toggleLane(n.star); }}>{hasLane(n.star.id) ? 'Remove lane' : '+ Lane'}</button>
+                </div>
+              ))}
+              {s.starNeighbourRange > 0 && !near.length && <div className="muted">No other shown star is that near.</div>}
+              {near.length > 40 && <div className="muted">…and {near.length - 40} more.</div>}
+            </>}
+          </>);
         })()}
       </> : <div className="muted">{lat.toFixed(4)}°, {lon.toFixed(4)}°</div>}
       <div className="stat" data-testid="point-owner">

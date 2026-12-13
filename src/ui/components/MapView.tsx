@@ -3,7 +3,7 @@ import { useStore, store } from '../store.ts';
 import {
   makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
-import { shownStars, nearestStar, STAR_CLASS_NAMES, type Star } from '../../render-engine/stars.ts';
+import { shownStars, nearestStar, neighboursOf, laneShape, STAR_CLASS_NAMES, type Star } from '../../render-engine/stars.ts';
 import { isStarMap, starMapSettings, lonLatToPlane } from '../../world-model/star-map.ts';
 import { DEFAULT_STYLE, type PassName } from '../../render-engine/map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
@@ -45,6 +45,8 @@ export function MapView() {
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [hoverVertex, setHoverVertex] = useState<number | null>(null);
   const [hoverStar, setHoverStar] = useState<{ star: Star; x: number; y: number } | null>(null);
+  /** Star lane tool: the star a new lane starts from, once it has been clicked. */
+  const [laneFrom, setLaneFrom] = useState<number | null>(null);
   const [, force] = useState(0);
   const presentation = s.mode === 'present';
   const shot = presentation ? currentShot() : null;
@@ -76,7 +78,7 @@ export function MapView() {
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.setTransform(dpr, 0, 0, dpr, frame.x * dpr, frame.y * dpr);
     const layers = s.world.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && (shot ? (shot.layers.length ? shot.layers.includes(l.id) : l.visible) : l.visible)).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
-    const passes = new Set<PassName>(['background', 'land', 'fills', 'borders', 'stars', 'starNames']);
+    const passes = new Set<PassName>(['background', 'land', 'fills', 'borders', 'lanes', 'stars', 'starNames']);
     const basemap = basemapSourceOf(s.world.get('map_space', s.spaceId)) === 'natural-earth' ? s.basemap : null;
     if (!shot || shot.graticule) passes.add('graticule');
     if (!shot || shot.labels) passes.add('labels');
@@ -96,8 +98,45 @@ export function MapView() {
     drawEditingOverlay(ctx, view);
   });
 
+  /** One lane-like curve between two stars in the editing overlay, with its real distance. */
+  function overlayLane(ctx: CanvasRenderingContext2D, v: View, a: Star, b: Star, colour: string, dashed: boolean, label = true) {
+    const p = lonLatToScreen(v, a.lon, a.lat), q = lonLatToScreen(v, b.lon, b.lat);
+    if (!p || !q) return;
+    const sh = laneShape(a, b, p[0], p[1], q[0], q[1], 1 / lightYearsPerPixel(v), true);
+    ctx.save();
+    ctx.strokeStyle = colour; ctx.lineWidth = 1.2; ctx.setLineDash(dashed ? [5, 4] : []);
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(sh.cx, sh.cy, q[0], q[1]); ctx.stroke();
+    ctx.setLineDash([]);
+    if (!label) { ctx.restore(); return; }
+    ctx.font = '600 11px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const text = `${sh.distance.toFixed(1)} ly`, x = sh.ax + sh.nx * 9, y = sh.ay + sh.ny * 9;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,7,15,0.9)'; ctx.strokeText(text, x, y);
+    ctx.fillStyle = colour; ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  function drawStarOverlay(ctx: CanvasRenderingContext2D, v: View) {
+    const cfg = s.stars ? starMapSettings(s.world!.get('map_space', s.spaceId)) : null;
+    if (!cfg || !s.stars || cfg.catalogue !== s.stars.dataset) return;
+    const shown = shownStars(s.stars, cfg);
+    // The selected star: arcs to the stars that are really near it (not merely near it on the map).
+    const sel = s.selection?.kind === 'point' ? starAtLonLat(shown, s.selection.lon, s.selection.lat) : null;
+    if (sel && s.starNeighbourRange > 0) {
+      // Every neighbour gets its arc; the nearest few also get their distance, so the labels stay readable.
+      neighboursOf(shown, sel, s.starNeighbourRange).filter((n) => n.distance > 0.05).slice(0, 40)
+        .forEach((n, i) => overlayLane(ctx, v, sel, n.star, 'rgba(255,209,102,0.85)', true, i < 8));
+    }
+    const from = laneFrom !== null && s.tool === 'lane' ? s.stars.byId.get(laneFrom) : null;
+    if (from) {
+      const p = lonLatToScreen(v, from.lon, from.lat);
+      if (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 9, 0, Math.PI * 2); ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = 2; ctx.stroke(); }
+      if (hoverStar && hoverStar.star.id !== from.id) overlayLane(ctx, v, from, hoverStar.star, '#8fd0ff', false);
+    }
+  }
+
   function drawEditingOverlay(ctx: CanvasRenderingContext2D, v: View) {
     const w = s.world!, arr = w.arrangement(s.spaceId);
+    drawStarOverlay(ctx, v);
     // Selected owner: outline its territory at the current date.
     if (s.selection?.kind === 'entity' && s.layerId) {
       const states = s.engine!.partitionState(s.spaceId, s.layerId, s.time);
@@ -194,7 +233,7 @@ export function MapView() {
     if (!s.world) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = local(e);
-    const wantsPan = e.button === 1 || e.button === 2 || presentation || s.tool === 'select' || (e as unknown as KeyboardEvent).shiftKey;
+    const wantsPan = e.button === 1 || e.button === 2 || presentation || s.tool === 'select' || s.tool === 'lane' || (e as unknown as KeyboardEvent).shiftKey;
     if (!presentation && e.button === 0 && s.tool === 'vertex') {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (ll) {
@@ -235,14 +274,16 @@ export function MapView() {
   }
 
   /** The star under the pointer on a star map (its details are shown beside it). */
-  function updateHoverStar(p: Pt) {
+  function starAt(p: Pt): Star | null {
     const cfg = s.world && s.stars ? starMapSettings(s.world.get('map_space', s.spaceId)) : null;
     const ll = cfg ? screenToLonLat(view, p[0], p[1]) : null;
-    let star: Star | null = null;
-    if (cfg && ll) {
-      const [x, y] = lonLatToPlane(ll[0], ll[1]);
-      star = nearestStar(shownStars(s.stars!, cfg), x, y, 9 * lightYearsPerPixel(view));
-    }
+    if (!cfg || !ll) return null;
+    const [x, y] = lonLatToPlane(ll[0], ll[1]);
+    return nearestStar(shownStars(s.stars!, cfg), x, y, 9 * lightYearsPerPixel(view));
+  }
+
+  function updateHoverStar(p: Pt) {
+    const star = starAt(p);
     if (star?.id !== hoverStar?.star.id) setHoverStar(star ? { star, x: p[0] + frame.x, y: p[1] + frame.y } : null);
   }
 
@@ -251,7 +292,18 @@ export function MapView() {
     drag.current = { kind: 'none' };
     const p = local(e);
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0) {
-      const ll = screenToLonLat(view, d.startX, d.startY);
+      const star = starAt([d.startX, d.startY]);
+      if (s.tool === 'lane' && isStarMap(s.world?.get('map_space', s.spaceId))) {
+        // Star lane tool: the first star clicked starts a lane, the second finishes it (or removes the lane already there).
+        if (!star) { if (laneFrom === null) store.toast('Click a star to start a lane, then the star it leads to.'); setLaneFrom(null); return; }
+        const from = laneFrom !== null ? s.stars?.byId.get(laneFrom) : null;
+        if (!from) { setLaneFrom(star.id); return; }
+        setLaneFrom(null);
+        if (from.id !== star.id) store.execute((w) => cmd.toggleStarLane(w, store.spaceId, from.id, star.id, [from.name, star.name]));
+        return;
+      }
+      // A click on a star selects the star itself; anywhere else, the place.
+      const ll = star ? [star.lon, star.lat] : screenToLonLat(view, d.startX, d.startY);
       if (ll) store.set({ selection: { kind: 'point', lon: ll[0], lat: ll[1] } });
       return;
     }
@@ -304,7 +356,7 @@ export function MapView() {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'Escape') { setPolygon([]); setCursor(null); drag.current = { kind: 'none' }; force((n) => n + 1); }
+      if (e.key === 'Escape') { setLaneFrom(null); setPolygon([]); setCursor(null); drag.current = { kind: 'none' }; force((n) => n + 1); }
       if (e.key === 'Enter' && polygon.length) finishPolygon();
       if ((e.key === 'Delete' || e.key === 'Backspace') && store.tool === 'vertex' && hoverVertex !== null && !presentation) {
         const vid = hoverVertex;
@@ -329,7 +381,7 @@ export function MapView() {
     }
   }
 
-  const cursorStyle = presentation ? 'grab' : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : 'crosshair';
+  const cursorStyle = presentation ? 'grab' : s.tool === 'lane' ? (hoverStar ? 'pointer' : 'default') : s.tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : 'crosshair';
   return (
     <div className="map-wrap" ref={wrapRef}>
       <canvas
@@ -376,6 +428,12 @@ function MapHud({ view }: { view: View }) {
       </div>
     </div>
   );
+}
+
+/** The star exactly at a selected position (a click on a star selects the star's own position). */
+export function starAtLonLat(stars: Star[], lon: number, lat: number): Star | null {
+  const [x, y] = lonLatToPlane(lon, lat);
+  return nearestStar(stars, x, y, 1e-4);
 }
 
 /** A point inside a screen polygon (centroid when inside, otherwise a nearby interior point). */

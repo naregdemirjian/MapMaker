@@ -10,7 +10,7 @@ import {
 } from '../world-model/schema.ts';
 import type { Vec3 } from '../geo-kernel/vec.ts';
 import { worldSettings, type BasemapSource } from '../world-model/world-settings.ts';
-import { DEFAULT_STAR_MAP, isStarMap, starMapSettings, type StarMapSettings } from '../world-model/star-map.ts';
+import { DEFAULT_STAR_MAP, isStarMap, starMapSettings, laneKey, type StarMapSettings } from '../world-model/star-map.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: RowDiff[]; result: T }
 
@@ -114,13 +114,39 @@ export function createStarMap(world: World, name: string, stars: Partial<StarMap
 }
 
 /** Change what a star map shows of its stars (the catalogue, names, heights, the faintest stars). */
-export function setStarMapOptions(world: World, spaceId: string, patch: Partial<StarMapSettings>): CommandResult {
+export function setStarMapOptions(world: World, spaceId: string, patch: Partial<StarMapSettings>, label?: string): CommandResult {
   const space = world.get('map_space', spaceId);
   const current = starMapSettings(space);
   if (!space || !current) throw new Error('That star map no longer exists.');
-  return run(world, `Change the stars shown on "${space.name}"`, (tx) => {
+  return run(world, label ?? `Change the stars shown on "${space.name}"`, (tx) => {
     tx.update('map_space', { ...space, settings: JSON.stringify({ ...worldSettings(space), stars: { ...current, ...patch } }) });
   });
+}
+
+/**
+ * Add a lane between two stars, or remove it if it is already there. Lanes belong to the map, not to
+ * its history: they are there on every date.
+ */
+export function toggleStarLane(world: World, spaceId: string, a: number, b: number, names?: [string, string]): CommandResult<boolean> {
+  const current = starMapSettings(world.get('map_space', spaceId));
+  if (!current) throw new Error('That star map no longer exists.');
+  if (a === b || !Number.isInteger(a) || !Number.isInteger(b)) throw new Error('A lane joins two different stars.');
+  const key = laneKey(a, b);
+  const has = current.lanes.some((l) => l[0] === key[0] && l[1] === key[1]);
+  const lanes = has ? current.lanes.filter((l) => !(l[0] === key[0] && l[1] === key[1])) : [...current.lanes, key];
+  const between = names ? ` between ${names[0]} and ${names[1]}` : '';
+  const r = setStarMapOptions(world, spaceId, { lanes }, has ? `Remove the lane${between}` : `Add a lane${between}`);
+  return { ...r, result: !has };
+}
+
+/** Feature a star (ringed, always named, and the stars depth can be limited to), or stop featuring it. */
+export function toggleFeaturedStar(world: World, spaceId: string, starId: number, name?: string): CommandResult<boolean> {
+  const current = starMapSettings(world.get('map_space', spaceId));
+  if (!current) throw new Error('That star map no longer exists.');
+  const has = current.featured.includes(starId);
+  const featured = has ? current.featured.filter((id) => id !== starId) : [...current.featured, starId];
+  const r = setStarMapOptions(world, spaceId, { featured }, has ? `Stop featuring ${name ?? 'a star'}` : `Feature ${name ?? 'a star'}`);
+  return { ...r, result: !has };
 }
 
 export function createWorld(world: World, name: string, radiusKm: number, basemap: BasemapSource = 'none'): CommandResult<string> {

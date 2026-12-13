@@ -16,7 +16,7 @@ import type { Vec3 } from '../geo-kernel/vec.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 export type Mode = 'world' | 'present';
-export type Tool = 'select' | 'lasso' | 'polygon' | 'vertex';
+export type Tool = 'select' | 'lasso' | 'polygon' | 'vertex' | 'lane';
 export type Selection =
   | { kind: 'entity'; id: string }
   | { kind: 'event'; id: string }
@@ -68,6 +68,8 @@ class AppStore {
   readonly renderer = new MapRenderer();
   /** Earth's geography (Natural Earth), loaded once in the background. */
   basemap: Basemap | null = null;
+  /** On a star map, a selected star shows arcs to the stars really within this many light-years (0: none). Never exported. */
+  starNeighbourRange = 8;
   /** The nearby-stars catalogue (HYG), loaded once in the background. */
   stars: StarCatalogue | null = null;
   /** Show present-day country borders over the land while drawing (never exported). */

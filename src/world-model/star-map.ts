@@ -53,9 +53,56 @@ export interface StarMapSettings {
   heights: boolean;
   /** Stars fainter than this absolute magnitude are hidden (null shows every star). */
   faintest: number | null;
+  /** Lanes between pairs of stars (catalogue ids, the smaller id first), in the order they were made. */
+  lanes: Array<[number, number]>;
+  /** Stars picked out by the user (catalogue ids): ringed, always named, and the ones depth can be limited to. */
+  featured: number[];
+  /**
+   * Lanes drawn as arcs that show depth: a lane between stars at the same height is a straight line,
+   * and the further apart in height its ends are, the taller its arc. Off: every lane is straight.
+   */
+  laneArcs: boolean;
+  /** The real distance in light-years (in space, not on the map) written on each lane. */
+  laneDistances: boolean;
+  /** A stalk from each star to its real height above or below the plane, at the map's own scale. */
+  stalks: boolean;
+  /** Which stars get heights and stalks: all of them, or only the featured ones. */
+  depthFor: 'all' | 'featured';
 }
 
-export const DEFAULT_STAR_MAP: StarMapSettings = { catalogue: 'hyg', names: true, heights: false, faintest: null };
+export const DEFAULT_STAR_MAP: StarMapSettings = {
+  catalogue: 'hyg', names: true, heights: false, faintest: null,
+  lanes: [], featured: [], laneArcs: true, laneDistances: true, stalks: false, depthFor: 'all',
+};
+
+/** A lane's two stars in stored order (smaller id first). */
+export function laneKey(a: number, b: number): [number, number] {
+  return a <= b ? [a, b] : [b, a];
+}
+
+/**
+ * How a lane between two stars is drawn so that it shows depth. `chord` is the distance between the
+ * stars on the map and `dz` the difference of their heights, both in light-years. The lane rises to
+ * `apex` light-years off the straight line at its middle, chosen so that the arc (a parabola over the
+ * chord) is exactly as long as the real distance between the stars. A lane can therefore be read
+ * literally at the map's own scale: the longer the line, the further the journey. Stars at the same
+ * height get a straight line; two stars at the same spot on the map get a spike half their distance tall.
+ */
+export function laneArc(chord: number, dz: number): { apex: number; distance: number } {
+  const distance = Math.hypot(chord, dz);
+  if (Math.abs(dz) < 1e-9) return { apex: 0, distance };
+  if (chord < 1e-9) return { apex: distance / 2, distance };
+  // Length of a parabola of height h over a chord c; it grows with h, so bisect for the wanted length.
+  const length = (h: number) => 0.5 * Math.sqrt(chord * chord + 16 * h * h) + (chord * chord) / (8 * h) * Math.asinh((4 * h) / chord);
+  let lo = 0, hi = distance / 2;
+  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (length(mid) < distance) lo = mid; else hi = mid; }
+  return { apex: (lo + hi) / 2, distance };
+}
+
+/** Whether a star gets its height written and its stalk drawn, by the map's depth setting. */
+export function showsDepth(cfg: Pick<StarMapSettings, 'depthFor' | 'featured'>, starId: number): boolean {
+  return cfg.depthFor === 'all' || cfg.featured.includes(starId);
+}
 
 export function isStarMap(space: Pick<MapSpaceRow, 'kind'> | null | undefined): boolean {
   return !!space && space.kind === 'plane';
@@ -70,5 +117,11 @@ export function starMapSettings(space: Pick<MapSpaceRow, 'kind' | 'settings'> | 
     names: s.names !== false,
     heights: s.heights === true,
     faintest: typeof s.faintest === 'number' && Number.isFinite(s.faintest) ? s.faintest : null,
+    lanes: Array.isArray(s.lanes) ? s.lanes.filter((l): l is [number, number] => Array.isArray(l) && l.length === 2 && Number.isInteger(l[0]) && Number.isInteger(l[1]) && l[0] !== l[1]) : [],
+    featured: Array.isArray(s.featured) ? s.featured.filter((n): n is number => Number.isInteger(n)) : [],
+    laneArcs: s.laneArcs !== false,
+    laneDistances: s.laneDistances !== false,
+    stalks: s.stalks === true,
+    depthFor: s.depthFor === 'featured' ? 'featured' : 'all',
   };
 }

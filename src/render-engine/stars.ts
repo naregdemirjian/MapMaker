@@ -3,7 +3,7 @@
 // and never changes history.
 import type { View } from './camera.ts';
 import { lightYearsPerPixel } from './camera.ts';
-import { galacticToMap, planeToLonLat, type StarMapSettings } from '../world-model/star-map.ts';
+import { galacticToMap, planeToLonLat, laneArc, showsDepth, type StarMapSettings } from '../world-model/star-map.ts';
 
 export type StarClass = 'O' | 'B' | 'A' | 'F' | 'G' | 'K' | 'M' | 'L' | 'T' | 'W' | '?';
 
@@ -57,10 +57,85 @@ export function loadStarCatalogue(url = 'data/stars/hyg-50ly.json'): Promise<Sta
 }
 
 /** The stars a map shows with its settings. */
-export function shownStars(cat: StarCatalogue, cfg: StarMapSettings): Star[] {
+export function shownStars(cat: StarCatalogue, cfg: Pick<StarMapSettings, 'catalogue' | 'faintest'>): Star[] {
   if (cfg.catalogue !== cat.dataset) return [];
   const limit = cfg.faintest;
   return limit === null ? cat.stars : cat.stars.filter((s) => s.absMag <= limit);
+}
+
+/** The real distance between two stars in light-years (in space, not on the map). */
+export function starDistance(a: Star, b: Star): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.height - b.height);
+}
+
+/** The stars really within `range` light-years of a star (nearest first), with their real and on-the-map distances. */
+export function neighboursOf(stars: Star[], of: Star, range: number): Array<{ star: Star; distance: number; onMap: number }> {
+  const out: Array<{ star: Star; distance: number; onMap: number }> = [];
+  for (const s of stars) {
+    if (s.id === of.id) continue;
+    const distance = starDistance(of, s);
+    if (distance <= range) out.push({ star: s, distance, onMap: Math.hypot(of.x - s.x, of.y - s.y) });
+  }
+  return out.sort((p, q) => p.distance - q.distance || p.star.id - q.star.id);
+}
+
+export interface LaneShape {
+  /** Control point of the quadratic curve from the first star to the second. */
+  cx: number; cy: number;
+  /** The highest point of the arc, and the unit direction it rises in. */
+  ax: number; ay: number; nx: number; ny: number;
+  /** The real distance between the two stars in light-years. */
+  distance: number;
+}
+
+/**
+ * The curve of a lane between two stars drawn at (x1, y1) and (x2, y2) on screen. With `arcs` on it
+ * rises by the lane's apex (see laneArc), always towards the top of the frame; otherwise it is straight.
+ */
+export function laneShape(a: Star, b: Star, x1: number, y1: number, x2: number, y2: number, pxPerLy: number, arcs: boolean): LaneShape {
+  const { apex, distance } = laneArc(Math.hypot(a.x - b.x, a.y - b.y), a.height - b.height);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  let nx = len > 1e-9 ? (y2 - y1) / len : 0, ny = len > 1e-9 ? -(x2 - x1) / len : -1;
+  if (ny > 1e-9 || (Math.abs(ny) <= 1e-9 && nx > 0)) { nx = -nx; ny = -ny; }
+  const h = arcs ? apex * pxPerLy : 0;
+  return { cx: mx + nx * 2 * h, cy: my + ny * 2 * h, ax: mx + nx * h, ay: my + ny * h, nx, ny, distance };
+}
+
+/**
+ * Lanes between stars: arcs that show depth (or straight lines), with the real distance written on
+ * each. A lane is drawn only while both of its stars are shown.
+ */
+export function drawStarLanes(ctx: CanvasRenderingContext2D, view: View, stars: Star[], cfg: Pick<StarMapSettings, 'lanes' | 'laneArcs' | 'laneDistances'>, style: StarStyle): void {
+  if (!cfg.lanes.length) return;
+  const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `600 ${(14 * u).toFixed(1)}px ${style.font}`;
+  const byId = new Map(stars.map((s) => [s.id, s]));
+  for (const [ia, ib] of cfg.lanes) {
+    const a = byId.get(ia), b = byId.get(ib);
+    if (!a || !b) continue;
+    const p = view.projection([a.lon, a.lat]), q = view.projection([b.lon, b.lat]);
+    if (!p || !q) continue;
+    const sh = laneShape(a, b, p[0], p[1], q[0], q[1], pxPerLy, cfg.laneArcs);
+    ctx.strokeStyle = style.lane;
+    ctx.lineWidth = 1.6 * u;
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(sh.cx, sh.cy, q[0], q[1]); ctx.stroke();
+    if (cfg.laneDistances) {
+      const text = `${sh.distance.toFixed(1)} ly`;
+      const x = sh.ax + sh.nx * 11 * u, y = sh.ay + sh.ny * 11 * u;
+      ctx.lineWidth = 3 * u;
+      ctx.strokeStyle = style.nameHalo;
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = style.lane;
+      ctx.fillText(text, x, y);
+    }
+  }
+  ctx.restore();
 }
 
 /** The shown star nearest to a map position, within `maxLy` light-years on the map (null if none). */
@@ -85,7 +160,7 @@ export const STAR_CLASS_NAMES: Record<StarClass, string> = {
   T: 'brown dwarf (class T)', W: 'white dwarf', '?': 'type not catalogued',
 };
 
-export interface StarStyle { name: string; nameHalo: string; grid: string; gridText: string; font: string }
+export interface StarStyle { name: string; nameHalo: string; grid: string; gridText: string; lane: string; font: string }
 
 /** The drawn radius of a star in design pixels: brighter stars are larger, and all grow a little when zoomed in. */
 export function starRadius(absMag: number, zoom: number): number {
@@ -113,10 +188,29 @@ function place(view: View, stars: Star[]): Placed[] {
   return out.sort((a, b) => b.s.absMag - a.s.absMag || a.s.id - b.s.id);
 }
 
-export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[]): void {
+export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], cfg?: Pick<StarMapSettings, 'stalks' | 'depthFor' | 'featured'>): void {
+  const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
+  const placed = place(view, stars);
   ctx.save();
-  for (const { s, x, y, r } of place(view, stars)) {
+  // Stalks first, under every star: from the star's place on the plane to its real height at the
+  // map's own scale, up for above the plane and down (dashed) for below, ending in a small foot.
+  if (cfg?.stalks) for (const { s, x, y, r } of placed) {
+    const len = s.height * pxPerLy;
+    if (!showsDepth(cfg, s.id) || Math.abs(len) < r + 3 * u) continue;
+    ctx.strokeStyle = rgba(STAR_COLOURS[s.cls] ?? STAR_COLOURS['?'], 0.8);
+    ctx.lineWidth = Math.max(1, 1.4 * u);
+    ctx.setLineDash(len < 0 ? [3 * u, 3 * u] : []);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - len); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x - 3.5 * u, y - len); ctx.lineTo(x + 3.5 * u, y - len); ctx.stroke();
+  }
+  for (const { s, x, y, r } of placed) {
     const colour = STAR_COLOURS[s.cls] ?? STAR_COLOURS['?'];
+    if (cfg?.featured.includes(s.id)) {
+      ctx.strokeStyle = rgba(colour, 0.9);
+      ctx.lineWidth = 1.3 * u;
+      ctx.beginPath(); ctx.arc(x, y, r + 5 * u, 0, Math.PI * 2); ctx.stroke();
+    }
     const glow = r * 3.4;
     const g = ctx.createRadialGradient(x, y, 0, x, y, glow);
     g.addColorStop(0, rgba(colour, 0.55));
@@ -141,13 +235,16 @@ export function heightText(height: number): string {
  * a name that would cover one already written is tried on the star's other sides and otherwise left
  * out. Stars known only by a catalogue number are named once the map is zoomed in.
  */
-export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], cfg: Pick<StarMapSettings, 'heights'>, style: StarStyle): void {
+export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], cfg: Pick<StarMapSettings, 'heights' | 'depthFor' | 'featured'>, style: StarStyle): void {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view) / u;
   const showCatalogueNames = pxPerLy >= 24;
+  const featured = new Set(cfg.featured);
   const rank = (s: Star) => (s.id === 0 ? 0 : s.designation ? 1 : 2);
-  const list = place(view, stars).filter((p) => showCatalogueNames || rank(p.s) < 2)
-    .sort((a, b) => rank(a.s) - rank(b.s) || a.s.absMag - b.s.absMag || a.s.id - b.s.id);
+  // Featured stars are named first, whatever they are called.
+  const order = (s: Star) => (featured.has(s.id) ? -1 : rank(s));
+  const list = place(view, stars).filter((p) => showCatalogueNames || order(p.s) < 2)
+    .sort((a, b) => order(a.s) - order(b.s) || a.s.absMag - b.s.absMag || a.s.id - b.s.id);
   const boxes: Array<[number, number, number, number]> = [];
   const named: Placed[] = [];
   ctx.save();
@@ -159,7 +256,7 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
     if (named.some((q) => q.s.system === p.s.system && Math.hypot(q.x - p.x, q.y - p.y) < 14 * u)) continue;
     const size = (rank(p.s) === 2 ? 13 : p.s.absMag < 3 || p.s.id === 0 ? 20 : 16) * u;
     ctx.font = `${rank(p.s) === 2 ? 400 : 600} ${size.toFixed(1)}px ${style.font}`;
-    const text = cfg.heights ? `${p.s.name}  ${heightText(p.s.height)}` : p.s.name;
+    const text = cfg.heights && showsDepth(cfg, p.s.id) ? `${p.s.name}  ${heightText(p.s.height)}` : p.s.name;
     const w = ctx.measureText(text).width, gap = p.r + 4 * u, h = size * 1.15;
     const tries: Array<[number, number]> = [[p.x + gap, p.y], [p.x - gap - w, p.y], [p.x - w / 2, p.y - gap - h / 2], [p.x - w / 2, p.y + gap + h / 2]];
     for (const [x, y] of tries) {

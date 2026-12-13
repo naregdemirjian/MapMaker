@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Harness, blob, readPNG, pixel, compositeOver, type LL } from './harness.ts';
 import { planeToLonLat } from '../src/world-model/star-map.ts';
-import { decodeStarCatalogue, type StarFile } from '../src/render-engine/stars.ts';
+import { decodeStarCatalogue, laneShape, type StarFile } from '../src/render-engine/stars.ts';
 
 const h = new Harness('star-map', 4396);
 const catalogue = decodeStarCatalogue(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'data', 'stars', 'hyg-50ly.json'), 'utf8')) as StarFile);
@@ -110,21 +110,90 @@ try {
     assert.ok(await canvasLight(await h.toPage(ll('Sirius'))) > 200);
   });
 
+  await h.step('Depth: real neighbours of a star, lanes that arc with depth, stalks, featured stars', async () => {
+    const cfg = () => page.evaluate(() => { const m = (window as any).__mapmaker.store; return JSON.parse(m.world.get('map_space', m.spaceId).settings).stars; });
+    const vega = await h.toPage(ll('Vega')), sun = await h.toPage([0, 0]), sirius = await h.toPage(ll('Sirius')), procyon = await h.toPage(ll('Procyon'));
+    // Clicking a star selects it and lists the stars really near it, with how near they only look.
+    await page.mouse.click(vega[0] + 2, vega[1] + 1);
+    assert.match((await page.getByTestId('point-star').textContent()) ?? '', /Star: Vega/);
+    await page.getByTestId('star-neighbour-range').fill('12');
+    await page.getByTestId('star-neighbour-row').first().waitFor();
+    const rows = await page.getByTestId('star-neighbour-row').allTextContents();
+    assert.ok(rows.length >= 2 && rows.every((r) => /\d+\.\d ly \(looks like \d+\.\d\)/.test(r)), rows.join(' | '));
+    await h.screenshot('real-neighbours-of-vega');
+    await page.getByTestId('star-feature').check();
+    await page.waitForFunction(() => { const m = (window as any).__mapmaker.store; return JSON.parse(m.world.get('map_space', m.spaceId).settings).stars.featured.length === 1; });
+    // The Star lane tool: Sun to Vega (8 light-years apart in height), Sirius to Procyon.
+    await page.getByTestId('tool-lane').click();
+    await page.mouse.click(sun[0], sun[1]);
+    await page.mouse.click(vega[0], vega[1]);
+    await page.mouse.click(sirius[0], sirius[1]);
+    await page.mouse.move(procyon[0], procyon[1]);
+    await page.mouse.click(procyon[0], procyon[1]);
+    await page.waitForFunction(() => { const m = (window as any).__mapmaker.store; return JSON.parse(m.world.get('map_space', m.spaceId).settings).stars.lanes.length === 2; });
+    assert.deepEqual((await cfg()).lanes, [[0, star('Vega').id], [star('Sirius').id, star('Procyon').id].sort((x, y) => x - y)]);
+    // Select an empty place far away, so no selected star's neighbour arcs are in the way.
+    await page.getByTestId('tool-select').click();
+    await page.mouse.click(sun[0] + 330, sun[1] + 262);
+    // The Sun-Vega lane rises off the straight line by its apex; with arcs off it is straight.
+    const pxPerLy = (await h.toPage(at(1, 0)))[0] - sun[0];
+    const sh = laneShape(star('Sun'), star('Vega'), sun[0], sun[1], vega[0], vega[1], pxPerLy, true);
+    assert.ok(Math.hypot(sh.ax - (sun[0] + vega[0]) / 2, sh.ay - (sun[1] + vega[1]) / 2) > 8, 'the arc is clearly off the straight line');
+    const blue = (p: [number, number]) => page.evaluate(([x, y]) => {
+      const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement;
+      const r = c.getBoundingClientRect(), k = c.width / r.width;
+      const d = c.getContext('2d')!.getImageData(Math.round((x - r.left) * k) - 1, Math.round((y - r.top) * k) - 1, 3, 3).data;
+      let best = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 130 && d[i + 2] - d[i] > 25) best++;
+      return best;
+    }, p);
+    assert.ok(await blue([sh.ax, sh.ay]) > 0, 'the lane passes through its apex');
+    await h.screenshot('lanes-arc-with-depth');
+    await page.getByTestId('star-lane-arcs-toggle').uncheck();
+    await page.waitForTimeout(150);
+    assert.equal(await blue([sh.ax, sh.ay]), 0, 'with arcs off nothing is drawn at the apex');
+    await page.getByTestId('undo').click();
+    await page.waitForTimeout(150);
+    assert.ok(await blue([sh.ax, sh.ay]) > 0, 'undo brings the arc back');
+    // Stalks for the featured star only.
+    await page.getByTestId('star-stalks-toggle').check();
+    await page.getByTestId('star-depth-for').selectOption('featured');
+    await page.waitForTimeout(150);
+    const top = [vega[0], vega[1] - star('Vega').height * pxPerLy * 0.6] as [number, number];
+    assert.ok(await canvasLight(top) > 90, "Vega's stalk rises above it");
+    await h.screenshot('stalk-for-featured-star');
+    // Remove a lane from the star's panel.
+    await page.getByTestId('tool-select').click();
+    await page.mouse.click(sirius[0], sirius[1]);
+    await page.getByTestId('star-lane-row').getByRole('button', { name: 'Remove' }).click();
+    await page.waitForFunction(() => { const m = (window as any).__mapmaker.store; return JSON.parse(m.world.get('map_space', m.spaceId).settings).stars.lanes.length === 1; });
+    await h.saved();
+  });
+
   await h.step('Star options: heights, fewer stars, an invented neighbourhood; undo', async () => {
-    const prox = await h.toPage(ll('Ross 128'));
-    assert.ok(await canvasLight(prox) > 120, 'a red dwarf is shown');
+    /** How many pixels of the map are bright: more stars, more bright pixels. */
+    const bright = () => page.evaluate(() => {
+      const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement;
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) > 170) n++;
+      return n;
+    });
+    const all = await bright();
     await page.getByTestId('star-heights-toggle').check();
     await page.getByTestId('star-faintest').selectOption('6');
     await page.waitForTimeout(150);
-    assert.ok(await canvasLight(prox) < 110, 'the red dwarf is hidden');
+    const few = await bright();
+    assert.ok(few < all * 0.9, `hiding the faint stars leaves fewer on the map (${few} against ${all})`);
     assert.ok(await canvasLight(await h.toPage(ll('Sirius'))) > 200, 'Sirius is still shown');
     await h.screenshot('bright-stars-with-heights');
     await page.getByTestId('star-catalogue-toggle').uncheck();
     await page.waitForTimeout(150);
     assert.ok(await canvasLight(await h.toPage(ll('Altair'))) < 110, 'no real stars');
+    assert.ok(await bright() < few * 0.8);
     await h.screenshot('no-real-stars');
     for (let i = 0; i < 3; i++) { await page.getByTestId('undo').click(); await page.waitForTimeout(80); }
-    assert.ok(await canvasLight(prox) > 120, 'undo brings every star back');
+    assert.equal(await bright(), all, 'undo brings every star back, exactly as it was');
     assert.equal(await h.ownerAt(ll('Vega'), '2400'), UNION, 'the territory was not undone');
     await h.saved();
   });
@@ -145,7 +214,7 @@ try {
     const dir = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
     const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
     const frames = (pass: string) => readdirSync(join(dir, pass)).filter((f) => f.endsWith('.png')).sort().map((f) => join(dir, pass, f));
-    const order = ['background', 'fills', 'borders', 'stars', 'star-names', 'labels', 'overlays'];
+    const order = ['background', 'fills', 'borders', 'star-lanes', 'stars', 'star-names', 'labels', 'overlays'];
     assert.deepEqual(m.passes.map((p: any) => p.name).sort(), [...order, 'beauty'].sort());
     assert.ok(JSON.stringify(m).includes('HYG'), 'the manifest credits the star catalogue');
     assert.match(readFileSync(join(dir, 'COMPOSITING_GUIDE.txt'), 'utf8'), /HYG/);

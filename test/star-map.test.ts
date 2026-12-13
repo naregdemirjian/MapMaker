@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { geoGnomonic } from 'd3-geo';
-import { planeToLonLat, lonLatToPlane, galacticToMap, isStarMap, starMapSettings, steradiansToSquareLy, LY_PER_UNIT } from '../src/world-model/star-map.ts';
-import { decodeStarCatalogue, shownStars, nearestStar, starRadius, heightText, type StarFile } from '../src/render-engine/stars.ts';
+import { planeToLonLat, lonLatToPlane, galacticToMap, isStarMap, starMapSettings, steradiansToSquareLy, laneArc, showsDepth, DEFAULT_STAR_MAP, LY_PER_UNIT } from '../src/world-model/star-map.ts';
+import { decodeStarCatalogue, shownStars, nearestStar, starRadius, heightText, starDistance, neighboursOf, laneShape, type StarFile } from '../src/render-engine/stars.ts';
 import { makeView, screenToLonLat, lonLatToScreen, zoomCameraAt, panCamera, defaultStarCamera, lightYearsPerPixel, interpolateCamera, type Camera } from '../src/render-engine/camera.ts';
 import { World } from '../src/world-model/world.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
@@ -89,10 +89,10 @@ test('the star catalogue: the Sun at the centre, known stars at their known dist
 });
 
 test('which stars are shown, the nearest star to a place, and how stars are written', () => {
-  const all = shownStars(catalogue, { catalogue: 'hyg', names: true, heights: false, faintest: null });
+  const all = shownStars(catalogue, { ...DEFAULT_STAR_MAP });
   assert.equal(all.length, 978);
-  assert.equal(shownStars(catalogue, { catalogue: 'none', names: true, heights: false, faintest: null }).length, 0);
-  const bright = shownStars(catalogue, { catalogue: 'hyg', names: true, heights: false, faintest: 6 });
+  assert.equal(shownStars(catalogue, { ...DEFAULT_STAR_MAP, catalogue: "none" }).length, 0);
+  const bright = shownStars(catalogue, { ...DEFAULT_STAR_MAP, faintest: 6 });
   assert.ok(bright.length > 50 && bright.length < 200 && bright.every((s) => s.absMag <= 6));
   assert.ok(bright.includes(star('Sun')) && !bright.includes(star('Proxima Centauri')));
   const v = star('Vega');
@@ -128,9 +128,9 @@ test('a star map is a map space of its own: created, configured and undone like 
   assert.deepEqual([sp.kind, sp.unit, sp.radius_m, sp.body_id], ['plane', 'ly', null, null]);
   assert.ok(isStarMap(sp) && !isStarMap(s.world.get('map_space', s.earth)));
   assert.equal(starMapSettings(s.world.get('map_space', s.earth)), null);
-  assert.deepEqual(starMapSettings(sp), { catalogue: 'hyg', names: true, heights: false, faintest: null });
+  assert.deepEqual(starMapSettings(sp), { ...DEFAULT_STAR_MAP });
   const ch = cmd.setStarMapOptions(s.world, s.spaceId, { heights: true, faintest: 9 });
-  assert.deepEqual(starMapSettings(s.world.get('map_space', s.spaceId)), { catalogue: 'hyg', names: true, heights: true, faintest: 9 });
+  assert.deepEqual(starMapSettings(s.world.get('map_space', s.spaceId)), { ...DEFAULT_STAR_MAP, heights: true, faintest: 9 });
   s.world.applyDiffs(invertDiffs(ch.diffs));
   assert.equal(starMapSettings(s.world.get('map_space', s.spaceId))!.heights, false);
   assert.throws(() => cmd.setStarMapOptions(s.world, s.earth, { names: false }), /no longer exists/);
@@ -244,4 +244,85 @@ test('a star map survives saving, reopening and undo; the file format says so', 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a lane arcs with depth: flat between stars at the same height, and as long as the real distance', () => {
+  assert.deepEqual(laneArc(10, 0), { apex: 0, distance: 10 });
+  assert.deepEqual(laneArc(0, 8), { apex: 4, distance: 8 }, 'stars at the same spot on the map: a spike there and back');
+  const r = rng(21);
+  for (let i = 0; i < 200; i++) {
+    const chord = r.float(0.01, 60), dz = r.float(-80, 80);
+    const { apex, distance } = laneArc(chord, dz);
+    assert.ok(Math.abs(distance - Math.hypot(chord, dz)) < 1e-12);
+    // Measure the drawn curve (a quadratic curve whose control point is twice the apex above the chord).
+    let len = 0, px = 0, py = 0;
+    for (let k = 1; k <= 4000; k++) {
+      const t = k / 4000, x = chord * t, y = 4 * apex * t * (1 - t);
+      len += Math.hypot(x - px, y - py); px = x; py = y;
+    }
+    assert.ok(Math.abs(len - distance) < 1e-4 * distance + 1e-6, `the arc is as long as the journey (${len} against ${distance})`);
+    assert.ok(apex >= 0 && apex <= distance / 2 + 1e-9);
+  }
+  // Deeper is taller, for the same distance on the map.
+  assert.ok(laneArc(10, 30).apex > laneArc(10, 10).apex && laneArc(10, 10).apex > laneArc(10, 1).apex);
+  // The textbook case: two stars that look like neighbours but are far apart in depth.
+  const { apex, distance } = laneArc(1, 1000);
+  assert.ok(Math.abs(distance - 1000) < 1e-3 && apex > 499 && apex <= 500.01);
+});
+
+test('lanes on screen rise towards the top of the frame; real neighbours are found in space, not on the map', () => {
+  const sirius = star('Sirius'), vega = star('Vega'), sun = star('Sun');
+  assert.ok(Math.abs(starDistance(sun, vega) - vega.distance) < 1e-9);
+  const d = starDistance(sirius, vega);
+  assert.ok(d > Math.hypot(sirius.x - vega.x, sirius.y - vega.y), 'the real distance is never less than the distance on the map');
+  for (const [x1, y1, x2, y2] of [[0, 0, 100, 0], [100, 0, 0, 0], [0, 0, 0, 100], [0, 100, 0, 0], [10, 20, 70, 90], [70, 90, 10, 20]]) {
+    const sh = laneShape(sirius, vega, x1, y1, x2, y2, 5, true);
+    const flat = laneShape(sirius, vega, x1, y1, x2, y2, 5, false);
+    assert.ok(sh.ay < (y1 + y2) / 2 + 1e-9, 'the arc rises up the screen (or to the left for an upright lane)');
+    assert.ok(Math.abs(Math.hypot(sh.ax - (x1 + x2) / 2, sh.ay - (y1 + y2) / 2) - laneArc(Math.hypot(sirius.x - vega.x, sirius.y - vega.y), sirius.height - vega.height).apex * 5) < 1e-9);
+    assert.deepEqual([flat.cx, flat.cy], [(x1 + x2) / 2, (y1 + y2) / 2], 'with arcs off the lane is straight');
+    assert.equal(flat.distance, sh.distance);
+  }
+  const all = shownStars(catalogue, DEFAULT_STAR_MAP);
+  const near = neighboursOf(all, sun, 6);
+  assert.deepEqual(near.map((n) => n.star.name), ['Proxima Centauri', 'Toliman', 'Rigil Kentaurus', "Barnard's Star"]);
+  for (const n of neighboursOf(all, vega, 12)) assert.ok(n.distance <= 12 && n.onMap <= n.distance + 1e-9 && n.star.id !== vega.id);
+  // Stars that look close to Vega on the map but are not: within 3 light-years on the map, over 10 away.
+  const impostors = all.filter((s) => s.id !== vega.id && Math.hypot(s.x - vega.x, s.y - vega.y) < 3 && starDistance(s, vega) > 10);
+  assert.ok(impostors.length > 0, 'the flat map does hide depth, which is what the arcs are for');
+});
+
+test('lanes, featured stars and depth options are stored with the map and undo', () => {
+  const s = setup();
+  const cfg = () => starMapSettings(s.world.get('map_space', s.spaceId))!;
+  assert.deepEqual([cfg().lanes, cfg().featured, cfg().laneArcs, cfg().laneDistances, cfg().stalks, cfg().depthFor], [[], [], true, true, false, 'all']);
+  const sirius = star('Sirius').id, vega = star('Vega').id;
+  const add = cmd.toggleStarLane(s.world, s.spaceId, vega, sirius, ['Vega', 'Sirius']);
+  assert.equal(add.result, true);
+  assert.equal(add.label, 'Add a lane between Vega and Sirius');
+  assert.deepEqual(cfg().lanes, [[Math.min(sirius, vega), Math.max(sirius, vega)]], 'stored smaller id first');
+  cmd.toggleStarLane(s.world, s.spaceId, 0, vega);
+  assert.equal(cfg().lanes.length, 2);
+  // The same pair the other way round removes it.
+  const rem = cmd.toggleStarLane(s.world, s.spaceId, sirius, vega);
+  assert.equal(rem.result, false);
+  assert.deepEqual(cfg().lanes, [[0, vega]]);
+  s.world.applyDiffs(invertDiffs(rem.diffs));
+  assert.equal(cfg().lanes.length, 2, 'undo brings the lane back');
+  assert.throws(() => cmd.toggleStarLane(s.world, s.spaceId, vega, vega), /two different stars/);
+  assert.throws(() => cmd.toggleStarLane(s.world, s.earth, 0, vega), /no longer exists/);
+  const f = cmd.toggleFeaturedStar(s.world, s.spaceId, vega, 'Vega');
+  assert.deepEqual([f.result, f.label, cfg().featured], [true, 'Feature Vega', [vega]]);
+  cmd.setStarMapOptions(s.world, s.spaceId, { stalks: true, depthFor: 'featured', laneArcs: false });
+  assert.deepEqual([cfg().stalks, cfg().depthFor, cfg().laneArcs, cfg().lanes.length, cfg().featured.length], [true, 'featured', false, 2, 1], 'other settings are kept');
+  assert.ok(showsDepth(cfg(), vega) && !showsDepth(cfg(), sirius));
+  assert.ok(showsDepth({ depthFor: 'all', featured: [] }, sirius));
+  assert.equal(cmd.toggleFeaturedStar(s.world, s.spaceId, vega).result, false);
+  assert.deepEqual(cfg().featured, []);
+  // Damaged settings never break the map.
+  const sp = s.world.get('map_space', s.spaceId)!;
+  const odd = starMapSettings({ kind: 'plane', settings: JSON.stringify({ stars: { lanes: [[1, 1], 'x', [2, 3], [4]], featured: ['a', 7], depthFor: 'nonsense' } }) })!;
+  assert.deepEqual([odd.lanes, odd.featured, odd.depthFor], [[[2, 3]], [7], 'all']);
+  assert.ok(passDefsFor(s.world, sp.id).some((d) => d.name === 'star-lanes'));
+  assert.ok(!passDefsFor(s.world, s.earth).some((d) => d.name === 'star-lanes'));
 });

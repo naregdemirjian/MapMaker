@@ -29,7 +29,8 @@ while Map Maker is closed. Don't keep projects inside OneDrive or Dropbox while 
 
 - Create projects and worlds (Earth, the Moon, planets or your own), countries and factions.
 - Star maps: the Sun's neighbourhood out to 50 light-years with 978 real stars, with territories, history, animation
-  and export exactly as on a planet (stars and star names export as their own layers).
+  and export exactly as on a planet (stars and star names export as their own layers). Lanes between stars arc
+  higher the further apart in depth the stars really are, and show the real distance.
 - Draw territory freehand or point by point, and correct borders by dragging their points.
 - Record history as dated events; move through time and see the map exactly as it was on any date, from millennia down
   to milliseconds.

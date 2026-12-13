@@ -12,7 +12,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **Nearby-stars maps done (13 December, branch `claude/youthful-lovelace-81yw8i`, not yet merged).** "+ World" offers
   a star map: the Sun's neighbourhood to 50 light-years with the 978 HYG stars, seen from above the galactic plane.
   Territory, history, transitions, shots and export work on it exactly as on a planet, with stars and star names as
-  their own export passes. Only the nearby-stars map was asked for (D23): no solar system or galaxy maps. The plane
+  their own export passes. Depth aids (D27): a Star lane tool whose lanes arc with depth and show the real distance,
+  height stalks, featured stars, and the real neighbours of a clicked star. Only the nearby-stars map was asked for (D23): no solar system or galaxy maps. The plane
   reuses the sphere kernel through the gnomonic projection (D24). Project file format 3.
 
 - **Earth basemap done (second session, 16 November).** Natural Earth land, lakes and coastlines are drawn under the
@@ -55,11 +56,11 @@ For development (Linux or Windows, Node 22.18 or newer):
 | `npm run dist:win` | Builds the Windows installer into `release/` (on Windows; on Linux it needs Wine) |
 | `xvfb-run -a node --disable-warning=ExperimentalWarning e2e/desktop.e2e.ts` | The 5-step desktop app test (build first) |
 | `node --disable-warning=ExperimentalWarning dist/server.mjs --port 4317 --projects <folder> [--open]` | Runs the app |
-| `npm test` | 108 unit, randomised and scenario tests |
+| `npm test` | 111 unit, randomised and scenario tests |
 | `node --disable-warning=ExperimentalWarning test/geo-kernel.stress.ts <seeds> <rings>` | Long randomised kernel run |
 | `node --disable-warning=ExperimentalWarning e2e/vertical-slice.e2e.ts` | The 17-step interface test in Chrome (build first); screenshots in `e2e/output/` |
 | `node --disable-warning=ExperimentalWarning e2e/workflows.e2e.ts` | The 10-step workflow and export-inspection test; screenshots in `e2e/output/workflows/` |
-| `node --disable-warning=ExperimentalWarning e2e/star-map.e2e.ts` | The 7-step star map test (build first); screenshots in `e2e/output/star-map/` |
+| `node --disable-warning=ExperimentalWarning e2e/star-map.e2e.ts` | The 8-step star map test (build first); screenshots in `e2e/output/star-map/` |
 | `node --disable-warning=ExperimentalWarning test/perf.bench.ts 100 300 1000 [--keep <folder>]` | Performance benchmark (minutes at 1000) |
 | `node node_modules/typescript/bin/tsc -p tsconfig.json` | Type check (must report nothing) |
 
@@ -109,12 +110,12 @@ The approved roadmap has 14 stages (0–13). Where each stands:
 | 4 Layers, entities, lore | Started | Unlimited custom layers (territory kind), alternative versions of events | Area, line and point layers; relationships; lifespans; cities; search; GeoJSON and CSV export |
 | 5 First shots and export | Mostly done | Shots, time remap, start and end camera, date and title overlays, PNG sequences with passes and transparency at any resolution up to 8K and every listed frame rate, preview, manifest, compositing guide, deterministic output | Multi-key camera, styles, version-pinned shots, the Premiere checklist on the user's PC |
 | 6 Transitions | Started | Advancing front and fade; borders and labels follow the animation | Arrival-time fields, front keyframes, more styles, the approved per-event "out of sync" override |
-| 11 Space maps | Started early (D23) | Nearby-stars map: HYG stars to 50 light-years, names, heights, star details, territory and history, shots, star export passes | Proper motion, invented stars, links to system maps; solar system, exoplanets, Milky Way, galaxies (not asked for yet) |
+| 11 Space maps | Started early (D23) | Nearby-stars map: HYG stars to 50 light-years, names, heights, star details, territory and history, shots, star export passes | Lanes with dates, proper motion, invented stars, links to system maps; solar system, exoplanets, Milky Way, galaxies (not asked for yet) |
 | 7–10, 12–13 | Not started | | Military and movement, terrain, environment, presentation polish, smart brushes, branches and calendars |
 
 ## Tests
 
-All pass as of 13 December 2026 on Linux (108 unit and randomised tests, 17 + 10 + 7 + 5 interface steps). The star map
+All pass as of 13 December 2026 on Linux (111 unit and randomised tests, 17 + 10 + 8 + 5 interface steps). The star map
 tests have not yet run on Windows: the GitHub Actions run for this branch will do that.
 
 | Suite | Count | What it proves |
@@ -134,8 +135,8 @@ tests have not yet run on Windows: the GitHub Actions run for this branch will d
 | `e2e/vertical-slice.e2e.ts` | 17 steps | The vertical slice in Chrome: projects, drawing, Earth's geography and data sources, border points, versions, events, dates, version restore and undo, full restart, animation, export with data credits, identical re-export, 1080p, coastline clipping |
 | `e2e/desktop.e2e.ts` | 5 steps | The Electron app: own window, own data service on this computer only, project written to disk, one copy at a time, close and reopen with contents intact |
 | `test/event-groups.test.ts` | 4 | Event group commands with undo (several groups per event, filter rules, deletion keeps events, alternatives keep groups); a version 1 project file upgraded on opening (backup first, content and undo history intact, old backups restorable without rolling the format back); a file from a newer version refused untouched |
-| `test/star-map.test.ts` | 8 | The plane and the kernel's sphere convert exactly and match the gnomonic projection; straight borders are single parcel edges; the catalogue (978 stars, known stars at published distances and directions, companions); star filters and nearest star; star map commands with undo; interstellar territory with history and area; the star-map camera (round trips, zoom about the cursor, exact panning, preview equals 8K); saving, reopening and undo in format 3 |
-| `e2e/star-map.e2e.ts` | 7 steps | A star map in Chrome: creation beside Earth; real stars in place with details on hover and click; zooming; territory and a dated change; star options with undo; export with stars and star names as their own passes, the catalogue credited, passes stacking to the full picture; reopening |
+| `test/star-map.test.ts` | 11 | The plane and the kernel's sphere convert exactly and match the gnomonic projection; straight borders are single parcel edges; the catalogue (978 stars, known stars at published distances and directions, companions); star filters and nearest star; star map commands with undo; interstellar territory with history and area; the star-map camera (round trips, zoom about the cursor, exact panning, preview equals 8K); saving, reopening and undo in format 3; lane arcs (flat at equal height, drawn length equal to the real distance, taller when deeper); real neighbours; lanes, featured stars and depth options with undo |
+| `e2e/star-map.e2e.ts` | 8 steps | A star map in Chrome: creation beside Earth; real stars in place with details on hover and click; zooming; territory and a dated change; real neighbours, the Star lane tool, arcs on and off, stalks for featured stars; star options with undo; export with stars and star names as their own passes, the catalogue credited, passes stacking to the full picture; reopening |
 | `e2e/workflows.e2e.ts` | 10 steps | Precise shapes; occupation layer; hiding layers; alternative versions; annexation; deleting and undoing events; fades; a second world; a camera move at 2.39:1 and 25 fps with frame timing, history in the pixels and pass stacking checked; square size, Natural Earth projection, 23.976 fps, transparency |
 
 Checked by hand: 4K and 8K exports; the unzipped package starts and works; requests from other hosts are refused.
@@ -200,7 +201,7 @@ Remaining bottlenecks:
 | 15–16 Nov 2026 | Stage work from an empty folder: time system and kernel; world model, engine and commands; data service; interface; end-to-end fixes; documentation (0.1.0) | `2a564fc` → `0966b07` |
 | 16 Nov 2026 | Testing and refinement: scenario, geometry, world, recovery, camera and A/B tests; second interface test; benchmark; 11 defects fixed; performance work (0.2.0) | `6a3c64a` → `343d84c` |
 | 16 Nov 2026 (2nd) | Package installs work; Natural Earth basemap (land, lakes, coastlines, present-day borders guide), land export pass, data sources dialog and export credits; coastline clipping with land-aware labels; real React types (D4 reversed); desktop app, Windows installer and Windows test run (D2 reversed); Windows fix; event groups and the first file-format upgrade | `071deac` → latest |
-| 13 Dec 2026 | Nearby-stars maps (D23–D26): HYG catalogue conversion, plane maps on the sphere kernel, star drawing, names, heights, star details, star map options, star export passes and credits, file format 3, tests | branch `claude/youthful-lovelace-81yw8i` |
+| 13 Dec 2026 | Nearby-stars maps (D23–D26): HYG catalogue conversion, plane maps on the sphere kernel, star drawing, names, heights, star details, star map options, star export passes and credits, file format 3, tests. Then depth aids (D27): lanes that arc with depth, stalks, featured stars, real neighbours | branch `claude/youthful-lovelace-81yw8i` |
 
 ## Known issue found this session (not star-specific)
 

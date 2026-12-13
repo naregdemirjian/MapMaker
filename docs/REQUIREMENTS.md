@@ -65,7 +65,7 @@ status. Last updated: 16 November 2026 (version 0.2.0 plus the Earth basemap, se
 | No Earth-specific assumptions | Tested | `geometry-worlds` (areas follow each world's radius) | |
 | Custom projections | Partial | `camera`, `e2e/workflows` step 8 | Four projections for shots. The world-building view has no projection choice; flat maps exist for star maps only (D24) |
 | Separate timelines per world | Tested | `geometry-worlds`, `event-groups`, `e2e/workflows` step 7 | Territorial history is per world. Events belong to the project and are grouped by the user (D8): the timeline shows the chosen groups; an event can be in several |
-| Nearby stars (50 light-years) | Tested | `star-map`, `e2e/star-map` | A flat map in light-years with the 978 HYG stars, names, heights, star details, territory with full history, shots and export with separate star passes (D23–D26). Not yet: proper motion, links from a star to its system, your own invented stars |
+| Nearby stars (50 light-years) | Tested | `star-map`, `e2e/star-map` | A flat map in light-years with the 978 HYG stars, names, heights, star details, territory with full history, shots and export with separate star passes (D23–D26). Depth aids (D27): lanes between stars that arc with depth and carry the real distance, height stalks, featured stars, the real neighbours of a selected star. Not yet: lanes with dates, proper motion, links from a star to its system, your own invented stars |
 | Moon, planets, solar system, exoplanets, Milky Way, galaxies | Not implemented | | Blank spheres with correct radii only (Stages 8, 11) |
 
 ## Time and history

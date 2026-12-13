@@ -7,7 +7,10 @@ export type BasemapSource = 'natural-earth' | 'none';
 export interface WorldSettings {
   projection?: string; basemap?: BasemapSource;
   /** Star maps only (see star-map.ts). */
-  stars?: { catalogue?: string; names?: boolean; heights?: boolean; faintest?: number | null };
+  stars?: {
+    catalogue?: string; names?: boolean; heights?: boolean; faintest?: number | null;
+    lanes?: unknown; featured?: unknown; laneArcs?: boolean; laneDistances?: boolean; stalks?: boolean; depthFor?: string;
+  };
 }
 
 export const EARTH_RADIUS_KM = 6371.0088;
