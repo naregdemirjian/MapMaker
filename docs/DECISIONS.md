@@ -87,7 +87,7 @@ whole new picture after a zoom (heights 60 to 75 ms, tilted 100 to 140 ms at tha
 
 **Checked**: type check; `test/flat-strips.test.ts` (2: a strip ahead holds its houses, those beyond 60 pixels too,
 none from elsewhere, a third of the view's or fewer; two strips; the kept picture standing elsewhere in its buffer; it
-fails on the code before); `npm test` (NPMTESTCOUNT pass, 0 fail); build; the test browser: a town of 31,040 houses
+fails on the code before); `npm test` (1,036 pass, 0 fail); build; the test browser: a town of 31,040 houses
 dragged and held (the band gone, `docs/research/city-maps/c7a/`); a town of 71,267 buildings with roads, a lake and a
 park dragged five ways in three looks at four zooms and compared with the same view drawn afresh: no more differing
 pixels than the code before, and none of its faults at the edges.
