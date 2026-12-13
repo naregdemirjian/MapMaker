@@ -1,0 +1,522 @@
+# Map Maker — Star maps overhaul: design and plan
+
+**Status: proposed, awaiting approval. Nothing described here is built yet.** Written 13 December 2026.
+
+This is the design and plan for the next version of star maps. The star maps that exist today are described in
+`DEVELOPMENT.md` and decisions D23 to D27 in `DECISIONS.md`. The mock-up pictures were made by the throwaway
+prototype in `star-maps-plan/prototype/`, which is not part of the product.
+
+## Summary
+
+The overhaul turns star maps from a hand-drawn layer into a purpose-built tool: you say who holds each star and when, and the software draws and animates the borders.
+
+- **Borders** come from the stars a power holds. Hand drawing stays, for lines that must be exact.
+- **Changing borders** becomes a small set of tools: claim brush, expansion wave, war front, treaty line, split and merge. Every change is dated and plays back smoothly.
+- **Looks** come from themes: six ready-made looks, every setting adjustable, saved as your own.
+- **The workspace** gets four modes (Stars, Territory, Style, Shots), searchable lists, one inspector and a search box that reaches everything.
+- **Depth** gains a tilt view where stars stand at their true height.
+- **Stars** become things you can add, rename, hide, group and generate.
+
+The border method was tried on the 978 real stars for this plan, and the pictures in this document come from that trial. Nothing in the software itself has changed yet. The build is split into eight stages, borders first, and seven questions for you close the document.
+
+![Mock-up of a finished star map: five coloured territories with glowing borders on the real nearby stars](star-maps-plan/hero.jpg)
+
+Mock-up from the trial: five invented powers on the real stars, in the Deep Field theme. The names and borders are examples only.
+
+## Where star maps stand today
+
+Star maps work today as a first version: real stars, hand-drawn territory, dated changes and film export. The weak points are territory, looks and the workspace.
+
+| Area | What exists today | What holds it back |
+| --- | --- | --- |
+| Stars | 978 real stars within 50 light-years of the Sun, placed correctly | A fixed list. No adding, renaming, hiding, grouping or re-centring |
+| Territory | Drawn by hand as outlines, the same way as on a planet | Slow, and the shapes have no link to the stars inside them |
+| Border changes | Each change is redrawn by hand and given a date | A war over 40 stars means 40 careful redraws |
+| Drawing reliability | Works for simple shapes | A stroke that crosses an existing border is wrongly refused about 1 time in 12 |
+| Looks | One fixed dark style | No themes, plain border lines, no glow, one font taken from the computer |
+| Depth | Lanes that arc with real distance, height stalks, height numbers | Top-down view only |
+| Workspace | Star options sit in one list inside the planet panels | No star search, no multi-select, no organised style controls |
+| Routes | Plain lanes between two stars | One style, no dates, no multi-stop routes |
+| Export | Separate picture layers for lanes, stars and names | Few star-specific choices per shot |
+
+The refusal rate comes from a trial of 600 random strokes: 45 were refused on a star map and 54 on a planet. It is an old fault in the shared drawing code, not a star-map fault.
+
+## What good star maps do
+
+The best star maps share five habits: borders that follow star ownership, several looks for one map, the same map shown through time, layers you can switch, and honest handling of depth.
+
+| Reference | What it does well | What this plan takes from it |
+| --- | --- | --- |
+| [StellarMaps](https://github.com/MichaelMakesGames/StellarMaps), a fan tool that draws stylised maps from a strategy game | Settings sorted into clear groups: country borders, sector borders, occupation, names, icons, lanes, unknown space, background. Saved setting profiles. Picture and vector export | Organised categories, saved looks, occupation and sector borders, vector export |
+| [One year of StellarMaps](https://oatmeal-gg.pages.dev/blog/one-year-of-stellarmaps), its author's review of 28 Aug 2024 | Time-lapses were the most requested feature. Writers asked to use it for their own worlds | Change over time is the feature people want most. It is already this software's core |
+| [Sarna's BattleTech atlas](https://www.sarna.net/wiki/Category:Inner_Sphere_maps_made_using_SUCKit), a fan cartography project | 30 maps of one region, one per chosen year from 2571 to 3151 | One map with continuous time replaces a stack of yearly maps |
+| [Traveller Map](https://travellermap.com/doc/api), an interactive atlas for a role-playing game | Eight named styles for the same data, from colour poster to retro terminal. Grids, names, borders and routes switch separately. Detail changes with zoom | Themes, layer switches, and detail that follows zoom |
+| [Deep space and the art of the map](https://www.centauri-dreams.org/2025/03/18/deep-space-and-the-art-of-the-map/), an essay by Kevin Wall, 18 Mar 2025 | Compares ways to show depth. A flat map with printed heights fits the most stars but hides depth. A tilted view without perspective gives a good sense of depth. Perspective makes distances inconsistent. Long stalks crowd | Flat map as the working view, a tilt view without perspective, stalks only for chosen stars |
+| [Fifth Catalogue of Nearby Stars](https://dc.g-vo.org/CNS5) | Every known star within 25 parsecs (about 81.5 light-years), down to faint brown dwarfs. Free to use with credit (CC BY 4.0). No proper names | A fuller real star list as a later option, merged with the names already in the software |
+
+One well-known example could not be opened for checking. The strategy game Stellaris is widely described as drawing each empire's border from the star systems it owns, and it is the look most viewers now expect.
+
+## Design principles
+
+Eight rules decide every choice in this plan.
+
+1. **You state facts, the software draws.** You record who holds which star and when. Shapes, glows and labels are produced from that.
+2. **Nothing is locked.** Every generated shape can be adjusted, and overridden by hand where you want an exact line.
+3. **Every change has a date, and the date is always in view.** A chip on screen shows the date your edits apply from.
+4. **Fast path first, full control one click behind.** Common jobs take one tool. Every setting stays reachable under "More".
+5. **One home for each thing.** Lists on the left, settings on the right, time along the bottom.
+6. **Looks are separate from facts.** Restyling never touches history, and one map can wear any theme.
+7. **Screen and export match.** The same map and date always give the same picture, on any computer.
+8. **Everything can be undone.** Generators show a preview before they change anything.
+
+Planet maps keep working exactly as they do now. The star tools appear only on star maps.
+
+## Borders and territory
+
+A power's territory becomes the space around the stars it holds, and the software draws that shape for you.
+
+### How a border is made
+
+1. You give stars to powers. Click a star, brush over a cluster, or pick from a list.
+2. Every held star has a reach, measured in light-years.
+3. The reaches of one power merge into a single smooth shape. Where two powers meet, the border falls between them.
+
+Space has no coastlines to trace, so a border here is a picture of ownership. Change who holds a star and the border redraws itself.
+
+![Three panels: claimed stars as coloured rings, a reach circle round each star, and the finished merged borders](star-maps-plan/concept.jpg)
+
+The three steps on the real stars round the Sun and Vega.
+
+### Controls for the shape
+
+| Control | What it does | Set for |
+| --- | --- | --- |
+| Reach | How far control extends round a star, in light-years | Each power, with a different value for any single star |
+| Roundness | From bumpy, hugging each star, to smooth and calm | Each power |
+| Bridging | How readily two nearby clusters join into one shape | Each power |
+| Strength | Which side wins where two reaches overlap | Each power and each star |
+| Gap to neighbours | An empty strip left between two powers | Each pair of powers |
+| Tiny islands and holes | Keep them, or tidy away anything below a size you choose | Each power |
+
+A capital can reach further than an outpost. A strong power pushes its border towards a weak neighbour.
+
+### Three ways to shape a border
+
+| Way | Speed | Use it when |
+| --- | --- | --- |
+| Claim stars | Fastest | Almost always. The border follows the stars |
+| Handles | Fast | The shape needs a nudge. A handle is an invisible point in empty space that pulls a border out or pushes it in |
+| Drawn areas and lines | Exact | A line must sit exactly where you say. The generated border gives way to anything drawn by hand |
+
+Drawn pieces come in three kinds. An **area** always belongs to one power. A **treaty line** is a line a power may not cross. A **keep-clear area** can belong to nobody.
+
+### Ways to hold space
+
+| Status | Meaning | How it shows |
+| --- | --- | --- |
+| Held | Full ownership | Colour inside a glowing edge |
+| Occupied | One power's star under another's control | Owner's colour with the occupier's hatching |
+| Disputed | Claimed by two powers | Stripes of both colours |
+| Sphere of influence | Soft control beyond the border | A faint outer line that may overlap neighbours |
+| Neutral zone | An agreed gap nobody holds | Empty strip with its own label |
+| Alliance | Several powers shown as one bloc | One outline round all members |
+| Sectors | Provinces inside one power | Thin inner lines |
+| Known space | The edge of what a power has charted | Dimmed stars beyond it |
+
+![Six panels showing held, occupied, disputed, sphere of influence, neutral zone, and alliance with sectors](star-maps-plan/status.jpg)
+
+Six of the eight statuses, drawn by the trial.
+
+### The line between two neighbours
+
+The stretch of border between two particular powers can carry its own meaning. Each pair gets a relation: at war, allied, closed, open or neutral zone. Each relation has its own line style, and a relation can change on a date like anything else.
+
+### Borders and depth
+
+The map is flat, so a border is the footprint of a power's stars on the map. Two stars can sit side by side on the map and be 30 light-years apart in height.
+
+- **Footprint** is the default. Every held star counts, whatever its height.
+- **Slice** counts only stars near a height you choose. A slider moves the slice up and down through space.
+- Every held star carries a ring in its owner's colour, so ownership stays readable even inside another power's colour.
+
+### Tried on the real stars
+
+The method was tried with five invented powers holding 338 of the 978 real stars. Shapes came out smooth and stable. A full picture at 2016 by 1134 pixels took under one second without any tuning.
+
+## Changing borders over time
+
+A border change becomes a dated event that hands stars from one power to another, and the border flows to its new shape by itself.
+
+![Four frames of the same region in 2140, 2165, 2176 and 2190: a power expands, then loses its western stars to a neighbour](star-maps-plan/change.jpg)
+
+Four moments from one invented history. An expansion wave fills the first two frames, and a war front the last two. No border here was drawn by hand.
+
+### Recording a change
+
+Every edit in Territory mode is stamped with the date shown on the timeline. A chip above the map always says which date that is, for example "Changes from 2184". A switch next to it applies edits from the very beginning instead, for setting up the starting state.
+
+### Tools that write history for you
+
+| Tool | Use it for | You give it | It produces |
+| --- | --- | --- | --- |
+| Claim brush | Everyday edits | A power and a brush size | One event at the current date |
+| Expansion wave | Peaceful growth and colonisation | A power, a starting star, and either an end date or a speed in light-years per year | One dated claim per star, nearest first, grouped as a single event |
+| War front | Conquest | Attacker, defender, arrows for the direction of advance, start and end dates | Stars fall in the order the front reaches them. They can show as occupied first and change owner at the peace |
+| Treaty line | Cessions and partitions | A line drawn across a territory, and a date | Everything on one side changes hands |
+| Split | Secession and civil war | A lasso or a sector, and the new power's name | A new power from that date |
+| Merge | Unions and annexations | Two powers and a date | One power, with the name and colour you choose |
+| Retreat | Decline and collapse | A power, dates, and the star it falls back towards | The wave in reverse, with stars released |
+| Reach change | Growing or fading strength | A new reach and a date | The border swells or shrinks with no star changing hands |
+
+The wave and the front can follow straight-line distance or travel along routes. Every generator plays a preview before you accept it. Afterwards each star's date stays editable, and the tool can be run again.
+
+### How a change looks on screen
+
+| Style | What the viewer sees |
+| --- | --- |
+| Flow | The border slides from the old shape to the new one. This is the default |
+| Bloom | New territory swells outward from the newly held star |
+| Front line | A bright line sweeps across, with occupation hatching behind it |
+| Fade | The old colour dissolves into the new |
+| Cut | An instant switch |
+
+Each event has its own style, duration and easing. The map sets the defaults.
+
+### Seeing change while you work
+
+- **Ghost.** The border of another date drawn as a faint outline over today's.
+- **Gains and losses.** Space won since a chosen date tinted one colour, space lost tinted another.
+- **History ribbon.** A coloured strip along the timeline shows who held the selected star through time.
+- **Star count.** A small graph of how many stars each power holds, year by year.
+
+Events, event groups and alternative versions of history work as they do today. A war with forty star changes sits in the timeline as one bar.
+
+## Stars as things you own and edit
+
+Stars stop being a fixed backdrop and become objects in your project.
+
+### What you can do with a star
+
+| Action | Detail |
+| --- | --- |
+| Rename | Give a star your world's name. The real name stays underneath and remains searchable |
+| Hide or dim | Remove a star from the map, or keep it as an unlabelled background dot |
+| Add, move, delete | Place your own stars by clicking the map and typing a height |
+| Rank | Capital, major or minor. Rank sets the symbol and decides whose name wins when labels collide |
+| Group | Put stars in named groups such as "Core worlds". Groups can be selected, styled and shown as one. This replaces today's single "featured" list |
+| Annotate | Notes and facts that appear on the star's hover card |
+| Restyle | Its own symbol, colour or size when one star must stand out |
+| Share | Two powers at one star, shown as a split ring |
+
+### Where stars come from
+
+| Source | What you get |
+| --- | --- |
+| Real neighbourhood | Today's 978 real stars within 50 light-years of the Sun |
+| Fuller real list | The Fifth Catalogue of Nearby Stars out to about 81.5 light-years, including faint brown dwarfs, merged with the names already in the software |
+| Generated | A star field made from a few choices: number, size, flat or thick, clustered or even, mix of star types, naming style. The same seed number always gives the same field |
+| Imported | A spreadsheet file of names, positions and types |
+| Mixed | Real stars with your own added among them |
+
+### Setting up the map
+
+- **Centre.** Any star can sit at the middle, not only the Sun.
+- **Orientation.** The flat of the galaxy as today, a plane fitted through stars you pick, or a free rotation.
+- **Size.** Out to about 300 light-years from the centre with the present method.
+
+### Finding and selecting
+
+A search box finds any star by either name. Stars can be selected by box, lasso, group, holder, type, or distance, for example "every star within 12 light-years of Vega". A selection can grow to its neighbours, and any action applies to the whole selection at once.
+
+## Routes, places and regions
+
+Today's two-star lanes grow into routes, and the map gains places and named regions.
+
+### Routes
+
+| Feature | Detail |
+| --- | --- |
+| Many stops | Click star after star to lay a route. Double-click ends it |
+| Types | Trade lane, jump route, patrol line, frontier road, journey, or your own. Each type has its own look |
+| Dates | A route can open and close on dates, like a border |
+| Depth | Arcs that rise with real distance stay, as an option for each type |
+| Labels | Distance, travel time, or a name written along the line |
+| Networks | Build many at once: link every pair of stars within a set distance, or the shortest web joining a group |
+| Range rings | A circle round a star showing everything within one jump |
+| Journeys | A route with a traveller. A marker moves along it between two dates, and the line draws itself on in shots |
+
+### Places
+
+A place is a marker at a star or in open space: a station, a battle with its date, a fleet, an anomaly, or your own symbol. Free text can be written anywhere, straight or curved. Places can appear and vanish on dates.
+
+### Regions
+
+A region is a named area nobody owns: a nebula with a soft cloud texture, a hazard zone, a great rift. Regions are drawn by hand or wrapped round chosen stars. A sector grid in squares, hexagons or rings can lie over the whole map with its own labels.
+
+### Map furniture
+
+Title block, legend, scale bar, compass arrow to the galactic centre, and date stamp. The legend builds itself from the powers and route types on the map.
+
+## The look
+
+Looks come from themes, complete sets of styling you can switch, so one map can be a glowing star field, an atlas plate or an old chart.
+
+### Six starting themes
+
+| Theme | Character | Suits |
+| --- | --- | --- |
+| Deep Field | Dark space, real star colours, glowing borders | The default, and the most cinematic |
+| Atlas | Pale paper, flat colours, crisp lines | Reference maps and print |
+| Holo Table | One glowing colour with scan lines, a second colour for the enemy | Screens inside the film's world |
+| Old Chart | Parchment, ink lines, classical lettering | Prologues and storybook passages |
+| Command Display | Black ground, hard colours, square grid, hatching | War rooms and briefings |
+| Blueprint | White line on blue | Technical inserts |
+
+![The same map drawn in six themes: Deep Field, Atlas, Holo Table, Old Chart, Command Display and Blueprint](star-maps-plan/themes.jpg)
+
+One map and one date in all six themes.
+
+Two plain themes follow later: a white one for print and storyboards, and a bare one with flat colours for the compositor.
+
+### What lifts the quality
+
+| Element | Improvement |
+| --- | --- |
+| Borders | Inner glow, outer glow, double, dashed and ink lines, patterned fills |
+| Territory names | Curved, letter-spaced, sized to the territory, and steered clear of capitals and star names |
+| Stars | Soft glow, size by true brightness, calmer faint stars, capital symbols, optional light spikes |
+| Background | Colour gradient, soft nebula clouds, fine dust, darkened corners, paper grain |
+| Lettering | Five typefaces shipped inside the software, so an export looks identical on any computer |
+| Zoom | Names and faint stars appear as you move closer, and never pile up |
+| Colour | Suggested palettes that stay distinct for colour-blind viewers, and a warning when two neighbours look alike |
+
+The five typefaces are Inter, Rajdhani, JetBrains Mono, Cormorant Garamond and Cinzel. All are free to ship under the SIL Open Font Licence. Your own typefaces can be added.
+
+### Working with themes
+
+1. Pick a theme from a gallery of thumbnails drawn from your own map.
+2. Change anything. The theme is a starting point.
+3. Save the result as your own theme.
+4. Carry a theme to another project as a small file.
+5. Give one shot a different theme without touching the map.
+
+## Depth: tilt view and other aids
+
+The flat map stays the working view, and a new tilt view makes depth readable when it matters.
+
+### Tilt view
+
+The map lies down like a table top, with territory drawn on it. Each star stands above or below the table at its true height, joined to its place on the map by a thin stalk.
+
+![Tilt view mock-up: territories lying on a tilted floor with named stars standing on stalks above and below it](star-maps-plan/tilt.jpg)
+
+Tilt view mock-up. Solid stalks rise above the map and dashed stalks hang below it. The numbers are heights in light-years.
+
+- **No perspective.** Far things are drawn the same size as near things, so distances stay honest. The reference essay recommends this over perspective for maps.
+- **Tilt and turn freely.** In a shot, a slow turn reveals depth through motion, the strongest depth cue film has.
+- **Stalks for chosen stars only.** Capitals, named stars or any group. The essay warns that stalks on every star crowd the picture, and the trial confirmed it.
+- **Slab.** Show only stars within a set height of the table.
+- **Editing.** Selecting and claiming work in tilt view. Drawing by hand stays in the top view.
+
+### All depth aids together
+
+| Aid | What it shows | State |
+| --- | --- | --- |
+| Arcing lanes | True distance between two stars | Exists, moves into routes |
+| Height stalks and numbers | Height above or below the map | Exists, becomes selectable for each group |
+| Tilt view | The whole neighbourhood in depth | New |
+| Slab | Only the layer of space near the map | New |
+| Depth tint | Stars above drawn brighter, stars below dimmer | New |
+| Side strip | A narrow side-on view beside the map, linked to it | New |
+| Slice | Borders at one chosen height | New, described under borders |
+
+Every aid is optional and off by default, as depth aids are today.
+
+## The workspace
+
+A star map gets its own workspace: four modes across the top, tools on the left, lists beside them, one inspector on the right and time along the bottom.
+
+### The seven parts of the screen
+
+![Mock-up of the workspace in Territory mode, with seven numbered parts](star-maps-plan/workspace.jpg)
+
+Mock-up of Territory mode with the claim brush active. The yellow numbers match the table below.
+
+| No. | Part | What it does |
+| --- | --- | --- |
+| 1 | Modes | Stars, Territory, Style, Shots. Each mode shows only the tools for that kind of work |
+| 2 | Tools | The tools of the current mode, each with a one-letter shortcut |
+| 3 | Tool options | Settings of the active tool, and the chip showing the date your changes apply from |
+| 4 | Lists | Powers, Stars, Routes, Places. Each list has search, counts, show and hide, and lock |
+| 5 | Map | Hover cards, right-click menus, and a live preview of what a tool is about to do |
+| 6 | Inspector | Everything about whatever is selected, in tabs, with sliders that update the map as you drag |
+| 7 | Timeline | Events as bars, play controls, the ghost of another date, gains and losses |
+
+### Tools in each mode
+
+| Mode | Tools |
+| --- | --- |
+| Stars | Select, Add star, Move, Group brush, Route, Place, Region, Measure |
+| Territory | Select, Claim, Handle, Area, Treaty line, Wave, Front, Measure |
+| Style | No tools. Click anything on the map to style it, or open the theme gallery |
+| Shots | Camera, Focus, Callout, and today's shot and export controls |
+
+### Everyday speed
+
+- **Find anything.** One search box, opened with Ctrl K, finds every star, power, route, tool and setting.
+- **Hover cards.** Rest the pointer on a star to see its name, type, distance, height, holder and nearest neighbours.
+- **Right-click menus.** On any star: give to a power, add to a group, start a route here, centre the map here.
+- **Number keys.** Keys 1 to 9 switch the power you are painting with.
+- **Bulk edits.** Select many stars and change them together, or drag them onto a power in the list.
+- **Undo in reach.** Each change shows a short note with an Undo button.
+- **Plain hints.** The bar at the bottom says what the current tool expects next.
+- **A guided start.** A new star map asks four things in turn: which stars, centre and size, which look, which powers.
+
+### Protection against mistakes
+
+The date chip is always in view. Lists can lock a power or a group against changes. The claim brush can be told to leave other powers' stars alone. Generators preview before they act.
+
+Planet maps keep their present screen. They could adopt this layout later if you like it.
+
+## Customisation, organised
+
+Every setting lives in one of ten categories, and each can be set at four levels, so there is no limit on control and no hunting for it.
+
+### Ten categories
+
+| Category | Examples of what it holds |
+| --- | --- |
+| Background | Colours, nebula clouds, dust, darkened corners, paper grain |
+| Grid and guides | Distance rings, square or hexagon sectors, grid labels, compass |
+| Stars | Size rule, colour rule, glow, symbols, which stars show |
+| Star names | Typeface, size, outline, which names show, hand-placed positions |
+| Territory | Fill, pattern, glows, line style, the look of each status, the look of each relation, name lettering |
+| Routes | For each route type: line, dashes, arrows, glow, arcs, labels |
+| Places and regions | Symbols, cloud textures, label lettering |
+| Depth | Stalks, tint, slab, tilt defaults |
+| Legend and titles | Title block, legend, scale bar, date stamp |
+| Motion | Default change style, duration and easing |
+
+Each category opens on its three to six most-used controls. A "More" button reveals the rest.
+
+### Four levels
+
+1. **Theme.** The defaults for the whole map.
+2. **Kind.** Everything of one sort, such as all trade routes or all capitals.
+3. **Group.** A named group, such as "Core worlds".
+4. **Single item.** One star, one route, one power's border.
+
+The most specific level wins. Each setting shows which level its value comes from and has a button to return to the inherited value. A shot can lay its own overrides on top without changing the map.
+
+### Reuse
+
+- **Copy and paste a style** from one item to another.
+- **Save a preset** from any item, and apply it anywhere.
+- **Rules.** For example "stars in the Capitals group use the ring symbol" or "routes of type Patrol are dashed red".
+- **Theme files** carry a whole look between projects.
+
+## Shots and export
+
+Shots gain star-specific camera moves, a look of their own, timed reveals and more separate layers for the compositor.
+
+| Area | What is added |
+| --- | --- |
+| Camera | Tilt and turn join pan and zoom as moves that animate across a shot |
+| Time | History plays inside a shot at a speed you set, with holds and speed ramps |
+| Focus | Spotlight chosen powers or stars. Everything else dims and loses colour |
+| Reveals | Routes draw themselves on. Names and callouts arrive on cue. Borders change in the style their event sets |
+| Look for one shot | Its own theme, and switches for every kind of element |
+| Layers | Background, nebula, grid, territory fill, border lines, border glow, stars, star glow, names, routes, places, stalks, legend |
+| Mattes | One flat matte for each power, for grading a single territory |
+| Stills | Poster-size pictures. Vector export for print comes later |
+
+Today's star layers are lanes, stars and star names. Data credits stay in the export credits list, as they are now for the star catalogue.
+
+## How it fits the existing software
+
+The overhaul adds to the present engine and replaces none of it, so planet maps and existing projects keep working.
+
+| Part | What happens to it |
+| --- | --- |
+| Hand-drawn territory | Kept as it is. On star maps, drawn areas feed the border generator as fixed pieces |
+| History: events, groups, alternative versions, transitions | Kept. Gains one new kind of change: "this star is held by this power from this date" |
+| Border generator | New. Works out every shape from the claims at any date. The same input always gives the same picture, which film export needs |
+| Drawing on screen | Extended with themes, glows, curved names and the tilt view |
+| Project files | Move to format 4. A format 3 file upgrades by itself after an automatic backup. Lanes become routes and featured stars become a group |
+| Refused strokes | The fault that refuses about 1 stroke in 12 is fixed in stage 1, because hand drawing stays in use |
+| Tests | Every stage adds automatic checks, including picture comparisons for each theme |
+
+### Risks and how each is handled
+
+| Risk | Handling |
+| --- | --- |
+| Borders shimmer while the camera moves | The shape is worked out on the map itself, never on the screen, and a moving-camera check guards it |
+| Slow export at very large sizes | The untuned trial took under one second a picture at 2016 by 1134. Editing uses a quicker preview and export takes the time it needs |
+| Too many settings to find | The ten categories, four levels and the search box |
+| An upgrade harms an old project | Automatic backup first, and upgrade tests on saved sample projects |
+| Borders from stars feel out of your control | Handles, drawn areas and treaty lines override the generator anywhere |
+
+## Build plan
+
+The work is split into eight stages, borders first, and each stage ends with something you can open and try.
+
+```
+1 Foundations -> 2 Star borders -> 3 Border changes -> 4 The look
+      -> 5 Routes, places -> 6 Depth -> 7 Shots and export -> 8 More stars
+```
+
+Stages 2 and 3 are the core of the overhaul.
+
+You try the result on your own project before the next stage starts.
+
+| Stage | What you get at the end | Size |
+| --- | --- | --- |
+| 1. Foundations | Stars you can rename, hide, rank and group. Search and multi-select. The new workspace with its four modes. Format 4 with automatic upgrade. The refused-stroke fault fixed | Large |
+| 2. Borders from stars | Claiming stars. Generated borders with reach, roundness, bridging, strength and gaps. All eight statuses. Handles, drawn areas, treaty lines | Large |
+| 3. Changing borders | The date chip. Claim brush, wave, front, treaty, split, merge, retreat, reach change. The five change styles. Ghost, gains and losses, history ribbon | Large |
+| 4. The look | The ten style categories and four levels. Six themes. Glows, curved names, shipped typefaces, theme files | Large |
+| 5. Routes, places, regions | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
+| 6. Depth | Tilt view, slab, depth tint, side strip, slice | Medium |
+| 7. Shots and export | Tilt and turn camera moves, focus, timed reveals, a look for each shot, new layers and mattes, stills | Medium |
+| 8. More stars | Your own stars, the generator, spreadsheet import, the fuller real catalogue, re-centring and re-orienting | Medium |
+
+Size is my estimate of each stage against the others, not a number of days.
+
+### Why this order
+
+- Stage 1 comes first because borders need stars that can be selected, listed and grouped.
+- Stages 2 and 3 follow at once because borders and their changes matter most.
+- Stage 4 can swap with stage 3 if the look is needed sooner.
+- Stage 8 moves to second place if the film's stars are invented.
+
+### After every stage
+
+You try the result on your own project. All automatic tests pass on Linux and on the Windows build. The development record and decision list in the project are brought up to date.
+
+## Decisions and questions for you
+
+Seven design decisions are already taken in this plan, and seven questions need your answer before building starts.
+
+### Decisions taken
+
+Any of these can be reversed. Say which.
+
+| Decision | Reason |
+| --- | --- |
+| Borders are generated from held stars. Hand drawing becomes the override | Fast, consistent, and it makes change over time almost free |
+| The flat map stays the main view. Tilt is a view, and no full 3D editor is planned | Flat maps hold the most stars and are quickest to work on |
+| The tilt view has no perspective | Distances stay honest and measurable |
+| Looks are kept apart from facts | One map can take any theme, and restyling can never damage history |
+| The workspace has four modes | Each kind of work sees only its own tools |
+| Real stars stay the default. Your own stars arrive in stage 8 | The real catalogue is already in place |
+| Project files move to format 4 with automatic upgrade and backup | New kinds of data need a place to live |
+
+### Questions
+
+1. **Real or invented stars?** Is the film's map the real stars near the Sun, invented stars, or a mix? This decides how early stage 8 comes.
+2. **How large is the story's space?** Within 50 light-years, about 100, or more?
+3. **How do ships travel?** Along fixed lanes between stars, or freely in any direction? This decides whether waves and fronts follow routes.
+4. **Which look is closest to the film?** One of the six themes, or something else. Reference pictures would help.
+5. **Will the tilt view appear in the film?** Or is it only a working aid? This decides how much polish it gets.
+6. **How many powers and border changes?** A handful, dozens, or hundreds? This tunes the tools and lists.
+7. **Is the stage order right?** Stages 1, 2, 3 first as planned, or the look earlier?

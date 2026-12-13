@@ -1,0 +1,129 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Rajdhani;font-weight:600;src:url(node_modules/@fontsource/rajdhani/files/rajdhani-latin-600-normal.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0e14;color:#d5dcea;font:13px/1.35 Inter,system-ui,sans-serif;width:1180px;height:760px;overflow:hidden;position:relative}
+.top{height:46px;display:flex;align-items:center;border-bottom:1px solid #222a38;background:#10141d;padding:0 12px;gap:14px}
+.logo{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#5aa9ff,#8b6cff)}
+.mapname{font-weight:600;font-size:14px}.mapname span{color:#7f8aa3;font-weight:400}
+.modes{margin-left:36px;display:flex;background:#0b0e14;border:1px solid #222a38;border-radius:9px;padding:3px;gap:2px}
+.modes div{padding:6px 16px;border-radius:6px;color:#9aa5bd;font-weight:500;font-size:13.5px}
+.modes .on{background:#24406a;color:#fff}
+.grow{flex:1}
+.find{width:230px;height:30px;border:1px solid #263043;border-radius:8px;background:#0b0e14;color:#7f8aa3;display:flex;align-items:center;padding:0 10px;justify-content:space-between;font-size:12.5px}
+kbd{font:11px "JetBrains Mono",monospace;border:1px solid #2c3750;border-radius:4px;padding:1px 5px;color:#9aa5bd;background:#141a26}
+.btn{height:30px;padding:0 12px;border-radius:8px;border:1px solid #263043;display:flex;align-items:center;color:#c5cee0;font-size:12.5px}
+.btn.pri{background:#2a6fdb;border-color:#2a6fdb;color:#fff;font-weight:600}
+.main{display:flex;height:calc(760px - 46px - 24px)}
+.rail{width:54px;border-right:1px solid #222a38;background:#0e121a;padding:8px 6px;display:flex;flex-direction:column;gap:5px}
+.tool{height:44px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#93a0ba;font-size:9.5px;gap:1px;position:relative}
+.tool svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tool.on{background:#24406a;color:#fff}
+.tool i{position:absolute;right:3px;top:2px;font:8.5px "JetBrains Mono";font-style:normal;color:#6f7b95}
+.tool.on i{color:#bcd3ff}
+.left{width:236px;border-right:1px solid #222a38;background:#10141d;display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid #222a38;padding:0 8px}
+.tabs div{padding:10px 9px 8px;color:#8b96ae;font-size:12.5px;font-weight:500;border-bottom:2px solid transparent}
+.tabs .on{color:#fff;border-color:#5aa9ff}
+.search{margin:10px;height:28px;border:1px solid #263043;border-radius:7px;background:#0b0e14;color:#6f7b95;padding:5px 9px;font-size:12px}
+.row{display:flex;align-items:center;gap:9px;padding:7px 12px;font-size:12.8px}
+.row.sel{background:#182335;box-shadow:inset 2px 0 0 #5aa9ff}
+.chip{width:13px;height:13px;border-radius:4px;flex:none}
+.row .n{margin-left:auto;color:#7f8aa3;font:11.5px "JetBrains Mono"}
+.eye{width:15px;height:15px;stroke:#7f8aa3;fill:none;stroke-width:1.5}
+.sect{padding:12px 12px 5px;color:#6f7b95;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;font-weight:600}
+.addrow{margin:6px 12px;border:1px dashed #2c3750;border-radius:7px;padding:6px 9px;color:#8b96ae;font-size:12px}
+.centre{flex:1;display:flex;flex-direction:column;min-width:0}
+.opts{height:38px;border-bottom:1px solid #222a38;background:#0e121a;display:flex;align-items:center;padding:0 10px;gap:9px;font-size:12px;color:#aeb8cc;white-space:nowrap}
+.opts b{color:#fff;font-weight:600}
+.pill{display:flex;align-items:center;gap:6px;border:1px solid #263043;border-radius:7px;padding:4px 9px;background:#0b0e14;color:#dfe6f5}
+.slider{width:70px;height:4px;border-radius:2px;background:#263043;position:relative;display:inline-block;vertical-align:middle;margin:0 6px}
+.slider:before{content:"";position:absolute;left:0;top:0;height:4px;border-radius:2px;background:#5aa9ff;width:var(--v)}
+.slider:after{content:"";position:absolute;left:calc(var(--v) - 5px);top:-4px;width:11px;height:11px;border-radius:50%;background:#fff}
+.box{width:13px;height:13px;border:1.5px solid #47556f;border-radius:3px;display:inline-block;vertical-align:-2px;margin-right:5px}
+.rec{margin-left:auto;display:flex;align-items:center;gap:7px;border:1px solid #6b2b33;background:#2a1418;color:#ffc9cf;border-radius:7px;padding:4px 10px;font-weight:600}
+.rec:before{content:"";width:8px;height:8px;border-radius:50%;background:#ff5a6e}
+.map{flex:1;position:relative;overflow:hidden}
+.map canvas{position:absolute;left:0;top:0}
+.card{position:absolute;width:214px;background:rgba(14,18,28,.94);border:1px solid #2c3750;border-radius:10px;padding:10px 12px;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.card h4{margin:0 0 2px;font-size:14px;color:#fff}.card .m{color:#8b96ae;font-size:11.5px;margin-bottom:7px}
+.card .l{display:flex;gap:7px;align-items:center;margin-top:4px}
+.hud{position:absolute;left:10px;bottom:8px;color:#c5cee0;font:11px "JetBrains Mono";background:rgba(8,11,18,.78);padding:4px 9px;border-radius:6px;border:1px solid #222a38}
+.tl{height:104px;border-top:1px solid #222a38;background:#0e121a;position:relative}
+.tl .ctrl{position:absolute;left:12px;top:9px;display:flex;gap:6px;align-items:center;font-size:12px;color:#aeb8cc}
+.tl .ctrl .b{width:26px;height:24px;border:1px solid #263043;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#dfe6f5;font-size:11px}
+.tl .year{font:600 15px "JetBrains Mono";color:#fff;margin-left:6px}
+.ruler{position:absolute;left:12px;right:12px;top:42px;height:16px;border-bottom:1px solid #2c3750}
+.ruler span{position:absolute;top:0;font:10px "JetBrains Mono";color:#6f7b95;transform:translateX(-50%)}
+.ruler em{position:absolute;bottom:0;width:1px;height:5px;background:#3a4660}
+.ev{position:absolute;height:15px;border-radius:4px;font-size:10px;padding:1px 6px;color:#fff;white-space:nowrap;overflow:hidden}
+.head{position:absolute;top:36px;bottom:4px;width:2px;background:#ff5a6e}
+.head:before{content:"";position:absolute;left:-5px;top:-2px;border:6px solid transparent;border-top-color:#ff5a6e}
+.right{width:272px;border-left:1px solid #222a38;background:#10141d;overflow:hidden}
+.ih{padding:12px 14px 8px;display:flex;align-items:center;gap:9px;font-weight:600;font-size:14.5px;color:#fff}
+.grp{border-top:1px solid #1d2431;padding:9px 14px 11px}
+.grp h5{margin:0 0 8px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#6f7b95;display:flex;justify-content:space-between}
+.f{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:12.3px;color:#c5cee0}
+.f .v{font:11.5px "JetBrains Mono";color:#fff}
+.f .slider{width:92px}
+.looks{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.look{height:34px;border-radius:7px;border:1px solid #263043;background:#0b0e14;position:relative;overflow:hidden}
+.look.on{border-color:#5aa9ff;box-shadow:0 0 0 1px #5aa9ff}
+.look:after{content:"";position:absolute;left:-8px;top:9px;width:50px;height:50px;border-radius:50%}
+.l1:after{border:2px solid #8cc6ff;background:radial-gradient(closest-side,rgba(74,168,255,.08) 62%,rgba(74,168,255,.55))}
+.l2:after{border:2px solid #4aa8ff;background:rgba(74,168,255,.18)}
+.l3:after{border:5px double #4aa8ff}
+.l4:after{border:2px dashed #4aa8ff}
+.l5:after{border:2px solid #4aa8ff;background:repeating-linear-gradient(45deg,rgba(74,168,255,.5) 0 1.5px,transparent 1.5px 6px)}
+.sel2{border:1px solid #263043;border-radius:6px;padding:3px 8px;background:#0b0e14;color:#dfe6f5;font-size:12px}
+.stat{display:flex;gap:16px}.stat div{font-size:11px;color:#8b96ae}.stat b{display:block;font:600 15px "JetBrains Mono";color:#fff}
+.status{height:24px;border-top:1px solid #222a38;background:#0b0e14;color:#8b96ae;font-size:11.5px;display:flex;align-items:center;padding:0 12px;gap:18px}
+.badge{position:absolute;width:26px;height:26px;border-radius:50%;background:#ffd24a;color:#1a1300;font:700 15px Inter;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.6);z-index:9}
+</style></head><body>
+<div class="top"><div class="logo"></div><div class="mapname">Local Stars <span>· star map</span></div>
+<div class="modes"><div>Stars</div><div class="on">Territory</div><div>Style</div><div>Shots</div></div><div class="grow"></div>
+<div class="find"><span>Find a star, power, tool…</span><kbd>Ctrl K</kbd></div><div class="btn">Undo</div><div class="btn pri">Export</div></div>
+<div class="main">
+<div class="rail" id="rail"></div>
+<div class="left"><div class="tabs"><div class="on">Powers</div><div>Stars</div><div>Routes</div><div>Places</div></div><div class="search">Search powers…</div><div id="powers"></div><div class="addrow">+ New power</div>
+<div class="sect">Star groups</div><div class="row"><span style="color:#ffd24a">★</span>Capitals<span class="n">5</span></div><div class="row"><span style="color:#8cc6ff">◆</span>Featured<span class="n">12</span></div><div class="row"><span style="color:#9aa5bd">○</span>Unclaimed<span class="n" id="uncl"></span></div></div>
+<div class="centre"><div class="opts"><b>Claim brush</b><span>Give to</span><span class="pill"><span class="chip" style="background:#4aa8ff"></span>Sol Commonwealth ▾</span><span>Size<span class="slider" style="--v:45%;width:40px"></span>6 ly</span><div class="rec">Changes from 2184</div></div>
+<div class="map" id="map"><canvas id="cv"></canvas>
+<div class="card" id="card"><h4 id="c1"></h4><div class="m" id="c2"></div><div class="l"><span class="chip" style="background:#59627a"></span>Unclaimed in 2184</div><div class="l" style="color:#8b96ae" id="c3"></div><div class="l" style="color:#8cc6ff">Click or drag to give to Sol Commonwealth</div></div>
+<div class="hud">10 light-years ├────────┤ &nbsp; zoom 1.8× &nbsp; ▲ galactic centre</div></div>
+<div class="tl"><div class="ctrl"><div class="b">◀</div><div class="b">▶</div><div class="b">▶▶</div><span class="year">2184</span><span style="margin-left:14px"><span class="box" style="border-color:#5aa9ff;background:#5aa9ff"></span>Ghost of 2165</span><span style="margin-left:10px"><span class="box"></span>Show gains and losses</span></div>
+<div class="ruler" id="ruler"></div><div id="evs"></div><div class="head" id="head"></div></div></div>
+<div class="right"><div class="ih"><span class="chip" style="background:#4aa8ff;width:16px;height:16px"></span>Sol Commonwealth</div>
+<div class="tabs"><div class="on">Border</div><div>Details</div><div>History</div></div>
+<div class="grp" style="border-top:0"><h5>Shape</h5><div class="f">Reach<span><span class="slider" style="--v:52%"></span><span class="v">5.4 ly</span></span></div><div class="f">Roundness<span><span class="slider" style="--v:60%"></span><span class="v">60%</span></span></div><div class="f">Gap to neighbours<span><span class="slider" style="--v:8%"></span><span class="v">0 ly</span></span></div><div class="f">Tiny islands and holes<span class="sel2">Tidy away ▾</span></div></div>
+<div class="grp"><h5>Border look <span style="color:#5aa9ff;text-transform:none;letter-spacing:0">from theme</span></h5><div class="looks"><div class="look l1 on"></div><div class="look l2"></div><div class="look l3"></div><div class="look l4"></div><div class="look l5"></div></div><div class="f" style="margin-top:10px">Line width<span><span class="slider" style="--v:35%"></span><span class="v">1.0</span></span></div><div class="f">Inner glow<span><span class="slider" style="--v:66%"></span><span class="v">46%</span></span></div><div class="f">Fill strength<span><span class="slider" style="--v:20%"></span><span class="v">10%</span></span></div></div>
+<div class="grp"><h5>Towards neighbours</h5><div class="f"><span><span class="chip" style="background:#ff5a6e;display:inline-block;vertical-align:-2px;margin-right:6px"></span>Vega Concord</span><span class="sel2">At war ▾</span></div><div class="f"><span><span class="chip" style="background:#3fdca0;display:inline-block;vertical-align:-2px;margin-right:6px"></span>Dalim League</span><span class="sel2">Allied ▾</span></div></div>
+<div class="grp"><h5>In 2184</h5><div class="stat"><div><b id="nsol"></b>stars held</div><div><b>27 ly</b>widest span</div><div><b>3</b>sectors</div></div></div></div>
+</div>
+<div class="status"><span>Drag across stars to give them to Sol Commonwealth from 2184.</span><span><kbd>Alt</kbd> drag to release</span><span><kbd>1</kbd>–<kbd>9</kbd> switch power</span><span><kbd>Esc</kbd> back to Select</span></div>
+<script src="render.js"></script><script>
+window.build = (raw) => { MOCK.prep(raw); const cl = MOCK.claims(), th = MOCK.THEMES.deep;
+  const tools = [['Select','V','M5 3l12 8-6 1-3 6z'],['Claim','C','M12 4a8 8 0 100 16 8 8 0 000-16zM12 9v6M9 12h6',1],['Handle','H','M12 3v18M3 12h18M7 7l10 10M17 7L7 17'],['Area','D','M4 16c2-8 6-11 10-9s6 6 3 10-9 5-13-1z'],['Treaty','T','M3 17c4-6 7 2 11-4s5-5 7-6'],['Wave','W','M12 12m-2 0a2 2 0 104 0 2 2 0 10-4 0M12 12m-6 0a6 6 0 1012 0 6 6 0 10-12 0M12 12m-9.500 0a9.500 9.500 0 1019 0'],['Front','F','M4 12h13M13 7l5 5-5 5M4 6v12'],['Measure','M','M4 18L18 4M7 15l2 2M10 12l2 2M13 9l2 2']];
+  document.getElementById('rail').innerHTML = tools.map(([n,k,d,on]) => `<div class="tool ${on?'on':''}"><i>${k}</i><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${n}</div>`).join('');
+  document.getElementById('powers').innerHTML = MOCK.POWERS.map((p,i) => `<div class="row ${i===0?'sel':''}"><span class="chip" style="background:${th.palette[p.key]}"></span>${p.label}<span class="n">${cl.get(p.key).length}</span><svg class="eye" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg></div>`).join('');
+  document.getElementById('nsol').textContent = cl.get('sol').length; document.getElementById('uncl').textContent = raw.length - [...cl.values()].reduce((a,b)=>a+b.length,0);
+  const m = document.getElementById('map'), cv = document.getElementById('cv'), w = m.clientWidth, h = m.clientHeight; cv.width = w * 2; cv.height = h * 2; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const zav = MOCK.BYNAME().get('Achird'); const held = new Map(); for (const p of MOCK.POWERS) for (const q of cl.get(p.key)) held.set(q.id, p);
+  { const d3 = (a, b) => Math.hypot(a.mx - b.mx, a.my - b.my, a.h - b.h); let best = null; for (const p of MOCK.POWERS) for (const q of cl.get(p.key)) if (!best || d3(q, zav) < d3(best, zav)) best = q; const rowz = raw.find((r) => r[1] === 'Achird');
+    document.getElementById('c1').textContent = 'Achird'; document.getElementById('c2').textContent = `${rowz[5]}-class star · ${Math.hypot(zav.mx, zav.my, zav.h).toFixed(1)} ly from the Sun · ${Math.abs(zav.h).toFixed(1)} ly ${zav.h >= 0 ? 'above' : 'below'} the map`;
+    document.getElementById('c3').textContent = `Nearest held star: ${best.name}, ${d3(best, zav).toFixed(1)} ly (${held.get(best.id).label})`; }
+  const out = MOCK.renderMap(cv, { k: 2.1, theme: 'deep', cx: 2, cy: 0.5, widthLy: 58, furniture: false, maxNames: 14, maxLabel: 11,
+    after: (ctx, view) => { // ghost of 2165, brush ring, stars about to be claimed
+      const bx = view.sx(zav.mx + 0.7), by = view.sy(zav.my + 0.5), br = 3.0 * view.ppl; ctx.save();
+      ctx.strokeStyle = 'rgba(140,198,255,0.95)'; ctx.lineWidth = 2.4; ctx.setLineDash([7, 5]); ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = 'rgba(74,168,255,0.10)'; ctx.fill();
+      for (const s of raw) { const mx = -s[3], my = s[2]; const x = view.sx(mx), y = view.sy(my); if (Math.hypot(x - bx, y - by) < br && !held.has(s[0])) { ctx.strokeStyle = 'rgba(160,210,255,1)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.stroke(); } }
+      ctx.restore(); window.zavXY = [view.sx(zav.mx) / 2, view.sy(zav.my) / 2]; } });
+  const card = document.getElementById('card'); card.style.left = Math.min(w - 230, window.zavXY[0] + 50) + 'px'; card.style.top = Math.max(8, window.zavXY[1] - 150) + 'px';
+  const ruler = document.getElementById('ruler'), W = ruler.clientWidth, X = (y) => ((y - 2090) / 120) * W; let hh = '';
+  for (let y = 2100; y <= 2200; y += 10) hh += `<span style="left:${X(y)}px">${y}</span><em style="left:${X(y)}px"></em>`; ruler.innerHTML = hh;
+  const evs = [[2096, 2181, '#2f6fbf', 'Commonwealth expansion · ' + cl.get('sol').length + ' stars', 62], [2166, 2190, '#b8404f', 'Concord war · ' + cl.get('sol').filter((q) => q.mx < -3.5).length + ' stars', 80], [2140, 2152, '#3a9d76', 'League founded', 80], [2190, 2192, '#8a93a8', 'Peace of Altair', 62]];
+  document.getElementById('evs').innerHTML = evs.map(([a, b, c, t, top]) => `<div class="ev" style="left:${12 + X(a)}px;width:${Math.max(X(b) - X(a), 86)}px;top:${top}px;background:${c}">${t}</div>`).join('');
+  document.getElementById('head').style.left = 12 + X(2184) + 'px';
+  const B = (n, x, y) => { const d = document.createElement('div'); d.className = 'badge'; d.textContent = n; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.appendChild(d); };
+  B(1, 548, 10); B(2, 14, 452); B(3, 536, 70); B(4, 252, 470); B(5, 300, 92); B(6, 1140, 54); B(7, 880, 640);
+};
+</script></body></html>

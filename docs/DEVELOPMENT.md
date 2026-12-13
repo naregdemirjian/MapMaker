@@ -9,6 +9,14 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (13 December 2026, version 0.2.0 + Earth basemap + star maps)
 
+- **Star maps overhaul: designed and planned, awaiting the user's approval (13 December). Nothing of it is built.**
+  The full plan is `docs/STAR_MAPS_PLAN.md` (the same text as the user's document at
+  https://claude.ai/artifact/LZn4wEEEXzyGDT4E2sbQZD). Its core: territory on a star map is generated from the stars
+  each power holds (a reach round every held star, merged into smooth borders), border changes are dated claims made
+  by tools (claim brush, expansion wave, war front, treaty line), looks come from themes, and the star map gets its
+  own four-mode workspace. Eight build stages. The plan ends with seven questions the user has not answered yet:
+  read their answers before starting stage 1. The mock-up pictures and the throwaway prototype that made them are in
+  `docs/star-maps-plan/` (the prototype is not product code and is outside the build and the tests).
 - **Nearby-stars maps done (13 December, branch `claude/youthful-lovelace-81yw8i`, not yet merged).** "+ World" offers
   a star map: the Sun's neighbourhood to 50 light-years with the 978 HYG stars, seen from above the galactic plane.
   Territory, history, transitions, shots and export work on it exactly as on a planet, with stars and star names as
@@ -202,6 +210,7 @@ Remaining bottlenecks:
 | 16 Nov 2026 | Testing and refinement: scenario, geometry, world, recovery, camera and A/B tests; second interface test; benchmark; 11 defects fixed; performance work (0.2.0) | `6a3c64a` → `343d84c` |
 | 16 Nov 2026 (2nd) | Package installs work; Natural Earth basemap (land, lakes, coastlines, present-day borders guide), land export pass, data sources dialog and export credits; coastline clipping with land-aware labels; real React types (D4 reversed); desktop app, Windows installer and Windows test run (D2 reversed); Windows fix; event groups and the first file-format upgrade | `071deac` → latest |
 | 13 Dec 2026 | Nearby-stars maps (D23–D26): HYG catalogue conversion, plane maps on the sphere kernel, star drawing, names, heights, star details, star map options, star export passes and credits, file format 3, tests. Then depth aids (D27): lanes that arc with depth, stalks, featured stars, real neighbours | branch `claude/youthful-lovelace-81yw8i` |
+| 13 Dec 2026 (2nd) | Design and plan for the star maps overhaul: online references read, border generation tried on the real catalogue in a throwaway prototype, mock-up pictures, the plan document `docs/STAR_MAPS_PLAN.md`. No product code changed | branch `claude/youthful-lovelace-81yw8i` |
 
 ## Known issue found this session (not star-specific)
 
@@ -212,6 +221,8 @@ spaced points of the old border, and the D17 safety check then refuses it. Not y
 
 ## Next priorities
 
+0. Star maps overhaul: wait for the user's answers to the seven questions at the end of `docs/STAR_MAPS_PLAN.md`,
+   then build stage 1 (foundations) and stage 2 (borders from stars) unless they change the order.
 1. The user installs the desktop app from the GitHub Actions artifact (or runs `Start Map Maker.bat`) and reports
    what happens.
 2. Reverse D1 (deck.gl renderer).
