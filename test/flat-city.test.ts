@@ -148,7 +148,10 @@ test('a project file from before is upgraded: the new table added, its content i
     db2.commit(r.label, r.diffs, db2.journalState().head);
     reg2.closeAll();
 
-    const w3 = World.fromSnapshot(new ProjectRegistry(root).get(info.id).snapshot());
+    // (Closed again before the folder goes: Windows does not delete a file that is open.)
+    const reg3 = new ProjectRegistry(root);
+    const w3 = World.fromSnapshot(reg3.get(info.id).snapshot());
+    reg3.closeAll();
     assert.equal(thingCount(w3, id), 1202);
     assert.deepEqual(thingById(w3, r.result[1199]), thingById(w2, r.result[1199]));
   } finally { rmSync(root, { recursive: true, force: true }); }
