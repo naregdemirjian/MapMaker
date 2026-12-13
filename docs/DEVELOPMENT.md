@@ -362,6 +362,16 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `groundIn`, so the kept layers are drawn again when either changes (it named only the things' years: the fault of
   D424); `groundKept` holds the last three ground pictures. The panel: `GroundYears` in `FlatBuild.tsx`. `findThings`
   keeps its answers by the heights' key when the question is of the ground.
+  **GeoPackage** (D427): `src/domain/flat-gpkg.ts`: `flatLayers(world, spaceId, year)` (a layer for each kind's name
+  with its columns; `Ground: Contours` from `contourLines` of the year's heights; `GPKG_MOST`); `src/server/gpkg.ts`:
+  `writeGeoPackage(file, layers)` with `node:sqlite` (application id `GPKG`, version 10300; `gpkg_spatial_ref_sys`
+  with the file's own metric system `GPKG_SRS` 100000, `gpkg_contents`, `gpkg_geometry_columns`, `gpkg_extensions`; a
+  table a layer, `fid` and `geom`; `gpkgBlob`: the header with the envelope, then little-endian WKB, a polygon's ring
+  closed and counter-clockwise; an R-tree a layer filled as the rows go in, the standard's six triggers made
+  afterwards, since they call functions only a GIS tool has; `tableName` keeps layer names safe and apart). The
+  server's `data-export` takes `gpkg: { name, layers }` beside the text files; `Api.exportData(…, gpkg)`; the box
+  `data-gpkg` in `DataExportDialog`. Checked with GDAL (`pyogrio`) and GDAL's `validate_gpkg.py`, in a scratch folder,
+  not in the repository.
 - **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
   side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
   the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it

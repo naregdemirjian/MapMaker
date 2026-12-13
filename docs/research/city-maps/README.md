@@ -338,3 +338,9 @@ own); `7-in-2100-the-ground-made-anew` ("Make it from 2100"); `8-nearer-the-harb
 `9-nearer-the-same-place-in-1850`; `10-the-same-shore-in-three-years` (1850, 1950, 2000 side by side).
 
 `c6f/` (D424) was photographed again: its pictures 2 and 3 had been one picture (the fault D426 mended).
+
+## Step C6, ninth and last part (D427): a flat map as a GeoPackage for QGIS
+
+`c6i/`: the city of 28,439 buildings with a skyline. `1-the-export-window` (Export data, the GeoPackage ticked),
+`2-exported` (10 layers, 28,549 things), `3-the-file-read-back-by-gdal` (the file drawn from what GDAL, the library
+QGIS reads with, reads back out of it: every layer, the buildings coloured by their height column; its middle nearer).

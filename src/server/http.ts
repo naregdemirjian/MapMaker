@@ -7,6 +7,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSyn
 import { join, extname, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
+import { writeGeoPackage, type GpkgLayerIn, type GpkgWritten } from './gpkg.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
 import { PosterFile, TileSetFile, type PosterSettings } from '../export/poster-file.ts';
@@ -401,11 +402,14 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       openInFileBrowser(folder);
       return send(res, 200, { ok: true });
     }
-    // Data export (GeoJSON, CSV; a flat map as glTF and as an OpenStreetMap file, D425): text files written into a new folder of the project's exports.
+    // Data export (GeoJSON, CSV; a flat map as glTF and as an OpenStreetMap file, D425, and as a GeoPackage, D427): files written into a new folder of the project's exports.
     if (action === 'data-export' && method === 'POST') {
-      const body = await json<{ name?: string; files?: Array<{ name: string; text: string }> }>(req);
+      const body = await json<{ name?: string; files?: Array<{ name: string; text: string }>; gpkg?: { name: string; layers: GpkgLayerIn[] } }>(req);
       const files = Array.isArray(body.files) ? body.files : [];
-      if (!files.length) throw new HttpError(400, 'Nothing to export.');
+      // (D427) A flat map's layers, written beside the text files as a GeoPackage (a database: made here, not sent as text).
+      const gpkg = body.gpkg && typeof body.gpkg.name === 'string' && Array.isArray(body.gpkg.layers) ? body.gpkg : null;
+      if (gpkg && (!/^[\w\- .]+\.gpkg$/i.test(gpkg.name) || gpkg.name.startsWith('.'))) throw new HttpError(400, `Not a file name Map Maker writes: ${String(gpkg.name).slice(0, 80)}`);
+      if (!files.length && !gpkg) throw new HttpError(400, 'Nothing to export.');
       for (const f of files) if (typeof f.name !== 'string' || !/^[\w\- .]+\.(geojson|csv|json|txt|gltf|osm)$/i.test(f.name) || f.name.startsWith('.') || typeof f.text !== 'string') throw new HttpError(400, `Not a file name Map Maker writes: ${String(f.name).slice(0, 60)}`);
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
       const base = `${(body.name ?? 'data').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'data'}_${stamp}`;
@@ -414,7 +418,9 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       for (let n = 2; existsSync(dir); n++) dir = join(root, `${base}_${n}`);
       mkdirSync(dir, { recursive: true });
       for (const f of files) writeFileSync(join(dir, f.name), f.text, 'utf8');
-      return send(res, 201, { dir, files: files.map((f) => f.name) });
+      let wrote: GpkgWritten | null = null;
+      if (gpkg) { try { wrote = writeGeoPackage(join(dir, gpkg.name), gpkg.layers); } catch (e) { throw new HttpError(400, `The GeoPackage could not be written: ${(e as Error).message}`); } }
+      return send(res, 201, { dir, files: [...files.map((f) => f.name), ...(gpkg ? [gpkg.name] : [])], ...(wrote ? { gpkg: wrote } : {}) });
     }
     // (D384) Send to…: a folder of the project's exports, then its files one by one (a layered picture or drawing,
     // pictures of layers, scripts for other software, the where-file).

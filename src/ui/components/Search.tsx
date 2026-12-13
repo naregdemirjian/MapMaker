@@ -11,6 +11,7 @@ import { spaceSettingsOf, calendarOfSpace } from '../../world-model/world-settin
 import { flatOf } from '../../domain/flat.ts';
 import { flatGltf, UNKNOWN_HEIGHT } from '../../domain/flat-3d.ts';
 import { flatOsm } from '../../domain/flat-osm.ts';
+import { flatLayers } from '../../domain/flat-gpkg.ts';
 import { spaceScene } from '../../space/scene.ts';
 import { findStars, type Star } from '../../space/catalogue.ts';
 import { cameraToStar } from '../../space/space-view.ts';
@@ -160,7 +161,7 @@ export function DataExportDialog() {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const [t, setT] = useState<Instant>(s.time);
-  const [which, setWhich] = useState({ map: true, events: true, entities: true, relations: true, features: true, gltf: false, osm: false });
+  const [which, setWhich] = useState({ map: true, events: true, entities: true, relations: true, features: true, gltf: false, osm: false, gpkg: false });
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ dir: string; files: string[] } | null>(null);
@@ -178,18 +179,25 @@ export function DataExportDialog() {
       if (which.features) files.push({ name: 'areas_lines_points.csv', text: featuresCSV(w, e) });
       // (A flat map, D425: as a 3D file and as an OpenStreetMap file, what stands in the date's year.)
       let said = '';
-      if (flat && space && (which.gltf || which.osm)) {
+      let gpkg: { name: string; layers: unknown[] } | undefined;
+      if (flat && space && (which.gltf || which.osm || which.gpkg)) {
         const year = calendarOfSpace(space).toCivil(t).year, stem = `${safe(space.name)}_${year}`;
+        // (D427) A GeoPackage for QGIS: its layers are made here, the file by the service.
+        if (which.gpkg) {
+          const g = flatLayers(w, s.spaceId, year);
+          gpkg = { name: `${stem}.gpkg`, layers: g.layers };
+          said = `GeoPackage: ${g.layers.length} layer${g.layers.length === 1 ? '' : 's'} (${g.layers.slice(0, 6).map((l) => l.name).join(', ')}${g.layers.length > 6 ? '…' : ''}), ${g.things.toLocaleString('en')} thing${g.things === 1 ? '' : 's'}${g.contours ? `, ${g.contours.toLocaleString('en')} contour lines` : ''}.`;
+        }
         if (which.gltf) {
           const g = flatGltf(w, s.spaceId, year);
           files.push({ name: `${stem}.gltf`, text: g.text });
-          said = `3D: ${g.buildings.toLocaleString('en')} building${g.buildings === 1 ? '' : 's'}, ${g.lines.toLocaleString('en')} line${g.lines === 1 ? '' : 's'}, ${g.triangles.toLocaleString('en')} triangles, under ${g.names.length} names.${g.unknown ? ` ${g.unknown.toLocaleString('en')} building${g.unknown === 1 ? ' has' : 's have'} no height: written ${UNKNOWN_HEIGHT} m high (Skyline gives heights).` : ''}`;
+          said = `${said ? `${said} ` : ''}3D: ${g.buildings.toLocaleString('en')} building${g.buildings === 1 ? '' : 's'}, ${g.lines.toLocaleString('en')} line${g.lines === 1 ? '' : 's'}, ${g.triangles.toLocaleString('en')} triangles, under ${g.names.length} names.${g.unknown ? ` ${g.unknown.toLocaleString('en')} building${g.unknown === 1 ? ' has' : 's have'} no height: written ${UNKNOWN_HEIGHT} m high (Skyline gives heights).` : ''}`;
         }
         if (which.osm) files.push({ name: `${stem}.osm`, text: flatOsm(w, s.spaceId, year).text });
       }
       setNote(said);
-      if (!files.length) { s.toast('Choose something to export.', 'error'); return; }
-      const r = await Api.exportData(s.projectId!, 'data', files);
+      if (!files.length && !gpkg) { s.toast('Choose something to export.', 'error'); return; }
+      const r = await Api.exportData(s.projectId!, 'data', files, gpkg);
       setDone(r);
     } catch (err) {
       s.toast((err as Error).message, 'error');
@@ -214,6 +222,7 @@ export function DataExportDialog() {
         {box('features', 'Areas, lines and points over time (CSV)', 'One row for each dated shape or ending; the shapes themselves are in the GeoJSON')}
         {flat && box('gltf', 'This flat map in 3D (glTF), as it stands in the date\'s year', 'For Blender, Houdini, Unreal and Unity: buildings raised to their heights on the ground and their levels, lines as wide as they are, areas, water, the ground and the sea; each kind a mesh under its own name, in metres')}
         {flat && box('osm', 'This flat map as an OpenStreetMap file (.osm), as it stands in the date\'s year', 'For the city importers of 3D tools (Blender\'s Blosm, Houdini\'s Labs): buildings with their heights and floors, roads, areas, water and names, each with its kind\'s name; the map lies at latitude 0, longitude 0, true to size')}
+        {flat && box('gpkg', 'This flat map as a GeoPackage (.gpkg) for QGIS, as it stands in the date\'s year', 'One file that QGIS and other GIS tools open as layers: each kind a layer under its own name (Buildings: Hall, Lines: Street, Areas: Park…) with its things\' numbers as columns (height, floors, width, level, years built and gone); lakes, rivers, names, symbols and the ground\'s contours; in metres, with a spatial index')}
         {done && <div className="ok-box" data-testid="data-export-result">Wrote {done.files.length} file{done.files.length === 1 ? '' : 's'}.{note && <><br /><span data-testid="data-export-note">{note}</span></>}<br /><span className="path">{done.dir}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', done.dir)}>Show folder</button></div>}
         <div className="modal-actions"><button onClick={close}>Close</button><button className="primary" disabled={busy} onClick={run} data-testid="data-export-run">{busy ? 'Exporting…' : 'Export'}</button></div>
         <p className="muted small-note">Dates are written as {isoDate(t)} (astronomical years: year 0 is 1 BCE). Shown on {fmt(t)}.{compare(t, s.time) ? '' : ''}</p>

@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D427. City maps, step C6, ninth and last part: a flat map as a GeoPackage for QGIS (13 December 2026)
+
+**Why.** The plan: "glTF, OSM and GeoPackage under your kinds' names". The GeoPackage is the file QGIS opens as
+layers; it was the last piece of C6, and with it the city-maps plan (C0 to C6) is through.
+
+**What.**
+- **Export data** (the Maps list) offers a third file for a flat map, as it stands in the year of the date chosen,
+  only what is shown: **GeoPackage (.gpkg)**. One file, written beside the others in the project's exports.
+- **Each kind is a layer under its own name**, kinds of the user's own too: "Buildings: Hall", "Lines: Street",
+  "Areas: Park", "Water: Lakes", "Water: Rivers", "Names", "Symbols", and "Ground: Contours" (the contours of that
+  year's ground, each with its height). Each thing carries its numbers as columns: name, kind, height, floors, width,
+  its level and that level's height, the years built and gone, its layer on the map.
+- **In metres**, x east and y north of the map's middle. The file names a metric reference system of its own (a
+  transverse Mercator about latitude 0, longitude 0 with no scaling), so a GIS tool measures in metres; the invented
+  place lies nowhere on the Earth, as in the OSM file.
+- **With a spatial index** a layer (the standard's R-tree, with its triggers), so a large city draws fast in QGIS and
+  stays right when edited there.
+- **How**: the layers are made in the app; the file by the service (a GeoPackage is an SQLite database, which the
+  service already uses). No new dependency.
+
+**Checked**: type check; `test/flat-gpkg.test.ts` (3: the layers by kind and by year, kinds of the user's own, a
+bridge's level; the file read back as a database: the standard's tables, shapes, the index; names made safe); `npm
+test` (NPMTEST); build; the test browser at 1,916 × 1,118 (0 errors): the city of 28,439 buildings with a skyline, a
+lake, a park, a wall, a river and names exported in 0.7 s (7 MB, 10 layers, 28,549 things, 118 contours). **The file
+was read with GDAL 3.12** (the library QGIS reads GeoPackages with): all 10 layers, every thing, the columns, the
+reference system in metres, a search by a box through the index; **GDAL's GeoPackage checker passes it**; a shape
+added with GDAL kept the index right. Pictures: `docs/research/city-maps/c6i/` (the third is drawn from what GDAL read
+back).
+
+**Not checked**: QGIS itself and ArcGIS (neither can be run here). **Not built**: more than 600,000 things in one file
+(it says so and stops: the whole is sent to the service in one piece); a look saved in the file (QGIS draws each layer
+in a colour of its own choosing); buildings with their heights as 3D shapes (the height is a column); pictures; maps
+on a globe (their GeoJSON stays).
+
 ### D426. City maps, step C6, eighth part: the ground by year (12 December 2026)
 
 **Why.** The plan: "ground and sea by year". A harbour is dug, a hill levelled, land won from the sea: the user says
