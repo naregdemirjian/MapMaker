@@ -344,3 +344,9 @@ own); `7-in-2100-the-ground-made-anew` ("Make it from 2100"); `8-nearer-the-harb
 `c6i/`: the city of 28,439 buildings with a skyline. `1-the-export-window` (Export data, the GeoPackage ticked),
 `2-exported` (10 layers, 28,549 things), `3-the-file-read-back-by-gdal` (the file drawn from what GDAL, the library
 QGIS reads with, reads back out of it: every layer, the buildings coloured by their height column; its middle nearer).
+
+## After the plan (D428): a dragged map lost its buildings at the edge
+
+`c7a/`: a town of 31,040 houses dragged down and to the right, the button still held.
+`1-before-dragged-a-band-without-its-houses` (the band at the left and the top stayed until the next zoom),
+`2-after-dragged-every-house-there`.

@@ -140,6 +140,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   rows. Read a map's things with `thingsIn` (a box), `eachThing`, `thingCount`, `packedCounts` (`flat.ts`):
   `thingsOf` gives the rows only. `FlatPainter.scene()` chooses near, far (kept pictures from `chunkFar`,
   `drawFar`) or exact (exports). Measured at 2.38 million things: `test/flat-city.test.ts`, D391.
+  (D428) While a map is dragged the kept pictures slide and only the strips they lack are drawn (the renderer's paint
+  region): `drawnBoxes` gives the painter each strip's plan box, `eachBox` cuts the drawing at it, and `scene()` takes
+  far or near from the whole view. `test/flat-strips.test.ts`.
   (D392) **Kinds of your own**: `src/domain/flat-kinds.ts` holds the starter kinds (the lists that were in
   `flat-things.ts`), the project's own (`flat_kind`; a row with a starter's id is that starter changed; `gone`,
   `into_id`), `kindsOf(world)`, `useKinds(world)` and the commands (`addKind`, `changeKind`, `deleteKind`,

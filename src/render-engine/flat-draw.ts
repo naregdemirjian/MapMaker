@@ -5,6 +5,7 @@
 // projection times the hidden sphere's radius, D44).
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
+import { paintRegionNow } from './blocks.ts';
 import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
@@ -94,6 +95,40 @@ function viewBox(x: PlanXform, view: View, pad = 0): BBox {
   return [(cx - hw - x.e) / x.a, (x.f - (cy + hh)) / x.a, (cx + hw - x.e) / x.a, (x.f - (cy - hh)) / x.a];
 }
 const meets = (a: BBox, b: BBox) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+
+/**
+ * What of the plan is being drawn: the view (one box, no corners), or, while only strips of a kept picture are drawn
+ * (the map dragged: the strips the view now lacks, with room ahead), each strip: its box in plan metres with `pad`
+ * pixels around, and its corners in view pixels to cut the drawing at (D428). Before, a strip was drawn from the
+ * things of the view: the things of the room ahead were missing, and every thing in view was gone through for it.
+ */
+function drawnBoxes(c: CanvasRenderingContext2D, x: PlanXform, view: View, pad: number): Array<{ vb: BBox; cut: number[] | null }> {
+  const region = paintRegionNow();
+  if (!region || !region.length || typeof c.getTransform !== 'function') return [{ vb: viewBox(x, view, pad), cut: null }];
+  const m = c.getTransform();
+  const det = m.a * m.d - m.b * m.c;
+  if (!det) return [{ vb: viewBox(x, view, pad), cut: null }];
+  return region.map(([rx, ry, rw, rh]) => {
+    const cut: number[] = [];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [X, Y] of [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]]) {
+      const px = (m.d * (X - m.e) - m.c * (Y - m.f)) / det, py = (m.a * (Y - m.f) - m.b * (X - m.e)) / det;
+      cut.push(px, py);
+      x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
+    }
+    return { vb: [(x0 - pad - x.e) / x.a, (x.f - (y1 + pad)) / x.a, (x1 + pad - x.e) / x.a, (x.f - (y0 - pad)) / x.a] as BBox, cut };
+  });
+}
+/** Draw each of the boxes of `drawnBoxes`, a strip cut at its own edges (so nothing is drawn twice where their margins cross). */
+function eachBox(c: CanvasRenderingContext2D, boxes: Array<{ vb: BBox; cut: number[] | null }>, fn: (vb: BBox) => void): void {
+  for (const { vb, cut } of boxes) {
+    if (!cut || boxes.length === 1) { fn(vb); continue; }
+    c.save();
+    c.beginPath(); c.moveTo(cut[0], cut[1]); for (let i = 2; i < cut.length; i += 2) c.lineTo(cut[i], cut[i + 1]); c.closePath(); c.clip();
+    fn(vb);
+    c.restore();
+  }
+}
 
 /** What the painter keeps between frames, per map. */
 interface GroundPicture { key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
@@ -265,7 +300,7 @@ export class FlatPainter {
   /** How the last drawing took the squares' things: 'near', 'far', 'exact' ('' with none); how many far pictures it made. */
   lastCity = { mode: '' as '' | 'near' | 'far' | 'exact', made: 0, pending: 0, makeMs: 0 };
   private tiles = new Map<string, FarTile>();
-  private wanted: Array<() => void> = [];
+  private wanted = new Map<string, () => void>();
   private tilesTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
@@ -273,13 +308,14 @@ export class FlatPainter {
    * draw one after another (one list, but for a picture of a great part of a city: then some squares at a time, the
    * things kept singly last).
    */
-  private scene(world: World, spaceId: string, f: FlatSettings, x: PlanXform, vb: BBox): { far: boolean; lists: () => Iterable<Thing[]>; one: boolean } {
+  private scene(world: World, spaceId: string, f: FlatSettings, x: PlanXform, vb: BBox, whole: BBox = vb): { far: boolean; lists: () => Iterable<Thing[]>; one: boolean } {
     const rows = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
-    const squares = chunksIn(world, spaceId, vb);
-    if (!squares.length) { this.lastCity.mode = ''; return { far: false, one: true, lists: () => [rows] }; }
+    // (Far or near is said by the whole view, so a strip of it is drawn as the rest was.)
+    const inView = chunksIn(world, spaceId, whole), squares = whole === vb ? inView : chunksIn(world, spaceId, vb);
+    if (!inView.length && !squares.length) { this.lastCity.mode = ''; return { far: false, one: true, lists: () => [rows] }; }
     const exact = !!this.only || this.mediaChannel === 'export';
     let n = 0;
-    for (const r of squares) n += headOf(r).n;
+    for (const r of inView) n += headOf(r).n;
     const far = !exact && CHUNK_M * x.a < FAR_PX && n > FAR_COUNT;
     this.lastCity.mode = far ? 'far' : exact ? 'exact' : 'near';
     if (far) return { far, one: true, lists: () => [rows] };
@@ -314,7 +350,8 @@ export class FlatPainter {
     }
     const t0 = performance.now();
     const stamp = ++this.tileClock;
-    if (group === 'under') { this.wanted = []; this.lastCity.made = 0; }
+    // (Pictures asked for before and not made yet are let go when the whole view is drawn anew, not for a strip of it.)
+    if (group === 'under' && !paintRegionNow()) { this.wanted.clear(); this.lastCity.made = 0; }
     c.save();
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     for (const [key, [I, J]] of need) {
@@ -332,7 +369,7 @@ export class FlatPainter {
       // (A picture is right while its squares are the same rows and the look and what is shown are the same.)
       let fresh = !!tile && tile.sig === sig;
       if (fresh && tile!.rev !== rev) { const rows = chunksIn(world, spaceId, box); fresh = rows.length === tile!.rows.length && rows.every((r, k) => r === tile!.rows[k]); if (fresh) tile!.rev = rev; }
-      if (!fresh) { if (performance.now() - t0 < 8) tile = make(); else this.wanted.push(make); }
+      if (!fresh) { if (performance.now() - t0 < 8) { tile = make(); this.wanted.delete(id); } else this.wanted.set(id, make); }
       if (!tile) continue;
       tile.used = stamp;
       if (!tile.canvas) continue;
@@ -340,9 +377,9 @@ export class FlatPainter {
       c.drawImage(tile.canvas as CanvasImageSource, px0, py0, px1 - px0, py1 - py0);
     }
     c.restore();
-    this.lastCity.pending = this.wanted.length;
+    this.lastCity.pending = this.wanted.size;
     // Pictures not made in time: made a few at a time between drawings, the view drawn again as they come.
-    if (this.wanted.length && !this.tilesTimer && typeof setTimeout === 'function') {
+    if (this.wanted.size && !this.tilesTimer && typeof setTimeout === 'function') {
       // (Some 25 ms of making at a time, so the pointer stays alive; the view is drawn again, which costs as much as
       // a picture or two, four times a second and when all are made.)
       let told = performance.now();
@@ -350,10 +387,10 @@ export class FlatPainter {
         this.tilesTimer = null;
         const s0 = performance.now();
         let any = false;
-        while (this.wanted.length && performance.now() - s0 < 25) { this.wanted.shift()!(); any = true; }
+        while (this.wanted.size && performance.now() - s0 < 25) { const [id, make] = this.wanted.entries().next().value!; this.wanted.delete(id); make(); any = true; }
         if (any) this.tilesEpoch++;
-        if (!this.wanted.length || performance.now() - told > 250) { told = performance.now(); this.onTiles?.(); }
-        if (this.wanted.length && !this.tilesTimer) this.tilesTimer = setTimeout(step, 0);
+        if (!this.wanted.size || performance.now() - told > 250) { told = performance.now(); this.onTiles?.(); }
+        if (this.wanted.size && !this.tilesTimer) this.tilesTimer = setTimeout(step, 0);
       };
       this.tilesTimer = setTimeout(step, 0);
     }
@@ -421,7 +458,9 @@ export class FlatPainter {
     const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 40);
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, 40), boxes = drawnBoxes(c, x, view, 40);
+    // (The ground is one picture and its lines: drawn for all that is being drawn, at once.)
+    const vb: BBox = boxes.reduce<BBox>((u, b) => [Math.min(u[0], b.vb[0]), Math.min(u[1], b.vb[1]), Math.max(u[2], b.vb[2]), Math.max(u[3], b.vb[3])], boxes[0].cut ? boxes[0].vb : whole);
     const W = f.width / 2, H = f.height / 2;
     c.save();
     if (passes.has('flat-ground')) {
@@ -438,11 +477,13 @@ export class FlatPainter {
     }
     // (Everything on the map is cut at its edge.)
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
-    const scene = this.scene(world, spaceId, f, x, vb);
-    if (scene.far && (passes.has('flat-water') || passes.has('flat-land'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'under', passes);
-    if (passes.has('flat-water')) this.eachLevel(c, f, scene.lists, (things) => this.drawWater(c, things, pal, x, vb));
-    if (passes.has('flat-land')) this.eachLevel(c, f, scene.lists, (things) => this.drawLand(c, world, spaceId, things, pal, x, vb));
-    if (passes.has('flat-pictures')) this.drawPictures(c, this.shownOf(world, spaceId, f).filter((t) => this.draws(t)), x, vb, 'ground', view, seconds);
+    eachBox(c, boxes, (vb) => {
+      const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb);
+      if (scene.far && (passes.has('flat-water') || passes.has('flat-land'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'under', passes);
+      if (passes.has('flat-water')) this.eachLevel(c, f, scene.lists, (things) => this.drawWater(c, things, pal, x, vb));
+      if (passes.has('flat-land')) this.eachLevel(c, f, scene.lists, (things) => this.drawLand(c, world, spaceId, things, pal, x, vb));
+      if (passes.has('flat-pictures')) this.drawPictures(c, this.shownOf(world, spaceId, f).filter((t) => this.draws(t)), x, vb, 'ground', view, seconds);
+    });
     c.restore();
     this.lastMs = performance.now() - t0;
   }
@@ -783,8 +824,7 @@ export class FlatPainter {
     const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
-    const scene = this.scene(world, spaceId, f, x, vb);
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, 60), boxes = drawnBoxes(c, x, view, 60);
     const W = f.width / 2, H = f.height / 2;
     this.close = this.only ? 0 : f.close;
     this.heights = !this.only && f.heights;
@@ -794,10 +834,13 @@ export class FlatPainter {
     { const rev = world.tableRevision('flat_kind'); if (rev !== this.highsRev) { this.highs = new WeakMap(); this.highsRev = rev; } }
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
-    if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
-    if (passes.has('flat-roads')) this.eachLevel(c, f, scene.lists, (things) => this.drawRoads(c, world, spaceId, things, pal, x, vb));
-    if (passes.has('flat-buildings')) this.eachLevel(c, f, scene.lists, (things) => this.drawBuildings(c, things, pal, x, vb));
-    if (passes.has('flat-symbols')) { const syms = this.shownOf(world, spaceId, f).filter((t) => this.draws(t)); this.eachLevel(c, f, () => [syms], (things) => this.drawSymbols(c, things, pal, x, vb)); }
+    eachBox(c, boxes, (vb) => {
+      const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb);
+      if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
+      if (passes.has('flat-roads')) this.eachLevel(c, f, scene.lists, (things) => this.drawRoads(c, world, spaceId, things, pal, x, vb));
+      if (passes.has('flat-buildings')) this.eachLevel(c, f, scene.lists, (things) => this.drawBuildings(c, things, pal, x, vb));
+      if (passes.has('flat-symbols')) { const syms = this.shownOf(world, spaceId, f).filter((t) => this.draws(t)); this.eachLevel(c, f, () => [syms], (things) => this.drawSymbols(c, things, pal, x, vb)); }
+    });
     c.restore();
     this.shapesMs = performance.now() - t0;
   }

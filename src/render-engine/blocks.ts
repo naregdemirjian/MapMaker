@@ -28,6 +28,8 @@ const PAD = 16;
 /** While only part of a frame is being drawn: the device rectangles being drawn (blocks elsewhere are skipped). */
 let paintRegion: DeviceRect[] | null = null;
 export function setPaintRegion(r: DeviceRect[] | null): void { paintRegion = r; }
+/** The device rectangles being drawn just now, or null when a whole frame is. */
+export function paintRegionNow(): DeviceRect[] | null { return paintRegion; }
 
 /** Counts for tests and benchmarks: blocks worked out, blocks drawn, whole shapes drawn. */
 export const blockStats = { built: 0, drawn: 0, whole: 0 };

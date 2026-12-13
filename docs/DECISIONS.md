@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D428. City maps: a dragged map lost its buildings at the edge; dragging made lighter (13 December 2026)
+
+**Why.** The user asked for what else matters in the city maps, with testing and optimising. The city of 2.3 million
+buildings (D416's trial) was timed again with every feature of C6 on. **Found by looking**: after a flat map is
+dragged, a band along the edge it was dragged from stands without its roads and buildings, and stays so until the next
+zoom. In the app since D381.
+
+**Cause.** While a map is dragged, the picture kept of its roads and buildings slides, and the strip the view newly
+lacks is drawn with some 120 pixels of room ahead. The painter took the things for that strip from the view and 60
+pixels round it: the outer half of the room got none, and was then shown as right. And every thing in view was gone
+through for each strip, however narrow.
+
+**What.**
+- **A strip is drawn from its own things** (`drawnBoxes`, `eachBox` in `flat-draw.ts`; the renderer's paint region,
+  read through the canvas's own placing): the room ahead holds its roads, buildings, water and land, and only the
+  things that meet the strip are gone through. Two strips (a drag aslant) are each cut at their own edges.
+- **Far or near is said by the whole view**, so a strip is drawn as the rest was; far pictures asked for and not yet
+  made are kept by name and let go only when a whole view is drawn anew (a strip no longer drops them).
+
+**Measured** (2,317,775 buildings, 535,045 with heights, 1,916 × 1,118, headless, no graphics card; frames a second
+while dragged, before → after): heights seen, at the zoom step where houses turn from specks to blocks 45 → 54, one
+step nearer 54 → 60; the map tilted 24 → 50, 49 → 57 and 55 → 60; the plain map 59 to 61 as before. Not changed: a
+whole new picture after a zoom (heights 60 to 75 ms, tilted 100 to 140 ms at that step).
+
+**Checked**: type check; `test/flat-strips.test.ts` (2: a strip ahead holds its houses, those beyond 60 pixels too,
+none from elsewhere, a third of the view's or fewer; two strips; the kept picture standing elsewhere in its buffer; it
+fails on the code before); `npm test` (NPMTESTCOUNT pass, 0 fail); build; the test browser: a town of 31,040 houses
+dragged and held (the band gone, `docs/research/city-maps/c7a/`); a town of 71,267 buildings with roads, a lake and a
+park dragged five ways in three looks at four zooms and compared with the same view drawn afresh: no more differing
+pixels than the code before, and none of its faults at the edges.
+
+**Also seen in the trial, for the next steps**: Find holds the app 1.1 to 3.4 s at each change of a question in that
+city; a brush stroke on its ground 0.7 s, its undo 1 s; the OpenStreetMap file fails ("Invalid string length") and the
+3D file and the GeoPackage stop at their limits; another year shown takes 0.6 to 1.7 s from far. Made in 13 s (D416:
+24), opened again in 6.6 s (9.9).
+
 ### D427. City maps, step C6, ninth and last part: a flat map as a GeoPackage for QGIS (13 December 2026)
 
 **Why.** The plan: "glTF, OSM and GeoPackage under your kinds' names". The GeoPackage is the file QGIS opens as
