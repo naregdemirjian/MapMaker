@@ -6,8 +6,8 @@ import { NumberField } from '../components/Panels.tsx';
 import { starMapSettings } from '../../world-model/star-map.ts';
 import { STAR_CLASSES, STAR_CLASS_NAMES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, neighboursOf, starDistance, distanceFromCentreText, centreName, type Star, type StarGroup } from '../../world-model/stars.ts';
 import { STAR_COLOURS } from '../../render-engine/stars.ts';
-import { lonLatToVec } from '../../geo-kernel/vec.ts';
-import { growSelection, holderOf, newGroup } from './tools.ts';
+import { growSelection, newGroup } from './tools.ts';
+import { standingOf } from './territory.ts';
 import * as cmd from '../../domain/commands.ts';
 
 export function StarInspector() {
@@ -36,12 +36,12 @@ function Choice({ options, value, onPick, testId }: { options: readonly string[]
 }
 
 /** A text box that saves when you press Enter or leave it. */
-function TextField({ value, onCommit, testId, focusKey, placeholder }: { value: string; onCommit: (v: string) => void; testId?: string; focusKey?: number; placeholder?: string }) {
+export function TextField({ value, onCommit, testId, focusKey, placeholder, allowEmpty }: { value: string; onCommit: (v: string) => void; testId?: string; focusKey?: number; placeholder?: string; allowEmpty?: boolean }) {
   const [text, setText] = useState(value);
   const ref = useRef<HTMLInputElement | null>(null);
   useEffect(() => setText(value), [value]);
   useEffect(() => { if (focusKey) { ref.current?.focus(); ref.current?.select(); } }, [focusKey]);
-  const commit = () => { const t = text.trim(); if (!t) { setText(value); return; } if (t !== value) onCommit(t); };
+  const commit = () => { const t = text.trim(); if (!t && !allowEmpty) { setText(value); return; } if (t !== value) onCommit(t); };
   return <input ref={ref} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur(); } if (e.key === 'Escape') { setText(value); (e.target as HTMLInputElement).blur(); } }} data-testid={testId} />;
 }
 
@@ -50,7 +50,7 @@ let focusHandled = 0;
  * Non-zero once each time the cursor has been asked into the name box (a star or group was just
  * made, or Rename was chosen): the panel showing at that moment puts it there.
  */
-function useFocusRequest(): number {
+export function useFocusRequest(): number {
   const s = useStore();
   const key = s.focusName !== focusHandled ? s.focusName : 0;
   useEffect(() => { focusHandled = s.focusName; });
@@ -69,7 +69,7 @@ function StarPanel({ star }: { star: Star }) {
   const near = s.starNeighbourRange > 0 ? neighboursOf(scene.stars.filter((o) => o.visibility !== 2 || s.showHiddenStars), star, s.starNeighbourRange).filter((n) => n.distance > 0.05) : [];
   const hasLane = (id: string) => cfg.lanes.some((l) => l.includes(star.id) && l.includes(id));
   const toggleLane = (o: Star) => s.execute((w) => cmd.toggleStarLane(w, s.spaceId, star.id, o.id));
-  const holder = holderOf(star, lonLatToVec);
+  const st = standingOf(star);
   const renamed = !!star.original && star.original !== star.name;
   return (
     <div className="panel" data-testid="star-panel">
@@ -87,7 +87,7 @@ function StarPanel({ star }: { star: Star }) {
       <Choice options={STAR_VISIBILITY} value={star.visibility} onPick={(visibility) => up({ visibility })} testId="star-vis" />
       <div className="stat column" data-testid="star-facts">
         <div>{distanceFromCentreText(scene, star).replace(/ ly /, ' light-years ')}</div>
-        <div>Held by {holder ? <><span className="swatch" style={{ background: holder.color }} /> <b>{holder.name}</b></> : <b>nobody</b>} on the map's date</div>
+        <div>{st.owner ? <>Held by <span className="swatch" style={{ background: st.owner.color }} /> <b>{st.owner.name}</b></> : st.inside ? <>Not claimed; inside the territory of <span className="swatch" style={{ background: st.inside.color }} /> <b>{st.inside.name}</b></> : <>Held by <b>nobody</b></>} on the map's date</div>
       </div>
       <h4>Groups</h4>
       <div className="group-checks">
@@ -199,6 +199,9 @@ function GroupPanel({ group }: { group: StarGroup }) {
       <label className="check"><input type="checkbox" checked={group.style.ring} onChange={(e) => up({ ring: e.target.checked })} data-testid="group-ring" /> A ring in the group's colour</label>
       <label className="check" title="These stars are named before ordinary stars when names compete for room"><input type="checkbox" checked={group.style.named} onChange={(e) => up({ named: e.target.checked })} data-testid="group-named" /> Their names take priority</label>
       <label className="check"><input type="checkbox" checked={group.visible} onChange={(e) => up({ visible: e.target.checked })} data-testid="group-visible" /> Show these marks on the map</label>
+      <label className="check" title="Whoever holds these stars, the part of their territory round them is marked off with a thin line and this group's name: a province, a march, a fleet district. Seen in Territory mode.">
+        <input type="checkbox" checked={group.style.sector} onChange={(e) => up({ sector: e.target.checked })} data-testid="group-sector" /> A sector: a named part of its holder's territory
+      </label>
       <h4>{members.length} {members.length === 1 ? 'star' : 'stars'}</h4>
       <div className="buttons">
         <button disabled={!members.length} onClick={() => s.selectStars(members.map((x) => x.id))} data-testid="group-select">Select its stars</button>

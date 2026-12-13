@@ -273,3 +273,75 @@ lies on; and in a stroke that crosses itself, a loop too small to hold anything 
 whole stroke. D17's check itself is unchanged and still refuses a true figure of eight. `test/strokes.test.ts` paints
 hundreds of random strokes over existing borders on a planet and on a star map and checks each against the area drawn.
 
+### D32. Who holds a star is dated history; the border is never stored
+
+Stage 2 of the star maps overhaul. A star map's territory now starts from facts about stars, kept as history like
+every other change:
+
+- **Four facts about each star, each with its own history**: who holds it, who occupies it, who disputes it, and whose
+  sphere of influence it lies in. They are a new kind of effect (`claim`) inside ordinary events, so they are dated,
+  ordered, undone, recorded, checked by History Health and saved exactly like drawn territory. Giving a star to a new
+  holder, or releasing it, ends any occupation or dispute of it; a sphere of influence stays until it is changed.
+- **Only powers hold stars** (countries and factions), and only on a star map. A locked power can be neither given
+  nor relieved of stars until it is unlocked.
+- **Three ways to record**, chosen where the work is done: *Set up / correct* changes how things stand in the period
+  the map's date falls in and adds nothing to the timeline; *Change on <date>* makes the change happen on the map's
+  date, and the changes of one date are kept together in one event the software makes ("Border changes, <date>");
+  while an event is being recorded, changes go into that event. The plan put the date chip in stage 3; the choice
+  between setting up and a dated change arrived in stage 2 because claiming stars is unusable without it.
+- **The border is worked out, never stored.** For any moment it is computed from who holds what at that moment and
+  the layer's border settings, kept in memory while nothing changes, and thrown away. A project file therefore holds
+  no border shapes for star maps, and an old border can never disagree with the stars.
+- **Project file format 5.** Upgrade from 4 on opening, after a backup: the "neutral zone" kind of entity is added.
+  Nothing else in a format 4 file changes, and its undo history is kept.
+
+### D33. How a border is generated from held stars
+
+The generator (`src/star-borders/generate.ts`) is a pure function working in the map's own space (light-years), so a
+border is identical at every zoom, on every computer and in every export. In outline: every held star spreads
+presence as far as its reach; presences of one power that come near each other join (bridging) and are rounded off
+(roundness); where two powers overlap, each point goes to the power whose star is nearer, counted in reaches and
+strength, so no star is ever swallowed by a larger neighbour; neighbours that keep a gap both step back by half of
+it; areas drawn by hand override all of that; scraps and pockets under each power's tidy size are cleared. The result
+is one grid of ownership with the outlines traced from it, so two neighbours always share exactly the same line.
+
+- **Five numbers shape a border** (reach, roundness, bridging, strength, tidying), set for the whole map, overridden
+  by any power for itself, and reach and strength by any single star. Major stars and capitals reach further (1.2 and
+  1.5 times by default). A lone star gets a circle of exactly its reach.
+- **Eight statuses** come out of the same data: held, occupied (the owner's colour with the occupier's thin stripes),
+  disputed (broad stripes), sphere of influence (a dashed line beyond the border, or round single stars), neutral
+  zone (a strip two neighbours agree to keep, or an area drawn by hand that keeps every border out), alliance (one
+  outline round several powers), sectors (a star group marked as a sector divides its holder's territory), and known
+  space (stars beyond what the powers have charted are dimmed and unnamed).
+- **Three ways to shape a border by hand**: a handle (pulls one power's border out to a place, or pushes borders
+  away), a treaty line (a line borders may not cross, for all powers or some), and an area drawn with the brush
+  (given to a power whatever stars lie in it). Handles, treaty lines and alliances can carry a from and an until
+  date; the shape settings themselves apply on every date.
+- **Where the settings live.** With the layer, under `borders` in its style, changed only through commands (one
+  labelled undo step each) and kept within fixed limits. Who holds which star is not there: that is history (D32).
+- **Speed.** Measured in the development container: about 0.2 to 0.5 seconds to work out a map of 600 stars and 10
+  powers after a change, 0.1 seconds for the coarser pass shown while a slider or handle is dragged, and nothing when
+  only the date moves between two changes. Sized for hundreds of powers, tuned for three to ten.
+- **Known limits.** While borders from stars are on, a change to a hand-drawn area of a power appears at once: the
+  animated change styles for star borders are stage 3. Strength only moves a border inside the overlap of two
+  reaches. A border can round the very end of a treaty line. Areas on the map are read from the generated shapes on
+  the plane, so they do not carry D24's small error.
+
+### D34. Territory mode on a star map is built round claiming
+
+The Territory screen of a star map was rebuilt (planets keep theirs, as D30 says):
+
+- **Tools**: Select (V), Claim stars (C), Border handle (H), Treaty line (T), Area brush (B), Precise area (P), Area
+  points (E), Measure (R). Number keys 1 to 9 choose the power and, from a tool that gives nothing, take up the Claim
+  tool; 0 is nobody. Alt releases. A right-click on a star gives it away or sets its status without changing tool.
+- **Sliders try before they save.** Dragging a slider or a handle redraws the map with a quicker pass and saves one
+  undo step when it is let go; the number beside each slider can be typed.
+- **The strip of tool settings has one fixed height**, so the map never moves when the tool changes. The choice
+  between setting up and a dated change sits at the top of the left-hand list, because it applies to every way of
+  giving a star (the tool, the right-click menu, the star's panel).
+- **The inspector follows the selection**: nothing selected shows the borders of the whole map; a power, its own
+  border, its neighbours (gap, neutral zone) and its history; a star, who holds it and its history; a handle, a
+  treaty line, an alliance or a neutral zone, its own settings.
+- **Exports are unchanged in structure**: generated fills go in the fills pass and border lines in the borders pass,
+  names in labels, and the passes still stack to the full picture.
+

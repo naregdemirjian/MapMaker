@@ -142,7 +142,7 @@ test('groups gather stars under a name and a colour; deleting a star or a group 
   assert.equal(made.label, 'Group 2 stars as "Core worlds"');
   const core = made.result;
   const g = () => s.scene().groupById.get(core)!;
-  assert.deepEqual([g().name, [...g().members].sort(), g().visible, g().style], ['Core worlds', [vega, sirius].sort(), true, { ring: true, named: false }]);
+  assert.deepEqual([g().name, [...g().members].sort(), g().visible, g().style], ['Core worlds', [vega, sirius].sort(), true, { ring: true, named: false, sector: false }]);
   assert.match(g().color, /^#[0-9a-f]{6}$/i);
   assert.deepEqual(s.scene().groupsOf.get(vega)!.map((x) => x.id), [core]);
   assert.throws(() => cmd.createStarGroup(s.world, s.spaceId, 'core WORLDS'), /already a group called/);
@@ -163,7 +163,7 @@ test('groups gather stars under a name and a colour; deleting a star or a group 
   assert.equal(cmd.updateStarGroup(s.world, core, { name: 'Heartland' }).label, 'Rename the group "Core worlds" to "Heartland"');
   cmd.updateStarGroup(s.world, core, { color: '#abcdef', named: true });
   assert.equal(cmd.updateStarGroup(s.world, core, { visible: false }).label, 'Hide the marks of "Heartland"');
-  assert.deepEqual([g().name, g().color, g().style, g().visible], ['Heartland', '#abcdef', { ring: true, named: true }, false]);
+  assert.deepEqual([g().name, g().color, g().style, g().visible], ['Heartland', '#abcdef', { ring: true, named: true, sector: false }, false]);
   assert.throws(() => cmd.updateStarGroup(s.world, core, { name: 'rim' }), /already a group called/);
   // Heights and stalks can be limited to one group.
   cmd.setStarMapOptions(s.world, s.spaceId, { stalks: true, depthFor: core });

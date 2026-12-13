@@ -2,11 +2,12 @@
 // in-memory world and returns the exact row diffs to save (and to undo). Commands never draw anything.
 import { World, Tx, newId } from '../world-model/world.ts';
 import {
-  Engine, canonicalFaces, leafDescendants, hashFaces, parseJSON, type Resolution, type TransitionSpec, type AnnexIntent,
+  Engine, canonicalFaces, leafDescendants, hashFaces, parseJSON, effectTime, CLAIM_SLOTS,
+  type Resolution, type TransitionSpec, type AnnexIntent, type ClaimSlot, type ClaimResolution,
 } from '../temporal-engine/engine.ts';
-import { type Instant, toStore, NEG_INF, compare } from '../core-time/index.ts';
+import { type Instant, toStore, fromStore, NEG_INF, compare, gregorian } from '../core-time/index.ts';
 import {
-  BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind, type MapSpaceRow, type StarRow,
+  BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind, type LayerRow, type MapSpaceRow, type StarRow,
 } from '../world-model/schema.ts';
 import type { Vec3 } from '../geo-kernel/vec.ts';
 import { TooSmallError } from '../geo-kernel/arrangement.ts';
@@ -15,6 +16,11 @@ import {
   DEFAULT_STAR_MAP, STAR_MAP_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, clampStarMapRadius, isStarMap, starMapSettings, laneKey, type StarMapSettings,
 } from '../world-model/star-map.ts';
 import { seedToRow, isStarClass, starGroupStyle, type StarSeed } from '../world-model/stars.ts';
+import { ZONE_ENTITY_TYPE } from '../world-model/star-upgrade.ts';
+import {
+  borderSettings, styleWithBorders, clampTo, pairKey, isPower, LIMITS,
+  type BorderSettings, type PowerShape, type PowerBorder, type Handle, type TreatyLine, type Alliance, type StoredInstant,
+} from '../star-borders/settings.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: RowDiff[]; result: T }
 
@@ -36,6 +42,8 @@ export const BUILTIN_ENTITY_TYPES = [
   { id: 'settlement', name: 'City or settlement', category: 'places' },
   { id: 'unit', name: 'Military unit', category: 'military' },
   { id: 'body', name: 'Planet, moon or habitat', category: 'astronomy' },
+  // An area nobody may hold (star maps): drawn by hand, it keeps every generated border out.
+  { id: ZONE_ENTITY_TYPE.id, name: ZONE_ENTITY_TYPE.name, category: ZONE_ENTITY_TYPE.category },
 ];
 
 export const BUILTIN_EVENT_TYPES = [
@@ -277,6 +285,15 @@ export function deleteStars(world: World, ids: string[]): CommandResult {
       const { cfg } = starMapOf(world, spaceId);
       const lanes = cfg.lanes.filter((l) => !gone.has(l[0]) && !gone.has(l[1]));
       if (lanes.length !== cfg.lanes.length) writeStarSettings(tx, spaceId, { lanes });
+      // A deleted star's own reach and strength go with it. (Claims on it stay in the events that
+      // made them and are passed over, so undoing the deletion brings everything back.)
+      for (const layer of world.all('layer').filter((l) => l.space_id === spaceId)) {
+        const b = borderSettings(layer);
+        const ids = Object.keys(b.stars).filter((id) => gone.has(id));
+        if (!ids.length) continue;
+        for (const id of ids) delete b.stars[id];
+        tx.patch('layer', layer.id, { style: styleWithBorders(layer, b) });
+      }
     }
     for (const s of stars) tx.remove('star', s.id);
   });
@@ -316,7 +333,7 @@ function insertStarMember(tx: Tx, groupId: string, starId: string): void {
 }
 
 /** Make a group of stars on a map (a sector, an alliance, any set the user wants to handle together). */
-export function createStarGroup(world: World, spaceId: string, name: string, options: { color?: string; starIds?: string[]; ring?: boolean; named?: boolean } = {}): CommandResult<string> {
+export function createStarGroup(world: World, spaceId: string, name: string, options: { color?: string; starIds?: string[]; ring?: boolean; named?: boolean; sector?: boolean } = {}): CommandResult<string> {
   starMapOf(world, spaceId);
   const n = name.trim();
   if (!n) throw new Error('Give the group a name.');
@@ -328,25 +345,26 @@ export function createStarGroup(world: World, spaceId: string, name: string, opt
     const id = newId('sgrp');
     tx.insert('star_group', {
       id, space_id: spaceId, name: n, color: options.color ?? GROUP_COLORS[mine.length % GROUP_COLORS.length], sort_order: mine.reduce((m, g) => Math.max(m, g.sort_order + 1), 0),
-      created_seq: world.nextSeq('star_group'), visible: 1, style: JSON.stringify({ ring: options.ring !== false, named: options.named === true }),
+      created_seq: world.nextSeq('star_group'), visible: 1, style: JSON.stringify({ ring: options.ring !== false, named: options.named === true, sector: options.sector === true }),
     });
     for (const s of members) insertStarMember(tx, id, s);
     return id;
   });
 }
 
-export function updateStarGroup(world: World, id: string, patch: Partial<{ name: string; color: string; visible: boolean; ring: boolean; named: boolean }>): CommandResult {
+export function updateStarGroup(world: World, id: string, patch: Partial<{ name: string; color: string; visible: boolean; ring: boolean; named: boolean; sector: boolean }>): CommandResult {
   const g = world.get('star_group', id);
   if (!g) throw new Error('That group no longer exists.');
   const name = patch.name?.trim();
   if (patch.name !== undefined && !name) throw new Error('Give the group a name.');
   if (name && world.all('star_group').some((o) => o.id !== id && o.space_id === g.space_id && o.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already a group called "${name}".`);
   const style = starGroupStyle(g);
-  const label = name && name !== g.name ? `Rename the group "${g.name}" to "${name}"` : patch.visible !== undefined ? `${patch.visible ? 'Show' : 'Hide'} the marks of "${g.name}"` : `Change the group "${g.name}"`;
+  const label = name && name !== g.name ? `Rename the group "${g.name}" to "${name}"` : patch.visible !== undefined ? `${patch.visible ? 'Show' : 'Hide'} the marks of "${g.name}"`
+    : patch.sector !== undefined ? (patch.sector ? `Make "${g.name}" a sector` : `Stop "${g.name}" being a sector`) : `Change the group "${g.name}"`;
   return run(world, label, (tx) => {
     tx.update('star_group', {
       ...g, name: name ?? g.name, color: patch.color ?? g.color, visible: patch.visible === undefined ? g.visible : patch.visible ? 1 : 0,
-      style: JSON.stringify({ ring: patch.ring ?? style.ring, named: patch.named ?? style.named }),
+      style: JSON.stringify({ ring: patch.ring ?? style.ring, named: patch.named ?? style.named, sector: patch.sector ?? style.sector }),
     });
   });
 }
@@ -412,6 +430,22 @@ export function setLayerClipToLand(world: World, id: string, clip: boolean): Com
   return run(world, clip ? `End "${layer.name}" at the coast` : `Let "${layer.name}" cover the sea`, (tx) => tx.patch('layer', id, { style: JSON.stringify(style) }));
 }
 
+/** How strongly a layer's territory is coloured in (0 to 1) and how wide its border lines are drawn. */
+export function setLayerLook(world: World, id: string, patch: { fillOpacity?: number; borderWidth?: number }): CommandResult {
+  const layer = world.get('layer', id);
+  if (!layer) throw new Error('That layer no longer exists.');
+  const style = { ...parseJSON<Record<string, unknown>>(layer.style, {}) };
+  if (patch.fillOpacity !== undefined) {
+    if (!Number.isFinite(patch.fillOpacity)) throw new Error('That is not a number.');
+    style.fillOpacity = Math.round(Math.max(0, Math.min(1, patch.fillOpacity)) * 100) / 100;
+  }
+  if (patch.borderWidth !== undefined) {
+    if (!Number.isFinite(patch.borderWidth)) throw new Error('That is not a number.');
+    style.borderWidth = Math.round(Math.max(0.3, Math.min(6, patch.borderWidth)) * 10) / 10;
+  }
+  return run(world, `Change how "${layer.name}" is drawn`, (tx) => tx.patch('layer', id, { style: JSON.stringify(style) }));
+}
+
 // ---------------------------------------------------------------- entities
 
 export function createEntity(world: World, e: { type_id: string; name: string; color?: string; notes?: string }): CommandResult<string> {
@@ -429,7 +463,25 @@ export function updateEntity(world: World, id: string, patch: Partial<Pick<Entit
 
 export function deleteEntity(world: World, id: string): CommandResult {
   const name = world.get('entity', id)?.name ?? '';
-  return run(world, `Delete "${name}"`, (tx) => tx.remove('entity', id));
+  return run(world, `Delete "${name}"`, (tx) => {
+    // Its border settings, agreements, handles and alliance memberships go with it. What it held
+    // stays recorded in history, where History Health flags it.
+    for (const layer of world.all('layer')) {
+      const b = borderSettings(layer);
+      const pairs = Object.keys(b.pairs).filter((k) => k.split('|').includes(id));
+      const touched = !!b.powers[id] || pairs.length > 0 || b.handles.some((h) => h.power === id) || b.alliances.some((a) => a.members.includes(id))
+        || b.lines.some((l) => l.powers !== 'all' && l.powers.includes(id)) || b.known === id;
+      if (!touched) continue;
+      delete b.powers[id];
+      for (const k of pairs) delete b.pairs[k];
+      b.handles = b.handles.filter((h) => h.power !== id);
+      b.alliances = b.alliances.map((a) => ({ ...a, members: a.members.filter((m) => m !== id) }));
+      b.lines = b.lines.map((l) => (l.powers === 'all' ? l : { ...l, powers: l.powers.filter((m) => m !== id) }));
+      if (b.known === id) b.known = null;
+      tx.patch('layer', layer.id, { style: styleWithBorders(layer, b) });
+    }
+    tx.remove('entity', id);
+  });
 }
 
 // ---------------------------------------------------------------- events
@@ -802,6 +854,397 @@ export function deleteEffect(world: World, effectId: string): CommandResult {
 export function setEffectTransition(world: World, effectId: string, spec: TransitionSpec | null): CommandResult {
   return run(world, 'Change transition', (tx) => tx.patch('effect', effectId, { transition: spec ? JSON.stringify(spec) : '' }));
 }
+
+// ---------------------------------------------------------------- star claims
+// On a star map a power's territory is worked out from the stars it holds (see star-borders/). Who
+// holds a star is history: a claim effect in an event, read by the temporal engine like any other
+// change. A star can also be occupied by a second power, disputed with one, or lie in a power's
+// sphere of influence.
+
+/**
+ * How a claim is dated. 'new' puts it in an event; 'correct' changes what is true on a date, back to
+ * when that was last set; 'auto' records a change on a date, in an event made for that date's border
+ * changes (found again and reused for every further change on the same date).
+ */
+export type ClaimMode = EditMode | { kind: 'auto'; t: Instant };
+
+export interface ClaimInput {
+  spaceId: string; layerId: string; starIds: string[];
+  /** What is being set: who owns the stars (the default), who occupies them, who disputes them, or whose sphere of influence they lie in. */
+  slot?: ClaimSlot;
+  /** The power, or null for nobody (release the stars, end the occupation or dispute, leave the sphere). */
+  value: string | null;
+  mode: ClaimMode;
+}
+
+const AUTO_CLAIM_FIELDS = '{"auto":"claims"}';
+
+function starNames(world: World, ids: string[]): string {
+  if (ids.length === 1) return world.get('star', ids[0])?.name ?? 'a star';
+  return `${ids.length} stars`;
+}
+
+function claimLabel(world: World, ids: string[], slot: ClaimSlot, value: string | null): string {
+  const stars = starNames(world, ids), who = value ? world.get('entity', value)?.name ?? 'someone' : '';
+  if (slot === 'owner') return value ? `Give ${stars} to ${who}` : `Release ${stars}`;
+  if (slot === 'occupier') return value ? `${who} occupies ${stars}` : `End the occupation of ${stars}`;
+  if (slot === 'rival') return value ? `${who} disputes ${stars}` : `End the dispute over ${stars}`;
+  return value ? `Put ${stars} in the sphere of influence of ${who}` : `Take ${stars} out of every sphere of influence`;
+}
+
+function appendClaims(tx: Tx, effectId: string, entries: ClaimResolution['stars']): void {
+  const ef = tx.world.get('effect', effectId)!;
+  const res = parseJSON<Partial<ClaimResolution>>(ef.resolution, {});
+  const stars = Array.isArray(res.stars) ? res.stars : [];
+  tx.patch('effect', effectId, { resolution: JSON.stringify({ stars: [...stars, ...entries] } satisfies ClaimResolution) });
+}
+
+function insertClaimEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; at: Instant | null; entries: ClaimResolution['stars'] }): string {
+  const id = newId('eff');
+  const at = o.at ? toStore(o.at) : null;
+  tx.insert('effect', {
+    id, event_id: o.eventId, ordinal: nextOrdinal(tx.world, o.eventId), kind: 'claim', space_id: o.spaceId, layer_id: o.layerId,
+    at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent: JSON.stringify({ op: 'claim' }),
+    resolution: JSON.stringify({ stars: o.entries } satisfies ClaimResolution), basis_hash: '',
+  });
+  return id;
+}
+
+/** The event that holds the border changes made on one date without naming an event (made on first use). */
+function autoClaimEvent(tx: Tx, t: Instant): string {
+  const [day, ms] = toStore(t);
+  const found = tx.world.all('event').find((e) => e.fields === AUTO_CLAIM_FIELDS && e.start_day === day && e.start_ms === ms && e.end_day === null && (!e.variant_group || e.variant_active === 1));
+  if (found) return found.id;
+  const id = insertEventIn(tx, { name: `Border changes, ${gregorian.format(t, t.ms ? 'minute' : 'day')}`, start: t });
+  tx.patch('event', id, { fields: AUTO_CLAIM_FIELDS });
+  return id;
+}
+
+/**
+ * Change who holds stars: their owner, or who occupies or disputes them, or whose sphere they lie in.
+ * Stars that already are as asked are left alone; the result says how many changed. Giving a star
+ * a new owner (or none) also ends any occupation or dispute recorded on it.
+ */
+export function claimStars(world: World, engine: Engine, o: ClaimInput): CommandResult<{ changed: string[]; eventId: string | null }> {
+  const slot = o.slot ?? 'owner';
+  if (!CLAIM_SLOTS.includes(slot)) throw new Error('That is not a way to hold a star.');
+  checkTarget(world, { spaceId: o.spaceId, layerId: o.layerId, value: o.value, mode: o.mode.kind === 'auto' ? undefined : o.mode });
+  if (!starMapSettings(world.get('map_space', o.spaceId))) throw new Error('Stars can only be held on a star map.');
+  const who = o.value ? world.get('entity', o.value)! : null;
+  if (who && !isPower(who)) throw new Error(`"${who.name}" cannot hold stars. Only countries and factions can.`);
+  const ids = [...new Set(o.starIds)];
+  if (!ids.length) throw new Error('Choose at least one star.');
+  for (const id of ids) if (world.get('star', id)?.space_id !== o.spaceId) throw new Error('That star no longer exists.');
+  const layer = world.get('layer', o.layerId)!;
+  const borders = borderSettings(layer);
+  if (who && borders.powers[who.id]?.locked) throw new Error(`"${who.name}" is locked. Unlock it in the list of powers to change what it holds.`);
+  // The moment the change takes hold, for telling what is true just now.
+  const mode = o.mode;
+  const t = mode.kind === 'correct' || mode.kind === 'auto' ? mode.t : mode.at ?? effectTime({ at_day: null, at_ms: null } as EffectRow, world.get('event', mode.eventId)!);
+  const state = engine.claimState(o.layerId, t).stars;
+  let lockedOwner: EntityRow | null = null, needsOwner = 0, own = 0;
+  const change = ids.filter((id) => {
+    const now = state.get(id);
+    if ((now?.[slot] ?? null) === o.value) return false;
+    const owner = now?.owner ?? null;
+    if (slot === 'owner' && owner && borders.powers[owner]?.locked) { lockedOwner = world.get('entity', owner) ?? null; return false; }
+    if ((slot === 'occupier' || slot === 'rival') && o.value) {
+      if (!owner) { needsOwner++; return false; }
+      if (owner === o.value) { own++; return false; }
+    }
+    if (slot === 'sphere' && o.value && owner === o.value) { own++; return false; }
+    return true;
+  });
+  if (!change.length) {
+    if (lockedOwner) throw new Error(`"${(lockedOwner as EntityRow).name}" is locked. Unlock it in the list of powers to change what it holds.`);
+    if (needsOwner) throw new Error(ids.length === 1 ? 'Nobody holds this star yet. Give it to a power first.' : 'Nobody holds these stars yet. Give them to a power first.');
+    if (own) throw new Error(`${who!.name} already holds ${ids.length === 1 ? 'this star' : 'these stars'}.`);
+  }
+  return run(world, claimLabel(world, change.length ? change : ids, slot, o.value), (tx) => {
+    if (!change.length) return { changed: [], eventId: null };
+    const entries = (starIds: string[]): ClaimResolution['stars'] => {
+      const out: ClaimResolution['stars'] = [[starIds, slot, o.value]];
+      if (slot === 'owner') {
+        // A new owner (or none) ends an occupation or a dispute.
+        for (const extra of ['occupier', 'rival'] as const) {
+          const set = starIds.filter((id) => !!state.get(id)?.[extra] || !!engine.claimLatest(o.layerId, id, extra, t)?.value);
+          if (set.length) out.push([set, extra, null]);
+        }
+      }
+      return out;
+    };
+    if (mode.kind === 'correct') {
+      // Change it from the moment the present state was set, inside the change that set it.
+      const groups = new Map<string, string[]>();
+      for (const id of change) {
+        const key = engine.claimLatest(o.layerId, id, slot, t)?.effectId ?? '';
+        const l = groups.get(key);
+        if (l) l.push(id); else groups.set(key, [id]);
+      }
+      for (const [effectId, starIds] of groups) {
+        if (effectId && world.get('effect', effectId)) { appendClaims(tx, effectId, entries(starIds)); continue; }
+        const base = world.all('effect').find((f) => f.event_id === BASE_EVENT_ID && f.layer_id === o.layerId && f.kind === 'claim');
+        if (base) appendClaims(tx, base.id, entries(starIds));
+        else insertClaimEffect(tx, { eventId: BASE_EVENT_ID, spaceId: o.spaceId, layerId: o.layerId, at: null, entries: entries(starIds) });
+      }
+      return { changed: change, eventId: null };
+    }
+    const eventId = mode.kind === 'auto' ? autoClaimEvent(tx, mode.t) : mode.eventId;
+    const at = mode.kind === 'auto' ? null : mode.at ?? null;
+    const stored = at ? toStore(at) : null;
+    const same = world.all('effect').find((f) => f.event_id === eventId && f.kind === 'claim' && f.layer_id === o.layerId && f.at_day === (stored ? stored[0] : null) && f.at_ms === (stored ? stored[1] : null));
+    if (same) appendClaims(tx, same.id, entries(change));
+    else insertClaimEffect(tx, { eventId, spaceId: o.spaceId, layerId: o.layerId, at, entries: entries(change) });
+    return { changed: change, eventId };
+  });
+}
+
+// ---------------------------------------------------------------- how borders are shaped
+// Reach, roundness and the rest are rules for drawing, kept with the layer (star-borders/settings.ts).
+// They are not history: they apply on every date.
+
+function bordersOf(world: World, layerId: string): { layer: LayerRow; b: BorderSettings } {
+  const layer = world.get('layer', layerId);
+  if (!layer) throw new Error('That layer no longer exists.');
+  if (layer.kind !== 'partition' || !starMapSettings(world.get('map_space', layer.space_id))) throw new Error('Only a territory layer of a star map has generated borders.');
+  return { layer, b: borderSettings(layer) };
+}
+
+function changeBorders<T>(world: World, layerId: string, label: string, fn: (b: BorderSettings) => T): CommandResult<T> {
+  const { layer, b } = bordersOf(world, layerId);
+  return run(world, label, (tx) => {
+    const result = fn(b);
+    const style = styleWithBorders(layer, b);
+    if (style !== layer.style) tx.patch('layer', layer.id, { style });
+    return result;
+  });
+}
+
+const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+const SHAPE_KEYS = ['reach', 'roundness', 'bridging', 'strength', 'tidy'] as const;
+const SHAPE_WORDS: Record<keyof PowerShape | 'sphere' | 'known' | 'gap', string> = {
+  reach: 'reach', roundness: 'roundness', bridging: 'bridging', strength: 'strength', tidy: 'tidying', sphere: 'sphere of influence', known: 'known space', gap: 'gap',
+};
+
+export interface MapBorderPatch extends Partial<PowerShape> { on?: boolean; gap?: number; rings?: boolean; names?: boolean; rankReach?: [number, number, number]; known?: string | null }
+
+/** Change the values every power starts from, and the map-wide switches. */
+export function setMapBorders(world: World, layerId: string, patch: MapBorderPatch, label?: string): CommandResult {
+  const keys = Object.keys(patch) as Array<keyof MapBorderPatch>;
+  const auto = patch.on !== undefined ? (patch.on ? 'Work borders out from held stars' : 'Stop working borders out from held stars')
+    : keys.length === 1 && keys[0] in SHAPE_WORDS ? `Change the ${SHAPE_WORDS[keys[0] as keyof typeof SHAPE_WORDS]} of every power` : 'Change how borders are drawn';
+  return changeBorders(world, layerId, label ?? auto, (b) => {
+    for (const k of SHAPE_KEYS) { const v = patch[k]; if (v !== undefined) { if (!finite(v)) throw new Error('That is not a number.'); b.defaults = { ...b.defaults, [k]: clampTo(k, v) }; } }
+    if (patch.gap !== undefined) { if (!finite(patch.gap)) throw new Error('That is not a number.'); b.gap = clampTo('gap', patch.gap); }
+    if (patch.on !== undefined) b.on = patch.on;
+    if (patch.rings !== undefined) b.rings = patch.rings;
+    if (patch.names !== undefined) b.names = patch.names;
+    if (patch.rankReach) { if (patch.rankReach.length !== 3 || !patch.rankReach.every(finite)) throw new Error('That is not a number.'); b.rankReach = patch.rankReach.map((v) => clampTo('rankReach', v)) as [number, number, number]; }
+    if (patch.known !== undefined) {
+      if (patch.known && patch.known !== 'all' && !isPower(world.get('entity', patch.known))) throw new Error('That power no longer exists.');
+      b.known = patch.known;
+    }
+  });
+}
+
+/** A power's own border values. A value given as null goes back to following the map's value. */
+export type PowerBorderPatch = { [K in keyof PowerBorder]?: PowerBorder[K] | null };
+
+export function setPowerBorder(world: World, layerId: string, powerId: string, patch: PowerBorderPatch, label?: string): CommandResult {
+  const e = world.get('entity', powerId);
+  if (!isPower(e)) throw new Error('That power no longer exists.');
+  const keys = Object.keys(patch) as Array<keyof PowerBorder>;
+  const auto = patch.hidden !== undefined && patch.hidden !== null ? `${patch.hidden ? 'Hide' : 'Show'} the territory of ${e!.name}`
+    : patch.locked !== undefined && patch.locked !== null ? `${patch.locked ? 'Lock' : 'Unlock'} ${e!.name}`
+    : keys.length === 1 && keys[0] in SHAPE_WORDS ? `Change the ${SHAPE_WORDS[keys[0] as keyof typeof SHAPE_WORDS]} of ${e!.name}` : `Change the border of ${e!.name}`;
+  return changeBorders(world, layerId, label ?? auto, (b) => {
+    const p: PowerBorder = { ...b.powers[powerId] };
+    for (const k of [...SHAPE_KEYS, 'sphere', 'known'] as const) {
+      const v = patch[k];
+      if (v === undefined) continue;
+      if (v === null) { delete p[k]; continue; }
+      if (!finite(v)) throw new Error('That is not a number.');
+      p[k] = clampTo(k, v);
+      if ((k === 'sphere' || k === 'known') && p[k] === 0) delete p[k];
+    }
+    for (const k of ['hidden', 'locked'] as const) {
+      const v = patch[k];
+      if (v === undefined) continue;
+      if (v) p[k] = true; else delete p[k];
+    }
+    if (Object.keys(p).length) b.powers[powerId] = p; else delete b.powers[powerId];
+  });
+}
+
+/** Stars' own reach and strength, where they should differ from their holder's (null: follow the holder again). */
+export function setStarBorder(world: World, layerId: string, starIds: string[], patch: { reach?: number | null; strength?: number | null }): CommandResult {
+  const { layer } = bordersOf(world, layerId);
+  if (!starIds.length) throw new Error('Choose at least one star.');
+  for (const id of starIds) if (world.get('star', id)?.space_id !== layer.space_id) throw new Error('That star no longer exists.');
+  const what = patch.reach !== undefined && patch.strength === undefined ? 'reach' : patch.strength !== undefined && patch.reach === undefined ? 'strength' : 'reach and strength';
+  return changeBorders(world, layerId, `Change the ${what} of ${starNames(world, starIds)}`, (b) => {
+    for (const id of starIds) {
+      const s = { ...b.stars[id] };
+      for (const k of ['reach', 'strength'] as const) {
+        const v = patch[k];
+        if (v === undefined) continue;
+        if (v === null) { delete s[k]; continue; }
+        if (!finite(v)) throw new Error('That is not a number.');
+        s[k] = clampTo(k, v);
+      }
+      if (Object.keys(s).length) b.stars[id] = s; else delete b.stars[id];
+    }
+  });
+}
+
+/** What two powers keep between them: an empty strip (null: the map's value), shown as a named neutral zone or not. */
+export function setPairBorder(world: World, layerId: string, a: string, c: string, patch: { gap?: number | null; neutral?: boolean; name?: string }): CommandResult {
+  const ea = world.get('entity', a), ec = world.get('entity', c);
+  if (!isPower(ea) || !isPower(ec) || a === c) throw new Error('Choose two different powers.');
+  return changeBorders(world, layerId, `Change the border between ${ea!.name} and ${ec!.name}`, (b) => {
+    const key = pairKey(a, c);
+    const p = { ...b.pairs[key] };
+    if (patch.gap !== undefined) {
+      if (patch.gap === null) delete p.gap;
+      else { if (!finite(patch.gap)) throw new Error('That is not a number.'); p.gap = clampTo('gap', patch.gap); }
+    }
+    if (patch.neutral !== undefined) { if (patch.neutral) p.neutral = true; else delete p.neutral; }
+    if (patch.name !== undefined) { if (patch.name.trim()) p.name = patch.name.trim(); else delete p.name; }
+    if (Object.keys(p).length) b.pairs[key] = p; else delete b.pairs[key];
+  });
+}
+
+function checkPlace(world: World, spaceId: string, x: number, y: number): void {
+  const { cfg } = starMapOf(world, spaceId);
+  if (!finite(x) || !finite(y)) throw new Error('That is not a place on the map.');
+  if (Math.hypot(x, y) > cfg.radiusLy * 1.5 + 1e-6) throw new Error('That is too far outside the map.');
+}
+
+const dates = (d: { from?: StoredInstant; until?: StoredInstant }): { from: StoredInstant; until: StoredInstant } => {
+  const from = d.from ?? null, until = d.until ?? null;
+  if (from && until && compare(fromStore(until[0], until[1]), fromStore(from[0], from[1])) <= 0) throw new Error('It cannot end before it starts.');
+  return { from, until };
+};
+
+/** Add a handle: a point in empty space that pulls a power's border out to it, or pushes borders away. */
+export function addHandle(world: World, layerId: string, h: { x: number; y: number; power: string | null; kind?: 'pull' | 'push'; radius?: number }): CommandResult<string> {
+  const { layer } = bordersOf(world, layerId);
+  checkPlace(world, layer.space_id, h.x, h.y);
+  const kind = h.kind ?? 'pull';
+  const e = h.power ? world.get('entity', h.power) : null;
+  if (h.power && !isPower(e)) throw new Error('That power no longer exists.');
+  if (kind === 'pull' && !e) throw new Error('Choose the power whose border the handle pulls.');
+  return changeBorders(world, layerId, kind === 'pull' ? `Add a handle that pulls the border of ${e!.name}` : `Add a handle that pushes ${e ? `the border of ${e.name}` : 'every border'} away`, (b) => {
+    const id = newId('hnd');
+    b.handles.push({ id, x: h.x, y: h.y, power: h.power, kind, radius: clampTo('radius', h.radius ?? 3), from: null, until: null });
+    return id;
+  });
+}
+
+export function updateHandle(world: World, layerId: string, id: string, patch: Partial<Omit<Handle, 'id'>>, label?: string): CommandResult {
+  const { layer, b } = bordersOf(world, layerId);
+  const h = b.handles.find((x) => x.id === id);
+  if (!h) throw new Error('That handle no longer exists.');
+  const next: Handle = { ...h, ...patch, id };
+  checkPlace(world, layer.space_id, next.x, next.y);
+  if (next.power && !isPower(world.get('entity', next.power))) throw new Error('That power no longer exists.');
+  if (next.kind === 'pull' && !next.power) throw new Error('Choose the power whose border the handle pulls.');
+  if (!finite(next.radius)) throw new Error('That is not a number.');
+  next.radius = clampTo('radius', next.radius);
+  Object.assign(next, dates(next));
+  const moved = patch.x !== undefined || patch.y !== undefined;
+  return changeBorders(world, layerId, label ?? (moved ? 'Move a handle' : 'Change a handle'), (bb) => { bb.handles = bb.handles.map((x) => (x.id === id ? next : x)); });
+}
+
+export function deleteHandle(world: World, layerId: string, id: string): CommandResult {
+  const { b } = bordersOf(world, layerId);
+  if (!b.handles.some((x) => x.id === id)) throw new Error('That handle no longer exists.');
+  return changeBorders(world, layerId, 'Remove a handle', (bb) => { bb.handles = bb.handles.filter((x) => x.id !== id); });
+}
+
+/** Draw a treaty line: a line the powers it binds may not cross. */
+export function addTreatyLine(world: World, layerId: string, l: { points: Array<[number, number]>; name?: string; powers?: 'all' | string[] }): CommandResult<string> {
+  const { layer, b } = bordersOf(world, layerId);
+  const points: Array<[number, number]> = [];
+  for (const p of l.points) {
+    checkPlace(world, layer.space_id, p[0], p[1]);
+    const last = points[points.length - 1];
+    if (!last || Math.hypot(last[0] - p[0], last[1] - p[1]) > 1e-6) points.push([p[0], p[1]]);
+  }
+  if (points.length < 2) throw new Error('A treaty line needs at least two points.');
+  if (points.length > 500) throw new Error('That line has too many points.');
+  const powers = l.powers ?? 'all';
+  if (powers !== 'all') for (const p of powers) if (!isPower(world.get('entity', p))) throw new Error('That power no longer exists.');
+  const taken = new Set(b.lines.map((x) => x.name.toLowerCase()));
+  let name = l.name?.trim() ?? '';
+  for (let n = b.lines.length + 1; !name; n++) if (!taken.has(`treaty line ${n}`)) name = `Treaty line ${n}`;
+  return changeBorders(world, layerId, `Draw the treaty line "${name}"`, (bb) => {
+    const id = newId('trl');
+    bb.lines.push({ id, name, points, powers, from: null, until: null });
+    return id;
+  });
+}
+
+export function updateTreatyLine(world: World, layerId: string, id: string, patch: Partial<Omit<TreatyLine, 'id'>>): CommandResult {
+  const { layer, b } = bordersOf(world, layerId);
+  const l = b.lines.find((x) => x.id === id);
+  if (!l) throw new Error('That treaty line no longer exists.');
+  const next: TreatyLine = { ...l, ...patch, id };
+  next.name = next.name.trim();
+  if (!next.name) throw new Error('Give the line a name.');
+  if (next.points.length < 2) throw new Error('A treaty line needs at least two points.');
+  for (const p of next.points) checkPlace(world, layer.space_id, p[0], p[1]);
+  if (next.powers !== 'all') for (const p of next.powers) if (!isPower(world.get('entity', p))) throw new Error('That power no longer exists.');
+  Object.assign(next, dates(next));
+  return changeBorders(world, layerId, `Change the treaty line "${l.name}"`, (bb) => { bb.lines = bb.lines.map((x) => (x.id === id ? next : x)); });
+}
+
+export function deleteTreatyLine(world: World, layerId: string, id: string): CommandResult {
+  const { b } = bordersOf(world, layerId);
+  const l = b.lines.find((x) => x.id === id);
+  if (!l) throw new Error('That treaty line no longer exists.');
+  return changeBorders(world, layerId, `Remove the treaty line "${l.name}"`, (bb) => { bb.lines = bb.lines.filter((x) => x.id !== id); });
+}
+
+/** Make an alliance: several powers drawn as one bloc, with one outline round all of them. */
+export function createAlliance(world: World, layerId: string, name: string, o: { members?: string[]; color?: string } = {}): CommandResult<string> {
+  const { b } = bordersOf(world, layerId);
+  const n = name.trim();
+  if (!n) throw new Error('Give the alliance a name.');
+  if (b.alliances.some((a) => a.name.toLowerCase() === n.toLowerCase())) throw new Error(`There is already an alliance called "${n}".`);
+  const members = [...new Set(o.members ?? [])];
+  for (const m of members) if (!isPower(world.get('entity', m))) throw new Error('That power no longer exists.');
+  return changeBorders(world, layerId, `Create the alliance "${n}"`, (bb) => {
+    const id = newId('ali');
+    bb.alliances.push({ id, name: n, color: o.color ?? GROUP_COLORS[(bb.alliances.length + 3) % GROUP_COLORS.length], members, from: null, until: null });
+    return id;
+  });
+}
+
+export function updateAlliance(world: World, layerId: string, id: string, patch: Partial<Omit<Alliance, 'id'>>): CommandResult {
+  const { b } = bordersOf(world, layerId);
+  const a = b.alliances.find((x) => x.id === id);
+  if (!a) throw new Error('That alliance no longer exists.');
+  const next: Alliance = { ...a, ...patch, id };
+  next.name = next.name.trim();
+  if (!next.name) throw new Error('Give the alliance a name.');
+  if (b.alliances.some((x) => x.id !== id && x.name.toLowerCase() === next.name.toLowerCase())) throw new Error(`There is already an alliance called "${next.name}".`);
+  next.members = [...new Set(next.members)];
+  for (const m of next.members) if (!isPower(world.get('entity', m))) throw new Error('That power no longer exists.');
+  Object.assign(next, dates(next));
+  const label = patch.members ? `Change who belongs to "${a.name}"` : patch.name && next.name !== a.name ? `Rename the alliance "${a.name}" to "${next.name}"` : `Change the alliance "${a.name}"`;
+  return changeBorders(world, layerId, label, (bb) => { bb.alliances = bb.alliances.map((x) => (x.id === id ? next : x)); });
+}
+
+export function deleteAlliance(world: World, layerId: string, id: string): CommandResult {
+  const { b } = bordersOf(world, layerId);
+  const a = b.alliances.find((x) => x.id === id);
+  if (!a) throw new Error('That alliance no longer exists.');
+  return changeBorders(world, layerId, `Delete the alliance "${a.name}"`, (bb) => { bb.alliances = bb.alliances.filter((x) => x.id !== id); });
+}
+
+/** The limits of each border value, for the interface's sliders. */
+export const BORDER_LIMITS = LIMITS;
 
 // ---------------------------------------------------------------- border geometry ("correct for all time")
 

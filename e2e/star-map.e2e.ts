@@ -10,7 +10,7 @@ import { laneShape } from '../src/render-engine/stars.ts';
 
 const h = new Harness('star-map', 4396);
 const at = (x: number, y: number): LL => planeToLonLat(x, y);
-const UNION = 'Sol Union';
+const UNION = 'Sol Union', LEAGUE = 'Vegan League';
 
 interface StarInfo { id: string; name: string; x: number; y: number; height: number; lon: number; lat: number; distance: number; cls: string; rank: number; visibility: number; locked: boolean; source: string }
 
@@ -24,6 +24,21 @@ const groups = () => read<Array<{ name: string; size: number }>>('s.scene.groups
 const text = async (testId: string) => (await h.page.getByTestId(testId).textContent()) ?? '';
 /** Wait until something read from the live state is true. */
 const until = (expr: string) => h.page.waitForFunction(`(() => { const s = window.__mapmaker.store; return ${expr}; })()`, undefined, { timeout: 8000 });
+
+/** Who holds a star on a date (and who occupies and disputes it, and whose sphere it is in), by name. */
+const claim = (name: string, date: string) => h.hook<{ owner: string | null; occupier: string | null; rival: string | null; sphere: string | null } | undefined>('claimOf', name, date);
+/** Whose territory a place on the star map's plane is in on a date, by the borders worked out from the stars. */
+const ground = (x: number, y: number, date: string) => h.hook<string | null | undefined>('territoryAt', x, y, date);
+/** Leave the field being typed in, so that the next key goes to the map. */
+const blur = () => h.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+const setNumber = async (testId: string, value: string) => { const f = h.page.getByTestId(testId); await f.fill(value); await f.press('Enter'); await blur(); };
+const setDate = async (date: string) => { await h.setDate(date); await blur(); };
+const newPower = async (name: string) => {
+  await h.page.getByTestId('new-power').click();
+  await h.page.getByTestId('new-entity-name').fill(name);
+  await h.page.getByTestId('new-entity-create').click();
+  await h.page.getByTestId('entity-panel').waitFor();
+};
 
 /** Brightest colour channel of the map canvas at a page position. */
 async function canvasLight(p: Pt): Promise<number> {
@@ -88,7 +103,11 @@ try {
     const home = list[0];
     // A star with nothing else close by on screen, so clicks and pixel readings are its own.
     const pages = await Promise.all(list.map((x) => h.toPage([x.lon, x.lat])));
-    const i = list.findIndex((x, k) => k > 0 && pages.every((q, j) => j === k || Math.hypot(q[0] - pages[k][0], q[1] - pages[k][1]) > 26));
+    const apart = (k: number) => pages.every((q, j) => j === k || Math.hypot(q[0] - pages[k][0], q[1] - pages[k][1]) > 26);
+    // Better still, one that no neighbour's name can be written across (names go beside, above or below their star).
+    const clear = (k: number) => pages.every((q, j) => { const dx = Math.abs(q[0] - pages[k][0]), dy = Math.abs(q[1] - pages[k][1]); return j === k || !((dy < 18 && dx < 190) || (dx < 100 && dy < 40)); });
+    let i = list.findIndex((x, k) => k > 0 && apart(k) && clear(k));
+    if (i < 0) i = list.findIndex((x, k) => k > 0 && apart(k));
     assert.ok(i > 0, 'the field has a star standing on its own');
     const target = list[i], p = pages[i];
     await page.mouse.move(p[0] + 1, p[1] + 1);
@@ -407,57 +426,256 @@ try {
     await h.saved();
   });
 
-  await h.step('Territory mode: powers on number keys, a border drawn, history recorded', async () => {
+  await h.step('Territory mode: stars are claimed and the border draws itself round them', async () => {
     await page.getByTestId('mode-territory').click();
+    assert.equal(await read('s.tool'), 'select');
     assert.match(await text('tool-options'), /Map date/);
-    await h.newCountry(UNION);
+    assert.match(await text('borders-summary'), /0 of 0 powers hold territory/);
+    await newPower(UNION);
     await page.keyboard.press('1');
-    assert.equal(await read('s.tool'), 'lasso');
+    assert.equal(await read('s.tool'), 'claim', 'a number key takes up the Claim tool for that power');
     assert.equal(await read('s.world.get("entity", s.paintValue).name'), UNION);
-    const sun = await h.toPage([0, 0]);
-    const r10 = (await h.toPage(at(10, 0)))[0] - sun[0];
-    await h.drawLasso(blob(sun[0], sun[1], r10 * 1.3, r10 * 1.3));
-    await page.getByTestId('choice-correct').click();
-    await page.getByTestId('confirm-edit').click();
-    await h.waitOwner([0, 0], '2200', UNION);
-    const dog = await star('Dog Star'), vega = await star('Vega');
-    assert.equal(await h.ownerAt([dog.lon, dog.lat], '2200'), UNION, 'Sirius (8.6 light-years) is inside');
-    assert.equal(await h.ownerAt([vega.lon, vega.lat], '2200'), null, 'Vega (25 light-years) is outside');
-    // In 2350 the Union founds a colony around Vega.
-    await page.getByRole('button', { name: '+ Event' }).click();
-    await page.getByTestId('event-name').fill('Vega expedition');
-    await page.getByTestId('event-start').fill('2350');
-    await page.getByTestId('event-start').press('Enter');
-    await page.getByTestId('event-create').click();
-    await page.getByTestId('tool-lasso').click();
-    const vp = await h.toPage([vega.lon, vega.lat]);
-    await h.drawLasso(blob(vp[0], vp[1], r10 * 0.8, r10 * 0.8));
-    await page.getByTestId('recording').getByRole('button', { name: 'Stop' }).click();
-    await h.saved();
-    assert.equal(await h.ownerAt([vega.lon, vega.lat], '2300'), null);
-    assert.equal(await h.ownerAt([vega.lon, vega.lat], '2400'), UNION);
-    await h.setDate('2400');
-    await page.getByTestId('tool-select').click();
+    // Closer in: the Sun and Vega both in view.
+    const vega0 = await star('Vega');
+    const mid = await h.toPage(at(vega0.x / 2, vega0.y / 2));
+    await page.mouse.move(mid[0], mid[1]);
+    for (let i = 0; i < 12 && (await h.toPage(at(10, 0)))[0] - (await h.toPage(at(0, 0)))[0] < 140; i++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(60); }
+    const list = await stars();
+    // A place 1.6 light-years from the Sun with nothing drawn near it, to read the colour of the ground.
+    let spot: [number, number] = [-1.6, 0], far = -1;
+    for (let a = 100; a <= 260; a += 10) {
+      const x = 1.6 * Math.cos((a * Math.PI) / 180), y = 1.6 * Math.sin((a * Math.PI) / 180);
+      const d = Math.min(...list.map((q) => Math.hypot(q.x - x, q.y - y)));
+      if (d > far) { far = d; spot = [x, y]; }
+    }
+    await pointerAway();
+    const spotAt = await h.toPage(at(...spot));
+    const dark = await canvasLight(spotAt);
+    assert.ok(dark < 70, `empty space is dark (${dark})`);
+    assert.equal(await ground(0, 0, '2200'), null, 'nobody holds anything yet');
+    // One click on a star gives it to the power in hand; set up this way, it is theirs from the beginning.
+    const sun = await where('Sun');
+    await page.mouse.click(sun[0], sun[1]);
+    await until('[...s.engine.claimState(s.layerId, s.time).stars.values()].filter((c) => c.owner).length === 1');
+    assert.equal((await claim('Sun', '2200'))?.owner, UNION);
+    assert.equal((await claim('Sun', '1000'))?.owner, UNION, 'set up, not dated');
+    assert.equal(await read('s.world.all("event").length'), 1, 'setting up adds nothing to the timeline');
+    // A lone star gets a circle of the map's reach: 4 light-years, and 1.2 times that for a major star like the Sun.
+    assert.equal((await star('Sun')).rank, 1);
+    assert.equal(await ground(0, 0, '2200'), UNION);
+    assert.equal(await ground(spot[0] * 2.75, spot[1] * 2.75, '2200'), UNION, '4.4 light-years out is inside');
+    assert.equal(await ground(spot[0] * 3.3, spot[1] * 3.3, '2200'), null, '5.3 light-years out is outside');
+    await pointerAway();
+    assert.ok(await canvasLight(spotAt) > dark + 25, 'the territory is coloured in');
+    assert.ok(await canvasLight(sun) > 200, 'the star still shows through it');
+    assert.match(await text('power-facts'), /holds 1 star(?!s)/);
+    assert.match(await text('power-facts'), /about 7\d square light-years/, 'a circle 4.8 light-years in radius');
+    // The map's reach, typed as a number: every border follows at once.
+    await page.keyboard.press('Escape');
+    await page.getByTestId('borders-panel').waitFor();
+    assert.match(await text('borders-summary'), /1 of 1 power holds territory/);
+    await setNumber('map-reach-number', '5');
+    await until('s.borderSettings.defaults.reach === 5');
+    assert.equal(await ground(spot[0] * 3.3, spot[1] * 3.3, '2200'), UNION, 'with a reach of 5 (6 for the Sun), 5.3 light-years out is inside');
+    // A slider tries its value on the map while it moves and saves it when let go.
+    await page.getByTestId('map-roundness').press('ArrowRight');
+    await until('s.borderSettings.defaults.roundness === 0.41 && s.borderPreview === null');
+    await page.getByTestId('map-roundness').press('ArrowLeft');
+    await until('s.borderSettings.defaults.roundness === 0.4 && s.borderPreview === null');
+    await blur();
+    // A sweep takes every star it passes.
+    await page.getByTestId('claim-sweep').selectOption('45');
+    const dog = await where('Dog Star'), procyon = await where('Procyon');
+    await page.mouse.move(dog[0], dog[1]);
+    await page.mouse.down();
+    await page.mouse.move(procyon[0], procyon[1], { steps: 8 });
+    await page.mouse.up();
+    await until('[...s.engine.claimState(s.layerId, s.time).stars.values()].filter((c) => c.owner).length >= 3');
+    assert.equal((await claim('Dog Star', '2200'))?.owner, UNION);
+    assert.equal((await claim('Procyon', '2200'))?.owner, UNION);
+    const held = await read<number>('[...s.engine.claimState(s.layerId, s.time).stars.values()].filter((c) => c.owner).length');
+    assert.equal(await page.getByTestId('entity-row').filter({ hasText: UNION }).getByTestId('power-stars').textContent(), `${held} ★`);
+    await page.getByTestId('claim-sweep').selectOption('0');
+    // Alt releases a star; undo gives it back.
+    await page.keyboard.down('Alt');
+    await page.mouse.click(procyon[0], procyon[1]);
+    await page.keyboard.up('Alt');
+    await until(`[...s.engine.claimState(s.layerId, s.time).stars.values()].filter((c) => c.owner).length === ${held - 1}`);
+    assert.equal((await claim('Procyon', '2200'))?.owner, null);
+    await page.getByTestId('undo').click();
+    await until(`[...s.engine.claimState(s.layerId, s.time).stars.values()].filter((c) => c.owner).length === ${held}`);
+    // A power's own reach, and back to the map's.
     await page.getByTestId('entity-row').filter({ hasText: UNION }).click();
-    assert.match((await page.getByTestId('entity-panel').textContent()) ?? '', /square light-years on the map/);
-    await h.screenshot('territory-2400');
-    // Stars stay visible over the territory, and say who holds them.
-    const dp = await h.toPage([dog.lon, dog.lat]);
-    assert.ok(await canvasLight(dp) > 200);
-    await page.mouse.move(dp[0] + 1, dp[1] + 1);
+    const area = async () => Number(/about ([\d,]+) square light-years/.exec(await text('power-facts'))![1].replace(/,/g, ''));
+    const wide = await area();
+    await setNumber('power-reach-number', '3');
+    await until('Object.values(s.borderSettings.powers)[0]?.reach === 3');
+    assert.ok(await area() < wide * 0.7, 'a shorter reach holds less ground');
+    await page.getByTestId('power-reach-reset').click();
+    await until('Object.values(s.borderSettings.powers)[0]?.reach === undefined');
+    assert.equal(await area(), wide);
+    // The star under the pointer says who holds it.
+    await page.mouse.move(dog[0] + 1, dog[1] + 1);
     await page.getByTestId('star-tip').waitFor();
     assert.match(await text('star-tip'), new RegExp(`Held by\\s+${UNION}`));
-    // Clicking a place offers its nearest star, and the way to it in Stars mode.
-    await page.mouse.click(dp[0], dp[1]);
+    await h.saved();
+    await h.screenshot('territory-claimed');
+  });
+
+  await h.step('Shaping a border: a handle, a treaty line, a neutral zone, an area drawn by hand', async () => {
+    const dog = await star('Dog Star');
+    const k = Math.hypot(dog.x, dog.y);
+    // Out beyond the border, on the far side from Sirius: nobody's.
+    const q: [number, number] = [(-dog.x / k) * 9.5, (-dog.y / k) * 9.5];
+    assert.equal(await ground(q[0], q[1], '2200'), null);
+    await page.keyboard.press('h');
+    assert.equal(await read('s.tool'), 'handle');
+    assert.equal(await read('s.world.get("entity", s.paintValue).name'), UNION);
+    const qAt = await h.toPage(at(...q));
+    await page.mouse.click(qAt[0], qAt[1]);
+    await page.getByTestId('handle-panel').waitFor();
+    assert.equal(await read('s.borderSettings.handles.length'), 1);
+    assert.equal(await ground(q[0], q[1], '2200'), UNION, 'the handle pulls the border out to itself');
+    assert.equal(await page.getByTestId('handle-row').count(), 1);
+    // Dragged on the map, it moves; its size is a number; it can push instead; Delete removes it.
+    await page.mouse.move(qAt[0], qAt[1]);
+    await page.mouse.down();
+    await page.mouse.move(qAt[0] - 30, qAt[1] + 12, { steps: 6 });
+    await page.mouse.up();
+    await until(`Math.abs(s.borderSettings.handles[0].x - ${q[0]}) > 0.5`);
+    await setNumber('handle-radius-number', '2');
+    await until('s.borderSettings.handles[0].radius === 2');
+    await page.getByTestId('handle-kind-push').click();
+    await until('s.borderSettings.handles[0].kind === "push"');
+    await pointerAway();
+    await page.keyboard.press('Delete');
+    await until('s.borderSettings.handles.length === 0');
+    await page.mouse.click(qAt[0], qAt[1]);
+    await until('s.borderSettings.handles.length === 1');
+    assert.equal(await ground(q[0], q[1], '2200'), UNION);
+    // A treaty line: clicked point by point, finished with Enter, named.
+    await page.keyboard.press('t');
+    const line: Array<[number, number]> = [[q[0] * 1.5 - 4, q[1] * 1.5], [q[0] * 1.5, q[1] * 1.5 + 4], [q[0] * 1.5 + 4, q[1] * 1.5]];
+    for (const p of line) { const pp = await h.toPage(at(...p)); await page.mouse.click(pp[0], pp[1]); await page.waitForTimeout(60); }
+    assert.match(await text('treaty-draft'), /3 points/);
+    await page.keyboard.press('Enter');
+    await page.getByTestId('treaty-panel').waitFor();
+    assert.equal(await read('s.borderSettings.lines[0].points.length'), 3);
+    await page.getByTestId('treaty-name').fill('Armistice line');
+    await page.getByTestId('treaty-name').press('Enter');
+    await until('s.borderSettings.lines[0].name === "Armistice line"');
+    assert.match((await page.getByTestId('treaty-row').textContent()) ?? '', /Armistice line/);
+    // A neutral zone drawn inside the Union: nobody's ground, whatever stars are near.
+    await page.getByTestId('new-zone').click();
+    await page.getByTestId('new-entity-name').fill('Quarantine');
+    await page.getByTestId('new-entity-create').click();
+    await page.getByTestId('zone-panel').waitFor();
+    assert.equal(await read('s.tool'), 'lasso');
+    const sunAt = await h.toPage(at(0, 0));
+    const ly = ((await h.toPage(at(10, 0)))[0] - sunAt[0]) / 10;
+    const z: [number, number] = [(dog.x / k) * 4.25 - (dog.y / k) * 1.5, (dog.y / k) * 4.25 + (dog.x / k) * 1.5];
+    assert.equal(await ground(z[0], z[1], '2200'), UNION);
+    const zAt = await h.toPage(at(...z));
+    await h.drawLasso(blob(zAt[0], zAt[1], ly * 1.1, ly * 1.1));
+    await page.getByTestId('choice-correct').click();
+    await page.getByTestId('confirm-edit').click();
+    await h.waitOwner(at(...z), '2200', 'Quarantine');
+    assert.equal(await ground(z[0], z[1], '2200'), null, 'the Union\'s border keeps out of the zone');
+    // An area drawn by hand for a power is part of its territory, stars or no stars.
+    await page.keyboard.press('1');
+    assert.equal(await read('s.tool'), 'lasso', 'a number key keeps the Area brush in hand');
+    const r: [number, number] = [(dog.y / k) * 15, (-dog.x / k) * 15];
+    assert.equal(await ground(r[0], r[1], '2200'), null);
+    const rAt = await h.toPage(at(...r));
+    await h.drawLasso(blob(rAt[0], rAt[1], ly * 1.6, ly * 1.6));
+    await page.getByTestId('choice-correct').click();
+    await page.getByTestId('confirm-edit').click();
+    await h.waitOwner(at(...r), '2200', UNION);
+    assert.equal(await ground(r[0], r[1], '2200'), UNION);
+    await h.saved();
+    await h.screenshot('territory-shaped');
+  });
+
+  await h.step('Borders that change: a claim on a date, a conquest, occupied and disputed stars, an alliance', async () => {
+    await newPower(LEAGUE);
+    await page.keyboard.press('c');
+    await page.keyboard.press('2');
+    assert.equal(await read('s.world.get("entity", s.paintValue).name'), LEAGUE);
+    // In 2350 the League settles Vega: a change on a date, kept together on the timeline.
+    await setDate('2350');
+    await page.getByTestId('when-change').click();
+    const vega = await where('Vega');
+    await page.mouse.click(vega[0], vega[1]);
+    await until('s.world.all("event").some((e) => e.name.startsWith("Border changes"))');
+    assert.equal((await claim('Vega', '2340'))?.owner, null);
+    assert.equal((await claim('Vega', '2360'))?.owner, LEAGUE);
+    const v = await star('Vega');
+    assert.equal(await ground(v.x + 1, v.y + 1, '2340'), null);
+    assert.equal(await ground(v.x + 1, v.y + 1, '2360'), LEAGUE);
+    // "Only unclaimed" never takes a star from anyone.
+    await page.getByTestId('claim-only-free').check();
+    const sun = await where('Sun');
+    await page.mouse.click(sun[0], sun[1]);
+    await page.waitForTimeout(150);
+    assert.equal((await claim('Sun', '2360'))?.owner, UNION);
+    await page.getByTestId('claim-only-free').uncheck();
+    // In 2380 the Union takes Vega.
+    await setDate('2380');
+    await page.keyboard.press('1');
+    await page.mouse.click(vega[0], vega[1]);
+    await until('s.world.all("event").filter((e) => e.name.startsWith("Border changes")).length === 2');
+    assert.equal((await claim('Vega', '2370'))?.owner, LEAGUE);
+    assert.equal((await claim('Vega', '2400'))?.owner, UNION);
+    assert.equal(await ground(v.x + 1, v.y + 1, '2400'), UNION);
+    // Right-click a star: occupied by the League from now on, still the Union's.
+    const dog = await where('Dog Star');
+    await page.mouse.click(dog[0], dog[1], { button: 'right' });
+    await page.getByTestId('star-menu').waitFor();
+    await page.getByTestId('menu-occupier').selectOption(await read<string>(`s.world.all("entity").find((e) => e.name === "${LEAGUE}").id`));
+    await until('s.contextMenu === null');
+    assert.deepEqual(await claim('Dog Star', '2400'), { owner: UNION, occupier: LEAGUE, rival: null, sphere: null });
+    assert.equal((await claim('Dog Star', '2370'))?.occupier, null);
+    // The Claim tool set to "Disputed": the League also claims Procyon.
+    await page.getByTestId('claim-slot-rival').click();
+    await page.keyboard.press('2');
+    const procyon = await where('Procyon');
+    await page.mouse.click(procyon[0], procyon[1]);
+    await page.waitForFunction(() => (window as any).__mapmaker.claimOf('Procyon', '2400')?.rival !== null);
+    assert.deepEqual(await claim('Procyon', '2400'), { owner: UNION, occupier: null, rival: LEAGUE, sphere: null });
+    await page.getByTestId('claim-slot-owner').click();
+    await page.getByTestId('when-setup').click();
+    // The star's own panel tells its history; from there, one click to Stars mode.
+    await page.keyboard.press('v');
+    await page.mouse.click(vega[0], vega[1]);
+    await page.getByTestId('point-panel').waitFor();
+    assert.ok(await page.getByTestId('star-history-row').count() >= 2, 'Vega has changed hands twice');
+    await h.screenshot('territory-2380');
+    // The League's sphere of influence, and an alliance of the two.
+    await page.getByTestId('entity-row').filter({ hasText: LEAGUE }).click();
+    await setNumber('power-sphere-number', '8');
+    await until('Object.values(s.borderSettings.powers).some((p) => p.sphere === 8)');
+    await page.getByTestId('new-alliance').click();
+    await page.getByTestId('alliance-panel').waitFor();
+    for (const box of await page.getByTestId('alliance-member').all()) await box.check();
+    await until('s.borderSettings.alliances[0].members.length === 2');
+    // Found by name with Ctrl+K.
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('palette-input').fill('armistice');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('treaty-panel').waitFor();
+    await page.keyboard.press('Escape');
+    await page.mouse.click(vega[0], vega[1]);
     await page.getByTestId('point-open-star').click();
     await page.getByTestId('star-panel').waitFor();
-    assert.equal(await page.getByTestId('star-name').inputValue(), 'Dog Star');
+    assert.equal(await page.getByTestId('star-name').inputValue(), 'Vega');
     assert.match(await text('star-facts'), new RegExp(`Held by\\s+${UNION}`));
+    await h.saved();
   });
 
   await h.step('Style mode: names, heights, fewer stars, the size of the map; undo', async () => {
     await page.getByTestId('mode-style').click();
     await page.getByTestId('star-options').waitFor();
+    await page.getByTestId('home-view').click();
     await pointerAway();
     const all = await bright();
     await page.getByTestId('star-names-toggle').uncheck();
@@ -486,8 +704,18 @@ try {
     await pointerAway();
     assert.equal(await bright(), all, 'undo brings every star and name back, exactly as it was');
     assert.equal((await settings()).radiusLy, 50);
-    const vega = await star('Vega');
-    assert.equal(await h.ownerAt([vega.lon, vega.lat], '2400'), UNION, 'the territory was not undone');
+    assert.equal((await claim('Vega', '2400'))?.owner, UNION, 'the territory was not undone');
+    // How territory is drawn: its colour, its names, the rings round held stars.
+    await page.getByTestId('look-fill').press('ArrowRight');
+    await until('JSON.parse(s.world.get("layer", s.layerId).style).fillOpacity === 0.52');
+    await page.getByTestId('look-names').uncheck();
+    await until('s.borderSettings.names === false');
+    await page.getByTestId('look-rings').uncheck();
+    await until('s.borderSettings.rings === false');
+    await page.waitForTimeout(150);
+    assert.ok(await bright() < all, 'without territory names and rings the map is barer');
+    for (let i = 0; i < 3; i++) { await page.getByTestId('undo').click(); await page.waitForTimeout(80); }
+    await until('s.borderSettings.names && s.borderSettings.rings && JSON.parse(s.world.get("layer", s.layerId).style).fillOpacity === 0.5');
     await h.saved();
   });
 
@@ -518,8 +746,8 @@ try {
     const stars0 = readPNG(frames('stars')[0]);
     assert.ok(Math.max(...[-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => pixel(stars0, vx + dx, vy + dy)[3]))) > 120, 'Vega is in the stars pass');
     assert.equal(pixel(stars0, ex, ey)[3], 0, 'empty space is transparent in the stars pass');
-    assert.equal(pixel(readPNG(frames('fills')[0]), vx + 6, vy + 6)[3], 0, 'frame 1 (2340): Vega unclaimed');
-    assert.ok(pixel(readPNG(frames('fills')[5]), vx + 6, vy + 6)[3] > 60, 'frame 6 (2360): Vega claimed');
+    assert.equal(pixel(readPNG(frames('fills')[0]), vx + 3, vy + 3)[3], 0, 'frame 1 (2340): Vega unclaimed');
+    assert.ok(pixel(readPNG(frames('fills')[5]), vx + 3, vy + 3)[3] > 60, 'frame 6 (2360): Vega claimed');
     // Stacked with Premiere's Normal blend, the passes reproduce the full picture.
     for (const f of [0, 5]) {
       const beauty = readPNG(frames('beauty')[f]);
@@ -542,9 +770,16 @@ try {
     await page.getByTestId('map-canvas').waitFor();
     await page.getByTestId('world-select').selectOption({ label: 'Local space' });
     await page.getByTestId('tool-rail').waitFor();
-    const vega = await star('Vega');
-    assert.equal(await h.ownerAt([vega.lon, vega.lat], '2400'), UNION);
-    assert.equal(await h.ownerAt([vega.lon, vega.lat], '2300'), null);
+    assert.equal((await claim('Vega', '2300'))?.owner, null);
+    assert.equal((await claim('Vega', '2360'))?.owner, LEAGUE);
+    assert.equal((await claim('Vega', '2400'))?.owner, UNION);
+    assert.deepEqual(await claim('Dog Star', '2400'), { owner: UNION, occupier: LEAGUE, rival: null, sphere: null });
+    assert.equal((await claim('Sun', '1000'))?.owner, UNION);
+    const kept = await read<{ reach: number; handles: number; line: string; alliance: number }>('({ reach: s.borderSettings.defaults.reach, handles: s.borderSettings.handles.length, line: s.borderSettings.lines[0]?.name, alliance: s.borderSettings.alliances[0]?.members.length })');
+    assert.deepEqual(kept, { reach: 5, handles: 1, line: 'Armistice line', alliance: 2 });
+    const hd = await read<{ x: number; y: number }>('s.borderSettings.handles[0]');
+    assert.equal(await ground(hd.x, hd.y, '2200'), UNION, 'the handle still pulls the border out');
+    assert.equal(await ground(0, 0, '2200'), UNION);
     assert.ok((await star('Dog Star')).locked);
     await page.getByTestId('world-select').selectOption({ label: 'The Reach' });
     await until('s.scene.stars.length === 61');

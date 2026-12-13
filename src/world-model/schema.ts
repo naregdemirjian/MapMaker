@@ -5,7 +5,7 @@ import type { VertexRow, SegmentRow, FaceRow } from '../geo-kernel/arrangement.t
 export type { VertexRow, SegmentRow, FaceRow };
 
 export type LayerKind = 'partition' | 'area' | 'line' | 'point' | 'field' | 'track';
-export type EffectKind = 'assign' | 'annex' | 'set_attribute';
+export type EffectKind = 'assign' | 'annex' | 'set_attribute' | 'claim';
 export type Json = string; // stored JSON text
 
 export interface MetaRow { key: string; value: string }
@@ -105,8 +105,11 @@ export function invertDiffs(diffs: RowDiff[]): RowDiff[] {
  * 4: stars belong to the project (tables star, star_group, star_group_member). A star map that showed
  * the bundled catalogue gets those stars copied in; lanes refer to star rows; featured stars become
  * a group (see world-model/star-upgrade.ts).
+ * 5: borders made from held stars. Effects of kind 'claim' say who holds which star from when, and a
+ * star map's layer stores how its borders are shaped (see star-borders/settings.ts). No table changes
+ * shape, but older versions would show such a map without its territories, so they must refuse the file.
  * Older files are upgraded when opened (see ProjectDb.migrate), after an automatic backup.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const BASE_EVENT_ID = 'evt_base';
 export const MAIN_BRANCH = 'main';

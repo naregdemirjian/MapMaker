@@ -1,7 +1,7 @@
 # Map Maker — Star maps overhaul: design and plan
 
 **Status: approved by the user on 13 December 2026, with the answers recorded under "Your answers" at the end.
-Stage 1 (foundations) is built; stages 2 to 8 are not started.** Written 13 December 2026.
+Stages 1 (foundations) and 2 (borders from stars) are built; stages 3 to 8 are not started.** Written 13 December 2026.
 
 This is the design and plan for the next version of star maps. The star maps that exist today are described in
 `DEVELOPMENT.md` and decisions D23 to D27 in `DECISIONS.md`. The mock-up pictures were made by the throwaway
@@ -18,7 +18,7 @@ The overhaul turns star maps from a hand-drawn layer into a purpose-built tool: 
 - **Depth** gains a tilt view where stars stand at their true height.
 - **Stars** become things you can add, rename, hide, group and generate.
 
-The border method was tried on the 978 real stars for this plan, and the pictures in this document come from that trial. The build is split into eight stages, borders first. The seven questions that closed the plan have been answered; the answers, and what they changed, close the document. Stage 1 is built.
+The border method was tried on the 978 real stars for this plan, and the pictures in this document come from that trial. The build is split into eight stages, borders first. The seven questions that closed the plan have been answered; the answers, and what they changed, close the document. Stages 1 and 2 are built.
 
 ![Mock-up of a finished star map: five coloured territories with glowing borders on the real nearby stars](star-maps-plan/hero.jpg)
 
@@ -475,8 +475,8 @@ You try the result on your own project before the next stage starts.
 | Stage | What you get at the end | Size |
 | --- | --- | --- |
 | 1. Foundations (**built**) | Stars you can rename, hide, rank and group. Your own stars: added by hand, moved, deleted, and generated as whole fields. The real stars as an exact starting template. Search and multi-select. The new workspace with its four modes. Format 4 with automatic upgrade. The refused-stroke fault fixed | Large |
-| 2. Borders from stars | Claiming stars. Generated borders with reach, roundness, bridging, strength and gaps. All eight statuses. Handles, drawn areas, treaty lines | Large |
-| 3. Changing borders | The date chip. Claim brush, wave, front, treaty, split, merge, retreat, reach change. The five change styles. Ghost, gains and losses, history ribbon | Large |
+| 2. Borders from stars (**built**) | Claiming stars. Generated borders with reach, roundness, bridging, strength and gaps. All eight statuses. Handles, drawn areas, treaty lines. The choice between setting up and a change on a date (brought forward from stage 3) | Large |
+| 3. Changing borders | Wave, front, split, merge, retreat, reach change. The five change styles. Ghost, gains and losses, history ribbon | Large |
 | 4. The look | The ten style categories and four levels. Six themes. Glows, curved names, shipped typefaces, theme files | Large |
 | 5. Routes, places, regions | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
 | 6. Depth | Tilt view, slab, depth tint, side strip, slice | Medium |
@@ -542,3 +542,20 @@ Built on 13 December 2026. What you can try:
 - **Old projects** are brought up to date automatically when opened, after a backup. Undo steps from before the upgrade are closed; versions and backups still restore.
 
 Not in stage 1: borders from stars, the border tools, themes, label placement, travel, the tilt view, and the wider real catalogue. Planet maps keep their earlier screen.
+
+### Stage 2 as built
+
+Built on 13 December 2026. Open a star map and choose **Territory**. What you can try:
+
+- **Powers**: "+ Power" in the list on the left makes one (a country, an empire, a company, a fleet). Each power in the list shows how many stars it holds on the map's date and the number key that chooses it.
+- **Claim stars (C)**: click a star to give it to the chosen power, or drag across several. Keys 1 to 9 choose the power, 0 nobody; hold Alt to release. "Only unclaimed" stops a sweep taking stars from anyone. A right-click on any star gives it away without changing tool.
+- **Set up, or a change on a date**: the two buttons at the top of the left-hand list. *Set up / correct* says how things stand and adds nothing to the timeline. *Change on <date>* makes what you do happen on the map's date; the changes of one date are kept together on the timeline as "Border changes, <date>". Move the date, claim, and history is written.
+- **The border draws itself** round what each power holds, on every date. With nothing selected the panel on the right shapes every border at once: reach, roundness, bridging, tidying, the gap between neighbours, how much further major stars and capitals reach. Select a power to give it values of its own (and strength); select a star for that one star's reach and strength. Sliders show the result while they move; every number can be typed.
+- **Statuses**: beside *Held*, the Claim tool has *Occupied*, *Disputed* and *Sphere* (also in the right-click menu and in a star's panel). A power's panel has its sphere of influence, how far it has charted (known space), and for each neighbour a gap and a "Neutral zone" tick with a name. "+ Zone" makes a neutral zone drawn by hand; "+ Alliance" draws one outline round several powers. A group of stars marked "sector" in Stars mode divides its holder's territory.
+- **Shaping by hand**: Border handle (H) pulls a power's border out to an empty place or pushes borders away; drag it to move it. Treaty line (T) draws a line borders may not cross: click its points, Enter to finish. Area brush (B) and Precise area (P) give a power an area whatever stars lie in it. Handles, treaty lines and alliances can be given a from and an until date.
+- **Looking things up**: click a star for who holds it and its whole history; click a territory for its power; Ctrl+K finds powers, zones, alliances and treaty lines by name.
+- **Style mode** has a Territory section: how strongly territory is coloured, how heavy the border lines are, names on territories, rings round held stars.
+- **Shots and export** carry the generated borders: fills, border lines and names stay in their own passes.
+- **Old projects** are brought to format 5 automatically when opened, after a backup. Territory drawn by hand in stage 1 is kept and shown.
+
+Not in stage 2: a star changing hands moves the border in one step, without animation (the change styles are stage 3, with the tools that write whole campaigns for you); themes and finer control of the look are stage 4. Planet maps keep their earlier screen.

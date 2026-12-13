@@ -3,7 +3,7 @@
 // inspector on the right and time along the bottom. Planets keep their own, older screen.
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, NO_STAR_FILTER, type StarFilter } from '../store.ts';
-import { TopBar, Outliner, Inspector, PaintOptions, RecordBanner, NumberField, TOOLS, fmt } from '../components/Panels.tsx';
+import { TopBar, NumberField } from '../components/Panels.tsx';
 import { MapView } from '../components/MapView.tsx';
 import { Timeline } from '../components/Timeline.tsx';
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
@@ -12,6 +12,9 @@ import { STAR_COLOURS, shownStars } from '../../render-engine/stars.ts';
 import { STAR_TOOLS, filterStars, filterIsOn, newGroup } from './tools.ts';
 import { StarInspector, StyleInspector } from './StarInspector.tsx';
 import { Palette } from './StarMenus.tsx';
+import { TERRITORY_TOOLS } from './territory.ts';
+import { TerritoryLists, TerritoryOptions, TerritoryInspector } from './Territory.tsx';
+import { parseJSON } from '../../temporal-engine/engine.ts';
 import * as cmd from '../../domain/commands.ts';
 
 export function StarWorkspace() {
@@ -27,13 +30,13 @@ export function StarWorkspace() {
     <>
       <TopBar />
       {s.starMode !== 'style' && <ToolRail />}
-      {s.starMode === 'stars' ? <StarLists /> : s.starMode === 'territory' ? <Outliner compact /> : <StyleLists />}
+      {s.starMode === 'stars' ? <StarLists /> : s.starMode === 'territory' ? <TerritoryLists /> : <StyleLists />}
       <main className="center">
         <ToolOptions />
         <MapView />
         <HintBar />
       </main>
-      {s.starMode === 'stars' ? <StarInspector /> : s.starMode === 'territory' ? <Inspector /> : <StyleInspector />}
+      {s.starMode === 'stars' ? <StarInspector /> : s.starMode === 'territory' ? <TerritoryInspector /> : <StyleInspector />}
       <footer className="bottom"><Timeline /></footer>
       {s.palette && <Palette />}
     </>
@@ -43,13 +46,13 @@ export function StarWorkspace() {
 /** The tools of the current mode, one under another, each with its one-letter key. */
 function ToolRail() {
   const s = useStore();
-  const tools = s.starMode === 'stars' ? STAR_TOOLS : s.starMode === 'territory' ? TOOLS : [];
+  const tools = s.starMode === 'stars' ? STAR_TOOLS : s.starMode === 'territory' ? TERRITORY_TOOLS : [];
   const current = s.starMode === 'stars' ? s.starTool : s.tool;
   return (
     <nav className="rail" data-testid="tool-rail">
       {tools.map((t) => (
         <button key={t.id} className={current === t.id ? 'on' : ''} title={`${t.name} (${t.key})\n${t.hint}`}
-          onClick={() => (s.starMode === 'stars' ? s.set({ starTool: t.id as typeof s.starTool, laneFrom: null, measure: [] }) : s.set({ tool: t.id as typeof s.tool }))}
+          onClick={() => (s.starMode === 'stars' ? s.set({ starTool: t.id as typeof s.starTool, laneFrom: null, measure: [] }) : s.set({ tool: t.id as typeof s.tool, treatyDraft: [], measure: [] }))}
           data-testid={s.starMode === 'stars' ? `star-tool-${t.id}` : `tool-${t.id}`}>
           <span className="icon">{t.icon}</span><span className="name">{t.name}</span><span className="kbd">{t.key}</span>
         </button>
@@ -64,18 +67,7 @@ function ToolOptions() {
   const w = s.world!;
   const scene = s.scene;
   const cfg = starMapSettings(w.get('map_space', s.spaceId))!;
-  if (s.starMode === 'territory') {
-    return (
-      <>
-        <div className="toolbar options" data-testid="tool-options">
-          <span className="chip" title="Territory is drawn for the date shown on the timeline. Each drawing asks whether it is a change from that date or a correction.">Map date: <b>{fmt(s.time)}</b></span>
-          <PaintOptions />
-          {(s.tool === 'select' || s.tool === 'vertex') && <span className="muted">{TOOLS.find((t) => t.id === s.tool)?.name}</span>}
-        </div>
-        <RecordBanner />
-      </>
-    );
-  }
+  if (s.starMode === 'territory') return <TerritoryOptions />;
   if (s.starMode === 'style') return <div className="toolbar options" data-testid="tool-options"><span className="muted">How this map is drawn, here and in every shot and export.</span></div>;
   const sel = s.starIds;
   const locked = sel.filter((id) => scene.byId.get(id)?.locked).length;
@@ -140,7 +132,7 @@ function ToolOptions() {
 function HintBar() {
   const s = useStore();
   const hint = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.hint
-    : s.starMode === 'territory' ? `${TOOLS.find((t) => t.id === s.tool)!.hint} Keys 1 to 9 choose who you draw for.`
+    : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
     : 'Drag to move the map, wheel to zoom. Nothing on the map can be changed by accident in this mode.';
   return (
     <div className="hintbar" data-testid="hintbar">
@@ -298,6 +290,38 @@ const STAR_LIMITS: Array<{ value: number | null; name: string }> = [
   { value: 6, name: 'Sun-like and brighter' },
 ];
 
+/** A slider that shows its value moving and saves it once, when it is let go. */
+function LookSlider({ label, title, value, min, max, step, show, onSave, testId }: { label: string; title: string; value: number; min: number; max: number; step: number; show: (v: number) => string; onSave: (v: number) => void; testId: string }) {
+  const [live, setLive] = useState<number | null>(null);
+  const save = () => { if (live !== null && live !== value) onSave(live); setLive(null); };
+  return (
+    <label className="slider" title={title}><span>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={live ?? value} onChange={(e) => setLive(Number(e.target.value))} onPointerUp={save} onKeyUp={save} onBlur={save} data-testid={testId} />
+      <span>{show(live ?? value)}</span>
+    </label>
+  );
+}
+
+/** Style mode: how territory is drawn on this map. */
+function TerritoryLook() {
+  const s = useStore();
+  const layer = s.world!.get('layer', s.layerId);
+  if (!layer) return null;
+  const b = s.borderSettings;
+  const look = parseJSON<{ fillOpacity?: number; borderWidth?: number }>(layer.style, {});
+  const set = (patch: Parameters<typeof cmd.setMapBorders>[2]) => s.execute((w) => cmd.setMapBorders(w, layer.id, patch));
+  return (
+    <section className="section"><div className="section-head"><span>Territory</span></div><div className="world-options">
+      <LookSlider label="Colour" title="How strongly each territory is coloured in. At 0 only the border lines are drawn." value={look.fillOpacity ?? 0.78} min={0} max={1} step={0.02}
+        show={(v) => `${Math.round(v * 100)}%`} onSave={(v) => s.execute((w) => cmd.setLayerLook(w, layer.id, { fillOpacity: v }))} testId="look-fill" />
+      <LookSlider label="Borders" title="How heavy the border lines and their glow are" value={look.borderWidth ?? 1.4} min={0.4} max={4} step={0.1}
+        show={(v) => v.toFixed(1)} onSave={(v) => s.execute((w) => cmd.setLayerLook(w, layer.id, { borderWidth: v }))} testId="look-border" />
+      <label className="check" title="The name of each power, sector, neutral zone and alliance, written across its territory"><input type="checkbox" checked={b.names} onChange={(e) => set({ names: e.target.checked })} data-testid="look-names" /> Names on territories</label>
+      <label className="check" title="A ring in its holder's colour round every held star; a second, broken ring where it is occupied or disputed"><input type="checkbox" checked={b.rings} onChange={(e) => set({ rings: e.target.checked })} data-testid="look-rings" /> Rings round held stars</label>
+    </div></section>
+  );
+}
+
 /** Style mode: how the map is drawn, in sections. (Themes and finer control build on this in a later stage.) */
 function StyleLists() {
   const s = useStore();
@@ -335,6 +359,7 @@ function StyleLists() {
           <input type="checkbox" data-testid="star-lane-distances-toggle" checked={cfg.laneDistances} onChange={(e) => opt({ laneDistances: e.target.checked })} /> Distances on lanes
         </label>
       </div></section>
+      <TerritoryLook />
       <section className="section"><div className="section-head"><span>Grid and size</span></div><div className="world-options">
         <label className="check" title="Rings of equal distance from the centre of the map, and spokes every 30°">
           <input type="checkbox" data-testid="star-grid-toggle" checked={cfg.grid} onChange={(e) => opt({ grid: e.target.checked })} /> Distance rings

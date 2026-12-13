@@ -4,9 +4,11 @@
 import { useSyncExternalStore } from 'react';
 import { Api, ApiError, type JournalState, type ProjectInfo } from './api.ts';
 import { World } from '../world-model/world.ts';
-import { Engine } from '../temporal-engine/engine.ts';
-import type { CommandResult } from '../domain/commands.ts';
-import { type Instant, gregorian, toJSONValue, fromJSONValue } from '../core-time/index.ts';
+import { Engine, type ClaimSlot } from '../temporal-engine/engine.ts';
+import type { CommandResult, ClaimMode } from '../domain/commands.ts';
+import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, compare } from '../core-time/index.ts';
+import { borderSettings, type BorderSettings } from '../star-borders/settings.ts';
+import { borderScene, type BorderScene } from '../star-borders/scene.ts';
 import { type Camera, defaultCamera, defaultStarCamera, fitStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
 import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
 import { starScene, EMPTY_SCENE, type Star, type StarClass, type StarScene } from '../world-model/stars.ts';
@@ -16,7 +18,8 @@ import type { Vec3 } from '../geo-kernel/vec.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 export type Mode = 'world' | 'present';
-export type Tool = 'select' | 'lasso' | 'polygon' | 'vertex';
+/** The territory tools. A planet has the first four; a star map's Territory mode has them all. */
+export type Tool = 'select' | 'lasso' | 'polygon' | 'vertex' | 'claim' | 'handle' | 'treaty' | 'measure';
 /** The working modes of a star map (its fourth mode, Shots, is the presentation mode every world has). */
 export type StarMode = 'stars' | 'territory' | 'style';
 /** The tools of a star map's Stars mode. */
@@ -28,6 +31,10 @@ export type Selection =
   | { kind: 'shot'; id: string }
   | { kind: 'stars'; ids: string[] }
   | { kind: 'starGroup'; id: string }
+  /** Star maps, Territory mode: a border handle, a treaty line or an alliance of the layer being worked on. */
+  | { kind: 'handle'; id: string }
+  | { kind: 'treaty'; id: string }
+  | { kind: 'alliance'; id: string }
   | null;
 
 /** What the star list is narrowed to ('any' leaves that question open). */
@@ -106,6 +113,17 @@ class AppStore {
   contextMenu: ContextMenu | null = null;
   /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
   focusName = 0;
+  // ---- star maps, Territory mode
+  /** What the Claim tool sets (who owns, occupies or disputes a star, or whose sphere it is in), whether it skips stars already held, and how wide it sweeps (pixels; 0: one star at a time). */
+  claim: { slot: ClaimSlot; onlyFree: boolean; brush: number } = { slot: 'owner', onlyFree: false, brush: 0 };
+  /** Whether giving stars sets up (or corrects) how things stand, or records a change on the map's date. */
+  claimWhen: 'setup' | 'change' = 'setup';
+  /** What the Border handle tool places. */
+  newHandle: { kind: 'pull' | 'push'; radius: number } = { kind: 'pull', radius: 3 };
+  /** A treaty line being drawn: its points so far (light-years on the map). */
+  treatyDraft: Array<[number, number]> = [];
+  /** Border settings being tried while a slider or a handle is dragged (not yet saved). */
+  borderPreview: { layerId: string; settings: BorderSettings } | null = null;
   /** Show present-day country borders over the land while drawing (never exported). */
   referenceBorders = false;
   private queue: Promise<unknown> = Promise.resolve();
@@ -183,6 +201,21 @@ class AppStore {
   get onStarMap(): boolean { return isStarMap(this.world?.get('map_space', this.spaceId)); }
   /** The stars and groups of the current star map (empty on a planet). */
   get scene(): StarScene { return this.world && this.onStarMap ? starScene(this.world, this.spaceId) : EMPTY_SCENE; }
+  /** The borders worked out for the layer being drawn on, at the map's date (null on a planet, or when they are switched off). */
+  get borders(): BorderScene | null {
+    return this.world && this.engine && this.layerId && this.onStarMap ? borderScene(this.world, this.engine, this.spaceId, this.layerId, this.time) : null;
+  }
+  /** The border settings of the layer being drawn on (as last saved). */
+  get borderSettings(): BorderSettings { return borderSettings(this.world?.get('layer', this.layerId)); }
+  /**
+   * How a change to who holds stars is recorded just now: into the event being recorded, as a change
+   * on the map's date (in an event made for that date), or as the way things stand (a set-up or correction).
+   */
+  claimMode(): ClaimMode {
+    const ev = this.recordEventId ? this.world?.get('event', this.recordEventId) : null;
+    if (ev) return { kind: 'new', eventId: ev.id, at: compare(this.time, fromStore(ev.start_day, ev.start_ms)) > 0 ? this.time : null };
+    return this.claimWhen === 'change' ? { kind: 'auto', t: this.time } : { kind: 'correct', t: this.time };
+  }
   /** The selected stars' ids (none unless stars are what is selected). */
   get starIds(): string[] { return this.selection?.kind === 'stars' ? this.selection.ids : []; }
 
@@ -190,7 +223,7 @@ class AppStore {
   switchSpace(id: string) {
     if (!this.world?.get('map_space', id)) return;
     const layer = this.world.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
-    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], laneFrom: null, contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars' });
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], laneFrom: null, contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', tool: 'select', treatyDraft: [], borderPreview: null });
   }
 
   /** Select stars: replacing the selection, adding to it, or flipping each one in or out of it. */
@@ -206,7 +239,7 @@ class AppStore {
   /** Change mode on a star map, dropping whatever the new mode has no use for. */
   setStarMode(mode: StarMode) {
     const keep = this.selection && (mode === 'stars' ? this.selection.kind === 'stars' || this.selection.kind === 'starGroup' : mode === 'territory' ? this.selection.kind !== 'stars' && this.selection.kind !== 'starGroup' : false);
-    this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null });
+    this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null, treatyDraft: [], measure: [], borderPreview: null });
   }
 
   /** Bring a star to the middle of the view (zooming in if the view is far out). */
@@ -272,6 +305,10 @@ class AppStore {
       this.palette = false;
       this.brushGroupId = null;
       this.starFilter = NO_STAR_FILTER;
+      this.tool = 'select';
+      this.paintValue = null;
+      this.treatyDraft = [];
+      this.borderPreview = null;
       this.halted = false;
       this.offline = null;
       this.fitTimeline();
@@ -388,7 +425,14 @@ class AppStore {
     if (this.brushGroupId && !this.world.get('star_group', this.brushGroupId)) this.brushGroupId = null;
     this.measure = this.measure.filter((m) => !('starId' in m) || !!this.world!.get('star', m.starId));
     if (this.laneFrom && !this.world.get('star', this.laneFrom)) this.laneFrom = null;
+    if (this.paintValue && !this.world.get('entity', this.paintValue)) this.paintValue = null;
+    if (this.borderPreview && !this.world.get('layer', this.borderPreview.layerId)) this.borderPreview = null;
     if (!s) return;
+    if (s.kind === 'handle' || s.kind === 'treaty' || s.kind === 'alliance') {
+      const b = this.borderSettings;
+      const list: Array<{ id: string }> = s.kind === 'handle' ? b.handles : s.kind === 'treaty' ? b.lines : b.alliances;
+      if (!list.some((x) => x.id === s.id)) this.selection = null;
+    }
     if (s.kind === 'entity' && !this.world.get('entity', s.id)) this.selection = null;
     if (s.kind === 'event' && !this.world.get('event', s.id)) this.selection = null;
     if (s.kind === 'shot' && !this.world.get('sequence', s.id)) this.selection = null;

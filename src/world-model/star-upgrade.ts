@@ -7,7 +7,7 @@
 // "featured" stars turned into a group. Row ids are derived from the map's id and the catalogue
 // number, so upgrading the same file twice gives the same rows; restoring an older backup into an
 // upgraded project therefore changes only what really differs.
-import type { MapSpaceRow, StarRow, StarGroupRow, StarGroupMemberRow } from './schema.ts';
+import type { MapSpaceRow, StarRow, StarGroupRow, StarGroupMemberRow, EntityTypeRow } from './schema.ts';
 import type { Snapshot } from './world.ts';
 import { worldSettings } from './world-settings.ts';
 import { DEFAULT_STAR_MAP, laneKey, type StarMapSettings } from './star-map.ts';
@@ -76,4 +76,16 @@ export function upgradeSnapshotTo4(s: Snapshot, catalogue: () => StarFile): Snap
     star_group: [...(s.star_group ?? []), ...up.groups],
     star_group_member: [...(s.star_group_member ?? []), ...up.members],
   };
+}
+
+// Bringing a file from format 4 to format 5 (borders from held stars).
+//
+// Nothing stored changes shape: claims are a new kind of effect and border settings live in a layer's
+// style. The one row every project needs is the built-in type for an area nobody may hold.
+
+export const ZONE_ENTITY_TYPE: EntityTypeRow = { id: 'zone', name: 'Neutral zone or keep-clear area', category: 'political', builtin: 1 };
+
+/** The entity type rows a format 4 file lacks (none if it already has them, so upgrading twice changes nothing). */
+export function typeRowsFor5(existing: EntityTypeRow[]): EntityTypeRow[] {
+  return existing.some((t) => t.id === ZONE_ENTITY_TYPE.id) ? [] : [{ ...ZONE_ENTITY_TYPE }];
 }

@@ -82,11 +82,3 @@ export function growSelection(range: number): number {
   if (add.size) store.selectStars([...add], 'add');
   return add.size;
 }
-
-/** The name of whoever holds the place a star sits at on the current date and layer (null: nobody). */
-export function holderOf(star: Pick<Star, 'lon' | 'lat'>, lonLatToVec: (lon: number, lat: number) => [number, number, number]): { name: string; color: string } | null {
-  if (!store.world || !store.engine || !store.layerId) return null;
-  const v = store.engine.valueAtPoint(store.spaceId, store.layerId, lonLatToVec(star.lon, star.lat), store.time);
-  const e = v ? store.world.get('entity', v) : null;
-  return e ? { name: e.name, color: e.color } : null;
-}

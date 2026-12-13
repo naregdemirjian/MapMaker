@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store, type StarMode, type StarTool, type Tool } from '../store.ts';
 import { STAR_RANKS, STAR_VISIBILITY, type Star } from '../../world-model/stars.ts';
 import { STAR_TOOLS, addStarAt, filterStars, growSelection, newGroup } from './tools.ts';
-import { TOOLS, STAR_MODES, powersOf } from '../components/Panels.tsx';
+import { STAR_MODES, powersOf } from '../components/Panels.tsx';
+import { TERRITORY_TOOLS, zonesOf, newEntity } from './territory.ts';
+import { borderSettings } from '../../star-borders/settings.ts';
 import * as cmd from '../../domain/commands.ts';
 
 /** The menu opened by right-clicking the map: actions for the star under the pointer (or the whole selection it belongs to), or for the empty place. */
@@ -95,16 +97,33 @@ function search(text: string): Found[] {
   for (const m of STAR_MODES) mode(m.id, m.name);
   mode('shots', 'Shots');
   for (const t of STAR_TOOLS) push({ key: `tool-${t.id}`, kind: 'Tool', title: t.name, detail: `Stars mode · key ${t.key}`, run: () => { s.setStarMode('stars'); s.set({ starTool: t.id as StarTool }); } }, score(t.name) || (q.length > 2 ? score(`tool ${t.name}`) : 0));
-  for (const t of TOOLS) push({ key: `ttool-${t.id}`, kind: 'Tool', title: t.name, detail: `Territory mode · key ${t.key}`, run: () => { s.setStarMode('territory'); s.set({ tool: t.id as Tool }); } }, t.id === 'select' ? 0 : score(t.name));
+  for (const t of TERRITORY_TOOLS) push({ key: `ttool-${t.id}`, kind: 'Tool', title: t.name, detail: `Territory mode · key ${t.key}`, run: () => { s.setStarMode('territory'); s.set({ tool: t.id as Tool }); } }, t.id === 'select' || t.id === 'measure' ? 0 : score(t.name) || (q.length > 2 ? score(`tool ${t.name}`) : 0));
   const command = (key: string, title: string, run: () => void, words = '') => push({ key, kind: 'Command', title, run }, Math.max(score(title), ...words.split(',').map((x) => (x ? score(x.trim()) : 0))));
   command('gen', 'Generate stars…', () => s.set({ dialog: 'add-stars' }), 'add stars,new stars,random,real stars');
   command('group', 'New group', () => { s.setStarMode('stars'); newGroup(s.starIds); }, 'group');
   command('hidden', s.showHiddenStars ? 'Stop showing hidden stars as ghosts' : 'Show hidden stars as ghosts', () => s.set({ showHiddenStars: !s.showHiddenStars }), 'hidden,ghosts');
+  const b = borderSettings(w.get('layer', s.layerId));
+  const territory = (then: () => void) => () => { s.setStarMode('territory'); then(); };
+  command('power', 'New power', territory(() => { if (newEntity('New power', 'polity')) s.set({ tool: 'claim', focusName: s.focusName + 1 }); }), 'power,country,empire,faction,nation');
+  command('zone', 'New neutral zone', territory(() => { if (newEntity('Neutral zone', 'zone')) s.set({ focusName: s.focusName + 1 }); }), 'zone,neutral,demilitarised');
+  command('alliance', 'New alliance', territory(() => {
+    const taken = new Set(b.alliances.map((a) => a.name.toLowerCase()));
+    let name = 'New alliance';
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `New alliance ${i}`;
+    const id = s.execute((wd) => cmd.createAlliance(wd, s.layerId, name));
+    if (id) s.set({ selection: { kind: 'alliance', id }, focusName: s.focusName + 1 });
+  }), 'alliance,pact,federation,bloc');
+  command('borders', 'Borders of this map: reach, roundness, gaps', territory(() => s.set({ selection: null, tool: 'select' })), 'borders,reach,roundness,bridging,gap,known space');
+  command('when-setup', 'Claims: set up or correct how things stand', territory(() => s.set({ claimWhen: 'setup' })), 'set up,correct');
+  command('when-change', 'Claims: record a change on the map\'s date', territory(() => s.set({ claimWhen: 'change' })), 'change on,conquest,annex');
   command('home', 'Show the whole map', () => s.goHome(), 'home,zoom out,fit');
   command('world', 'New world or star map…', () => s.set({ dialog: 'new-world' }), 'new map');
   command('sources', 'Data sources and credits', () => s.set({ dialog: 'data-sources' }), 'credits,licence');
   for (const g of scene.groups) push({ key: g.id, kind: 'Group', title: g.name, detail: `${g.members.size} ${g.members.size === 1 ? 'star' : 'stars'}`, swatch: g.color, run: () => { s.setStarMode('stars'); s.set({ selection: { kind: 'starGroup', id: g.id }, starList: 'groups' }); } }, score(g.name) + 2);
   for (const e of powersOf(w)) push({ key: e.id, kind: 'Power', title: e.name, swatch: e.color, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'entity', id: e.id }, paintValue: e.id }); } }, score(e.name) + 2);
+  for (const e of zonesOf(w)) push({ key: e.id, kind: 'Neutral zone', title: e.name, swatch: e.color, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'entity', id: e.id }, paintValue: e.id }); } }, score(e.name) + 1);
+  for (const a of b.alliances) push({ key: a.id, kind: 'Alliance', title: a.name, swatch: a.color, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'alliance', id: a.id } }); } }, score(a.name) + 1);
+  for (const l of b.lines) push({ key: l.id, kind: 'Treaty line', title: l.name, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'treaty', id: l.id } }); } }, q ? score(l.name) : 0);
   if (q) {
     for (const st of scene.stars) {
       const sc = Math.max(score(st.name), st.original !== st.name ? score(st.original) - 5 : 0, st.designation ? score(st.designation) - 8 : 0);
@@ -132,7 +151,7 @@ export function Palette() {
   return (
     <div className="palette-back" onMouseDown={(e) => e.target === e.currentTarget && close()} data-testid="palette">
       <div className="palette">
-        <input autoFocus value={text} placeholder="Find a star, group, power, tool or command…" data-testid="palette-input"
+        <input autoFocus value={text} placeholder="Find a star, group, power, alliance, tool or command…" data-testid="palette-input"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') { e.preventDefault(); close(); }

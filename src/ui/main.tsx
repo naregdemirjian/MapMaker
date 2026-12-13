@@ -6,6 +6,8 @@ import { lonLatToVec } from '../geo-kernel/vec.ts';
 import { makeView, screenToLonLat, lonLatToScreen } from '../render-engine/camera.ts';
 import { cameraAt, timeAt } from '../presentation/sequence.ts';
 import { currentShot } from './components/MapView.tsx';
+import { territoryAt } from '../star-borders/scene.ts';
+import { starScene } from '../world-model/stars.ts';
 
 // A small read-only window into the live state, used by the automated interface tests.
 // It changes nothing; everything the tests do to the project goes through the interface itself.
@@ -18,6 +20,24 @@ import { currentShot } from './components/MapView.tsx';
     if (!s.engine || !t) return undefined;
     const id = s.engine.valueAtPoint(s.spaceId, s.layerId, lonLatToVec(lon, lat), t);
     return id ? s.world!.get('entity', id)?.name ?? id : null;
+  },
+  /** On a star map: who holds, occupies and disputes the star of that name on a date, and whose sphere it is in (names). */
+  claimOf(starName: string, date: string) {
+    const s = store;
+    const t = gregorian.parse(date)?.instant;
+    const star = s.world ? starScene(s.world, s.spaceId).stars.find((x) => x.name === starName) : null;
+    if (!s.engine || !t || !star) return undefined;
+    const c = s.engine.claimOf(s.layerId, star.id, t);
+    const name = (id: string | null) => (id ? s.world!.get('entity', id)?.name ?? id : null);
+    return { owner: name(c.owner), occupier: name(c.occupier), rival: name(c.rival), sphere: name(c.sphere) };
+  },
+  /** On a star map: whose generated territory the place (x, y light-years on the map's plane) is in on a date (undefined: borders are off). */
+  territoryAt(x: number, y: number, date: string) {
+    const s = store;
+    const t = gregorian.parse(date)?.instant;
+    if (!s.world || !s.engine || !t) return undefined;
+    const id = territoryAt(s.world, s.engine, s.spaceId, s.layerId, x, y, t);
+    return id ? s.world.get('entity', id)?.name ?? id : id;
   },
   /** The map position under a point of the page, in world-building mode. */
   pageToLonLat(pageX: number, pageY: number) {

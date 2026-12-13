@@ -6,9 +6,9 @@ import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import { mkdirSync, existsSync, readdirSync, statSync, unlinkSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { TABLES, TABLE_NAMES, SCHEMA_VERSION, type RowDiff, type TableName, type AnyRow, type MapSpaceRow, invertDiffs } from '../world-model/schema.ts';
+import { TABLES, TABLE_NAMES, SCHEMA_VERSION, type RowDiff, type TableName, type AnyRow, type MapSpaceRow, type EntityTypeRow, invertDiffs } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
-import { upgradeStarMapsTo4, upgradeSnapshotTo4 } from '../world-model/star-upgrade.ts';
+import { upgradeStarMapsTo4, upgradeSnapshotTo4, typeRowsFor5 } from '../world-model/star-upgrade.ts';
 import { projectResources, type ProjectResources } from './resources.ts';
 
 export class ConflictError extends Error { status = 409; }
@@ -149,6 +149,9 @@ export class ProjectDb {
       // 2 -> 3: star maps; nothing stored changes shape.
       // 3 -> 4: stars become the project's own rows.
       if (v < 4) this.upgradeStarMaps();
+      // 4 -> 5: borders from held stars. Nothing stored changes shape; the new kind of entity
+      // (an area nobody may hold) joins the built-in types.
+      if (v < 5) for (const row of typeRowsFor5(this.db.prepare('SELECT * FROM entity_type').all() as unknown as EntityTypeRow[])) this.applyRow({ table: 'entity_type', before: null, after: row });
       this.db.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(String(SCHEMA_VERSION));
       this.db.exec('COMMIT');
     } catch (e) {
@@ -178,7 +181,8 @@ export class ProjectDb {
   private readOlder(file: string): Snapshot {
     const s = readSnapshot(file);
     const v = Number((s.meta ?? []).find((m) => m.key === 'schema_version')?.value ?? SCHEMA_VERSION);
-    return v < 4 ? upgradeSnapshotTo4(s, () => this.resources.starCatalogue()) : s;
+    const s4 = v < 4 ? upgradeSnapshotTo4(s, () => this.resources.starCatalogue()) : s;
+    return v < 5 ? { ...s4, entity_type: [...(s4.entity_type ?? []), ...typeRowsFor5(s4.entity_type ?? [])] } : s4;
   }
 
   close(): void {

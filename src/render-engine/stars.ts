@@ -99,6 +99,16 @@ function rgba(hex: string, a: number): string {
 
 interface Placed { s: Star; x: number; y: number; r: number }
 
+/**
+ * What the territories add to the stars: a ring in the holder's colour round each held star (with a
+ * second, broken ring in the colour of an occupier, or a dotted one for a rival claimant), and the
+ * stars that lie in known space (null: every star is known).
+ */
+export interface StarMarks {
+  rings: Map<string, { color: string; second?: string; dotted?: boolean }>;
+  known: Set<string> | null;
+}
+
 /** Stars on screen (in the unrotated frame of the view), faintest first so bright stars end on top. */
 function place(view: View, stars: Star[]): Placed[] {
   const out: Placed[] = [];
@@ -117,7 +127,7 @@ function place(view: View, stars: Star[]): Placed[] {
  * editing view) is a hollow ghost. Major stars carry a thin ring and capitals a bold ring with four
  * ticks; each group that marks its stars adds a ring in the group's colour.
  */
-export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'>): void {
+export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'>, marks: StarMarks | null = null): void {
   const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
   const placed = place(view, stars);
   ctx.save();
@@ -125,7 +135,7 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
   // map's own scale, up for above the plane and down (dashed) for below, ending in a small foot.
   if (cfg.stalks) for (const { s, x, y, r } of placed) {
     const len = s.height * pxPerLy;
-    if (s.visibility !== 0 || !showsDepth(cfg, scene, s.id) || Math.abs(len) < r + 3 * u) continue;
+    if (s.visibility !== 0 || !showsDepth(cfg, scene, s.id) || Math.abs(len) < r + 3 * u || (marks?.known && !marks.known.has(s.id))) continue;
     ctx.strokeStyle = rgba(STAR_COLOURS[s.cls] ?? STAR_COLOURS['?'], 0.8);
     ctx.lineWidth = Math.max(1, 1.4 * u);
     ctx.setLineDash(len < 0 ? [3 * u, 3 * u] : []);
@@ -143,12 +153,27 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
       ctx.setLineDash([]);
       continue;
     }
-    if (s.visibility === 1) {
+    // Dimmed by hand, or beyond the edge of known space: a small faint dot.
+    if (s.visibility === 1 || (marks?.known && !marks.known.has(s.id))) {
       ctx.fillStyle = rgba(colour, 0.45);
       ctx.beginPath(); ctx.arc(x, y, Math.max(1, r * 0.6), 0, Math.PI * 2); ctx.fill();
       continue;
     }
     let ring = r + 5 * u;
+    const held = marks?.rings.get(s.id);
+    if (held) {
+      ctx.strokeStyle = held.color;
+      ctx.lineWidth = 1.7 * u;
+      ctx.beginPath(); ctx.arc(x, y, ring, 0, Math.PI * 2); ctx.stroke();
+      ring += 3.5 * u;
+      if (held.second) {
+        ctx.strokeStyle = held.second;
+        ctx.setLineDash(held.dotted ? [1.5 * u, 3 * u] : [4 * u, 3 * u]);
+        ctx.beginPath(); ctx.arc(x, y, ring, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ring += 3.5 * u;
+      }
+    }
     for (const g of scene.groupsOf.get(s.id) ?? []) {
       if (!g.visible || !g.style.ring) continue;
       ctx.strokeStyle = g.color;
@@ -192,15 +217,16 @@ export function heightText(height: number): string {
  * within each, brighter before fainter. A name that would cover one already written is tried on the
  * star's other sides and otherwise left out. Dimmed stars are not named.
  */
-export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'>, style: StarStyle): void {
+export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'>, style: StarStyle, known: Set<string> | null = null, taken: Array<[number, number, number, number]> = []): void {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view) / u;
   const showNumbered = pxPerLy >= 24;
   const singled = (s: Star) => (scene.groupsOf.get(s.id) ?? []).some((g) => g.visible && g.style.named);
   const order = (s: Star) => (s.rank === 2 ? -3 : s.rank === 1 ? -2 : singled(s) ? -1 : s.numbered ? 2 : 1);
-  const list = place(view, stars.filter((s) => s.visibility === 0)).filter((p) => showNumbered || order(p.s) < 2)
+  const list = place(view, stars.filter((s) => s.visibility === 0 && (!known || known.has(s.id)))).filter((p) => showNumbered || order(p.s) < 2)
     .sort((a, b) => order(a.s) - order(b.s) || a.s.absMag - b.s.absMag || (a.s.id < b.s.id ? -1 : 1));
-  const boxes: Array<[number, number, number, number]> = [];
+  // Space already spoken for (the names of powers): star names are written beside it, never across it.
+  const boxes: Array<[number, number, number, number]> = [...taken];
   const named: Placed[] = [];
   ctx.save();
   ctx.textBaseline = 'middle';

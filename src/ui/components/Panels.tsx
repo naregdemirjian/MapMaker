@@ -8,7 +8,7 @@ import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import { isStarMap, starMapSettings, lonLatToPlane, steradiansToSquareLy } from '../../world-model/star-map.ts';
 import { nearestStar } from '../../world-model/stars.ts';
 import { shownStars } from '../../render-engine/stars.ts';
-import { parseJSON, leafDescendants, type Resolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
+import { parseJSON, leafDescendants, type Resolution, type ClaimResolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { stepChange } from './Timeline.tsx';
 import { GroupChecks, eventVisible } from './EventGroups.tsx';
@@ -146,19 +146,25 @@ export function PaintOptions() {
               {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
-          {s.tool === 'lasso' && (
-            <details className="brush-settings">
-              <summary title="How freehand outlines are cleaned up">Brush settings ▾</summary>
-              <div className="popover">
-                <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /></label>
-                <label title="Adds natural-looking irregularity. It is fixed once drawn and never changes afterwards.">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /></label>
-                <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /></label>
-              </div>
-            </details>
-          )}
+          {s.tool === 'lasso' && <BrushSettings />}
         </>
       )}
     </>
+  );
+}
+
+/** How freehand outlines are cleaned up. */
+export function BrushSettings() {
+  const s = useStore();
+  return (
+    <details className="brush-settings">
+      <summary title="How freehand outlines are cleaned up">Brush settings ▾</summary>
+      <div className="popover">
+        <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /></label>
+        <label title="Adds natural-looking irregularity. It is fixed once drawn and never changes afterwards.">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /></label>
+        <label title="Higher keeps more of the small wiggles in your outline">Detail <input type="range" min={0.3} max={6} step={0.1} value={7 - s.stroke.precision} onChange={(e) => s.set({ stroke: { ...s.stroke, precision: 7 - Number(e.target.value) } })} /></label>
+      </div>
+    </details>
   );
 }
 
@@ -175,10 +181,10 @@ export function RecordBanner() {
   );
 }
 
-function Section({ title, onAdd, addLabel, children }: { title: string; onAdd?: () => void; addLabel?: string; children: React.ReactNode }) {
+export function Section({ title, onAdd, addLabel, addTestId, children }: { title: string; onAdd?: () => void; addLabel?: string; addTestId?: string; children: React.ReactNode }) {
   return (
     <section className="section">
-      <div className="section-head"><span>{title}</span>{onAdd && <button className="small" onClick={onAdd} title={addLabel}>+ {addLabel ?? 'New'}</button>}</div>
+      <div className="section-head"><span>{title}</span>{onAdd && <button className="small" onClick={onAdd} title={addLabel} data-testid={addTestId}>+ {addLabel ?? 'New'}</button>}</div>
       <div className="section-body">{children}</div>
     </section>
   );
@@ -189,13 +195,11 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
   const s = useStore();
   const w = s.world!;
   const [newEntity, setNewEntity] = useState<null | { name: string; type: string }>(null);
-  const layers = w.all('layer').filter((l) => l.space_id === s.spaceId).sort((a, b) => a.sort_order - b.sort_order);
   const types = w.all('entity_type');
   const currentSpace = w.get('map_space', s.spaceId);
   const starCfg = starMapSettings(currentSpace);
   const political = powersOf(w);
   const others = w.all('entity').filter((e) => e.type_id !== 'polity' && e.type_id !== 'faction' && e.type_id !== 'body').sort((a, b) => a.name.localeCompare(b.name));
-  const events = w.all('event').filter((e) => e.id !== BASE_EVENT_ID).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
   const createEntity = () => {
     if (!newEntity || !newEntity.name.trim()) return;
     const id = s.execute((wd) => cmd.createEntity(wd, { type_id: newEntity.type, name: newEntity.name }));
@@ -232,21 +236,7 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
           </div>
         )}
       </Section>}
-      <Section title="Layers" onAdd={() => { const name = prompt('Name of the new layer (for example "Religion" or "Military control")'); if (name?.trim()) { const id = s.execute((wd) => cmd.createLayer(wd, s.spaceId, name.trim())); if (id) s.set({ layerId: id }); } }} addLabel="Layer">
-        {layers.map((l) => (
-          <div key={l.id} className={`row ${l.id === s.layerId ? 'sel' : ''}`}>
-            <input type="checkbox" checked={!!l.visible} title="Show or hide" onChange={(e) => s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 }))} />
-            <span onClick={() => s.set({ layerId: l.id })} title="Draw on this layer">{l.name}</span>
-            {l.id === s.layerId && <span className="muted"> · drawing here</span>}
-          </div>
-        ))}
-        {layers.filter((l) => l.id === s.layerId && currentSpace && !starCfg && basemapSourceOf(currentSpace) === 'natural-earth').map((l) => (
-          <label key={`clip-${l.id}`} className="check layer-option" title="Territory painted over the sea or lakes is not shown there. Untick for sea claims or maritime zones.">
-            <input type="checkbox" data-testid="clip-to-land" checked={parseJSON<{ clipToLand?: boolean }>(l.style, {}).clipToLand !== false}
-              onChange={(e) => s.execute((wd) => cmd.setLayerClipToLand(wd, l.id, e.target.checked))} /> Territory ends at the coast
-          </label>
-        ))}
-      </Section>
+      <LayersSection />
       <Section title="Countries and factions" onAdd={() => setNewEntity({ name: '', type: 'polity' })} addLabel="New">
         {newEntity && (
           <div className="new-entity">
@@ -262,7 +252,44 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
         {!political.length && !newEntity && <div className="muted pad">None yet.</div>}
       </Section>
       {others.length > 0 && <Section title="Characters, cities and others">{others.map((e) => entityRow(e))}</Section>}
-      <Section title="Events" onAdd={() => s.set({ dialog: 'new-event' })} addLabel="Event">
+      <EventsSection />
+    </aside>
+  );
+}
+
+/** The layers of the world in view: which are shown, and which is drawn on. */
+export function LayersSection() {
+  const s = useStore();
+  const w = s.world!;
+  const layers = w.all('layer').filter((l) => l.space_id === s.spaceId).sort((a, b) => a.sort_order - b.sort_order);
+  const currentSpace = w.get('map_space', s.spaceId);
+  const starCfg = starMapSettings(currentSpace);
+  return (
+    <Section title="Layers" onAdd={() => { const name = prompt('Name of the new layer (for example "Religion" or "Military control")'); if (name?.trim()) { const id = s.execute((wd) => cmd.createLayer(wd, s.spaceId, name.trim())); if (id) s.set({ layerId: id }); } }} addLabel="Layer">
+        {layers.map((l) => (
+          <div key={l.id} className={`row ${l.id === s.layerId ? 'sel' : ''}`}>
+            <input type="checkbox" checked={!!l.visible} title="Show or hide" onChange={(e) => s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 }))} />
+            <span onClick={() => s.set({ layerId: l.id })} title="Draw on this layer">{l.name}</span>
+            {l.id === s.layerId && <span className="muted"> · drawing here</span>}
+          </div>
+        ))}
+        {layers.filter((l) => l.id === s.layerId && currentSpace && !starCfg && basemapSourceOf(currentSpace) === 'natural-earth').map((l) => (
+          <label key={`clip-${l.id}`} className="check layer-option" title="Territory painted over the sea or lakes is not shown there. Untick for sea claims or maritime zones.">
+            <input type="checkbox" data-testid="clip-to-land" checked={parseJSON<{ clipToLand?: boolean }>(l.style, {}).clipToLand !== false}
+              onChange={(e) => s.execute((wd) => cmd.setLayerClipToLand(wd, l.id, e.target.checked))} /> Territory ends at the coast
+          </label>
+        ))}
+    </Section>
+  );
+}
+
+/** The events of the project (those the group filter lets through), in order of date. */
+export function EventsSection() {
+  const s = useStore();
+  const w = s.world!;
+  const events = w.all('event').filter((e) => e.id !== BASE_EVENT_ID).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
+  return (
+    <Section title="Events" onAdd={() => s.set({ dialog: 'new-event' })} addLabel="Event">
         {events.filter((e) => eventVisible(w, e.id)).map((e) => (
           <div key={e.id} className={`row ${s.selection?.kind === 'event' && s.selection.id === e.id ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`}
             onClick={() => s.set({ selection: { kind: 'event', id: e.id }, time: fromStore(e.start_day, e.start_ms) })}>
@@ -273,8 +300,7 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
         {events.some((e) => !eventVisible(w, e.id)) && (
           <div className="muted pad" data-testid="events-hidden">{events.filter((e) => !eventVisible(w, e.id)).length} hidden by the group filter · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
         )}
-      </Section>
-    </aside>
+    </Section>
   );
 }
 
@@ -291,7 +317,7 @@ export function Inspector() {
   );
 }
 
-function QuickStart() {
+export function QuickStart() {
   return (
     <div className="panel">
       <h3>Getting started</h3>
@@ -307,7 +333,7 @@ function QuickStart() {
   );
 }
 
-function EntityPanel({ id }: { id: string }) {
+export function EntityPanel({ id }: { id: string }) {
   const s = useStore();
   const w = s.world!;
   const e = w.get('entity', id);
@@ -354,17 +380,37 @@ function describeEffect(s: ReturnType<typeof useStore>, f: EffectRow): string {
     const i = parseJSON<{ from: string; to: string }>(f.intent, { from: '', to: '' });
     return `${name(i.to)} annexes everything ${name(i.from)} holds`;
   }
+  const layer = f.layer_id ? w.get('layer', f.layer_id)?.name : '';
+  const when = f.at_day !== null ? ` (at ${fmt(fromStore(f.at_day, f.at_ms ?? 0), 'minute')})` : '';
+  if (f.kind === 'claim') {
+    // Who holds, occupies or disputes which stars; later entries for the same stars replace earlier ones.
+    const res = parseJSON<Partial<ClaimResolution>>(f.resolution, {});
+    const last = new Map<string, { stars: string[]; slot: string; value: string | null }>();
+    for (const [stars, slot, value] of Array.isArray(res.stars) ? res.stars : []) for (const id of stars) {
+      for (const g of last.values()) if (g.slot === slot) g.stars = g.stars.filter((x) => x !== id);
+      const key = `${slot}|${value ?? ''}`;
+      const g = last.get(key) ?? { stars: [], slot, value };
+      g.stars.push(id);
+      last.set(key, g);
+    }
+    const stars = (ids: string[]) => (ids.length === 1 ? w.get('star', ids[0])?.name ?? '1 star' : `${ids.length} stars`);
+    const parts = [...last.values()].filter((g) => g.stars.length).map((g) => (
+      g.slot === 'owner' ? `${stars(g.stars)} → ${name(g.value)}`
+        : g.slot === 'occupier' ? (g.value ? `${stars(g.stars)} occupied by ${name(g.value)}` : `occupation of ${stars(g.stars)} ends`)
+        : g.slot === 'rival' ? (g.value ? `${stars(g.stars)} disputed by ${name(g.value)}` : `dispute over ${stars(g.stars)} ends`)
+        : g.value ? `${stars(g.stars)} in the sphere of ${name(g.value)}` : `${stars(g.stars)} leave every sphere`));
+    return `${layer}: ${parts.join('; ') || 'nothing'}${when}`;
+  }
   const res = parseJSON<Resolution>(f.resolution, { set: [] });
   const arr = f.space_id ? w.arrangements.get(f.space_id) : undefined;
   const parts = res.set.map(([faces, v]) => {
     const n = arr ? leafDescendants(arr, faces).size : faces.length;
     return `${n} parcel${n === 1 ? '' : 's'} → ${name(v)}`;
   });
-  const layer = f.layer_id ? w.get('layer', f.layer_id)?.name : '';
-  return `${layer}: ${parts.join('; ')}${f.at_day !== null ? ` (at ${fmt(fromStore(f.at_day, f.at_ms ?? 0), 'minute')})` : ''}`;
+  return `${layer}: ${parts.join('; ')}${when}`;
 }
 
-function EventPanel({ id }: { id: string }) {
+export function EventPanel({ id }: { id: string }) {
   const s = useStore();
   const w = s.world!;
   const e = w.get('event', id);
@@ -414,13 +460,13 @@ function EventPanel({ id }: { id: string }) {
           <div>{describeEffect(s, f)}</div>
           {!base && f.layer_id && (
             <div className="effect-tools">
-              <label className="inline">Animation
+              {f.kind !== 'claim' && <label className="inline">Animation
                 <select value={parseJSON<TransitionSpec | null>(f.transition, null)?.style ?? 'instant'} onChange={(ev) => setTransition(f, ev.target.value)} disabled={!end} title={end ? '' : 'Give the event an end date to animate its changes'} data-testid="transition-style">
                   <option value="instant">Instant</option>
                   <option value="advance">Advancing front</option>
                   <option value="fade">Fade</option>
                 </select>
-              </label>
+              </label>}
               <button className="small danger" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, f.id))}>Remove</button>
             </div>
           )}

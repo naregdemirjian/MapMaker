@@ -49,8 +49,11 @@ export interface Star {
   notes: string;
 }
 
-/** How a group marks its stars on the map. */
-export interface StarGroupStyle { ring: boolean; named: boolean }
+/**
+ * How a group marks its stars on the map. A group that is a `sector` also divides territory: inside
+ * one power's borders, thin lines part its stars from that power's other stars.
+ */
+export interface StarGroupStyle { ring: boolean; named: boolean; sector: boolean }
 export interface StarGroup { id: string; name: string; color: string; visible: boolean; style: StarGroupStyle; members: Set<string>; order: number }
 
 /** Everything a star map knows about its stars at one moment. */
@@ -86,7 +89,7 @@ export function decodeStar(r: StarRow): Star {
 export function starGroupStyle(g: Pick<StarGroupRow, 'style'>): StarGroupStyle {
   let s: Partial<StarGroupStyle> = {};
   try { s = (JSON.parse(g.style) as Partial<StarGroupStyle> | null) ?? {}; } catch { /* damaged: defaults */ }
-  return { ring: s.ring !== false, named: s.named === true };
+  return { ring: s.ring !== false, named: s.named === true, sector: s.sector === true };
 }
 
 const cache = new WeakMap<World, { revision: number; scenes: Map<string, StarScene> }>();
