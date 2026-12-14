@@ -83,6 +83,15 @@ const checksum = () => h.page.evaluate(() => {
   for (let i = 0; i < d.length; i += 4) sum = (sum * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7) % 1000000007;
   return sum;
 });
+/** Wait for the map to be drawn differently from the picture with this checksum; gives the new checksum. */
+const redrawn = async (from: number, what: string): Promise<number> => {
+  for (let i = 0; i < 40; i++) {
+    const now = await checksum();
+    if (now !== from) return now;
+    await h.page.waitForTimeout(75);
+  }
+  throw new Error(`Nothing on the map changed: ${what}`);
+};
 /** Move the pointer off the map's stars, so no hover card or ring is in the way of a reading. */
 const pointerAway = async () => { const { cx, cy } = await h.centre(); await h.page.mouse.move(cx - 400, cy + 300); await h.page.waitForTimeout(120); };
 
@@ -933,16 +942,22 @@ try {
     await page.getByTestId('look-territory.nameSpacing').waitFor();
     await page.getByTestId('style-more').click();
     // Names on territories and rings round held stars are switches of the Territory category.
+    // (Counting bright pixels would not do here: with a territory's name gone, star names it had crowded out come back.)
+    await pointerAway();
+    const named = await checksum();
     await page.getByTestId('look-names').uncheck();
     await until('s.borderSettings.names === false');
+    await pointerAway();
+    const unnamed = await redrawn(named, 'taking the names off territories changes the picture');
     await page.getByTestId('look-rings').uncheck();
     await until('s.borderSettings.rings === false');
-    await page.waitForTimeout(150);
-    assert.ok(await bright() < all, 'without territory names and rings the map is barer');
+    await pointerAway();
+    await redrawn(unnamed, 'taking the rings off held stars changes the picture');
     for (let i = 0; i < 4; i++) { await page.getByTestId('undo').click(); await page.waitForTimeout(80); }
     await until('s.borderSettings.names && s.borderSettings.rings');
     assert.equal(await look(), null);
     await pointerAway();
+    for (let i = 0; i < 40 && (await bright()) !== all; i++) await page.waitForTimeout(75);
     assert.equal(await bright(), all, 'and the picture is exactly what it was');
     await h.saved();
   });
