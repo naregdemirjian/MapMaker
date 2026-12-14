@@ -113,9 +113,10 @@ for both a windows and mac build. Mac build being the priority - only for the ne
 **Checked.** Type check clean; the unit tests, 1,255 of 1,255; the build. Interface tests in the test browser: star
 maps 20 of 20 steps, the first visit 25 of 25, city maps 11 of 11, the renderer against its reference 16 of 16; the
 workflows 120 of 121, the one failing an old list of the map's Properties groups that had not been given the links
-group (D441), now given it (the whole suite run again; its result follows in the records). Looked at in the test
+group (D441), now given it: run again, 134 of 134. Looked at in the test
 browser: the gallery, the four modes of a star map, the gallery over it, back to the Earth's studios. The desktop app
-and the globe through Direct3D and Metal are checked by the Windows and Mac builds (Electron is not installed here).
+and the globe through Direct3D and Metal are checked by the Windows and Mac builds (Electron is not installed here):
+the Mac build passed both once the View button stayed in reach, and made the installer for Apple chips.
 
 **Open.** Planet maps do not get the star screen, nor star maps the studios (their views, the globe). A star map
 with borders links to other maps as a flat map does (a country, an area, a part of it). The project tile shows a
