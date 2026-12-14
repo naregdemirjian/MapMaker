@@ -108,7 +108,9 @@ for both a windows and mac build. Mac build being the priority - only for the ne
   star line's tests now expect the joined line's rules where the two differ: the file format's number (16), history
   at an even pace in a new shot (D190), the joined command for a layer's look (its words, borders 0 to 20 pixels),
   and an area drawn with "Correct this period" changing the map from the date drawn on (D32; the star line's
-  corrected the whole period). Claiming stars with "Set up / correct" is unchanged.
+  corrected the whole period). Claiming stars with "Set up / correct" is unchanged. The city maps' test, on the
+  Windows build's slower machine, asked what Undo would take back before the server's record of a strip had come
+  back (the strip was on the map already); it now waits for the record, as it waits for the map.
 
 **Checked.** Type check clean; the unit tests, 1,255 of 1,255; the build. Interface tests in the test browser: star
 maps 20 of 20 steps, the first visit 25 of 25, city maps 11 of 11, the renderer against its reference 16 of 16; the

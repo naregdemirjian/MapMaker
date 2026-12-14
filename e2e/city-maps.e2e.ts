@@ -37,6 +37,9 @@ try {
       await page.waitForTimeout(50);
     }
   };
+  /** Undo would take back what is wanted (the thing is on the map at once; the record of it comes back from the
+   *  server a moment later, longer on a slow computer). */
+  const undoIs = async (re: RegExp) => { assert.match(await until(`Undo taking back ${re}`, undoSays, (l) => re.test(l)), re); };
   /** Where a place of the plan (metres east and north of the map's middle) is on the page. */
   const at = async (x: number, y: number): Promise<Pt> => {
     const p = await page.evaluate(([px, py]) => {
@@ -172,7 +175,7 @@ try {
     await page.getByTestId('layout-keep').click();
     const after = await until('the layout on the map', counts, (c) => c.road === before.road + tried);
     assert.equal(after.building, before.building, 'a layout makes roads only');
-    assert.match(await undoSays(), /^Lay out/);
+    await undoIs(/^Lay out/);
     // A block closed in by the grid's roads, the one farthest from the roads that cut across: the next steps fill it.
     const found = await page.evaluate(() => {
       const m = (window as any).__mapmaker, s = m.store, F = m.bench.flat;
@@ -222,7 +225,7 @@ try {
       return n;
     }, block);
     assert.equal(inBlock, filled, 'the buildings stand in the block clicked');
-    assert.match(await undoSays(), /^Fill/);
+    await undoIs(/^Fill/);
 
     // Strip: the main street's bands along the street drawn by hand.
     await page.getByTestId('build-strip').click();
@@ -243,7 +246,7 @@ try {
       return n;
     }, handHouse);
     assert.equal(byStreet, along, 'the buildings stand along the street');
-    assert.match(await undoSays(), /^Strip/);
+    await undoIs(/^Strip/);
 
     // Site: a park drawn in open land, with its paths and trees.
     await page.getByTestId('build-site').click();
@@ -264,7 +267,7 @@ try {
       return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
     });
     assert.ok(park && [-950, 120, -680, 520].every((v, i) => Math.abs(park[i] - v) <= 8), `the park where it was drawn (${park?.map(Math.round)})`);
-    assert.match(await undoSays(), /^Site/);
+    await undoIs(/^Site/);
     await page.getByTestId('tool-select').click();
     await mouseOff();
     await h.screenshot('filled-strip-site');
