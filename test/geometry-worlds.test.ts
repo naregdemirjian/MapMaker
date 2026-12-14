@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { World } from '../src/world-model/world.ts';
-import { Engine } from '../src/temporal-engine/engine.ts';
+import { Engine, leafDescendants } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { gregorian, NEG_INF } from '../src/core-time/index.ts';
 import { lonLatToVec, type Vec3 } from '../src/geo-kernel/vec.ts';
@@ -53,12 +53,22 @@ test('degenerate shapes are refused without changing anything', () => {
   assert.equal(s.at(1, 0.001), null);
 });
 
-test('a self-crossing outline never produces invalid geometry', () => {
+test('a self-crossing outline paints exactly the areas it goes around, and never produces invalid geometry', () => {
   const s = setup();
-  // A bow tie: two lobes traversed in opposite directions.
+  // A bow tie: two lobes traversed in opposite directions. Both lobes are painted, nothing else.
   const bow: Array<[number, number]> = [[0, 0], [10, 10], [10, 0], [0, 10]];
-  assert.ok(refusedCleanly(s, () => s.paintRing(ring(bow, 0.5), s.A)), 'a bow tie is refused rather than flooding the world');
+  s.paintRing(ring(bow, 0.5), s.A);
+  assert.equal(s.at(2, 5), s.A, 'left lobe');
+  assert.equal(s.at(8, 5), s.A, 'right lobe');
+  assert.equal(s.at(5, 1), null, 'between the lobes');
+  assert.equal(s.at(5, 9), null, 'between the lobes');
   assert.equal(s.at(100, -40), null, 'far away nothing was painted');
+  // A loop with a twist (a small loop at one corner, drawn the 'wrong' way round): the twist is painted too.
+  const twist: Array<[number, number]> = [[20, 0], [30, 0], [30, 10], [24, 10], [26, 12], [26, 8], [20, 10]];
+  s.paintRing(ring(twist, 0.5), s.B);
+  assert.equal(s.at(25, 5), s.B, 'main loop');
+  assert.equal(s.at(25.3, 10.6), s.B, 'the small twisted loop');
+  assert.equal(s.at(60, 60), null, 'far away nothing was painted');
   // A clockwise outline encloses everything outside it (the drawing tools always orient outlines inward).
   s.paintRing(ring([[40, 40], [40, 45], [45, 45], [45, 40]]), s.B);
   assert.equal(s.at(100, -40), s.B);
@@ -69,7 +79,10 @@ test('a self-crossing outline never produces invalid geometry', () => {
     const cx = r.float(-170, 170), cy = r.float(-70, 70);
     const pts: Array<[number, number]> = [];
     for (let k = 0; k < r.int(4, 12); k++) pts.push([cx + r.float(-8, 8), cy + r.float(-8, 8)]);
-    refusedCleanly(s, () => s.paintRing(ring(pts, 0.5), r.bool() ? s.A : s.B));
+    try { s.paintRing(ring(pts, 0.5), r.bool() ? s.A : s.B); } catch (e) {
+      assert.match((e as Error).message, /encloses no area|too small/, 'scribbles are painted as drawn; only arealess ones are refused');
+    }
+    s.valid();
   }
   s.valid();
 });
@@ -199,4 +212,70 @@ test('undoing one world\'s edit restores exactly that world', () => {
   s.world.applyDiffs(invertDiffs(r.diffs));
   assert.equal(sorted(), before, 'the same rows (their order in memory may differ)');
   s.valid(); s.valid(aster);
+});
+
+test('regression: an outline that crosses itself next to an existing country never crashes the kernel', () => {
+  const s = setup();
+  s.paintRing(ring(square(10, 45, 8)), s.A);
+  // A figure-eight drawn as one outline across A's border: its second half splits its first half.
+  const r = ring([[12, 40], [20, 50], [20, 40], [12, 50]]);
+  try {
+    s.paintRing(r, s.A);
+  } catch (e) {
+    assert.ok(!(e instanceof TypeError), `a clean refusal at most, not ${(e as Error).message}`);
+  }
+  s.valid();
+});
+
+test('a path judged a simple loop always separates faces and encloses exactly its left side (randomised, small and large snapping)', () => {
+  const s = setup();
+  for (let i = 0; i < 6; i++) s.paintRing(ring(square(-40 + i * 15, 10, 9)), i % 2 ? s.A : s.B);
+  const r = rng(7);
+  let simple = 0, other = 0;
+  for (let n = 0; n < 300; n++) {
+    const cx = r.float(-60, 60), cy = r.float(-30, 40);
+    const k = r.int(3, 14);
+    const pts: Array<[number, number]> = [];
+    const star = r.bool(0.6);
+    for (let i = 0; i < k; i++) {
+      if (star) { const a = (i / k) * Math.PI * 2, rad = r.float(2, 12); pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a) * 0.8]); }
+      else pts.push([cx + r.float(-10, 10), cy + r.float(-8, 8)]);
+    }
+    try {
+      cmd.run(s.world, 'check', (tx) => {
+        // Tolerances as the interface uses them: up to 4 pixels, about 1 degree at a whole-world view.
+        const snap = r.pick([1e-7, 1e-4, 4e-3, 1.6e-2]);
+        const path = tx.kernel(s.spaceId, (arr) => arr.insertPath(ring(pts, 0.5), { closed: true, snap }));
+        const arr = s.world.arrangement(s.spaceId);
+        if (!arr.isSimpleCycle(path)) { other++; throw new Error('roll back'); }
+        simple++;
+        // A simple loop always has different faces on its two sides (this used to fail when the
+        // outline went back and forth along a border before closing over it: netPath kept the
+        // cancelled steps).
+        assert.ok(arr.separatesFaces(path), `simple loop ${n} separates faces`);
+        const enclosed = arr.pathLeftArea(path);
+        let covered = 0;
+        for (const f of leafDescendants(arr, arr.facesLeftOf(path))) covered += arr.faceArea(f);
+        assert.ok(Math.abs(covered - enclosed) <= 1e-9 + 1e-6 * enclosed, `simple loop ${n}: covered ${covered} vs enclosed ${enclosed}`);
+        throw new Error('roll back'); // leave the map as it was
+      });
+    } catch (e) {
+      if ((e as Error).message !== 'roll back' && !(e instanceof Error && /too small|encloses|without borders crossing/.test(e.message))) throw e;
+    }
+  }
+  assert.ok(simple > 100 && other > 30, `both kinds were tried (${simple} simple, ${other} not)`);
+  s.valid();
+});
+
+test('netPath keeps exactly the net steps: back-and-forth steps cancel even when a segment is walked an odd number of times', () => {
+  const s = setup();
+  const arr = s.world.arrangement(s.spaceId);
+  const back = (n: number) => Array.from({ length: n }, (_, i) => ({ seg: 9, fwd: i % 2 === 0 }));
+  // 12 times forward and back along segment 9, then round a loop of 1, 2, 3 that closes back over 9.
+  const path = [...back(24), { seg: 1, fwd: true }, { seg: 2, fwd: true }, { seg: 3, fwd: true }, { seg: 9, fwd: false }];
+  const bySeg = (p: Array<{ seg: number; fwd: boolean }>) => [...p].sort((a, b) => a.seg - b.seg);
+  assert.deepEqual(bySeg(arr.netPath(path)), [{ seg: 1, fwd: true }, { seg: 2, fwd: true }, { seg: 3, fwd: true }, { seg: 9, fwd: false }], 'order aside');
+  // Walked twice the same way: kept twice.
+  assert.deepEqual(arr.netPath([{ seg: 4, fwd: true }, { seg: 4, fwd: false }, { seg: 4, fwd: true }, { seg: 4, fwd: true }]), [{ seg: 4, fwd: true }, { seg: 4, fwd: true }]);
+  assert.deepEqual(arr.netPath(back(10)), []);
 });

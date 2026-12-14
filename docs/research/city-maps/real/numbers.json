@@ -1,0 +1,2744 @@
+{
+ "fabrics": {
+  "nyc_ues": {
+   "side_m": 1000.0,
+   "buildings": 1631,
+   "main_buildings": 1630,
+   "per_ha": 16.4,
+   "small_share": 0.1,
+   "covered_pct": 46.7,
+   "area_p10": 92.0,
+   "area_p50": 178.0,
+   "area_p90": 665.0,
+   "area_p99": 1501.0,
+   "area_max": 4753.0,
+   "disparity_90_10": 7.2,
+   "top10_share": 37.4,
+   "ln_sigma": 0.74,
+   "attached_pct": 98.1,
+   "row_median": 9.0,
+   "row_max": 45,
+   "gap_median": 3.4,
+   "width_median": 7.7,
+   "depth_median": 24.3,
+   "rectangular": 0.97,
+   "levels_known_pct": 4.7,
+   "levels_p50": 5.0,
+   "levels_p90": 20.0,
+   "levels_max": 35.0,
+   "km_main": 7.7,
+   "km_local": 10.6,
+   "km_service": 0.5,
+   "km_foot": 35.1,
+   "setback_p25": 9.0,
+   "setback_p50": 9.6,
+   "aligned_pct": 99.9,
+   "enclosed_pct": 79.4,
+   "front_p10": 18.4,
+   "front_p50": 19.4,
+   "front_p90": 33.2,
+   "front_common": 20,
+   "front_main": 30.5,
+   "front_local": 18.6,
+   "line_ragged": 0.5,
+   "blocks": 57,
+   "block_area_p50": 13438.0,
+   "block_short": 81.0,
+   "block_long": 155.0,
+   "block_area_p10": 11797.0,
+   "block_area_p90": 18627.0,
+   "block_built_pct": 46.7,
+   "crossings_per_km2": 74.0,
+   "fourway_pct": 100.0,
+   "dead_ends_per_km2": 0.0,
+   "name": "New York, Upper East Side",
+   "family": "Row houses and flats, long blocks"
+  },
+  "nyc_midtown": {
+   "side_m": 1000.0,
+   "buildings": 685,
+   "main_buildings": 665,
+   "per_ha": 6.7,
+   "small_share": 2.9,
+   "covered_pct": 55.5,
+   "area_p10": 159.0,
+   "area_p50": 448.0,
+   "area_p90": 1895.0,
+   "area_p99": 5552.0,
+   "area_max": 12593.0,
+   "disparity_90_10": 11.9,
+   "top10_share": 41.7,
+   "ln_sigma": 1.0,
+   "attached_pct": 96.1,
+   "row_median": 8.0,
+   "row_max": 38,
+   "gap_median": 18.2,
+   "width_median": 15.9,
+   "depth_median": 30.2,
+   "rectangular": 0.99,
+   "levels_known_pct": 18.5,
+   "levels_p50": 6.0,
+   "levels_p90": 39.0,
+   "levels_max": 76.0,
+   "km_main": 8.8,
+   "km_local": 9.0,
+   "km_service": 0.3,
+   "km_foot": 37.6,
+   "setback_p25": 8.8,
+   "setback_p50": 9.4,
+   "aligned_pct": 98.6,
+   "enclosed_pct": 75.1,
+   "front_p10": 18.3,
+   "front_p50": 18.9,
+   "front_p90": 32.9,
+   "front_common": 21,
+   "front_main": 25.7,
+   "front_local": 18.8,
+   "line_ragged": 0.5,
+   "blocks": 45,
+   "block_area_p50": 14798.0,
+   "block_short": 79.0,
+   "block_long": 193.0,
+   "block_area_p10": 8677.0,
+   "block_area_p90": 24587.0,
+   "block_built_pct": 57.7,
+   "crossings_per_km2": 62.0,
+   "fourway_pct": 87.5,
+   "dead_ends_per_km2": 8.0,
+   "name": "New York, Midtown",
+   "family": "Towers on a grid"
+  },
+  "chicago_loop": {
+   "side_m": 1000.0,
+   "buildings": 375,
+   "main_buildings": 318,
+   "per_ha": 3.2,
+   "small_share": 15.2,
+   "covered_pct": 50.9,
+   "area_p10": 289.0,
+   "area_p50": 1157.0,
+   "area_p90": 3515.0,
+   "area_p99": 10366.0,
+   "area_max": 12708.0,
+   "disparity_90_10": 12.2,
+   "top10_share": 35.0,
+   "ln_sigma": 1.04,
+   "attached_pct": 75.8,
+   "row_median": 3.0,
+   "row_max": 9,
+   "gap_median": 5.4,
+   "width_median": 25.2,
+   "depth_median": 50.2,
+   "rectangular": 0.99,
+   "levels_known_pct": 79.9,
+   "levels_p50": 14.0,
+   "levels_p90": 37.0,
+   "levels_max": 60.0,
+   "km_main": 17.3,
+   "km_local": 0.7,
+   "km_service": 9.2,
+   "km_foot": 40.9,
+   "setback_p25": 9.3,
+   "setback_p50": 10.4,
+   "aligned_pct": 98.7,
+   "enclosed_pct": 65.1,
+   "front_p10": 12.9,
+   "front_p50": 24.9,
+   "front_p90": 33.7,
+   "front_common": 23,
+   "front_main": 24.9,
+   "front_local": 12.4,
+   "line_ragged": 0.3,
+   "blocks": 51,
+   "block_area_p50": 17284.0,
+   "block_short": 124.0,
+   "block_long": 141.0,
+   "block_area_p10": 8254.0,
+   "block_area_p90": 18815.0,
+   "block_built_pct": 58.4,
+   "crossings_per_km2": 89.0,
+   "fourway_pct": 72.5,
+   "dead_ends_per_km2": 3.0,
+   "name": "Chicago, the Loop",
+   "family": "Towers on a grid"
+  },
+  "hk_mongkok": {
+   "side_m": 800.0,
+   "buildings": 914,
+   "main_buildings": 911,
+   "per_ha": 14.3,
+   "small_share": 0.3,
+   "covered_pct": 37.2,
+   "area_p10": 73.0,
+   "area_p50": 171.0,
+   "area_p90": 693.0,
+   "area_p99": 2533.0,
+   "area_max": 10560.0,
+   "disparity_90_10": 9.5,
+   "top10_share": 43.9,
+   "ln_sigma": 0.87,
+   "attached_pct": 85.6,
+   "row_median": 3.0,
+   "row_max": 13,
+   "gap_median": 2.1,
+   "width_median": 10.9,
+   "depth_median": 18.1,
+   "rectangular": 0.9,
+   "levels_known_pct": 79.9,
+   "levels_p50": 7.0,
+   "levels_p90": 22.0,
+   "levels_max": 59.0,
+   "km_main": 16.3,
+   "km_local": 12.1,
+   "km_service": 2.2,
+   "km_foot": 46.1,
+   "setback_p25": 6.2,
+   "setback_p50": 8.0,
+   "aligned_pct": 95.8,
+   "enclosed_pct": 67.4,
+   "front_p10": 12.2,
+   "front_p50": 17.6,
+   "front_p90": 31.1,
+   "front_common": 16,
+   "front_main": 24.7,
+   "front_local": 16.1,
+   "line_ragged": 1.1,
+   "blocks": 62,
+   "block_area_p50": 6087.0,
+   "block_short": 59.0,
+   "block_long": 107.0,
+   "block_area_p10": 3398.0,
+   "block_area_p90": 11590.0,
+   "block_built_pct": 44.8,
+   "crossings_per_km2": 192.0,
+   "fourway_pct": 51.4,
+   "dead_ends_per_km2": 16.0,
+   "name": "Hong Kong, Mong Kok",
+   "family": "Towers on a grid"
+  },
+  "barcelona": {
+   "side_m": 1000.0,
+   "buildings": 1118,
+   "main_buildings": 1103,
+   "per_ha": 11.1,
+   "small_share": 1.3,
+   "covered_pct": 58.3,
+   "area_p10": 176.0,
+   "area_p50": 406.0,
+   "area_p90": 939.0,
+   "area_p99": 2761.0,
+   "area_max": 10454.0,
+   "disparity_90_10": 5.3,
+   "top10_share": 31.5,
+   "ln_sigma": 0.69,
+   "attached_pct": 98.8,
+   "row_median": 20.0,
+   "row_max": 33,
+   "gap_median": 7.6,
+   "width_median": 13.9,
+   "depth_median": 33.0,
+   "rectangular": 0.94,
+   "levels_known_pct": 43.1,
+   "levels_p50": 7.0,
+   "levels_p90": 10.0,
+   "levels_max": 17.0,
+   "km_main": 9.2,
+   "km_local": 11.5,
+   "km_service": 1.0,
+   "km_foot": 34.7,
+   "setback_p25": 8.5,
+   "setback_p50": 9.7,
+   "aligned_pct": 94.4,
+   "enclosed_pct": 80.2,
+   "front_p10": 19.6,
+   "front_p50": 28.8,
+   "front_p90": 61.2,
+   "front_common": 21,
+   "front_main": 20.2,
+   "front_local": 29.8,
+   "line_ragged": 0.4,
+   "blocks": 43,
+   "block_area_p50": 17633.0,
+   "block_short": 132.0,
+   "block_long": 136.0,
+   "block_area_p10": 8268.0,
+   "block_area_p90": 23008.0,
+   "block_built_pct": 66.5,
+   "crossings_per_km2": 115.0,
+   "fourway_pct": 72.8,
+   "dead_ends_per_km2": 26.0,
+   "name": "Barcelona, Eixample",
+   "family": "Blocks round courtyards"
+  },
+  "paris": {
+   "side_m": 1000.0,
+   "buildings": 1720,
+   "main_buildings": 1600,
+   "per_ha": 16.1,
+   "small_share": 7.0,
+   "covered_pct": 59.5,
+   "area_p10": 116.0,
+   "area_p50": 261.0,
+   "area_p90": 708.0,
+   "area_p99": 2165.0,
+   "area_max": 4482.0,
+   "disparity_90_10": 6.1,
+   "top10_share": 35.5,
+   "ln_sigma": 0.75,
+   "attached_pct": 98.8,
+   "row_median": 12.0,
+   "row_max": 53,
+   "gap_median": 9.4,
+   "width_median": 14.0,
+   "depth_median": 23.5,
+   "rectangular": 0.79,
+   "levels_known_pct": 68.8,
+   "levels_p50": 6.0,
+   "levels_p90": 7.0,
+   "levels_max": 12.0,
+   "km_main": 5.7,
+   "km_local": 15.1,
+   "km_service": 1.2,
+   "km_foot": 43.6,
+   "setback_p25": 4.7,
+   "setback_p50": 5.5,
+   "aligned_pct": 85.1,
+   "enclosed_pct": 91.9,
+   "front_p10": 9.6,
+   "front_p50": 11.8,
+   "front_p90": 19.9,
+   "front_common": 13,
+   "front_main": 16.1,
+   "front_local": 10.9,
+   "line_ragged": 0.6,
+   "blocks": 76,
+   "block_area_p50": 9112.0,
+   "block_short": 95.0,
+   "block_long": 141.0,
+   "block_area_p10": 4224.0,
+   "block_area_p90": 20707.0,
+   "block_built_pct": 60.9,
+   "crossings_per_km2": 145.0,
+   "fourway_pct": 42.3,
+   "dead_ends_per_km2": 15.0,
+   "name": "Paris, 9th",
+   "family": "Blocks round courtyards"
+  },
+  "berlin_pb": {
+   "side_m": 1000.0,
+   "buildings": 1035,
+   "main_buildings": 964,
+   "per_ha": 9.7,
+   "small_share": 6.9,
+   "covered_pct": 34.5,
+   "area_p10": 78.0,
+   "area_p50": 282.0,
+   "area_p90": 623.0,
+   "area_p99": 1516.0,
+   "area_max": 3404.0,
+   "disparity_90_10": 8.0,
+   "top10_share": 25.7,
+   "ln_sigma": 0.81,
+   "attached_pct": 95.9,
+   "row_median": 17.0,
+   "row_max": 65,
+   "gap_median": 6.3,
+   "width_median": 15.4,
+   "depth_median": 24.9,
+   "rectangular": 0.78,
+   "levels_known_pct": 75.9,
+   "levels_p50": 5.0,
+   "levels_p90": 5.0,
+   "levels_max": 8.0,
+   "km_main": 4.9,
+   "km_local": 7.9,
+   "km_service": 6.5,
+   "km_foot": 31.9,
+   "setback_p25": 11.5,
+   "setback_p50": 13.6,
+   "aligned_pct": 85.0,
+   "enclosed_pct": 73.9,
+   "front_p10": 19.3,
+   "front_p50": 30.0,
+   "front_p90": 49.7,
+   "front_common": 24,
+   "front_main": 48.6,
+   "front_local": 25.6,
+   "line_ragged": 0.4,
+   "blocks": 21,
+   "block_area_p50": 25737.0,
+   "block_short": 141.0,
+   "block_long": 238.0,
+   "block_area_p10": 4239.0,
+   "block_area_p90": 44933.0,
+   "block_built_pct": 41.3,
+   "crossings_per_km2": 57.0,
+   "fourway_pct": 45.1,
+   "dead_ends_per_km2": 0.0,
+   "name": "Berlin, Prenzlauer Berg",
+   "family": "Blocks round courtyards"
+  },
+  "amsterdam_zuid": {
+   "side_m": 1000.0,
+   "buildings": 4073,
+   "main_buildings": 2795,
+   "per_ha": 28.1,
+   "small_share": 31.4,
+   "covered_pct": 29.4,
+   "area_p10": 62.0,
+   "area_p50": 82.0,
+   "area_p90": 133.0,
+   "area_p99": 539.0,
+   "area_max": 2108.0,
+   "disparity_90_10": 2.1,
+   "top10_share": 26.5,
+   "ln_sigma": 0.41,
+   "attached_pct": 98.7,
+   "row_median": 27.0,
+   "row_max": 86,
+   "gap_median": 5.8,
+   "width_median": 7.8,
+   "depth_median": 11.6,
+   "rectangular": 0.94,
+   "levels_known_pct": 10.0,
+   "levels_p50": 5.0,
+   "levels_p90": 5.0,
+   "levels_max": 12.0,
+   "km_main": 5.0,
+   "km_local": 20.7,
+   "km_service": 0.4,
+   "km_foot": 11.2,
+   "setback_p25": 6.7,
+   "setback_p50": 8.4,
+   "aligned_pct": 95.1,
+   "enclosed_pct": 74.0,
+   "front_p10": 14.9,
+   "front_p50": 29.8,
+   "front_p90": 59.7,
+   "front_common": 58,
+   "front_main": 59.3,
+   "front_local": 24.3,
+   "line_ragged": 0.5,
+   "blocks": 53,
+   "block_area_p50": 8555.0,
+   "block_short": 64.0,
+   "block_long": 135.0,
+   "block_area_p10": 3659.0,
+   "block_area_p90": 20481.0,
+   "block_built_pct": 36.7,
+   "crossings_per_km2": 151.0,
+   "fourway_pct": 32.6,
+   "dead_ends_per_km2": 13.0,
+   "name": "Amsterdam, Rivierenbuurt",
+   "family": "Blocks round courtyards"
+  },
+  "madrid": {
+   "side_m": 1000.0,
+   "buildings": 922,
+   "main_buildings": 900,
+   "per_ha": 9.1,
+   "small_share": 2.4,
+   "covered_pct": 50.1,
+   "area_p10": 235.0,
+   "area_p50": 484.0,
+   "area_p90": 877.0,
+   "area_p99": 2472.0,
+   "area_max": 7478.0,
+   "disparity_90_10": 3.7,
+   "top10_share": 25.8,
+   "ln_sigma": 0.61,
+   "attached_pct": 94.1,
+   "row_median": 12.0,
+   "row_max": 25,
+   "gap_median": 6.6,
+   "width_median": 18.9,
+   "depth_median": 28.5,
+   "rectangular": 0.92,
+   "levels_known_pct": 9.1,
+   "levels_p50": 7.0,
+   "levels_p90": 8.0,
+   "levels_max": 15.0,
+   "km_main": 7.3,
+   "km_local": 10.7,
+   "km_service": 0.8,
+   "km_foot": 20.0,
+   "setback_p25": 6.8,
+   "setback_p50": 7.5,
+   "aligned_pct": 98.1,
+   "enclosed_pct": 76.5,
+   "front_p10": 14.8,
+   "front_p50": 15.0,
+   "front_p90": 30.5,
+   "front_common": 13,
+   "front_main": 29.9,
+   "front_local": 14.9,
+   "line_ragged": 0.4,
+   "blocks": 53,
+   "block_area_p50": 15432.0,
+   "block_short": 110.0,
+   "block_long": 140.0,
+   "block_area_p10": 11983.0,
+   "block_area_p90": 17658.0,
+   "block_built_pct": 53.7,
+   "crossings_per_km2": 83.0,
+   "fourway_pct": 75.7,
+   "dead_ends_per_km2": 2.0,
+   "name": "Madrid, Salamanca",
+   "family": "Blocks round courtyards"
+  },
+  "amsterdam_canal": {
+   "side_m": 800.0,
+   "buildings": 1887,
+   "main_buildings": 1708,
+   "per_ha": 26.9,
+   "small_share": 9.5,
+   "covered_pct": 46.3,
+   "area_p10": 44.0,
+   "area_p50": 93.0,
+   "area_p90": 315.0,
+   "area_p99": 1443.0,
+   "area_max": 5456.0,
+   "disparity_90_10": 7.1,
+   "top10_share": 45.6,
+   "ln_sigma": 0.81,
+   "attached_pct": 97.9,
+   "row_median": 11.0,
+   "row_max": 96,
+   "gap_median": 5.0,
+   "width_median": 5.8,
+   "depth_median": 17.5,
+   "rectangular": 0.9,
+   "levels_known_pct": 7.1,
+   "levels_p50": 4.0,
+   "levels_p90": 5.0,
+   "levels_max": 6.0,
+   "km_main": 1.8,
+   "km_local": 25.4,
+   "km_service": 0.3,
+   "km_foot": 11.2,
+   "setback_p25": 3.5,
+   "setback_p50": 4.2,
+   "aligned_pct": 81.1,
+   "enclosed_pct": 86.7,
+   "front_p10": 7.3,
+   "front_p50": 38.9,
+   "front_p90": 49.9,
+   "front_common": 47,
+   "front_main": 18.7,
+   "front_local": 41.1,
+   "line_ragged": 0.6,
+   "blocks": 42,
+   "block_area_p50": 7499.0,
+   "block_short": 58.0,
+   "block_long": 164.0,
+   "block_area_p10": 4267.0,
+   "block_area_p90": 20358.0,
+   "block_built_pct": 62.5,
+   "crossings_per_km2": 152.0,
+   "fourway_pct": 44.7,
+   "dead_ends_per_km2": 11.0,
+   "name": "Amsterdam, canal belt",
+   "family": "Old centre"
+  },
+  "rome": {
+   "side_m": 800.0,
+   "buildings": 1034,
+   "main_buildings": 999,
+   "per_ha": 15.7,
+   "small_share": 3.4,
+   "covered_pct": 58.4,
+   "area_p10": 71.0,
+   "area_p50": 220.0,
+   "area_p90": 778.0,
+   "area_p99": 2529.0,
+   "area_max": 5306.0,
+   "disparity_90_10": 11.0,
+   "top10_share": 41.4,
+   "ln_sigma": 0.93,
+   "attached_pct": 97.4,
+   "row_median": 7.0,
+   "row_max": 34,
+   "gap_median": 4.0,
+   "width_median": 13.9,
+   "depth_median": 21.1,
+   "rectangular": 0.79,
+   "levels_known_pct": 12.0,
+   "levels_p50": 4.0,
+   "levels_p90": 6.0,
+   "levels_max": 8.0,
+   "km_main": 3.9,
+   "km_local": 18.1,
+   "km_service": 10.8,
+   "km_foot": 10.3,
+   "setback_p25": 2.0,
+   "setback_p50": 3.4,
+   "aligned_pct": 68.3,
+   "enclosed_pct": 84.9,
+   "front_p10": 4.2,
+   "front_p50": 7.3,
+   "front_p90": 43.1,
+   "front_common": 6,
+   "front_main": 19.8,
+   "front_local": 6.5,
+   "line_ragged": 1.0,
+   "blocks": 32,
+   "block_area_p50": 5447.0,
+   "block_short": 67.0,
+   "block_long": 116.0,
+   "block_area_p10": 2763.0,
+   "block_area_p90": 24832.0,
+   "block_built_pct": 58.0,
+   "crossings_per_km2": 215.0,
+   "fourway_pct": 25.8,
+   "dead_ends_per_km2": 88.0,
+   "name": "Rome, centre",
+   "family": "Old centre"
+  },
+  "philly_rows": {
+   "side_m": 1000.0,
+   "buildings": 6044,
+   "main_buildings": 6021,
+   "per_ha": 60.6,
+   "small_share": 0.4,
+   "covered_pct": 49.3,
+   "area_p10": 49.0,
+   "area_p50": 62.0,
+   "area_p90": 98.0,
+   "area_p99": 404.0,
+   "area_max": 9301.0,
+   "disparity_90_10": 2.0,
+   "top10_share": 31.1,
+   "ln_sigma": 0.4,
+   "attached_pct": 99.2,
+   "row_median": 8.0,
+   "row_max": 50,
+   "gap_median": 1.5,
+   "width_median": 4.7,
+   "depth_median": 14.4,
+   "rectangular": 0.92,
+   "levels_known_pct": 0.3,
+   "km_main": 5.8,
+   "km_local": 21.8,
+   "km_service": 2.2,
+   "km_foot": 7.8,
+   "setback_p25": 4.4,
+   "setback_p50": 5.6,
+   "aligned_pct": 98.6,
+   "enclosed_pct": 82.8,
+   "front_p10": 8.5,
+   "front_p50": 14.3,
+   "front_p90": 21.7,
+   "front_common": 12,
+   "front_main": 20.8,
+   "front_local": 11.9,
+   "line_ragged": 0.7,
+   "blocks": 128,
+   "block_area_p50": 6451.0,
+   "block_short": 49.0,
+   "block_long": 136.0,
+   "block_area_p10": 5001.0,
+   "block_area_p90": 10562.0,
+   "block_built_pct": 51.6,
+   "crossings_per_km2": 189.0,
+   "fourway_pct": 52.7,
+   "dead_ends_per_km2": 4.0,
+   "name": "Philadelphia, South",
+   "family": "Row houses"
+  },
+  "london_terraces": {
+   "side_m": 1000.0,
+   "buildings": 4734,
+   "main_buildings": 4657,
+   "per_ha": 46.9,
+   "small_share": 1.6,
+   "covered_pct": 41.1,
+   "area_p10": 50.0,
+   "area_p50": 70.0,
+   "area_p90": 102.0,
+   "area_p99": 521.0,
+   "area_max": 2118.0,
+   "disparity_90_10": 2.0,
+   "top10_share": 30.0,
+   "ln_sigma": 0.44,
+   "attached_pct": 98.0,
+   "row_median": 10.0,
+   "row_max": 89,
+   "gap_median": 4.7,
+   "width_median": 5.3,
+   "depth_median": 14.3,
+   "rectangular": 0.94,
+   "levels_known_pct": 71.6,
+   "levels_p50": 3.0,
+   "levels_p90": 4.0,
+   "levels_max": 8.0,
+   "km_main": 4.1,
+   "km_local": 16.8,
+   "km_service": 3.0,
+   "km_foot": 29.1,
+   "setback_p25": 7.2,
+   "setback_p50": 7.8,
+   "aligned_pct": 95.8,
+   "enclosed_pct": 85.2,
+   "front_p10": 13.8,
+   "front_p50": 15.9,
+   "front_p90": 17.7,
+   "front_common": 15,
+   "front_main": 15.8,
+   "front_local": 16.1,
+   "line_ragged": 0.9,
+   "blocks": 64,
+   "block_area_p50": 9673.0,
+   "block_short": 64.0,
+   "block_long": 196.0,
+   "block_area_p10": 6967.0,
+   "block_area_p90": 16767.0,
+   "block_built_pct": 44.7,
+   "crossings_per_km2": 126.0,
+   "fourway_pct": 26.5,
+   "dead_ends_per_km2": 15.0,
+   "name": "London, Fulham",
+   "family": "Row houses"
+  },
+  "amsterdam_rows": {
+   "side_m": 800.0,
+   "buildings": 3785,
+   "main_buildings": 1964,
+   "per_ha": 30.9,
+   "small_share": 48.1,
+   "covered_pct": 20.1,
+   "area_p10": 34.0,
+   "area_p50": 40.0,
+   "area_p90": 55.0,
+   "area_p99": 708.0,
+   "area_max": 2347.0,
+   "disparity_90_10": 1.7,
+   "top10_share": 41.2,
+   "ln_sigma": 0.49,
+   "attached_pct": 97.2,
+   "row_median": 5.0,
+   "row_max": 34,
+   "gap_median": 6.5,
+   "width_median": 5.3,
+   "depth_median": 7.9,
+   "rectangular": 0.99,
+   "levels_known_pct": 0.0,
+   "km_main": 4.4,
+   "km_local": 22.2,
+   "km_service": 1.1,
+   "km_foot": 11.2,
+   "setback_p25": 5.2,
+   "setback_p50": 7.0,
+   "aligned_pct": 97.1,
+   "enclosed_pct": 53.5,
+   "front_p10": 11.9,
+   "front_p50": 22.4,
+   "front_p90": 57.8,
+   "front_common": 13,
+   "front_main": 39.8,
+   "front_local": 21.7,
+   "line_ragged": 5.2,
+   "blocks": 55,
+   "block_area_p50": 6324.0,
+   "block_short": 57.0,
+   "block_long": 114.0,
+   "block_area_p10": 2651.0,
+   "block_area_p90": 13985.0,
+   "block_built_pct": 29.7,
+   "crossings_per_km2": 226.0,
+   "fourway_pct": 24.6,
+   "dead_ends_per_km2": 34.0,
+   "name": "Amsterdam, Tuindorp Oostzaan",
+   "family": "Row houses"
+  },
+  "tokyo": {
+   "side_m": 800.0,
+   "buildings": 3220,
+   "main_buildings": 2739,
+   "per_ha": 43.1,
+   "small_share": 14.9,
+   "covered_pct": 40.3,
+   "area_p10": 37.0,
+   "area_p50": 67.0,
+   "area_p90": 156.0,
+   "area_p99": 507.0,
+   "area_max": 1286.0,
+   "disparity_90_10": 4.2,
+   "top10_share": 30.7,
+   "ln_sigma": 0.58,
+   "attached_pct": 2.4,
+   "row_median": 2.0,
+   "row_max": 6,
+   "gap_median": 1.3,
+   "width_median": 6.9,
+   "depth_median": 11.2,
+   "rectangular": 0.94,
+   "levels_known_pct": 2.8,
+   "levels_p50": 3.0,
+   "levels_p90": 8.0,
+   "levels_max": 12.0,
+   "km_main": 3.7,
+   "km_local": 26.8,
+   "km_service": 9.8,
+   "km_foot": 7.4,
+   "setback_p25": 2.9,
+   "setback_p50": 4.1,
+   "aligned_pct": 87.4,
+   "enclosed_pct": 88.4,
+   "front_p10": 7.1,
+   "front_p50": 11.2,
+   "front_p90": 26.7,
+   "front_common": 9,
+   "front_main": 19.2,
+   "front_local": 10.8,
+   "line_ragged": 5.1,
+   "blocks": 82,
+   "block_area_p50": 4179.0,
+   "block_short": 54.0,
+   "block_long": 95.0,
+   "block_area_p10": 2269.0,
+   "block_area_p90": 8856.0,
+   "block_built_pct": 42.3,
+   "crossings_per_km2": 335.0,
+   "fourway_pct": 40.1,
+   "dead_ends_per_km2": 32.0,
+   "name": "Tokyo, Koenji",
+   "family": "Small houses, narrow lanes"
+  },
+  "kibera": {
+   "side_m": 600.0,
+   "buildings": 1798,
+   "main_buildings": 1310,
+   "per_ha": 36.6,
+   "small_share": 27.1,
+   "covered_pct": 38.7,
+   "area_p10": 37.0,
+   "area_p50": 78.0,
+   "area_p90": 193.0,
+   "area_p99": 373.0,
+   "area_max": 662.0,
+   "disparity_90_10": 5.2,
+   "top10_share": 26.6,
+   "ln_sigma": 0.61,
+   "attached_pct": 10.7,
+   "row_median": 2.0,
+   "row_max": 8,
+   "gap_median": 0.8,
+   "width_median": 6.5,
+   "depth_median": 13.3,
+   "rectangular": 0.94,
+   "levels_known_pct": 0.8,
+   "km_main": 1.0,
+   "km_local": 6.4,
+   "km_service": 0.6,
+   "km_foot": 17.5,
+   "setback_p25": 8.8,
+   "setback_p50": 21.3,
+   "aligned_pct": 38.5,
+   "enclosed_pct": 75.9,
+   "front_p10": 13.7,
+   "front_p50": 19.1,
+   "front_p90": 23.3,
+   "front_common": 17,
+   "front_main": null,
+   "front_local": 19.1,
+   "line_ragged": 7.7,
+   "blocks": 0,
+   "crossings_per_km2": 27.0,
+   "fourway_pct": 12.5,
+   "dead_ends_per_km2": 13.0,
+   "name": "Nairobi, Kibera",
+   "family": "Small houses, narrow lanes"
+  },
+  "chicago_bungalow": {
+   "side_m": 1000.0,
+   "buildings": 2837,
+   "main_buildings": 2755,
+   "per_ha": 27.7,
+   "small_share": 2.9,
+   "covered_pct": 30.4,
+   "area_p10": 40.0,
+   "area_p50": 110.0,
+   "area_p90": 157.0,
+   "area_p99": 485.0,
+   "area_max": 5124.0,
+   "disparity_90_10": 4.0,
+   "top10_share": 27.2,
+   "ln_sigma": 0.64,
+   "attached_pct": 1.3,
+   "row_median": 2.0,
+   "row_max": 3,
+   "gap_median": 1.7,
+   "width_median": 7.3,
+   "depth_median": 15.2,
+   "rectangular": 0.99,
+   "levels_known_pct": 54.5,
+   "levels_p50": 1.0,
+   "levels_p90": 2.0,
+   "levels_max": 6.0,
+   "km_main": 3.0,
+   "km_local": 11.5,
+   "km_service": 11.6,
+   "km_foot": 29.8,
+   "setback_p25": 13.3,
+   "setback_p50": 15.4,
+   "aligned_pct": 100.0,
+   "enclosed_pct": 65.5,
+   "front_p10": 22.2,
+   "front_p50": 28.2,
+   "front_p90": 34.6,
+   "front_common": 28,
+   "front_main": 30.7,
+   "front_local": 28.2,
+   "line_ragged": 3.4,
+   "blocks": 32,
+   "block_area_p50": 20338.0,
+   "block_short": 101.0,
+   "block_long": 203.0,
+   "block_area_p10": 20082.0,
+   "block_area_p90": 20718.0,
+   "block_built_pct": 31.5,
+   "crossings_per_km2": 57.0,
+   "fourway_pct": 80.4,
+   "dead_ends_per_km2": 0.0,
+   "name": "Chicago, Portage Park",
+   "family": "Houses on lots, grid"
+  },
+  "portland": {
+   "side_m": 1000.0,
+   "buildings": 1424,
+   "main_buildings": 1343,
+   "per_ha": 13.5,
+   "small_share": 5.7,
+   "covered_pct": 23.6,
+   "area_p10": 59.0,
+   "area_p50": 117.0,
+   "area_p90": 284.0,
+   "area_p99": 971.0,
+   "area_max": 9361.0,
+   "disparity_90_10": 4.8,
+   "top10_share": 38.4,
+   "ln_sigma": 0.66,
+   "attached_pct": 8.3,
+   "row_median": 2.0,
+   "row_max": 15,
+   "gap_median": 3.1,
+   "width_median": 8.7,
+   "depth_median": 13.7,
+   "rectangular": 1.0,
+   "levels_known_pct": 91.1,
+   "levels_p50": 2.0,
+   "levels_p90": 3.0,
+   "levels_max": 5.0,
+   "km_main": 3.2,
+   "km_local": 16.2,
+   "km_service": 3.8,
+   "km_foot": 18.4,
+   "setback_p25": 10.2,
+   "setback_p50": 12.5,
+   "aligned_pct": 96.9,
+   "enclosed_pct": 59.8,
+   "front_p10": 23.8,
+   "front_p50": 28.8,
+   "front_p90": 39.6,
+   "front_common": 27,
+   "front_main": 34.1,
+   "front_local": 28.8,
+   "line_ragged": 6.5,
+   "blocks": 74,
+   "block_area_p50": 8072.0,
+   "block_short": 79.0,
+   "block_long": 103.0,
+   "block_area_p10": 6157.0,
+   "block_area_p90": 13081.0,
+   "block_built_pct": 24.6,
+   "crossings_per_km2": 121.0,
+   "fourway_pct": 60.2,
+   "dead_ends_per_km2": 6.0,
+   "name": "Portland, inner south-east",
+   "family": "Houses on lots, grid"
+  },
+  "lakewood": {
+   "side_m": 1000.0,
+   "buildings": 2226,
+   "main_buildings": 2151,
+   "per_ha": 21.7,
+   "small_share": 3.4,
+   "covered_pct": 25.7,
+   "area_p10": 39.0,
+   "area_p50": 123.0,
+   "area_p90": 202.0,
+   "area_p99": 288.0,
+   "area_max": 6169.0,
+   "disparity_90_10": 5.2,
+   "top10_share": 25.8,
+   "ln_sigma": 0.72,
+   "attached_pct": 5.1,
+   "row_median": 2.0,
+   "row_max": 5,
+   "gap_median": 1.4,
+   "width_median": 11.0,
+   "depth_median": 12.3,
+   "rectangular": 0.93,
+   "levels_known_pct": 0.1,
+   "km_main": 4.1,
+   "km_local": 11.7,
+   "km_service": 7.3,
+   "km_foot": 0.7,
+   "setback_p25": 14.0,
+   "setback_p50": 16.3,
+   "aligned_pct": 98.7,
+   "enclosed_pct": 66.3,
+   "front_p10": 27.5,
+   "front_p50": 28.7,
+   "front_p90": 64.8,
+   "front_common": 28,
+   "front_main": 64.9,
+   "front_local": 28.6,
+   "line_ragged": 1.6,
+   "blocks": 7,
+   "block_area_p50": 25332.0,
+   "block_short": 80.0,
+   "block_long": 325.0,
+   "block_area_p10": 17392.0,
+   "block_area_p90": 79762.0,
+   "block_built_pct": 30.1,
+   "crossings_per_km2": 38.0,
+   "fourway_pct": 35.3,
+   "dead_ends_per_km2": 9.0,
+   "name": "Lakewood, California",
+   "family": "Houses on lots, grid"
+  },
+  "pavillons": {
+   "side_m": 1000.0,
+   "buildings": 3441,
+   "main_buildings": 2295,
+   "per_ha": 23.1,
+   "small_share": 33.3,
+   "covered_pct": 24.2,
+   "area_p10": 42.0,
+   "area_p50": 75.0,
+   "area_p90": 148.0,
+   "area_p99": 566.0,
+   "area_max": 2971.0,
+   "disparity_90_10": 3.6,
+   "top10_share": 32.1,
+   "ln_sigma": 0.56,
+   "attached_pct": 47.6,
+   "row_median": 2.0,
+   "row_max": 22,
+   "gap_median": 2.4,
+   "width_median": 7.8,
+   "depth_median": 10.9,
+   "rectangular": 0.93,
+   "levels_known_pct": 0.2,
+   "km_main": 2.7,
+   "km_local": 15.0,
+   "km_service": 0.8,
+   "km_foot": 2.3,
+   "setback_p25": 7.8,
+   "setback_p50": 10.2,
+   "aligned_pct": 90.2,
+   "enclosed_pct": 81.9,
+   "front_p10": 19.6,
+   "front_p50": 26.6,
+   "front_p90": 39.8,
+   "front_common": 24,
+   "front_main": 27.0,
+   "front_local": 26.6,
+   "line_ragged": 8.7,
+   "blocks": 48,
+   "block_area_p50": 15040.0,
+   "block_short": 94.0,
+   "block_long": 184.0,
+   "block_area_p10": 5572.0,
+   "block_area_p90": 25094.0,
+   "block_built_pct": 24.8,
+   "crossings_per_km2": 97.0,
+   "fourway_pct": 33.3,
+   "dead_ends_per_km2": 10.0,
+   "name": "Les Pavillons-sous-Bois, east of Paris",
+   "family": "Houses on lots, grid"
+  },
+  "auckland": {
+   "side_m": 1000.0,
+   "buildings": 1861,
+   "main_buildings": 1534,
+   "per_ha": 15.4,
+   "small_share": 17.6,
+   "covered_pct": 24.2,
+   "area_p10": 47.0,
+   "area_p50": 144.0,
+   "area_p90": 234.0,
+   "area_p99": 550.0,
+   "area_max": 2209.0,
+   "disparity_90_10": 4.9,
+   "top10_share": 24.3,
+   "ln_sigma": 0.62,
+   "attached_pct": 7.4,
+   "row_median": 2.0,
+   "row_max": 12,
+   "gap_median": 2.9,
+   "width_median": 10.2,
+   "depth_median": 15.4,
+   "rectangular": 0.91,
+   "levels_known_pct": 0.1,
+   "km_main": 2.4,
+   "km_local": 9.1,
+   "km_service": 3.2,
+   "km_foot": 12.3,
+   "setback_p25": 14.9,
+   "setback_p50": 17.4,
+   "aligned_pct": 93.2,
+   "enclosed_pct": 70.8,
+   "front_p10": 31.3,
+   "front_p50": 34.7,
+   "front_p90": 41.2,
+   "front_common": 34,
+   "front_main": 39.5,
+   "front_local": 34.7,
+   "line_ragged": 6.7,
+   "blocks": 16,
+   "block_area_p50": 28197.0,
+   "block_short": 104.0,
+   "block_long": 275.0,
+   "block_area_p10": 17652.0,
+   "block_area_p90": 63374.0,
+   "block_built_pct": 24.4,
+   "crossings_per_km2": 48.0,
+   "fourway_pct": 30.2,
+   "dead_ends_per_km2": 7.0,
+   "name": "Auckland, Sandringham",
+   "family": "Houses on lots, grid"
+  },
+  "valencia_ca": {
+   "side_m": 1200.0,
+   "buildings": 945,
+   "main_buildings": 943,
+   "per_ha": 6.6,
+   "small_share": 0.2,
+   "covered_pct": 22.0,
+   "area_p10": 149.0,
+   "area_p50": 219.0,
+   "area_p90": 669.0,
+   "area_p99": 2649.0,
+   "area_max": 8535.0,
+   "disparity_90_10": 4.5,
+   "top10_share": 38.4,
+   "ln_sigma": 0.67,
+   "attached_pct": 2.9,
+   "row_median": 2.0,
+   "row_max": 5,
+   "gap_median": 2.3,
+   "width_median": 13.5,
+   "depth_median": 19.8,
+   "rectangular": 0.83,
+   "levels_known_pct": 0.1,
+   "km_main": 3.8,
+   "km_local": 9.9,
+   "km_service": 10.4,
+   "km_foot": 11.9,
+   "setback_p25": 9.6,
+   "setback_p50": 12.0,
+   "aligned_pct": 79.7,
+   "enclosed_pct": 55.5,
+   "front_p10": 12.8,
+   "front_p50": 25.4,
+   "front_p90": 51.5,
+   "front_common": 25,
+   "front_main": 55.5,
+   "front_local": 25.0,
+   "line_ragged": 3.3,
+   "blocks": 16,
+   "block_area_p50": 10602.0,
+   "block_short": 85.0,
+   "block_long": 238.0,
+   "block_area_p10": 3359.0,
+   "block_area_p90": 76839.0,
+   "block_built_pct": 28.3,
+   "crossings_per_km2": 63.0,
+   "fourway_pct": 28.9,
+   "dead_ends_per_km2": 44.0,
+   "name": "Santa Clarita, California",
+   "family": "Houses on lots, closes"
+  },
+  "auckland_closes": {
+   "side_m": 1000.0,
+   "buildings": 982,
+   "main_buildings": 945,
+   "per_ha": 9.5,
+   "small_share": 3.8,
+   "covered_pct": 26.6,
+   "area_p10": 181.0,
+   "area_p50": 257.0,
+   "area_p90": 318.0,
+   "area_p99": 1427.0,
+   "area_max": 5541.0,
+   "disparity_90_10": 1.8,
+   "top10_share": 24.2,
+   "ln_sigma": 0.4,
+   "attached_pct": 1.2,
+   "row_median": 2.0,
+   "row_max": 5,
+   "gap_median": 3.0,
+   "width_median": 15.7,
+   "depth_median": 21.3,
+   "rectangular": 0.76,
+   "levels_known_pct": 0.0,
+   "km_main": 5.2,
+   "km_local": 7.7,
+   "km_service": 4.7,
+   "km_foot": 6.8,
+   "setback_p25": 12.3,
+   "setback_p50": 14.9,
+   "aligned_pct": 68.7,
+   "enclosed_pct": 68.3,
+   "front_p10": 27.7,
+   "front_p50": 33.8,
+   "front_p90": 44.6,
+   "front_common": 35,
+   "front_main": 35.2,
+   "front_local": 32.7,
+   "line_ragged": 6.2,
+   "blocks": 1,
+   "crossings_per_km2": 102.0,
+   "fourway_pct": 12.1,
+   "dead_ends_per_km2": 15.0,
+   "name": "Auckland, Dannemora",
+   "family": "Houses on lots, closes"
+  },
+  "stuy_town": {
+   "side_m": 600.0,
+   "buildings": 109,
+   "main_buildings": 108,
+   "per_ha": 3.0,
+   "small_share": 0.9,
+   "covered_pct": 22.4,
+   "area_p10": 88.0,
+   "area_p50": 335.0,
+   "area_p90": 1977.0,
+   "area_p99": 3324.0,
+   "area_max": 3333.0,
+   "disparity_90_10": 22.3,
+   "top10_share": 35.3,
+   "ln_sigma": 1.26,
+   "attached_pct": 63.0,
+   "row_median": 6.0,
+   "row_max": 22,
+   "gap_median": 19.8,
+   "width_median": 14.2,
+   "depth_median": 27.6,
+   "rectangular": 0.83,
+   "levels_known_pct": 58.3,
+   "levels_p50": 13.0,
+   "levels_p90": 15.0,
+   "levels_max": 15.0,
+   "km_main": 6.9,
+   "km_local": 5.6,
+   "km_service": 4.0,
+   "km_foot": 59.8,
+   "setback_p25": 9.7,
+   "setback_p50": 11.6,
+   "aligned_pct": 73.1,
+   "enclosed_pct": 51.8,
+   "front_p10": 30.3,
+   "front_p50": 35.3,
+   "front_p90": 44.4,
+   "front_common": 33,
+   "front_main": 43.6,
+   "front_local": 33.8,
+   "line_ragged": 1.4,
+   "blocks": 1,
+   "crossings_per_km2": 23.0,
+   "fourway_pct": 28.6,
+   "dead_ends_per_km2": 0.0,
+   "name": "New York, Stuyvesant Town",
+   "family": "Slabs and towers in open ground"
+  },
+  "brasilia": {
+   "side_m": 1000.0,
+   "buildings": 175,
+   "main_buildings": 170,
+   "per_ha": 1.7,
+   "small_share": 2.9,
+   "covered_pct": 12.8,
+   "area_p10": 58.0,
+   "area_p50": 659.0,
+   "area_p90": 1573.0,
+   "area_p99": 3881.0,
+   "area_max": 4548.0,
+   "disparity_90_10": 27.2,
+   "top10_share": 29.2,
+   "ln_sigma": 1.15,
+   "attached_pct": 11.8,
+   "row_median": 2.0,
+   "row_max": 8,
+   "gap_median": 8.3,
+   "width_median": 15.6,
+   "depth_median": 42.6,
+   "rectangular": 0.87,
+   "levels_known_pct": 84.1,
+   "levels_p50": 4.0,
+   "levels_p90": 9.0,
+   "levels_max": 9.0,
+   "km_main": 15.6,
+   "km_local": 8.4,
+   "km_service": 2.0,
+   "km_foot": 11.5,
+   "setback_p25": 6.2,
+   "setback_p50": 8.8,
+   "aligned_pct": 72.2,
+   "enclosed_pct": 24.0,
+   "front_p10": 16.9,
+   "front_p50": 28.2,
+   "front_p90": 62.9,
+   "front_common": 25,
+   "front_main": 28.2,
+   "front_local": 32.2,
+   "line_ragged": 4.2,
+   "blocks": 28,
+   "block_area_p50": 2551.0,
+   "block_short": 55.0,
+   "block_long": 141.0,
+   "block_area_p10": 2278.0,
+   "block_area_p90": 20585.0,
+   "block_built_pct": 13.7,
+   "crossings_per_km2": 153.0,
+   "fourway_pct": 23.4,
+   "dead_ends_per_km2": 77.0,
+   "name": "Brasília, south wing",
+   "family": "Slabs and towers in open ground"
+  },
+  "berlin_marzahn": {
+   "side_m": 1200.0,
+   "buildings": 672,
+   "main_buildings": 610,
+   "per_ha": 4.3,
+   "small_share": 9.2,
+   "covered_pct": 12.4,
+   "area_p10": 57.0,
+   "area_p50": 129.0,
+   "area_p90": 792.0,
+   "area_p99": 2207.0,
+   "area_max": 3182.0,
+   "disparity_90_10": 13.8,
+   "top10_share": 45.1,
+   "ln_sigma": 1.0,
+   "attached_pct": 32.0,
+   "row_median": 2.0,
+   "row_max": 10,
+   "gap_median": 6.7,
+   "width_median": 10.2,
+   "depth_median": 14.0,
+   "rectangular": 0.97,
+   "levels_known_pct": 51.8,
+   "levels_p50": 2.0,
+   "levels_p90": 8.0,
+   "levels_max": 21.0,
+   "km_main": 5.4,
+   "km_local": 9.4,
+   "km_service": 9.6,
+   "km_foot": 40.8,
+   "setback_p25": 12.1,
+   "setback_p50": 18.1,
+   "aligned_pct": 82.9,
+   "enclosed_pct": 25.8,
+   "front_p10": 27.8,
+   "front_p50": 48.3,
+   "front_p90": 104.1,
+   "front_common": 29,
+   "front_main": 91.6,
+   "front_local": 41.5,
+   "line_ragged": 7.5,
+   "blocks": 31,
+   "block_area_p50": 12160.0,
+   "block_short": 93.0,
+   "block_long": 239.0,
+   "block_area_p10": 6089.0,
+   "block_area_p90": 63742.0,
+   "block_built_pct": 16.2,
+   "crossings_per_km2": 65.0,
+   "fourway_pct": 28.2,
+   "dead_ends_per_km2": 4.0,
+   "name": "Berlin, Marzahn",
+   "family": "Slabs and towers in open ground"
+  },
+  "singapore": {
+   "side_m": 1000.0,
+   "buildings": 159,
+   "main_buildings": 158,
+   "per_ha": 1.6,
+   "small_share": 0.6,
+   "covered_pct": 22.2,
+   "area_p10": 222.0,
+   "area_p50": 1082.0,
+   "area_p90": 2899.0,
+   "area_p99": 9700.0,
+   "area_max": 13208.0,
+   "disparity_90_10": 13.0,
+   "top10_share": 38.1,
+   "ln_sigma": 1.01,
+   "attached_pct": 27.2,
+   "row_median": 2.0,
+   "row_max": 8,
+   "gap_median": 9.5,
+   "width_median": 26.4,
+   "depth_median": 54.5,
+   "rectangular": 0.81,
+   "levels_known_pct": 60.1,
+   "levels_p50": 10.0,
+   "levels_p90": 30.0,
+   "levels_max": 42.0,
+   "km_main": 7.2,
+   "km_local": 6.2,
+   "km_service": 12.6,
+   "km_foot": 16.8,
+   "setback_p25": 18.6,
+   "setback_p50": 23.2,
+   "aligned_pct": 41.1,
+   "enclosed_pct": 32.8,
+   "front_p10": 42.1,
+   "front_p50": 59.1,
+   "front_p90": 68.6,
+   "front_common": 60,
+   "front_main": 59.2,
+   "front_local": 59.1,
+   "line_ragged": 3.6,
+   "blocks": 12,
+   "block_area_p50": 3675.0,
+   "block_short": 49.0,
+   "block_long": 346.0,
+   "block_area_p10": 2539.0,
+   "block_area_p90": 171493.0,
+   "block_built_pct": 33.2,
+   "crossings_per_km2": 41.0,
+   "fourway_pct": 40.5,
+   "dead_ends_per_km2": 0.0,
+   "name": "Singapore, Toa Payoh",
+   "family": "Slabs and towers in open ground"
+  },
+  "moscow": {
+   "side_m": 1200.0,
+   "buildings": 173,
+   "main_buildings": 164,
+   "per_ha": 1.1,
+   "small_share": 5.2,
+   "covered_pct": 13.5,
+   "area_p10": 65.0,
+   "area_p50": 502.0,
+   "area_p90": 3084.0,
+   "area_p99": 7574.0,
+   "area_max": 12981.0,
+   "disparity_90_10": 47.3,
+   "top10_share": 44.4,
+   "ln_sigma": 1.48,
+   "attached_pct": 1.2,
+   "row_median": 2.0,
+   "row_max": 2,
+   "gap_median": 14.6,
+   "width_median": 12.8,
+   "depth_median": 49.1,
+   "rectangular": 0.99,
+   "levels_known_pct": 70.1,
+   "levels_p50": 2.0,
+   "levels_p90": 22.0,
+   "levels_max": 23.0,
+   "km_main": 4.4,
+   "km_local": 0.2,
+   "km_service": 20.7,
+   "km_foot": 22.0,
+   "setback_p25": 23.6,
+   "setback_p50": 32.5,
+   "aligned_pct": 87.5,
+   "enclosed_pct": 10.7,
+   "front_p10": 49.8,
+   "front_p50": 75.8,
+   "front_p90": 77.2,
+   "front_common": 74,
+   "front_main": 75.8,
+   "front_local": null,
+   "line_ragged": 1.7,
+   "blocks": 3,
+   "crossings_per_km2": 7.0,
+   "fourway_pct": 33.3,
+   "dead_ends_per_km2": 0.0,
+   "name": "Moscow, Yasenevo",
+   "family": "Slabs and towers in open ground"
+  },
+  "vernon": {
+   "side_m": 1400.0,
+   "buildings": 216,
+   "main_buildings": 214,
+   "per_ha": 1.1,
+   "small_share": 0.9,
+   "covered_pct": 32.2,
+   "area_p10": 71.0,
+   "area_p50": 1632.0,
+   "area_p90": 6237.0,
+   "area_p99": 20234.0,
+   "area_max": 36393.0,
+   "disparity_90_10": 87.7,
+   "top10_share": 44.1,
+   "ln_sigma": 1.63,
+   "attached_pct": 18.7,
+   "row_median": 2.0,
+   "row_max": 3,
+   "gap_median": 9.1,
+   "width_median": 33.9,
+   "depth_median": 58.9,
+   "rectangular": 0.9,
+   "levels_known_pct": 0.0,
+   "km_main": 3.9,
+   "km_local": 1.8,
+   "km_service": 9.5,
+   "km_foot": 1.3,
+   "setback_p25": 10.8,
+   "setback_p50": 15.4,
+   "aligned_pct": 96.4,
+   "enclosed_pct": 45.0,
+   "front_p10": 22.9,
+   "front_p50": 37.3,
+   "front_p90": 62.3,
+   "front_common": 39,
+   "front_main": 36.3,
+   "front_local": 37.3,
+   "line_ragged": 5.3,
+   "blocks": 8,
+   "block_area_p50": 93448.0,
+   "block_short": 202.0,
+   "block_long": 404.0,
+   "block_area_p10": 68829.0,
+   "block_area_p90": 120822.0,
+   "block_built_pct": 44.5,
+   "crossings_per_km2": 10.0,
+   "fourway_pct": 50.0,
+   "dead_ends_per_km2": 1.0,
+   "name": "Los Angeles, Vernon",
+   "family": "Sheds and yards"
+  },
+  "lakewood_mall": {
+   "side_m": 700.0,
+   "buildings": 41,
+   "main_buildings": 40,
+   "per_ha": 0.8,
+   "small_share": 2.4,
+   "covered_pct": 25.1,
+   "area_p10": 553.0,
+   "area_p50": 1077.0,
+   "area_p90": 6809.0,
+   "area_p99": 31215.0,
+   "area_max": 45955.0,
+   "disparity_90_10": 12.3,
+   "top10_share": 56.2,
+   "ln_sigma": 1.27,
+   "attached_pct": 25.0,
+   "row_median": 2.0,
+   "row_max": 6,
+   "gap_median": 11.4,
+   "width_median": 24.8,
+   "depth_median": 55.3,
+   "rectangular": 0.85,
+   "levels_known_pct": 10.0,
+   "km_main": 5.9,
+   "km_local": 0.6,
+   "km_service": 37.6,
+   "km_foot": 8.1,
+   "setback_p25": 15.2,
+   "setback_p50": 24.6,
+   "aligned_pct": 66.7,
+   "enclosed_pct": 4.4,
+   "blocks": 0,
+   "crossings_per_km2": 14.0,
+   "fourway_pct": 50.0,
+   "dead_ends_per_km2": 0.0,
+   "name": "Lakewood Center, California",
+   "family": "Big stores and car parks"
+  },
+  "del_amo": {
+   "side_m": 800.0,
+   "buildings": 43,
+   "main_buildings": 43,
+   "per_ha": 0.7,
+   "small_share": 0.0,
+   "covered_pct": 32.7,
+   "area_p10": 556.0,
+   "area_p50": 1411.0,
+   "area_p90": 7055.0,
+   "area_p99": 74089.0,
+   "area_max": 114090.0,
+   "disparity_90_10": 12.7,
+   "top10_share": 71.2,
+   "ln_sigma": 1.31,
+   "attached_pct": 30.2,
+   "row_median": 6.0,
+   "row_max": 11,
+   "gap_median": 11.9,
+   "width_median": 30.5,
+   "depth_median": 50.8,
+   "rectangular": 0.94,
+   "levels_known_pct": 67.4,
+   "km_main": 6.4,
+   "km_local": 2.9,
+   "km_service": 31.0,
+   "km_foot": 15.6,
+   "setback_p25": 9.9,
+   "setback_p50": 13.4,
+   "aligned_pct": 77.8,
+   "enclosed_pct": 4.5,
+   "blocks": 1,
+   "crossings_per_km2": 38.0,
+   "fourway_pct": 52.4,
+   "dead_ends_per_km2": 21.0,
+   "name": "Torrance, Del Amo",
+   "family": "Big stores and car parks"
+  }
+ },
+ "fronts": {
+  "nice": {
+   "sections": 48,
+   "beach": {
+    "n": 48,
+    "p10": 28.0,
+    "p50": 35.0,
+    "p90": 39.0
+   },
+   "beach_in": {
+    "n": 48,
+    "p10": 28.0,
+    "p50": 35.0,
+    "p90": 39.0
+   },
+   "walk": {
+    "n": 48,
+    "p10": 40.0,
+    "p50": 48.0,
+    "p90": 51.0
+   },
+   "walk_area": null,
+   "road": {
+    "n": 48,
+    "p10": 50.0,
+    "p50": 57.0,
+    "p90": 60.0
+   },
+   "building": {
+    "n": 48,
+    "p10": 62.0,
+    "p50": 83.0,
+    "p90": 154.0
+   },
+   "sand_to_road": {
+    "p50": 22.0,
+    "p10": 21.0,
+    "p90": 24.0
+   },
+   "road_to_fronts": {
+    "p50": 29.0
+   },
+   "sand_to_fronts": {
+    "p50": 51.0,
+    "p10": 32.0,
+    "p90": 114.0
+   },
+   "walk_name": [],
+   "road_name": [
+    [
+     "Promenade des Anglais",
+     48
+    ]
+   ],
+   "road_class": [
+    [
+     "primary",
+     48
+    ]
+   ],
+   "road_lanes": [
+    [
+     "3",
+     48
+    ]
+   ],
+   "front_row_area": 401.0,
+   "behind_area": 232.0,
+   "front_row_levels": 7.0,
+   "behind_levels": 6.0,
+   "beach_ha": 3.4,
+   "name": "Nice, Promenade des Anglais"
+  },
+  "barceloneta": {
+   "sections": 71,
+   "beach": {
+    "n": 71,
+    "p10": 42.0,
+    "p50": 60.0,
+    "p90": 124.0
+   },
+   "beach_in": {
+    "n": 71,
+    "p10": 44.0,
+    "p50": 84.0,
+    "p90": 380.0
+   },
+   "walk": {
+    "n": 71,
+    "p10": 14.0,
+    "p50": 60.0,
+    "p90": 110.0
+   },
+   "walk_area": {
+    "n": 43,
+    "p10": 17.0,
+    "p50": 32.0,
+    "p90": 104.0
+   },
+   "road": {
+    "n": 62,
+    "p10": 72.0,
+    "p50": 126.0,
+    "p90": 183.0
+   },
+   "building": {
+    "n": 57,
+    "p10": 73.0,
+    "p50": 110.0,
+    "p90": 182.0
+   },
+   "sand_to_road": {
+    "p50": 34.0,
+    "p10": -172.0,
+    "p90": 100.0
+   },
+   "road_to_fronts": {
+    "p50": 7.0
+   },
+   "sand_to_fronts": {
+    "p50": 43.0,
+    "p10": -188.0,
+    "p90": 110.0
+   },
+   "walk_name": [
+    [
+     "Espigó del Gas",
+     35
+    ],
+    [
+     "Moll de la Barceloneta",
+     14
+    ]
+   ],
+   "road_name": [
+    [
+     "Passeig de Joan de Borbó",
+     35
+    ],
+    [
+     "Passeig Marítim de la Barceloneta - Oriol Bohigas i Guardiola",
+     21
+    ]
+   ],
+   "road_class": [
+    [
+     "residential",
+     47
+    ],
+    [
+     "tertiary",
+     38
+    ]
+   ],
+   "road_lanes": [
+    [
+     "4",
+     32
+    ],
+    [
+     "2",
+     26
+    ]
+   ],
+   "front_row_area": 554.0,
+   "behind_area": 780.0,
+   "front_row_levels": 6.0,
+   "behind_levels": 6.0,
+   "beach_ha": 7.1,
+   "name": "Barcelona, Barceloneta"
+  },
+  "copacabana": {
+   "sections": 49,
+   "beach": {
+    "n": 49,
+    "p10": 111.0,
+    "p50": 121.0,
+    "p90": 127.0
+   },
+   "beach_in": {
+    "n": 49,
+    "p10": 111.0,
+    "p50": 121.0,
+    "p90": 127.0
+   },
+   "walk": {
+    "n": 49,
+    "p10": 121.0,
+    "p50": 129.0,
+    "p90": 133.0
+   },
+   "walk_area": {
+    "n": 32,
+    "p10": 9.0,
+    "p50": 14.0,
+    "p90": 14.0
+   },
+   "road": {
+    "n": 49,
+    "p10": 135.0,
+    "p50": 141.0,
+    "p90": 145.0
+   },
+   "building": {
+    "n": 47,
+    "p10": 138.0,
+    "p50": 199.0,
+    "p90": 255.0
+   },
+   "sand_to_road": {
+    "p50": 18.0,
+    "p10": 16.0,
+    "p90": 26.0
+   },
+   "road_to_fronts": {
+    "p50": 57.0
+   },
+   "sand_to_fronts": {
+    "p50": 76.0,
+    "p10": 15.0,
+    "p90": 132.0
+   },
+   "walk_name": [
+    [
+     "Calçadão de Copacabana",
+     44
+    ]
+   ],
+   "road_name": [
+    [
+     "Avenida Atlântica",
+     49
+    ]
+   ],
+   "road_class": [
+    [
+     "trunk",
+     49
+    ]
+   ],
+   "road_lanes": [
+    [
+     "3",
+     49
+    ]
+   ],
+   "front_row_area": 343.0,
+   "behind_area": 268.0,
+   "beach_ha": 14.1,
+   "name": "Rio de Janeiro, Copacabana"
+  },
+  "miami": {
+   "sections": 46,
+   "beach": {
+    "n": 46,
+    "p10": 128.0,
+    "p50": 144.0,
+    "p90": 192.0
+   },
+   "beach_in": {
+    "n": 46,
+    "p10": 156.0,
+    "p50": 177.0,
+    "p90": 225.0
+   },
+   "walk": {
+    "n": 46,
+    "p10": 92.0,
+    "p50": 109.0,
+    "p90": 122.0
+   },
+   "walk_area": null,
+   "road": {
+    "n": 46,
+    "p10": 231.0,
+    "p50": 250.0,
+    "p90": 268.0
+   },
+   "building": {
+    "n": 44,
+    "p10": 242.0,
+    "p50": 260.0,
+    "p90": 290.0
+   },
+   "sand_to_road": {
+    "p50": 64.0,
+    "p10": 36.0,
+    "p90": 89.0
+   },
+   "road_to_fronts": {
+    "p50": 11.0
+   },
+   "sand_to_fronts": {
+    "p50": 71.0,
+    "p10": 45.0,
+    "p90": 129.0
+   },
+   "walk_name": [],
+   "road_name": [
+    [
+     "Ocean Drive",
+     46
+    ]
+   ],
+   "road_class": [
+    [
+     "tertiary",
+     46
+    ]
+   ],
+   "road_lanes": [
+    [
+     "1",
+     37
+    ]
+   ],
+   "front_row_area": 533.0,
+   "behind_area": 413.0,
+   "beach_ha": 15.6,
+   "name": "Miami Beach, South Beach"
+  },
+  "brighton": {
+   "sections": 49,
+   "beach": {
+    "n": 49,
+    "p10": 44.0,
+    "p50": 56.0,
+    "p90": 67.0
+   },
+   "beach_in": {
+    "n": 49,
+    "p10": 45.0,
+    "p50": 54.0,
+    "p90": 71.0
+   },
+   "walk": {
+    "n": 49,
+    "p10": 43.0,
+    "p50": 58.0,
+    "p90": 75.0
+   },
+   "walk_area": {
+    "n": 19,
+    "p10": 5.0,
+    "p50": 8.0,
+    "p90": 12.0
+   },
+   "road": {
+    "n": 47,
+    "p10": 90.0,
+    "p50": 98.0,
+    "p90": 106.0
+   },
+   "building": {
+    "n": 48,
+    "p10": 62.0,
+    "p50": 115.0,
+    "p90": 243.0
+   },
+   "sand_to_road": {
+    "p50": 42.0,
+    "p10": 30.0,
+    "p90": 56.0
+   },
+   "road_to_fronts": {
+    "p50": 17.0
+   },
+   "sand_to_fronts": {
+    "p50": 54.0,
+    "p10": 10.0,
+    "p90": 107.0
+   },
+   "walk_name": [],
+   "road_name": [
+    [
+     "King's Road",
+     40
+    ],
+    [
+     "Grand Junction Road",
+     7
+    ]
+   ],
+   "road_class": [
+    [
+     "primary",
+     47
+    ]
+   ],
+   "road_lanes": [
+    [
+     "2",
+     32
+    ],
+    [
+     "4",
+     12
+    ]
+   ],
+   "front_row_area": 114.0,
+   "behind_area": 72.0,
+   "front_row_levels": 4.0,
+   "behind_levels": 3.0,
+   "beach_ha": 5.5,
+   "name": "Brighton"
+  },
+  "santa_monica": {
+   "sections": 59,
+   "beach": {
+    "n": 59,
+    "p10": 110.0,
+    "p50": 204.0,
+    "p90": 268.0
+   },
+   "beach_in": {
+    "n": 59,
+    "p10": 112.0,
+    "p50": 212.0,
+    "p90": 275.0
+   },
+   "walk": {
+    "n": 59,
+    "p10": 100.0,
+    "p50": 163.0,
+    "p90": 270.0
+   },
+   "walk_area": null,
+   "road": {
+    "n": 59,
+    "p10": 280.0,
+    "p50": 299.0,
+    "p90": 328.0
+   },
+   "building": {
+    "n": 50,
+    "p10": 223.0,
+    "p50": 297.0,
+    "p90": 427.0
+   },
+   "sand_to_road": {
+    "p50": 77.0,
+    "p10": 51.0,
+    "p90": 216.0
+   },
+   "road_to_fronts": {
+    "p50": 7.0
+   },
+   "sand_to_fronts": {
+    "p50": 78.0,
+    "p10": 11.0,
+    "p90": 203.0
+   },
+   "walk_name": [
+    [
+     "Santa Monica Beach Path",
+     16
+    ],
+    [
+     "The Promenade",
+     14
+    ]
+   ],
+   "road_name": [
+    [
+     "Appian Way",
+     28
+    ],
+    [
+     "Moomat Ahiko Way",
+     12
+    ]
+   ],
+   "road_class": [
+    [
+     "tertiary",
+     22
+    ],
+    [
+     "residential",
+     20
+    ]
+   ],
+   "road_lanes": [
+    [
+     "2",
+     12
+    ],
+    [
+     "1",
+     9
+    ]
+   ],
+   "front_row_area": 156.0,
+   "behind_area": 665.0,
+   "beach_ha": 28.1,
+   "name": "Santa Monica"
+  },
+  "tel_aviv": {
+   "sections": 55,
+   "beach": {
+    "n": 55,
+    "p10": 57.0,
+    "p50": 91.0,
+    "p90": 157.0
+   },
+   "beach_in": {
+    "n": 55,
+    "p10": 61.0,
+    "p50": 93.0,
+    "p90": 183.0
+   },
+   "walk": {
+    "n": 52,
+    "p10": 57.0,
+    "p50": 94.0,
+    "p90": 165.0
+   },
+   "walk_area": null,
+   "road": {
+    "n": 50,
+    "p10": 94.0,
+    "p50": 126.0,
+    "p90": 199.0
+   },
+   "building": {
+    "n": 49,
+    "p10": 100.0,
+    "p50": 147.0,
+    "p90": 215.0
+   },
+   "sand_to_road": {
+    "p50": 32.0,
+    "p10": 23.0,
+    "p90": 81.0
+   },
+   "road_to_fronts": {
+    "p50": 22.0
+   },
+   "sand_to_fronts": {
+    "p50": 49.0,
+    "p10": 5.0,
+    "p90": 118.0
+   },
+   "walk_name": [
+    [
+     "Shlomo (Cheech) Lahat Promenade",
+     8
+    ]
+   ],
+   "road_name": [
+    [
+     "Herbert Samuel",
+     45
+    ],
+    [
+     "HaYarkon",
+     3
+    ]
+   ],
+   "road_class": [
+    [
+     "secondary",
+     50
+    ]
+   ],
+   "road_lanes": [
+    [
+     "2",
+     48
+    ]
+   ],
+   "front_row_area": 325.0,
+   "behind_area": 288.0,
+   "front_row_levels": 6.0,
+   "behind_levels": 4.0,
+   "beach_ha": 8.7,
+   "name": "Tel Aviv"
+  },
+  "bondi": {
+   "sections": 40,
+   "beach": {
+    "n": 40,
+    "p10": 62.0,
+    "p50": 94.0,
+    "p90": 108.0
+   },
+   "beach_in": {
+    "n": 40,
+    "p10": 62.0,
+    "p50": 94.0,
+    "p90": 108.0
+   },
+   "walk": {
+    "n": 40,
+    "p10": 64.0,
+    "p50": 99.0,
+    "p90": 111.0
+   },
+   "walk_area": null,
+   "road": {
+    "n": 40,
+    "p10": 115.0,
+    "p50": 202.0,
+    "p90": 262.0
+   },
+   "building": {
+    "n": 40,
+    "p10": 123.0,
+    "p50": 220.0,
+    "p90": 280.0
+   },
+   "sand_to_road": {
+    "p50": 108.0,
+    "p10": 50.0,
+    "p90": 165.0
+   },
+   "road_to_fronts": {
+    "p50": 26.0
+   },
+   "sand_to_fronts": {
+    "p50": 128.0,
+    "p10": 33.0,
+    "p90": 170.0
+   },
+   "walk_name": [
+    [
+     "Eastern Beaches Coastal Walk",
+     30
+    ]
+   ],
+   "road_name": [
+    [
+     "Campbell Parade",
+     37
+    ],
+    [
+     "Notts Avenue",
+     6
+    ]
+   ],
+   "road_class": [
+    [
+     "tertiary",
+     20
+    ],
+    [
+     "primary",
+     18
+    ]
+   ],
+   "road_lanes": [
+    [
+     "2",
+     14
+    ],
+    [
+     "3",
+     7
+    ]
+   ],
+   "front_row_area": 276.0,
+   "behind_area": 216.0,
+   "front_row_levels": 3.0,
+   "behind_levels": 2.0,
+   "beach_ha": 7.5,
+   "name": "Sydney, Bondi"
+  },
+  "havana": {
+   "sections": 59,
+   "beach": null,
+   "beach_in": null,
+   "walk": {
+    "n": 58,
+    "p10": 3.0,
+    "p50": 19.0,
+    "p90": 61.0
+   },
+   "walk_area": {
+    "n": 53,
+    "p10": 5.0,
+    "p50": 6.0,
+    "p90": 14.0
+   },
+   "road": {
+    "n": 55,
+    "p10": 12.0,
+    "p50": 24.0,
+    "p90": 47.0
+   },
+   "building": {
+    "n": 53,
+    "p10": 27.0,
+    "p50": 47.0,
+    "p90": 102.0
+   },
+   "sand_to_road": null,
+   "road_to_fronts": {
+    "p50": 18.0
+   },
+   "sand_to_fronts": null,
+   "walk_name": [],
+   "road_name": [
+    [
+     "Malecón (Avenida de Antonio Maceo)",
+     55
+    ]
+   ],
+   "road_class": [
+    [
+     "trunk",
+     55
+    ]
+   ],
+   "road_lanes": [
+    [
+     "6",
+     55
+    ]
+   ],
+   "front_row_area": 313.0,
+   "behind_area": 242.0,
+   "front_row_levels": 3.0,
+   "behind_levels": 3.0,
+   "name": "Havana, Malecón"
+  },
+  "mumbai": {
+   "sections": 47,
+   "beach": null,
+   "beach_in": null,
+   "walk": {
+    "n": 47,
+    "p10": 10.0,
+    "p50": 13.0,
+    "p90": 14.0
+   },
+   "walk_area": {
+    "n": 32,
+    "p10": 12.0,
+    "p50": 12.0,
+    "p90": 13.0
+   },
+   "road": {
+    "n": 47,
+    "p10": 26.0,
+    "p50": 29.0,
+    "p90": 32.0
+   },
+   "building": {
+    "n": 42,
+    "p10": 55.0,
+    "p50": 58.0,
+    "p90": 132.0
+   },
+   "sand_to_road": null,
+   "road_to_fronts": {
+    "p50": 29.0
+   },
+   "sand_to_fronts": null,
+   "walk_name": [
+    [
+     "Marine Lines Promenade",
+     15
+    ]
+   ],
+   "road_name": [
+    [
+     "Marine Drive",
+     38
+    ],
+    [
+     "Mumbai Coastal Road",
+     9
+    ]
+   ],
+   "road_class": [
+    [
+     "primary",
+     38
+    ],
+    [
+     "motorway",
+     9
+    ]
+   ],
+   "road_lanes": [
+    [
+     "3",
+     46
+    ],
+    [
+     "4",
+     1
+    ]
+   ],
+   "front_row_area": 959.0,
+   "behind_area": 313.0,
+   "name": "Mumbai, Marine Drive"
+  },
+  "vancouver": {
+   "sections": 61,
+   "beach": {
+    "n": 61,
+    "p10": 22.0,
+    "p50": 67.0,
+    "p90": 102.0
+   },
+   "beach_in": {
+    "n": 61,
+    "p10": -2.0,
+    "p50": 7.0,
+    "p90": 36.0
+   },
+   "walk": {
+    "n": 59,
+    "p10": 3.0,
+    "p50": 11.0,
+    "p90": 45.0
+   },
+   "walk_area": null,
+   "road": {
+    "n": 57,
+    "p10": 40.0,
+    "p50": 73.0,
+    "p90": 123.0
+   },
+   "building": {
+    "n": 49,
+    "p10": 54.0,
+    "p50": 91.0,
+    "p90": 183.0
+   },
+   "sand_to_road": {
+    "p50": 45.0,
+    "p10": 40.0,
+    "p90": 107.0
+   },
+   "road_to_fronts": {
+    "p50": 15.0
+   },
+   "sand_to_fronts": {
+    "p50": 76.0,
+    "p10": 39.0,
+    "p90": 156.0
+   },
+   "walk_name": [
+    [
+     "Seaside - English Bay",
+     42
+    ],
+    [
+     "Stanley Park Seawall",
+     8
+    ]
+   ],
+   "road_name": [
+    [
+     "Beach Avenue",
+     40
+    ],
+    [
+     "Stanley Park Drive",
+     8
+    ]
+   ],
+   "road_class": [
+    [
+     "tertiary",
+     53
+    ],
+    [
+     "unclassified",
+     3
+    ]
+   ],
+   "road_lanes": [
+    [
+     "2",
+     28
+    ],
+    [
+     "1",
+     18
+    ]
+   ],
+   "front_row_area": 520.0,
+   "behind_area": 486.0,
+   "front_row_levels": 4.0,
+   "behind_levels": 4.0,
+   "beach_ha": 6.6,
+   "name": "Vancouver, English Bay"
+  },
+  "san_sebastian": {
+   "sections": 54,
+   "beach": {
+    "n": 54,
+    "p10": 114.0,
+    "p50": 132.0,
+    "p90": 144.0
+   },
+   "beach_in": {
+    "n": 54,
+    "p10": 46.0,
+    "p50": 52.0,
+    "p90": 64.0
+   },
+   "walk": {
+    "n": 54,
+    "p10": 51.0,
+    "p50": 56.0,
+    "p90": 68.0
+   },
+   "walk_area": {
+    "n": 18,
+    "p10": 24.0,
+    "p50": 25.0,
+    "p90": 29.0
+   },
+   "road": {
+    "n": 53,
+    "p10": 66.0,
+    "p50": 107.0,
+    "p90": 134.0
+   },
+   "building": {
+    "n": 52,
+    "p10": 39.0,
+    "p50": 90.0,
+    "p90": 147.0
+   },
+   "sand_to_road": {
+    "p50": 56.0,
+    "p10": 16.0,
+    "p90": 75.0
+   },
+   "road_to_fronts": {
+    "p50": 6.0
+   },
+   "sand_to_fronts": {
+    "p50": 39.0,
+    "p10": -22.0,
+    "p90": 97.0
+   },
+   "walk_name": [
+    [
+     "Kontxa pasealekua",
+     42
+    ]
+   ],
+   "road_name": [
+    [
+     "Mirakontxa pasealekua",
+     21
+    ],
+    [
+     "Zubieta kalea",
+     19
+    ]
+   ],
+   "road_class": [
+    [
+     "secondary",
+     37
+    ],
+    [
+     "residential",
+     16
+    ]
+   ],
+   "road_lanes": [
+    [
+     "2",
+     31
+    ],
+    [
+     "1",
+     16
+    ]
+   ],
+   "front_row_area": 364.0,
+   "behind_area": 241.0,
+   "front_row_levels": 8.0,
+   "behind_levels": 5.0,
+   "beach_ha": 16.6,
+   "name": "San Sebastián, La Concha"
+  },
+  "venice_la": {
+   "sections": 51,
+   "beach": {
+    "n": 51,
+    "p10": 87.0,
+    "p50": 189.0,
+    "p90": 243.0
+   },
+   "beach_in": {
+    "n": 51,
+    "p10": 87.0,
+    "p50": 189.0,
+    "p90": 315.0
+   },
+   "walk": {
+    "n": 48,
+    "p10": 90.0,
+    "p50": 171.0,
+    "p90": 230.0
+   },
+   "walk_area": null,
+   "road": {
+    "n": 45,
+    "p10": 212.0,
+    "p50": 281.0,
+    "p90": 322.0
+   },
+   "building": {
+    "n": 46,
+    "p10": 147.0,
+    "p50": 247.0,
+    "p90": 300.0
+   },
+   "sand_to_road": {
+    "p50": 121.0,
+    "p10": 61.0,
+    "p90": 163.0
+   },
+   "road_to_fronts": {
+    "p50": -36.0
+   },
+   "sand_to_fronts": {
+    "p50": 85.0,
+    "p10": -14.0,
+    "p90": 132.0
+   },
+   "walk_name": [
+    [
+     "Venice Beach Bike Path",
+     44
+    ],
+    [
+     "Horizon Avenue",
+     1
+    ]
+   ],
+   "road_name": [
+    [
+     "Speedway",
+     45
+    ]
+   ],
+   "road_class": [
+    [
+     "residential",
+     45
+    ]
+   ],
+   "road_lanes": [
+    [
+     "2",
+     45
+    ]
+   ],
+   "front_row_area": 170.0,
+   "behind_area": 139.0,
+   "beach_ha": 18.5,
+   "name": "Los Angeles, Venice"
+  },
+  "gold_coast": {
+   "sections": 47,
+   "beach": {
+    "n": 47,
+    "p10": 92.0,
+    "p50": 102.0,
+    "p90": 116.0
+   },
+   "beach_in": {
+    "n": 47,
+    "p10": 35.0,
+    "p50": 47.0,
+    "p90": 66.0
+   },
+   "walk": {
+    "n": 47,
+    "p10": 15.0,
+    "p50": 23.0,
+    "p90": 33.0
+   },
+   "walk_area": null,
+   "road": {
+    "n": 47,
+    "p10": 76.0,
+    "p50": 89.0,
+    "p90": 100.0
+   },
+   "building": {
+    "n": 45,
+    "p10": 89.0,
+    "p50": 111.0,
+    "p90": 196.0
+   },
+   "sand_to_road": {
+    "p50": 39.0,
+    "p10": 28.0,
+    "p90": 47.0
+   },
+   "road_to_fronts": {
+    "p50": 16.0
+   },
+   "sand_to_fronts": {
+    "p50": 58.0,
+    "p10": 39.0,
+    "p90": 141.0
+   },
+   "walk_name": [],
+   "road_name": [
+    [
+     "The Esplanade",
+     25
+    ],
+    [
+     "Esplanade",
+     21
+    ]
+   ],
+   "road_class": [
+    [
+     "residential",
+     24
+    ],
+    [
+     "unclassified",
+     14
+    ]
+   ],
+   "road_lanes": [
+    [
+     "2",
+     22
+    ],
+    [
+     "1",
+     2
+    ]
+   ],
+   "front_row_area": 498.0,
+   "behind_area": 605.0,
+   "front_row_levels": 3.0,
+   "behind_levels": 2.0,
+   "beach_ha": 10.1,
+   "name": "Gold Coast, Surfers Paradise"
+  }
+ }
+}

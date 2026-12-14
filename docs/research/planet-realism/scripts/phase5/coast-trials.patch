@@ -1,0 +1,169 @@
+--- a/src/planet/detail/relief.ts
++++ b/src/planet/detail/relief.ts
+@@ -59,6 +59,8 @@
+   /** Water running off (m a year) and ice sheets' thickness (m), as pictures of the whole planet. */
+   runoff: Raster;
+   ice: Raster;
++  /** (A trial) The ice sheets' thickness (m) at the height of the planet's ice ages; none: no ice-cut land. */
++  iceMax?: Raster;
+   /** Today's plate boundaries (lines) and volcanoes (points), as the features stage has them. */
+   lines: { start: ArrayLike<number>; xyz: ArrayLike<number>; kind: ArrayLike<number>; side: ArrayLike<number>; slabAge: ArrayLike<number> };
+   points: { xyz: ArrayLike<number>; kind: ArrayLike<number>; age: ArrayLike<number> };
+@@ -126,7 +128,7 @@
+  *  - For the bench only, 1 as the app has them: `lowstand` (how long the sea stands low, times) and `channel`
+  *    (the drainage from which water cuts a valley of its own, times). Tried and not kept: D309 to D312.
+  */
+-export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 140e3, arcVary: 1 };
++export const TRIAL = { grain: 1, grainTop: 400e3, grainFall: 0.6, grainOctaves: 4, shelfGrain: 1, k: 1, blockRate: 1.25e-4, blockHigh: 1050, blockPow: 3, blockCap: 3, blockArc: 4, blockCol: 0.8, seaRidge: 2000, mend: 1, blockLow: 300, drown0: 1000, drown1: 10000, drownTop: 3, lowstand: 1, channel: 1, arcGap: 140e3, arcVary: 1, apart: 0, sharp: 0, shelfTrue: 0, iceRate: 0, iceQ: 30, iceDepth: 600, iceValley: 300 };
+ 
+ /** How readily each rock wears (D276; the Earth's bedrock erodibility runs over about a factor of ten, weak shale to hard shield). */
+ export const ERODIBLE: Record<number, number> = {
+@@ -181,6 +183,8 @@
+ 
+ /** What the model needs of each cell. */
+ export interface Fields {
++  /** (A trial) Where ice sheets lay in the ice ages and do not lie now: 0 to 1. */
++  glac: Float32Array;
+   /** Height to start from (m): the foundation's with its shelf, grain and volcanoes; and the foundation's alone. */
+   start: Float32Array;
+   base: Float32Array;
+@@ -277,6 +281,7 @@
+ export function fieldsOf(src: ReliefSource, cells: Cells, blocks: Array<{ ids: Int32Array; c: V3; rad: number }>): Fields {
+   const mesh = meshAt(src.meshLevel), n = cells.n, R = src.radiusKm * 1000, pos = cells.pos;
+   const spacing = Math.sqrt((4 * Math.PI) / mesh.n), sigma = 0.6 * spacing;
++  const glac = new Float32Array(n);
+   const base = new Float32Array(n), start = new Float32Array(n), runoff = new Float32Array(n), K = new Float32Array(n), belt = new Float32Array(n);
+   const cont = new Float32Array(n), grainAmp = new Float32Array(n), group = new Int32Array(n), block = new Float32Array(n);
+   const spreadIdx = new Int32Array(SPREAD * n), spreadW = new Float32Array(SPREAD * n);
+@@ -285,24 +290,55 @@
+   // The foundation read smoothly: each cell's nearest foundation cell and the two rings round it, by Gaussian weights
+   // (also how a foundation cell's value is spread to the cells round it).
+   const { start: rs, list: rl } = ringsOf(mesh), inv = 1 / (sigma * sigma);
++  // (A trial, `sharp`) The foundation's heights made sharper before they are read smoothly, so that read back at a
++  // cell's middle they are the cell's own again (so many rounds): read smoothly as they are, a small land among
++  // deep cells is a low rise, a gulf between lands is half filled, and every coast lies out in the sea's cells.
++  let Hs: ArrayLike<number> = src.heights;
++  if (TRIAL.sharp > 0) {
++    const H0 = src.heights, cur = Float32Array.from(H0), read = new Float32Array(mesh.n);
++    for (let round = 0; round < TRIAL.sharp; round++) {
++      for (let m = 0; m < mesh.n; m++) {
++        let sw = 0, sh = 0;
++        for (let e = rs[m]; e < rs[m + 1]; e++) {
++          const j = rl[e], d = Math.acos(Math.max(-1, Math.min(1, mesh.xyz[3 * m] * mesh.xyz[3 * j] + mesh.xyz[3 * m + 1] * mesh.xyz[3 * j + 1] + mesh.xyz[3 * m + 2] * mesh.xyz[3 * j + 2])));
++          const w = Math.exp(-d * d * inv);
++          sw += w; sh += w * cur[j];
++        }
++        read[m] = sh / sw;
++      }
++      for (let m = 0; m < mesh.n; m++) cur[m] += H0[m] - read[m];
++    }
++    Hs = cur;
++  }
+   let hint = 0;
+   for (let c = 0; c < n; c++) {
+     const x = pos[3 * c], y = pos[3 * c + 1], z = pos[3 * c + 2];
+     hint = walkNearest(mesh, x, y, z, hint);
+     group[c] = localOf(hint);
+     let sw = 0, sh = 0, sc = 0, sk = 0, sg = 0, q = 0;
++    let shC = 0, shO = 0;
+     for (let e = rs[hint]; e < rs[hint + 1]; e++, q++) {
+       const m = rl[e], d = Math.acos(Math.max(-1, Math.min(1, x * mesh.xyz[3 * m] + y * mesh.xyz[3 * m + 1] + z * mesh.xyz[3 * m + 2])));
+       const w = Math.exp(-d * d * inv);
+-      sw += w; sh += w * src.heights[m]; sc += w * (src.continental[m] ? 1 : 0);
++      sw += w; sh += w * Hs[m]; sc += w * (src.continental[m] ? 1 : 0);
++      if (src.continental[m]) shC += w * Hs[m]; else shO += w * Hs[m];
+       sk += w * (ERODIBLE[src.rock[m]] ?? 1); sg += w * (GRAIN[src.rock[m]] ?? 80);
+       spreadIdx[c * SPREAD + q] = localOf(m); spreadW[c * SPREAD + q] = w;
+     }
+     for (let k = c * SPREAD; k < c * SPREAD + q; k++) spreadW[k] /= sw;
+-    base[c] = sh / sw; cont[c] = sc / sw; K[c] = KBASE * TRIAL.k * (sk / sw); grainAmp[c] = sg / sw;
++    base[c] = sh / sw; cont[c] = sc / sw;
++    // (A trial, `apart`) The continents' heights and the sea floor's read apart, each among its own kind, and joined
++    // at the crust's edge: a continent's edge is steep and stands near the edge of its crust. (Read as one field, a
++    // small land among deep cells is drawn as a low rise or none, and a gulf between lands fills.)
++    if (TRIAL.apart > 0 && sc > 0 && sc < sw) {
++      const share = sc / sw, u = Math.max(0, Math.min(1, (share - 0.5 + TRIAL.apart / 2) / TRIAL.apart)), t = u * u * (3 - 2 * u);
++      base[c] = t * (shC / sc) + (1 - t) * (shO / (sw - sc));
++    }
++ K[c] = KBASE * TRIAL.k * (sk / sw); grainAmp[c] = sg / sw;
+     const p = [x, y, z];
+     runoff[c] = Math.max(0, rasterAt(src.runoff, p));
+     K[c] *= underIce(rasterAt(src.ice, p));
++    if (src.iceMax) { const t = Math.max(0, Math.min(1, (rasterAt(src.iceMax, p) - 50) / 250)); glac[c] = t * t * (3 - 2 * t) * underIce(rasterAt(src.ice, p)); }
+   }
+   // Today's plate boundaries: collision belts, trenches with their arcs, rifts.
+   const col = nearestSegments(segmentsOf(src, LINE.collision), cells, blocks, 300e3, R);
+@@ -344,7 +380,12 @@
+     let h = d;
+     if (!src.noSea && d < 0) {
+       const t = Math.max(0, Math.min(1, (cont[c] - 0.3) / 0.4)), w = t * t * (3 - 2 * t);
+-      const shelf = d > -1500 ? (d / 1500) * 130 : d > -3500 ? -130 - ((-1500 - d) / 2000) * 3370 : d;
++      // (A trial, `shelfTrue`) A shallow sea over a continent keeps its own depth down to the shelf's 130 m, and only
++      // what lies deeper is drawn up to a shelf (130 to 200 m). (Drawn up all the way, a sea 90 m deep in the
++      // foundation, like the North Sea, came out 8 m deep, and half of it land once the grain was laid on.)
++      const shelf = TRIAL.shelfTrue > 0
++        ? (d > -130 ? d : d > -1500 ? -130 - ((-130 - d) / 1370) * 70 : d > -3500 ? -200 - ((-1500 - d) / 2000) * 3300 : d)
++        : d > -1500 ? (d / 1500) * 130 : d > -3500 ? -130 - ((-1500 - d) / 2000) * 3370 : d;
+       h = (1 - w) * d + w * shelf;
+       // (D296) Where the plates make mountains under the sea (an arc over a trench, a collision belt), the ridge stands
+       // as on land, with a trough on each side that holds as much as the ridge: the foundation's cell keeps its mean.
+@@ -383,7 +424,7 @@
+     });
+   }
+   for (let c = 0; c < n; c++) start[c] += vol[c];
+-  return { start, base, runoff, K, belt, block, group, groups: groupCell.length, groupCell: Int32Array.from(groupCell), spreadIdx, spreadW };
++  return { glac, start, base, runoff, K, belt, block, group, groups: groupCell.length, groupCell: Int32Array.from(groupCell), spreadIdx, spreadW };
+ }
+ 
+ // ---------------------------------------------------------------------------------------------------------------
+@@ -408,6 +449,7 @@
+   const meanOf = () => { mean.fill(0); for (let c = 0; c < n; c++) if (land[c]) mean[f.group[c]] += h[c] * area[c]; for (let g = 0; g < G0; g++) if (cnt[g] > 0) mean[g] /= cnt[g]; };
+   const aC = new Float64Array(G0);
+   const p: LemParams = { dt: s.dt, m: M, G, Sc: steepest(cellM), channelCells: (TRIAL.channel * (s.channelArea ?? CHANNEL_AREA)) / (cellM * cellM), D: ((s.creep ?? CREEP) * cellM * cellM) / s.dt, iso: ISO, iters: 2, seaLevel: 0, noSea, basinsFill: true,
++    glacial: TRIAL.iceRate > 0 && f.glac.some((v) => v > 0) ? { w: f.glac, rate: TRIAL.iceRate, q0: TRIAL.iceQ * 3.156e7 * (cellM / 5000) ** 2, depth: TRIAL.iceDepth, valley: TRIAL.iceValley } : null,
+     // (D313: which rivers' mouths the low sea floods: m³/s at 5 km cells, by the cell's area at other sizes.)
+     drownQ: TRIAL.drown1 > 0 ? [TRIAL.drown0 * 3.156e7 * (cellM / 5000) ** 2, TRIAL.drown1 * 3.156e7 * (cellM / 5000) ** 2] : null, drownSea: TRIAL.drownTop };
+   const water = f.runoff.some((v) => v > 0);
+--- a/src/planet/detail/lem.ts
++++ b/src/planet/detail/lem.ts
+@@ -41,6 +41,8 @@
+ }
+ 
+ export interface LemParams {
++  /** (A trial) Ice-cut land: in the glacial times (the sea low), where ice sheets lay (`w`), a valley carrying over `q0` that is already cut `valley` m deep into the ground beside it is cut by `rate` m a year more (up to three times with more water), down to `depth` m under its way out, and its sides follow (a trough). */
++  glacial?: { w: ArrayLike<number>; rate: number; q0: number; depth: number; valley: number } | null;
+   /** Years a step. */
+   dt: number;
+   /** The water's power in the stream-power law (E = K Q^m S). */
+@@ -111,6 +113,7 @@
+     const { receiver, order, filled, rdist, count } = this.flow(p);
+     const A = this.A, Q = this.Q, qin = this.qin, old = this.old, fill = !!p.basinsFill, stay = this.stay;
+     const top = p.drownSea ?? 0, drown = !dry && p.drownQ && sea < top ? p.drownQ : null;
++    const gl = p.glacial && !dry && sea < 0 ? p.glacial : null;
+     old.set(h);
+     if (fill) stay.fill(0);
+     qin.fill(0);
+@@ -139,6 +142,23 @@
+         }
+         h[c] = h0 + d;
+       }
++      if (gl && it === p.iters - 1) {
++        const { nbrStart, nbr } = graph;
++        for (let i = 0; i < count; i++) {
++          const c = order[i], r = receiver[c];
++          if (r === c || !(gl.w[c] > 0) || Q[c] <= gl.q0) continue;
++          let top = -Infinity;
++          for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) if (h[nbr[k]] > top) top = h[nbr[k]];
++          const f = Math.max(0, Math.min(1, (top - h[c] - 0.15 * gl.valley) / (0.85 * gl.valley)));
++          if (f <= 0) continue;
++          const hr = h[r] < sea ? sea : h[r], low = hr - gl.depth * gl.w[c] * f;
++          if (h[c] <= low) continue;
++          const cut = Math.min(h[c] - low, gl.rate * p.dt * gl.w[c] * f * Math.min(3, Math.sqrt(Q[c] / gl.q0)));
++          h[c] -= cut;
++          // (The trough's sides: the cells beside it come down with it, to stand a little above its floor.)
++          for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) { const j = nbr[k]; if (gl.w[j] > 0 && h[j] > h[c] + 40) h[j] = Math.max(h[c] + 40, h[j] - 0.7 * cut); }
++        }
++      }
+       // What each cell sends on: what came in, and what it lost (less what it kept).
+       qin.fill(0);
+       for (let i = count - 1; i >= 0; i--) {

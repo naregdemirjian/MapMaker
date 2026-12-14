@@ -1,0 +1,301 @@
+// The Conditions tool (Stage 9, D102): the field layer sources are placed on, and the settings of the
+// next source: its strength, size, shape (a circle, or a plume carried by the wind) and life (rising,
+// lasting, halving). A click on the map places one from the date viewed (in the event being recorded).
+import { useStore, store } from '../store.ts';
+import { gregorian } from '../../core-time/index.ts';
+import { disasterOfFeature } from '../../domain/disaster-things.ts';
+import * as cmd from '../../domain/commands.ts';
+import { DEFAULT_SOURCES, FIELD_TYPES, fieldLayerStyleOf, fieldSourceOf, lifespan, type FieldSource, type FieldType } from '../../domain/fields.ts';
+import { MOST_SCATTERED } from '../../domain/scatter.ts';
+import { DISASTERS, DISASTER_PRESETS, planDisaster, defaultLook, CHANGING_BEND, type DisasterPreset, isDisasterWind, isDisasterGround, type DisasterId, type DisasterLook } from '../../domain/disasters.ts';
+import type { CommandResult } from '../../domain/commands.ts';
+import { terrainSourceOf } from '../../world-model/world-settings.ts';
+import { fieldsDrawable } from '../../render-engine/fields-gl.ts';
+import { fmt } from '../inputs.tsx';
+
+/** The field layers of the map viewed, in their order. */
+export function fieldLayers(s: ReturnType<typeof useStore>) {
+  return (s.world?.all('layer') ?? []).filter((l) => l.space_id === s.spaceId && l.kind === 'field').sort((a, b) => a.sort_order - b.sort_order);
+}
+
+/** How long, in words: days, months or years. */
+export function lengthText(days: number): string {
+  if (!Number.isFinite(days)) return 'for ever';
+  if (days < 1) return `${Math.max(1, Math.round(days * 24))} hours`;
+  if (days < 60) return `${Math.round(days)} days`;
+  if (days < 730) return `${Math.round(days / 30.44)} months`;
+  return `${Math.round(days / 365.25)} years`;
+}
+
+export function FieldToolOptions() {
+  const s = useStore();
+  const w = s.world!;
+  const layers = fieldLayers(s);
+  const layer = layers.find((l) => l.id === s.fieldLayerId) ?? null;
+  const style = layer ? fieldLayerStyleOf(layer.style) : null;
+  const type: FieldType = style?.type ?? 'custom';
+  const src = fieldSourceOf({ ...DEFAULT_SOURCES[type], ...s.fieldSource }, type);
+  const set = (patch: Partial<FieldSource>) => s.set({ fieldSource: { ...s.fieldSource, ...patch } });
+  const count = layer ? w.all('feature').filter((f) => f.layer_id === layer.id).length : 0;
+  const spreading = src.shape === 'spread', flood = spreading && src.spread === 'flood';
+  const rec = s.recordEventId ? w.get('event', s.recordEventId) : null;
+  const num = (label: string, key: keyof FieldSource, unit: string, title: string, min = 0, step = 1) => (
+    <label className="inline" title={title}>{label}
+      <input type="number" min={min} step={step} value={src[key] as number} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v >= min) set({ [key]: v } as Partial<FieldSource>); }} data-testid={`field-${key}`} /> {unit}
+    </label>
+  );
+  return (
+    <div className="toolbar sub field-options" data-testid="field-options">
+      {!fieldsDrawable() && <span className="muted">Conditions are drawn by the graphics card (WebGL2), which this browser does not offer.</span>}
+      <label className="inline">Layer
+        <select value={layer?.id ?? ''} onChange={(e) => { if (e.target.value === '+') s.set({ dialog: 'new-layer', newLayerKind: 'field' }); else s.set({ fieldLayerId: e.target.value, fieldSource: {} }); }} data-testid="field-layer">
+          {!layer && <option value="">Choose…</option>}
+          {layers.map((l) => <option key={l.id} value={l.id}>{l.name} ({FIELD_TYPES[fieldLayerStyleOf(l.style).type].name.toLowerCase()})</option>)}
+          <option value="+">New field layer…</option>
+        </select>
+      </label>
+      {layer && style && type === 'heat' && (() => {
+        const points = w.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'point').sort((a, b) => a.sort_order - b.sort_order);
+        return <>
+          <label className="inline" title="A heatmap can be worked out from a layer of points: each point in force at the date viewed counts, spread over the distance below (sources placed by hand count too)">From
+            <select value={style.from ?? ''} onChange={(e) => s.execute((wd) => cmd.setFieldLayerStyle(wd, layer.id, { from: e.target.value || null }))} data-testid="field-from">
+              <option value="">sources placed by hand</option>
+              {points.map((l) => <option key={l.id} value={l.id}>the points of "{l.name}"</option>)}
+            </select>
+          </label>
+          {style.from && <>
+            <label className="inline" title="How far each point spreads">Each over
+              <input type="number" min={1} step={10} value={style.kernelKm} onChange={(e) => { const v = Number(e.target.value); if (v >= 1) s.execute((wd) => cmd.setFieldLayerStyle(wd, layer.id, { kernelKm: v })); }} data-testid="field-kernel" /> km
+            </label>
+            <label className="inline" title="Where this many points overlap the colours are full">Full colour at
+              <input type="number" min={0.1} step={1} value={style.full ?? FIELD_TYPES.heat.full} onChange={(e) => { const v = Number(e.target.value); if (v > 0) s.execute((wd) => cmd.setFieldLayerStyle(wd, layer.id, { full: v })); }} data-testid="field-full" /> points
+            </label>
+          </>}
+        </>;
+      })()}
+      {layer && style && <>
+        <label className="inline" title="How opaque the layer is drawn">Opacity
+          <input type="range" min={0.1} max={1} step={0.05} value={style.opacity} onChange={(e) => s.execute((wd) => cmd.setFieldLayerStyle(wd, layer.id, { opacity: Number(e.target.value) }))} data-testid="field-opacity" />
+        </label>
+        <label className="inline" title="A circle spreading from where it is placed, a plume carried downwind, or something spreading over the terrain itself (where the map has terrain)">Shape
+          <select value={src.shape} onChange={(e) => set({ shape: e.target.value as FieldSource['shape'] })} data-testid="field-shape">
+            <option value="circle">Circle</option>
+            <option value="plume">Plume (carried by the wind)</option>
+            <option value="spread">Spreading over the terrain</option>
+          </select>
+        </label>
+        {spreading && (
+          <label className="inline" title="A fire spreads over the land, faster uphill and downwind, never over water; lava flows downhill; a flood fills the low ground as the water rises">As
+            <select value={src.spread} onChange={(e) => set({ spread: e.target.value as FieldSource['spread'] })} data-testid="field-spread">
+              <option value="fire">a fire</option>
+              <option value="lava">lava</option>
+              <option value="flood">a flood</option>
+            </select>
+          </label>
+        )}
+        {flood
+          ? num('Water rises by', 'intensity', 'm', 'How high the water rises above the ground where it starts', 0, 0.5)
+          : num('Strength', 'intensity', FIELD_TYPES[type].unit, `At its peak, in the middle (the colours are full at ${FIELD_TYPES[type].full} ${FIELD_TYPES[type].unit})`, 0, FIELD_TYPES[type].full / 20)}
+        {num(spreading ? 'Reaches up to' : 'Size', 'radiusKm', 'km', spreading ? 'How far from where it starts it can spread' : 'How far it reaches from where it is placed', 0.01, 1)}
+        {spreading && !flood && num('at the pace of', 'grow', 'days', 'The days it takes to spread that far over flat ground (faster uphill and downwind for a fire, down steep slopes for lava)', 0, 0.5)}
+        {!spreading && (
+          <label className="inline" title="Where it lies: over land and sea, on land only (it stops at the coast), or at sea only">Over
+            <select value={src.ground ?? 'all'} onChange={(e) => set({ ground: e.target.value === 'all' ? undefined : e.target.value as 'land' | 'sea' })} data-testid="field-ground">
+              <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
+            </select>
+          </label>
+        )}
+        {src.shape === 'plume' && (
+          <label className="inline" title="A steady wind carries it one way; a changing one is a natural drift that wavers and bends">Wind
+            <select value={(src.bend ?? 0) > 0 ? 'changing' : 'steady'} onChange={(e) => set({ bend: e.target.value === 'changing' ? CHANGING_BEND : 0 })} data-testid="field-wind-kind">
+              <option value="steady">steady</option><option value="changing">changing</option>
+            </select>
+          </label>
+        )}
+        {(src.shape === 'plume' || (spreading && src.spread === 'fire')) && <>
+          {num('Wind towards', 'windDeg', '°', 'The direction the wind carries it: 0 north, 90 east, 180 south, 270 west', 0, 15)}
+          {num('at', 'windKmPerDay', 'km a day', 'How strong the wind is: how far it carries things in a day', 0, 10)}
+        </>}
+        {num(flood ? 'Rises over' : 'Rises over', 'rise', 'days', flood ? 'How long the water takes to rise' : 'How long it takes to reach its peak (each place, from when it arrives)', 0, 0.5)}
+        {num('Lasts', 'hold', 'days', 'How long it stays at its peak', 0, 1)}
+        {num(flood ? 'Recedes, halving every' : 'Halves every', 'decay', 'days', 'Then it fades, halving every so many days (0: gone at once)', 0, 1)}
+        {!spreading && num('Grows over', 'grow', 'days', 'How long its edge takes to reach its full size (0: at once)', 0, 0.5)}
+        {!spreading && (
+          <label className="inline" title="How uneven a circle's edge is">Uneven edge
+            <input type="range" min={0} max={1} step={0.05} value={src.noise} onChange={(e) => set({ noise: Number(e.target.value), seed: (src.seed % 9973) + 1 })} data-testid="field-noise" />
+          </label>
+        )}
+        <span className="muted" data-testid="field-hint">Click the map: {FIELD_TYPES[type].name.toLowerCase()} from {rec ? `"${rec.name}"` : fmt(s.time)}, gone after about {lengthText(lifespan(src))}.</span>
+        {count > 0 && <button className="link" onClick={() => s.execute((wd) => cmd.deleteFeatures(wd, wd.all('feature').filter((f) => f.layer_id === layer.id).map((f) => f.id)))} data-testid="field-clear" title="Take every source on this layer away (one step, which can be undone)">Remove all {count} source{count === 1 ? '' : 's'}</button>}
+      </>}
+    </div>
+  );
+}
+
+/** The Disasters tool's look (D362): its wind and ground, or the kind's own where none is chosen. */
+export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unknown; burst?: unknown; rings?: unknown; zones?: unknown; air?: unknown; tsunami?: unknown; many?: boolean }): DisasterLook {
+  const def = defaultLook(d.id);
+  // (A nuclear strike in stages, D364: one at a click; many at once with a brush stay three conditions each.)
+  const strike = d.id === 'nuclear' && !d.many ? { burst: d.burst === 'ground' ? 'ground' as const : 'air' as const, rings: d.rings === true } : {};
+  // (Danger zones and radiation in the air, D365: a strike's or an accident's, one at a click.)
+  const radiation = (d.id === 'nuclear' || d.id === 'accident') && !d.many ? { zones: typeof d.zones === 'boolean' ? d.zones : !!def.zones, air: d.air === true } : {};
+  // (In stages, D366: an earthquake's, an impact's or an eruption's, one at a click; a tsunami when chosen.)
+  const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano' || d.id === 'wildfire' || d.id === 'flood') && !d.many ? { stages: true, ...(d.id === 'earthquake' || d.id === 'meteor' ? { tsunami: d.tsunami === true } : {}) } : {};
+  return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation, ...staged };
+}
+
+/** A nuclear accident's releases to choose from at once (D365): rough published figures. */
+export const ACCIDENT_SIZES: Array<[number, string, string]> = [[100, 'Kyshtym', 'Kyshtym, 1957: about 100 PBq'], [520, 'Fukushima', 'Fukushima, 2011: about 520 PBq'], [5200, 'Chernobyl', 'Chernobyl, 1986: about 5,200 PBq']];
+
+/** A nuclear strike's sizes to choose from at once (D364): Hiroshima's, a small and a large warhead, the largest ever tested. */
+export const STRIKE_SIZES: Array<[number, string, string]> = [[15, '15 kt', 'Like Hiroshima'], [100, '100 kt', 'A small modern warhead'], [1000, '1 Mt', 'A large warhead'], [50000, '50 Mt', 'The largest ever tested']];
+
+/** A command placing a disaster, passing on the sources of fields it made (D362: for "Another shape"). */
+export function placedSources<T>(r: CommandResult<T>, made: (ids: string[]) => void): CommandResult<T> {
+  made(r.diffs.filter((x) => x.table === 'feature' && !x.before && x.after).map((x) => (x.after as { id: string }).id));
+  return r;
+}
+
+/** How far across the map is framed for a famous disaster placed (km): enough to see it whole. */
+const PRESET_VIEW_KM: Record<DisasterId, number> = { nuclear: 250, accident: 900, earthquake: 900, volcano: 1600, flood: 900, wildfire: 900, meteor: 1200, drought: 2600 };
+
+/** A famous disaster placed where and when it happened (D367): a new event then, the date and map taken there, chosen. */
+export function placePreset(p: DisasterPreset): void {
+  // (As chosen in the tool, when its settings were changed after choosing it; else as published.)
+  const d = store.disaster.id === p.kind ? { ...store.disaster, many: false } : { ...store.disaster, id: p.kind, size: p.size, windDeg: p.windDeg, many: false, ...defaultLook(p.kind), ...p.look };
+  const t = gregorian.fromCivil({ year: p.when.year, month: p.when.month, day: p.when.day, hour: p.when.hour ?? 0, minute: p.when.minute ?? 0 });
+  let made: string[] = [];
+  const ev = store.execute((wd) => placedSources(cmd.addDisaster(wd, { spaceId: store.spaceId, disaster: p.kind, size: d.size, windDeg: d.windDeg, at: p.at, t, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook(d) }), (ids) => { made = ids; }));
+  if (!ev) return;
+  const thing = made.length ? disasterOfFeature(store.world!, made[0]) : null;
+  const km = (p.kind === 'earthquake' || p.kind === 'meteor') && p.look.tsunami ? 7000 : p.kind === 'nuclear' && p.size > 1000 ? 600 : PRESET_VIEW_KM[p.kind];
+  store.setTime(t);
+  store.setCamera({ ...store.camera, lon: p.at[0], lat: p.at[1], zoom: Math.log2((40075 * Math.cos((p.at[1] * Math.PI) / 180)) / (0.96 * km)), rotation: 0 });
+  store.set({ selection: thing ? { kind: 'disaster', id: thing.id } : { kind: 'event', id: ev }, lastDisaster: made });
+}
+
+/**
+ * The Disasters tool (D104): a template, its size and the wind; a click places the whole disaster
+ * (its conditions on layers of their kinds, made where missing; an impact's crater) in a new event.
+ */
+export function DisasterToolOptions() {
+  const s = useStore();
+  const d = s.disaster, t = DISASTERS.find((x) => x.id === d.id)!;
+  const set = (patch: Partial<typeof d>) => s.set({ disaster: { ...d, ...patch } });
+  const look = disasterLook(d);
+  const plan = planDisaster(d.id, d.size, d.windDeg, look);
+  // The disaster last placed, while it is there (D362: another shape for it).
+  const last = (s.lastDisaster ?? []).filter((id) => s.world?.get('feature', id));
+  const rec = s.recordEventId ? s.world?.get('event', s.recordEventId) : null;
+  const terrain = !!terrainSourceOf(s.world?.get('map_space', s.spaceId));
+  return (
+    <div className="toolbar sub disaster-options" data-testid="disaster-options">
+      <label className="inline" title={t.hint}>Disaster
+        <select value={d.id} onChange={(e) => { const n = DISASTERS.find((x) => x.id === e.target.value)!; set({ id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, ...defaultLook(n.id) }); }} data-testid="disaster-kind">
+          {DISASTERS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+      </label>
+      <label className="inline" title="A famous disaster to start from: its kind, size and look as roughly published (then click the map, or place it where and when it happened)">Like
+        <select value={d.preset && DISASTER_PRESETS.some((p) => p.id === d.preset && p.kind === d.id) ? d.preset : ''} onChange={(e) => { const p = DISASTER_PRESETS.find((x) => x.id === e.target.value); if (p) set({ id: p.kind, size: p.size, least: p.size, most: p.size, windDeg: p.windDeg, many: false, ...defaultLook(p.kind), ...p.look, preset: p.id }); else set({ preset: undefined }); }} data-testid="disaster-preset">
+          <option value="">(none)</option>
+          {DISASTER_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      {(() => {
+        const p = DISASTER_PRESETS.find((x) => x.id === d.preset && x.kind === d.id);
+        if (!p || d.many) return null;
+        return <button className="small" onClick={() => placePreset(p)} title={`Placed at ${Math.abs(p.at[1]).toFixed(1)}° ${p.at[1] >= 0 ? 'N' : 'S'}, ${Math.abs(p.at[0]).toFixed(1)}° ${p.at[0] >= 0 ? 'E' : 'W'} on the date it happened (a new event), and the map taken there`} data-testid="disaster-preset-place">Place it where and when it happened</button>;
+      })()}
+      <label className="inline" title="One disaster where you click, or many at once with a brush (D233): scattered along your stroke, each of its own size and moment">Place
+        <select value={d.many ? 'many' : 'one'} onChange={(e) => set({ many: e.target.value === 'many' })} data-testid="disaster-place">
+          <option value="one">One at a click</option><option value="many">Many with a brush</option>
+        </select>
+      </label>
+      {!d.many && <label className="inline" title={`From ${t.size.min} to ${t.size.max}`}>{t.size.label}
+        <input type="number" min={t.size.min} max={t.size.max} step={t.size.step} value={d.size} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0) set({ size: v }); }} data-testid="disaster-size" /> {t.size.unit}
+      </label>}
+      {!d.many && d.id === 'nuclear' && <>
+        <span className="inline">{STRIKE_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${d.size === v ? 'on' : ''}`} onClick={() => set({ size: v })} title={hint} data-testid={`disaster-yield-${v}`}>{label}</button>)}</span>
+        <label className="inline" title="In the air: the blast spreads farthest, little fallout. On the ground: a crater, the blast reaches less far, heavy fallout downwind.">Burst
+          <select value={look.burst ?? 'air'} onChange={(e) => set({ burst: e.target.value as 'air' | 'ground' })} data-testid="disaster-burst">
+            <option value="air">in the air</option><option value="ground">on the ground</option>
+          </select>
+        </label>
+        <label className="inline" title="As it looks (the flash, fireball, shock wave, mushroom cloud, fires, ruins and fallout, each in its time), or as a map: rings for how far each effect reaches, with a legend">Look
+          <select value={look.rings ? 'rings' : 'real'} onChange={(e) => set({ rings: e.target.value === 'rings' })} data-testid="disaster-style">
+            <option value="real">realistic</option><option value="rings">map rings</option>
+          </select>
+        </label>
+      </>}
+      {!d.many && d.id === 'accident' && <span className="inline">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${d.size === v ? 'on' : ''}`} onClick={() => set({ size: v })} title={hint} data-testid={`disaster-release-${v}`}>{label}</button>)}</span>}
+      {!d.many && d.id === 'earthquake' && (
+        <label className="inline" title="The way the fault that breaks runs: 0 north-south, 90 east-west (its shaking and ruins lie along it)">Fault runs
+          <input type="number" min={0} max={179} step={15} value={d.windDeg % 180} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) set({ windDeg: ((v % 180) + 180) % 180 }); }} data-testid="disaster-fault" /> °
+        </label>
+      )}
+      {!d.many && (d.id === 'earthquake' || d.id === 'meteor') && (
+        <label className="check inline" title="A tsunami: its waves crossing the sea for hours, at sea only (place it at sea or by the coast)">
+          <input type="checkbox" checked={!!look.tsunami} onChange={(e) => set({ tsunami: e.target.checked })} data-testid="disaster-tsunami" /> Tsunami
+        </label>
+      )}
+      {!d.many && (d.id === 'nuclear' || d.id === 'accident') && <>
+        <label className="check inline" title="A closed zone and a no-go zone round it, with the warning sign, staying on the map for years (an accident's for decades)">
+          <input type="checkbox" checked={!!look.zones} onChange={(e) => set({ zones: e.target.checked })} data-testid="disaster-zones" /> Danger zones
+        </label>
+        <label className="check inline" title="A rare look: its radiation in the air too, drifting with the winds for days, thinning as it spreads">
+          <input type="checkbox" checked={!!look.air} onChange={(e) => set({ air: e.target.checked })} data-testid="disaster-air" /> Radiation in the air
+        </label>
+      </>}
+      {d.many && <>
+        <label className="inline" title={`How many in one stroke (at most ${MOST_SCATTERED.toLocaleString('en')}), scattered evenly along it`}>How many
+          <input type="number" min={1} max={MOST_SCATTERED} step={100} value={d.count} onChange={(e) => { const v = Math.round(Number(e.target.value)); if (v >= 1) set({ count: Math.min(MOST_SCATTERED, v) }); }} data-testid="disaster-count" style={{ width: '6.5em' }} />
+        </label>
+        <label className="inline" title="How far from your stroke they fall (a click: around the place)">within
+          <input type="number" min={0} max={5000} step={10} value={d.brushKm} onChange={(e) => { const v = Number(e.target.value); if (v >= 0) set({ brushKm: Math.min(5000, v) }); }} data-testid="disaster-brush-km" /> km
+        </label>
+        <label className="inline" title={`Each a ${t.size.label.toLowerCase()} of its own, from the least to the most (as many small ones as large on a scale of ratios). The same twice: all alike.`}>{t.size.label} from
+          <input type="number" min={t.size.min} max={t.size.max} step={t.size.step} value={d.least} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0) set({ least: v }); }} data-testid="disaster-least" />
+          to <input type="number" min={t.size.min} max={t.size.max} step={t.size.step} value={d.most} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0) set({ most: v }); }} data-testid="disaster-most" /> {t.size.unit}
+        </label>
+        <label className="inline" title="They happen one by one over this time from the date (or the moment recorded), each at a moment of its own; 0: all at once">over
+          <input type="number" min={0} max={100000} step={1} value={d.over} onChange={(e) => { const v = Number(e.target.value); if (v >= 0) set({ over: v }); }} data-testid="disaster-over" />
+          <select value={d.overUnit} onChange={(e) => set({ overUnit: e.target.value as typeof d.overUnit })} data-testid="disaster-over-unit">
+            <option value="hours">hours</option><option value="days">days</option><option value="months">months</option><option value="years">years</option>
+          </select>
+        </label>
+      </>}
+      <label className="inline" title="Where it lies: over land and sea, on land only (it stops at the coast), or at sea only. Smoke, ash, dust and fallout in the air go over both.">Over
+        <select value={look.ground} onChange={(e) => set({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-ground">
+          <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
+        </select>
+      </label>
+      {t.wind && (
+        <label className="inline" title={d.many ? 'No wind: their smoke, ash or fallout spreads round each as a cloud. Steady: carried one way (many at once are drawn with a steady wind, to draw fast enough).' : 'No wind: its smoke, ash or fallout spreads round it as a cloud. Steady: carried one way. Changing: a natural drift that wavers and bends.'}>Wind
+          <select value={d.many && look.wind === 'changing' ? 'steady' : look.wind} onChange={(e) => set({ wind: e.target.value as DisasterLook['wind'] })} data-testid="disaster-wind-kind">
+            <option value="none">none</option><option value="steady">steady</option>{!d.many && <option value="changing">changing</option>}
+          </select>
+        </label>
+      )}
+      {t.wind && look.wind !== 'none' && (
+        <label className="inline" title="The direction the wind carries its plume: 0 north, 90 east, 180 south, 270 west (a changing wind starts this way, then drifts)">towards
+          <input type="number" min={0} max={359} step={15} value={d.windDeg} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) set({ windDeg: ((v % 360) + 360) % 360 }); }} data-testid="disaster-wind" /> °
+        </label>
+      )}
+      <button className="link" disabled={!last.length} onClick={() => s.execute((wd) => cmd.reshapeSources(wd, last, 1 + Math.floor(Math.random() * 999_983)))} data-testid="disaster-reshape" title={last.length ? 'Give the disaster you placed last another shape of its own (one step, which can be undone)' : 'Place a disaster first: then this gives it another shape'}>Another shape</button>
+      {d.many
+        ? <span className="muted" data-testid="disaster-hint">Drag across the map (or click): {d.count.toLocaleString('en')} {t.name.toLowerCase()}{d.count === 1 ? '' : 's'} scattered within {d.brushKm} km of the stroke, {d.over > 0 ? `one by one over ${d.over} ${d.overUnit}` : 'all at once'}, {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}; spreading conditions as circles, no craters; one undo takes it all back.</span>
+        : <span className="muted" data-testid="disaster-hint">{t.hint}. Click the map: {plan.name.toLowerCase()} {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}{plan.crater && !terrain ? ' (no crater: this map has no terrain)' : ''}; one undo takes it all back.</span>}
+    </div>
+  );
+}
+
+/** The kinds of field to choose from when making a field layer. */
+export function FieldTypeChoice({ value, onChange }: { value: FieldType; onChange: (t: FieldType) => void }) {
+  return (
+    <label>Kind
+      <select value={value} onChange={(e) => onChange(e.target.value as FieldType)} data-testid="new-layer-field-type">
+        {(Object.keys(FIELD_TYPES) as FieldType[]).map((t) => <option key={t} value={t}>{FIELD_TYPES[t].name}: {FIELD_TYPES[t].about.toLowerCase()}</option>)}
+      </select>
+    </label>
+  );
+}

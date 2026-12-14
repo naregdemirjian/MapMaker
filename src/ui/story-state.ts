@@ -1,0 +1,62 @@
+// The story line being viewed and changed (D379): which it is, its settings (as saved, or as a slider being dragged
+// shows them), its look, and the changes made to it, each one undo step.
+import { store } from './store.ts';
+import { storySettings, saveStory, storiesOf, type StorySettings, type StoryItem } from '../domain/story.ts';
+import { THEMES, mergeStyle, type StoryStyle } from './story-style.ts';
+import type { World } from '../world-model/world.ts';
+
+/** The story line viewed: the one chosen, else the project's first (null: none yet). */
+export function storyIdOf(world: World): string | null {
+  const id = store.storyId;
+  if (id && world.get('story', id)) return id;
+  return storiesOf(world)[0]?.id ?? null;
+}
+
+/** Its settings: as a slider being dragged shows them, else as saved. */
+export function storyNow(world: World): StorySettings {
+  return store.storyDraft ?? storySettings(world, storyIdOf(world));
+}
+
+/** The look: its theme with its own changes over it. */
+export function styleOf(s: StorySettings): StoryStyle {
+  const theme = THEMES.find((t) => t.id === s.theme) ?? THEMES[0];
+  return mergeStyle(theme.style, s.style);
+}
+
+/** A change saved (one undo step). With no story line yet, the first is made. */
+export function changeStory(change: (s: StorySettings) => StorySettings, label: string): void {
+  const world = store.world;
+  if (!world) return;
+  const id = storyIdOf(world);
+  const made = store.execute((w) => saveStory(w, id, change, label));
+  store.set({ storyDraft: null, ...(made && made !== id ? { storyId: made } : {}) });
+}
+
+/** A change shown but not saved yet (while a slider or colour is being dragged). */
+export function previewStory(change: (s: StorySettings) => StorySettings): void {
+  const world = store.world;
+  if (!world) return;
+  store.set({ storyDraft: change(storySettings(world, storyIdOf(world))) });
+}
+
+/** One field of the look set (over the theme). */
+export const setStyle = (sec: string, key: string, value: unknown) => (s: StorySettings): StorySettings => ({ ...s, style: { ...s.style, [sec]: { ...(s.style[sec] ?? {}), [key]: value } } });
+
+/** A thing placed changed. */
+export const setItem = (id: string, patch: Partial<StoryItem> | ((i: StoryItem) => StoryItem)) => (s: StorySettings): StorySettings => ({
+  ...s, items: s.items.map((i) => (i.id === id ? (typeof patch === 'function' ? patch(i) : ({ ...i, ...patch } as StoryItem)) : i)),
+});
+
+/** The thing placed that is chosen (else null). */
+export function chosenItem(world: World): StoryItem | null {
+  const id = store.storyItem;
+  if (!id || id.startsWith('line:')) return null;
+  return storyNow(world).items.find((i) => i.id === id) ?? null;
+}
+
+/** Things placed taken away, with the lines drawn to them. */
+export function removeItems(ids: string[]): void {
+  const gone = new Set(ids);
+  changeStory((s) => ({ ...s, items: s.items.filter((i) => !gone.has(i.id) && !(i.kind === 'link' && ((('item' in i.from) && gone.has(i.from.item)) || (('item' in i.to) && gone.has(i.to.item))))) }), ids.length > 1 ? `Remove ${ids.length} things from the story line` : 'Remove from the story line');
+  store.set({ storyItem: null });
+}

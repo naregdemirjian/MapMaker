@@ -1,34 +1,231 @@
 // Interface state and the bridge between the interface, the in-memory world and the data service.
 // Commands run locally first (so the map updates immediately), then are saved in order; if saving
 // fails, the local change is reversed and the project reloaded from disk.
+import { useKinds } from '../domain/flat-kinds.ts';
+import { DEFAULT_FLAT_TOOL, type FlatToolState } from './flat-tool-state.ts';
+import { flatOf, flatFit, radiusOf } from '../domain/flat.ts';
+import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
-import { Api, ApiError, type JournalState, type ProjectInfo } from './api.ts';
+import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } from './api.ts';
+import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { World } from '../world-model/world.ts';
-import { Engine } from '../temporal-engine/engine.ts';
-import type { CommandResult } from '../domain/commands.ts';
-import { type Instant, gregorian, toJSONValue, fromJSONValue } from '../core-time/index.ts';
-import { type Camera, defaultCamera, PROJECTIONS } from '../render-engine/camera.ts';
-import { MapRenderer } from '../render-engine/map-renderer.ts';
-import { loadBasemap, type Basemap } from '../render-engine/basemap.ts';
-import type { Vec3 } from '../geo-kernel/vec.ts';
+import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
+import { defaultShot, type ShotSettings } from '../presentation/sequence.ts';
+import { takeLockedSkipped, updateSequence, createSequence, addDrawingShape, drawingsOfEntity, removeDrawing, type CommandResult } from '../domain/commands.ts';
+import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
+import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
+import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
+import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, PROJECTIONS } from '../render-engine/camera.ts';
+import { MapRenderer, VIEW_QUALITY } from '../render-engine/map-renderer.ts';
+import { loadViewSettings, saveViewSettings, DETAIL_TOLERANCE, type ViewSettings } from './view-settings.ts';
+import { loadRecordLength, type RecordLength } from './record-length.ts';
+import { loadBasemap, loadBasemapDetail, type Basemap } from '../render-engine/basemap.ts';
+import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terrain/grid.ts';
+import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.ts';
+import { planetKey, type PlanetParams } from '../terrain/planet.ts';
+import { planetTerrain } from '../terrain/planet-cache.ts';
+import { loadEarthCover, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { climateOf } from '../terrain/biomes.ts';
+import type { FieldSource } from '../domain/fields.ts';
+import { defaultLook, type DisasterId, type DisasterWind, type DisasterGround } from '../domain/disasters.ts';
+import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
+import { ROUND_TIP } from '../terrain/sculpt.ts';
+import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
+import type { Biome } from '../terrain/biomes.ts';
+import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf, isSpaceMap } from '../world-model/world-settings.ts';
+import type { LinkAsk } from '../domain/links.ts';
+import type { OwnBodyAsk } from '../domain/own-system.ts';
+import { currentRender, type GalaxyRender } from '../space/galaxy-look.ts';
+import { viewsOf, flatViewOf, viewLook, globeScope, storedTerrain, exportTerrain, loadKeptViews, saveKeptViews, type ViewChoice, type ViewId, type FlatView, type KeptView } from './map-views.ts';
+import { setExportTerrain, setSolarLayout, setSkyLook } from '../domain/commands.ts';
+import { DEFAULT_SKY } from '../space/sky-look.ts';
+import type { TerrainLook } from '../terrain/look.ts';
+import { pictureCamera } from '../space/galaxy-picture-view.ts';
+import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject } from './planet-engine.ts';
+import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, makeLakes, bestLoaded, QUALITIES, GROUND_VERSION, type ReliefQuality } from './planet-relief.ts';
+import type { PlanetLakes } from '../planet/detail/lakes.ts';
+import type { ReliefMap } from '../planet/detail/relief-map.ts';
+import type { RiverRain } from '../terrain/rivers.ts';
+import { keyOf as contentKey } from '../planet/state/hash.ts';
+import type { PlanetDefinition } from '../planet/model/definition.ts';
+import { MAIN_BRANCH, isBaseEvent, invertDiffs, type MapSpaceRow, type EventRow } from '../world-model/schema.ts';
+import { DEFAULT_PERIOD, type PeriodSpec } from '../domain/history-view.ts';
+import { setAssetBase } from '../render-engine/assets.ts';
+import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
+import { applyPlan, type ClaimMode } from '../domain/commands.ts';
+import { borderSettings, lookWith, type BorderSettings } from '../star-borders/settings.ts';
+import { buildPlan, parseRecipe, DAYS_PER_YEAR, type Recipe, type PlanView } from '../star-borders/plan.ts';
+import { borderScene, type BorderScene } from '../star-borders/scene.ts';
+import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
+import { starScene, EMPTY_SCENE, type Star, type StarClass, type StarScene } from '../world-model/stars.ts';
+import { ensureFonts } from '../render-engine/fonts.ts';
+import type { MapLook } from '../star-look/look.ts';
+import type { CategoryId, LookValues } from '../star-look/fields.ts';
+import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
+import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelInfo, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
+import { openPanel, removePanel, holderOf, type DockLayout, type PanelId } from './shell/dock.ts';
+import { toolOnPage, SPACE_TOOLS } from './tools.ts';
+import type { TLTrack } from './timeline-layout.ts';
+import type { StorySettings } from '../domain/story.ts';
+/** How freehand outlines are cleaned up, at first and when put back (D207). */
+export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 export type Mode = 'world' | 'present';
-export type Tool = 'select' | 'lasso' | 'polygon' | 'vertex';
+/** The windows that open over everything (tidy stage, D213): one name each, so a misspelt one is caught when built. */
+export type DialogName =
+  | 'add-cities'
+  | 'add-countries'
+  | 'border-shifts'
+  | 'branches'
+  | 'calendar'
+  | 'data-export'
+  | 'data-sources'
+  | 'detail-test'
+  | 'prepare-heights'
+  | 'poster'
+  | 'event-types'
+  | 'flat-send'
+  | 'flat-library'
+  | 'flat-look'
+  | 'getting-started'
+  | 'give-regions'
+  | 'zones'
+  | 'health'
+  | 'import-borders'
+  | 'label-style'
+  | 'link-map'
+  | 'merge'
+  | 'new-event'
+  | 'new-layer'
+  | 'own-body'
+  | 'planet-studio'
+  | 'projects'
+  | 'sea-level'
+  | 'settings'
+  | 'shortcuts'
+  | 'show'
+  | 'sky-look'
+  | 'solar-row'
+  | 'statistics'
+  | 'versions'
+  // Star maps (the star-maps overhaul): adding many stars, a star list read in, a network of routes, re-centring, themes.
+  | 'add-stars'
+  | 'import-stars'
+  | 'network'
+  | 'reframe'
+  | 'themes'
+  | 'new-world';
+/** One line of a right-click menu: an action, a heading, or a divider. */
+export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean } | { heading: string } | 'divider';
+
+export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush'
+  // A star map's Territory mode (D452 on): who holds stars, border handles, treaty lines, waves, fronts, measuring.
+  | 'claim' | 'handle' | 'treaty' | 'wave' | 'front' | 'measure';
+/** A history-writing tool being filled in: its recipe, and the event it stands in for when a tool is run again. */
+export interface GenDraft { recipe: Recipe; replaces: string | null }
+/** The working modes of a star map (its fourth mode, Shots, is the presentation mode every world has). */
+export type StarMode = 'stars' | 'territory' | 'style';
+/** The tools of a star map's Stars mode. */
+export type StarTool = 'select' | 'add' | 'move' | 'group' | 'route' | 'place' | 'text' | 'region' | 'measure';
 export type Selection =
   | { kind: 'entity'; id: string }
   | { kind: 'event'; id: string }
   | { kind: 'point'; lon: number; lat: number }
   | { kind: 'shot'; id: string }
+  | { kind: 'feature'; id: string }
+  /** A disaster as one thing (D363), by its id. */
+  | { kind: 'disaster'; id: string }
+  | { kind: 'layer'; id: string }
+  /** A thing on a flat map (D381): a road, a building, an area, water, a symbol, a name, a picture. */
+  | { kind: 'flat'; id: string }
+  // One change of an event (D210): its animation, length, starting points and border shifts in Properties.
+  | { kind: 'change'; id: string }
+  /** A star on a space map (D110), by its catalogue id. */
+  | { kind: 'star'; id: number }
+  /** A river drawn on a map (D220): its points shown to be moved, its settings in Properties. */
+  | { kind: 'river'; id: string; spaceId: string }
+  /** A group of countries (D237): what it holds in Properties, its looks (over its members') in the Looks panel. */
+  | { kind: 'group'; id: string }
+  | { kind: 'stars'; ids: string[] }
+  | { kind: 'starGroup'; id: string }
+  /** Star maps: a route, a place (free text and range rings included) or a region. */
+  | { kind: 'route'; id: string }
+  | { kind: 'place'; id: string }
+  | { kind: 'region'; id: string }
+  /** Star maps, Territory mode: a border handle, a treaty line or an alliance of the layer being worked on. */
+  | { kind: 'handle'; id: string }
+  | { kind: 'treaty'; id: string }
+  | { kind: 'alliance'; id: string }
   | null;
 
+/** What the star list is narrowed to ('any' leaves that question open). */
+export interface StarFilter { text: string; rank: 'any' | 0 | 1 | 2; visibility: 'any' | 0 | 1 | 2; cls: 'any' | StarClass; group: 'any' | 'none' | string; source: 'any' | 'real' | 'gen' | 'own' }
+export const NO_STAR_FILTER: StarFilter = { text: '', rank: 'any', visibility: 'any', cls: 'any', group: 'any', source: 'any' };
+/** One end of a measurement on a star map: a star, or a bare place on the map (light-years). */
+export type MeasureEnd = { starId: string } | { x: number; y: number };
+export interface ContextMenu { x: number; y: number; starId: string | null; at: [number, number] | null }
+
 export type PendingEdit =
-  | { kind: 'paint'; spaceId: string; layerId: string; rings: Vec3[][]; value: string | null; sample: [number, number] | null; origin: [number, number]; snap: number }
-  | { kind: 'vertex'; spaceId: string; vertexId: number; to: Vec3 };
+  | { kind: 'paint'; spaceId: string; layerId: string; rings: Vec3[][]; value: string | null; sample: [number, number] | null; origin: [number, number]; snap: number; draftId?: string; give?: ReachGive }
+  /** A border point dragged: moved for all time (refused with `blocked` when that would cross a border), or from the date viewed (D77). */
+  | { kind: 'vertex'; spaceId: string; vertexId: number; to: Vec3; layerId?: string | null; blocked?: string | null }
+  /** An area, line or point drawn with the features tool: a new feature, or a new shape for one (`reshape`). Parts in longitude, latitude. */
+  | { kind: 'feature'; layerId: string; parts: Array<Array<[number, number]>>; reshape: string | null }
+  /** A line drawn across a country with the Split tool and the part clicked (longitude, latitude; D76). */
+  | { kind: 'split'; spaceId: string; layerId: string; line: Array<[number, number]>; pick: [number, number]; snap: number };
+
+/**
+ * Land worked out by the Advance and buffer zone tool (D222), offered like a drawing: outlined in longitude and latitude,
+ * given only from the owners listed (commands.ts, giveLand), with what it is in words and the land it lies in (for the
+ * picture of it on the map while it is offered).
+ */
+export interface ReachGive {
+  polygons: Array<Array<Array<[number, number]>>>;
+  onlyFrom: string[];
+  /** Its step in the history of edits, and what the prompt says it is. */
+  label: string;
+  what: string;
+  /** A new event's name to start with. */
+  eventName: string;
+  /** The land the outlines are cut to on the map (the owners' parcels' rings, read by the even-odd rule). */
+  clip: Array<Array<[number, number]>>;
+}
+
+/**
+ * A country's land to be divided among its cities (D223): the cities found on it at the date viewed (most important
+ * first), those chosen, the one whose zone stays with the country, the zones worked out for the chosen (in their
+ * order), and the land they are cut to on the map.
+ */
+export interface ZonesDraft {
+  country: string;
+  cities: Array<{ id: string; name: string; at: [number, number] }>;
+  chosen: string[];
+  keep: string | null;
+  zones: Array<Array<Array<Array<[number, number]>>>> | null;
+  clip: Array<Array<[number, number]>>;
+}
 
 export interface Toast { id: number; text: string; kind: 'info' | 'error' }
 
-class AppStore {
+/** A line just drawn, shown adjusted by the smart brush before it is used (D148). */
+export interface AdjustState {
+  /** What it was drawn with. */
+  tool: 'lasso' | 'pen' | 'split' | 'feature';
+  /** The lines as drawn (an outline closed; the brush may give several), in longitude and latitude. */
+  lines: Array<{ stroke: Array<[number, number]>; closed: boolean }>;
+  /** Points the adjusted line must pass through (clicked, or drawn with Alt held). */
+  pins: Array<[number, number]>;
+  /** The strategic brush: your side, left (1) or right (-1) of a line as drawn; an outline's inside is always yours. */
+  side: 1 | -1;
+  /** The adjusted lines, in longitude and latitude (null while being worked out). */
+  result: Array<Array<[number, number]>> | null;
+  /** How many stretches of line the adjusted lines follow, and what could not be had yet. */
+  followed: number;
+  missing: string[];
+}
+
+export class AppStore {
   version = 0;
   private listeners = new Set<() => void>();
   appVersion = '';
@@ -37,19 +234,495 @@ class AppStore {
   projectId: string | null = null;
   projectDir = '';
   world: World | null = null;
+  /** History as the timeline being viewed has it (see branch). */
   engine: Engine | null = null;
+  /** The timeline being viewed and edited (D150): the main timeline ('main') or a branch's id. Remembered per project. */
+  branch: string = MAIN_BRANCH;
+  /** An engine for each timeline looked at (the one viewed, a shot's, the other side of a comparison), kept while the project is open. */
+  private engines = new Map<string, Engine>();
+  /** History as a timeline has it (a branch that no longer exists: the main timeline). */
+  engineFor(branch: string | undefined | null): Engine {
+    const w = this.world;
+    if (!w) throw new Error('No project is open.');
+    const id = branch && (branch === MAIN_BRANCH || w.get('branch', branch)) ? branch : MAIN_BRANCH;
+    let e = this.engines.get(id);
+    if (!e) this.engines.set(id, (e = new Engine(w, id)));
+    return e;
+  }
+  /** View and edit another timeline (D150). */
+  setBranch(branch: string) {
+    if (!this.world) return;
+    this.useBranch(branch);
+    this.notify();
+  }
+  private useBranch(branch: string) {
+    const w = this.world!;
+    const id = branch === MAIN_BRANCH || w.get('branch', branch) ? branch : MAIN_BRANCH;
+    this.branch = id;
+    w.branch = id;
+    this.engine = this.engineFor(id);
+  }
   journal: JournalState = { head: 0, canUndo: false, canRedo: false, undoLabel: null, redoLabel: null };
   mode: Mode = 'world';
+  /**
+   * The page worked in (S1, D234): Map Studio, History, Timeline, Looks, or Presentation's Shots or Export. Read it
+   * with `pageNow`: the mode can be changed from elsewhere (a search result opens the world).
+   */
+  page: Page = loadPage();
+  /** The page Presentation opens on: the one last used of its two. */
+  presentPage: 'shots' | 'export' = 'shots';
+  /** Each page's arrangement of panels, and the one saved for it (kept on this computer). */
+  docks: Docks = loadDocks();
+  /** The page being worked in: the one chosen, or the nearest that fits the mode. */
+  pageNow(): Page {
+    const p = this.page;
+    if (this.mode === 'present') return presents(p) ? p : this.presentPage;
+    return presents(p) ? 'history' : p;
+  }
+  studioNow(): Studio { return studioOf(this.pageNow()); }
+  /** The tool last in hand in each page with tools (Map Studio's are the ground's, History's the history's, D235). */
+  private toolOf: Record<'map' | 'history' | 'looks', Tool> = { map: 'select', history: 'select', looks: 'select' };
+  setPage(p: Page) {
+    const from = this.pageNow();
+    // (A session opens on the page last worked in on the world: never in Presentation.)
+    if (!presents(p)) savePage(p);
+    // (In pages that do not draw on the map, the map only chooses and inspects: Select. Each page that draws takes
+    // up again the tool last in hand there.)
+    if (from === 'map' || from === 'history' || from === 'looks') this.toolOf[from] = this.tool;
+    const tool: Tool = (p === 'map' || p === 'history' || p === 'looks') && toolOnPage(this.toolOf[p], p) ? this.toolOf[p] : 'select';
+    const shots = presents(p) ? { presentPage: p as 'shots' | 'export' } : {};
+    if (presents(p)) this.set({ page: p, ...shots, tool, ...(this.mode === 'present' ? {} : { mode: 'present' as const, historyPlay: { ...this.historyPlay, on: false } }) });
+    else this.set({ page: p, tool, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }) });
+  }
+  /** A studio opened: its page (Presentation: the one of its two last used). */
+  setStudio(st: Studio) { this.setPage(st === 'present' ? this.presentPage : st); }
+  /** The arrangement of panels of the page worked in. */
+  dockNow(): DockLayout { return this.docks[this.pageNow()].live; }
+  /** Changes the arrangement of the page worked in (kept on this computer). */
+  setDock(layout: DockLayout, page: Page = this.pageNow()) {
+    this.docks = { ...this.docks, [page]: { ...this.docks[page], live: layout } };
+    saveDocks(this.docks);
+    this.set({});
+  }
+  /** Save workspace: the page's arrangement now becomes the one Reset returns to. */
+  saveWorkspace() {
+    const p = this.pageNow();
+    this.docks = { ...this.docks, [p]: { ...this.docks[p], saved: this.docks[p].live } };
+    saveDocks(this.docks);
+    this.toast(`The layout of ${PAGES.find((x) => x.id === p)!.name} is saved: Reset workspace returns to it.`);
+    this.set({});
+  }
+  /** Reset workspace: back to the arrangement saved (or, with `original` or none saved, to the page's first). */
+  resetWorkspace(original = false) {
+    const p = this.pageNow(), d = this.docks[p];
+    this.docks = { ...this.docks, [p]: { live: !original && d.saved ? d.saved : defaultDock(p), saved: original ? null : d.saved } };
+    saveDocks(this.docks);
+    this.set({});
+  }
+  /** A panel opened (or brought to the front) in the page worked in. */
+  openPanel(id: PanelId) {
+    const page = this.pageNow();
+    if (!panelOn(id, page)) return;
+    // (Where it lies at first, or where it goes in the page though not there at first: History's timeline, D244.)
+    const first = this.docks[page].saved ?? defaultDock(page);
+    this.setDock(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(page)));
+  }
+  /** (D450) The map in front, where the gallery of new maps stood before it. */
+  showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
+  /** A panel closed (the viewer stays: it can be moved, not closed). */
+  closePanel(id: PanelId) { if (panelInfo(id)?.closable !== false) this.setDock(removePanel(this.dockNow(), id)); }
+  /** Whether a panel is open in the page worked in. */
+  panelOpen(id: PanelId): boolean { return !!holderOf(this.dockNow(), id); }
+  /** What is typed in each list's filter (by panel). */
+  listFilters: Record<string, string> = {};
+  /** The timeline (D201): whether dragging snaps, and what is looked for among its events. */
+  timelineSnap = true;
+  /** The timeline shown as tracks, or as the story line (D378); the story line's room between moments (its zoom). */
+  timelineView: 'tracks' | 'story' = 'tracks';
+  story: { step: number } = { step: 150 };
+  /**
+   * The story line viewed (D379; null: the project's first, or a new one at the first change), its settings while a
+   * slider is dragged (not yet saved), the tool in hand on it, the thing placed on it that is chosen (or `line:<id>`),
+   * the design panel's page, and whether reference pictures are shown.
+   */
+  storyId: string | null = null;
+  storyDraft: StorySettings | null = null;
+  storyTool: 'select' | 'note' | 'text' | 'link' = 'select';
+  storyItem: string | null = null;
+  storyTab: 'look' | 'chosen' | 'added' = 'look';
+  storyRefs = true;
+  /** The story line as laid out (for the tests, to fit it in view and to bring an event into view). */
+  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number } } | null = null;
+  /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
+  timelineRipple = false;
+  /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
+  stageAlone = false;
+  /** The drawing designed (S8, D251): of the country chosen, the one chosen among its parts (null: the country itself). */
+  drawingId: string | null = null;
+  /** What the Shapes tool draws. */
+  shapeKind: ShapeKind = 'rectangle';
+  /** The line and fill a new drawing is made with (until one is chosen, whose own the tools then use). */
+  drawNew: { stroke: DrawStroke | null; fill: string | null } = { stroke: NEW_DRAWING.stroke, fill: NEW_DRAWING.fill };
+  /** How the Text tool writes (D253): the size, font, weight and slant of the next text. */
+  textStyle: { size: number; font: string; weight: number; italic: boolean } = { size: NEW_TEXT.size, font: NEW_TEXT.font, weight: NEW_TEXT.weight, italic: NEW_TEXT.italic };
+  timelineFind = '';
+  /** The timeline's tracks as last laid out (pixels from the left edge of its picture; `top`: where the first begins). Not watched. */
+  timelineLaid: { tracks: TLTrack[]; top: number; span?: [number, number] | null } | null = null;
+  /** The marks of the timeline's strip of every change (D376), for the tests. */
+  timelineChanges: Array<{ id: string; x: number; x1: number; lane: number; label: string }> = [];
   spaceId = '';
   layerId = '';
   time: Instant = gregorian.fromCivil({ year: 2000 });
   tool: Tool = 'select';
   selection: Selection = null;
   paintValue: string | null = null;
+  /**
+   * Several things chosen at once in the lists (Ctrl or Shift + click): countries, cities and
+   * characters, or events. Right-click and the Delete key act on all of them.
+   */
+  multi: { kind: 'entity' | 'event' | 'change'; ids: string[] } | null = null;
+  /** The right-click menu that is open. */
+  /** A menu open at a place: a right-click menu, or one of the menu bar (`bar`: which). */
+  menu: { x: number; y: number; title?: string; items: MenuItem[]; bar?: string } | null = null;
+  /** Folded groups and countries in the lists (remembered per project). */
+  collapsed: string[] = [];
+  /** An effect being dragged from the Effects panel (D238): the country under it on the map, outlined there. */
+  effectHover: string | null = null;
+  /**
+   * In Presentation, where a change in the Looks panel goes (D239): everywhere (the project, every shot and the working
+   * map) or to the shot open only (kept in its settings, ShotSettings.restyle).
+   */
+  looksScope: 'everywhere' | 'shot' = 'everywhere';
+
+  /** The shot the Looks panel changes for itself alone (D239): in Presentation, with a shot open and This shot only chosen. */
+  looksShot(): { id: string; settings: ShotSettings } | null {
+    if (this.mode !== 'present' || this.looksScope !== 'shot' || !this.shotId || !this.world) return null;
+    const row = this.world.get('sequence', this.shotId);
+    const settings = row ? parseJSON<ShotSettings | null>(row.settings, null) : null;
+    return row && settings ? { id: row.id, settings } : null;
+  }
+
+  /**
+   * The world as the Looks panel reads it (D239): with the shot's own looks when it changes those (and its keyed settings
+   * at the frame shown, D240), else the world.
+   */
+  get lookWorld(): World | null {
+    const sh = this.looksShot();
+    return sh && this.world ? shotLooksAt(this.world, sh.settings, this.shotFrame) : this.world;
+  }
+
+  /** The keyed setting whose field is being edited in the Looks panel (D240): a change made there puts a key at the frame. */
+  keyEditing: string | null = null;
+
+  /** The shot open (in Presentation): its row and settings. */
+  openShot(): { id: string; name: string; settings: ShotSettings } | null {
+    if (this.mode !== 'present' || !this.shotId || !this.world) return null;
+    const row = this.world.get('sequence', this.shotId);
+    const settings = row ? parseJSON<ShotSettings | null>(row.settings, null) : null;
+    return row && settings ? { id: row.id, name: row.name, settings } : null;
+  }
+
+  /** The shot open with its keyed settings changed (D240): one undo step. */
+  setShotKeys(next: LookTrack[], label: string): void {
+    const sh = this.openShot();
+    if (!sh) return;
+    this.execute((wd) => ({ ...updateSequence(wd, sh.id, { settings: { ...sh.settings, keys: next.length ? next : undefined } }), label }));
+  }
+
+  /**
+   * A change of looks (D239): as execute, everywhere; for the shot alone, made on the world with the shot's own looks
+   * laid on it for a moment, then taken away again, what it changed kept in the shot's settings (one undo step).
+   */
+  executeLooks<T>(fn: (w: World, e: Engine) => CommandResult<T>): T | undefined {
+    const sh = this.looksShot();
+    if (!sh) return this.execute(fn);
+    const w = this.world, e = this.engine;
+    if (!w || !e) return undefined;
+    const before = restyleOf(sh.settings.restyle), tracks = tracksOf(sh.settings.keys), frame = this.shotFrame;
+    // (Laid as the shot shows them at the frame: a keyed setting changed gets a key there, D240.)
+    const lay = restyleDiffs(w, before, tracks, frame);
+    let r: CommandResult<T>;
+    w.applyDiffs(lay.apply);
+    try {
+      r = fn(w, e);
+    } catch (err) {
+      w.applyDiffs(lay.undo);
+      this.toast((err as Error).message, 'error');
+      this.notify();
+      return undefined;
+    }
+    w.applyDiffs(invertDiffs(r.diffs));
+    w.applyDiffs(lay.undo);
+    let next: { restyle: Restyle; tracks: LookTrack[] };
+    try { next = looksAfter(before, tracks, r.diffs, frame, this.keyEditing); } catch (err) { this.toast((err as Error).message, 'error'); this.notify(); return undefined; }
+    const keyed = JSON.stringify(next.tracks) !== JSON.stringify(tracks);
+    this.execute((wd) => ({ ...updateSequence(wd, sh.id, { settings: { ...sh.settings, restyle: next.restyle, keys: next.tracks.length ? next.tracks : undefined } }), label: `${r.label} (${keyed ? `a key at frame ${frame + 1}` : 'this shot only'})` }));
+    return r.result;
+  }
+  /** The ids chosen now: the several chosen, else the one selected (of that kind). */
+  chosen(kind: 'entity' | 'event' | 'change'): string[] {
+    if (this.multi?.kind === kind && this.multi.ids.length) return this.multi.ids;
+    return this.selection?.kind === kind ? [this.selection.id] : [];
+  }
+  /** A click on a row of a list: plain (select it), Ctrl (add or remove it), Shift (a run from the last one). */
+  pick(kind: 'entity' | 'event' | 'change', id: string, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, order: string[]): void {
+    if (e.shiftKey && this.pickAnchor && order.includes(this.pickAnchor)) {
+      const a = order.indexOf(this.pickAnchor), b = order.indexOf(id);
+      const run = order.slice(Math.min(a, b), Math.max(a, b) + 1);
+      this.set({ multi: { kind, ids: run }, selection: { kind, id } as Selection });
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) {
+      const cur = this.chosen(kind);
+      const ids = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      this.pickAnchor = id;
+      this.set({ multi: { kind, ids }, selection: ids.length ? ({ kind, id: ids[ids.length - 1] } as Selection) : null });
+      return;
+    }
+    this.pickAnchor = id;
+    this.set({ multi: null, selection: { kind, id } as Selection });
+  }
+  private pickAnchor: string | null = null;
+  toggleCollapsed(key: string) { this.set({ collapsed: this.collapsed.includes(key) ? this.collapsed.filter((k) => k !== key) : [...this.collapsed, key] }); }
+  /** A question for a line of text, shown in the app's own dialog (the desktop app has no prompt()). */
+  ask: { title: string; label: string; value: string; ok: string; resolve: (v: string | null) => void } | null = null;
+  /** Ask for a line of text; resolves to null when cancelled. */
+  askText(title: string, label: string, value = '', ok = 'OK'): Promise<string | null> {
+    return new Promise((resolve) => this.set({ ask: { title, label, value, ok, resolve } }));
+  }
+  /** The character the Characters tool places. */
+  placeValue: string | null = null;
+  /** The layer of areas, lines or points the features tool draws on; how areas and lines are drawn; the feature being given a new shape (null: a new one). */
+  featureLayerId = '';
+  /** The Conditions tool (D102): the field layer it places sources on, and the settings of the next source (the layer's usual ones, changed). */
+  fieldLayerId = '';
+  fieldSource: Partial<FieldSource> = {};
+  /** The Disasters tool (D104): which template, its size, and where the wind carries its plumes (degrees from north). */
+  /**
+   * The Disasters tool: what and how large; one at a click, or many with a brush (D233): how many, how far from the
+   * stroke, their sizes from the least to the most, and the time they happen over.
+   */
+  /** Its look (D362): the wind (none, steady, changing) and where it lies (over land and sea, land only, sea only). */
+  disaster: { id: DisasterId; size: number; windDeg: number; many: boolean; count: number; brushKm: number; least: number; most: number; over: number; overUnit: 'hours' | 'days' | 'months' | 'years'; wind: DisasterWind; ground: DisasterGround; burst?: 'air' | 'ground'; rings?: boolean; zones?: boolean; air?: boolean; tsunami?: boolean; preset?: string } = { id: 'nuclear', size: 1000, windDeg: 90, many: false, count: 1000, brushKm: 300, least: 100, most: 1000, over: 6, overUnit: 'hours', ...defaultLook('nuclear') };
+  /** The conditions of the disaster last placed with the Disasters tool (D362: for "Another shape"); null: none. */
+  lastDisaster: string[] | null = null;
+  /** The kind the New layer dialog starts with (null: territory). */
+  newLayerKind: 'partition' | 'area' | 'line' | 'point' | 'field' | null = null;
+  featureDraw: 'freehand' | 'clicks' = 'freehand';
+  /** The border pen draws curves as Photoshop's pen does (D232), or freehand as before. */
+  penCurves = true;
+  reshapeId: string | null = null;
+  /**
+   * "Changes over time": the selected country is shown lightly, and the land it gained and lost in
+   * the period around the date being viewed strongly. See domain/history-view.ts.
+   */
+  historyView: { on: boolean; period: PeriodSpec } = { on: false, period: DEFAULT_PERIOD };
   recordEventId: string | null = null;
+  /** A change whose expansion is given another starting point by the next click on the map (D91). */
+  pickOrigin: string | null = null;
+  /** The change whose border shifts are being generated (D195: the dialog is open on it). */
+  shiftsFor: string | null = null;
+  /** A callout (D107) whose place is chosen by the next click on the shot's preview: its overlay id. */
+  pickCallout: string | null = null;
+  /** What each change recorded into an event does: at once, or spreading for how long, and how (D86; kept on this computer). */
+  recordLength: RecordLength = loadRecordLength();
+  // ---------------------------------------------------------------- the views of a map (D438, D439)
+  /** The flat view chosen for each map on this computer (Map or Terrain): never in the project, never in undo. */
+  keptViews: Record<string, KeptView> = loadKeptViews();
+  /** The maps seen as a globe (this visit only: a session opens on the flat view, the globe's pictures load when asked). */
+  globeFor = new Set<string>();
+  /** The Globe view has just been chosen (it opens over the place the flat map was looking at). */
+  globeFresh = false;
+  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}`; }
+  /** A planet map's flat view while working. */
+  flatView(spaceId = this.spaceId): FlatView {
+    const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId), kept = this.keptViews[key];
+    // (The map's own setting has changed since, through "What is shown" or undo: it is followed from now on.)
+    if (kept && space && kept.was !== storedTerrain(space)) {
+      const { [key]: _gone, ...rest } = this.keptViews;
+      this.keptViews = rest;
+      saveKeptViews(rest);
+      return flatViewOf(space, undefined);
+    }
+    return flatViewOf(space, kept);
+  }
+  /** A planet map's flat view chosen (kept on this computer). */
+  setFlatView(spaceId: string, view: FlatView): void {
+    const space = this.world?.get('map_space', spaceId);
+    if (!space) return;
+    const key = this.viewKey(spaceId), { [key]: _old, ...rest } = this.keptViews;
+    this.keptViews = { ...rest, [key]: { view, was: storedTerrain(space) } };
+    saveKeptViews(this.keptViews);
+    this.set({});
+  }
+  /** How a map's terrain is drawn while working (null: the Map view, or a map without heights). */
+  workingLook(space: MapSpaceRow | null | undefined): TerrainLook | null { return space && this.flatView(space.id) === 'terrain' ? viewLook(space) : null; }
+  /** Whether the globe stands in the map's place (in the studios, never in Presentation). */
+  globeShown(spaceId = this.spaceId): boolean { return this.mode === 'world' && this.globeFor.has(spaceId) && !!globeScope(this.world?.get('map_space', spaceId)); }
+  /** The view of the map open now. */
+  viewNow(): ViewId {
+    const space = this.world?.get('map_space', this.spaceId);
+    if (!space) return 'map';
+    const presenting = this.mode === 'present';
+    if (!presenting && this.globeShown()) return 'globe';
+    if (space.kind === 'space') {
+      const st = spaceSettingsOf(space);
+      if (st?.catalogue === 'solar') return st.layout === 'side-by-side' ? 'row' : 'orbits';
+      if (st?.catalogue === 'galaxy') return this.galaxyPicture() ? 'picture' : '3d';
+      return st?.look?.chart ? 'chart' : '3d';
+    }
+    if (space.kind !== 'sphere') return 'map';
+    return presenting ? (exportTerrain(space) ? 'terrain' : 'map') : this.flatView();
+  }
+  /** The views the map open offers (the View button's choices), and which is on. */
+  viewsNow(): Array<ViewChoice & { on: boolean }> {
+    const now = this.viewNow();
+    return viewsOf(this.world?.get('map_space', this.spaceId), this.mode === 'present', !!this.galaxyRenderOf(this.spaceId)).map((v) => ({ ...v, on: v.id === now }));
+  }
+  /** A view chosen for the map open. */
+  chooseView(id: ViewId): void {
+    const space = this.world?.get('map_space', this.spaceId);
+    if (!space) return;
+    const presenting = this.mode === 'present';
+    if (id === 'globe') {
+      if (presenting || !globeScope(space)) return;
+      this.globeFor.add(space.id);
+      this.globeFresh = true;
+      // (History stops playing: each of its dates would draw the map for the globe again.)
+      this.set(this.historyPlay.on ? { historyPlay: { ...this.historyPlay, on: false } } : {});
+      return;
+    }
+    const hadGlobe = this.globeFor.delete(space.id);
+    if (space.kind === 'space') {
+      const st = spaceSettingsOf(space);
+      if (id === 'orbits' || id === 'row') {
+        if ((st?.layout === 'side-by-side') !== (id === 'row')) this.execute((w) => setSolarLayout(w, space.id, id === 'row' ? 'side-by-side' : 'orbits'));
+      } else if (st?.catalogue === 'galaxy') {
+        if (id === 'picture' || id === '3d') this.setGalaxyMode(space.id, id);
+      } else if (id === 'chart' || id === '3d') {
+        if (!!st?.look?.chart !== (id === 'chart')) this.execute((w) => setSkyLook(w, space.id, { ...(st?.look ?? DEFAULT_SKY), chart: id === 'chart' }, id === 'chart' ? 'Stars as a flat chart' : 'Stars in three dimensions'));
+      }
+      if (hadGlobe) this.set({});
+      return;
+    }
+    if (id !== 'map' && id !== 'terrain') { if (hadGlobe) this.set({}); return; }
+    if (presenting) {
+      if (exportTerrain(space) !== (id === 'terrain')) this.execute((w) => setExportTerrain(w, space.id, id === 'terrain'));
+      return;
+    }
+    this.setFlatView(space.id, id);
+  }
+  /** The flat view comes back (a drawing tool was taken in hand: drawing is for the flat views). */
+  leaveGlobe(): void { if (this.globeFor.delete(this.spaceId)) this.set({}); }
+
   cameras = new Map<string, Camera>();
-  stroke: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
+  /**
+   * A galaxy map with a render (D434) shows it flat, as a map, or the galaxy in three dimensions to work in: per map,
+   * kept on this computer with the view. Its flat picture has a camera of its own (`<map>#picture`), so that each
+   * keeps where it was.
+   */
+  galaxyModes = new Map<string, 'picture' | '3d'>();
+  private renderSeen: { settings: string; render: GalaxyRender | null } = { settings: '', render: null };
+  /** A galaxy map's render, if it has one that shows the galaxy as it is (whichever way the map is seen). */
+  galaxyRenderOf(spaceId = this.spaceId): GalaxyRender | null {
+    const space = this.world?.get('map_space', spaceId);
+    if (!space || space.kind !== 'space') return null;
+    if (this.renderSeen.settings !== space.settings) this.renderSeen = { settings: space.settings, render: currentRender(spaceSettingsOf(space)?.galaxy) };
+    return this.renderSeen.render;
+  }
+  /** The render a galaxy map shows flat now (null: it is seen in three dimensions). */
+  galaxyPicture(spaceId = this.spaceId): GalaxyRender | null {
+    const r = this.galaxyRenderOf(spaceId);
+    return r && (this.galaxyModes.get(spaceId) ?? 'picture') === 'picture' ? r : null;
+  }
+  /** A galaxy map seen as its render or in three dimensions (D434). */
+  setGalaxyMode(spaceId: string, mode: 'picture' | '3d', fresh = false): void {
+    this.galaxyModes.set(spaceId, mode);
+    if (fresh) this.cameras.set(`${spaceId}#picture`, pictureCamera());
+    this.notifyLive();
+    this.saveViewSoon();
+  }
+  /** Where the camera of the map shown is kept: its own, or its render's flat picture's. */
+  private cameraKey(): string { return this.galaxyPicture() ? `${this.spaceId}#picture` : this.spaceId; }
+  stroke: StrokeSettings = { ...DEFAULT_STROKE };
+  /** The smart brushes (D148): whether lines drawn are adjusted, how, and how strongly each feature draws them (kept on this computer). */
+  smart: SmartSettings = loadSmart();
+  setSmart(v: SmartSettings) { this.smart = v; saveSmart(v); this.notify(); }
+  /** A line just drawn, shown adjusted by the smart brush before it is used (D148). */
+  adjust: AdjustState | null = null;
+  /** The adjusted line used, the line kept as drawn, or the drawing dropped (set by the map view). */
+  adjustFinish: (choice: 'adjusted' | 'drawn' | 'cancel') => void = () => { this.set({ adjust: null }); };
+  /** The sculpting brush (D98): which, how large (km), how strong (m), and whether a stroke changes the base world or holds from the date viewed. */
+  sculpt: { tool: SculptTool; radiusKm: number; strength: number; dated: boolean; biome: Biome; tip: BrushTip; river: RiverSpec } = { tool: 'raise', radiusKm: 300, strength: 500, dated: false, biome: 'forest', tip: ROUND_TIP, river: DEFAULT_RIVER };
+  /** A river being drawn with the pen (D220): its points so far, from its source. */
+  riverDraft: Array<[number, number]> = [];
+  /** The Build tool of a flat map (D381): its step and each step's options; the points of what is being drawn (plan metres). */
+  flatTool: FlatToolState = DEFAULT_FLAT_TOOL;
+  flatDraft: number[] = [];
+  /** Many things of a flat map chosen at once (D396): Shift and a box, or Shift and a click, with Select. */
+  flatMany: string[] = [];
+  /** Connect (D398) on a flat map: the places the line is to pass, while its way is tried. */
+  flatConnect: { space: string; points: number[] } | null = null;
+  /** Fill (D400) on a flat map: the area being filled while it is tried; `inset`: its outline lies so far inside the middles of the streets round it (a block clicked). */
+  flatFill: { space: string; outline: number[]; inset: number; /** The remembered fill being changed (D407): its things count as not there. */ again?: string } | null = null;
+  /** Strip (D409): the line the bands are tried along. */
+  flatStrip: { space: string; line: number[] } | null = null;
+  /** The place a site is tried in (D414): its outline; `on`: an area of the map that was clicked (it stays as it is). */
+  flatSite: { space: string; outline: number[]; on?: string } | null = null;
+  /** The side view (D420): the line it looks along (x0, y0, x1, y1), how far either side counts (m), heights drawn so many times taller; `drawing`: the line is being dragged. */
+  flatSide: { space: string; line: number[]; band: number; tall: number; drawing?: boolean } | null = null;
+  /** Working in a year (D422): what is drawn on a flat map is built in the year the timeline shows; what is deleted is gone from it. */
+  flatFromYear = false;
+  /** The next drag on the map draws the side view's line. */
+  flatSideDraw = false;
+  /** Skyline (D419): the peaks being tried: where, how high, how far the heights fall away. */
+  flatSkyline: { space: string; peaks: Array<{ x: number; y: number; height: number; reach: number }> } | null = null;
+  /** Years (D423): the outlines being tried, each the town's edge at a date. */
+  flatYears: { space: string; outlines: Array<{ year: number; ring: number[] }> } | null = null;
+  /** Divide (D404): the block or area being cut into lots (`of`: the area of the map it is, if it is one). */
+  flatDivide: { space: string; outline: number[]; of: string | null } | null = null;
+  /** Fill: a remembered fill clicked on (D407), offered to be changed or taken out; `block`: the block or area the click would fill else. */
+  flatFillOld: { space: string; id: string; block: { outline: number[]; inset: number } | null } | null = null;
+  /** Fill: the template pointed at in the list, shown on the map in the area chosen (D403). */
+  flatFillPeek: string | null = null;
+  /** Repeat (D397) on a flat map: the things chosen when the tool was taken (as a stamp, and their places), and where it is being tried. */
+  flatRepeat: { space: string; own: import('../domain/flat-stamps.ts').Stamp | null; at: number[]; place: import('../domain/flat-repeat.ts').RepeatPlace | null } | null = null;
+  /** The Layout maker's place while a layout is tried (D394): the map it is on, the outline drawn and the centre. Null: none yet. */
+  flatLayout: { space: string; outline: number[]; centre: [number, number] } | null = null;
+  /** A picture on a flat map being lined up (D386): the points clicked so far, a point on the picture and where it belongs, twice. */
+  flatLineup: { id: string; pts: number[] } | null = null;
+  /** Makes the river being drawn with the pen through its points (set by the map view). */
+  finishRiver: () => void = () => {};
+  /** Worlds whose view is still "the whole map": they are re-fitted when the map's panel changes size. */
+  private atHome = new Set<string>();
   pending: PendingEdit | null = null;
+  /** The Split tool's line, drawn and waiting for the part that changes hands to be clicked (D76). */
+  splitLine: Array<[number, number]> | null = null;
+  /** The countries chosen for "Merge into one" (D76). */
+  mergeIds: string[] = [];
+  /** (D441) What the link window was opened for. */
+  linkFor: LinkAsk | null = null;
+  askLink(ask: LinkAsk) { this.set({ linkFor: ask, dialog: 'link-map' }); }
+  /** (D451) A star, planet or moon being added to a solar system of the user's own, or changed. */
+  ownBodyFor: OwnBodyAsk | null = null;
+  askBody(ask: OwnBodyAsk) { this.set({ ownBodyFor: ask, dialog: 'own-body' }); }
+  /** View another map of the project (as the map chooser does: a tool of the other kind of map gives way to Select). */
+  openMap(id: string) {
+    const w = this.world;
+    if (!w || !w.get('map_space', id) || id === this.spaceId) return;
+    const layer = w.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
+    const space = isSpaceMap(w.get('map_space', id));
+    const before = this.spaceId;
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, ...(space !== SPACE_TOOLS.includes(this.tool) || this.tool === 'select' ? { tool: 'select' as const } : {}) });
+    this.mapChanged(before);
+  }
+  /** The Advance and buffer zone tool (D222): what it makes, how far (km), and how much the land slows it (0 to 1). */
+  reach: { mode: 'advance' | 'buffer' | 'zones'; km: number; mind: number } = { mode: 'advance', km: 50, mind: 0.6 };
+  /** A country's land being divided among its cities (D223), while the dialog for it is open. */
+  zonesDraft: ZonesDraft | null = null;
+  /** The region picker (D78): which regions are offered, and those chosen (indices into them). */
+  regionLevel: 'regions' | 'countries' = 'regions';
+  regionPicks: number[] = [];
   toasts: Toast[] = [];
   busy: string | null = null;
   timeline = { start: 900, end: 2100 };
@@ -57,24 +730,189 @@ class AppStore {
   shotFrame = 0;
   /** Unsaved camera adjustment in presentation mode (cleared when the frame changes). */
   presentCamera: Camera | null = null;
+  /** A text or the current-events box being dragged on the shot preview (fractions of the frame). */
+  presentOverlay: { id: string; dx: number; dy: number; from?: { x: number; y: number } } | null = null;
+  /** What a click on the shot preview does: frame the view (camera), light a star or power (focus), or point a callout at something. */
+  shotTool: 'camera' | 'focus' | 'callout' = 'camera';
+  /** The shot's cue being edited. */
+  cueId: string | null = null;
   playing = false;
-  dialog: string | null = null;
+  /**
+   * Playing history in the world-building view: on or off, how fast (years of history a second) and whether it
+   * goes round again from the start of the timeline at its end.
+   */
+  historyPlay = { on: false, yearsPerSecond: 1 / 365.2425, loop: false };
+  dialog: DialogName | null = null;
+  /** The Planet Studio (D156): the simulated planet's map it edits (null: a new planet), and a name to start with. */
+  studioSpaceId: string | null = null;
+  studioName = '';
+  /** The event the last drawing went into, offered first for the next one (several border changes, one event). */
+  lastPaintEvent: string | null = null;
   /** Event groups the timeline shows (null: every event). Remembered per project. */
   eventFilter: string[] | null = null;
   /** Set when a change could not be saved; editing stops until the project is reloaded from disk. */
   offline: string | null = null;
   readonly renderer = new MapRenderer();
+  /**
+   * Comparing two dates: the map at the date viewed on the left of a line across the map, at
+   * `time` on the right; `split` is where the line is (a fraction of the map's width). Drawn by a
+   * renderer of its own, so neither side's kept pictures are thrown away by the other.
+   */
+  compare: { on: boolean; time: Instant; split: number; branch?: string; same?: boolean; side?: boolean } = { on: false, time: gregorian.fromCivil({ year: 1900 }), split: 0.5 };
+  /**
+   * The other side of a comparison (D150): which timeline (unless another branch is chosen, the one viewed) and
+   * which date (with `same`, the date viewed, as it moves). `side`: the two side by side instead of across a line.
+   */
+  compareEngine(): Engine | null { return this.world ? (this.compare.branch ? this.engineFor(this.compare.branch) : this.engine) : null; }
+  compareTime(): Instant { return this.compare.same ? this.time : this.compare.time; }
+  readonly compareRenderer = new MapRenderer();
+  /** How the working view is drawn on this computer (never part of a project or an export). */
+  viewSettings: ViewSettings = loadViewSettings();
+  setViewSettings(v: ViewSettings) {
+    this.viewSettings = v;
+    saveViewSettings(v);
+    this.applyViewSettings();
+    this.notify();
+  }
+  private applyViewSettings() {
+    for (const r of [this.renderer, this.compareRenderer]) {
+      r.carry = this.viewSettings.whileMoving === 'carry';
+      r.quality = { ...VIEW_QUALITY, tolerance: DETAIL_TOLERANCE[this.viewSettings.detail] };
+    }
+    return true;
+  }
+  private readonly viewSettingsApplied = this.applyViewSettings();
   /** Earth's geography (Natural Earth), loaded once in the background. */
   basemap: Basemap | null = null;
+  /** Earth's elevation (D94), loaded the first time a map shows terrain. */
+  earthTerrain: ElevationGrid | null = null;
+  private terrainLoading = false;
+  /** Earth's land cover (D100), loaded the first time a map shows the satellite look. */
+  earthCover: TerrainCover | null = null;
+  private coverLoading = false;
+  // ---- star maps: the workspace's own state (never saved in the project)
+  starMode: StarMode = 'stars';
+  starTool: StarTool = 'select';
+  starList: 'stars' | 'groups' | 'routes' | 'places' = 'stars';
+  starFilter: StarFilter = NO_STAR_FILTER;
+  /** Shift+drag with the Select tool selects with a box or a freehand loop. */
+  selectShape: 'box' | 'lasso' = 'box';
+  /** In Stars mode hidden stars are drawn as ghosts, so they can be found and brought back. */
+  showHiddenStars = true;
+  /** Star maps: the narrow side-on view under the map, showing each star's height (screen only). */
+  sideStrip = false;
+  /** The group the Group brush paints stars into. */
+  brushGroupId: string | null = null;
+  /** What the Add star tool makes. */
+  newStar: { cls: StarClass; height: number; naming: 'invented' | 'plain' } = { cls: 'G', height: 0, naming: 'invented' };
+  measure: MeasureEnd[] = [];
+  /** Route tool: the stops clicked so far (stars, or bare places in light-years). */
+  routeDraft: RouteStop[] = [];
+  /** What the Route tool lays: its type, and how it travels ('auto': as its type does). */
+  newRoute: { type: string; path: RoutePath | 'auto' } = { type: 'lane', path: 'auto' };
+  /** What the Place tool puts down. */
+  newPlace: { kind: Exclude<PlaceKind, 'text'>; symbol: string; radius: number } = { kind: 'station', symbol: 'diamond', radius: 5 };
+  /** What the Region tool makes, how (drawn by hand or wrapped round stars), and its points or stars so far. */
+  newRegion: { kind: RegionKind; how: 'draw' | 'wrap'; margin: number } = { kind: 'nebula', how: 'draw', margin: 2.5 };
+  regionDraft: Array<[number, number]> = [];
+  regionStars: string[] = [];
+  /** A selected star shows arcs to the stars really within this many light-years (0: none). Never exported. */
+  starNeighbourRange = 8;
+  palette = false;
+  contextMenu: ContextMenu | null = null;
+  /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
+  focusName = 0;
+  // ---- star maps, Territory mode
+  /** What the Claim tool sets (who owns, occupies or disputes a star, or whose sphere it is in), whether it skips stars already held, and how wide it sweeps (pixels; 0: one star at a time). */
+  claim: { slot: ClaimSlot; onlyFree: boolean; brush: number } = { slot: 'owner', onlyFree: false, brush: 0 };
+  /** Whether giving stars sets up (or corrects) how things stand, or records a change on the map's date. */
+  claimWhen: 'setup' | 'change' = 'setup';
+  /** What the Border handle tool places. */
+  newHandle: { kind: 'pull' | 'push'; radius: number } = { kind: 'pull', radius: 3 };
+  /** A treaty line being drawn: its points so far (light-years on the map). */
+  treatyDraft: Array<[number, number]> = [];
+  /** Border settings being tried while a slider or a handle is dragged (not yet saved). */
+  borderPreview: { layerId: string; settings: BorderSettings } | null = null;
+  // ---- star maps, Style mode
+  /** A look being tried while a slider is dragged (not yet saved). */
+  lookPreview: MapLook | null = null;
+  /** The category of settings open in Style mode, and whether it shows the settings of all stars or of one rank. */
+  styleCat: CategoryId = 'background';
+  styleKind: 'all' | 'major' | 'capital' = 'all';
+  /** In the Routes category: the settings of every route ('all') or of one kind of route (its id). */
+  styleRouteKind = 'all';
+  /** Whether the seldom-used settings are shown too. */
+  styleMore = false;
+  /** A look copied from a star (or group) or from a power, to paste onto another. */
+  lookClip: { sort: 'star' | 'power' | 'route' | 'place' | 'region'; values: LookValues } | null = null;
+  /** Counts up when the shipped typefaces have loaded (pictures drawn before then are drawn again). */
+  fontsLoaded = 0;
+  // ---- star maps, Territory mode: changing borders
+  /** The tool that writes history being filled in (a wave, a front, a split…): shown on the map before it is accepted. */
+  gen: GenDraft | null = null;
+  /** Another date to compare today with: its borders as a ghost outline, and space won and lost since then. */
+  starCompare: { at: Instant | null; ghost: boolean; gains: boolean } = { at: null, ghost: false, gains: false };
+  /** The timeline shows a graph of how many stars each power holds. */
+  starCount = false;
+  /** The map's date is running forward, at this many years of the story a second. */
+  timePlaying = false;
+  playRate = 5;
+  private playFrame = 0;
+  private playEnd: { until: Instant; back: Instant | null; rate: number } | null = null;
+  private planMemo: { key: string; view: PlanView } | null = null;
   /** Show present-day country borders over the land while drawing (never exported). */
   referenceBorders = false;
+  /** Today's states and provinces drawn over the working map as guides (D206). */
+  guideStates = false;
   private queue: Promise<unknown> = Promise.resolve();
   private halted = false;
   private toastSeq = 0;
   private viewTimer: ReturnType<typeof setTimeout> | undefined;
 
   subscribe = (cb: () => void) => { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; };
-  notify() { this.version++; for (const l of this.listeners) l(); this.saveViewSoon(); }
+  /** Everything follows a change: the map at once and every panel. */
+  notify() {
+    useKinds(this.world);
+    // (A branch viewed that is no longer there, deleted or undone: the main timeline is shown instead.)
+    if (this.world && this.branch !== MAIN_BRANCH && !this.world.get('branch', this.branch)) this.useBranch(MAIN_BRANCH);
+    clearTimeout(this.catchUp);
+    this.catchUp = undefined;
+    this.version++;
+    this.liveVersion++;
+    for (const l of this.listeners) l();
+    for (const l of this.liveListeners) l();
+    this.saveViewSoon();
+  }
+
+  /**
+   * Goes up with every change at once; `version` (which the panels follow) goes up with it, except
+   * when only the view moved (see notifyLive): then it follows when the movement pauses.
+   */
+  liveVersion = 0;
+  private liveListeners = new Set<() => void>();
+  private catchUp: ReturnType<typeof setTimeout> | undefined;
+  subscribeLive = (cb: () => void) => { this.liveListeners.add(cb); return () => { this.liveListeners.delete(cb); }; };
+
+  /**
+   * The view moved (the map dragged or zoomed, the date scrubbed along the timeline, a shot playing):
+   * the map and the few readouts that follow the view are redrawn at once; the panels (lists of
+   * hundreds of countries and events, the inspector) catch up when the movement pauses, instead of
+   * being worked out again for every step of it.
+   */
+  notifyLive() {
+    this.liveVersion++;
+    for (const l of this.liveListeners) l();
+    clearTimeout(this.catchUp);
+    this.catchUp = setTimeout(() => { this.catchUp = undefined; this.notify(); }, 140);
+  }
+
+  /** Change view state (camera in a shot, shot frame, an overlay being dragged) as the view moves: see notifyLive. */
+  setLive(patch: Partial<AppStore>) {
+    // (A shot's frame moving on, as playing or dragging along its frames does: like the date dragged, D58.)
+    if (patch.shotFrame !== undefined && patch.shotFrame !== this.shotFrame) this.timeDraggedAt = performance.now();
+    Object.assign(this, patch);
+    this.notifyLive();
+  }
 
   /** Remember where the user was looking (per project, in this browser), so reopening returns there. */
   private saveViewSoon() {
@@ -84,7 +922,7 @@ class AppStore {
     this.viewTimer = setTimeout(() => {
       if (this.projectId !== id) return;
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], eventFilter: this.eventFilter }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch }));
       } catch { /* storage may be unavailable */ }
     }, 500);
   }
@@ -92,21 +930,48 @@ class AppStore {
   private restoreView(id: string) {
     const w = this.world!;
     this.cameras = new Map();
+    this.galaxyModes = new Map();
+    this.atHome = new Set();
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
+    this.collapsed = [];
+    this.multi = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; eventFilter?: unknown } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; collapsed?: unknown; branch?: unknown } | null;
       if (!v) return;
+      if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
-        const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n)) && PROJECTIONS.some((p) => p.id === c.projection);
-        if (ok && w.get('map_space', k)) this.cameras.set(k, c);
+        const space = typeof k === 'string' ? w.get('map_space', k.endsWith('#picture') ? k.slice(0, -8) : k) : undefined;
+        // (A star map's camera looks down at its plane, D452 on; a flat map's is in plan; a round map's has a projection.)
+        const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n))
+          && (isStarMap(space) ? c.projection === 'starPlane' : c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));
+        // (A galaxy's render has a camera of its own, D434: `<map>#picture`.)
+        if (ok && space) this.cameras.set(k, c);
       }
+      if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
       if (v.time) this.time = fromJSONValue(v.time as Parameters<typeof fromJSONValue>[0]);
+      if (Array.isArray(v.collapsed)) this.collapsed = v.collapsed.filter((k): k is string => typeof k === 'string');
     } catch { /* a damaged view record is ignored */ }
   }
-  set(patch: Partial<AppStore>) { Object.assign(this, patch); this.notify(); }
+  set(patch: Partial<AppStore>) {
+    // Selecting one thing (on the map, from a panel) ends a choice of several, unless it is part of it.
+    if ('selection' in patch && !('multi' in patch)) patch = { ...patch, multi: null };
+    // (Something else chosen: a drawing of the country chosen before is no longer what is designed, D251.)
+    if ('selection' in patch && !('drawingId' in patch)) patch = { ...patch, drawingId: null };
+    // The territory brush gives land to the country selected: a country or faction chosen in a list or
+    // a panel, or the one holding the place clicked on the map (never "nobody" from a click on the sea).
+    if (patch.selection && !('paintValue' in patch)) {
+      const sel = patch.selection;
+      let owner: string | null = null;
+      if (sel.kind === 'entity') { const e = this.world?.get('entity', sel.id); if (e && (e.type_id === 'polity' || e.type_id === 'faction')) owner = e.id; }
+      else if (sel.kind === 'point' && this.engine && this.layerId) owner = this.engine.valueAtPoint(this.spaceId, this.layerId, lonLatToVec(sel.lon, sel.lat), this.time);
+      if (owner) patch = { ...patch, paintValue: owner };
+    }
+    Object.assign(this, patch);
+    this.notify();
+  }
 
   toast(text: string, kind: Toast['kind'] = 'info') {
     const id = ++this.toastSeq;
@@ -115,15 +980,522 @@ class AppStore {
     setTimeout(() => { this.toasts = this.toasts.filter((t) => t.id !== id); this.notify(); }, kind === 'error' ? 7000 : 3500);
   }
 
+  /** Generated planets' heights by their settings (D97), made on first use. */
+  private planets = new Map<string, ElevationGrid | 'making'>();
+  /** A planet being made: how far along (0 to 1), for the interface. */
+  planetProgress: number | null = null;
+
+  /**
+   * The terrain a map has, if it is ready: Earth's (D94) or a generated planet's (D97). What is not
+   * ready yet is loaded or made, and everything is drawn again when it is.
+   */
+  terrainOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, t: Instant = this.time): { grid: ElevationGrid; key: string } | null {
+    const source = terrainSourceOf(space);
+    // The Earth through geological time (D134): the heights of the moment shown.
+    if (source === 'paleo') {
+      if (!this.paleo) { this.needPaleo(); return null; }
+      const at = paleoGridAt(this.paleo, ageOf(t));
+      return { grid: at.grid, key: at.key };
+    }
+    // A simulated planet (D156): the heights of the moment shown, from its history.
+    if (source === 'sim') {
+      const def = simOf(space), sim = def ? this.simFor(def) : null;
+      if (!sim) return null;
+      // (Today, D277: the planet's relief at about 5 km, where it has been made.)
+      const relief = def && ageOf(t) < 0.5 ? this.reliefOf(def) : null;
+      if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${this.reliefKeyOf(def!)}${relief.lakes ? ':lakes' : ''}` };
+      const at = paleoGridAt(sim.set, ageOf(t));
+      return { grid: at.grid, key: `sim:${sim.key}:${at.key}` };
+    }
+    if (source === 'earth') {
+      if (!this.earthTerrain) this.needEarthTerrain();
+      return this.earthTerrain ? { grid: this.earthTerrain, key: EARTH_TERRAIN_KEY } : null;
+    }
+    const params = source === 'planet' ? planetOf(space) : null;
+    if (!params) return null;
+    const key = planetKey(params), have = this.planets.get(key);
+    if (have && have !== 'making') return { grid: have, key };
+    if (!have) this.makePlanet(params, key);
+    return null;
+  }
+
+  private makePlanet(params: PlanetParams, key: string): void {
+    this.planets.set(key, 'making');
+    this.planetProgress = 0;
+    planetTerrain(params, (done) => { this.planetProgress = done; this.notify(); }).then(
+      (g) => { this.planets.set(key, g); this.planetProgress = null; this.notify(); },
+      (e: Error) => { this.planets.delete(key); this.planetProgress = null; this.toast(e.message, 'error'); },
+    );
+  }
+
+  /**
+   * The land cover of a map with the satellite look (D100), if it is ready: Earth's (loaded on first
+   * use), or a planet's worked out from its heights `ground` (sculpted or not), a moment after them.
+   */
+  coverOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, ground: { grid: ElevationGrid; key: string }, fine = true): TerrainCover | null {
+    const source = terrainSourceOf(space);
+    if (source === 'earth') {
+      if (!this.earthCover && !this.coverLoading) {
+        this.coverLoading = true;
+        loadEarthCover().then((c) => { this.coverLoading = false; this.set({ earthCover: c }); }, (e: Error) => { this.coverLoading = false; this.toast(e.message, 'error'); });
+      }
+      return this.earthCover;
+    }
+    // A simulated planet's land seen from space (D160): its biomes today, and at each earlier picture of its history
+    // its moment's own, blended between pictures (D167).
+    if (source === 'sim') {
+      const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
+      // (Today's land in detail, D279: its ground's colours at 5 km once made, the foundation's meanwhile.)
+      if (def && ground.key.includes(':relief:')) {
+        const r = this.groundOf(def);
+        // (D352: with the land's fine pattern where the map shows it.)
+        if (r?.groundBase) return fine && r.groundBaseFine ? { ...r.groundBaseFine, key: `ground:${this.reliefKeyOf(def)}:${GROUND_VERSION}:grain`, ice: true, trueLight: true }
+          : { ...r.groundBase, key: `ground:${this.reliefKeyOf(def)}:${GROUND_VERSION}`, ice: true, trueLight: true };
+      }
+      return def && age ? this.simCoverAt(def, Number(age[1])) : null;
+    }
+    const params = source === 'planet' ? planetOf(space) : null;
+    if (!params) return null;
+    const radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
+    const simple = coverSoon(ground.grid, ground.key, radiusKm, climateOf(params), () => this.notify());
+    // Coloured by the climate models (D169), once worked out (the simple colours meanwhile).
+    if (terrainLook(space)?.climate) return this.quickCoverFor(params, radiusKm, ground) ?? simple;
+    return simple;
+  }
+
+  private quickCovers = new Map<string, TerrainCover | 'making' | 'none'>();
+  /** A generated planet's land coloured by the climate models (D169), if worked out (otherwise it is started). */
+  private quickCoverFor(params: PlanetParams, radiusKm: number, ground: { grid: ElevationGrid; key: string }): TerrainCover | null {
+    const k = `quick-cover:${ground.key}:${radiusKm}`;
+    const have = this.quickCovers.get(k);
+    if (have === 'none' || have === 'making') return null;
+    if (have) return have;
+    this.quickCovers.set(k, 'making');
+    while (this.quickCovers.size > 3) this.quickCovers.delete(this.quickCovers.keys().next().value!);
+    quickPlanetCover(params, radiusKm, ground.grid).then(
+      (c) => { this.quickCovers.set(k, c ? { ...c, key: k } : 'none'); this.notify(); },
+      (e: Error) => { this.quickCovers.delete(k); this.toast(e.message, 'error'); },
+    );
+    return null;
+  }
+
+  /** Simulated planets' land seen from space through their histories (D167), the last two planets'. */
+  private simCoverSets = new Map<string, CoverSet & { asked: boolean[] }>();
+  /**
+   * A simulated planet's land cover at an age (million years ago), as far as it is ready: today's is made first, and
+   * the earlier pictures' all at once when an earlier moment is first shown (everything drawn again as each arrives).
+   */
+  simCoverAt(def: PlanetDefinition, age: number): TerrainCover | null {
+    const sim = this.simFor(def);
+    if (!sim) return null;
+    const key = `sim-cover:${contentKey({ def, params: simParams(def) })}`;
+    let set = this.simCoverSets.get(key);
+    if (!set) {
+      set = { ages: sim.set.ages, covers: sim.set.ages.map(() => null), key, asked: sim.set.ages.map(() => false) };
+      this.simCoverSets.set(key, set);
+      while (this.simCoverSets.size > 2) this.simCoverSets.delete(this.simCoverSets.keys().next().value!);
+    }
+    const s = set, ask = (i: number) => {
+      if (s.asked[i]) return;
+      s.asked[i] = true;
+      simCover(def, { frame: simCoverFrame(i, s.ages.length) }).then(
+        (c) => { s.covers[i] = { ...c, key: `${key}:${i}` }; this.notify(); },
+        // (Today's is asked for again next time; an earlier picture's is left to the pictures beside it.)
+        (e: Error) => { if (i === 0) { s.asked[i] = false; this.toast(e.message, 'error'); } },
+      );
+    };
+    ask(0);
+    if (age > 0) for (let i = 1; i < s.ages.length; i++) ask(i);
+    return coverAt(s, age);
+  }
+
+  /** The water running off simulated planets' land at each picture of their histories (D271), the last two planets'. */
+  private simRunoffs = new Map<string, Array<RiverRain | 'asked' | null>>();
+  /**
+   * The water that runs off a simulated planet's land at an age (million years ago), for its map's rivers: that of
+   * the history's picture nearest the moment, once worked out (asked for meanwhile; everything drawn again as it
+   * arrives). Null for a planet of the first calculation, whose rivers follow its heights alone.
+   */
+  simRunoffAt(def: PlanetDefinition, age: number): RiverRain | null {
+    if (def.engine !== 2) return null;
+    const sim = this.simFor(def);
+    if (!sim) return null;
+    const key = `sim-runoff:${contentKey({ def, params: simParams(def) })}`, ages = sim.set.ages;
+    let set = this.simRunoffs.get(key);
+    if (!set) {
+      set = ages.map(() => null);
+      this.simRunoffs.set(key, set);
+      while (this.simRunoffs.size > 2) this.simRunoffs.delete(this.simRunoffs.keys().next().value!);
+    }
+    let i = 0;
+    for (let k = 1; k < ages.length; k++) if (Math.abs(ages[k] - age) < Math.abs(ages[i] - age)) i = k;
+    const have = set[i], s = set;
+    if (have && have !== 'asked') return have;
+    if (!have) {
+      s[i] = 'asked';
+      simRunoff(def, { frame: simCoverFrame(i, ages.length) }).then((r) => { s[i] = r; this.notify(); }, () => { s[i] = null; });
+    }
+    return null;
+  }
+
+  /** Loads Earth's terrain unless it is there or on its way (everything is drawn again when it arrives). */
+  /** Simulated planets' land and sea through their histories (D156), by their definitions, made on first use. */
+  private sims = new Map<string, { set: PaleoSet; key: string } | 'making'>();
+  /** A simulated history being made: how far along (0 to 1), for the interface. */
+  simProgress: number | null = null;
+
+  /**
+   * (D277) Simulated planets' reliefs, by key (each quality its own, D285): being looked for in the project, being made,
+   * or none kept.
+   */
+  private reliefStates = new Map<string, 'loading' | 'making' | 'none'>();
+  /** A relief being made: how far along (0 to 1), of which quality, since when (for the time left), for the interface. */
+  reliefProgress: number | null = null;
+  reliefMaking: ReliefQuality | null = null;
+  private reliefSince = 0;
+  private reliefStop: AbortController | null = null;
+  /**
+   * A simulated planet's relief if it is made: its finest (D285: High's looked for in the project first, then
+   * Standard's; while a finer one is made, the coarser one meanwhile).
+   */
+  reliefOf(def: PlanetDefinition): ReliefMap | null {
+    if (!reliefFor(def)) return null;
+    for (const quality of QUALITIES) {
+      const have = reliefLoaded(def, quality);
+      if (have) return have;
+      const k = reliefKey(def, quality), state = this.reliefStates.get(k);
+      if (state === 'none' || state === 'making') continue;
+      if (!state) {
+        this.reliefStates.set(k, 'loading');
+        loadRelief(def, quality).then((m) => { if (this.reliefStates.get(k) === 'loading') this.reliefStates.set(k, 'none'); if (m) this.reliefStates.delete(k); this.notify(); }, () => { this.reliefStates.set(k, 'none'); this.notify(); });
+      }
+      return null;
+    }
+    return null;
+  }
+  /** The quality of the relief a planet's map uses (null: none yet). */
+  reliefQualityOf(def: PlanetDefinition | null): ReliefQuality | null {
+    if (!def || !this.reliefOf(def)) return null;
+    return bestLoaded(def)?.quality ?? null;
+  }
+  /** The key of the relief a planet's map uses (its quality's). */
+  reliefKeyOf(def: PlanetDefinition): string { return reliefKey(def, this.reliefQualityOf(def) ?? 'standard'); }
+  /** What there is of a planet's relief: made (or read), being made, being looked for, none, or none possible. */
+  reliefState(def: PlanetDefinition | null): 'ready' | 'making' | 'loading' | 'none' | 'unavailable' {
+    if (!def || !reliefFor(def)) return 'unavailable';
+    if (this.reliefOf(def)) return 'ready';
+    if (QUALITIES.some((q) => this.reliefStates.get(reliefKey(def, q)) === 'making')) return 'making';
+    return QUALITIES.every((q) => this.reliefStates.get(reliefKey(def, q)) === 'none') ? 'none' : 'loading';
+  }
+  /** The quality of a planet's relief being made, if one is. */
+  reliefMakingOf(def: PlanetDefinition | null): ReliefQuality | null {
+    if (!def) return null;
+    return QUALITIES.find((q) => this.reliefStates.get(reliefKey(def, q)) === 'making') ?? null;
+  }
+  /** About how long is left of a relief being made (s), once enough of it is done to tell. */
+  reliefSecondsLeft(): number | null {
+    const p = this.reliefProgress;
+    if (p === null || p < 0.05) return null;
+    return ((performance.now() - this.reliefSince) / 1000) * ((1 - p) / p);
+  }
+  /** Makes a planet's relief of a quality (minutes), and keeps it with the project; the map uses it once made. */
+  makeReliefFor(def: PlanetDefinition, quality: ReliefQuality = 'standard'): void {
+    if (!reliefFor(def) || reliefLoaded(def, quality) || this.reliefStop) return;
+    const k = reliefKey(def, quality);
+    this.reliefStates.set(k, 'making');
+    this.reliefProgress = 0; this.reliefMaking = quality; this.reliefSince = performance.now();
+    this.reliefStop = new AbortController();
+    this.notify();
+    const done = () => { this.reliefProgress = null; this.reliefMaking = null; this.reliefStop = null; };
+    makeRelief(def, { quality, signal: this.reliefStop.signal, onProgress: (f) => { this.reliefProgress = f; this.notifyLive(); } }).then(
+      () => { this.reliefStates.delete(k); done(); this.notify(); },
+      (e: Error) => { this.reliefStates.set(k, 'none'); done(); if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.notify(); },
+    );
+  }
+  /** Stops a relief being made. */
+  stopRelief(): void { this.reliefStop?.abort(); }
+  /** (D279) Simulated planets' ground on their reliefs: being made, or failed (not tried again this session), by the relief's key. */
+  private groundStates = new Map<string, 'making' | 'failed'>();
+  /** A planet's ground being made: how far along (0 to 1), for the interface. */
+  groundProgress: number | null = null;
+  /**
+   * A simulated planet's relief with its ground made (its land's colours at the relief's own level), if it is;
+   * otherwise, once its relief is there, the ground is started (in the background workers) and everything drawn again
+   * when it is.
+   */
+  groundOf(def: PlanetDefinition): ReliefMap | null {
+    const relief = this.reliefOf(def);
+    if (!relief) return null;
+    if (relief.groundBase) return relief;
+    const k = this.reliefKeyOf(def);
+    if (!this.groundStates.has(k)) {
+      this.groundStates.set(k, 'making');
+      this.groundProgress = 0;
+      makeGround(def, relief, { onProgress: (f) => { this.groundProgress = f; this.notifyLive(); } }).then(
+        () => { this.groundStates.delete(k); this.groundProgress = null; this.notify(); },
+        (e: Error) => { this.groundStates.set(k, 'failed'); this.groundProgress = null; if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.notify(); },
+      );
+    }
+    return null;
+  }
+  /** (D338) Simulated planets' lakes' shapes: being worked out, or failed (not tried again this session), by the relief's key. */
+  private lakeStates = new Map<string, 'making' | 'failed'>();
+  /**
+   * (D338) A simulated planet's lakes as shapes for its map (today's land in detail), if worked out; otherwise, once
+   * its relief is there, they are started (in a background worker: some seconds) and everything drawn again when
+   * they are.
+   */
+  lakesOf(def: PlanetDefinition): PlanetLakes | null {
+    const relief = this.reliefOf(def);
+    if (!relief) return null;
+    if (relief.lakeShapes) return relief.lakeShapes;
+    const k = this.reliefKeyOf(def);
+    if (!this.lakeStates.has(k)) {
+      this.lakeStates.set(k, 'making');
+      makeLakes(def, relief).then(
+        () => { this.lakeStates.delete(k); this.notify(); },
+        (e: Error) => { this.lakeStates.set(k, 'failed'); if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.notify(); },
+      );
+    }
+    return null;
+  }
+  /** Whether a planet's ground is being made. */
+  groundMaking(def: PlanetDefinition | null): boolean { return !!def && this.groundStates.get(this.reliefKeyOf(def)) === 'making'; }
+  /** A simulated planet's history, if it is ready (otherwise it is started, and everything drawn again when it is). */
+  simFor(def: PlanetDefinition): { set: PaleoSet; key: string } | null {
+    const k = contentKey({ def, params: simParams(def) });
+    const have = this.sims.get(k);
+    if (have && have !== 'making') return have;
+    if (!have) {
+      this.sims.set(k, 'making');
+      this.simProgress = 0;
+      simTerrain(def, { onProgress: (f) => { this.simProgress = f; this.notifyLive(); } }).then(
+        (r) => { this.sims.set(k, r); this.simProgress = null; this.notify(); },
+        (e: Error) => { this.sims.delete(k); this.simProgress = null; this.toast(e.message, 'error'); },
+      );
+    }
+    return null;
+  }
+
+  /** The maps of the Earth through geological time (D134), once loaded. */
+  paleo: PaleoSet | null = null;
+  private paleoLoading = false;
+  needPaleo(): void {
+    if (this.paleo || this.paleoLoading) return;
+    this.paleoLoading = true;
+    loadPaleo().then((p) => { this.paleoLoading = false; this.set({ paleo: p }); }, (e: Error) => { this.paleoLoading = false; this.toast(e.message, 'error'); });
+  }
+
+  needEarthTerrain(): void {
+    if (this.earthTerrain || this.terrainLoading) return;
+    this.terrainLoading = true;
+    loadEarthTerrain().then((g) => { this.terrainLoading = false; this.set({ earthTerrain: g }); }, (e: Error) => { this.terrainLoading = false; this.toast(e.message, 'error'); });
+  }
+
   get camera(): Camera {
-    let c = this.cameras.get(this.spaceId);
-    if (!c) { c = defaultCamera(); this.cameras.set(this.spaceId, c); }
+    const key = this.cameraKey(), picture = key !== this.spaceId;
+    let c = this.cameras.get(key);
+    const here = this.world?.get('map_space', this.spaceId);
+    if (!picture && isStarMap(here)) {
+      // A star map (D452 on) looks down at its plane, perhaps tilted; at first, all of it in view.
+      if (c && c.projection !== 'starPlane') c = undefined;
+      if (!c) { c = this.homeCamera(); this.cameras.set(key, c); this.atHome.add(this.spaceId); }
+    } else {
+      // A flat map is always seen in plan; a round map never is (nor a galaxy in three dimensions; its render always is).
+      const flat = picture || this.world?.get('map_space', this.spaceId)?.kind === 'plane';
+      if (c && (c.projection === 'flat') !== flat) c = undefined;
+      if (!c) {
+        // (D381) A flat map of its own rectangle opens with the whole of it in view; (D434) a galaxy's render, as its picture.
+        const sp = flat && !picture ? this.world?.get('map_space', this.spaceId) : null, f = flatOf(sp);
+        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : defaultCamera();
+        this.cameras.set(key, c);
+      }
+    }
     return c;
   }
-  setCamera(c: Camera) { this.cameras.set(this.spaceId, c); this.notify(); }
+  setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
+  /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
+  mapSize: [number, number] = [1260, 810];
+  /** The view that shows the whole of the current world. */
+  homeCamera(): Camera {
+    const cfg = starMapSettings(this.world?.get('map_space', this.spaceId));
+    if (cfg) return this.mapSize ? fitStarCamera(cfg.radiusLy, this.mapSize[0], this.mapSize[1]) : defaultStarCamera(cfg.radiusLy);
+    return { ...defaultCamera(), projection: this.cameras.get(this.spaceId)?.projection ?? 'equirectangular' };
+  }
+  /** Show the whole of the current world, and keep showing all of it if the map's panel changes size. */
+  goHome() { this.cameras.set(this.spaceId, this.homeCamera()); this.atHome.add(this.spaceId); this.notify(); }
+  /** The map's panel reports its size, so that "the whole map" can mean the whole of this panel. */
+  setMapSize(w: number, h: number) {
+    if (this.mapSize[0] === w && this.mapSize[1] === h) return;
+    this.mapSize = [w, h];
+    if (this.onStarMap && this.atHome.has(this.spaceId)) { this.cameras.set(this.spaceId, this.homeCamera()); this.notify(); }
+  }
+
+  /** Whether the current world is a star map (which has its own workspace). */
+  get onStarMap(): boolean { return isStarMap(this.world?.get('map_space', this.spaceId)); }
+  /** The stars and groups of the current star map (empty on a planet). */
+  get scene(): StarScene { return this.world && this.onStarMap ? starScene(this.world, this.spaceId) : EMPTY_SCENE; }
+  /** The borders worked out for the layer being drawn on, at the map's date (null on a planet, or when they are switched off). */
+  get borders(): BorderScene | null {
+    return this.world && this.engine && this.layerId && this.onStarMap ? borderScene(this.world, this.engine, this.spaceId, this.layerId, this.time) : null;
+  }
+  /** The border settings of the layer being drawn on (as last saved). */
+  get borderSettings(): BorderSettings { return borderSettings(this.world?.get('layer', this.layerId)); }
+  /**
+   * How a change to who holds stars is recorded just now: into the event being recorded, as a change
+   * on the map's date (in an event made for that date), or as the way things stand (a set-up or correction).
+   */
+  claimMode(): ClaimMode {
+    const ev = this.recordEventId ? this.world?.get('event', this.recordEventId) : null;
+    if (ev) return { kind: 'new', eventId: ev.id, at: compare(this.time, fromStore(ev.start_day, ev.start_ms)) > 0 ? this.time : null };
+    return this.claimWhen === 'change' ? { kind: 'auto', t: this.time } : { kind: 'correct', t: this.time };
+  }
+  /** The plan of the tool being filled in, worked out on the map as it stands (null: no tool is open). */
+  get planView(): PlanView | null {
+    if (!this.gen || !this.world || !this.engine || !this.onStarMap) return null;
+    const key = `${this.world.revision}|${this.spaceId}|${JSON.stringify(this.gen)}`;
+    if (this.planMemo?.key !== key) this.planMemo = { key, view: { plan: buildPlan(this.world, this.engine, this.spaceId, this.gen.recipe, this.gen.replaces), replaces: this.gen.replaces } };
+    return this.planMemo.view;
+  }
+  /** Open a history-writing tool with a recipe (the map shows what it would do until it is accepted or cancelled). */
+  startGen(recipe: Recipe, replaces: string | null = null) { this.stopPlay(); this.set({ gen: { recipe, replaces } }); }
+  /** Change part of the open tool's recipe. */
+  patchGen(patch: Partial<Recipe>) { if (this.gen) this.set({ gen: { ...this.gen, recipe: { ...this.gen.recipe, ...patch } as Recipe } }); }
+  cancelGen() { this.stopPlay(); if (this.gen) this.set({ gen: null }); }
+  /** Accept the open tool's plan: it becomes one event, which is then selected. */
+  acceptGen(): string | undefined {
+    const pv = this.planView;
+    if (!pv) return undefined;
+    if (pv.plan.problem) { this.toast(pv.plan.problem, 'error'); return undefined; }
+    this.stopPlay();
+    const r = this.execute((w) => applyPlan(w, this.spaceId, pv.plan, pv.replaces));
+    if (!r) return undefined;
+    const n = pv.plan.order.length;
+    this.set({ gen: null, selection: { kind: 'event', id: r.eventId }, ...(r.powerId ? { paintValue: r.powerId } : {}) });
+    this.fitTimelineTo(pv.plan.start, pv.plan.end);
+    this.toast(pv.replaces ? 'The event was written again.' : n ? `Written as one event: ${n} star${n === 1 ? '' : 's'}.` : 'Written as one event.');
+    return r.eventId;
+  }
+  /** Open the tool that wrote an event again, with the recipe it was made from. */
+  rerun(eventId: string): boolean {
+    const ev = this.world?.get('event', eventId);
+    const recipe = ev ? parseRecipe(ev.fields) : null;
+    const layer = recipe ? this.world!.get('layer', recipe.layerId) : null;
+    if (!ev || !recipe || !layer) return false;
+    if (layer.space_id !== this.spaceId) this.switchSpace(layer.space_id);
+    this.setStarMode('territory');
+    this.set({ layerId: layer.id, time: fromStore(recipe.start[0], recipe.start[1]), tool: recipe.kind === 'wave' || recipe.kind === 'retreat' ? 'wave' : recipe.kind === 'front' ? 'front' : 'select', gen: { recipe, replaces: eventId }, recordEventId: null });
+    return true;
+  }
+  /** Play the open tool's plan on the map: the date runs through it and then comes back. */
+  playPreview() {
+    const pv = this.planView;
+    if (!pv || pv.plan.problem) return;
+    const plan = pv.plan, back = this.time;
+    const lead = plan.end ? 0 : Math.min(lookWith(this.borderSettings.change, plan.look).days, 20 * DAYS_PER_YEAR);
+    const from = addMs(plan.start, -lead * MS_PER_DAY), until = plan.end ?? plan.start;
+    const years = diffMs(from, until) / MS_PER_DAY / DAYS_PER_YEAR;
+    if (!(years > 0)) return;
+    this.time = from;
+    this.startPlay({ until, back, rate: years / (plan.end ? 5 : 2.5) });
+  }
+  /** Start or stop the map's date running forward. */
+  togglePlay(on = !this.timePlaying) { if (on) this.startPlay(null); else this.stopPlay(); }
+  private startPlay(end: { until: Instant; back: Instant | null; rate: number } | null) {
+    this.stopPlay();
+    this.playEnd = end ?? { until: gregorian.fromCivil({ year: Math.floor(this.timeline.end) }), back: null, rate: 0 };
+    if (compare(this.time, this.playEnd.until) >= 0) { this.playEnd = null; return; }
+    this.timePlaying = true;
+    let last = performance.now();
+    const step = (now: number): void => {
+      const end = this.playEnd;
+      if (!this.timePlaying || !end) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      let t = addMs(this.time, (end.rate || this.playRate) * dt * DAYS_PER_YEAR * MS_PER_DAY);
+      if (compare(t, end.until) >= 0) {
+        t = end.until;
+        this.time = t;
+        this.timePlaying = false;
+        this.playEnd = null;
+        this.notify();
+        // A preview rests on its last picture for a moment, then the date goes back to where it was.
+        if (end.back) setTimeout(() => { if (!this.timePlaying && compare(this.time, end.until) === 0) this.setTime(end.back!); }, 900);
+        return;
+      }
+      this.time = t;
+      this.notify();
+      this.playFrame = requestAnimationFrame(step);
+    };
+    this.notify();
+    this.playFrame = requestAnimationFrame(step);
+  }
+  stopPlay() {
+    if (!this.timePlaying) return;
+    cancelAnimationFrame(this.playFrame);
+    const back = this.playEnd?.back ?? null;
+    this.timePlaying = false;
+    this.playEnd = null;
+    if (back) this.time = back;
+    this.notify();
+  }
+  /** Widen the timeline, if need be, to show a span of time. */
+  fitTimelineTo(a: Instant, b: Instant | null) {
+    const year = (t: Instant): number => t.day / 365.2425 + 1970;
+    const lo = year(a), hi = year(b ?? a), pad = Math.max(2, (hi - lo) * 0.1);
+    const { start, end } = this.timeline;
+    // Out of sight, at the very edge, or too small to see: show the span with room on both sides.
+    if (lo - pad < start || hi + pad > end || (hi - lo) < (end - start) * 0.04) {
+      const room = Math.max(10, (hi - lo) * 0.75);
+      this.set({ timeline: { start: lo - room, end: hi + room } });
+    }
+  }
+  /** The selected stars' ids (none unless stars are what is selected). */
+  get starIds(): string[] { return this.selection?.kind === 'stars' ? this.selection.ids : []; }
+
+  /** Look at another world of the project. */
+  switchSpace(id: string) {
+    if (!this.world?.get('map_space', id)) return;
+    const before = this.spaceId;
+    const layer = this.world.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], routeDraft: [], regionDraft: [], regionStars: [], contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', styleRouteKind: 'all', tool: 'select', treatyDraft: [], borderPreview: null, gen: null, timePlaying: false, starCompare: { at: null, ghost: false, gains: false } });
+    this.mapChanged(before);
+  }
+
+  /** Select stars: replacing the selection, adding to it, or flipping each one in or out of it. */
+  selectStars(ids: string[], how: 'replace' | 'add' | 'toggle' = 'replace') {
+    const now = this.starIds;
+    let next: string[];
+    if (how === 'replace') next = [...new Set(ids)];
+    else if (how === 'add') next = [...new Set([...now, ...ids])];
+    else { const flip = new Set(ids); next = [...now.filter((id) => !flip.has(id)), ...ids.filter((id) => !now.includes(id))]; }
+    this.set({ selection: next.length ? { kind: 'stars', ids: next } : null });
+  }
+
+  /** Change mode on a star map, dropping whatever the new mode has no use for. */
+  setStarMode(mode: StarMode) {
+    const k = this.selection?.kind;
+    const things = k === 'route' || k === 'place' || k === 'region';
+    const keep = this.selection && (mode === 'stars' ? k === 'stars' || k === 'starGroup' || things : mode === 'territory' ? k !== 'stars' && k !== 'starGroup' && !things : k === 'stars' || k === 'starGroup' || k === 'entity' || things);
+    this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null, treatyDraft: [], measure: [], borderPreview: null, lookPreview: null, gen: mode === 'territory' ? this.gen : null, timePlaying: false });
+  }
+
+  /** Bring a star to the middle of the view (zooming in if the view is far out). */
+  centreOn(star: Pick<Star, 'lon' | 'lat'>, minZoom?: number) {
+    const c = this.camera;
+    this.setCamera({ ...c, lon: star.lon, lat: star.lat, zoom: minZoom === undefined ? c.zoom : Math.max(c.zoom, minZoom) });
+  }
 
   async loadApp() {
+    loadBasemap().then((b) => {
+      this.set({ basemap: b });
+      // The detailed coastlines follow in the background (unless the working view does without them),
+      // so that the first close look at a coast does not have to wait for them.
+      if (this.viewSettings.coast === 'full') setTimeout(() => { loadBasemapDetail(b).then(() => this.notify(), () => undefined); }, 1500);
+    }, (e: Error) => this.toast(e.message, 'error'));
     loadBasemap().then((b) => this.set({ basemap: b }), (e: Error) => this.toast(e.message, 'error'));
+    // The shipped typefaces arrive a moment after the first picture; the map is then drawn again with them.
+    ensureFonts().then(() => { this.fontsLoaded++; this.notify(); });
     const info = await Api.app();
     this.appVersion = info.version;
     this.projectsDir = info.projectsDir;
@@ -131,9 +1503,122 @@ class AppStore {
     this.notify();
   }
 
-  async createProject(name: string, worldName: string, radiusKm: number) {
-    const info = await Api.createProject(name, { name: worldName, radiusKm });
+  /** A new project (D235): with no map yet, opened in Map Studio with the gallery of maps in front. */
+  async createProject(name: string) {
+    const info = await Api.createProject(name, null);
+    // (Made from the projects popup over an open project, D440: that one is closed first, as by Close project.)
+    if (this.projectId) this.closeProject();
     await this.openProject(info.id);
+    this.openGallery();
+  }
+  /** Design (D236): the Looks panel in front, in the page worked in if it holds one, else in the Looks studio. */
+  design() {
+    if (!panelOn('looks', this.pageNow())) this.setPage('looks');
+    this.openPanel('looks');
+  }
+  /**
+   * A shape drawn with the Looks studio's tools (S8, D251): into the drawing chosen of the country designed, or into a
+   * new one over its others (then chosen), made with the line and fill set for a new drawing. One undo step.
+   */
+  drawShape(shape: DrawShape) {
+    const sel = this.selection, w = this.lookWorld ?? this.world;
+    const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
+    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country to draw on its design: click it with Select, or choose it in the lists.'); return; }
+    const chosen = this.drawingId ? drawingsOfEntity(e).find((d) => d.id === this.drawingId) ?? null : null;
+    // (A pattern, D254, holds a tile, not the land: laid on the land again to be drawn into.)
+    if (chosen?.mode === 'pattern') { this.toast(`"${chosen.name}" is a pattern that follows ${e.name}: lay it on the land (in its Looks) to draw into it.`); return; }
+    const into = chosen ? chosen.id : null;
+    const id = this.executeLooks((wd) => addDrawingShape(wd, e.id, into, shape, { stroke: this.drawNew.stroke, fill: this.drawNew.fill }));
+    if (id !== undefined && id !== this.drawingId) this.set({ drawingId: id });
+  }
+  /** Words written at a place with the Text tool (D253), asked for, then drawn as a shape is. */
+  async writeText(at: DrawLL) {
+    const sel = this.selection, w = this.lookWorld ?? this.world;
+    const e = sel?.kind === 'entity' && w ? w.get('entity', sel.id) : null;
+    if (!e || (e.type_id !== 'polity' && e.type_id !== 'faction')) { this.toast('Choose a country to write on its design: click it with Select, or choose it in the lists.'); return; }
+    const words = await this.askText('Text', `The words, written on the design of ${e.name}`, '', 'Write');
+    if (words) this.drawShape({ kind: 'text', at, text: words, ...this.textStyle, angle: 0 });
+  }
+  /** A drawing taken away from a country's design (D251); the country designed again. */
+  removeDrawing(owner: string, id: string) {
+    if (this.executeLooks((wd) => removeDrawing(wd, owner, id)) !== undefined) this.set({ drawingId: null });
+  }
+  /**
+   * An event drawn into (D243): History in front, recording into it (from its start unless the date viewed is within
+   * it), a drawing tool in hand.
+   */
+  drawInHistory(id: string) {
+    if (!this.world?.get('event', id)) return;
+    this.setPage('history');
+    this.set({ selection: { kind: 'event', id }, multi: null });
+    this.recordInto(id);
+  }
+
+  /**
+   * What is drawn goes into an event without asking (D243, D244): from its start unless the date viewed is within it,
+   * a drawing tool in hand; or (null) into none, the drawing asking again.
+   */
+  recordInto(id: string | null) {
+    const e = id ? this.world?.get('event', id) : null;
+    if (!e) { this.set({ recordEventId: null }); return; }
+    const start = fromStore(e.start_day, e.start_ms), end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : start;
+    const inside = compare(this.time, start) >= 0 && compare(this.time, end) <= 0;
+    this.set({ recordEventId: e.id, time: inside ? this.time : start, tool: this.tool === 'select' ? 'lasso' : this.tool });
+  }
+
+  /** A shot of an event (D243): its time (a month after a moment), the map as viewed, named for it; Presentation in front. */
+  shotOfEvent(id: string) { this.shotOfEvents([id]); }
+
+  /**
+   * A shot of events (D243, D245: "Make a shot of these events"): from the first's start to the last's end (a month
+   * after a moment), the map as viewed, named for them; Presentation in front with it chosen. One undo step.
+   */
+  shotOfEvents(ids: string[]) {
+    const w = this.world;
+    const evs = (w ? ids.map((id) => w.get('event', id)).filter((e): e is EventRow => !!e) : []).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
+    if (!w || !evs.length) return;
+    const start = fromStore(evs[0].start_day, evs[0].start_ms);
+    const last = evs.reduce((m, e) => { const t = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : fromStore(e.start_day, e.start_ms); return compare(t, m) > 0 ? t : m; }, start);
+    const end = last.day > start.day ? last : add(start, 30);
+    const name = evs.length === 1 ? evs[0].name : `${evs[0].name} to ${evs[evs.length - 1].name}`;
+    const settings = defaultShot(this.spaceId, this.camera, start, end);
+    if (this.branch !== MAIN_BRANCH) settings.branch = this.branch;
+    const sid = this.execute((wd) => ({ ...createSequence(wd, name, settings), label: evs.length === 1 ? `A shot of "${name}"` : `A shot of ${evs.length} events` }));
+    if (!sid) return;
+    this.setPage('shots');
+    this.set({ shotId: sid, shotFrame: 0, presentCamera: null, playing: false });
+  }
+
+
+  /**
+   * The Timeline studio's own panels (D241): Groups, Types, Branches and Statistics brought to the front where the
+   * page has them; elsewhere, what they hold in a dialog.
+   */
+  panelOrDialog(id: PanelId, dialog: DialogName) {
+    if (panelOn(id, this.pageNow())) this.openPanel(id);
+    else this.set({ dialog });
+  }
+  /** Map Studio's gallery of maps in front (New map). */
+  openGallery() {
+    this.setPage('map');
+    this.openPanel('gallery');
+  }
+
+  /**
+   * (D440) A project chosen in the projects popup. Over an open project: the same one, and the popup only closes;
+   * another, and the open one is closed first (its picture taken), exactly as by Close project and opening from the
+   * start.
+   */
+  async switchProject(id: string) {
+    if (this.projectId === id) { this.set({ dialog: null }); return; }
+    if (this.projectId) this.closeProject();
+    await this.openOrRecover(id);
+  }
+  /** (D440) The projects popup over the open project (File › Projects…): its picture is taken afresh for its tile. */
+  showProjects() {
+    try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
+    Api.projects().then((projects) => this.set({ projects }), () => undefined);
+    this.set({ dialog: 'projects' });
   }
 
   /** Open a project; if its file is damaged, offer to recover it from its newest healthy backup. */
@@ -160,35 +1645,191 @@ class AppStore {
     this.notify();
     try {
       const data = await Api.open(id);
-      this.world = World.fromSnapshot(data.snapshot);
-      this.engine = new Engine(this.world);
+      // (The rows just read are the world's to keep: nothing else holds them.)
+      this.world = World.fromSnapshot(data.snapshot, true);
+      this.engines = new Map();
+      this.useBranch(MAIN_BRANCH);
       this.projectId = id;
+      setFoundationProject(id);
+      // (A planet's relief is looked for in this project afresh, D277; its ground made afresh, D279.)
+      this.reliefStates.clear();
+      this.groundStates.clear();
+      setAssetBase(`/api/projects/${encodeURIComponent(id)}/assets/`, () => this.notify());
+      // (D391) A city's pictures from far are made a few at a time: the map is drawn again as they come.
+      this.renderer.flatPainter.onTiles = () => this.notify();
       this.projectDir = data.dir;
       this.journal = data.journal;
       const spaces = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
       this.spaceId = spaces[0]?.id ?? '';
       this.restoreView(id);
+      this.drafts = [];
+      this.draftId = null;
+      Api.drafts(id).then((d) => { if (this.projectId === id) this.set({ drafts: d, draftId: d.find((x) => x.spaceId === this.spaceId)?.id ?? null }); }, () => undefined);
       this.layerId = this.world.all('layer').find((l) => l.space_id === this.spaceId && l.kind === 'partition')?.id ?? '';
       this.selection = null;
       this.recordEventId = null;
       this.pending = null;
       this.shotId = null;
+      this.measure = [];
+      this.routeDraft = [];
+      this.regionDraft = [];
+      this.regionStars = [];
+      this.contextMenu = null;
+      this.palette = false;
+      this.brushGroupId = null;
+      this.starFilter = NO_STAR_FILTER;
+      this.tool = 'select';
+      this.paintValue = null;
+      this.treatyDraft = [];
+      this.borderPreview = null;
+      this.gen = null;
+      this.timePlaying = false;
+      this.starCompare = { at: null, ghost: false, gains: false };
       this.halted = false;
       this.offline = null;
       this.fitTimeline();
       try { localStorage.setItem('mapmaker.lastProject', id); } catch { /* storage may be unavailable */ }
+      // (D440) The desktop app's window, small while it showed the projects alone, is made full.
+      Api.windowFull().catch(() => undefined);
     } finally {
       this.busy = null;
       this.notify();
     }
   }
 
+  // ---------------------------------------------------------------- border pen drafts
+
+  /** Unfinished border-pen lines of the open project (kept in its folder, outside the history). */
+  drafts: BorderDraft[] = [];
+  draftId: string | null = null;
+  private draftTimer: ReturnType<typeof setTimeout> | undefined;
+
+  get draft(): BorderDraft | null { return this.drafts.find((d) => d.id === this.draftId) ?? null; }
+  /** Finish the current draft (set by the map view, which knows the zoom for snapping). */
+  finishDraft: () => void = () => {};
+
+  private saveDraftsSoon() {
+    const id = this.projectId;
+    if (!id) return;
+    clearTimeout(this.draftTimer);
+    const drafts = this.drafts;
+    this.draftTimer = setTimeout(() => { Api.saveDrafts(id, drafts).catch((e: Error) => this.toast(`The border draft could not be saved: ${e.message}`, 'error')); }, 300);
+  }
+
+  private changeDraft(id: string, change: (d: BorderDraft) => BorderDraft | null) {
+    this.drafts = this.drafts.flatMap((d) => { if (d.id !== id) return [d]; const n = change(d); return n ? [{ ...n, updated: new Date().toISOString() }] : []; });
+    if (this.draftId && !this.drafts.some((d) => d.id === this.draftId)) this.draftId = null;
+    this.saveDraftsSoon();
+    this.notify();
+  }
+
+  /** Start a new draft on the map being viewed (it becomes the current one). */
+  newDraft(): string {
+    const n = this.drafts.filter((d) => d.spaceId === this.spaceId).length + 1;
+    const d: BorderDraft = { id: `draft_${Date.now().toString(36)}_${Math.round(Math.random() * 1e6).toString(36)}`, name: `Border draft ${n}`, spaceId: this.spaceId, owner: this.paintValue, points: [], pieces: [], updated: new Date().toISOString() };
+    this.drafts = [...this.drafts, d];
+    this.draftId = d.id;
+    this.saveDraftsSoon();
+    this.notify();
+    return d.id;
+  }
+
+  /** Add a point to the current draft; `newPiece` starts a new piece (pressing again after letting go). */
+  penAdd(ll: [number, number], newPiece: boolean) {
+    const id = this.draft && this.draft.spaceId === this.spaceId ? this.draftId! : this.newDraft();
+    if (newPiece) this.penRedo = []; // a new piece ends what can be put back
+    // (Drawn freehand after curves, D232: the curves are kept as the points they make.)
+    this.changeDraft(id, (d) => ({ ...withoutCurve(d), points: [...d.points, ll], pieces: newPiece ? [...d.pieces, d.points.length] : d.pieces }));
+  }
+
+  /**
+   * The current draft's curves set (D232; a new draft if none): the path after the points drawn freehand before them,
+   * laid out as points. `edit`: a change to anchors already there (nothing to put back is lost); otherwise an anchor added.
+   */
+  penCurve(anchors: Anchor[], edit = false) {
+    const id = this.draft && this.draft.spaceId === this.spaceId ? this.draftId! : this.newDraft();
+    if (!edit) this.penRedo = [];
+    this.changeDraft(id, (d) => curveDraft(d, anchors));
+  }
+
+  /** The points of the last piece drawn, replaced (by the piece made to follow the land, D148). */
+  penReplaceLastPiece(points: Array<[number, number]>) {
+    const d = this.draft;
+    if (!d || !d.pieces.length || points.length < 1) return;
+    const from = d.pieces[d.pieces.length - 1];
+    this.changeDraft(d.id, (x) => ({ ...x, points: [...x.points.slice(0, from), ...points] }));
+  }
+
+  /** Take back the last piece drawn (it can be put back with penRedoPiece until a new piece is drawn). */
+  penUndoPiece() {
+    const d = this.draft;
+    if (!d || !d.pieces.length) return;
+    // (In curves, D232: the last anchor.)
+    if (d.curve?.length) {
+      const last = d.curve[d.curve.length - 1];
+      this.penRedoCurve = [...(this.penRedoCurve.length && this.penRedoDraft === d.id ? this.penRedoCurve : []), last];
+      this.penRedo = [];
+      this.penRedoDraft = d.id;
+      this.changeDraft(d.id, (x) => (x.curve!.length > 1 ? curveDraft(x, x.curve!.slice(0, -1)) : { ...withoutCurve(x), points: x.points.slice(0, x.curveStart ?? 0), pieces: x.pieces.filter((k) => k < (x.curveStart ?? 0)) }));
+      return;
+    }
+    const from = d.pieces[d.pieces.length - 1];
+    this.penRedo = [...(this.penRedo.length && this.penRedoDraft === d.id ? this.penRedo : []), d.points.slice(from)];
+    this.penRedoDraft = d.id;
+    this.changeDraft(d.id, (x) => ({ ...x, points: x.points.slice(0, from), pieces: x.pieces.slice(0, -1) }));
+  }
+
+  /** Put back the piece last taken back. */
+  penRedoPiece() {
+    const d = this.draft;
+    if (d && this.penRedoDraft === d.id && this.penRedoCurve.length) {
+      const a = this.penRedoCurve[this.penRedoCurve.length - 1];
+      this.penRedoCurve = this.penRedoCurve.slice(0, -1);
+      this.changeDraft(d.id, (x) => curveDraft(x, [...(x.curve ?? []), a]));
+      return;
+    }
+    if (!d || this.penRedoDraft !== d.id || !this.penRedo.length) return;
+    const piece = this.penRedo[this.penRedo.length - 1];
+    this.penRedo = this.penRedo.slice(0, -1);
+    this.changeDraft(d.id, (x) => ({ ...x, points: [...x.points, ...piece], pieces: [...x.pieces, x.points.length] }));
+  }
+
+  /** Pieces taken back from the current draft, to put back (last first). */
+  private penRedo: Array<Array<[number, number]>> = [];
+  /** Anchors taken back from the current draft's curves (D232), to put back (last first). */
+  private penRedoCurve: Anchor[] = [];
+  private penRedoDraft: string | null = null;
+
+  discardDraft(id: string) { this.changeDraft(id, () => null); }
+  renameDraft(id: string, name: string) { this.changeDraft(id, (d) => ({ ...d, name })); }
+  setDraftOwner(id: string, owner: string | null) { this.changeDraft(id, (d) => ({ ...d, owner })); }
+
+  /** Make another draft the current one (and show its map and owner). */
+  resumeDraft(id: string) {
+    const d = this.drafts.find((x) => x.id === id);
+    if (!d) return;
+    const layerId = d.spaceId === this.spaceId ? this.layerId : this.world?.all('layer').find((l) => l.space_id === d.spaceId && l.kind === 'partition')?.id ?? '';
+    this.set({ draftId: id, spaceId: d.spaceId, layerId, paintValue: d.owner, tool: 'pen' });
+  }
+
+  /** Called as a project is closed, while it is still there (its small picture is taken, D372). */
+  beforeClose: (() => void) | null = null;
+  /** When a project's small picture was last kept (the projects page fetches them anew). */
+  thumbsAt = 0;
+
   closeProject() {
+    try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
     this.projectId = null;
+    setFoundationProject(null);
+    this.reliefStates.clear();
+    this.groundStates.clear();
     this.world = null;
     this.engine = null;
+    this.engines = new Map();
+    this.branch = MAIN_BRANCH;
     this.selection = null;
     this.mode = 'world';
+    this.dialog = null;
     void this.loadApp();
     this.notify();
   }
@@ -206,14 +1847,22 @@ class AppStore {
   execute<T>(fn: (w: World, e: Engine) => CommandResult<T>): T | undefined {
     if (!this.world || !this.engine || !this.projectId) return undefined;
     if (this.halted) { this.toast('Changes cannot be saved right now, so editing is paused.', 'error'); return undefined; }
+    // An undo or redo on its way changes the map when it arrives: a change made meanwhile would be built on what is about to go.
+    if (this.stepping) { this.toast('One moment: the undo is still being applied.'); return undefined; }
     let r: CommandResult<T>;
+    takeLockedSkipped();
     try {
       r = fn(this.world, this.engine);
     } catch (e) {
+      takeLockedSkipped();
       this.toast((e as Error).message, 'error');
       this.notify();
       return undefined;
     }
+    // Land of locked countries that the edit left as it was (D87).
+    const kept = takeLockedSkipped();
+    if (kept.length) this.toast(`Locked, so left as ${kept.length === 1 ? 'it was' : 'they were'}: ${kept.length > 4 ? `${kept.slice(0, 4).join(', ')} and ${kept.length - 4} more` : kept.join(', ')}.`);
+    this.validateSelection();
     this.notify();
     if (r.diffs.length) {
       const projectId = this.projectId;
@@ -262,11 +1911,38 @@ class AppStore {
   undo() { this.historyStep('undo'); }
   redo() { this.historyStep('redo'); }
 
+  /**
+   * How many problems History Health has found, as last counted. Counting compares every change
+   * with every other, which takes a while on a long history: so the count follows edits a moment
+   * later instead of holding each one up (the dialog itself always shows the current list).
+   */
+  private problems: { engine: Engine | null; revision: number; count: number; timer: ReturnType<typeof setTimeout> | undefined } = { engine: null, revision: -1, count: 0, timer: undefined };
+  problemCount(): number {
+    const engine = this.engine, p = this.problems;
+    if (!engine) return 0;
+    const revision = engine.revision;
+    if (p.engine !== engine) { clearTimeout(p.timer); this.problems = { engine, revision, count: engine.conflicts.length, timer: undefined }; return this.problems.count; }
+    if (p.revision !== revision) {
+      clearTimeout(p.timer);
+      p.timer = setTimeout(() => {
+        if (this.engine !== engine) return;
+        const count = engine.conflicts.length, changed = count !== p.count;
+        p.revision = engine.revision; p.count = count;
+        if (changed) this.notify();
+      }, 300);
+    }
+    return p.count;
+  }
+
+  /** Undo and redo steps asked for and not yet applied. */
+  private stepping = 0;
+
   private historyStep(which: 'undo' | 'redo') {
     if (!this.projectId || this.halted) return;
     const id = this.projectId;
+    this.stepping++;
     this.queue = this.queue.then(async () => {
-      if (this.halted) return;
+      if (this.halted) { this.stepping--; return; }
       try {
         const res = which === 'undo' ? await Api.undo(id) : await Api.redo(id);
         if (res.diffs.length && this.world) this.world.applyDiffs(res.diffs);
@@ -277,32 +1953,87 @@ class AppStore {
         this.offline = `${which === 'undo' ? 'Undo' : 'Redo'} failed: ${(e as Error).message}`;
         if (e instanceof ApiError) await this.reloadFromDisk();
       }
+      this.stepping--;
       this.validateSelection();
       this.notify();
     });
   }
 
   validateSelection() {
+    // The map viewed may have gone (its creation undone): the first map left is shown instead.
+    // (D450) Or none was shown (the last map deleted) and one is back.
+    if (this.world && !this.world.get('map_space', this.spaceId) && (this.spaceId || this.world.all('map_space').length)) {
+      const first = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order)[0];
+      this.spaceId = first?.id ?? '';
+      this.layerId = first ? this.world.all('layer').find((l) => l.space_id === first.id && l.kind === 'partition')?.id ?? '' : '';
+      this.selection = null;
+    }
+    if (this.world && this.layerId && !this.world.get('layer', this.layerId)) {
+      this.layerId = this.world.all('layer').find((l) => l.space_id === this.spaceId && l.kind === 'partition')?.id ?? '';
+    }
     const s = this.selection;
-    if (!s || !this.world) return;
+    if (!this.world) return;
+    if (this.brushGroupId && !this.world.get('star_group', this.brushGroupId)) this.brushGroupId = null;
+    this.measure = this.measure.filter((m) => !('starId' in m) || !!this.world!.get('star', m.starId));
+    if (this.routeDraft.some((st) => 'star' in st && !this.world!.get('star', st.star))) this.routeDraft = this.routeDraft.filter((st) => !('star' in st) || !!this.world!.get('star', st.star));
+    if (this.regionStars.some((id) => !this.world!.get('star', id))) this.regionStars = this.regionStars.filter((id) => !!this.world!.get('star', id));
+    if (this.paintValue && !this.world.get('entity', this.paintValue)) this.paintValue = null;
+    if (this.borderPreview && !this.world.get('layer', this.borderPreview.layerId)) this.borderPreview = null;
+    if (this.gen && (!this.world.get('layer', this.gen.recipe.layerId) || (this.gen.replaces && !this.world.get('event', this.gen.replaces)))) this.gen = null;
+    if (!s) return;
+    if (s.kind === 'handle' || s.kind === 'treaty' || s.kind === 'alliance') {
+      const b = this.borderSettings;
+      const list: Array<{ id: string }> = s.kind === 'handle' ? b.handles : s.kind === 'treaty' ? b.lines : b.alliances;
+      if (!list.some((x) => x.id === s.id)) this.selection = null;
+    }
     if (s.kind === 'entity' && !this.world.get('entity', s.id)) this.selection = null;
     if (s.kind === 'event' && !this.world.get('event', s.id)) this.selection = null;
     if (s.kind === 'shot' && !this.world.get('sequence', s.id)) this.selection = null;
+    if (s.kind === 'starGroup' && !this.world.get('star_group', s.id)) this.selection = null;
+    if (s.kind === 'route' && this.world.get('star_route', s.id)?.space_id !== this.spaceId) this.selection = null;
+    if (s.kind === 'place' && this.world.get('star_place', s.id)?.space_id !== this.spaceId) this.selection = null;
+    if (s.kind === 'region' && this.world.get('star_region', s.id)?.space_id !== this.spaceId) this.selection = null;
+    if (s.kind === 'stars') {
+      const ids = s.ids.filter((id) => this.world!.get('star', id)?.space_id === this.spaceId);
+      if (ids.length !== s.ids.length) this.selection = ids.length ? { kind: 'stars', ids } : null;
+    }
     if (this.recordEventId && !this.world.get('event', this.recordEventId)) this.recordEventId = null;
     if (this.shotId && !this.world.get('sequence', this.shotId)) this.shotId = null;
   }
 
-  setTime(t: Instant) { this.time = t; this.notify(); }
+  /** Go to a date; `live`: while scrubbing (the panels catch up when the scrubbing pauses). */
+  /** When the moment shown was last changed by dragging (performance.now()): while that goes on, the map places names less finely (see MapView). */
+  timeDraggedAt = -Infinity;
+  setTime(t: Instant, live = false) { this.time = t; if (live) { this.timeDraggedAt = performance.now(); this.notifyLive(); } else this.notify(); }
+
+  /** After the map shown changed: the timeline fitted again when geological time (D134, D156) comes or goes. */
+  mapChanged(before: string): void {
+    // (D482) On or off a star map, its working state starts afresh (whichever way the map was changed).
+    if (before !== this.spaceId && (this.onStarMap || isStarMap(this.world?.get('map_space', before)))) {
+      this.set({ measure: [], routeDraft: [], regionDraft: [], regionStars: [], contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', styleRouteKind: 'all', treatyDraft: [], borderPreview: null, lookPreview: null, gen: null, timePlaying: false, starCompare: { at: null, ghost: false, gains: false } });
+    }
+    const was = isGeologicalMap(this.world?.get('map_space', before)), now = isGeologicalMap(this.world?.get('map_space', this.spaceId));
+    if (was !== now || (now && before !== this.spaceId)) { this.fitTimeline(); this.notify(); }
+  }
 
   fitTimeline() {
     if (!this.world) return;
-    const ys = this.world.all('event').filter((e) => e.id !== 'evt_base').flatMap((e) => {
+    // The Earth through geological time (D134), or a simulated planet's history (D156): all of its span, with the events in it.
+    const here = this.world.get('map_space', this.spaceId);
+    if (isGeologicalMap(here)) {
+      const sim = simOf(here), span = sim ? (simParams(sim).durationMyr ?? 500) * 1e6 : 540e6;
+      const years = this.world.all('event').filter((e) => !isBaseEvent(e.id)).map((e) => e.start_day / 365.2425 + 1970);
+      this.timeline = { start: Math.min(PRESENT_YEAR - span * 1.01 - 5e6, ...years), end: Math.max(PRESENT_YEAR + 50, ...years) };
+      return;
+    }
+    const ys = this.world.all('event').filter((e) => !isBaseEvent(e.id)).flatMap((e) => {
       const a = (e.start_day / 365.2425) + 1970;
       const b = e.end_day !== null ? (e.end_day / 365.2425) + 1970 : a;
       return [a, b];
     });
     if (ys.length === 0) { this.timeline = { start: 900, end: 2100 }; return; }
-    const lo = Math.min(...ys), hi = Math.max(...ys);
+    let lo = Infinity, hi = -Infinity;
+    for (const y of ys) { if (y < lo) lo = y; if (y > hi) hi = y; }
     const pad = Math.max(5, (hi - lo) * 0.15);
     this.timeline = { start: lo - pad, end: hi + pad };
   }
@@ -314,4 +2045,24 @@ export type Store = AppStore;
 export function useStore(): AppStore {
   useSyncExternalStore(store.subscribe, () => store.version);
   return store;
+}
+
+/** As useStore, for the few components that follow the view as it moves (the map, the timeline's cursor, the date and frame readouts). */
+export function useLive(): AppStore {
+  useSyncExternalStore(store.subscribeLive, () => store.liveVersion);
+  return store;
+}
+
+/** A draft without its curves (D232): the points they made kept as drawn freehand. */
+function withoutCurve(d: BorderDraft): BorderDraft {
+  if (!d.curve) return d;
+  const { curve: _c, curveStart: _s, ...rest } = d;
+  return rest;
+}
+
+/** A draft with its curves set (D232): the points before them as they were, then the curves laid out as points. */
+function curveDraft(d: BorderDraft, anchors: Anchor[]): BorderDraft {
+  const start = d.curve ? d.curveStart ?? 0 : d.points.length;
+  const head = d.points.slice(0, start), pieces = d.pieces.filter((k) => k < start);
+  return { ...d, curve: anchors, curveStart: start, points: [...head, ...flatten(anchors, false)], pieces: [...pieces, ...anchorIndices(anchors).map((k) => start + k)] };
 }

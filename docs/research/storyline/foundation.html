@@ -1,0 +1,157 @@
+<!doctype html><meta charset="utf-8">
+<style>body{margin:0;background:#0b0f14}.m{display:block;margin:0 0 30px}text{font-family:"Liberation Sans","DejaVu Sans",Arial,sans-serif}</style>
+<div id="root"></div>
+<script>
+const E=(s)=>s.replace(/&/g,'&amp;');
+const T=(x,y,s,o={})=>`<text x="${x}" y="${y}" fill="${o.fill??'#e8eef4'}" font-size="${o.size??13}" font-weight="${o.bold?700:400}" text-anchor="${o.anchor??'start'}" ${o.italic?'font-style="italic"':''} ${o.extra??''}>${E(s)}</text>`;
+const R=(x,y,w,h,fill,o={})=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r??0}" fill="${fill}" ${o.stroke?`stroke="${o.stroke}" stroke-width="${o.sw??1}"`:''} ${o.dash?`stroke-dasharray="${o.dash}"`:''} ${o.op?`opacity="${o.op}"`:''}/>`;
+const L=(d,stroke,w=4,o={})=>`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${o.dash?`stroke-dasharray="${o.dash}"`:''} ${o.op?`opacity="${o.op}"`:''}/>`;
+const S=(x0,y0,x1,y1)=>`M${x0},${y0} C${(x0+x1)/2},${y0} ${(x0+x1)/2},${y1} ${x1},${y1}`;
+const SV=(x0,y0,x1,y1)=>`M${x0},${y0} C${x0},${(y0+y1)/2} ${x1},${(y0+y1)/2} ${x1},${y1}`;
+const C=(x,y,r,fill,o={})=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${o.stroke?`stroke="${o.stroke}" stroke-width="${o.sw??2}"`:''}/>`;
+const svg=(id,w,h,b)=>`<svg id="${id}" class="m" xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${b}</svg>`;
+const BLUE='#6b9bd1',ORANGE='#e0a458',TEAL='#5fb3a3',PURPLE='#b08be0',PINK='#ff8fa3',RED='#d9695f',GREY='#8a97a6',BG='#10161d';
+const dot=(x,y,c,r=6)=>C(x,y,r,BG,{stroke:c,sw:3});
+const card=(x,y,w=54,lines=2,c='#3a4a5c')=>{let s=R(x-w/2,y,w,5,'#c9d4df',{r:2});for(let i=0;i<lines;i++)s+=R(x-w/2,y+9+i*6,w*(i===lines-1?0.6:0.9),3,c,{r:1});return s;};
+
+// ============ F1: the foundation ============
+function F1(){
+  const W=1800,H=900;let s=R(0,0,W,H,BG);
+  s+=T(40,50,'The foundation: four building blocks',{size:26,bold:true})+T(40,78,'Every chart you sent is made of these four, and nothing else.',{size:15,fill:GREY});
+  // example area
+  const X0=60,X1=1180,top=120,bot=640;
+  // sections
+  s+=R(X0,top,520,bot-top,'rgba(107,155,209,0.07)',{r:10})+R(X0+530,top,X1-X0-530,bot-top,'rgba(224,164,88,0.07)',{r:10});
+  s+=T(X0+18,top+30,'AGE OF FOUNDING',{size:14,bold:true,fill:'#9db7d6',extra:'letter-spacing="2"'})+T(X0+548,top+30,'AGE OF KINGS',{size:14,bold:true,fill:'#e3c08f',extra:'letter-spacing="2"'});
+  // lines
+  const y1=300,y2=470;
+  s+=L(`M${X0+30},${y1} L${X1-20},${y1}`,BLUE,6);
+  s+=L(S(X0+330,y1,X0+430,y2)+` L${X0+640},${y2} `+S(X0+640,y2,X0+720,y1+9).slice(1+`${X0+640},${y2}`.length)+` L${X0+860},${y1+9} `+S(X0+860,y1+9,X0+940,y2).slice(1+`${X0+860},${y1+9}`.length)+` L${X1-20},${y2}`,ORANGE,6);
+  s+=T(X0+34,y1-16,'Kingdom of Sel',{size:13,bold:true,fill:BLUE})+T(X0+450,y2+28,'The Ostmark',{size:13,bold:true,fill:ORANGE});
+  // stops
+  const st=(x,y,c,n,d,dir)=>`<line x1="${x}" y1="${y}" x2="${x}" y2="${y+dir*34}" stroke="rgba(255,255,255,.3)"/>`+dot(x,y,c,8)+T(x,y+dir*34+(dir<0?-20:18),n,{anchor:'middle',bold:true,size:14})+T(x,y+dir*34+(dir<0?-4:34),d,{anchor:'middle',size:12,fill:GREY});
+  s+=st(X0+150,y1,BLUE,'Founding of Sel','812',-1);
+  s+=st(X0+330,y1,ORANGE,'The Ostmark breaks away','1010',-1);
+  s+=R(X0+722,y1-16,136,41,'rgba(255,255,255,.06)',{r:20,stroke:'rgba(255,255,255,.4)'})+dot(X0+790,y1+4,'#e8eef4',7)+T(X0+790,y1-28,'War of the Fords',{anchor:'middle',bold:true,size:14})+T(X0+790,y1-12-34,'',{});
+  s+=R(X0+960,y1-8,110,16,BG,{r:8,stroke:BLUE,sw:3})+T(X0+1015,y1-22,'Reign of Mira  1141–1170',{anchor:'middle',bold:true,size:14});
+  s+=st(X0+1010,y2,ORANGE,'Famine','1120',1);
+  // ruler
+  const ry=590;s+=L(`M${X0+30},${ry} L${X1-20},${ry}`,'#56677a',1.5);
+  [['812',150],['1010',330],['1071',790],['1120',1010]].forEach(([d,x])=>{s+=`<line x1="${X0+x}" y1="${ry-5}" x2="${X0+x}" y2="${ry+5}" stroke="#8a97a6"/>`+T(X0+x,ry+22,d,{anchor:'middle',size:12,fill:GREY});});
+  s+=R(X0+226,ry-8,28,16,'#141b24')+L(`M${X0+230},${ry-6} L${X0+238},${ry+6} M${X0+243},${ry-6} L${X0+251},${ry+6}`,GREY,2)+T(X0+240,ry+22,'gap',{anchor:'middle',size:11,fill:GREY,italic:true});
+  // callouts
+  const tag=(n,x,y,name,txt,tx,ty)=>C(x,y,15,PINK)+T(x,y+6,String(n),{anchor:'middle',size:17,bold:true,fill:'#1a0a0e'});
+  s+=tag(1,X0+250,y1,'')+tag(2,X0+150,y1+34,'')+tag(3,X0+490,top+24,'')+tag(4,X0+60,ry-26,'');
+  s+=C(X0+790,y1+50,15,PINK)+T(X0+790,y1+56,'2',{anchor:'middle',size:17,bold:true,fill:'#1a0a0e'});
+  // the four, explained
+  const bx=60,by=670;const blocks=[
+    ['1','LINE','Something followed through time: the whole story, a group, a country, a person, a what-if. It can start from another line and end by joining one.'],
+    ['2','STOP','An event, on every line it belongs to. Short (a dot) or lasting (a long stop). Shared by several lines: they meet there. It carries a card: name, date, text, picture, quote, icons.'],
+    ['3','SECTION','A named stretch across all the lines: an age, a book, a chapter. Shown as a band behind, with its heading.'],
+    ['4','RULER','How time is laid out: evenly in order, or by true time (gaps squeezed if wanted); across or downwards.']];
+  blocks.forEach(([n,name,txt],i)=>{const x=bx+i*282;s+=R(x,by,270,200,'#18212b',{r:10});s+=C(x+28,by+30,15,PINK)+T(x+28,by+36,n,{anchor:'middle',size:17,bold:true,fill:'#1a0a0e'})+T(x+54,by+37,name,{size:19,bold:true,extra:'letter-spacing="2"'});
+    const words=txt.split(' ');let line='',ly=by+68;for(const w of words){if((line+' '+w).length>36){s+=T(x+16,ly,line.trim(),{size:13.5,fill:'#c3ced9'});ly+=19;line=w;}else line+=' '+w;}s+=T(x+16,ly,line.trim(),{size:13.5,fill:'#c3ced9'});});
+  // panel: four questions
+  const px=1230,pw=530;s+=R(px,120,pw,750,'#18212b',{r:12,stroke:'#2c3a4a'});
+  s+=T(px+24,160,'Setting up a chart: four questions',{size:19,bold:true})+T(px+24,184,'Always the same four, always in this order.',{size:13,fill:GREY});
+  const q=[['1','Lines','What is a line?',['One story','Groups','Who takes part','What-ifs'],1,'When lines share a stop:',['Meet','Stay apart, bridged'],0],
+           ['2','Ruler','How is time laid out?',['Even','By time','By time, gaps squeezed'],0,'Direction:',['Across','Down'],0],
+           ['3','Sections','What divides it?',['None','Ages','Chosen events'],1,null,null,0],
+           ['4','Look','How is it drawn?',['Plain','Callouts','Columns','Metro','Bars'],0,'(working view: always Plain; designs: any)',null,0]];
+  let qy=214;for(const [n,name,ask,opts,sel,ask2,opts2,sel2] of q){
+    s+=C(px+38,qy+18,14,PINK)+T(px+38,qy+24,n,{anchor:'middle',size:16,bold:true,fill:'#1a0a0e'})+T(px+62,qy+24,name,{size:17,bold:true})+T(px+150,qy+24,ask,{size:13.5,fill:GREY});
+    let ox=px+24;const oy=qy+42;opts.forEach((o,i)=>{const w=o.length*7.4+26;s+=R(ox,oy,w,30,i===sel?'#2f6fb0':'#10161d',{r:15,stroke:i===sel?'#2f6fb0':'#3a4a5c'})+T(ox+w/2,oy+20,o,{anchor:'middle',size:13,bold:i===sel});ox+=w+8;});
+    let hh=86;if(ask2){s+=T(px+24,oy+56,ask2,{size:13,fill:GREY});if(opts2){let o2=px+24+ask2.length*6.9+10;opts2.forEach((o,i)=>{const w=o.length*7.4+26;s+=R(o2,oy+36,w,30,i===sel2?'#2f6fb0':'#10161d',{r:15,stroke:i===sel2?'#2f6fb0':'#3a4a5c'})+T(o2+w/2,oy+56,o,{anchor:'middle',size:13,bold:i===sel2});o2+=w+8;});}hh=124;}
+    qy+=hh+14;s+=`<line x1="${px+24}" y1="${qy-8}" x2="${px+pw-24}" y2="${qy-8}" stroke="#2c3a4a"/>`;}
+  s+=T(px+24,qy+26,'Or start from a ready-made one:',{size:14,bold:true});
+  ['One line','Branches','Ages','Columns','Journeys','Metro','Lifespans'].forEach((n,i)=>{const x=px+24+(i%4)*124,y=qy+42+Math.floor(i/4)*44;s+=R(x,y,116,34,'#22303f',{r:6,stroke:'#3a4a5c'})+T(x+58,y+22,n,{anchor:'middle',size:13});});
+  return svg('f1',W,H,s);
+}
+
+// ============ F2: the seven, each from the same four ============
+function thumb(x,y,w,h,title,sub,recipe,draw){
+  let s=R(x,y,w,h,'#18212b',{r:12,stroke:'#2c3a4a'});
+  s+=T(x+18,y+30,title,{size:17,bold:true})+T(x+18,y+50,sub,{size:12.5,fill:GREY});
+  const ax=x+14,ay=y+62,aw=w-28,ah=h-62-118;
+  s+=R(ax,ay,aw,ah,BG,{r:8});
+  s+=`<g transform="translate(${ax},${ay})">${draw(aw,ah)}</g>`;
+  recipe.forEach(([k,v],i)=>{const ry=y+h-98+i*23;s+=T(x+18,ry,k,{size:12.5,bold:true,fill:PINK})+T(x+92,ry,v,{size:12.5,fill:'#d6dee7'});});
+  return s;
+}
+function F2(){
+  const W=1800,H=1010;let s=R(0,0,W,H,BG);
+  s+=T(40,48,'Your seven charts, each made from the same four blocks',{size:26,bold:true})+T(40,76,'Only the answers to the four questions change. Simplified drawings.',{size:15,fill:GREY});
+  const tw=420,th=430,gx=20,x0=40,y0=100;
+  const P=(i)=>[x0+(i%4)*(tw+gx),y0+Math.floor(i/4)*(th+gx)];
+  // 1 one line with cards
+  let [x,y]=P(0);
+  s+=thumb(x,y,tw,th,'1 · One line with cards','like the history of the world',[['Lines','One story'],['Ruler','Even, across'],['Sections','None'],['Look','Callouts: cards with text and icons']],(w,h)=>{
+    const Y=h/2;let g=L(`M14,${Y} L${w-14},${Y}`,RED,4);
+    for(let i=0;i<7;i++){const cx=40+i*(w-80)/6,dir=i%2?1:-1;g+=`<line x1="${cx}" y1="${Y}" x2="${cx}" y2="${Y+dir*26}" stroke="rgba(255,255,255,.3)"/>`+C(cx,Y,5,RED)+card(cx,Y+(dir<0?-62:30),50,3)+C(cx-12,Y+(dir<0?-30:66),4,'#e3c08f')+C(cx,Y+(dir<0?-30:66),4,'#e3c08f')+T(cx,Y+(dir<0?16:-8),String(1000+i*130),{anchor:'middle',size:9,fill:GREY});}
+    return g;});
+  // 2 branches
+  [x,y]=P(1);
+  s+=thumb(x,y,tw,th,'2 · Branches','like the game-series chart',[['Lines','What-ifs (or groups): a line starts from one, may rejoin'],['Ruler','Even, across'],['Sections','None'],['Look','Plain: stops shown as pictures']],(w,h)=>{
+    const Y=h/2,a=110,b=w-110;const pic=(cx,cy,c)=>R(cx-13,cy-9,26,18,c,{r:3,op:.9});
+    let g=L(`M14,${Y} L${a},${Y}`,'#c9a85a',4)+L(`M${b},${Y} L${w-14},${Y}`,'#c9a85a',4);
+    [[Y-62,BLUE],[Y,TEAL],[Y+62,PINK]].forEach(([yy,c])=>{g+=L(S(a,Y,a+50,yy)+` L${b-50},${yy} `+S(b-50,yy,b,Y).slice(1+`${b-50},${yy}`.length),c,4);for(let i=0;i<3;i++)g+=pic(a+80+i*((b-a-160)/2),yy,c);});
+    g+=pic(40,Y,'#c9a85a')+pic(80,Y,'#c9a85a')+pic(w-50,Y,'#c9a85a');
+    g+=T(a+52,Y-74,'first what-if',{size:10,fill:BLUE})+T(a+52,Y+84,'third what-if',{size:10,fill:PINK});
+    return g;});
+  // 3 ages
+  [x,y]=P(2);
+  s+=thumb(x,y,tw,th,'3 · One line with ages','like the parchment chart',[['Lines','One story'],['Ruler','By time, gaps squeezed, across'],['Sections','Ages'],['Look','Callouts: stems, quotes, pictures']],(w,h)=>{
+    const Y=h/2;let g=R(14,Y-9,w-28,18,'#7fa8d6',{op:.8});
+    [[14,130,'Age of Creation'],[130,250,'Age of Sorcery'],[250,w-14,'Age of Nobility']].forEach(([a,b,n])=>{g+=`<line x1="${b}" y1="${Y-22}" x2="${b}" y2="${Y+9}" stroke="#c9d4df"/>`+T((a+b)/2,Y-14,n,{anchor:'middle',size:9.5,fill:'#c9d4df'});});
+    [[40,-1,58],[78,1,40],[112,-1,30],[150,1,66],[176,-1,70],[212,1,30],[262,-1,44],[300,1,56],[340,-1,66],[370,1,34]].forEach(([cx,dir,len])=>{g+=`<line x1="${cx}" y1="${Y+dir*9}" x2="${cx}" y2="${Y+dir*(len+9)}" stroke="rgba(255,255,255,.45)"/>`+`<path d="M${cx-4},${Y} l4,-4 l4,4 l-4,4Z" fill="#10161d"/>`+card(cx,Y+(dir<0?-(len+32):len+14),40,2);});
+    g+=R(124,Y-9,12,18,BG)+L(`M126,${Y-7} l4,14 M131,${Y-7} l4,14`,GREY,1.5);
+    return g;});
+  // 4 columns
+  [x,y]=P(3);
+  s+=thumb(x,y,tw,th,'4 · Columns','like the Second Age chart',[['Lines','Groups (the peoples); stay apart, bridged'],['Ruler','By time, down'],['Sections','Chosen events (the big headings)'],['Look','Columns: text beside each line']],(w,h)=>{
+    const cols=[BLUE,RED,ORANGE,TEAL,PURPLE],xs=cols.map((_,i)=>40+i*(w-80)/4);let g='';
+    g+=R(8,6,w-16,20,'rgba(255,255,255,.07)',{r:4})+T(w/2,20,'THE SECOND AGE',{anchor:'middle',size:10,bold:true,fill:'#c9d4df',extra:'letter-spacing="2"'});
+    g+=R(8,h-74,w-16,20,'rgba(255,255,255,.07)',{r:4})+T(w/2,h-60,'THE SINKING',{anchor:'middle',size:10,bold:true,fill:'#c9d4df',extra:'letter-spacing="2"'});
+    xs.forEach((cx,i)=>{g+=L(`M${cx},32 L${cx},${h-8}`,cols[i],3);[52,84,118,150,196,226].filter((_,k)=>(k+i)%3!==0).forEach((cy)=>{g+=C(cx,cy,4,BG,{stroke:cols[i],sw:2})+R(cx+8,cy-3,30,3,'#56677a',{r:1})+R(cx+8,cy+3,20,3,'#3a4a5c',{r:1});});});
+    g+=R(xs[0]-14,100,xs[2]-xs[0]+60,36,'none',{r:4,stroke:'#c9d4df',dash:'4 3'})+T(xs[1]+26,95,'a war two share',{anchor:'middle',size:9.5,fill:'#c9d4df'});
+    return g;});
+  // 5 journeys
+  [x,y]=P(4);
+  s+=thumb(x,y,tw,th,'5 · Journeys','like the storyline chart',[['Lines','Who takes part (the characters); meet'],['Ruler','Even, down'],['Sections','Chosen events (the three books)'],['Look','Plain: thin lines, marks for battles, deaths']],(w,h)=>{
+    let g='';[[0,h/3,'#2a2618'],[h/3,h/3,'#332d17'],[2*h/3,h/3,'#3d3516']].forEach(([a,hh,c],i)=>{g+=R(0,a,w,hh,c,{op:.9})+T(10,a+16,['Book one','Book two','Book three'][i],{size:10,bold:true,fill:'#e3c08f'});});
+    const cols=[BLUE,TEAL,'#9fd0e8',PURPLE,RED,ORANGE,'#7fc97f'];
+    const A=w/2-20;const rows1=[30,52,74];
+    cols.forEach((c,i)=>{const xa=A+i*6;let d=`M${xa},10 L${xa},${h/3-6}`;const left=i<3;const xb=(left?110:270)+(i%4)*6;d+=' '+SV(xa,h/3-6,xb,h/3+22).slice(1+`${xa},${h/3-6}`.length)+` L${xb},${2*h/3+10}`;const xc=A+i*6;d+=' '+SV(xb,2*h/3+10,xc,h-34).slice(1+`${xb},${2*h/3+10}`.length)+` L${xc},${h-8}`;g+=L(d,c,2);
+      rows1.forEach((ry)=>{g+=C(xa,ry,2.6,c);});[h/3+40,h/3+66].forEach((ry)=>{g+=C(xb,ry,2.6,c);});g+=C(xc,h-22,2.6,c);});
+    rows1.forEach((ry,i)=>{g+=T(A-10,ry+3,['a party','an inn','a council'][i],{anchor:'end',size:9.5,fill:'#e8eef4'});});
+    g+=T(100,h/3+44,'the marshes',{anchor:'end',size:9.5})+T(300,h/3+44,'the plains',{size:9.5})+T(A-10,h-19,'the last battle',{anchor:'end',size:9.5});
+    return g;});
+  // 6 metro
+  [x,y]=P(5);
+  s+=thumb(x,y,tw,th,'6 · Metro map','like the hobbit trail',[['Lines','Who takes part (the characters); meet'],['Ruler','Even, across, wrapped onto rows'],['Sections','Chosen events (the books)'],['Look','Metro: thick lines, stations, icons']],(w,h)=>{
+    let g='';[[0,'#2b2a1c'],[h/2,'#1f2a24']].forEach(([a,c])=>{g+=R(0,a,w,h/2,c);});
+    const mk=(off,c)=>{const yA=40+off,yB=h/2-34+off,yC=h/2+30+off,yD=h-40+off,r=14;return L(`M16,${yA} L${w-40-off},${yA} Q${w-26-off},${yA} ${w-26-off},${yA+r} L${w-26-off},${yB-r} Q${w-26-off},${yB} ${w-40-off},${yB} L${40+off},${yB} Q${26+off},${yB} ${26+off},${yB+r} L${26+off},${yC-r} Q${26+off},${yC} ${40+off},${yC} L${w-40-off},${yC} Q${w-26-off},${yC} ${w-26-off},${yC+r} L${w-26-off},${yD-r} Q${w-26-off},${yD} ${w-40-off},${yD} L16,${yD}`,c,6);};
+    g+=mk(0,RED)+mk(9,BLUE)+mk(18,ORANGE);
+    const stn=(cx,cy,n=3)=>R(cx-7,cy-6,14,n*9+3,'#fff',{r:7,stroke:'#1c2530',sw:2.5});
+    [80,170,260,330].forEach((cx)=>{g+=stn(cx,40);});[100,220,310].forEach((cx)=>{g+=stn(cx,h/2-34);});[90,200,300].forEach((cx)=>{g+=stn(cx,h/2+30);});[120,240].forEach((cx)=>{g+=stn(cx,h-40);});
+    g+=T(80,28,'captured',{anchor:'middle',size:9.5})+T(170,28,'rescued',{anchor:'middle',size:9.5})+T(260,28,'a battle',{anchor:'middle',size:9.5});
+    return g;});
+  // 7 lifespans
+  [x,y]=P(6);
+  s+=thumb(x,y,tw,th,'7 · Lifespans','like the dwarves chart',[['Lines','Who takes part (people, countries); stay apart'],['Ruler','By time, across'],['Sections','Ages; a top line of reigns'],['Look','Bars: a line as long as a life']],(w,h)=>{
+    let g='';const a=70,b=w-14;
+    g+=T(a-6,22,'a kingdom',{anchor:'end',size:9.5,fill:GREY})+R(a,12,90,14,TEAL)+R(a+90,12,130,14,RED)+R(a+220,12,b-a-220,14,TEAL)+T(a+45,23,'a king',{anchor:'middle',size:9,fill:'#0b1418',bold:true})+T(a+155,23,'a dragon',{anchor:'middle',size:9,fill:'#fff',bold:true})+T(a+270,23,'his heir',{anchor:'middle',size:9,fill:'#0b1418',bold:true});
+    const rows=[[10,220],[30,270],[40,330],[150,220],[160,220],[30,250],[50,270],[60,300]];
+    rows.forEach(([s0,e],i)=>{const cy=52+i*21;g+=T(a-6,cy+4,'person '+(i+1),{anchor:'end',size:9.5,fill:GREY})+R(a+s0,cy-3,e-s0,6,'#c9d4df',{r:1})+T(a+e+5,cy+4,'†',{size:10,fill:'#c9d4df'});});
+    g+=L(`M${a+90},8 L${a+90},${h-8}`,RED,1.5)+L(`M${a+220},8 L${a+220},${h-8}`,RED,1.5)+L(`M${a+270},30 L${a+270},${h-8}`,TEAL,1.5);
+    g+=T(a+94,h-10,'an event across all',{size:9.5,fill:RED});
+    return g;});
+  // the note
+  [x,y]=P(7);
+  s+=R(x,y,tw,th,'#141b23',{r:12,stroke:'#2c3a4a',dash:'6 5'});
+  s+=T(x+22,y+40,'The rules that never change',{size:17,bold:true});
+  ['A stop sits on every line it belongs to.','Lines that share a stop meet there','(or are bridged, if kept apart).','On one line, things at the same time','split into strands and rejoin.','A line begins at its first stop and','ends at its last, unless told its dates.','A busy stretch can be folded.','','You never place anything by hand','in the working view.'].forEach((t,i)=>{s+=T(x+22,y+78+i*26,t,{size:14.5,fill:i>=9?PINK:'#c3ced9'});});
+  return svg('f2',W,H,s);
+}
+document.getElementById('root').innerHTML=F1()+F2();
+</script>

@@ -1,14 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
-import { useStore, store } from '../store.ts';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useStore, useLive, store } from '../store.ts';
 import {
-  type Instant, toApproxYear, fromApproxYear, gregorian, formatYear, floorTo, instant, add, compare, fromStore, MS_PER_DAY,
+  type Instant, type Calendar, toApproxYear, fromApproxYear, gregorian, formatYear, floorTo, instant, add, compare, fromStore, MS_PER_DAY, DEEP_BEFORE_YEAR, PRESENT_YEAR,
 } from '../../core-time/index.ts';
-import { BASE_EVENT_ID } from '../../world-model/schema.ts';
+import { calendarNow } from '../calendar-now.ts';
+import { listedHere } from '../events-here.ts';
+import { branchLine, branchStart } from '../../temporal-engine/branches.ts';
 import * as cmd from '../../domain/commands.ts';
-import { GroupFilter, eventFilterSet } from './EventGroups.tsx';
+import { GroupFilter, eventFilterSet, sortedGroups } from './EventGroups.tsx';
+import { layoutTracks, barAt, snap, LANE, BAR, type TLEvent, type TLTrack } from '../timeline-layout.ts';
+import { openMenu, eventMenu } from './ContextMenu.tsx';
+import type { MenuItem } from '../store.ts';
+import { nameMatches } from '../name-match.ts';
+import { changesAt, changeTime, changeShown, describeEffect } from './ChangePanel.tsx';
+import { isBaseEvent, baseEventOf, MAIN_BRANCH } from '../../world-model/schema.ts';
+import { typeColor } from '../../domain/event-types.ts';
+import { StoryLine, storyZoom, storyFoldAll, storyFit } from './StoryLine.tsx';
+import { storyNow, storyIdOf, changeStory } from '../story-state.ts';
+import { storiesOf } from '../../domain/story.ts';
+import { eventFacts } from '../../domain/event-table.ts';
 
-const RULER = 26;
-const LANE = 20;
+/** Widths of event names on the timeline (one font), measured once each. */
+const labelWidths = new Map<string, number>();
+function labelWidth(ctx: CanvasRenderingContext2D, label: string): number {
+  let w = labelWidths.get(label);
+  if (w === undefined) {
+    if (labelWidths.size > 20000) labelWidths.clear();
+    labelWidths.set(label, (w = ctx.measureText(label).width));
+  }
+  return w;
+}
+
+const RULER = 22;
 
 type Unit = { years: number; kind: 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second' | 'ms'; step: number };
 
@@ -30,11 +53,74 @@ function chooseUnit(yearsPerPx: number): Unit {
   return best;
 }
 
-function ticks(start: number, end: number, u: Unit): Array<{ t: number; label: string }> {
+/** A calendar's average year, in Gregorian years (its ticks are spaced by its own years). */
+const yearShare = new WeakMap<Calendar, number>();
+function yearsPerYear(cal: Calendar): number {
+  let v = yearShare.get(cal);
+  if (v === undefined) {
+    let days = 0;
+    for (let y = 1; y <= 400; y++) for (let m = 1; m <= cal.monthsIn(y); m++) days += cal.daysIn(y, m);
+    v = (days / 400 / 365.2425) * (cal.hoursPerDay / 24);
+    yearShare.set(cal, v);
+  }
+  return v;
+}
+
+/** Ticks along the timeline in a calendar of one's own (D149): its years, its months, its days. */
+function ownTicks(start: number, end: number, u: Unit, cal: Calendar): Array<{ t: number; label: string }> {
+  const out: Array<{ t: number; label: string }> = [];
+  const s0 = fromApproxYear(start);
+  if (u.kind === 'year') {
+    const step = Math.max(1, Math.round(u.step / yearsPerYear(cal)));
+    const y0 = cal.toCivil(s0).year;
+    for (let y = Math.ceil(y0 / step) * step; out.length < 400; y += step) {
+      const ty = toApproxYear(cal.fromCivil({ year: y }));
+      if (ty > end) break;
+      if (ty >= start) out.push({ t: ty, label: cal.yearLabel(y) });
+    }
+    return out;
+  }
+  if (u.kind === 'month') {
+    // (Counted from each year's first month, which always has a tick, with the year.)
+    const c = cal.toCivil(s0);
+    let y = c.year, m = 1, n = 0;
+    for (let i = 0; i < 800 && out.length < 400; i++) {
+      if (cal.daysIn(y, m) > 0) {
+        const t = cal.fromCivil({ year: y, month: m });
+        const ty = toApproxYear(t);
+        if (ty > end) break;
+        const firstMonth = m === 1 || (m === 2 && cal.daysIn(y, 1) === 0);
+        if (ty >= start && n % u.step === 0) out.push({ t: ty, label: firstMonth ? cal.yearLabel(y) : cal.monthName(y, m, true) });
+        n++;
+      }
+      m++;
+      if (m > cal.monthsIn(y)) { m = 1; y++; n = 0; }
+    }
+    return out;
+  }
+  const base = floorTo(s0, u.kind === 'ms' ? 'second' : u.kind, 1, cal);
+  for (let i = 0; i < 2000 && out.length <= 300; i++) {
+    const t = u.kind === 'day' ? cal.addDays(base, i * u.step) : add(base, 0, i * u.step * (u.kind === 'hour' ? 3_600_000 : u.kind === 'minute' ? 60_000 : u.kind === 'second' ? 1000 : 1));
+    const ty = toApproxYear(t);
+    if (ty > end) break;
+    if (ty < start) continue;
+    const c = cal.toCivil(t);
+    const label = u.kind === 'day' ? `${c.day} ${cal.monthName(c.year, c.month, true)}${c.day === 1 && c.month === 1 ? ' ' + cal.yearLabel(c.year) : ''}`
+      : u.kind === 'ms' ? `${String(c.second).padStart(2, '0')}.${String(c.millisecond).padStart(3, '0')}`
+      : `${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}${u.kind === 'second' ? ':' + String(c.second).padStart(2, '0') : ''}`;
+    out.push({ t: ty, label });
+  }
+  return out;
+}
+
+function ticks(start: number, end: number, u: Unit, cal: Calendar = gregorian): Array<{ t: number; label: string }> {
+  if (cal !== gregorian) return ownTicks(start, end, u, cal);
   const out: Array<{ t: number; label: string }> = [];
   if (u.kind === 'year') {
     for (let y = Math.ceil(start / u.step) * u.step; y <= end && out.length < 400; y += u.step) {
-      const yr = Math.round(y);
+      let yr = Math.round(y);
+      // (Deep time, D134: ticks at round numbers of years ago, as they are written.)
+      if (yr < DEEP_BEFORE_YEAR && u.step >= 1000) yr = PRESENT_YEAR - Math.round((PRESENT_YEAR - yr) / u.step) * u.step;
       out.push({ t: toApproxYear(gregorian.fromCivil({ year: yr })), label: formatYear(yr) });
     }
     return out;
@@ -72,18 +158,101 @@ function ticks(start: number, end: number, u: Unit): Array<{ t: number; label: s
   return out;
 }
 
-export function Timeline() {
-  const s = useStore();
+const HEADS = 150, OTHER_FOLDED = 12;
+/** The strip of every change (D376): its lanes of labelled marks, and a row for where branches split off. */
+const CH_LANE = 16, CH_LANES = 3, CH_TOP = 3, BRANCH_ROW = 18, OTHER_OPEN = CH_TOP + CH_LANES * CH_LANE + BRANCH_ROW;
+
+/** A change on the strip of changes (D376): where it lies, its lane (-1: no room, a tick only) and its label. */
+export interface ChangeMark { id: string; x: number; x1: number; lane: number; label: string }
+
+/** What a change is, shortly, for its mark (D376): its event's name (or "No event"), then what it does. */
+function changeLabel(world: NonNullable<typeof store.world>, f: { id: string; event_id: string; kind: string }): string {
+  const ev = world.get('event', f.event_id), row = world.get('effect', f.id)!;
+  const owner = !ev ? 'No event' : isBaseEvent(f.event_id) ? (row.at_day === null ? 'Starting map' : 'No event') : ev.name;
+  let what = '';
+  try { what = describeEffect(store, row); } catch { what = f.kind; }
+  what = what.replace(/ \(at [^)]*\)$/, '').replace(/^: /, '');
+  // (A shape: the name of what takes it, without its event's name again, D376.)
+  if (f.kind === 'shape') {
+    const i = (() => { try { return JSON.parse(row.intent) as { feature?: string; off?: boolean }; } catch { return {}; } })();
+    const ft = i.feature ? world.get('feature', i.feature) : undefined;
+    if (ft) {
+      const stem = owner.replace(/ \(.*\)$/, '');
+      what = `${ft.name.startsWith(`${stem}: `) ? ft.name.slice(stem.length + 2) : ft.name}${i.off ? ' ends' : ''}`;
+    }
+  }
+  const label = `${owner} · ${what || f.kind}`;
+  return label.length > 70 ? `${label.slice(0, 68)}…` : label;
+}
+const FONT = '11px "Segoe UI", Inter, Arial, sans-serif';
+let measurer: CanvasRenderingContext2D | null = null;
+/** The width of a name on the timeline. */
+function nameWidth(label: string): number {
+  if (!measurer) { measurer = new OffscreenCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D; measurer.font = FONT; }
+  return labelWidth(measurer, label);
+}
+
+/** An event's dates in years, as dragged (D245). */
+interface Span { id: string; ys: number; ye: number | null }
+/** From the first start to the last end (or start) of some events, in years. */
+function spanOf(list: Array<{ ys: number; ye: number | null }>): { a: number; b: number } | null {
+  if (!list.length) return null;
+  return { a: Math.min(...list.map((x) => x.ys)), b: Math.max(...list.map((x) => x.ye ?? x.ys)) };
+}
+/** An event's dates in years, as stored (null: no such event). */
+function yearsOf(id: string): { ys: number; ye: number | null } | null {
+  const e = store.world?.get('event', id);
+  if (!e) return null;
+  return { ys: toApproxYear(fromStore(e.start_day, e.start_ms)), ye: e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : null };
+}
+/** An event's dates as stored. */
+function datesOf(id: string): { start: Instant; end: Instant | null } | null {
+  const e = store.world?.get('event', id);
+  return e ? { start: fromStore(e.start_day, e.start_ms), end: e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null } : null;
+}
+const spans = (ids: string[]): Span[] => ids.map((id) => { const y = yearsOf(id); return y ? { id, ...y } : null; }).filter((x): x is Span => !!x);
+
+/** What the timeline shows, worked out once for each state of it. */
+interface Laid {
+  tracks: TLTrack[];
+  height: number;
+  /** A track's name, colour and how many events it has in all. */
+  info: Map<string, { name: string; color: string; total: number }>;
+  /** Where things snap to, in years, in order. */
+  snaps: number[];
+}
+
+/**
+ * The timeline (D201). Events come first: every group of events has a track of its own, with a head at the
+ * left that folds it to a thin line; the tracks scroll when they are taller than their room. Under them, a
+ * strip for everything else (the dates of changes, where branches split off), folded to a line until wanted.
+ * Above, play, the date viewed, a find box, snapping and zoom.
+ */
+export function Timeline({ head }: { head?: React.ReactNode }) {
+  const s = useLive();
   const ref = useRef<HTMLCanvasElement | null>(null);
   const wrap = useRef<HTMLDivElement | null>(null);
   const [w, setW] = useState(800);
   const [h, setH] = useState(150);
-  const drag = useRef<null | { kind: 'scrub' } | { kind: 'pan'; x: number; start: number; end: number }>(null);
-  const bars = useRef<Array<{ id: string; x0: number; x1: number; y: number }>>([]);
+  const [scroll, setScroll] = useState(0);
+  /** Events being dragged (one, those chosen with it, those after them, D245): where they would be, in years. */
+  const [preview, setPreview] = useState<null | { key: string; at: Map<string, { ys: number; ye: number | null }> }>(null);
+  /** A box being drawn over empty time to choose the events (or changes) it touches (D245, D376), in pixels. */
+  const [box, setBox] = useState<null | { x0: number; y0: number; x1: number; y1: number }>(null);
+  /** The track an event is dragged onto (another group's), and a track's head being dragged to another place. */
+  const [dropTrack, setDropTrack] = useState<string | null>(null);
+  const [headDrag, setHeadDrag] = useState<null | { id: string; y0: number; dy: number; moved: boolean }>(null);
+  const justDragged = useRef(false);
+  type Drag = { kind: 'scrub' } | { kind: 'pan'; x: number; y: number; start: number; end: number; scroll: number }
+    | { kind: 'bar'; id: string; mode: 'move' | 'start' | 'end'; x: number; y: number; ys: number; ye: number | null; moved: boolean; track: string; across: boolean; group: Span[]; after: Span[] }
+    | { kind: 'box'; x0: number; y0: number; base: string[]; of: 'event' | 'change' }
+    | { kind: 'stretch'; side: 'start' | 'end'; x: number; a: number; b: number; to: number; items: Span[]; after: Span[]; moved: boolean };
+  const drag = useRef<Drag | null>(null);
 
   useEffect(() => {
     const el = wrap.current!;
-    const ro = new ResizeObserver(() => { setW(el.clientWidth); setH(el.clientHeight); });
+    // (Hidden behind the story line, D378: its size as it was.)
+    const ro = new ResizeObserver(() => { if (el.clientWidth) { setW(el.clientWidth); setH(el.clientHeight); } });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -91,67 +260,300 @@ export function Timeline() {
   const { start, end } = s.timeline;
   const xOf = (y: number) => ((y - start) / (end - start)) * w;
   const yearAt = (x: number) => start + (x / w) * (end - start);
+  const world = s.world!;
+  const story = s.timelineView === 'story';
+  // (The strip of changes is open unless folded, D376.)
+  // (Where the timeline is short, as under the map, folded to a line of ticks: the events keep their room.)
+  const roomy = h >= RULER + OTHER_OPEN + 60;
+  const otherOpen = !s.collapsed.includes('tl:changes-shut') && roomy;
+  const otherH = otherOpen ? OTHER_OPEN : OTHER_FOLDED;
+  const tracksH = Math.max(0, h - RULER - otherH);
+  const find = s.timelineFind.trim();
 
-  useEffect(() => {
+  const layKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, s.spaceId,
+    (s.eventFilter ?? ['*']).join(','), s.collapsed.filter((k) => k.startsWith('tl:')).join(','), start, end, w, preview?.key ?? '', s.engine?.revision ?? 0].join('|');
+  const lay = useMemo((): Laid => {
+    const filter = eventFilterSet();
+    const groups = sortedGroups(world), order = new Map(groups.map((g, i) => [g.id, i]));
+    const info: Laid['info'] = new Map();
+    const evs: TLEvent[] = [], snaps: number[] = [];
+    for (const e of world.all('event')) {
+      if (!listedHere(e) || !cmd.eventShown(world, e.id, filter)) continue;
+      // An event lies on the track of the first of its groups.
+      const gs = cmd.groupsOfEvent(world, e.id).filter((g) => order.has(g)).sort((x, y) => order.get(x)! - order.get(y)!);
+      const track = gs[0] ?? cmd.UNGROUPED;
+      const t = info.get(track);
+      if (t) t.total++; else { const g = groups.find((x) => x.id === track); info.set(track, { name: g?.name ?? 'Events', color: g?.color ?? '#4f7ca8', total: 1 }); }
+      const moved = preview?.at.get(e.id) ?? null;
+      const ys = moved ? moved.ys : toApproxYear(fromStore(e.start_day, e.start_ms));
+      const ye = moved ? moved.ye ?? ys : e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : ys;
+      if (!moved) { snaps.push(ys); if (ye !== ys) snaps.push(ye); }
+      const x0 = xOf(ys), x1 = Math.max(xOf(ye), x0 + 8);
+      if (x1 < -300 || x0 > w + 300) continue;
+      evs.push({ id: e.id, x0, x1, labelW: nameWidth(e.variant_group && !e.variant_active ? `${e.name} (inactive alternative)` : e.name), track, span: [x0, xOf(ye)] });
+    }
+    for (const t of s.engine!.changeInstants()) snaps.push(toApproxYear(t));
+    snaps.sort((x, y) => x - y);
+    // The groups in their order, then the events in no group ("Other events" beside groups, "Events" alone).
+    const ids = [...groups.map((g) => g.id).filter((id) => info.has(id)), ...(info.has(cmd.UNGROUPED) ? [cmd.UNGROUPED] : [])];
+    if (info.has(cmd.UNGROUPED) && ids.length > 1) info.get(cmd.UNGROUPED)!.name = 'Other events';
+    const laid = layoutTracks(evs, ids.map((id) => ({ id, folded: s.collapsed.includes(`tl:${id}`) })));
+    return { ...laid, info, snaps };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layKey]);
+  /**
+   * Every change of the timeline viewed (D376): those of its events, those made without one (at a date of their own)
+   * and the starting map's; a border shift's steps stand for their change. Laid in lanes where their
+   * labels do not overlap; where there is no room, a tick.
+   */
+  const marksKey = [world.serial, world.tableRevision('effect'), world.tableRevision('event'), world.tableRevision('entity'), s.branch, start, end, w, s.engine?.revision ?? 0].join('|');
+  const marks = useMemo((): Array<ChangeMark & { count: number }> => {
+    const bases = new Set([MAIN_BRANCH, ...branchLine(world, s.branch)].map(baseEventOf));
+    const seen = new Set<string>(), all: Array<{ id: string; x: number }> = [];
+    for (const f0 of world.all('effect')) {
+      const f = changeShown(world, f0);
+      if (seen.has(f.id)) continue;
+      seen.add(f.id);
+      if (isBaseEvent(f.event_id)) { if (!bases.has(f.event_id)) continue; }
+      else { const ev = world.get('event', f.event_id); if (!ev || !listedHere(ev)) continue; }
+      const t = changeTime(world, f);
+      if (t) all.push({ id: f.id, x: xOf(toApproxYear(t)) });
+    }
+    all.sort((a, b) => a.x - b.x);
+    const ends: number[] = Array(CH_LANES).fill(-Infinity), out: Array<ChangeMark & { count: number }> = [];
+    for (const m of all) {
+      if (m.x < -400 || m.x > w + 4) { out.push({ ...m, x1: m.x, lane: -1, label: '', count: all.length }); continue; }
+      const f = world.get('effect', m.id)!;
+      const label = changeLabel(world, f), x1 = m.x + Math.min(nameWidth(label), 240) + 12;
+      const lane = ends.findIndex((e) => e <= m.x - 2);
+      if (lane >= 0) ends[lane] = x1;
+      out.push({ ...m, x1: lane >= 0 ? x1 : m.x, lane, label, count: all.length });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marksKey]);
+  const chosenChanges = s.chosen('change'), chosenChangeSet = new Set(chosenChanges);
+  store.timelineChanges = marks;
+  const maxScroll = Math.max(0, lay.height - tracksH);
+  const scrolled = Math.min(scroll, maxScroll);
+
+  // (Where the bars lie, for whoever asks from outside: the tests, and lists that scroll the timeline to an event.)
+  const chosenIds = s.chosen('event'), chosenSet = new Set(chosenIds);
+  const span = chosenIds.length > 1 ? spanOf(chosenIds.map((id) => preview?.at.get(id) ?? yearsOf(id)).filter((x): x is { ys: number; ye: number | null } => !!x)) : null;
+  store.timelineLaid = { tracks: lay.tracks, top: RULER - scrolled, span: span ? [xOf(span.a), xOf(span.b)] : null };
+
+  /** Everything but the playhead, kept as a picture until something it shows changes (dragging through time redraws the playhead only). */
+  const still = useRef<{ key: string; canvas: OffscreenCanvas } | null>(null);
+
+  useLayoutEffect(() => {
     const c = ref.current;
     if (!c || !s.world) return;
     const dpr = window.devicePixelRatio || 1;
-    c.width = w * dpr; c.height = h * dpr;
+    const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const key = [layKey, world.tableRevision('event_type'), world.tableRevision('map_space'), h, scrolled, otherOpen, find, s.selection?.kind === 'event' || s.selection?.kind === 'change' ? s.selection.id : '', chosenIds.join(','), chosenChanges.join(','), marksKey, world.tableRevision('effect'), s.recordEventId ?? ''].join('|');
+    if (!still.current || still.current.key !== key) {
+      const canvas = still.current && still.current.canvas.width === W && still.current.canvas.height === H ? still.current.canvas : new OffscreenCanvas(W, H);
+      const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#191919';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#252525';
+      ctx.fillRect(0, 0, w, RULER);
+      const u = chooseUnit((end - start) / w);
+      ctx.font = FONT;
+      ctx.textBaseline = 'middle';
+      for (const tk of ticks(start, end, u, calendarNow())) {
+        const x = xOf(tk.t);
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.beginPath(); ctx.moveTo(x + 0.5, RULER); ctx.lineTo(x + 0.5, h); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.beginPath(); ctx.moveTo(x + 0.5, RULER - 7); ctx.lineTo(x + 0.5, RULER); ctx.stroke();
+        ctx.fillStyle = '#b0b0b0';
+        ctx.fillText(tk.label, x + 4, 10);
+      }
+      // The events, track by track, in the room between the ruler and the strip below.
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, RULER, w, tracksH); ctx.clip();
+      ctx.translate(0, RULER - scrolled);
+      const groupColor = new Map(world.all('event_group').map((g) => [g.id, g.color]));
+      // (Planned events, D243: nothing drawn into them yet, drawn as a dashed outline.)
+      const drawn = eventFacts(world);
+      lay.tracks.forEach((t, i) => {
+        if (t.y + t.height < scrolled || t.y > scrolled + tracksH) return;
+        const color = lay.info.get(t.id)?.color ?? '#4f7ca8';
+        if (i % 2) { ctx.fillStyle = 'rgba(255,255,255,0.025)'; ctx.fillRect(0, t.y, w, t.height); }
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        ctx.fillRect(0, t.y + t.height - 1, w, 1);
+        if (t.folded) {
+          // Folded: only where its events lie.
+          ctx.fillStyle = color;
+          ctx.globalAlpha = 0.85;
+          for (const x of t.marks) if (x > -4 && x < w + 4) ctx.fillRect(x, t.y + 3, 3, t.height - 6);
+          ctx.globalAlpha = 1;
+          return;
+        }
+        for (const b of t.bars) {
+          if (b.hit1 < -4 || b.x0 > w + 4) continue;
+          const y = t.y + 3 + b.lane * LANE;
+          if (b.ids.length > 1) {
+            // Events run together: a block that says how many.
+            const hits = find ? b.ids.filter((id) => nameMatches(world.get('event', id)?.name ?? '', find)).length : b.ids.length;
+            ctx.globalAlpha = find && !hits ? 0.25 : 1;
+            ctx.fillStyle = '#404040';
+            ctx.beginPath(); ctx.roundRect(b.x0, y, b.x1 - b.x0, BAR, 3); ctx.fill();
+            ctx.fillStyle = color;
+            ctx.fillRect(b.x0, y, b.x1 - b.x0, 3);
+            const label = find && hits ? `${hits} of ${b.ids.length} events` : `${b.ids.length} events`;
+            ctx.fillStyle = '#e6e6e6';
+            if (b.x1 - b.x0 > nameWidth(label) + 8) ctx.fillText(label, Math.max(b.x0, 0) + 4, y + BAR / 2 + 1);
+            else if (b.x1 - b.x0 > nameWidth(String(b.ids.length)) + 6) ctx.fillText(String(b.ids.length), b.x0 + 3, y + BAR / 2 + 1);
+            ctx.globalAlpha = 1;
+            continue;
+          }
+          const e = world.get('event', b.ids[0]);
+          if (!e) continue;
+          const inactive = !!e.variant_group && !e.variant_active;
+          const selected = chosenSet.has(e.id);
+          ctx.globalAlpha = (inactive ? 0.4 : 1) * (find && !nameMatches(e.name, find) ? 0.25 : 1);
+          const colour = s.recordEventId === e.id ? '#d1495b' : selected ? '#ffd166' : typeColor(world, e.type_id) ?? '#4f7ca8';
+          const planned = !drawn.has(e.id);
+          if (planned) {
+            ctx.fillStyle = 'rgba(14,14,14,0.7)';
+            ctx.beginPath(); ctx.roundRect(b.x0, y, b.x1 - b.x0, BAR, 3); ctx.fill();
+            ctx.save(); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5; ctx.strokeStyle = colour;
+            ctx.beginPath(); ctx.roundRect(b.x0 + 0.75, y + 0.75, Math.max(1, b.x1 - b.x0 - 1.5), BAR - 1.5, 3); ctx.stroke(); ctx.restore();
+          } else {
+            ctx.fillStyle = colour;
+            ctx.beginPath(); ctx.roundRect(b.x0, y, b.x1 - b.x0, BAR, 3); ctx.fill();
+          }
+          // The colours of its other groups, as stripes along the bar's top edge.
+          const gs = cmd.groupsOfEvent(world, e.id).filter((g) => g !== t.id);
+          gs.forEach((g, k) => { ctx.fillStyle = groupColor.get(g) ?? '#888'; const gw = (b.x1 - b.x0) / gs.length; ctx.fillRect(b.x0 + k * gw, y, gw, 3); });
+          if (b.label) {
+            // (Inside at its start where there is room before the first event within it; else after it.)
+            const label = inactive ? `${e.name} (inactive alternative)` : e.name, tw = nameWidth(label);
+            const inside = (b.kids?.[0]?.x0 ?? b.x1) - b.x0 > tw + 8;
+            ctx.fillStyle = planned ? (selected ? '#ffd166' : '#e6e6e6') : selected && inside ? '#1d1603' : '#e6e6e6';
+            ctx.fillText(label, inside ? Math.max(b.x0, 0) + 4 : b.x1 + 4, y + BAR / 2 + 1);
+          }
+          // The events inside it (D211): narrower bars within it, in their own colours, named where they fit.
+          for (const k of b.kids ?? []) {
+            const ke = world.get('event', k.ids[0]);
+            if (!ke || k.x1 < -2 || k.x0 > w + 2) continue;
+            const kSel = chosenSet.has(ke.id);
+            ctx.globalAlpha = (ke.variant_group && !ke.variant_active ? 0.4 : 1) * (find && !nameMatches(ke.name, find) ? 0.25 : 1);
+            ctx.fillStyle = 'rgba(14,14,14,0.55)';
+            ctx.fillRect(k.x0, y + 3, k.x1 - k.x0, BAR - 5);
+            const kColour = s.recordEventId === ke.id ? '#d1495b' : kSel ? '#ffd166' : typeColor(world, ke.type_id) ?? '#7aa0c8';
+            const kPlanned = !drawn.has(ke.id);
+            if (kPlanned) {
+              ctx.save(); ctx.setLineDash([3, 2]); ctx.lineWidth = 1; ctx.strokeStyle = kColour;
+              ctx.strokeRect(k.x0 + 1.5, y + 4.5, Math.max(1, k.x1 - k.x0 - 3), BAR - 8); ctx.restore();
+            } else {
+              ctx.fillStyle = kColour;
+              ctx.fillRect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7);
+              if (!kSel) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7); }
+            }
+            if (k.label) { ctx.fillStyle = kSel && !kPlanned ? '#1d1603' : '#ffffff'; ctx.fillText(ke.name, k.x0 + 3, y + BAR / 2 + 1); }
+          }
+          ctx.globalAlpha = 1;
+        }
+      });
+      ctx.restore();
+      // Under the events: the dates of changes and where branches split off (a line of ticks while folded).
+      const oy = h - otherH;
+      ctx.fillStyle = '#252525';
+      ctx.fillRect(0, oy, w, otherH);
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(0, oy, w, 1);
+      if (!otherOpen) {
+        ctx.fillStyle = 'rgba(255,209,102,0.8)';
+        for (const m of marks) if (m.x >= 0 && m.x <= w) ctx.fillRect(m.x - 0.5, oy + 3, 1.5, otherH - 5);
+        for (const m of marks) if (chosenChangeSet.has(m.id) && m.x >= -2 && m.x <= w + 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(m.x - 1.5, oy + 2, 3, otherH - 3); }
+      } else {
+        // Every change, labelled with its event (D376): a mark at its date, its label after it, in lanes.
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, oy, w, otherH); ctx.clip();
+        for (const m of marks) {
+          if (m.x1 < -2 || m.x > w + 2) continue;
+          const sel = chosenChangeSet.has(m.id);
+          const f = world.get('effect', m.id);
+          const untracked = !!f && isBaseEvent(f.event_id);
+          const colour = sel ? '#ffd166' : untracked ? '#c7a0e8' : '#8fb8de';
+          if (m.lane < 0) { ctx.fillStyle = colour; ctx.globalAlpha = 0.6; ctx.fillRect(m.x - 0.5, oy + CH_TOP, 1.5, CH_LANES * CH_LANE - 2); ctx.globalAlpha = 1; continue; }
+          const y = oy + CH_TOP + m.lane * CH_LANE;
+          ctx.fillStyle = sel ? 'rgba(255,209,102,0.25)' : 'rgba(255,255,255,0.06)';
+          ctx.beginPath(); ctx.roundRect(m.x, y, m.x1 - m.x, CH_LANE - 2, 3); ctx.fill();
+          ctx.fillStyle = colour;
+          ctx.fillRect(m.x - 1, y, 3, CH_LANE - 2);
+          ctx.fillStyle = sel ? '#ffd166' : '#d6dee7';
+          ctx.save(); ctx.beginPath(); ctx.rect(m.x, y, m.x1 - m.x - 2, CH_LANE - 2); ctx.clip();
+          ctx.fillText(m.label, m.x + 5, y + (CH_LANE - 2) / 2 + 1);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+      // Where the branch viewed (and the branches it comes from) split off (D150): a line in its colour, its name below (on the ruler while the strip is folded).
+      for (const id of branchLine(world, s.branch)) {
+        const b = world.get('branch', id);
+        if (!b) continue;
+        const x = xOf(toApproxYear(branchStart(b)));
+        if (x < -2 || x > w + 2) continue;
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1;
+        const label = `⑂ ${b.name}`, lw = nameWidth(label), ly = otherOpen ? oy + CH_TOP + CH_LANES * CH_LANE + 1 : 2;
+        ctx.fillStyle = '#252525';
+        ctx.fillRect(x + 2, ly, lw + 6, 16);
+        ctx.fillStyle = b.color;
+        ctx.fillText(label, x + 5, ly + 8);
+      }
+      still.current = { key, canvas };
+    }
     const ctx = c.getContext('2d')!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(still.current.canvas, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#10161d';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#18212b';
-    ctx.fillRect(0, 0, w, RULER);
-    const u = chooseUnit((end - start) / w);
-    ctx.font = '11px "Segoe UI", Inter, Arial, sans-serif';
-    ctx.textBaseline = 'middle';
-    for (const tk of ticks(start, end, u)) {
-      const x = xOf(tk.t);
-      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
-      ctx.beginPath(); ctx.moveTo(x + 0.5, RULER); ctx.lineTo(x + 0.5, h); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-      ctx.beginPath(); ctx.moveTo(x + 0.5, RULER - 7); ctx.lineTo(x + 0.5, RULER); ctx.stroke();
-      ctx.fillStyle = '#aab6c3';
-      ctx.fillText(tk.label, x + 4, 11);
+    // A track an event is dragged onto: lit.
+    const drop = dropTrack ? lay.tracks.find((t) => t.id === dropTrack) : null;
+    if (drop) {
+      const top = RULER - scrolled + drop.y;
+      ctx.fillStyle = 'rgba(64,140,232,0.18)';
+      ctx.fillRect(0, Math.max(RULER, top), w, Math.min(drop.height, h - otherH - top));
+      ctx.strokeStyle = 'rgba(64,140,232,0.8)';
+      ctx.strokeRect(0.5, Math.max(RULER, top) + 0.5, w - 1, Math.min(drop.height, h - otherH - top) - 1);
     }
-    // change markers
-    ctx.fillStyle = 'rgba(255,209,102,0.7)';
-    for (const t of s.engine!.changeInstants()) {
-      const x = xOf(toApproxYear(t));
-      if (x >= 0 && x <= w) ctx.fillRect(x - 0.5, RULER - 4, 1.5, 4);
+    // Several events chosen (D245): their span on the ruler, its ends held to stretch them.
+    if (span) {
+      const xa = xOf(span.a), xb = xOf(span.b);
+      ctx.fillStyle = 'rgba(255,209,102,0.22)';
+      ctx.fillRect(xa, RULER - 9, Math.max(1, xb - xa), 9);
+      ctx.fillStyle = '#ffd166';
+      for (const [xx, dir] of [[xa, 1], [xb, -1]] as const) {
+        ctx.fillRect(xx - 1, RULER - 14, 2, 14);
+        ctx.beginPath(); ctx.moveTo(xx, RULER - 14); ctx.lineTo(xx + 7 * dir, RULER - 14); ctx.lineTo(xx, RULER - 7); ctx.fill();
+      }
     }
-    // event bars in lanes
-    const filter = eventFilterSet();
-    const events = s.world.all('event').filter((e) => e.id !== BASE_EVENT_ID && cmd.eventShown(s.world!, e.id, filter)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
-    const groupColor = new Map(s.world.all('event_group').map((g) => [g.id, g.color]));
-    const laneEnds: number[] = [];
-    bars.current = [];
-    for (const e of events) {
-      const ys = toApproxYear(fromStore(e.start_day, e.start_ms));
-      const ye = e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : ys;
-      const x0 = xOf(ys), x1 = Math.max(xOf(ye), x0 + 8);
-      if (x1 < -200 || x0 > w + 200) continue;
-      let lane = laneEnds.findIndex((le) => le < x0 - 4);
-      if (lane === -1) { lane = laneEnds.length; laneEnds.push(0); }
-      ctx.font = '11px "Segoe UI", Inter, Arial, sans-serif';
-      const label = e.variant_group && !e.variant_active ? `${e.name} (inactive alternative)` : e.name;
-      const tw = ctx.measureText(label).width;
-      laneEnds[lane] = Math.max(x1, x0 + tw + 10);
-      const y = RULER + 6 + lane * LANE;
-      if (y + LANE > h) continue;
-      const selected = s.selection?.kind === 'event' && s.selection.id === e.id;
-      const recording = s.recordEventId === e.id;
-      ctx.globalAlpha = e.variant_group && !e.variant_active ? 0.4 : 1;
-      ctx.fillStyle = recording ? '#d1495b' : selected ? '#ffd166' : '#4f7ca8';
-      ctx.beginPath(); ctx.roundRect(x0, y, x1 - x0, LANE - 6, 3); ctx.fill();
-      // The colours of the event's groups, as stripes along the bar's top edge.
-      const gs = cmd.groupsOfEvent(s.world, e.id);
-      gs.forEach((g, i) => { ctx.fillStyle = groupColor.get(g) ?? '#888'; const gw = (x1 - x0) / gs.length; ctx.fillRect(x0 + i * gw, y, gw, 3); });
-      ctx.fillStyle = '#e8eef4';
-      ctx.fillText(label, Math.max(x0, 0) + (x1 - x0 > tw + 8 ? 4 : x1 - x0 + 4), y + (LANE - 6) / 2);
-      ctx.globalAlpha = 1;
-      bars.current.push({ id: e.id, x0, x1: Math.max(x1, x0 + tw + 8), y });
+    if (box) {
+      const bx = Math.min(box.x0, box.x1), by = Math.min(box.y0, box.y1), bw = Math.abs(box.x1 - box.x0), bh = Math.abs(box.y1 - box.y0);
+      ctx.fillStyle = 'rgba(64,140,232,0.15)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = 'rgba(64,140,232,0.9)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, bw, bh);
+    }
+    // The other date being compared (Stage 3): a dashed yellow line.
+    if (s.compare.on && s.mode === 'world' && !s.compare.same) {
+      const cx = xOf(toApproxYear(s.compare.time));
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+      ctx.setLineDash([]);
     }
     // playhead
     const px = xOf(toApproxYear(s.time));
@@ -162,8 +564,8 @@ export function Timeline() {
     ctx.beginPath(); ctx.moveTo(px - 6, 0); ctx.lineTo(px + 6, 0); ctx.lineTo(px, 8); ctx.fill();
   });
 
-  function timeAtX(x: number): Instant {
-    const y = yearAt(Math.max(0, Math.min(w, x)));
+  /** A date for a place along the timeline, as fine as the zoom shows. */
+  function timeAtYear(y: number): Instant {
     const t = fromApproxYear(y);
     const msPerPx = ((end - start) / w) * 365.2425 * MS_PER_DAY;
     if (msPerPx > MS_PER_DAY) return instant(Math.round(t.day + t.ms / MS_PER_DAY));
@@ -171,33 +573,249 @@ export function Timeline() {
     if (msPerPx > 1000) return instant(t.day, Math.round(t.ms / 1000) * 1000);
     return t;
   }
+  /** A year drawn to the nearest event's start or end or date of a change within a few pixels (Alt: as it is). */
+  const snapped = (y: number, e: { altKey: boolean }) => (store.timelineSnap && !e.altKey ? snap(y, lay.snaps, (7 / w) * (end - start)) : y);
+  const timeAtX = (x: number, e: { altKey: boolean }) => timeAtYear(snapped(yearAt(Math.max(0, Math.min(w, x))), e));
 
   const localX = (e: { clientX: number }) => e.clientX - ref.current!.getBoundingClientRect().left;
   const localY = (e: { clientY: number }) => e.clientY - ref.current!.getBoundingClientRect().top;
 
+  /** The events shown on the timeline that start at or after a date (in years), but those given (D245). */
+  function eventsAfter(pivot: number, but: string[]): Span[] {
+    const skip = new Set(but), filter = eventFilterSet(), out: Span[] = [];
+    for (const e of world.all('event')) {
+      if (skip.has(e.id) || !listedHere(e) || !cmd.eventShown(world, e.id, filter)) continue;
+      const ys = toApproxYear(fromStore(e.start_day, e.start_ms));
+      if (ys >= pivot - 1e-9) out.push({ id: e.id, ys, ye: e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : null });
+    }
+    return out;
+  }
+
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const x = localX(e), y = localY(e);
-    if (e.button === 1 || e.button === 2 || e.shiftKey) { drag.current = { kind: 'pan', x, start, end }; return; }
-    const hit = bars.current.find((b) => x >= b.x0 && x <= b.x1 && y >= b.y && y <= b.y + LANE - 6);
-    if (hit) {
-      const ev = store.world!.get('event', hit.id)!;
-      store.set({ selection: { kind: 'event', id: hit.id }, time: fromStore(ev.start_day, ev.start_ms) });
+    // Middle (or right) button, or Shift, anywhere: the timeline dragged along. (The left button on the ruler moves the playhead, D376.)
+    if (e.button === 1 || e.button === 2 || e.shiftKey) { drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
+    if (e.button !== 0) return;
+    // The ends of the span of several events chosen, on the ruler (D245): held to stretch them.
+    if (span && y < RULER && span.b - span.a > 1e-6) {
+      const side = Math.abs(x - xOf(span.b)) <= 7 ? 'end' : Math.abs(x - xOf(span.a)) <= 7 ? 'start' : null;
+      if (side) {
+        drag.current = { kind: 'stretch', side, x, a: span.a, b: span.b, to: side === 'end' ? span.b : span.a, items: spans(chosenIds), after: side === 'end' && store.timelineRipple ? eventsAfter(span.b, chosenIds) : [], moved: false };
+        return;
+      }
+    }
+    const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+    if (hit && hit.bar.ids.length > 1) {
+      // A block of events run together: closer in, to see them apart.
+      const a = yearAt(hit.bar.x0), b = yearAt(hit.bar.x1), pad = Math.max((b - a) * 0.15, (end - start) * 0.01);
+      store.set({ timeline: { start: a - pad, end: b + pad } });
       return;
     }
-    drag.current = { kind: 'scrub' };
-    store.setTime(timeAtX(x));
+    if (hit) {
+      const ev = store.world!.get('event', hit.bar.ids[0])!;
+      // Ctrl: added to the events chosen, or taken out of them (D245).
+      if (e.ctrlKey || e.metaKey) { store.pick('event', ev.id, { ctrlKey: true }, []); return; }
+      const ys = toApproxYear(fromStore(ev.start_day, ev.start_ms)), ye = ev.end_day !== null ? toApproxYear(fromStore(ev.end_day, ev.end_ms ?? 0)) : null;
+      // (Its ends are dragged to make it longer or shorter; the rest of it, to move it.)
+      // (A bar too narrow to hold by its middle is only ever moved.)
+      const ends = ye !== null && hit.bar.x1 - hit.bar.x0 >= 18;
+      const mode = ends && Math.abs(x - hit.bar.x1) <= 5 && x <= hit.bar.x1 + 1 ? 'end' : ends && Math.abs(x - hit.bar.x0) <= 5 ? 'start' : 'move';
+      // Moved, it takes the others chosen with it; with Move everything after, those after it too (D245).
+      const group = spans(mode === 'move' && chosenIds.length > 1 && chosenSet.has(ev.id) ? chosenIds : [ev.id]);
+      const after = store.timelineRipple && mode !== 'start' ? eventsAfter(mode === 'end' ? ye! : Math.min(...group.map((g) => g.ys)), group.map((g) => g.id)) : [];
+      drag.current = { kind: 'bar', id: ev.id, mode, x, y, ys, ye, moved: false, track: hit.track.id, across: false, group, after };
+      return;
+    }
+    const add = e.ctrlKey || e.metaKey;
+    // The strip of changes (D376): a change clicked is chosen (Ctrl: added to those chosen, or taken out).
+    if (y >= h - otherH) {
+      const m = otherOpen ? changeAt(x, y) : null;
+      if (m) { pickMark(m, add); return; }
+      if (!otherOpen) { if (pickChange(x)) return; drag.current = { kind: 'scrub' }; store.setTime(timeAtX(x, e)); return; }
+    }
+    // The ruler: the playhead dragged (D376).
+    if (y < RULER) { drag.current = { kind: 'scrub' }; store.setTime(timeAtX(x, e)); return; }
+    // Empty time, dragged: a box choosing what it touches, events or changes (D376: no key needed; Ctrl adds to those chosen). A click: the playhead there.
+    const of = y >= h - otherH ? 'change' : 'event';
+    drag.current = { kind: 'box', x0: x, y0: y, base: add ? (of === 'event' ? chosenIds : chosenChanges) : [], of };
+    setBox({ x0: x, y0: y, x1: x, y1: y });
+  }
+
+  /** The labelled change at a place on the open strip of changes (D376). */
+  function changeAt(x: number, y: number): ChangeMark | null {
+    const lane = Math.floor((y - (h - otherH) - CH_TOP) / CH_LANE);
+    if (lane < 0 || lane >= CH_LANES) return null;
+    let best: ChangeMark | null = null;
+    for (const m of marks) if (m.lane === lane && x >= m.x - 3 && x <= m.x1) best = m;
+    if (best) return best;
+    // (A tick without room for its label: the nearest within a few pixels.)
+    let bd = 5;
+    for (const m of marks) if (m.lane < 0 && Math.abs(m.x - x) < bd) { bd = Math.abs(m.x - x); best = m; }
+    return best;
+  }
+  /** A change on the strip chosen (D376): it alone, at its date; with Ctrl, added to those chosen or taken out. */
+  function pickMark(m: ChangeMark, add: boolean) {
+    if (add) { store.pick('change', m.id, { ctrlKey: true }, []); return; }
+    const f = store.world!.get('effect', m.id), t = f ? changeTime(store.world!, f) : null;
+    store.set({ selection: { kind: 'change', id: m.id }, multi: null });
+    if (t) store.setTime(t);
+  }
+
+  /** A change's tick in the strip under the events, clicked (D210): to its date, and the change chosen, in Properties. */
+  function pickChange(x: number): boolean {
+    let best: Instant | null = null, bd = 6;
+    for (const t of store.engine!.changeInstants()) { const d = Math.abs(xOf(toApproxYear(t)) - x); if (d < bd) { bd = d; best = t; } }
+    if (!best) return false;
+    const sel = store.selection, world = store.world!;
+    const prefer = sel?.kind === 'event' ? sel.id : sel?.kind === 'change' ? world.get('effect', sel.id)?.event_id ?? null : null;
+    const here = changesAt(world, best, prefer);
+    store.setTime(best);
+    if (here.length) store.set({ selection: { kind: 'change', id: here[0].id } });
+    return true;
   }
 
   function onMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
     if (!d) return;
     const x = localX(e);
-    if (d.kind === 'scrub') store.setTime(timeAtX(x));
-    else {
+    if (d.kind === 'scrub') store.setTime(timeAtX(x, e), true);
+    else if (d.kind === 'pan') {
       const dy = ((x - d.x) / w) * (d.end - d.start);
+      setScroll(Math.max(0, Math.min(maxScroll, d.scroll - (localY(e) - d.y))));
       store.set({ timeline: { start: d.start - dy, end: d.end - dy } });
+    } else if (d.kind === 'box') setBox({ x0: d.x0, y0: d.y0, x1: x, y1: localY(e) });
+    else if (d.kind === 'stretch') {
+      if (!d.moved && Math.abs(x - d.x) < 3) return;
+      d.moved = true;
+      // The end held goes where dragged (not past the other end); the events chosen in proportion, those after along.
+      const anchor = d.side === 'end' ? d.a : d.b, from = d.side === 'end' ? d.b : d.a, day = 1 / 365.2425;
+      const to = d.side === 'end' ? Math.max(anchor + day, snapped(yearAt(x), e)) : Math.min(anchor - day, snapped(yearAt(x), e));
+      d.to = to;
+      const k = (to - anchor) / (from - anchor), at = new Map<string, { ys: number; ye: number | null }>();
+      for (const i of d.items) at.set(i.id, { ys: anchor + (i.ys - anchor) * k, ye: i.ye === null ? null : anchor + (i.ye - anchor) * k });
+      for (const i of d.after) at.set(i.id, { ys: i.ys + (to - from), ye: i.ye === null ? null : i.ye + (to - from) });
+      setPreview({ key: `stretch:${d.side}:${to}`, at });
+    } else {
+      const yy = localY(e);
+      // (Dragged up or down onto another group's track, D209: it goes to that group; one event at a time.)
+      const over = d.mode === 'move' && d.group.length === 1 && yy >= RULER && yy < h - otherH ? lay.tracks.find((t) => yy - RULER + scrolled >= t.y && yy - RULER + scrolled < t.y + t.height) : undefined;
+      const target = over && over.id !== d.track ? over.id : null;
+      if (target !== dropTrack) setDropTrack(target);
+      if (!d.moved && Math.abs(x - d.x) < 4 && Math.abs(yy - d.y) < 6) return;
+      d.across = Math.abs(x - d.x) >= 4;
+      d.moved = true;
+      const by = ((x - d.x) / w) * (end - start);
+      let ys = d.ys, ye = d.ye;
+      if (d.mode === 'end') ye = Math.max(d.ys, snapped(d.ye! + by, e));
+      else if (d.mode === 'start') ys = Math.min(d.ye!, snapped(d.ys + by, e));
+      else { ys = snapped(d.ys + by, e); if (ye !== null) ye += ys - d.ys; }
+      // Those moved with it, and those after it (D245), by as much.
+      const at = new Map<string, { ys: number; ye: number | null }>([[d.id, { ys, ye }]]);
+      const dy = d.mode === 'end' ? ye! - d.ye! : ys - d.ys;
+      const along = (g: Span) => at.set(g.id, { ys: g.ys + dy, ye: g.ye === null ? null : g.ye + dy });
+      if (d.mode === 'move') d.group.filter((g) => g.id !== d.id).forEach(along);
+      if (d.mode !== 'start') d.after.forEach(along);
+      setPreview({ key: `${d.id}:${d.mode}:${ys}:${ye}`, at });
     }
+  }
+
+  function onUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.kind === 'box') {
+      setBox(null);
+      const x1 = localX(e), y1 = localY(e);
+      // (Not dragged: a click on empty time, the playhead there, as before.)
+      if (Math.abs(x1 - d.x0) < 3 && Math.abs(y1 - d.y0) < 3) {
+        // (On the strip of changes, a change's date within a few pixels: that change, D210.)
+        if (d.of === 'change' && pickChange(d.x0)) return;
+        store.setTime(timeAtX(d.x0, e));
+        return;
+      }
+      if (d.of === 'change') chooseChangesInBox(d.base, d.x0, d.y0, x1, y1); else chooseInBox(d.base, d.x0, d.y0, x1, y1);
+      return;
+    }
+    if (d?.kind === 'stretch') { if (d.moved) stretch(d); setPreview(null); return; }
+    if (d?.kind !== 'bar') return;
+    const ev = store.world!.get('event', d.id);
+    if (!ev) { setPreview(null); return; }
+    const to = dropTrack;
+    setDropTrack(null);
+    if (to && d.moved) {
+      // Onto another group's track: into that group (and out of the one it was in), and to where it was dragged if it went sideways too.
+      store.execute((wd) => cmd.moveEventToGroup(wd, d.id, d.track === cmd.UNGROUPED ? null : d.track, to === cmd.UNGROUPED ? null : to));
+      if (!d.across || !preview) { setPreview(null); store.set({ selection: { kind: 'event', id: d.id } }); return; }
+    }
+    if (!d.moved || !preview || !d.across) {
+      // A click: the event chosen (it alone), at its start.
+      setPreview(null);
+      store.set({ selection: { kind: 'event', id: d.id }, multi: null, time: fromStore(ev.start_day, ev.start_ms) });
+      return;
+    }
+    const p = preview.at.get(d.id)!;
+    if (d.mode === 'start' || (d.mode === 'end' && !d.after.length)) {
+      store.execute((wd) => cmd.updateEvent(wd, d.id, d.mode === 'end' ? { end: timeAtYear(p.ye!) } : { start: timeAtYear(p.ys) }));
+    } else {
+      // Moved (with the others chosen), or made longer or shorter, and those after by as much: exactly, one undo step.
+      const own = datesOf(d.id)!;
+      const by = d.mode === 'move' ? cmd.shiftBy(own.start, timeAtYear(p.ys)) : cmd.shiftBy(own.end!, timeAtYear(p.ye!));
+      const shifted = (id: string): cmd.Retimed[] => { const r = datesOf(id); return r ? [{ id, start: by(r.start), end: r.end && by(r.end), carry: by }] : []; };
+      const list = d.mode === 'move' ? d.group.flatMap((g) => shifted(g.id)) : [{ id: d.id, start: own.start, end: by(own.end!) }];
+      list.push(...d.after.flatMap((a) => shifted(a.id)));
+      const what = d.mode === 'move' ? `Move ${d.group.length === 1 ? `"${ev.name}"` : `${d.group.length} events`}` : `Make "${ev.name}" ${compare(by(own.end!), own.end!) > 0 ? 'longer' : 'shorter'}`;
+      const n = d.after.length, them = d.group.length > 1 ? 'them' : 'it';
+      store.execute((wd) => cmd.retimeEvents(wd, list, n ? `${what}, and the ${n === 1 ? 'event' : `${n} events`} after ${them}` : what));
+    }
+    if (d.group.length === 1) store.set({ selection: { kind: 'event', id: d.id }, multi: null });
+    setPreview(null);
+  }
+
+  /** The events a box touches (D245): its event for each bar (and the events within one, or run together in a block), with those chosen before. */
+  function chooseInBox(base: string[], x0: number, y0: number, x1: number, y1: number) {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1), ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    if (xb - xa < 3 && yb - ya < 3) return;
+    const ids = new Set(base);
+    for (const tr of lay.tracks) {
+      if (tr.folded) continue;
+      for (const b of tr.bars) {
+        const top = RULER - scrolled + tr.y + 3 + b.lane * LANE;
+        if (b.hit1 < xa || b.x0 > xb || top + BAR < ya || top > yb) continue;
+        for (const id of b.ids) ids.add(id);
+        for (const k of b.kids ?? []) if (k.x1 >= xa && k.x0 <= xb) for (const id of k.ids) ids.add(id);
+      }
+    }
+    const list = [...ids];
+    if (list.length) store.set({ multi: { kind: 'event', ids: list }, selection: { kind: 'event', id: list[list.length - 1] } });
+  }
+
+  /** The changes a box drawn on their strip touches (D376), with those chosen before (Ctrl). */
+  function chooseChangesInBox(base: string[], x0: number, y0: number, x1: number, y1: number) {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1), ya = Math.min(y0, y1), yb = Math.max(y0, y1), oy = h - otherH + CH_TOP;
+    const ids = new Set(base);
+    for (const m of marks) {
+      const top = m.lane < 0 ? oy : oy + m.lane * CH_LANE, bottom = m.lane < 0 ? oy + CH_LANES * CH_LANE : top + CH_LANE - 2;
+      if (m.x1 < xa || m.x > xb || bottom < ya || top > yb) continue;
+      ids.add(m.id);
+    }
+    const list = [...ids];
+    if (list.length) store.set({ multi: { kind: 'change', ids: list }, selection: { kind: 'change', id: list[list.length - 1] } });
+  }
+
+  /** The events chosen stretched about one end of their span (D245), exactly; those after them along. One undo step. */
+  function stretch(d: Extract<Drag, { kind: 'stretch' }>) {
+    const rows = d.items.map((i) => ({ id: i.id, ...datesOf(i.id)! })).filter((r) => r.start);
+    if (rows.length < 2) return;
+    const first = rows.reduce((m, r) => (compare(r.start, m) < 0 ? r.start : m), rows[0].start);
+    const last = rows.reduce((m, r) => { const t = r.end ?? r.start; return compare(t, m) > 0 ? t : m; }, rows[0].end ?? rows[0].start);
+    const anchor = d.side === 'end' ? first : last, from = d.side === 'end' ? last : first, to = timeAtYear(d.to);
+    if (compare(to, from) === 0) return;
+    const map = cmd.stretchAbout(anchor, from, to);
+    const list: cmd.Retimed[] = rows.map((r) => ({ id: r.id, start: map(r.start), end: r.end && map(r.end), carry: map }));
+    const by = cmd.shiftBy(from, to);
+    for (const a of d.after) { const r = datesOf(a.id); if (r) list.push({ id: a.id, start: by(r.start), end: r.end && by(r.end), carry: by }); }
+    const longer = (compare(to, from) > 0) === (d.side === 'end');
+    store.execute((wd) => cmd.retimeEvents(wd, list, `${longer ? 'Stretch' : 'Shrink'} ${rows.length} events${d.after.length ? `, and move the ${d.after.length === 1 ? 'event' : `${d.after.length} events`} after them` : ''}`));
   }
 
   useEffect(() => {
@@ -206,36 +824,224 @@ export function Timeline() {
       e.preventDefault();
       const x = localX(e);
       const { start: a, end: b } = store.timeline;
+      // Ctrl or Alt: up and down through the tracks.
+      if (e.ctrlKey || e.altKey) { setScroll((v) => Math.max(0, Math.min(maxScroll, v + e.deltaY))); return; }
       if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
         const dy = ((e.deltaX || e.deltaY) / w) * (b - a);
         store.set({ timeline: { start: a + dy, end: b + dy } });
         return;
       }
-      const f = Math.exp(e.deltaY / 300);
-      const pivot = a + (x / w) * (b - a);
-      let span = (b - a) * f;
-      span = Math.max(1e-12, Math.min(5e13, span));
-      const na = pivot - ((pivot - a) / (b - a)) * span;
-      store.set({ timeline: { start: na, end: na + span } });
+      zoomBy(Math.exp(e.deltaY / 300), x);
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
   });
+  /** A group's track dropped at a height among the tracks (D209): its group goes there in the order. */
+  function moveTrack(id: string, at: number) {
+    const groups = lay.tracks.filter((t) => t.id !== cmd.UNGROUPED).map((t) => t.id);
+    const others = groups.filter((g) => g !== id);
+    const tracks = lay.tracks.filter((t) => t.id !== id && t.id !== cmd.UNGROUPED);
+    let i = tracks.findIndex((t) => at < t.y + t.height / 2);
+    if (i < 0) i = tracks.length;
+    others.splice(i, 0, id);
+    if (others.join() !== groups.join()) store.execute((wd) => cmd.orderEventGroups(wd, others));
+  }
+  /** What a track's head offers on a right-click. */
+  function trackMenu(id: string): MenuItem[] {
+    const groups = lay.tracks.filter((t) => t.id !== cmd.UNGROUPED).map((t) => t.id), i = groups.indexOf(id);
+    const move = (to: number) => { const g = groups.filter((x) => x !== id); g.splice(to, 0, id); store.execute((wd) => cmd.orderEventGroups(wd, g)); };
+    const items: MenuItem[] = [{ label: store.collapsed.includes(`tl:${id}`) ? 'Open the track' : 'Fold the track', run: () => store.toggleCollapsed(`tl:${id}`) }];
+    if (id !== cmd.UNGROUPED) {
+      items.push({ label: 'Move up', disabled: i <= 0, testId: 'track-move-up', run: () => move(i - 1) }, { label: 'Move down', disabled: i >= groups.length - 1, testId: 'track-move-down', run: () => move(i + 1) });
+    }
+    items.push('divider',
+      { label: 'Show only this group', run: () => store.set({ eventFilter: [id] }) },
+      { label: 'Show every group', disabled: !store.eventFilter, run: () => store.set({ eventFilter: null }) },
+      { label: 'Fold the other tracks', run: () => store.set({ collapsed: [...store.collapsed.filter((k) => !k.startsWith('tl:') || k === 'tl:changes-shut'), ...lay.tracks.filter((t) => t.id !== id).map((t) => `tl:${t.id}`)] }) });
+    return items;
+  }
+  /** Closer in or further out about a place along the timeline (its middle, from the buttons). */
+  function zoomBy(f: number, x = w / 2) {
+    const { start: a, end: b } = store.timeline;
+    const pivot = a + (x / w) * (b - a);
+    const span = Math.max(1e-12, Math.min(5e13, (b - a) * f));
+    const na = pivot - ((pivot - a) / (b - a)) * span;
+    store.set({ timeline: { start: na, end: na + span } });
+  }
 
   return (
-    <div className="timeline" ref={wrap}>
-      <canvas
-        ref={ref}
-        style={{ width: w, height: h }}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={() => (drag.current = null)}
-        onDoubleClick={() => { store.fitTimeline(); store.notify(); }}
-        onContextMenu={(e) => e.preventDefault()}
-        data-testid="timeline"
-      />
-      <GroupFilter />
+    <div className="timeline">
+      <div className="tl-head" data-testid="timeline-head">
+        <HistoryPlayControls />
+        {head}
+        <span className="tl-views" role="group" aria-label="How the timeline is shown">
+          <button className={`small ${story ? '' : 'on'}`} onClick={() => store.set({ timelineView: 'tracks' })} aria-pressed={!story} title="Events as bars on tracks, true to time" data-testid="timeline-view-tracks">Tracks</button>
+          <button className={`small ${story ? 'on' : ''}`} onClick={() => store.set({ timelineView: 'story' })} aria-pressed={story} title="Events as stops on a line that splits where things happen at once" data-testid="timeline-view-story">Story line</button>
+        </span>
+        {story && (() => {
+          const st = storyNow(s.world!), all = storiesOf(s.world!), id = storyIdOf(s.world!);
+          return <>
+            {all.length > 1 && <select value={id ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="The story line viewed: each has its own look, and its own pictures, notes and lines" aria-label="Story line" data-testid="story-which">
+              {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>}
+            <select value={st.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'Story line: what a line is')} title="What a line is: the whole story on one line, or a line for each group of events" aria-label="Lines" data-testid="story-lines">
+              <option value="one">Lines: one story</option><option value="groups">Lines: groups</option>
+            </select>
+            <select value={st.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Story line: spacing')} title="How time is laid out: in order with the same room for each moment (long gaps squeezed), or true to time" aria-label="Spacing" data-testid="story-ruler">
+              <option value="even">Spacing: even</option><option value="time">Spacing: by time</option>
+            </select>
+            <button className="small" onClick={() => storyFoldAll(!st.folded.length)} title="Longer events with events inside them: each folded to one stop, or all opened" data-testid="story-fold">{st.folded.length ? 'Open all' : 'Fold all'}</button>
+            <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line: its look in every part, themes, pictures, notes and lines" data-testid="story-design-open">Design…</button>
+          </>;
+        })()}
+        <div className="spacer" />
+        <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => store.set({ timelineFind: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); }}
+          title="Events whose names hold what is typed stand out; the others are dimmed" aria-label="Find an event on the timeline" data-testid="timeline-find" />
+        {!story && <><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
+          title="Snapping: the playhead and the events dragged are drawn to the starts and ends of events and the dates of changes nearby (hold Alt to go without)">Snap</button>
+        <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"
+          title="Moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along">Move everything after: {s.timelineRipple ? 'on' : 'off'}</button></>}
+        <GroupFilter />
+        <button className="small" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out">−</button>
+        <button className="small" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in">+</button>
+        <button className="small" onClick={() => { if (story) storyFit(); else { store.fitTimeline(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : 'The whole history (double-click the ruler)'} data-testid="timeline-fit">Fit</button>
+      </div>
+      {story && <StoryLine />}
+      <div className="tl-body" style={story ? { display: 'none' } : undefined}>
+        <div className="tl-heads" style={{ width: HEADS }} onWheel={(e) => setScroll((v) => Math.max(0, Math.min(maxScroll, v + e.deltaY)))} data-testid="timeline-tracks">
+          <div className="tl-heads-ruler" style={{ height: RULER }}>{lay.tracks.length > 1 ? `${lay.tracks.length} tracks` : ''}</div>
+          <div className="tl-heads-tracks" style={{ height: tracksH }}>
+            {lay.tracks.map((t) => {
+              const info = lay.info.get(t.id)!;
+              return (
+                <button key={t.id} className={`tl-track-head ${t.folded ? 'folded' : ''} ${headDrag?.id === t.id && headDrag.moved ? 'dragging' : ''}`} style={{ top: t.y - scrolled + (headDrag?.id === t.id ? headDrag.dy : 0), height: t.height }} aria-expanded={!t.folded}
+                  onPointerDown={(e) => { if (e.button !== 0 || t.id === cmd.UNGROUPED) return; e.currentTarget.setPointerCapture(e.pointerId); setHeadDrag({ id: t.id, y0: e.clientY, dy: 0, moved: false }); }}
+                  onPointerMove={(e) => { if (headDrag?.id === t.id) { const dy = e.clientY - headDrag.y0; setHeadDrag({ ...headDrag, dy, moved: headDrag.moved || Math.abs(dy) > 4 }); } }}
+                  onPointerUp={() => { const hd = headDrag; setHeadDrag(null); if (hd?.id === t.id && hd.moved) { justDragged.current = true; moveTrack(t.id, t.y + t.height / 2 + hd.dy); } }}
+                  onClick={() => { if (justDragged.current) { justDragged.current = false; return; } store.toggleCollapsed(`tl:${t.id}`); }}
+                  onContextMenu={(e) => openMenu(e, trackMenu(t.id), lay.info.get(t.id)?.name)}
+                  title={`${info.name}: ${info.total} ${info.total === 1 ? 'event' : 'events'}. Click to ${t.folded ? 'open' : 'fold'} the track.`} data-testid={`track-${info.name}`}>
+                  <span className="twisty" aria-hidden="true">{t.folded ? '▸' : '▾'}</span><span className="swatch" style={{ background: info.color }} /><span className="tl-track-name">{info.name}</span><span className="muted">{info.total}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) store.toggleCollapsed('tl:changes-shut'); else store.toast('Make the timeline taller (or open the Timeline studio) to see every change named.'); }} title="Every change, also those made without an event (disasters, drawing at a date…), named after its event; and where branches split off. Click one to choose it; Delete takes it out" data-testid="track-other">
+            <span className="twisty" aria-hidden="true">{otherOpen ? '▾' : '▸'}</span>{otherOpen ? <span className="tl-other-names"><span>All changes{marks.length ? ` (${marks.length})` : ''}</span><span>Branches</span></span> : <span>All changes, branches</span>}
+          </button>
+        </div>
+        <div className="tl-canvas" ref={wrap}>
+          <canvas
+            ref={ref}
+            style={{ width: w, height: h }}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={() => { drag.current = null; setPreview(null); }}
+            onDoubleClick={(e) => {
+              // Empty time on the tracks: a new event there (D243); the ruler, a bar or the strip below: the whole history.
+              const x = localX(e), y = localY(e);
+              const onTracks = y >= RULER && y < h - otherH;
+              if (onTracks && !barAt(lay.tracks, x, y - RULER + scrolled)) { store.setTime(timeAtYear(yearAt(x))); store.set({ dialog: 'new-event' }); return; }
+              store.fitTimeline(); store.notify();
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              const x = localX(e), y = localY(e);
+              const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+              const t = timeAtYear(yearAt(x));
+              const here: MenuItem[] = [
+                { label: `New event on ${calendarNow().format(t, 'day')}…`, testId: 'timeline-new-event', run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } },
+                { label: 'Go to this date', run: () => store.setTime(t) },
+              ];
+              // (On one of several chosen: the menu for all of them, D245.)
+              const sel = hit && hit.bar.ids.length === 1 && chosenIds.length > 1 && chosenSet.has(hit.bar.ids[0]) ? chosenIds : null;
+              if (sel) openMenu(e, [...eventMenu(store.world!, sel), 'divider', ...here], `${sel.length} events`);
+              else if (hit && hit.bar.ids.length === 1) openMenu(e, [...eventMenu(store.world!, hit.bar.ids), 'divider', ...here], store.world!.get('event', hit.bar.ids[0])?.name);
+              else if (hit) openMenu(e, [{ label: `Closer in on these ${hit.bar.ids.length} events`, run: () => { const a = yearAt(hit.bar.x0), b = yearAt(hit.bar.x1), pad = Math.max((b - a) * 0.15, (end - start) * 0.01); store.set({ timeline: { start: a - pad, end: b + pad } }); } }, 'divider', ...here]);
+              else openMenu(e, here);
+            }}
+            data-testid="timeline"
+          />
+        </div>
+      </div>
     </div>
+  );
+}
+
+/** Speeds history can be played at, in years a second, with how they are written. */
+export const HISTORY_SPEEDS: Array<{ yps: number; label: string }> = [
+  // (Down to real time: a second of history a second.)
+  { yps: 1 / 31556952, label: 'Real time (1 second/s)' }, { yps: 60 / 31556952, label: '1 minute/s' }, { yps: 3600 / 31556952, label: '1 hour/s' },
+  { yps: 6 * 3600 / 31556952, label: '6 hours/s' }, { yps: 1 / 365.2425, label: '1 day/s' }, { yps: 7 / 365.2425, label: '1 week/s' },
+  { yps: 1 / 12, label: '1 month/s' }, { yps: 0.25, label: '3 months/s' }, { yps: 1, label: '1 year/s' },
+  { yps: 2, label: '2 years/s' }, { yps: 5, label: '5 years/s' }, { yps: 10, label: '10 years/s' },
+  { yps: 25, label: '25 years/s' }, { yps: 50, label: '50 years/s' }, { yps: 100, label: '100 years/s' },
+  { yps: 250, label: '250 years/s' }, { yps: 1000, label: '1,000 years/s' },
+  // (Deep time, D134.)
+  { yps: 10_000, label: '10,000 years/s' }, { yps: 100_000, label: '100,000 years/s' }, { yps: 1e6, label: '1 million years/s' }, { yps: 5e6, label: '5 million years/s' }, { yps: 2e7, label: '20 million years/s' },
+];
+
+/**
+ * Plays history in the world-building view while it is on (improvement A, D119): the date viewed moves on at the speed
+ * chosen, frame by frame, as fast as the map draws; dragging the playhead meanwhile carries on from there. At the end
+ * of the timeline it stops (or, going round, starts again from its beginning). Whole days only, unless played
+ * slower than a month a second.
+ */
+export function useHistoryPlayer(): void {
+  const s = useLive();
+  useEffect(() => {
+    if (!s.historyPlay.on) return;
+    // (Leaving world-building stops it: the Presentation button turns it off; this is for any other way.)
+    if (s.mode !== 'world') { store.set({ historyPlay: { ...store.historyPlay, on: false } }); return; }
+    let y = toApproxYear(store.time), prev = performance.now(), mine: Instant | null = null, raf = 0;
+    // (From the beginning of the timeline when playing at its end.)
+    if (y >= store.timeline.end - 1e-9) y = store.timeline.start;
+    const tick = () => {
+      const p = store.historyPlay;
+      if (!p.on || store.mode !== 'world') return;
+      const now = performance.now(), dt = Math.min(0.25, (now - prev) / 1000);
+      prev = now;
+      // The playhead moved by hand: carried on from there.
+      if (mine && compare(store.time, mine) !== 0) y = toApproxYear(store.time);
+      y += dt * p.yearsPerSecond;
+      const { start, end } = store.timeline;
+      if (y >= end) {
+        if (!p.loop) { store.set({ historyPlay: { ...p, on: false } }); store.setTime(dayOf(fromApproxYear(end))); return; }
+        y = start;
+      }
+      const t = fromApproxYear(y);
+      mine = p.yearsPerSecond >= 1 / 12 ? dayOf(t) : t;
+      store.setTime(mine, true);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); };
+  }, [s.historyPlay.on, s.mode]);
+}
+
+/** Plays history wherever it is played from (D244: the timeline, History's time bar or Space), mounted once by the app. */
+export function HistoryPlayer(): null {
+  useHistoryPlayer();
+  return null;
+}
+
+/** An instant at the nearest midnight. */
+const dayOf = (t: Instant): Instant => instant(Math.round(t.day + t.ms / MS_PER_DAY));
+
+/** Playing history: on and off (Space), and how fast. */
+export function HistoryPlayControls() {
+  const s = useStore();
+  const p = s.historyPlay;
+  const toggle = () => { s.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) s.setTime(s.time); };
+  return (
+    <>
+      <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{p.on ? '⏸ Pause' : '⏵ Play'}</button>
+      <select value={p.yearsPerSecond} onChange={(e) => s.set({ historyPlay: { ...p, yearsPerSecond: Number(e.target.value) } })} title="How fast history plays (years of history a second)" data-testid="history-speed">
+        {HISTORY_SPEEDS.map((x) => <option key={x.yps} value={x.yps}>{x.label}</option>)}
+      </select>
+      <button className={p.loop ? 'on small' : 'small'} onClick={() => s.set({ historyPlay: { ...p, loop: !p.loop } })} title="At the end of the timeline, start again from its beginning" data-testid="history-loop">⟳</button>
+    </>
   );
 }
 

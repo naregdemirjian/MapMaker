@@ -1,0 +1,156 @@
+diff --git a/src/terrain/rivers.ts b/src/terrain/rivers.ts
+index e9d96ed..ef434f1 100644
+--- a/src/terrain/rivers.ts
++++ b/src/terrain/rivers.ts
+@@ -94,6 +94,54 @@ class Heap {
+   }
+ }
+ 
++/** A binary heap of cells by a key of full precision, smallest first; it grows as needed (a cell may be put in more than once). */
++class WideHeap {
++  private keys: Float64Array; private items: Int32Array; size = 0;
++  constructor(capacity: number) { this.keys = new Float64Array(capacity); this.items = new Int32Array(capacity); }
++  push(key: number, item: number): void {
++    if (this.size === this.keys.length) {
++      const k = new Float64Array(this.size * 2), it = new Int32Array(this.size * 2);
++      k.set(this.keys); it.set(this.items); this.keys = k; this.items = it;
++    }
++    let i = this.size++;
++    while (i > 0) {
++      const p = (i - 1) >> 1;
++      if (this.keys[p] <= key) break;
++      this.keys[i] = this.keys[p]; this.items[i] = this.items[p]; i = p;
++    }
++    this.keys[i] = key; this.items[i] = item;
++  }
++  /** The least key (the cell it belongs to is given by `pop`). */
++  top(): number { return this.keys[0]; }
++  pop(): number {
++    const top = this.items[0], key = this.keys[--this.size], item = this.items[this.size];
++    let i = 0;
++    for (;;) {
++      const l = 2 * i + 1, r = l + 1;
++      if (l >= this.size) break;
++      const c = r < this.size && this.keys[r] < this.keys[l] ? r : l;
++      if (this.keys[c] >= key) break;
++      this.keys[i] = this.keys[c]; this.items[i] = this.items[c]; i = c;
++    }
++    this.keys[i] = key; this.items[i] = item;
++    return top;
++  }
++}
++
++/**
++ * (D337) How rivers find their way and are laid on the map. `even`: over level ground (heights are kept to the whole
++ * metre, so every plain is a flight of level steps; lakes and filled hollows are level too) the water takes the
++ * shortest way out by true distance, keeping to the middle of the level ground, away from the higher ground beside
++ * it (Garbrecht and Martz 1997), instead of the first way found cell by cell (which runs in long slanted lines); and
++ * a river's line is laid evenly through its cells (each point drawn towards the one before and after) instead of
++ * from the middle of one cell to the middle of the next, which gave it corners in the map's eight directions. Maps
++ * made before keep the rivers they had (`RIVERS_BEFORE`).
++ */
++export interface RiverWays { even: boolean; laid?: boolean }
++export const RIVERS_BEFORE: RiverWays = { even: false }, RIVERS_NOW: RiverWays = { even: true };
++/** How much dearer a step is beside higher ground than in the middle of level ground (the even way). */
++const BESIDE_HIGHER = 2;
++
+ /**
+  * The water that runs off a world's land (D271), for rivers that follow its rain: millimetres a year on a grid laid
+  * like the heights (any size), with the planet's radius and the length of its year, so that the water gathered is a
+@@ -109,7 +157,7 @@ export const RIVER_MIN_FLOW = 150;
+  * that runs off each place; given, each cell adds what runs off it (not the same everywhere), and only a flow of
+  * `RIVER_MIN_FLOW` or more is a river: none in a desert, none on a world where nothing rains.
+  */
+-export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | null = null): RiverLines {
++export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | null = null, ways: RiverWays = RIVERS_BEFORE): RiverLines {
+   const { width: W, height: H, data, step } = grid, n = W * H;
+   const receiver = new Int32Array(n).fill(-1);
+   const filled = new Float32Array(n);
+@@ -144,6 +192,54 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
+     const m = neighbours(k, nb);
+     for (let q = 0; q < m; q++) if (!done[nb[q]]) { heap.push(0, k); break; }
+   }
++  if (ways.even) {
++    // (D337) The even way. First, how far each cell of level ground lies from higher ground beside it (in cells, by
++    // the map's eight directions; 0 where its level ground has none beside it).
++    const fromHigher = new Uint16Array(n), queue = new Int32Array(land);
++    let head = 0, tail = 0;
++    for (let k = 0; k < n; k++) {
++      if (done[k]) continue;
++      const m = neighbours(k, nb);
++      for (let q = 0; q < m; q++) if (data[nb[q]] > data[k]) { fromHigher[k] = 1; queue[tail++] = k; break; }
++    }
++    while (head < tail) {
++      const k = queue[head++], m = neighbours(k, nb);
++      if (fromHigher[k] === 65535) continue;
++      for (let q = 0; q < m; q++) { const a = nb[q]; if (!done[a] && !fromHigher[a] && data[a] === data[k]) { fromHigher[a] = fromHigher[k] + 1; queue[tail++] = a; } }
++    }
++    // Then the flood, from the coast inland in order of height; over level ground (and hollows filled to their
++    // rim) in order of the way out's length, each step counted by its true length and dearer beside higher ground.
++    const wide = new WideHeap(Math.max(1024, land >> 1)), best = new Float64Array(n).fill(Infinity), way = new Float32Array(n), reached = new Uint8Array(n);
++    const tiny = step * 1e-7;
++    const coast: number[] = [];
++    while (heap.size) coast.push(heap.pop());
++    for (const k of coast) { best[k] = 0; wide.push(0, k); }
++    while (wide.size) {
++      const key = wide.top(), k = wide.pop();
++      if (key > best[k] || reached[k]) continue;
++      reached[k] = 1;
++      if (!done[k]) order[count++] = k;
++      const j = (k / W) | 0, i = k - j * W, level = done[k] ? 0 : filled[k];
++      // (A step's length in cells: east and west shorter towards the poles.)
++      const ew = Math.max(0.05, Math.cos(Math.PI / 2 - ((j + 0.5) / H) * Math.PI));
++      for (let dj = -1; dj <= 1; dj++) {
++        const jj = j + dj;
++        if (jj < 0 || jj >= H) continue;
++        for (let di = -1; di <= 1; di++) {
++          if (!di && !dj) continue;
++          const a = jj * W + ((i + di + W) % W);
++          if (done[a] || reached[a]) continue;
++          const h = data[a] * step, up = h > level;
++          const length = Math.hypot(di * ew, dj) * (1 + BESIDE_HIGHER / (fromHigher[a] || 65535));
++          const far = up ? 0 : (done[k] ? 0 : way[k]) + length, f = up ? h : level, at = f + tiny * far;
++          if (at >= best[a]) continue;
++          best[a] = at; filled[a] = f; way[a] = far; receiver[a] = k;
++          wide.push(at, a);
++        }
++      }
++    }
++    for (let k = 0; k < n; k++) if (!done[k] && reached[k]) done[k] = 1;
++  }
+   // Priority flood: the lowest cell reached so far lets the water of its unreached neighbours out.
+   while (heap.size) {
+     const k = heap.pop();
+@@ -179,7 +275,31 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
+   const fed = new Uint8Array(n);
+   for (let c = 0; c < count; c++) { const a = order[c]; if (isRiver(a) && receiver[a] >= 0) fed[receiver[a]] = 1; }
+   const traced = new Uint8Array(n);
+-  const lonOf = (k: number) => -180 + ((k % W) + 0.5) * (360 / W), latOf = (k: number) => 90 - (((k / W) | 0) + 0.5) * (180 / H);
++  let lonOf = (k: number) => -180 + ((k % W) + 0.5) * (360 / W), latOf = (k: number) => 90 - (((k / W) | 0) + 0.5) * (180 / H);
++  if (ways.even || ways.laid) {
++    // (D337) A river's line laid evenly through its cells: each of its cells' points drawn towards the one before
++    // (its greatest tributary's) and the one after, twice over; where rivers join they share the point. (A river's
++    // place within a cell is not known: the middle of each is no truer, and gave corners.)
++    const at = new Map<number, number>(), cells: number[] = [];
++    for (let c = 0; c < count; c++) { const a = order[c]; if (isRiver(a)) { at.set(a, cells.length); cells.push(a); } }
++    const m = cells.length, main = new Int32Array(m).fill(-1);
++    for (let q = 0; q < m; q++) { const d = at.get(receiver[cells[q]]); if (d !== undefined && (main[d] < 0 || water[cells[q]] > water[cells[main[d]]])) main[d] = q; }
++    let x = Float64Array.from(cells, (k) => k % W), y = Float64Array.from(cells, (k) => (k / W) | 0);
++    const near = (v: number, to: number) => v + W * Math.round((to - v) / W);
++    for (let pass = 0; pass < Number((globalThis as any).__passes ?? 2); pass++) {
++      const nx = new Float64Array(m), ny = new Float64Array(m);
++      for (let q = 0; q < m; q++) {
++        const r = receiver[cells[q]], d = at.get(r), u = main[q];
++        const dx = d !== undefined ? near(x[d], x[q]) : near(r % W, x[q]), dy = d !== undefined ? y[d] : (r / W) | 0;
++        const ux = u >= 0 ? near(x[u], x[q]) : x[q], uy = u >= 0 ? y[u] : y[q];
++        nx[q] = (ux + 2 * x[q] + dx) / 4; ny[q] = (uy + 2 * y[q] + dy) / 4;
++      }
++      x = nx; y = ny;
++    }
++    const centreLon = lonOf, centreLat = latOf;
++    lonOf = (k) => { const q = at.get(k); return q === undefined ? centreLon(k) : -180 + ((((x[q] + 0.5) % W) + W) % W) * (360 / W); };
++    latOf = (k) => { const q = at.get(k); return q === undefined ? centreLat(k) : 90 - (y[q] + 0.5) * (180 / H); };
++  }
+   const lines: GeoJSON.Position[][] = [], ranks: number[] = [], flows: number[][] = [];
+   const most = sorted[sorted.length - 1];
+   for (let c = count - 1; c >= 0; c--) {

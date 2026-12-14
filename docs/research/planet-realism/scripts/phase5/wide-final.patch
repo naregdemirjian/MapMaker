@@ -1,0 +1,153 @@
+--- a/src/planet/tectonics/step.ts
++++ b/src/planet/tectonics/step.ts
+@@ -90,14 +90,36 @@
+   // A plate's edge sampled cell by cell is ragged, so as plates move a fraction of a cell, cells along every
+   // boundary seem to open or overlap; only those where the plates really part (or close) make (or consume) crust.
+   const va = [0, 0, 0], vb = [0, 0, 0];
++  const wide = weldOf(params).wide, seenAt = new Int32Array(wide > 1 ? n : 0);
++  let stamp = 0;
+   const motion = (c: number, a: number, b: number): { opening: number; speed: number } | null => {
+     const x = xyz[3 * c], y = xyz[3 * c + 1], z = xyz[3 * c + 2];
+     let ax = prevOwner[c] === a ? x : 0, ay = prevOwner[c] === a ? y : 0, az = prevOwner[c] === a ? z : 0;
+     let bx = prevOwner[c] === b ? x : 0, by = prevOwner[c] === b ? y : 0, bz = prevOwner[c] === b ? z : 0;
+-    for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
+-      const j = nbr[k], o = prevOwner[j];
+-      if (o === a) { ax += xyz[3 * j]; ay += xyz[3 * j + 1]; az += xyz[3 * j + 2]; }
+-      else if (o === b) { bx += xyz[3 * j]; by += xyz[3 * j + 1]; bz += xyz[3 * j + 2]; }
++    if (wide > 1) {
++      // (D317) The boundary's direction from the two plates' cells within `wide` rings of cells, not from the
++      // cell's own neighbours alone: a jagged edge's teeth point every way, and plates sliding past each other
++      // seemed to close at one tooth and part at the next (a quarter of the floor consumed went down there).
++      ax = ay = az = bx = by = bz = 0;
++      stamp++;
++      let front = [c];
++      seenAt[c] = stamp;
++      for (let ring = 0; ring <= wide; ring++) {
++        const next: number[] = [];
++        for (const j of front) {
++          const o = prevOwner[j];
++          if (o === a) { ax += xyz[3 * j]; ay += xyz[3 * j + 1]; az += xyz[3 * j + 2]; }
++          else if (o === b) { bx += xyz[3 * j]; by += xyz[3 * j + 1]; bz += xyz[3 * j + 2]; }
++          if (ring < wide) for (let k = nbrStart[j]; k < nbrStart[j + 1]; k++) { const i = nbr[k]; if (seenAt[i] !== stamp) { seenAt[i] = stamp; next.push(i); } }
++        }
++        front = next;
++      }
++    } else {
++      for (let k = nbrStart[c]; k < nbrStart[c + 1]; k++) {
++        const j = nbr[k], o = prevOwner[j];
++        if (o === a) { ax += xyz[3 * j]; ay += xyz[3 * j + 1]; az += xyz[3 * j + 2]; }
++        else if (o === b) { bx += xyz[3 * j]; by += xyz[3 * j + 1]; bz += xyz[3 * j + 2]; }
++      }
+     }
+     if ((!ax && !ay && !az) || (!bx && !by && !bz)) return null;
+     const la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz);
+--- a/src/planet/tectonics/shape.ts
++++ b/src/planet/tectonics/shape.ts
+@@ -42,10 +42,14 @@
+  *    separate continents (each over `blockLeast` of the sphere) parts into one plate for each continent, with the
+  *    ocean floor nearest it (reorganise.ts partByContinents). Before, all the continents and most of the ocean floor
+  *    came to move as one plate, three quarters of the planet (the Earth's greatest is a fifth). 0: never.
++ *  - `wide` (D317): whether two plates close or part at a cell is judged by the boundary's direction over this many
++ *    rings of cells around it (0: from the cell's own neighbours, as before). On the mesh a plate's edge is jagged,
++ *    and its teeth point every way: plates sliding past each other seemed to close at one tooth and part at the
++ *    next, making and consuming floor all along every sliding boundary.
+  */
+-export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number }
+-export const WELD: Weld = { area: 0.25, age: 200, chance: 0.3, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002 };
++export interface Weld { area: number; age: number; chance: number; fresh: number; tries: number; least: number; margins: number; front: number; stretch: number; replate: number; blockLeast: number; wide: number }
++export const WELD: Weld = { area: 0.25, age: 200, chance: 0.3, fresh: 1, tries: 8, least: 0.15, margins: 0.8, front: 0.005, stretch: 30, replate: 0.3, blockLeast: 0.002, wide: 3 };
+ /** The laws before (D153, D154, D170): the first calculation's worlds and worlds with no water keep them. */
+-const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002 };
++const WELD_BEFORE: Weld = { area: 0.25, age: 200, chance: 0.5, fresh: 0, tries: 8, least: 0.15, margins: 0, front: 0.003, stretch: 24, replate: 0, blockLeast: 0.002, wide: 0 };
+ /** The laws of welding and parting a history runs by. */
+ export const weldOf = (params: { seaDepthKm?: number }): Weld => ((params.seaDepthKm ?? 0) > 0 ? WELD : WELD_BEFORE);
+--- a/src/planet/pipeline/stages.ts
++++ b/src/planet/pipeline/stages.ts
+@@ -349,7 +349,7 @@
+   /** The planet's tectonic history: plates, crust and heights through time (a preview at coarse levels). */
+   tectonics: {
+     id: 'tectonics',
+-    version: 11,
++    version: 12,
+     deps: () => [],
+     inputs: (def, p) => ({
+       ...(tectonicParams(def, p.level, p.durationMyr ?? 500) as unknown as ProductData),
+--- a/test/planet-foundation.test.ts
++++ b/test/planet-foundation.test.ts
+@@ -32,7 +32,7 @@
+   // but if it comes to need something of its own or another's product that older foundations do not hold, bring
+   // FOUNDATION_FORMAT up (older files are then made anew) or read the old shape too. This list is here so that a
+   // version is not changed without that thought.
+-  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 11], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
++  assert.deepEqual(FOUNDATION_STAGES.map((stage) => [stage, STAGES[stage].version]), [['tectonics', 12], ['insolation', 1], ['sea', 4], ['temperature', 1], ['climate', 3], ['water', 1], ['biomes', 1]]);
+   assert.equal(ENGINE_VERSION, 1);
+   assert.equal(FOUNDATION_FORMAT, 1);
+ });
+--- a/test/planet-parting.test.ts
++++ b/test/planet-parting.test.ts
+@@ -8,6 +8,7 @@
+ import { stateFrom, groupOf, type TectonicParams, type TectonicState } from '../src/planet/tectonics/state.ts';
+ import { partInTwo, partByContinents, plateStats } from '../src/planet/tectonics/reorganise.ts';
+ import { runHistory } from '../src/planet/tectonics/history.ts';
++import { step } from '../src/planet/tectonics/step.ts';
+ import { weldOf, WELD } from '../src/planet/tectonics/shape.ts';
+ import { inlandWater } from '../src/planet/tectonics/erode.ts';
+ import { CRUST } from '../src/planet/tectonics/plates.ts';
+@@ -113,3 +114,30 @@
+   const hash = createHash('sha256').update(Buffer.from(h.heights.buffer, h.heights.byteOffset, h.heights.byteLength)).update(Buffer.from(h.plates)).update(Buffer.from(h.kinds)).digest('hex').slice(0, 16);
+   assert.equal(hash, '2bbf4b578317a3b7');
+ });
++
++test('plates sliding past each other neither make nor take sea floor (D317): a jagged edge is judged by its direction over three rings of cells; where plates close, floor goes down as before', () => {
++  // Two plates of sea floor, the boundary a great circle (jagged on the mesh), turning opposite ways about its pole
++  // (sliding at 80 km a million years), or about a pole between that and one in the boundary's plane (closing too).
++  const nn = [0.3, 0.2, 0.93], l = Math.hypot(...nn), N = nn.map((x) => x / l), w = 40 / R;
++  const t = [N[1], -N[0], 0], tl = Math.hypot(...t), T = t.map((x) => x / tl);
++  const run = (wide: number, closing: number) => {
++    const om = (s: number): [number, number, number] => [s * w * (N[0] + closing * T[0]), s * w * (N[1] + closing * T[1]), s * w * (N[2] + closing * T[2])];
++    const before = WELD.wide;
++    WELD.wide = wide;
++    try {
++      const st = stateFrom(params({ seaDepthKm: 2.7, plates: 2, continentalFraction: 0, oceanFraction: 1 }), (c, x, y, z) => {
++        const up = x * N[0] + y * N[1] + z * N[2] > 0;
++        return { plate: up ? 0 : 1, kind: CRUST.oceanic, thickness: 7, age: up ? 40 : 80 };
++      }, [om(1), om(-1)]);
++      st.nextReorganisation = Infinity;
++      let consumed = 0, created = 0;
++      for (let i = 0; i < 30; i++) { const r = step(st, 1); consumed += r.consumed; created += r.created; }
++      return { consumed: (consumed / (4 * Math.PI)) * 510, created: (created / (4 * Math.PI)) * 510 };   // million km2
++    } finally { WELD.wide = before; }
++  };
++  assert.equal(WELD.wide, 3);
++  const slideBefore = run(0, 0), slide = run(WELD.wide, 0), closeBefore = run(0, 1), close = run(WELD.wide, 1);
++  assert.ok(slideBefore.consumed > 4 && slideBefore.created > 4, `judged by a cell's own neighbours, sliding plates took in ${slideBefore.consumed.toFixed(1)} million km2 and made ${slideBefore.created.toFixed(1)}`);
++  assert.ok(slide.consumed < 0.2 * slideBefore.consumed && slide.created < 0.2 * slideBefore.created, `sliding: ${slide.consumed.toFixed(2)} taken in, ${slide.created.toFixed(2)} made`);
++  assert.ok(close.consumed > 0.85 * closeBefore.consumed && close.consumed < 1.1 * closeBefore.consumed, `closing: ${close.consumed.toFixed(1)} against ${closeBefore.consumed.toFixed(1)}`);
++});
+--- a/test/planet-engine2.test.ts
++++ b/test/planet-engine2.test.ts
+@@ -115,7 +115,9 @@
+   const amounts = [0.2, 1, EARTH_WATER_KM, 5, 9];
+   const seas = await Promise.all(amounts.map((a) => sea(a)));
+   for (let i = 1; i < seas.length; i++) {
+-    assert.ok((seas[i].share as number) > (seas[i - 1].share as number), `${amounts[i]} km covers more than ${amounts[i - 1]} km`);
++    // (More, unless the lesser amount already covers all of it: on D317's planet 5 km of water leaves no land.)
++    const less = seas[i - 1].share as number, more = seas[i].share as number;
++    assert.ok(more > less || (less > 0.999 && more >= less), `${amounts[i]} km covers more than ${amounts[i - 1]} km (${more} against ${less})`);
+     assert.ok((seas[i].level as number) > (seas[i - 1].level as number));
+     const lo = seas[i - 1].heights as Int16Array, hi = seas[i].heights as Int16Array;
+     for (let c = 0; c < n; c++) assert.ok(hi[c] <= lo[c], 'every place lower against the higher sea');
+--- a/test/planet-map.test.ts
++++ b/test/planet-map.test.ts
+@@ -66,8 +66,9 @@
+   assert.ok(map[at(land) + 3] < 40, 'land by an open sea: water standing there would be open too');
+   // (The colours are the land's alone: far out at sea the sea's own; over land not the ice's white.)
+   assert.deepEqual([...map.subarray(at(open), at(open) + 3)], [...BIOME.sea.colour]);
+-  // (Green over blue, and nowhere near the ice's white: the land found is a dark northern forest on D301's planet.)
+-  assert.ok(map[at(land) + 1] > map[at(land) + 2] + 3 && map[at(land)] < 120, `green land (${[...map.subarray(at(land), at(land) + 3)]})`);
++  // (Green over blue, and nowhere near the ice's white: the land found was a dark northern forest on D301's planet,
++  // and is a paler, drier wood on D317's.)
++  assert.ok(map[at(land) + 1] > map[at(land) + 2] + 3 && map[at(land)] < 170, `green land (${[...map.subarray(at(land), at(land) + 3)]})`);
+   // The plain cover is as it was: opaque everywhere; and the land-alone cover keeps the land's share in its alpha
+   // (sea ice counted with the land there, as the Studio's picture has it).
+   const plain = (await p.product('cover', d, { ...P, width: W, height: H })).data.pixels as Uint8Array;

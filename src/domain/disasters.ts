@@ -1,0 +1,380 @@
+// Disasters (Stage 9, D104): one click places a whole disaster, from a template and a size: the
+// conditions it leaves (on field layers of their kinds, D102 and D103), and for an impact the crater it
+// leaves in the terrain for good (sculpting, D98), all in an event of its own (or the one being
+// recorded), undone in one step. Temporary conditions and permanent changes stay apart: the conditions
+// fade by themselves, the crater stays. The sizes are rough rules for a map, not physics.
+import type { FieldSource, FieldType } from './fields.ts';
+
+export type DisasterId = 'nuclear' | 'earthquake' | 'volcano' | 'flood' | 'wildfire' | 'meteor' | 'drought' | 'accident';
+
+export interface DisasterTemplate {
+  id: DisasterId; name: string; hint: string;
+  /** Its size: what is asked, its unit, usual value and range; whether it has a plume carried by the wind. */
+  size: { label: string; unit: string; value: number; min: number; max: number; step: number };
+  wind: boolean;
+}
+
+export const DISASTERS: DisasterTemplate[] = [
+  { id: 'nuclear', name: 'Nuclear strike', hint: 'Blast and burning around ground zero, and radioactive fallout carried downwind', size: { label: 'Yield', unit: 'kilotons', value: 1000, min: 1, max: 100000, step: 100 }, wind: true },
+  { id: 'earthquake', name: 'Earthquake', hint: 'Destruction around the epicentre, lasting for years', size: { label: 'Magnitude', unit: '', value: 7, min: 4.5, max: 9.5, step: 0.1 }, wind: false },
+  { id: 'volcano', name: 'Volcanic eruption', hint: 'Lava running downhill, an ash plume carried downwind, and the ground ruined around the vent', size: { label: 'Explosivity (VEI)', unit: '', value: 4, min: 1, max: 8, step: 1 }, wind: true },
+  { id: 'flood', name: 'Flood', hint: 'Water rising and filling the low ground around, then receding', size: { label: 'Water rises by', unit: 'm', value: 5, min: 0.5, max: 50, step: 0.5 }, wind: false },
+  { id: 'wildfire', name: 'Wildfire', hint: 'A fire spreading over the land, faster uphill and downwind, with its smoke', size: { label: 'Spreads up to', unit: 'km', value: 60, min: 2, max: 1000, step: 5 }, wind: true },
+  { id: 'meteor', name: 'Meteor impact', hint: 'A crater left in the terrain for good, the land around it flattened and burnt, and dust carried downwind', size: { label: 'Meteor across', unit: 'm', value: 500, min: 10, max: 15000, step: 50 }, wind: true },
+  { id: 'drought', name: 'Drought and desertification', hint: 'Land drying out over months and staying dry for years', size: { label: 'Reaches', unit: 'km', value: 500, min: 10, max: 5000, step: 50 }, wind: false },
+  { id: 'accident', name: 'Nuclear accident', hint: 'Radioactive material released over days, carried by turning winds, left on the ground in tongues for decades', size: { label: 'Released', unit: 'PBq', value: 5200, min: 10, max: 20000, step: 100 }, wind: true },
+];
+export const isDisasterId = (v: unknown): v is DisasterId => DISASTERS.some((d) => d.id === v);
+
+/**
+ * How a disaster is drawn (D362): its wind (none, steady, or changing: a drift that bends), and where it lies (over
+ * land and sea, on land only, at sea only). Given, it takes the shapes of D362 (each its own, from its seed); absent,
+ * those before (what was placed before keeps its look; the examples and missile salvos keep theirs).
+ */
+export type DisasterWind = 'none' | 'steady' | 'changing';
+export type DisasterGround = 'all' | 'land' | 'sea';
+export interface DisasterLook {
+  wind: DisasterWind; ground: DisasterGround;
+  /** A nuclear strike in stages (D364): burst in the air or on the ground (absent: the strike of D362, three conditions). */
+  burst?: 'air' | 'ground';
+  /** A nuclear strike drawn as map rings with a legend (D364) instead of as it looks. */
+  rings?: boolean;
+  /** Danger zones drawn round it, with the warning sign (D365: a strike's or an accident's). */
+  zones?: boolean;
+  /** Its radiation shown in the air too, drifting with the winds (D365: a rare look, off unless chosen). */
+  air?: boolean;
+  /** An earthquake, an impact or an eruption in stages (D366): a fault, shaking, waves and aftershocks; shock waves. */
+  stages?: boolean;
+  /** A tsunami crossing the sea from it (D366: an earthquake's or an impact's), shown when chosen. */
+  tsunami?: boolean;
+}
+export const isDisasterWind = (v: unknown): v is DisasterWind => v === 'none' || v === 'steady' || v === 'changing';
+export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea';
+/**
+ * A disaster's look unless chosen (the user's choice, 9 December 2026): no wind, but for fallout and volcanic ash (a
+ * changing one); droughts, earthquakes and wildfires on land only.
+ */
+export function defaultLook(id: DisasterId): DisasterLook {
+  return {
+    wind: id === 'nuclear' || id === 'volcano' || id === 'accident' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' ? 'land' : 'all',
+    ...(id === 'nuclear' ? { burst: 'air' as const, rings: false, zones: false, air: false } : {}), ...(id === 'accident' ? { zones: true, air: false } : {}),
+    ...(id === 'earthquake' || id === 'meteor' ? { stages: true, tsunami: false } : {}), ...(id === 'volcano' || id === 'wildfire' || id === 'flood' ? { stages: true } : {}),
+  };
+}
+/** A look checked (null: not one): its wind and ground known; a strike's burst and rings kept when valid. */
+export function lookChecked(v: unknown): DisasterLook | null {
+  const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+  if (!o || !isDisasterWind(o.wind) || !isDisasterGround(o.ground)) return null;
+  return {
+    wind: o.wind, ground: o.ground, ...(o.burst === 'air' || o.burst === 'ground' ? { burst: o.burst, rings: o.rings === true } : {}),
+    ...(typeof o.zones === 'boolean' ? { zones: o.zones } : {}), ...(typeof o.air === 'boolean' ? { air: o.air } : {}),
+    ...(o.stages === true ? { stages: true } : {}), ...(typeof o.tsunami === 'boolean' ? { tsunami: o.tsunami } : {}),
+  };
+}
+
+/**
+ * The danger zones round a strike or an accident (D365), km, and for how many years they stay on the map: rough rules.
+ * An accident's as Chernobyl's (a closed zone of 10 km, a no-go zone of 30) for its release, scaled by its cube root;
+ * a strike's from its rings: in the air, houses falling and windows broken, for a year; on the ground, windows broken
+ * and two and a half times as far, for ten years (its fallout).
+ */
+export function dangerZones(kind: DisasterId, size: number, look: DisasterLook | null): { closed: number; nogo: number; years: number } | null {
+  if (kind === 'accident') { const c = Math.cbrt(size / 5200); return { closed: 10 * c, nogo: 30 * c, years: 50 }; }
+  if (kind !== 'nuclear') return null;
+  const ground = look?.burst === 'ground', rings = nuclearRings(size, ground ? 'ground' : 'air'), km = (k: string) => rings.find((r) => r.key === k)!.km;
+  return ground ? { closed: km('light'), nogo: 2.5 * km('light'), years: 10 } : { closed: km('houses'), nogo: km('light'), years: 1 };
+}
+
+/**
+ * Famous disasters to start from (D367): each its kind, size and look as roughly published, the way its wind or fault
+ * ran, and where and when it happened (UTC; rough), so that it can be placed there and then on the Earth.
+ */
+export interface DisasterPreset {
+  id: string; name: string; kind: DisasterId; size: number; windDeg: number; look: Partial<DisasterLook>;
+  at: [number, number]; when: { year: number; month: number; day: number; hour?: number; minute?: number };
+}
+export const DISASTER_PRESETS: DisasterPreset[] = [
+  { id: 'hiroshima', name: 'Hiroshima, 1945', kind: 'nuclear', size: 15, windDeg: 60, look: { burst: 'air' }, at: [132.4553, 34.3955], when: { year: 1945, month: 8, day: 5, hour: 23, minute: 15 } },
+  { id: 'nagasaki', name: 'Nagasaki, 1945', kind: 'nuclear', size: 21, windDeg: 60, look: { burst: 'air' }, at: [129.8636, 32.7736], when: { year: 1945, month: 8, day: 9, hour: 2, minute: 2 } },
+  { id: 'tsar', name: 'Tsar Bomba, 1961', kind: 'nuclear', size: 50000, windDeg: 90, look: { burst: 'air' }, at: [54.8, 73.8], when: { year: 1961, month: 10, day: 30, hour: 8, minute: 33 } },
+  { id: 'castle-bravo', name: 'Castle Bravo, 1954 (on the ground)', kind: 'nuclear', size: 15000, windDeg: 80, look: { burst: 'ground' }, at: [165.27, 11.69], when: { year: 1954, month: 2, day: 28, hour: 18, minute: 45 } },
+  { id: 'chernobyl', name: 'Chernobyl, 1986', kind: 'accident', size: 5200, windDeg: 300, look: {}, at: [30.0996, 51.3892], when: { year: 1986, month: 4, day: 25, hour: 21, minute: 23 } },
+  { id: 'fukushima', name: 'Fukushima, 2011', kind: 'accident', size: 520, windDeg: 315, look: {}, at: [141.0328, 37.4211], when: { year: 2011, month: 3, day: 12, hour: 6, minute: 36 } },
+  { id: 'tohoku', name: 'Tōhoku earthquake and tsunami, 2011', kind: 'earthquake', size: 9.1, windDeg: 15, look: { tsunami: true }, at: [142.373, 38.297], when: { year: 2011, month: 3, day: 11, hour: 5, minute: 46 } },
+  { id: 'sumatra', name: 'Indian Ocean earthquake and tsunami, 2004', kind: 'earthquake', size: 9.1, windDeg: 160, look: { tsunami: true }, at: [95.98, 3.32], when: { year: 2004, month: 12, day: 26, hour: 0, minute: 58 } },
+  { id: 'turkey', name: 'Kahramanmaraş earthquake, 2023', kind: 'earthquake', size: 7.8, windDeg: 60, look: {}, at: [37.04, 37.17], when: { year: 2023, month: 2, day: 6, hour: 1, minute: 17 } },
+  { id: 'sanfrancisco', name: 'San Francisco earthquake, 1906', kind: 'earthquake', size: 7.9, windDeg: 145, look: {}, at: [-122.51, 37.75], when: { year: 1906, month: 4, day: 18, hour: 13, minute: 12 } },
+  { id: 'krakatoa', name: 'Krakatoa, 1883', kind: 'volcano', size: 6, windDeg: 270, look: {}, at: [105.423, -6.102], when: { year: 1883, month: 8, day: 27, hour: 3, minute: 2 } },
+  { id: 'tambora', name: 'Tambora, 1815', kind: 'volcano', size: 7, windDeg: 270, look: {}, at: [118.0, -8.25], when: { year: 1815, month: 4, day: 10 } },
+  { id: 'sthelens', name: 'Mount St. Helens, 1980', kind: 'volcano', size: 5, windDeg: 70, look: {}, at: [-122.18, 46.2], when: { year: 1980, month: 5, day: 18, hour: 15, minute: 32 } },
+  { id: 'tunguska', name: 'Tunguska, 1908', kind: 'meteor', size: 60, windDeg: 90, look: {}, at: [101.9, 60.9], when: { year: 1908, month: 6, day: 30, hour: 0, minute: 14 } },
+  { id: 'chicxulub', name: 'Chicxulub (the dinosaurs\' end)', kind: 'meteor', size: 10000, windDeg: 90, look: { tsunami: true }, at: [-89.5, 21.4], when: { year: -65999999, month: 6, day: 1 } },
+  { id: 'dustbowl', name: 'The Dust Bowl, 1934', kind: 'drought', size: 700, windDeg: 90, look: {}, at: [-101.5, 37], when: { year: 1934, month: 4, day: 1 } },
+  { id: 'blacksummer', name: 'Black Summer fires, 2019', kind: 'wildfire', size: 300, windDeg: 120, look: { wind: 'steady' }, at: [149.6, -35.6], when: { year: 2019, month: 12, day: 1 } },
+  { id: 'yangtze', name: 'China floods, 1931', kind: 'flood', size: 16, windDeg: 90, look: {}, at: [114.3, 30.6], when: { year: 1931, month: 7, day: 15 } },
+];
+
+/** Hours, in days. */
+const HOUR = 1 / 24;
+/** The air's wave round the world (D366): as far as the far side of the planet, at about 1,100 km an hour (Krakatoa's, Hunga Tonga's). */
+const worldWave = (): DisasterPlan['sources'][number] => ({ type: 'shock', name: 'Wave round the world', source: { shape: 'ring', radiusKm: 20000, intensity: 0.8, rise: 0, grow: 18.2 * HOUR, hold: 18.2 * HOUR, decay: 0.5 * HOUR, noise: 0, even: true, widen: 0.08 } });
+/** A tsunami (D366): crests crossing the sea at about 720 km an hour, as far as `km`; at sea only, shown when chosen. */
+const tsunamiOf = (km: number): DisasterPlan['sources'][number] => ({ type: 'wave', name: 'Tsunami', source: { shape: 'ring', radiusKm: km, intensity: 1, rise: 0, grow: (km / 720) * HOUR, hold: (km / 720) * HOUR, decay: 0.05 * (km / 720) * HOUR, noise: 0, even: true, widen: 0.15, crests: 3, ground: 'sea', hidden: true } });
+
+/**
+ * An earthquake, an impact or an eruption in stages (D366). An earthquake: its fault, a line as long as its magnitude
+ * makes it (Wells and Coppersmith's rule, rough), running the way chosen; the ruins and the shaking round it, the
+ * shaking spreading out at about 3.5 km a second and gone within the day; its waves running out; a tsunami when chosen
+ * (aftershocks are drawn along the fault by the map). An impact: as before, with its shock wave, a tsunami when chosen,
+ * and from a kilometre across, the air's wave round the world. An eruption: as before, and from explosivity 6, the wave
+ * round the world. The conditions of before keep their names and come first.
+ */
+function planStages(id: 'earthquake' | 'meteor' | 'volcano' | 'wildfire' | 'flood', x: number, windDeg: number): DisasterPlan {
+  const before = planOf(id, x, windDeg);
+  if (id === 'earthquake') {
+    const r = 10 ** (0.5 * x - 1.8), fault = faultLength(x), sec = 1 / 86400;
+    const line = { shape: 'line' as const, lineKm: fault, windDeg };
+    return {
+      ...before, sources: [
+        { ...before.sources[0], source: { ...before.sources[0].source, ...line, radiusKm: 0.6 * r, grow: (0.6 * r / 3.5) * sec } },
+        { type: 'shaking', name: 'Shaking', source: { ...line, radiusKm: 1.6 * r, intensity: Math.max(0.3, Math.min(1, (x - 4) / 4)), rise: 0, grow: (1.6 * r / 3.5) * sec, hold: 0.25, decay: 0.15, noise: 0.5 } },
+        { type: 'shock', name: 'Seismic waves', source: { shape: 'ring', radiusKm: 3 * r + fault, intensity: 0.7, rise: 0, grow: ((3 * r + fault) / 3.5) * sec, hold: ((3 * r + fault) / 3.5) * sec, decay: 20 * sec, noise: 0, widen: 0.5 } },
+        tsunamiOf(Math.min(15000, 1200 * 10 ** (0.75 * (x - 7)))),
+      ],
+    };
+  }
+  if (id === 'meteor') {
+    const rc = (10 * x) / 1000, blast = 15 * rc, shock = 3 * blast, sec = 1 / 86400;
+    return {
+      ...before, sources: [
+        { ...before.sources[0], source: { ...before.sources[0].source, grow: (blast / 0.36) * sec } },
+        before.sources[1], before.sources[2],
+        { type: 'shock', name: 'Shock wave', source: { shape: 'ring', radiusKm: shock, intensity: 1, rise: 0, grow: (shock / 0.36) * sec, hold: (shock / 0.36) * sec, decay: (0.3 * shock / 0.36) * sec, noise: 0 } },
+        tsunamiOf(Math.min(15000, 5000 * Math.sqrt(x / 1000))),
+        ...(x >= 1000 ? [worldWave()] : []),
+      ],
+    };
+  }
+  if (id === 'wildfire') {
+    // (D367) The land it burnt, left black where the fire passed, greening back over two or three years.
+    const fire = before.sources[0].source;
+    return { ...before, sources: [...before.sources, { type: 'damage', name: 'Burnt land', source: { ...fire, intensity: 55, rise: 0.6, hold: 240, decay: 365, noise: 0.4 } }] };
+  }
+  if (id === 'flood') {
+    // (D367) Its water's surface sloping down from where it rose: it stops along the lie of the land, not on a circle.
+    return { ...before, sources: [{ ...before.sources[0], source: { ...before.sources[0].source, slope: true } }] };
+  }
+  // An eruption (D367): its column's cloud from above, drifting with the wind, and its shadow; ash lying on the ground
+  // downwind for months, patchy; from explosivity 6, the air's wave round the world.
+  const cloud = 3 + 3 * x, sec = 1 / 86400;
+  return {
+    ...before, sources: [
+      ...before.sources,
+      { type: 'smoke', name: 'Ash on the ground', source: { shape: 'plume', radiusKm: 4 * x, intensity: 3 * 2 ** (x - 2), rise: 0.5, hold: 2 + x, decay: 120, windDeg, windKmPerDay: 400, most: 60 * 2 ** (x - 2), patchy: 0.8, widen: 0.2 } },
+      { type: 'shadow', name: 'Cloud shadow', source: { shape: 'circle', radiusKm: cloud, intensity: 1, rise: 600 * sec, grow: 1800 * sec, hold: 0.25 + x / 8, decay: 0.15, noise: 0.4, shift: [0.5 * cloud, -0.5 * cloud], windDeg, drift: 300 } },
+      { type: 'cloud', name: 'Eruption cloud', source: { shape: 'circle', radiusKm: cloud, intensity: 0.85, rise: 600 * sec, grow: 1800 * sec, hold: 0.25 + x / 8, decay: 0.15, noise: 0.4, windDeg, drift: 300 } },
+      ...(x >= 6 ? [worldWave()] : []),
+    ],
+  };
+}
+
+/** How long a fault breaks in an earthquake of a magnitude (D366), km: Wells and Coppersmith's rule (rough). */
+export const faultLength = (magnitude: number) => 10 ** (-2.44 + 0.59 * magnitude);
+
+/**
+ * An earthquake's aftershocks (D366), drawn by the map along its fault: as many as its magnitude makes (rough), most of
+ * them in the first days (Omori's law, roughly), each where and when its seed puts it (days after, km along the fault
+ * from its middle and across it) and how large (a magnitude).
+ */
+export function aftershocks(magnitude: number, seed: number): Array<{ days: number; along: number; across: number; magnitude: number }> {
+  const n = Math.max(4, Math.min(200, Math.round(8 * 10 ** (0.5 * (magnitude - 6))))), half = faultLength(magnitude) / 2, r = 10 ** (0.5 * magnitude - 1.8);
+  let st = (seed * 2654435761) >>> 0;
+  const rnd = () => { st = (Math.imul(st ^ (st >>> 15), 2246822519) + 0x9e3779b9) >>> 0; st ^= st >>> 13; return (st >>> 0) / 4294967296; };
+  return Array.from({ length: n }, () => {
+    const days = 90 * rnd() ** 3, along = (2 * rnd() - 1) * 1.1 * half, across = (rnd() + rnd() + rnd() - 1.5) * 0.12 * r;
+    return { days, along, across, magnitude: magnitude - 1.2 - 2.2 * rnd() ** 0.6 };
+  });
+}
+
+/** Seconds, in days. */
+const SEC = 1 / 86400;
+/**
+ * The distances of a nuclear strike's effects (D364), km, for a yield in kilotons, burst in the air or on the ground:
+ * rough rules from commonly published figures (an air burst at the height that spreads the blast farthest; a ground
+ * burst's blast reaches about three quarters as far). The fireball's largest radius; heavy damage (about 20 psi:
+ * concrete buildings destroyed); most houses fall (5 psi); third-degree burns; light damage (1 psi: windows break).
+ */
+export function nuclearRings(kt: number, burst: 'air' | 'ground'): Array<{ key: 'fireball' | 'heavy' | 'houses' | 'burns' | 'light'; name: string; km: number; color: string }> {
+  const c = Math.cbrt(kt), g = burst === 'ground';
+  return [
+    { key: 'light', name: 'Light damage: windows broken', km: 1.56 * c * (g ? 0.65 : 1), color: '#7fb5e6' },
+    { key: 'burns', name: 'Third-degree burns', km: 0.66 * kt ** 0.41 * (g ? 0.75 : 1), color: '#f39c34' },
+    { key: 'houses', name: 'Most houses fall', km: 0.59 * c * (g ? 0.7 : 1), color: '#c9c9c9' },
+    { key: 'heavy', name: 'Heavy damage: concrete falls', km: 0.29 * c * (g ? 0.85 : 1), color: '#e0453a' },
+    { key: 'fireball', name: 'Fireball', km: 0.07 * kt ** 0.4, color: '#f5d547' },
+  ];
+}
+
+/**
+ * A nuclear strike in stages (D364): the flash, the fireball, the shock wave spreading out, the mushroom cloud (and its
+ * shadow) drifting with the wind, then fires, their smoke, the ruins and the fallout: a ground burst's fallout heavy, an
+ * air burst's light. The first three conditions are those of the strike before (the same order and names), so that a
+ * strike placed then takes the others when given a burst.
+ */
+function planNuclear(x: number, windDeg: number, look: DisasterLook): DisasterPlan {
+  const before = planOf('nuclear', x, windDeg), ground = look.burst === 'ground', c = Math.cbrt(x);
+  const rings = nuclearRings(x, ground ? 'ground' : 'air'), km = (k: string) => rings.find((r) => r.key === k)!.km;
+  const pulse = 0.0417 * x ** 0.44 * SEC, rb = 0.9 * c, cloud = 1.0 * c, still = look.wind === 'none';
+  const shockT = km('light') / 0.36 * SEC;
+  const sources: DisasterPlan['sources'] = [
+    // (The ruins spread with the shock wave.)
+    { ...before.sources[0], source: { ...before.sources[0].source, grow: (km('houses') / km('light')) * shockT } },
+    before.sources[1],
+    // (Patchy on the ground, D365: placed before D365 it was even, and stays so until changed.)
+    { ...before.sources[2], source: { ...before.sources[2].source, intensity: (before.sources[2].source.intensity ?? 0) * (ground ? 1 : 0.2), patchy: 0.7 } },
+    { type: 'smoke', name: 'Smoke', source: { shape: 'plume', radiusKm: 0.8 * rb, intensity: 6, rise: 0.08, hold: 1.5, decay: 1, windDeg, windKmPerDay: 250 } },
+    { type: 'shadow', name: 'Cloud shadow', source: { shape: 'circle', radiusKm: cloud, intensity: 1, rise: 60 * SEC, grow: 600 * SEC, hold: 0.028, decay: 0.02, noise: 0.4, shift: [0.55 * cloud, -0.55 * cloud], windDeg, ...(still ? {} : { drift: 600 }) } },
+    { type: 'cloud', name: 'Mushroom cloud', source: { shape: 'circle', radiusKm: cloud, intensity: 1, rise: 60 * SEC, grow: 600 * SEC, hold: 0.028, decay: 0.02, noise: 0.4, windDeg, ...(still ? {} : { drift: 600 }) } },
+    { type: 'shock', name: 'Shock wave', source: { shape: 'ring', radiusKm: km('light'), intensity: 1, rise: 0, grow: shockT, hold: shockT, decay: 0.3 * shockT, noise: 0 } },
+    { type: 'fireball', name: 'Fireball', source: { shape: 'circle', radiusKm: km('fireball'), intensity: 1, rise: pulse, grow: pulse, hold: 3 * pulse, decay: 3 * pulse, noise: 0.25 } },
+    { type: 'flash', name: 'Flash', source: { shape: 'circle', radiusKm: 3 * km('burns'), intensity: 1, rise: 0, hold: 0.3 * pulse, decay: 0.6 * pulse, noise: 0 } },
+    // (D365: its radiation in the air, shown only when chosen.)
+    { type: 'airborne', name: 'Radiation in the air', source: { shape: 'plume', radiusKm: 2 * rb, intensity: 40 * Math.sqrt(x / 1000) * (ground ? 1 : 0.3), rise: 0.05, hold: 0.5, decay: 2, windDeg, windKmPerDay: 700, bend: 1, patchy: 0.5, hidden: true } },
+  ];
+  // (Drawn as map rings: the rings say what the blast, the heat and the fireball do; the fallout and smoke stay.)
+  if (look.rings) for (const [i, p] of sources.entries()) if (i !== 2 && i !== 3) sources[i] = { ...p, source: { ...p.source, hidden: true } };
+  return { name: before.name, sources, crater: ground ? { radiusKm: 0.03 * c, depthM: 6 * c } : null };
+}
+/** What a disaster drawn the way before D362 amounts to: over land and sea, its plume carried by a steady wind. */
+export function oldLook(id: DisasterId): DisasterLook {
+  return { wind: DISASTERS.find((d) => d.id === id)!.wind ? 'steady' : 'none', ground: 'all' };
+}
+/** How far a changing wind bends a plume's path (D362: 0 to 1). */
+export const CHANGING_BEND = 0.7;
+/** How uneven a plume of the shapes of D362 is. */
+const PLUME_NOISE = 0.6;
+
+/**
+ * A plan's conditions in the shapes of D362: each of its own shape; those on the ground (destruction, fire, drought)
+ * where the look says (plumes in the air go over both); plumes carried by the wind chosen, or with none, spreading
+ * round their place as a cloud three times as wide.
+ */
+function withLook(plan: DisasterPlan, look: DisasterLook): DisasterPlan {
+  const sources = plan.sources.map((p) => {
+    const src: Partial<FieldSource> = { ...p.source, form: 2 };
+    if (look.ground !== 'all' && (p.type === 'damage' || p.type === 'fire' || p.type === 'drought' || p.type === 'shaking')) src.ground = look.ground;
+    // (Without wind a cloud stays over its place, D367.)
+    if (look.wind === 'none' && src.drift) delete src.drift;
+    // (A tsunami, D366: shown only when chosen.)
+    if (p.type === 'wave') { if (look.tsunami) delete src.hidden; else src.hidden = true; }
+    // (Radiation in the air, D365: shown only when chosen.)
+    if (p.type === 'airborne') { if (look.air) delete src.hidden; else src.hidden = true; }
+    if (src.shape === 'plume') {
+      if (look.wind === 'none') { Object.assign(src, { shape: 'circle', radiusKm: 3 * (src.radiusKm ?? 1), grow: (src.rise ?? 0) + (src.hold ?? 0), noise: PLUME_NOISE, windKmPerDay: 0 }); delete src.bend; delete src.most; }
+      else if (look.wind === 'changing') Object.assign(src, { noise: PLUME_NOISE, bend: Math.max(src.bend ?? 0, CHANGING_BEND) });
+      else { src.noise = PLUME_NOISE; delete src.bend; }
+    } else if (src.shape === 'spread' && src.windKmPerDay && look.wind === 'none') src.windKmPerDay = 0;
+    return { ...p, source: src };
+  });
+  return { ...plan, sources };
+}
+
+/** What a disaster leaves: its conditions (each on a layer of its kind) and, for an impact, a crater. */
+export interface DisasterPlan {
+  name: string;
+  sources: Array<{ type: FieldType; name: string; source: Partial<FieldSource> }>;
+  crater: { radiusKm: number; depthM: number } | null;
+}
+
+const fmt = (v: number) => (v >= 1000 && v % 1000 === 0 ? `${v / 1000} Mt` : `${v} kt`);
+
+/**
+ * The conditions (and crater) of a disaster of a size, the wind carrying its plumes towards `windDeg`; drawn as `look`
+ * says (D362), or without it as before.
+ */
+export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: DisasterLook): DisasterPlan {
+  if (look?.stages && (id === 'earthquake' || id === 'meteor' || id === 'volcano' || id === 'wildfire' || id === 'flood')) {
+    const t = DISASTERS.find((d) => d.id === id)!;
+    return withLook(planStages(id, Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg), look);
+  }
+  if (id === 'nuclear' && look?.burst) {
+    const t = DISASTERS.find((d) => d.id === id)!;
+    return withLook(planNuclear(Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg, look), look);
+  }
+  const plan = planOf(id, size, windDeg);
+  return look ? withLook(plan, look) : plan;
+}
+
+function planOf(id: DisasterId, size: number, windDeg: number): DisasterPlan {
+  const t = DISASTERS.find((d) => d.id === id)!;
+  const x = Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value));
+  switch (id) {
+    case 'nuclear': {
+      const rb = 0.9 * Math.cbrt(x);
+      return {
+        name: `Nuclear strike (${fmt(x)})`, crater: null,
+        sources: [
+          { type: 'damage', name: 'Blast', source: { shape: 'circle', radiusKm: rb, intensity: 95, rise: 0, hold: 3650, decay: 3650, grow: 0, noise: 0.2 } },
+          { type: 'fire', name: 'Firestorm', source: { shape: 'circle', radiusKm: 1.6 * rb, intensity: 1, rise: 0.05, hold: 1, decay: 0.5, grow: 0.1, noise: 0.4 } },
+          { type: 'radiation', name: 'Fallout', source: { shape: 'plume', radiusKm: rb, intensity: 300 + 30 * Math.cbrt(x), rise: 0.05, hold: 0.5, decay: 3, windDeg, windKmPerDay: 300 } },
+        ],
+      };
+    }
+    case 'earthquake': {
+      const r = 10 ** (0.5 * x - 1.8);
+      return { name: `Earthquake (magnitude ${x})`, crater: null, sources: [{ type: 'damage', name: 'Destruction', source: { shape: 'circle', radiusKm: r, intensity: Math.max(10, Math.min(100, (x - 4.5) * 25)), rise: 0, hold: 365, decay: 365, grow: 0, noise: 0.5 } }] };
+    }
+    case 'volcano':
+      return {
+        name: `Volcanic eruption (VEI ${x})`, crater: null,
+        sources: [
+          { type: 'fire', name: 'Lava', source: { shape: 'spread', spread: 'lava', radiusKm: 4 + 3 * x, intensity: 1, rise: 0.2, hold: 10, decay: 5, grow: 3 + x } },
+          { type: 'smoke', name: 'Ash', source: { shape: 'plume', radiusKm: 5 * x, intensity: 5 * 2 ** (x - 2), rise: 0.2, hold: 2 + x, decay: 10, windDeg, windKmPerDay: 400 } },
+          { type: 'damage', name: 'Pyroclastic flows', source: { shape: 'circle', radiusKm: 2 * x, intensity: 90, rise: 0, hold: 3650, decay: 3650, grow: 0.2, noise: 0.5 } },
+        ],
+      };
+    case 'flood':
+      return { name: `Flood (${x} m)`, crater: null, sources: [{ type: 'flood', name: 'Floodwater', source: { shape: 'spread', spread: 'flood', radiusKm: 50 + 20 * x, intensity: x, rise: 2, hold: 5, decay: 6 } }] };
+    case 'wildfire':
+      return {
+        name: `Wildfire (${x} km)`, crater: null,
+        sources: [
+          { type: 'fire', name: 'Fire', source: { shape: 'spread', spread: 'fire', radiusKm: x, intensity: 0.9, rise: 0.3, hold: 1, decay: 2, grow: Math.max(1, x / 10), windDeg, windKmPerDay: 150 } },
+          { type: 'smoke', name: 'Smoke', source: { shape: 'plume', radiusKm: Math.max(2, x / 6), intensity: 4, rise: 0.3, hold: Math.max(1, x / 10), decay: 2, windDeg, windKmPerDay: 250 } },
+        ],
+      };
+    case 'meteor': {
+      // A crater about twenty times as wide as the meteor, a fifth as deep (shallower when larger).
+      const rc = (10 * x) / 1000;
+      return {
+        name: `Meteor impact (${x >= 1000 ? `${x / 1000} km` : `${x} m`} across)`,
+        crater: { radiusKm: rc, depthM: Math.min(4000, 400 * rc) },
+        sources: [
+          { type: 'damage', name: 'Blast', source: { shape: 'circle', radiusKm: 15 * rc, intensity: 100, rise: 0, hold: 3650, decay: 3650, grow: 0, noise: 0.3 } },
+          { type: 'fire', name: 'Fires', source: { shape: 'circle', radiusKm: 25 * rc, intensity: 0.8, rise: 0.05, hold: 2, decay: 3, grow: 0.1, noise: 0.5 } },
+          { type: 'smoke', name: 'Dust', source: { shape: 'plume', radiusKm: 5 * rc, intensity: 30, rise: 0.05, hold: 5, decay: 20, windDeg, windKmPerDay: 500 } },
+        ],
+      };
+    }
+    case 'drought':
+      return { name: `Drought (${x} km)`, crater: null, sources: [{ type: 'drought', name: 'Drought', source: { shape: 'circle', radiusKm: x, intensity: 0.8, rise: 180, hold: 3650, decay: 3650, grow: 365, noise: 0.6 } }] };
+    case 'accident': {
+      // (D365) Released over ten days as the winds turn: fallout that halves in a week (iodine), and contamination in
+      // three tongues, one for each wind, halving in thirty years (caesium); its radiation in the air shown when chosen.
+      // Rough rules, scaled from Chernobyl's (about 5,200 PBq) by the cube root of the release (reach) and its square
+      // root (strength).
+      const c = Math.cbrt(x / 5200), q = Math.sqrt(x / 5200), turn = (d: number) => (((windDeg + d) % 360) + 360) % 360;
+      const tongue = (name: string, dir: number, k: number, most: number) => ({ type: 'radiation' as const, name, source: { shape: 'plume' as const, radiusKm: 6 * c, intensity: 250 * q * k, rise: 2, hold: 10, decay: 11000, windDeg: turn(dir), windKmPerDay: 60, most: most * c, patchy: 1, widen: 0.12 } });
+      return {
+        name: `Nuclear accident (${x >= 1000 ? `${(x / 1000).toFixed(x % 1000 ? 1 : 0)} thousand` : x} PBq)`, crater: null,
+        sources: [
+          { type: 'radiation', name: 'Fallout', source: { shape: 'plume', radiusKm: 6 * c, intensity: 900 * q, rise: 0.3, hold: 10, decay: 8, windDeg, windKmPerDay: 80, most: 350 * c, patchy: 0.9, widen: 0.15 } },
+          tongue('Contamination', 0, 1, 280),
+          tongue('Contamination, second wind', 115, 0.6, 200),
+          tongue('Contamination, third wind', -125, 0.45, 160),
+          { type: 'airborne', name: 'Radiation in the air', source: { shape: 'plume', radiusKm: 20 * c, intensity: 60 * q, rise: 0.3, hold: 10, decay: 3, windDeg, windKmPerDay: 700, bend: 1, patchy: 0.6, hidden: true } },
+        ],
+      };
+    }
+  }
+}
