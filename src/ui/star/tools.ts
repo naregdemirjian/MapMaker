@@ -11,7 +11,10 @@ export const STAR_TOOLS: Array<{ id: StarTool; name: string; key: string; icon: 
   { id: 'add', name: 'Add star', key: 'A', icon: '✦', hint: 'Click an empty place on the map to put a new star there, then type its name. Its height and type are set above the map.' },
   { id: 'move', name: 'Move', key: 'M', icon: '✥', hint: 'Drag a star to a new place. Drag a selected star to move the whole selection. Real stars are locked in place until you unlock them.' },
   { id: 'group', name: 'Group brush', key: 'G', icon: '◎', hint: 'Click or drag across stars to put them in the group chosen above the map. A star already in the group is taken out; Alt always takes out.' },
-  { id: 'lane', name: 'Lane', key: 'L', icon: '⌒', hint: 'Click a star, then another, to join them with a lane. Doing it again removes the lane. A lane shows the real distance between its stars.' },
+  { id: 'route', name: 'Route', key: 'L', icon: '⌒', hint: 'Click star after star (or empty places) to lay a route through them; double-click or press Enter to finish it, Backspace takes the last stop back, Esc lets it go. Its kind and how it travels are set above the map.' },
+  { id: 'place', name: 'Place', key: 'P', icon: '◆', hint: 'Click a star, or an empty place, to put a station, battle, fleet, anomaly, marker or range ring there. What it is is set above the map; name it in the panel on the right.' },
+  { id: 'text', name: 'Text', key: 'T', icon: 'T', hint: 'Click anywhere to write free text on the map. Type the words in the panel on the right, where it can also be turned and bent into a curve.' },
+  { id: 'region', name: 'Region', key: 'E', icon: '☁', hint: 'Draw a nebula, hazard, rift or zone: click point after point round it and double-click (or Enter) to close it. Or choose "Wrap round stars" above the map and click the stars it should hold.' },
   { id: 'measure', name: 'Measure', key: 'R', icon: '⟷', hint: 'Click two stars or places to measure between them. Between stars you get the real distance in space as well as the distance on the map.' },
 ];
 
@@ -81,4 +84,65 @@ export function growSelection(range: number): number {
   }
   if (add.size) store.selectStars([...add], 'add');
   return add.size;
+}
+
+// ---- routes, places and regions
+
+/** Lay the route drawn so far with the Route tool (two stops or more), select it, and start afresh. */
+export function finishRoute(): string | undefined {
+  const stops = store.routeDraft;
+  if (stops.length < 2) { store.toast('A route needs at least two stops: click another star or place.'); return undefined; }
+  const { type, path } = store.newRoute;
+  const id = store.execute((w) => cmd.addRoute(w, store.spaceId, { type, stops, ...(path !== 'auto' ? { path } : {}) }));
+  store.set({ routeDraft: [] });
+  if (id) store.set({ selection: { kind: 'route', id } });
+  return id;
+}
+
+/** Put a place down (at a star, or at a place on the map) with what the Place tool is set to, select it and open it for naming. */
+export function placeAt(at: { starId: string } | { x: number; y: number }): string | undefined {
+  const { kind, symbol, radius } = store.newPlace;
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const where = 'starId' in at ? { starId: at.starId } : { x: round(at.x), y: round(at.y) };
+  const id = store.execute((w) => cmd.addPlace(w, store.spaceId, { kind, ...where, ...(kind === 'marker' ? { symbol } : {}), ...(kind === 'range' ? { radius } : {}) }));
+  if (id) store.set({ selection: { kind: 'place', id }, focusName: store.focusName + 1 });
+  return id;
+}
+
+/** Write free text at a place on the map, select it and open its words for typing. */
+export function textAt(x: number, y: number): string | undefined {
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const id = store.execute((w) => cmd.addPlace(w, store.spaceId, { kind: 'text', x: round(x), y: round(y), text: 'New text' }));
+  if (id) store.set({ selection: { kind: 'place', id }, focusName: store.focusName + 1 });
+  return id;
+}
+
+/** Make a region of the Region tool's kind wrapped round some stars. */
+export function wrapRegion(starIds: string[]): string | undefined {
+  if (!starIds.length) { store.toast('Click the stars the region should hold first.'); return undefined; }
+  const { kind, margin } = store.newRegion;
+  const id = store.execute((w) => cmd.addRegion(w, store.spaceId, { kind, stars: starIds, margin }));
+  store.set({ regionStars: [] });
+  if (id) store.set({ selection: { kind: 'region', id }, focusName: store.focusName + 1 });
+  return id;
+}
+
+/** Close the region drawn so far with the Region tool (three points or more). */
+export function finishRegion(): string | undefined {
+  if (store.newRegion.how === 'wrap') return wrapRegion(store.regionStars);
+  const points = store.regionDraft;
+  if (points.length < 3) { store.toast('A region needs at least three points round it.'); return undefined; }
+  const id = store.execute((w) => cmd.addRegion(w, store.spaceId, { kind: store.newRegion.kind, points }));
+  store.set({ regionDraft: [] });
+  if (id) store.set({ selection: { kind: 'region', id }, focusName: store.focusName + 1 });
+  return id;
+}
+
+/** Delete the selected route, place or region. Returns whether there was one. */
+export function deleteSelectedThing(): boolean {
+  const sel = store.selection;
+  if (sel?.kind === 'route') { store.execute((w) => cmd.deleteRoutes(w, [sel.id])); return true; }
+  if (sel?.kind === 'place') { store.execute((w) => cmd.deletePlaces(w, [sel.id])); return true; }
+  if (sel?.kind === 'region') { store.execute((w) => cmd.deleteRegions(w, [sel.id])); return true; }
+  return false;
 }

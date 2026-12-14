@@ -7,6 +7,7 @@ import { type Engine, type ClaimState, type StarClaim, type ClaimSlot, hashText 
 import { type Instant, compare, addMs, diffMs, instant, fromStore, toStore, MS_PER_DAY } from '../core-time/index.ts';
 import { starScene, starDistance, type Star } from '../world-model/stars.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
+import { routeScene, routeLinks } from '../world-model/routes.ts';
 import { borderSettings, isPower, clampTo, type EventChangeLook } from './settings.ts';
 
 /** Stands in for a power that a plan will create when it is accepted (a split or a merger into a new power). */
@@ -68,7 +69,10 @@ function between(start: Instant, end: Instant, f: number): Instant {
   return compare(t, end) > 0 ? end : t;
 }
 
-/** Real distances from some stars to every star: straight through space, or travelling along lanes only (stars no lane reaches are left out). */
+/**
+ * Real distances from some stars to every star: straight through space, or travelling along routes
+ * only (`lanes`: the pairs of stars a route joins; stars no route reaches are left out).
+ */
 export function starDistances(stars: Star[], from: Star[], via: 'space' | 'lanes', lanes: Array<[string, string]>): Map<string, number> {
   const out = new Map<string, number>();
   if (!from.length) return out;
@@ -133,6 +137,8 @@ export function buildPlan(world: World, engine: Engine, spaceId: string, recipe:
   const locked = (id: string | null): boolean => !!id && !!settings.powers[id]?.locked;
   const lockedWords = (name: string): string => `"${name}" is locked. Unlock it in the list of powers first.`;
   const held = (id: string): Star[] => scene.stars.filter((s) => ownerOf(s.id) === id);
+  /** The pairs of stars joined by a route open on the day the plan starts (every kind of route counts, jumps included). */
+  const links = (): Array<[string, string]> => routeLinks(routeScene(world, spaceId).routes, start);
 
   /** Owner changes, each star with its moment; a star that is occupied or disputed has that cleared with it. */
   const moves: Array<{ star: string; at: Instant; value: string | null; slot: ClaimSlot }> = [];
@@ -171,7 +177,7 @@ export function buildPlan(world: World, engine: Engine, spaceId: string, recipe:
     if (!who) return fail('Choose the power that expands.');
     if (!origin) return fail('Click the star the expansion starts from.');
     if (locked(who.id)) return fail(lockedWords(who.name));
-    const dist = starDistances(scene.stars, [origin], recipe.via, cfg.lanes);
+    const dist = starDistances(scene.stars, [origin], recipe.via, links());
     const range = Math.max(0, recipe.range);
     const reached = scene.stars
       .filter((s) => (dist.get(s.id) ?? Infinity) <= range)
@@ -181,7 +187,7 @@ export function buildPlan(world: World, engine: Engine, spaceId: string, recipe:
     plan.name = `${who.name} expands from ${origin.name}`;
     plan.type = reached.some((r) => ownerOf(r.s.id)) ? 'conquest' : 'general';
     plan.look = { ease: 'linear' };
-    if (!reached.length) return fail(recipe.via === 'lanes' && dist.size <= 1 ? `No lanes lead away from ${origin.name}. Draw lanes in Stars mode, or let the wave spread freely.` : `No ${recipe.onlyFree ? 'unclaimed ' : ''}stars within ${range} light-years of ${origin.name}.`);
+    if (!reached.length) return fail(recipe.via === 'lanes' && dist.size <= 1 ? `No routes lead away from ${origin.name}. Draw routes in Stars mode, or let the wave spread freely.` : `No ${recipe.onlyFree ? 'unclaimed ' : ''}stars within ${range} light-years of ${origin.name}.`);
     // The clock starts at the edge of what the power already holds, so the first star is one stride
     // away and not the whole way out from the starting star.
     const far = reached[reached.length - 1].d;
@@ -208,7 +214,7 @@ export function buildPlan(world: World, engine: Engine, spaceId: string, recipe:
     if (to && locked(to.id)) return fail(lockedWords(to.name));
     const end = at(recipe.end);
     if (compare(end, start) <= 0) return fail('The date it ends must be after the date it starts.');
-    const dist = starDistances(scene.stars, [towards], recipe.via, cfg.lanes);
+    const dist = starDistances(scene.stars, [towards], recipe.via, links());
     const left = held(who.id).map((s) => ({ s, d: dist.get(s.id) ?? Infinity })).filter((r) => r.d > Math.max(0, recipe.keep) && r.s.id !== towards.id)
       .sort((a, b) => b.d - a.d || (a.s.id < b.s.id ? -1 : 1));
     plan.name = `${who.name} falls back to ${towards.name}`;
@@ -255,7 +261,7 @@ export function buildPlan(world: World, engine: Engine, spaceId: string, recipe:
     if (!targets.length) return fail(`The arrow passes no stars ${defender ? `held by ${defender.name}` : 'held by another power'}. Draw it across the stars that fall.`);
     if (recipe.via === 'lanes') {
       // Along routes: the order in which the attacker's own stars can reach them by lane.
-      const dist = starDistances(scene.stars, held(attacker.id), 'lanes', cfg.lanes);
+      const dist = starDistances(scene.stars, held(attacker.id), 'lanes', links());
       const far = Math.max(0, ...targets.map((r) => dist.get(r.s.id) ?? 0).filter(Number.isFinite));
       for (const r of targets) { const d = dist.get(r.s.id); r.f = d === undefined || far <= 0 ? 1 : d / far; }
     }

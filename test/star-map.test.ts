@@ -21,6 +21,10 @@ import { passDefsFor, showsRealStars } from '../src/presentation/export-driver.t
 import { gregorian, NEG_INF } from '../src/core-time/index.ts';
 import { lonLatToVec, slerp, type Vec3 } from '../src/geo-kernel/vec.ts';
 import { rng } from './helpers.ts';
+import { routeScene, routeLinks } from '../src/world-model/routes.ts';
+
+/** The pairs of stars a map's routes join, each pair in order. */
+const linksOf = (world: World, spaceId: string) => routeLinks(routeScene(world, spaceId).routes).map(([a, b]) => laneKey(a, b));
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const file = JSON.parse(readFileSync(join(root, 'data', 'stars', 'hyg-50ly.json'), 'utf8')) as StarFile;
@@ -185,8 +189,9 @@ test('a star map is a map space of its own: empty unless given stars, configured
   assert.throws(() => cmd.createStarMap(s.world, 'Too far', { stars: [{ x: 500, y: 0 }] }), /200 at most/);
   // Star passes are offered for star maps only, the land pass for planets only.
   const names = (id: string) => passDefsFor(s.world, id).map((d) => d.name);
-  assert.ok(names(s.spaceId).includes('stars') && names(s.spaceId).includes('star-names') && names(s.spaceId).includes('star-lanes') && !names(s.spaceId).includes('land'));
-  assert.ok(names(s.earth).includes('land') && !names(s.earth).includes('stars') && !names(s.earth).includes('star-lanes'));
+  assert.ok(names(s.spaceId).includes('stars') && names(s.spaceId).includes('star-names') && names(s.spaceId).includes('routes') && !names(s.spaceId).includes('land'));
+  for (const pass of ['regions', 'routes', 'places', 'legend']) assert.ok(names(s.spaceId).includes(pass) && !names(s.earth).includes(pass), `${pass} is a pass of star maps only`);
+  assert.ok(names(s.earth).includes('land') && !names(s.earth).includes('stars'));
   // Undoing the creation removes the map, its stars and its parcel map.
   const real = setup();
   real.world.applyDiffs(invertDiffs(real.made.diffs));
@@ -306,7 +311,7 @@ test('a star map survives saving, reopening and undo, stars and all; the file fo
     const db2 = registry().get(info.id);
     const snap = db2.snapshot();
     assert.equal(snap.meta!.find((m) => m.key === 'schema_version')!.value, String(SCHEMA_VERSION));
-    assert.equal(SCHEMA_VERSION, 5);
+    assert.equal(SCHEMA_VERSION, 6);
     const w2 = World.fromSnapshot(snap);
     const e2 = new Engine(w2);
     assert.ok(isStarMap(w2.get('map_space', spaceId)));
@@ -319,11 +324,11 @@ test('a star map survives saving, reopening and undo, stars and all; the file fo
     assert.deepEqual([throne.name, throne.original, throne.rank, throne.notes, throne.x, throne.y, throne.height], ['Throne', 'Vega', 2, 'Seat of the League.', vega.x, vega.y, vega.height]);
     assert.deepEqual([haven.name, haven.x, haven.y, haven.height, haven.cls, haven.source, haven.locked], ['Haven', 3.5, -7.25, 1.5, 'K', 'own', false]);
     assert.deepEqual([...scene.groupById.get(group)!.members].sort(), [vega.id, own].sort());
-    assert.deepEqual(starMapSettings(w2.get('map_space', spaceId))!.lanes, [laneKey(vega.id, own)]);
+    assert.deepEqual(linksOf(w2, spaceId), [laneKey(vega.id, own)]);
     // Undo walks back through the lane, the group, the rename, the new star and the territory.
     for (let i = 0; i < 4; i++) w2.applyDiffs(db2.undo()!.diffs);
     const back = starScene(w2, spaceId);
-    assert.deepEqual([back.stars.length, back.groups.length, back.byId.get(vega.id)!.name, starMapSettings(w2.get('map_space', spaceId))!.lanes.length], [978, 0, 'Vega', 0]);
+    assert.deepEqual([back.stars.length, back.groups.length, back.byId.get(vega.id)!.name, linksOf(w2, spaceId).length], [978, 0, 'Vega', 0]);
     w2.applyDiffs(db2.undo()!.diffs);
     assert.equal(new Engine(w2).valueAtPoint(spaceId, layerId, planeVec(0, 0), Y(2000)), null);
   } finally {
@@ -379,32 +384,34 @@ test('lanes on screen rise towards the top of the frame; real neighbours are fou
   assert.ok(impostors.length > 0, 'the flat map does hide depth, which is what the arcs are for');
 });
 
-test('lanes and depth options are stored with the map and undo', () => {
+test('a lane is a route of two stops: toggled from either end, undone, and the depth options stored with the map', () => {
   const s = setup();
-  assert.deepEqual([s.cfg().lanes, s.cfg().laneArcs, s.cfg().laneDistances, s.cfg().stalks, s.cfg().depthFor], [[], true, true, false, 'all']);
+  assert.deepEqual([linksOf(s.world, s.spaceId), s.cfg().stalks, s.cfg().depthFor], [[], false, 'all']);
   const sirius = s.star('Sirius').id, vega = s.star('Vega').id, sun = s.star('Sun').id;
   const add = cmd.toggleStarLane(s.world, s.spaceId, vega, sirius);
   assert.equal(add.result, true);
   assert.equal(add.label, 'Add a lane between Vega and Sirius');
-  assert.deepEqual(s.cfg().lanes, [laneKey(sirius, vega)], 'stored in a fixed order whichever star was clicked first');
+  const route = routeScene(s.world, s.spaceId).routes[0];
+  assert.deepEqual([route.type, route.path, route.stops], ['lane', 'hops', [{ star: vega }, { star: sirius }]]);
   cmd.toggleStarLane(s.world, s.spaceId, sun, vega);
-  assert.equal(s.cfg().lanes.length, 2);
+  assert.equal(linksOf(s.world, s.spaceId).length, 2);
   // The same pair the other way round removes it.
   const rem = cmd.toggleStarLane(s.world, s.spaceId, sirius, vega);
   assert.equal(rem.result, false);
-  assert.deepEqual(s.cfg().lanes, [laneKey(sun, vega)]);
+  assert.equal(rem.label, 'Remove the lane between Sirius and Vega');
+  assert.deepEqual(linksOf(s.world, s.spaceId), [laneKey(sun, vega)]);
   s.world.applyDiffs(invertDiffs(rem.diffs));
-  assert.equal(s.cfg().lanes.length, 2, 'undo brings the lane back');
+  assert.equal(linksOf(s.world, s.spaceId).length, 2, 'undo brings the lane back');
   assert.throws(() => cmd.toggleStarLane(s.world, s.spaceId, vega, vega), /two different stars/);
   assert.throws(() => cmd.toggleStarLane(s.world, s.earth, sun, vega), /no longer exists/);
   assert.throws(() => cmd.toggleStarLane(s.world, s.spaceId, sun, 'star_nowhere'), /no longer exists/);
-  const gone = cmd.removeStarLanes(s.world, s.spaceId, [[vega, sirius], [vega, sun]]);
-  assert.equal(gone.label, 'Remove 2 lanes');
-  assert.deepEqual(s.cfg().lanes, []);
-  assert.throws(() => cmd.removeStarLanes(s.world, s.spaceId, [[vega, sirius]]), /no longer there/);
-  cmd.setStarMapOptions(s.world, s.spaceId, { stalks: true, laneArcs: false });
-  assert.deepEqual([s.cfg().stalks, s.cfg().laneArcs, s.cfg().names], [true, false, true], 'other settings are kept');
+  const gone = cmd.deleteRoutes(s.world, routeScene(s.world, s.spaceId).routes.map((r) => r.id));
+  assert.equal(gone.label, 'Delete 2 routes');
+  assert.deepEqual(linksOf(s.world, s.spaceId), []);
+  assert.throws(() => cmd.deleteRoutes(s.world, [route.id]), /no longer exists/);
+  cmd.setStarMapOptions(s.world, s.spaceId, { stalks: true, title: 'The Marches' });
+  assert.deepEqual([s.cfg().stalks, s.cfg().title, s.cfg().names], [true, 'The Marches', true], 'other settings are kept');
   // Damaged settings never break the map.
-  const odd = starMapSettings({ kind: 'plane', settings: JSON.stringify({ stars: { lanes: [['a', 'a'], 'x', ['b', 'c'], ['d'], [1, 2]], depthFor: 7, radiusLy: 'wide', faintest: 'dim' } }) })!;
-  assert.deepEqual([odd.lanes, odd.depthFor, odd.radiusLy, odd.faintest], [[['b', 'c']], 'all', 50, null]);
+  const odd = starMapSettings({ kind: 'plane', settings: JSON.stringify({ stars: { routeTypes: [{ id: 'a' }, 'x', { id: 'b', name: 'Run' }, null], depthFor: 7, radiusLy: 'wide', faintest: 'dim', title: 3 } }) })!;
+  assert.deepEqual([odd.routeTypes, odd.depthFor, odd.radiusLy, odd.faintest, odd.title], [[{ id: 'b', name: 'Run' }], 'all', 50, null, '']);
 });

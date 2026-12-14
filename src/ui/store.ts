@@ -20,6 +20,7 @@ import { ensureFonts } from '../render-engine/fonts.ts';
 import type { MapLook } from '../star-look/look.ts';
 import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { Vec3 } from '../geo-kernel/vec.ts';
+import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 export type Mode = 'world' | 'present';
@@ -30,7 +31,7 @@ export interface GenDraft { recipe: Recipe; replaces: string | null }
 /** The working modes of a star map (its fourth mode, Shots, is the presentation mode every world has). */
 export type StarMode = 'stars' | 'territory' | 'style';
 /** The tools of a star map's Stars mode. */
-export type StarTool = 'select' | 'add' | 'move' | 'group' | 'lane' | 'measure';
+export type StarTool = 'select' | 'add' | 'move' | 'group' | 'route' | 'place' | 'text' | 'region' | 'measure';
 export type Selection =
   | { kind: 'entity'; id: string }
   | { kind: 'event'; id: string }
@@ -38,6 +39,10 @@ export type Selection =
   | { kind: 'shot'; id: string }
   | { kind: 'stars'; ids: string[] }
   | { kind: 'starGroup'; id: string }
+  /** Star maps: a route, a place (free text and range rings included) or a region. */
+  | { kind: 'route'; id: string }
+  | { kind: 'place'; id: string }
+  | { kind: 'region'; id: string }
   /** Star maps, Territory mode: a border handle, a treaty line or an alliance of the layer being worked on. */
   | { kind: 'handle'; id: string }
   | { kind: 'treaty'; id: string }
@@ -101,7 +106,7 @@ class AppStore {
   // ---- star maps: the workspace's own state (never saved in the project)
   starMode: StarMode = 'stars';
   starTool: StarTool = 'select';
-  starList: 'stars' | 'groups' | 'lanes' = 'stars';
+  starList: 'stars' | 'groups' | 'routes' | 'places' = 'stars';
   starFilter: StarFilter = NO_STAR_FILTER;
   /** Shift+drag with the Select tool selects with a box or a freehand loop. */
   selectShape: 'box' | 'lasso' = 'box';
@@ -112,8 +117,16 @@ class AppStore {
   /** What the Add star tool makes. */
   newStar: { cls: StarClass; height: number; naming: 'invented' | 'plain' } = { cls: 'G', height: 0, naming: 'invented' };
   measure: MeasureEnd[] = [];
-  /** Lane tool: the star a new lane starts from, once it has been clicked. */
-  laneFrom: string | null = null;
+  /** Route tool: the stops clicked so far (stars, or bare places in light-years). */
+  routeDraft: RouteStop[] = [];
+  /** What the Route tool lays: its type, and how it travels ('auto': as its type does). */
+  newRoute: { type: string; path: RoutePath | 'auto' } = { type: 'lane', path: 'auto' };
+  /** What the Place tool puts down. */
+  newPlace: { kind: Exclude<PlaceKind, 'text'>; symbol: string; radius: number } = { kind: 'station', symbol: 'diamond', radius: 5 };
+  /** What the Region tool makes, how (drawn by hand or wrapped round stars), and its points or stars so far. */
+  newRegion: { kind: RegionKind; how: 'draw' | 'wrap'; margin: number } = { kind: 'nebula', how: 'draw', margin: 2.5 };
+  regionDraft: Array<[number, number]> = [];
+  regionStars: string[] = [];
   /** A selected star shows arcs to the stars really within this many light-years (0: none). Never exported. */
   starNeighbourRange = 8;
   palette = false;
@@ -137,10 +150,12 @@ class AppStore {
   /** The category of settings open in Style mode, and whether it shows the settings of all stars or of one rank. */
   styleCat: CategoryId = 'background';
   styleKind: 'all' | 'major' | 'capital' = 'all';
+  /** In the Routes category: the settings of every route ('all') or of one kind of route (its id). */
+  styleRouteKind = 'all';
   /** Whether the seldom-used settings are shown too. */
   styleMore = false;
   /** A look copied from a star (or group) or from a power, to paste onto another. */
-  lookClip: { sort: 'star' | 'power'; values: LookValues } | null = null;
+  lookClip: { sort: 'star' | 'power' | 'route' | 'place' | 'region'; values: LookValues } | null = null;
   /** Counts up when the shipped typefaces have loaded (pictures drawn before then are drawn again). */
   fontsLoaded = 0;
   // ---- star maps, Territory mode: changing borders
@@ -355,7 +370,7 @@ class AppStore {
   switchSpace(id: string) {
     if (!this.world?.get('map_space', id)) return;
     const layer = this.world.all('layer').find((l) => l.space_id === id && l.kind === 'partition');
-    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], laneFrom: null, contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', tool: 'select', treatyDraft: [], borderPreview: null, gen: null, timePlaying: false, compare: { at: null, ghost: false, gains: false } });
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: null, presentCamera: null, pending: null, measure: [], routeDraft: [], regionDraft: [], regionStars: [], contextMenu: null, brushGroupId: null, starFilter: NO_STAR_FILTER, starList: 'stars', styleRouteKind: 'all', tool: 'select', treatyDraft: [], borderPreview: null, gen: null, timePlaying: false, compare: { at: null, ghost: false, gains: false } });
   }
 
   /** Select stars: replacing the selection, adding to it, or flipping each one in or out of it. */
@@ -371,7 +386,8 @@ class AppStore {
   /** Change mode on a star map, dropping whatever the new mode has no use for. */
   setStarMode(mode: StarMode) {
     const k = this.selection?.kind;
-    const keep = this.selection && (mode === 'stars' ? k === 'stars' || k === 'starGroup' : mode === 'territory' ? k !== 'stars' && k !== 'starGroup' : k === 'stars' || k === 'starGroup' || k === 'entity');
+    const things = k === 'route' || k === 'place' || k === 'region';
+    const keep = this.selection && (mode === 'stars' ? k === 'stars' || k === 'starGroup' || things : mode === 'territory' ? k !== 'stars' && k !== 'starGroup' && !things : k === 'stars' || k === 'starGroup' || k === 'entity' || things);
     this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null, treatyDraft: [], measure: [], borderPreview: null, lookPreview: null, gen: mode === 'territory' ? this.gen : null, timePlaying: false });
   }
 
@@ -435,7 +451,9 @@ class AppStore {
       this.pending = null;
       this.shotId = null;
       this.measure = [];
-      this.laneFrom = null;
+      this.routeDraft = [];
+      this.regionDraft = [];
+      this.regionStars = [];
       this.contextMenu = null;
       this.palette = false;
       this.brushGroupId = null;
@@ -562,7 +580,8 @@ class AppStore {
     if (!this.world) return;
     if (this.brushGroupId && !this.world.get('star_group', this.brushGroupId)) this.brushGroupId = null;
     this.measure = this.measure.filter((m) => !('starId' in m) || !!this.world!.get('star', m.starId));
-    if (this.laneFrom && !this.world.get('star', this.laneFrom)) this.laneFrom = null;
+    if (this.routeDraft.some((st) => 'star' in st && !this.world!.get('star', st.star))) this.routeDraft = this.routeDraft.filter((st) => !('star' in st) || !!this.world!.get('star', st.star));
+    if (this.regionStars.some((id) => !this.world!.get('star', id))) this.regionStars = this.regionStars.filter((id) => !!this.world!.get('star', id));
     if (this.paintValue && !this.world.get('entity', this.paintValue)) this.paintValue = null;
     if (this.borderPreview && !this.world.get('layer', this.borderPreview.layerId)) this.borderPreview = null;
     if (this.gen && (!this.world.get('layer', this.gen.recipe.layerId) || (this.gen.replaces && !this.world.get('event', this.gen.replaces)))) this.gen = null;
@@ -576,6 +595,9 @@ class AppStore {
     if (s.kind === 'event' && !this.world.get('event', s.id)) this.selection = null;
     if (s.kind === 'shot' && !this.world.get('sequence', s.id)) this.selection = null;
     if (s.kind === 'starGroup' && !this.world.get('star_group', s.id)) this.selection = null;
+    if (s.kind === 'route' && this.world.get('star_route', s.id)?.space_id !== this.spaceId) this.selection = null;
+    if (s.kind === 'place' && this.world.get('star_place', s.id)?.space_id !== this.spaceId) this.selection = null;
+    if (s.kind === 'region' && this.world.get('star_region', s.id)?.space_id !== this.spaceId) this.selection = null;
     if (s.kind === 'stars') {
       const ids = s.ids.filter((id) => this.world!.get('star', id)?.space_id === this.spaceId);
       if (ids.length !== s.ids.length) this.selection = ids.length ? { kind: 'stars', ids } : null;

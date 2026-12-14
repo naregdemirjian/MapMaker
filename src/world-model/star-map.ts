@@ -57,15 +57,11 @@ export interface StarMapSettings {
   heights: boolean;
   /** Stars fainter than this absolute magnitude are hidden (null shows every star). */
   faintest: number | null;
-  /** Lanes between pairs of stars (star ids, the smaller id first), in the order they were made. */
-  lanes: Array<[string, string]>;
-  /**
-   * Lanes drawn as arcs that show depth: a lane between stars at the same height is a straight line,
-   * and the further apart in height its ends are, the taller its arc. Off: every lane is straight.
-   */
-  laneArcs: boolean;
-  /** The real distance in light-years (in space, not on the map) written on each lane. */
-  laneDistances: boolean;
+  /** The map's title and the line under it, for its title block (see the look's "Legend and titles"). */
+  title: string;
+  subtitle: string;
+  /** Route types of the map's own, beside the built-in ones (see routes.ts). */
+  routeTypes: Array<{ id: string; name: string }>;
   /** A stalk from each star to its real height above or below the plane, at the map's own scale. */
   stalks: boolean;
   /** Which stars get heights and stalks: 'all' of them, or only the stars of one group (its id). */
@@ -74,10 +70,10 @@ export interface StarMapSettings {
 
 export const DEFAULT_STAR_MAP: StarMapSettings = {
   radiusLy: STAR_MAP_RADIUS_LY, grid: true, names: true, heights: false, faintest: null,
-  lanes: [], laneArcs: true, laneDistances: true, stalks: false, depthFor: 'all',
+  title: '', subtitle: '', routeTypes: [], stalks: false, depthFor: 'all',
 };
 
-/** A lane's two stars in stored order (smaller id first). */
+/** A lane's two stars in stored order (smaller id first). Lanes were kept this way until file format 6 made them routes. */
 export function laneKey(a: string, b: string): [string, string] {
   return a <= b ? [a, b] : [b, a];
 }
@@ -121,9 +117,9 @@ export function starMapSettings(space: Pick<MapSpaceRow, 'kind' | 'settings'> | 
     names: s.names !== false,
     heights: s.heights === true,
     faintest: typeof s.faintest === 'number' && Number.isFinite(s.faintest) ? s.faintest : null,
-    lanes: Array.isArray(s.lanes) ? s.lanes.filter((l): l is [string, string] => Array.isArray(l) && l.length === 2 && text(l[0]) && text(l[1]) && l[0] !== l[1]) : [],
-    laneArcs: s.laneArcs !== false,
-    laneDistances: s.laneDistances !== false,
+    title: typeof s.title === 'string' ? s.title.slice(0, 200) : '',
+    subtitle: typeof s.subtitle === 'string' ? s.subtitle.slice(0, 300) : '',
+    routeTypes: Array.isArray(s.routeTypes) ? s.routeTypes.filter((t): t is { id: string; name: string } => !!t && typeof t === 'object' && text((t as { id?: unknown }).id) && text((t as { name?: unknown }).name)).map((t) => ({ id: t.id, name: t.name })) : [],
     stalks: s.stalks === true,
     depthFor: text(s.depthFor) ? s.depthFor : 'all',
   };

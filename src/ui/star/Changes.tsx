@@ -53,10 +53,10 @@ function Powers({ value, onChange, none, except, testId }: { value: string | nul
 
 function Via({ value, onChange }: { value: 'space' | 'lanes'; onChange: (v: 'space' | 'lanes') => void }) {
   return (
-    <label title="Whether it spreads freely in every direction, or only from star to star along the lanes drawn in Stars mode">Travels
+    <label title="Whether it spreads freely in every direction, or only from star to star along the routes drawn in Stars mode (those open on the day it starts)">Travels
       <select value={value} onChange={(e) => onChange(e.target.value as 'space' | 'lanes')} data-testid="plan-via">
         <option value="space">Freely, straight through space</option>
-        <option value="lanes">Only along lanes</option>
+        <option value="lanes">Only along routes</option>
       </select>
     </label>
   );

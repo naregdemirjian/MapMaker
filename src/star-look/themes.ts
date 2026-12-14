@@ -1,7 +1,8 @@
 // The themes shipped with the software: complete looks for a star map. A theme holds a value for
 // every setting (see fields.ts) and what it changes for major stars and capitals. Each is a starting
 // point: anything can be changed on top of it, and the result saved as a theme of one's own.
-import { THEME_FIELDS, STAR_FIELDS, cleanValue, type LookValues } from './fields.ts';
+import { THEME_FIELDS, STAR_FIELDS, ROUTE_FIELDS, cleanValue, type LookValues } from './fields.ts';
+import { luminance } from './colour.ts';
 
 export type StarKind = 'major' | 'capital';
 export const STAR_KINDS: StarKind[] = ['major', 'capital'];
@@ -14,6 +15,8 @@ export interface Theme {
   note: string;
   values: LookValues;
   kinds: Record<StarKind, LookValues>;
+  /** What it changes for each kind of route, by route type id (see world-model/routes.ts). */
+  routeKinds: Record<string, LookValues>;
   /** The palette of power colours that suits it (see colour.ts), if any. */
   palette?: string;
   builtin: boolean;
@@ -27,6 +30,7 @@ const BASE: LookValues = {
 
   'grid.kind': 'rings', 'grid.colour': '#7896d7', 'grid.opacity': 0.16, 'grid.step': '0', 'grid.width': 0.8, 'grid.dash': 'solid', 'grid.spokes': true, 'grid.edge': true,
   'grid.labels': true, 'grid.textColour': '#96afe1', 'grid.font': 'mono', 'grid.compass': true,
+  'grid.sectors': false, 'grid.sectorSize': 1, 'grid.sectorOpacity': 0.45,
 
   'stars.size': 1, 'stars.contrast': 1, 'stars.faint': 0.8, 'stars.colours': 'type', 'stars.colour': '#ffffff', 'stars.glow': 1, 'stars.glowSize': 3.6,
   'stars.spikes': 'none', 'stars.spikeLength': 6, 'stars.markColour': '#ffffff',
@@ -44,6 +48,19 @@ const BASE: LookValues = {
   'territory.hatch': 0.85, 'territory.neutral': '#8a93a8', 'territory.sphere': 0.75,
 
   'lanes.colour': '#8fd0ff', 'lanes.width': 1.6, 'lanes.dash': 'solid', 'lanes.glow': 0.3, 'lanes.opacity': 1, 'lanes.labelSize': 1,
+  'lanes.arrows': 'none', 'lanes.stops': false, 'lanes.arcs': true, 'lanes.label': 'distance',
+  'lanes.traveller': 'ship', 'lanes.travellerColour': '', 'lanes.travellerSize': 1, 'lanes.trail': 'whole', 'lanes.travellerName': true,
+
+  'places.size': 1, 'places.labels': true, 'places.labelSize': 1, 'places.dates': true,
+  'text.size': 1.4, 'text.italic': true, 'text.upper': false, 'text.spacing': 0.12,
+  'range.dash': 'dashed', 'range.fill': 0.05, 'range.stars': true,
+  'regions.fill': 0.16, 'regions.nameSize': 1, 'regions.nameSpacing': 0.35, 'regions.nameItalic': true,
+
+  'legend.title': true, 'legend.titlePos': 'tl', 'legend.titleSize': 1, 'legend.titleUpper': true,
+  'legend.key': false, 'legend.keyPos': 'br', 'legend.powers': true, 'legend.routes': true, 'legend.places': true,
+  'legend.scale': false, 'legend.scalePos': 'bl', 'legend.compass': false,
+  'legend.date': false, 'legend.datePos': 'tr', 'legend.dateSize': 1, 'legend.dateYear': false,
+  'legend.size': 1, 'legend.panelOpacity': 0.62, 'legend.margin': 24,
 
   'depth.stalks': 'star', 'depth.stalkColour': '#c9d6f5', 'depth.stalkOpacity': 0.8, 'depth.stalkWidth': 1.4,
 
@@ -61,8 +78,47 @@ const FLAT: LookValues = {
   'territory.outer': 0, 'lanes.glow': 0, 'depth.stalks': 'one',
 };
 
+/**
+ * The settings of places, regions, routes' lettering and the legend that a theme does not give itself,
+ * worked out from its other colours and typefaces, so every theme (a shipped one, or one made before
+ * these settings existed) gets furniture that suits it.
+ */
+export function derivedValues(v: LookValues): LookValues {
+  const light = luminance(String(v['background.colour'])) > 0.5;
+  return {
+    'lanes.font': v['grid.font'],
+    'places.colour': v['names.colour'], 'places.battle': light ? '#b8261a' : '#ff5a4a', 'places.outline': v['names.halo'],
+    'places.font': v['names.font'], 'places.labelColour': v['names.colour'],
+    'text.font': v['names.font'], 'text.colour': v['grid.textColour'],
+    'range.colour': v['lanes.colour'],
+    'regions.clouds': light ? 0.35 : 0.6, 'regions.edge': light ? 'dashed' : 'soft',
+    'regions.nebula': light ? '#6a4fc9' : '#8a6cff', 'regions.hazard': light ? '#c2571a' : '#ff8a3d',
+    'regions.rift': light ? '#4a4a4a' : '#000000', 'regions.zone': light ? '#2f8f73' : '#5fd1b0',
+    'regions.nameFont': v['names.font'],
+    'legend.titleFont': v['territory.nameFont'], 'legend.titleColour': v['names.colour'],
+    'legend.font': v['names.font'], 'legend.colour': v['names.colour'], 'legend.panel': v['names.halo'],
+  };
+}
+
+/** How each built-in kind of route looks in a theme with these values: told apart by colour where the theme has colours, and always by line. */
+export function routeKindsFor(v: LookValues): Record<string, LookValues> {
+  const light = luminance(String(v['background.colour'])) > 0.5;
+  const one = v['territory.colours'] === 'one';
+  const base = String(v['lanes.colour']), w = Number(v['lanes.width']);
+  const c = (dark: string, pale: string): string => (one ? base : light ? pale : dark);
+  return {
+    trade: { 'lanes.colour': c('#ffd27a', '#9a6a00'), 'lanes.width': Math.round(w * 1.2 * 10) / 10, 'lanes.label': 'none' },
+    jump: { 'lanes.colour': c('#c9a2ff', '#5b3fa0'), 'lanes.dash': 'dotted', 'lanes.label': 'none', 'lanes.arcs': false },
+    patrol: { 'lanes.colour': one ? String(v['territory.colour2']) : light ? '#b8261a' : '#ff6b5a', 'lanes.dash': 'dashed', 'lanes.label': 'none', 'lanes.arrows': 'along' },
+    frontier: { 'lanes.colour': c('#b5f07a', '#3f7a1e'), 'lanes.dash': 'dashdot', 'lanes.label': 'none' },
+    journey: { 'lanes.colour': one ? String(v['names.colour']) : light ? '#1a1a1a' : '#ffffff', 'lanes.width': Math.round(w * 1.3 * 10) / 10, 'lanes.arrows': 'end', 'lanes.label': 'none', 'lanes.trail': 'travelled', 'lanes.glow': Math.min(1, Number(v['lanes.glow']) + 0.15) },
+  };
+}
+
 function theme(id: string, name: string, note: string, diff: LookValues, palette?: string, kinds: Partial<Record<StarKind, LookValues>> = {}): Theme {
-  return { id, name, note, values: { ...BASE, ...diff }, kinds: { major: { ...BASE_KINDS.major, ...kinds.major }, capital: { ...BASE_KINDS.capital, ...kinds.capital } }, palette, builtin: true };
+  const given = { ...BASE, ...diff };
+  const values = { ...derivedValues(given), ...given };
+  return { id, name, note, values, kinds: { major: { ...BASE_KINDS.major, ...kinds.major }, capital: { ...BASE_KINDS.capital, ...kinds.capital } }, routeKinds: routeKindsFor(values), palette, builtin: true };
 }
 
 export const DEFAULT_THEME = 'deep-field';
@@ -175,7 +231,7 @@ export const THEMES: Theme[] = [
 export const THEME_BY_ID: Map<string, Theme> = new Map(THEMES.map((t) => [t.id, t]));
 
 /** The first problem with a theme's values (a setting missing or out of range), or '' when it is complete. */
-export function themeProblem(t: Pick<Theme, 'values' | 'kinds'>): string {
+export function themeProblem(t: Pick<Theme, 'values' | 'kinds'> & { routeKinds?: Theme['routeKinds'] }): string {
   for (const f of THEME_FIELDS) {
     const v = t.values[f.key];
     if (v === undefined) return `${f.key} is missing`;
@@ -184,6 +240,11 @@ export function themeProblem(t: Pick<Theme, 'values' | 'kinds'>): string {
   for (const k of STAR_KINDS) for (const [key, v] of Object.entries(t.kinds[k] ?? {})) {
     const f = STAR_FIELDS.find((x) => x.key === key);
     if (!f || f.itemOnly) return `${k}: ${key} cannot be set for a kind of star`;
+    if (cleanValue(f, v) !== v) return `${k}: ${key} cannot be ${JSON.stringify(v)}`;
+  }
+  for (const [k, values] of Object.entries(t.routeKinds ?? {})) for (const [key, v] of Object.entries(values)) {
+    const f = ROUTE_FIELDS.find((x) => x.key === key);
+    if (!f || f.itemOnly) return `${k}: ${key} cannot be set for a kind of route`;
     if (cleanValue(f, v) !== v) return `${k}: ${key} cannot be ${JSON.stringify(v)}`;
   }
   return '';

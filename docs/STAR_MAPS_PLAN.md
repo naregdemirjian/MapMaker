@@ -478,7 +478,7 @@ You try the result on your own project before the next stage starts.
 | 2. Borders from stars (**built**) | Claiming stars. Generated borders with reach, roundness, bridging, strength and gaps. All eight statuses. Handles, drawn areas, treaty lines. The choice between setting up and a change on a date (brought forward from stage 3) | Large |
 | 3. Changing borders (**built**) | Wave, front, split, merge, retreat, reach change. The five change styles. Ghost, gains and losses, history ribbon | Large |
 | 4. The look (**built**) | The ten style categories and four levels. Six themes. Glows, curved names, shipped typefaces, theme files | Large |
-| 5. Routes, places, regions | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
+| 5. Routes, places, regions (**built**) | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
 | 6. Depth | Tilt view, slab, depth tint, side strip, slice | Medium |
 | 7. Shots and export | Tilt and turn camera moves, focus, timed reveals, a look for each shot, new layers and mattes, stills | Medium |
 | 8. More stars | The real catalogue out to 100 light-years, kept exact. Spreadsheet import of your own star lists. Re-centring and re-orienting | Medium |
@@ -609,3 +609,50 @@ Not in stage 4:
 - **Overrides for a shot beyond its theme.** A shot chooses a whole theme; single settings for one shot come with stage 7.
 - A shot's theme replaces what you changed for the whole map and for ranks; looks of single stars, groups and powers stay.
 - Planet maps keep their earlier screen.
+
+### Stage 5 as built
+
+Built on 14 December 2026. Open a star map; in **Stars** mode the tool rail on the left now has Route, Place, Text and Region. What you can try:
+
+- **Lay a route (L).** Click star after star; you can also click empty places, for a route that leaves the stars. Double-click or press Enter to finish. Backspace takes back the last stop and Esc lets the route go. Above the map, choose its **kind** and **how it travels**:
+  - **From stop to stop**: between stars the line can arc to show how far apart they really are in depth.
+  - **A free path**: a smooth curve through the stops.
+  - **Jumps**: stop to stop with nothing drawn between, for wormholes and gates.
+- **Kinds of route.** Six come with Map Maker: Lane, Trade lane, Jump route, Patrol line, Frontier road and Journey. Add your own with "+ New kind" above the map, or under **Kinds** in the Routes list, where they can also be renamed and deleted.
+- **A route's panel** (click the route) holds:
+  - its name, and its stops in order, with each leg in light-years; stops can be moved up and down or taken out, and "Reverse its direction" turns the whole route round;
+  - the dates it opens and closes;
+  - a speed, from which the travel time is worked out;
+  - **A traveller moves along it**: give who or what, the date it sets off and the date it arrives. Between those dates its marker moves from the first stop to the last. Moving one date past the other carries the other along.
+- **Join many stars at once.** Select some stars, then "Join stars…" in the Routes list (or right-click: "Join these stars with routes…"). Three ways:
+  - every pair within a distance;
+  - each star to its nearest few;
+  - the shortest web that joins them all.
+  The dialog says how many routes it will make, and the whole network is one step of Undo.
+- **Places (P).** Click a star or an empty place to put down a station, battle, fleet, anomaly, marker (with eight symbols to choose from) or range ring. A battle has the date it was fought, and any place can appear and vanish on dates. A range ring shows how far something reaches and can mark the stars inside it.
+- **Free text (T).** Click anywhere, then type the words in the panel. It can be sized, turned and bent into a curve.
+- **Regions (E).** Click round a nebula, hazard, rift or other zone and double-click to close it. Or choose "Wrap round stars" and click the stars it should hold, with a margin round them. Regions have dates too.
+- **From a star.** A star's panel lists the routes through it and the places at it, with "Start a route here" and "Put a place here". The right-click menu has the same.
+- **Lists.** The **Routes** tab has search, a kind filter and the Kinds list. The **Places** tab lists places, free text and regions. Ctrl+K finds any of them by name.
+- **Style mode** has three new categories, ten in all, with 176 settings:
+  - **Routes**: colour, width, line, glow, arrows, stops, arcs, what is written on the line (distance, travel time or name), the traveller's marker, and how the line draws itself on behind the traveller. The chooser at the top sets these for one kind of route ("every trade lane"); "Style this route" in a route's panel gives one route a look of its own.
+  - **Places and regions**: the look of places, battles, free text, range rings and each kind of region, including a soft cloud texture for nebulae.
+  - **Legend and titles**: the title block (the title and subtitle are typed here or in the map's panel), the legend, the scale bar, the compass and the date stamp, each in a corner of your choice. The legend builds itself from the powers, kinds of route and kinds of place on the map at its present date. The compass points to the galactic centre on a map of the real stars, and to "Coreward" (the top of the map) on an invented one.
+  - **Sector names** are in Grid and guides: a name in every square or hexagon, or in every piece between rings and spokes.
+- **Shots and export.** Regions, routes, places and the legend are export passes of their own, and they stack to exactly the full picture.
+- **Old projects.** A project is brought to format 6 when opened, after a backup. Lanes you made become routes of the kind "Lane". If the project had lanes, its Undo history from before the upgrade is closed; versions and backups still restore.
+
+Different from the plan as written:
+
+- **Where networks live.** Networks are made from "Join stars…" in the Routes list or the right-click menu, not with a tool of their own.
+- **Range rings are places.** A range ring is a kind of place, so it can sit at a star or in open space and have dates.
+- **The title block.** It is drawn only when the map has a title, so maps made before this stage look as they did.
+- **Texture of regions.** The texture of a nebula is soft clouds; hazards are striped with a broken edge; rifts are dark with a ragged edge.
+
+Not in stage 5:
+
+- **Dragging after it is made.** The stops of a route and the points of a region cannot be dragged once made. The panels reorder and remove stops, and Undo covers mistakes. Free text is moved by numbers in its panel, not yet dragged.
+- **Waiting at stops.** A traveller moves at an even pace from first stop to last and does not wait.
+- **Shortest paths.** Routes do not find the shortest path through a network by themselves.
+- **Depth.** The tilt view and the other depth aids are stage 6.
+- **Planet maps** keep their earlier screen.

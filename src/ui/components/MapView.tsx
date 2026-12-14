@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, type MeasureEnd } from '../store.ts';
 import {
-  makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, type View, type Camera,
+  makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, rotatePoint, DESIGN_WIDTH, type View, type Camera,
 } from '../../render-engine/camera.ts';
 import { shownStars, laneShape, starRadius } from '../../render-engine/stars.ts';
 import { nearestStar, neighboursOf, starDistance, distanceFromCentreText, STAR_CLASS_NAMES, STAR_RANKS, type Star } from '../../world-model/stars.ts';
 import { isStarMap, starMapSettings, lonLatToPlane, planeToLonLat } from '../../world-model/star-map.ts';
-import { STAR_TOOLS, filterStars, addStarAt, deleteSelectedStars, newGroup } from '../star/tools.ts';
+import { STAR_TOOLS, filterStars, addStarAt, deleteSelectedStars, newGroup, finishRoute, placeAt, textAt, finishRegion, deleteSelectedThing } from '../star/tools.ts';
 import { TERRITORY_TOOLS, giveStars, unclaimed, previewBorders, holderAt, standingOf, waveClick, frontArrow } from '../star/territory.ts';
 import { NEW_POWER } from '../../star-borders/plan.ts';
 import { StarContextMenu } from '../star/StarMenus.tsx';
@@ -25,6 +25,8 @@ import { parseJSON } from '../../temporal-engine/engine.ts';
 import { compare, fromStore } from '../../core-time/index.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import * as cmd from '../../domain/commands.ts';
+import type { RouteStop } from '../../world-model/routes.ts';
+import { scaleBarReach } from '../../render-engine/star-routes.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -42,7 +44,9 @@ type Drag =
   /** Territory mode of a star map: a border handle, or one point of the selected treaty line, being dragged (light-years on the map). */
   | { kind: 'grip'; what: 'handle' | 'linePoint'; id: string; index: number; x: number; y: number; moved: number }
   /** The Front tool: an arrow being dragged, in light-years on the map. */
-  | { kind: 'arrow'; from: [number, number]; to: [number, number]; moved: number; add: boolean };
+  | { kind: 'arrow'; from: [number, number]; to: [number, number]; moved: number; add: boolean }
+  /** Stars mode, Move tool: a place being dragged to a new spot (light-years on the map). */
+  | { kind: 'placeMove'; id: string; x: number; y: number; moved: number };
 
 export function currentShot(): ShotSettings | null {
   const w = store.world;
@@ -130,7 +134,7 @@ export function MapView() {
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.setTransform(dpr, 0, 0, dpr, frame.x * dpr, frame.y * dpr);
     const layers = s.world.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && (shot ? (shot.layers.length ? shot.layers.includes(l.id) : l.visible) : l.visible)).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
-    const passes = new Set<PassName>(['background', 'land', 'fills', 'borders', 'lanes', 'stars', 'starNames']);
+    const passes = new Set<PassName>(['background', 'regions', 'land', 'fills', 'borders', 'routes', 'stars', 'places', 'starNames', 'legend']);
     const basemap = basemapSourceOf(s.world.get('map_space', s.spaceId)) === 'natural-earth' ? s.basemap : null;
     if (!shot || shot.graticule) passes.add('graticule');
     if (!shot || shot.labels) passes.add('labels');
@@ -230,10 +234,55 @@ export function MapView() {
       if (d.kind === 'starSelect') selectionOutline(ctx, d);
       if (hoverStar && d.kind === 'none' && !s.starIds.includes(hoverStar.id)) ring(ctx, v, hoverStar, 'rgba(255,255,255,0.7)', 1.2);
     }
-    const from = s.laneFrom && starsMode && s.starTool === 'lane' ? scene.byId.get(s.laneFrom) : null;
-    if (from) {
-      ring(ctx, v, from, '#8fd0ff', 2, 7);
-      if (hoverStar && hoverStar.id !== from.id) overlayLane(ctx, v, from, hoverStar, '#8fd0ff', false);
+    // What is selected among routes, places and regions, outlined over the picture.
+    if ((starsMode || styleMode) && s.selection && (s.selection.kind === 'route' || s.selection.kind === 'place' || s.selection.kind === 'region')) {
+      const sel = s.selection;
+      const turn = (q: [number, number]): [number, number] => rotatePoint(q[0], q[1], v.width / 2, v.height / 2, v.rotation);
+      ctx.save();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      if (sel.kind === 'route') {
+        const r = s.renderer.lastRoutes.find((x) => x.id === sel.id);
+        if (r && r.pts.length > 1) { ctx.beginPath(); r.pts.map(turn).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); }
+      } else if (sel.kind === 'place') {
+        const pl = s.renderer.lastPlaces.find((x) => x.id === sel.id);
+        if (pl) { const q = turn([pl.x, pl.y]); ctx.beginPath(); ctx.arc(q[0], q[1], pl.r + 6, 0, Math.PI * 2); ctx.stroke(); }
+      } else {
+        const rg = s.renderer.lastRegions.find((x) => x.id === sel.id);
+        if (rg) { ctx.beginPath(); rg.ring.map(turn).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.stroke(); }
+      }
+      ctx.restore();
+    }
+    // A route being laid: its stops so far, and the next stretch to the pointer.
+    if (starsMode && s.starTool === 'route' && s.routeDraft.length) {
+      const pts = s.routeDraft.map((st) => ('star' in st ? scene.byId.get(st.star) : null) ?? ('x' in st ? { x: st.x, y: st.y } : null)).filter((q): q is { x: number; y: number } => !!q);
+      const next = hoverStar ? { x: hoverStar.x, y: hoverStar.y } : cursor ? (() => { const pl = planeAt(cursor); return pl ? { x: pl[0], y: pl[1] } : null; })() : null;
+      const scr = [...pts, ...(next ? [next] : [])].map((q) => lonLatToScreen(v, ...planeToLonLat(q.x, q.y))).filter((q): q is [number, number] => !!q);
+      ctx.save();
+      ctx.strokeStyle = '#8fd0ff'; ctx.fillStyle = '#8fd0ff'; ctx.lineWidth = 2;
+      ctx.beginPath(); scr.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+      for (const q of scr.slice(0, pts.length)) { ctx.beginPath(); ctx.arc(q[0], q[1], 4, 0, Math.PI * 2); ctx.fill(); }
+      const a = s.routeDraft[s.routeDraft.length - 1], from = 'star' in a ? scene.byId.get(a.star) : null;
+      if (from && hoverStar && hoverStar.id !== from.id) overlayLane(ctx, v, from, hoverStar, '#8fd0ff', true);
+      ctx.restore();
+    }
+    // A region being drawn: its points so far, closed back to the first; or the stars it will wrap.
+    if (starsMode && s.starTool === 'region') {
+      for (const id of s.regionStars) { const st = scene.byId.get(id); if (st) ring(ctx, v, st, '#c9a2ff', 2, 8, [4, 3]); }
+      if (s.regionDraft.length) {
+        const pts = [...s.regionDraft, ...(cursor ? [planeAt(cursor)].filter((q): q is [number, number] => !!q) : [])];
+        const scr = pts.map((q) => lonLatToScreen(v, ...planeToLonLat(q[0], q[1]))).filter((q): q is [number, number] => !!q);
+        ctx.save();
+        ctx.strokeStyle = '#c9a2ff'; ctx.fillStyle = 'rgba(201,162,255,0.12)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); scr.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = '#c9a2ff';
+        for (const q of scr.slice(0, s.regionDraft.length)) { ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      }
+    }
+    // A place being moved.
+    if (starsMode && d.kind === 'placeMove') {
+      const q = lonLatToScreen(v, ...planeToLonLat(d.x, d.y));
+      if (q) { ctx.save(); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     }
     // A measurement: a straight line on the map between its two ends, with the distance written on it.
     if (measuring && s.measure.length) {
@@ -479,6 +528,30 @@ export function MapView() {
     return at ? nearestStar(pickable, at[0], at[1], 9 * lightYearsPerPixel(view)) : null;
   }
 
+  /** The place, route or region drawn under a screen point (places first, then routes, then regions). */
+  function thingAt(p: Pt): { kind: 'route' | 'place' | 'region'; id: string } | null {
+    if (!starCfg) return null;
+    const [x, y] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+    const r = s.renderer;
+    const place = r.lastPlaces.filter((q) => Math.hypot(q.x - x, q.y - y) <= q.r + 4).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    if (place) return { kind: 'place', id: place.id };
+    let best: string | null = null, bd = 7;
+    for (const rt of r.lastRoutes) for (let i = 1; i < rt.pts.length; i++) {
+      const [ax, ay] = rt.pts[i - 1], [bx, by] = rt.pts[i];
+      const l2 = (bx - ax) ** 2 + (by - ay) ** 2, t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2)) : 0;
+      const d = Math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y);
+      if (d < bd) { bd = d; best = rt.id; }
+    }
+    if (best) return { kind: 'route', id: best };
+    // The smallest region under the pointer wins, so one inside another can still be picked.
+    const regions = r.lastRegions.filter((g) => pointIn(g.ring, [x, y]));
+    if (regions.length) {
+      const area = (ring: Pt[]) => Math.abs(ring.reduce((a, q, i) => { const n = ring[(i + 1) % ring.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0));
+      return { kind: 'region', id: regions.sort((a, b) => area(a.ring) - area(b.ring))[0].id };
+    }
+    return null;
+  }
+
   /** The stars the Claim tool takes at a screen point: the one under the pointer, or all within its sweep. */
   function starsUnder(p: Pt): string[] {
     const at = planeAt(p);
@@ -530,6 +603,10 @@ export function MapView() {
         const at = planeAt(p) ?? [star.x, star.y];
         drag.current = { kind: 'starMove', ids, from: at, dx: 0, dy: 0, moved: 0 };
         return;
+      }
+      if (s.starTool === 'move' && !star) {
+        const th = thingAt(p), at = planeAt(p);
+        if (th?.kind === 'place' && at) { store.set({ selection: th }); drag.current = { kind: 'placeMove', id: th.id, x: at[0], y: at[1], moved: 0 }; return; }
       }
       if (s.starTool === 'group' && star) {
         const g = s.brushGroupId ? scene.groupById.get(s.brushGroupId) : null;
@@ -605,6 +682,11 @@ export function MapView() {
       if (star && !d.ids.has(star.id)) { d.ids.add(star.id); force((n) => n + 1); }
       return;
     }
+    if (d.kind === 'placeMove') {
+      const at = planeAt(p);
+      if (at) { d.x = at[0]; d.y = at[1]; d.moved += 1; force((n) => n + 1); }
+      return;
+    }
     if (d.kind === 'claimPaint') {
       let grew = false;
       for (const id of starsUnder(p)) if (!d.ids.has(id)) { d.ids.add(id); grew = true; }
@@ -627,7 +709,7 @@ export function MapView() {
       });
       return;
     }
-    if (polygon.length || (measuring && s.measure.length === 1) || (territoryMode && ((tool === 'claim' && s.claim.brush > 0) || (tool === 'treaty' && s.treatyDraft.length > 0)))) setCursor(p);
+    if (polygon.length || (measuring && s.measure.length === 1) || (starsMode && (s.routeDraft.length > 0 || s.regionDraft.length > 0)) || (territoryMode && ((tool === 'claim' && s.claim.brush > 0) || (tool === 'treaty' && s.treatyDraft.length > 0)))) setCursor(p);
     updateHoverStar(p);
     if (tool === 'vertex' && s.world && !presentation) {
       const ll = screenToLonLat(view, p[0], p[1]);
@@ -691,6 +773,8 @@ export function MapView() {
     if (star) { store.selectStars([star.id], add ? 'toggle' : 'replace'); return; }
     const pl = planeAt(at);
     const holder = pl ? holderAt(pl[0], pl[1]) : null;
+    const th = thingAt(at);
+    if (th) { store.set({ selection: th }); return; }
     if (holder && isPower(s.world!.get('entity', holder))) { store.set({ selection: { kind: 'entity', id: holder } }); return; }
     if (!add && s.selection) store.set({ selection: null });
   }
@@ -699,13 +783,41 @@ export function MapView() {
   function starClick(at: Pt, add: boolean) {
     const star = starAt(at);
     const t = s.starTool;
-    if (t === 'lane') {
-      // The first star clicked starts a lane, the second finishes it (or removes the lane already there).
-      if (!star) { if (!s.laneFrom) store.toast('Click a star to start a lane, then the star it leads to.'); store.set({ laneFrom: null }); return; }
-      const from = s.laneFrom ? scene.byId.get(s.laneFrom) : null;
-      if (!from) { store.set({ laneFrom: star.id }); return; }
-      store.set({ laneFrom: null });
-      if (from.id !== star.id) store.execute((w) => cmd.toggleStarLane(w, store.spaceId, from.id, star.id));
+    const pl = planeAt(at);
+    const round = (v: number) => Math.round(v * 1000) / 1000;
+    if (t === 'route') {
+      // Each click adds a stop: a star, or a bare place. The second click of a double-click repeats the last stop and adds nothing.
+      const stop: RouteStop | null = star ? { star: star.id } : pl ? { x: round(pl[0]), y: round(pl[1]) } : null;
+      if (!stop) { store.toast('That is outside the map.', 'error'); return; }
+      const last = s.routeDraft[s.routeDraft.length - 1];
+      if (last && (('star' in last && 'star' in stop && last.star === stop.star) || ('x' in last && 'x' in stop && Math.hypot(last.x - stop.x, last.y - stop.y) < 4 * lightYearsPerPixel(view)))) return;
+      store.set({ routeDraft: [...s.routeDraft, stop] });
+      return;
+    }
+    if (t === 'place') {
+      if (star) { placeAt({ starId: star.id }); return; }
+      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      if (s.newPlace.kind === 'range') { store.toast('A range ring is drawn round a star: click one.'); return; }
+      placeAt({ x: pl[0], y: pl[1] });
+      return;
+    }
+    if (t === 'text') {
+      const th = thingAt(at);
+      if (th?.kind === 'place' && s.world!.get('star_place', th.id)?.kind === 'text') { store.set({ selection: th, focusName: store.focusName + 1 }); return; }
+      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      textAt(pl[0], pl[1]);
+      return;
+    }
+    if (t === 'region') {
+      if (s.newRegion.how === 'wrap') {
+        if (!star) { store.toast('Click the stars the region should wrap round, then press Enter (or double-click).'); return; }
+        store.set({ regionStars: s.regionStars.includes(star.id) ? s.regionStars.filter((id) => id !== star.id) : [...s.regionStars, star.id] });
+        return;
+      }
+      if (!pl) { store.toast('That is outside the map.', 'error'); return; }
+      const last = s.regionDraft[s.regionDraft.length - 1];
+      if (last && Math.hypot(last[0] - pl[0], last[1] - pl[1]) < 4 * lightYearsPerPixel(view)) return;
+      store.set({ regionDraft: [...s.regionDraft, [round(pl[0]), round(pl[1])]] });
       return;
     }
     if (t === 'measure') { measureClick(at); return; }
@@ -716,8 +828,11 @@ export function MapView() {
       return;
     }
     if (t === 'group') return; // the brush acts on stars only; a click on empty space does nothing
-    if (star) store.selectStars([star.id], add ? 'toggle' : 'replace');
-    else if (!add && (s.selection?.kind === 'stars' || s.selection?.kind === 'starGroup')) store.set({ selection: null });
+    if (star) { store.selectStars([star.id], add ? 'toggle' : 'replace'); return; }
+    // Off the stars: a place, route or region under the pointer is selected.
+    const th = t === 'select' || t === 'move' ? thingAt(at) : null;
+    if (th) { store.set({ selection: th }); return; }
+    if (!add && s.selection && s.selection.kind !== 'point') store.set({ selection: null });
   }
 
   /** Whether a screen point lies inside a closed outline of screen points. */
@@ -759,6 +874,15 @@ export function MapView() {
         return;
       }
       if (ids.length) store.selectStars(ids, 'add'); else force((n) => n + 1);
+      return;
+    }
+    if (d.kind === 'placeMove') {
+      if (d.moved < 2) { force((n) => n + 1); return; }
+      const round = (v: number) => Math.round(v * 1000) / 1000;
+      // Dropped on a star, a place sits at that star; anywhere else, in open space.
+      const star = starAt(p);
+      store.execute((w) => cmd.updatePlace(w, d.id, star ? { starId: star.id } : { starId: '', x: round(d.x), y: round(d.y) }));
+      force((n) => n + 1);
       return;
     }
     if (d.kind === 'starMove') {
@@ -862,19 +986,19 @@ export function MapView() {
       // While a dialog or the finder is open, the keys belong to it.
       if (document.querySelector('.modal-back, .palette-back')) return;
       if (e.key === 'Escape') {
-        const busy = drag.current.kind !== 'none' || polygon.length > 0 || !!store.laneFrom || store.measure.length > 0 || !!store.contextMenu || store.treatyDraft.length > 0 || !!store.gen || store.timePlaying;
+        const busy = drag.current.kind !== 'none' || polygon.length > 0 || store.routeDraft.length > 0 || store.regionDraft.length > 0 || store.regionStars.length > 0 || store.measure.length > 0 || !!store.contextMenu || store.treatyDraft.length > 0 || !!store.gen || store.timePlaying;
         if (store.timePlaying) store.stopPlay(); else if (drag.current.kind === 'none' && !polygon.length && !store.treatyDraft.length && !store.contextMenu) store.cancelGen();
         setPolygon([]); setCursor(null); drag.current = { kind: 'none' };
         // Escape first abandons whatever is half done; pressed again, it clears the selection.
-        if (busy) store.set({ laneFrom: null, measure: [], contextMenu: null, treatyDraft: [], borderPreview: null });
-        else if (starsMode && (store.selection?.kind === 'stars' || store.selection?.kind === 'starGroup')) store.set({ selection: null });
+        if (busy) store.set({ routeDraft: [], regionDraft: [], regionStars: [], measure: [], contextMenu: null, treatyDraft: [], borderPreview: null });
+        else if (starsMode && store.selection) store.set({ selection: null });
         else if (territoryMode && store.selection) store.set({ selection: null });
         force((n) => n + 1);
       }
       if (starCfg && !presentation && !e.ctrlKey && !e.metaKey && !e.altKey) {
         // One-letter keys pick the tool of the mode in hand; in Territory mode the number keys pick who is drawn for.
         const k = e.key.toUpperCase();
-        if (store.starMode === 'stars') { const t = STAR_TOOLS.find((x) => x.key === k); if (t) store.set({ starTool: t.id, laneFrom: null, measure: [] }); }
+        if (store.starMode === 'stars') { const t = STAR_TOOLS.find((x) => x.key === k); if (t) store.set({ starTool: t.id, routeDraft: [], regionDraft: [], regionStars: [], measure: [] }); }
         if (store.starMode === 'territory') {
           const t = TERRITORY_TOOLS.find((x) => x.key === k);
           if (t) store.set({ tool: t.id, treatyDraft: [], measure: [] });
@@ -894,7 +1018,13 @@ export function MapView() {
         if (sel?.kind === 'treaty') { e.preventDefault(); store.execute((w) => cmd.deleteTreatyLine(w, store.layerId, sel.id)); }
       }
       if (starsMode && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); store.selectStars(filterStars(store.scene, store.starFilter).filter((x) => x.visibility !== 2 || store.showHiddenStars).map((x) => x.id)); }
-      if (starsMode && (e.key === 'Delete' || e.key === 'Backspace') && store.starIds.length) { e.preventDefault(); deleteSelectedStars(); }
+      if (starsMode && e.key === 'Enter' && store.starTool === 'route' && store.routeDraft.length) { e.preventDefault(); finishRoute(); }
+      if (starsMode && e.key === 'Enter' && store.starTool === 'region' && (store.regionDraft.length || store.regionStars.length)) { e.preventDefault(); finishRegion(); }
+      // While a route or region is being drawn, Backspace takes back the last stop or point.
+      const drafting = starsMode && (store.routeDraft.length > 0 || store.regionDraft.length > 0);
+      if (drafting && e.key === 'Backspace') { e.preventDefault(); store.set(store.routeDraft.length ? { routeDraft: store.routeDraft.slice(0, -1) } : { regionDraft: store.regionDraft.slice(0, -1) }); }
+      else if (starsMode && (e.key === 'Delete' || e.key === 'Backspace') && store.starIds.length) { e.preventDefault(); deleteSelectedStars(); }
+      else if ((starsMode || styleMode) && (e.key === 'Delete' || (starsMode && e.key === 'Backspace')) && deleteSelectedThing()) e.preventDefault();
       if (e.key === 'Enter' && polygon.length) finishPolygon();
       if ((e.key === 'Delete' || e.key === 'Backspace') && tool === 'vertex' && hoverVertex !== null && !presentation) {
         const vid = hoverVertex;
@@ -909,9 +1039,13 @@ export function MapView() {
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
     if (presentation) return;
     if (starsMode) {
-      // A double-click on a star opens it for renaming.
+      if (s.starTool === 'route') { if (store.routeDraft.length >= 2) finishRoute(); return; }
+      if (s.starTool === 'region') { finishRegion(); return; }
+      // A double-click on a star opens it for renaming; on a place or region, its name.
       const star = starAt(local(e));
-      if (star && s.starTool === 'select') { store.selectStars([star.id]); store.set({ focusName: store.focusName + 1 }); }
+      if (star && s.starTool === 'select') { store.selectStars([star.id]); store.set({ focusName: store.focusName + 1 }); return; }
+      const th = s.starTool === 'select' ? thingAt(local(e)) : null;
+      if (th) store.set({ selection: th, focusName: store.focusName + 1 });
       return;
     }
     if (tool === 'polygon') { finishPolygon(); return; }
@@ -927,7 +1061,7 @@ export function MapView() {
   }
 
   const starCursor = s.starTool === 'select' ? (hoverStar ? 'pointer' : 'grab') : s.starTool === 'add' ? (hoverStar ? 'pointer' : 'crosshair') : s.starTool === 'move' ? (hoverStar ? 'move' : 'grab')
-    : s.starTool === 'group' ? (hoverStar ? 'cell' : 'grab') : s.starTool === 'lane' ? (hoverStar ? 'pointer' : 'default') : 'crosshair';
+    : s.starTool === 'group' ? (hoverStar ? 'cell' : 'grab') : s.starTool === 'text' ? 'text' : s.starTool === 'region' && s.newRegion.how === 'wrap' ? (hoverStar ? 'cell' : 'default') : 'crosshair';
   const cursorStyle = presentation ? 'grab' : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default')
     : tool === 'claim' ? (hoverStar || s.claim.brush > 0 ? 'cell' : 'grab') : 'crosshair';
   return (
@@ -988,10 +1122,17 @@ function MapHud({ view }: { view: View }) {
   const nice = [1, 2, 5].flatMap((m) => [0.01, 0.1, 1, 10, 100, 1000, 10000].map((e) => m * e)).sort((a, b) => a - b).filter((x) => x <= target).pop() ?? target;
   // Over a pale background (a paper theme) the scale bar is drawn dark.
   const lk = star && s.world ? s.lookPreview ?? mapLook(space) : null;
-  const paper = !!lk && luminance(String(lk.set['background.colour'] ?? findTheme(lk.theme, lk, themeLibrary(s.world!)).values['background.colour'])) > 0.3;
+  const theme = lk ? findTheme(lk.theme, lk, themeLibrary(s.world!)) : null;
+  const paper = !!lk && luminance(String(lk.set['background.colour'] ?? theme!.values['background.colour'])) > 0.3;
+  // When the map draws its own scale bar (Style, Legend and titles), the screen's one steps aside.
+  const lookOf = (key: string) => lk!.set[key] ?? theme!.values[key];
+  const mapHasScale = !!lk && lookOf('legend.scale') === true;
+  // ...and the zoom buttons stand above it when it sits in their corner.
+  const lift = mapHasScale && lookOf('legend.scalePos') === 'bl'
+    ? scaleBarReach(view.width / DESIGN_WIDTH, Number(lookOf('legend.size') ?? 1), Number(lookOf('legend.margin') ?? 24)) + 6 : 0;
   return (
-    <div className="map-hud">
-      <div className={`scalebar${paper ? ' on-paper' : ''}`}><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
+    <div className="map-hud" style={lift ? { bottom: `${10 + lift}px` } : undefined}>
+      <div className={`scalebar${paper ? ' on-paper' : ''}`} hidden={mapHasScale}><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
       <div className="hud-buttons">
         <button title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
         <button title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>

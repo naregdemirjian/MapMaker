@@ -18,6 +18,8 @@ import {
 } from '../../star-look/look.ts';
 import { CATEGORIES, FIELDS, FONTS, fontCss, fieldInUse, showValue, type CategoryId, type LookField, type LookValue } from '../../star-look/fields.ts';
 import { PALETTES, paletteColours, alikePairs, SIGHT_WORDS } from '../../star-look/colour.ts';
+import { routeScene, routeTypesOf, routeTypeName, routeTitle } from '../../world-model/routes.ts';
+import { placeTitle, regionTitle } from './Routes.tsx';
 import * as cmd from '../../domain/commands.ts';
 
 /** Choices for hiding faint stars (by absolute magnitude; the Sun is 4.85). */
@@ -27,6 +29,10 @@ const STAR_LIMITS: Array<{ value: number | null; name: string }> = [
   { value: 9, name: 'Brighter stars only' },
   { value: 6, name: 'Sun-like and brighter' },
 ];
+
+/** What an item's settings are worked out with: a star's rank and groups, a route's kind. */
+type ItemFacts = { rank?: number; groups?: string[]; type?: string };
+type LookSort = 'star' | 'power' | 'route' | 'place' | 'region';
 
 const KIND_TABS: Array<{ id: 'all' | StarKind; name: string; hint: string }> = [
   { id: 'all', name: 'All stars', hint: 'Every star, unless something more particular says otherwise' },
@@ -49,7 +55,7 @@ interface ControlProps {
   field: LookField;
   /** The levels the control writes to: one, or (several stars selected) each star. */
   scopes: LookScope[];
-  star?: { rank: number; groups: string[] };
+  star?: ItemFacts;
 }
 
 /** One setting: its control, its value in words, where the value comes from, and a way to hand it back. */
@@ -133,7 +139,7 @@ function Control({ field, scopes, star }: ControlProps) {
 }
 
 /** The controls of some settings, under the headings they are declared with. Settings that do nothing at present (the colour of a nebula that is switched off) are left out. */
-function Controls({ fields, scopes, star, more }: { fields: LookField[]; scopes: LookScope[]; star?: { rank: number; groups: string[] }; more: boolean }) {
+function Controls({ fields, scopes, star, more }: { fields: LookField[]; scopes: LookScope[]; star?: ItemFacts; more: boolean }) {
   const { look, library } = useLook();
   const get = (key: string) => shownValue(look, library, scopes[0], key, star).value;
   const own = ownValues(look, scopes[0]);
@@ -187,7 +193,7 @@ function ThemePicture({ theme }: { theme: Theme }) {
       const layers = w.all('layer').filter((l) => l.space_id === store.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
       try {
         pictureRenderer.render(ctx, makeView(store.camera, width, height), w, e, store.spaceId, store.time, {
-          passes: new Set<PassName>(['background', 'graticule', 'fills', 'borders', 'lanes', 'stars', 'starNames', 'labels']), transparent: false, layerIds: layers, lookTheme: theme, borderStill: true,
+          passes: new Set<PassName>(['background', 'graticule', 'regions', 'fills', 'borders', 'routes', 'stars', 'places', 'starNames', 'labels', 'legend']), transparent: false, layerIds: layers, lookTheme: theme, borderStill: true,
         });
         c.dataset.drawn = theme.id;
       } catch { /* a picture that cannot be drawn stays empty; the theme can still be chosen */ }
@@ -312,6 +318,12 @@ function OwnLooks() {
   for (const id of Object.keys(saved.groups)) { const g = scene.groupById.get(id); if (g) rows.push({ key: `g${id}`, name: `Group: ${g.name}`, n: countOwn(saved, { level: 'group', id }), pick: () => s.set({ selection: { kind: 'starGroup', id } }), scope: { level: 'group', id } }); }
   for (const id of Object.keys(saved.powers)) { const e = s.world!.get('entity', id); if (e) rows.push({ key: `p${id}`, name: e.name, n: countOwn(saved, { level: 'power', id }), pick: () => s.set({ selection: { kind: 'entity', id } }), scope: { level: 'power', id } }); }
   for (const id of Object.keys(saved.stars)) { const st = scene.byId.get(id); if (st) rows.push({ key: `s${id}`, name: st.name, n: countOwn(saved, { level: 'star', id }), pick: () => s.selectStars([id]), scope: { level: 'star', id } }); }
+  const things = routeScene(s.world!, s.spaceId);
+  const types = routeTypesOf(starMapSettings(s.world!.get('map_space', s.spaceId))?.routeTypes ?? []);
+  for (const id of Object.keys(saved.routeKinds)) { if (types.some((t) => t.id === id) && countOwn(saved, { level: 'routeKind', id })) rows.push({ key: `k${id}`, name: `Every ${routeTypeName(types, id).toLowerCase()}`, n: countOwn(saved, { level: 'routeKind', id }), pick: () => s.set({ selection: null, styleCat: 'routes', styleRouteKind: id }), scope: { level: 'routeKind', id } }); }
+  for (const id of Object.keys(saved.routes)) { const r = things.routeById.get(id); if (r) rows.push({ key: `r${id}`, name: `Route: ${routeTitle(r, scene.byId)}`, n: countOwn(saved, { level: 'route', id }), pick: () => s.set({ selection: { kind: 'route', id } }), scope: { level: 'route', id } }); }
+  for (const id of Object.keys(saved.places)) { const p = things.placeById.get(id); if (p) rows.push({ key: `p${id}`, name: placeTitle(p), n: countOwn(saved, { level: 'place', id }), pick: () => s.set({ selection: { kind: 'place', id } }), scope: { level: 'place', id } }); }
+  for (const id of Object.keys(saved.regions)) { const r = things.regionById.get(id); if (r) rows.push({ key: `e${id}`, name: regionTitle(r), n: countOwn(saved, { level: 'region', id }), pick: () => s.set({ selection: { kind: 'region', id } }), scope: { level: 'region', id } }); }
   return (
     <section className="section" data-testid="own-looks">
       <div className="section-head"><span>Looks of their own</span><span className="count">{rows.length || ''}</span></div>
@@ -323,7 +335,7 @@ function OwnLooks() {
           </div>
         ))}
         {rows.length > 60 && <div className="muted pad">…and {rows.length - 60} more.</div>}
-        {!rows.length && <div className="muted pad">Click a star or a territory on the map to give that one thing a look of its own: a symbol, a colour, a border line.</div>}
+        {!rows.length && <div className="muted pad">Click a star, a territory, a route, a place or a region on the map to give that one thing a look of its own: a symbol, a colour, a line.</div>}
       </div>
     </section>
   );
@@ -331,8 +343,9 @@ function OwnLooks() {
 
 export function StyleLists() {
   const { s, saved } = useLook();
-  const picked = !s.selection || !['stars', 'starGroup', 'entity'].includes(s.selection.kind);
-  const changedIn = (cat: CategoryId) => FIELDS.filter((f) => f.cat === cat && (saved.set[f.key] !== undefined || saved.kinds.major[f.key] !== undefined || saved.kinds.capital[f.key] !== undefined)).length;
+  const picked = !s.selection || !['stars', 'starGroup', 'entity', 'route', 'place', 'region'].includes(s.selection.kind);
+  const changedIn = (cat: CategoryId) => FIELDS.filter((f) => f.cat === cat && (saved.set[f.key] !== undefined || saved.kinds.major[f.key] !== undefined || saved.kinds.capital[f.key] !== undefined
+    || Object.values(saved.routeKinds).some((v) => v[f.key] !== undefined))).length;
   return (
     <aside className="left" data-testid="style-left">
       <ThemeCard />
@@ -367,7 +380,7 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
   const space = s.world!.get('map_space', s.spaceId)!;
   const cfg = starMapSettings(space)!;
   const scene = s.scene;
-  const opt = (patch: Parameters<typeof cmd.setStarMapOptions>[2]) => s.execute((w) => cmd.setStarMapOptions(w, space.id, patch));
+  const opt = (patch: Parameters<typeof cmd.setStarMapOptions>[2], label?: string) => s.execute((w) => cmd.setStarMapOptions(w, space.id, patch, label));
   const b = s.borderSettings;
   const borders = (patch: Parameters<typeof cmd.setMapBorders>[2]) => s.execute((w) => cmd.setMapBorders(w, s.layerId, patch));
   if (cat === 'grid') return (
@@ -396,14 +409,12 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
       <label className="check" title="A ring in its holder's colour round every held star; a second, broken ring where it is occupied or disputed"><input type="checkbox" checked={b.rings} onChange={(e) => borders({ rings: e.target.checked })} data-testid="look-rings" /> Rings round held stars</label>
     </div>
   );
-  if (cat === 'lanes') return (
+  if (cat === 'routes') return <p className="muted small">These are for every route. Each kind of route (trade lanes, patrol lines, journeys…) can change any of them for itself: choose it above. Click a route on the map to change that one route.</p>;
+  if (cat === 'places') return <p className="muted small">Click a place, a piece of text or a region on the map to change that one thing. Places, text and regions are made in Stars mode, with the Place (P), Text (T) and Region (E) tools.</p>;
+  if (cat === 'legend') return (
     <div className="look-group">
-      <label className="check" title="A lane between two stars at the same height is a straight line. The further apart in height they are, the taller its arc: the arc is as long as the real journey, at the map's own scale.">
-        <input type="checkbox" data-testid="star-lane-arcs-toggle" checked={cfg.laneArcs} onChange={(e) => opt({ laneArcs: e.target.checked })} /> Lanes arc with depth
-      </label>
-      <label className="check" title="The real distance between a lane's two stars, in light-years.">
-        <input type="checkbox" data-testid="star-lane-distances-toggle" checked={cfg.laneDistances} onChange={(e) => opt({ laneDistances: e.target.checked })} /> Distances on lanes
-      </label>
+      <label title="Written in the title block. Empty: no title block.">Title<TextField value={cfg.title} allowEmpty placeholder={`e.g. ${space.name}`} onCommit={(title) => opt({ title }, 'Change the title on the map')} testId="legend-title-text" /></label>
+      <label title="A second line under the title">Subtitle<TextField value={cfg.subtitle} allowEmpty placeholder="e.g. The Inner Marches, 2240" onCommit={(subtitle) => opt({ subtitle }, 'Change the subtitle on the map')} testId="legend-subtitle-text" /></label>
     </div>
   );
   if (cat === 'depth') return (
@@ -464,9 +475,12 @@ function CategoryPanel() {
   const cat = CATEGORIES.find((c) => c.id === s.styleCat) ?? CATEGORIES[0];
   const tabs = cat.id === 'stars' || cat.id === 'names';
   const kind = tabs ? s.styleKind : 'all';
-  const scope: LookScope = kind === 'all' ? { level: 'map' } : { level: 'kind', kind };
+  const types = routeTypesOf(starMapSettings(s.world!.get('map_space', s.spaceId))?.routeTypes ?? []);
+  const routeKind = cat.id === 'routes' && types.some((t) => t.id === s.styleRouteKind) ? s.styleRouteKind : null;
+  const scope: LookScope = routeKind ? { level: 'routeKind', id: routeKind } : kind === 'all' ? { level: 'map' } : { level: 'kind', kind };
   const fields = scopeFields(scope).filter((f) => f.cat === cat.id);
   const own = countOwn(saved, scope);
+  const kindName = routeKind ? routeTypeName(types, routeKind) : '';
   return (
     <div className="panel style-panel" data-testid="style-panel">
       <h3><span className="cat-icon">{cat.icon}</span> {cat.name}</h3>
@@ -476,7 +490,16 @@ function CategoryPanel() {
           {KIND_TABS.map((k) => <button key={k.id} className={kind === k.id ? 'on' : ''} title={k.hint} onClick={() => s.set({ styleKind: k.id })} data-testid={`style-kind-${k.id}`}>{k.name}</button>)}
         </div>
       )}
-      {kind === 'all' ? <CategoryHead cat={cat.id} /> : <p className="muted small">What {kind === 'capital' ? 'capitals' : 'major stars'} change against other stars. A star’s rank is set in Stars mode.{own > 0 && <> · <button className="link" onClick={() => s.execute((w) => cmd.clearLook(w, s.spaceId, [scope]))} data-testid="style-kind-reset">Reset these {own}</button></>}</p>}
+      {cat.id === 'routes' && (
+        <label className="inline" title="The settings of every route, or what one kind of route changes for itself">Settings for
+          <select value={routeKind ?? 'all'} onChange={(e) => s.set({ styleRouteKind: e.target.value })} data-testid="style-route-kind">
+            <option value="all">Every route</option>
+            {types.map((t) => <option key={t.id} value={t.id}>{t.name}{saved.routeKinds[t.id] && countOwn(saved, { level: 'routeKind', id: t.id }) ? ' •' : ''}</option>)}
+          </select>
+        </label>
+      )}
+      {routeKind ? <p className="muted small">What every {kindName.toLowerCase()} changes against the settings for every route. A single route’s own look wins over its kind.{own > 0 && <> · <button className="link" onClick={() => s.execute((w) => cmd.clearLook(w, s.spaceId, [scope]))} data-testid="style-route-kind-reset">Reset these {own}</button></>}</p>
+        : kind === 'all' ? <CategoryHead cat={cat.id} /> : <p className="muted small">What {kind === 'capital' ? 'capitals' : 'major stars'} change against other stars. A star’s rank is set in Stars mode.{own > 0 && <> · <button className="link" onClick={() => s.execute((w) => cmd.clearLook(w, s.spaceId, [scope]))} data-testid="style-kind-reset">Reset these {own}</button></>}</p>}
       {kind === 'all' && cat.id === 'territory' && <PowerColours />}
       <Controls fields={fields} scopes={[scope]} more={s.styleMore} />
       <MoreButton fields={fields} />
@@ -486,7 +509,7 @@ function CategoryPanel() {
 }
 
 /** Copy and paste of a look between things of the same sort, and a reset. */
-function ItemActions({ scopes, sort }: { scopes: LookScope[]; sort: 'star' | 'power' }) {
+function ItemActions({ scopes, sort }: { scopes: LookScope[]; sort: LookSort }) {
   const { s, saved } = useLook();
   const own = ownValues(saved, scopes[0]);
   const n = Object.keys(own).length;
@@ -570,6 +593,34 @@ function PowerLookPanel({ id }: { id: string }) {
   );
 }
 
+/** One route, place or region: what it changes for itself. */
+function ThingLookPanel({ thing }: { thing: { kind: 'route' | 'place' | 'region'; id: string } }) {
+  const { s } = useLook();
+  const scene = s.scene;
+  const things = routeScene(s.world!, s.spaceId);
+  const types = routeTypesOf(starMapSettings(s.world!.get('map_space', s.spaceId))?.routeTypes ?? []);
+  const scope: LookScope = { level: thing.kind, id: thing.id };
+  const fields = scopeFields(scope);
+  const route = thing.kind === 'route' ? things.routeById.get(thing.id)! : null;
+  const place = thing.kind === 'place' ? things.placeById.get(thing.id)! : null;
+  const region = thing.kind === 'region' ? things.regionById.get(thing.id)! : null;
+  const name = route ? routeTitle(route, scene.byId) : place ? placeTitle(place) : regionTitle(region!);
+  const kindName = route ? routeTypeName(types, route.type).toLowerCase() : '';
+  const note = route ? `What this one route changes for itself. Everything else it takes from its kind (${kindName}) and from the settings for every route.`
+    : `What this one ${place ? (place.kind === 'text' ? 'piece of text' : 'place') : 'region'} changes for itself. Everything else it takes from the map’s settings (Places and regions).`;
+  return (
+    <div className="panel style-panel" data-testid="thing-look-panel">
+      <h3>The look of {name}</h3>
+      <p className="muted small">{note}</p>
+      <ItemActions scopes={[scope]} sort={thing.kind} />
+      {route && <div className="buttons"><button className="link" onClick={() => s.set({ selection: null, styleCat: 'routes', styleRouteKind: route.type })} data-testid="style-route-kind-link">Style every {kindName} instead</button></div>}
+      <Controls fields={fields} scopes={[scope]} star={route ? { type: route.type } : undefined} more={s.styleMore} />
+      <MoreButton fields={fields} />
+      <div className="buttons"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
+    </div>
+  );
+}
+
 export function StyleInspector() {
   const s = useStore();
   const sel = s.selection;
@@ -577,9 +628,11 @@ export function StyleInspector() {
   const stars = sel?.kind === 'stars' ? sel.ids.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x) : [];
   const group = sel?.kind === 'starGroup' ? scene.groupById.get(sel.id) : undefined;
   const power = sel?.kind === 'entity' && isPower(s.world!.get('entity', sel.id)) ? sel.id : null;
+  const things = routeScene(s.world!, s.spaceId);
+  const thing = sel && (sel.kind === 'route' ? things.routeById.has(sel.id) : sel.kind === 'place' ? things.placeById.has(sel.id) : sel.kind === 'region' ? things.regionById.has(sel.id) : false) ? sel as { kind: 'route' | 'place' | 'region'; id: string } : null;
   return (
     <aside className="right" data-testid="style-inspector">
-      {stars.length > 0 ? <StarsLookPanel stars={stars} /> : group ? <GroupLookPanel id={group.id} /> : power ? <PowerLookPanel id={power} /> : <CategoryPanel />}
+      {stars.length > 0 ? <StarsLookPanel stars={stars} /> : group ? <GroupLookPanel id={group.id} /> : power ? <PowerLookPanel id={power} /> : thing ? <ThingLookPanel key={thing.id} thing={thing} /> : <CategoryPanel />}
     </aside>
   );
 }
@@ -591,7 +644,7 @@ export function StyleOptions() {
   const sel = s.selection;
   return (
     <div className="toolbar options" data-testid="tool-options">
-      <span className="muted">How this map is drawn, here and in every shot and export. Click a star or a territory to style that one thing.</span>
+      <span className="muted">How this map is drawn, here and in every shot and export. Click a star, a territory, a route, a place or a region to style that one thing.</span>
       {scene.groups.length > 0 && (
         <label className="inline">Style a group
           <select value={sel?.kind === 'starGroup' ? sel.id : ''} onChange={(e) => s.set({ selection: e.target.value ? { kind: 'starGroup', id: e.target.value } : null })} data-testid="style-group-pick">

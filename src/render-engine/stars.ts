@@ -46,59 +46,6 @@ export function laneShape(a: Pick<Star, 'x' | 'y' | 'height'>, b: Pick<Star, 'x'
   return { cx: mx + nx * 2 * h, cy: my + ny * 2 * h, ax: mx + nx * h, ay: my + ny * h, nx, ny, distance };
 }
 
-function dashOf(kind: string, w: number): number[] {
-  return kind === 'dashed' ? [5 * w, 3.5 * w] : kind === 'dotted' ? [0.01, 2.6 * w] : [];
-}
-
-/**
- * Lanes between stars: arcs that show depth (or straight lines), with the real distance written on
- * each. A lane is drawn only while both of its stars are shown.
- */
-export function drawStarLanes(ctx: CanvasRenderingContext2D, view: View, stars: Star[], cfg: Pick<StarMapSettings, 'lanes' | 'laneArcs' | 'laneDistances'>, look: Look): void {
-  if (!cfg.lanes.length) return;
-  const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
-  const colour = look.str('lanes.colour'), width = look.num('lanes.width') * u, glow = look.num('lanes.glow'), size = 14 * look.num('lanes.labelSize') * u;
-  ctx.save();
-  ctx.globalAlpha = look.num('lanes.opacity');
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `600 ${size.toFixed(1)}px ${fontCss(look.get('grid.font'))}`;
-  const byId = new Map(stars.map((s) => [s.id, s]));
-  for (const [ia, ib] of cfg.lanes) {
-    const a = byId.get(ia), b = byId.get(ib);
-    if (!a || !b) continue;
-    const p = view.projection([a.lon, a.lat]), q = view.projection([b.lon, b.lat]);
-    if (!p || !q) continue;
-    const sh = laneShape(a, b, p[0], p[1], q[0], q[1], pxPerLy, cfg.laneArcs);
-    const line = (): void => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(sh.cx, sh.cy, q[0], q[1]); ctx.stroke(); };
-    if (glow > 0) {
-      ctx.strokeStyle = rgba(colour, 0.14 * glow);
-      ctx.lineWidth = width * 6; line();
-      ctx.strokeStyle = rgba(colour, 0.22 * glow);
-      ctx.lineWidth = width * 3; line();
-    }
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = width;
-    ctx.setLineDash(dashOf(look.str('lanes.dash'), width));
-    line();
-    ctx.setLineDash([]);
-    if (cfg.laneDistances) {
-      const text = `${sh.distance.toFixed(1)} ly`;
-      // Beside the lane's highest point, clear of the line whichever way the lane runs.
-      const off = size * 0.8 + (Math.abs(sh.nx) * ctx.measureText(text).width) / 2;
-      const x = sh.ax + sh.nx * off, y = sh.ay + sh.ny * off;
-      ctx.lineWidth = size * 0.22;
-      ctx.strokeStyle = look.str('names.halo');
-      ctx.strokeText(text, x, y);
-      ctx.fillStyle = colour;
-      ctx.fillText(text, x, y);
-    }
-  }
-  ctx.restore();
-}
-
 export const STAR_COLOURS: Record<StarClass, string> = {
   O: '#9bb0ff', B: '#aabfff', A: '#cfdaff', F: '#f8f7ff', G: '#fff1d6', K: '#ffd09a', M: '#ffa26b',
   L: '#d9805a', T: '#b0607a', W: '#c4d6ff', '?': '#c9c9c9',

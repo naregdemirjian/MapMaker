@@ -54,7 +54,7 @@ export function ShotEditor() {
   const shot = currentShot();
   const row = s.shotId ? w.get('sequence', s.shotId) : null;
   const [name, setName] = useState(row?.name ?? '');
-  const [passes, setPasses] = useState<string[]>(['background', 'land', 'fills', 'borders', 'star-lanes', 'stars', 'star-names', 'labels', 'overlays', 'beauty']);
+  const [passes, setPasses] = useState<string[]>(['background', 'regions', 'land', 'fills', 'borders', 'routes', 'stars', 'places', 'star-names', 'labels', 'legend', 'overlays', 'beauty']);
   const [progress, setProgress] = useState<null | { done: number; total: number; label: string }>(null);
   const [result, setResult] = useState<null | { dir: string; frames: number; seconds: number }>(null);
   const cancel = useRef(false);

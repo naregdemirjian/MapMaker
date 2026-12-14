@@ -11,7 +11,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { starMapSettings, laneKey, planeToLonLat, DEFAULT_STAR_MAP } from '../src/world-model/star-map.ts';
 import { starScene, seedsFromCatalogue, type StarFile } from '../src/world-model/stars.ts';
 import { generateStarField, inventName, DEFAULT_STAR_FIELD } from '../src/world-model/star-generator.ts';
-import { upgradeStarMapsTo4, upgradeSnapshotTo4, upgradedStarId } from '../src/world-model/star-upgrade.ts';
+import { upgradeStarMapsTo4, upgradeSnapshotTo4, upgradeSnapshotTo6, upgradedStarId } from '../src/world-model/star-upgrade.ts';
+import { routeScene, routeLinks } from '../src/world-model/routes.ts';
 import { showsDepth } from '../src/render-engine/stars.ts';
 import { World } from '../src/world-model/world.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
@@ -20,6 +21,9 @@ import { ProjectRegistry } from '../src/server/projects.ts';
 import { ProjectDb, readSnapshot, diffSnapshots } from '../src/server/db.ts';
 import { projectResources } from '../src/server/resources.ts';
 import * as cmd from '../src/domain/commands.ts';
+
+/** The pairs of stars a map's routes join, each pair in order, sorted. */
+const linksOf = (world: World, spaceId: string) => routeLinks(routeScene(world, spaceId).routes).map(([a, b]) => laneKey(a, b)).sort();
 import { gregorian, NEG_INF } from '../src/core-time/index.ts';
 import { lonLatToVec } from '../src/geo-kernel/vec.ts';
 
@@ -28,7 +32,7 @@ const file = JSON.parse(readFileSync(join(root, 'data', 'stars', 'hyg-50ly.json'
 const realSeeds = seedsFromCatalogue(file);
 const hyg = (name: string) => { const s = file.stars.find((x) => x[1] === name); assert.ok(s, name); return s[0]; };
 const Y = (y: number) => gregorian.fromCivil({ year: y });
-const tables = (w: World) => JSON.stringify([w.all('star'), w.all('star_group'), w.all('star_group_member'), w.all('map_space')].map((rows) => [...rows].sort((a, b) => (a.id < b.id ? -1 : 1))));
+const tables = (w: World) => JSON.stringify([w.all('star'), w.all('star_group'), w.all('star_group_member'), w.all('map_space'), w.all('star_route')].map((rows) => [...rows].sort((a, b) => (a.id < b.id ? -1 : 1))));
 
 function setup(real = false) {
   const world = new World();
@@ -177,7 +181,7 @@ test('groups gather stars under a name and a colour; deleting a star or a group 
   const mid = tables(s.world);
   const del = cmd.deleteStars(s.world, [vega, altair]);
   assert.equal(del.label, 'Delete 2 stars');
-  assert.deepEqual([s.scene().stars.length, g().members.size, s.scene().groupById.get(rim)!.members.size, s.cfg().lanes], [976, 0, 0, [laneKey(sirius, sun)]]);
+  assert.deepEqual([s.scene().stars.length, g().members.size, s.scene().groupById.get(rim)!.members.size, linksOf(s.world, s.spaceId)], [976, 0, 0, [laneKey(sirius, sun)]]);
   assert.equal(s.world.all('star_group_member').length, 0);
   s.world.applyDiffs(invertDiffs(del.diffs));
   assert.equal(tables(s.world), mid);
@@ -282,7 +286,10 @@ test('upgrading star maps from before format 4: the same map, now made of the pr
   assert.equal(upgradedStarId('space_real1', 0), 'star_h0_real1');
   const real = starMapSettings(up.spaces[0].after)!;
   const sid = (n: number) => upgradedStarId('space_real1', n);
-  assert.deepEqual(real, { ...DEFAULT_STAR_MAP, names: false, heights: true, faintest: 9, laneArcs: false, stalks: true, depthFor: 'sgrp_feat_real1', lanes: [laneKey(sid(0), sid(vega)), laneKey(sid(vega), sid(sirius))] });
+  assert.deepEqual(real, { ...DEFAULT_STAR_MAP, names: false, heights: true, faintest: 9, stalks: true, depthFor: 'sgrp_feat_real1' });
+  // Lanes stay in the settings as format 4 kept them; format 6 then makes them routes.
+  const raw = JSON.parse(up.spaces[0].after.settings).stars;
+  assert.deepEqual([raw.lanes, raw.laneArcs], [[laneKey(sid(0), sid(vega)), laneKey(sid(vega), sid(sirius))], false]);
   assert.equal(JSON.parse(up.spaces[0].after.settings).custom, 'kept', 'settings the upgrade does not know are kept');
   assert.deepEqual(up.groups.map((g) => [g.id, g.space_id, g.name, JSON.parse(g.style)]), [['sgrp_feat_real1', 'space_real1', 'Featured', { ring: true, named: true }]]);
   assert.deepEqual(up.members.map((m) => m.star_id).sort(), [sid(vega), sid(altair)].sort());
@@ -376,7 +383,8 @@ test('opening a format 3 project upgrades it once, after a backup, and older bac
     const sid = (n: number) => upgradedStarId(spaceId, n);
     assert.equal(scene.stars.length, 978);
     assert.deepEqual([scene.centre?.name, scene.byId.get(sid(vega))?.name, scene.groups.map((g) => g.name), [...scene.groups[0].members]], ['Sun', 'Vega', ['Featured'], [sid(sirius)]]);
-    assert.deepEqual([cfg.lanes, cfg.depthFor, cfg.stalks], [[laneKey(sid(0), sid(vega))], scene.groups[0].id, true]);
+    assert.deepEqual([linksOf(w2, spaceId), cfg.depthFor, cfg.stalks], [[laneKey(sid(0), sid(vega))], scene.groups[0].id, true]);
+    assert.equal(w2.all('star_route')[0].type, 'lane', 'a lane of the old file is now a route of the kind "Lane"');
     // The territory drawn before the upgrade is untouched.
     assert.equal(new Engine(w2).valueAtPoint(spaceId, layerId, lonLatToVec(...planeToLonLat(7.9, -7.9)), Y(2000)), A);
     assert.deepEqual(w2.arrangement(spaceId).validate(), []);
@@ -399,8 +407,8 @@ test('opening a format 3 project upgrades it once, after a backup, and older bac
     assert.deepEqual(restored.diffs.map((d) => [d.table, (d.after as { name?: string } | null)?.name]), [['star', 'Vega']]);
     assert.equal(db3.snapshot().star!.find((r) => r.id === sid(vega))!.rank, 0);
     // An older file compares cleanly with the upgraded project, star for star.
-    const older = upgradeSnapshotTo4(readSnapshot(oldCopy), () => file);
-    assert.deepEqual(diffSnapshots(db3.snapshot(), older).filter((d) => d.table === 'star' || d.table === 'star_group' || d.table === 'star_group_member' || d.table === 'map_space'), []);
+    const older = upgradeSnapshotTo6(upgradeSnapshotTo4(readSnapshot(oldCopy), () => file));
+    assert.deepEqual(diffSnapshots(db3.snapshot(), older).filter((d) => ['star', 'star_group', 'star_group_member', 'map_space', 'star_route'].includes(d.table)), []);
     reg3.closeAll();
   } finally {
     for (const r of regs) r.closeAll();

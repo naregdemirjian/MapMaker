@@ -14,7 +14,9 @@ import type { View } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import { BasemapPainter, landMaskOf, type Basemap, type LandMask } from './basemap.ts';
-import { drawStars, drawStarNames, drawStarLanes, shownStars, type StarMarks, type NamePlace } from './stars.ts';
+import { drawStars, drawStarNames, shownStars, type StarMarks, type NamePlace } from './stars.ts';
+import { drawRoutes, drawPlaces, drawRanges, drawFurniture, RegionPainter, type DrawnRoute, type DrawnPlace, type DrawnRegion } from './star-routes.ts';
+import { routeScene, routeTypesOf } from '../world-model/routes.ts';
 import { StarBackdrop, drawStarGrid } from './star-backdrop.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
 import { starScene } from '../world-model/stars.ts';
@@ -27,12 +29,14 @@ import { mapLook, resolveLook, themeLibrary, type MapLook, type Theme, type Look
 import { toned, luminance } from '../star-look/colour.ts';
 import type { LookValues } from '../star-look/fields.ts';
 
-export type PassName = 'background' | 'graticule' | 'land' | 'fills' | 'borders' | 'lanes' | 'stars' | 'starNames' | 'labels';
+export type PassName = 'background' | 'graticule' | 'regions' | 'land' | 'fills' | 'borders' | 'routes' | 'stars' | 'places' | 'starNames' | 'labels' | 'legend';
 /**
  * Drawing order. The grid lies under the land, so stacked export passes match the full picture.
- * Stars and their names (star maps only) lie over the territories, so a claimed star stays visible.
+ * On star maps: regions (nebulae, rifts…) lie under the territories; routes, stars, places and star
+ * names over them, so a claimed star stays visible; the title block, legend and the rest of the
+ * furniture lie over everything, never turned with the frame.
  */
-export const ALL_PASSES: PassName[] = ['background', 'graticule', 'land', 'fills', 'borders', 'lanes', 'stars', 'starNames', 'labels'];
+export const ALL_PASSES: PassName[] = ['background', 'graticule', 'regions', 'land', 'fills', 'borders', 'routes', 'stars', 'places', 'starNames', 'labels', 'legend'];
 
 export interface MapStyle {
   ocean: string;
@@ -131,7 +135,12 @@ export class MapRenderer {
   private basemapPainter = new BasemapPainter();
   private borderPainter = new StarBorderPainter();
   private backdrop = new StarBackdrop();
+  private regionPainter = new RegionPainter();
   lastLabels: LabelInfo[] = [];
+  /** Where routes, places and regions were last drawn (before the frame is turned), for picking them with the mouse. */
+  lastRoutes: DrawnRoute[] = [];
+  lastPlaces: DrawnPlace[] = [];
+  lastRegions: DrawnRegion[] = [];
   /** Where each star's name was last written (for picking a name up to move it by hand). */
   lastStarNames: NamePlace[] = [];
   /** The look the last star map was drawn with. */
@@ -192,6 +201,14 @@ export class MapRenderer {
       if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal);
     } else {
       this.drawPlanetBase(ctx, view, opts, style);
+    }
+
+    // Routes, places and regions of a star map, and the stars they may stand on.
+    const things = starCfg ? routeScene(world, spaceId) : null;
+    const shownIds = starCfg && scene ? new Set(shownStars(scene, starCfg).map((s) => s.id)) : new Set<string>();
+    this.lastRoutes = []; this.lastPlaces = []; this.lastRegions = [];
+    if (starCfg && look && scene && things && opts.passes.has('regions') && things.regions.length) {
+      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look });
     }
 
     const entities = new Map(world.all('entity').map((e) => [e.id, e]));
@@ -306,7 +323,7 @@ export class MapRenderer {
     };
 
     this.lastStarNames = [];
-    if (starCfg && look && scene && scene.stars.length && (opts.passes.has('lanes') || opts.passes.has('stars') || opts.passes.has('starNames'))) {
+    if (starCfg && look && scene && (scene.stars.length || things?.places.length) && (opts.passes.has('routes') || opts.passes.has('stars') || opts.passes.has('places') || opts.passes.has('starNames'))) {
       const stars = shownStars(scene, starCfg);
       const lift = luminance(look.str('background.colour')) > 0.35 ? -1 : 1;
       // Who holds each star (a ring in the holder's colour, a second broken ring for an occupier or
@@ -330,8 +347,11 @@ export class MapRenderer {
         for (const c of n.curved) taken.push(...c.boxes);
         for (const l of n.flat) taken.push(this.labelBox(ctx, l, style).box);
       }
-      if (opts.passes.has('lanes')) drawStarLanes(ctx, view, stars, starCfg, look);
+      const types = routeTypesOf(starCfg.routeTypes);
+      const placing = things ? { places: things.places, byId: scene.byId, stars: scene.stars, shown: shownIds, t, look } : null;
+      if (opts.passes.has('routes') && things?.routes.length) this.lastRoutes = drawRoutes(ctx, view, { routes: things.routes, byId: scene.byId, shown: shownIds, t, look, types, halo: look.str('names.halo') });
       if (opts.passes.has('stars')) drawStars(ctx, view, opts.showHiddenStars ? shownStars(scene, starCfg, true) : stars, scene, starCfg, look, marks);
+      if (opts.passes.has('places') && placing) { drawRanges(ctx, view, placing); this.lastPlaces = drawPlaces(ctx, view, placing); }
       if (opts.passes.has('starNames') && starCfg.names) this.lastStarNames = drawStarNames(ctx, view, stars, scene, starCfg, look, marks.known, taken);
     }
 
@@ -350,6 +370,16 @@ export class MapRenderer {
     }
     this.lastLabels = [...curved.map((c): LabelInfo => ({ text: c.text, x: c.x, y: c.y, size: c.size, color: c.colour, major: true })), ...labels];
     ctx.restore();
+
+    // The furniture of a star map sits in the frame itself, never turned with the map.
+    if (starCfg && look && things && opts.passes.has('legend')) {
+      const powers: Array<{ name: string; colour: string }> = [];
+      for (const { bs } of prepared) for (const p of bs?.powers ?? []) if (!p.hidden && !powers.some((q) => q.name === p.name)) powers.push({ name: p.name, colour: colorOf(p.id) ?? p.color });
+      drawFurniture(ctx, view, {
+        title: starCfg.title, subtitle: starCfg.subtitle, powers, routes: things.routes, places: things.places, regions: things.regions,
+        types: routeTypesOf(starCfg.routeTypes), t, look, real: !!scene?.hasReal,
+      });
+    }
   }
 
   /** The base of a planet's map: ocean, grid, and Earth's geography where the world shows it. */

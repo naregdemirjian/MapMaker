@@ -418,7 +418,7 @@ test('claims and border settings are saved, reopened and undone like everything 
 });
 
 test('a format 4 project is upgraded to hold borders made from stars, after a backup', () => {
-  assert.equal(SCHEMA_VERSION, 5);
+  assert.equal(SCHEMA_VERSION, 6);
   const dir = mkdtempSync(join(tmpdir(), 'mapmaker-format5-'));
   const regs: ProjectRegistry[] = [];
   try {
@@ -444,7 +444,7 @@ test('a format 4 project is upgraded to hold borders made from stars, after a ba
     const db2 = reg2.get(info.id);
     assert.equal(db2.backups().length, 1, 'the file as it was is backed up before it is changed');
     const snap = db2.snapshot();
-    assert.equal(snap.meta!.find((m) => m.key === 'schema_version')!.value, '5');
+    assert.equal(snap.meta!.find((m) => m.key === 'schema_version')!.value, String(SCHEMA_VERSION));
     assert.deepEqual(snap.entity_type!.filter((t) => t.id === 'zone').map((t) => [t.name, t.builtin]), [['Neutral zone or keep-clear area', 1]]);
     assert.equal(snap.star!.length, 1, 'nothing else changed');
     reg2.closeAll();

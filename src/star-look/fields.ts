@@ -6,21 +6,20 @@
 export type LookValue = string | number | boolean;
 export type LookValues = Record<string, LookValue>;
 
-export type CategoryId = 'background' | 'grid' | 'stars' | 'names' | 'territory' | 'lanes' | 'depth' | 'motion';
+export type CategoryId = 'background' | 'grid' | 'stars' | 'names' | 'territory' | 'routes' | 'places' | 'legend' | 'depth' | 'motion';
 
 export interface Category { id: CategoryId; name: string; icon: string; note: string }
 
-/**
- * The categories of Style mode, in the order they are listed. (Two more, "Places and regions" and
- * "Legend and titles", join them when those things exist.)
- */
+/** The categories of Style mode, in the order they are listed. */
 export const CATEGORIES: Category[] = [
   { id: 'background', name: 'Background', icon: '◐', note: 'Colours, nebula clouds, dust, darkened corners, paper grain' },
   { id: 'grid', name: 'Grid and guides', icon: '◎', note: 'Distance rings or a square or hexagon grid, its labels, the compass' },
   { id: 'stars', name: 'Stars', icon: '✦', note: 'Size, colour, glow and symbols; which stars show' },
   { id: 'names', name: 'Star names', icon: 'Aa', note: 'Typeface, size, outline; which names show and where they sit' },
   { id: 'territory', name: 'Territory', icon: '▰', note: 'Fill, pattern, glows, border lines, the lettering of names' },
-  { id: 'lanes', name: 'Lanes', icon: '⌒', note: 'Line, dashes, glow, distances' },
+  { id: 'routes', name: 'Routes', icon: '⌒', note: 'For each kind of route: line, dashes, arrows, glow, arcs, labels, the traveller' },
+  { id: 'places', name: 'Places and regions', icon: '◆', note: 'Symbols of places, free text, range rings, the clouds and edges of regions' },
+  { id: 'legend', name: 'Legend and titles', icon: '▤', note: 'Title block, legend, scale bar, compass, date stamp' },
   { id: 'depth', name: 'Depth', icon: '⇅', note: 'Heights and stalks' },
   { id: 'motion', name: 'Motion', icon: '▶', note: 'How a change of border plays' },
 ];
@@ -42,14 +41,19 @@ export interface LookField {
   options?: Array<[string, string]>;
   /** Kept behind the category's "More" button. */
   more?: boolean;
-  /** Can also be set for a kind, a group or one star ('star'), or for one power ('power'). */
-  per?: 'star' | 'power';
+  /**
+   * Can also be set for a kind, a group or one star ('star'); for one power ('power'); for a kind of
+   * route or one route ('route'); for one place ('place') or one region ('region').
+   */
+  per?: 'star' | 'power' | 'route' | 'place' | 'region';
   /** Only for single items, never part of a theme (a name's hand-set place, for instance). */
   itemOnly?: boolean;
   /** Shown only while another setting has one of these values. */
   when?: [string, LookValue[]];
   /** For a colour: '' is allowed and means "decided by the rule". */
   optional?: boolean;
+  /** For a single item's setting: until the item sets it, it shows (and follows) this setting of the whole map. */
+  inherit?: string;
 }
 
 /** The typefaces shipped with the software (the same files draw the screen and every export). */
@@ -66,6 +70,13 @@ export function fontCss(id: LookValue | undefined): string {
 
 const WEIGHTS: Array<[string, string]> = [['400', 'Regular'], ['600', 'Semi-bold'], ['700', 'Bold']];
 const DASHES: Array<[string, string]> = [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']];
+const ROUTE_DASHES: Array<[string, string]> = [...DASHES, ['dashdot', 'Dash and dot'], ['long', 'Long dashes']];
+/** Where a piece of map furniture sits in the frame. */
+const CORNERS: Array<[string, string]> = [['tl', 'Top left'], ['tr', 'Top right'], ['bl', 'Bottom left'], ['br', 'Bottom right']];
+/** The symbols of places (the first is used when a place has none of its own). */
+export const PLACE_SYMBOL_WORDS: Array<[string, string]> = [
+  ['dot', 'Dot'], ['ring', 'Ring'], ['diamond', 'Diamond'], ['square', 'Square'], ['triangle', 'Triangle'], ['star', 'Star'], ['cross', 'Cross'], ['flag', 'Flag'],
+];
 export const SYMBOLS: Array<[string, string]> = [
   ['dot', 'Plain'], ['ring', 'Ring'], ['ticks', 'Ring with ticks'], ['double', 'Double ring'], ['diamond', 'Diamond'], ['square', 'Square'], ['star', 'Star'], ['cross', 'Cross-hairs'],
 ];
@@ -99,8 +110,11 @@ export const FIELDS: LookField[] = [
   { key: 'grid.edge', cat: 'grid', group: 'Grid', label: 'The edge of the map', hint: 'A heavier ring where the map ends', type: 'bool', more: true },
   { key: 'grid.labels', cat: 'grid', group: 'Labels', label: 'Distances written on the grid', hint: 'Light-years from the centre, on the rings; or column and row names, on squares and hexagons', type: 'bool' },
   { key: 'grid.textColour', cat: 'grid', group: 'Labels', label: 'Label colour', hint: 'The colour of the writing on the grid', type: 'color', more: true },
-  { key: 'grid.font', cat: 'grid', group: 'Labels', label: 'Typeface', hint: 'The typeface of grid labels and of distances on lanes', type: 'font', more: true },
+  { key: 'grid.font', cat: 'grid', group: 'Labels', label: 'Typeface', hint: 'The typeface of grid labels and sector names', type: 'font', more: true },
   { key: 'grid.compass', cat: 'grid', group: 'Labels', label: 'Direction of the galactic centre', hint: 'On a map of the real stars: an arrow at the top, towards the centre of the galaxy', type: 'bool', more: true },
+  { key: 'grid.sectors', cat: 'grid', group: 'Sectors', label: 'Sector names', hint: 'A name written in every square or hexagon (C4), or in every piece between two rings and two spokes (B 3). Sectors are named from the top left, or from the top going clockwise', type: 'bool' },
+  { key: 'grid.sectorSize', cat: 'grid', group: 'Sectors', label: 'Size of sector names', hint: 'How large sector names are written', type: 'num', min: 0.5, max: 3, step: 0.05, when: ['grid.sectors', []] },
+  { key: 'grid.sectorOpacity', cat: 'grid', group: 'Sectors', label: 'Strength of sector names', hint: 'How strongly sector names show', type: 'num', ...pc, more: true, when: ['grid.sectors', []] },
 
   // ---- Stars
   { key: 'stars.size', cat: 'stars', group: 'Size', label: 'Size', hint: 'How large every star is drawn', type: 'num', min: 0.4, max: 3, step: 0.05 },
@@ -172,13 +186,88 @@ export const FIELDS: LookField[] = [
   { key: 'territory.neutral', cat: 'territory', group: 'Statuses', label: 'Neutral zones', hint: 'The colour of the strips kept empty between neighbours', type: 'color', more: true },
   { key: 'territory.sphere', cat: 'territory', group: 'Statuses', label: 'Spheres of influence', hint: 'How strongly the outline of a sphere of influence shows', type: 'num', ...pc, more: true },
 
-  // ---- Lanes
-  { key: 'lanes.colour', cat: 'lanes', group: 'Line', label: 'Colour', hint: 'The colour of lanes and of the distances written on them', type: 'color' },
-  { key: 'lanes.width', cat: 'lanes', group: 'Line', label: 'Width', hint: 'How heavy the lanes are', type: 'num', min: 0.4, max: 6, step: 0.1 },
-  { key: 'lanes.dash', cat: 'lanes', group: 'Line', label: 'Line', hint: 'Solid, dashed or dotted lanes', type: 'pick', options: DASHES },
-  { key: 'lanes.glow', cat: 'lanes', group: 'Line', label: 'Glow', hint: 'A soft light along each lane', type: 'num', ...pc },
-  { key: 'lanes.opacity', cat: 'lanes', group: 'Line', label: 'Strength', hint: 'How strongly lanes show', type: 'num', ...pc, more: true },
-  { key: 'lanes.labelSize', cat: 'lanes', group: 'Distances', label: 'Size of the distances', hint: 'How large the distance on each lane is written', type: 'num', min: 0.5, max: 2.5, step: 0.05, more: true },
+  // ---- Routes (the keys keep the word "lanes", as written by earlier versions)
+  { key: 'lanes.colour', cat: 'routes', group: 'Line', label: 'Colour', hint: 'The colour of the line and of what is written on it', type: 'color', per: 'route' },
+  { key: 'lanes.width', cat: 'routes', group: 'Line', label: 'Width', hint: 'How heavy the line is', type: 'num', min: 0.4, max: 8, step: 0.1, per: 'route' },
+  { key: 'lanes.dash', cat: 'routes', group: 'Line', label: 'Line', hint: 'Solid, dashed or dotted', type: 'pick', options: ROUTE_DASHES, per: 'route' },
+  { key: 'lanes.glow', cat: 'routes', group: 'Line', label: 'Glow', hint: 'A soft light along the line', type: 'num', ...pc, per: 'route' },
+  { key: 'lanes.opacity', cat: 'routes', group: 'Line', label: 'Strength', hint: 'How strongly the line shows', type: 'num', ...pc, more: true, per: 'route' },
+  { key: 'lanes.arrows', cat: 'routes', group: 'Line', label: 'Arrows', hint: 'Arrowheads showing which way it runs: at its end, or along its length', type: 'pick', options: [['none', 'None'], ['end', 'At the end'], ['along', 'Along the line']], per: 'route' },
+  { key: 'lanes.stops', cat: 'routes', group: 'Line', label: 'Stops marked', hint: 'A small mark at every stop along the way', type: 'bool', more: true, per: 'route' },
+  { key: 'lanes.arcs', cat: 'routes', group: 'Depth', label: 'Arcs that show depth', hint: 'Between stars at different heights the line rises in an arc as tall as the real distance demands. Off: straight lines', type: 'bool', per: 'route' },
+  { key: 'lanes.label', cat: 'routes', group: 'Labels', label: 'Written on it', hint: 'The real distance, the time it takes at the route’s speed, or its name, written along each stretch', type: 'pick', options: [['none', 'Nothing'], ['distance', 'Distance'], ['time', 'Travel time'], ['name', 'Name']], per: 'route' },
+  { key: 'lanes.labelSize', cat: 'routes', group: 'Labels', label: 'Size of the writing', hint: 'How large it is written', type: 'num', min: 0.5, max: 2.5, step: 0.05, per: 'route', when: ['lanes.label', ['distance', 'time', 'name']] },
+  { key: 'lanes.font', cat: 'routes', group: 'Labels', label: 'Typeface', hint: 'The typeface of everything written on routes', type: 'font', more: true },
+  { key: 'lanes.traveller', cat: 'routes', group: 'Traveller', label: 'Traveller', hint: 'How a traveller on its way is drawn', type: 'pick', options: [['ship', 'Arrowhead'], ['dot', 'Dot'], ['diamond', 'Diamond'], ['ring', 'Ring']], per: 'route' },
+  { key: 'lanes.travellerColour', cat: 'routes', group: 'Traveller', label: 'Traveller colour', hint: 'Its own colour; empty uses the colour of the line', type: 'color', optional: true, per: 'route' },
+  { key: 'lanes.travellerSize', cat: 'routes', group: 'Traveller', label: 'Traveller size', hint: 'How large the traveller is drawn', type: 'num', min: 0.4, max: 4, step: 0.05, per: 'route', more: true },
+  { key: 'lanes.trail', cat: 'routes', group: 'Traveller', label: 'Line drawn', hint: 'The whole route at once, or only as far as the traveller has gone, so the line draws itself on as the shot plays', type: 'pick', options: [['whole', 'The whole route'], ['travelled', 'As far as the traveller has gone'], ['ahead', 'Travelled part strong, the rest faint']], per: 'route' },
+  { key: 'lanes.travellerName', cat: 'routes', group: 'Traveller', label: 'Traveller named', hint: 'The traveller’s name written beside it', type: 'bool', per: 'route', more: true },
+
+  // ---- Places and regions
+  { key: 'places.size', cat: 'places', group: 'Places', label: 'Size', hint: 'How large the symbols of places are drawn', type: 'num', min: 0.4, max: 3, step: 0.05 },
+  { key: 'places.colour', cat: 'places', group: 'Places', label: 'Colour', hint: 'The colour of stations, fleets, markers and anomalies', type: 'color' },
+  { key: 'places.battle', cat: 'places', group: 'Places', label: 'Colour of battles', hint: 'Battles stand out in a colour of their own', type: 'color' },
+  { key: 'places.outline', cat: 'places', group: 'Places', label: 'Outline colour', hint: 'The thin outline that keeps a symbol clear of what is behind it', type: 'color', more: true },
+  { key: 'places.labels', cat: 'places', group: 'Names of places', label: 'Named', hint: 'The name of each place written beside its symbol', type: 'bool' },
+  { key: 'places.font', cat: 'places', group: 'Names of places', label: 'Typeface', hint: 'The typeface of the names of places', type: 'font', when: ['places.labels', []] },
+  { key: 'places.labelSize', cat: 'places', group: 'Names of places', label: 'Size', hint: 'How large the names of places are written', type: 'num', min: 0.5, max: 2.5, step: 0.05, when: ['places.labels', []] },
+  { key: 'places.labelColour', cat: 'places', group: 'Names of places', label: 'Colour', hint: 'The colour of the names of places', type: 'color', more: true, when: ['places.labels', []] },
+  { key: 'places.dates', cat: 'places', group: 'Names of places', label: 'Year of battles', hint: 'The year written after the name of a battle', type: 'bool', more: true, when: ['places.labels', []] },
+  { key: 'text.font', cat: 'places', group: 'Free text', label: 'Typeface', hint: 'The typeface of free text written on the map', type: 'font' },
+  { key: 'text.size', cat: 'places', group: 'Free text', label: 'Size', hint: 'How large free text is written', type: 'num', min: 0.5, max: 4, step: 0.05 },
+  { key: 'text.colour', cat: 'places', group: 'Free text', label: 'Colour', hint: 'The colour of free text', type: 'color' },
+  { key: 'text.italic', cat: 'places', group: 'Free text', label: 'Slanted', hint: 'Free text in italics', type: 'bool', more: true },
+  { key: 'text.upper', cat: 'places', group: 'Free text', label: 'In capitals', hint: 'Free text in capital letters', type: 'bool', more: true },
+  { key: 'text.spacing', cat: 'places', group: 'Free text', label: 'Space between letters', hint: 'Extra room between the letters', type: 'num', min: 0, max: 1, step: 0.01, more: true },
+  { key: 'range.colour', cat: 'places', group: 'Range rings', label: 'Colour', hint: 'The colour of range rings', type: 'color' },
+  { key: 'range.dash', cat: 'places', group: 'Range rings', label: 'Line', hint: 'Solid, dashed or dotted range rings', type: 'pick', options: DASHES },
+  { key: 'range.fill', cat: 'places', group: 'Range rings', label: 'Colour inside', hint: 'How strongly the inside of a range ring is coloured', type: 'num', ...pc, more: true },
+  { key: 'range.stars', cat: 'places', group: 'Range rings', label: 'Stars in reach marked', hint: 'A ring round every star within reach', type: 'bool', more: true },
+  { key: 'place.colour', cat: 'places', group: 'This place', label: 'Its colour', hint: 'A colour of its own for this place', type: 'color', optional: true, per: 'place', itemOnly: true },
+  { key: 'place.scale', cat: 'places', group: 'This place', label: 'Larger or smaller', hint: 'Its size against other places', type: 'num', min: 0.3, max: 5, step: 0.05, per: 'place', itemOnly: true },
+  { key: 'place.name', cat: 'places', group: 'This place', label: 'Its name', hint: 'Whether its name is written', type: 'pick', options: [['auto', 'By the rule'], ['always', 'Always'], ['never', 'Never']], per: 'place', itemOnly: true },
+  { key: 'regions.fill', cat: 'places', group: 'Regions', label: 'Colour inside', hint: 'How strongly regions are coloured in', type: 'num', ...pc },
+  { key: 'regions.clouds', cat: 'places', group: 'Regions', label: 'Cloud texture', hint: 'Soft drifting clouds inside nebulae (and, less, inside the other regions)', type: 'num', ...pc },
+  { key: 'regions.edge', cat: 'places', group: 'Regions', label: 'Edge', hint: 'How the edge of a region is drawn: soft and fading, or a line', type: 'pick', options: [['soft', 'Soft'], ['dashed', 'Dashed line'], ['solid', 'Line'], ['none', 'None']] },
+  { key: 'regions.nebula', cat: 'places', group: 'Regions', label: 'Nebulae', hint: 'The colour of nebulae', type: 'color' },
+  { key: 'regions.hazard', cat: 'places', group: 'Regions', label: 'Hazard zones', hint: 'The colour of hazard zones (drawn with warning stripes)', type: 'color' },
+  { key: 'regions.rift', cat: 'places', group: 'Regions', label: 'Rifts', hint: 'The colour of rifts and voids (drawn darker than the space round them)', type: 'color' },
+  { key: 'regions.zone', cat: 'places', group: 'Regions', label: 'Other regions', hint: 'The colour of named areas of every other kind', type: 'color' },
+  { key: 'regions.nameFont', cat: 'places', group: 'Names of regions', label: 'Typeface', hint: 'The typeface of the names of regions', type: 'font' },
+  { key: 'regions.nameSize', cat: 'places', group: 'Names of regions', label: 'Size', hint: 'How large the names of regions are written', type: 'num', min: 0.4, max: 3, step: 0.05 },
+  { key: 'regions.nameSpacing', cat: 'places', group: 'Names of regions', label: 'Space between letters', hint: 'Extra room between the letters', type: 'num', min: 0, max: 1, step: 0.01, more: true },
+  { key: 'regions.nameItalic', cat: 'places', group: 'Names of regions', label: 'Slanted', hint: 'Names of regions in italics', type: 'bool', more: true },
+  { key: 'region.colour', cat: 'places', group: 'This region', label: 'Its colour', hint: 'A colour of its own for this region', type: 'color', optional: true, per: 'region', itemOnly: true },
+  { key: 'region.fill', cat: 'places', group: 'This region', label: 'Its colour inside', hint: 'How strongly it is coloured in', type: 'num', ...pc, per: 'region', itemOnly: true, inherit: 'regions.fill' },
+  { key: 'region.clouds', cat: 'places', group: 'This region', label: 'Its clouds', hint: 'Its own cloud texture', type: 'num', ...pc, per: 'region', itemOnly: true, inherit: 'regions.clouds' },
+  { key: 'region.name', cat: 'places', group: 'This region', label: 'Its name', hint: 'Whether its name is written', type: 'pick', options: [['auto', 'Shown'], ['never', 'Not shown']], per: 'region', itemOnly: true },
+
+  // ---- Legend and titles
+  { key: 'legend.title', cat: 'legend', group: 'Title block', label: 'Title block', hint: 'The map’s title and the line under it (written in the box above), in a corner of the frame', type: 'bool' },
+  { key: 'legend.titlePos', cat: 'legend', group: 'Title block', label: 'Sits', hint: 'Which corner the title block sits in', type: 'pick', options: CORNERS, when: ['legend.title', []] },
+  { key: 'legend.titleFont', cat: 'legend', group: 'Title block', label: 'Typeface', hint: 'The typeface of the title', type: 'font', when: ['legend.title', []] },
+  { key: 'legend.titleSize', cat: 'legend', group: 'Title block', label: 'Size', hint: 'How large the title is written', type: 'num', min: 0.5, max: 4, step: 0.05, when: ['legend.title', []] },
+  { key: 'legend.titleColour', cat: 'legend', group: 'Title block', label: 'Colour', hint: 'The colour of the title', type: 'color', when: ['legend.title', []] },
+  { key: 'legend.titleUpper', cat: 'legend', group: 'Title block', label: 'In capitals', hint: 'The title in capital letters', type: 'bool', more: true, when: ['legend.title', []] },
+  { key: 'legend.key', cat: 'legend', group: 'Legend', label: 'Legend', hint: 'A key that builds itself from what the map shows: its powers, its kinds of route, its kinds of place and region', type: 'bool' },
+  { key: 'legend.keyPos', cat: 'legend', group: 'Legend', label: 'Sits', hint: 'Which corner the legend sits in', type: 'pick', options: CORNERS, when: ['legend.key', []] },
+  { key: 'legend.powers', cat: 'legend', group: 'Legend', label: 'Powers', hint: 'The powers that hold ground at the moment shown', type: 'bool', when: ['legend.key', []] },
+  { key: 'legend.routes', cat: 'legend', group: 'Legend', label: 'Kinds of route', hint: 'Each kind of route on the map, drawn as it looks', type: 'bool', when: ['legend.key', []] },
+  { key: 'legend.places', cat: 'legend', group: 'Legend', label: 'Places and regions', hint: 'Each kind of place and region on the map', type: 'bool', when: ['legend.key', []] },
+  { key: 'legend.scale', cat: 'legend', group: 'Scale and direction', label: 'Scale bar', hint: 'A bar of a round number of light-years, kept true at every zoom', type: 'bool' },
+  { key: 'legend.scalePos', cat: 'legend', group: 'Scale and direction', label: 'Scale bar sits', hint: 'Which corner the scale bar sits in', type: 'pick', options: CORNERS, when: ['legend.scale', []] },
+  { key: 'legend.compass', cat: 'legend', group: 'Scale and direction', label: 'Compass', hint: 'An arrow towards the galactic centre (on a map of invented stars: towards the top of the map, “coreward”), turning with the camera', type: 'bool' },
+  { key: 'legend.date', cat: 'legend', group: 'Date stamp', label: 'Date stamp', hint: 'The date shown, in the project’s calendar, kept up to date as a shot plays', type: 'bool' },
+  { key: 'legend.datePos', cat: 'legend', group: 'Date stamp', label: 'Sits', hint: 'Which corner the date stamp sits in', type: 'pick', options: CORNERS, when: ['legend.date', []] },
+  { key: 'legend.dateSize', cat: 'legend', group: 'Date stamp', label: 'Size', hint: 'How large the date is written', type: 'num', min: 0.5, max: 4, step: 0.05, when: ['legend.date', []] },
+  { key: 'legend.dateYear', cat: 'legend', group: 'Date stamp', label: 'Year only', hint: 'Only the year, not the day and month', type: 'bool', more: true, when: ['legend.date', []] },
+  { key: 'legend.font', cat: 'legend', group: 'Panels', label: 'Typeface', hint: 'The typeface of the legend, the scale bar and the date stamp', type: 'font' },
+  { key: 'legend.size', cat: 'legend', group: 'Panels', label: 'Size', hint: 'How large the legend and the scale bar are written', type: 'num', min: 0.5, max: 2.5, step: 0.05 },
+  { key: 'legend.colour', cat: 'legend', group: 'Panels', label: 'Writing', hint: 'The colour of the writing in the panels', type: 'color' },
+  { key: 'legend.panel', cat: 'legend', group: 'Panels', label: 'Panel colour', hint: 'The colour of the box behind each piece', type: 'color' },
+  { key: 'legend.panelOpacity', cat: 'legend', group: 'Panels', label: 'Panel strength', hint: 'How solid the box behind each piece is. At 0 there is none', type: 'num', ...pc },
+  { key: 'legend.margin', cat: 'legend', group: 'Panels', label: 'Distance from the edge', hint: 'How far the pieces sit from the edge of the frame', type: 'num', min: 0, max: 120, step: 1, more: true },
 
   // ---- Depth
   { key: 'depth.stalks', cat: 'depth', group: 'Stalks', label: 'Stalks coloured by', hint: 'Each stalk in its star’s colour, or all in one colour', type: 'pick', options: [['star', 'The star'], ['one', 'One colour']] },
@@ -199,9 +288,16 @@ export const THEME_FIELDS: LookField[] = FIELDS.filter((f) => !f.itemOnly);
 /** What can be set for a kind of star, a group of stars or one star; and what can be set for one power. */
 export const STAR_FIELDS: LookField[] = FIELDS.filter((f) => f.per === 'star');
 export const POWER_FIELDS: LookField[] = FIELDS.filter((f) => f.per === 'power');
+/** What can be set for a kind of route or one route; for one place; for one region. */
+export const ROUTE_FIELDS: LookField[] = FIELDS.filter((f) => f.per === 'route');
+export const PLACE_FIELDS: LookField[] = FIELDS.filter((f) => f.per === 'place');
+export const REGION_FIELDS: LookField[] = FIELDS.filter((f) => f.per === 'region');
 
 /** What single-item settings hold when nothing sets them. */
-export const ITEM_DEFAULTS: LookValues = { 'name.dx': 0, 'name.dy': 0, 'power.colour': '', 'power.second': false, 'power.name': 'auto' };
+export const ITEM_DEFAULTS: LookValues = {
+  'name.dx': 0, 'name.dy': 0, 'power.colour': '', 'power.second': false, 'power.name': 'auto',
+  'place.colour': '', 'place.scale': 1, 'place.name': 'auto', 'region.colour': '', 'region.name': 'auto',
+};
 
 /**
  * A value made fit for its setting: a number brought into range, a choice that exists, a colour

@@ -299,6 +299,46 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
       ctx.font = `${(14 * u).toFixed(1)}px ${fontCss(look.get('grid.font'))}`;
     }
   }
+  // Sector names: in every square or hexagon (C4), or in every piece between two rings and two spokes (B 3).
+  if (look.on('grid.sectors')) {
+    const sz = 12 * u * look.num('grid.sectorSize');
+    ctx.save();
+    ctx.fillStyle = rgba(look.str('grid.textColour'), look.num('grid.sectorOpacity'));
+    ctx.font = `600 ${sz.toFixed(1)}px ${fontCss(look.get('grid.font'))}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const s = gap * pxPerLy, n = Math.ceil(radiusLy / gap);
+    const inFrame = (x: number, y: number): boolean => Math.hypot(o[0] + x - cx, o[1] + y - cy) <= half + s && Math.hypot(x, y) <= edge;
+    if (kind === 'rings' && s >= 26 * u) {
+      for (let k = 1; k <= Math.max(1, Math.floor(radiusLy / gap + 1e-9)); k++) {
+        const r = (k - 0.5) * s;
+        for (let m = 0; m < 12; m++) {
+          const a = ((-90 + 15 + 30 * m) * Math.PI) / 180, x = Math.cos(a) * r, y = Math.sin(a) * r;
+          if (k === 1 && m % 3) continue; // the smallest ring is too narrow for twelve names
+          if (inFrame(x, y)) ctx.fillText(`${columnName(k - 1)} ${m + 1}`, o[0] + x, o[1] + y);
+        }
+      }
+    } else if (kind === 'square' && s >= 40 * u) {
+      const x0 = Math.max(-edge, cx - half - o[0]), x1 = Math.min(edge, cx + half - o[0]), y0 = Math.max(-edge, cy - half - o[1]), y1 = Math.min(edge, cy + half - o[1]);
+      for (let i = Math.floor(x0 / s); i <= Math.ceil(x1 / s); i++) for (let j = Math.floor(y0 / s); j <= Math.ceil(y1 / s); j++) {
+        const x = (i + 0.5) * s, y = (j + 0.5) * s;
+        if (i + n < 0 || i + n >= 2 * n || j + n < 0 || j + n >= 2 * n || !inFrame(x, y)) continue;
+        ctx.fillText(`${columnName(i + n)}${j + n + 1}`, o[0] + x, o[1] + y);
+      }
+    } else if (kind === 'hex' && s >= 40 * u) {
+      const a = s / Math.sqrt(3), colW = 1.5 * a, cols = Math.ceil(edge / colW) + 1;
+      const x0 = Math.max(-edge, cx - half - o[0]), x1 = Math.min(edge, cx + half - o[0]), y0 = Math.max(-edge, cy - half - o[1]), y1 = Math.min(edge, cy + half - o[1]);
+      for (let i = Math.floor(x0 / colW) - 1; i <= Math.ceil(x1 / colW) + 1; i++) {
+        const shift = (((i % 2) + 2) % 2) * (s / 2);
+        for (let j = Math.floor((y0 - shift) / s) - 1; j <= Math.ceil((y1 - shift) / s) + 1; j++) {
+          const x = i * colW, y = j * s + shift;
+          if (i + cols < 0 || !inFrame(x, y)) continue;
+          ctx.fillText(`${columnName(i + cols)}${j + n + 1}`, o[0] + x, o[1] + y);
+        }
+      }
+    }
+    ctx.restore();
+  }
   // The edge of the map itself, wherever the last line falls.
   if (look.on('grid.edge') && Math.abs(d - edge) <= half) {
     ctx.lineWidth = 1.6 * wide * u;

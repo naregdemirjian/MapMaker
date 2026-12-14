@@ -52,7 +52,7 @@ test('the list of settings is sound: one of each, every one in a category, every
     if (f.itemOnly) assert.ok(f.per, `${f.key} belongs to single items, so it says of which sort`);
   }
   for (const c of CATEGORIES) assert.ok(FIELDS.some((f) => f.cat === c.id), `${c.name} has settings`);
-  assert.equal(CATEGORIES.length, 8);
+  assert.equal(CATEGORIES.length, 10);
   assert.ok(STAR_FIELDS.length >= 10 && POWER_FIELDS.length >= 12 && THEME_FIELDS.length >= 90, 'the levels have their settings');
   // Values are made fit or refused, never passed on as they came.
   const fill = FIELD.get('territory.fill')!, line = FIELD.get('territory.line')!, colour = FIELD.get('names.colour')!, own = FIELD.get('star.colour')!, font = FIELD.get('names.font')!;
@@ -223,7 +223,7 @@ test('a control knows its value and where the value comes from; a level can hand
   look = withValues(withValues(look, map, { 'names.size': 2 }), one, { 'star.scale': 2 });
   const next = withTheme(look, 'atlas');
   assert.deepEqual([next.theme, next.set, next.stars, next.groups], ['atlas', {}, { s: { 'star.scale': 2 } }, { g: { 'star.symbol': 'cross' } }]);
-  const pruned = prunedLook(next, { star: () => false, group: () => true, power: () => true });
+  const pruned = prunedLook(next, { stars: () => false, groups: () => true, powers: () => true });
   assert.deepEqual([pruned.stars, pruned.groups], [{}, { g: { 'star.symbol': 'cross' } }]);
 });
 
@@ -257,7 +257,7 @@ test('changing a look is one step to undo each time, and leaves the rest of the 
   const one = cmd.setLook(s.world, s.spaceId, { level: 'map' }, { 'territory.fill': 0.5 });
   assert.equal(one.label, 'Change "Colour inside" in the look of the map');
   assert.deepEqual(JSON.parse(s.text()).look, { set: { 'territory.fill': 0.5 } });
-  assert.equal(starMapSettings(s.world.get('map_space', s.spaceId))!.lanes.length, 1, 'the map\'s other settings are untouched');
+  assert.equal(s.world.all('star_route').length, 1, 'the map\'s routes are untouched');
   assert.equal(cmd.setLook(s.world, s.spaceId, { level: 'star', id: s.star('Vega') }, { 'star.symbol': 'diamond', 'name.dx': 12 }).label, 'Change the look of Vega');
   assert.equal(cmd.setLook(s.world, s.spaceId, { level: 'kind', kind: 'capital' }, { 'star.symbol': 'star' }).label, 'Change "Symbol" in the look of capitals');
   assert.equal(cmd.setLook(s.world, s.spaceId, { level: 'power', id: s.A }, { 'territory.line': 'ink' }).label, 'Change "Line" in the look of "Sol Union"');

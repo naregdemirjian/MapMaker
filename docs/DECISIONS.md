@@ -475,3 +475,77 @@ break-away (split), merger, and change of reach.
 - Not in this stage, by decision: dragging a name with the mouse (a side and a nudge by numbers stand in), typefaces
   of the user's own, saved presets and rules ("stars in group X use the ring") — copy and paste and the kind and
   group levels cover the same ground for now.
+
+### D41. Routes, places and regions belong to the project (star maps overhaul, stage 5; 14 December 2026)
+
+- **Three new kinds of row, file format 6.** A route (`star_route`) has a name, a kind, a way of travelling, any
+  number of stops (each a star or a point in open space), an opening and a closing date, a speed, an optional
+  traveller with two dates, notes and a visible switch. A place (`star_place`) is a station, battle, fleet,
+  anomaly, marker of the user's own symbol, free text or range ring, at a star or in open space, with dates for
+  appearing and vanishing. A region (`star_region`) is a nebula, hazard, rift or other zone, drawn round points or
+  wrapped round chosen stars with a margin, with dates. Facts only: how each looks is kept in the look (D38).
+- **Lanes become routes.** The two-star lanes kept in a star map's settings since D27 are turned into routes of the
+  kind "Lane" when a format 5 file is opened (backup first). The old "arcs" and "distances" switches become look
+  values ("Arcs that show depth", "Written on it"). Because lanes move out of the settings, the undo history before
+  the upgrade is closed, as at the format 4 upgrade; versions and backups still restore. Files with no lanes keep
+  their undo history.
+- **Three ways to travel**, chosen per route (the user's answer to question 3): from stop to stop (between stars the
+  line can arc to show depth), a free path (a smooth curve through the stops), and jumps (stop to stop with nothing
+  drawn between, like a wormhole or a gate).
+- **Six kinds of route ship** (Lane, Trade lane, Jump route, Patrol line, Frontier road, Journey) and a map can add
+  its own, rename and delete them (not while a route uses one). Only the Route tool's own "+ New kind" also makes the
+  new kind the one the tool lays; making a kind in the Routes list leaves the tool alone.
+- **Dates.** A route, place or region exists from its opening date to its closing date; either may be empty. Waves
+  that travel "only along routes" (D35) use the routes open on the date the wave starts.
+- **Networks** are made in one step: every pair of chosen stars within a distance, each star to its nearest few, or
+  the shortest web that joins them all (a minimum spanning tree). Pairs already joined by a route of the same kind
+  are skipped. The dialog says
+  how many routes it will make before anything is written; the whole network is one undo step.
+- **A journey** is a route with a traveller: between its two dates the traveller moves from the first stop to the
+  last at an even pace along the drawn line. Moving one date past the other carries the other along, keeping the
+  journey's length, rather than refusing.
+- **Deleting a star** takes it out of the routes through it (a route left with fewer than two stops is deleted),
+  removes the places at it, and takes it out of the regions wrapped round it (a region left with no stars is
+  deleted), in the same undo step; their looks go with them.
+- **The title and subtitle** of the title block are facts of the map (its settings), not of the look, so a theme
+  change never loses them.
+
+### D42. The look of routes, places, regions and the map's furniture (star maps overhaul, stage 5)
+
+- **Ten categories now**, as the plan had them: Routes, "Places and regions" and "Legend and titles" join the eight
+  of stage 4. 176 settings in all.
+- **A new level for kinds of route.** The order is: theme, the map's own changes, the theme's look for a kind of
+  route, the map's look for that kind, one route. A theme's look for a kind beats the map's "every route" value, as
+  a kind of star's look does. Places and regions have a map level and a level for one place or region.
+- **Furniture in the corners.** Title block, legend, scale bar, compass and date stamp each choose a corner; pieces
+  that share a corner stack. The title block is drawn only when the map has a title, so maps made before this stage
+  look the same. The legend builds itself from what is on the map on its present date: the powers, the kinds of
+  route that are open and shown, and the kinds of place and region. The compass points to the galactic centre on a
+  map of the real stars and to the top of the map ("Coreward") on an invented one, and turns with the camera. The
+  scale bar keeps a round number of light-years true at every zoom; when it is on, the screen's own scale bar steps
+  aside and the zoom buttons stand above it.
+- **Sector names** on the grid: a letter and number in every square or hexagon, or in every piece between two rings
+  and two spokes.
+- **Export passes**, in stacking order: background, regions, (land), fills, borders, routes, stars, places, star
+  names, labels, legend, overlays, then the beauty pass. Regions sit under territory; places and the legend over
+  the stars. The passes stack to exactly the full picture (checked by the star-map interface test).
+
+### D43. Working with routes, places and regions (star maps overhaul, stage 5)
+
+- **Stars mode tools**: Select (V), Add star (A), Move (M), Group brush (G), Route (L), Place (P), Text (T),
+  Region (E), Measure (R). The Route tool lays a route star after star (or through empty places); double-click or
+  Enter finishes, Backspace takes back the last stop, Esc lets it go. Region draws an outline point by point, or
+  wraps chosen stars.
+- **Lists**: Stars, Groups, Routes (search, a kind filter, the kinds of route with Style, Rename and Delete, and
+  "Join stars…" for a network) and Places (places, free text and regions).
+- **Panels** on the right for one route (stops in order, reversing, kind, way of travelling, dates, speed and
+  travel time, traveller), one place (kind, symbol, at a star or loose, size, angle and curve for text, reach for a
+  range ring, dates) and one region (kind, margin, stars it wraps, dates). A star's panel lists the routes through
+  it and the places at it, with "Start a route here" and "Put a place here"; the same are in the right-click menu, and
+  with several stars selected the menu offers "Join these stars with routes…".
+- **Ctrl+K** finds routes, places and regions by name. In Style mode a click on a route, place or region opens its
+  own look. The look of a whole kind is reached from a route's panel ("Style every trade lane"), from the kind
+  chooser in the Routes category, or from "Style" beside a kind in the Routes list.
+- Not in this stage, by decision: dragging stops or region points with the mouse after the route or region is made
+  (the panels reorder and remove stops, and Undo covers mistakes); a traveller that waits at stops; routes that
+  follow the shortest path through a network by themselves.

@@ -15,6 +15,9 @@ import { StyleLists, StyleInspector, StyleOptions } from './Style.tsx';
 import { Palette } from './StarMenus.tsx';
 import { TERRITORY_TOOLS } from './territory.ts';
 import { TerritoryLists, TerritoryOptions, TerritoryInspector } from './Territory.tsx';
+import { RouteOptions, PlaceOptions, RegionOptions, useThings, useRouteTypes, placeTitle, regionTitle, PLACE_ICONS, REGION_ICONS } from './Routes.tsx';
+import { routeTitle, routeTypeName, routeLength, stopPoints, dateText } from '../../world-model/routes.ts';
+import { gregorian } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
 
 export function StarWorkspace() {
@@ -52,7 +55,7 @@ function ToolRail() {
     <nav className="rail" data-testid="tool-rail">
       {tools.map((t) => (
         <button key={t.id} className={current === t.id ? 'on' : ''} title={`${t.name} (${t.key})\n${t.hint}`}
-          onClick={() => (s.starMode === 'stars' ? s.set({ starTool: t.id as typeof s.starTool, laneFrom: null, measure: [] }) : s.set({ tool: t.id as typeof s.tool, treatyDraft: [], measure: [] }))}
+          onClick={() => (s.starMode === 'stars' ? s.set({ starTool: t.id as typeof s.starTool, routeDraft: [], regionDraft: [], regionStars: [], measure: [] }) : s.set({ tool: t.id as typeof s.tool, treatyDraft: [], measure: [] }))}
           data-testid={s.starMode === 'stars' ? `star-tool-${t.id}` : `tool-${t.id}`}>
           <span className="icon">{t.icon}</span><span className="name">{t.name}</span><span className="kbd">{t.key}</span>
         </button>
@@ -118,7 +121,10 @@ function ToolOptions() {
         {s.brushGroupId && scene.groupById.get(s.brushGroupId) && <span className="swatch big" style={{ background: scene.groupById.get(s.brushGroupId)!.color }} />}
         <button onClick={() => newGroup()} data-testid="brush-new-group">+ New group</button>
       </>}
-      {t === 'lane' && <span className="muted">{s.laneFrom && scene.byId.get(s.laneFrom) ? <>From <b>{scene.byId.get(s.laneFrom)!.name}</b>: click the star the lane leads to (Esc cancels).</> : `${cfg.lanes.length} ${cfg.lanes.length === 1 ? 'lane' : 'lanes'} on this map.`}</span>}
+      {t === 'route' && <RouteOptions />}
+      {t === 'place' && <PlaceOptions />}
+      {t === 'text' && <span className="muted">Click where the words should go. Type them in the panel on the right, where they can also be turned and curved.</span>}
+      {t === 'region' && <RegionOptions />}
       {t === 'measure' && (a && b
         ? <span data-testid="measure-result">{a.name} to {b.name}: {a.star && b.star ? <><b>{starDistance(a.star, b.star).toFixed(2)} light-years</b> in space · </> : null}{Math.hypot(a.x - b.x, a.y - b.y).toFixed(2)} light-years on the map <button className="small" onClick={() => s.set({ measure: [] })}>Clear</button></span>
         : <span className="muted">{a ? `From ${a.name}: click where to measure to.` : 'Click a star or a place to measure from.'}</span>)}
@@ -133,7 +139,7 @@ function HintBar() {
   const s = useStore();
   const hint = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.hint
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
-    : 'Click a star or a territory to style that one thing; click empty space for the map’s own settings. Drag to move the map, wheel to zoom.';
+    : 'Click a star, route, place, region or territory to style that one thing; click empty space for the map’s own settings. Drag to move the map, wheel to zoom.';
   return (
     <div className="hintbar" data-testid="hintbar">
       <span className="hint" data-testid="hint">{hint}</span>
@@ -176,18 +182,19 @@ function VirtualList<T>({ items, rowHeight, render, keyOf, scrollTo, testId }: {
 
 const pick = <T extends string | number>(v: string, numeric: boolean): 'any' | T => (v === 'any' ? 'any' : (numeric ? Number(v) : v) as T);
 
-/** The lists of Stars mode: every star (searched and filtered), the groups, and the lanes. */
+/** The lists of Stars mode: every star (searched and filtered), the groups, the routes, and the places and regions. */
 function StarLists() {
   const s = useStore();
   const scene = s.scene;
-  const cfg = starMapSettings(s.world!.get('map_space', s.spaceId))!;
+  const things = useThings();
   const tab = s.starList;
   return (
     <aside className="left star-lists" data-testid="star-lists">
       <div className="tabs">
         <button className={tab === 'stars' ? 'on' : ''} onClick={() => s.set({ starList: 'stars' })} data-testid="list-stars">Stars <span className="count">{scene.stars.length.toLocaleString()}</span></button>
         <button className={tab === 'groups' ? 'on' : ''} onClick={() => s.set({ starList: 'groups' })} data-testid="list-groups">Groups <span className="count">{scene.groups.length}</span></button>
-        <button className={tab === 'lanes' ? 'on' : ''} onClick={() => s.set({ starList: 'lanes' })} data-testid="list-lanes">Lanes <span className="count">{cfg.lanes.length}</span></button>
+        <button className={tab === 'routes' ? 'on' : ''} onClick={() => s.set({ starList: 'routes' })} data-testid="list-routes">Routes <span className="count">{things.routes.length}</span></button>
+        <button className={tab === 'places' ? 'on' : ''} onClick={() => s.set({ starList: 'places' })} data-testid="list-places">Places <span className="count">{things.places.length + things.regions.length}</span></button>
       </div>
       {tab === 'stars' && <StarList />}
       {tab === 'groups' && (
@@ -202,22 +209,138 @@ function StarLists() {
           {!scene.groups.length && <div className="muted pad">No groups yet. A group is any set of stars you want to handle together: a sector, an alliance, the stars of one story. Select some stars and press + Group, or paint them with the Group brush (G).</div>}
         </div>
       )}
-      {tab === 'lanes' && (
-        <div className="list-body">
-          {cfg.lanes.map(([ia, ib]) => {
-            const a = scene.byId.get(ia), b = scene.byId.get(ib);
-            if (!a || !b) return null;
-            return (
-              <div key={`${ia}|${ib}`} className="row nowrap" onClick={() => s.selectStars([ia, ib])} data-testid="lane-row">
-                <span className="grow ellipsis" title={`${a.name} — ${b.name}`}>{a.name} — {b.name}</span><span className="muted">{starDistance(a, b).toFixed(1)} ly</span>
-                <button className="small" title="Remove this lane" onClick={(e) => { e.stopPropagation(); s.execute((w) => cmd.toggleStarLane(w, s.spaceId, ia, ib)); }}>Remove</button>
-              </div>
-            );
-          })}
-          {!cfg.lanes.length && <div className="muted pad">No lanes yet. Pick the Lane tool (L), click a star, then the star it leads to.</div>}
-        </div>
-      )}
+      {tab === 'routes' && <RouteList />}
+      {tab === 'places' && <PlaceList />}
     </aside>
+  );
+}
+
+/** The dates something is on the map, in a few words ('' when always). */
+function whenText(item: { opens: Parameters<typeof dateText>[0]; closes: Parameters<typeof dateText>[0] }): string {
+  const y = (t: NonNullable<typeof item.opens>) => gregorian.format(t, 'year');
+  if (item.opens && item.closes) return `${y(item.opens)}–${y(item.closes)}`;
+  if (item.opens) return `from ${y(item.opens)}`;
+  if (item.closes) return `until ${y(item.closes)}`;
+  return '';
+}
+
+function RouteList() {
+  const s = useStore();
+  const scene = s.scene;
+  const things = useThings();
+  const types = useRouteTypes();
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState('any');
+  const [kindsOpen, setKindsOpen] = useState(false);
+  const query = q.trim().toLowerCase();
+  const list = things.routes.filter((r) => (kind === 'any' || r.type === kind) && (!query || routeTitle(r, scene.byId).toLowerCase().includes(query)
+    || r.stops.some((st) => 'star' in st && scene.byId.get(st.star)?.name.toLowerCase().includes(query))));
+  const selId = s.selection?.kind === 'route' ? s.selection.id : '';
+  const counts = new Map<string, number>();
+  for (const r of things.routes) counts.set(r.type, (counts.get(r.type) ?? 0) + 1);
+  return (
+    <>
+      <div className="list-search">
+        <input value={q} placeholder="Search routes by name or star" onChange={(e) => setQ(e.target.value)} data-testid="route-search" />
+        <select value={kind} onChange={(e) => setKind(e.target.value)} title="Only routes of one kind" data-testid="route-kind-filter">
+          <option value="any">Every kind</option>
+          {types.filter((t) => counts.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.name} ({counts.get(t.id)})</option>)}
+        </select>
+      </div>
+      <div className="list-actions">
+        <button onClick={() => s.set({ starTool: 'route', routeDraft: [] })} title="Pick the Route tool (L) and click star after star" data-testid="route-new">+ Route</button>
+        <button onClick={() => s.set({ dialog: 'network' })} title="Join many stars at once: every pair within a distance, the shortest web, or each to its nearest" data-testid="open-network">Join stars…</button>
+        <button className={kindsOpen ? 'on' : ''} onClick={() => setKindsOpen(!kindsOpen)} title="The kinds of route: add your own, rename or delete them" data-testid="route-kinds-toggle">Kinds</button>
+      </div>
+      {kindsOpen && <RouteKinds counts={counts} />}
+      <VirtualList items={list} rowHeight={26} keyOf={(r) => r.id} testId="route-list" scrollTo={selId ? list.findIndex((r) => r.id === selId) : -1} render={(r) => (
+        <div className={`row nowrap ${r.id === selId ? 'sel' : ''} ${r.visible ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'route', id: r.id } })} title={`${routeTypeName(types, r.type)} · ${r.stops.length} stops${whenText(r) ? ` · ${whenText(r)}` : ''}`} data-testid="route-row">
+          <input type="checkbox" checked={r.visible} title="Show or hide this route" onClick={(e) => e.stopPropagation()} onChange={(e) => s.execute((w) => cmd.updateRoute(w, r.id, { visible: e.target.checked }))} />
+          <span className="grow ellipsis">{routeTitle(r, scene.byId)}</span>
+          {r.travel && <span className="mark" title="A traveller moves along it">➤</span>}
+          <span className="muted">{routeLength(stopPoints(r, scene.byId)).toFixed(1)} ly</span>
+        </div>
+      )} />
+      {!things.routes.length && <div className="muted pad">No routes yet. Pick the <b>Route</b> tool (L) and click star after star, then double-click the last; or right-click a star and choose <i>Start a route here</i>. <b>Join stars…</b> lays many at once.</div>}
+      {things.routes.length > 0 && !list.length && <div className="muted pad">No route matches.</div>}
+    </>
+  );
+}
+
+/** The kinds of route a map has: the built-in ones, and its own (which can be renamed and deleted). */
+function RouteKinds({ counts }: { counts: Map<string, number> }) {
+  const s = useStore();
+  const types = useRouteTypes();
+  const [naming, setNaming] = useState('');
+  return (
+    <div className="kinds" data-testid="route-kinds">
+      {types.map((t) => (
+        <div key={t.id} className="row plain nowrap" data-testid="route-kind-row">
+          {naming === t.id
+            ? <TextFieldLite value={t.name} onCommit={(name) => { setNaming(''); s.execute((w) => cmd.renameRouteType(w, s.spaceId, t.id, name)); }} />
+            : <span className="grow ellipsis">{t.name}</span>}
+          <span className="muted">{counts.get(t.id) ?? 0}</span>
+          <button className="small" title={`Change how every ${t.name.toLowerCase()} looks`} onClick={() => { s.setStarMode('style'); s.set({ selection: null, styleCat: 'routes', styleRouteKind: t.id }); }}>Style</button>
+          {!t.builtin && <>
+            <button className="small" onClick={() => setNaming(t.id)} data-testid="route-kind-rename">Rename</button>
+            <button className="small" disabled={!!counts.get(t.id)} title={counts.get(t.id) ? 'Give its routes another kind first' : 'Delete this kind'} onClick={() => s.execute((w) => cmd.deleteRouteType(w, s.spaceId, t.id))} data-testid="route-kind-delete">Delete</button>
+          </>}
+        </div>
+      ))}
+      <NewKindRow />
+    </div>
+  );
+}
+
+function NewKindRow() {
+  const s = useStore();
+  return (
+    <label className="inline">New kind
+      <TextFieldLite value="" placeholder="e.g. Smugglers' run" testId="route-kind-new" onCommit={(name) => s.execute((w) => cmd.addRouteType(w, s.spaceId, name))} />
+    </label>
+  );
+}
+
+/** A small text box that saves on Enter or when left, and empties after a new name is given. */
+function TextFieldLite({ value, onCommit, placeholder, testId }: { value: string; onCommit: (v: string) => void; placeholder?: string; testId?: string }) {
+  const [text, setText] = useState(value);
+  const commit = () => { const t = text.trim(); if (t && t !== value) onCommit(t); setText(value); };
+  return <input value={text} placeholder={placeholder} autoFocus={!!value} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setText(value); }} data-testid={testId} />;
+}
+
+function PlaceList() {
+  const s = useStore();
+  const scene = s.scene;
+  const things = useThings();
+  const sel = s.selection;
+  const pick = (kind: 'place' | 'region', id: string) => s.set({ selection: { kind, id } });
+  const where = (p: (typeof things.places)[number]) => (p.starId ? scene.byId.get(p.starId)?.name ?? '' : 'open space');
+  return (
+    <div className="list-body">
+      <div className="list-actions">
+        <button onClick={() => s.set({ starTool: 'place' })} title="Pick the Place tool (P)" data-testid="place-new">+ Place</button>
+        <button onClick={() => s.set({ starTool: 'text' })} title="Pick the Text tool (T)" data-testid="text-new">+ Text</button>
+        <button onClick={() => s.set({ starTool: 'region' })} title="Pick the Region tool (E)" data-testid="region-new">+ Region</button>
+      </div>
+      <h4 className="pad">Places <span className="count">{things.places.length}</span></h4>
+      {things.places.map((p) => (
+        <div key={p.id} className={`row nowrap ${sel?.kind === 'place' && sel.id === p.id ? 'sel' : ''} ${p.visible ? '' : 'dim'}`} onClick={() => pick('place', p.id)} data-testid="place-row">
+          <span className="mark">{PLACE_ICONS[p.kind]}</span>
+          <span className="grow ellipsis">{placeTitle(p)}</span>
+          <span className="muted ellipsis">{[p.kind === 'text' ? '' : where(p), whenText(p)].filter((x) => x).join(' · ')}</span>
+        </div>
+      ))}
+      {!things.places.length && <div className="muted pad">No places yet. Pick the <b>Place</b> tool (P) to mark a station, battle, fleet, anomaly or range ring; the <b>Text</b> tool (T) writes free words on the map.</div>}
+      <h4 className="pad">Regions <span className="count">{things.regions.length}</span></h4>
+      {things.regions.map((r) => (
+        <div key={r.id} className={`row nowrap ${sel?.kind === 'region' && sel.id === r.id ? 'sel' : ''} ${r.visible ? '' : 'dim'}`} onClick={() => pick('region', r.id)} data-testid="region-row">
+          <span className="mark">{REGION_ICONS[r.kind]}</span>
+          <span className="grow ellipsis">{regionTitle(r)}</span>
+          <span className="muted">{whenText(r)}</span>
+        </div>
+      ))}
+      {!things.regions.length && <div className="muted pad">No regions yet. Pick the <b>Region</b> tool (E) to draw a nebula, hazard, rift or zone, or to wrap one round some stars.</div>}
+    </div>
   );
 }
 

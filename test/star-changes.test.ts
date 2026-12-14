@@ -97,7 +97,7 @@ test('a wave can take stars from others, finish by a date, or keep to the lanes'
   assert.equal(compare(by.order[2].at, Y(2324)), 0, 'the furthest star falls on the closing date');
   near(years(Y(2300), by.order[0].at), 24 * 3 / 12, 0.01, 'the others in proportion to their distance');
 
-  assert.match(s.plan(s.wave({ via: 'lanes' })).problem, /No lanes lead away from Hearth/);
+  assert.match(s.plan(s.wave({ via: 'lanes' })).problem, /No routes lead away from Hearth/);
   cmd.toggleStarLane(s.world, s.spaceId, s.hearth, s.nearStar);
   cmd.toggleStarLane(s.world, s.spaceId, s.nearStar, s.middle);
   const lanes = s.plan(s.wave({ via: 'lanes' }));
@@ -105,6 +105,11 @@ test('a wave can take stars from others, finish by a date, or keep to the lanes'
   const d = starDistances(starScene(s.world, s.spaceId).stars, [starScene(s.world, s.spaceId).byId.get(s.hearth)!], 'lanes', [[s.hearth, s.nearStar], [s.nearStar, s.middle]]);
   assert.equal(d.get(s.middle), 10);
   assert.equal(d.has(s.north), false);
+  // Only routes open on the day the wave sets out are followed.
+  const later = cmd.addRoute(s.world, s.spaceId, { type: 'patrol', stops: [{ star: s.hearth }, { star: s.north }], opens: Y(2400) }).result;
+  assert.deepEqual(s.plan(s.wave({ via: 'lanes' })).order.map((o) => s.name(o.star)), ['Near', 'Middle'], 'a route that opens later is not there yet');
+  cmd.updateRoute(s.world, later, { opens: null });
+  assert.deepEqual(s.plan(s.wave({ via: 'lanes' })).order.map((o) => s.name(o.star)), ['Near', 'Middle', 'North'], 'any kind of route counts once it is open');
 
   assert.match(s.plan(s.wave({ origin: '' })).problem, /Click the star/);
   assert.match(s.plan(s.wave({ range: 4 })).problem, /No unclaimed stars within 4 light-years/);

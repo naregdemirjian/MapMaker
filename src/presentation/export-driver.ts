@@ -22,15 +22,18 @@ export interface ExportPassDef {
 
 export const PASS_DEFS: ExportPassDef[] = [
   { name: 'background', label: 'Background', blend: 'Normal', passes: ['background', 'graticule'], overlays: false, background: true, note: 'ocean (or space) and grid' },
+  { name: 'regions', label: 'Regions', blend: 'Normal', passes: ['regions'], overlays: false, background: false, note: 'nebulae, hazards, rifts and other named areas; empty if the map has none', only: 'stars' },
   { name: 'land', label: 'Land (Natural Earth)', blend: 'Normal', passes: ['land'], overlays: false, background: false, note: 'land, lakes and coastlines; empty for worlds without the Earth basemap', only: 'planet' },
   { name: 'fills', label: 'Territory fills', blend: 'Normal', passes: ['fills'], overlays: false, background: false, note: 'lower the opacity in Premiere to taste' },
   { name: 'borders', label: 'Borders', blend: 'Normal', passes: ['borders'], overlays: false, background: false },
-  { name: 'star-lanes', label: 'Star lanes', blend: 'Normal', passes: ['lanes'], overlays: false, background: false, note: 'lanes between stars with their distances; empty if the map has no lanes', only: 'stars' },
+  { name: 'routes', label: 'Routes', blend: 'Normal', passes: ['routes'], overlays: false, background: false, note: 'routes with what is written on them and their travellers; empty if the map has no routes', only: 'stars' },
   { name: 'stars', label: 'Stars', blend: 'Normal', passes: ['stars'], overlays: false, background: false, note: 'the stars themselves; try the Screen or Add blend mode for a brighter glow', only: 'stars' },
+  { name: 'places', label: 'Places', blend: 'Normal', passes: ['places'], overlays: false, background: false, note: 'stations, battles, fleets, markers, free text and range rings; empty if the map has none', only: 'stars' },
   { name: 'star-names', label: 'Star names', blend: 'Normal', passes: ['starNames'], overlays: false, background: false, only: 'stars' },
   { name: 'labels', label: 'Labels', blend: 'Normal', passes: ['labels'], overlays: false, background: false },
+  { name: 'legend', label: 'Legend and titles', blend: 'Normal', passes: ['legend'], overlays: false, background: false, note: 'title block, legend, scale bar, compass and date stamp, as the look turns them on', only: 'stars' },
   { name: 'overlays', label: 'Text overlays', blend: 'Normal', passes: [], overlays: true, background: false, note: 'dates and titles' },
-  { name: 'beauty', label: 'Beauty (everything)', blend: 'Normal', passes: ['background', 'graticule', 'land', 'fills', 'borders', 'lanes', 'stars', 'starNames', 'labels'], overlays: true, background: true, note: 'reference: compare your composite with this' },
+  { name: 'beauty', label: 'Beauty (everything)', blend: 'Normal', passes: ['background', 'graticule', 'regions', 'land', 'fills', 'borders', 'routes', 'stars', 'places', 'starNames', 'labels', 'legend'], overlays: true, background: true, note: 'reference: compare your composite with this' },
 ];
 
 export function visibleLayers(world: World, shot: ShotSettings): string[] {

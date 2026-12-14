@@ -51,12 +51,42 @@ export interface StarRow {
 export interface StarGroupRow { id: string; space_id: string; name: string; color: string; sort_order: number; created_seq: number; visible: number; style: Json }
 /** Membership of a star in a group; a star can belong to several groups. Key: `${group_id}|${star_id}`. */
 export interface StarGroupMemberRow { id: string; group_id: string; star_id: string }
+/**
+ * A route on a star map: stops joined in order (see world-model/routes.ts). `type` is a route type
+ * (a built-in one such as 'trade', or one of the map's own); `path` how it travels between its stops:
+ * 'hops' (a line from stop to stop), 'free' (a free curving path through them) or 'jump' (from stop to
+ * stop with nothing between, like a wormhole). `stops` is JSON: each a star ({star: id}) or a bare place
+ * ({x, y} in light-years). `opens` and `closes` are JSON dates ([day, ms]) or null (always). `travel` is
+ * JSON: a traveller moving along it ({who, from, to}) or null. `speed` is light-years a year (0: not given).
+ */
+export interface StarRouteRow {
+  id: string; space_id: string; name: string; type: string; path: string; stops: Json; opens: Json; closes: Json;
+  travel: Json; speed: number; notes: string; visible: number; created_seq: number;
+}
+/**
+ * A place on a star map: a marker at a star (`star_id`) or in open space (`x`, `y`), or a piece of free
+ * text. `kind`: station, battle, fleet, anomaly, marker, text or range (a ring of everything within one
+ * jump). `data` is JSON for what a kind needs (a symbol, the words, a turn and a bend, a radius).
+ */
+export interface StarPlaceRow {
+  id: string; space_id: string; name: string; kind: string; star_id: string; x: number; y: number;
+  data: Json; opens: Json; closes: Json; notes: string; visible: number; created_seq: number;
+}
+/**
+ * A region on a star map: a named area nobody owns (nebula, hazard, rift, zone). `shape` is JSON:
+ * points drawn by hand ({points: [[x, y], ...]}) or wrapped round stars ({stars: [ids], margin}).
+ */
+export interface StarRegionRow {
+  id: string; space_id: string; name: string; kind: string; shape: Json; opens: Json; closes: Json;
+  notes: string; visible: number; created_seq: number;
+}
 
 export interface Rows {
   meta: MetaRow; map_space: MapSpaceRow; entity_type: EntityTypeRow; entity: EntityRow; layer: LayerRow;
   event_type: EventTypeRow; event: EventRow; effect: EffectRow; sequence: SequenceRow;
   event_group: EventGroupRow; event_group_member: EventGroupMemberRow;
   star: StarRow; star_group: StarGroupRow; star_group_member: StarGroupMemberRow;
+  star_route: StarRouteRow; star_place: StarPlaceRow; star_region: StarRegionRow;
   vertex: VertexRow; segment: SegmentRow; face: FaceRow;
 }
 export type TableName = keyof Rows;
@@ -80,6 +110,9 @@ export const TABLES: { [K in TableName]: TableDef } = {
   star: { key: 'id', columns: { id: 'text', space_id: 'text', name: 'text', original_name: 'text', designation: 'text', numbered: 'int', x: 'real', y: 'real', z: 'real', cls: 'text', spectrum: 'text', abs_mag: 'real', system: 'text', source: 'text', rank: 'int', visibility: 'int', locked: 'int', notes: 'text', style: 'text' } },
   star_group: { key: 'id', columns: { id: 'text', space_id: 'text', name: 'text', color: 'text', sort_order: 'int', created_seq: 'int', visible: 'int', style: 'text' } },
   star_group_member: { key: 'id', columns: { id: 'text', group_id: 'text', star_id: 'text' } },
+  star_route: { key: 'id', columns: { id: 'text', space_id: 'text', name: 'text', type: 'text', path: 'text', stops: 'text', opens: 'text', closes: 'text', travel: 'text', speed: 'real', notes: 'text', visible: 'int', created_seq: 'int' } },
+  star_place: { key: 'id', columns: { id: 'text', space_id: 'text', name: 'text', kind: 'text', star_id: 'text', x: 'real', y: 'real', data: 'text', opens: 'text', closes: 'text', notes: 'text', visible: 'int', created_seq: 'int' } },
+  star_region: { key: 'id', columns: { id: 'text', space_id: 'text', name: 'text', kind: 'text', shape: 'text', opens: 'text', closes: 'text', notes: 'text', visible: 'int', created_seq: 'int' } },
   vertex: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', lon: 'int', lat: 'int' } },
   segment: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', a: 'int', b: 'int', left_face: 'int', right_face: 'int' } },
   face: { key: 'id', kernel: true, columns: { id: 'int', space_id: 'text', parent_id: 'int?', is_leaf: 'int' } },
@@ -108,8 +141,10 @@ export function invertDiffs(diffs: RowDiff[]): RowDiff[] {
  * 5: borders made from held stars. Effects of kind 'claim' say who holds which star from when, and a
  * star map's layer stores how its borders are shaped (see star-borders/settings.ts). No table changes
  * shape, but older versions would show such a map without its territories, so they must refuse the file.
+ * 6: routes, places and regions (tables star_route, star_place, star_region). A star map's lanes become
+ * routes of the type "Lane", and its lane settings become part of its look (see world-model/routes.ts).
  * Older files are upgraded when opened (see ProjectDb.migrate), after an automatic backup.
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const BASE_EVENT_ID = 'evt_base';
 export const MAIN_BRANCH = 'main';

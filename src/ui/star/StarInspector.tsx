@@ -9,6 +9,8 @@ import { STAR_COLOURS } from '../../render-engine/stars.ts';
 import { growSelection, newGroup } from './tools.ts';
 import { standingOf } from './territory.ts';
 import * as cmd from '../../domain/commands.ts';
+import { RoutePanel, PlacePanel, RegionPanel, useThings, useRouteTypes, placeTitle, PLACE_ICONS } from './Routes.tsx';
+import { routeTitle, routeTypeName } from '../../world-model/routes.ts';
 
 export function StarInspector() {
   const s = useStore();
@@ -16,12 +18,19 @@ export function StarInspector() {
   const scene = s.scene;
   const stars = sel?.kind === 'stars' ? sel.ids.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x) : [];
   const group = sel?.kind === 'starGroup' ? scene.groupById.get(sel.id) : undefined;
+  const things = useThings();
+  const route = sel?.kind === 'route' ? things.routeById.get(sel.id) : undefined;
+  const place = sel?.kind === 'place' ? things.placeById.get(sel.id) : undefined;
+  const region = sel?.kind === 'region' ? things.regionById.get(sel.id) : undefined;
   return (
     <aside className="right" data-testid="star-inspector">
       {stars.length === 1 && <StarPanel star={stars[0]} />}
       {stars.length > 1 && <BulkPanel stars={stars} />}
       {group && <GroupPanel group={group} />}
-      {!stars.length && !group && <MapPanel />}
+      {route && <RoutePanel route={route} />}
+      {place && <PlacePanel place={place} />}
+      {region && <RegionPanel region={region} />}
+      {!stars.length && !group && !route && !place && !region && <MapPanel />}
     </aside>
   );
 }
@@ -60,14 +69,16 @@ export function useFocusRequest(): number {
 function StarPanel({ star }: { star: Star }) {
   const s = useStore();
   const scene = s.scene;
-  const cfg = starMapSettings(s.world!.get('map_space', s.spaceId))!;
+  const things = useThings();
+  const types = useRouteTypes();
   const [notes, setNotes] = useState(star.notes);
   useEffect(() => setNotes(star.notes), [star.id, star.notes]);
   const focusKey = useFocusRequest();
   const up = (patch: cmd.StarPatch) => s.execute((w) => cmd.updateStars(w, [star.id], patch));
-  const lanes = cfg.lanes.filter((l) => l.includes(star.id)).map((l) => scene.byId.get(l[0] === star.id ? l[1] : l[0])).filter((o): o is Star => !!o);
+  const through = things.routes.filter((r) => r.stops.some((st) => 'star' in st && st.star === star.id));
+  const placesHere = things.places.filter((p) => p.starId === star.id);
   const near = s.starNeighbourRange > 0 ? neighboursOf(scene.stars.filter((o) => o.visibility !== 2 || s.showHiddenStars), star, s.starNeighbourRange).filter((n) => n.distance > 0.05) : [];
-  const hasLane = (id: string) => cfg.lanes.some((l) => l.includes(star.id) && l.includes(id));
+  const hasLane = (id: string) => through.some((r) => r.type === 'lane' && r.stops.length === 2 && r.stops.some((st) => 'star' in st && st.star === id));
   const toggleLane = (o: Star) => s.execute((w) => cmd.toggleStarLane(w, s.spaceId, star.id, o.id));
   const st = standingOf(star);
   const renamed = !!star.original && star.original !== star.name;
@@ -110,17 +121,29 @@ function StarPanel({ star }: { star: Star }) {
       <label className="check" title="A locked star cannot be dragged or given a new place. The real stars start locked, so an accurate map stays accurate.">
         <input type="checkbox" checked={star.locked} onChange={(e) => up({ locked: e.target.checked })} data-testid="star-locked" /> Locked in place{star.source.startsWith('hyg:') ? ' (a real star, at its measured position)' : ''}
       </label>
-      {lanes.length > 0 && <>
-        <h4>Lanes from {star.name}</h4>
-        {lanes.map((o) => (
-          <div key={o.id} className="row" onClick={() => s.selectStars([o.id])} data-testid="star-lane-row">
-            {o.name}<span className="muted"> · {starDistance(star, o).toFixed(1)} ly</span>
-            <button className="small" title="Remove this lane" onClick={(e) => { e.stopPropagation(); toggleLane(o); }}>Remove</button>
+      {through.length > 0 && <>
+        <h4>Routes through {star.name}</h4>
+        {through.slice(0, 40).map((r) => (
+          <div key={r.id} className="row nowrap" onClick={() => s.set({ selection: { kind: 'route', id: r.id } })} data-testid="star-route-row">
+            <span className="grow ellipsis">{routeTitle(r, scene.byId)}</span><span className="muted">{routeTypeName(types, r.type)}</span>
+          </div>
+        ))}
+        {through.length > 40 && <div className="muted">…and {through.length - 40} more.</div>}
+      </>}
+      {placesHere.length > 0 && <>
+        <h4>Places at {star.name}</h4>
+        {placesHere.map((p) => (
+          <div key={p.id} className="row nowrap" onClick={() => s.set({ selection: { kind: 'place', id: p.id } })} data-testid="star-place-row">
+            <span className="mark">{PLACE_ICONS[p.kind]}</span><span className="grow ellipsis">{placeTitle(p)}</span>
           </div>
         ))}
       </>}
+      <div className="buttons">
+        <button className="small" onClick={() => s.set({ starTool: 'route', routeDraft: [{ star: star.id }], selection: null })} title="Pick the Route tool with this star as the first stop" data-testid="star-start-route">Start a route here</button>
+        <button className="small" onClick={() => s.set({ starTool: 'place' })} title="Pick the Place tool, then click this star" data-testid="star-add-place">Put a place here</button>
+      </div>
       <h4>Really nearby</h4>
-      <label title="The map is flat, so stars that look close can be far apart in depth. This lists the stars truly within this distance, and draws a dashed arc to each (never exported).">Within (light-years)
+      <label title="The map is flat, so stars that look close can be far apart in depth. This lists the stars truly within this distance, and draws a dashed arc to each (never exported). + Lane joins it with a plain two-star route.">Within (light-years)
         <input type="number" min={0} max={50} step={1} value={s.starNeighbourRange} data-testid="star-neighbour-range" onChange={(e) => s.set({ starNeighbourRange: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} />
       </label>
       {near.slice(0, 40).map((n) => (
@@ -228,6 +251,7 @@ function MapPanel() {
   const scene = s.scene;
   const space = s.world!.get('map_space', s.spaceId)!;
   const cfg = starMapSettings(space)!;
+  const things = useThings();
   const count = (v: number) => scene.stars.filter((x) => x.visibility === v).length;
   const dimmed = count(1), hidden = count(2);
   const ranked = (r: number) => scene.stars.filter((x) => x.rank === r).length;
@@ -236,12 +260,16 @@ function MapPanel() {
       <h3>{space.name}</h3>
       <div className="stat column" data-testid="map-summary">
         <div><b>{scene.stars.length.toLocaleString()}</b> {scene.stars.length === 1 ? 'star' : 'stars'}{dimmed || hidden ? ` (${[dimmed ? `${dimmed} dimmed` : '', hidden ? `${hidden} hidden` : ''].filter((t) => t).join(', ')})` : ''}</div>
-        <div>{ranked(2)} {ranked(2) === 1 ? 'capital' : 'capitals'} · {ranked(1)} major · {scene.groups.length} {scene.groups.length === 1 ? 'group' : 'groups'} · {cfg.lanes.length} {cfg.lanes.length === 1 ? 'lane' : 'lanes'}</div>
+        <div>{ranked(2)} {ranked(2) === 1 ? 'capital' : 'capitals'} · {ranked(1)} major · {scene.groups.length} {scene.groups.length === 1 ? 'group' : 'groups'}</div>
+        <div>{things.routes.length} {things.routes.length === 1 ? 'route' : 'routes'} · {things.places.length} {things.places.length === 1 ? 'place' : 'places'} · {things.regions.length} {things.regions.length === 1 ? 'region' : 'regions'}</div>
         <div className="muted">Reaches {cfg.radiusLy} light-years from {scene.centre ? centreName(scene) : 'its centre'}{scene.hasReal ? '; the galactic centre is at the top' : ''}.</div>
       </div>
       <div className="buttons">
         <button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="add-stars">Generate or add stars…</button>
       </div>
+      <h4>Title</h4>
+      <label title="Written in the title block on the map (its look is set in Style mode, Legend and titles). Empty: no title block.">Title on the map<TextField value={cfg.title} allowEmpty placeholder={`e.g. ${space.name}`} onCommit={(title) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { title }, 'Change the title on the map'))} testId="map-title" /></label>
+      <label title="A second line under the title: a date, a place, a subject">Subtitle<TextField value={cfg.subtitle} allowEmpty placeholder="e.g. The Inner Marches, 2240" onCommit={(subtitle) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { subtitle }, 'Change the subtitle on the map'))} testId="map-subtitle" /></label>
       <h4>Working with stars</h4>
       <ol className="steps">
         <li><b>Click</b> a star to select it; its name, rank, groups and notes open here.</li>

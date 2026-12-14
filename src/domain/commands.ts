@@ -13,8 +13,14 @@ import type { Vec3 } from '../geo-kernel/vec.ts';
 import { TooSmallError } from '../geo-kernel/arrangement.ts';
 import { worldSettings, type BasemapSource } from '../world-model/world-settings.ts';
 import {
-  DEFAULT_STAR_MAP, STAR_MAP_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, clampStarMapRadius, isStarMap, starMapSettings, laneKey, type StarMapSettings,
+  DEFAULT_STAR_MAP, STAR_MAP_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, clampStarMapRadius, isStarMap, starMapSettings, type StarMapSettings,
 } from '../world-model/star-map.ts';
+import {
+  decodeRoute, decodePlace, decodeRegion, dateText, networkPairs, pairOf, routeTypesOf, BUILTIN_ROUTE_TYPES, PLACE_KIND_IDS, REGION_KIND_IDS, PLACE_SYMBOLS,
+  type RouteStop, type RoutePath, type Traveller, type PlaceKind, type RegionKind, type NetworkHow,
+} from '../world-model/routes.ts';
+import { decodeStar } from '../world-model/stars.ts';
+import type { StarRouteRow, StarPlaceRow, StarRegionRow } from '../world-model/schema.ts';
 import { seedToRow, isStarClass, starGroupStyle, type StarSeed } from '../world-model/stars.ts';
 import { ZONE_ENTITY_TYPE } from '../world-model/star-upgrade.ts';
 import {
@@ -23,7 +29,7 @@ import {
 } from '../star-borders/settings.ts';
 import { NEW_POWER, type ChangePlan } from '../star-borders/plan.ts';
 import {
-  mapLook, storedLook, withValues, withoutScope, withTheme, asTheme, findTheme, themeLibrary, prunedLook, scopeFields, cleanTheme, THEMES,
+  mapLook, storedLook, withValues, withoutScope, withTheme, asTheme, findTheme, themeLibrary, prunedLook, itemCount, scopeFields, cleanTheme, THEMES,
   type MapLook, type LookScope, type Theme,
 } from '../star-look/look.ts';
 import { FIELD, type LookValue } from '../star-look/fields.ts';
@@ -138,7 +144,7 @@ export function createStarMap(world: World, name: string, options: StarMapOption
     const root = w.ids.next('face');
     tx.insert('map_space', {
       id: spaceId, name, kind: 'plane', body_id: null, radius_m: null, unit: 'ly', parent_space_id: null,
-      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...options.settings, radiusLy, lanes: [] } }),
+      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...options.settings, radiusLy } }),
     });
     tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
     tx.insert('layer', {
@@ -288,10 +294,8 @@ export function deleteStars(world: World, ids: string[]): CommandResult {
   const gone = new Set(stars.map((s) => s.id));
   return run(world, `Delete ${describeStars(world, stars.map((s) => s.id))}`, (tx) => {
     for (const m of world.all('star_group_member')) if (gone.has(m.star_id)) tx.remove('star_group_member', m.id);
+    pruneRoutesOfStars(tx, gone);
     for (const spaceId of new Set(stars.map((s) => s.space_id))) {
-      const { cfg } = starMapOf(world, spaceId);
-      const lanes = cfg.lanes.filter((l) => !gone.has(l[0]) && !gone.has(l[1]));
-      if (lanes.length !== cfg.lanes.length) writeStarSettings(tx, spaceId, { lanes });
       // A deleted star's own reach and strength go with it. (Claims on it stay in the events that
       // made them and are passed over, so undoing the deletion brings everything back.)
       for (const layer of world.all('layer').filter((l) => l.space_id === spaceId)) {
@@ -307,30 +311,419 @@ export function deleteStars(world: World, ids: string[]): CommandResult {
   });
 }
 
-/**
- * Add a lane between two stars, or remove it if it is already there. Lanes belong to the map, not to
- * its history: they are there on every date.
- */
+// ---------------------------------------------------------------- routes, places and regions (star maps)
+//
+// They are rows of their own (see world-model/routes.ts), each with its own dates; none of them is part
+// of the history of borders. Every change is one step of Undo.
+
+/** The most routes, places or regions one map can hold, each. */
+export const MAX_ROUTES = 5000;
+
+export interface RouteInput {
+  type?: string; path?: RoutePath; stops: RouteStop[]; name?: string;
+  opens?: Instant | null; closes?: Instant | null; travel?: Traveller | null; speed?: number; notes?: string;
+}
+export type RoutePatch = Partial<Omit<RouteInput, 'stops'>> & { stops?: RouteStop[]; visible?: boolean };
+
+function checkStops(world: World, spaceId: string, cfg: StarMapSettings, stops: RouteStop[]): RouteStop[] {
+  const out: RouteStop[] = [];
+  for (const s of stops) {
+    if ('star' in s) {
+      if (world.get('star', s.star)?.space_id !== spaceId) throw new Error('That star no longer exists.');
+      out.push({ star: s.star });
+    } else {
+      if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) throw new Error('A stop needs a place.');
+      if (Math.hypot(s.x, s.y) > cfg.radiusLy + 1e-6) throw new Error(`That stop is outside the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
+      out.push({ x: Math.round(s.x * 1000) / 1000, y: Math.round(s.y * 1000) / 1000 });
+    }
+  }
+  // The same stop twice in a row adds nothing.
+  const kept = out.filter((s, i) => i === 0 || JSON.stringify(s) !== JSON.stringify(out[i - 1]));
+  if (kept.length < 2) throw new Error('A route needs at least two different stops.');
+  return kept;
+}
+
+function checkType(cfg: StarMapSettings, type: string): string {
+  if (!routeTypesOf(cfg.routeTypes).some((t) => t.id === type)) throw new Error('That kind of route no longer exists.');
+  return type;
+}
+
+function checkDates(opens: Instant | null, closes: Instant | null): void {
+  if (opens && closes && compare(opens, closes) >= 0) throw new Error('It must open before it closes.');
+}
+
+function travelText(t: Traveller | null): string {
+  if (!t) return 'null';
+  if (compare(t.from, t.to) >= 0) throw new Error('The traveller must set off before arriving.');
+  return JSON.stringify({ who: t.who.trim().slice(0, 120), from: toStore(t.from), to: toStore(t.to) });
+}
+
+function stopWords(world: World, stops: RouteStop[]): string {
+  const name = (s: RouteStop) => ('star' in s ? world.get('star', s.star)?.name ?? 'a star' : 'open space');
+  return stops.length === 2 ? `${name(stops[0])} and ${name(stops[1])}` : `${name(stops[0])}, ${stops.length - 2} more and ${name(stops[stops.length - 1])}`;
+}
+
+function routeWords(world: World, r: StarRouteRow): string {
+  if (r.name.trim()) return `"${r.name.trim()}"`;
+  return `the route between ${stopWords(world, decodeRoute(r).stops)}`;
+}
+
+function insertRoute(tx: Tx, spaceId: string, cfg: StarMapSettings, input: RouteInput, seq: number): string {
+  const type = checkType(cfg, input.type ?? 'lane');
+  const stops = checkStops(tx.world, spaceId, cfg, input.stops);
+  checkDates(input.opens ?? null, input.closes ?? null);
+  const builtin = BUILTIN_ROUTE_TYPES.find((t) => t.id === type);
+  const path: RoutePath = input.path ?? builtin?.path ?? 'hops';
+  const id = newId('route');
+  tx.insert('star_route', {
+    id, space_id: spaceId, name: (input.name ?? '').trim().slice(0, 120), type, path, stops: JSON.stringify(stops),
+    opens: dateText(input.opens ?? null), closes: dateText(input.closes ?? null), travel: travelText(input.travel ?? null),
+    speed: input.speed && input.speed > 0 ? input.speed : 0, notes: input.notes ?? '', visible: 1, created_seq: seq,
+  });
+  return id;
+}
+
+function routeCount(world: World, spaceId: string): number {
+  return world.all('star_route').filter((r) => r.space_id === spaceId).length;
+}
+
+/** Lay a route through stops (stars or bare places), as one step. Returns its id. */
+export function addRoute(world: World, spaceId: string, input: RouteInput): CommandResult<string> {
+  const { cfg } = starMapOf(world, spaceId);
+  if (routeCount(world, spaceId) >= MAX_ROUTES) throw new Error(`A star map can hold at most ${MAX_ROUTES.toLocaleString('en')} routes.`);
+  const types = routeTypesOf(cfg.routeTypes);
+  const typeName = (types.find((t) => t.id === (input.type ?? 'lane'))?.name ?? 'route').toLowerCase();
+  const label = input.name?.trim() ? `Add the ${typeName} "${input.name.trim()}"` : `Add a ${typeName} between ${stopWords(world, input.stops)}`;
+  return run(world, label, (tx) => insertRoute(tx, spaceId, cfg, input, world.nextSeq('star_route')));
+}
+
+/** Change a route: its stops, type, way of travelling, name, dates, traveller, speed, notes, or whether it is shown. */
+export function updateRoute(world: World, id: string, patch: RoutePatch): CommandResult {
+  const r = world.get('star_route', id);
+  if (!r) throw new Error('That route no longer exists.');
+  const { cfg } = starMapOf(world, r.space_id);
+  const old = decodeRoute(r);
+  const next: StarRouteRow = { ...r };
+  if (patch.stops) next.stops = JSON.stringify(checkStops(world, r.space_id, cfg, patch.stops));
+  if (patch.type !== undefined) next.type = checkType(cfg, patch.type);
+  if (patch.path !== undefined) next.path = patch.path === 'free' || patch.path === 'jump' ? patch.path : 'hops';
+  if (patch.name !== undefined) next.name = patch.name.trim().slice(0, 120);
+  const opens = patch.opens !== undefined ? patch.opens : old.opens, closes = patch.closes !== undefined ? patch.closes : old.closes;
+  checkDates(opens, closes);
+  if (patch.opens !== undefined) next.opens = dateText(patch.opens);
+  if (patch.closes !== undefined) next.closes = dateText(patch.closes);
+  if (patch.travel !== undefined) next.travel = travelText(patch.travel);
+  if (patch.speed !== undefined) next.speed = patch.speed > 0 && Number.isFinite(patch.speed) ? patch.speed : 0;
+  if (patch.notes !== undefined) next.notes = patch.notes;
+  if (patch.visible !== undefined) next.visible = patch.visible ? 1 : 0;
+  const what = routeWords(world, r);
+  const keys = Object.keys(patch);
+  const label = patch.name !== undefined && keys.length === 1 && next.name ? `Rename ${what} to "${next.name}"`
+    : patch.stops && keys.length === 1 ? `Change the stops of ${what}`
+      : patch.travel !== undefined && keys.length === 1 ? (patch.travel ? `Send a traveller along ${what}` : `Take the traveller off ${what}`)
+        : patch.visible !== undefined && keys.length === 1 ? `${patch.visible ? 'Show' : 'Hide'} ${what}`
+          : `Change ${what}`;
+  return run(world, label, (tx) => { tx.update('star_route', next); });
+}
+
+/** Delete routes. */
+export function deleteRoutes(world: World, ids: string[]): CommandResult {
+  const rows = ids.map((id) => world.get('star_route', id)).filter((r): r is StarRouteRow => !!r);
+  if (!rows.length) throw new Error('That route no longer exists.');
+  return run(world, rows.length === 1 ? `Delete ${routeWords(world, rows[0])}` : `Delete ${rows.length} routes`, (tx) => {
+    for (const r of rows) tx.remove('star_route', r.id);
+    pruneItemLooks(tx, { routes: new Set(rows.map((r) => r.id)) });
+  });
+}
+
+/** The two-stop lane joining two stars, if there is one. */
+function laneBetween(world: World, spaceId: string, a: string, b: string): StarRouteRow | undefined {
+  const key = pairOf(a, b);
+  return world.all('star_route').find((r) => {
+    if (r.space_id !== spaceId || r.type !== 'lane') return false;
+    const stops = decodeRoute(r).stops;
+    return stops.length === 2 && 'star' in stops[0] && 'star' in stops[1] && pairOf(stops[0].star, stops[1].star) === key;
+  });
+}
+
+/** Join two stars with a lane (a route of two stops of the type "Lane"), or take that lane away if it is there. */
 export function toggleStarLane(world: World, spaceId: string, a: string, b: string): CommandResult<boolean> {
   const { cfg } = starMapOf(world, spaceId);
   const sa = world.get('star', a), sb = world.get('star', b);
   if (!sa || !sb || sa.space_id !== spaceId || sb.space_id !== spaceId) throw new Error('That star no longer exists.');
   if (a === b) throw new Error('A lane joins two different stars.');
-  const key = laneKey(a, b);
-  const has = cfg.lanes.some((l) => l[0] === key[0] && l[1] === key[1]);
-  const lanes = has ? cfg.lanes.filter((l) => !(l[0] === key[0] && l[1] === key[1])) : [...cfg.lanes, key];
-  const r = run(world, `${has ? 'Remove the lane' : 'Add a lane'} between ${sa.name} and ${sb.name}`, (tx) => writeStarSettings(tx, spaceId, { lanes }));
-  return { ...r, result: !has };
+  const have = laneBetween(world, spaceId, a, b);
+  if (have) {
+    const r = run(world, `Remove the lane between ${sa.name} and ${sb.name}`, (tx) => { tx.remove('star_route', have.id); pruneItemLooks(tx, { routes: new Set([have.id]) }); });
+    return { ...r, result: false };
+  }
+  if (routeCount(world, spaceId) >= MAX_ROUTES) throw new Error(`A star map can hold at most ${MAX_ROUTES.toLocaleString('en')} routes.`);
+  const r = run(world, `Add a lane between ${sa.name} and ${sb.name}`, (tx) => insertRoute(tx, spaceId, cfg, { type: 'lane', stops: [{ star: a }, { star: b }] }, world.nextSeq('star_route')));
+  return { ...r, result: true };
 }
 
-/** Remove several lanes at once. */
-export function removeStarLanes(world: World, spaceId: string, lanes: Array<[string, string]>): CommandResult {
+/**
+ * Build a network among stars as one step: a route of two stops for every pair the rule joins (see
+ * networkPairs). Pairs already joined by a two-stop route of the same type are skipped. Returns the new routes' ids.
+ */
+export function addNetwork(world: World, spaceId: string, starIds: string[], how: NetworkHow, type = 'lane'): CommandResult<string[]> {
   const { cfg } = starMapOf(world, spaceId);
-  const gone = new Set(lanes.map((l) => laneKey(l[0], l[1]).join('|')));
-  const kept = cfg.lanes.filter((l) => !gone.has(l.join('|')));
-  if (kept.length === cfg.lanes.length) throw new Error('Those lanes are no longer there.');
-  const n = cfg.lanes.length - kept.length;
-  return run(world, n === 1 ? 'Remove a lane' : `Remove ${n} lanes`, (tx) => writeStarSettings(tx, spaceId, { lanes: kept }));
+  checkType(cfg, type);
+  const stars = starIds.map((id) => world.get('star', id)).filter((s): s is StarRow => !!s && s.space_id === spaceId).map(decodeStar);
+  if (stars.length < 2) throw new Error('Choose at least two stars to join.');
+  const have = new Set(world.all('star_route').filter((r) => r.space_id === spaceId && r.type === type).map((r) => decodeRoute(r).stops)
+    .filter((st) => st.length === 2 && 'star' in st[0] && 'star' in st[1]).map((st) => pairOf((st[0] as { star: string }).star, (st[1] as { star: string }).star)));
+  const pairs = networkPairs(stars, how).filter((p) => !have.has(pairOf(p.a.id, p.b.id)));
+  if (!pairs.length) throw new Error(how.kind === 'within' ? `No two of those stars are within ${how.distance} light-years of each other without a route already.` : 'Those stars are already joined.');
+  if (routeCount(world, spaceId) + pairs.length > MAX_ROUTES) throw new Error(`That would make more than ${MAX_ROUTES.toLocaleString('en')} routes.`);
+  const typeName = (routeTypesOf(cfg.routeTypes).find((t) => t.id === type)?.name ?? 'route').toLowerCase();
+  return run(world, `Join ${stars.length} stars with ${pairs.length} ${pairs.length === 1 ? typeName : `${typeName}s`}`, (tx) => {
+    let seq = world.nextSeq('star_route');
+    return pairs.map((p) => insertRoute(tx, spaceId, cfg, { type, path: 'hops', stops: [{ star: p.a.id }, { star: p.b.id }] }, seq++));
+  });
+}
+
+/** Add a route type of the map's own. Returns its id. */
+export function addRouteType(world: World, spaceId: string, name: string): CommandResult<string> {
+  const { cfg } = starMapOf(world, spaceId);
+  const n = name.trim().slice(0, 60);
+  if (!n) throw new Error('Give the kind of route a name.');
+  if (routeTypesOf(cfg.routeTypes).some((t) => t.name.toLowerCase() === n.toLowerCase())) throw new Error(`There is already a kind of route called "${n}".`);
+  return run(world, `Add the kind of route "${n}"`, (tx) => {
+    const id = newId('rtype');
+    writeStarSettings(tx, spaceId, { routeTypes: [...cfg.routeTypes, { id, name: n }] });
+    return id;
+  });
+}
+
+export function renameRouteType(world: World, spaceId: string, id: string, name: string): CommandResult {
+  const { cfg } = starMapOf(world, spaceId);
+  const old = cfg.routeTypes.find((t) => t.id === id);
+  if (!old) throw new Error(BUILTIN_ROUTE_TYPES.some((t) => t.id === id) ? 'The built-in kinds of route keep their names.' : 'That kind of route no longer exists.');
+  const n = name.trim().slice(0, 60);
+  if (!n) throw new Error('Give the kind of route a name.');
+  if (routeTypesOf(cfg.routeTypes).some((t) => t.id !== id && t.name.toLowerCase() === n.toLowerCase())) throw new Error(`There is already a kind of route called "${n}".`);
+  return run(world, `Rename the kind of route "${old.name}" to "${n}"`, (tx) => writeStarSettings(tx, spaceId, { routeTypes: cfg.routeTypes.map((t) => (t.id === id ? { id, name: n } : t)) }));
+}
+
+/** Delete a route type of the map's own; refused while routes are of that type. */
+export function deleteRouteType(world: World, spaceId: string, id: string): CommandResult {
+  const { cfg } = starMapOf(world, spaceId);
+  const old = cfg.routeTypes.find((t) => t.id === id);
+  if (!old) throw new Error(BUILTIN_ROUTE_TYPES.some((t) => t.id === id) ? 'The built-in kinds of route cannot be deleted.' : 'That kind of route no longer exists.');
+  const used = world.all('star_route').filter((r) => r.space_id === spaceId && r.type === id).length;
+  if (used) throw new Error(`${used === 1 ? 'A route is' : `${used} routes are`} of the kind "${old.name}". Give ${used === 1 ? 'it' : 'them'} another kind first.`);
+  return run(world, `Delete the kind of route "${old.name}"`, (tx) => {
+    writeStarSettings(tx, spaceId, { routeTypes: cfg.routeTypes.filter((t) => t.id !== id) });
+    pruneItemLooks(tx, { routeTypes: new Set([id]) });
+  });
+}
+
+export interface PlaceInput {
+  kind: PlaceKind; starId?: string; x?: number; y?: number; name?: string;
+  symbol?: string; text?: string; size?: number; angle?: number; bend?: number; radius?: number;
+  opens?: Instant | null; closes?: Instant | null; notes?: string;
+}
+export type PlacePatch = Partial<PlaceInput> & { visible?: boolean };
+
+const PLACE_WORDS: Record<PlaceKind, string> = { station: 'station', battle: 'battle', fleet: 'fleet', anomaly: 'anomaly', marker: 'marker', text: 'text', range: 'range ring' };
+
+function placeData(kind: PlaceKind, p: { symbol?: string; text?: string; size?: number; angle?: number; bend?: number; radius?: number }, old: Record<string, unknown> = {}): string {
+  const d: Record<string, unknown> = { ...old };
+  if (p.symbol !== undefined) { if (!PLACE_SYMBOLS.some((x) => x[0] === p.symbol)) throw new Error('There is no such symbol.'); d.symbol = p.symbol; }
+  if (p.text !== undefined) d.text = p.text.slice(0, 500);
+  if (p.size !== undefined) d.size = Math.max(0.3, Math.min(6, p.size));
+  if (p.angle !== undefined) d.angle = ((p.angle % 360) + 540) % 360 - 180;
+  if (p.bend !== undefined) d.bend = Math.max(-1, Math.min(1, p.bend));
+  if (p.radius !== undefined) { if (!(p.radius > 0) || p.radius > 500) throw new Error('A range is more than 0 and at most 500 light-years.'); d.radius = p.radius; }
+  if (kind === 'text' && !String(d.text ?? '').trim()) throw new Error('Write the words first.');
+  if (kind === 'range' && d.radius === undefined) d.radius = 5;
+  return JSON.stringify(d);
+}
+
+function placeWords(r: StarPlaceRow): string {
+  const kind = PLACE_WORDS[(PLACE_KIND_IDS.has(r.kind as PlaceKind) ? r.kind : 'marker') as PlaceKind];
+  if (r.kind === 'text') { const t = String(decodePlace(r).text).trim(); return `the text "${t.length > 24 ? `${t.slice(0, 24)}…` : t}"`; }
+  return r.name.trim() ? `the ${kind} "${r.name.trim()}"` : `a ${kind}`;
+}
+
+/** Put a place on the map: at a star, or in open space. Returns its id. */
+export function addPlace(world: World, spaceId: string, input: PlaceInput): CommandResult<string> {
+  const { cfg } = starMapOf(world, spaceId);
+  if (!PLACE_KIND_IDS.has(input.kind)) throw new Error('There is no such kind of place.');
+  if (world.all('star_place').filter((p) => p.space_id === spaceId).length >= MAX_ROUTES) throw new Error(`A star map can hold at most ${MAX_ROUTES.toLocaleString('en')} places.`);
+  let starId = input.starId ?? '', x = input.x ?? 0, y = input.y ?? 0;
+  if (starId) {
+    const st = world.get('star', starId);
+    if (st?.space_id !== spaceId) throw new Error('That star no longer exists.');
+    x = st.x; y = st.y;
+  } else {
+    if (input.kind === 'range') throw new Error('A range ring is drawn round a star.');
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('A place needs a position.');
+    if (Math.hypot(x, y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
+  }
+  checkDates(input.opens ?? null, input.closes ?? null);
+  const data = placeData(input.kind, { symbol: input.kind === 'marker' ? input.symbol ?? 'diamond' : input.symbol, text: input.text, size: input.size, angle: input.angle, bend: input.bend, radius: input.radius });
+  const name = (input.name ?? '').trim().slice(0, 120);
+  const what = input.kind === 'text' ? `the text "${(input.text ?? '').trim().slice(0, 24)}"` : name ? `the ${PLACE_WORDS[input.kind]} "${name}"` : `a ${PLACE_WORDS[input.kind]}`;
+  return run(world, `Add ${what}`, (tx) => {
+    const id = newId('place');
+    tx.insert('star_place', {
+      id, space_id: spaceId, name, kind: input.kind, star_id: starId, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, data,
+      opens: dateText(input.opens ?? null), closes: dateText(input.closes ?? null), notes: input.notes ?? '', visible: 1, created_seq: world.nextSeq('star_place'),
+    });
+    return id;
+  });
+}
+
+/** Change a place: what it is, where it is (a star, or open space), its name, symbol, words, size, turn, bend, range, dates or notes. */
+export function updatePlace(world: World, id: string, patch: PlacePatch): CommandResult {
+  const r = world.get('star_place', id);
+  if (!r) throw new Error('That place no longer exists.');
+  const { cfg } = starMapOf(world, r.space_id);
+  const old = decodePlace(r);
+  const next: StarPlaceRow = { ...r };
+  const kind = patch.kind ?? old.kind;
+  if (!PLACE_KIND_IDS.has(kind)) throw new Error('There is no such kind of place.');
+  next.kind = kind;
+  if (patch.starId !== undefined && patch.starId) {
+    const st = world.get('star', patch.starId);
+    if (st?.space_id !== r.space_id) throw new Error('That star no longer exists.');
+    next.star_id = st.id; next.x = st.x; next.y = st.y;
+  } else if (patch.x !== undefined || patch.y !== undefined || patch.starId === '') {
+    const x = patch.x ?? r.x, y = patch.y ?? r.y;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('A place needs a position.');
+    if (Math.hypot(x, y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
+    next.star_id = ''; next.x = Math.round(x * 1000) / 1000; next.y = Math.round(y * 1000) / 1000;
+  }
+  if (next.kind === 'range' && !next.star_id) throw new Error('A range ring is drawn round a star.');
+  if (patch.name !== undefined) next.name = patch.name.trim().slice(0, 120);
+  const opens = patch.opens !== undefined ? patch.opens : old.opens, closes = patch.closes !== undefined ? patch.closes : old.closes;
+  checkDates(opens, closes);
+  if (patch.opens !== undefined) next.opens = dateText(patch.opens);
+  if (patch.closes !== undefined) next.closes = dateText(patch.closes);
+  next.data = placeData(kind, patch, JSON.parse(r.data || '{}') as Record<string, unknown>);
+  if (patch.notes !== undefined) next.notes = patch.notes;
+  if (patch.visible !== undefined) next.visible = patch.visible ? 1 : 0;
+  const keys = Object.keys(patch);
+  const moved = keys.every((k) => k === 'x' || k === 'y' || k === 'starId');
+  const label = moved ? `Move ${placeWords(r)}` : patch.name !== undefined && keys.length === 1 && next.name ? `Rename ${placeWords(r)} to "${next.name}"`
+    : patch.visible !== undefined && keys.length === 1 ? `${patch.visible ? 'Show' : 'Hide'} ${placeWords(r)}` : `Change ${placeWords(r)}`;
+  return run(world, label, (tx) => { tx.update('star_place', next); });
+}
+
+export function deletePlaces(world: World, ids: string[]): CommandResult {
+  const rows = ids.map((id) => world.get('star_place', id)).filter((r): r is StarPlaceRow => !!r);
+  if (!rows.length) throw new Error('That place no longer exists.');
+  return run(world, rows.length === 1 ? `Delete ${placeWords(rows[0])}` : `Delete ${rows.length} places`, (tx) => {
+    for (const r of rows) tx.remove('star_place', r.id);
+    pruneItemLooks(tx, { places: new Set(rows.map((r) => r.id)) });
+  });
+}
+
+export interface RegionInput {
+  kind: RegionKind; name?: string; points?: Array<[number, number]>; stars?: string[]; margin?: number;
+  opens?: Instant | null; closes?: Instant | null; notes?: string;
+}
+export type RegionPatch = Partial<RegionInput> & { visible?: boolean };
+
+function regionShape(world: World, spaceId: string, cfg: StarMapSettings, p: { points?: Array<[number, number]>; stars?: string[]; margin?: number }, old: Record<string, unknown> = {}): string {
+  const margin = p.margin ?? (typeof old.margin === 'number' ? old.margin : 2.5);
+  if (!(margin > 0) || margin > 100) throw new Error('The margin round the stars is more than 0 and at most 100 light-years.');
+  if (p.points) {
+    const pts = p.points.filter((q) => Number.isFinite(q[0]) && Number.isFinite(q[1])).map((q): [number, number] => [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000]);
+    if (pts.length < 3) throw new Error('A region needs at least three points.');
+    if (pts.some((q) => Math.hypot(q[0], q[1]) > cfg.radiusLy * 1.5)) throw new Error('That reaches too far outside the map.');
+    return JSON.stringify({ points: pts });
+  }
+  const stars = p.stars ?? (Array.isArray(old.stars) ? old.stars as string[] : null);
+  if (stars) {
+    const ids = [...new Set(stars)];
+    if (!ids.length) throw new Error('Choose the stars the region wraps round.');
+    for (const id of ids) if (world.get('star', id)?.space_id !== spaceId) throw new Error('That star no longer exists.');
+    return JSON.stringify({ stars: ids, margin });
+  }
+  if (Array.isArray(old.points)) return JSON.stringify({ points: old.points });
+  throw new Error('A region is drawn by hand or wrapped round stars.');
+}
+
+const REGION_WORDS: Record<RegionKind, string> = { nebula: 'nebula', hazard: 'hazard', rift: 'rift', zone: 'zone' };
+function regionWords(r: StarRegionRow): string {
+  const kind = REGION_WORDS[(REGION_KIND_IDS.has(r.kind as RegionKind) ? r.kind : 'zone') as RegionKind];
+  return r.name.trim() ? `the ${kind} "${r.name.trim()}"` : `a ${kind}`;
+}
+
+/** Make a region: drawn by hand (points) or wrapped round stars. Returns its id. */
+export function addRegion(world: World, spaceId: string, input: RegionInput): CommandResult<string> {
+  const { cfg } = starMapOf(world, spaceId);
+  if (!REGION_KIND_IDS.has(input.kind)) throw new Error('There is no such kind of region.');
+  if (world.all('star_region').filter((p) => p.space_id === spaceId).length >= MAX_ROUTES) throw new Error(`A star map can hold at most ${MAX_ROUTES.toLocaleString('en')} regions.`);
+  const shape = regionShape(world, spaceId, cfg, input);
+  checkDates(input.opens ?? null, input.closes ?? null);
+  const name = (input.name ?? '').trim().slice(0, 120);
+  return run(world, name ? `Add the ${REGION_WORDS[input.kind]} "${name}"` : `Add a ${REGION_WORDS[input.kind]}`, (tx) => {
+    const id = newId('region');
+    tx.insert('star_region', {
+      id, space_id: spaceId, name, kind: input.kind, shape, opens: dateText(input.opens ?? null), closes: dateText(input.closes ?? null),
+      notes: input.notes ?? '', visible: 1, created_seq: world.nextSeq('star_region'),
+    });
+    return id;
+  });
+}
+
+export function updateRegion(world: World, id: string, patch: RegionPatch): CommandResult {
+  const r = world.get('star_region', id);
+  if (!r) throw new Error('That region no longer exists.');
+  const { cfg } = starMapOf(world, r.space_id);
+  const old = decodeRegion(r);
+  const next: StarRegionRow = { ...r };
+  if (patch.kind !== undefined) { if (!REGION_KIND_IDS.has(patch.kind)) throw new Error('There is no such kind of region.'); next.kind = patch.kind; }
+  if (patch.points || patch.stars || patch.margin !== undefined) next.shape = regionShape(world, r.space_id, cfg, patch, JSON.parse(r.shape || '{}') as Record<string, unknown>);
+  if (patch.name !== undefined) next.name = patch.name.trim().slice(0, 120);
+  const opens = patch.opens !== undefined ? patch.opens : old.opens, closes = patch.closes !== undefined ? patch.closes : old.closes;
+  checkDates(opens, closes);
+  if (patch.opens !== undefined) next.opens = dateText(patch.opens);
+  if (patch.closes !== undefined) next.closes = dateText(patch.closes);
+  if (patch.notes !== undefined) next.notes = patch.notes;
+  if (patch.visible !== undefined) next.visible = patch.visible ? 1 : 0;
+  const keys = Object.keys(patch);
+  const label = patch.name !== undefined && keys.length === 1 && next.name ? `Rename ${regionWords(r)} to "${next.name}"`
+    : (patch.points || patch.stars) && keys.length === 1 ? `Reshape ${regionWords(r)}`
+      : patch.visible !== undefined && keys.length === 1 ? `${patch.visible ? 'Show' : 'Hide'} ${regionWords(r)}` : `Change ${regionWords(r)}`;
+  return run(world, label, (tx) => { tx.update('star_region', next); });
+}
+
+export function deleteRegions(world: World, ids: string[]): CommandResult {
+  const rows = ids.map((id) => world.get('star_region', id)).filter((r): r is StarRegionRow => !!r);
+  if (!rows.length) throw new Error('That region no longer exists.');
+  return run(world, rows.length === 1 ? `Delete ${regionWords(rows[0])}` : `Delete ${rows.length} regions`, (tx) => {
+    for (const r of rows) tx.remove('star_region', r.id);
+    pruneItemLooks(tx, { regions: new Set(rows.map((r) => r.id)) });
+  });
+}
+
+/**
+ * When stars are deleted: they leave the routes that stop at them (a route left with fewer than two
+ * stops goes), places at them go, and regions wrapped round them let them go (a region left round no
+ * star goes). Undoing the deletion brings all of it back.
+ */
+function pruneRoutesOfStars(tx: Tx, gone: Set<string>): void {
+  const world = tx.world;
+  const routesGone = new Set<string>(), placesGone = new Set<string>(), regionsGone = new Set<string>();
+  for (const r of world.all('star_route')) {
+    const stops = decodeRoute(r).stops;
+    if (!stops.some((s) => 'star' in s && gone.has(s.star))) continue;
+    const kept = stops.filter((s) => !('star' in s && gone.has(s.star))).filter((s, i, a) => i === 0 || JSON.stringify(s) !== JSON.stringify(a[i - 1]));
+    if (kept.length < 2) { tx.remove('star_route', r.id); routesGone.add(r.id); } else tx.update('star_route', { ...r, stops: JSON.stringify(kept) });
+  }
+  for (const p of world.all('star_place')) if (p.star_id && gone.has(p.star_id)) { tx.remove('star_place', p.id); placesGone.add(p.id); }
+  for (const g of world.all('star_region')) {
+    const reg = decodeRegion(g);
+    if (!reg.stars || !reg.stars.some((id) => gone.has(id))) continue;
+    const kept = reg.stars.filter((id) => !gone.has(id));
+    if (!kept.length) { tx.remove('star_region', g.id); regionsGone.add(g.id); } else tx.update('star_region', { ...g, shape: JSON.stringify({ stars: kept, margin: reg.margin }) });
+  }
+  if (routesGone.size || placesGone.size || regionsGone.size) pruneItemLooks(tx, { routes: routesGone, places: placesGone, regions: regionsGone });
 }
 
 // ---------------------------------------------------------------- star groups
@@ -1403,6 +1796,14 @@ function scopeWords(world: World, s: LookScope): string {
   if (s.level === 'kind') return s.kind === 'capital' ? 'the look of capitals' : 'the look of major stars';
   if (s.level === 'group') return `the look of the group "${world.get('star_group', s.id)?.name ?? ''}"`;
   if (s.level === 'star') return `the look of ${world.get('star', s.id)?.name ?? 'a star'}`;
+  if (s.level === 'routeKind') {
+    const own = world.all('map_space').flatMap((sp) => (isStarMap(sp) ? starMapSettings(sp)?.routeTypes ?? [] : []));
+    const name = routeTypesOf(own).find((t) => t.id === s.id)?.name ?? 'route';
+    return `the look of every ${name.toLowerCase()}`;
+  }
+  if (s.level === 'route') { const r = world.get('star_route', s.id); return r ? `the look of ${routeWords(world, r)}` : 'the look of a route'; }
+  if (s.level === 'place') { const r = world.get('star_place', s.id); return r ? `the look of ${placeWords(r)}` : 'the look of a place'; }
+  if (s.level === 'region') { const r = world.get('star_region', s.id); return r ? `the look of ${regionWords(r)}` : 'the look of a region'; }
   return `the look of "${world.get('entity', s.id)?.name ?? ''}"`;
 }
 
@@ -1410,6 +1811,10 @@ function checkScope(world: World, spaceId: string, s: LookScope): void {
   if (s.level === 'group' && world.get('star_group', s.id)?.space_id !== spaceId) throw new Error('That group no longer exists.');
   if (s.level === 'star' && world.get('star', s.id)?.space_id !== spaceId) throw new Error('That star no longer exists.');
   if (s.level === 'power' && !world.get('entity', s.id)) throw new Error('That power no longer exists.');
+  if (s.level === 'routeKind' && !routeTypesOf(starMapOf(world, spaceId).cfg.routeTypes).some((t) => t.id === s.id)) throw new Error('That kind of route no longer exists.');
+  if (s.level === 'route' && world.get('star_route', s.id)?.space_id !== spaceId) throw new Error('That route no longer exists.');
+  if (s.level === 'place' && world.get('star_place', s.id)?.space_id !== spaceId) throw new Error('That place no longer exists.');
+  if (s.level === 'region' && world.get('star_region', s.id)?.space_id !== spaceId) throw new Error('That region no longer exists.');
 }
 
 /**
@@ -1543,11 +1948,22 @@ export function applyPalette(world: World, paletteId: string, powerIds: string[]
 
 /** After deletions: what a look set for stars, groups or powers that no longer exist goes too. */
 function pruneLooks(tx: Tx, gone: { stars?: Set<string>; groups?: Set<string>; powers?: Set<string> }): void {
+  pruneItemLooks(tx, gone);
+}
+
+/** After deletions: what a look set for any item (or kind of route) that no longer exists goes too. */
+function pruneItemLooks(tx: Tx, gone: { stars?: Set<string>; groups?: Set<string>; powers?: Set<string>; routes?: Set<string>; places?: Set<string>; regions?: Set<string>; routeTypes?: Set<string> }): void {
+  const test = (set: Set<string> | undefined) => (set?.size ? (id: string) => !set.has(id) : undefined);
+  const has = {
+    stars: test(gone.stars), groups: test(gone.groups), powers: test(gone.powers), routes: test(gone.routes),
+    places: test(gone.places), regions: test(gone.regions), routeKinds: test(gone.routeTypes),
+  };
+  if (!Object.values(has).some(Boolean)) return;
   for (const space of tx.world.all('map_space')) {
     if (!isStarMap(space)) continue;
     const look = mapLook(space);
-    const next = prunedLook(look, { star: (id) => !gone.stars?.has(id), group: (id) => !gone.groups?.has(id), power: (id) => !gone.powers?.has(id) });
-    if (Object.keys(next.stars).length !== Object.keys(look.stars).length || Object.keys(next.groups).length !== Object.keys(look.groups).length || Object.keys(next.powers).length !== Object.keys(look.powers).length) writeLook(tx, space.id, next);
+    const next = prunedLook(look, has);
+    if (itemCount(next) !== itemCount(look)) writeLook(tx, space.id, next);
   }
 }
 

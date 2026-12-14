@@ -203,6 +203,11 @@ button.on .kbd { color: #06121e; border-color: rgba(6,18,30,0.35); background: r
 .list-search input { flex: 1; min-width: 0; }
 .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; padding: 0 8px 4px; flex: none; }
 .filters label { margin: 3px 0; font-size: 12px; }
+.kinds { display: flex; flex-direction: column; gap: 1px; padding: 0 8px 6px; flex: none; }
+.kinds .row { padding: 2px 6px; }
+.kinds .row button { margin-left: 0; padding: 1px 7px; }
+.kinds .row .muted { min-width: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.kinds label { margin: 4px 0 0; font-size: 12px; }
 .list-count { display: flex; align-items: center; gap: 8px; padding: 2px 8px 5px; color: var(--muted); font-size: 12px; flex: none; }
 .list-count .spacer { flex: 1; }
 .list-body { overflow-y: auto; flex: 1; padding: 4px; }

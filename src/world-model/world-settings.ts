@@ -9,7 +9,9 @@ export interface WorldSettings {
   /** Star maps only (see star-map.ts). Files older than format 4 also hold `catalogue` and `featured` here. */
   stars?: {
     radiusLy?: unknown; grid?: boolean; names?: boolean; heights?: boolean; faintest?: number | null;
-    lanes?: unknown; laneArcs?: boolean; laneDistances?: boolean; stalks?: boolean; depthFor?: unknown;
+    stalks?: boolean; depthFor?: unknown; title?: unknown; subtitle?: unknown; routeTypes?: unknown;
+    /** Files older than format 6 keep lanes here (see star-upgrade.ts). */
+    lanes?: unknown; laneArcs?: boolean; laneDistances?: boolean;
     catalogue?: unknown; featured?: unknown;
   };
 }

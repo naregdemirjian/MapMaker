@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { TABLES, TABLE_NAMES, SCHEMA_VERSION, type RowDiff, type TableName, type AnyRow, type MapSpaceRow, type EntityTypeRow, invertDiffs } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
-import { upgradeStarMapsTo4, upgradeSnapshotTo4, typeRowsFor5 } from '../world-model/star-upgrade.ts';
+import { upgradeStarMapsTo4, upgradeSnapshotTo4, typeRowsFor5, upgradeRoutesTo6, upgradeSnapshotTo6 } from '../world-model/star-upgrade.ts';
 import { projectResources, type ProjectResources } from './resources.ts';
 
 export class ConflictError extends Error { status = 409; }
@@ -152,6 +152,8 @@ export class ProjectDb {
       // 4 -> 5: borders from held stars. Nothing stored changes shape; the new kind of entity
       // (an area nobody may hold) joins the built-in types.
       if (v < 5) for (const row of typeRowsFor5(this.db.prepare('SELECT * FROM entity_type').all() as unknown as EntityTypeRow[])) this.applyRow({ table: 'entity_type', before: null, after: row });
+      // 5 -> 6: the route, place and region tables (created above); lanes become routes.
+      if (v < 6) this.upgradeRoutes();
       this.db.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(String(SCHEMA_VERSION));
       this.db.exec('COMMIT');
     } catch (e) {
@@ -177,12 +179,29 @@ export class ProjectDb {
     this.db.exec("DELETE FROM journal WHERE state = 'undone'; UPDATE journal SET state = 'fixed' WHERE state = 'done';");
   }
 
+  /**
+   * Format 6: each star map's lanes become routes of the type "Lane", and its two lane switches become
+   * part of its look (see world-model/star-upgrade.ts). Earlier undo steps that changed lanes were
+   * recorded against the old form, so when any map had lanes they become fixed history; the backup
+   * taken just before holds the project exactly as it was.
+   */
+  private upgradeRoutes(): void {
+    const spaces = this.db.prepare('SELECT * FROM map_space').all() as unknown as MapSpaceRow[];
+    const stars = new Set((this.db.prepare('SELECT id FROM star').all() as Array<{ id: string }>).map((r) => r.id));
+    const up = upgradeRoutesTo6(spaces, stars);
+    if (up.spaces.length === 0) return;
+    for (const c of up.spaces) this.applyRow({ table: 'map_space', before: c.before, after: c.after });
+    for (const r of up.routes) this.applyRow({ table: 'star_route', before: null, after: r });
+    if (up.lanesMoved) this.db.exec("DELETE FROM journal WHERE state = 'undone'; UPDATE journal SET state = 'fixed' WHERE state = 'done';");
+  }
+
   /** Read another file of this project (a version or a backup) as the current format understands it. */
   private readOlder(file: string): Snapshot {
     const s = readSnapshot(file);
     const v = Number((s.meta ?? []).find((m) => m.key === 'schema_version')?.value ?? SCHEMA_VERSION);
     const s4 = v < 4 ? upgradeSnapshotTo4(s, () => this.resources.starCatalogue()) : s;
-    return v < 5 ? { ...s4, entity_type: [...(s4.entity_type ?? []), ...typeRowsFor5(s4.entity_type ?? [])] } : s4;
+    const s5 = v < 5 ? { ...s4, entity_type: [...(s4.entity_type ?? []), ...typeRowsFor5(s4.entity_type ?? [])] } : s4;
+    return v < 6 ? upgradeSnapshotTo6(s5) : s5;
   }
 
   close(): void {
@@ -394,7 +413,7 @@ export function readSnapshot(file: string): Snapshot {
 export function diffSnapshots(from: Snapshot, to: Snapshot): RowDiff[] {
   const diffs: RowDiff[] = [];
   // Deletions in reverse dependency order, inserts and updates in forward order.
-  const order: TableName[] = ['meta', 'entity_type', 'event_type', 'map_space', 'face', 'vertex', 'segment', 'layer', 'entity', 'event', 'effect', 'sequence', 'event_group', 'event_group_member', 'star', 'star_group', 'star_group_member'];
+  const order: TableName[] = ['meta', 'entity_type', 'event_type', 'map_space', 'face', 'vertex', 'segment', 'layer', 'entity', 'event', 'effect', 'sequence', 'event_group', 'event_group_member', 'star', 'star_group', 'star_group_member', 'star_route', 'star_place', 'star_region'];
   const keyedAll = (rows: AnyRow[] | undefined, t: TableName) => new Map((rows ?? []).map((r) => [(r as unknown as Record<string, string | number>)[TABLES[t].key], r]));
   // The file format version describes the file, not the project's content: never restored.
   const keyed = (rows: AnyRow[] | undefined, t: TableName) => {

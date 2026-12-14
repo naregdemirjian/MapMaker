@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store, type StarMode, type StarTool, type Tool } from '../store.ts';
 import { STAR_RANKS, STAR_VISIBILITY, type Star } from '../../world-model/stars.ts';
-import { STAR_TOOLS, addStarAt, filterStars, growSelection, newGroup } from './tools.ts';
+import { STAR_TOOLS, addStarAt, filterStars, growSelection, newGroup, placeAt, textAt, wrapRegion } from './tools.ts';
 import { STAR_MODES, powersOf } from '../components/Panels.tsx';
 import { TERRITORY_TOOLS, zonesOf, newEntity } from './territory.ts';
 import { borderSettings } from '../../star-borders/settings.ts';
 import * as cmd from '../../domain/commands.ts';
+import { routeScene, routeTypesOf, routeTypeName, routeTitle, PLACE_KINDS, REGION_KINDS } from '../../world-model/routes.ts';
+import { starMapSettings } from '../../world-model/star-map.ts';
 
 /** The menu opened by right-clicking the map: actions for the star under the pointer (or the whole selection it belongs to), or for the empty place. */
 export function StarContextMenu() {
@@ -56,8 +58,11 @@ export function StarContextMenu() {
         })}
         <button onClick={act(() => { toStars(); newGroup(ids); })} data-testid="menu-new-group"><span className="tick">+</span> New group of {many ? 'these stars' : 'this star'}…</button>
         <div className="ctx-sep" />
-        {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'lane', laneFrom: star.id, measure: [] }); })} data-testid="menu-lane">Start a lane here</button>}
-        {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'measure', measure: [{ starId: star.id }], laneFrom: null }); })}>Measure from here</button>}
+        {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'route', routeDraft: [{ star: star.id }], measure: [] }); })} data-testid="menu-route">Start a route here</button>}
+        {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'place', measure: [], routeDraft: [] }); placeAt({ starId: star.id }); })} data-testid="menu-place">Put a place here</button>}
+        {!many && <button onClick={act(() => { toStars(); s.set({ starTool: 'measure', measure: [{ starId: star.id }], routeDraft: [] }); })}>Measure from here</button>}
+        {many && <button onClick={act(() => { toStars(); s.set({ dialog: 'network' }); })} data-testid="menu-network">Join these stars with routes…</button>}
+        {many && <button onClick={act(() => { toStars(); wrapRegion(ids); })} data-testid="menu-wrap">Make a region round these stars</button>}
         <button onClick={act(() => { toStars(); s.selectStars(ids, 'replace'); const n = growSelection(s.starNeighbourRange || 8); s.toast(n ? `${n} more ${n === 1 ? 'star' : 'stars'} within ${s.starNeighbourRange || 8} light-years selected.` : `No other star lies within ${s.starNeighbourRange || 8} light-years.`); })} data-testid="menu-near">
           Select the stars within {s.starNeighbourRange || 8} light-years
         </button>
@@ -66,6 +71,7 @@ export function StarContextMenu() {
         <button className="danger-item" onClick={act(() => s.execute((w) => cmd.deleteStars(w, ids)))} data-testid="menu-delete">Delete {many ? who : 'this star'}</button>
       </> : <>
         {m.at && <button onClick={act(() => { toStars(); addStarAt(m.at![0], m.at![1]); })} data-testid="menu-add">Add a star here</button>}
+        {m.at && <button onClick={act(() => { toStars(); s.set({ starTool: 'text' }); textAt(m.at![0], m.at![1]); })} data-testid="menu-text">Write text here</button>}
         <button onClick={act(() => { toStars(); s.selectStars(filterStars(scene, s.starFilter).filter((x) => x.visibility !== 2 || s.showHiddenStars).map((x) => x.id)); })}>Select every star in the list</button>
         {s.starIds.length > 0 && <button onClick={act(() => s.set({ selection: null }))}>Clear the selection</button>}
         <button onClick={act(() => s.goHome())}>Show the whole map</button>
@@ -124,6 +130,19 @@ function search(text: string): Found[] {
   for (const e of zonesOf(w)) push({ key: e.id, kind: 'Neutral zone', title: e.name, swatch: e.color, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'entity', id: e.id }, paintValue: e.id }); } }, score(e.name) + 1);
   for (const a of b.alliances) push({ key: a.id, kind: 'Alliance', title: a.name, swatch: a.color, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'alliance', id: a.id } }); } }, score(a.name) + 1);
   for (const l of b.lines) push({ key: l.id, kind: 'Treaty line', title: l.name, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'treaty', id: l.id } }); } }, q ? score(l.name) : 0);
+  // Routes, places and regions of this map.
+  const things = routeScene(w, s.spaceId), types = routeTypesOf(starMapSettings(w.get('map_space', s.spaceId))?.routeTypes ?? []);
+  const look = (sel: { kind: 'route' | 'place' | 'region'; id: string }, list: 'routes' | 'places') => () => { s.setStarMode('stars'); s.set({ selection: sel, starList: list }); };
+  command('network', 'Join stars with routes…', () => { s.setStarMode('stars'); s.set({ dialog: 'network' }); }, 'network,lanes,connect,join,web');
+  for (const r of things.routes) {
+    const title = routeTitle(r, scene.byId);
+    push({ key: r.id, kind: routeTypeName(types, r.type), title, detail: `${r.stops.length} stops`, run: look({ kind: 'route', id: r.id }, 'routes') }, Math.max(score(title), q ? score(routeTypeName(types, r.type)) - 10 : 0) + 1);
+  }
+  for (const p of things.places) {
+    const title = p.kind === 'text' ? p.text : p.name || (PLACE_KINDS.find((k) => k[0] === p.kind)?.[1] ?? 'Place');
+    push({ key: p.id, kind: PLACE_KINDS.find((k) => k[0] === p.kind)?.[1] ?? 'Place', title, run: look({ kind: 'place', id: p.id }, 'places') }, q ? score(title) + 1 : 0);
+  }
+  for (const r of things.regions) push({ key: r.id, kind: REGION_KINDS.find((k) => k[0] === r.kind)?.[1] ?? 'Region', title: r.name || 'Unnamed region', run: look({ kind: 'region', id: r.id }, 'places') }, q ? score(r.name) + 1 : 0);
   if (q) {
     for (const st of scene.stars) {
       const sc = Math.max(score(st.name), st.original !== st.name ? score(st.original) - 5 : 0, st.designation ? score(st.designation) - 8 : 0);
@@ -151,7 +170,7 @@ export function Palette() {
   return (
     <div className="palette-back" onMouseDown={(e) => e.target === e.currentTarget && close()} data-testid="palette">
       <div className="palette">
-        <input autoFocus value={text} placeholder="Find a star, group, power, alliance, tool or command…" data-testid="palette-input"
+        <input autoFocus value={text} placeholder="Find a star, group, route, place, power, tool or command…" data-testid="palette-input"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') { e.preventDefault(); close(); }

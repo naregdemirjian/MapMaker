@@ -1,0 +1,920 @@
+// Routes, places, regions and the furniture of a star map (title block, legend, scale bar, compass,
+// date stamp), drawn from the project's rows (see world-model/routes.ts) and the map's look. Like the
+// rest of the renderer nothing here is stored and nothing is random: cloud textures come from fixed
+// arithmetic on each region's id, so every machine, the preview and every frame of an export agree.
+import type { View } from './camera.ts';
+import { lightYearsPerPixel } from './camera.ts';
+import { laneShape } from './stars.ts';
+import { planeToLonLat } from '../world-model/star-map.ts';
+import type { Star } from '../world-model/stars.ts';
+import {
+  openAt, stopPoints, legDistances, travelYears, yearsText, travelFraction, placePoint, withinRange, regionOutline, outlineCentre, routeTypeName,
+  PLACE_KINDS, REGION_KINDS, type Route, type Place, type Region, type RouteType, type StopPoint, type RouteScene,
+} from '../world-model/routes.ts';
+import type { Look, RouteLook } from '../star-look/look.ts';
+import { fontCss } from '../star-look/fields.ts';
+import { rgba, rgbOf, mix, luminance } from '../star-look/colour.ts';
+import { gregorian, type Instant } from '../core-time/index.ts';
+
+type P = [number, number];
+
+/** A place on the map (light-years) as a point of the picture (before the frame is turned). */
+function screenOf(view: View, x: number, y: number): P | null {
+  const p = view.projection(planeToLonLat(x, y));
+  return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null;
+}
+
+function dashes(kind: string, w: number): number[] {
+  if (kind === 'dashed') return [5 * w, 3.5 * w];
+  if (kind === 'dotted') return [0.01, 2.6 * w];
+  if (kind === 'dashdot') return [7 * w, 3 * w, 0.01, 3 * w];
+  if (kind === 'long') return [12 * w, 4 * w];
+  return [];
+}
+
+/** A whole number scrambled into a fraction from 0 to 1 (the same on every machine). */
+function hash(x: number, y: number, seed: number): number {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 2147483647);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function noise(x: number, y: number, seed: number): number {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed), c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+function clouds(x: number, y: number, seed: number): number {
+  return (noise(x, y, seed) * 4 + noise(x * 2.13 + 7.7, y * 2.13 - 3.1, seed + 1) * 2 + noise(x * 4.37 - 1.3, y * 4.37 + 9.2, seed + 2)) / 7;
+}
+function seedOf(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return (h >>> 0) % 100000;
+}
+const smooth = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// ---------------------------------------------------------------- routes
+
+/** One stretch of a route as drawn: points on screen, its real length, and where its label goes. */
+interface Leg {
+  pts: P[];
+  /** Screen length of each step, and the whole. */
+  steps: number[]; screen: number;
+  distance: number;
+  /** The label's anchor and the direction it stands off the line. */
+  ax: number; ay: number; nx: number; ny: number;
+  jump: boolean;
+}
+
+/** A route as it was last drawn, for picking it with the mouse (points before the frame is turned). */
+export interface DrawnRoute { id: string; pts: P[] }
+
+function stepLengths(pts: P[]): { steps: number[]; screen: number } {
+  const steps: number[] = [];
+  let screen = 0;
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); steps.push(d); screen += d; }
+  return { steps, screen };
+}
+
+/** A smooth curve through points (Catmull-Rom), each span cut into `n` steps. */
+function smoothThrough(pts: P[], n = 14, closed = false): P[] {
+  if (pts.length < 3 && !closed) return pts;
+  const out: P[] = [];
+  const at = (i: number): P => (closed ? pts[(i + pts.length) % pts.length] : pts[Math.max(0, Math.min(pts.length - 1, i))]);
+  const spans = closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < spans; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      out.push([
+        0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+      ]);
+    }
+  }
+  if (!closed) out.push(pts[pts.length - 1]);
+  return out;
+}
+
+/** The stretches of a route on screen. Stretches to a star that is not shown are left out. */
+function legsOf(route: Route, points: StopPoint[], view: View, rl: RouteLook, shown: Set<string>): Leg[] {
+  const pxPerLy = 1 / lightYearsPerPixel(view);
+  const seen = (p: StopPoint) => !p.star || shown.has(p.star.id);
+  const scr = points.map((p) => screenOf(view, p.x, p.y));
+  const dist = legDistances(points);
+  const legs: Leg[] = [];
+  if (route.path === 'free') {
+    // One smooth curve through every shown stop; each stretch between two stops is a leg of it.
+    const keep = points.map((p, i) => (seen(p) && scr[i] ? i : -1)).filter((i) => i >= 0);
+    if (keep.length < 2) return legs;
+    const n = 14, curve = smoothThrough(keep.map((i) => scr[i]!), n);
+    for (let k = 0; k + 1 < keep.length; k++) {
+      const pts = curve.slice(k * n, k * n + n + 1);
+      const { steps, screen } = stepLengths(pts);
+      const mid = pts[Math.floor(pts.length / 2)], before = pts[Math.max(0, Math.floor(pts.length / 2) - 1)];
+      const len = Math.hypot(mid[0] - before[0], mid[1] - before[1]) || 1;
+      let nx = (mid[1] - before[1]) / len, ny = -(mid[0] - before[0]) / len;
+      if (ny > 0) { nx = -nx; ny = -ny; }
+      let d = 0;
+      for (let i = keep[k]; i < keep[k + 1]; i++) d += dist[i];
+      legs.push({ pts, steps, screen, distance: d, ax: mid[0], ay: mid[1], nx, ny, jump: false });
+    }
+    return legs;
+  }
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i], b = points[i + 1], p = scr[i], q = scr[i + 1];
+    if (!p || !q || !seen(a) || !seen(b)) continue;
+    const jump = route.path === 'jump';
+    const sh = laneShape(a, b, p[0], p[1], q[0], q[1], pxPerLy, jump ? true : rl.arcs);
+    // A jump's faint arc always rises a little, so it reads as a leap and not a road.
+    const lift = jump ? Math.max(0, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.18) : 0;
+    const cx = sh.cx + sh.nx * lift, cy = sh.cy + sh.ny * lift;
+    const straight = Math.abs(cx - (p[0] + q[0]) / 2) < 0.01 && Math.abs(cy - (p[1] + q[1]) / 2) < 0.01;
+    const n = straight ? 1 : 24;
+    const pts: P[] = [];
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, s = 1 - t;
+      pts.push([s * s * p[0] + 2 * s * t * cx + t * t * q[0], s * s * p[1] + 2 * s * t * cy + t * t * q[1]]);
+    }
+    const { steps, screen } = stepLengths(pts);
+    legs.push({ pts, steps, screen, distance: dist[i], ax: (p[0] + 2 * cx + q[0]) / 4, ay: (p[1] + 2 * cy + q[1]) / 4, nx: sh.nx, ny: sh.ny, jump });
+  }
+  return legs;
+}
+
+/** The part of a leg from its start to fraction f of its screen length. */
+function legUpTo(leg: Leg, f: number): P[] {
+  if (f >= 1) return leg.pts;
+  if (f <= 0) return [leg.pts[0]];
+  const want = leg.screen * f, out: P[] = [leg.pts[0]];
+  let done = 0;
+  for (let i = 0; i < leg.steps.length; i++) {
+    if (done + leg.steps[i] >= want) {
+      const g = leg.steps[i] > 0 ? (want - done) / leg.steps[i] : 0;
+      const a = leg.pts[i], b = leg.pts[i + 1];
+      out.push([a[0] + (b[0] - a[0]) * g, a[1] + (b[1] - a[1]) * g]);
+      return out;
+    }
+    done += leg.steps[i];
+    out.push(leg.pts[i + 1]);
+  }
+  return out;
+}
+
+/** Where along the legs fraction f of the real journey is (legs share the journey by their real lengths), with the heading there. */
+function alongLegs(legs: Leg[], f: number): { leg: number; g: number; x: number; y: number; angle: number } | null {
+  if (!legs.length) return null;
+  const total = legs.reduce((a, l) => a + Math.max(1e-9, l.distance), 0);
+  let want = Math.max(0, Math.min(1, f)) * total;
+  for (let i = 0; i < legs.length; i++) {
+    const d = Math.max(1e-9, legs[i].distance);
+    if (want <= d + 1e-12 || i === legs.length - 1) {
+      const g = Math.max(0, Math.min(1, want / d));
+      const part = legUpTo(legs[i], g);
+      const end = part[part.length - 1];
+      const prev = part.length > 1 ? part[part.length - 2] : legs[i].pts[1] ?? end;
+      const angle = part.length > 1 ? Math.atan2(end[1] - prev[1], end[0] - prev[0]) : Math.atan2(prev[1] - end[1], prev[0] - end[0]);
+      return { leg: i, g, x: end[0], y: end[1], angle };
+    }
+    want -= d;
+  }
+  return null;
+}
+
+function strokePts(ctx: CanvasRenderingContext2D, pts: P[]): void {
+  if (pts.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.stroke();
+}
+
+function arrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + Math.cos(angle) * size, y + Math.sin(angle) * size);
+  ctx.lineTo(x + Math.cos(angle + 2.5) * size, y + Math.sin(angle + 2.5) * size);
+  ctx.lineTo(x + Math.cos(angle + Math.PI) * size * 0.35, y + Math.sin(angle + Math.PI) * size * 0.35);
+  ctx.lineTo(x + Math.cos(angle - 2.5) * size, y + Math.sin(angle - 2.5) * size);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Arrowheads every `gap` pixels along some points. */
+function chevrons(ctx: CanvasRenderingContext2D, pts: P[], gap: number, size: number): void {
+  let next = gap / 2, done = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    while (d > 0 && next <= done + d) {
+      const g = (next - done) / d;
+      arrowHead(ctx, a[0] + (b[0] - a[0]) * g, a[1] + (b[1] - a[1]) * g, Math.atan2(b[1] - a[1], b[0] - a[0]), size);
+      next += gap;
+    }
+    done += d;
+  }
+}
+
+function marker(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, r: number, angle: number): void {
+  ctx.beginPath();
+  if (kind === 'ship') { arrowHead(ctx, x, y, angle, r * 1.5); return; }
+  if (kind === 'diamond') { ctx.moveTo(x, y - r * 1.3); ctx.lineTo(x + r * 1.3, y); ctx.lineTo(x, y + r * 1.3); ctx.lineTo(x - r * 1.3, y); ctx.closePath(); ctx.fill(); return; }
+  if (kind === 'ring') { ctx.arc(x, y, r * 1.1, 0, Math.PI * 2); ctx.lineWidth = r * 0.5; ctx.stroke(); return; }
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export interface RouteDrawing {
+  routes: Route[]; byId: Map<string, Star>; shown: Set<string>; t: Instant; look: Look; types: RouteType[];
+  /** Halo colour behind writing. */
+  halo: string;
+}
+
+/**
+ * Every route open at the moment: lines from stop to stop (arcs where they show depth), smooth free
+ * paths, or faint leaps with a portal ring at each end for jumps; with arrows, stop marks, what is
+ * written along them and, on a journey, the traveller and the line drawing itself on. Returns where
+ * each was drawn, for picking.
+ */
+export function drawRoutes(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawing): DrawnRoute[] {
+  const out: DrawnRoute[] = [];
+  const u = view.unit;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const route of d.routes) {
+    if (!route.visible || !openAt(route, d.t)) continue;
+    const rl = d.look.route(route.id, route.type);
+    const points = stopPoints(route, d.byId);
+    if (points.length < 2) continue;
+    const legs = legsOf(route, points, view, rl, d.shown);
+    if (!legs.length) continue;
+    out.push({ id: route.id, pts: legs.flatMap((l) => l.pts) });
+    const width = rl.width * u, colour = rl.colour;
+    // How far the traveller has come, and how much of the line is drawn: all of it, or (as the line
+    // draws itself on) only what has been travelled, the rest faint or not yet there.
+    const f = travelFraction(route, d.t);
+    const moving = f !== null && f >= 0 && f <= 1;
+    const pos = moving ? alongLegs(legs, f) : null;
+    const all = legs.map((l) => l.pts);
+    let strong: P[][] = all, faint: P[][] = [];
+    const whole = f === null || rl.trail === 'whole' || f >= 1;
+    if (!whole && f! < 0) { strong = []; faint = all; }
+    else if (!whole && pos) {
+      strong = []; faint = [];
+      legs.forEach((leg, i) => {
+        if (i < pos.leg) strong.push(leg.pts);
+        else if (i > pos.leg) faint.push(leg.pts);
+        else {
+          const part = legUpTo(leg, pos.g);
+          if (part.length > 1) strong.push(part);
+          const rest = legUpTo({ ...leg, pts: [...leg.pts].reverse(), steps: [...leg.steps].reverse() }, 1 - pos.g);
+          if (rest.length > 1) faint.push(rest);
+        }
+      });
+    }
+    if (rl.trail !== 'ahead') faint = [];
+    const line = (sets: P[][], alpha: number): void => {
+      if (!sets.length || alpha <= 0) return;
+      const jumpy = route.path === 'jump';
+      ctx.save();
+      ctx.globalAlpha = rl.opacity * alpha * (jumpy ? 0.55 : 1);
+      if (rl.glow > 0 && !jumpy) {
+        ctx.setLineDash([]);
+        ctx.strokeStyle = rgba(colour, 0.14 * rl.glow); ctx.lineWidth = width * 6; for (const s of sets) strokePts(ctx, s);
+        ctx.strokeStyle = rgba(colour, 0.22 * rl.glow); ctx.lineWidth = width * 3; for (const s of sets) strokePts(ctx, s);
+      }
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = jumpy ? width * 0.8 : width;
+      ctx.setLineDash(dashes(jumpy && rl.dash === 'solid' ? 'dotted' : rl.dash, width));
+      for (const s of sets) strokePts(ctx, s);
+      ctx.restore();
+    };
+    line(strong, 1);
+    line(faint, 0.28);
+    if (!strong.length && !moving) continue;
+    ctx.setLineDash([]);
+    ctx.fillStyle = colour;
+    ctx.strokeStyle = colour;
+    // Portal rings at the ends of every jump.
+    if (route.path === 'jump') for (const leg of legs) for (const e of [leg.pts[0], leg.pts[leg.pts.length - 1]]) {
+      ctx.save();
+      ctx.globalAlpha = rl.opacity;
+      ctx.lineWidth = Math.max(1, width * 0.8);
+      ctx.beginPath(); ctx.arc(e[0], e[1], 6 * u + width, 0, Math.PI * 2); ctx.stroke();
+      if (rl.glow > 0) { ctx.strokeStyle = rgba(colour, 0.25 * rl.glow); ctx.lineWidth = width * 3; ctx.beginPath(); ctx.arc(e[0], e[1], 6 * u + width, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    }
+    ctx.globalAlpha = rl.opacity;
+    ctx.fillStyle = colour;
+    const arrowSize = Math.max(4 * u, width * 3.2);
+    if (rl.arrows === 'along') for (const s of strong) chevrons(ctx, s, 110 * u, arrowSize * 0.8);
+    if (rl.arrows === 'end' && whole) {
+      const last = legs[legs.length - 1].pts, a = last[last.length - 2] ?? last[0], b = last[last.length - 1];
+      arrowHead(ctx, b[0], b[1], Math.atan2(b[1] - a[1], b[0] - a[0]), arrowSize);
+    }
+    if (rl.stops) for (const leg of legs) for (const e of [leg.pts[0], leg.pts[leg.pts.length - 1]]) {
+      ctx.beginPath(); ctx.arc(e[0], e[1], Math.max(2 * u, width * 1.4), 0, Math.PI * 2); ctx.fill();
+    }
+    // What is written along it.
+    if (rl.label !== 'none') {
+      const size = 14 * rl.labelSize * u;
+      ctx.font = `600 ${size.toFixed(1)}px ${fontCss(d.look.get('lanes.font'))}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = size * 0.22;
+      const write = (text: string, x: number, y: number): void => {
+        ctx.strokeStyle = d.halo; ctx.strokeText(text, x, y);
+        ctx.fillStyle = colour; ctx.fillText(text, x, y);
+      };
+      if (rl.label === 'name') {
+        const text = route.name.trim() || (route.travel?.who.trim() ?? '');
+        const leg = legs.reduce((a, b) => (b.screen > a.screen ? b : a));
+        if (text && leg.screen > ctx.measureText(text).width * 0.6) {
+          const mid = Math.floor(leg.pts.length / 2), a = leg.pts[Math.max(0, mid - 1)], b = leg.pts[Math.min(leg.pts.length - 1, mid + 1)];
+          let angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+          if (angle > Math.PI / 2) angle -= Math.PI; else if (angle < -Math.PI / 2) angle += Math.PI;
+          const off = size * 0.85;
+          ctx.save();
+          ctx.translate(leg.ax + leg.nx * off, leg.ay + leg.ny * off);
+          ctx.rotate(angle);
+          write(text, 0, 0);
+          ctx.restore();
+        }
+      } else for (const leg of legs) {
+        let text = '';
+        if (rl.label === 'distance') text = `${leg.distance.toFixed(1)} ly`;
+        else {
+          const years = travelYears(route, legs.reduce((a, l) => a + l.distance, 0));
+          if (years === 0) text = 'jump';
+          else if (years !== null) { const total = legs.reduce((a, l) => a + l.distance, 0); text = yearsText(total > 0 ? (years * leg.distance) / total : years); }
+        }
+        if (!text) continue;
+        // Beside the stretch's highest point, clear of the line whichever way it runs.
+        const off = size * 0.8 + (Math.abs(leg.nx) * ctx.measureText(text).width) / 2;
+        write(text, leg.ax + leg.nx * off, leg.ay + leg.ny * off);
+      }
+    }
+    // The traveller.
+    if (moving && pos) {
+      const r = 5 * u * rl.travellerSize;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = rl.travellerColour;
+      ctx.strokeStyle = rl.travellerColour;
+      ctx.save();
+      ctx.shadowColor = rgba(rl.travellerColour, 0.8);
+      ctx.shadowBlur = 8 * u;
+      marker(ctx, rl.traveller, pos.x, pos.y, r, pos.angle);
+      ctx.restore();
+      const who = route.travel?.who.trim() ?? '';
+      if (rl.travellerName && who) {
+        const size = 14 * u * Math.max(0.8, rl.labelSize);
+        ctx.font = `600 ${size.toFixed(1)}px ${fontCss(d.look.get('lanes.font'))}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = size * 0.24;
+        ctx.strokeStyle = d.halo; ctx.strokeText(who, pos.x + r * 2.2, pos.y - r * 1.6);
+        ctx.fillStyle = rl.travellerColour; ctx.fillText(who, pos.x + r * 2.2, pos.y - r * 1.6);
+      }
+    }
+  }
+  ctx.restore();
+  return out;
+}
+
+// ---------------------------------------------------------------- places
+
+/** A place as it was last drawn, for picking it with the mouse. */
+export interface DrawnPlace { id: string; x: number; y: number; r: number }
+
+const KIND_SYMBOL: Record<string, string> = { station: 'square', battle: 'burst', fleet: 'triangle', anomaly: 'spiral', marker: 'diamond' };
+
+/** One symbol of a place, centred on (x, y), `r` across from its middle. */
+export function placeSymbol(ctx: CanvasRenderingContext2D, symbol: string, x: number, y: number, r: number, colour: string, outline: string, angle = 0): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((angle * Math.PI) / 180);
+  ctx.fillStyle = colour;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = Math.max(1, r * 0.28);
+  ctx.lineJoin = 'round';
+  const shape = (): void => {
+    ctx.beginPath();
+    switch (symbol) {
+      case 'ring': ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2, true); break;
+      case 'diamond': ctx.moveTo(0, -r * 1.25); ctx.lineTo(r, 0); ctx.lineTo(0, r * 1.25); ctx.lineTo(-r, 0); ctx.closePath(); break;
+      case 'square': ctx.rect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7); ctx.rect(-r * 0.35, -r * 0.35, r * 0.7, r * 0.7); break;
+      case 'triangle': ctx.moveTo(0, -r * 1.2); ctx.lineTo(r * 1.05, r * 0.8); ctx.lineTo(-r * 1.05, r * 0.8); ctx.closePath(); break;
+      case 'star': for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.45 : r * 1.2; if (i) ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); else ctx.moveTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); break;
+      case 'burst': for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 8, q = i % 2 ? r * 0.55 : r * 1.3; if (i) ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); else ctx.moveTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); break;
+      case 'cross': { const w = r * 0.32; ctx.rect(-r, -w, 2 * r, 2 * w); ctx.rect(-w, -r, 2 * w, 2 * r); break; }
+      case 'flag': ctx.rect(-r * 0.75, -r * 1.3, r * 0.22, r * 2.4); ctx.moveTo(-r * 0.55, -r * 1.3); ctx.lineTo(r * 0.95, -r * 0.85); ctx.lineTo(-r * 0.55, -r * 0.35); ctx.closePath(); break;
+      case 'spiral': ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2, true); ctx.moveTo(r * 0.3, 0); ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2); break;
+      default: ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+    }
+  };
+  shape();
+  ctx.stroke();
+  ctx.fill('evenodd');
+  if (symbol === 'cross') { ctx.fill(); }
+  ctx.restore();
+}
+
+/** The symbol a place is drawn with. */
+export function symbolOf(p: Pick<Place, 'kind' | 'symbol'>): string {
+  return p.symbol || KIND_SYMBOL[p.kind] || 'dot';
+}
+
+/** Words written along a curve of `bend` (−1 to 1: a half circle down to a half circle up) centred on (x, y), turned by `angle` degrees. */
+function curvedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, angle: number, bend: number, spacing: number, halo: string, haloWidth: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((angle * Math.PI) / 180);
+  const em = parseFloat(ctx.font.replace(/^.*?(\d+(?:\.\d+)?)px.*$/, '$1')) || 16;
+  const widths = [...text].map((ch) => ctx.measureText(ch).width + spacing * em);
+  const total = widths.reduce((a, b) => a + b, 0) - spacing * em;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = haloWidth;
+  ctx.strokeStyle = halo;
+  if (Math.abs(bend) < 0.02) {
+    let at = -total / 2;
+    for (let i = 0; i < widths.length; i++) {
+      const ch = text[i], cx = at + (widths[i] - spacing * em) / 2;
+      if (haloWidth > 0) ctx.strokeText(ch, cx, 0);
+      ctx.fillText(ch, cx, 0);
+      at += widths[i];
+    }
+  } else {
+    // Along a circle whose arc is the text's width: the stronger the bend, the smaller the circle.
+    const sweep = Math.abs(bend) * Math.PI, radius = total / sweep, up = bend > 0 ? 1 : -1;
+    let at = -total / 2;
+    for (let i = 0; i < widths.length; i++) {
+      const mid = at + (widths[i] - spacing * em) / 2, a = mid / radius;
+      ctx.save();
+      ctx.translate(Math.sin(a) * radius, up * (radius - Math.cos(a) * radius));
+      ctx.rotate(up * a);
+      if (haloWidth > 0) ctx.strokeText([...text][i], 0, 0);
+      ctx.fillText([...text][i], 0, 0);
+      ctx.restore();
+      at += widths[i];
+    }
+  }
+  ctx.restore();
+}
+
+export interface PlaceDrawing {
+  places: Place[]; byId: Map<string, Star>; stars: Star[]; shown: Set<string>; t: Instant; look: Look;
+}
+
+/** Range rings, under everything else a place draws (so stars in reach stay visible). */
+export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDrawing): void {
+  const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
+  for (const p of d.places) {
+    if (p.kind !== 'range' || !p.visible || !openAt(p, d.t)) continue;
+    const at = placePoint(p, d.byId);
+    if (!at || (at.star && !d.shown.has(at.star.id))) continue;
+    const c = screenOf(view, at.x, at.y);
+    if (!c) continue;
+    const pl = d.look.place(p.id, p.kind), r = p.radius * pxPerLy;
+    ctx.save();
+    if (d.look.num('range.fill') > 0) { ctx.fillStyle = rgba(pl.colour, d.look.num('range.fill')); ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = pl.colour;
+    ctx.lineWidth = 1.4 * u * pl.scale;
+    ctx.setLineDash(dashes(d.look.str('range.dash'), 1.4 * u));
+    ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    if (d.look.on('range.stars') && at.star) {
+      ctx.lineWidth = 1.1 * u;
+      ctx.strokeStyle = rgba(pl.colour, 0.85);
+      for (const s of withinRange(at.star, p.radius, d.stars, at.star.id)) {
+        if (!d.shown.has(s.id)) continue;
+        const q = screenOf(view, s.x, s.y);
+        if (q) { ctx.beginPath(); ctx.arc(q[0], q[1], 7 * u, 0, Math.PI * 2); ctx.stroke(); }
+      }
+    }
+    // Its reach, written on the ring.
+    const label = `${p.name.trim() ? `${p.name.trim()} · ` : ''}${Number(p.radius.toFixed(1))} ly`;
+    const size = 12 * u * d.look.num('places.labelSize');
+    ctx.font = `600 ${size.toFixed(1)}px ${fontCss(d.look.get('places.font'))}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.lineWidth = size * 0.24;
+    ctx.strokeStyle = d.look.str('places.outline');
+    ctx.strokeText(label, c[0], c[1] - r - 3 * u);
+    ctx.fillStyle = pl.colour;
+    ctx.fillText(label, c[0], c[1] - r - 3 * u);
+    ctx.restore();
+  }
+}
+
+/** Places open at the moment: symbols with their names, and free text. Returns where each was drawn, for picking. */
+export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDrawing): DrawnPlace[] {
+  const out: DrawnPlace[] = [];
+  const u = view.unit, look = d.look;
+  for (const p of d.places) {
+    if (!p.visible || !openAt(p, d.t) || p.kind === 'range') continue;
+    const at = placePoint(p, d.byId);
+    if (!at || (at.star && !d.shown.has(at.star.id))) continue;
+    const c = screenOf(view, at.x, at.y);
+    if (!c) continue;
+    const pl = look.place(p.id, p.kind);
+    if (p.kind === 'text') {
+      const size = 16 * u * look.num('text.size') * p.size * pl.scale;
+      const text = look.on('text.upper') ? p.text.toUpperCase() : p.text;
+      ctx.save();
+      ctx.font = `${look.on('text.italic') ? 'italic ' : ''}600 ${size.toFixed(1)}px ${fontCss(look.get('text.font'))}`;
+      ctx.fillStyle = pl.colour;
+      curvedText(ctx, text, c[0], c[1], p.angle, p.bend, look.num('text.spacing'), look.str('places.outline'), size * 0.18);
+      ctx.restore();
+      out.push({ id: p.id, x: c[0], y: c[1], r: Math.max(12 * u, ctx.measureText(text).width / 2) });
+      continue;
+    }
+    const r = 6 * u * look.num('places.size') * p.size * pl.scale;
+    // At a star the symbol sits just above it, so the star stays in sight.
+    const x = c[0], y = at.star ? c[1] - r * 1.9 - 3 * u : c[1];
+    placeSymbol(ctx, symbolOf(p), x, y, r, pl.colour, look.str('places.outline'), p.kind === 'fleet' ? p.angle : 0);
+    out.push({ id: p.id, x, y, r: r * 1.4 });
+    const named = pl.name === 'always' || (pl.name !== 'never' && look.on('places.labels'));
+    if (named && p.name.trim()) {
+      const year = p.kind === 'battle' && look.on('places.dates') && p.opens ? ` (${gregorian.format(p.opens, 'year')})` : '';
+      const text = `${p.name.trim()}${year}`, size = 13 * u * look.num('places.labelSize');
+      ctx.save();
+      ctx.font = `600 ${size.toFixed(1)}px ${fontCss(look.get('places.font'))}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = size * 0.24;
+      ctx.strokeStyle = look.str('places.outline');
+      ctx.strokeText(text, x + r * 1.6, y);
+      ctx.fillStyle = p.kind === 'battle' ? pl.colour : look.str('places.labelColour');
+      ctx.fillText(text, x + r * 1.6, y);
+      ctx.restore();
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- regions
+
+/** A region as it was last drawn, for picking it with the mouse. */
+export interface DrawnRegion { id: string; ring: P[] }
+
+export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look }
+
+/** Distance from a point to the nearest edge of a ring, positive inside. */
+function signedDistance(x: number, y: number, ring: P[]): number {
+  let best = Infinity, inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j], [bx, by] = ring[i];
+    if ((by > y) !== (ay > y) && x < ((ax - bx) * (y - by)) / (ay - by) + bx) inside = !inside;
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const f = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+    best = Math.min(best, Math.hypot(x - ax - dx * f, y - ay - dy * f));
+  }
+  return inside ? best : -best;
+}
+
+export class RegionPainter {
+  private kept = new Map<string, { canvas: OffscreenCanvas; x: number; y: number; w: number; h: number }>();
+
+  /** The soft body of one region (its fill, clouds and edge), worked out small over its box on screen and laid on enlarged. */
+  private body(view: View, region: Region, ring: P[], colour: string, fill: number, cloud: number, edge: string, key: string): { canvas: OffscreenCanvas; x: number; y: number; w: number; h: number } | null {
+    const hit = this.kept.get(key);
+    if (hit) return hit;
+    const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
+    const soft = edge === 'soft' ? 26 * u : 1.2 * u;
+    const ragged = region.kind === 'rift' ? 1.6 : region.kind === 'nebula' ? 1.2 : 0;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const pad = soft + ragged * pxPerLy + 4;
+    x0 = Math.max(-view.width, x0 - pad); y0 = Math.max(-view.height, y0 - pad); x1 = Math.min(2 * view.width, x1 + pad); y1 = Math.min(2 * view.height, y1 + pad);
+    const w = x1 - x0, h = y1 - y0;
+    if (!(w > 1 && h > 1)) return null;
+    const cols = Math.max(16, Math.min(260, Math.round(w / 3))), rows = Math.max(16, Math.min(260, Math.round((cols * h) / w)));
+    const canvas = new OffscreenCanvas(cols, rows);
+    const g = canvas.getContext('2d')!;
+    const img = g.createImageData(cols, rows);
+    const seed = seedOf(region.id), [tx, ty] = view.projection.translate(), k = pxPerLy;
+    const base = rgbOf(colour), light = rgbOf(mix(colour, '#ffffff', 0.35));
+    // Clouds are worked out in light-years, so they stay put on the map as the camera moves.
+    const size = 5.5;
+    for (let j = 0, o = 0; j < rows; j++) {
+      const sy = y0 + ((j + 0.5) / rows) * h;
+      for (let i = 0; i < cols; i++, o += 4) {
+        const sx = x0 + ((i + 0.5) / cols) * w;
+        const lx = (sx - tx) / k, ly = -(sy - ty) / k;
+        let dist = signedDistance(sx, sy, ring);
+        if (ragged) dist += (noise(lx / 2.2, ly / 2.2, seed + 5) - 0.5) * 2 * ragged * k;
+        const a = edge === 'soft' ? smooth(-soft * 0.15, soft, dist) : smooth(-soft, soft, dist);
+        if (a <= 0) continue;
+        const c = clouds(lx / size, ly / size, seed);
+        const v = smooth(0.3, 0.75, c);
+        let dens: number;
+        if (region.kind === 'nebula') dens = Math.min(1, fill * 1.4 * ((1 - cloud) + cloud * 2.4 * v));
+        else if (region.kind === 'rift') dens = Math.min(0.92, fill * 3.6 * ((1 - cloud * 0.4) + cloud * 0.4 * v));
+        else dens = fill * ((1 - cloud * 0.5) + cloud * 0.5 * 2 * v);
+        const m = region.kind === 'nebula' ? smooth(0.35, 0.8, clouds(lx / size * 0.7 + 13, ly / size * 0.7 - 7, seed + 9)) : 0;
+        img.data[o] = base[0] + (light[0] - base[0]) * m; img.data[o + 1] = base[1] + (light[1] - base[1]) * m; img.data[o + 2] = base[2] + (light[2] - base[2]) * m;
+        img.data[o + 3] = 255 * Math.max(0, Math.min(1, a * dens));
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const kept = { canvas, x: x0, y: y0, w, h };
+    if (this.kept.size > 60) this.kept.delete(this.kept.keys().next().value!);
+    this.kept.set(key, kept);
+    return kept;
+  }
+
+  /** Every region open at the moment: soft nebulae, striped hazards, dark rifts and tinted zones, with their names. */
+  draw(ctx: CanvasRenderingContext2D, view: View, d: RegionDrawing): DrawnRegion[] {
+    const out: DrawnRegion[] = [];
+    const u = view.unit, look = d.look;
+    const edge = look.str('regions.edge');
+    for (const region of d.regions) {
+      if (!region.visible || !openAt(region, d.t)) continue;
+      const outline = regionOutline(region, d.byId);
+      if (outline.length < 3) continue;
+      let ring = outline.map(([x, y]) => screenOf(view, x, y)).filter((p): p is P => !!p);
+      if (ring.length < 3) continue;
+      // A region drawn by hand is smoothed into a natural curve; one wrapped round stars is round already.
+      if (region.points) ring = smoothThrough(ring, 8, true);
+      out.push({ id: region.id, ring });
+      const rl = look.region(region.id, region.kind);
+      const key = `${view.key}|${region.id}|${JSON.stringify(outline)}|${rl.colour}|${rl.fill}|${rl.clouds}|${edge}|${region.kind}`;
+      const body = this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key);
+      if (body) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(body.canvas as CanvasImageSource, body.x, body.y, body.w, body.h);
+        ctx.restore();
+      }
+      const path = new Path2D();
+      ring.forEach((p, i) => (i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])));
+      path.closePath();
+      if (region.kind === 'hazard') {
+        // Warning stripes across a hazard.
+        ctx.save();
+        ctx.clip(path);
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+        ctx.strokeStyle = rgba(rl.colour, Math.min(1, 0.25 + rl.fill));
+        ctx.lineWidth = 3 * u;
+        ctx.beginPath();
+        const gap = 14 * u;
+        for (let s = x0 - (y1 - y0); s < x1; s += gap) { ctx.moveTo(s, y1); ctx.lineTo(s + (y1 - y0), y0); }
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (edge === 'dashed' || edge === 'solid' || region.kind === 'hazard' || region.kind === 'zone') {
+        const line = edge === 'none' ? null : edge === 'soft' ? (region.kind === 'hazard' ? 'dashed' : 'solid') : edge;
+        if (line) {
+          ctx.save();
+          ctx.strokeStyle = rgba(region.kind === 'rift' ? mix(rl.colour, '#808080', 0.5) : rl.colour, edge === 'soft' ? 0.55 : 0.9);
+          ctx.lineWidth = (edge === 'soft' ? 1.1 : 1.6) * u;
+          ctx.setLineDash(line === 'dashed' ? [7 * u, 5 * u] : []);
+          ctx.stroke(path);
+          ctx.restore();
+        }
+      }
+      if (rl.name !== 'never' && region.name.trim()) {
+        const [cx, cy] = outlineCentre(ring);
+        const size = 18 * u * look.num('regions.nameSize');
+        const text = region.name.trim();
+        const dark = luminance(String(look.str('background.colour'))) < 0.5;
+        const colour = region.kind === 'rift' ? look.str('names.colour') : mix(rl.colour, dark ? '#ffffff' : '#000000', 0.35);
+        ctx.save();
+        ctx.font = `${look.on('regions.nameItalic') ? 'italic ' : ''}600 ${size.toFixed(1)}px ${fontCss(look.get('regions.nameFont'))}`;
+        ctx.fillStyle = rgba(colour, 0.92);
+        curvedText(ctx, text, cx, cy, 0, 0, look.num('regions.nameSpacing'), look.str('names.halo'), size * 0.16);
+        ctx.restore();
+      }
+    }
+    return out;
+  }
+}
+
+// ---------------------------------------------------------------- map furniture
+
+export interface Furniture {
+  title: string; subtitle: string;
+  /** Powers holding ground at the moment, in the order listed. */
+  powers: Array<{ name: string; colour: string }>;
+  routes: RouteScene['routes']; places: Place[]; regions: Region[]; types: RouteType[];
+  t: Instant; look: Look; real: boolean;
+}
+
+interface Piece { w: number; h: number; draw(x: number, y: number): void }
+
+/** The size the legend, scale bar and compass are written at, on a 1920-wide frame. */
+const LEGEND_TEXT = 15;
+
+/**
+ * How far up from its corner the scale bar reaches (its margin plus its height), so the screen's
+ * zoom buttons can stand clear of it. `unit` is the frame's width over 1920.
+ */
+export function scaleBarReach(unit: number, size: number, margin: number): number {
+  const text = LEGEND_TEXT * unit * size, pad = 12 * unit * size;
+  return margin * unit + text * 1.6 + 10 * unit + pad * 1.4;
+}
+
+/**
+ * The title block, legend, scale bar, compass and date stamp, in the corners of the frame (never
+ * turned with it). Pieces that share a corner stack, in that order, from the corner inwards.
+ */
+export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furniture): void {
+  const look = f.look, u = view.unit;
+  const panel = look.str('legend.panel'), panelAlpha = look.num('legend.panelOpacity'), ink = look.str('legend.colour');
+  const font = fontCss(look.get('legend.font')), scale = look.num('legend.size');
+  const pad = 12 * u * scale;
+  const corners: Record<string, Piece[]> = { tl: [], tr: [], bl: [], br: [] };
+  const box = (x: number, y: number, w: number, h: number): void => {
+    if (panelAlpha <= 0) return;
+    ctx.fillStyle = rgba(panel, panelAlpha);
+    ctx.beginPath();
+    const r = 6 * u;
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    ctx.fill();
+  };
+
+  // ---- Title block
+  if (look.on('legend.title') && f.title.trim()) {
+    const ts = 34 * u * look.num('legend.titleSize'), ss = ts * 0.46;
+    const title = look.on('legend.titleUpper') ? f.title.trim().toUpperCase() : f.title.trim();
+    const tf = `700 ${ts.toFixed(1)}px ${fontCss(look.get('legend.titleFont'))}`, sf = `400 ${ss.toFixed(1)}px ${font}`;
+    ctx.font = tf; const tw = ctx.measureText(title).width + (look.on('legend.titleUpper') ? title.length * ts * 0.06 : 0);
+    ctx.font = sf; const sw = f.subtitle.trim() ? ctx.measureText(f.subtitle.trim()).width : 0;
+    const w = Math.max(tw, sw) + pad * 2, h = ts * 1.15 + (sw ? ss * 1.5 : 0) + pad * 1.4;
+    corners[look.str('legend.titlePos')]?.push({
+      w, h, draw: (x, y) => {
+        box(x, y, w, h);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.font = tf; ctx.fillStyle = look.str('legend.titleColour');
+        if ('letterSpacing' in ctx && look.on('legend.titleUpper')) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(ts * 0.06).toFixed(1)}px`;
+        ctx.fillText(title, x + pad, y + pad * 0.7);
+        if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px';
+        if (sw) { ctx.font = sf; ctx.fillStyle = rgba(ink, 0.85); ctx.fillText(f.subtitle.trim(), x + pad, y + pad * 0.7 + ts * 1.15); }
+      },
+    });
+  }
+
+  // ---- Legend: built from what the map shows at the moment
+  if (look.on('legend.key')) {
+    type Row = { label: string; sample(x: number, y: number, w: number, h: number): void };
+    const rows: Array<Row | string> = [];
+    const size = LEGEND_TEXT * u * scale, rowH = size * 1.7, sampleW = 34 * u * scale;
+    if (look.on('legend.powers') && f.powers.length) {
+      rows.push('Powers');
+      for (const p of f.powers) rows.push({ label: p.name, sample: (x, y, w, h) => { ctx.fillStyle = rgba(p.colour, 0.55); ctx.fillRect(x, y + h * 0.2, w, h * 0.6); ctx.strokeStyle = p.colour; ctx.lineWidth = 2 * u; ctx.strokeRect(x, y + h * 0.2, w, h * 0.6); } });
+    }
+    if (look.on('legend.routes')) {
+      const used = new Set(f.routes.filter((r) => r.visible && openAt(r, f.t)).map((r) => r.type));
+      const kinds = f.types.filter((t) => used.has(t.id));
+      if (kinds.length) {
+        rows.push('Routes');
+        for (const k of kinds) {
+          const rl = look.route('', k.id);
+          const jumpy = f.routes.some((r) => r.type === k.id && r.path === 'jump');
+          rows.push({
+            label: routeTypeName(f.types, k.id), sample: (x, y, w, h) => {
+              const lw = rl.width * u;
+              ctx.save();
+              ctx.globalAlpha = rl.opacity;
+              ctx.lineCap = 'round';
+              if (rl.glow > 0) { ctx.strokeStyle = rgba(rl.colour, 0.2 * rl.glow); ctx.lineWidth = lw * 4; ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke(); }
+              ctx.strokeStyle = rl.colour; ctx.lineWidth = lw;
+              ctx.setLineDash(dashes(jumpy && rl.dash === 'solid' ? 'dotted' : rl.dash, lw));
+              ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke();
+              ctx.setLineDash([]);
+              if (rl.arrows !== 'none') { ctx.fillStyle = rl.colour; arrowHead(ctx, x + w, y + h / 2, 0, Math.max(4 * u, lw * 3)); }
+              ctx.restore();
+            },
+          });
+        }
+      }
+    }
+    if (look.on('legend.places')) {
+      const kinds = PLACE_KINDS.filter(([k]) => k !== 'text' && f.places.some((p) => p.kind === k && p.visible && openAt(p, f.t)));
+      const regionKinds = REGION_KINDS.filter(([k]) => f.regions.some((r) => r.kind === k && r.visible && openAt(r, f.t)));
+      if (kinds.length || regionKinds.length) rows.push('Places');
+      for (const [k, name] of kinds) {
+        const pl = look.place('', k);
+        rows.push({
+          label: name, sample: (x, y, w, h) => {
+            if (k === 'range') { ctx.strokeStyle = pl.colour; ctx.lineWidth = 1.4 * u; ctx.setLineDash(dashes(look.str('range.dash'), 1.4 * u)); ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, h * 0.38, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); return; }
+            placeSymbol(ctx, KIND_SYMBOL[k] ?? 'dot', x + w / 2, y + h / 2, h * 0.28, pl.colour, look.str('places.outline'));
+          },
+        });
+      }
+      for (const [k, name] of regionKinds) {
+        const colour = look.str(`regions.${k}`);
+        rows.push({ label: name, sample: (x, y, w, h) => { ctx.fillStyle = rgba(colour, k === 'rift' ? 0.75 : 0.5); ctx.fillRect(x, y + h * 0.15, w, h * 0.7); if (k === 'hazard') { ctx.strokeStyle = colour; ctx.lineWidth = 1.2 * u; ctx.setLineDash([4 * u, 3 * u]); ctx.strokeRect(x, y + h * 0.15, w, h * 0.7); ctx.setLineDash([]); } } });
+      }
+    }
+    if (rows.length) {
+      ctx.font = `600 ${size.toFixed(1)}px ${font}`;
+      const textW = Math.max(...rows.map((r) => ctx.measureText(typeof r === 'string' ? r.toUpperCase() : r.label).width));
+      const w = pad * 2 + sampleW + 10 * u + textW, h = pad * 2 + rows.length * rowH;
+      corners[look.str('legend.keyPos')]?.push({
+        w, h, draw: (x, y) => {
+          box(x, y, w, h);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          rows.forEach((r, i) => {
+            const ry = y + pad + i * rowH;
+            if (typeof r === 'string') {
+              ctx.font = `700 ${(size * 0.82).toFixed(1)}px ${font}`;
+              ctx.fillStyle = rgba(ink, 0.7);
+              ctx.fillText(r.toUpperCase(), x + pad, ry + rowH / 2);
+              return;
+            }
+            ctx.save(); r.sample(x + pad, ry + rowH * 0.15, sampleW, rowH * 0.7); ctx.restore();
+            ctx.font = `600 ${size.toFixed(1)}px ${font}`;
+            ctx.fillStyle = ink;
+            ctx.fillText(r.label, x + pad + sampleW + 10 * u, ry + rowH / 2);
+          });
+        },
+      });
+    }
+  }
+
+  // ---- Scale bar
+  if (look.on('legend.scale')) {
+    const pxPerLy = 1 / lightYearsPerPixel(view);
+    const lengths = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
+    const ly = lengths.find((l) => l * pxPerLy >= 110 * u * scale) ?? lengths[lengths.length - 1];
+    const bar = ly * pxPerLy, size = LEGEND_TEXT * u * scale;
+    const w = bar + pad * 2, h = scaleBarReach(u, scale, 0);
+    corners[look.str('legend.scalePos')]?.push({
+      w, h, draw: (x, y) => {
+        box(x, y, w, h);
+        const bx = x + pad, by = y + pad * 0.7 + size * 1.6 + 4 * u;
+        ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1.6 * u;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bar, by); ctx.stroke();
+        for (const k of [0, 0.5, 1]) { ctx.beginPath(); ctx.moveTo(bx + bar * k, by - (k === 0.5 ? 4 : 7) * u); ctx.lineTo(bx + bar * k, by + (k === 0.5 ? 0 : 0)); ctx.stroke(); }
+        ctx.fillRect(bx, by - 3 * u, bar / 2, 3 * u);
+        ctx.font = `600 ${size.toFixed(1)}px ${font}`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText(`${ly} light-year${ly === 1 ? '' : 's'}`, bx + bar / 2, by - 8 * u);
+      },
+    });
+  }
+
+  // ---- Compass: towards the galactic centre (the top of the map), turned with the camera
+  if (look.on('legend.compass')) {
+    const size = LEGEND_TEXT * u * scale, r = 22 * u * scale;
+    const o = screenOf(view, 0, 0), up = screenOf(view, 0, 10);
+    const turn = (view.rotation * Math.PI) / 180;
+    const a0 = o && up ? Math.atan2(up[1] - o[1], up[0] - o[0]) : -Math.PI / 2;
+    const a = a0 + turn;
+    const word = f.real ? 'Galactic centre' : 'Coreward';
+    ctx.font = `600 ${size.toFixed(1)}px ${font}`;
+    const w = Math.max(r * 2, ctx.measureText(word).width) + pad * 2, h = r * 2 + size * 1.6 + pad * 1.6;
+    corners.br.push({
+      w, h, draw: (x, y) => {
+        box(x, y, w, h);
+        const cx = x + w / 2, cy = y + pad + r;
+        ctx.strokeStyle = rgba(ink, 0.6); ctx.lineWidth = 1.2 * u;
+        ctx.beginPath(); ctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = ink;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        ctx.lineTo(cx + Math.cos(a + 2.7) * r * 0.45, cy + Math.sin(a + 2.7) * r * 0.45);
+        ctx.lineTo(cx + Math.cos(a + Math.PI) * r * 0.2, cy + Math.sin(a + Math.PI) * r * 0.2);
+        ctx.lineTo(cx + Math.cos(a - 2.7) * r * 0.45, cy + Math.sin(a - 2.7) * r * 0.45);
+        ctx.closePath(); ctx.fill();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText(word, cx, cy + r + 6 * u);
+      },
+    });
+  }
+
+  // ---- Date stamp
+  if (look.on('legend.date') && Number.isFinite(f.t.day)) {
+    const size = 24 * u * look.num('legend.dateSize');
+    const text = gregorian.format(f.t, look.on('legend.dateYear') ? 'year' : 'day');
+    const df = `700 ${size.toFixed(1)}px ${fontCss(look.get('legend.titleFont'))}`;
+    ctx.font = df;
+    const w = ctx.measureText(text).width + pad * 2, h = size * 1.25 + pad * 1.2;
+    corners[look.str('legend.datePos')]?.push({
+      w, h, draw: (x, y) => {
+        box(x, y, w, h);
+        ctx.font = df; ctx.fillStyle = look.str('legend.titleColour');
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText(text, x + pad, y + pad * 0.6);
+      },
+    });
+  }
+
+  const margin = look.num('legend.margin') * u, gap = 10 * u;
+  ctx.save();
+  for (const [corner, pieces] of Object.entries(corners)) {
+    let along = margin;
+    for (const p of pieces) {
+      const x = corner[1] === 'l' ? margin : view.width - margin - p.w;
+      const y = corner[0] === 't' ? along : view.height - along - p.h;
+      ctx.save(); p.draw(x, y); ctx.restore();
+      along += p.h + gap;
+    }
+  }
+  ctx.restore();
+}

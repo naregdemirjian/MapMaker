@@ -1,5 +1,6 @@
 // Third interface test: star maps. An invented star field and the real stars, worked on in the
-// star-map workspace (stars, groups, lanes, territory, style and themes), then exported and reopened.
+// star-map workspace (stars, groups, routes, places, regions, territory, style, themes and the legend),
+// then exported and reopened.
 // Run after building: node --disable-warning=ExperimentalWarning e2e/star-map.e2e.ts
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -19,7 +20,12 @@ const read = <T>(expr: string): Promise<T> => h.page.evaluate(`(() => { const s 
 const stars = () => read<StarInfo[]>('s.scene.stars.map((x) => ({ id: x.id, name: x.name, x: x.x, y: x.y, height: x.height, lon: x.lon, lat: x.lat, distance: x.distance, cls: x.cls, rank: x.rank, visibility: x.visibility, locked: x.locked, source: x.source }))');
 const star = async (name: string): Promise<StarInfo> => { const s = (await stars()).find((x) => x.name === name); assert.ok(s, `there is no star called ${name}`); return s; };
 const where = async (name: string): Promise<Pt> => { const s = await star(name); return h.toPage([s.lon, s.lat]); };
-const settings = () => read<{ lanes: [string, string][]; radiusLy: number; names: boolean }>('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars');
+const settings = () => read<{ radiusLy: number; names: boolean; title: string; routeTypes: Array<{ id: string; name: string }> }>('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars');
+/** The routes, places and regions of the star map being worked on, as stored. */
+const routes = () => read<Array<{ id: string; type: string; name: string; stops: Array<{ star?: string; x?: number; y?: number }>; travel: { who: string } | null }>>('s.world.all("star_route").filter((r) => r.space_id === s.spaceId).map((r) => ({ id: r.id, type: r.type, name: r.name, stops: JSON.parse(r.stops), travel: JSON.parse(r.travel) }))');
+const places = () => read<Array<{ id: string; kind: string; name: string; star_id: string; opens: string; data: Record<string, unknown> }>>('s.world.all("star_place").filter((r) => r.space_id === s.spaceId).map((r) => ({ id: r.id, kind: r.kind, name: r.name, star_id: r.star_id, opens: r.opens, data: JSON.parse(r.data) }))');
+const regions = () => read<Array<{ id: string; kind: string; name: string; shape: { points?: number[][]; stars?: string[]; margin?: number } }>>('s.world.all("star_region").filter((r) => r.space_id === s.spaceId).map((r) => ({ id: r.id, kind: r.kind, name: r.name, shape: JSON.parse(r.shape) }))');
+const count = (table: string) => read<number>(`s.world.all("${table}").filter((r) => r.space_id === s.spaceId).length`);
 const groups = () => read<Array<{ name: string; size: number }>>('s.scene.groups.map((g) => ({ name: g.name, size: g.members.size }))');
 const text = async (testId: string) => (await h.page.getByTestId(testId).textContent()) ?? '';
 /** Wait until something read from the live state is true. */
@@ -92,6 +98,21 @@ const redrawn = async (from: number, what: string): Promise<number> => {
   }
   throw new Error(`Nothing on the map changed: ${what}`);
 };
+/** A point of the map's plane near (x, y) at least `clear` light-years from every star: open space to click on. */
+const openSpot = async (x: number, y: number, clear = 3): Promise<[number, number]> => {
+  const list = await stars();
+  for (let r = 0; r < 30; r += 0.5) for (let a = 0; a < 360; a += 15) {
+    const px = x + r * Math.cos((a * Math.PI) / 180), py = y + r * Math.sin((a * Math.PI) / 180);
+    if (list.every((st) => Math.hypot(st.x - px, st.y - py) >= clear)) return [px, py];
+  }
+  throw new Error(`no open space near ${x}, ${y}`);
+};
+/** Whether a page point is on the map canvas, clear of its edges. */
+const onMap = (p: Pt) => h.page.evaluate(([x, y]) => {
+  const r = (document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement).getBoundingClientRect();
+  return x > r.left + 30 && x < r.right - 30 && y > r.top + 30 && y < r.bottom - 30;
+}, p);
+const ctrlClick = async (p: Pt) => { await h.page.keyboard.down('Control'); await h.page.mouse.click(p[0], p[1]); await h.page.keyboard.up('Control'); };
 /** Move the pointer off the map's stars, so no hover card or ring is in the way of a reading. */
 const pointerAway = async () => { const { cx, cy } = await h.centre(); await h.page.mouse.move(cx - 400, cy + 300); await h.page.waitForTimeout(120); };
 
@@ -318,7 +339,7 @@ try {
     await h.saved();
   });
 
-  await h.step('Lanes that arc with depth, real distances, measuring', async () => {
+  await h.step('A route that arcs with depth, real distances, measuring', async () => {
     const list = await stars();
     const home = list[0], far = await star('Lighthouse');
     const a = await h.toPage([home.lon, home.lat]), b = await h.toPage([far.lon, far.lat]);
@@ -331,18 +352,24 @@ try {
     assert.ok(m.includes(`${real.toFixed(2)} light-years in space`), m);
     assert.ok(m.includes(`${Math.hypot(far.x - home.x, far.y - home.y).toFixed(2)} light-years on the map`), m);
     await h.screenshot('measure');
-    // The Lane tool: home star to the Lighthouse, 12 light-years above the plane.
+    // The Route tool: home star to the Lighthouse, 12 light-years above the plane; Enter lays it.
     await page.keyboard.press('l');
     await page.mouse.click(a[0], a[1]);
-    assert.match(await text('tool-options'), new RegExp(`From ${home.name}`));
+    assert.match(await text('route-draft'), new RegExp(`1 stop: from ${home.name}`));
     await page.mouse.click(b[0], b[1]);
-    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.lanes.length === 1');
-    assert.deepEqual((await settings()).lanes, [[home.id, far.id].sort()]);
-    await page.getByTestId('list-lanes').click();
-    assert.ok(((await page.getByTestId('lane-row').textContent()) ?? '').includes(`${real.toFixed(1)} ly`));
+    assert.match(await text('route-draft'), new RegExp(`2 stops, ${real.toFixed(1)} light-years`));
+    await page.keyboard.press('Enter');
+    await until('s.world.all("star_route").length === 1');
+    const [route] = await routes();
+    assert.deepEqual([route.type, route.stops], ['lane', [{ star: home.id }, { star: far.id }]]);
+    await page.getByTestId('route-panel').waitFor();
+    assert.ok((await text('route-facts')).includes(`${real.toFixed(1)} light-years`), 'the route\'s panel gives its real length');
+    await page.getByTestId('list-routes').click();
+    assert.ok((await text('route-row')).includes(`${real.toFixed(1)} ly`));
     await page.keyboard.press('v');
+    await page.keyboard.press('Escape');
     await pointerAway();
-    // The lane rises off the straight line by its apex; with arcs off it is straight.
+    // The route rises off the straight line by its apex; with arcs off it is straight.
     const pxPerLy = (await h.toPage(at(1, 0)))[0] - (await h.toPage(at(0, 0)))[0];
     const sh = laneShape(home, far, a[0], a[1], b[0], b[1], pxPerLy, true);
     assert.ok(Math.hypot(sh.ax - (a[0] + b[0]) / 2, sh.ay - (a[1] + b[1]) / 2) > 8, 'the arc is clearly off the straight line');
@@ -354,36 +381,38 @@ try {
       for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 130 && d[i + 2] - d[i] > 25) n++;
       return n;
     }, p);
-    assert.ok(await blue([sh.ax, sh.ay]) > 0, 'the lane passes through its apex');
-    await h.screenshot('lane-arcs-with-depth');
+    assert.ok(await blue([sh.ax, sh.ay]) > 0, 'the route passes through its apex');
+    await h.screenshot('route-arcs-with-depth');
     await page.getByTestId('mode-style').click();
     await page.getByTestId('style-left').waitFor();
     assert.equal(await page.getByTestId('tool-rail').count(), 0, 'Style mode has no tools to pick up by accident');
-    await page.getByTestId('style-cat-lanes').click();
-    // (Without the written distance, which would move to the straight lane and could land where the arc was.)
-    await page.getByTestId('star-lane-distances-toggle').uncheck();
-    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.laneDistances === false');
-    await page.getByTestId('star-lane-arcs-toggle').uncheck();
+    await page.getByTestId('style-cat-routes').click();
+    // (Without the written distance, which would move to the straight line and could land where the arc was.)
+    await page.getByTestId('look-lanes.label').selectOption('none');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.set?.["lanes.label"] === "none"');
+    await page.getByTestId('look-lanes.arcs').uncheck();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.set?.["lanes.arcs"] === false');
     await page.waitForTimeout(150);
     assert.equal(await blue([sh.ax, sh.ay]), 0, 'with arcs off nothing is drawn at the apex');
     await page.getByTestId('hint-undo').click();
-    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.laneArcs !== false');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.set?.["lanes.arcs"] === undefined');
     await page.waitForTimeout(200);
     assert.ok(await blue([sh.ax, sh.ay]) > 0, 'undo brings the arc back');
     await page.getByTestId('hint-undo').click();
-    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.laneDistances !== false');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.set?.["lanes.label"] === undefined');
     // Stalks only for one group's stars.
     await page.getByTestId('style-cat-depth').click();
     await page.getByTestId('star-stalks-toggle').check();
     assert.match((await page.getByTestId('star-depth-for').textContent()) ?? '', /Only “The Shoals”/);
     await page.getByTestId('hint-undo').click();
     await page.getByTestId('mode-stars').click();
-    // The star's own panel lists the lane and can remove it.
+    // The star's own panel lists the route through it; the route's panel deletes it.
     await page.mouse.click(b[0], b[1]);
-    await page.getByTestId('star-lane-row').getByRole('button', { name: 'Remove' }).click();
-    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.lanes.length === 0');
+    await page.getByTestId('star-route-row').click();
+    await page.getByTestId('route-delete').click();
+    await until('s.world.all("star_route").length === 0');
     await page.getByTestId('hint-undo').click();
-    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.lanes.length === 1');
+    await until('s.world.all("star_route").length === 1');
     await h.saved();
   });
 
@@ -404,6 +433,169 @@ try {
     await page.keyboard.press('Enter');
     await page.getByTestId('group-panel').waitFor();
     await page.keyboard.press('Escape');
+  });
+
+  await h.step('Routes of many stops and kinds, a traveller, a network; places, free text, regions; the legend', async () => {
+    await page.getByTestId('home-view').click();
+    await pointerAway();
+    const shown = (await stars()).filter((x) => x.visibility === 0 && Math.hypot(x.x, x.y) < 14);
+    const [p, q, r] = [shown[1], shown[2], shown[3]];
+    const pp = await h.toPage([p.lon, p.lat]), qq = await h.toPage([q.lon, q.lat]), rr = await h.toPage([r.lon, r.lat]);
+    const gap = await openSpot((p.x + q.x) / 2, (p.y + q.y) / 2);
+    const gp = await h.toPage(at(gap[0], gap[1]));
+    // Right-click a star to start a route there; a stop in open space; double-click the last stop to lay it.
+    await page.mouse.click(pp[0], pp[1], { button: 'right' });
+    await page.getByTestId('menu-route').click();
+    assert.equal(await read<string>('s.starTool'), 'route');
+    await page.getByTestId('route-type').selectOption('trade');
+    await page.mouse.click(gp[0], gp[1]);
+    await page.mouse.dblclick(qq[0], qq[1]);
+    await until('s.world.all("star_route").length === 2');
+    const gold = (await routes()).find((x) => x.type === 'trade')!;
+    assert.deepEqual([gold.stops.length, gold.stops[0].star, gold.stops[1].star, gold.stops[2].star], [3, p.id, undefined, q.id], 'a star, open space, a star');
+    await page.getByTestId('route-panel').waitFor();
+    assert.equal(await page.getByTestId('route-stop').count(), 3);
+    await page.getByTestId('route-name').fill('The Gold Road');
+    await page.getByTestId('route-name').press('Enter');
+    // A traveller between two dates: it moves along, and the line draws itself on behind it.
+    await page.getByTestId('route-traveller').check();
+    await page.getByTestId('route-traveller-name').fill('The Caravan');
+    await page.getByTestId('route-traveller-name').press('Enter');
+    await page.getByTestId('route-depart').fill('2300'); await page.getByTestId('route-depart').press('Enter');
+    await page.getByTestId('route-arrive').fill('2320'); await page.getByTestId('route-arrive').press('Enter');
+    await until('s.world.all("star_route").some((r) => r.travel.includes("The Caravan") && r.name === "The Gold Road")');
+    await blur();
+    // A later departure carries the arrival along rather than being refused.
+    assert.equal(await page.locator('.toast.error', { hasText: 'set off before arriving' }).count(), 0, 'no refusal over the dates');
+    assert.match(await page.getByTestId('route-arrive').inputValue(), /2320/);
+    await page.keyboard.press('Escape');
+    await setDate('2302');
+    await pointerAway();
+    const early = await checksum();
+    await setDate('2316');
+    await redrawn(early, 'the traveller moves on');
+    await h.screenshot('route-with-traveller');
+    // A kind of route of the map's own.
+    await page.getByTestId('list-routes').click();
+    await page.getByTestId('route-kinds-toggle').click();
+    await page.getByTestId('route-kind-new').fill('Pilgrim road');
+    await page.getByTestId('route-kind-new').press('Enter');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.routeTypes.length === 1');
+    assert.equal((await settings()).routeTypes[0].name, 'Pilgrim road');
+    await blur();
+    // Join three stars with the shortest web, as one step.
+    await page.keyboard.press('v');
+    await page.mouse.click(pp[0], pp[1]);
+    await ctrlClick(qq);
+    await ctrlClick(rr);
+    await until('s.starIds.length === 3');
+    await page.getByTestId('open-network').click();
+    await page.getByTestId('network-dialog').waitFor();
+    await page.getByTestId('network-how').selectOption('web');
+    await page.getByTestId('network-type').selectOption('lane');
+    assert.match(await text('network-count-result'), /Makes 2 new lanes/);
+    await h.screenshot('join-stars');
+    await page.getByTestId('network-confirm').click();
+    await until('s.world.all("star_route").length === 4');
+    assert.match(await text('last-change'), /Join 3 stars with 2 lanes/);
+    // Ctrl+K finds a route by its name.
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('palette-input').fill('gold road');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('route-panel').waitFor();
+    assert.equal(await page.getByTestId('route-name').inputValue(), 'The Gold Road');
+    await blur();
+    // Places: a station at a star (named at once), a battle in open space with its date.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('p');
+    await page.getByTestId('place-kind').selectOption('station');
+    await page.mouse.click(rr[0], rr[1]);
+    await page.getByTestId('place-panel').waitFor();
+    await page.keyboard.type('Gate Station');
+    await page.keyboard.press('Enter');
+    await until('s.world.all("star_place").some((x) => x.name === "Gate Station")');
+    assert.equal((await places()).find((x) => x.name === 'Gate Station')!.star_id, r.id);
+    await page.getByTestId('place-kind').selectOption('battle');
+    const field = await openSpot(p.x - 4, p.y + 4);
+    const fp = await h.toPage(at(field[0], field[1]));
+    await page.mouse.click(fp[0], fp[1]);
+    await until('s.world.all("star_place").some((x) => x.kind === "battle")');
+    await page.getByTestId('place-name').fill('Battle of the Gap');
+    await page.getByTestId('place-name').press('Enter');
+    await page.getByTestId('place-opens').fill('2305'); await page.getByTestId('place-opens').press('Enter');
+    await until('s.world.all("star_place").some((x) => x.kind === "battle" && x.opens !== "null" && x.name === "Battle of the Gap")');
+    // Free text, written where it is clicked, curved.
+    await blur();
+    await page.keyboard.press('t');
+    const words = await openSpot(q.x + 3, q.y - 4);
+    const wp = await h.toPage(at(words[0], words[1]));
+    await page.mouse.click(wp[0], wp[1]);
+    await page.getByTestId('place-text').fill('THE DEEP');
+    await blur();
+    await until('s.world.all("star_place").some((x) => x.kind === "text" && x.data.includes("THE DEEP"))');
+    await page.getByTestId('place-bend').fill('0.5');
+    await blur();
+    await until('s.world.all("star_place").some((x) => x.kind === "text" && JSON.parse(x.data).bend === 0.5)');
+    // A nebula wrapped round three stars, then a hazard drawn by hand.
+    await page.keyboard.press('e');
+    await page.getByTestId('region-kind').selectOption('nebula');
+    await page.getByTestId('region-wrap').click();
+    for (const pt of [pp, qq, rr]) await page.mouse.click(pt[0], pt[1]);
+    assert.match(await text('region-draft'), /3 stars chosen/);
+    await page.keyboard.press('Enter');
+    await until('s.world.all("star_region").length === 1');
+    await page.getByTestId('region-panel').waitFor();
+    await page.keyboard.type('The Veil');
+    await page.keyboard.press('Enter');
+    await until('s.world.all("star_region").some((x) => x.name === "The Veil")');
+    assert.deepEqual((await regions())[0].shape.stars!.sort(), [p.id, q.id, r.id].sort());
+    await blur();
+    await page.getByTestId('region-draw').click();
+    await page.getByTestId('region-kind').selectOption('hazard');
+    const hz = await openSpot(-8, -8, 4);
+    for (const [dx, dy] of [[-2, -2], [2, -2], [0, 2]]) { const pt = await h.toPage(at(hz[0] + dx, hz[1] + dy)); await page.mouse.click(pt[0], pt[1]); }
+    assert.match(await text('region-draft'), /3 points/);
+    await page.keyboard.press('Enter');
+    await until('s.world.all("star_region").length === 2');
+    assert.equal((await regions())[1].shape.points!.length, 3);
+    await blur();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('v');
+    await page.getByTestId('list-places').click();
+    assert.deepEqual([await page.getByTestId('place-row').count(), await page.getByTestId('region-row').count()], [3, 2]);
+    await pointerAway();
+    await h.screenshot('places-and-regions');
+    // The legend and titles: a title of its own, the key, a scale bar, a compass and the date.
+    await page.getByTestId('mode-style').click();
+    await page.getByTestId('style-cat-legend').click();
+    await page.getByTestId('legend-title-text').fill('The Reach');
+    await page.getByTestId('legend-title-text').press('Enter');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.title === "The Reach"');
+    let before = await checksum();
+    for (const key of ['legend.key', 'legend.scale', 'legend.compass', 'legend.date']) {
+      await page.getByTestId(`look-${key}`).check();
+      await until(`JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.set?.["${key}"] === true`);
+      before = await redrawn(before, `${key} is drawn`);
+    }
+    await h.screenshot('legend-and-titles');
+    // Every trade lane at once: a wider line for the kind, not for plain lanes.
+    await page.getByTestId('style-cat-routes').click();
+    await page.getByTestId('style-route-kind').selectOption('trade');
+    await page.getByTestId('look-lanes.width').fill('5');
+    await blur();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.routeKinds?.trade?.["lanes.width"] === 5');
+    // One route's own look, reached from its panel in Stars mode.
+    await page.getByTestId('mode-stars').click();
+    await page.getByTestId('list-routes').click();
+    await page.getByTestId('route-row').filter({ hasText: 'The Gold Road' }).click();
+    await page.getByTestId('route-style').click();
+    await page.getByTestId('thing-look-panel').waitFor();
+    assert.match(await text('thing-look-panel'), /The look of The Gold Road/);
+    await page.getByTestId('look-lanes.dash').selectOption('dashed');
+    await until(`JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.routes?.["${gold.id}"]?.["lanes.dash"] === "dashed"`);
+    await page.getByTestId('mode-stars').click();
+    await page.keyboard.press('Escape');
+    await h.saved();
   });
 
   await h.step('The real stars as a template: exact, locked, yours to rename', async () => {
@@ -889,7 +1081,7 @@ try {
     await page.getByTestId('style-left').waitFor();
     assert.equal(await page.getByTestId('tool-rail').count(), 0, 'Style mode has no tools: nothing on the map is edited here');
     assert.equal(await text('theme-current'), 'Deep Field');
-    assert.equal(await page.getByTestId('style-categories').locator('.row').count(), 8);
+    assert.equal(await page.getByTestId('style-categories').locator('.row').count(), 10);
     assert.equal(await look(), null, 'a map nobody has styled stores no look');
     await page.getByTestId('home-view').click();
     await pointerAway();
@@ -1106,6 +1298,40 @@ try {
   });
 
   await h.step('Shots mode: a shot of the star map exports stars and names as their own passes', async () => {
+    // A route, a station and a region on this map, so that their passes have something in them.
+    await page.getByTestId('mode-stars').click();
+    await page.keyboard.press('Escape');
+    const vg = await star('Vega');
+    const vp = await h.toPage([vg.lon, vg.lat]);
+    assert.ok(await onMap(vp), 'Vega is on the map');
+    let next: StarInfo | null = null;
+    for (const x of (await stars()).filter((o) => o.id !== vg.id && o.visibility === 0).sort((m1, m2) => Math.hypot(m1.x - vg.x, m1.y - vg.y) - Math.hypot(m2.x - vg.x, m2.y - vg.y))) {
+      const xp = await h.toPage([x.lon, x.lat]);
+      if (await onMap(xp) && Math.hypot(xp[0] - vp[0], xp[1] - vp[1]) > 30) { next = x; break; }
+    }
+    assert.ok(next, 'a star near Vega is on the map too');
+    const np = await h.toPage([next.lon, next.lat]);
+    await page.mouse.click(vp[0], vp[1], { button: 'right' });
+    await page.getByTestId('menu-route').click();
+    await page.mouse.click(np[0], np[1]);
+    await page.keyboard.press('Enter');
+    await until('s.world.all("star_route").some((r) => r.space_id === s.spaceId)');
+    await page.mouse.click(np[0], np[1], { button: 'right' });
+    await page.getByTestId('menu-place').click();
+    await until('s.world.all("star_place").some((r) => r.space_id === s.spaceId)');
+    await blur();
+    await page.keyboard.press('v');
+    await page.mouse.click(vp[0], vp[1]);
+    await ctrlClick(np);
+    await page.mouse.click(vp[0], vp[1], { button: 'right' });
+    await page.getByTestId('menu-wrap').click();
+    await until('s.world.all("star_region").some((r) => r.space_id === s.spaceId)');
+    await blur();
+    await page.keyboard.press('Escape');
+    // A title, so the legend pass has its title block.
+    await page.getByTestId('map-title').fill('The Near Stars');
+    await page.getByTestId('map-title').press('Enter');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.title === "The Near Stars"');
     await page.getByTestId('mode-shots').click();
     await page.getByTestId('new-shot').click();
     await page.getByTestId('shot-editor').waitFor();
@@ -1121,7 +1347,7 @@ try {
     const dir = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
     const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
     const frames = (pass: string) => readdirSync(join(dir, pass)).filter((f) => f.endsWith('.png')).sort().map((f) => join(dir, pass, f));
-    const order = ['background', 'fills', 'borders', 'star-lanes', 'stars', 'star-names', 'labels', 'overlays'];
+    const order = ['background', 'regions', 'fills', 'borders', 'routes', 'stars', 'places', 'star-names', 'labels', 'legend', 'overlays'];
     assert.deepEqual(m.passes.map((p: any) => p.name).sort(), [...order, 'beauty'].sort());
     assert.ok(JSON.stringify(m).includes('HYG'), 'the manifest credits the star catalogue');
     assert.match(readFileSync(join(dir, 'COMPOSITING_GUIDE.txt'), 'utf8'), /HYG/);
@@ -1133,6 +1359,8 @@ try {
     assert.ok(Math.max(...[-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => pixel(stars0, vx + dx, vy + dy)[3]))) > 120, 'Vega is in the stars pass');
     assert.equal(pixel(stars0, ex, ey)[3], 0, 'empty space is transparent in the stars pass');
     assert.equal(pixel(readPNG(frames('fills')[0]), vx + 3, vy + 3)[3], 0, 'frame 1 (2340): Vega unclaimed');
+    const any = (pass: string) => { const img = readPNG(frames(pass)[0]); let n = 0; for (let i = 3; i < img.data.length; i += 4) if (img.data[i] > 40) n++; return n; };
+    for (const pass of ['regions', 'routes', 'places', 'legend']) assert.ok(any(pass) > 5, `the ${pass} pass has something in it (${any(pass)} pixels)`);
     assert.ok(pixel(readPNG(frames('fills')[5]), vx + 3, vy + 3)[3] > 12, 'frame 6 (2360): Vega claimed');
     // Stacked with Premiere's Normal blend, the passes reproduce the full picture.
     for (const f of [0, 5]) {
@@ -1194,13 +1422,16 @@ try {
     assert.equal(await text('theme-current'), 'Court maps');
     assert.equal(await page.getByTestId('own-look-row').count(), 2);
     await page.getByTestId('mode-stars').click();
+    assert.deepEqual([await count('star_route'), await count('star_place'), await count('star_region')], [1, 1, 1]);
     await page.getByTestId('world-select').selectOption({ label: 'The Reach' });
     await until('s.scene.stars.length === 61');
     const haven = await star('Haven'), light = await star('Lighthouse');
     assert.equal(haven.rank, 2);
     assert.equal(light.height, 12);
     assert.equal((await groups())[0].name, 'The Shoals');
-    assert.equal((await settings()).lanes.length, 1);
+    assert.deepEqual([await count('star_route'), await count('star_place'), await count('star_region')], [4, 3, 2]);
+    assert.equal((await routes()).find((x) => x.name === 'The Gold Road')?.travel?.who, 'The Caravan');
+    assert.deepEqual([(await settings()).title, (await settings()).routeTypes[0]?.name], ['The Reach', 'Pilgrim road']);
     await page.getByTestId('world-select').selectOption({ label: 'Earth' });
     await page.getByTestId('mode-world').waitFor();
     assert.equal(await page.getByTestId('tool-rail').count(), 0);
