@@ -169,9 +169,11 @@ The approved roadmap has 14 stages (0–13). Where each stands:
 ## Tests
 
 All pass as of 14 December 2026 on Linux (172 unit and randomised tests, 17 + 10 + 16 + 5 interface steps). On
-Windows (GitHub Actions) the stage 1 commit `da803b2`, the stage 2 commit `48c64ea` and the stage 3 commit `6b5bc83`
-each passed every step: type check, all unit tests, all four interface suites and the installer build. The stage 4
-commit's Windows run is recorded here once it has finished.
+Windows (GitHub Actions) the stage 1 commit `da803b2`, the stage 2 commit `48c64ea`, the stage 3 commit `6b5bc83`
+and stage 4 at commit `18067d6` each passed every step: type check, all unit tests, all four interface suites and
+the installer build. (The first stage 4 run, on `a3598f7`, failed one check of the star-map interface test: it
+counted bright pixels after territory names were switched off, which depends on how each system draws letters. The
+picture was right; the check now waits for the picture to change. Nothing in the software was altered.)
 
 | Suite | Count | What it proves |
 | --- | --- | --- |
