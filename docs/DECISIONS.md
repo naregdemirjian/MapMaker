@@ -526,6 +526,9 @@ break-away (split), merger, and change of reach.
   aside and the zoom buttons stand above it.
 - **Sector names** on the grid: a letter and number in every square or hexagon, or in every piece between two rings
   and two spokes.
+- **Place names keep clear.** A place's symbol sits just above its star, so the star stays in sight. Its name takes
+  the first side (right, left, above, below) where it covers no other place's symbol or name; when every side is
+  taken it sits on the right. Unlike star names, a place's name is never left out.
 - **Export passes**, in stacking order: background, regions, (land), fills, borders, routes, stars, places, star
   names, labels, legend, overlays, then the beauty pass. Regions sit under territory; places and the legend over
   the stars. The passes stack to exactly the full picture (checked by the star-map interface test).

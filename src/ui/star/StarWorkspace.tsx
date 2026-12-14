@@ -282,8 +282,8 @@ function RouteKinds({ counts }: { counts: Map<string, number> }) {
           <span className="muted">{counts.get(t.id) ?? 0}</span>
           <button className="small" title={`Change how every ${t.name.toLowerCase()} looks`} onClick={() => { s.setStarMode('style'); s.set({ selection: null, styleCat: 'routes', styleRouteKind: t.id }); }}>Style</button>
           {!t.builtin && <>
-            <button className="small" onClick={() => setNaming(t.id)} data-testid="route-kind-rename">Rename</button>
-            <button className="small" disabled={!!counts.get(t.id)} title={counts.get(t.id) ? 'Give its routes another kind first' : 'Delete this kind'} onClick={() => s.execute((w) => cmd.deleteRouteType(w, s.spaceId, t.id))} data-testid="route-kind-delete">Delete</button>
+            <button className="small" title="Rename this kind" aria-label="Rename this kind" onClick={() => setNaming(t.id)} data-testid="route-kind-rename">✎</button>
+            <button className="small" disabled={!!counts.get(t.id)} title={counts.get(t.id) ? 'Give its routes another kind first' : 'Delete this kind'} aria-label="Delete this kind" onClick={() => s.execute((w) => cmd.deleteRouteType(w, s.spaceId, t.id))} data-testid="route-kind-delete">×</button>
           </>}
         </div>
       ))}
@@ -295,8 +295,8 @@ function RouteKinds({ counts }: { counts: Map<string, number> }) {
 function NewKindRow() {
   const s = useStore();
   return (
-    <label className="inline">New kind
-      <TextFieldLite value="" placeholder="e.g. Smugglers' run" testId="route-kind-new" onCommit={(name) => s.execute((w) => cmd.addRouteType(w, s.spaceId, name))} />
+    <label>
+      <TextFieldLite value="" placeholder="New kind, e.g. Smugglers' run" testId="route-kind-new" onCommit={(name) => s.execute((w) => cmd.addRouteType(w, s.spaceId, name))} />
     </label>
   );
 }

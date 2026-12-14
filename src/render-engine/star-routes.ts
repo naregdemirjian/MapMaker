@@ -512,6 +512,8 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
 export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDrawing): DrawnPlace[] {
   const out: DrawnPlace[] = [];
   const u = view.unit, look = d.look;
+  // Names are placed after every symbol is down, each on the first side where it hides no symbol and no other name.
+  const names: Array<{ text: string; x: number; y: number; r: number; colour: string }> = [];
   for (const p of d.places) {
     if (!p.visible || !openAt(p, d.t) || p.kind === 'range') continue;
     const at = placePoint(p, d.byId);
@@ -538,18 +540,36 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
     const named = pl.name === 'always' || (pl.name !== 'never' && look.on('places.labels'));
     if (named && p.name.trim()) {
       const year = p.kind === 'battle' && look.on('places.dates') && p.opens ? ` (${gregorian.format(p.opens, 'year')})` : '';
-      const text = `${p.name.trim()}${year}`, size = 13 * u * look.num('places.labelSize');
-      ctx.save();
-      ctx.font = `600 ${size.toFixed(1)}px ${fontCss(look.get('places.font'))}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = size * 0.24;
-      ctx.strokeStyle = look.str('places.outline');
-      ctx.strokeText(text, x + r * 1.6, y);
-      ctx.fillStyle = p.kind === 'battle' ? pl.colour : look.str('places.labelColour');
-      ctx.fillText(text, x + r * 1.6, y);
-      ctx.restore();
+      names.push({ text: `${p.name.trim()}${year}`, x, y, r, colour: p.kind === 'battle' ? pl.colour : look.str('places.labelColour') });
     }
+  }
+  if (names.length) {
+    const size = 13 * u * look.num('places.labelSize');
+    type Box = [number, number, number, number];
+    const boxes: Box[] = out.filter((o) => o.r < 40 * u).map((o) => [o.x - o.r, o.y - o.r, o.x + o.r, o.y + o.r]);
+    const hits = (b: Box) => boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    ctx.save();
+    ctx.font = `600 ${size.toFixed(1)}px ${fontCss(look.get('places.font'))}`;
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = size * 0.24;
+    ctx.strokeStyle = look.str('places.outline');
+    for (const n of names) {
+      const w = ctx.measureText(n.text).width, h = size * 1.1, gap = n.r * 1.6;
+      // Right, left, above, below; if every side is taken, the right.
+      const sides: Array<{ x: number; y: number; align: CanvasTextAlign; box: Box }> = [
+        { x: n.x + gap, y: n.y, align: 'left', box: [n.x + gap, n.y - h / 2, n.x + gap + w, n.y + h / 2] },
+        { x: n.x - gap, y: n.y, align: 'right', box: [n.x - gap - w, n.y - h / 2, n.x - gap, n.y + h / 2] },
+        { x: n.x, y: n.y - n.r - h * 0.7, align: 'center', box: [n.x - w / 2, n.y - n.r - h * 1.2, n.x + w / 2, n.y - n.r - h * 0.2] },
+        { x: n.x, y: n.y + n.r + h * 0.7, align: 'center', box: [n.x - w / 2, n.y + n.r + h * 0.2, n.x + w / 2, n.y + n.r + h * 1.2] },
+      ];
+      const side = sides.find((sd) => !hits(sd.box)) ?? sides[0];
+      boxes.push(side.box);
+      ctx.textAlign = side.align;
+      ctx.strokeText(n.text, side.x, side.y);
+      ctx.fillStyle = n.colour;
+      ctx.fillText(n.text, side.x, side.y);
+    }
+    ctx.restore();
   }
   return out;
 }

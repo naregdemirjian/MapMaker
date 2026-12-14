@@ -624,11 +624,10 @@ Built on 14 December 2026. Open a star map; in **Stars** mode the tool rail on t
   - the dates it opens and closes;
   - a speed, from which the travel time is worked out;
   - **A traveller moves along it**: give who or what, the date it sets off and the date it arrives. Between those dates its marker moves from the first stop to the last. Moving one date past the other carries the other along.
-- **Join many stars at once.** Select some stars, then "Join stars…" in the Routes list (or right-click: "Join these stars with routes…"). Three ways:
+- **Join many stars at once.** Select some stars, then "Join stars…" in the Routes list (or right-click: "Join these stars with routes…"). The dialog says how many routes it will make, and the whole network is one step of Undo. Three ways:
   - every pair within a distance;
   - each star to its nearest few;
   - the shortest web that joins them all.
-  The dialog says how many routes it will make, and the whole network is one step of Undo.
 - **Places (P).** Click a star or an empty place to put down a station, battle, fleet, anomaly, marker (with eight symbols to choose from) or range ring. A battle has the date it was fought, and any place can appear and vanish on dates. A range ring shows how far something reaches and can mark the stars inside it.
 - **Free text (T).** Click anywhere, then type the words in the panel. It can be sized, turned and bent into a curve.
 - **Regions (E).** Click round a nebula, hazard, rift or other zone and double-click to close it. Or choose "Wrap round stars" and click the stars it should hold, with a margin round them. Regions have dates too.
