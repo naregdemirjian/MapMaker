@@ -772,6 +772,8 @@ export interface Furniture {
   powers: Array<{ name: string; colour: string }>;
   routes: RouteScene['routes']; places: Place[]; regions: Region[]; types: RouteType[];
   t: Instant; look: Look; real: boolean;
+  /** The way to the galactic centre on the map ([right, up]; "coreward" on an invented map), or null when it lies straight above or below it. */
+  coreward?: [number, number] | null;
 }
 
 interface Piece { w: number; h: number; draw(x: number, y: number): void }
@@ -929,11 +931,12 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
     });
   }
 
-  // ---- Compass: towards the galactic centre (the top of the map), turned with the camera
+  // ---- Compass: towards the galactic centre (the top of a map that has not been turned), turned with the camera
   if (look.on('legend.compass')) {
     const size = LEGEND_TEXT * u * scale, r = 22 * u * scale;
-    // The direction on screen of "up the map": it turns with the camera, and leans as the map is laid back.
-    const o = screenOf(view, 0, 0), up = screenOf(view, 0, 10);
+    // The direction on screen of the galactic centre: it turns with the camera, and leans as the map is laid back.
+    const cw = f.coreward === undefined ? [0, 1] : f.coreward ?? [0, 1];
+    const o = screenOf(view, 0, 0), up = screenOf(view, cw[0] * 10, cw[1] * 10);
     const a = o && up ? Math.atan2(up[1] - o[1], up[0] - o[0]) : -Math.PI / 2;
     const word = f.real ? 'Galactic centre' : 'Coreward';
     ctx.font = `600 ${size.toFixed(1)}px ${font}`;

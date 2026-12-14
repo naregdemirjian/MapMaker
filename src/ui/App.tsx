@@ -7,6 +7,8 @@ import { EditPrompt, NewWorldDialog, NewEventDialog, VersionsDialog, HealthDialo
 import { ShotsPanel, ShotEditor, ShotTimeline } from './components/Presentation.tsx';
 import { StarWorkspace } from './star/StarWorkspace.tsx';
 import { AddStarsDialog } from './star/StarDialogs.tsx';
+import { ImportStarsDialog } from './star/ImportStars.tsx';
+import { ReframeDialog } from './star/Reframe.tsx';
 import { NetworkDialog } from './star/Routes.tsx';
 import { ThemeGallery } from './star/Style.tsx';
 
@@ -47,6 +49,8 @@ export function App() {
       {s.dialog === 'health' && <HealthDialog />}
       {s.dialog === 'data-sources' && <DataSourcesDialog />}
       {s.dialog === 'add-stars' && s.onStarMap && <AddStarsDialog />}
+      {s.dialog === 'import-stars' && s.onStarMap && <ImportStarsDialog />}
+      {s.dialog === 'reframe' && s.onStarMap && <ReframeDialog />}
       {s.dialog === 'network' && s.onStarMap && <NetworkDialog />}
       {s.dialog === 'themes' && s.onStarMap && <ThemeGallery />}
       <OfflineNotice />

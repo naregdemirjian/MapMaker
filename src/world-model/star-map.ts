@@ -9,6 +9,7 @@
 // out to 50 light-years.
 import type { MapSpaceRow } from './schema.ts';
 import { worldSettings } from './world-settings.ts';
+import { DEFAULT_FRAME, frameFrom, type StarMapFrame } from './star-frame.ts';
 
 /** Light-years on the plane for a tangent of 1 (a point 45° from the centre of the kernel's sphere). */
 export const LY_PER_UNIT = 1000;
@@ -78,6 +79,8 @@ export interface StarMapSettings {
   slabHeight: number;
   slabReach: number;
   slice: boolean;
+  /** Where the map sits in space: its centre and its directions in galactic coordinates (see star-frame.ts). */
+  frame: StarMapFrame;
 }
 
 /** The choices of `depthFor` that are not a group. */
@@ -90,7 +93,7 @@ export const SLAB_MAX_HEIGHT = 200;
 export const DEFAULT_STAR_MAP: StarMapSettings = {
   radiusLy: STAR_MAP_RADIUS_LY, grid: true, names: true, heights: false, faintest: null,
   title: '', subtitle: '', routeTypes: [], stalks: false, depthFor: 'all',
-  slab: 'off', slabHeight: 0, slabReach: 10, slice: false,
+  slab: 'off', slabHeight: 0, slabReach: 10, slice: false, frame: DEFAULT_FRAME,
 };
 
 /** A lane's two stars in stored order (smaller id first). Lanes were kept this way until file format 6 made them routes. */
@@ -147,5 +150,6 @@ export function starMapSettings(space: Pick<MapSpaceRow, 'kind' | 'settings'> | 
     slabHeight: num(s.slabHeight, 0, -SLAB_MAX_HEIGHT, SLAB_MAX_HEIGHT),
     slabReach: num(s.slabReach, 10, SLAB_MIN_REACH, SLAB_MAX_REACH),
     slice: s.slice === true,
+    frame: frameFrom(s.frame),
   };
 }

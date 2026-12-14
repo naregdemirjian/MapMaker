@@ -1,7 +1,7 @@
 # Map Maker — Star maps overhaul: design and plan
 
 **Status: approved by the user on 13 December 2026, with the answers recorded under "Your answers" at the end.
-Stages 1 to 6 (foundations, borders from stars, changing borders, the look, routes and places, depth) are built; stages 7 and 8 are not started.** Written 13 December 2026.
+All eight stages (foundations, borders from stars, changing borders, the look, routes and places, depth, shots and export, more stars) are built.** Written 13 December 2026.
 
 This is the design and plan for the next version of star maps. The star maps that exist today are described in
 `DEVELOPMENT.md` and decisions D23 to D27 in `DECISIONS.md`. The mock-up pictures were made by the throwaway
@@ -18,7 +18,7 @@ The overhaul turns star maps from a hand-drawn layer into a purpose-built tool: 
 - **Depth** gains a tilt view where stars stand at their true height.
 - **Stars** become things you can add, rename, hide, group and generate.
 
-The border method was tried on the 978 real stars for this plan, and the pictures in this document come from that trial. The build is split into eight stages, borders first. The seven questions that closed the plan have been answered; the answers, and what they changed, close the document. Stages 1 to 6 are built; stages 7 and 8 are not started.
+The border method was tried on the 978 real stars for this plan, and the pictures in this document come from that trial. The build is split into eight stages, borders first. The seven questions that closed the plan have been answered; the answers, and what they changed, close the document. All eight stages are built.
 
 ![Mock-up of a finished star map: five coloured territories with glowing borders on the real nearby stars](star-maps-plan/hero.jpg)
 
@@ -481,7 +481,7 @@ You try the result on your own project before the next stage starts.
 | 5. Routes, places, regions (**built**) | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
 | 6. Depth (**built**) | Tilt view, slab, depth tint, side strip, slice | Medium |
 | 7. Shots and export (**built**) | Tilt and turn camera moves, focus, timed reveals, a look for each shot, new layers and mattes, stills | Medium |
-| 8. More stars | The real catalogue out to 100 light-years, kept exact. Spreadsheet import of your own star lists. Re-centring and re-orienting | Medium |
+| 8. More stars (**built**) | The real catalogue out to 100 light-years, kept exact. Spreadsheet import of your own star lists. Re-centring and re-orienting | Medium |
 
 Size is my estimate of each stage against the others, not a number of days.
 
@@ -721,3 +721,25 @@ Not in stage 7:
 - **Vector export for print** (later, as planned).
 - **Mattes for regions or routes**: mattes are for powers only.
 - **Cues, focus, callouts and the new layers are for star maps.** Shots of planet maps keep their screen and their layers, and gain the keys, Glide, holds, quick moves (except Lay back and Stand up), mattes and stills, because those belong to every shot.
+
+### Stage 8 as built
+
+Built on 14 December 2026. This is the last stage of the plan. What you can try:
+
+- **The real stars out to 100 light-years.** Make a new star map and choose **The real stars**. Two new boxes: **Centre** (any named star, or a catalogue name such as Gl 559A; the Sun to begin with) and **Reach** (5 to 100 light-years). The line under them says how many stars that gives and how far the centre is from the Sun, and the picture beside them shows the field. The catalogue now holds the 4,049 stars within 100 light-years of the Sun, every one where it is measured to be; the 978 within 50 are exactly the stars of the earlier maps.
+- **Import a star list.** In Stars mode, with nothing selected, the map panel has **Import a star list…** (also in Ctrl+K). Open a CSV or Excel (.xlsx) file, or copy cells from any spreadsheet and paste them. A table shows the first rows with what each column was taken to hold; change any of them. Positions can be x and y on the map (with a height), galactic x, y and z, right ascension and declination with a distance or parallax as in star catalogues, or galactic longitude and latitude with a distance; light-years or parsecs. Types, spectral types, brightness, rank, shown or hidden, groups, notes and systems come in too. Rows that cannot be read are listed, not guessed at. Stars beyond the edge make the map larger or are left out, as you choose. A new star map can also start **From a spreadsheet**.
+- **Save the star list** (beside it) writes every star of the map as a CSV spreadsheet that Excel, Numbers and Google Sheets open, and that the importer reads back unchanged.
+- **Centre and direction…** (map panel, Ctrl+K, or right-click a star and **Make this the centre of the map…**). Put any star at the middle; then keep the way the map faces, lay it flat along the galaxy again, lay it flat through the stars you have selected (right-click one of several selected stars: **Lay the map flat through these stars…**), or turn and tip it freely. Two pictures show the result from above and edge-on before you apply it. Distances between stars never change. Routes, places, regions, borders, areas drawn by hand, war fronts and the cameras of your shots move with the stars. Stars that would end up beyond the edge make the map larger or are deleted, as you choose; Undo puts everything back in one step.
+- **On a turned map** the compass and the "galactic centre" label on the grid point the way the galactic centre really lies, and the map panel says the map is turned. "Add the real stars" still puts every catalogued star exactly where it belongs round the new centre.
+
+Different from the plan as written:
+
+- **Re-orienting has three forms**, as planned, and the free turn is given as a turn and two tips rather than as a full rotation; any orientation can be reached that way. The plane is never tilted more than 80 degrees in one change, past which what is drawn on the map would be squashed.
+- **Things drawn on the map stay on the map's plane** when it is tilted: they move with the plane, not with the stars' heights, so a border handle or a region keeps its place among the stars as seen from above.
+- **The Sun stays a major star** on every real map, as a landmark, even when another star is at the centre.
+
+Not in stage 8:
+
+- **Maps of real stars beyond 100 light-years.** A map of your own can reach 200 light-years, but the catalogue stops at 100 from the Sun. The plan's "about 300 light-years with the present method" is not attempted.
+- **Older spreadsheet files** (Excel .xls, Numbers, OpenDocument) are not read: save them as CSV or .xlsx.
+- **Importing routes, places or territory** from spreadsheets: lists are for stars.

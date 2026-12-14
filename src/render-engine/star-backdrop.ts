@@ -5,7 +5,7 @@
 import type { View } from './camera.ts';
 import { lightYearsPerPixel, applyFloor, floorToScreen, floorReach } from './camera.ts';
 import { TILT_BLEND } from './stars.ts';
-import { LY_PER_UNIT } from '../world-model/star-map.ts';
+import { LY_PER_UNIT, planeToLonLat } from '../world-model/star-map.ts';
 import type { Look } from '../star-look/look.ts';
 import { rgbOf, rgba } from '../star-look/colour.ts';
 import { fontCss } from '../star-look/fields.ts';
@@ -218,9 +218,10 @@ export function columnName(i: number): string {
 /**
  * The grid of a star map: rings of equal distance from its centre with spokes every 30°, or a grid of
  * squares or hexagons that ends at the edge of the map. With `galactic` (a map of the real stars) the
- * top is marked as the direction of the galactic centre.
+ * direction of the galactic centre is marked beyond the edge: `towards` is that direction on the map
+ * ([right, up]; the top unless the map has been turned).
  */
-export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false): void {
+export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false, towards: [number, number] | null = [0, 1]): void {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view);
   const o = view.projection([0, 0]);
@@ -355,9 +356,17 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
     ctx.beginPath(); ctx.arc(o[0], o[1], edge, 0, Math.PI * 2); ctx.stroke();
     if (labels) ctx.fillText(text(radiusLy), o[0] + 4 * u, o[1] - edge - 2 * u);
   }
-  if (galactic && look.on('grid.compass')) {
+  if (galactic && towards && look.on('grid.compass')) {
+    // Beyond the edge on the side of the galactic centre, the arrow pointing outwards.
+    const [lon, lat] = planeToLonLat(towards[0] * radiusLy, towards[1] * radiusLy);
+    const far = view.projection([lon, lat]);
+    const a = far ? Math.atan2(far[1] - o[1], far[0] - o[0]) : -Math.PI / 2;
+    ctx.save();
+    ctx.translate(o[0] + Math.cos(a) * (edge + 24 * u), o[1] + Math.sin(a) * (edge + 24 * u));
+    ctx.rotate(a + Math.PI / 2);
     ctx.textAlign = 'center';
-    ctx.fillText('▲ galactic centre', o[0], o[1] - edge - 24 * u);
+    ctx.fillText('▲ galactic centre', 0, 0);
+    ctx.restore();
   }
   ctx.restore();
 }

@@ -705,3 +705,73 @@ break-away (split), merger, and change of reach.
   as a PNG that records its print resolution, its colour space, the moment of history shown and the data credits,
   with a credits file beside it. So a still is limited by disk space, not memory. Vector export for print is later,
   as planned.
+
+### D50. The real stars out to 100 light-years, round any star (star maps overhaul, stage 8; 14 December 2026)
+
+- **A second catalogue file**, `data/stars/hyg-100ly.json`: the 4,049 stars of the HYG database (version 4.4) within
+  100 light-years of the Sun, converted by `scripts/fetch-hyg.mjs` exactly as the 50 light-year file was. The stars
+  within 50 light-years are the same 978 stars at the same positions in both files (checked by a test). New maps and
+  "Add the real stars" use the larger file; the smaller one is kept only so that projects from before format 4 open
+  exactly as they were when upgraded.
+- **Any catalogued star at the middle.** A new map of the real stars asks for its centre (any named star or catalogue
+  name, the Sun by default) and its reach (5 to 100 light-years, 50 by default). When the centre is not the Sun and
+  centre plus reach goes past 100 light-years from the Sun, the dialog says on which side the map is incomplete. A
+  star at the centre is ranked major; so is the Sun on every real map, as a landmark.
+- **Each star map has a frame**: where its centre is in real space (light-years from the Sun) and which ways its
+  right, up and height point. A new map's frame is the Sun with the galactic centre at the top, which is where every
+  map before it was, so nothing changes for them. Through the frame, stars added from the catalogue later land
+  exactly where they belong even after the map is re-centred or turned (D52), and the compass and the grid's
+  "galactic centre" label point the right way on a turned map.
+- **Distances in space**: a map of the real stars takes the stars within its reach in space (not only on the flat
+  map), as before.
+
+### D51. Star lists from spreadsheets, and a map's stars saved as one (star maps overhaul, stage 8)
+
+- **What is read**: a CSV file (commas, semicolons or tabs, quoted cells, any line ends, a byte-order mark), an Excel
+  workbook (.xlsx, its first sheet; read inside the app, with no extra package), or cells copied from any
+  spreadsheet and pasted. Older Excel (.xls), Numbers and OpenDocument files are refused with the advice to save as
+  CSV or .xlsx.
+- **What each column holds** is guessed from the headings (118 common names and abbreviations, with units in
+  brackets ignored) and shown under each column of a preview table, where any guess can be changed. A list with no
+  headings is read as name, x, y and height. A role belongs to one column at a time.
+- **Four ways to give positions**: x and y on the map from its centre (with a height); galactic x, y, z from the Sun;
+  right ascension, declination and distance (or parallax), as star catalogues give them; galactic longitude, latitude
+  and distance. The last three go through the map's frame (D50) with the same rotation the bundled catalogue was
+  converted with, so a star typed in from a catalogue lands where the bundled one is (checked to 0.002 light-years
+  for Sirius, Proxima, Vega and Altair). Light-years or parsecs. Angles as plain numbers or in parts ("14h 29m 43s",
+  "14 29 43", "-62° 40′ 46″"); right ascension in parts is always hours, as plain numbers it is hours or degrees.
+- **Everything else a star has**: name, catalogue name, type (a letter, a spectral type or words such as "red
+  dwarf"), spectral type, brightness (absolute magnitude, or apparent magnitude and distance, or luminosity in Suns),
+  rank (words or 0 to 2), shown or hidden (a column headed "Hidden" says yes for hidden), groups (several split by
+  ";" or "|"; a group of that name on the map is used, any other is made), notes and system (stars naming the same
+  system are tied together).
+- **Rows that cannot be read are left out and listed** with the reason. Stars beyond the edge of an existing map
+  either make the map larger (up to 200 light-years) or are left out, as the user chooses; stars whose names are on
+  the map already are left out unless the user says otherwise. Imported stars are the user's own (not locked, not
+  credited to a catalogue). One import is one step of Undo.
+- **Saving a star list** writes every star of the map as CSV, nearest the centre first, with headings the importer
+  reads back without any choices: name, catalogue name, x, y, height, type, spectral type, absolute magnitude, rank,
+  visibility, groups, notes and system. A map saved and read back into a new map gives the same stars, groups and
+  systems (checked by a test). It opens in Excel with its letters right.
+
+### D52. Re-centring and turning a map (star maps overhaul, stage 8)
+
+- **Any star at the centre**, from the map panel ("Centre and direction…"), the right-click menu ("Make this the
+  centre of the map…") or Ctrl+K. The old menu item that only moved the view is now called "Centre the view here".
+- **Three ways to turn the map**: back to the flat of the galaxy with its centre at the top; flat through stars the
+  user selects (the plane through the centre that runs closest to them; the dialog says how far from it the
+  furthest of them lies); or turned and tipped freely (a turn in the plane, and the top and the right side tipped
+  towards or away from the viewer). A tilt of the plane is limited to 80 degrees, past which what is drawn on the
+  map would be squashed flat.
+- **Stars keep their true distances**: each moves by one turn about the new centre, so heights change when the plane
+  is tilted and nothing else does. The map's frame (D50) records the change.
+- **Everything with a place on the map moves with it**: routes' stops in open space, places (those at a star stay
+  at it; text and fleets turn with the map), regions drawn by hand, border handles and treaty lines, areas drawn by
+  hand in the parcel map, the arrows of war fronts and lines of cessions kept with their events, the way fronts
+  sweep and where drawn changes start, the camera of every shot of the map (which keeps showing the same stars,
+  turned with them) and callouts at a point. Claims, groups and looks belong to stars and are untouched. Things
+  drawn on the plane move with the plane: when it is tilted they are laid onto the new plane, so a shape drawn on
+  the map keeps its place among the stars as seen from above.
+- **Stars that would end up beyond the edge** either make the map larger (up to 200 light-years) or are deleted as
+  Delete would delete them (routes mended, claims and looks dropped), as the user chooses. The dialog shows the
+  result from above and edge-on before anything changes. The whole change is one step of Undo.

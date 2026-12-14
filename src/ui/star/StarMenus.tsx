@@ -10,6 +10,7 @@ import { borderSettings } from '../../star-borders/settings.ts';
 import * as cmd from '../../domain/commands.ts';
 import { routeScene, routeTypesOf, routeTypeName, routeTitle, PLACE_KINDS, REGION_KINDS } from '../../world-model/routes.ts';
 import { starMapSettings } from '../../world-model/star-map.ts';
+import { saveStarList } from './ImportStars.tsx';
 
 /** The menu opened by right-clicking the map: actions for the star under the pointer (or the whole selection it belongs to), or for the empty place. */
 export function StarContextMenu() {
@@ -66,7 +67,9 @@ export function StarContextMenu() {
         <button onClick={act(() => { toStars(); s.selectStars(ids, 'replace'); const n = growSelection(s.starNeighbourRange || 8); s.toast(n ? `${n} more ${n === 1 ? 'star' : 'stars'} within ${s.starNeighbourRange || 8} light-years selected.` : `No other star lies within ${s.starNeighbourRange || 8} light-years.`); })} data-testid="menu-near">
           Select the stars within {s.starNeighbourRange || 8} light-years
         </button>
-        {!many && <button onClick={act(() => s.centreOn(star))}>Centre the map here</button>}
+        {!many && <button onClick={act(() => s.centreOn(star))}>Centre the view here</button>}
+        {!many && <button onClick={act(() => { toStars(); s.selectStars([star.id]); s.set({ dialog: 'reframe' }); })} title="Re-centre the whole map on this star: distances are then measured from it" data-testid="menu-make-centre">Make this the centre of the map…</button>}
+        {many && <button onClick={act(() => { toStars(); s.set({ dialog: 'reframe' }); })} title="Lay the map's plane through these stars, or re-centre it" data-testid="menu-reframe">Lay the map flat through these stars…</button>}
         <div className="ctx-sep" />
         <button className="danger-item" onClick={act(() => s.execute((w) => cmd.deleteStars(w, ids)))} data-testid="menu-delete">Delete {many ? who : 'this star'}</button>
       </> : <>
@@ -106,6 +109,9 @@ function search(text: string): Found[] {
   for (const t of TERRITORY_TOOLS) push({ key: `ttool-${t.id}`, kind: 'Tool', title: t.name, detail: `Territory mode · key ${t.key}`, run: () => { s.setStarMode('territory'); s.set({ tool: t.id as Tool }); } }, t.id === 'select' || t.id === 'measure' ? 0 : score(t.name) || (q.length > 2 ? score(`tool ${t.name}`) : 0));
   const command = (key: string, title: string, run: () => void, words = '') => push({ key, kind: 'Command', title, run }, Math.max(score(title), ...words.split(',').map((x) => (x ? score(x.trim()) : 0))));
   command('gen', 'Generate stars…', () => s.set({ dialog: 'add-stars' }), 'add stars,new stars,random,real stars');
+  command('import', 'Import a star list…', () => s.set({ dialog: 'import-stars' }), 'spreadsheet,csv,excel,xlsx,import,list');
+  command('reframe', 'Centre and direction…', () => s.set({ dialog: 'reframe' }), 're-centre,recentre,centre,center,turn,rotate,tilt,plane,orientation');
+  command('save-list', 'Save the star list', () => saveStarList(w, s.spaceId, w.get('map_space', s.spaceId)?.name ?? 'Star map'), 'spreadsheet,csv,excel,export,save,list');
   command('group', 'New group', () => { s.setStarMode('stars'); newGroup(s.starIds); }, 'group');
   command('hidden', s.showHiddenStars ? 'Stop showing hidden stars as ghosts' : 'Show hidden stars as ghosts', () => s.set({ showHiddenStars: !s.showHiddenStars }), 'hidden,ghosts');
   const b = borderSettings(w.get('layer', s.layerId));

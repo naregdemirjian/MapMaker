@@ -752,7 +752,7 @@ export function ClaimContextMenu() {
       <div className="ctx-sep" />
       <button onClick={act(() => s.set({ selection: { kind: 'point', lon: star.lon, lat: star.lat } }))}>Open this star's border and history</button>
       <button onClick={act(() => { s.setStarMode('stars'); s.selectStars([star.id]); })}>Open it in Stars mode</button>
-      <button onClick={act(() => s.centreOn(star))}>Centre the map here</button>
+      <button onClick={act(() => s.centreOn(star))}>Centre the view here</button>
     </div>
   );
 }

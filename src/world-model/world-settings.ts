@@ -10,7 +10,7 @@ export interface WorldSettings {
   stars?: {
     radiusLy?: unknown; grid?: boolean; names?: boolean; heights?: boolean; faintest?: number | null;
     stalks?: boolean; depthFor?: unknown; title?: unknown; subtitle?: unknown; routeTypes?: unknown;
-    slab?: unknown; slabHeight?: unknown; slabReach?: unknown; slice?: unknown;
+    slab?: unknown; slabHeight?: unknown; slabReach?: unknown; slice?: unknown; frame?: unknown;
     /** Files older than format 6 keep lanes here (see star-upgrade.ts). */
     lanes?: unknown; laneArcs?: boolean; laneDistances?: boolean;
     catalogue?: unknown; featured?: unknown;

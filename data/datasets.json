@@ -51,9 +51,9 @@
     "source": "https://www.astronexus.com/projects/hyg (files from https://codeberg.org/astronexus/hyg)",
     "licence": "Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)",
     "credit": "Star data: HYG database by David Nash (astronexus.com), CC BY-SA 4.0, combining the Hipparcos, Yale Bright Star and Gliese catalogues.",
-    "usedFor": "Nearby-stars maps: positions, names, spectral types and brightness of the 978 catalogued stars within 50 light-years of the Sun",
-    "retrieved": "2026-12-13",
-    "converted": "Stars within 50 light-years kept; positions turned from equatorial parsecs to galactic light-years (rounded to 0.0001); display names composed from the catalogue's name fields.",
+    "usedFor": "Nearby-stars maps: positions, names, spectral types and brightness of the 978 catalogued stars within 50 light-years of the Sun (hyg-50ly.json), and of the 4,049 catalogued stars within 100 light-years of the Sun (hyg-100ly.json)",
+    "retrieved": "2026-12-14",
+    "converted": "Stars within 100 light-years kept (and within 50 in the smaller file); positions turned from equatorial parsecs to galactic light-years (rounded to 0.0001); display names composed from the catalogue's name fields.",
     "sources": [
       {
         "file": "hyg_v44.csv.gz",

@@ -4,7 +4,8 @@
 // copied into a project when a map is started from them.
 import type { StarRow, StarGroupRow } from './schema.ts';
 import type { World } from './world.ts';
-import { galacticToMap, planeToLonLat } from './star-map.ts';
+import { planeToLonLat } from './star-map.ts';
+import { DEFAULT_FRAME, frameGalacticToMap, type StarMapFrame } from './star-frame.ts';
 
 export type StarClass = 'O' | 'B' | 'A' | 'F' | 'G' | 'K' | 'M' | 'L' | 'T' | 'W' | '?';
 export const STAR_CLASSES: StarClass[] = ['O', 'B', 'A', 'F', 'G', 'K', 'M', 'L', 'T', 'W', '?'];
@@ -198,26 +199,64 @@ export function checkStarFile(file: StarFile): void {
   if (!file || file.format !== 'mapmaker-stars-1' || file.frame !== 'galactic' || !Array.isArray(file.stars)) throw new Error('The star catalogue file is not in a format this version understands.');
 }
 
-/**
- * The real stars as seeds for a map, exactly as catalogued: positions seen from above the galactic
- * plane with the galactic centre at the top, in light-years, with the Sun at the centre. Their
- * positions start locked, so an accurate map stays accurate unless the user decides otherwise.
- */
-export function seedsFromCatalogue(file: StarFile): StarSeed[] {
-  checkStarFile(file);
-  return file.stars.map(([id, name, gx, gy, gz, cls, spectrum, absMag, system, designation]): StarSeed => {
-    const [x, y, z] = galacticToMap(gx, gy, gz);
-    return {
-      x, y, z, name, original_name: name, designation, numbered: id !== 0 && designation === '', cls, spectrum, abs_mag: absMag,
-      system: `${file.dataset}:${system}`, source: `${file.dataset}:${id}`, rank: id === 0 ? 1 : 0, locked: true,
-    };
-  });
+/** Which of the catalogue's stars a map takes, and where they go on it. */
+export interface CatalogueCut {
+  /** Where the map sits (default: the Sun at the centre, seen from above the galactic plane with the galactic centre at the top). */
+  frame?: StarMapFrame;
+  /** Only stars within this many light-years of the map's centre, in space (default: all of them). */
+  radiusLy?: number;
+  /** Stars a map already has, by their `source` ('hyg:<n>'): left out. */
+  skip?: ReadonlySet<string>;
 }
+
+const round4 = (v: number): number => Math.round(v * 1e4) / 1e4 || 0;
+
+/**
+ * The real stars as seeds for a map, exactly as catalogued: positions in light-years where the map's
+ * frame puts them (by default seen from above the galactic plane with the galactic centre at the top,
+ * with the Sun at the centre). Their positions start locked, so an accurate map stays accurate unless
+ * the user decides otherwise. Positions are kept to the catalogue file's own 0.0001 light-years.
+ */
+export function seedsFromCatalogue(file: StarFile, cut: CatalogueCut = {}): StarSeed[] {
+  checkStarFile(file);
+  const frame = cut.frame ?? DEFAULT_FRAME;
+  const out: StarSeed[] = [];
+  for (const [id, name, gx, gy, gz, cls, spectrum, absMag, system, designation] of file.stars) {
+    const source = `${file.dataset}:${id}`;
+    if (cut.skip?.has(source)) continue;
+    const [x, y, z] = frameGalacticToMap(frame, [gx, gy, gz]).map(round4);
+    if (cut.radiusLy !== undefined && Math.hypot(x, y, z) > cut.radiusLy + 1e-9) continue;
+    out.push({
+      x, y, z, name, original_name: name, designation, numbered: id !== 0 && designation === '', cls, spectrum, abs_mag: absMag,
+      system: `${file.dataset}:${system}`, source, rank: id === 0 || Math.hypot(x, y, z) < 1e-9 ? 1 : 0, locked: true,
+    });
+  }
+  return out;
+}
+
+/** A catalogue star by its name or designation (any letter case; "Sol" is the Sun), or null. */
+export function findCatalogueStar(file: StarFile, text: string): StarFile['stars'][number] | null {
+  const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!t) return null;
+  if (t === 'sol' || t === 'the sun') return file.stars.find((x) => x[0] === 0) ?? null;
+  return file.stars.find((x) => x[1].toLowerCase() === t) ?? file.stars.find((x) => x[9].toLowerCase() === t) ?? null;
+}
+
+/** The distance of a catalogue star from the Sun in light-years. */
+export function catalogueDistance(star: StarFile['stars'][number]): number {
+  return Math.hypot(star[2], star[3], star[4]);
+}
+
+/** How far the bundled catalogue reaches from the Sun, in light-years. */
+export const CATALOGUE_REACH_LY = 100;
+/** The catalogue as star maps of before file format 4 showed it (their upgrade copies exactly these stars in). */
+export const OLD_CATALOGUE_FILE = 'hyg-50ly.json';
+export const CATALOGUE_FILE = 'hyg-100ly.json';
 
 let loading: Promise<StarFile> | null = null;
 
 /** Load the bundled catalogue of real stars once from the interface's data folder. */
-export function loadStarFile(url = 'data/stars/hyg-50ly.json'): Promise<StarFile> {
+export function loadStarFile(url = `data/stars/${CATALOGUE_FILE}`): Promise<StarFile> {
   if (!loading) {
     loading = fetch(url).then(async (res) => {
       if (!res.ok) throw new Error('The star catalogue could not be loaded.');

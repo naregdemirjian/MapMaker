@@ -4,11 +4,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkStarFile, type StarFile } from '../world-model/stars.ts';
+import { checkStarFile, OLD_CATALOGUE_FILE, type StarFile } from '../world-model/stars.ts';
 
 export interface ProjectResources { starCatalogue(): StarFile }
 
-const STAR_FILE = join('stars', 'hyg-50ly.json');
+// The catalogue as those maps showed it: 978 stars within 50 light-years (new maps use the wider one).
+const STAR_FILE = join('stars', OLD_CATALOGUE_FILE);
 
 /**
  * Finds the catalogue in the given data folder, or failing that beside this program: as built

@@ -9,12 +9,15 @@ import { type Instant, toStore, fromStore, NEG_INF, compare, gregorian } from '.
 import {
   BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind, type LayerRow, type MapSpaceRow, type StarRow,
 } from '../world-model/schema.ts';
-import type { Vec3 } from '../geo-kernel/vec.ts';
+import { lonLatToVec, vecToLonLat, type Vec3 } from '../geo-kernel/vec.ts';
 import { TooSmallError } from '../geo-kernel/arrangement.ts';
 import { worldSettings, type BasemapSource } from '../world-model/world-settings.ts';
 import {
-  DEFAULT_STAR_MAP, STAR_MAP_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, DEPTH_FOR, SLAB_MIN_REACH, SLAB_MAX_REACH, SLAB_MAX_HEIGHT, clampStarMapRadius, isStarMap, starMapSettings, type StarMapSettings,
+  DEFAULT_STAR_MAP, STAR_MAP_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, DEPTH_FOR, SLAB_MIN_REACH, SLAB_MAX_REACH, SLAB_MAX_HEIGHT, clampStarMapRadius, isStarMap, starMapSettings, lonLatToPlane, planeToLonLat, type StarMapSettings,
 } from '../world-model/star-map.ts';
+import {
+  reframePoint, reframeFlat, reframeTurnDeg, reframeTiltDeg, reframeFrame, frameJSON, isRotation, isNoReframe, MAX_TILT_DEG, type Reframe,
+} from '../world-model/star-frame.ts';
 import {
   decodeRoute, decodePlace, decodeRegion, dateText, networkPairs, pairOf, routeTypesOf, BUILTIN_ROUTE_TYPES, PLACE_KIND_IDS, REGION_KIND_IDS, PLACE_SYMBOLS,
   type RouteStop, type RoutePath, type Traveller, type PlaceKind, type RegionKind, type NetworkHow,
@@ -122,6 +125,8 @@ export interface StarMapOptions {
   radiusLy?: number;
   /** The stars to start with: none (an empty map), a generated field, or the real stars. */
   stars?: StarSeed[];
+  /** For stars from a spreadsheet: the names of the groups each star belongs to, in the same order as the stars. */
+  groupsOf?: ReadonlyArray<readonly string[] | undefined>;
   settings?: Partial<Omit<StarMapSettings, 'radiusLy' | 'lanes'>>;
 }
 
@@ -151,7 +156,8 @@ export function createStarMap(world: World, name: string, options: StarMapOption
       id: newId('layer'), space_id: spaceId, kind: 'partition', name: 'Political', sort_order: 0, visible: 1,
       style: '{}', export_pass: 'political',
     });
-    insertStars(tx, spaceId, seeds);
+    const ids = insertStars(tx, spaceId, seeds);
+    if (options.groupsOf) insertListGroups(tx, spaceId, ids, options.groupsOf);
     return spaceId;
   });
 }
@@ -190,6 +196,186 @@ export function setStarMapOptions(world: World, spaceId: string, patch: Partial<
   return run(world, label ?? `Change how "${space.name}" shows its stars`, (tx) => writeStarSettings(tx, spaceId, next));
 }
 
+// ---------------------------------------------------------------- re-centring and turning a star map
+
+/** What a reframe does with stars that end up beyond the edge of the map. */
+export type ReframeBeyond = 'grow' | 'trim';
+
+export interface ReframeOutcome { stars: number; removed: number; radiusLy: number }
+
+const r3 = (v: number): number => Math.round(v * 1000) / 1000 || 0;
+const r4 = (v: number): number => Math.round(v * 1e4) / 1e4 || 0;
+/** An angle in degrees brought into −180..180. */
+const wrapDeg = (a: number): number => ((((a + 180) % 360) + 360) % 360) - 180;
+
+/**
+ * Where the stars of a star map go when it is re-centred or turned (see world-model/star-frame.ts), and
+ * how far from the new centre they and the things drawn in open space would then reach. Stars move by
+ * p' = R·(p − c), keeping their real distances; what is drawn on the map moves with its plane.
+ */
+export function reframePreview(world: World, spaceId: string, rf: Reframe): { stars: Array<{ id: string; x: number; y: number; z: number }>; reach: number; flatReach: number } {
+  const stars = world.all('star').filter((s) => s.space_id === spaceId).map((s) => {
+    const [x, y, z] = reframePoint(rf, [s.x, s.y, s.z]).map(r4);
+    return { id: s.id, x, y, z };
+  });
+  const reach = stars.reduce((m, s) => Math.max(m, Math.hypot(s.x, s.y)), 0);
+  // Things drawn on the map that must stay inside it: places in open space and the bare stops of routes.
+  let flatReach = 0;
+  const flat = (x: number, y: number) => { const p = reframeFlat(rf, x, y); flatReach = Math.max(flatReach, Math.hypot(p[0], p[1])); };
+  for (const p of world.all('star_place')) if (p.space_id === spaceId && !p.star_id) flat(p.x, p.y);
+  for (const r of world.all('star_route')) if (r.space_id === spaceId) for (const st of decodeRoute(r).stops) if (!('star' in st)) flat(st.x, st.y);
+  return { stars, reach, flatReach };
+}
+
+/**
+ * Re-centre a star map, turn it, or tilt its plane, as one step of Undo. Everything with a place on the
+ * map moves together: stars (with their heights), routes, places, regions, border handles and treaty
+ * lines, areas drawn by hand, the arrows of war fronts and the lines of cessions, the way fronts sweep,
+ * the camera of every shot of the map and its callouts. Claims, groups and looks belong to stars and
+ * stay as they are. The map grows to take every star (`beyond: 'grow'`, up to the largest size), or the
+ * stars that end up beyond its edge are deleted (`'trim'`, as Delete would, so Undo brings them back).
+ */
+export function reframeStarMap(world: World, spaceId: string, rf: Reframe, o: { beyond?: ReframeBeyond; label?: string } = {}): CommandResult<ReframeOutcome> {
+  const { space, cfg } = starMapOf(world, spaceId);
+  if (!rf.centre.every((v) => Number.isFinite(v)) || !isRotation(rf.rotation, 1e-6)) throw new Error('That is not a way the map can be turned.');
+  if (isNoReframe(rf)) throw new Error('That would leave the map as it is.');
+  if (reframeTiltDeg(rf) > MAX_TILT_DEG + 1e-6) throw new Error(`The map's plane can be tilted by ${MAX_TILT_DEG}° at most: further, what is drawn on the map would be squashed flat.`);
+  const beyond = o.beyond ?? 'grow';
+  const preview = reframePreview(world, spaceId, rf);
+  let radiusLy = cfg.radiusLy;
+  const gone = new Set<string>();
+  if (beyond === 'trim') for (const s of preview.stars) if (Math.hypot(s.x, s.y) > radiusLy + 1e-6) gone.add(s.id);
+  const keptReach = preview.stars.reduce((m, s) => (gone.has(s.id) ? m : Math.max(m, Math.hypot(s.x, s.y))), 0);
+  const need = Math.max(beyond === 'trim' ? 0 : keptReach, preview.flatReach);
+  if (need > STAR_MAP_MAX_RADIUS_LY + 1e-6) {
+    throw new Error(beyond === 'trim'
+      ? `Something drawn on the map would end up ${need.toFixed(0)} light-years from the new centre; a star map can reach ${STAR_MAP_MAX_RADIUS_LY} at most.`
+      : `The furthest star would end up ${need.toFixed(0)} light-years from the new centre; a star map can reach ${STAR_MAP_MAX_RADIUS_LY} at most. Choose to leave out the stars beyond the edge instead.`);
+  }
+  if (need > radiusLy + 1e-6) radiusLy = clampStarMapRadius(Math.ceil(need - 1e-6));
+  if (gone.size === preview.stars.length && gone.size > 0) throw new Error('Every star would end up beyond the edge of the map.');
+  const turn = reframeTurnDeg(rf), tilted = reframeTiltDeg(rf) > 0.01;
+  const flat = (x: number, y: number): [number, number] => reframeFlat(rf, x, y).map(r3) as [number, number];
+  const lonLat = (lon: number, lat: number): [number, number] => { const [x, y] = lonLatToPlane(lon, lat); const p = reframeFlat(rf, x, y); return planeToLonLat(p[0], p[1]); };
+  const label = o.label ?? `Re-centre or turn "${space.name}"`;
+  return run(world, label, (tx) => {
+    const w = tx.world;
+    // 1. Stars beyond the edge go first, exactly as Delete takes them.
+    if (gone.size) {
+      for (const m of w.all('star_group_member')) if (gone.has(m.star_id)) tx.remove('star_group_member', m.id);
+      pruneRoutesOfStars(tx, gone);
+      for (const layer of w.all('layer').filter((l) => l.space_id === spaceId)) {
+        const b = borderSettings(layer);
+        const ids = Object.keys(b.stars).filter((id) => gone.has(id));
+        if (!ids.length) continue;
+        for (const id of ids) delete b.stars[id];
+        tx.patch('layer', layer.id, { style: styleWithBorders(layer, b) });
+      }
+      for (const id of gone) tx.remove('star', id);
+      pruneLooks(tx, { stars: gone });
+    }
+    // 2. The stars that stay.
+    const at = new Map<string, { x: number; y: number; z: number }>();
+    for (const s of preview.stars) {
+      if (gone.has(s.id)) continue;
+      at.set(s.id, s);
+      tx.patch('star', s.id, { x: s.x, y: s.y, z: s.z });
+    }
+    // 3. Routes: their bare stops (stops at stars follow the stars).
+    for (const r of w.all('star_route')) {
+      if (r.space_id !== spaceId) continue;
+      const stops = decodeRoute(r).stops;
+      if (!stops.some((st) => !('star' in st))) continue;
+      tx.patch('star_route', r.id, { stops: JSON.stringify(stops.map((st) => ('star' in st ? st : (([x, y]) => ({ x, y }))(flat(st.x, st.y))))) });
+    }
+    // 4. Places: those at a star sit where it now is; the rest move with the plane, and text and fleets turn with it.
+    for (const p of w.all('star_place')) {
+      if (p.space_id !== spaceId) continue;
+      const star = p.star_id ? at.get(p.star_id) : undefined;
+      const [x, y] = star ? [star.x, star.y] : flat(p.x, p.y);
+      const data = (() => { try { return (JSON.parse(p.data || '{}') as Record<string, unknown> | null) ?? {}; } catch { return {}; } })();
+      const patch: Partial<StarPlaceRow> = { x, y };
+      if (typeof data.angle === 'number' && Number.isFinite(data.angle) && Math.abs(turn) > 1e-9) patch.data = JSON.stringify({ ...data, angle: Math.round(wrapDeg(data.angle - turn) * 1000) / 1000 });
+      tx.patch('star_place', p.id, patch);
+    }
+    // 5. Regions drawn by hand (regions wrapped round stars follow the stars).
+    for (const g of w.all('star_region')) {
+      if (g.space_id !== spaceId) continue;
+      const reg = decodeRegion(g);
+      if (!reg.points) continue;
+      tx.patch('star_region', g.id, { shape: JSON.stringify({ points: reg.points.map(([x, y]) => flat(x, y)) }) });
+    }
+    // 6. Border handles and treaty lines.
+    for (const layer of w.all('layer')) {
+      if (layer.space_id !== spaceId) continue;
+      const b = borderSettings(layer);
+      if (!b.handles.length && !b.lines.length) continue;
+      b.handles = b.handles.map((h) => { const [x, y] = flat(h.x, h.y); return { ...h, x, y }; });
+      b.lines = b.lines.map((l) => ({ ...l, points: l.points.map(([x, y]) => flat(x, y)) }));
+      tx.patch('layer', layer.id, { style: styleWithBorders(layer, b) });
+    }
+    // 7. Areas drawn by hand, in the map's parcel map.
+    if ((w.arrangements.get(spaceId)?.vertices.size ?? 0) > 0) {
+      tx.kernel(spaceId, (arr) => arr.transformVertices((p) => { const [lon, lat] = vecToLonLat(p); const q = lonLat(lon, lat); return lonLatToVec(q[0], q[1]); }));
+    }
+    // 8. History: the arrows of fronts and the lines of cessions kept with the events that tools wrote, the
+    // way fronts sweep, and where advancing changes drawn by hand start.
+    const layers = new Set(w.all('layer').filter((l) => l.space_id === spaceId).map((l) => l.id));
+    const events = new Set(w.all('effect').filter((e) => e.space_id === spaceId).map((e) => e.event_id));
+    for (const ev of w.all('event')) {
+      let fields: Record<string, unknown> = {}, pres: Record<string, unknown> = {};
+      try { fields = (JSON.parse(ev.fields || '{}') as Record<string, unknown> | null) ?? {}; } catch { /* left as it is */ }
+      try { pres = (JSON.parse(ev.presentation || '{}') as Record<string, unknown> | null) ?? {}; } catch { /* left as it is */ }
+      const patch: Partial<EventRow> = {};
+      const gen = fields.gen as Record<string, unknown> | undefined;
+      if (gen && typeof gen === 'object' && typeof gen.layerId === 'string' && layers.has(gen.layerId)) {
+        const next = { ...gen };
+        if (Array.isArray(gen.arrows)) next.arrows = (gen.arrows as number[][]).map((a) => [...flat(a[0], a[1]), ...flat(a[2], a[3])]);
+        if (Array.isArray(gen.line)) next.line = (gen.line as number[][]).map((q) => flat(q[0], q[1]));
+        if (next.arrows !== gen.arrows || next.line !== gen.line) patch.fields = JSON.stringify({ ...fields, gen: next });
+      }
+      const change = pres.change as Record<string, unknown> | undefined;
+      if ((events.has(ev.id) || patch.fields) && change && typeof change.heading === 'number' && Math.abs(turn) > 1e-9) {
+        patch.presentation = JSON.stringify({ ...pres, change: { ...change, heading: Math.round((change.heading + (turn * Math.PI) / 180) * 1e6) / 1e6 } });
+      }
+      if (patch.fields || patch.presentation) tx.patch('event', ev.id, patch);
+    }
+    for (const e of w.all('effect')) {
+      if (e.space_id !== spaceId || !e.transition || e.transition === '{}') continue;
+      const tr = parseJSON<TransitionSpec | null>(e.transition, null);
+      if (!tr || !Array.isArray(tr.origin)) continue;
+      const q = lonLat(tr.origin[0], tr.origin[1]);
+      tx.patch('effect', e.id, { transition: JSON.stringify({ ...tr, origin: [Math.round(q[0] * 1e7) / 1e7, Math.round(q[1] * 1e7) / 1e7] }) });
+    }
+    // 9. Shots of this map: the camera keeps showing the same stars, and callouts at a point stay on it.
+    for (const seq of w.all('sequence')) {
+      let shot: Record<string, unknown>;
+      try { shot = JSON.parse(seq.settings) as Record<string, unknown>; } catch { continue; }
+      if (!shot || shot.spaceId !== spaceId) continue;
+      const keys = Array.isArray(shot.camera) ? shot.camera as Array<{ camera?: Record<string, unknown> }> : [];
+      const camera = keys.map((k) => {
+        const c = k.camera;
+        if (!c || typeof c.lon !== 'number' || typeof c.lat !== 'number') return k;
+        const [lon, lat] = lonLat(c.lon, c.lat);
+        return { ...k, camera: { ...c, lon, lat, rotation: Math.round(wrapDeg((typeof c.rotation === 'number' ? c.rotation : 0) + turn) * 1e6) / 1e6 } };
+      });
+      const cues = Array.isArray(shot.cues) ? (shot.cues as Array<Record<string, unknown>>).map((c) => {
+        const a = c.anchor as { kind?: string; x?: number; y?: number; height?: number } | undefined;
+        if (c.kind !== 'callout' || !a || a.kind !== 'point' || typeof a.x !== 'number' || typeof a.y !== 'number') return c;
+        const h = typeof a.height === 'number' ? a.height : 0;
+        if (Math.abs(h) < 1e-9) { const [x, y] = flat(a.x, a.y); return { ...c, anchor: { ...a, x, y } }; }
+        const [x, y, z] = reframePoint(rf, [a.x, a.y, h]).map(r3);
+        return { ...c, anchor: { ...a, x, y, height: z } };
+      }) : shot.cues;
+      tx.patch('sequence', seq.id, { settings: JSON.stringify({ ...shot, camera, ...(cues ? { cues } : {}) }) });
+    }
+    // 10. The map itself: where it now sits, how far it reaches, and its layer kept on the same stars.
+    const slabHeight = tilted ? cfg.slabHeight : Math.max(-SLAB_MAX_HEIGHT, Math.min(SLAB_MAX_HEIGHT, r3(cfg.slabHeight - rf.centre[2])));
+    writeStarSettings(tx, spaceId, { frame: frameJSON(reframeFrame(cfg.frame, rf)), radiusLy, slabHeight });
+    return { stars: at.size, removed: gone.size, radiusLy };
+  });
+}
+
 function insertStars(tx: Tx, spaceId: string, seeds: StarSeed[]): string[] {
   const world = tx.world;
   const taken = new Set(world.all('star').filter((s) => s.space_id === spaceId).map((s) => s.name.toLowerCase()));
@@ -216,6 +402,56 @@ export function addStars(world: World, spaceId: string, seeds: StarSeed[], label
   for (const s of seeds) if (Math.hypot(s.x, s.y) > cfg.radiusLy + 1e-6) throw new Error(`That is outside the map, which reaches ${cfg.radiusLy} light-years from its centre. Make the map larger first, in Style mode under "The map reaches".`);
   const what = seeds.length === 1 ? (seeds[0].name?.trim() ? `Add the star "${seeds[0].name.trim()}"` : 'Add a star') : `Add ${seeds.length} stars`;
   return run(world, label ?? what, (tx) => insertStars(tx, spaceId, seeds));
+}
+
+/** Put stars just added into the groups a list names for them: a group of that name on the map is used, or a new one made. */
+function insertListGroups(tx: Tx, spaceId: string, ids: string[], groupsOf: ReadonlyArray<readonly string[] | undefined>): void {
+  const byName = new Map<string, string>();
+  const mine = tx.world.all('star_group').filter((g) => g.space_id === spaceId);
+  for (const g of mine) byName.set(g.name.toLowerCase(), g.id);
+  let count = mine.length, order = mine.reduce((m, g) => Math.max(m, g.sort_order + 1), 0);
+  ids.forEach((starId, i) => {
+    for (const raw of groupsOf[i] ?? []) {
+      const name = raw.trim();
+      if (!name) continue;
+      let gid = byName.get(name.toLowerCase());
+      if (!gid) {
+        gid = newId('sgrp');
+        tx.insert('star_group', {
+          id: gid, space_id: spaceId, name, color: GROUP_COLORS[count++ % GROUP_COLORS.length], sort_order: order++,
+          created_seq: tx.world.nextSeq('star_group'), visible: 1, style: JSON.stringify({ ring: true, named: false, sector: false }),
+        });
+        byName.set(name.toLowerCase(), gid);
+      }
+      insertStarMember(tx, gid, starId);
+    }
+  });
+}
+
+/**
+ * Add the stars read from a spreadsheet to a map, with the groups the list names. With grow, a
+ * map too small for them is made larger (to the most a map can reach); without, stars beyond the
+ * edge are refused. Returns the new stars' ids.
+ */
+export function importStars(world: World, spaceId: string, stars: ReadonlyArray<{ seed: StarSeed; groups?: readonly string[] }>, options: { grow?: boolean; label?: string } = {}): CommandResult<string[]> {
+  const { cfg } = starMapOf(world, spaceId);
+  if (!stars.length) throw new Error('There are no stars to add.');
+  const have = world.all('star').filter((s) => s.space_id === spaceId).length;
+  if (have + stars.length > MAX_STARS) throw new Error(`A star map can hold at most ${MAX_STARS.toLocaleString('en')} stars.`);
+  const reach = stars.reduce((m, s) => Math.max(m, Math.hypot(s.seed.x, s.seed.y)), 0);
+  let radiusLy = cfg.radiusLy;
+  if (reach > radiusLy + 1e-6) {
+    if (!options.grow) throw new Error(`Some of those stars lie beyond the edge of the map, which reaches ${cfg.radiusLy} light-years from its centre.`);
+    radiusLy = clampStarMapRadius(Math.ceil(reach - 1e-6));
+    if (reach > radiusLy + 1e-6) throw new Error(`Those stars reach ${reach.toFixed(0)} light-years from the centre; a star map can reach ${STAR_MAP_MAX_RADIUS_LY} at most.`);
+  }
+  const label = options.label ?? (stars.length === 1 ? 'Add a star from a list' : `Add ${stars.length} stars from a list`);
+  return run(world, label, (tx) => {
+    if (radiusLy !== cfg.radiusLy) writeStarSettings(tx, spaceId, { radiusLy });
+    const ids = insertStars(tx, spaceId, stars.map((s) => s.seed));
+    insertListGroups(tx, spaceId, ids, stars.map((s) => s.groups));
+    return ids;
+  });
 }
 
 export type StarPatch = Partial<{ name: string; rank: number; visibility: number; locked: boolean; notes: string; cls: string; spectrum: string; abs_mag: number; x: number; y: number; z: number; designation: string }>;

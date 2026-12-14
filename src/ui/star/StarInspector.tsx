@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { NumberField } from '../components/Panels.tsx';
 import { starMapSettings } from '../../world-model/star-map.ts';
+import { isGalacticOrientation } from '../../world-model/star-frame.ts';
+import { saveStarList } from './ImportStars.tsx';
 import { STAR_CLASSES, STAR_CLASS_NAMES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, neighboursOf, starDistance, distanceFromCentreText, centreName, type Star, type StarGroup } from '../../world-model/stars.ts';
 import { STAR_COLOURS } from '../../render-engine/stars.ts';
 import { growSelection, newGroup } from './tools.ts';
@@ -262,10 +264,13 @@ function MapPanel() {
         <div><b>{scene.stars.length.toLocaleString()}</b> {scene.stars.length === 1 ? 'star' : 'stars'}{dimmed || hidden ? ` (${[dimmed ? `${dimmed} dimmed` : '', hidden ? `${hidden} hidden` : ''].filter((t) => t).join(', ')})` : ''}</div>
         <div>{ranked(2)} {ranked(2) === 1 ? 'capital' : 'capitals'} · {ranked(1)} major · {scene.groups.length} {scene.groups.length === 1 ? 'group' : 'groups'}</div>
         <div>{things.routes.length} {things.routes.length === 1 ? 'route' : 'routes'} · {things.places.length} {things.places.length === 1 ? 'place' : 'places'} · {things.regions.length} {things.regions.length === 1 ? 'region' : 'regions'}</div>
-        <div className="muted">Reaches {cfg.radiusLy} light-years from {scene.centre ? centreName(scene) : 'its centre'}{scene.hasReal ? '; the galactic centre is at the top' : ''}.</div>
+        <div className="muted" data-testid="map-reach">Reaches {cfg.radiusLy} light-years from {scene.centre ? centreName(scene) : 'its centre'}{isGalacticOrientation(cfg.frame) ? (scene.hasReal ? '; the galactic centre is at the top' : '') : `; turned${scene.hasReal ? ', so the compass shows the way to the galactic centre' : ''}`}.</div>
       </div>
       <div className="buttons">
         <button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="add-stars">Generate or add stars…</button>
+        <button onClick={() => s.set({ dialog: 'import-stars' })} title="Stars from a spreadsheet: a CSV or Excel file, or cells copied from one" data-testid="import-stars">Import a star list…</button>
+        <button onClick={() => s.set({ dialog: 'reframe' })} title="Put another star at the centre, or turn and tilt the map's plane" data-testid="reframe">Centre and direction…</button>
+        <button onClick={() => saveStarList(s.world!, s.spaceId, space.name)} title="Every star of this map as a spreadsheet (CSV), in the form the importer reads" data-testid="export-stars">Save the star list</button>
       </div>
       <h4>Title</h4>
       <label title="Written in the title block on the map (its look is set in Style mode, Legend and titles). Empty: no title block.">Title on the map<TextField value={cfg.title} allowEmpty placeholder={`e.g. ${space.name}`} onCommit={(title) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { title }, 'Change the title on the map'))} testId="map-title" /></label>

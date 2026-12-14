@@ -1811,6 +1811,115 @@ try {
     copyFileSync(file, join(h.out, 'poster-still.png'));
   });
 
+  await h.step('More stars: the real stars round Vega, a star list imported and saved, the map re-centred, turned and laid flat through chosen stars', async () => {
+    // A map of the real stars with Vega at the middle, reaching 30 light-years.
+    await page.getByTestId('mode-stars').click();
+    await page.getByTestId('new-world').click();
+    await page.getByTestId('new-world-stars').click();
+    await page.getByTestId('star-source-real').click();
+    await page.getByTestId('real-centre').fill('vega');
+    await page.getByTestId('real-reach').fill('30');
+    await page.getByTestId('real-summary').filter({ hasText: 'within 30 light-years of Vega' }).waitFor();
+    assert.match(await text('real-summary'), /^271 stars within 30 light-years of Vega, which is 25\.0 light-years from the Sun\./);
+    await page.getByTestId('real-centre').fill('Nowhere');
+    await page.locator('[data-testid=real-summary].error').waitFor();
+    await page.getByTestId('real-centre').fill('Vega');
+    await page.getByTestId('real-summary').filter({ hasText: '271 stars' }).waitFor();
+    await page.getByTestId('create-world').click();
+    await until('s.world.get("map_space", s.spaceId).name === "Stars around Vega" && s.scene.stars.length === 271');
+    const vega = await star('Vega'), sun = await star('Sun');
+    assert.deepEqual([vega.x, vega.y, vega.height, vega.distance], [0, 0, 0, 0], 'Vega is at the middle');
+    assert.ok(Math.abs(sun.distance - 25.04) < 0.01, 'the Sun is 25 light-years from Vega');
+    assert.ok((await stars()).every((x) => x.distance <= 30 + 1e-6 && x.locked));
+    assert.equal((await settings()).radiusLy, 30);
+    assert.match(await text('map-reach'), /^Reaches 30 light-years from Vega; the galactic centre is at the top\.$/);
+    // A star list pasted from a spreadsheet: columns guessed from the headings, a bad row left out, a star beyond the edge.
+    await page.getByTestId('import-stars').click();
+    await page.getByTestId('import-stars-dialog').waitFor();
+    await page.getByTestId('list-paste').fill([
+      'Name\tX (ly)\tY (ly)\tHeight\tType\tSector',
+      'Waypoint One\t5\t5\t1\tK\tPioneers',
+      'Waypoint Two\t-8\t12\t-2\tred dwarf\tPioneers; Frontier',
+      'Outpost Far\t45\t0\t0\tG\tFrontier',
+      'Broken row\tabc\t1\t\t\t',
+    ].join('\n'));
+    await page.getByTestId('list-table').waitFor();
+    const roles = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => page.getByTestId(`list-col-${i}`).inputValue()));
+    assert.deepEqual(roles, ['name', 'x', 'y', 'height', 'type', 'group']);
+    assert.equal(await text('list-summary'), '3 stars read, reaching 45.0 light-years from the centre, in 2 groups. The map reaches 30.');
+    assert.match(await text('list-problems'), /Row 5 \(Broken row\): no position/);
+    assert.equal(await text('list-add'), 'Add 3 stars', 'the map grows to take every star unless told otherwise');
+    await page.getByTestId('list-beyond-trim').check();
+    assert.equal(await text('list-add'), 'Add 2 stars');
+    await h.screenshot('import-star-list');
+    await page.getByTestId('list-add').click();
+    await until('s.scene.stars.some((x) => x.name === "Waypoint Two")');
+    const w2 = await star('Waypoint Two');
+    assert.deepEqual([w2.x, w2.y, w2.height, w2.cls, w2.locked], [-8, 12, -2, 'M', false]);
+    assert.ok(!(await stars()).some((x) => x.name === 'Outpost Far'), 'the star beyond the edge was left out');
+    assert.deepEqual((await groups()).map((g) => [g.name, g.size]).sort(), [['Frontier', 1], ['Pioneers', 2]]);
+    assert.equal((await settings()).radiusLy, 30);
+    // Saved as a spreadsheet: every star, nearest the centre first, in the form the importer reads.
+    await page.keyboard.press('Escape');
+    await page.getByTestId('map-panel').waitFor();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-stars').click()]);
+    assert.equal(download.suggestedFilename(), 'Stars around Vega stars.csv');
+    const lines = readFileSync(await download.path(), 'utf8').replace(/^﻿/, '').trim().split('\r\n');
+    assert.equal(lines[0], 'Name,Catalogue name,X (ly),Y (ly),Height (ly),Type,Spectral type,Absolute magnitude,Rank,Visibility,Groups,Notes,System');
+    assert.equal(lines.length - 1, 273);
+    assert.match(lines[1], /^Vega,Gl 721,0,0,0,A,/);
+    assert.ok(lines.some((l) => /^Waypoint Two,,-8,12,-2,M,,11,Ordinary,Shown,(Pioneers; Frontier|Frontier; Pioneers),,$/.test(l)), 'the imported star with its groups');
+    // Re-centred on a star from the right-click menu, and turned.
+    const pair = (l: StarInfo[], a: string, b: string) => { const p = l.find((x) => x.name === a)!, q = l.find((x) => x.name === b)!; return Math.hypot(p.x - q.x, p.y - q.y, p.height - q.height); };
+    const before = await stars();
+    const wp = await where('Waypoint One');
+    await page.mouse.click(wp[0], wp[1], { button: 'right' });
+    await page.getByTestId('menu-make-centre').click();
+    await page.getByTestId('reframe-dialog').waitFor();
+    assert.equal(await page.getByTestId('reframe-star').inputValue(), 'Waypoint One');
+    assert.match(await text('reframe-summary'), /^The map will be centred on Waypoint One\. The furthest star will be \d+\.\d light-years from the centre; the map reaches 30\.$/);
+    await page.getByTestId('reframe-free').check();
+    await page.getByTestId('reframe-turn').fill('30');
+    await page.getByTestId('reframe-summary').filter({ hasText: 'centred on Waypoint One and turned 30° anticlockwise' }).waitFor();
+    assert.ok(await page.getByTestId('reframe-grow').isChecked(), 'stars that would lie beyond the edge stay, and the map grows');
+    await h.screenshot('centre-and-direction');
+    await page.getByTestId('reframe-apply').click();
+    await until('s.scene.centre?.name === "Waypoint One"');
+    const after = await stars();
+    for (const [a, b] of [['Vega', 'Sun'], ['Waypoint Two', 'Altair'], ['Rigil Kentaurus', 'Toliman'], ['Waypoint One', 'Rasalhague']]) assert.ok(Math.abs(pair(before, a, b) - pair(after, a, b)) < 1e-3, `${a} to ${b} is as far as before`);
+    assert.ok(after.length === 273 && (await settings()).radiusLy > 30, 'every star stayed, and the map grew to take them');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('map-panel').waitFor();
+    assert.match(await text('map-reach'), /from Waypoint One; turned, so the compass shows the way to the galactic centre\.$/);
+    const { cx, cy } = await h.centre();
+    const mid = await where('Waypoint One');
+    assert.ok(Math.hypot(mid[0] - cx, mid[1] - cy) < 1.5, 'the view shows the map from its new centre');
+    await h.screenshot('re-centred-and-turned');
+    await page.keyboard.press('Control+z');
+    await until('s.scene.centre?.name === "Vega"');
+    assert.equal((await settings()).radiusLy, 30, 'Undo puts the map back as it was');
+    assert.deepEqual((await star('Waypoint Two')), w2);
+    // Laid flat through three chosen stars: their heights all but vanish.
+    await page.getByTestId('home-view').click();
+    await pointerAway();
+    await page.getByTestId('star-tool-select').click();
+    await page.mouse.click(...(await where('Wolf 1061')));
+    await ctrlClick(await where('χ Dra'));
+    await ctrlClick(await where('Waypoint Two'));
+    await until('s.starIds.length === 3');
+    const w2p = await where('Waypoint Two');
+    await page.mouse.click(w2p[0], w2p[1], { button: 'right' });
+    await page.getByTestId('menu-reframe').click();
+    await page.getByTestId('reframe-dialog').waitFor();
+    assert.ok(await page.getByTestId('reframe-plane').isChecked(), 'with three stars selected, the plane through them is offered first');
+    assert.match(await text('reframe-summary'), /^The map will be (turned [0-9]° (anti)?clockwise and )?tilted 15°\. The 3 selected stars lie within 0\.4 light-years of the new plane\./);
+    await page.getByTestId('reframe-apply').click();
+    await until('Math.abs(s.scene.stars.find((x) => x.name === "Waypoint Two").height) < 0.5');
+    for (const n of ['Wolf 1061', 'χ Dra', 'Waypoint Two']) assert.ok(Math.abs((await star(n)).height) <= 0.37, `${n} now lies close to the map's plane`);
+    assert.equal((await star('Vega')).distance, 0, 'the centre stays where it was');
+    await h.saved();
+  });
+
   await h.step('Close and reopen: both star maps are as they were left; Earth is untouched', async () => {
     await page.getByTestId('mode-stars').click();
     await page.reload();

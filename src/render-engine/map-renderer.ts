@@ -22,6 +22,7 @@ import { cueShare, type ShotEffects, type FocusEffect } from './star-shot.ts';
 import { routeScene, routeTypesOf } from '../world-model/routes.ts';
 import { StarBackdrop, drawStarGrid, drawTable, drawLayerEdges } from './star-backdrop.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
+import { corewardOnMap } from '../world-model/star-frame.ts';
 import { starScene } from '../world-model/stars.ts';
 import { borderScene, type BorderScene } from '../star-borders/scene.ts';
 import { borderFrame, type BorderFrame } from '../star-borders/motion.ts';
@@ -228,7 +229,7 @@ export class MapRenderer {
       }
       applyFloor(ctx, view);
       if (opts.passes.has('background') && !opts.transparent && view.tilt) drawTable(ctx, view, starCfg.radiusLy, look);
-      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal);
+      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame));
     } else {
       applyFloor(ctx, view);
       this.drawPlanetBase(ctx, view, opts, style);
@@ -498,7 +499,7 @@ export class MapRenderer {
       for (const { bs } of prepared) for (const p of bs?.powers ?? []) if (!p.hidden && !powers.some((q) => q.name === p.name)) powers.push({ name: p.name, colour: colorOf(p.id) ?? p.color });
       drawFurniture(ctx, view, {
         title: starCfg.title, subtitle: starCfg.subtitle, powers, routes: things.routes, places: things.places, regions: things.regions,
-        types: routeTypesOf(starCfg.routeTypes), t, look, real: !!scene?.hasReal,
+        types: routeTypesOf(starCfg.routeTypes), t, look, real: !!scene?.hasReal, coreward: corewardOnMap(starCfg.frame),
       });
     }
     // Callouts, over everything on the map, pointing at what moves with the camera.

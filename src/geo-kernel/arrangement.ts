@@ -1149,6 +1149,20 @@ export class Arrangement {
     this.putVertex({ ...row, lon, lat }); // also refreshes the incident segments' index boxes
   }
 
+  /**
+   * Move every vertex at once by a map that keeps straight borders straight and does not turn the map
+   * over (a star map re-centred or turned: see world-model/star-frame.ts). Topology and ids stay the
+   * same. Refuses if rounding the new positions would make two borders cross; the caller's transaction
+   * then changes nothing.
+   */
+  transformVertices(f: (p: Vec3) => Vec3): void {
+    for (const row of [...this.vertices.values()]) {
+      const [lon, lat] = vecToE7(f(this.v(row.id)));
+      if (lon !== row.lon || lat !== row.lat) this.putVertex({ ...row, lon, lat });
+    }
+    if (this.validate().some((p) => p.includes('cross'))) throw new TopologyError('The areas drawn by hand could not be moved without two borders crossing.');
+  }
+
   /** Add a vertex in the middle of a segment (no topology change). */
   insertVertexOnSegment(segId: number, p: Vec3): number {
     const s = this.segments.get(segId);

@@ -1,46 +1,23 @@
 // Where a star map's stars come from: the choices of a new star map (empty, generated, or the real
 // stars) and the dialog that adds more stars to a map already made.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.ts';
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, STAR_MAP_RADIUS_LY } from '../../world-model/star-map.ts';
-import { loadStarFile, seedsFromCatalogue, isStarClass, type StarSeed } from '../../world-model/stars.ts';
+import { loadStarFile, seedsFromCatalogue, findCatalogueStar, catalogueDistance, centreName, CATALOGUE_REACH_LY, type StarSeed, type StarFile } from '../../world-model/stars.ts';
+import { GALACTIC_AXES, DEFAULT_FRAME, frameJSON, isDefaultFrame, type StarMapFrame } from '../../world-model/star-frame.ts';
 import { generateStarField, DEFAULT_STAR_FIELD, STAR_FIELD_MAX, type StarFieldOptions, type StarMix, type StarNaming } from '../../world-model/star-generator.ts';
-import { STAR_COLOURS, starRadius } from '../../render-engine/stars.ts';
+import { FieldPreview } from './FieldPreview.tsx';
+import { ListChoices, useListReader } from './ImportStars.tsx';
 import * as cmd from '../../domain/commands.ts';
 
-export type StarSource = 'empty' | 'generated' | 'real';
+export type StarSource = 'empty' | 'generated' | 'real' | 'list';
 
 const SOURCES: Array<{ id: StarSource; name: string; text: string }> = [
   { id: 'generated', name: 'Generated stars', text: 'An invented star field made from a few choices. You see it before it is made, and can re-roll it until you like it.' },
   { id: 'empty', name: 'An empty map', text: 'No stars at all. Place every star yourself with the Add star tool.' },
-  { id: 'real', name: 'The real stars', text: 'The 978 catalogued stars within 50 light-years of the Sun, exactly where they are measured to be. Rename, hide, rank and add to them freely.' },
+  { id: 'real', name: 'The real stars', text: 'The catalogued stars out to 100 light-years from the Sun (978 within 50, 4,049 within 100), exactly where they are measured to be. Rename, hide, rank and add to them freely.' },
+  { id: 'list', name: 'From a spreadsheet', text: 'Your own list of stars: a CSV or Excel file, or cells copied from a spreadsheet, with names, positions, types and groups.' },
 ];
-
-/** A picture of a star field as the map will show it, seen from above. */
-function FieldPreview({ seeds, radiusLy }: { seeds: StarSeed[]; radiusLy: number }) {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const dpr = window.devicePixelRatio || 1, size = 260;
-    c.width = size * dpr; c.height = size * dpr;
-    const ctx = c.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#05070f'; ctx.fillRect(0, 0, size, size);
-    const k = (size / 2 - 8) / radiusLy, mid = size / 2;
-    ctx.strokeStyle = 'rgba(150,180,255,0.18)'; ctx.lineWidth = 1;
-    for (const f of [0.5, 1]) { ctx.beginPath(); ctx.arc(mid, mid, radiusLy * f * k, 0, Math.PI * 2); ctx.stroke(); }
-    // Faintest first, so the bright stars end on top.
-    for (const s of [...seeds].sort((a, b) => (b.abs_mag ?? 9) - (a.abs_mag ?? 9))) {
-      const cls = s.cls && isStarClass(s.cls) ? s.cls : '?';
-      ctx.fillStyle = STAR_COLOURS[cls];
-      ctx.globalAlpha = (s.abs_mag ?? 9) > 9 ? 0.75 : 1;
-      ctx.beginPath(); ctx.arc(mid + s.x * k, mid - s.y * k, Math.max(0.7, starRadius(s.abs_mag ?? 9, 0, s.rank ?? 0) * 0.55), 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }, [seeds, radiusLy]);
-  return <canvas ref={ref} className="field-preview" style={{ width: 260, height: 260 }} data-testid="field-preview" />;
-}
 
 /** The generator's choices, with the preview beside them. `maxRadius` keeps a field inside a map that already exists. */
 function GeneratorForm({ options, onChange, seeds, fixedRadius }: { options: StarFieldOptions; onChange: (o: StarFieldOptions) => void; seeds: StarSeed[]; fixedRadius?: number }) {
@@ -84,6 +61,59 @@ function GeneratorForm({ options, onChange, seeds, fixedRadius }: { options: Sta
   );
 }
 
+/** The catalogue of real stars, once it has loaded (null until then). */
+function useStarFile(wanted: boolean): StarFile | null {
+  const [file, setFile] = useState<StarFile | null>(null);
+  useEffect(() => {
+    if (!wanted || file) return;
+    let live = true;
+    loadStarFile().then((f) => { if (live) setFile(f); }, () => undefined);
+    return () => { live = false; };
+  }, [wanted, file]);
+  return file;
+}
+
+/** The names a real map can be centred on: every star with a name of its own, brightest first. */
+function centreNames(file: StarFile): string[] {
+  return file.stars.filter((x) => x[0] === 0 || x[9] !== '').sort((a, b) => a[7] - b[7]).map((x) => x[1]);
+}
+
+/** How a map of the real stars is cut from the catalogue: its centre and reach, and the stars that gives. */
+export function realCut(file: StarFile, centreText: string, reachText: string): { ok: boolean; problem: string; frame: StarMapFrame; reach: number; seeds: StarSeed[]; centre: string; fromSun: number } {
+  const star = findCatalogueStar(file, centreText);
+  const reach = Math.max(STAR_MAP_MIN_RADIUS_LY, Math.min(CATALOGUE_REACH_LY, Number(reachText) || 50));
+  if (!star) return { ok: false, problem: `No catalogued star is called “${centreText.trim()}”. Pick one from the list.`, frame: { centre: [0, 0, 0], axes: GALACTIC_AXES }, reach, seeds: [], centre: '', fromSun: 0 };
+  const frame: StarMapFrame = { centre: [star[2], star[3], star[4]], axes: GALACTIC_AXES };
+  return { ok: true, problem: '', frame, reach, seeds: seedsFromCatalogue(file, { frame, radiusLy: reach }), centre: star[0] === 0 ? 'the Sun' : star[1], fromSun: catalogueDistance(star) };
+}
+
+/** The choices of a new map of the real stars: its centre star and how far it reaches, with a picture. */
+function RealChoices({ file, centre, setCentre, reach, setReach }: { file: StarFile | null; centre: string; setCentre: (v: string) => void; reach: string; setReach: (v: string) => void }) {
+  const names = useMemo(() => (file ? centreNames(file) : []), [file]);
+  const cut = useMemo(() => (file ? realCut(file, centre, reach) : null), [file, centre, reach]);
+  if (!file || !cut) return <div className="choice-body muted">Loading the catalogue…</div>;
+  const short = cut.fromSun + cut.reach > CATALOGUE_REACH_LY + 1e-6;
+  return (
+    <div className="choice-body generator" onClick={(e) => e.stopPropagation()}>
+      <div className="generator-form">
+        <div className="two">
+          <label title="The star at the middle of the map; distances are measured from it">Centre<input list="real-centres" value={centre} onChange={(e) => setCentre(e.target.value)} data-testid="real-centre" /></label>
+          <label title="How far the map reaches from its centre, in light-years">Reach (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={CATALOGUE_REACH_LY} value={reach} onChange={(e) => setReach(e.target.value)} data-testid="real-reach" /></label>
+        </div>
+        <datalist id="real-centres">{names.map((n) => <option key={n} value={n} />)}</datalist>
+        {cut.ok ? (
+          <p className="muted" data-testid="real-summary">
+            {cut.seeds.length.toLocaleString()} stars within {cut.reach} light-years of {cut.centre}{cut.centre === 'the Sun' ? '' : `, which is ${cut.fromSun.toFixed(1)} light-years from the Sun`}.
+            {short ? ` The catalogue reaches ${CATALOGUE_REACH_LY} light-years from the Sun, so the side of the map away from the Sun is complete only to ${Math.max(0, CATALOGUE_REACH_LY - cut.fromSun).toFixed(0)} light-years.` : ''}
+          </p>
+        ) : <p className="error" data-testid="real-summary">{cut.problem}</p>}
+        <p className="muted">Their positions start locked, so the map stays accurate; any star can be unlocked. The centre of the galaxy is at the top.</p>
+      </div>
+      <div className="generator-preview"><FieldPreview seeds={cut.seeds} radiusLy={cut.reach} /></div>
+    </div>
+  );
+}
+
 /** The star-map half of the New world dialog. */
 export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string) => void; onCancel: () => void }) {
   const s = useStore();
@@ -92,16 +122,34 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
   const [radius, setRadius] = useState(String(STAR_MAP_RADIUS_LY));
   const [options, setOptions] = useState<StarFieldOptions>({ ...DEFAULT_STAR_FIELD, seed: 1 + Math.floor(Math.random() * 9000) });
   const [busy, setBusy] = useState(false);
+  const [realCentre, setRealCentre] = useState('Sun');
+  const [realReach, setRealReach] = useState('50');
+  const file = useStarFile(source === 'real');
+  const reader = useListReader(DEFAULT_FRAME);
   const seeds = useMemo(() => (source === 'generated' ? generateStarField(options) : []), [source, options]);
   const create = async () => {
     setBusy(true);
     try {
       let stars: StarSeed[] = [];
       let radiusLy = Math.max(STAR_MAP_MIN_RADIUS_LY, Math.min(STAR_MAP_MAX_RADIUS_LY, Number(radius) || STAR_MAP_RADIUS_LY));
+      let frame: StarMapFrame | undefined;
+      let groupsOf: string[][] | undefined;
+      let fallback = source === 'real' ? 'Nearby stars' : 'Star map';
       if (source === 'generated') { stars = seeds; radiusLy = options.radiusLy; }
-      if (source === 'real') { stars = seedsFromCatalogue(await loadStarFile()); radiusLy = 50; }
-      const fallback = source === 'real' ? 'Nearby stars' : 'Star map';
-      const id = s.execute((w) => cmd.createStarMap(w, name.trim() || fallback, { radiusLy, stars }));
+      if (source === 'real') {
+        const cut = realCut(await loadStarFile(), realCentre, realReach);
+        if (!cut.ok) throw new Error(cut.problem);
+        stars = cut.seeds; radiusLy = cut.reach; frame = cut.frame;
+        if (cut.centre !== 'the Sun') fallback = `Stars around ${cut.centre}`;
+      }
+      if (source === 'list') {
+        const read = reader.result?.stars ?? [];
+        if (!read.length) throw new Error(reader.table ? 'No stars could be read from that list yet: say which columns hold the positions.' : 'Open a spreadsheet first, or paste its cells.');
+        stars = read.map((x) => x.seed); groupsOf = read.map((x) => x.groups);
+        radiusLy = Math.max(STAR_MAP_MIN_RADIUS_LY, Math.ceil(stars.reduce((m, x) => Math.max(m, Math.hypot(x.x, x.y)), 0) - 1e-6));
+        if (reader.fileName) fallback = reader.fileName.replace(/\.[^.]+$/, '');
+      }
+      const id = s.execute((w) => cmd.createStarMap(w, name.trim() || fallback, { radiusLy, stars, groupsOf, ...(frame && !isDefaultFrame(frame) ? { settings: { frame: frameJSON(frame) } } : {}) }));
       if (id) onDone(id);
     } catch (e) {
       s.toast((e as Error).message, 'error');
@@ -124,7 +172,8 @@ export function NewStarMapForm({ onDone, onCancel }: { onDone: (spaceId: string)
               <label title="How far the map reaches from its centre. It can be changed later.">The map reaches (light-years)<input type="number" min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} value={radius} onChange={(e) => setRadius(e.target.value)} data-testid="new-map-radius" /></label>
             </div>
           )}
-          {source === o.id && o.id === 'real' && <div className="choice-body muted">Their positions start locked, so the map stays accurate; any star can be unlocked. The Sun sits at the centre and the centre of the galaxy is at the top.</div>}
+          {source === o.id && o.id === 'real' && <RealChoices file={file} centre={realCentre} setCentre={setRealCentre} reach={realReach} setReach={setRealReach} />}
+          {source === o.id && o.id === 'list' && <div className="choice-body" onClick={(e) => e.stopPropagation()}><ListChoices reader={reader} /></div>}
         </div>
       ))}
       <div className="modal-actions">
@@ -145,6 +194,8 @@ export function AddStarsDialog() {
   const [busy, setBusy] = useState(false);
   const taken = useMemo(() => scene.stars.map((x) => x.name), [scene]);
   const seeds = useMemo(() => (source === 'generated' ? generateStarField(options, taken) : []), [source, options, taken]);
+  const file = useStarFile(source === 'real');
+  const real = useMemo(() => (file && cfg ? seedsFromCatalogue(file, { frame: cfg.frame, radiusLy: cfg.radiusLy, skip: new Set(scene.stars.map((x) => x.source)) }) : null), [file, cfg?.frame, cfg?.radiusLy, scene]);
   const close = () => s.set({ dialog: null });
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
@@ -152,11 +203,12 @@ export function AddStarsDialog() {
     return () => window.removeEventListener('keydown', key, true);
   });
   if (!cfg) return null;
-  const realBlocked = scene.hasReal ? 'This map already has the real stars.' : cfg.radiusLy < 50 ? `The real stars reach 50 light-years from the Sun; this map reaches ${cfg.radiusLy}. Make it larger first (Style mode, Grid and size).` : '';
+  const centre = scene.centre ? centreName(scene) : 'the centre of the map';
+  const realBlocked = !real ? 'Loading the catalogue…' : real.length === 0 ? `Every catalogued star within ${cfg.radiusLy} light-years of ${centre} is on the map already. To take in more, make the map reach further first (Style mode, Grid and size); the catalogue goes ${CATALOGUE_REACH_LY} light-years from the Sun.` : '';
   const add = async () => {
     setBusy(true);
     try {
-      const stars = source === 'real' ? seedsFromCatalogue(await loadStarFile()) : seeds;
+      const stars = source === 'real' ? real ?? [] : seeds;
       const ids = s.execute((w) => cmd.addStars(w, s.spaceId, stars, source === 'real' ? 'Add the real stars' : `Generate ${stars.length} stars`));
       if (ids) { s.setStarMode('stars'); s.selectStars(ids); close(); }
     } catch (e) {
@@ -177,11 +229,11 @@ export function AddStarsDialog() {
           <p className="muted">These are added to the {scene.stars.length.toLocaleString()} {scene.stars.length === 1 ? 'star' : 'stars'} already on the map, as one step you can undo. They arrive selected, so you can group or adjust them at once.</p>
           <GeneratorForm options={options} onChange={setOptions} seeds={seeds} fixedRadius={cfg.radiusLy} />
         </> : (
-          <p className="muted">{realBlocked || 'Adds the 978 catalogued stars within 50 light-years of the Sun, exactly where they are measured to be, with the Sun at the centre of the map. Their positions start locked. Stars already on the map stay as they are.'}</p>
+          <p className="muted" data-testid="add-real-text">{realBlocked || `Adds the ${real!.length.toLocaleString()} catalogued ${real!.length === 1 ? 'star' : 'stars'} within ${cfg.radiusLy} light-years of ${centre} that ${real!.length === 1 ? 'is' : 'are'} not on the map yet, exactly where they are measured to be${scene.hasReal ? '' : ', with the Sun where this map puts it'}. Their positions start locked. Stars already on the map stay as they are. The catalogue goes ${CATALOGUE_REACH_LY} light-years from the Sun.`}</p>
         )}
         <div className="modal-actions">
           <button onClick={close}>Cancel</button>
-          <button className="primary" disabled={busy || (source === 'real' && !!realBlocked)} onClick={() => void add()} data-testid="add-stars-confirm">{source === 'real' ? 'Add the real stars' : `Add ${seeds.length} stars`}</button>
+          <button className="primary" disabled={busy || (source === 'real' && !!realBlocked)} onClick={() => void add()} data-testid="add-stars-confirm">{source === 'real' ? `Add ${real?.length ? real.length.toLocaleString() : 'the'} real stars` : `Add ${seeds.length} stars`}</button>
         </div>
       </div>
     </div>
