@@ -1,4 +1,4 @@
-// The inspector of a star map's Stars and Style modes: everything about whatever is selected: one
+// The inspector of a star map's Stars mode: everything about whatever is selected: one
 // star, many stars at once, or a group; with nothing selected, the map itself.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
@@ -251,31 +251,5 @@ function MapPanel() {
       </ol>
       <p className="muted">Stars are the same on every date. Who holds them, and how that changes, is drawn in <b>Territory</b> mode.</p>
     </div>
-  );
-}
-
-/** Style mode's right-hand side: how each group marks its stars, in one place. */
-export function StyleInspector() {
-  const s = useStore();
-  const scene = s.scene;
-  return (
-    <aside className="right" data-testid="style-inspector">
-      <div className="panel">
-        <h3>Style</h3>
-        <p className="muted">The settings on the left change how this map is drawn everywhere: on screen, in every shot and in every export. They never change the stars or the history.</p>
-        <h4>Group marks</h4>
-        {scene.groups.map((g) => (
-          <div key={g.id} className="row plain" data-testid="style-group-row">
-            <input type="checkbox" checked={g.visible} title="Show or hide this group's marks" onChange={(e) => s.execute((w) => cmd.updateStarGroup(w, g.id, { visible: e.target.checked }))} />
-            <input type="color" className="mini" value={g.color} onChange={(e) => s.execute((w) => cmd.updateStarGroup(w, g.id, { color: e.target.value }))} />
-            <span className="grow">{g.name}</span>
-            <label className="check" title="A ring in the group's colour round each of its stars"><input type="checkbox" checked={g.style.ring} onChange={(e) => s.execute((w) => cmd.updateStarGroup(w, g.id, { ring: e.target.checked }))} /> Ring</label>
-          </div>
-        ))}
-        {!scene.groups.length && <div className="muted">No groups yet. Groups are made in Stars mode; each can ring its stars in its own colour.</div>}
-        <h4>Ranks</h4>
-        <div className="muted">A <b>major</b> star is drawn larger with a thin ring; a <b>capital</b> larger still, with a bold ring and four ticks. Both are named before ordinary stars. Set a star's rank in Stars mode.</div>
-      </div>
-    </aside>
   );
 }

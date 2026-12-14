@@ -7,6 +7,7 @@ import { EditPrompt, NewWorldDialog, NewEventDialog, VersionsDialog, HealthDialo
 import { ShotsPanel, ShotEditor, ShotTimeline } from './components/Presentation.tsx';
 import { StarWorkspace } from './star/StarWorkspace.tsx';
 import { AddStarsDialog } from './star/StarDialogs.tsx';
+import { ThemeGallery } from './star/Style.tsx';
 
 export function App() {
   const s = useStore();
@@ -45,6 +46,7 @@ export function App() {
       {s.dialog === 'health' && <HealthDialog />}
       {s.dialog === 'data-sources' && <DataSourcesDialog />}
       {s.dialog === 'add-stars' && s.onStarMap && <AddStarsDialog />}
+      {s.dialog === 'themes' && s.onStarMap && <ThemeGallery />}
       <OfflineNotice />
       <Toasts />
       {s.busy && <div className="busy">{s.busy}</div>}

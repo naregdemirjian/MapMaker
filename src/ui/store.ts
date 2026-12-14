@@ -16,6 +16,9 @@ import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
 import { starScene, EMPTY_SCENE, type Star, type StarClass, type StarScene } from '../world-model/stars.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
 import { loadBasemap, type Basemap } from '../render-engine/basemap.ts';
+import { ensureFonts } from '../render-engine/fonts.ts';
+import type { MapLook } from '../star-look/look.ts';
+import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { Vec3 } from '../geo-kernel/vec.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
@@ -128,6 +131,18 @@ class AppStore {
   treatyDraft: Array<[number, number]> = [];
   /** Border settings being tried while a slider or a handle is dragged (not yet saved). */
   borderPreview: { layerId: string; settings: BorderSettings } | null = null;
+  // ---- star maps, Style mode
+  /** A look being tried while a slider is dragged (not yet saved). */
+  lookPreview: MapLook | null = null;
+  /** The category of settings open in Style mode, and whether it shows the settings of all stars or of one rank. */
+  styleCat: CategoryId = 'background';
+  styleKind: 'all' | 'major' | 'capital' = 'all';
+  /** Whether the seldom-used settings are shown too. */
+  styleMore = false;
+  /** A look copied from a star (or group) or from a power, to paste onto another. */
+  lookClip: { sort: 'star' | 'power'; values: LookValues } | null = null;
+  /** Counts up when the shipped typefaces have loaded (pictures drawn before then are drawn again). */
+  fontsLoaded = 0;
   // ---- star maps, Territory mode: changing borders
   /** The tool that writes history being filled in (a wave, a front, a split…): shown on the map before it is accepted. */
   gen: GenDraft | null = null;
@@ -355,8 +370,9 @@ class AppStore {
 
   /** Change mode on a star map, dropping whatever the new mode has no use for. */
   setStarMode(mode: StarMode) {
-    const keep = this.selection && (mode === 'stars' ? this.selection.kind === 'stars' || this.selection.kind === 'starGroup' : mode === 'territory' ? this.selection.kind !== 'stars' && this.selection.kind !== 'starGroup' : false);
-    this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null, treatyDraft: [], measure: [], borderPreview: null, gen: mode === 'territory' ? this.gen : null, timePlaying: false });
+    const k = this.selection?.kind;
+    const keep = this.selection && (mode === 'stars' ? k === 'stars' || k === 'starGroup' : mode === 'territory' ? k !== 'stars' && k !== 'starGroup' : k === 'stars' || k === 'starGroup' || k === 'entity');
+    this.set({ mode: 'world', starMode: mode, presentCamera: null, playing: false, selection: keep ? this.selection : null, contextMenu: null, treatyDraft: [], measure: [], borderPreview: null, lookPreview: null, gen: mode === 'territory' ? this.gen : null, timePlaying: false });
   }
 
   /** Bring a star to the middle of the view (zooming in if the view is far out). */
@@ -367,6 +383,8 @@ class AppStore {
 
   async loadApp() {
     loadBasemap().then((b) => this.set({ basemap: b }), (e: Error) => this.toast(e.message, 'error'));
+    // The shipped typefaces arrive a moment after the first picture; the map is then drawn again with them.
+    ensureFonts().then(() => { this.fontsLoaded++; this.notify(); });
     const info = await Api.app();
     this.appVersion = info.version;
     this.projectsDir = info.projectsDir;

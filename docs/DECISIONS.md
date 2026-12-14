@@ -401,3 +401,77 @@ break-away (split), merger, and change of reach.
   Precise area, Area points, Measure. Retreat, break-away, merger and change of reach start from a power's panel;
   a cession starts from a treaty line's panel.
 
+
+### D38. The look of a star map: one list of settings, four levels (star maps overhaul, stage 4; 14 December 2026)
+
+- **One declared list.** Every setting of a star map's look is one entry in a single list (`src/star-look/fields.ts`:
+  102 settings): its category, its plain label, its kind of control, its limits, and the levels it may be set at.
+  Themes, the checking of stored values, the Style screen and theme files are all driven from that list, so a new
+  setting is added in one place and appears everywhere.
+- **Eight categories now**: Background, Grid and guides, Stars, Star names, Territory, Lanes, Depth, Motion. "Places
+  and regions" and "Legend and titles" join with the things they style (stage 5). Each category opens on its
+  most-used controls; "More" shows the rest.
+- **Four levels, the most specific wins**: the theme; the map's own changes to it; a kind of star (all major stars,
+  all capitals); a group (when a star is in several, the one listed later); one star. For territory: the theme, the
+  map's own changes, one power. Every control shows whether its value is the theme's or set here, and hands it back
+  with one click.
+- **Where it is kept.** In the star map's own settings (`map_space.settings.look`): the chosen theme, the map's
+  changes, and the looks of kinds, groups, stars and powers. A map whose look was never touched stores nothing and is
+  drawn with the default theme. No change of file format (still 5). Deleting a star, a group or a power removes its
+  look in the same undo step.
+- **Every change is one command and one undo step** with a plain label ('Change "Glow" in the look of Vega', 'Use
+  the theme "Old Chart" on …'). Sliders and colours try the value on the map as they move and save once on release.
+- **Copy and paste a look** between stars and between powers. Where a name was nudged by hand is not copied.
+- **The old sliders are gone.** A star-map layer's old "fill strength" and "border width" numbers are no longer read:
+  the look alone decides how territory is drawn. A star map made before this stage is drawn with Deep Field.
+  (Planet-map layers keep their settings and their screen.)
+
+### D39. Themes (star maps overhaul, stage 4)
+
+- **Ten shipped themes**, each a complete set of all 102 settings: Deep Field (the default), Atlas, Holo Table, Old
+  Chart, Command Display, Blueprint, Night Sky, Ember, Plain White and Bare. The plan named six and two plain ones to
+  follow; the user asked for more and better, so the two plain ones were brought forward and Night Sky and Ember
+  added. A test holds every theme complete, valid and different from the others.
+- **Choosing a theme keeps your items.** It replaces the map's own changes to the old theme, and keeps the looks of
+  kinds, groups, single stars and powers. It is one undo step.
+- **The gallery draws your own map.** Each theme's picture is this map on its present date, drawn with the real
+  renderer; nothing is a stock image.
+- **A theme of one's own** is saved from the map as it looks now (the theme, the map's changes and the looks of
+  kinds folded together); the map moves onto it and looks the same. Own themes are kept with the map they were made
+  on and can be used by every star map of the project. Renamed and deleted from the gallery; a theme a map or a shot
+  still uses cannot be deleted. Shipped themes cannot be changed or deleted.
+- **Theme files** (`.mapmaker-theme`, plain text) carry a theme to another project. A file is checked setting by
+  setting when read: settings this version does not know, and values that make no sense, are dropped and filled from
+  Deep Field; a file that is not a theme, or comes from a newer version, is refused with a plain message.
+- **A shot may have its own theme**, chosen in the shot's panel; the map itself is not changed. A shot's theme
+  replaces the map's theme, the map's own changes to it and the map's looks of kinds; the looks of groups, single
+  stars and powers stay.
+- **Colours of powers.** Six suggested palettes; two ("Clear" and "Bright") stay distinct for colour-blind viewers.
+  A warning names any two powers whose colours look alike, measured both for full colour sight and for the three
+  common kinds of colour blindness. A power can also be given a colour for this map only, leaving its own colour
+  everywhere else.
+
+### D40. How the look is drawn (star maps overhaul, stage 4)
+
+- **Background** (`star-backdrop.ts`): a colour running from centre to edge, soft clouds in two colours from a
+  numbered pattern (the same number always gives the same clouds), fine dust, darkened corners, paper grain and scan
+  lines. Clouds and dust are fixed to the map, not the screen, so they travel with the camera.
+- **Grid**: distance rings, a square grid or hexagons, with spokes, an outer edge, distance labels and a compass.
+- **Stars**: size by brightness with a contrast setting, real colours or one colour, a soft glow, light spikes,
+  eight symbols (plain, ring, ring with ticks, double ring, diamond, square, star, cross-hairs).
+- **Star names**: typeface, size, weight, spacing, outline; which names show (every star there is room for, stars
+  with real names, major stars and capitals only); for one star, whether it is named (when there is room, always,
+  never), the side its name sits on and a nudge. Names never overlap: the more important star keeps its name.
+- **Territory**: fill strength, inner and outer glow, patterns (hatching, cross-hatching, dots, broad bands), line
+  styles (solid, dashed, dotted, double, ink, none), tint; each power in its own colour or all in one colour with a
+  second colour for the powers that are marked. **Territory names follow the territory**: the
+  name lies along the long axis of its largest part, curved when the shape bends, sized and spaced to fit, moved
+  aside from major stars and capitals where it can be, and left out when it will not fit.
+- **Five typefaces are shipped** in `data/fonts/` (Inter, Rajdhani, JetBrains Mono, Cormorant Garamond, Cinzel; SIL
+  Open Font Licence, licence texts beside them, listed with the other data sources). They are loaded before the
+  first drawing and before every export, so a picture looks the same on any computer.
+- **Screen and export draw the same**: the export uses the same look, including a shot's own theme, and the
+  background is its own pass.
+- Not in this stage, by decision: dragging a name with the mouse (a side and a nudge by numbers stand in), typefaces
+  of the user's own, saved presets and rules ("stars in group X use the ring") — copy and paste and the kind and
+  group levels cover the same ground for now.

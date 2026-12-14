@@ -1,0 +1,190 @@
+// The themes shipped with the software: complete looks for a star map. A theme holds a value for
+// every setting (see fields.ts) and what it changes for major stars and capitals. Each is a starting
+// point: anything can be changed on top of it, and the result saved as a theme of one's own.
+import { THEME_FIELDS, STAR_FIELDS, cleanValue, type LookValues } from './fields.ts';
+
+export type StarKind = 'major' | 'capital';
+export const STAR_KINDS: StarKind[] = ['major', 'capital'];
+export const KIND_WORDS: Record<StarKind, string> = { major: 'Major stars', capital: 'Capitals' };
+
+export interface Theme {
+  id: string;
+  name: string;
+  /** One line on its character and what it suits. */
+  note: string;
+  values: LookValues;
+  kinds: Record<StarKind, LookValues>;
+  /** The palette of power colours that suits it (see colour.ts), if any. */
+  palette?: string;
+  builtin: boolean;
+}
+
+/** Deep Field, the default: every other shipped theme is written as its differences from this. */
+const BASE: LookValues = {
+  'background.colour': '#0e1830', 'background.edge': '#03050b',
+  'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,
+  'background.dust': 0.5, 'background.dustColour': '#c8d4ff', 'background.corners': 0.5, 'background.cornerColour': '#000000', 'background.grain': 0, 'background.scan': 0,
+
+  'grid.kind': 'rings', 'grid.colour': '#7896d7', 'grid.opacity': 0.16, 'grid.step': '0', 'grid.width': 0.8, 'grid.dash': 'solid', 'grid.spokes': true, 'grid.edge': true,
+  'grid.labels': true, 'grid.textColour': '#96afe1', 'grid.font': 'mono', 'grid.compass': true,
+
+  'stars.size': 1, 'stars.contrast': 1, 'stars.faint': 0.8, 'stars.colours': 'type', 'stars.colour': '#ffffff', 'stars.glow': 1, 'stars.glowSize': 3.6,
+  'stars.spikes': 'none', 'stars.spikeLength': 6, 'stars.markColour': '#ffffff',
+  'star.symbol': 'dot', 'star.scale': 1, 'star.colour': '', 'star.symbolColour': '', 'star.glow': 1, 'star.spikes': 'auto',
+
+  'names.font': 'inter', 'names.size': 1, 'names.colour': '#dfe6f5', 'names.weight': '600', 'names.italic': false, 'names.upper': false, 'names.spacing': 0,
+  'names.halo': '#04070f', 'names.haloWidth': 0.6, 'names.which': 'all', 'names.room': 1,
+  'name.show': 'auto', 'name.scale': 1, 'name.colour': '', 'name.side': 'auto',
+
+  'territory.colours': 'own', 'territory.colour': '#42e8ff', 'territory.colour2': '#ffae3d', 'territory.tintAmount': 0, 'territory.tint': '#ffffff',
+  'territory.fill': 0.15, 'territory.glow': 0.5, 'territory.glowWidth': 26, 'territory.pattern': 'none', 'territory.patternStrength': 0.4, 'territory.patternSize': 12,
+  'territory.line': 'solid', 'territory.lineWidth': 3, 'territory.lineTone': 0.4, 'territory.outer': 0.22, 'territory.outerWidth': 11,
+  'territory.nameFont': 'rajdhani', 'territory.nameSize': 1, 'territory.nameCurve': true, 'territory.nameCase': 'upper', 'territory.nameSpacing': 0.3, 'territory.nameWeight': '600',
+  'territory.nameTone': 0.6, 'territory.nameOpacity': 0.88, 'territory.nameHalo': 0.35,
+  'territory.hatch': 0.85, 'territory.neutral': '#8a93a8', 'territory.sphere': 0.75,
+
+  'lanes.colour': '#8fd0ff', 'lanes.width': 1.6, 'lanes.dash': 'solid', 'lanes.glow': 0.3, 'lanes.opacity': 1, 'lanes.labelSize': 1,
+
+  'depth.stalks': 'star', 'depth.stalkColour': '#c9d6f5', 'depth.stalkOpacity': 0.8, 'depth.stalkWidth': 1.4,
+
+  'motion.frontColour': 'power', 'motion.frontOne': '#ffe9a6', 'motion.frontGlow': 0.6,
+};
+
+const BASE_KINDS: Record<StarKind, LookValues> = {
+  major: { 'star.symbol': 'ring', 'name.scale': 1.25 },
+  capital: { 'star.symbol': 'ticks', 'name.scale': 1.4 },
+};
+
+/** Themes without glowing stars: flat, a little smaller, with dark or pale lettering. */
+const FLAT: LookValues = {
+  'background.nebula': 0, 'background.dust': 0, 'background.corners': 0, 'stars.colours': 'one', 'stars.glow': 0, 'stars.size': 0.85, 'stars.faint': 0.6,
+  'territory.outer': 0, 'lanes.glow': 0, 'depth.stalks': 'one',
+};
+
+function theme(id: string, name: string, note: string, diff: LookValues, palette?: string, kinds: Partial<Record<StarKind, LookValues>> = {}): Theme {
+  return { id, name, note, values: { ...BASE, ...diff }, kinds: { major: { ...BASE_KINDS.major, ...kinds.major }, capital: { ...BASE_KINDS.capital, ...kinds.capital } }, palette, builtin: true };
+}
+
+export const DEFAULT_THEME = 'deep-field';
+
+export const THEMES: Theme[] = [
+  theme('deep-field', 'Deep Field', 'Dark space, real star colours, glowing borders. The most cinematic', {}, 'dusk'),
+
+  theme('atlas', 'Atlas', 'Pale paper, flat colours, crisp lines. For reference maps and print', {
+    ...FLAT,
+    'background.colour': '#f3f0e8', 'background.edge': '#f3f0e8',
+    'grid.colour': '#3c465a', 'grid.opacity': 0.16, 'grid.textColour': '#3c465a', 'grid.font': 'inter',
+    'stars.colour': '#2c3440', 'stars.markColour': '#1f2630',
+    'names.colour': '#1f2630', 'names.halo': '#f3f0e8', 'names.haloWidth': 0.7,
+    'territory.fill': 0.26, 'territory.glow': 0.3, 'territory.glowWidth': 7, 'territory.lineWidth': 2.4, 'territory.lineTone': -0.25,
+    'territory.nameFont': 'inter', 'territory.nameWeight': '700', 'territory.nameSpacing': 0.42, 'territory.nameTone': -0.45, 'territory.nameOpacity': 0.85, 'territory.nameHalo': 0,
+    'territory.neutral': '#6b7280', 'lanes.colour': '#2a5d8a', 'depth.stalkColour': '#3c465a', 'motion.frontOne': '#b23a2a',
+  }, 'atlas'),
+
+  theme('holo-table', 'Holo Table', 'One glowing colour with scan lines, and a second colour for the enemy. For screens inside the story’s world', {
+    'background.colour': '#04202a', 'background.edge': '#000507', 'background.nebula': 0, 'background.dust': 0, 'background.corners': 0.6, 'background.scan': 0.4,
+    'grid.colour': '#50dcff', 'grid.opacity': 0.22, 'grid.textColour': '#6ee6ff', 'grid.width': 0.7,
+    'stars.colours': 'one', 'stars.colour': '#9ff3ff', 'stars.glow': 1.2, 'stars.glowSize': 5, 'stars.markColour': '#9ff3ff',
+    'names.font': 'mono', 'names.colour': '#96f0ff', 'names.halo': '#021016', 'names.weight': '400', 'names.size': 0.92,
+    'territory.colours': 'one', 'territory.colour': '#42e8ff', 'territory.colour2': '#ffae3d',
+    'territory.fill': 0.04, 'territory.glow': 0.32, 'territory.glowWidth': 12, 'territory.lineWidth': 2.6, 'territory.lineTone': 0.5, 'territory.outer': 0.5, 'territory.outerWidth': 13,
+    'territory.nameFont': 'mono', 'territory.nameWeight': '400', 'territory.nameSpacing': 0.25, 'territory.nameHalo': 0,
+    'territory.neutral': '#5fa9b8', 'lanes.colour': '#42e8ff', 'lanes.glow': 0.6, 'depth.stalks': 'one', 'depth.stalkColour': '#6ee6ff', 'motion.frontColour': 'one', 'motion.frontOne': '#ffffff',
+  }),
+
+  theme('old-chart', 'Old Chart', 'Parchment, ink lines, classical lettering. For prologues and storybook passages', {
+    ...FLAT,
+    'background.colour': '#e9dbbc', 'background.edge': '#dcc9a0', 'background.grain': 0.7, 'background.corners': 0.34, 'background.cornerColour': '#603e18',
+    'grid.colour': '#5a3c1e', 'grid.opacity': 0.22, 'grid.dash': 'dashed', 'grid.textColour': '#5a3c1e', 'grid.font': 'cormorant',
+    'stars.colour': '#3a2a1a', 'stars.markColour': '#2e2013', 'stars.faint': 0.65,
+    'names.font': 'cormorant', 'names.italic': true, 'names.size': 1.15, 'names.colour': '#2e2013', 'names.halo': '#e9dbbc', 'names.haloWidth': 0.5,
+    'territory.tintAmount': 0.35, 'territory.tint': '#5a4630', 'territory.fill': 0.1, 'territory.glow': 0.5, 'territory.glowWidth': 14,
+    'territory.line': 'ink', 'territory.lineWidth': 2.6, 'territory.lineTone': -0.5,
+    'territory.nameFont': 'cinzel', 'territory.nameSpacing': 0.36, 'territory.nameTone': -0.5, 'territory.nameOpacity': 0.85, 'territory.nameHalo': 0,
+    'territory.neutral': '#7a6a55', 'lanes.colour': '#6b3f1d', 'lanes.dash': 'dashed', 'depth.stalkColour': '#5a3c1e', 'motion.frontColour': 'one', 'motion.frontOne': '#7a2416',
+  }, 'ink', { capital: { 'star.symbol': 'star' }, major: { 'star.symbol': 'ring' } }),
+
+  theme('command', 'Command Display', 'Black ground, hard colours, a square grid, hatching. For war rooms and briefings', {
+    ...FLAT,
+    'background.colour': '#07090c', 'background.edge': '#07090c',
+    'grid.kind': 'square', 'grid.colour': '#a0b4c8', 'grid.opacity': 0.14, 'grid.textColour': '#a0b4c8',
+    'stars.colour': '#c9d2dc', 'stars.faint': 0.55, 'stars.markColour': '#e6edf5',
+    'names.font': 'mono', 'names.weight': '400', 'names.size': 0.92, 'names.colour': '#cdd6e0', 'names.halo': '#07090c',
+    'territory.fill': 0.16, 'territory.glow': 0, 'territory.pattern': 'hatch', 'territory.patternStrength': 0.36, 'territory.patternSize': 14,
+    'territory.lineWidth': 4, 'territory.lineTone': 0.1,
+    'territory.nameWeight': '700', 'territory.nameTone': 0.5, 'territory.nameHalo': 0.5,
+    'lanes.colour': '#e6edf5', 'lanes.dash': 'dashed', 'depth.stalkColour': '#a0b4c8', 'motion.frontOne': '#ffffff',
+  }, 'signal', { capital: { 'star.symbol': 'square' }, major: { 'star.symbol': 'diamond' } }),
+
+  theme('blueprint', 'Blueprint', 'White line on blue. For technical inserts', {
+    ...FLAT,
+    'background.colour': '#1c4f93', 'background.edge': '#0f2f5f',
+    'grid.kind': 'square', 'grid.colour': '#e6f2ff', 'grid.opacity': 0.2, 'grid.textColour': '#e6f2ff',
+    'stars.colour': '#eaf3ff', 'stars.faint': 0.7, 'stars.markColour': '#ffffff',
+    'names.font': 'mono', 'names.weight': '400', 'names.size': 0.92, 'names.colour': '#ecf4ff', 'names.halo': '#163f7a',
+    'territory.colours': 'one', 'territory.colour': '#ffffff', 'territory.colour2': '#ffd27a',
+    'territory.fill': 0.05, 'territory.glow': 0, 'territory.pattern': 'hatch', 'territory.patternStrength': 0.22, 'territory.patternSize': 13,
+    'territory.lineWidth': 2.8, 'territory.lineTone': 0,
+    'territory.nameFont': 'mono', 'territory.nameWeight': '400', 'territory.nameSpacing': 0.28, 'territory.nameTone': 0, 'territory.nameOpacity': 0.95, 'territory.nameHalo': 0.4,
+    'territory.neutral': '#b9cdea', 'lanes.colour': '#ffffff', 'lanes.dash': 'dashed', 'depth.stalkColour': '#e6f2ff', 'motion.frontColour': 'one', 'motion.frontOne': '#ffffff',
+  }, undefined, { capital: { 'star.symbol': 'cross' }, major: { 'star.symbol': 'ring' } }),
+
+  theme('night-sky', 'Night Sky', 'The stars lead: large glows and light spikes, with territory as a faint veil', {
+    'background.colour': '#0a1022', 'background.edge': '#01020a', 'background.nebula': 0.6, 'background.nebulaColour': '#1d3a7a', 'background.nebulaColour2': '#0f5a6a', 'background.nebulaSize': 60,
+    'background.dust': 0.85, 'grid.opacity': 0.09, 'grid.labels': false,
+    'stars.size': 1.15, 'stars.glow': 1.4, 'stars.glowSize': 4.6, 'stars.spikes': 'bright', 'stars.spikeLength': 7, 'stars.faint': 0.7,
+    'names.weight': '400', 'names.colour': '#cfd9ee',
+    'territory.fill': 0.06, 'territory.glow': 0.34, 'territory.glowWidth': 34, 'territory.line': 'dashed', 'territory.lineWidth': 2.2, 'territory.outer': 0.12,
+    'territory.nameFont': 'inter', 'territory.nameWeight': '400', 'territory.nameSpacing': 0.55, 'territory.nameOpacity': 0.7,
+  }, 'dusk'),
+
+  theme('ember', 'Ember', 'Warm darkness, gold lines, Roman capitals. For empires and sagas', {
+    'background.colour': '#1d0f0a', 'background.edge': '#050203', 'background.nebula': 0.4, 'background.nebulaColour': '#7a2a12', 'background.nebulaColour2': '#3a1030', 'background.nebulaSize': 55,
+    'background.dust': 0.4, 'background.dustColour': '#ffd9b0', 'background.corners': 0.6,
+    'grid.colour': '#d79a5a', 'grid.opacity': 0.14, 'grid.textColour': '#d7a878', 'grid.font': 'cormorant',
+    'stars.glow': 1.1, 'stars.markColour': '#ffe2b0',
+    'names.font': 'cormorant', 'names.size': 1.12, 'names.colour': '#f1e3cf', 'names.halo': '#0a0403',
+    'territory.fill': 0.12, 'territory.glow': 0.5, 'territory.glowWidth': 22, 'territory.line': 'double', 'territory.lineWidth': 2.6, 'territory.lineTone': 0.5, 'territory.outer': 0.25,
+    'territory.nameFont': 'cinzel', 'territory.nameSpacing': 0.34, 'territory.nameTone': 0.65,
+    'lanes.colour': '#ffcf8a', 'depth.stalkColour': '#d7a878', 'motion.frontColour': 'one', 'motion.frontOne': '#ffe2b0',
+  }, 'dusk', { capital: { 'star.symbol': 'star' }, major: { 'star.symbol': 'diamond' } }),
+
+  theme('print', 'Plain White', 'Black on white with light colour. For print, notes and storyboards', {
+    ...FLAT,
+    'background.colour': '#ffffff', 'background.edge': '#ffffff',
+    'grid.colour': '#000000', 'grid.opacity': 0.12, 'grid.textColour': '#444444', 'grid.font': 'inter',
+    'stars.colour': '#111111', 'stars.markColour': '#111111',
+    'names.colour': '#111111', 'names.halo': '#ffffff', 'names.haloWidth': 0.7,
+    'territory.fill': 0.18, 'territory.glow': 0, 'territory.lineWidth': 2.4, 'territory.lineTone': -0.35,
+    'territory.nameFont': 'inter', 'territory.nameWeight': '700', 'territory.nameSpacing': 0.3, 'territory.nameTone': -0.55, 'territory.nameHalo': 0,
+    'territory.neutral': '#777777', 'lanes.colour': '#333333', 'depth.stalkColour': '#444444', 'motion.frontColour': 'one', 'motion.frontOne': '#000000',
+  }, 'clear'),
+
+  theme('flat', 'Bare', 'Flat colours on black with nothing added. For grading and compositing by hand', {
+    ...FLAT,
+    'background.colour': '#000000', 'background.edge': '#000000',
+    'grid.colour': '#ffffff', 'grid.opacity': 0.15, 'grid.textColour': '#bbbbbb', 'grid.font': 'inter',
+    'stars.colours': 'type', 'stars.colour': '#ffffff', 'stars.faint': 1, 'stars.size': 1,
+    'names.colour': '#ffffff', 'names.halo': '#000000',
+    'territory.fill': 1, 'territory.glow': 0, 'territory.lineWidth': 2, 'territory.lineTone': 0.45,
+    'territory.nameFont': 'inter', 'territory.nameSpacing': 0.2, 'territory.nameTone': 0.85, 'territory.nameOpacity': 1, 'territory.nameHalo': 0.5,
+    'territory.hatch': 1, 'lanes.colour': '#ffffff', 'depth.stalks': 'star', 'motion.frontGlow': 0,
+  }, 'bright'),
+];
+
+export const THEME_BY_ID: Map<string, Theme> = new Map(THEMES.map((t) => [t.id, t]));
+
+/** The first problem with a theme's values (a setting missing or out of range), or '' when it is complete. */
+export function themeProblem(t: Pick<Theme, 'values' | 'kinds'>): string {
+  for (const f of THEME_FIELDS) {
+    const v = t.values[f.key];
+    if (v === undefined) return `${f.key} is missing`;
+    if (cleanValue(f, v) !== v) return `${f.key} cannot be ${JSON.stringify(v)}`;
+  }
+  for (const k of STAR_KINDS) for (const [key, v] of Object.entries(t.kinds[k] ?? {})) {
+    const f = STAR_FIELDS.find((x) => x.key === key);
+    if (!f || f.itemOnly) return `${k}: ${key} cannot be set for a kind of star`;
+    if (cleanValue(f, v) !== v) return `${k}: ${key} cannot be ${JSON.stringify(v)}`;
+  }
+  return '';
+}

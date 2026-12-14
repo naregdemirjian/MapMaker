@@ -22,6 +22,12 @@ import {
   type BorderSettings, type PowerShape, type PowerBorder, type Handle, type TreatyLine, type Alliance, type StoredInstant, type ChangeLook, type EventChangeLook,
 } from '../star-borders/settings.ts';
 import { NEW_POWER, type ChangePlan } from '../star-borders/plan.ts';
+import {
+  mapLook, storedLook, withValues, withoutScope, withTheme, asTheme, findTheme, themeLibrary, prunedLook, scopeFields, cleanTheme, THEMES,
+  type MapLook, type LookScope, type Theme,
+} from '../star-look/look.ts';
+import { FIELD, type LookValue } from '../star-look/fields.ts';
+import { PALETTES, paletteColours } from '../star-look/colour.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: RowDiff[]; result: T }
 
@@ -137,7 +143,7 @@ export function createStarMap(world: World, name: string, options: StarMapOption
     tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
     tx.insert('layer', {
       id: newId('layer'), space_id: spaceId, kind: 'partition', name: 'Political', sort_order: 0, visible: 1,
-      style: JSON.stringify({ fillOpacity: 0.5, borderWidth: 1.4 }), export_pass: 'political',
+      style: '{}', export_pass: 'political',
     });
     insertStars(tx, spaceId, seeds);
     return spaceId;
@@ -297,6 +303,7 @@ export function deleteStars(world: World, ids: string[]): CommandResult {
       }
     }
     for (const s of stars) tx.remove('star', s.id);
+    pruneLooks(tx, { stars: gone });
   });
 }
 
@@ -379,6 +386,7 @@ export function deleteStarGroup(world: World, id: string): CommandResult {
     const cfg = starMapSettings(world.get('map_space', g.space_id));
     if (cfg && cfg.depthFor === id) writeStarSettings(tx, g.space_id, { depthFor: 'all' });
     tx.remove('star_group', id);
+    pruneLooks(tx, { groups: new Set([id]) });
   });
 }
 
@@ -482,6 +490,7 @@ export function deleteEntity(world: World, id: string): CommandResult {
       tx.patch('layer', layer.id, { style: styleWithBorders(layer, b) });
     }
     tx.remove('entity', id);
+    pruneLooks(tx, { powers: new Set([id]) });
   });
 }
 
@@ -1377,6 +1386,169 @@ export function removeBorderVertex(world: World, o: { spaceId: string; vertexId:
 /** Draw a dividing line (e.g. a new border inside a country) without changing anyone's territory yet. */
 export function drawLine(world: World, o: { spaceId: string; points: Vec3[]; snap: number }): CommandResult {
   return run(world, 'Draw border line', (tx) => tx.kernel(o.spaceId, (arr) => arr.insertPath(o.points, { closed: false, snap: o.snap })));
+}
+
+// ---------------------------------------------------------------- the look of a star map (see star-look/)
+
+function writeLook(tx: Tx, spaceId: string, look: MapLook): void {
+  const { space } = starMapOf(tx.world, spaceId);
+  const settings: Record<string, unknown> = { ...worldSettings(space) };
+  const stored = storedLook(look);
+  if (stored) settings.look = stored; else delete settings.look;
+  tx.update('map_space', { ...space, settings: JSON.stringify(settings) });
+}
+
+function scopeWords(world: World, s: LookScope): string {
+  if (s.level === 'map') return 'the look of the map';
+  if (s.level === 'kind') return s.kind === 'capital' ? 'the look of capitals' : 'the look of major stars';
+  if (s.level === 'group') return `the look of the group "${world.get('star_group', s.id)?.name ?? ''}"`;
+  if (s.level === 'star') return `the look of ${world.get('star', s.id)?.name ?? 'a star'}`;
+  return `the look of "${world.get('entity', s.id)?.name ?? ''}"`;
+}
+
+function checkScope(world: World, spaceId: string, s: LookScope): void {
+  if (s.level === 'group' && world.get('star_group', s.id)?.space_id !== spaceId) throw new Error('That group no longer exists.');
+  if (s.level === 'star' && world.get('star', s.id)?.space_id !== spaceId) throw new Error('That star no longer exists.');
+  if (s.level === 'power' && !world.get('entity', s.id)) throw new Error('That power no longer exists.');
+}
+
+/**
+ * Change settings of a star map's look at one level: the whole map, a kind of star, a group, one star
+ * or one power. A value of undefined hands the setting back to the level below. One step to undo.
+ */
+export function setLook(world: World, spaceId: string, scope: LookScope, patch: Record<string, LookValue | undefined>, label?: string): CommandResult {
+  const { space } = starMapOf(world, spaceId);
+  checkScope(world, spaceId, scope);
+  const next = withValues(mapLook(space), scope, patch);
+  const keys = Object.keys(patch);
+  const what = keys.length === 1 ? `"${FIELD.get(keys[0])?.label ?? keys[0]}" in ${scopeWords(world, scope)}` : scopeWords(world, scope);
+  return run(world, label ?? `Change ${what}`, (tx) => writeLook(tx, spaceId, next));
+}
+
+/** Give several stars the same settings at once (each as its own, single-star setting), as one step. */
+export function setStarsLook(world: World, spaceId: string, starIds: string[], patch: Record<string, LookValue | undefined>): CommandResult {
+  const { space } = starMapOf(world, spaceId);
+  let next = mapLook(space);
+  const ids = starIds.filter((id) => world.get('star', id)?.space_id === spaceId);
+  if (!ids.length) throw new Error('That star no longer exists.');
+  for (const id of ids) next = withValues(next, { level: 'star', id }, patch);
+  return run(world, `Change the look of ${describeStars(world, ids)}`, (tx) => writeLook(tx, spaceId, next));
+}
+
+/** Take away everything some levels set themselves, so that each looks like the level below again. One step. */
+export function clearLook(world: World, spaceId: string, scopes: LookScope[]): CommandResult {
+  const { space } = starMapOf(world, spaceId);
+  if (!scopes.length) throw new Error('There is nothing to reset.');
+  let next = mapLook(space);
+  for (const scope of scopes) next = withoutScope(next, scope);
+  const one = scopes[0];
+  const words = scopes.length > 1 ? `Reset the look of ${scopes.length} things` : one.level === 'map' ? 'Take back every change to the theme' : `Reset ${scopeWords(world, one)}`;
+  return run(world, words, (tx) => writeLook(tx, spaceId, next));
+}
+
+/** Copy what one level sets onto another level of the same sort (a star's look onto other stars, a power's onto another power). */
+export function pasteLook(world: World, spaceId: string, values: Record<string, LookValue>, scopes: LookScope[]): CommandResult {
+  const { space } = starMapOf(world, spaceId);
+  if (!scopes.length) throw new Error('Select what to paste the look onto first.');
+  let next = mapLook(space);
+  for (const scope of scopes) {
+    checkScope(world, spaceId, scope);
+    const allowed = new Set(scopeFields(scope).map((f) => f.key));
+    const fit = Object.fromEntries(Object.entries(values).filter(([k]) => allowed.has(k) && k !== 'name.dx' && k !== 'name.dy'));
+    next = withValues(withoutScope(next, scope), scope, fit);
+  }
+  return run(world, scopes.length === 1 ? `Paste a look onto ${scopeWords(world, scopes[0]).replace(/^the look of /, '')}` : `Paste a look onto ${scopes.length} things`, (tx) => writeLook(tx, spaceId, next));
+}
+
+/**
+ * Choose a theme for a star map. The map's own changes to its old theme go with the old theme; what
+ * was set for kinds of star, groups, single stars and powers stays.
+ */
+export function applyTheme(world: World, spaceId: string, themeId: string): CommandResult {
+  const { space } = starMapOf(world, spaceId);
+  const look = mapLook(space);
+  const theme = findTheme(themeId, look, themeLibrary(world));
+  if (theme.id !== themeId) throw new Error('That theme no longer exists.');
+  const next = withTheme(look, themeId);
+  return run(world, `Use the theme "${theme.name}" on "${space.name}"`, (tx) => writeLook(tx, spaceId, next));
+}
+
+function freeThemeName(world: World, wanted: string): string {
+  const taken = new Set([...THEMES, ...themeLibrary(world)].map((t) => t.name.toLowerCase()));
+  const base = wanted.trim().slice(0, 56) || 'My theme';
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
+}
+
+/** Keep the map's look as it stands as a theme of the project's own, and put the map on it. Returns the new theme's id. */
+export function saveTheme(world: World, spaceId: string, name: string, note = ''): CommandResult<string> {
+  const { space } = starMapOf(world, spaceId);
+  if (!name.trim()) throw new Error('Give the theme a name.');
+  const look = mapLook(space);
+  const id = newId('theme');
+  const theme = asTheme(look, themeLibrary(world), id, freeThemeName(world, name), note.slice(0, 200));
+  const next: MapLook = { ...look, theme: id, set: {}, kinds: { major: {}, capital: {} }, themes: [...look.themes, theme] };
+  return run(world, `Save the theme "${theme.name}"`, (tx) => { writeLook(tx, spaceId, next); return id; });
+}
+
+/** Add a theme read from a theme file to the project (kept with this map; every star map of the project can use it). Returns its id. */
+export function importTheme(world: World, spaceId: string, raw: unknown): CommandResult<string> {
+  const { space } = starMapOf(world, spaceId);
+  const clean = cleanTheme(raw);
+  if (!clean) throw new Error('That is not a theme.');
+  const look = mapLook(space);
+  const id = newId('theme');
+  const theme: Theme = { ...clean, id, name: freeThemeName(world, clean.name), builtin: false };
+  return run(world, `Add the theme "${theme.name}"`, (tx) => { writeLook(tx, spaceId, { ...look, themes: [...look.themes, theme] }); return id; });
+}
+
+function holderOfTheme(world: World, themeId: string): MapSpaceRow | undefined {
+  return world.all('map_space').find((sp) => isStarMap(sp) && mapLook(sp).themes.some((t) => t.id === themeId));
+}
+
+export function renameTheme(world: World, themeId: string, name: string): CommandResult {
+  const holder = holderOfTheme(world, themeId);
+  if (!holder) throw new Error('Only themes made in this project can be renamed.');
+  if (!name.trim()) throw new Error('Give the theme a name.');
+  const look = mapLook(holder);
+  const old = look.themes.find((t) => t.id === themeId)!;
+  if (old.name === name.trim()) throw new Error('That is its name already.');
+  const fresh = freeThemeName(world, name);
+  return run(world, `Rename the theme "${old.name}" to "${fresh}"`, (tx) => writeLook(tx, holder.id, { ...look, themes: look.themes.map((t) => (t.id === themeId ? { ...t, name: fresh } : t)) }));
+}
+
+/** Delete one of the project's own themes. Refused while a map or a shot still uses it. */
+export function deleteTheme(world: World, themeId: string): CommandResult {
+  const holder = holderOfTheme(world, themeId);
+  if (!holder) throw new Error('Only themes made in this project can be deleted.');
+  const theme = mapLook(holder).themes.find((t) => t.id === themeId)!;
+  const usedBy = world.all('map_space').filter((sp) => isStarMap(sp) && mapLook(sp).theme === themeId).map((sp) => `the map "${sp.name}"`);
+  for (const q of world.all('sequence')) if (parseJSON<{ look?: string }>(q.settings, {}).look === themeId) usedBy.push(`the shot "${q.name}"`);
+  if (usedBy.length) throw new Error(`"${theme.name}" is in use by ${usedBy.slice(0, 3).join(', ')}${usedBy.length > 3 ? ` and ${usedBy.length - 3} more` : ''}. Choose another theme there first.`);
+  const look = mapLook(holder);
+  return run(world, `Delete the theme "${theme.name}"`, (tx) => writeLook(tx, holder.id, { ...look, themes: look.themes.filter((t) => t.id !== themeId) }));
+}
+
+/** Give the powers the colours of a palette, in the order they are listed, as one step. (This changes the powers' own colours, on every map.) */
+export function applyPalette(world: World, paletteId: string, powerIds: string[]): CommandResult {
+  const palette = PALETTES.find((p) => p.id === paletteId);
+  if (!palette) throw new Error('That palette no longer exists.');
+  const powers = powerIds.map((id) => world.get('entity', id)).filter((e): e is EntityRow => !!e);
+  if (!powers.length) throw new Error('There are no powers to colour yet.');
+  const colours = paletteColours(palette, powers.length);
+  return run(world, `Colour the powers from the palette "${palette.name}"`, (tx) => {
+    powers.forEach((e, i) => { if (e.color.toLowerCase() !== colours[i]) tx.patch('entity', e.id, { color: colours[i] }); });
+  });
+}
+
+/** After deletions: what a look set for stars, groups or powers that no longer exist goes too. */
+function pruneLooks(tx: Tx, gone: { stars?: Set<string>; groups?: Set<string>; powers?: Set<string> }): void {
+  for (const space of tx.world.all('map_space')) {
+    if (!isStarMap(space)) continue;
+    const look = mapLook(space);
+    const next = prunedLook(look, { star: (id) => !gone.stars?.has(id), group: (id) => !gone.groups?.has(id), power: (id) => !gone.powers?.has(id) });
+    if (Object.keys(next.stars).length !== Object.keys(look.stars).length || Object.keys(next.groups).length !== Object.keys(look.groups).length || Object.keys(next.powers).length !== Object.keys(look.powers).length) writeLook(tx, space.id, next);
+  }
 }
 
 // ---------------------------------------------------------------- presentation (kept apart from world data)

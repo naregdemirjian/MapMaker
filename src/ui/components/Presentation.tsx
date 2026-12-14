@@ -6,6 +6,7 @@ import { type Instant, add, fromJSONValue, toJSONValue, fromStore, compare, greg
 import { defaultShot, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, type ShotSettings, type Ease } from '../../presentation/sequence.ts';
 import { passDefsFor, runExport } from '../../presentation/export-driver.ts';
 import { isStarMap } from '../../world-model/star-map.ts';
+import { themeList, themeLibrary } from '../../star-look/look.ts';
 import { PROJECTIONS, type ProjectionName } from '../../render-engine/camera.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { DateField, NumberField } from './Panels.tsx';
@@ -84,6 +85,7 @@ export function ShotEditor() {
     update({ time: keys });
   };
   const starMap = isStarMap(w.get('map_space', shot.spaceId));
+  const themes = starMap ? themeList(themeLibrary(w)) : [];
   const passDefs = passDefsFor(w, shot.spaceId);
   const chosen = passDefs.filter((d) => passes.includes(d.name)).length;
   const res = RESOLUTIONS.find((r) => r.width === shot.width && r.height === shot.height)?.id ?? 'custom';
@@ -150,7 +152,15 @@ export function ShotEditor() {
           update({ overlays: text ? [...rest, { id: 'title', kind: 'text', text, x: 0.5, y: 0.1, size: 56, color: '#f4efe6', background: null, align: 'center', inFrame: 0, outFrame: shot.frames - 1, fade: Math.round(shot.fps / 2), datePrecision: 'day' }] : rest });
         }} /></label>
         <h4>Look</h4>
-        <label className="check"><input type="checkbox" checked={shot.graticule} onChange={(e) => update({ graticule: e.target.checked })} /> {starMap ? 'Distance rings (every 10 light-years)' : 'Latitude and longitude grid'}</label>
+        {starMap && (
+          <label title="A shot can be drawn with a theme of its own, whatever the map itself uses: an old chart for a prologue, a display for a briefing. What is set for single stars, groups and powers still applies.">Theme
+            <select value={shot.look && themes.some((t) => t.id === shot.look) ? shot.look : ''} onChange={(e) => update({ look: e.target.value || undefined })} data-testid="shot-theme">
+              <option value="">The map’s own look</option>
+              {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="check"><input type="checkbox" checked={shot.graticule} onChange={(e) => update({ graticule: e.target.checked })} /> {starMap ? 'The grid' : 'Latitude and longitude grid'}</label>
         <label className="check"><input type="checkbox" checked={shot.labels} onChange={(e) => update({ labels: e.target.checked })} /> {starMap ? 'Territory labels' : 'Country labels'}</label>
         <label className="check"><input type="checkbox" checked={shot.transparent} onChange={(e) => update({ transparent: e.target.checked })} /> Transparent background (beauty pass)</label>
         <h4>Export for Premiere</h4>

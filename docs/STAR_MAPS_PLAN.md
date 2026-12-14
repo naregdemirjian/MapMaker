@@ -477,7 +477,7 @@ You try the result on your own project before the next stage starts.
 | 1. Foundations (**built**) | Stars you can rename, hide, rank and group. Your own stars: added by hand, moved, deleted, and generated as whole fields. The real stars as an exact starting template. Search and multi-select. The new workspace with its four modes. Format 4 with automatic upgrade. The refused-stroke fault fixed | Large |
 | 2. Borders from stars (**built**) | Claiming stars. Generated borders with reach, roundness, bridging, strength and gaps. All eight statuses. Handles, drawn areas, treaty lines. The choice between setting up and a change on a date (brought forward from stage 3) | Large |
 | 3. Changing borders (**built**) | Wave, front, split, merge, retreat, reach change. The five change styles. Ghost, gains and losses, history ribbon | Large |
-| 4. The look | The ten style categories and four levels. Six themes. Glows, curved names, shipped typefaces, theme files | Large |
+| 4. The look (**built**) | The ten style categories and four levels. Six themes. Glows, curved names, shipped typefaces, theme files | Large |
 | 5. Routes, places, regions | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
 | 6. Depth | Tilt view, slab, depth tint, side strip, slice | Medium |
 | 7. Shots and export | Tilt and turn camera moves, focus, timed reveals, a look for each shot, new layers and mattes, stills | Medium |
@@ -578,3 +578,34 @@ Different from the plan as written: a break-away picks its stars by clicking, by
 
 Not in stage 3: during a Flow, the things drawn on top of territory (hatching of occupied and disputed ground, sector lines, neutral strips, spheres, alliance outlines) switch from old to new half-way through; only the outlines and fills slide. Themes and finer control of the look are stage 4. Planet maps keep their earlier screen.
 
+### Stage 4 as built
+
+Built on 14 December 2026. Open a star map and choose **Style**. What you can try:
+
+- **Themes.** The card at the top left names the map's theme. **Change theme…** opens a gallery of ten themes, each drawn from your own map as it stands on its present date: Deep Field, Atlas, Holo Table, Old Chart, Command Display, Blueprint, and four new ones, Night Sky (the stars lead, with large glows and light spikes, and territory as a faint veil), Ember (warm darkness, gold lines and Roman capitals, for empires and sagas), Plain White (for print and storyboards) and Bare (flat colours for the compositor). Click one to use it. It is one step of Undo.
+- **Eight categories** down the left: Background, Grid and guides, Stars, Star names, Territory, Lanes, Depth, Motion. Each opens on its most-used settings; **More settings** shows the rest. There are 102 settings in all: clouds, dust, darkened corners, paper grain and scan lines; rings, squares or hexagons for the grid; star glow, light spikes and eight symbols; five typefaces; fills, glows, patterns and six kinds of border line; and so on.
+- **Every slider tries itself on the map as you drag** and saves when you let go. A dot beside a setting means you changed it on this map; the small arrow gives it back to the theme. **Back to the theme** on the card takes back everything at once.
+- **Major stars and capitals.** In Stars and in Star names, the row "All stars / Major stars / Capitals" sets a look for every star of that rank: a ring symbol for all capitals, say.
+- **One star, one group, one power.** Still in Style, click a star on the map (or several, or a group in the list, or a territory). The panel on the right shows only what that one thing may change for itself: its symbol, size, colour, glow, whether and where its name is written; for a power, its fill, pattern, glow, border line, name, and a colour for this map only. **Copy look** and **Paste look** carry a look from one star to another, or one power to another. "Looks of their own" on the left lists everything that has one.
+- **The most particular setting wins**: one star over its groups, groups over its rank, rank over the map, the map over the theme.
+- **Colours of the powers** (in Territory): six palettes to hand out among the powers in one step, two of them safe for colour-blind viewers, and a warning that names any two powers whose colours look alike.
+- **Names along territories.** A power's name now lies along its territory, curved where the territory bends, sized and spread to fit, and kept off capitals where it can be.
+- **A theme of your own.** **Save as my theme…** keeps the look as it stands under a name. Every star map of the project can then use it. In the gallery your themes can be renamed, deleted (not while a map or a shot uses one) and **saved to a file**; **Add a theme from a file…** brings one in from another project.
+- **A theme for one shot.** In Shots, a shot's panel has **Theme**: "The map's own look" or any theme. The shot is exported in that theme and the map is not changed.
+- **Typefaces travel with the software.** Inter, Rajdhani, JetBrains Mono, Cormorant Garamond and Cinzel are inside Map Maker, so an export looks the same on any computer.
+
+Different from the plan as written:
+
+- **Ten themes, not six.** You asked for more and better, so the two plain themes came forward from "later" and Night Sky and Ember were added.
+- **Eight of the ten categories.** "Places and regions" and "Legend and titles" arrive with the things they style, in stage 5. "Routes" is called Lanes until stage 5 gives lanes types and dates.
+- **The kind level** covers major stars and capitals. Kinds of route come with stage 5.
+- **The old "Colour" and "Borders" sliders are gone.** The look decides how territory is drawn. A star map made before this stage is drawn in Deep Field, so its fills are lighter than they were; "Colour inside" in Territory brings them up.
+
+Not in stage 4:
+
+- **Dragging a name with the mouse.** A star's name can be put on a chosen side and nudged by numbers ("Moved across", "Moved down") but not yet dragged.
+- **Typefaces of your own.** Only the five shipped ones.
+- **Saved presets and rules** ("stars in the group Capitals use the ring"). Copy and paste, and the looks of ranks and groups, do that work for now.
+- **Overrides for a shot beyond its theme.** A shot chooses a whole theme; single settings for one shot come with stage 7.
+- A shot's theme replaces what you changed for the whole map and for ranks; looks of single stars, groups and powers stay.
+- Planet maps keep their earlier screen.

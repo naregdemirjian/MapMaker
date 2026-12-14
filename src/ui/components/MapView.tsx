@@ -18,6 +18,9 @@ import { DEFAULT_STYLE, type PassName } from '../../render-engine/map-renderer.t
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
 import { cameraAt, timeAt, overlaysAt, drawOverlays, type ShotSettings } from '../../presentation/sequence.ts';
+import { shotTheme } from '../../presentation/export-driver.ts';
+import { mapLook, findTheme, themeLibrary } from '../../star-look/look.ts';
+import { luminance } from '../../star-look/colour.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { compare, fromStore } from '../../core-time/index.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
@@ -139,6 +142,7 @@ export function MapView() {
         borderPlan: shot ? null : s.planView,
         borderGhost: !shot && s.compare.ghost ? s.compare.at : null,
         borderCompare: !shot && s.compare.gains && s.compare.at ? { since: s.compare.at, power: s.selection?.kind === 'entity' && isPower(s.world.get('entity', s.selection.id)) ? s.selection.id : null } : null,
+        lookPreview: shot ? null : s.lookPreview, lookTheme: shot ? shotTheme(s.world, shot) : null,
       });
     } catch (e) {
       console.error(e);
@@ -195,6 +199,12 @@ export function MapView() {
       // Every neighbour gets its arc; the nearest few also get their distance, so the labels stay readable.
       neighboursOf(pickable, selected[0], s.starNeighbourRange).filter((n) => n.distance > 0.05).slice(0, 40)
         .forEach((n, i) => overlayLane(ctx, v, selected[0], n.star, 'rgba(255,209,102,0.85)', true, i < 8));
+    }
+    // Style mode: what is being styled is ringed.
+    if (styleMode) {
+      for (const st of selected) ring(ctx, v, st, '#ffd166', 2);
+      const g = s.selection?.kind === 'starGroup' ? scene.groupById.get(s.selection.id) : null;
+      if (g) for (const id of g.members) { const st = scene.byId.get(id); if (st) ring(ctx, v, st, g.color, 2, 9, [4, 3]); }
     }
     // The stars of the group being inspected, in the group's colour.
     if (starsMode && s.selection?.kind === 'starGroup') {
@@ -675,6 +685,16 @@ export function MapView() {
     if (ll) store.set({ selection: { kind: 'point', lon: ll[0], lat: ll[1] } });
   }
 
+  /** A click on a star map in Style mode picks what to style: a star, or the power whose territory was clicked. */
+  function styleClick(at: Pt, add: boolean) {
+    const star = starAt(at);
+    if (star) { store.selectStars([star.id], add ? 'toggle' : 'replace'); return; }
+    const pl = planeAt(at);
+    const holder = pl ? holderAt(pl[0], pl[1]) : null;
+    if (holder && isPower(s.world!.get('entity', holder))) { store.set({ selection: { kind: 'entity', id: holder } }); return; }
+    if (!add && s.selection) store.set({ selection: null });
+  }
+
   /** A click (not a drag) on a star map in Stars mode, by the tool in hand. */
   function starClick(at: Pt, add: boolean) {
     const star = starAt(at);
@@ -717,7 +737,7 @@ export function MapView() {
     }
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0) {
       if (starsMode) { starClick([d.startX, d.startY], d.add); return; }
-      if (styleMode) return;
+      if (styleMode) { styleClick([d.startX, d.startY], d.add); return; }
       if (territoryMode) { territoryClick([d.startX, d.startY]); return; }
       // A click on a star selects the star's own place; anywhere else, the place clicked.
       const star = starAt([d.startX, d.startY]);
@@ -966,9 +986,12 @@ function MapHud({ view }: { view: View }) {
   const kmPerPx = star ? lightYearsPerPixel(view) : (radius / 1000) * radiansPerPixel(view);
   const target = kmPerPx * 120;
   const nice = [1, 2, 5].flatMap((m) => [0.01, 0.1, 1, 10, 100, 1000, 10000].map((e) => m * e)).sort((a, b) => a - b).filter((x) => x <= target).pop() ?? target;
+  // Over a pale background (a paper theme) the scale bar is drawn dark.
+  const lk = star && s.world ? s.lookPreview ?? mapLook(space) : null;
+  const paper = !!lk && luminance(String(lk.set['background.colour'] ?? findTheme(lk.theme, lk, themeLibrary(s.world!)).values['background.colour'])) > 0.3;
   return (
     <div className="map-hud">
-      <div className="scalebar"><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
+      <div className={`scalebar${paper ? ' on-paper' : ''}`}><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
       <div className="hud-buttons">
         <button title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
         <button title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>

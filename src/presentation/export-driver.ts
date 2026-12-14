@@ -11,6 +11,8 @@ import { gregorian } from '../core-time/index.ts';
 import { basemapSourceOf, loadBasemap, loadDatasetRecords, type Basemap } from '../render-engine/basemap.ts';
 import { isStarMap } from '../world-model/star-map.ts';
 import { starScene } from '../world-model/stars.ts';
+import { ensureFonts } from '../render-engine/fonts.ts';
+import { mapLook, findTheme, themeLibrary, type Theme } from '../star-look/look.ts';
 
 export interface ExportPassDef {
   name: string; label: string; blend: string; passes: PassName[]; overlays: boolean; background: boolean; note?: string;
@@ -54,6 +56,14 @@ export async function basemapFor(world: World, spaceId: string): Promise<Basemap
   return basemapSourceOf(world.get('map_space', spaceId)) === 'natural-earth' ? loadBasemap() : null;
 }
 
+/** The theme a shot is drawn with when it has one of its own (null: the map's own look). */
+export function shotTheme(world: World, shot: ShotSettings): Theme | null {
+  const space = world.get('map_space', shot.spaceId);
+  if (!shot.look || !isStarMap(space)) return null;
+  const theme = findTheme(shot.look, mapLook(space), themeLibrary(world));
+  return theme.id === shot.look ? theme : null;
+}
+
 /** Render one frame of one pass into a 2D context of the given size. */
 export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, basemap: Basemap | null = null): void {
   const t = timeAt(shot, frame);
@@ -62,7 +72,7 @@ export function renderFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer
   ctx.clearRect(0, 0, width, height);
   if (passes.size) {
     const transparent = def.name === 'beauty' ? shot.transparent : !def.background;
-    renderer.render(ctx, view, world, engine, shot.spaceId, t, { passes, transparent, layerIds: visibleLayers(world, shot), basemap });
+    renderer.render(ctx, view, world, engine, shot.spaceId, t, { passes, transparent, layerIds: visibleLayers(world, shot), basemap, lookTheme: shotTheme(world, shot) });
   }
   if (def.overlays) drawOverlays(ctx, width, height, overlaysAt(shot, frame, t), width / 1920, DEFAULT_STYLE.font);
 }
@@ -81,6 +91,8 @@ export async function runExport(o: {
   const started = performance.now();
   // Loaded before the first frame, so every frame is drawn from the same complete data.
   const basemap = await basemapFor(o.world, o.shot.spaceId);
+  // The shipped typefaces too: lettering is then the same in every frame and on every computer.
+  await ensureFonts();
   // Credit lines for the data drawn in these frames (written into the manifest and the guide).
   const used = [basemap ? 'natural-earth' : '', showsRealStars(o.world, o.shot.spaceId) ? 'hyg' : ''].filter((id) => id);
   const credits = used.length ? (await loadDatasetRecords()).filter((d) => used.includes(d.id)).map((d) => `${d.name} ${d.version} (${d.licence}): ${d.credit}`) : [];

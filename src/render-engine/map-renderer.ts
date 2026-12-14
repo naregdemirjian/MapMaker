@@ -14,14 +14,18 @@ import type { View } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import { BasemapPainter, landMaskOf, type Basemap, type LandMask } from './basemap.ts';
-import { drawStars, drawStarNames, drawStarGrid, drawStarLanes, shownStars, type StarMarks } from './stars.ts';
+import { drawStars, drawStarNames, drawStarLanes, shownStars, type StarMarks, type NamePlace } from './stars.ts';
+import { StarBackdrop, drawStarGrid } from './star-backdrop.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
 import { starScene } from '../world-model/stars.ts';
 import { borderScene, type BorderScene } from '../star-borders/scene.ts';
 import { borderFrame, type BorderFrame } from '../star-borders/motion.ts';
 import { NEW_POWER, type PlanView } from '../star-borders/plan.ts';
 import { isPower, isZone, type BorderSettings } from '../star-borders/settings.ts';
-import { StarBorderPainter, lighten, type BorderAids } from './star-borders.ts';
+import { StarBorderPainter, type BorderAids, type CurvedName, type BorderLabel } from './star-borders.ts';
+import { mapLook, resolveLook, themeLibrary, type MapLook, type Theme, type Look } from '../star-look/look.ts';
+import { toned, luminance } from '../star-look/colour.ts';
+import type { LookValues } from '../star-look/fields.ts';
 
 export type PassName = 'background' | 'graticule' | 'land' | 'fills' | 'borders' | 'lanes' | 'stars' | 'starNames' | 'labels';
 /**
@@ -77,6 +81,10 @@ export interface RenderOptions {
   borderCompare?: { since: Instant; power: string | null } | null;
   /** Draw borders as they stand on the date, without showing a change that is under way. */
   borderStill?: boolean;
+  /** Draw a star map with this theme instead of its own (a shot with a theme of its own, a picture in the theme gallery). */
+  lookTheme?: Theme | null;
+  /** A look being tried on a star map (a slider being dragged, not yet saved), drawn instead of the stored one. */
+  lookPreview?: MapLook | null;
 }
 
 export interface LabelInfo {
@@ -85,6 +93,8 @@ export interface LabelInfo {
   color?: string; italic?: boolean; light?: boolean; spacing?: number;
   /** A name star names keep clear of (the name of a power on a star map). */
   major?: boolean;
+  /** On a star map, where the look decides them: the typeface (a CSS font family list), weight, strength and outline. */
+  font?: string; weight?: number; opacity?: number; halo?: string; haloWidth?: number;
 }
 
 /** A parcel nobody holds, as the temporal engine reports it. */
@@ -120,7 +130,12 @@ export class MapRenderer {
   private pathCacheView = '';
   private basemapPainter = new BasemapPainter();
   private borderPainter = new StarBorderPainter();
+  private backdrop = new StarBackdrop();
   lastLabels: LabelInfo[] = [];
+  /** Where each star's name was last written (for picking a name up to move it by hand). */
+  lastStarNames: NamePlace[] = [];
+  /** The look the last star map was drawn with. */
+  lastLook: Look | null = null;
 
   /** Spherical geometry of a parcel (cached until the parcel map changes). */
   faceGeo(arr: Arrangement, face: number): FaceGeo {
@@ -163,24 +178,31 @@ export class MapRenderer {
       ctx.rotate((view.rotation * Math.PI) / 180);
       ctx.translate(-view.width / 2, -view.height / 2);
     }
-    const starCfg = starMapSettings(world.get('map_space', spaceId));
+    const space = world.get('map_space', spaceId);
+    const starCfg = starMapSettings(space);
     const scene = starCfg ? starScene(world, spaceId) : null;
-    const starStyle = { name: style.starName, nameHalo: style.labelHalo, grid: style.starGrid, gridText: style.starGridText, lane: style.starLane, font: style.font };
-    if (starCfg) {
-      // A star map has no edge: space fills the frame, and the grid is distance rings round its centre.
-      if (opts.passes.has('background') && !opts.transparent) {
-        const far = view.width + view.height;
-        ctx.fillStyle = style.space;
-        ctx.fillRect(-far, -far, view.width + 2 * far, view.height + 2 * far);
-      }
-      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, starStyle, scene!.hasReal);
+    // A star map is drawn with its look: its theme and everything changed on top of it (see star-look/).
+    const stored = starCfg ? opts.lookPreview ?? mapLook(space) : null;
+    const library = stored ? themeLibrary(world) : [];
+    const look = stored ? resolveLook(stored, { theme: opts.lookTheme, library }) : null;
+    this.lastLook = look;
+    if (starCfg && look) {
+      // A star map has no edge: space fills the frame, and the grid is drawn round its centre.
+      if (opts.passes.has('background') && !opts.transparent) this.backdrop.draw(ctx, view, look);
+      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal);
     } else {
       this.drawPlanetBase(ctx, view, opts, style);
     }
 
     const entities = new Map(world.all('entity').map((e) => [e.id, e]));
     const planned = opts.borderPlan?.plan.newPower ?? null;
-    const colorOf = (v: string | null) => (v ? (v === NEW_POWER && planned ? planned.color : entities.get(v)?.color ?? '#888888') : null);
+    const ownColor = (v: string | null) => (v ? (v === NEW_POWER && planned ? planned.color : entities.get(v)?.color ?? '#888888') : null);
+    // On a star map a power is drawn in the colour its look gives it (its own, unless the look says otherwise).
+    const colorOf = (v: string | null): string | null => {
+      const own = ownColor(v);
+      if (!own || !look || !v) return own;
+      return v === NEW_POWER || isPower(entities.get(v)) ? look.power(v, own).colour : look.tinted(own);
+    };
     const labels: LabelInfo[] = [];
 
     // Draw in the same order whether everything is drawn at once or pass by pass (as exported):
@@ -188,7 +210,7 @@ export class MapRenderer {
     // exported passes in Premiere then reproduces the full picture exactly, with several layers too.
     const drawsLayers = opts.passes.has('fills') || opts.passes.has('borders') || opts.passes.has('labels');
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean };
-    const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; tg: ReturnType<MapRenderer['transitionGroups']>; clip: boolean; bs: BorderScene | null; bf: BorderFrame | null }> = [];
+    const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; tg: ReturnType<MapRenderer['transitionGroups']>; clip: boolean; bs: BorderScene | null; bf: BorderFrame | null; look: Look | null }> = [];
     // The stars pass needs to know who holds what even when it is drawn on its own (as exported).
     const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starNames') || !!opts.borderAids);
     for (const layerId of drawsLayers || needsBorders ? opts.layerIds : []) {
@@ -209,19 +231,22 @@ export class MapRenderer {
       }
       // Coastline clipping: territory ends at the coast unless the layer is set to cover the sea.
       const clip = !!opts.basemap && ls.clipToLand !== false;
-      prepared.push({ ls, states, tg: this.transitionGroups(view, arr, engine, states, t), clip, bs, bf });
+      // On a star map the look decides how territory is drawn (a fill strength or line width kept on the layer from before looks existed is passed over).
+      prepared.push({ ls, states, tg: this.transitionGroups(view, arr, engine, states, t), clip, bs, bf, look });
     }
 
     const land = (): Path2D => this.basemapPainter.pathsFor(view, opts.basemap!).land;
     const spare = (slot: number): CanvasRenderingContext2D => this.scratch(ctx, slot);
     /** The picture names are placed on: part-way through a change, the nearer of before and after (or the sliding borders themselves). */
     const named = (bf: BorderFrame | null): BorderScene | null => (bf?.motion ? bf.motion.between ?? (bf.motion.p < 0.5 ? bf.motion.from : bf.motion.to) : bf?.scene ?? null);
-    if (opts.passes.has('fills')) for (const { ls, states, tg, clip, bs, bf } of prepared) {
+    if (opts.passes.has('fills')) for (const { ls, states, tg, clip, bs, bf, look: ll } of prepared) {
       // Each layer is painted fully opaque in a scratch buffer and laid onto the map once at the
       // layer's opacity: neighbouring parcels then never show seams, and fades mix correctly.
+      // (A star map's worked-out territories arrive in the buffer as they will finally look, each at its own strength.)
       const lc = this.scratch(ctx);
-      if (bf?.motion) this.borderPainter.drawFillsMoving(lc, view, bf.motion, colorOf, spare);
-      else if (bs) this.borderPainter.drawFills(lc, view, bs, colorOf);
+      if (bf?.motion && ll) this.borderPainter.drawFillsMoving(lc, view, bf.motion, ll, colorOf, spare);
+      else if (bs && ll) this.borderPainter.drawFills(lc, view, bs, ll, colorOf, spare);
+      if (ll) lc.globalAlpha = Math.max(0.3, ll.num('territory.fill'));
       const byColor = new Map<string, number[]>();
       for (const [face, st] of states) {
         const c = colorOf(tg.of.has(face) ? st.transition!.from : st.value);
@@ -234,7 +259,7 @@ export class MapRenderer {
       if (clip) this.basemapPainter.maskToLand(lc, view, opts.basemap!);
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = ls.fillOpacity ?? 0.78;
+      ctx.globalAlpha = ll ? 1 : ls.fillOpacity ?? 0.78;
       ctx.drawImage(lc.canvas as CanvasImageSource, 0, 0);
       ctx.restore();
       // The advancing front is highlighted on top, at full strength.
@@ -252,13 +277,13 @@ export class MapRenderer {
       }
     }
 
-    if (opts.passes.has('borders')) for (const { ls, states, tg, clip, bs, bf } of prepared) {
+    if (opts.passes.has('borders')) for (const { ls, states, tg, clip, bs, bf, look: ll } of prepared) {
       ctx.save();
       if (clip) ctx.clip(land());
       this.drawBorders(ctx, view, arr, states, tg, style, (ls.borderWidth ?? style.borderWidth) * u);
       ctx.restore();
-      if (bf?.motion) this.borderPainter.drawLinesMoving(ctx, view, bf.motion, (ls.borderWidth ?? style.borderWidth) * u, colorOf, spare);
-      else if (bs) this.borderPainter.drawLines(ctx, view, bs, (ls.borderWidth ?? style.borderWidth) * u, colorOf);
+      if (bf?.motion && ll) this.borderPainter.drawLinesMoving(ctx, view, bf.motion, ll, colorOf, spare);
+      else if (bs && ll) this.borderPainter.drawLines(ctx, view, bs, ll, colorOf, spare);
     }
     // Editing aids that compare today with another date.
     if (starCfg && (opts.borderCompare || opts.borderGhost)) for (const { bs } of prepared) {
@@ -269,8 +294,21 @@ export class MapRenderer {
       if (ghost) this.borderPainter.drawGhost(ctx, view, ghost);
     }
 
-    if (starCfg && scene && scene.stars.length && (opts.passes.has('lanes') || opts.passes.has('stars') || opts.passes.has('starNames'))) {
+    // The names written on territories are laid out once, whichever passes use them.
+    const naming = new Map<BorderScene, { curved: CurvedName[]; flat: BorderLabel[] }>();
+    const namesOf = (ns: BorderScene, ll: Look): { curved: CurvedName[]; flat: BorderLabel[] } => {
+      let n = naming.get(ns);
+      if (!n) {
+        const avoid: Array<[number, number]> = scene ? shownStars(scene, starCfg!).filter((s) => s.rank > 0 && s.visibility === 0).map((s) => [s.x, s.y]) : [];
+        naming.set(ns, (n = this.borderPainter.names(ctx, view, ns, ll, avoid)));
+      }
+      return n;
+    };
+
+    this.lastStarNames = [];
+    if (starCfg && look && scene && scene.stars.length && (opts.passes.has('lanes') || opts.passes.has('stars') || opts.passes.has('starNames'))) {
       const stars = shownStars(scene, starCfg);
+      const lift = luminance(look.str('background.colour')) > 0.35 ? -1 : 1;
       // Who holds each star (a ring in the holder's colour, a second broken ring for an occupier or
       // rival), and which stars lie in known space (the rest are dimmed and unnamed).
       const marks: StarMarks = { rings: new Map(), known: null };
@@ -278,29 +316,39 @@ export class MapRenderer {
         if (!bs) continue;
         if (bs.settings.rings) for (const [id, c] of bs.claims.stars) {
           const color = c.owner && !bs.settings.powers[c.owner]?.hidden ? colorOf(c.owner) : null;
-          if (color) marks.rings.set(id, { color: lighten(color, 0.25), second: colorOf(c.occupier ?? c.rival) ?? undefined, dotted: !c.occupier });
+          if (color) marks.rings.set(id, { color: toned(color, 0.25 * lift), second: colorOf(c.occupier ?? c.rival) ?? undefined, dotted: !c.occupier });
         }
         if (bs.knownStars) marks.known = marks.known ? new Set([...marks.known, ...bs.knownStars]) : bs.knownStars;
       }
       // Star names keep clear of the names written on territories, whether or not those are drawn in
       // this picture (so the star-names pass of an export matches the full picture exactly).
       const taken: Array<[number, number, number, number]> = [];
-      for (const { bf } of prepared) { const ns = named(bf); if (ns && ns.settings.names) for (const l of this.borderPainter.labels(view, ns)) taken.push(this.labelBox(ctx, l, style).box); }
-      if (opts.passes.has('lanes')) drawStarLanes(ctx, view, stars, starCfg, starStyle);
-      if (opts.passes.has('stars')) drawStars(ctx, view, opts.showHiddenStars ? shownStars(scene, starCfg, true) : stars, scene, starCfg, marks);
-      if (opts.passes.has('starNames') && starCfg.names) drawStarNames(ctx, view, stars, scene, starCfg, starStyle, marks.known, taken);
+      if (opts.passes.has('starNames') && starCfg.names) for (const { bf, look: ll } of prepared) {
+        const ns = named(bf);
+        if (!ns || !ll || !ns.settings.names) continue;
+        const n = namesOf(ns, ll);
+        for (const c of n.curved) taken.push(...c.boxes);
+        for (const l of n.flat) taken.push(this.labelBox(ctx, l, style).box);
+      }
+      if (opts.passes.has('lanes')) drawStarLanes(ctx, view, stars, starCfg, look);
+      if (opts.passes.has('stars')) drawStars(ctx, view, opts.showHiddenStars ? shownStars(scene, starCfg, true) : stars, scene, starCfg, look, marks);
+      if (opts.passes.has('starNames') && starCfg.names) this.lastStarNames = drawStarNames(ctx, view, stars, scene, starCfg, look, marks.known, taken);
     }
 
     if (opts.borderAids) for (const { bs } of prepared) if (bs) this.borderPainter.drawAids(ctx, view, bs, opts.borderAids, colorOf);
 
-    if (opts.passes.has('labels')) for (const { states, clip, bf } of prepared) {
+    const curved: CurvedName[] = [];
+    if (opts.passes.has('labels')) for (const { states, clip, bf, look: ll } of prepared) {
       labels.push(...this.layerLabels(view, arr, states, entities, clip ? landMaskOf(opts.basemap!) : null));
       const ns = named(bf);
-      if (ns) labels.push(...this.borderPainter.labels(view, ns));
+      if (ns && ll) { const n = namesOf(ns, ll); curved.push(...n.curved); labels.push(...n.flat); }
     }
 
-    if (opts.passes.has('labels')) this.drawLabels(ctx, labels, style, u);
-    this.lastLabels = labels;
+    if (opts.passes.has('labels')) {
+      for (const c of curved) this.borderPainter.drawCurved(ctx, c);
+      this.drawLabels(ctx, labels, style, u, curved.flatMap((c) => c.boxes));
+    }
+    this.lastLabels = [...curved.map((c): LabelInfo => ({ text: c.text, x: c.x, y: c.y, size: c.size, color: c.colour, major: true })), ...labels];
     ctx.restore();
   }
 
@@ -596,8 +644,8 @@ export class MapRenderer {
     return out;
   }
 
-  private drawLabels(ctx: CanvasRenderingContext2D, labels: LabelInfo[], style: MapStyle, u: number): void {
-    const placed: Array<[number, number, number, number]> = [];
+  private drawLabels(ctx: CanvasRenderingContext2D, labels: LabelInfo[], style: MapStyle, u: number, taken: Array<[number, number, number, number]> = []): void {
+    const placed: Array<[number, number, number, number]> = [...taken];
     const sorted = [...labels].sort((a, b) => b.size - a.size || a.text.localeCompare(b.text));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -607,12 +655,16 @@ export class MapRenderer {
       if (placed.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
       placed.push(box);
       if (spaced) ctx.letterSpacing = `${gap.toFixed(2)}px`;
-      ctx.lineWidth = Math.max(2, l.size * 0.16);
-      ctx.strokeStyle = style.labelHalo;
-      ctx.strokeText(l.text, l.x + gap / 2, l.y);
+      ctx.globalAlpha = l.opacity ?? 1;
+      if (l.haloWidth !== 0) {
+        ctx.lineWidth = l.haloWidth !== undefined ? Math.max(1.5, l.size * 0.3 * l.haloWidth) : Math.max(2, l.size * 0.16);
+        ctx.strokeStyle = l.halo ?? style.labelHalo;
+        ctx.strokeText(l.text, l.x + gap / 2, l.y);
+      }
       ctx.fillStyle = l.color ?? style.labelColor;
       ctx.fillText(l.text, l.x + gap / 2, l.y);
     }
+    ctx.globalAlpha = 1;
     if (spaced) ctx.letterSpacing = '0px';
     void u;
   }
@@ -620,7 +672,7 @@ export class MapRenderer {
   /** Sets the font of a label and measures it: the space it covers, and the extra space after each letter. */
   private labelBox(ctx: CanvasRenderingContext2D, l: LabelInfo, style: MapStyle): { box: [number, number, number, number]; gap: number } {
     const spaced = 'letterSpacing' in ctx;
-    ctx.font = `${l.italic ? 'italic ' : ''}${l.light ? 500 : 600} ${l.size.toFixed(1)}px ${style.font}`;
+    ctx.font = `${l.italic ? 'italic ' : ''}${l.weight ?? (l.light ? 500 : 600)} ${l.size.toFixed(1)}px ${l.font ?? style.font}`;
     // Space between letters also follows the last one: the name is shifted by half of it to stay centred.
     const gap = spaced && l.spacing ? l.spacing * l.size : 0;
     if (spaced) ctx.letterSpacing = `${gap.toFixed(2)}px`;

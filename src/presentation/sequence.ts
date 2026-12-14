@@ -26,6 +26,8 @@ export interface ShotSettings {
   graticule: boolean;
   labels: boolean;
   transparent: boolean;
+  /** Star maps: the id of a theme this shot is drawn with instead of the map's own look (absent: the map's look). */
+  look?: string;
 }
 
 export const RESOLUTIONS = [

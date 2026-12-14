@@ -10,11 +10,11 @@ import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from 
 import { STAR_CLASSES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, starDistance, type Star, type StarClass } from '../../world-model/stars.ts';
 import { STAR_COLOURS, shownStars } from '../../render-engine/stars.ts';
 import { STAR_TOOLS, filterStars, filterIsOn, newGroup } from './tools.ts';
-import { StarInspector, StyleInspector } from './StarInspector.tsx';
+import { StarInspector } from './StarInspector.tsx';
+import { StyleLists, StyleInspector, StyleOptions } from './Style.tsx';
 import { Palette } from './StarMenus.tsx';
 import { TERRITORY_TOOLS } from './territory.ts';
 import { TerritoryLists, TerritoryOptions, TerritoryInspector } from './Territory.tsx';
-import { parseJSON } from '../../temporal-engine/engine.ts';
 import * as cmd from '../../domain/commands.ts';
 
 export function StarWorkspace() {
@@ -68,7 +68,7 @@ function ToolOptions() {
   const scene = s.scene;
   const cfg = starMapSettings(w.get('map_space', s.spaceId))!;
   if (s.starMode === 'territory') return <TerritoryOptions />;
-  if (s.starMode === 'style') return <div className="toolbar options" data-testid="tool-options"><span className="muted">How this map is drawn, here and in every shot and export.</span></div>;
+  if (s.starMode === 'style') return <StyleOptions />;
   const sel = s.starIds;
   const locked = sel.filter((id) => scene.byId.get(id)?.locked).length;
   const t = s.starTool;
@@ -133,7 +133,7 @@ function HintBar() {
   const s = useStore();
   const hint = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.hint
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
-    : 'Drag to move the map, wheel to zoom. Nothing on the map can be changed by accident in this mode.';
+    : 'Click a star or a territory to style that one thing; click empty space for the map’s own settings. Drag to move the map, wheel to zoom.';
   return (
     <div className="hintbar" data-testid="hintbar">
       <span className="hint" data-testid="hint">{hint}</span>
@@ -279,96 +279,5 @@ function StarList() {
       )}
       {scene.stars.length > 0 && !list.length && <div className="muted pad">No star matches. <button className="link" onClick={() => s.set({ starFilter: NO_STAR_FILTER })}>Clear the search</button></div>}
     </>
-  );
-}
-
-/** Choices for hiding faint stars (by absolute magnitude; the Sun is 4.85). */
-const STAR_LIMITS: Array<{ value: number | null; name: string }> = [
-  { value: null, name: 'Every star' },
-  { value: 12, name: 'Without the faintest dwarfs' },
-  { value: 9, name: 'Brighter stars only' },
-  { value: 6, name: 'Sun-like and brighter' },
-];
-
-/** A slider that shows its value moving and saves it once, when it is let go. */
-function LookSlider({ label, title, value, min, max, step, show, onSave, testId }: { label: string; title: string; value: number; min: number; max: number; step: number; show: (v: number) => string; onSave: (v: number) => void; testId: string }) {
-  const [live, setLive] = useState<number | null>(null);
-  const save = () => { if (live !== null && live !== value) onSave(live); setLive(null); };
-  return (
-    <label className="slider" title={title}><span>{label}</span>
-      <input type="range" min={min} max={max} step={step} value={live ?? value} onChange={(e) => setLive(Number(e.target.value))} onPointerUp={save} onKeyUp={save} onBlur={save} data-testid={testId} />
-      <span>{show(live ?? value)}</span>
-    </label>
-  );
-}
-
-/** Style mode: how territory is drawn on this map. */
-function TerritoryLook() {
-  const s = useStore();
-  const layer = s.world!.get('layer', s.layerId);
-  if (!layer) return null;
-  const b = s.borderSettings;
-  const look = parseJSON<{ fillOpacity?: number; borderWidth?: number }>(layer.style, {});
-  const set = (patch: Parameters<typeof cmd.setMapBorders>[2]) => s.execute((w) => cmd.setMapBorders(w, layer.id, patch));
-  return (
-    <section className="section"><div className="section-head"><span>Territory</span></div><div className="world-options">
-      <LookSlider label="Colour" title="How strongly each territory is coloured in. At 0 only the border lines are drawn." value={look.fillOpacity ?? 0.78} min={0} max={1} step={0.02}
-        show={(v) => `${Math.round(v * 100)}%`} onSave={(v) => s.execute((w) => cmd.setLayerLook(w, layer.id, { fillOpacity: v }))} testId="look-fill" />
-      <LookSlider label="Borders" title="How heavy the border lines and their glow are" value={look.borderWidth ?? 1.4} min={0.4} max={4} step={0.1}
-        show={(v) => v.toFixed(1)} onSave={(v) => s.execute((w) => cmd.setLayerLook(w, layer.id, { borderWidth: v }))} testId="look-border" />
-      <label className="check" title="The name of each power, sector, neutral zone and alliance, written across its territory"><input type="checkbox" checked={b.names} onChange={(e) => set({ names: e.target.checked })} data-testid="look-names" /> Names on territories</label>
-      <label className="check" title="A ring in its holder's colour round every held star; a second, broken ring where it is occupied or disputed"><input type="checkbox" checked={b.rings} onChange={(e) => set({ rings: e.target.checked })} data-testid="look-rings" /> Rings round held stars</label>
-    </div></section>
-  );
-}
-
-/** Style mode: how the map is drawn, in sections. (Themes and finer control build on this in a later stage.) */
-function StyleLists() {
-  const s = useStore();
-  const space = s.world!.get('map_space', s.spaceId)!;
-  const cfg = starMapSettings(space)!;
-  const scene = s.scene;
-  const opt = (patch: Parameters<typeof cmd.setStarMapOptions>[2]) => s.execute((w) => cmd.setStarMapOptions(w, space.id, patch));
-  return (
-    <aside className="left" data-testid="star-options">
-      <section className="section"><div className="section-head"><span>Stars</span></div><div className="world-options">
-        <label className="check"><input type="checkbox" data-testid="star-names-toggle" checked={cfg.names} onChange={(e) => opt({ names: e.target.checked })} /> Star names</label>
-        <label title="Most stars near the Sun are dim red dwarfs. Leave them out for a cleaner map. Major stars and capitals are always shown.">Stars shown<select data-testid="star-faintest" value={String(cfg.faintest)} onChange={(e) => opt({ faintest: e.target.value === 'null' ? null : Number(e.target.value) })}>
-          {STAR_LIMITS.map((l) => <option key={String(l.value)} value={String(l.value)}>{l.name} ({shownStars(scene, { faintest: l.value }).length})</option>)}
-        </select></label>
-      </div></section>
-      <section className="section"><div className="section-head"><span>Depth</span></div><div className="world-options">
-        <label className="check" title="The map is flat: each star is shown where it lies over the map's plane. This writes how far above (↑) or below (↓) that plane it really is, in light-years.">
-          <input type="checkbox" data-testid="star-heights-toggle" checked={cfg.heights} onChange={(e) => opt({ heights: e.target.checked })} /> Heights after the names
-        </label>
-        <label className="check" title="A line from each star to its real height at the map's own scale: up for above the plane, down and dashed for below.">
-          <input type="checkbox" data-testid="star-stalks-toggle" checked={cfg.stalks} onChange={(e) => opt({ stalks: e.target.checked })} /> Height stalks
-        </label>
-        {(cfg.stalks || cfg.heights) && (
-          <label title="Limit heights and stalks to the stars of one group">Heights and stalks for<select data-testid="star-depth-for" value={cfg.depthFor} onChange={(e) => opt({ depthFor: e.target.value })}>
-            <option value="all">All stars</option>
-            {scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}” ({g.members.size})</option>)}
-          </select></label>
-        )}
-      </div></section>
-      <section className="section"><div className="section-head"><span>Lanes</span></div><div className="world-options">
-        <label className="check" title="A lane between two stars at the same height is a straight line. The further apart in height they are, the taller its arc: the arc is as long as the real journey, at the map's own scale.">
-          <input type="checkbox" data-testid="star-lane-arcs-toggle" checked={cfg.laneArcs} onChange={(e) => opt({ laneArcs: e.target.checked })} /> Lanes arc with depth
-        </label>
-        <label className="check" title="The real distance between a lane's two stars, in light-years.">
-          <input type="checkbox" data-testid="star-lane-distances-toggle" checked={cfg.laneDistances} onChange={(e) => opt({ laneDistances: e.target.checked })} /> Distances on lanes
-        </label>
-      </div></section>
-      <TerritoryLook />
-      <section className="section"><div className="section-head"><span>Grid and size</span></div><div className="world-options">
-        <label className="check" title="Rings of equal distance from the centre of the map, and spokes every 30°">
-          <input type="checkbox" data-testid="star-grid-toggle" checked={cfg.grid} onChange={(e) => opt({ grid: e.target.checked })} /> Distance rings
-        </label>
-        <label title={`How far the map reaches from its centre, from ${STAR_MAP_MIN_RADIUS_LY} to ${STAR_MAP_MAX_RADIUS_LY} light-years. It cannot be smaller than its furthest star.`}>The map reaches (light-years)
-          <NumberField value={cfg.radiusLy} min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} step={5} onCommit={(n) => opt({ radiusLy: n })} testId="star-radius" />
-        </label>
-        <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
-      </div></section>
-    </aside>
   );
 }

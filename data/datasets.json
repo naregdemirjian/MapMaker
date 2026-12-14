@@ -60,5 +60,246 @@
         "sha256": "00b349893b9a53106dd488d8371e8d2fa586043e500bb3cdb8bff3931682197d"
       }
     ]
+  },
+  {
+    "id": "font-inter",
+    "name": "Inter (typeface)",
+    "version": "Fontsource 5.3.2",
+    "source": "https://fontsource.org/fonts/inter (npm package @fontsource/inter)",
+    "licence": "SIL Open Font License 1.1",
+    "credit": "Copyright 2016 The Inter Project Authors (github.com/rsms/inter). Licensed under the SIL Open Font License 1.1.",
+    "usedFor": "Lettering on star maps. The same files draw the screen and every export, so text looks the same on every computer",
+    "retrieved": "2026-12-14",
+    "converted": "Nothing changed: the Latin, extended Latin and (where the typeface has it) Greek parts, as published. The licence text is kept beside the files (data/fonts).",
+    "sources": [
+      {
+        "file": "inter-latin-400-normal.woff2",
+        "sha256": "8909904ab6c872eb994093482a88a28eca2cd95912d7b6fecd72103b0dc07edc"
+      },
+      {
+        "file": "inter-latin-600-normal.woff2",
+        "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a"
+      },
+      {
+        "file": "inter-latin-700-normal.woff2",
+        "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491"
+      },
+      {
+        "file": "inter-latin-400-italic.woff2",
+        "sha256": "7ea9d2f1274cebee837f0c6eebb426c18fbb2333a6b6da4d02ec5cf47db7fb8e"
+      },
+      {
+        "file": "inter-latin-600-italic.woff2",
+        "sha256": "c45ec86655c4614e7db0b9d2ea00303c1b252dae5671227aae5955f696069de6"
+      },
+      {
+        "file": "inter-latin-ext-400-normal.woff2",
+        "sha256": "6744a7f509ebc6ab220a6cd4ea77e898adf014f03d88dcda5d45d8a9feefb4e9"
+      },
+      {
+        "file": "inter-latin-ext-600-normal.woff2",
+        "sha256": "e4bdf67b0cd15ca9e184509275be95db942195d3cc2b17f6a0452f2adf75d0bf"
+      },
+      {
+        "file": "inter-latin-ext-700-normal.woff2",
+        "sha256": "143f9504f1377012aa3e39c90c4354ef429cb0494b9ac0e1437f1a81e5412236"
+      },
+      {
+        "file": "inter-latin-ext-400-italic.woff2",
+        "sha256": "1edee689a85979c6c2f2b5c4d8b2d99994e57b7ac8e7f50d01cf842950a2f554"
+      },
+      {
+        "file": "inter-latin-ext-600-italic.woff2",
+        "sha256": "298e326a12b28c88bc14aac801d34be1f43077703254e180688ce3110985bf28"
+      },
+      {
+        "file": "inter-greek-400-normal.woff2",
+        "sha256": "c15ddd00a9927b56f5c655a41f976f79bd848a20cce91fc14227751872a1cc27"
+      },
+      {
+        "file": "inter-greek-600-normal.woff2",
+        "sha256": "9c5a897f9d9fcfe60d90631d766ae62b4bf1edd76633fa7a4b2f8c87e036789b"
+      },
+      {
+        "file": "inter-greek-700-normal.woff2",
+        "sha256": "737c6c91cd60372d30e6540096ada83c89c9b4613cd7472e3366bf2e07ad99f1"
+      }
+    ]
+  },
+  {
+    "id": "font-rajdhani",
+    "name": "Rajdhani (typeface)",
+    "version": "Fontsource 5.3.1",
+    "source": "https://fontsource.org/fonts/rajdhani (npm package @fontsource/rajdhani)",
+    "licence": "SIL Open Font License 1.1",
+    "credit": "Copyright (c) 2014 Indian Type Foundry. Licensed under the SIL Open Font License 1.1.",
+    "usedFor": "Lettering on star maps. The same files draw the screen and every export, so text looks the same on every computer",
+    "retrieved": "2026-12-14",
+    "converted": "Nothing changed: the Latin, extended Latin and (where the typeface has it) Greek parts, as published. The licence text is kept beside the files (data/fonts).",
+    "sources": [
+      {
+        "file": "rajdhani-latin-400-normal.woff2",
+        "sha256": "759a9000e47b028799d7a4ca602634a7ac7adf415775df070a335d18d9b66f38"
+      },
+      {
+        "file": "rajdhani-latin-600-normal.woff2",
+        "sha256": "433a7007e4747a02a790167a6efa2625855f013970ba49b9b739a5d3db8b2601"
+      },
+      {
+        "file": "rajdhani-latin-700-normal.woff2",
+        "sha256": "5b7e4a6f97163c2636724d4de90304fc895653dcfe64c67a7a22f26331ca5c5f"
+      },
+      {
+        "file": "rajdhani-latin-ext-400-normal.woff2",
+        "sha256": "90721cae01bf677b419b28fec9896e50923c9e956817b85f4b6ab1e5ad028a56"
+      },
+      {
+        "file": "rajdhani-latin-ext-600-normal.woff2",
+        "sha256": "f57c2b379ba92460d25730ef1f7b8745afb4eadb401d652900f2059f8ee2f2b6"
+      },
+      {
+        "file": "rajdhani-latin-ext-700-normal.woff2",
+        "sha256": "c6b9df58743ccca1236e9521720b135138309bc4149d5d027a9bd10183cc8ed5"
+      }
+    ]
+  },
+  {
+    "id": "font-jetbrains-mono",
+    "name": "JetBrains Mono (typeface)",
+    "version": "Fontsource 5.3.1",
+    "source": "https://fontsource.org/fonts/jetbrains-mono (npm package @fontsource/jetbrains-mono)",
+    "licence": "SIL Open Font License 1.1",
+    "credit": "Copyright 2020 The JetBrains Mono Project Authors (github.com/JetBrains/JetBrainsMono). Licensed under the SIL Open Font License 1.1.",
+    "usedFor": "Lettering on star maps. The same files draw the screen and every export, so text looks the same on every computer",
+    "retrieved": "2026-12-14",
+    "converted": "Nothing changed: the Latin, extended Latin and (where the typeface has it) Greek parts, as published. The licence text is kept beside the files (data/fonts).",
+    "sources": [
+      {
+        "file": "jetbrains-mono-latin-400-normal.woff2",
+        "sha256": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb"
+      },
+      {
+        "file": "jetbrains-mono-latin-600-normal.woff2",
+        "sha256": "400c6bfda18d5d14acad1c15d6dcb9f8e13c015e7286317e0b9a482539bef147"
+      },
+      {
+        "file": "jetbrains-mono-latin-700-normal.woff2",
+        "sha256": "d0d4e818808f2a0ba39b2b09d1989366f63494e295f003c7ef436697378507e8"
+      },
+      {
+        "file": "jetbrains-mono-latin-ext-400-normal.woff2",
+        "sha256": "505dfba8ecbe77e82765f36d317ed7ef4ac42719dc5f4ae68d1c483fd22d0d14"
+      },
+      {
+        "file": "jetbrains-mono-latin-ext-600-normal.woff2",
+        "sha256": "90899aac1c15552c028fd205376bb537a2a5205164fe8626efabad77d7260c20"
+      },
+      {
+        "file": "jetbrains-mono-latin-ext-700-normal.woff2",
+        "sha256": "45a606d88f72bc0afae4d1a6988e3dba3a5e77ee51aa3b550e37c31c728f4d2d"
+      },
+      {
+        "file": "jetbrains-mono-greek-400-normal.woff2",
+        "sha256": "365b7a8eaff022b13ed0561fde3890a04a30507d773ecd5adb3aca8e766a285c"
+      },
+      {
+        "file": "jetbrains-mono-greek-600-normal.woff2",
+        "sha256": "de02415369898d9aa2d9f30379b6c201fc1c0a7017589d973747d993a68f709b"
+      },
+      {
+        "file": "jetbrains-mono-greek-700-normal.woff2",
+        "sha256": "ccc154baa0425b7761e171d4270aa6e100d0c5c88c1fef65c4d2345a4ab62a80"
+      }
+    ]
+  },
+  {
+    "id": "font-cormorant-garamond",
+    "name": "Cormorant Garamond (typeface)",
+    "version": "Fontsource 5.3.1",
+    "source": "https://fontsource.org/fonts/cormorant-garamond (npm package @fontsource/cormorant-garamond)",
+    "licence": "SIL Open Font License 1.1",
+    "credit": "Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant). Licensed under the SIL Open Font License 1.1.",
+    "usedFor": "Lettering on star maps. The same files draw the screen and every export, so text looks the same on every computer",
+    "retrieved": "2026-12-14",
+    "converted": "Nothing changed: the Latin, extended Latin and (where the typeface has it) Greek parts, as published. The licence text is kept beside the files (data/fonts).",
+    "sources": [
+      {
+        "file": "cormorant-garamond-latin-400-normal.woff2",
+        "sha256": "8048ac209bec741e1c29cd0cfac5aac1c0c2ba8c3ddbd4a58fa9bd92ef5c63c2"
+      },
+      {
+        "file": "cormorant-garamond-latin-600-normal.woff2",
+        "sha256": "ae062b6d5ae308e7edf61b28b07b9984bbb6e961b1f34d9b2c2f4389c33f21ea"
+      },
+      {
+        "file": "cormorant-garamond-latin-700-normal.woff2",
+        "sha256": "21a0fc1c5c22708cf4aa0c147fd32982e25bf9e21efec0ca31a4495ba41753eb"
+      },
+      {
+        "file": "cormorant-garamond-latin-400-italic.woff2",
+        "sha256": "e48e58027030df56869b795ca6f19b7012158275f7ad7cde1900b4a0b68d02e2"
+      },
+      {
+        "file": "cormorant-garamond-latin-600-italic.woff2",
+        "sha256": "0b6719b25266b8f7f0b48e84eb8094db8d243c5b089a5fa48d350bc93f57127b"
+      },
+      {
+        "file": "cormorant-garamond-latin-ext-400-normal.woff2",
+        "sha256": "375a088756d1cb10eb91a9a7de18ad5e9858689abe76496dd78e560fef0bbebb"
+      },
+      {
+        "file": "cormorant-garamond-latin-ext-600-normal.woff2",
+        "sha256": "4993f7f4feb5e31d94f54e3b11428337a06f0c8c8d9ffef331aabd7e6a81b4c8"
+      },
+      {
+        "file": "cormorant-garamond-latin-ext-700-normal.woff2",
+        "sha256": "f6cf9ae2417875c056a91df3669b14099da0a004ed66460324208d3541e7fa86"
+      },
+      {
+        "file": "cormorant-garamond-latin-ext-400-italic.woff2",
+        "sha256": "96ec6109d044a8f2b279937499923fc0435db3e6bd91ce4cb1fd806d566378b9"
+      },
+      {
+        "file": "cormorant-garamond-latin-ext-600-italic.woff2",
+        "sha256": "b367d9fced0c6964c5e7deeeb323e0d12ddc7ddc1b406e3c190724c0c71eacb4"
+      }
+    ]
+  },
+  {
+    "id": "font-cinzel",
+    "name": "Cinzel (typeface)",
+    "version": "Fontsource 5.3.1",
+    "source": "https://fontsource.org/fonts/cinzel (npm package @fontsource/cinzel)",
+    "licence": "SIL Open Font License 1.1",
+    "credit": "Copyright 2020 The Cinzel Project Authors (github.com/NDISCOVER/Cinzel). Licensed under the SIL Open Font License 1.1.",
+    "usedFor": "Lettering on star maps. The same files draw the screen and every export, so text looks the same on every computer",
+    "retrieved": "2026-12-14",
+    "converted": "Nothing changed: the Latin, extended Latin and (where the typeface has it) Greek parts, as published. The licence text is kept beside the files (data/fonts).",
+    "sources": [
+      {
+        "file": "cinzel-latin-400-normal.woff2",
+        "sha256": "b873cdd90d6bd9ca4793c805b4175abfae00b3611ee8afccf63067133dcf1217"
+      },
+      {
+        "file": "cinzel-latin-600-normal.woff2",
+        "sha256": "61efc27ceb7d08bb841652fa8979c0b6833b92548b7f9544c07968a6c02f28e4"
+      },
+      {
+        "file": "cinzel-latin-700-normal.woff2",
+        "sha256": "8efa224fe70fef188a39c095e218b81fd31061809f2752537e33a9ec7b9c2263"
+      },
+      {
+        "file": "cinzel-latin-ext-400-normal.woff2",
+        "sha256": "4fc5b16d66f7ec618140abe75294dfb615c34ab2d824bd8a67691af58ddf6640"
+      },
+      {
+        "file": "cinzel-latin-ext-600-normal.woff2",
+        "sha256": "a5779eb98b5046090f99169b529743e356b452909295ad7db4cb70011e0425e0"
+      },
+      {
+        "file": "cinzel-latin-ext-700-normal.woff2",
+        "sha256": "55b110958b9b614a410cf607c12b1ff2990fa3e5bd0bfacf17e5fd7dce681562"
+      }
+    ]
   }
 ]

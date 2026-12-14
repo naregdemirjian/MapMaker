@@ -1,0 +1,605 @@
+// Style mode of a star map: how the map is drawn. On the left the theme in use and the categories of
+// settings; on the right the settings of the chosen category, or, when a star, a group or a power is
+// selected, what that one thing changes for itself. Every control is made from the one list of
+// settings (star-look/fields.ts), shows where its value comes from, and can hand it back.
+import { useEffect, useRef, useState } from 'react';
+import { useStore, store } from '../store.ts';
+import { NumberField, powersOf } from '../components/Panels.tsx';
+import { TextField } from './StarInspector.tsx';
+import { MapRenderer, type PassName } from '../../render-engine/map-renderer.ts';
+import { makeView } from '../../render-engine/camera.ts';
+import { shownStars } from '../../render-engine/stars.ts';
+import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
+import type { Star } from '../../world-model/stars.ts';
+import { isPower } from '../../star-borders/settings.ts';
+import {
+  mapLook, themeLibrary, themeList, findTheme, shownValue, withValues, ownValues, countOwn, scopeFields, themeFileText, readThemeFile,
+  FROM_WORDS, THEME_FILE_EXTENSION, type MapLook, type LookScope, type Theme, type StarKind,
+} from '../../star-look/look.ts';
+import { CATEGORIES, FIELDS, FONTS, fontCss, fieldInUse, showValue, type CategoryId, type LookField, type LookValue } from '../../star-look/fields.ts';
+import { PALETTES, paletteColours, alikePairs, SIGHT_WORDS } from '../../star-look/colour.ts';
+import * as cmd from '../../domain/commands.ts';
+
+/** Choices for hiding faint stars (by absolute magnitude; the Sun is 4.85). */
+const STAR_LIMITS: Array<{ value: number | null; name: string }> = [
+  { value: null, name: 'Every star' },
+  { value: 12, name: 'Without the faintest dwarfs' },
+  { value: 9, name: 'Brighter stars only' },
+  { value: 6, name: 'Sun-like and brighter' },
+];
+
+const KIND_TABS: Array<{ id: 'all' | StarKind; name: string; hint: string }> = [
+  { id: 'all', name: 'All stars', hint: 'Every star, unless something more particular says otherwise' },
+  { id: 'major', name: 'Major stars', hint: 'What stars of the rank "major" change' },
+  { id: 'capital', name: 'Capitals', hint: 'What stars of the rank "capital" change' },
+];
+
+function useLook() {
+  const s = useStore();
+  const space = s.world!.get('map_space', s.spaceId)!;
+  const saved = mapLook(space);
+  const look = s.lookPreview ?? saved;
+  const library = themeLibrary(s.world!);
+  return { s, space, saved, look, library, theme: findTheme(look.theme, look, library) };
+}
+
+// ---------------------------------------------------------------- one control
+
+interface ControlProps {
+  field: LookField;
+  /** The levels the control writes to: one, or (several stars selected) each star. */
+  scopes: LookScope[];
+  star?: { rank: number; groups: string[] };
+}
+
+/** One setting: its control, its value in words, where the value comes from, and a way to hand it back. */
+function Control({ field, scopes, star }: ControlProps) {
+  const { s, saved, look, library } = useLook();
+  const scope = scopes[0];
+  const shown = shownValue(look, library, scope, field.key, star);
+  const [live, setLive] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A colour is tried while the picker is moved and saved once it has rested a moment.
+  const pickColour = (c: string) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { timer.current = null; write(c); }, 350);
+  };
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const write = (v: LookValue | undefined) => {
+    if (store.lookPreview) store.lookPreview = null;
+    if (scopes.length > 1) s.execute((w) => cmd.setStarsLook(w, s.spaceId, scopes.map((x) => (x as { id: string }).id), { [field.key]: v }));
+    else s.execute((w) => cmd.setLook(w, s.spaceId, scope, { [field.key]: v }));
+  };
+  const tryIt = (v: LookValue) => {
+    try {
+      let next: MapLook = saved;
+      for (const sc of scopes) next = withValues(next, sc, { [field.key]: v });
+      store.set({ lookPreview: next });
+    } catch { /* an unusable value is simply not tried */ }
+  };
+  const id = `look-${field.key}`;
+  const v = shown.value;
+  const from = shown.own ? (scope.level === 'map' ? 'Changed for this map. ' : 'Set here. ') : scope.level === 'map' ? '' : `${FROM_WORDS[shown.from]}. `;
+  const title = `${field.hint}.${from ? `\n${from.trim()}` : ''}`;
+  const reset = shown.own
+    ? <button className="look-reset" title={scope.level === 'map' ? 'Back to the theme’s value' : 'Back to what it would be without this'} onClick={() => write(undefined)} data-testid={`${id}-reset`}>↺</button>
+    : <span className="look-reset none" />;
+  let body: React.ReactNode;
+  if (field.type === 'num') {
+    const n = live ?? (typeof v === 'number' ? v : 0);
+    const save = () => {
+      if (live === null) return;
+      const was = shownValue(saved, library, scope, field.key, star).value, now = live;
+      setLive(null);
+      if (now !== was) write(now); else if (store.lookPreview) store.set({ lookPreview: null });
+    };
+    body = (
+      <>
+        <input type="range" min={field.min} max={field.max} step={field.step} value={n}
+          onChange={(e) => { const x = Number(e.target.value); setLive(x); tryIt(x); }} onPointerUp={save} onKeyUp={save} onBlur={save} data-testid={id} />
+        <span className="look-value">{showValue(field, n)}</span>
+      </>
+    );
+  } else if (field.type === 'bool') {
+    body = <input type="checkbox" checked={v === true} onChange={(e) => write(e.target.checked)} data-testid={id} />;
+  } else if (field.type === 'color') {
+    const empty = v === '';
+    body = (
+      <>
+        <input type="color" className={empty ? 'unset' : ''} value={empty ? '#888888' : String(v)} onChange={(e) => { const c = e.target.value; tryIt(c); pickColour(c); }} data-testid={id} />
+        <span className="look-value">{empty ? 'By rule' : String(v)}</span>
+      </>
+    );
+  } else if (field.type === 'font') {
+    body = (
+      <select value={String(v)} onChange={(e) => write(e.target.value)} style={{ fontFamily: fontCss(v) }} data-testid={id}>
+        {FONTS.map((f) => <option key={f.id} value={f.id} style={{ fontFamily: f.css }}>{f.name}</option>)}
+      </select>
+    );
+  } else {
+    body = (
+      <select value={String(v)} onChange={(e) => write(e.target.value)} data-testid={id}>
+        {field.options!.map((o) => <option key={o[0]} value={o[0]}>{o[1]}</option>)}
+      </select>
+    );
+  }
+  return (
+    <div className={`look-row ${field.type}${shown.own ? ' own' : ''}`} title={title} data-testid={`${id}-row`}>
+      <span className="look-label">{shown.own && <span className="look-dot" />}{field.label}</span>
+      {body}
+      {reset}
+    </div>
+  );
+}
+
+/** The controls of some settings, under the headings they are declared with. Settings that do nothing at present (the colour of a nebula that is switched off) are left out. */
+function Controls({ fields, scopes, star, more }: { fields: LookField[]; scopes: LookScope[]; star?: { rank: number; groups: string[] }; more: boolean }) {
+  const { look, library } = useLook();
+  const get = (key: string) => shownValue(look, library, scopes[0], key, star).value;
+  const own = ownValues(look, scopes[0]);
+  const list = fields.filter((f) => (more || !f.more || own[f.key] !== undefined) && fieldInUse(f, get));
+  const groups: string[] = [];
+  for (const f of list) if (!groups.includes(f.group)) groups.push(f.group);
+  return (
+    <>
+      {groups.map((g) => (
+        <div key={g} className="look-group">
+          <h4>{g}</h4>
+          {list.filter((f) => f.group === g).map((f) => <Control key={f.key} field={f} scopes={scopes} star={star} />)}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function MoreButton({ fields }: { fields: LookField[] }) {
+  const s = useStore();
+  const hidden = fields.filter((f) => f.more).length;
+  if (!hidden) return null;
+  return <button className="link" onClick={() => s.set({ styleMore: !s.styleMore })} data-testid="style-more">{s.styleMore ? 'Fewer settings' : `More settings (${hidden})`}</button>;
+}
+
+// ---------------------------------------------------------------- pictures of themes
+
+const pictureRenderer = new MapRenderer();
+const queue: Array<() => void> = [];
+let pumping = false;
+function pump() {
+  const job = queue.shift();
+  if (!job) { pumping = false; return; }
+  job();
+  setTimeout(pump, 0);
+}
+
+/** The map as it stands, drawn with a theme: what choosing the theme would give. Drawn one after another, so the gallery opens at once. */
+function ThemePicture({ theme }: { theme: Theme }) {
+  const s = useStore();
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const revision = s.world!.revision;
+  useEffect(() => {
+    let alive = true;
+    queue.push(() => {
+      const c = ref.current, w = store.world, e = store.engine;
+      if (!alive || !c || !w || !e) return;
+      const width = 480, height = 270;
+      c.width = width; c.height = height;
+      const ctx = c.getContext('2d')!;
+      const layers = w.all('layer').filter((l) => l.space_id === store.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
+      try {
+        pictureRenderer.render(ctx, makeView(store.camera, width, height), w, e, store.spaceId, store.time, {
+          passes: new Set<PassName>(['background', 'graticule', 'fills', 'borders', 'lanes', 'stars', 'starNames', 'labels']), transparent: false, layerIds: layers, lookTheme: theme, borderStill: true,
+        });
+        c.dataset.drawn = theme.id;
+      } catch { /* a picture that cannot be drawn stays empty; the theme can still be chosen */ }
+    });
+    if (!pumping) { pumping = true; setTimeout(pump, 0); }
+    return () => { alive = false; };
+  }, [theme, revision, s.spaceId, s.fontsLoaded]);
+  return <canvas ref={ref} className="theme-picture" width={480} height={270} data-testid={`theme-picture-${theme.id}`} />;
+}
+
+function saveTextFile(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Every theme the map can use, each as a picture of this very map. */
+export function ThemeGallery() {
+  const { s, saved, library } = useLook();
+  const themes = themeList(library);
+  const changes = countOwn(saved, { level: 'map' });
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const close = () => s.set({ dialog: null });
+  const addFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const theme = readThemeFile(await file.text());
+      const id = s.execute((w) => cmd.importTheme(w, s.spaceId, theme));
+      if (id) s.toast(`The theme "${findTheme(id, mapLook(store.world!.get('map_space', store.spaceId)), themeLibrary(store.world!)).name}" was added. Click it to use it.`);
+    } catch (e) { s.toast((e as Error).message, 'error'); }
+    if (fileRef.current) fileRef.current.value = '';
+  };
+  return (
+    <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="modal gallery" data-testid="theme-gallery">
+        <div className="modal-head"><h2>Themes</h2><button className="close" onClick={close} title="Close">×</button></div>
+        <p className="muted">Each picture is this map, as it stands, drawn with that theme. Click one to use it. {changes > 0 ? <>The {changes === 1 ? 'one change' : `${changes} changes`} you made to the present theme {changes === 1 ? 'goes' : 'go'} with it (Undo brings {changes === 1 ? 'it' : 'them'} back); what you set for single stars, groups and powers stays.</> : <>What you set for single stars, groups and powers stays.</>}</p>
+        <div className="theme-grid">
+          {themes.map((t) => (
+            <div key={t.id} className={`theme-card${saved.theme === t.id ? ' on' : ''}`} data-testid={`theme-${t.id}`}>
+              <button className="theme-pick" onClick={() => { if (saved.theme !== t.id || changes) s.execute((w) => cmd.applyTheme(w, s.spaceId, t.id)); }} title={`Use "${t.name}"`} data-testid={`theme-use-${t.id}`}>
+                <ThemePicture theme={t} />
+              </button>
+              <div className="theme-name">
+                {renaming === t.id
+                  ? <TextField value={t.name} onCommit={(name) => { s.execute((w) => cmd.renameTheme(w, t.id, name)); setRenaming(null); }} focusKey={1} testId="theme-rename-box" />
+                  : <b>{t.name}</b>}
+                {saved.theme === t.id && <span className="tag">In use{changes ? ', changed' : ''}</span>}
+                {!t.builtin && <span className="tag mine">Yours</span>}
+              </div>
+              <div className="muted theme-note">{t.note || (t.builtin ? '' : 'A theme made in this project')}</div>
+              <div className="theme-actions">
+                <button className="link" onClick={() => saveTextFile(`${t.name.replace(/[^\w\- ]+/g, '').trim() || 'theme'}.${THEME_FILE_EXTENSION}`, themeFileText(t))} title="Save this theme as a file, to use in another project or hand to someone else" data-testid={`theme-file-${t.id}`}>Save to a file</button>
+                {!t.builtin && <button className="link" onClick={() => setRenaming(t.id)} data-testid={`theme-rename-${t.id}`}>Rename</button>}
+                {!t.builtin && <button className="link" onClick={() => s.execute((w) => cmd.deleteTheme(w, t.id))} data-testid={`theme-delete-${t.id}`}>Delete</button>}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="modal-actions">
+          <input ref={fileRef} type="file" accept={`.${THEME_FILE_EXTENSION},.json`} style={{ display: 'none' }} onChange={(e) => addFile(e.target.files?.[0])} data-testid="theme-file-input" />
+          <button onClick={() => fileRef.current?.click()} data-testid="theme-add-file">Add a theme from a file…</button>
+          <button className="primary" onClick={close} data-testid="theme-gallery-done">Done</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the left side: theme and categories
+
+/** The theme in use, with the ways to change it and to keep the present look as a theme of one's own. */
+function ThemeCard() {
+  const { s, saved, theme } = useLook();
+  const changes = countOwn(saved, { level: 'map' });
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const save = () => {
+    if (!name.trim()) return;
+    const id = s.execute((w) => cmd.saveTheme(w, s.spaceId, name));
+    if (id) { setNaming(false); setName(''); s.toast('Saved. The map now uses your theme; every star map of this project can use it too.'); }
+  };
+  const chips = ['background.colour', 'background.edge', 'grid.colour', 'names.colour', 'stars.markColour', 'lanes.colour'].map((k) => String(saved.set[k] ?? theme.values[k]));
+  return (
+    <section className="section theme-box" data-testid="theme-card">
+      <div className="section-head"><span>Theme</span></div>
+      <div className="world-options">
+        <div className="theme-now">
+          <div><b data-testid="theme-current">{theme.name}</b>{!theme.builtin && <span className="tag mine">Yours</span>}</div>
+          <div className="chips">{chips.map((c, i) => <span key={i} className="swatch" style={{ background: c }} />)}</div>
+        </div>
+        <div className="muted small">{theme.note}</div>
+        {changes > 0 && (
+          <div className="small" data-testid="theme-changes">
+            <span className="look-dot" /> {changes === 1 ? 'One setting changed' : `${changes} settings changed`} on this map ·{' '}
+            <button className="link" onClick={() => s.execute((w) => cmd.applyTheme(w, s.spaceId, saved.theme))} title="Take back every change made to the theme on this map" data-testid="theme-reset">Back to the theme</button>
+          </div>
+        )}
+        <div className="buttons">
+          <button className="primary" onClick={() => s.set({ dialog: 'themes' })} data-testid="theme-change">Change theme…</button>
+          <button onClick={() => { setNaming(!naming); setName(''); }} title="Keep the look as it stands as a theme of your own, for this and every other star map of the project" data-testid="theme-save">Save as my theme…</button>
+        </div>
+        {naming && (
+          <div className="row-form">
+            <input autoFocus value={name} placeholder="A name for the theme" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setNaming(false); }} data-testid="theme-save-name" />
+            <button className="primary" disabled={!name.trim()} onClick={save} data-testid="theme-save-ok">Save</button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** What has a look of its own on this map: stars, groups and powers, each a click away. */
+function OwnLooks() {
+  const { s, saved } = useLook();
+  const scene = s.scene;
+  const rows: Array<{ key: string; name: string; n: number; pick: () => void; scope: LookScope }> = [];
+  for (const id of Object.keys(saved.groups)) { const g = scene.groupById.get(id); if (g) rows.push({ key: `g${id}`, name: `Group: ${g.name}`, n: countOwn(saved, { level: 'group', id }), pick: () => s.set({ selection: { kind: 'starGroup', id } }), scope: { level: 'group', id } }); }
+  for (const id of Object.keys(saved.powers)) { const e = s.world!.get('entity', id); if (e) rows.push({ key: `p${id}`, name: e.name, n: countOwn(saved, { level: 'power', id }), pick: () => s.set({ selection: { kind: 'entity', id } }), scope: { level: 'power', id } }); }
+  for (const id of Object.keys(saved.stars)) { const st = scene.byId.get(id); if (st) rows.push({ key: `s${id}`, name: st.name, n: countOwn(saved, { level: 'star', id }), pick: () => s.selectStars([id]), scope: { level: 'star', id } }); }
+  return (
+    <section className="section" data-testid="own-looks">
+      <div className="section-head"><span>Looks of their own</span><span className="count">{rows.length || ''}</span></div>
+      <div className="section-body">
+        {rows.slice(0, 60).map((r) => (
+          <div key={r.key} className="row" onClick={r.pick} data-testid="own-look-row">
+            <span className="grow">{r.name}</span><span className="muted">{r.n}</span>
+            <button className="small" title="Take its own look away" onClick={(e) => { e.stopPropagation(); s.execute((w) => cmd.clearLook(w, s.spaceId, [r.scope])); }}>Reset</button>
+          </div>
+        ))}
+        {rows.length > 60 && <div className="muted pad">…and {rows.length - 60} more.</div>}
+        {!rows.length && <div className="muted pad">Click a star or a territory on the map to give that one thing a look of its own: a symbol, a colour, a border line.</div>}
+      </div>
+    </section>
+  );
+}
+
+export function StyleLists() {
+  const { s, saved } = useLook();
+  const picked = !s.selection || !['stars', 'starGroup', 'entity'].includes(s.selection.kind);
+  const changedIn = (cat: CategoryId) => FIELDS.filter((f) => f.cat === cat && (saved.set[f.key] !== undefined || saved.kinds.major[f.key] !== undefined || saved.kinds.capital[f.key] !== undefined)).length;
+  return (
+    <aside className="left" data-testid="style-left">
+      <ThemeCard />
+      <section className="section">
+        <div className="section-head"><span>Settings</span></div>
+        <div className="section-body" data-testid="style-categories">
+          {CATEGORIES.map((c) => {
+            const n = changedIn(c.id);
+            return (
+              <div key={c.id} className={`row cat${picked && s.styleCat === c.id ? ' sel' : ''}`} onClick={() => s.set({ styleCat: c.id, selection: null })} title={c.note} data-testid={`style-cat-${c.id}`}>
+                <span className="cat-icon">{c.icon}</span>
+                <span className="grow"><span className="cat-name">{c.name}</span><span className="cat-note">{c.note}</span></span>
+                {n > 0 && <span className="look-dot" title={`${n} changed on this map`} />}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <OwnLooks />
+      <section className="section"><div className="world-options">
+        <button className="link" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources">Data sources and credits</button>
+      </div></section>
+    </aside>
+  );
+}
+
+// ---------------------------------------------------------------- the right side
+
+/** What each category shows before its settings: the switches the map already had, in their place. */
+function CategoryHead({ cat }: { cat: CategoryId }) {
+  const s = useStore();
+  const space = s.world!.get('map_space', s.spaceId)!;
+  const cfg = starMapSettings(space)!;
+  const scene = s.scene;
+  const opt = (patch: Parameters<typeof cmd.setStarMapOptions>[2]) => s.execute((w) => cmd.setStarMapOptions(w, space.id, patch));
+  const b = s.borderSettings;
+  const borders = (patch: Parameters<typeof cmd.setMapBorders>[2]) => s.execute((w) => cmd.setMapBorders(w, s.layerId, patch));
+  if (cat === 'grid') return (
+    <div className="look-group">
+      <label className="check" title="The grid: rings of equal distance from the centre, or squares or hexagons"><input type="checkbox" data-testid="star-grid-toggle" checked={cfg.grid} onChange={(e) => opt({ grid: e.target.checked })} /> Show the grid</label>
+      <label title={`How far the map reaches from its centre, from ${STAR_MAP_MIN_RADIUS_LY} to ${STAR_MAP_MAX_RADIUS_LY} light-years. It cannot be smaller than its furthest star.`}>The map reaches (light-years)
+        <NumberField value={cfg.radiusLy} min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} step={5} onCommit={(n) => opt({ radiusLy: n })} testId="star-radius" />
+      </label>
+    </div>
+  );
+  if (cat === 'stars') return (
+    <div className="look-group">
+      <label title="Most stars near the Sun are dim red dwarfs. Leave them out for a cleaner map. Major stars and capitals are always shown.">Stars shown<select data-testid="star-faintest" value={String(cfg.faintest)} onChange={(e) => opt({ faintest: e.target.value === 'null' ? null : Number(e.target.value) })}>
+        {STAR_LIMITS.map((l) => <option key={String(l.value)} value={String(l.value)}>{l.name} ({shownStars(scene, { faintest: l.value }).length})</option>)}
+      </select></label>
+    </div>
+  );
+  if (cat === 'names') return (
+    <div className="look-group">
+      <label className="check"><input type="checkbox" data-testid="star-names-toggle" checked={cfg.names} onChange={(e) => opt({ names: e.target.checked })} /> Write the names of stars</label>
+    </div>
+  );
+  if (cat === 'territory') return (
+    <div className="look-group">
+      <label className="check" title="The name of each power, sector, neutral zone and alliance, written across its territory"><input type="checkbox" checked={b.names} onChange={(e) => borders({ names: e.target.checked })} data-testid="look-names" /> Names on territories</label>
+      <label className="check" title="A ring in its holder's colour round every held star; a second, broken ring where it is occupied or disputed"><input type="checkbox" checked={b.rings} onChange={(e) => borders({ rings: e.target.checked })} data-testid="look-rings" /> Rings round held stars</label>
+    </div>
+  );
+  if (cat === 'lanes') return (
+    <div className="look-group">
+      <label className="check" title="A lane between two stars at the same height is a straight line. The further apart in height they are, the taller its arc: the arc is as long as the real journey, at the map's own scale.">
+        <input type="checkbox" data-testid="star-lane-arcs-toggle" checked={cfg.laneArcs} onChange={(e) => opt({ laneArcs: e.target.checked })} /> Lanes arc with depth
+      </label>
+      <label className="check" title="The real distance between a lane's two stars, in light-years.">
+        <input type="checkbox" data-testid="star-lane-distances-toggle" checked={cfg.laneDistances} onChange={(e) => opt({ laneDistances: e.target.checked })} /> Distances on lanes
+      </label>
+    </div>
+  );
+  if (cat === 'depth') return (
+    <div className="look-group">
+      <label className="check" title="The map is flat: each star is shown where it lies over the map's plane. This writes how far above (↑) or below (↓) that plane it really is, in light-years.">
+        <input type="checkbox" data-testid="star-heights-toggle" checked={cfg.heights} onChange={(e) => opt({ heights: e.target.checked })} /> Heights after the names
+      </label>
+      <label className="check" title="A line from each star to its real height at the map's own scale: up for above the plane, down and dashed for below.">
+        <input type="checkbox" data-testid="star-stalks-toggle" checked={cfg.stalks} onChange={(e) => opt({ stalks: e.target.checked })} /> Height stalks
+      </label>
+      {(cfg.stalks || cfg.heights) && (
+        <label title="Limit heights and stalks to the stars of one group">Heights and stalks for<select data-testid="star-depth-for" value={cfg.depthFor} onChange={(e) => opt({ depthFor: e.target.value })}>
+          <option value="all">All stars</option>
+          {scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}” ({g.members.size})</option>)}
+        </select></label>
+      )}
+    </div>
+  );
+  if (cat === 'motion') return <p className="muted small">How each change of border plays (a fade, a sweeping front, a bloom) is chosen per change, in Territory mode. These settings are for the bright line of a sweeping front.</p>;
+  return null;
+}
+
+/** Colours for the powers: palettes to deal out, and a warning where two powers look alike. */
+function PowerColours() {
+  const { s, theme } = useLook();
+  const powers = powersOf(s.world!);
+  const [pick, setPick] = useState(theme.palette && PALETTES.some((p) => p.id === theme.palette) ? theme.palette : PALETTES[0].id);
+  const palette = PALETTES.find((p) => p.id === pick) ?? PALETTES[0];
+  const scene = s.borders;
+  // Neighbours matter most; with no borders worked out, every pair is checked.
+  const shown = scene ? powers.filter((p) => scene.powerById.has(p.id)) : powers;
+  const alike = alikePairs(shown.map((p) => ({ id: p.id, color: p.color }))).slice(0, 4);
+  const name = (id: string) => s.world!.get('entity', id)?.name ?? '';
+  return (
+    <div className="look-group" data-testid="power-colours">
+      <h4>Colours of the powers</h4>
+      <div className="row-form">
+        <select value={pick} onChange={(e) => setPick(e.target.value)} title={palette.note} data-testid="palette-pick">
+          {PALETTES.map((p) => <option key={p.id} value={p.id}>{p.name}{theme.palette === p.id ? ' (suits this theme)' : ''}</option>)}
+        </select>
+        <button disabled={!powers.length} onClick={() => s.execute((w) => cmd.applyPalette(w, palette.id, powers.map((p) => p.id)))} title="Give every power a colour from this palette, in the order the powers are listed. This changes the powers' own colours, as one step you can undo." data-testid="palette-apply">Give to the powers</button>
+      </div>
+      <div className="chips">{paletteColours(palette, Math.max(powers.length, palette.colours.length)).slice(0, 14).map((c, i) => <span key={i} className="swatch" style={{ background: c }} />)}</div>
+      <div className="muted small">{palette.note}.</div>
+      {alike.map((p) => (
+        <div key={`${p.a}|${p.b}`} className="look-warn" data-testid="alike-warning">
+          <span className="swatch" style={{ background: s.world!.get('entity', p.a)?.color }} /><span className="swatch" style={{ background: s.world!.get('entity', p.b)?.color }} />
+          {' '}<b>{name(p.a)}</b> and <b>{name(p.b)}</b> are hard to tell apart{p.sight === 'full' ? '' : ` for ${SIGHT_WORDS[p.sight]}`}.
+        </div>
+      ))}
+      <p className="muted small">Click a territory on the map to give one power its own fill, border line or colour in this look.</p>
+    </div>
+  );
+}
+
+function CategoryPanel() {
+  const { s, saved } = useLook();
+  const cat = CATEGORIES.find((c) => c.id === s.styleCat) ?? CATEGORIES[0];
+  const tabs = cat.id === 'stars' || cat.id === 'names';
+  const kind = tabs ? s.styleKind : 'all';
+  const scope: LookScope = kind === 'all' ? { level: 'map' } : { level: 'kind', kind };
+  const fields = scopeFields(scope).filter((f) => f.cat === cat.id);
+  const own = countOwn(saved, scope);
+  return (
+    <div className="panel style-panel" data-testid="style-panel">
+      <h3><span className="cat-icon">{cat.icon}</span> {cat.name}</h3>
+      <p className="muted small">{cat.note}.</p>
+      {tabs && (
+        <div className="seg fill" data-testid="style-kinds">
+          {KIND_TABS.map((k) => <button key={k.id} className={kind === k.id ? 'on' : ''} title={k.hint} onClick={() => s.set({ styleKind: k.id })} data-testid={`style-kind-${k.id}`}>{k.name}</button>)}
+        </div>
+      )}
+      {kind === 'all' ? <CategoryHead cat={cat.id} /> : <p className="muted small">What {kind === 'capital' ? 'capitals' : 'major stars'} change against other stars. A star’s rank is set in Stars mode.{own > 0 && <> · <button className="link" onClick={() => s.execute((w) => cmd.clearLook(w, s.spaceId, [scope]))} data-testid="style-kind-reset">Reset these {own}</button></>}</p>}
+      {kind === 'all' && cat.id === 'territory' && <PowerColours />}
+      <Controls fields={fields} scopes={[scope]} more={s.styleMore} />
+      <MoreButton fields={fields} />
+      {kind === 'all' && (cat.id === 'stars' || cat.id === 'names') && <p className="muted small">Click a star on the map to change that one star; select a group in Stars mode, then come back here, to change a group.</p>}
+    </div>
+  );
+}
+
+/** Copy and paste of a look between things of the same sort, and a reset. */
+function ItemActions({ scopes, sort }: { scopes: LookScope[]; sort: 'star' | 'power' }) {
+  const { s, saved } = useLook();
+  const own = ownValues(saved, scopes[0]);
+  const n = Object.keys(own).length;
+  const clip = s.lookClip?.sort === sort ? s.lookClip : null;
+  return (
+    <div className="buttons">
+      <button disabled={!n} onClick={() => { s.set({ lookClip: { sort, values: { ...own } } }); s.toast('Copied. Select another and choose Paste look.'); }} title="Copy what this one sets for itself" data-testid="look-copy">Copy look</button>
+      <button disabled={!clip} onClick={() => clip && s.execute((w) => cmd.pasteLook(w, s.spaceId, clip.values, scopes))} title="Give this the look that was copied" data-testid="look-paste">Paste look</button>
+      <button disabled={!scopes.some((sc) => countOwn(saved, sc))} onClick={() => s.execute((w) => cmd.clearLook(w, s.spaceId, scopes))} title="Take away everything set here" data-testid="look-clear">Reset</button>
+    </div>
+  );
+}
+
+function StarsLookPanel({ stars }: { stars: Star[] }) {
+  const { s } = useLook();
+  const scene = s.scene;
+  const first = stars[0];
+  const groups = scene.groups.filter((g) => g.members.has(first.id)).map((g) => g.id);
+  const scopes: LookScope[] = stars.map((x) => ({ level: 'star', id: x.id }));
+  const fields = scopeFields(scopes[0]);
+  return (
+    <div className="panel style-panel" data-testid="star-look-panel">
+      <h3>{stars.length === 1 ? `The look of ${first.name}` : `The look of ${stars.length} stars`}</h3>
+      <p className="muted small">{stars.length === 1 ? 'What this one star changes for itself. Everything else it takes from its groups, its rank and the map.' : `Whatever you change here is set for each of the ${stars.length} stars, as one step. The values shown are those of ${first.name}.`}</p>
+      <ItemActions scopes={scopes} sort="star" />
+      <Controls fields={fields} scopes={scopes} star={{ rank: first.rank, groups }} more={s.styleMore} />
+      <MoreButton fields={fields} />
+      <div className="buttons"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
+    </div>
+  );
+}
+
+function GroupLookPanel({ id }: { id: string }) {
+  const { s } = useLook();
+  const g = s.scene.groupById.get(id)!;
+  const scope: LookScope = { level: 'group', id };
+  const fields = scopeFields(scope);
+  const up = (patch: Parameters<typeof cmd.updateStarGroup>[2]) => s.execute((w) => cmd.updateStarGroup(w, id, patch));
+  return (
+    <div className="panel style-panel" data-testid="group-look-panel">
+      <h3><span className="swatch big" style={{ background: g.color }} /> The look of “{g.name}”</h3>
+      <p className="muted small">What the {g.members.size} {g.members.size === 1 ? 'star' : 'stars'} of this group change. A group wins over a star’s rank; a single star’s own look wins over its groups.</p>
+      <ItemActions scopes={[scope]} sort="star" />
+      <div className="look-group">
+        <h4>The group’s mark</h4>
+        <label className="check"><input type="checkbox" checked={g.visible} onChange={(e) => up({ visible: e.target.checked })} /> Show the group’s marks on the map</label>
+        <label className="check"><input type="checkbox" checked={g.style.ring} onChange={(e) => up({ ring: e.target.checked })} /> A ring in the group’s colour</label>
+        <div className="look-row color"><span className="look-label">Group colour</span><input type="color" value={g.color} onChange={(e) => up({ color: e.target.value })} /><span className="look-value">{g.color}</span><span className="look-reset none" /></div>
+      </div>
+      <Controls fields={fields} scopes={[scope]} more={s.styleMore} />
+      <MoreButton fields={fields} />
+      <div className="buttons"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
+    </div>
+  );
+}
+
+function PowerLookPanel({ id }: { id: string }) {
+  const { s, look } = useLook();
+  const e = s.world!.get('entity', id)!;
+  const scope: LookScope = { level: 'power', id };
+  const fields = scopeFields(scope);
+  const one = look.set['territory.colours'] ?? findTheme(look.theme, look, themeLibrary(s.world!)).values['territory.colours'];
+  return (
+    <div className="panel style-panel" data-testid="power-look-panel">
+      <h3><span className="swatch big" style={{ background: e.color }} /> The look of {e.name}</h3>
+      <p className="muted small">What this one power changes for itself on this map. Everything else it takes from the map’s settings.</p>
+      <ItemActions scopes={[scope]} sort="power" />
+      <div className="look-group">
+        <h4>The power itself</h4>
+        <div className="look-row color" title="The power's own colour, on every map and in every look that colours powers by their own colour">
+          <span className="look-label">Its own colour</span>
+          <input type="color" value={e.color} onChange={(ev) => s.execute((w) => cmd.updateEntity(w, id, { color: ev.target.value }))} data-testid="power-own-colour" />
+          <span className="look-value">{e.color}</span><span className="look-reset none" />
+        </div>
+        {one === 'one' && <div className="muted small">This look draws every power in one colour, so its own colour does not show; “Uses the second colour” and “Its colour in this look” do.</div>}
+      </div>
+      <Controls fields={fields} scopes={[scope]} more={s.styleMore} />
+      <MoreButton fields={fields} />
+      <div className="buttons"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
+    </div>
+  );
+}
+
+export function StyleInspector() {
+  const s = useStore();
+  const sel = s.selection;
+  const scene = s.scene;
+  const stars = sel?.kind === 'stars' ? sel.ids.map((id) => scene.byId.get(id)).filter((x): x is Star => !!x) : [];
+  const group = sel?.kind === 'starGroup' ? scene.groupById.get(sel.id) : undefined;
+  const power = sel?.kind === 'entity' && isPower(s.world!.get('entity', sel.id)) ? sel.id : null;
+  return (
+    <aside className="right" data-testid="style-inspector">
+      {stars.length > 0 ? <StarsLookPanel stars={stars} /> : group ? <GroupLookPanel id={group.id} /> : power ? <PowerLookPanel id={power} /> : <CategoryPanel />}
+    </aside>
+  );
+}
+
+/** The strip above the map in Style mode: what is being styled, and the groups, a click away. */
+export function StyleOptions() {
+  const s = useStore();
+  const scene = s.scene;
+  const sel = s.selection;
+  return (
+    <div className="toolbar options" data-testid="tool-options">
+      <span className="muted">How this map is drawn, here and in every shot and export. Click a star or a territory to style that one thing.</span>
+      {scene.groups.length > 0 && (
+        <label className="inline">Style a group
+          <select value={sel?.kind === 'starGroup' ? sel.id : ''} onChange={(e) => s.set({ selection: e.target.value ? { kind: 'starGroup', id: e.target.value } : null })} data-testid="style-group-pick">
+            <option value="">(none)</option>
+            {scene.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}

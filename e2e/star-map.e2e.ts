@@ -1,5 +1,5 @@
 // Third interface test: star maps. An invented star field and the real stars, worked on in the
-// star-map workspace (stars, groups, lanes, territory, style), then exported and reopened.
+// star-map workspace (stars, groups, lanes, territory, style and themes), then exported and reopened.
 // Run after building: node --disable-warning=ExperimentalWarning e2e/star-map.e2e.ts
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -49,6 +49,15 @@ async function canvasLight(p: Pt): Promise<number> {
     return Math.max(d[0], d[1], d[2]);
   }, p);
 }
+/** The colour of the map canvas at a page position. */
+async function canvasColour(p: Pt): Promise<[number, number, number]> {
+  return h.page.evaluate(([x, y]) => {
+    const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement;
+    const r = c.getBoundingClientRect(), k = c.width / r.width;
+    const d = c.getContext('2d')!.getImageData(Math.round((x - r.left) * k), Math.round((y - r.top) * k), 1, 1).data;
+    return [d[0], d[1], d[2]] as [number, number, number];
+  }, p);
+}
 /** How many pixels of the map are bright: more stars, more bright pixels. */
 const bright = () => h.page.evaluate(() => {
   const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement;
@@ -56,6 +65,23 @@ const bright = () => h.page.evaluate(() => {
   let n = 0;
   for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) > 170) n++;
   return n;
+});
+/** The look stored with the star map being worked on (null: none; it is drawn with the default theme). */
+const look = () => read<{ theme?: string; set?: Record<string, unknown>; kinds?: Record<string, Record<string, unknown>>; stars?: Record<string, Record<string, unknown>>; powers: Record<string, Record<string, unknown>>; themes: Array<{ id: string; name: string }> } | null>('JSON.parse(s.world.get("map_space", s.spaceId).settings).look ?? null');
+/** How light the map is on the whole (0 to 255), and a number that changes when any pixel of it does. */
+const meanLight = () => h.page.evaluate(() => {
+  const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement;
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) n += Math.max(d[i], d[i + 1], d[i + 2]);
+  return n / (d.length / 4);
+});
+const checksum = () => h.page.evaluate(() => {
+  const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement;
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum = (sum * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7) % 1000000007;
+  return sum;
 });
 /** Move the pointer off the map's stars, so no hover card or ring is in the way of a reading. */
 const pointerAway = async () => { const { cx, cy } = await h.centre(); await h.page.mouse.move(cx - 400, cy + 300); await h.page.waitForTimeout(120); };
@@ -322,15 +348,23 @@ try {
     assert.ok(await blue([sh.ax, sh.ay]) > 0, 'the lane passes through its apex');
     await h.screenshot('lane-arcs-with-depth');
     await page.getByTestId('mode-style').click();
-    await page.getByTestId('star-options').waitFor();
+    await page.getByTestId('style-left').waitFor();
     assert.equal(await page.getByTestId('tool-rail').count(), 0, 'Style mode has no tools to pick up by accident');
+    await page.getByTestId('style-cat-lanes').click();
+    // (Without the written distance, which would move to the straight lane and could land where the arc was.)
+    await page.getByTestId('star-lane-distances-toggle').uncheck();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.laneDistances === false');
     await page.getByTestId('star-lane-arcs-toggle').uncheck();
     await page.waitForTimeout(150);
     assert.equal(await blue([sh.ax, sh.ay]), 0, 'with arcs off nothing is drawn at the apex');
     await page.getByTestId('hint-undo').click();
-    await page.waitForTimeout(150);
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.laneArcs !== false');
+    await page.waitForTimeout(200);
     assert.ok(await blue([sh.ax, sh.ay]) > 0, 'undo brings the arc back');
+    await page.getByTestId('hint-undo').click();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.laneDistances !== false');
     // Stalks only for one group's stars.
+    await page.getByTestId('style-cat-depth').click();
     await page.getByTestId('star-stalks-toggle').check();
     assert.match((await page.getByTestId('star-depth-for').textContent()) ?? '', /Only “The Shoals”/);
     await page.getByTestId('hint-undo').click();
@@ -450,7 +484,8 @@ try {
     }
     await pointerAway();
     const spotAt = await h.toPage(at(...spot));
-    const dark = await canvasLight(spotAt);
+    const bare = await canvasColour(spotAt);
+    const dark = Math.max(...bare);
     assert.ok(dark < 70, `empty space is dark (${dark})`);
     assert.equal(await ground(0, 0, '2200'), null, 'nobody holds anything yet');
     // One click on a star gives it to the power in hand; set up this way, it is theirs from the beginning.
@@ -466,7 +501,8 @@ try {
     assert.equal(await ground(spot[0] * 2.75, spot[1] * 2.75, '2200'), UNION, '4.4 light-years out is inside');
     assert.equal(await ground(spot[0] * 3.3, spot[1] * 3.3, '2200'), null, '5.3 light-years out is outside');
     await pointerAway();
-    assert.ok(await canvasLight(spotAt) > dark + 25, 'the territory is coloured in');
+    const tinted = await canvasColour(spotAt);
+    assert.ok(Math.abs(tinted[0] - bare[0]) + Math.abs(tinted[1] - bare[1]) + Math.abs(tinted[2] - bare[2]) > 15, `the territory is coloured in (${bare} became ${tinted})`);
     assert.ok(await canvasLight(sun) > 200, 'the star still shows through it');
     assert.match(await text('power-facts'), /holds 1 star(?!s)/);
     assert.match(await text('power-facts'), /about 7\d square light-years/, 'a circle 4.8 light-years in radius');
@@ -839,27 +875,36 @@ try {
     await h.saved();
   });
 
-  await h.step('Style mode: names, heights, fewer stars, the size of the map; undo', async () => {
+  await h.step('Style mode: categories, switches in their place, a setting changed and handed back; undo', async () => {
     await page.getByTestId('mode-style').click();
-    await page.getByTestId('star-options').waitFor();
+    await page.getByTestId('style-left').waitFor();
+    assert.equal(await page.getByTestId('tool-rail').count(), 0, 'Style mode has no tools: nothing on the map is edited here');
+    assert.equal(await text('theme-current'), 'Deep Field');
+    assert.equal(await page.getByTestId('style-categories').locator('.row').count(), 8);
+    assert.equal(await look(), null, 'a map nobody has styled stores no look');
     await page.getByTestId('home-view').click();
     await pointerAway();
     const all = await bright();
+    await page.getByTestId('style-cat-names').click();
     await page.getByTestId('star-names-toggle').uncheck();
     await page.waitForTimeout(150);
     const dots = await bright();
     assert.ok(dots < all, 'without names the map is barer');
+    await page.getByTestId('style-cat-stars').click();
     await page.getByTestId('star-faintest').selectOption('6');
     await page.waitForTimeout(150);
     const few = await bright();
     assert.ok(few < dots * 0.8, `hiding the faint stars leaves fewer on the map (${few} against ${dots})`);
     assert.ok(await canvasLight(await where('Dog Star')) > 200, 'Sirius is still shown');
+    await page.getByTestId('style-cat-names').click();
     await page.getByTestId('star-names-toggle').check();
+    await page.getByTestId('style-cat-depth').click();
     await page.getByTestId('star-heights-toggle').check();
     await page.waitForTimeout(150);
     assert.ok(await bright() > few, 'names and heights are written again');
     await h.screenshot('bright-stars-with-heights');
     // The map cannot be made smaller than its furthest star; it can be made larger.
+    await page.getByTestId('style-cat-grid').click();
     await page.getByTestId('star-radius').fill('20');
     await page.getByTestId('star-radius').press('Enter');
     await page.locator('.toast.error').last().waitFor();
@@ -872,17 +917,176 @@ try {
     assert.equal(await bright(), all, 'undo brings every star and name back, exactly as it was');
     assert.equal((await settings()).radiusLy, 50);
     assert.equal((await claim('Vega', '2400'))?.owner, UNION, 'the territory was not undone');
-    // How territory is drawn: its colour, its names, the rings round held stars.
-    await page.getByTestId('look-fill').press('ArrowRight');
-    await until('JSON.parse(s.world.get("layer", s.layerId).style).fillOpacity === 0.52');
+    // A setting of the look: changed for this map, marked as changed, and handed back to the theme.
+    await page.getByTestId('style-cat-territory').click();
+    assert.equal(await page.getByTestId('look-territory.fill-reset').count(), 0, 'a value that comes from the theme has nothing to hand back');
+    await page.getByTestId('look-territory.fill').press('ArrowRight');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.set?.["territory.fill"] === 0.16');
+    assert.match((await page.getByTestId('look-territory.fill-row').getAttribute('class')) ?? '', /own/);
+    assert.match(await text('theme-changes'), /One setting changed/);
+    await page.getByTestId('look-territory.fill-reset').click();
+    await until('!JSON.parse(s.world.get("map_space", s.spaceId).settings).look');
+    assert.equal(await page.getByTestId('theme-changes').count(), 0);
+    // Seldom-used settings wait behind "More".
+    assert.equal(await page.getByTestId('look-territory.nameSpacing').count(), 0);
+    await page.getByTestId('style-more').click();
+    await page.getByTestId('look-territory.nameSpacing').waitFor();
+    await page.getByTestId('style-more').click();
+    // Names on territories and rings round held stars are switches of the Territory category.
     await page.getByTestId('look-names').uncheck();
     await until('s.borderSettings.names === false');
     await page.getByTestId('look-rings').uncheck();
     await until('s.borderSettings.rings === false');
     await page.waitForTimeout(150);
     assert.ok(await bright() < all, 'without territory names and rings the map is barer');
-    for (let i = 0; i < 3; i++) { await page.getByTestId('undo').click(); await page.waitForTimeout(80); }
-    await until('s.borderSettings.names && s.borderSettings.rings && JSON.parse(s.world.get("layer", s.layerId).style).fillOpacity === 0.5');
+    for (let i = 0; i < 4; i++) { await page.getByTestId('undo').click(); await page.waitForTimeout(80); }
+    await until('s.borderSettings.names && s.borderSettings.rings');
+    assert.equal(await look(), null);
+    await pointerAway();
+    assert.equal(await bright(), all, 'and the picture is exactly what it was');
+    await h.saved();
+  });
+
+  await h.step('Themes: a gallery drawn from this map, a theme of one\'s own, theme files', async () => {
+    await setDate('2380');
+    await page.getByTestId('theme-change').click();
+    await page.getByTestId('theme-gallery').waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('canvas.theme-picture[data-drawn]').length === 10, undefined, { timeout: 60000 });
+    // Each picture is this map in that theme: pale themes pale, dark themes dark, no two alike.
+    const pictures = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLCanvasElement>('canvas.theme-picture')].map((c) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let light = 0, sum = 0;
+      for (let i = 0; i < d.length; i += 4) { light += Math.max(d[i], d[i + 1], d[i + 2]); sum = (sum * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7) % 1000000007; }
+      return [c.dataset.drawn!, { light: light / (d.length / 4), sum }];
+    })));
+    assert.equal(Object.keys(pictures).length, 10);
+    for (const id of ['atlas', 'old-chart', 'print']) assert.ok(pictures[id].light > 170, `${id} is a pale picture (${pictures[id].light.toFixed(0)})`);
+    for (const id of ['deep-field', 'holo-table', 'command', 'night-sky', 'ember', 'flat']) assert.ok(pictures[id].light < 100, `${id} is a dark picture (${pictures[id].light.toFixed(0)})`);
+    assert.equal(new Set(Object.values(pictures).map((p) => p.sum)).size, 10, 'no two themes draw the same picture');
+    await h.screenshot('theme-gallery');
+    await page.getByTestId('theme-use-old-chart').click();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.theme === "old-chart"');
+    await page.getByTestId('theme-gallery-done').click();
+    await pointerAway();
+    assert.equal(await text('theme-current'), 'Old Chart');
+    assert.ok(await meanLight() > 170, 'the map itself is now drawn on parchment');
+    assert.match((await page.locator('.scalebar').getAttribute('class')) ?? '', /on-paper/, 'the scale bar turns dark over a pale map');
+    const chart = await checksum();
+    await h.screenshot('old-chart');
+    // One step to undo, and the same look always draws the same picture.
+    await page.getByTestId('undo').click();
+    await until('!JSON.parse(s.world.get("map_space", s.spaceId).settings).look');
+    await page.waitForTimeout(200);
+    assert.ok(await meanLight() < 100);
+    await page.getByTestId('redo').click();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.theme === "old-chart"');
+    await page.waitForTimeout(300);
+    assert.equal(await checksum(), chart, 'the same look draws the same picture, pixel for pixel');
+    // Changed a little, then kept as a theme of the project's own.
+    await page.getByTestId('style-cat-territory').click();
+    await page.getByTestId('look-territory.line').selectOption('dashed');
+    await page.getByTestId('look-territory.pattern').selectOption('dots');
+    await until('Object.keys(JSON.parse(s.world.get("map_space", s.spaceId).settings).look.set).length === 2');
+    assert.match(await text('theme-changes'), /2 settings changed/);
+    await page.waitForTimeout(200);
+    const mine = await checksum();
+    assert.notEqual(mine, chart);
+    await page.getByTestId('theme-save').click();
+    await page.getByTestId('theme-save-name').fill('Court maps');
+    await page.getByTestId('theme-save-ok').click();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look.theme.startsWith("theme_")');
+    assert.equal(await text('theme-current'), 'Court maps');
+    const own = (await look())!;
+    assert.equal(own.set, undefined, 'the changes are now part of the theme');
+    assert.equal(own.themes.length, 1);
+    await pointerAway();
+    await page.waitForTimeout(200);
+    assert.equal(await checksum(), mine, 'the map looks exactly as it did before it was saved as a theme');
+    // To a file, and back in from the file.
+    await page.getByTestId('theme-change').click();
+    await page.getByTestId(`theme-${own.theme}`).waitFor();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId(`theme-file-${own.theme}`).click()]);
+    assert.equal(download.suggestedFilename(), 'Court maps.mapmaker-theme');
+    const file = join(h.out, 'Court maps.mapmaker-theme');
+    await download.saveAs(file);
+    const stored = JSON.parse(readFileSync(file, 'utf8'));
+    assert.deepEqual([stored.kind, stored.name, stored.values['territory.line'], stored.values['territory.pattern'], stored.values['names.font']], ['star-map-theme', 'Court maps', 'dashed', 'dots', 'cormorant']);
+    await page.getByTestId('theme-file-input').setInputFiles(file);
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look.themes.length === 2');
+    const second = (await look())!.themes[1];
+    assert.equal(second.name, 'Court maps 2', 'two themes never share a name');
+    await page.getByTestId(`theme-picture-${second.id}`).waitFor();
+    assert.equal((await look())!.theme, own.theme, 'adding a theme does not change the map');
+    // A theme in use cannot be deleted; one that is not, can.
+    await page.getByTestId(`theme-delete-${own.theme}`).click();
+    await page.locator('.toast.error', { hasText: 'in use by the map "Local space"' }).waitFor();
+    await page.getByTestId(`theme-delete-${second.id}`).click();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look.themes.length === 1');
+    // A file that is not a theme is refused in plain words.
+    await page.getByTestId('theme-file-input').setInputFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
+    await page.locator('.toast.error', { hasText: 'not a star-map theme file' }).waitFor();
+    await page.getByTestId('theme-gallery-done').click();
+    await h.saved();
+  });
+
+  await h.step('Looks of their own: one star, a copied look, one power, capitals, a palette for the powers', async () => {
+    const lk = () => look().then((l) => l!);
+    // A star clicked in Style mode opens its own look.
+    const vega = await star('Vega'), altair = await star('Altair');
+    await page.mouse.click(...(await where('Vega')));
+    await page.getByTestId('star-look-panel').waitFor();
+    assert.match(await text('star-look-panel'), /The look of Vega/);
+    await page.getByTestId('look-star.symbol').selectOption('diamond');
+    await until(`JSON.parse(s.world.get("map_space", s.spaceId).settings).look.stars?.["${vega.id}"]?.["star.symbol"] === "diamond"`);
+    await page.getByTestId('look-name.show').selectOption('always');
+    await until(`JSON.parse(s.world.get("map_space", s.spaceId).settings).look.stars["${vega.id}"]["name.show"] === "always"`);
+    assert.equal(await page.getByTestId('own-look-row').count(), 1, 'what has a look of its own is listed on the left');
+    await page.getByTestId('look-copy').click();
+    await page.mouse.click(...(await where('Altair')));
+    await until(`s.selection?.kind === "stars" && s.selection.ids[0] === "${altair.id}"`);
+    await page.getByTestId('look-paste').click();
+    await until(`JSON.parse(s.world.get("map_space", s.spaceId).settings).look.stars["${altair.id}"]?.["star.symbol"] === "diamond"`);
+    assert.equal(await page.getByTestId('own-look-row').count(), 2);
+    await page.getByTestId('look-clear').click();
+    await until(`!JSON.parse(s.world.get("map_space", s.spaceId).settings).look.stars["${altair.id}"]`);
+    // A territory clicked in Style mode opens its power's own look.
+    const list = await stars();
+    let spot: [number, number] | null = null;
+    for (let r = 1.6; r <= 9 && !spot; r += 0.4) for (let a = 0; a < 16 && !spot; a++) {
+      const x = r * Math.cos((a * Math.PI) / 8), y = r * Math.sin((a * Math.PI) / 8);
+      if (list.every((st) => Math.hypot(st.x - x, st.y - y) > 1.7) && (await ground(x, y, '2380')) === UNION) spot = [x, y];
+    }
+    assert.ok(spot, 'there is open ground in the Union to click on');
+    await page.mouse.click(...(await h.toPage(at(spot[0], spot[1]))));
+    await page.getByTestId('power-look-panel').waitFor();
+    assert.match(await text('power-look-panel'), new RegExp(`The look of ${UNION}`));
+    const union = await read<string>('s.selection.id');
+    await page.getByTestId('look-territory.pattern').selectOption('hatch');
+    await page.getByTestId('look-territory.line').selectOption('double');
+    await until(`JSON.parse(s.world.get("map_space", s.spaceId).settings).look.powers?.["${union}"]?.["territory.line"] === "double"`);
+    assert.deepEqual((await lk()).powers[union], { 'territory.pattern': 'hatch', 'territory.line': 'double' });
+    await h.screenshot('power-look');
+    await page.getByTestId('style-back').click();
+    await page.getByTestId('style-panel').waitFor();
+    // Capitals, as a kind.
+    await page.getByTestId('style-cat-stars').click();
+    await page.getByTestId('style-kind-capital').click();
+    await page.getByTestId('look-star.symbol').selectOption('double');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look.kinds?.capital?.["star.symbol"] === "double"');
+    await page.getByTestId('style-kind-all').click();
+    // A palette dealt to the powers is one step; so is its undo.
+    await page.getByTestId('style-cat-territory').click();
+    const colours = () => read<string[]>('s.world.all("entity").filter((e) => e.type_id === "polity" || e.type_id === "faction").sort((a, b) => a.name.localeCompare(b.name)).map((e) => e.color)');
+    const before = await colours();
+    await page.getByTestId('palette-pick').selectOption('clear');
+    await page.getByTestId('palette-apply').click();
+    await until('s.world.all("entity").some((e) => e.color === "#0072b2")');
+    const dealt = await colours();
+    assert.ok(dealt.includes('#0072b2') && dealt.includes('#e69f00'));
+    await page.getByTestId('undo').click();
+    await until('!s.world.all("entity").some((e) => e.color === "#0072b2")');
+    assert.deepEqual(await colours(), before);
+    await h.screenshot('style-mode');
     await h.saved();
   });
 
@@ -914,7 +1118,7 @@ try {
     assert.ok(Math.max(...[-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => pixel(stars0, vx + dx, vy + dy)[3]))) > 120, 'Vega is in the stars pass');
     assert.equal(pixel(stars0, ex, ey)[3], 0, 'empty space is transparent in the stars pass');
     assert.equal(pixel(readPNG(frames('fills')[0]), vx + 3, vy + 3)[3], 0, 'frame 1 (2340): Vega unclaimed');
-    assert.ok(pixel(readPNG(frames('fills')[5]), vx + 3, vy + 3)[3] > 60, 'frame 6 (2360): Vega claimed');
+    assert.ok(pixel(readPNG(frames('fills')[5]), vx + 3, vy + 3)[3] > 12, 'frame 6 (2360): Vega claimed');
     // Stacked with Premiere's Normal blend, the passes reproduce the full picture.
     for (const f of [0, 5]) {
       const beauty = readPNG(frames('beauty')[f]);
@@ -928,6 +1132,22 @@ try {
       }
       assert.ok(sum / n < 1 && bad / n < 0.01, `frame ${f}: stacked passes match the beauty pass (mean ${(sum / n).toFixed(3)}, ${bad} pixels off)`);
     }
+    // The export is drawn with the map's look: parchment in the background pass.
+    const paperPixel = pixel(readPNG(frames('background')[0]), ex, ey);
+    assert.ok(Math.min(paperPixel[0], paperPixel[1]) > 150 && paperPixel[3] === 255, `the background pass is the theme's paper (${paperPixel})`);
+    // A shot can have a theme of its own, whatever the map uses.
+    const paper = await meanLight();
+    await page.getByTestId('shot-theme').selectOption('holo-table');
+    await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"look":"holo-table"'));
+    await page.waitForTimeout(300);
+    const holo = await meanLight();
+    assert.ok(holo < paper * 0.6, `the shot is drawn with its own, dark theme though the map is on parchment (${holo.toFixed(0)} against ${paper.toFixed(0)})`);
+    await h.screenshot('shot-with-its-own-theme');
+    await page.getByTestId('shot-theme').selectOption('');
+    await page.waitForFunction(() => !(window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"look"'));
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs((await meanLight()) - paper) < 1, 'and with the map\'s own look again');
+    await h.saved();
   });
 
   await h.step('Close and reopen: both star maps are as they were left; Earth is untouched', async () => {
@@ -948,6 +1168,17 @@ try {
     assert.equal(await ground(hd.x, hd.y, '2200'), UNION, 'the handle still pulls the border out');
     assert.equal(await ground(0, 0, '2200'), UNION);
     assert.ok((await star('Dog Star')).locked);
+    // The look came back too: the project's own theme, and what single things set for themselves.
+    const lookKept = (await look())!;
+    assert.equal(lookKept.themes.length, 1);
+    assert.deepEqual([lookKept.themes[0].name, lookKept.theme], ['Court maps', lookKept.themes[0].id]);
+    assert.deepEqual(lookKept.stars![(await star('Vega')).id], { 'star.symbol': 'diamond', 'name.show': 'always' });
+    assert.deepEqual(lookKept.kinds, { capital: { 'star.symbol': 'double' } });
+    assert.equal(Object.values(lookKept.powers)[0]['territory.line'], 'double');
+    await page.getByTestId('mode-style').click();
+    assert.equal(await text('theme-current'), 'Court maps');
+    assert.equal(await page.getByTestId('own-look-row').count(), 2);
+    await page.getByTestId('mode-stars').click();
     await page.getByTestId('world-select').selectOption({ label: 'The Reach' });
     await until('s.scene.stars.length === 61');
     const haven = await star('Haven'), light = await star('Lighthouse');
@@ -958,7 +1189,7 @@ try {
     await page.getByTestId('world-select').selectOption({ label: 'Earth' });
     await page.getByTestId('mode-world').waitFor();
     assert.equal(await page.getByTestId('tool-rail').count(), 0);
-    assert.equal(await page.getByTestId('star-options').count(), 0);
+    assert.equal(await page.getByTestId('style-left').count(), 0);
     assert.match((await page.locator('.scalebar').textContent()) ?? '', /km/);
     assert.equal(await h.ownerAt([0, 0], '2400'), null, 'nothing was drawn on Earth');
     await h.screenshot('earth-untouched');
