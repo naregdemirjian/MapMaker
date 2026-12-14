@@ -264,6 +264,7 @@ Remaining bottlenecks:
     timed reveals and single settings for one shot (stage 7), and the real catalogue to 100 light-years with import
     (stage 8). The stops of a route and the points of a region cannot be dragged once made (the panels reorder and
     remove stops); a traveller does not wait at stops; text is not yet dragged with the mouse (its panel moves it).
+    Place names keep clear of each other but not of star names or of the distances written on routes.
     Planet maps have not been given the new workspace.
 12. **Star-map shortcuts wait for the pointer to leave a text box.** One-letter tool keys do nothing while the cursor is
     in a name or number box (so typing a name never changes tool); click the map or press Enter first.

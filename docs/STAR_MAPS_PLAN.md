@@ -653,5 +653,6 @@ Not in stage 5:
 - **Dragging after it is made.** The stops of a route and the points of a region cannot be dragged once made. The panels reorder and remove stops, and Undo covers mistakes. Free text is moved by numbers in its panel, not yet dragged.
 - **Waiting at stops.** A traveller moves at an even pace from first stop to last and does not wait.
 - **Shortest paths.** Routes do not find the shortest path through a network by themselves.
+- **Crowded names.** Place names keep clear of each other, but not yet of star names or of the distances written on routes.
 - **Depth.** The tilt view and the other depth aids are stage 6.
 - **Planet maps** keep their earlier screen.
