@@ -118,7 +118,10 @@ workflows 120 of 121, the one failing an old list of the map's Properties groups
 group (D441), now given it: run again, 134 of 134. Looked at in the test
 browser: the gallery, the four modes of a star map, the gallery over it, back to the Earth's studios. The desktop app
 and the globe through Direct3D and Metal are checked by the Windows and Mac builds (Electron is not installed here):
-the Mac build passed both once the View button stayed in reach, and made the installer for Apple chips.
+the Mac build passed both once the View button stayed in reach, and made the installer for Apple chips. The Windows
+build passed every check but the last, the globe through Direct3D: its test machine never answered when the app was
+started right after the desktop app's test (the app's server was up, the window never reported). Run alone the same
+check passed, the globe ready in 2.1 seconds on Windows' software adapter: taken for the machine, not the app.
 
 **Open.** Planet maps do not get the star screen, nor star maps the studios (their views, the globe). A star map
 with borders links to other maps as a flat map does (a country, an area, a part of it). The project tile shows a
