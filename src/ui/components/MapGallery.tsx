@@ -9,10 +9,11 @@ import * as cmd from '../../domain/commands.ts';
 import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { spaceCamera } from '../../space/space-view.ts';
-import { PlanetChooser, newSeed } from './Dialogs.tsx';
+import { PlanetChooser, newSeed, Modal } from './Dialogs.tsx';
+import { NewStarMapForm } from '../star/StarDialogs.tsx';
 import { VIEWER } from '../shell/dock.ts';
 
-export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 'region' | 'city' | 'stars' | 'solar' | 'customsolar' | 'invented' | 'milkyway' | 'galaxy';
+export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 'region' | 'city' | 'starworld' | 'stars' | 'solar' | 'customsolar' | 'invented' | 'milkyway' | 'galaxy';
 /** A card of the gallery: a kind of map, or (`group`) a family of them whose cards open beneath it (D354). */
 interface KindCard { id: MapKind | GroupId; name: string; blurb: string; icon: string; beta?: string }
 type GroupId = 'newplanet' | 'starmap' | 'galaxies';
@@ -27,6 +28,8 @@ export const GROUPS: Record<GroupId, { title: string; kinds: KindCard[] }> = {
     { id: 'sim', name: 'Historically and scientifically generated', blurb: 'Its star, orbit, air and water described; its continents shaped over a history you can change (the Planet Studio)', icon: 'sim' },
   ] },
   starmap: { title: 'Star map', kinds: [
+    // (D482) The star maps of D452 to D481: flat, tiltable, with territories, routes, styles and shots of their own.
+    { id: 'starworld', name: 'Star map with borders', blurb: 'Real or invented stars on a flat map you can tilt: powers and their borders through time, routes, styles and shots', icon: 'stars' },
     { id: 'stars', name: 'The stars around the Sun', blurb: 'Every known star within 50 light-years, in three dimensions', icon: 'stars' },
     { id: 'invented', name: 'Custom star map', blurb: 'An invented star map, made from a seed', icon: 'stars' },
   ] },
@@ -103,6 +106,8 @@ export function MapGallery() {
   const create = () => {
     // A simulated planet (D156) is described in the Planet Studio, which makes its map.
     if (kind === 'sim') { s.set({ dialog: 'planet-studio', studioSpaceId: null, studioName: name.trim() }); return; }
+    // (A star map with borders is made by its own form, below.)
+    if (kind === 'starworld') return;
     const id = kind === 'milkyway' || kind === 'galaxy'
       ? s.execute((w) => cmd.createSpaceMap(w, name.trim() || (kind === 'milkyway' ? 'The Milky Way' : 'A galaxy'), 'galaxy', undefined, { ...gal, kind: kind === 'milkyway' ? 'milkyway' : 'invented', seed: kind === 'milkyway' ? 1 : gal.seed }))
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
@@ -126,6 +131,14 @@ export function MapGallery() {
     if (space) s.setCamera(spaceCamera());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.
     if (kind === 'paleo') { s.fitTimeline(); s.setTime(gregorian.fromCivil({ year: PRESENT_YEAR - 250_000_000 })); }
+    setName('');
+    if (s.dialog === 'new-world') s.set({ dialog: null });
+    shown();
+  };
+  /** (D482) A star map with borders made: open on its own screen, in its Stars mode. */
+  const openStar = (id: string) => {
+    s.switchSpace(id);
+    s.set({ dialog: null, mode: 'world', starMode: 'stars', starTool: 'select' });
     setName('');
     shown();
   };
@@ -172,6 +185,7 @@ export function MapGallery() {
       ))}
       <div className="map-gallery-form" data-testid="map-gallery-form">
         <h4>{ALL_KINDS.find((k) => k.id === kind)?.name}</h4>
+        {kind === 'starworld' ? <NewStarMapForm key="starworld" onDone={openStar} onCancel={() => pick('stars')} /> : <>
         <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'flat' || kind === 'city' ? 'e.g. Old Town' : kind === 'region' ? 'e.g. The Lowlands' : kind === 'earth' ? 'Earth' : kind === 'stars' ? 'e.g. Nearby stars' : kind === 'solar' || kind === 'customsolar' ? 'e.g. The solar system' : kind === 'invented' ? 'e.g. The Veyran Reach' : kind === 'milkyway' ? 'e.g. The Milky Way' : kind === 'galaxy' ? 'e.g. The Far Spiral' : 'e.g. Aster Prime'} data-testid="new-map-name" /></label>
         {kind === 'milkyway' || kind === 'galaxy' ? <>
           <div className="two">
@@ -212,7 +226,14 @@ export function MapGallery() {
         <div className="map-gallery-actions">
           <button className="primary" onClick={create} data-testid="new-map-create">{kind === 'sim' ? 'Open the Planet Studio' : 'Create map'}</button>
         </div>
+        </>}
       </div>
     </div>
   );
+}
+
+/** (D482) The gallery over a star map's screen, which has no studios to show it in: the star map's "+ Map" button. */
+export function NewMapDialog() {
+  const s = useStore();
+  return <Modal title="New map" wide onClose={() => s.set({ dialog: null })}><MapGallery /></Modal>;
 }

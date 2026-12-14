@@ -1,5 +1,6 @@
 // Links between maps (D441; the plan D438): the window that makes one, what a map's and a thing's Properties say of
 // them, and the crumb beside the map's name. One sentence everywhere: "this map is ⟨a thing⟩ on ⟨another map⟩".
+import { isStarMap } from '../../world-model/star-map.ts';
 import { useMemo, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Modal } from './Dialogs.tsx';
@@ -77,7 +78,7 @@ export function MapLinkGroup() {
 }
 
 /** A map in a few words, in a list of maps: a flat map's size, another's sort. */
-const mapWords = (m: MapSpaceRow): string => (mapSort(m) === 'flat' ? flatSizeText(m) : MAP_SORT_NAMES[mapSort(m)]);
+const mapWords = (m: MapSpaceRow): string => (isStarMap(m) ? 'a star map with borders' : mapSort(m) === 'flat' ? flatSizeText(m) : MAP_SORT_NAMES[mapSort(m)]);
 
 /**
  * In the Properties of a country, a city or an area: its own maps; a new one; one that exists linked to it. Of a

@@ -15,6 +15,7 @@ import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRel
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
 import { EXAMPLES } from '../examples/index.ts';
+import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
 import type { RowDiff } from '../world-model/schema.ts';
 
 export interface ServerOptions {
@@ -121,7 +122,7 @@ export const PHOTO_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless/def
 const PHOTO_MAX_LEVEL = 13;
 
 export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry } {
-  const registry = new ProjectRegistry(opts.projectsDir);
+  const registry = new ProjectRegistry(opts.projectsDir, join(opts.staticDir, 'data'));
   const jobs = new Map<string, ExportJob>();
   // (D360) Posters being made, one for each project at most: a new one stops the one before.
   const posters = new Map<string, { id: string; file: PosterFile | TileSetFile }>();
@@ -178,6 +179,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   };
 
   const closeups = new CloseupStore(opts.closeupDir ?? join(opts.projectsDir, '.planet-closeups'), opts.closeupCap);
+  const stills = new Map<string, StillJob>();
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     // Only this computer may talk to the service (guards against DNS-rebinding web pages).
@@ -534,6 +536,32 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         const out = finishJob(job);
         jobs.delete(`${id}/${job.id}`);
         return send(res, 200, { dir: job.dir, ...out, checksums: job.checksums });
+      }
+    }
+    if (action === 'stills') {
+      if (parts.length === 4 && method === 'POST') {
+        const settings = await json<StillSettings>(req);
+        const job = startStill(db.dir, { ...settings, appVersion: opts.appVersion, projectHead: db.journalState().head });
+        stills.set(`${id}/${job.id}`, job);
+        return send(res, 201, { stillId: job.id, file: job.file });
+      }
+      const job = stills.get(`${id}/${parts[4]}`);
+      if (!job) throw new HttpError(404, 'Unknown still');
+      if (parts[5] === 'rows' && method === 'POST') {
+        const y = Number(url.searchParams.get('y')), h = Number(url.searchParams.get('h')), w = Number(url.searchParams.get('w'));
+        const body = await readBody(req);
+        try {
+          return send(res, 200, await writeStillRows(job, y, h, w, new Uint8Array(body.buffer, body.byteOffset, body.byteLength)));
+        } catch (e) { abortStill(job); stills.delete(`${id}/${job.id}`); throw e; }
+      }
+      if (parts[5] === 'finish' && method === 'POST') {
+        stills.delete(`${id}/${job.id}`);
+        return send(res, 200, await finishStill(job));
+      }
+      if (parts[5] === 'cancel' && method === 'POST') {
+        abortStill(job);
+        stills.delete(`${id}/${job.id}`);
+        return send(res, 200, { ok: true });
       }
     }
     throw new HttpError(404, 'Unknown API');

@@ -57,6 +57,15 @@ export interface WorldSettings {
   light?: number;
   /** What this map is on the map it is linked to (D441; that map is the row's `parent_space_id`). */
   link?: MapLink;
+  /** Star maps only (see star-map.ts). Files older than format 14 also hold `catalogue` and `featured` here. */
+  stars?: {
+    radiusLy?: unknown; grid?: boolean; names?: boolean; heights?: boolean; faintest?: number | null;
+    stalks?: boolean; depthFor?: unknown; title?: unknown; subtitle?: unknown; routeTypes?: unknown;
+    slab?: unknown; slabHeight?: unknown; slabReach?: unknown; slice?: unknown; frame?: unknown;
+    /** Files older than format 16 keep lanes here (see star-upgrade.ts). */
+    lanes?: unknown; laneArcs?: boolean; laneDistances?: boolean;
+    catalogue?: unknown; featured?: unknown;
+  };
 }
 
 /**

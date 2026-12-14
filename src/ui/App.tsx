@@ -46,6 +46,13 @@ import { LinkDialog } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
+import { StarWorkspace, StarShotsScreen } from './star/StarWorkspace.tsx';
+import { AddStarsDialog } from './star/StarDialogs.tsx';
+import { ImportStarsDialog } from './star/ImportStars.tsx';
+import { ReframeDialog } from './star/Reframe.tsx';
+import { NetworkDialog } from './star/Routes.tsx';
+import { ThemeGallery } from './star/Style.tsx';
+import { NewMapDialog } from './components/MapGallery.tsx';
 
 export function App() {
   const s = useStore();
@@ -59,6 +66,12 @@ export function App() {
       // (D440) The projects popup over the open project has the keys to itself: its Delete is a project's, not the
       // chosen country's behind it.
       if (store.dialog === 'projects') return;
+      // (D482) A star map's screen has the keys of its own map view; only undo and redo are shared.
+      if (store.onStarMap) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); }
+        if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
+        return;
+      }
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
       if (!store.pending && !(e.target as HTMLElement)?.isContentEditable) {
         const c = commandForKey(e);
@@ -110,15 +123,20 @@ export function App() {
   // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
   const left = buildToolsLeft(s);
 
+  // (D482) A star map has a screen of its own (the star-maps overhaul, D452 to D481): its modes Stars, Territory, Style
+  // and Shots along the top; every other map has the studios.
+  const star = s.onStarMap;
   return (
-    <div className={`app mode-${s.mode} page-${page}`}>
-      <TopBar />
-      <StudioBar />
-      {page === 'map' && !left && <BuildBar />}
-      {hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
-      <DockArea />
-      <StatusBar />
-      <HistoryPlayer />
+    <div className={star ? (s.mode === 'world' ? `app star-screen star-ws star-${s.starMode}` : 'app star-screen mode-present') : `app mode-${s.mode} page-${page}`}>
+      {star ? (s.mode === 'world' ? <StarWorkspace /> : <StarShotsScreen />) : <>
+        <TopBar />
+        <StudioBar />
+        {page === 'map' && !left && <BuildBar />}
+        {hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
+        <DockArea />
+        <StatusBar />
+        <HistoryPlayer />
+      </>}
       <EditPrompt />
       <AskDialog />
       <ContextMenu />
@@ -157,6 +175,12 @@ export function App() {
       {s.dialog === 'add-countries' && <AddCountriesDialog onClose={() => s.set({ dialog: null })} />}
       {s.dialog === 'add-cities' && <AddCitiesDialog onClose={() => s.set({ dialog: null })} />}
       {s.dialog === 'import-borders' && <ImportBordersDialog onClose={() => s.set({ dialog: null })} />}
+      {s.dialog === 'add-stars' && s.onStarMap && <AddStarsDialog />}
+      {s.dialog === 'import-stars' && s.onStarMap && <ImportStarsDialog />}
+      {s.dialog === 'reframe' && s.onStarMap && <ReframeDialog />}
+      {s.dialog === 'network' && s.onStarMap && <NetworkDialog />}
+      {s.dialog === 'themes' && s.onStarMap && <ThemeGallery />}
+      {s.dialog === 'new-world' && <NewMapDialog />}
       <OfflineNotice />
       <Toasts />
       {s.busy && <div className="busy">{s.busy}</div>}

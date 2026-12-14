@@ -9,6 +9,7 @@ import * as cmd from '../../domain/commands.ts';
 import { fromStore, add } from '../../core-time/index.ts';
 import { listedHere } from '../events-here.ts';
 import { basemapSourceOf, isSpaceMap, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { isStarMap } from '../../world-model/star-map.ts';
 import type { MapSpaceRow } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
@@ -320,6 +321,7 @@ export function ListPanel({ list }: { list: ListKind }) {
 
 /** What kind of map a row of the Maps list is: a globe's radius, a flat map's width, or what a map of space shows. */
 function mapKindNote(sp: MapSpaceRow): string {
+  if (isStarMap(sp)) return 'a star map with borders';
   if (sp.kind === 'plane') return `flat, ${flatSizeText(sp)}`;
   const space = spaceSettingsOf(sp);
   if (space) {

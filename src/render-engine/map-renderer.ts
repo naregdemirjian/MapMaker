@@ -55,15 +55,32 @@ import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/d
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 import { flatOf, useYear } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, FLAT_UNDER, FLAT_OVER, flatContentKey, flatMoves, type FlatPass } from './flat-draw.ts';
+import { StarMapRenderer, STAR_PASSES } from './star-map-renderer.ts';
+import { isStarMap } from '../world-model/star-map.ts';
+import type { BorderSettings } from '../star-borders/settings.ts';
+import type { BorderAids } from './star-borders.ts';
+import type { PlanView } from '../star-borders/plan.ts';
+import type { MapLook, Theme } from '../star-look/look.ts';
+import type { LookValues } from '../star-look/fields.ts';
+import type { ShotEffects } from './star-shot.ts';
+export { STAR_PASSES };
 
 type LabelEntity = { name: string; style?: string; color?: string; type_id?: string };
 
 /** How a territory layer is filled (D88): solid, or see-through stripes, crossed stripes or dots in each owner's colour. */
 export type TerritoryFill = 'solid' | 'hatch' | 'cross' | 'dots';
 
-export type PassName = 'background' | 'terrain' | 'graticule' | 'land' | 'fills' | 'borders' | 'fields' | 'features' | 'cities' | 'labels' | 'characters' | FlatPass;
-/** Drawing order. The grid lies under the land, so stacked export passes match the full picture. */
+export type PassName = 'background' | 'terrain' | 'graticule' | 'land' | 'fills' | 'borders' | 'fields' | 'features' | 'cities' | 'labels' | 'characters' | FlatPass
+  // Star maps' own (see star-map-renderer.ts STAR_PASSES).
+  | 'nebula' | 'regions' | 'borderGlow' | 'routes' | 'stalks' | 'starGlow' | 'stars' | 'places' | 'starNames' | 'legend' | 'callouts';
+/**
+ * Drawing order of every map but a star map with borders. The grid lies under the land, so stacked export passes match
+ * the full picture. (A star map's own passes, in their order, are STAR_PASSES in star-map-renderer.ts.)
+ */
 export const ALL_PASSES: PassName[] = ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels', 'characters', ...FLAT_PASSES];
+/** The passes a map has: a star map's own (in their order), or every other map's. */
+export const passesOf = (space: { kind: string; unit: string | null } | null | undefined): PassName[] =>
+  (space && isStarMap(space) ? STAR_PASSES : ALL_PASSES);
 
 /**
  * The terrain a picture shows (D95): the grid, a name for its content, and how it is drawn (null: not
@@ -239,6 +256,30 @@ export interface RenderOptions {
    * sphere from where they were placed on its flat picture.
    */
   textsApart?: boolean;
+  /** Editing aid on a star map: hidden stars are drawn as ghosts so they can be found and brought back (never part of an export). */
+  showHiddenStars?: boolean;
+  /** Border settings being tried on a star map's layer (a slider being dragged, not yet saved): drawn with a quicker, coarser pass. */
+  borderPreview?: { layerId: string; settings: BorderSettings } | null;
+  /** Editing aids on a star map: handles and treaty lines, and which one is selected (never part of an export). */
+  borderAids?: BorderAids | null;
+  /** A plan being looked at before it is accepted (a wave, a front…): its changes are drawn as if they were recorded. */
+  borderPlan?: PlanView | null;
+  /** Editing aid: the borders of this other date as a faint outline over today's (never part of an export). */
+  borderGhost?: Instant | null;
+  /** Editing aid: space won and lost since this date, tinted (for one power, or for all). Never part of an export. */
+  borderCompare?: { since: Instant; power: string | null } | null;
+  /** Draw borders as they stand on the date, without showing a change that is under way. */
+  borderStill?: boolean;
+  /** Draw a star map with this theme instead of its own (a shot with a theme of its own, a picture in the theme gallery). */
+  lookTheme?: Theme | null;
+  /** A look being tried on a star map (a slider being dragged, not yet saved), drawn instead of the stored one. */
+  lookPreview?: MapLook | null;
+  /** Settings of the look changed for one shot, laid over the map's own. */
+  lookOver?: LookValues | null;
+  /** What a shot's cues ask of this frame of a star map: a spotlight, routes drawing on, names arriving, callouts. */
+  shot?: ShotEffects | null;
+  /** Draw only this power's territory, flat white on nothing: a matte for grading it alone. */
+  matte?: string | null;
 }
 
 /** Where the map's plane lies on the canvas: the transform's linear part, the plane's origin in device pixels and its scale. */
@@ -579,6 +620,13 @@ export class MapRenderer {
   /** The field layers drawn last (D102): how many sources each had in force, and how many rectangles were drawn (for the tests). */
   lastFields: Array<{ layer: string; sources: number; drawn: number }> = [];
   lastLabels: LabelInfo[] = [];
+  /** Star maps are drawn by their own renderer (see star-map-renderer.ts); what it last drew is read through here. */
+  readonly stars = new StarMapRenderer();
+  get lastRoutes() { return this.stars.lastRoutes; }
+  get lastPlaces() { return this.stars.lastPlaces; }
+  get lastRegions() { return this.stars.lastRegions; }
+  get lastStarNames() { return this.stars.lastStarNames; }
+  get lastLook() { return this.stars.lastLook; }
   /** The cities of the last frame as placed (with their dots' sizes), for the globe (D127). */
   private lastCityItems: CityItem[] = [];
   /** The last globe drawn (D127): its flat picture's size, pixels to a radian, whether it went all the way round, and the time it took (ms). */
@@ -2007,6 +2055,13 @@ export class MapRenderer {
 
   render(ctx: CanvasRenderingContext2D, view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions): void {
     if (view.camera.projection === 'globe') { this.renderGlobe(ctx, view, world, engine, spaceId, t, opts); return; }
+    const starSpace = world.get('map_space', spaceId);
+    if (starSpace && isStarMap(starSpace)) {
+      this.stars.render(ctx, view, world, engine, spaceId, t, opts);
+      // (Its names, for whoever reads what was last written: as many of the fields as a star map's names have.)
+      this.lastLabels = this.stars.lastLabels as unknown as LabelInfo[];
+      return;
+    }
     const style = opts.style ?? DEFAULT_STYLE;
     // (A flat map is seen in the timeline's year: what has a year built or gone stands or not by it, D393.)
     { const sp0 = world.get('map_space', spaceId); this.flatPainter.year = sp0?.kind === 'plane' ? calendarOfSpace(sp0).toCivil(t).year : null; if (sp0?.kind === 'plane') useYear(this.flatPainter.year); }

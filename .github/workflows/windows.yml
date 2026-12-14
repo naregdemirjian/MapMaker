@@ -81,6 +81,9 @@ jobs:
         run: node --disable-warning=ExperimentalWarning e2e/render-compare.e2e.ts
       - name: Interface test (city maps)
         run: node --disable-warning=ExperimentalWarning e2e/city-maps.e2e.ts
+      - name: Interface test (star maps with borders, in Chromium)
+        if: inputs.check != 'installer'
+        run: node --disable-warning=ExperimentalWarning e2e/star-map.e2e.ts
       - name: Interface test (desktop app)
         run: node --disable-warning=ExperimentalWarning e2e/desktop.e2e.ts
       - name: Interface test (the globe in the desktop app through Direct3D, as on a user's graphics card)

@@ -7147,7 +7147,7 @@ try {
     assert.deepEqual(await page.getByTestId('new-map-group-galaxies').locator('.map-card-name').allTextContents(), ['The Milky Way', 'Custom galaxy']);
     assert.equal(await page.getByTestId('new-map-group-newplanet').count(), 0, 'one family open at a time');
     await page.getByTestId('new-map-starmap').check();
-    assert.deepEqual(await page.getByTestId('new-map-group-starmap').locator('.map-card-name').allTextContents(), ['The stars around the Sun', 'Custom star map']);
+    assert.deepEqual(await page.getByTestId('new-map-group-starmap').locator('.map-card-name').allTextContents(), ['Star map with borders', 'The stars around the Sun', 'Custom star map']);
     await page.getByTestId('new-map-newplanet').check();
     await page.getByTestId('new-map-planet').check();
     await page.getByTestId('planet-seed').waitFor();
@@ -9186,13 +9186,14 @@ try {
     // Nothing selected (the map's row clicked): the map itself (D202); its setting-up is Map Studio's, a link leads there (D235).
     await page.getByTestId('map-row-Earth').click();
     await page.getByTestId('map-panel').waitFor();
-    assert.deepEqual(await groups(), ['This map', 'What is shown', 'Statistics', 'Speed of the working view', 'Getting started']);
+    // (D482: the map's links, D441, are a group of their own; this list was left without it when they came.)
+    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Statistics', 'Speed of the working view', 'Getting started']);
     assert.equal(await page.getByTestId('map-setup').count(), 0);
     await page.getByTestId('map-setup-in-studio').click();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.pageNow()), 'map');
     await page.getByTestId('map-row-Earth').click();
     await page.getByTestId('map-setup').waitFor();
-    assert.deepEqual(await groups(), ['This map', 'What is shown', 'Sea level over time', 'Calendar', 'Statistics', 'Speed of the working view', 'Getting started']);
+    assert.deepEqual(await groups(), ['This map', 'Links to other maps', 'What is shown', 'Sea level over time', 'Calendar', 'Statistics', 'Speed of the working view', 'Getting started']);
     await page.getByTestId('studio-history').click();
     // The map's settings in place (D209): folded at first; opened, the window's contents, without its frame.
     assert.equal(await page.getByTestId('settings-dialog-inline').count(), 0);

@@ -1,6 +1,6 @@
 # Builds Map Maker for the Mac and produces its installers (started by hand: Actions tab, "Run workflow").
-# They appear under "Artifacts" on the run's page: "Map Maker <version> arm64.dmg" (Macs with Apple's chips, 2020 on)
-# and "Map Maker <version> x64.dmg" (older Macs with Intel chips). Not signed with an Apple developer account: the
+# It appears under "Artifacts" on the run's page: "Map Maker <version> arm64.dmg", for Macs with Apple's chips (M1 and
+# later, 2020 on; D482: the user's wish of 14 December 2026, Apple chips only). Not signed with an Apple developer account: the
 # first time, a Mac refuses to open the app until it is allowed (right-click the app, Open; or System Settings,
 # Privacy & Security, "Open Anyway").
 name: Mac build

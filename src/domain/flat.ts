@@ -215,7 +215,8 @@ const num = (v: unknown, d: number, lo = -Infinity, hi = Infinity) => { const n 
 
 /** A flat map's settings, cleaned (a flat map made before D381: its width, square, the plain look, no ground). */
 export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | null | undefined): FlatSettings | null {
-  if (!space || space.kind !== 'plane') return null;
+  // (A star map with borders is flat too, in light-years, but none of this is its: D482.)
+  if (!space || space.kind !== 'plane' || (space as { unit?: string | null }).unit === 'ly') return null;
   const st = worldSettings(space as MapSpaceRow) as { widthKm?: number; flat?: Partial<FlatSettings> };
   const f = (st.flat ?? {}) as Partial<FlatSettings> & { ground?: Partial<FlatGround> | null; sheet?: Partial<FlatSheet> };
   const widthOld = num(st.widthKm, 20, 0.001, 5000) * 1000;

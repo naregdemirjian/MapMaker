@@ -2,12 +2,14 @@
 // the zoom and a 2D rotation. Layouts are defined for a 1920-pixel-wide design frame and scale with
 // the output size, so a preview and an 8K export show exactly the same picture.
 import { geoEquirectangular, geoEqualEarth, geoMercator, geoNaturalEarth1, geoGnomonic, geoOrthographic, type GeoProjection } from 'd3-geo';
+import { LY_PER_UNIT } from '../world-model/star-map.ts';
 
 /**
  * Projections for round maps; 'flat' is the plan view of a flat map (a city, a region); 'globe' is the
- * planet seen as a ball from afar (orthographic, D127): drawn from a flat picture of the part in view.
+ * planet seen as a ball from afar (orthographic, D127): drawn from a flat picture of the part in view;
+ * 'starPlane' is the flat plane of a star map (see world-model/star-map.ts).
  */
-export type ProjectionName = 'equirectangular' | 'equalEarth' | 'naturalEarth' | 'mercator' | 'flat' | 'globe';
+export type ProjectionName = 'equirectangular' | 'equalEarth' | 'naturalEarth' | 'mercator' | 'flat' | 'globe' | 'starPlane';
 export interface Camera {
   lon: number; lat: number; zoom: number; rotation: number; projection: ProjectionName;
   /**
@@ -20,14 +22,27 @@ export interface Camera {
   meridian?: number;
   /** Space maps (D110): the point the camera circles, in light-years (the Sun when absent). */
   target?: [number, number, number];
+  /**
+   * Star maps only (degrees): lays the map back like a table top. 0 looks straight down, and each star
+   * then stands above or below the table at its true height. Absent means 0.
+   */
+  tilt?: number;
 }
 
 /** Does the shape of the map depend on its middle meridian (so that moving east or west is more than a shift)? */
 export const shapedByMeridian = (kind: ProjectionName): boolean => kind === 'equalEarth' || kind === 'naturalEarth';
 /** The meridian a camera's map is laid out around: its own longitude, or the one it holds (only maps shaped by it hold one). */
 export const meridianOf = (cam: Camera): number => (cam.meridian !== undefined && shapedByMeridian(cam.projection) ? cam.meridian : cam.lon);
+/** How far a star map can be laid back. Past this the table is too thin to read. */
+export const MAX_TILT = 75;
+/** The tilt a camera asks for, in degrees: 0 on a planet, and never past the limit. */
+export function tiltOf(cam: Pick<Camera, 'tilt' | 'projection'>): number {
+  const t = cam.projection === 'starPlane' && typeof cam.tilt === 'number' && Number.isFinite(cam.tilt) ? cam.tilt : 0;
+  return Math.max(0, Math.min(MAX_TILT, t));
+}
 
 export const DESIGN_WIDTH = 1920;
+/** The projections offered for planets. */
 export const PROJECTIONS: Array<{ id: ProjectionName; name: string }> = [
   { id: 'equirectangular', name: 'Equirectangular (whole planet, poles included)' },
   { id: 'equalEarth', name: 'Equal Earth (world overview)' },
@@ -37,6 +52,26 @@ export const PROJECTIONS: Array<{ id: ProjectionName; name: string }> = [
 ];
 
 export const defaultCamera = (): Camera => ({ lon: 0, lat: 0, zoom: 0, rotation: 0, projection: 'equirectangular' });
+/** The whole of a star map that reaches `radiusLy` light-years from its centre, with the centre in the middle. */
+export const defaultStarCamera = (radiusLy = 50): Camera => ({ lon: 0, lat: 0, zoom: Math.max(STAR_MIN_ZOOM, Math.log2(50 / Math.max(1, radiusLy))), rotation: 0, projection: 'starPlane' });
+
+/** Light-years across the frame of a star map at zoom 0 (the 50 light-year neighbourhood fits a 16:9 frame). */
+export const STAR_VIEW_WIDTH_LY = 200;
+/** Star maps can be drawn on out to this angle of the kernel's sphere (about 360 light-years). */
+const STAR_CLIP_DEGREES = 20;
+const STAR_MAX_ZOOM = 12;
+/** Far enough out to see the largest star map (200 light-years from its centre) whole. */
+const STAR_MIN_ZOOM = -2.5;
+/**
+ * A star-map view that shows the whole map (reaching `radiusLy`) in a frame of the given size,
+ * with a little room round it. (The default view suits a wide film frame; a squarer panel can show more.)
+ */
+export function fitStarCamera(radiusLy: number, width: number, height: number): Camera {
+  const cam = defaultStarCamera(radiusLy);
+  if (!(width > 50 && height > 50)) return cam;
+  const zoom = Math.log2((0.9 * Math.min(width, height) * STAR_VIEW_WIDTH_LY) / (2 * Math.max(1, radiusLy) * 0.96 * width));
+  return { ...cam, zoom: Math.max(STAR_MIN_ZOOM, Math.min(STAR_MAX_ZOOM, zoom)) };
+}
 
 const factories = { equirectangular: geoEquirectangular, equalEarth: geoEqualEarth, naturalEarth: geoNaturalEarth1, mercator: geoMercator, flat: geoGnomonic };
 
@@ -60,6 +95,14 @@ export interface View {
   width: number;
   height: number;
   rotation: number; // degrees, applied around the centre on the canvas
+  /**
+   * Star maps: how far the map is laid back, in degrees (0: seen from straight above). There is no
+   * perspective: the map is only squashed towards the middle line of the frame by `squash`, and a
+   * star stands `rise` pixels above its place on the map for each light-year of its height.
+   */
+  tilt: number;
+  squash: number;
+  rise: number;
   /** Pixels per design pixel (1 at 1920 wide). */
   unit: number;
   camera: Camera;
@@ -88,11 +131,12 @@ function nearSideOnly(p: GeoProjection, lon0: number, lat0: number): GeoProjecti
 }
 
 export function makeView(cam: Camera, width: number, height: number): View {
+  if (cam.projection === 'starPlane') return makeStarView(cam, width, height);
   if (cam.projection === 'globe') {
     const lat = Math.max(-89.9, Math.min(89.9, cam.lat));
     const R = GLOBE_FILL * Math.min(width, height) * Math.pow(2, cam.zoom);
     const p = geoOrthographic().rotate([-cam.lon, -lat, 0]).clipAngle(90).precision(0.25).scale(R).translate([width / 2, height / 2]);
-    return { projection: nearSideOnly(p, cam.lon, lat), width, height, rotation: cam.rotation, unit: width / DESIGN_WIDTH, camera: cam, key: cameraKey(cam, width, height) };
+    return { projection: nearSideOnly(p, cam.lon, lat), width, height, rotation: cam.rotation, tilt: 0, squash: 1, rise: 0, unit: width / DESIGN_WIDTH, camera: cam, key: cameraKey(cam, width, height) };
   }
   const flat = cam.projection === 'flat';
   // A flat map's plan is centred on (0, 0) and never turned; round maps turn to the camera's
@@ -112,14 +156,85 @@ export function makeView(cam: Camera, width: number, height: number): View {
   const c = p([cam.lon, Math.max(-89.9, Math.min(89.9, cam.lat))]) ?? [width / 2, height / 2];
   p.translate([width / 2 + (width / 2 - c[0]), height / 2 + (height / 2 - c[1])]);
   const unit = width / DESIGN_WIDTH;
-  return { projection: p, width, height, rotation: cam.rotation, unit, camera: cam, key: cameraKey(cam, width, height) + (!flat && mid !== cam.lon ? `|m${mid}` : '') };
+  return { projection: p, width, height, rotation: cam.rotation, tilt: 0, squash: 1, rise: 0, unit, camera: cam, key: cameraKey(cam, width, height) + (!flat && mid !== cam.lon ? `|m${mid}` : '') };
+}
+
+/**
+ * The view of a star map. The projection stays centred on the map's origin, so the plane never
+ * shifts under its parcels; the camera only slides and scales it.
+ */
+function makeStarView(cam: Camera, width: number, height: number): View {
+  const scale = ((width * 0.96) / (STAR_VIEW_WIDTH_LY / LY_PER_UNIT)) * Math.pow(2, cam.zoom);
+  const p = geoGnomonic().precision(0.25).clipAngle(STAR_CLIP_DEGREES).rotate([0, 0]).scale(scale).translate([0, 0]);
+  const c = p([cam.lon, cam.lat]) ?? [0, 0];
+  p.translate([width / 2 - c[0], height / 2 - c[1]]);
+  const tilt = tiltOf(cam), rad = (tilt * Math.PI) / 180;
+  return {
+    projection: p, width, height, rotation: cam.rotation, tilt, squash: tilt ? Math.cos(rad) : 1, rise: tilt ? (Math.sin(rad) * scale) / LY_PER_UNIT : 0,
+    unit: width / DESIGN_WIDTH, camera: cam, key: `starPlane|${cam.lon}|${cam.lat}|${cam.zoom}|${cam.rotation}|${tilt}|${width}x${height}`,
+  };
+}
+
+/**
+ * A point of the flat picture (as the view's projection gives it) to where it is on screen: turned
+ * about the middle of the frame, then, on a tilted star map, laid back towards the frame's middle line.
+ */
+export function floorToScreen(v: View, x: number, y: number): [number, number] {
+  const p = rotatePoint(x, y, v.width / 2, v.height / 2, v.rotation);
+  if (v.tilt) p[1] = v.height / 2 + (p[1] - v.height / 2) * v.squash;
+  return p;
+}
+
+/** The point of the flat picture that lies on the map under a screen point (the other way round). */
+export function screenToFloor(v: View, x: number, y: number): [number, number] {
+  return rotatePoint(x, v.tilt ? v.height / 2 + (y - v.height / 2) / v.squash : y, v.width / 2, v.height / 2, -v.rotation);
+}
+
+/**
+ * Where something `heightLy` light-years above (+) or below (−) a place on a star map is on screen.
+ * Seen from straight above that is the place itself; on a tilted map it stands over or under it.
+ */
+export function standPoint(v: View, lon: number, lat: number, heightLy = 0): [number, number] | null {
+  const p = v.projection([lon, lat]);
+  if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return null;
+  const q = floorToScreen(v, p[0], p[1]);
+  if (v.rise) q[1] -= heightLy * v.rise;
+  return q;
+}
+
+/**
+ * Sets a canvas to draw the flat picture where it lies on screen (turned, and laid back on a tilted
+ * star map). Everything that lies on the map itself is drawn through this; what stands upright
+ * (stars, their names, routes between them) is placed with standPoint instead.
+ */
+export function applyFloor(ctx: { translate(x: number, y: number): void; rotate(a: number): void; scale(x: number, y: number): void }, v: View): void {
+  if (!v.rotation && !v.tilt) return;
+  ctx.translate(v.width / 2, v.height / 2);
+  if (v.tilt) ctx.scale(1, v.squash);
+  if (v.rotation) ctx.rotate((v.rotation * Math.PI) / 180);
+  ctx.translate(-v.width / 2, -v.height / 2);
+}
+
+/** How far from the middle of the frame the flat picture can show, in its own pixels (further on a tilted map). */
+export function floorReach(v: View): number {
+  return Math.hypot(v.width, v.height) / 2 / v.squash;
+}
+
+/** Light-years covered by one screen pixel of a star map (at the centre of the map). */
+export function lightYearsPerPixel(v: View): number {
+  return LY_PER_UNIT / v.projection.scale();
 }
 
 /** Screen pixel -> [lon, lat] (or null when outside the map). */
 export function screenToLonLat(v: View, x: number, y: number): [number, number] | null {
-  const [ux, uy] = rotatePoint(x, y, v.width / 2, v.height / 2, -v.rotation);
+  const [ux, uy] = screenToFloor(v, x, y);
   const r = v.projection.invert?.([ux, uy]);
   if (!r || !Number.isFinite(r[0]) || !Number.isFinite(r[1]) || Math.abs(r[1]) > 90.0001) return null;
+  if (v.camera.projection === 'starPlane') {
+    // A star map ends where it stops being drawn; the plane itself has no curved edge to check.
+    const cosc = Math.cos((r[0] * Math.PI) / 180) * Math.cos((r[1] * Math.PI) / 180);
+    return cosc < Math.cos(((STAR_CLIP_DEGREES - 0.5) * Math.PI) / 180) ? null : [r[0], r[1]];
+  }
   // reject points outside the projected sphere (pseudo-cylindrical projections have curved edges)
   const back = v.projection(r);
   if (!back || Math.hypot(back[0] - ux, back[1] - uy) > 1) return null;
@@ -129,7 +244,7 @@ export function screenToLonLat(v: View, x: number, y: number): [number, number] 
 export function lonLatToScreen(v: View, lon: number, lat: number): [number, number] | null {
   const p = v.projection([lon, lat]);
   if (!p) return null;
-  return rotatePoint(p[0], p[1], v.width / 2, v.height / 2, v.rotation);
+  return floorToScreen(v, p[0], p[1]);
 }
 
 export function rotatePoint(x: number, y: number, cx: number, cy: number, deg: number): [number, number] {
@@ -197,6 +312,13 @@ export function panCamera(cam: Camera, v: View, dx: number, dy: number): Camera 
     const ll = screenToLonLat(v, v.width / 2 - dx, v.height / 2 - dy);
     if (ll) return { ...cam, lon: ((ll[0] + 540) % 360) - 180, lat: Math.max(-85, Math.min(85, ll[1])) };
   }
+  if (cam.projection === 'starPlane') {
+    // Exact on the plane: the new centre is the point now dx, dy away from the middle of the screen.
+    const c = screenToLonLat(v, v.width / 2 - dx, v.height / 2 - dy);
+    if (!c) return cam;
+    const far = Math.hypot(c[0], c[1]) / (STAR_CLIP_DEGREES - 2);
+    return { ...cam, lon: far > 1 ? c[0] / far : c[0], lat: far > 1 ? c[1] / far : c[1] };
+  }
   const [ux, uy] = rotatePoint(dx, dy, 0, 0, -cam.rotation);
   const degPerPx = (180 / Math.PI) / v.projection.scale();
   // A globe turns under the pointer: east and west by the degrees of longitude the move spans at the
@@ -218,7 +340,8 @@ export function panCamera(cam: Camera, v: View, dx: number, dy: number): Camera 
 export function zoomCameraAt(cam: Camera, width: number, height: number, x: number, y: number, delta: number): Camera {
   const v0 = makeView(cam, width, height);
   const anchor = screenToLonLat(v0, x, y);
-  const next: Camera = { ...cam, zoom: Math.max(-1, Math.min(22, cam.zoom + delta)) };
+  const star = cam.projection === 'starPlane';
+  const next: Camera = { ...cam, zoom: Math.max(star ? STAR_MIN_ZOOM : -1, Math.min(star ? STAR_MAX_ZOOM : 22, cam.zoom + delta)) };
   if (!anchor) return next;
   // Move the map so the point that was under the cursor is under it again. Panning is linear in
   // degrees, which is exact for the equirectangular projection and close for the others, so the
@@ -245,6 +368,7 @@ export function interpolateCamera(a: Camera, b: Camera, f: number): Camera {
   const target: Camera['target'] = a.target || b.target
     ? [0, 1, 2].map((i) => (a.target?.[i] ?? 0) + ((b.target?.[i] ?? 0) - (a.target?.[i] ?? 0)) * f) as [number, number, number]
     : undefined;
+  const ta = tiltOf(a), tb = tiltOf(b);
   return {
     lon,
     lat: a.lat + (b.lat - a.lat) * f,
@@ -252,5 +376,6 @@ export function interpolateCamera(a: Camera, b: Camera, f: number): Camera {
     rotation: a.rotation + (b.rotation - a.rotation) * f,
     projection: f < 0.5 ? a.projection : b.projection,
     ...(target ? { target } : {}),
+    ...(ta || tb ? { tilt: ta + (tb - ta) * f } : {}),
   };
 }

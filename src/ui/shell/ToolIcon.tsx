@@ -2,6 +2,13 @@
 import type { Tool } from '../store.ts';
 
 export const TOOL_ICONS: Record<Tool, string> = {
+  // (D482) A star map's Territory tools (its own screen shows them with its own symbols; these are for completeness).
+  claim: '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
+  handle: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6"/>',
+  treaty: '<path d="M4 18L20 6" stroke-dasharray="3 2.5"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/>',
+  wave: '<path d="M3 14c3-4 6-4 9 0s6 4 9 0"/><path d="M3 9c3-4 6-4 9 0s6 4 9 0"/>',
+  front: '<path d="M4 12h13"/><path d="M13 7l5 5-5 5"/>',
+  measure: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
   build: '<path d="M3 20h18M5 20V10l7-5 7 5v10"/><path d="M10 20v-5h4v5"/>',
   select: '<path d="M5 3l12 9-6 1-3 6z"/>',
   lasso: '<path d="M4 20c3 0 4-2 4-4l9-11 3 3-11 9c-2 0-3 1-5 3z"/>',

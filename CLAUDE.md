@@ -5,13 +5,12 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December 2026): all the branches joined there.
-  The main line (`claude/blissful-ride-vlwibx`, to D431: city maps) with `claude/nifty-pascal-tkzcet` (the globe,
-  views and links, the Mac build, own solar systems: its D389 to D408 renumbered D432 to D451). `main` is old. Base
-  work on it, or start yours from it and name it here.
+- **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December 2026): every line folded there (D482):
+  city maps (to D431), the globe, views and links, own solar systems (D432 to D451), star maps with borders (D452 to
+  D481). A pull request to `main` waits for the user. Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D452.**
+  trying a thing again. **The next number is D483.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -22,21 +21,18 @@ change it when the user changes a wish.
 `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`); prove the same land there
 (`kit/same.e2e.ts`).
 
-**Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`)**: plain faults and mountains done (D346, D347; the
-too-high land mended, D350: peaks 6 to 9 km); grain and deserts measured, not built (D348, D349).
+**Stage 3 (colour from causes, `PLANET_REALISM_BLUEPRINT.md`)**: plain faults and mountains done (D346, D347,
+D350); grain and deserts measured, not built (D348, D349).
 
-**The Earth's fine pattern is in the app** (D352; finer, to 2.44 km close in, tied to the planet's relief: D368,
-D369; `stage3/finer/build.sh` remakes its data).
+**The Earth's fine pattern is in the app** (D352, D368, D369; `stage3/finer/build.sh` remakes its data).
 After a change to the land's colours make its data again (`scripts/build-earth-pattern.ts`).
 
 Left out: the straight climate belts (the rain model). **Try colour rules with `scripts/stage3/s3.ts`** (a planet's
 ground in Node), judge on the Earth (`scripts/measure-ground.ts --variant rivers`: 62 %, error 41; `--dump` for
 `stage3/bykind.py`), then look once in the app.
 
-**The planets beside the Earth** (16 planets; the Earth in brackets): land 30 % (29); islands for each 100 million
-km² of land 214 (332; 248 without the shapes its ice age made); the two greatest lands 72 % of the land (54);
-coasts smoother; rivers of 1,000 m³/s 736 km for each million km² of land (1,314); large lakes in the app about
-the Earth's away from its ice (D338).
+**The planets beside the Earth** (16 planets): land 30 % (the Earth 29); islands about two thirds of the Earth's;
+great rivers half; the measures in D338.
 
 **Open, with what each needs** (none has a known cheap mend):
 
@@ -95,6 +91,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
   link, delete); the globe zooms out only as far as they lead. The projects are a popup at the start.
 - **Custom solar systems (D451)** start blank: the user adds stars, planets, moons.
 - **Galaxy maps (D434, D435)**: 3D, as photographs.
+- **Star maps with borders (D452 to D482, `docs/STAR_MAPS_PLAN.md`)**: flat, in light-years, a screen of their own
+  (`src/ui/star/`); beside the 3D star maps (D110). Which to keep is the user's to say.
 
 ## The user
 

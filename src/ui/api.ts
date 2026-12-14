@@ -162,4 +162,9 @@ export const Api = {
     call<{ rows: number }>('POST', `${p(id)}/posters/${encodeURIComponent(job)}/pieces?x=${x}&y=${y}&w=${w}&h=${h}`, undefined, rgba),
   finishPoster: (id: string, job: string) => call<{ file: string; bytes: number; credits: string | null }>('POST', `${p(id)}/posters/${encodeURIComponent(job)}/finish`),
   stopPoster: (id: string, job: string) => call<{ ok: boolean }>('DELETE', `${p(id)}/posters/${encodeURIComponent(job)}`),
+  startStill: (id: string, settings: unknown) => call<{ stillId: string; file: string }>('POST', `${p(id)}/stills`, settings),
+  sendStillRows: (id: string, still: string, y: number, h: number, w: number, rgba: Uint8Array) =>
+    call<{ rows: number }>('POST', `${p(id)}/stills/${encodeURIComponent(still)}/rows?y=${y}&h=${h}&w=${w}`, undefined, rgba),
+  finishStill: (id: string, still: string) => call<{ file: string; bytes: number; width: number; height: number; dpi: number }>('POST', `${p(id)}/stills/${encodeURIComponent(still)}/finish`),
+  cancelStill: (id: string, still: string) => call<{ ok: boolean }>('POST', `${p(id)}/stills/${encodeURIComponent(still)}/cancel`),
 };

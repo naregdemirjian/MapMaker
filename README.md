@@ -28,6 +28,10 @@ while Map Maker is closed. Don't keep projects inside OneDrive or Dropbox while 
 ## What it can do now (version 0.2.0 and later)
 
 - Create projects and maps (Earth, the Moon, planets or your own), countries and factions, and characters.
+- Star maps with borders: real stars (the 4,049 within 100 light-years, round the Sun or any of them) or invented
+  ones, on a flat map that tilts to show depth; powers hold stars through dated history and their borders are drawn
+  from them; routes, places and regions; a look of its own, with themes; shots with camera keys, cues, mattes and
+  print stills; star lists read from and written to spreadsheets; a map re-centred and turned.
 - Draw territory freehand, point by point or with the border pen, and correct borders by dragging their points. The
   smart brushes pull what you draw onto rivers, coasts, ridges, valleys and borders near it (or, the strategic brush,
   keep rivers, towns and passes on your side), shown beside your stroke before it is used.

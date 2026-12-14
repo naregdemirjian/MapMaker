@@ -96,6 +96,8 @@ await build({
 
 copyFileSync(join(root, 'src/ui/index.html'), join(out, 'ui/index.html'));
 copyFileSync(join(root, 'src/ui/styles.css'), join(out, 'ui/styles.css'));
+// (D482) The star map's screen has its style sheet of its own, kept inside that screen.
+copyFileSync(join(root, 'src/ui/star/star.css'), join(out, 'ui/star.css'));
 // Map data (Natural Earth basemap and the dataset licence records) is served with the interface.
 cpSync(join(root, 'data'), join(out, 'ui/data'), { recursive: true });
 writeFileSync(join(out, 'BUILD.txt'), `Map Maker ${pkg.version}\nBuilt ${new Date().toISOString()}\n`);
