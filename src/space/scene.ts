@@ -29,7 +29,7 @@ export interface SpaceScene {
   /** The galaxy drawn (D193: its picture is asked for with galaxyImageNow). */
   galaxy?: GalaxySettings;
   armNames?: Array<{ name: string; at: Vec3; path?: Vec3[] }>;
-  /** A galaxy map's atlas (D391): where the Sun (or home) is, for the lines of longitude, and its name. */
+  /** A galaxy map's atlas (D434): where the Sun (or home) is, for the lines of longitude, and its name. */
   atlas?: { home: Vec3; homeName: string };
   /** Lines from each star down to the plane (not on a galaxy: it is flat). */
   dropLines?: boolean;
@@ -37,7 +37,7 @@ export interface SpaceScene {
   middle?: Vec3;
   /** Stars with known planets (D118). */
   planets?: ReadonlySet<number>;
-  /** A solar system of the user's own (D408): only what was added to it (it may hold nothing yet). */
+  /** A solar system of the user's own (D451): only what was added to it (it may hold nothing yet). */
   own?: boolean;
   /** Laid out side by side (D133): seen flat, without a grid; names of holders over the bodies, lanes curving over the row. */
   row?: boolean;

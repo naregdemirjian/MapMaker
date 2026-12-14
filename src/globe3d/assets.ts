@@ -1,4 +1,4 @@
-// The globe's pictures (D401): read from data/globe (pack.py made them) and the app's own heights of the Earth, made
+// The globe's pictures (D444): read from data/globe (pack.py made them) and the app's own heights of the Earth, made
 // into textures without a long stall (P8): the pictures are decoded off the page's thread, then sent to the card a
 // slice of rows a frame; the relief's normals and the sky's glow are made on the card, the stars kept as points.
 import { decodeTerrain, inflateInBrowser } from '../terrain/grid.ts';
@@ -35,7 +35,7 @@ export async function decodeMoonHeights(file: Uint8Array, inflate: (z: Uint8Arra
 }
 
 /**
- * The stars (stars-points.bin, D401): each one point, where it stands on the star map (texels from the top left, in
+ * The stars (stars-points.bin, D444): each one point, where it stands on the star map (texels from the top left, in
  * sixteenths of a texel) and its light, three bytes of log2 from 2^-16 to 2^10 (`starLight`).
  */
 export async function decodeStarPoints(file: Uint8Array, inflate: (z: Uint8Array) => Uint8Array | Promise<Uint8Array>): Promise<{ w: number; h: number; x: Float32Array; y: Float32Array; light: Uint8Array }> {
@@ -107,7 +107,7 @@ export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>
   step('Ready');
 }
 
-/** (D404) A planet's picture and its ring's, read the first time it is shown (2,048 across: a moment). */
+/** (D447) A planet's picture and its ring's, read the first time it is shown (2,048 across: a moment). */
 export async function loadWorld(r: GlobeRenderer, w: { id: string; picture: string | null; ring: { picture: string | null } | null }): Promise<void> {
   if (w.picture && !r.tex[`world:${w.id}`]) r.imageTexture(`world:${w.id}`, await bitmap(w.picture), true, 'repeat');
   if (w.ring?.picture && !r.tex[`ring:${w.id}`]) r.imageTexture(`ring:${w.id}`, await bitmap(w.ring.picture), true, 'clamp');

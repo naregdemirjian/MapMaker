@@ -1,4 +1,4 @@
-// Camera paths (D405): the camera carried along by the clock or by the seconds of the screen, to watch and to film.
+// Camera paths (D448): the camera carried along by the clock or by the seconds of the screen, to watch and to film.
 // Each is a pure function of where it began, so that a film's frame is the same however long it takes to draw. Views
 // are on the world's own axes in the Earth's units, as every view of the globe (camera.ts); a path's own motion is
 // kept among the stars (the world turns under it as the clock runs).
@@ -55,7 +55,7 @@ const NEAR_KM = 2500;
 export interface Galaxy { centre: Vec3; pole: Vec3; k: number }
 
 /** Where a path began: its kind, the view and the moment, the world's axes then; for the station its orbit, out the galaxy. */
-/** (`topKm`, D399: how far a path out goes, in true km from the ground; the whole way where it is not said.) */
+/** (`topKm`, D442: how far a path out goes, in true km from the ground; the whole way where it is not said.) */
 export interface PathStart { kind: PathKind; view: C.View; time: number; f0: Mat3; station?: StationOrbit; galaxy?: Galaxy; topKm?: number }
 
 /** A world's axes at a moment (ms). */
@@ -70,7 +70,7 @@ export function carry(v: C.View, f0: Mat3, f: Mat3): C.View {
 /**
  * A view as the clock moves from `t0` to `t1` (ms): near the world it turns with it, as ever (the world still, the sky
  * going round); past the Moon it stays where it is among the stars and the world turns under it. From there the world
- * is a speck, and the sky, the galaxy too, would otherwise wheel round once a day (D405).
+ * is a speck, and the sky, the galaxy too, would otherwise wheel round once a day (D448).
  */
 export function amongStars(v: C.View, w: World, t0: number, t1: number): C.View {
   if (t0 === t1 || len(v.pos) * (w.R / R_EARTH) <= FAR_KM) return v;
@@ -163,7 +163,7 @@ export function galaxyFrom(f: Mat3, w: World): Galaxy {
   return { centre: normalize(toOwn(f, GALACTIC[0])), pole: normalize(toOwn(f, GALACTIC[2])), k: w.R / R_EARTH };
 }
 
-/** How far out goes (`km`: no further than that, D399), in the Earth's units of a world `k` times its size. */
+/** How far out goes (`km`: no further than that, D442), in the Earth's units of a world `k` times its size. */
 export const outTop = (k = 1, km = OUT_KM) => Math.min(km, OUT_KM) / k;
 
 /**

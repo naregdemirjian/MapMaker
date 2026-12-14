@@ -1,4 +1,4 @@
-// The worlds the globe shows (D404): the planets where they are (oppositions as observed), how they turn (seasons on the
+// The worlds the globe shows (D447): the planets where they are (oppositions as observed), how they turn (seasons on the
 // IAU's poles: the equinoxes of Mars, Saturn and Uranus), and the views and frames made for them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

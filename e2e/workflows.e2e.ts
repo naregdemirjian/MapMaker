@@ -2684,7 +2684,7 @@ try {
     const shaded = await patch(P.a, 24);
     assert.ok(meanDiff(plain, shaded) > 0.5, `relief over the country (mean change ${meanDiff(plain, shaded).toFixed(2)})`);
     await h.screenshot('terrain-relief-over-countries');
-    // Hidden while working: gone from the working view, kept in the presentation (and exports). (D396: the working
+    // Hidden while working: gone from the working view, kept in the presentation (and exports). (D439: the working
     // view's terrain is the View button's choice, kept on this computer: no change to the map, no step to undo.)
     await show(() => page.getByTestId('show-working-terrain').uncheck());
     assert.equal(await page.getByTestId('view-button').getAttribute('data-view'), 'map');
@@ -4855,10 +4855,10 @@ try {
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space')), false);
   });
 
-  await h.step('The Milky Way: the whole galaxy in three dimensions, its arms and places; rendered until it looks like a photograph, kept, and seen flat as the map; back to three dimensions and to the render; its own look; drawn flat without the graphics card (D391); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
+  await h.step('The Milky Way: the whole galaxy in three dimensions, its arms and places; rendered until it looks like a photograph, kept, and seen flat as the map; back to three dimensions and to the render; its own look; drawn flat without the graphics card (D434); the Orion Nebula found and its panel; star systems held in a box by a country; a frame of it; another galaxy of one\'s own; undone', async () => {
     // (Without a graphics card, as on the Windows build machine, a view of the galaxy still being drawn holds the page
     // for half a minute or more at a time, and every click and wait waits on it: in this step they wait up to five
-    // minutes, D393.)
+    // minutes, D436.)
     page.setDefaultTimeout(300000);
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
@@ -4874,13 +4874,13 @@ try {
     const slow = { timeout: 180000, polling: 500 };
     // (So after the view moves it is left to rest, all its samples taken, before its buttons are used: the new view's
     // drawing begun first, unless it already has been, then done. Without a graphics card on Windows, a click on a view
-    // still being drawn waited more than half a minute, D393.)
+    // still being drawn waited more than half a minute, D436.)
     const rested = async () => {
       await page.waitForFunction(() => !(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 10000, polling: 200 }).catch(() => undefined);
       await page.waitForFunction(() => !!(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { timeout: 600000, polling: 1000 });
     };
     await page.waitForFunction(() => /The Milky Way · 400 star systems and 33 places · rings every 10,000 ly/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''), undefined, slow);
-    // The galaxy in three dimensions (D391): drawn by the graphics card, a sample more each frame while the view rests.
+    // The galaxy in three dimensions (D434): drawn by the graphics card, a sample more each frame while the view rests.
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 6, undefined, slow);
     // (Without a graphics card the first frames at full size take half a minute, and a click then waits on them: so
     // the view is left to rest, all its samples taken, before it is looked at and its buttons used.)
@@ -6886,7 +6886,7 @@ try {
     await h.screenshot('planet-closeup');
     const keptTiles = await page.evaluate(async () => { for (let i = 0; i < 120; i++) { const u = await (await fetch('/api/closeups')).json(); if (u.tiles > 10) return u.tiles; await new Promise((ok) => setTimeout(ok, 500)); } return 0; });
     assert.ok(keptTiles > 10, `${keptTiles} close-up tiles kept`);
-    // (D390) Zoomed out two notches, at once and while the map rests: always drawn from close-ups, never the relief's
+    // (D433) Zoomed out two notches, at once and while the map rests: always drawn from close-ups, never the relief's
     // cells alone (the blobs of before): what was sharp over the pictures made with it of more around it.
     const zoomedOut = await page.evaluate(async () => {
       const s = (window as any).__mapmaker.store, seen = new Set<string>();
@@ -10070,7 +10070,7 @@ try {
     await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
   });
 
-  await h.step('Links between maps (D398): a flat map said to be a city on a planet map, the city new by its name; taken in hand to place there; its map opened from the city; a map made for the city; unlinked, undone', async () => {
+  await h.step('Links between maps (D441): a flat map said to be a city on a planet map, the city new by its name; taken in hand to place there; its map opened from the city; a map made for the city; unlinked, undone', async () => {
     const st = <T>(fn: () => T) => page.evaluate(fn);
     const was = await st(() => { const s = (window as any).__mapmaker.store; return { spaceId: s.spaceId as string, maps: s.world.all('map_space').length as number }; });
     await page.getByTestId('studio-map').click();
@@ -10137,7 +10137,7 @@ try {
     await page.getByRole('menuitem', { name: 'Projects…' }).click();
     const tile = page.locator('.project-row', { hasText: 'Workflows Test' });
     await tile.waitFor();
-    // (D397) A popup over the open project, which stays open behind it and is marked; Escape closes it, nothing changed.
+    // (D440) A popup over the open project, which stays open behind it and is marked; Escape closes it, nothing changed.
     assert.match(await page.getByTestId('projects-popup').getAttribute('class') ?? '', /\bover\b/);
     assert.equal(await page.getByTestId('map-canvas').count(), 1, 'the project still open behind the popup');
     assert.equal(await tile.getByTestId('pp-open-now').count(), 1, 'the open project marked');

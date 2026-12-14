@@ -25,7 +25,7 @@ export interface RefineOptions {
   tiles?: ReliefTileId[];
   /** How many tiles are sent at once (twice the workers if not given). */
   inFlight?: number;
-  /** (D389) Its heights in memory shared with the workers where it can be (the app's: relief-map.ts reliefArray). */
+  /** (D432) Its heights in memory shared with the workers where it can be (the app's: relief-map.ts reliefArray). */
   shared?: boolean;
 }
 

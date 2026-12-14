@@ -1,4 +1,4 @@
-// A whole map deleted or copied (D408): the copy holds the same history under its own numbers and goes its own way;
+// A whole map deleted or copied (D451): the copy holds the same history under its own numbers and goes its own way;
 // deleting takes the map and all that is on it, and nothing else; undo brings everything back as it was.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

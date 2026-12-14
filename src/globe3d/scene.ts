@@ -1,4 +1,4 @@
-// A frame for the globe's renderer (D401), from where the camera is, a moment, and a look: the Earth turned by its
+// A frame for the globe's renderer (D444), from where the camera is, a moment, and a look: the Earth turned by its
 // sidereal time, the Sun and the Moon where they really are (astro.ts), the air, and every position relative to the
 // camera, worked out here in double precision (P10). Ported from the concept's scenes.js.
 import * as A from './astro.ts';
@@ -20,7 +20,7 @@ export const EARTH_AIR: Atmosphere = {
 
 export interface AirSettings {
   k?: number; dust?: number; H?: number; top?: number; haze?: Vec3; hazeAbs?: Vec3; g?: number; ozone?: number;
-  /** (D404) The colour its clear air scatters, linear, the strongest 1 (the Earth's own when not given). */
+  /** (D447) The colour its clear air scatters, linear, the strongest 1 (the Earth's own when not given). */
   sky?: Vec3;
 }
 /** An atmosphere like the Earth's on a world of radius R: `k` times the air, `dust` times the haze, tinted haze. */
@@ -37,7 +37,7 @@ export function air(R: number, { k = 1, dust = 1, H = 8, top = 100, haze = [1, 1
 /** The upper air's green glow, about 95 km up: seen edge-on at the Earth's rim at night. */
 export const AIRGLOW: Vec3 = [1.6e-6, 6.5e-6, 2.0e-6];
 
-/** The photographic look of the concept's pictures (D400): faint city lights, cloud shadows, a little contrast. */
+/** The photographic look of the concept's pictures (D443): faint city lights, cloud shadows, a little contrast. */
 export const DEFAULT_LOOK: Look = {
   relief: 2.5, glintRough: 0.25, glint: 1, lights: 0.14, cloudGain: 1, cloudH: 8, cloudShadow: 0.5, albedoGain: 1, saturation: 1.05,
   ovMode: 0, ovOpacity: 0.5, starGain: 0.12, coronaGain: 0, fill: 0, cloudCover: 0, seed: 1, sea: 0, ice: 0.25, moist: 0, bands: 14,
@@ -122,13 +122,13 @@ export interface FrameOptions {
   moon?: boolean;
   textures: Partial<Record<Slot | 'moon' | 'moonNrm', WebGLTexture>>;
   exposure?: number; bloom?: number; bloomClamp?: number; vignette?: number; grain?: number; spikes?: number;
-  /** A light of the Sun's strength from this direction (world axes) in place of the Sun of the date: a lamp (D402). */
+  /** A light of the Sun's strength from this direction (world axes) in place of the Sun of the date: a lamp (D445). */
   sunAt?: Vec3;
-  /** (D402) The box of the map's sharper picture of what is in view (degrees), when `textures.u_ovDetail` is given. */
+  /** (D445) The box of the map's sharper picture of what is in view (degrees), when `textures.u_ovDetail` is given. */
   ovDetail?: { box: [number, number, number, number] } | null;
-  /** (D404) The world drawn: its size, axes, Sun and kind (the Earth when left out). */
+  /** (D447) The world drawn: its size, axes, Sun and kind (the Earth when left out). */
   world?: World;
-  /** (D405) Far out: the Sun gives no light (the world and its Sun are the Space maps' to draw, smaller than a pixel). */
+  /** (D448) Far out: the Sun gives no light (the world and its Sun are the Space maps' to draw, smaller than a pixel). */
   sunHidden?: boolean;
 }
 
@@ -136,7 +136,7 @@ export interface FrameOptions {
 export function makeFrame(o: FrameOptions): Frame {
   const { W, H, cam } = o;
   const m = A.moment(o.date);
-  // (D404) Any world: the Earth as since G1 (its Sun and Moon by Meeus, its turning by sidereal time); another, as
+  // (D447) Any world: the Earth as since G1 (its Sun and Moon by Meeus, its turning by sidereal time); another, as
   // its own model says.
   const w = o.world ?? EARTH, earth = w.id === 'earth';
   const P: Vec3 = [0, 0, 0], Rg = w.R;
@@ -152,7 +152,7 @@ export function makeFrame(o: FrameOptions): Frame {
   if (M && t.u_moonCol) { textures.u_moonCol = t.u_moonCol; if (t.u_moonNrm) textures.u_moonNrm = t.u_moonNrm; }
   // The Sun's light at the planet: 1 (the exposure sets the brightness); its surface's light from its size in the sky.
   const sunDist = len(sub(Sun, P)), sunAng = A.R_SUN / sunDist, omega = Math.PI * sunAng * sunAng;
-  // (D404) Seen from far planets the Sun's disc is less than a pixel (at Neptune a quarter of one) and falls between
+  // (D447) Seen from far planets the Sun's disc is less than a pixel (at Neptune a quarter of one) and falls between
   // them: drawn at least 1.2 pixels round, as bright in all (not the Earth's: 13 pixels round at its widest view, and
   // its eclipses reckon with its true size). And no brighter than the picture's numbers hold (half floats, to 65,504):
   // from Jupiter on, it would be brighter still and drawn black. The Earth's Sun (1.5e4) is as it was.
@@ -170,10 +170,10 @@ export function makeFrame(o: FrameOptions): Frame {
     if (M) { const toM = sub(M, cam.eye); byMoon = 1 - cover(rs, Math.asin(Math.min(1, A.R_MOON / len(toM))), angle(toS, toM)); vis *= byMoon; }
     sunScreen = [sp[0], H - sp[1], vis];          // (the film pass counts rows from the bottom)
     if (!o.sunAt) {
-      // (D403) The Sun hidden by the Moon (a total eclipse): its corona shows round it. (Not when the Earth hides it,
+      // (D446) The Sun hidden by the Moon (a total eclipse): its corona shows round it. (Not when the Earth hides it,
       // nor round a lamp.)
       corona = byMoon < 0.03 ? 1 - byMoon / 0.03 : 0;
-      // (D403) Looked at close (its disc over 1.5 % of the picture across) while it shows: as through a Sun filter, the
+      // (D446) Looked at close (its disc over 1.5 % of the picture across) while it shows: as through a Sun filter, the
       // exposure set for its disc, so the Moon's bite or ring is seen and not lost in glare. Off as totality comes.
       const across = (2 * rs) / (cam.fov * RAD);
       const on = smooth(0.015, 0.03, across) * smooth(0.03, 0.1, vis) * (sp[0] > 0 && sp[0] < W && sp[1] > 0 && sp[1] < H ? 1 : 0);

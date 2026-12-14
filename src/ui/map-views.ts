@@ -1,4 +1,4 @@
-// The views of a map (D395, D396): the ways one map can be seen, chosen with the View button. A view changes nothing
+// The views of a map (D438, D439): the ways one map can be seen, chosen with the View button. A view changes nothing
 // of the map: a planet map's Map, Terrain and Globe are kept on this computer, map by map, out of the undo history
 // and the project. (The space maps' Orbits or Side by side and 3D or Chart are kept with the map, as before: the
 // button calls the same switch.) Only data and pure functions here; the store holds the choices (store.ts).
@@ -51,7 +51,7 @@ export function viewLook(space: Space | null | undefined): TerrainLook | null {
 /** What the globe shows of a map: the Earth, the map's own invented planet, or one of a solar system's planets (null: nothing). */
 export function globeScope(space: MapSpaceRow | null | undefined): 'earth' | 'invented' | 'solar' | null {
   if (!space) return null;
-  // (A solar system of the user's own, D408, has no photographed planets to show as globes: each planet's own map has its globe.)
+  // (A solar system of the user's own, D451, has no photographed planets to show as globes: each planet's own map has its globe.)
   if (space.kind === 'space') return spaceSettingsOf(space)?.catalogue === 'solar' && !spaceSettingsOf(space)?.own ? 'solar' : null;
   if (space.kind !== 'sphere') return null;
   const source = terrainSourceOf(space);

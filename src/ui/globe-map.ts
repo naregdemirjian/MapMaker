@@ -1,7 +1,7 @@
-// The project's map for the globe (D402): drawn flat by the app's own map renderer as pictures for the globe's looks
+// The project's map for the globe (D445): drawn flat by the app's own map renderer as pictures for the globe's looks
 // (the whole world, and when the globe rests, what is in view, sharper, as D127's globe draws it), with their names
 // placed but not drawn: the globe draws them upright over the sphere. Maps of the Earth on the Earth (its shape, relief
-// and coasts are the real Earth's); (D404) maps of an invented planet on that planet. In the app's own bundle: the
+// and coasts are the real Earth's); (D447) maps of an invented planet on that planet. In the app's own bundle: the
 // globe's knows nothing of the app.
 import { store } from './store.ts';
 import { MapRenderer, EXPORT_QUALITY, type PassName } from '../render-engine/map-renderer.ts';
@@ -22,7 +22,7 @@ export const PICTURE_PASSES: Record<MapPicture, PassName[]> = {
   lines: ['borders', 'cities', 'labels'],
 };
 
-/** Why the project's map cannot be laid on the globe's world now (null: it can): the Earth, or (D404) the invented planet. */
+/** Why the project's map cannot be laid on the globe's world now (null: it can): the Earth, or (D447) the invented planet. */
 export function globeMapProblem(world: 'earth' | 'invented' = 'earth'): string | null {
   const w = store.world;
   if (!w) return 'Open a project to lay its map on the globe.';

@@ -1,4 +1,4 @@
-// The globe plan's figures (D400): the concept's frames laid out on pages, photographed, saved as JPEG.
+// The globe plan's figures (D443): the concept's frames laid out on pages, photographed, saved as JPEG.
 //   node figures.mjs <frames folder> <figures folder>
 // The frames are capture.mjs's output (<shot>_960_540_2.png, and photo_1280_720_2.png for the mock-up).
 // Needs python3 with Pillow for the last step (1,800 pixels wide, JPEG quality 84).

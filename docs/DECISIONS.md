@@ -61,7 +61,7 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D408. A solar system of the user's own starts blank: Add star, Add planet, Add moon (11 December 2026)
+### D451. A solar system of the user's own starts blank: Add star, Add planet, Add moon (11 December 2026)
 
 **Why.** The user: "Custom solar systems need to be overhauled completely. It should not start with our current
 solar system. It should start completely blank", with Add star, Add planet, Add moon, an orbit to choose (and a
@@ -96,7 +96,7 @@ orange dwarf at 1 au opened (a frozen world, as its light says: 0.32 of the Eart
 **Limits.** Planets are coloured dots (no looks of their own yet, as the user said); no rings, belts or comets; a
 changed orbit does not change a map made before; side by side and the globe's way out are not for such systems.
 
-### D407. Any map linked to any map; a map's own menu: rename, copy, delete (11 December 2026)
+### D450. Any map linked to any map; a map's own menu: rename, copy, delete (11 December 2026)
 
 **Why.** The user: links by a right click on a map in the Maps list, with copy, delete and rename there; solar
 systems linked to galaxies; and "I really don't like how limiting this is": a planet with no solar system linked to
@@ -124,14 +124,14 @@ row for row; a flat map; the last map; rename), `test/links.test.ts` (9). In the
 page errors: the menu; the Earth linked straight into the Milky Way as "a rogue planet" and its globe offering "Out
 to the galaxy"; the solar system as a star system of the galaxy; a city map as a place in the solar system;
 renamed, copied, deleted and undone; every map deleted and all brought back. Pictures:
-`docs/research/views-links/menu-1` to `menu-4`. Not run: the long suites (one of them had a stale check from D398,
-"Its map" among a country's groups: mended, found by the Windows build of D406).
+`docs/research/views-links/menu-1` to `menu-4`. Not run: the long suites (one of them had a stale check from D441,
+"Its map" among a country's groups: mended, found by the Windows build of D449).
 
 **Limits.** The globe leaves only to the real sky, and shows the real solar system and stars on the way though a
 link skipped them; an invented planet's globe has no way out. A place of its own has no spot on the wider map yet.
 A copy's history stands in the same events as the original's.
 
-### D406. A Mac build; the Windows installer alone in a few minutes (11 December 2026)
+### D449. A Mac build; the Windows installer alone in a few minutes (11 December 2026)
 
 **Why.** The user: "make it compatible for mac"; and the Windows build was too long to wait for.
 
@@ -151,12 +151,12 @@ maximised (the test now allows it, and a failed step closes the app, which had k
 **Not checked.** No real Mac has opened the installers. The long suites were not run on the Mac. Unsigned, a Mac
 refuses the app the first time (right-click, Open; or Privacy & Security, "Open Anyway").
 
-### D399. Links to and among the space maps, and the globe going outward along them (11 December 2026)
+### D442. Links to and among the space maps, and the globe going outward along them (11 December 2026)
 
-**Why.** Step 4 of D395, the last. The user: a map "only becomes connected to something like other planets, or a
+**Why.** Step 4 of D438, the last. The user: a map "only becomes connected to something like other planets, or a
 solar system, or a galaxy … when the user manually connects it"; "and same for star maps and everything like that".
 
-**What.** The same sentence and the same window as D398, one step outward each time (`src/domain/links.ts`):
+**What.** The same sentence and the same window as D441, one step outward each time (`src/domain/links.ts`):
 
 - **A planet map is a planet or moon of a solar system; a solar system is a star of a star map; a star map is a star
   system of a galaxy.** Never the other way round, never a step skipped. Kept as before on the closer map, the thing
@@ -169,13 +169,13 @@ solar system, or a galaxy … when the user manually connects it"; "and same for
 - **Used from both ends**: the crumb ("Earth in The solar system ↗") opens the wider map with the thing chosen and
   in view; the Maps list shows the whole chain as a tree; each space map lists the maps of its things.
 - **The globe goes out as far as the links lead** (`globeReach`; `Reach`, `REACH_KM` in `globe3d/far.ts`): alone, no
-  further than the Moon (D396); linked into a solar system, out to it (it stops 110 times the Earth's distance from
+  further than the Moon (D439); linked into a solar system, out to it (it stops 110 times the Earth's distance from
   the Sun out: the system whole from any side, no star map showing yet); that system linked to a star map, on to
   the stars (150 light-years: their 50 whole, before they fade); that linked to a galaxy, on to the whole galaxy.
   The wheel, the path out (named by where it ends: "Out to the solar system / the stars / the galaxy", its hint
   saying which link takes it further) and films all stop there. A link made, taken away or undone is followed at
   once; a camera further out than it may now be comes back to the whole world. A solar-system map's own globe
-  reaches its system, and further by that map's own links (before, D396, it went all the way by itself).
+  reaches its system, and further by that map's own links (before, D439, it went all the way by itself).
 - **Only to the real sky**: far out the globe draws the Sun's real neighbours and the Milky Way, so it goes on to
   the map of the stars around the Sun and to the Milky Way, not to invented stars or an invented galaxy (those
   links are kept and shown, and the window says the globe does not follow them).
@@ -192,9 +192,9 @@ was by a scratch script); the whole workflow suite and Windows were not run.
 said in the link's note). A solar system's bodies are the real ones, so a planet map is linked as one of them. The
 planet the globe leaves from is the map's own world, whichever body the link names.
 
-### D398. Links between maps: a flat map as a city, a country or an area of another map (11 December 2026)
+### D441. Links between maps: a flat map as a city, a country or an area of another map (11 December 2026)
 
-**Why.** Step 3 of D395. The user: maps connect only "when the user manually connects it. Almost like a link, and
+**Why.** Step 3 of D438. The user: maps connect only "when the user manually connects it. Almost like a link, and
 then they decide on how it is linked up. For example, flat maps, you link it up to a planet map, and then you decide
 if this is a country, city, or whatever. Or you could just choose on the list of preexisting countries/cities/areas
 on the planet map … and if it is not already on the map, you could place it on the map. Or you could do the
@@ -225,12 +225,12 @@ country, the crumb, the tree, the wider map's list, the attach window, unlink an
 workflow suite has a step for it (run with its neighbours; the whole suite not run).
 
 **Known limits.** A map still cannot be deleted. Links to and among the space maps, and the globe going outward
-along them, are step 4 (D399). The linked thing's outline is not drawn on its own flat map, and the flat map's
+along them, are step 4 (D442). The linked thing's outline is not drawn on its own flat map, and the flat map's
 picture is not shown on the wider map: the link joins, it does not copy.
 
-### D397. The projects as a popup: at the start, and over the open project (11 December 2026)
+### D440. The projects as a popup: at the start, and over the open project (11 December 2026)
 
-**Why.** Step 2 of D395. The user: "The projects menu at the start shouldn't be full screen, it should be like
+**Why.** Step 2 of D438. The user: "The projects menu at the start shouldn't be full screen, it should be like
 DaVinci Resolve where it is a popup menu at the start and then you choose the project and then it actually enters
 the full software."
 
@@ -259,9 +259,9 @@ small window and the maximising).
 **Known limits.** A project closed in the desktop app leaves the window full, the popup in its middle (it is not
 made small again). A project's picture shows the map as kept, not the view chosen with the View button.
 
-### D396. The View button, and the globe as a view of the map open (11 December 2026)
+### D439. The View button, and the globe as a view of the map open (11 December 2026)
 
-**Why.** Step 1 of D395. The user: the globe is "simply a view", not a page beside History and Timeline; a "View"
+**Why.** Step 1 of D438. The user: the globe is "simply a view", not a page beside History and Timeline; a "View"
 button at the top right, "very very simple", which "does not change the actual map".
 
 **What.**
@@ -279,7 +279,7 @@ button at the top right, "very very simple", which "does not change the actual m
   the Map panel's place, of the map open, with the lists and Properties round it. It opens over the place the flat
   map looked at, shown as the map is drawn ("Shown as": your map, photo, atlas and the rest). Its Look and its
   Pictures and films open as a sheet at its side; the clock is under it. A planet map has no picker of worlds and
-  goes no farther out than its moon (links will open that, D399); a solar system's Globe view keeps the picker and
+  goes no farther out than its moon (links will open that, D442); a solar system's Globe view keeps the picker and
   the way out to the stars. Taking a tool in hand, or choosing Map or Terrain, returns to the flat map. A kept
   layout of the old Globe studio is dropped.
 
@@ -295,9 +295,9 @@ the Sun). Presentation's preview showed the working view while the button said o
 the Show dialog's box.
 
 **Known limits.** An invented planet's globe has no zoom out yet. A solar system's Globe view still goes out to the
-built-in galaxy whatever is linked (D399 gives it its limits).
+built-in galaxy whatever is linked (D442 gives it its limits).
 
-### D395. Views, links between maps and the projects popup: the plan (11 December 2026)
+### D438. Views, links between maps and the projects popup: the plan (11 December 2026)
 
 **Why.** The user, 11 December: the globe is "simply a view", not a page beside History and Timeline; "you're meant
 to just see the map you made in a global view. It only becomes connected to something like other planets, or a solar
@@ -331,10 +331,10 @@ exports show. A new Earth map has no terrain look of its own: the Terrain view d
 map's bodies are not kept anywhere (a "custom solar system" is the real one's): a planet map links as one of them.
 A map still cannot be deleted (left for its own decision by the flat maps' entry).
 
-**Order.** The View button and the globe as a view (D396); the projects popup (D397); links between flat maps and
-planet maps (D398); links to and among space maps, and the globe leaving its planet along them (D399).
+**Order.** The View button and the globe as a view (D439); the projects popup (D440); links between flat maps and
+planet maps (D441); links to and among space maps, and the globe leaving its planet along them (D442).
 
-### D394. The globe did not appear on Windows graphics cards: its main program read 17 pictures, one too many
+### D437. The globe did not appear on Windows graphics cards: its main program read 17 pictures, one too many
 
 **Why.** The user (11 December), with the first installer that held the globe: it stays at "Reading the pictures".
 
@@ -357,21 +357,21 @@ runs alone in four minutes (the workflow's `check: globe`).
 **Measured.** On Windows through Direct3D: before, never ready (the error after seven starts); after, ready in
 2.2 s, no drawing lost. Pictures at three heights before and after: the same to the last pixel.
 
-**Not known.** How fast it runs on the user's card (their speed test, D401, waits for this build).
+**Not known.** How fast it runs on the user's card (their speed test, D444, waits for this build).
 
-### D393. All the branches joined into one, and a Windows build of it (10 December 2026)
+### D436. All the branches joined into one, and a Windows build of it (10 December 2026)
 
 **Why.** The user (10 December): fold in everything the other sessions made while the globe was built, and make a
 Windows build with all of it.
 
 **What.** `claude/nifty-pascal-tkzcet` now holds it all: the main line (`claude/blissful-ride-vlwibx`, to D388: flat maps
-D380 to D386, the city maps' design D387 and D388), the globe (D400 to D405), a
+D380 to D386, the city maps' design D387 and D388), the globe (D443 to D448), a
 planet's land in detail faster and its close-ups nested (`claude/youthful-ride-mvbzzt`), and the galaxy in three
 dimensions (`claude/epic-hawking-sii9jx`). `main`, `gallant-thompson`, `new-features` and `upbeat-ptolemy` were
 inside already. No session was working when it was joined.
 
-**Numbers.** Two branches had used numbers the main line used too: the close-ups' D370 and D371 are now **D389 and
-D390**; the galaxy's D380 and D381 now **D391 and D392**. Only the lines each branch added were renumbered (entries,
+**Numbers.** Two branches had used numbers the main line used too: the close-ups' D370 and D371 are now **D432 and
+D433**; the galaxy's D380 and D381 now **D434 and D435**. Only the lines each branch added were renumbered (entries,
 comments, test names); those branches' own commits still show the old numbers.
 
 **Settled by hand.** The datasets list and the styles (both sides' entries); the maps list's note (the galaxy's for
@@ -384,14 +384,14 @@ galaxy, now drawn with the galaxy branch's picture (no errors). Here all four in
 25 of 25, the renderer's comparison, workflows 133 of 133 (34 minutes), the desktop app.
 
 **A fault the Windows build found, in a test.** Its machine has no graphics card: there a view of the galaxy still
-being drawn holds the page for more than half a minute, and the galaxy's step (D391) clicked one and gave up. The step
+being drawn holds the page for more than half a minute, and the galaxy's step (D434) clicked one and gave up. The step
 now lets each new view rest before its buttons are used, and its clicks and waits may take five minutes (passed here
 with the machine kept busy, 12.6 minutes). The job's limit is two hours: workflows took 74 minutes there (26 before
 the galaxy's step), the whole build 95. **The Windows build passes** (run 48685132505: every step, the installer).
 
-### D405. The globe, step 5 (G5): camera paths, films, and out past the Moon to the stars and the galaxy
+### D448. The globe, step 5 (G5): camera paths, films, and out past the Moon to the stars and the galaxy
 
-(On the side branch, as D400.) **Why.** D400's step G5: camera paths, the zoom out to the Space maps, films.
+(On the side branch, as D443.) **Why.** D443's step G5: camera paths, the zoom out to the Space maps, films.
 
 **What.** A row **Camera** under the views: **Round the world** (a turn in 48 seconds, westward, so the world is seen
 turning its own way); **Station's orbit** (420 km up, 51.6° to the equator, eastward, round in the time the world's
@@ -429,9 +429,9 @@ moves (as in the Space maps, whose galaxy the graphics card lays: here drawn in 
 **Not done.** Close to the galaxy's plane its picture would blur, so it is not shown there; the sky between is the
 Earth's (right in its directions, its stars as seen from here). Not measured on a graphics card.
 
-### D404. The globe, step 4 (G4): any world: the planets, your invented planet, rings, and a look editor
+### D447. The globe, step 4 (G4): any world: the planets, your invented planet, rings, and a look editor
 
-(On the side branch, as D400.) **Why.** D400's step G4: "the project's invented planets, the real planets, rings;
+(On the side branch, as D443.) **Why.** D443's step G4: "the project's invented planets, the real planets, rings;
 the planet look editor".
 
 **What.** A row **The world** heads the Look panel: Earth, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and
@@ -469,9 +469,9 @@ it looks hazier than the Earth. A generated planet (D97) takes the Earth's day, 
 all your planets (kept looks by name). A small lit sliver of ring beside a planet's rim, between it and its shadow on the
 rings, is true. Not measured on a graphics card.
 
-### D403. The globe, step 3 (G3): the Moon and the shadows: eclipses found and seen, both ways
+### D446. The globe, step 3 (G3): the Moon and the shadows: eclipses found and seen, both ways
 
-(On the side branch, as D400.) **Why.** D400's step G3: "the Moon; eclipses both ways; the corona; earthshine; the Sun
+(On the side branch, as D443.) **Why.** D443's step G3: "the Moon; eclipses both ways; the corona; earthshine; the Sun
 and Moon views". The Moon, both shadows and earthshine were drawn since G1; nothing found an eclipse or showed one.
 
 **What.** Two views more: **Earth and Moon** (side by side, lit as they are at that moment: seen from beyond the one
@@ -506,9 +506,9 @@ In the test browser at 1,916 × 1,118: both views and the buttons through seven 
 **Seen, not mended**: at totality the sky is black and starry (the air's light is reckoned once scattered, so the
 shadowed air gives none; the true sky is deep blue with a few stars); city lights close in are soft blots (G1).
 
-### D402. The globe, step 2 (G2): your map on the globe, in six looks, its names upright
+### D445. The globe, step 2 (G2): your map on the globe, in six looks, its names upright
 
-(On the side branch, as D400.) **Why.** D400's step G2: "see the map, atlas, tint, night and glass looks made from
+(On the side branch, as D443.) **Why.** D443's step G2: "see the map, atlas, tint, night and glass looks made from
 their own map, names upright; change a look and keep it".
 
 **What.** "Your map" heads the Look panel: six looks (Photo, as before; **Map**, as drawn, under a lamp; **Atlas**,
@@ -542,12 +542,12 @@ Space on the globe ran the clock without the panel knowing (G1); names hung over
 **Seen, not mended**: looking ahead from low, the near ground is softer than straight down (one picture serves
 the whole view, to the horizon).
 
-### D401. The globe, step 1 (G1): a Globe studio, the Earth in space with the real Sun for any date and time
+### D444. The globe, step 1 (G1): a Globe studio, the Earth in space with the real Sun for any date and time
 
-(On the side branch, as D400.) **Why.** The user (10 December): "Ok lets build it", every step in this session.
-D400's three choices were not answered: its recommendations are taken, as near as the app allows.
+(On the side branch, as D443.) **Why.** The user (10 December): "Ok lets build it", every step in this session.
+D443's three choices were not answered: its recommendations are taken, as near as the app allows.
 
-**What.** A sixth studio, **Globe** (Alt+6; a studio rather than D400's tab: the app's pages are studios), its own
+**What.** A sixth studio, **Globe** (Alt+6; a studio rather than D443's tab: the app's pages are studios), its own
 panels: the globe, Look, Speed and pictures, Time. Nothing of a project is read or written; a session never opens
 in it; away from it nothing is drawn; Space, arrows and Delete there never reach the map. Its code (110 KB) loads on
 first opening. The **pictures ship with the app** (`data/globe`, 16 MB, not 30: WebP, and the stars split): there is
@@ -578,9 +578,9 @@ lights are twice as bright: the towns between the cities show, as in NASA's pict
 **Tried and not kept**: the stars from the 4,096 picture alone (close in, a grid of dots in square glows); at the
 poles, a wider box alone (still twice the stars).
 
-### D400. The globe: the Earth and any planet as a sphere, with the real Sun and Moon: a plan (not built yet)
+### D443. The globe: the Earth and any planet as a sphere, with the real Sun and Moon: a plan (not built yet)
 
-(Numbered D400 because it was made on a side branch, `claude/side-17968754092507`, beside the main line's D384 onward;
+(Numbered D443 because it was made on a side branch, `claude/side-17968754092507`, beside the main line's D384 onward;
 renumber it if the lines are joined.)
 
 **Why.** The user (10 December): a map of the Earth as a sphere for space maps, with a photographic view, the Sun in
@@ -616,9 +616,9 @@ its edge as the Sun view (the air's ring too thin to see; now a crescent beside 
 **For the user to choose** (recommendations first): a Globe tab of its own; the pictures (about 30 MB) downloaded on
 first use; built whenever the user says.
 
-### D392. The galaxy close in: close maps, a thin sheet in the plane, single stars, dark clouds
+### D435. The galaxy close in: close maps, a thin sheet in the plane, single stars, dark clouds
 
-**Why.** D391's known fault: close in, the galaxy was soft (its maps hold 70 light-years a texel while working, 35 in
+**Why.** D434's known fault: close in, the galaxy was soft (its maps hold 70 light-years a texel while working, 35 in
 a render), and at a slant each speck of the maps, carried up through the layers, showed as a streak.
 
 **What.**
@@ -637,7 +637,7 @@ a render), and at a slant each speck of the maps, carried up through the layers,
   times brighter; a class comes in as its cells grow from 2 to 7 pixels apart, so the closer the view the more stars.
   Where the disc is bright, more; blue-white in the arms, yellow-white elsewhere, some orange; dimmed by the dust in
   front. The glow gives up the light they take (4.5 % a class), so the galaxy is as bright from afar as before.
-- **Mended (D391)**: on a card too slow for the view (frames seconds apart, as without a graphics card) the working
+- **Mended (D434)**: on a card too slow for the view (frames seconds apart, as without a graphics card) the working
   view stayed at full size, its rule counting only frames under 2 s apart; it now counts every frame asked for while
   the view is being drawn, and paints a close map in fewer rows a frame there.
 
@@ -656,7 +656,7 @@ alike and many orange (glitter).
 **Known faults.** Close in, dark clouds let more light through than the same dust spread evenly, so a lane is a
 little lighter there than from afar. The flat render is still a picture: zoomed past its pixels it shows them.
 
-### D391. The Milky Way overhauled: a galaxy in three dimensions, rendered as a photograph, seen flat as the map
+### D434. The Milky Way overhauled: a galaxy in three dimensions, rendered as a photograph, seen flat as the map
 
 **Why.** The user (10 December): "complete overhaul of the milky way thing": in three dimensions; "render" instead of
 bake, worked on until it looks like a real photograph of the galaxy; that render saved, opened at any time, and the
@@ -694,10 +694,10 @@ then speed while working; and a look of the galaxy map's own, not the star map's
 near the Sun; a render made, kept, seen flat, zoomed, 3D and back; the look panel; the workflow's Milky Way step alone.
 **Not kept.** A log curve metered on the mean light (edge on, burnt white); dust as thin as the young stars (the lane
 a bright orange line). **Known faults.** Close in the galaxy is soft (maps of 70 light-years a pixel at work, 35 in a
-render; mended in D392). A render takes minutes in the test browser (no graphics card); on a card it should take seconds (not
+render; mended in D435). A render takes minutes in the test browser (no graphics card); on a card it should take seconds (not
 measured).
 
-### D390. A planet's close-ups drawn nested, as the Earth's: zooming out keeps the detail
+### D433. A planet's close-ups drawn nested, as the Earth's: zooming out keeps the detail
 
 **Why.** The user, 10 December 2026, with two pictures: close in a planet looks good, "zoom out a tiny bit more and it
 looks awful": blobs. The detail is to stay at every zoom, as in the Earth's terrain view; while a picture is being
@@ -737,7 +737,7 @@ of the wheel out (1.19 times the view each) it no longer did, and the map drew t
 **Tests.** `planet-closeup` (levels handed over as their own close-ups', to the bit; in hand; stopped, continued),
 `planet-closeup-map` (a little at a time the same; given up), `workflows` (two turns out: close-ups only).
 
-### D389. A planet's land in detail made faster again: twelve changes, the same land to the last bit
+### D432. A planet's land in detail made faster again: twelve changes, the same land to the last bit
 
 **Why.** The user's choice of 5 December 2026 (speed), the third of the three asked for on 9 December. **What a user
 could see:** Standard, High and the first close-up after them ready sooner; less memory at High's peak. Where the

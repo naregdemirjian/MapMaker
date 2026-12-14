@@ -16,7 +16,7 @@ change it when the user changes a wish.
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
 
-**Speed (D345, D389)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly:
+**Speed (D345, D432)**: High takes about 3 minutes on the user's computer. The model's core is WebAssembly:
 **change `lem.ts` or `erode.ts`'s routing and you must change `detail/wasm/lem.c` alike and run
 `scripts/build-lem-wasm.sh`**. Time things in the app (`kit/speed.e2e.ts`); prove the same land there
 (`kit/same.e2e.ts`).
@@ -77,7 +77,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Interface, Earth maps, tools, presentation, export. Planet work only as the user asks.
 - Find faults by looking, in a test browser (`e2e/_*.mjs`, D353).
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
-- **The terrain view matters most to the user** (the Earth's: D355 to D360; planets' close-ups: D390). Judge
+- **The terrain view matters most to the user** (the Earth's: D355 to D360; planets' close-ups: D433). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
 - **Story line** (plan D377; `docs/research/storyline/`): steps 1 and 2 done (D378, D379). Next: sections, who takes
   part, lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
@@ -86,14 +86,14 @@ temperature; more hotspot groups; the supercontinent event's mark.
   The plan's "later" waits for the user.
 - **City maps** (design D387, D388, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user. Real cities
   measured: `docs/research/city-maps/real/`.
-- **The globe** (D400 to D405, `docs/GLOBE_PLAN.md`): done. 60 fps first. A program reads 16 pictures at most
-  (D394: Direct3D; the build's `check: globe`, 4 minutes).
-- **Views and links (the user, 11 December; plan D395, built D396 to D399, `docs/VIEWS_AND_LINKS_PLAN.md`)**: a view is a way to see a
+- **The globe** (D443 to D448, `docs/GLOBE_PLAN.md`): done. 60 fps first. A program reads 16 pictures at most
+  (D437: Direct3D; the build's `check: globe`, 4 minutes).
+- **Views and links (the user, 11 December; plan D438, built D439 to D442, `docs/VIEWS_AND_LINKS_PLAN.md`)**: a view is a way to see a
   map (the View button, top right: map, terrain, globe) and changes nothing of it; the globe is a view, not a studio.
-  Maps connect only by links the user makes, **any map to any map** (D407; a right click on a map: rename, copy,
+  Maps connect only by links the user makes, **any map to any map** (D450; a right click on a map: rename, copy,
   link, delete); the globe zooms out only as far as they lead. The projects are a popup at the start.
-- **Custom solar systems (D408)** start blank: the user adds stars, planets, moons.
-- **Galaxy maps (D391, D392)**: 3D, as photographs.
+- **Custom solar systems (D451)** start blank: the user adds stars, planets, moons.
+- **Galaxy maps (D434, D435)**: 3D, as photographs.
 
 ## The user
 

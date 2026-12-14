@@ -1,4 +1,4 @@
-// Links between maps (D398; the plan D395, docs/VIEWS_AND_LINKS_PLAN.md; freed in D407: any map may be linked to any
+// Links between maps (D441; the plan D438, docs/VIEWS_AND_LINKS_PLAN.md; freed in D450: any map may be linked to any
 // other, whatever their sorts, and as a place of its own tied to nothing there). Maps stand alone until the user joins two
 // with a link, which says one sentence: "this map is ⟨a thing⟩ on ⟨another map⟩". A flat map is a country, a city or
 // an area of a planet map (or of a wider flat map). The link is kept on the closer map (the wider map's id in its
@@ -10,11 +10,11 @@ import { worldSettings, spaceSettingsOf, type MapLink } from '../world-model/wor
 import { run, insertEntity, type CommandResult } from './commands.ts';
 
 export type LinkKind = MapLink['kind'];
-/** A thing a map can be: a country or city of the project, an area drawn on a map, or (D399) a body or star of a space map. */
+/** A thing a map can be: a country or city of the project, an area drawn on a map, or (D442) a body or star of a space map. */
 export type LinkThing = { entity: string } | { feature: string } | { body: number; name: string };
 
 /**
- * What the link window is asked (D398): from the closer map ("this map is…"), or from a thing chosen on the wider
+ * What the link window is asked (D441): from the closer map ("this map is…"), or from a thing chosen on the wider
  * map `on`: a new map of it, or one that exists linked to it.
  */
 export type LinkAsk = { mode: 'map'; spaceId: string } | { mode: 'create' | 'attach'; thing: LinkThing; on: string };
@@ -46,7 +46,7 @@ export function mapSort(space: MapSpaceRow): MapSort {
 }
 
 /**
- * What a map can be on another (D407: by the wider map alone, whatever sort the closer one is; the user decides what
+ * What a map can be on another (D450: by the wider map alone, whatever sort the closer one is; the user decides what
  * makes sense): a city, a country or an area of a planet map or a flat map; a planet or moon of a solar system; a star
  * of a star map; a star system of a galaxy; and on any map a place of its own, tied to nothing there (a planet with no
  * solar system in a galaxy, a station in a solar system). The likeliest first.
@@ -224,7 +224,7 @@ export function unlinkMap(world: World, spaceId: string): CommandResult<true> {
 }
 
 /**
- * (D399, D407) How far the globe of a map may be left outward: nothing beyond the planet and its moon unless the map
+ * (D442, D450) How far the globe of a map may be left outward: nothing beyond the planet and its moon unless the map
  * is linked on, and then as far as the widest map above it, whatever steps lie between: to a solar system, out to it;
  * to the stars around the Sun, on to the stars; to the Milky Way, on to the galaxy. A solar-system map's own globe
  * starts in its system. The globe draws the real sky out there (the Sun's neighbours, the Milky Way): it goes out only
@@ -237,7 +237,7 @@ export function globeReach(world: World, space: MapSpaceRow | null | undefined):
   let reach: GlobeReach = 'moon';
   for (let at: MapSpaceRow | null = space ?? null, n = 0; at && n < 100; n++) {
     const sort = mapSort(at), sp = spaceSettingsOf(at);
-    // (A solar system of the user's own, D408, is not the real sky either.)
+    // (A solar system of the user's own, D451, is not the real sky either.)
     if (sort === 'solar' && !sp?.own) reach = widerReach(reach, 'solar');
     else if (sort === 'stars' && sp?.catalogue === 'nearby') reach = widerReach(reach, 'stars');
     else if (sort === 'galaxy' && (sp?.galaxy?.kind ?? 'milkyway') === 'milkyway') reach = widerReach(reach, 'galaxy');
@@ -246,7 +246,7 @@ export function globeReach(world: World, space: MapSpaceRow | null | undefined):
   return reach;
 }
 
-/** (D407) A map under a new name: its row, and the body that carries its name where it still did. */
+/** (D450) A map under a new name: its row, and the body that carries its name where it still did. */
 export function renameMap(world: World, spaceId: string, name: string): CommandResult<true> {
   const sp = world.get('map_space', spaceId), to = name.trim().slice(0, 120);
   if (!sp) throw new Error('That map no longer exists.');

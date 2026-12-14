@@ -1,6 +1,6 @@
 // Builds the two runnable parts of Map Maker:
 //   dist/ui/      the browser interface (React + map engine), one bundled script, the planet engine's worker, the finer heights' worker
-//                 and the globe (D401: its own script, loaded when its studio first opens)
+//                 and the globe (D444: its own script, loaded when its studio first opens)
 //   dist/server.mjs  the local data service (Node built-ins only, no native modules)
 //   dist/desktop/main.mjs  the desktop app (Electron main process hosting the same service)
 // Both are self-contained, so the dist folder runs on any machine with Node.js >= 22.18.
@@ -55,7 +55,7 @@ await build({
   logLevel: 'warning',
 });
 
-// The globe (D401): its own bundle, loaded only when the Globe studio first opens (the app's own does not grow).
+// The globe (D444): its own bundle, loaded only when the Globe studio first opens (the app's own does not grow).
 await build({
   entryPoints: [join(root, 'src/globe3d/entry.ts')],
   bundle: true,

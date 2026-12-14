@@ -1,4 +1,4 @@
-// Eclipses found by the globe (D403), against NASA's (Espenak's catalogues): their greatest moments, kinds and places.
+// Eclipses found by the globe (D446), against NASA's (Espenak's catalogues): their greatest moments, kinds and places.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findEclipse, syzygy, type Eclipse } from '../src/globe3d/eclipses.ts';

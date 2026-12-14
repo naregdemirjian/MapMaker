@@ -1,4 +1,4 @@
-// A solar system of the user's own (D408): blank at first; a star, a planet and a moon added, the usual being the Sun,
+// A solar system of the user's own (D451): blank at first; a star, a planet and a moon added, the usual being the Sun,
 // the Earth's orbit and the Moon's; where they are by Kepler's laws; changed and removed; a planet's map made with it
 // by the planet maker from its orbit and size; a map linked as a planet that is new there.
 import { test } from 'node:test';

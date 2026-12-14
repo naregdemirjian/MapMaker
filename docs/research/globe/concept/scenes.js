@@ -1,4 +1,4 @@
-// The concept pictures' scenes for the globe plan (D400): loads the pictures, sets up each shot (where the camera,
+// The concept pictures' scenes for the globe plan (D443): loads the pictures, sets up each shot (where the camera,
 // the Sun and the Moon are, at a real moment), draws it with globe.js and adds what is drawn flat on top (names,
 // orbits). Bundled by capture.mjs with esbuild; the app's own decoders read its terrain, countries and places.
 import { Globe } from './globe.js';

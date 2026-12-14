@@ -392,7 +392,7 @@ export function FeaturePanel({ id }: { id: string }) {
       <label>Notes<textarea rows={4} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== f.notes && s.execute((wd) => cmd.updateFeature(wd, id, { notes }))} /></label>
       <PicturesSection holder={{ kind: 'feature', id }} />
       <button className="danger" onClick={() => { if (confirm(`Delete "${f.name}" and all its shapes?`)) { s.execute((wd) => cmd.deleteFeatures(wd, [id])); s.set({ selection: null }); } }} data-testid="feature-delete">Delete</button>
-      {/* (D398) An area's own maps: a new one, or one that exists linked to it. */}
+      {/* (D441) An area's own maps: a new one, or one that exists linked to it. */}
       {kind === 'area' && <ThingMaps thing={{ feature: id }} />}
     </div>
   );

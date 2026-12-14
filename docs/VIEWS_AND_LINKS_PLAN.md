@@ -1,4 +1,4 @@
-# Views, links between maps, the projects popup: the plan (D395)
+# Views, links between maps, the projects popup: the plan (D438)
 
 The user's wish of 11 December 2026. In the user's words: the globe "is simply a view"; "you're meant to just see the
 map you made in a global view. It only becomes connected to something like other planets, or a solar system, or a
@@ -82,10 +82,10 @@ One sentence, the same everywhere: **"This map is ⟨a thing⟩ on ⟨another ma
 - **The globe follows links**: a planet map linked into a solar system can be left outward to it; that system linked
   to a star map, on to the stars; that to a galaxy, on to the galaxy.
 
-A solar system of the user's own starts blank and holds only what is added (D408): a planet map is linked there as
+A solar system of the user's own starts blank and holds only what is added (D451): a planet map is linked there as
 one of its planets, or as a new one made with the link; the real solar system's bodies are the real ones.
 
-**Freed on 11 December (D407), at the user's wish**: the ladder above is only the usual way. Any map can be linked
+**Freed on 11 December (D450), at the user's wish**: the ladder above is only the usual way. Any map can be linked
 to any other as "a place of its own" (a planet straight into a galaxy, a station's map into a solar system), and a
 map has its own menu (right click in the Maps list): rename, copy, link, delete.
 
@@ -99,10 +99,10 @@ map has its own menu (right click in the Maps list): rename, copy, link, delete.
 
 ## Order of building
 
-1. The View button; the globe as a view (D396).
-2. The projects popup (D397).
-3. Links between flat maps and planet maps, both ways (D398).
-4. Links to and among space maps; the globe leaving its planet along them (D399).
+1. The View button; the globe as a view (D439).
+2. The projects popup (D440).
+3. Links between flat maps and planet maps, both ways (D441).
+4. Links to and among space maps; the globe leaving its planet along them (D442).
 
 All four are built (11 December 2026). What was found on the way: the globe follows links only to the real sky (the
 stars around the Sun, the Milky Way), since that is what it draws far out; an invented planet's globe has no way out.

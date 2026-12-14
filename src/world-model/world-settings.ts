@@ -55,17 +55,17 @@ export interface WorldSettings {
   statistics?: Statistic[];
   /** Where the map's one light comes from (D186), degrees (0 from the right, 90 from above): shadows and bevels that take it. */
   light?: number;
-  /** What this map is on the map it is linked to (D398; that map is the row's `parent_space_id`). */
+  /** What this map is on the map it is linked to (D441; that map is the row's `parent_space_id`). */
   link?: MapLink;
 }
 
 /**
- * A link between two maps (D398), made by the user alone: "this map is ⟨a thing⟩ on ⟨another map⟩". Kept on the
- * closer map. A flat map is a country, a city or an area of a planet map or of a wider flat map; (D399) a planet map
+ * A link between two maps (D441), made by the user alone: "this map is ⟨a thing⟩ on ⟨another map⟩". Kept on the
+ * closer map. A flat map is a country, a city or an area of a planet map or of a wider flat map; (D442) a planet map
  * is a body of a solar system, a solar system a star of a star map, a star map a system of a galaxy.
  */
 export interface MapLink {
-  /** ('part', D407: a place of its own on the wider map, tied to nothing there; `name` says what, if the user wishes.) */
+  /** ('part', D450: a place of its own on the wider map, tied to nothing there; `name` says what, if the user wishes.) */
   kind: 'country' | 'city' | 'area' | 'body' | 'star' | 'system' | 'part';
   /** The country or city (a thing of the whole project). */
   entity?: string;
@@ -191,7 +191,7 @@ export function sculptOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kin
  */
 export interface SpaceSettings {
   catalogue: 'nearby' | 'solar' | 'invented' | 'galaxy'; radiusLy: number; scale?: 'true' | 'compressed';
-  /** A solar system of the user's own (D408): only the stars, planets and moons added to it. None: the real one. */
+  /** A solar system of the user's own (D451): only the stars, planets and moons added to it. None: the real one. */
   own?: OwnSystem;
   /** The solar system where its bodies are (with their orbits), or side by side (D133). */
   layout?: 'orbits' | 'side-by-side';
@@ -212,7 +212,7 @@ export function spaceSettingsOf(space: MapSpaceRow | null | undefined): SpaceSet
   if (!space || space.kind !== 'space') return null;
   const o = (worldSettings(space) as { space?: Partial<SpaceSettings> }).space ?? {};
   const look = skyLookOf(o.look);
-  // (A system of one's own, D408: where its bodies are; side by side is the real system's.)
+  // (A system of one's own, D451: where its bodies are; side by side is the real system's.)
   if (o.catalogue === 'solar' && o.own && typeof o.own === 'object') { const own = ownSystemOf(o.own); return { catalogue: 'solar', radiusLy: ownRadius(own), scale: o.scale === 'true' ? 'true' : 'compressed', layout: 'orbits', own, look }; }
   if (o.catalogue === 'solar') return { catalogue: 'solar', radiusLy: 50, scale: o.scale === 'true' ? 'true' : 'compressed', layout: o.layout === 'side-by-side' ? 'side-by-side' : 'orbits', row: solarRowOf(o.row), look };
   if (o.catalogue === 'invented') {

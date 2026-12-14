@@ -33,7 +33,7 @@ export interface ServerOptions {
   /** Show the system's folder picker (the desktop app provides Electron's); returns the chosen path or null. */
   chooseFolder?: (start?: string) => Promise<string | null>;
   /**
-   * (D397) The desktop app's window opens small, with the projects alone in it, and is made full once a project is
+   * (D440) The desktop app's window opens small, with the projects alone in it, and is made full once a project is
    * open (as in DaVinci Resolve). The browser version has no window of its own to size.
    */
   windowFull?: () => void;

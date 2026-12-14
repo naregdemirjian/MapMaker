@@ -1,4 +1,4 @@
-# The globe: your map as a planet, with the real Sun and Moon (D400, 10 December 2026)
+# The globe: your map as a planet, with the real Sun and Moon (D443, 10 December 2026)
 
 A plan, not built. Concept pictures: `docs/research/globe/figures/`. A concept renderer drew every planet, shadow
 and sky in them from real data; they are not the app (code and credits: `docs/research/globe/concept/`). Worked out
@@ -172,7 +172,7 @@ estimate is that range, at 1,920 × 1,080:
 | The Earth by day (Blue Marble, 2004) and at night (Black Marble, 2016), 8k; 500 m for close regions | NASA, through GIBS | NASA pictures: free to use, with credit |
 | Clouds 8k; Mars, Venus, Jupiter, Saturn and its rings, 2k | Solar System Scope | CC BY 4.0: credit |
 | The Moon: colour 4k, heights | NASA Scientific Visualization Studio (CGI Moon Kit, from LRO) | free to use, with credit |
-| Stars 4k | NASA Scientific Visualization Studio, Deep Star Maps 2020 (Gaia DR2: ESA/Gaia/DPAC) | credit as asked; Gaia's data are CC BY-NC 3.0 IGO: no use that is sold without ESA's leave (D401) |
+| Stars 4k | NASA Scientific Visualization Studio, Deep Star Maps 2020 (Gaia DR2: ESA/Gaia/DPAC) | credit as asked; Gaia's data are CC BY-NC 3.0 IGO: no use that is sold without ESA's leave (D444) |
 | Heights, borders, places, rivers | The app's own data | as today |
 
 The download for the photo look: about 30 MB (day 4.8, night 2.6, clouds 11.1, Moon 2.7, stars about 8 once
@@ -199,7 +199,7 @@ packed). Detail regions: about 3 MB each.
   large download.
 - **Real clouds of a chosen day**: NASA has a picture of every day, but separating cloud from ground was not tried.
 - **Aurora**: not tried.
-- **The handover to the Space maps** (matching scale and brightness): built (D405); not measured on a graphics card.
+- **The handover to the Space maps** (matching scale and brightness): built (D448); not measured on a graphics card.
 
 ## The steps
 
@@ -208,11 +208,11 @@ size. Kept maps and planets unchanged; no other part of the app changes.
 
 | # | Step | After it, the user can | Sessions |
 |---|---|---|---|
-| G1 | The globe and the real Sun (**done**, D401: a Globe studio) | open a Globe tab; see the Earth as a photo for any date and time (day and night, air, clouds, city lights, stars); move freely. **First: the frame meter and a test of speed on the user's PC**; then the savings P3 to P12 as the measurements ask | 2 to 3 |
-| G2 | Your map on the globe (**done**, D402) | see the map, atlas, tint, night and glass looks made from their own map, names upright; change a look and keep it | 2 |
-| G3 | The Moon and the shadows (**done**, D403) | the Moon; eclipses both ways; the corona; earthshine; the Sun and Moon views | 2 |
-| G4 | Any world (**done**, D404) | the project's invented planets (their cells' pixels show below about 1,500 km: not mended), the real planets, rings; the planet look editor | 2 |
-| G5 | Films (**done**, D405) | camera paths (orbit, station, following the shadow, out to the galaxy); the zoom out to the Space maps (the galaxy's picture not shown close to its plane, where it blurs); pictures and video out | 2 to 3 |
+| G1 | The globe and the real Sun (**done**, D444: a Globe studio) | open a Globe tab; see the Earth as a photo for any date and time (day and night, air, clouds, city lights, stars); move freely. **First: the frame meter and a test of speed on the user's PC**; then the savings P3 to P12 as the measurements ask | 2 to 3 |
+| G2 | Your map on the globe (**done**, D445) | see the map, atlas, tint, night and glass looks made from their own map, names upright; change a look and keep it | 2 |
+| G3 | The Moon and the shadows (**done**, D446) | the Moon; eclipses both ways; the corona; earthshine; the Sun and Moon views | 2 |
+| G4 | Any world (**done**, D447) | the project's invented planets (their cells' pixels show below about 1,500 km: not mended), the real planets, rings; the planet look editor | 2 |
+| G5 | Films (**done**, D448) | camera paths (orbit, station, following the shadow, out to the galaxy); the zoom out to the Space maps (the galaxy's picture not shown close to its plane, where it blurs); pictures and video out | 2 to 3 |
 
 About ten to twelve sessions' work, all in one session (the user, 10 December). The shortest way to a beautiful,
 fast Earth: G1 alone.
@@ -225,7 +225,7 @@ fast Earth: G1 alone.
    shipped inside the app.
 3. **When to build**: whenever the user says. It depends on nothing else in progress, and nothing depends on it.
 
-Not answered; built with the recommendations as near as the app allows (D401): a studio of its own (the app's pages
+Not answered; built with the recommendations as near as the app allows (D444): a studio of its own (the app's pages
 are studios), and the pictures shipped with the app (16 MB once packed), as there is no place to download them from.
 
 ## Learned from others (read, not tried)

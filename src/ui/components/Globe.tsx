@@ -1,4 +1,4 @@
-// The Globe view (D401; a view of the map open and no longer a studio, D396): the globe itself with its overlays
+// The Globe view (D444; a view of the map open and no longer a studio, D439): the globe itself with its overlays
 // (how it is shown, views to go to, where the camera is, the frame meter, the loading), its look, its time, and its
 // speed and pictures. The globe is drawn by its own bundle (src/globe3d/), loaded the first time the view is chosen;
 // these only set and show (globe-state.ts).
@@ -22,7 +22,7 @@ const km = (v: number) => (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v.
 const fig = (v: number) => (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-GB'));
 const LY = 9.4607304725808e12;
 /**
- * (D405) Where the camera is: near, its height and the place under it; far out (past the Moon), how far it is from the
+ * (D448) Where the camera is: near, its height and the place under it; far out (past the Moon), how far it is from the
  * world, in millions or billions of km, then light-years.
  */
 function whereText(alt: number, lon: number, lat: number, world: string): string {
@@ -33,7 +33,7 @@ function whereText(alt: number, lon: number, lat: number, world: string): string
   return `${alt < 0.95 * LY ? (alt / LY).toFixed(2) : fig(alt / LY)} light-years from ${from}`;
 }
 
-/** (D405) The camera's paths: each started from where the camera is; the one running clicked again, or the camera moved, stops it. */
+/** (D448) The camera's paths: each started from where the camera is; the one running clicked again, or the camera moved, stops it. */
 const PATHS: Array<{ id: Exclude<PathKind, 'still'>; name: string; hint: string; earth?: boolean; far?: boolean }> = [
   { id: 'orbit', name: 'Round the world', hint: 'The camera goes round the world, one turn in 48 seconds (click again, or move the camera, to stop)' },
   { id: 'station', name: 'Station’s orbit', hint: 'The camera rides a space station’s orbit from the place under it: 420 km up, round in 93 minutes by the clock, looking the way the camera looked (from further, ahead to the horizon; right-drag looks around without stopping it; the clock runs at a minute a second if it was stopped)' },
@@ -41,7 +41,7 @@ const PATHS: Array<{ id: Exclude<PathKind, 'still'>; name: string; hint: string;
   { id: 'out', name: 'Out to the galaxy', far: true, hint: 'The camera goes out, ten times further every two seconds: past the Moon to the planets, the nearby stars and the whole Milky Way, half a minute away (scroll out to go there by hand)' },
 ];
 /**
- * (D399) The way out by how far the map's links lead: its name, where it ends, and what would take it further.
+ * (D442) The way out by how far the map's links lead: its name, where it ends, and what would take it further.
  */
 const OUT: Record<Exclude<Reach, 'moon'>, { name: string; scroll: string; hint: string }> = {
   solar: { name: 'Out to the solar system', scroll: 'out to the solar system', hint: 'The camera goes out, ten times further every two seconds: past the Moon to the whole solar system (scroll out to go there by hand). It stops there: link the solar system’s map to a map of the nearby stars to go on to the stars' },
@@ -56,14 +56,14 @@ function keptSheet(): Sheet | null {
 }
 
 /**
- * The Globe view (D396): the globe in the map's place, of the map open, with what belongs to it and comes and goes
+ * The Globe view (D439): the globe in the map's place, of the map open, with what belongs to it and comes and goes
  * with it: over it, how it is shown, the places to go, the camera's paths; beside it when asked for, its look, or its
  * pictures and films; under it, its clock.
  */
 export function GlobePanel() {
   const g = useGlobe();
   const s = useStore(), spaceId = s.spaceId;
-  // (D399) How far out this map's links lead: found again when a link is made or taken away.
+  // (D442) How far out this map's links lead: found again when a link is made or taken away.
   const reach = s.world ? globeReach(s.world, s.world.get('map_space', spaceId)) : 'moon';
   const box = useRef<HTMLDivElement>(null);
   const [sheet, setSheetNow] = useState<Sheet | null>(keptSheet);
@@ -167,7 +167,7 @@ const LOOK_NAMES: Partial<Record<GlobeSettings['mapLook'], string>> = { photo: '
 
 const ECLIPSE_TYPES: Record<string, string> = { total: 'Total', annular: 'Ring-shaped', partial: 'Partial', penumbral: 'Faint (penumbral)' };
 
-/** The eclipse gone to (D403): which, when, where it is greatest, and from where to see it. */
+/** The eclipse gone to (D446): which, when, where it is greatest, and from where to see it. */
 function EclipseNote({ e }: { e: NonNullable<GlobeUi['eclipse']> }) {
   const d = new Date(Math.round(e.time / 60000) * 60000);   // (to the nearest minute)
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -229,7 +229,7 @@ function Check({ label, value, onChange, testId, hint }: { label: string; value:
   );
 }
 
-/** (D404) A colour chosen, and how strongly it is laid on where it has a strength (0: as made). */
+/** (D447) A colour chosen, and how strongly it is laid on where it has a strength (0: as made). */
 function Colour({ label, value, def, onChange, testId, hint, amount }: {
   label: string; value: string; def: string; onChange: (v: string) => void; testId: string; hint?: string;
   amount?: { value: number; def: number; onChange: (v: number) => void; testId: string };
@@ -249,7 +249,7 @@ function Colour({ label, value, def, onChange, testId, hint, amount }: {
   );
 }
 
-/** (D404) The invented planet's looks kept by name: shown again, or let go; the look now kept. */
+/** (D447) The invented planet's looks kept by name: shown again, or let go; the look now kept. */
 function KeptLooks({ looks }: { looks: GlobeUi['looks'] }) {
   const [name, setName] = useState('');
   const keep = () => { if (name.trim()) { keepLook(name); setName(''); } };
@@ -295,7 +295,7 @@ export function GlobeLookPanel() {
   const hasAir = own ? invented.air : GLOBE_WORLDS.find((w) => w.id === s.world)?.air ?? true;
   return (
     <div className="globe-settings" data-testid="globe-look">
-      {/* (D396) A planet map's globe is its own world; a solar system's shows one of its planets, chosen here. */}
+      {/* (D439) A planet map's globe is its own world; a solar system's shows one of its planets, chosen here. */}
       {(scope === 'solar' || own) && <Section title={scope === 'solar' ? 'The planet' : 'Your planet'}>
         {scope === 'solar' && <div className="globe-looks" role="group" aria-label="The world shown">
           {GLOBE_WORLDS.map((w) => <button key={w.id} className={`small ${s.world === w.id ? 'on' : ''}`} title={w.id === 'earth' ? 'The Earth, from NASA’s pictures of the day and of the night' : `${w.name} where it really is for the date, turning as it does, lit by the Sun (Solar System Scope’s picture, from NASA’s)`} onClick={() => set({ world: w.id })} data-testid={`globe-world-${w.id}`}>{w.name}</button>)}
@@ -411,7 +411,7 @@ const PICTURES: Array<{ id: string; name: string; size: [number, number] | null 
   { id: '4k', name: '3,840 × 2,160', size: [3840, 2160] },
 ];
 
-// ---------------------------------------------------------------- films (D405)
+// ---------------------------------------------------------------- films (D448)
 const FILM_PATHS: Array<{ id: PathKind; name: string; earth?: boolean; far?: boolean }> = [
   { id: 'still', name: 'Still, where it is' },
   { id: 'orbit', name: 'Round the world' },
@@ -441,7 +441,7 @@ function timeLeft(ms: number): string {
   return m < 60 ? `${m} minute${m === 1 ? '' : 's'}` : `${(m / 60).toFixed(1)} hours`;
 }
 
-/** (D405) A film from the camera and the moment shown: along a path, the clock running, drawn frame by frame at full quality. */
+/** (D448) A film from the camera and the moment shown: along a path, the clock running, drawn frame by frame at full quality. */
 function FilmSection() {
   const g = useGlobe();
   const earth = g.settings.world === 'earth';

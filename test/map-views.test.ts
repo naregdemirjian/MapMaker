@@ -1,4 +1,4 @@
-// The views of a map (D395, D396): what each kind of map offers the View button, and how a planet map's flat view
+// The views of a map (D438, D439): what each kind of map offers the View button, and how a planet map's flat view
 // (Map or Terrain) is kept on this computer without touching the map.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

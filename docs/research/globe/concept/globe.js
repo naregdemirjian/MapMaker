@@ -1,4 +1,4 @@
-// A planet seen from space, drawn by the graphics card (concept renderer for the globe plan, D400).
+// A planet seen from space, drawn by the graphics card (concept renderer for the globe plan, D443).
 //
 // One full-screen pass traces every pixel's ray against spheres: the planet (and its cloud shell and its
 // atmosphere's shell), its moon and the Sun. Nothing is a mesh, so the edge of a world is exact at any distance and

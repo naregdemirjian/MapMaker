@@ -1,4 +1,4 @@
-// The projects popup (D397; a whole page before, D372): a window in the middle at the start, as in DaVinci Resolve's
+// The projects popup (D440; a whole page before, D372): a window in the middle at the start, as in DaVinci Resolve's
 // project manager, and again over the open project (File › Projects…), where it closes without changing anything.
 // In the desktop app the window itself is that small at the start and made full once a project is open.
 // Plain tiles of the projects with their small
@@ -216,7 +216,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
     const i = projects.findIndex((p) => p.id === chosen);
     const p = projects[i];
-    const across = 3; // (as the tiles are laid out: three across in the popup, D397)
+    const across = 3; // (as the tiles are laid out: three across in the popup, D440)
     const go = (j: number) => { const q = projects[Math.max(0, Math.min(projects.length - 1, j))]; if (q) { setChosen(q.id); e.preventDefault(); } };
     if (e.key === 'ArrowRight') go(i < 0 ? 0 : i + 1);
     else if (e.key === 'ArrowLeft') go(i < 0 ? 0 : i - 1);

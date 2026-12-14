@@ -282,7 +282,7 @@ export class AppStore {
     const first = this.docks[page].saved ?? defaultDock(page);
     this.setDock(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(page)));
   }
-  /** (D407) The map in front, where the gallery of new maps stood before it. */
+  /** (D450) The map in front, where the gallery of new maps stood before it. */
   showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
   /** A panel closed (the viewer stays: it can be moved, not closed). */
   closePanel(id: PanelId) { if (panelInfo(id)?.closable !== false) this.setDock(removePanel(this.dockNow(), id)); }
@@ -481,7 +481,7 @@ export class AppStore {
   pickCallout: string | null = null;
   /** What each change recorded into an event does: at once, or spreading for how long, and how (D86; kept on this computer). */
   recordLength: RecordLength = loadRecordLength();
-  // ---------------------------------------------------------------- the views of a map (D395, D396)
+  // ---------------------------------------------------------------- the views of a map (D438, D439)
   /** The flat view chosen for each map on this computer (Map or Terrain): never in the project, never in undo. */
   keptViews: Record<string, KeptView> = loadKeptViews();
   /** The maps seen as a globe (this visit only: a session opens on the flat view, the globe's pictures load when asked). */
@@ -572,7 +572,7 @@ export class AppStore {
 
   cameras = new Map<string, Camera>();
   /**
-   * A galaxy map with a render (D391) shows it flat, as a map, or the galaxy in three dimensions to work in: per map,
+   * A galaxy map with a render (D434) shows it flat, as a map, or the galaxy in three dimensions to work in: per map,
    * kept on this computer with the view. Its flat picture has a camera of its own (`<map>#picture`), so that each
    * keeps where it was.
    */
@@ -590,7 +590,7 @@ export class AppStore {
     const r = this.galaxyRenderOf(spaceId);
     return r && (this.galaxyModes.get(spaceId) ?? 'picture') === 'picture' ? r : null;
   }
-  /** A galaxy map seen as its render or in three dimensions (D391). */
+  /** A galaxy map seen as its render or in three dimensions (D434). */
   setGalaxyMode(spaceId: string, mode: 'picture' | '3d', fresh = false): void {
     this.galaxyModes.set(spaceId, mode);
     if (fresh) this.cameras.set(`${spaceId}#picture`, pictureCamera());
@@ -623,10 +623,10 @@ export class AppStore {
   splitLine: Array<[number, number]> | null = null;
   /** The countries chosen for "Merge into one" (D76). */
   mergeIds: string[] = [];
-  /** (D398) What the link window was opened for. */
+  /** (D441) What the link window was opened for. */
   linkFor: LinkAsk | null = null;
   askLink(ask: LinkAsk) { this.set({ linkFor: ask, dialog: 'link-map' }); }
-  /** (D408) A star, planet or moon being added to a solar system of the user's own, or changed. */
+  /** (D451) A star, planet or moon being added to a solar system of the user's own, or changed. */
   ownBodyFor: OwnBodyAsk | null = null;
   askBody(ask: OwnBodyAsk) { this.set({ ownBodyFor: ask, dialog: 'own-body' }); }
   /** View another map of the project (as the map chooser does: a tool of the other kind of map gives way to Select). */
@@ -790,7 +790,7 @@ export class AppStore {
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
         const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n)) && (c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));
-        // (A galaxy's render has a camera of its own, D391: `<map>#picture`.)
+        // (A galaxy's render has a camera of its own, D434: `<map>#picture`.)
         if (ok && typeof k === 'string' && w.get('map_space', k.endsWith('#picture') ? k.slice(0, -8) : k)) this.cameras.set(k, c);
       }
       if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);
@@ -1143,7 +1143,7 @@ export class AppStore {
     const flat = picture || this.world?.get('map_space', this.spaceId)?.kind === 'plane';
     if (c && (c.projection === 'flat') !== flat) c = undefined;
     if (!c) {
-      // (D381) A flat map of its own rectangle opens with the whole of it in view; (D391) a galaxy's render, as its picture.
+      // (D381) A flat map of its own rectangle opens with the whole of it in view; (D434) a galaxy's render, as its picture.
       const sp = flat && !picture ? this.world?.get('map_space', this.spaceId) : null, f = flatOf(sp);
       c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : defaultCamera();
       this.cameras.set(key, c);
@@ -1171,7 +1171,7 @@ export class AppStore {
   /** A new project (D235): with no map yet, opened in Map Studio with the gallery of maps in front. */
   async createProject(name: string) {
     const info = await Api.createProject(name, null);
-    // (Made from the projects popup over an open project, D397: that one is closed first, as by Close project.)
+    // (Made from the projects popup over an open project, D440: that one is closed first, as by Close project.)
     if (this.projectId) this.closeProject();
     await this.openProject(info.id);
     this.openGallery();
@@ -1270,7 +1270,7 @@ export class AppStore {
   }
 
   /**
-   * (D397) A project chosen in the projects popup. Over an open project: the same one, and the popup only closes;
+   * (D440) A project chosen in the projects popup. Over an open project: the same one, and the popup only closes;
    * another, and the open one is closed first (its picture taken), exactly as by Close project and opening from the
    * start.
    */
@@ -1279,7 +1279,7 @@ export class AppStore {
     if (this.projectId) this.closeProject();
     await this.openOrRecover(id);
   }
-  /** (D397) The projects popup over the open project (File › Projects…): its picture is taken afresh for its tile. */
+  /** (D440) The projects popup over the open project (File › Projects…): its picture is taken afresh for its tile. */
   showProjects() {
     try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
     Api.projects().then((projects) => this.set({ projects }), () => undefined);
@@ -1337,7 +1337,7 @@ export class AppStore {
       this.offline = null;
       this.fitTimeline();
       try { localStorage.setItem('mapmaker.lastProject', id); } catch { /* storage may be unavailable */ }
-      // (D397) The desktop app's window, small while it showed the projects alone, is made full.
+      // (D440) The desktop app's window, small while it showed the projects alone, is made full.
       Api.windowFull().catch(() => undefined);
     } finally {
       this.busy = null;
@@ -1608,7 +1608,7 @@ export class AppStore {
 
   validateSelection() {
     // The map viewed may have gone (its creation undone): the first map left is shown instead.
-    // (D407) Or none was shown (the last map deleted) and one is back.
+    // (D450) Or none was shown (the last map deleted) and one is back.
     if (this.world && !this.world.get('map_space', this.spaceId) && (this.spaceId || this.world.all('map_space').length)) {
       const first = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order)[0];
       this.spaceId = first?.id ?? '';

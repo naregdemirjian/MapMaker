@@ -297,7 +297,7 @@ export function createSpaceMap(world: World, name: string, catalogue: 'nearby' |
     const id = createWorldIn(tx, name, 6371.0088, 'none');
     const space = tx.world.get('map_space', id)!;
     // (A new solar system, D208: true to scale, as photographed, side by side as a poster.)
-    // (A solar system of one's own, D408: nothing in it; every orbit with room, until true distances are asked for.)
+    // (A solar system of one's own, D451: nothing in it; every orbit with room, until true distances are asked for.)
     const sp = catalogue === 'solar' && own ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), own: { bodies: [], next: FIRST_OWN_ID } }
       : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'true', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
       : catalogue === 'invented' ? { catalogue: 'invented', radiusLy: invented!.radiusLy, invented: { ...invented, seed: Math.round(invented!.seed), count: Math.round(invented!.count) } }
@@ -326,7 +326,7 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice): 
   checkGalaxy(galaxy);
   const before = (o.space.galaxy ?? {}) as Record<string, unknown>;
   const next: Record<string, unknown> = { ...galaxy, seed: Math.round(galaxy.seed), systems: Math.round(galaxy.systems), arms: Math.round(galaxy.arms) };
-  // (Its look in three dimensions stays; its render too while it still shows the galaxy's shape, D391.)
+  // (Its look in three dimensions stays; its render too while it still shows the galaxy's shape, D434.)
   if (before.appearance) next.appearance = before.appearance;
   const render = galaxyRenderOf(before.render);
   if (render && render.shape === galaxyShapeKey(next as unknown as GalaxyChoice)) next.render = before.render;
@@ -342,7 +342,7 @@ function galaxyMap(world: World, spaceId: string): { space: MapSpaceRow; o: { sp
 }
 
 /**
- * A galaxy map's render (D391): the picture made from the working view, kept with the project, that the map shows
+ * A galaxy map's render (D434): the picture made from the working view, kept with the project, that the map shows
  * flat; or none (the map is seen in three dimensions again). The picture's file stays in the project, so undo brings
  * the render back.
  */
@@ -357,7 +357,7 @@ export function setGalaxyRender(world: World, spaceId: string, render: GalaxyRen
   return run(world, render ? 'Render the galaxy' : 'Remove the galaxy\'s render', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, galaxy } }) }));
 }
 
-/** How a galaxy map's galaxy looks in three dimensions (D391): its brightness, dust, gas, stars, glow. */
+/** How a galaxy map's galaxy looks in three dimensions (D434): its brightness, dust, gas, stars, glow. */
 export function setGalaxyAppearance(world: World, spaceId: string, appearance: Partial<GalaxyAppearance>, label = 'Change how the galaxy looks'): CommandResult {
   const { space, o, galaxy } = galaxyMap(world, spaceId);
   galaxy.appearance = appearanceOf({ ...appearanceOf(galaxy.appearance), ...appearance });
@@ -456,7 +456,7 @@ export function setWorldShow(world: World, spaceId: string, patch: { working?: S
 
 /** Turns a world's terrain on (with the look given, completed with the defaults), changes its look, or (null) turns it off (D95). */
 /**
- * (D396) Whether presentation and exports show a map's terrain: the View button's choice in Presentation. Turned on
+ * (D439) Whether presentation and exports show a map's terrain: the View button's choice in Presentation. Turned on
  * for a map that has no terrain look yet, the map takes its first look, and its working view stays as it was (the
  * View button's own there).
  */
@@ -1057,7 +1057,7 @@ export function createEntity(world: World, e: { type_id: string; name: string; c
   if (!e.name.trim()) throw new Error('Give it a name.');
   return run(world, `Create "${e.name}"`, (tx) => insertEntity(tx, e));
 }
-/** A new country, city or other thing of the project, within a change being made (also by a link to a new one, D398). */
+/** A new country, city or other thing of the project, within a change being made (also by a link to a new one, D441). */
 export function insertEntity(tx: Tx, e: { type_id: string; name: string; color?: string; notes?: string }): string {
   const world = tx.world, id = newId('ent');
   tx.insert('entity', { id, type_id: e.type_id, branch_id: MAIN_BRANCH, name: e.name.trim(), color: e.color ?? suggestColor(world), notes: e.notes ?? '', created_seq: world.nextSeq('entity'), style: '{}', group_id: '' });

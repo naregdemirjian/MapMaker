@@ -52,7 +52,7 @@ export function App() {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      // (D397) The projects popup over the open project has the keys to itself: its Delete is a project's, not the
+      // (D440) The projects popup over the open project has the keys to itself: its Delete is a project's, not the
       // chosen country's behind it.
       if (store.dialog === 'projects') return;
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
@@ -61,15 +61,15 @@ export function App() {
         if (c) { e.preventDefault(); c.run(store); return; }
         // A plain letter takes its tool in hand (while nothing is being drawn or asked, in a page that draws on the map).
         const page = store.pageNow();
-        // (Not in the Globe view, D396: the letters there fly the camera, and drawing is for the flat views.)
+        // (Not in the Globe view, D439: the letters there fly the camera, and drawing is for the flat views.)
         if (!store.globeShown() && (page === 'map' || page === 'history' || page === 'looks') && store.world && !store.dialog && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
           const t = toolForKey(e.key, store.world, store.spaceId, page);
           if (t) { e.preventDefault(); store.set({ tool: t.id }); return; }
         }
       }
-      // (On the globe, D401, the other keys are the globe's own: none reaches the map, its date or its lists.)
+      // (On the globe, D444, the other keys are the globe's own: none reaches the map, its date or its lists.)
       if ((e.target as HTMLElement)?.closest?.('.globe-panel')) return;
-      // Space: history plays or pauses (world-building), or the shot (presentation). (Not under the Globe view, D396:
+      // Space: history plays or pauses (world-building), or the shot (presentation). (Not under the Globe view, D439:
       // each of history's dates would draw the map for the globe again; Space on the globe runs its own clock.)
       if (e.key === ' ' && !store.globeShown() && !e.ctrlKey && !e.metaKey && !e.altKey && !store.pending && !(e.target as HTMLElement)?.isContentEditable && tag !== 'BUTTON') {
         e.preventDefault();

@@ -1,4 +1,4 @@
-// The desktop app's window (D397): small at the start, with the projects alone in it, and made full once a project is
+// The desktop app's window (D440): small at the start, with the projects alone in it, and made full once a project is
 // open. The interface asks the local service; the desktop app answers with its hook; the browser version has none
 // and the call does nothing.
 import { test } from 'node:test';

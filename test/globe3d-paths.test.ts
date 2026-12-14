@@ -1,4 +1,4 @@
-// The globe's camera paths (D405): round the world, the station's orbit, over the Moon's shadow and out to the galaxy;
+// The globe's camera paths (D448): round the world, the station's orbit, over the Moon's shadow and out to the galaxy;
 // each a function of where it began, kept among the stars as the world turns under it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

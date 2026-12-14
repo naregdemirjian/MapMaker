@@ -1,4 +1,4 @@
-// The Space maps drawn over the globe far out (D405): past the Moon, the solar system true to scale (D208), then the
+// The Space maps drawn over the globe far out (D448): past the Moon, the solar system true to scale (D208), then the
 // nearby stars (D110), then the Milky Way (D116, D193), each faded into the next as the camera goes out (far.ts), drawn
 // by the Space maps' own renderer through views that see as the globe's camera sees. The world, its Moon and its Sun
 // are left to the globe while it draws them a pixel or more across, then drawn here, where they are.
@@ -179,6 +179,6 @@ export function drawSpaceOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: numb
  * films: a film is never made from the draft, D193). What cannot be had is left out, as on the screen.
  */
 export async function spaceReady(galaxy = true): Promise<void> {
-  // (D399: the galaxy only where the camera may go that far.)
+  // (D442: the galaxy only where the camera may go that far.)
   await Promise.all([loadNearbyStars().catch(() => null), galaxy ? galaxyImageReady(DEFAULT_GALAXY, true).catch(() => null) : null]);
 }

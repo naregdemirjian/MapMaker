@@ -78,7 +78,7 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   } });
   for (const g of groups) if (ents.some((e) => e.group_id !== g.id)) items.push({ label: `Move to “${g.name}”`, run: () => store.execute((wd) => cmd.setEntitiesGroup(wd, ents.map((e) => e.id), g.id)), testId: `menu-move-${g.name}` });
   if (ents.some((e) => e.group_id)) items.push({ label: 'Take out of the group', run: () => store.execute((wd) => cmd.setEntitiesGroup(wd, ents.map((e) => e.id), '')), testId: 'menu-ungroup' });
-  // (D398) One country or city: its own maps, a new map of it, a map linked to it.
+  // (D441) One country or city: its own maps, a new map of it, a map linked to it.
   if (ents.length === 1) items.push(...thingMenuItems({ entity: ents[0].id }));
   items.push('divider');
   items.push({ label: ents.length === 1 ? `Delete “${ents[0].name}”` : `Delete ${ents.length}`, danger: true, testId: 'menu-delete', run: () => deleteEntitiesAsked(ents.map((e) => e.id)) });

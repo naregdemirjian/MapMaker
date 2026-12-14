@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # (D394) The globe through Direct3D alone, to look into its shaders on Windows without the whole build.
+  # (D437) The globe through Direct3D alone, to look into its shaders on Windows without the whole build.
   globe:
     if: github.event_name == 'workflow_dispatch' && inputs.check == 'globe'
     runs-on: windows-latest
@@ -49,7 +49,7 @@ jobs:
   windows:
     if: github.event_name != 'workflow_dispatch' || inputs.check != 'globe'
     runs-on: windows-latest
-    # (About an hour: the galaxy's interface test alone takes some 20 minutes on a machine without a graphics card, D393.)
+    # (About an hour: the galaxy's interface test alone takes some 20 minutes on a machine without a graphics card, D436.)
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4

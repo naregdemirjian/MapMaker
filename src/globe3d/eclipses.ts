@@ -1,4 +1,4 @@
-// Eclipses of the Sun and of the Moon (the globe, step 3, D403): found from the Sun's and the Moon's places, as NASA
+// Eclipses of the Sun and of the Moon (the globe, step 3, D446): found from the Sun's and the Moon's places, as NASA
 // finds them. The Moon is new (or full) once a lunation; an eclipse happens at those that fall near the Moon's nodes.
 // Its greatest moment is when the shadow's axis passes nearest the Earth's centre (the Sun's), or the Moon passes
 // nearest the axis of the Earth's shadow (the Moon's); its kind follows from the shadows' sizes then.
@@ -84,7 +84,7 @@ function axis(t: number): { u: Vec3; near: Vec3; gamma: number; along: number; d
 }
 
 /**
- * (D405) Where the Moon's shadow falls at a moment (longitude, latitude): where its axis meets the Earth, or, while the
+ * (D448) Where the Moon's shadow falls at a moment (longitude, latitude): where its axis meets the Earth, or, while the
  * axis passes beside it, the place nearest the axis (the edge of the day side the shadow grazes).
  */
 export function shadowPlace(t: number): [number, number] {

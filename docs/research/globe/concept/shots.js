@@ -1,4 +1,4 @@
-// The shots of the globe plan's concept pictures (D400). Each returns a scene (makeFrame) and, if it wants, what to
+// The shots of the globe plan's concept pictures (D443). Each returns a scene (makeFrame) and, if it wants, what to
 // draw flat on top. Run through capture.mjs: `node capture.mjs <pictures> photo:1600:900,map:1600:900`.
 import {
   tiltedAxes, init, makeFrame, draw, lookAt, overPlace, project, labelPlaces, countryLabels, detail, inventedPlanet, state,

@@ -1,4 +1,4 @@
-// Links between maps (D398), what the interface does with them: open the wider map at the thing, take the thing in
+// Links between maps (D441), what the interface does with them: open the wider map at the thing, take the thing in
 // hand to place it there, the right-click menu of a thing. No drawing here (the panels are in components/Links.tsx).
 import { store, type MenuItem } from './store.ts';
 import { goToResult } from './components/Search.tsx';
@@ -18,7 +18,7 @@ export function mapOfThing(thing: LinkThing): MapSpaceRow | null {
     return layer ? w.get('map_space', layer.space_id) ?? null : null;
   }
   const sp = w.get('map_space', store.spaceId);
-  // (D399) A planet, a moon, a star or a star system: of the space map viewed.
+  // (D442) A planet, a moon, a star or a star system: of the space map viewed.
   if ('body' in thing) return sp && mapSort(sp) !== 'planet' && mapSort(sp) !== 'flat' ? sp : null;
   return sp && (mapSort(sp) === 'planet' || mapSort(sp) === 'flat') ? sp : null;
 }
@@ -51,7 +51,7 @@ export function openThingOf(closerId: string): void {
   if (thing?.entity) goToResult({ kind: 'entity', id: thing.entity, title: thing.name, what: '', context: '', score: 0 });
   else if (thing?.feature) goToResult({ kind: 'feature', id: thing.feature, title: thing.name, what: '', context: '', score: 0 });
   else if (thing?.body !== undefined) {
-    // (D399) A planet, a star or a star system: chosen on the map (not its globe) and the view brought to it, as from
+    // (D442) A planet, a star or a star system: chosen on the map (not its globe) and the view brought to it, as from
     // the search box (D215).
     s.leaveGlobe();
     s.set({ selection: { kind: 'star', id: thing.body }, mode: 'world', tool: 'select' });
@@ -78,7 +78,7 @@ export function placeThingOf(closerId: string): void {
   }
 }
 
-/** The right-click menu of one country or city (D398): its maps, a new map of it, a map linked to it. */
+/** The right-click menu of one country or city (D441): its maps, a new map of it, a map linked to it. */
 export function thingMenuItems(thing: LinkThing): MenuItem[] {
   const w = store.world, on = mapOfThing(thing);
   if (!w || !on || !kindOfThing(w, thing, on)) return [];
@@ -91,7 +91,7 @@ export function thingMenuItems(thing: LinkThing): MenuItem[] {
   ];
 }
 
-// ---------------------------------------------------------------- a map's own menu (D407, D408)
+// ---------------------------------------------------------------- a map's own menu (D450, D451)
 
 /** A map under a new name, asked for. */
 export async function renameMapAsked(spaceId: string): Promise<void> {

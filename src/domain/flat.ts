@@ -234,7 +234,7 @@ export const radiusOf = (space: Pick<MapSpaceRow, 'radius_m'> | null | undefined
 /** A new flat map of any rectangle (metres), in a unit, with the new look and its ground (D381). */
 export function createFlatPlan(world: World, o: { name: string; width: number; height: number; unit?: FlatUnit; ground?: boolean; link?: { on: string; link: MapLink } }): CommandResult<string> {
   if (!(o.width > 0) || !(o.height > 0)) throw new Error('A flat map needs a width and a height.');
-  // (D398) Made for a thing of another map (a city's own map): linked to it in the same step.
+  // (D441) Made for a thing of another map (a city's own map): linked to it in the same step.
   const problem = o.link ? linkProblem(world, null, o.link.on, o.link.link) : null;
   if (problem) throw new Error(problem);
   if (Math.max(o.width, o.height) > 5_000_000) throw new Error('A flat map is at most 5,000 km across.');

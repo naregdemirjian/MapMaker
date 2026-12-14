@@ -1,4 +1,4 @@
-// The project's invented planet on the globe (D404): which maps are of one, its size, day, year, tilt and air from its
+// The project's invented planet on the globe (D447): which maps are of one, its size, day, year, tilt and air from its
 // settings, its sea painted in by depth (frozen sea white), and the world made of it: its seasons, its star over a locked
 // planet's longitude 0, its air.
 import { test } from 'node:test';

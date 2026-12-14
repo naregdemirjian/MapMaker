@@ -359,7 +359,7 @@ export interface LabelInfo {
   box?: [number, number, number, number];
 }
 
-/** (D402) Names drawn pale on a dark or photographed globe: their colour and their edge. */
+/** (D445) Names drawn pale on a dark or photographed globe: their colour and their edge. */
 const PALE_TEXT = '#f6f2ea', PALE_HALO = 'rgba(6, 9, 14, 0.78)';
 
 /** Labels keep this share of the frame's width and height clear of its edges. */
@@ -4382,7 +4382,7 @@ export class MapRenderer {
   }
 
   /**
-   * (D402) Names placed on flat pictures drawn with `textsApart` (each by a renderer of its own: `from`), drawn upright
+   * (D445) Names placed on flat pictures drawn with `textsApart` (each by a renderer of its own: `from`), drawn upright
    * over a sphere drawn elsewhere (the Globe studio), as renderGlobe draws them over its own. For each source,
    * `toLonLat` turns a point of its picture into a place (degrees), `k` its sizes into the canvas's, and `keep` may
    * leave some places to other sources (the first source's names come first: a country or a city named by one is not

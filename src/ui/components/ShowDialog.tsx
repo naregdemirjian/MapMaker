@@ -62,7 +62,7 @@ export function ShowDialog() {
             {items.map((it) => (
               <tr key={it.key}>
                 <td>{it.name}</td>
-                {/* (D396) The terrain while working is the View button's (Map or Terrain: kept on this computer, not in the map);
+                {/* (D439) The terrain while working is the View button's (Map or Terrain: kept on this computer, not in the map);
                     in presentation and exports it is kept with the map, with its first look where it had none. */}
                 <td><input type="checkbox" checked={it.key === 'terrain' ? s.flatView(space.id) === 'terrain' : shown(space, 'working', it.key)} onChange={(e) => (it.key === 'terrain' ? s.setFlatView(space.id, e.target.checked ? 'terrain' : 'map') : set('working', it.key, e.target.checked))} aria-label={`${it.name} while working`} title={it.key === 'terrain' ? 'The same as View › Terrain or Map: what you see here, not kept in the map' : undefined} data-testid={`show-working-${it.key}`} /></td>
                 <td><input type="checkbox" checked={it.key === 'terrain' ? exportTerrain(space) : shown(space, 'export', it.key)} onChange={(e) => (it.key === 'terrain' ? s.execute((wd) => cmd.setExportTerrain(wd, space.id, e.target.checked)) : set('export', it.key, e.target.checked))} aria-label={`${it.name} in presentation and exports`} data-testid={`show-export-${it.key}`} /></td>

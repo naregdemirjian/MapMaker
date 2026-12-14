@@ -1,4 +1,4 @@
-// The globe far out (D405): past the Moon the camera goes on out, and the Space maps take over from the globe's own
+// The globe far out (D448): past the Moon the camera goes on out, and the Space maps take over from the globe's own
 // drawing: the solar system true to scale (D208), then the nearby stars (D110), then the Milky Way (D116, D193), each
 // faded into the next by distance. Shared by the globe's drawing (its own stars give way as the maps' come in) and the
 // interface's (which draws the maps over it), so it has no imports.
@@ -10,7 +10,7 @@ export const LY_KM = 9.4607304725808e12, AU_KM = 149597870.7;
 /** How far out the camera goes (km from the world's ground): about 211,000 light-years, the whole galaxy in view (top to bottom on a wide screen). */
 export const OUT_KM = 2e18;
 /**
- * (D399) How far out the camera may go, by what the map open is linked to: no further than its Moon; out into its solar
+ * (D442) How far out the camera may go, by what the map open is linked to: no further than its Moon; out into its solar
  * system; on to the nearby stars; on to the galaxy. In km from the world's ground: the solar system whole in view from
  * any side (Pluto's orbit reaches 49 times the Earth's distance from the Sun) and no star of the maps showing yet (they
  * come in from 300 times that distance); the nearby stars' 50 light-years whole in view, before they fade (from 200).

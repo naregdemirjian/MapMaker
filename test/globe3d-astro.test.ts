@@ -1,4 +1,4 @@
-// The globe's astronomy (D400): the Sun and the Moon where they really are.
+// The globe's astronomy (D443): the Sun and the Moon where they really are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { moment, shadowAxisHit, gmst, julianDay, R_EARTH, normalize } from '../src/globe3d/astro.ts';

@@ -1,4 +1,4 @@
-// The project's map on the globe (D402): its looks as kept, where places fall on the globe's picture, what a view shows
+// The project's map on the globe (D445): its looks as kept, where places fall on the globe's picture, what a view shows
 // of the Earth, and where the map's flat pictures lie.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { flatToLonLat, pictureSize, holds, inBox } from '../src/ui/globe-boxes.t
 const RAD = Math.PI / 180;
 
 test('the map looks: kept as chosen, made valid, each with the picture it needs', () => {
-  assert.equal(DEFAULT_SETTINGS.mapLook, 'map', 'your map as drawn first: the globe is a view of it (D396)');
+  assert.equal(DEFAULT_SETTINGS.mapLook, 'map', 'your map as drawn first: the globe is a view of it (D439)');
   assert.deepEqual(MAP_LOOKS.map((l) => l.id), ['photo', 'map', 'atlas', 'tint', 'night', 'glass']);
   const s = cleanSettings({ mapLook: 'glass', mapStrength: 7, names: false }, 0);
   assert.equal(s.mapLook, 'glass');

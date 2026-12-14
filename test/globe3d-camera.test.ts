@@ -1,4 +1,4 @@
-// The globe's camera, its settings as kept, its views to go to, and its pictures read back (D401).
+// The globe's camera, its settings as kept, its views to go to, and its pictures read back (D444).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -95,7 +95,7 @@ test('settings as kept: anything unreadable becomes the defaults; out of range, 
 });
 
 test('every view to go to is well lit; from the station the Sun stands in the picture, over the horizon', () => {
-  // (The Earth and Moon and the sunrise views, D403, are tested with the eclipses.)
+  // (The Earth and Moon and the sunrise views, D446, are tested with the eclipses.)
   assert.deepEqual(PRESETS.map((p) => p.id), ['photo', 'station', 'down', 'night', 'moon', 'sun']);
   const times = [Date.UTC(2026, 11, 10, 6), Date.UTC(2026, 5, 21, 17, 30), Date.UTC(2027, 2, 20, 0, 10), Date.UTC(2026, 8, 1, 12)];
   for (const t of times) {

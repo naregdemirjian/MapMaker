@@ -1,4 +1,4 @@
-// The worlds the globe shows (D404): the Earth from NASA's pictures, the seven other planets from the pictures the
+// The worlds the globe shows (D447): the Earth from NASA's pictures, the seven other planets from the pictures the
 // Space maps already ship (Solar System Scope, CC BY 4.0: data/solar-textures), and the project's invented planets.
 // A world is its size, its pictures, its air and rings, how it turns (the IAU's models: Archinal et al. 2018) and
 // where its Sun is (JPL's approximate elements, as the Space maps use: src/space/solar.ts).
@@ -22,7 +22,7 @@ export interface World {
   id: WorldId; name: string;
   /** Mean radius, km. */
   R: number;
-  /** (D405) The gravity at its surface (m/s²): how fast a low orbit goes round. */
+  /** (D448) The gravity at its surface (m/s²): how fast a low orbit goes round. */
   gravity: number;
   /** The shader's kind: 0 the Earth's pictures (the sea, city lights, clouds), 5 one picture without water. */
   kind: 0 | 5;
@@ -103,7 +103,7 @@ export const EARTH: World = {
   sun: (jdTT) => A.sunPosition(jdTT),
 };
 
-/** The planets (radii: the IAU's mean; gravity: NASA's fact sheets; air as the concept drew them, D400). */
+/** The planets (radii: the IAU's mean; gravity: NASA's fact sheets; air as the concept drew them, D443). */
 export const PLANETS: World[] = [
   planet('mercury', 'Mercury', 2439.7, 3.7, null, 5.5),
   planet('venus', 'Venus', 6051.8, 8.87, { k: 1.5, dust: 6, H: 15, top: 120, haze: [1.0, 0.9, 0.7], hazeAbs: [0.4, 0.8, 2.0], g: 0.75, ozone: 0 }, 3.2),
@@ -119,7 +119,7 @@ export const PLANETS: World[] = [
 export const WORLDS: World[] = [EARTH, ...PLANETS];
 export const worldOf = (id: string): World => WORLDS.find((w) => w.id === id) ?? EARTH;
 
-/** (D404) What the globe needs to know of a project's invented planet, from its settings (the app works it out). */
+/** (D447) What the globe needs to know of a project's invented planet, from its settings (the app works it out). */
 export interface InventedSpec {
   name: string;
   /** Radius (km), axial tilt (degrees), sidereal day (hours), year (days), distance from its star (au). */
@@ -131,7 +131,7 @@ export interface InventedSpec {
 }
 
 /**
- * (D404) An invented planet as a world: its orbit in the world's x-y plane (its star going round in its year, its
+ * (D447) An invented planet as a world: its orbit in the world's x-y plane (its star going round in its year, its
  * northern spring at J2000), its pole leaning by its tilt toward where its star stands at midsummer, turning in its
  * sidereal day (or locked: its longitude 0 under its star). Drawn from its own pictures (the view's), as the Earth's.
  */
@@ -154,7 +154,7 @@ export function inventedWorld(s: InventedSpec): World {
   };
 }
 
-/** (D404) The air of an invented planet from its pressure (bar), surface gravity (the Earth's 1) and scale height (km): the Earth's, as much more or less as the column of air above the ground. */
+/** (D447) The air of an invented planet from its pressure (bar), surface gravity (the Earth's 1) and scale height (km): the Earth's, as much more or less as the column of air above the ground. */
 export function inventedAir(pressureBar: number, gravityEarth = 1, scaleHeightKm = 8): AirSettings | null {
   if (!(pressureBar > 0.0005)) return null;
   const H = Math.max(2, Math.min(60, scaleHeightKm || 8));

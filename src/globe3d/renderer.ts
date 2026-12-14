@@ -1,4 +1,4 @@
-// The globe's renderer (D401): draws a frame description (scene.ts) with the shaders of shaders.ts on a WebGL2 canvas of
+// The globe's renderer (D444): draws a frame description (scene.ts) with the shaders of shaders.ts on a WebGL2 canvas of
 // its own. Ported from the concept (docs/research/globe/concept/globe.js), made for moving pictures:
 //
 //   - shaders prepared in the background where the card can (KHR_parallel_shader_compile, P9): `ready()` says when;
@@ -32,7 +32,7 @@ export interface Look {
   ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean } | null;
   /** AgX's look: power and saturation (1, 1 plain). */
   power: number; sat: number;
-  /** (D405) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */
+  /** (D448) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */
   starPoints: number;
 }
 
@@ -54,7 +54,7 @@ export interface Frame {
   exposure: number; bloom: number; bloomClamp: number; vignette: number; grain: number;
   curve: 'agx' | 'punchy'; sunScreen: Vec3; spikes: number;
   detail: { box: [number, number, number, number]; night: boolean } | null;
-  /** (D402) The box of the map's sharper picture of what is in view (degrees: west, south, east, north). */
+  /** (D445) The box of the map's sharper picture of what is in view (degrees: west, south, east, north). */
   ovDetail?: { box: [number, number, number, number] } | null;
 }
 
@@ -104,7 +104,7 @@ export class GlobeRenderer {
   private trans: Target | null = null;
   private msT: Target | null = null;
   private hdr: Target | null = null;
-  /** The air's picture: its light and what it lets through, two layers of one picture (D394: one of the 16 a program may read). */
+  /** The air's picture: its light and what it lets through, two layers of one picture (D437: one of the 16 a program may read). */
   private airFb: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null;
   private blankAir: WebGLTexture | null = null;
   private blooms: Target[] = [];
@@ -205,7 +205,7 @@ export class GlobeRenderer {
    * call of the returned step (the caller spreads the calls over frames), its smaller levels made after the last.
    * `channels`: 'rgb' (sRGB colours), 'r' (one channel, linear: the clouds, the lights) or 'rgba' (a picture with
    * clear parts, kept as its bytes with their colours multiplied by how opaque they are, so that its edges blend
-   * cleanly: the map laid over the globe, D402; the shader divides and makes them linear).
+   * cleanly: the map laid over the globe, D445; the shader divides and makes them linear).
    */
   uploadSlices(name: string, img: ImageBitmap, channels: 'rgb' | 'r' | 'rgba', rowsPerSlice = 512, wrap: 'repeat' | 'clamp' = 'repeat'): (() => Promise<boolean>) & { cancel: () => void } {
     const gl = this.gl, w = img.width, h = img.height;
@@ -281,7 +281,7 @@ export class GlobeRenderer {
   }
 
     /**
-   * The sky behind everything (D401): its glow (the Milky Way and the stars too faint to stand out) as a picture, its
+   * The sky behind everything (D444): its glow (the Milky Way and the stars too faint to stand out) as a picture, its
    * light made linear on the card; and the stars, each a point of light kept on the card, drawn every frame where it
    * is (so that a star stays a sharp point however close the camera looks, and moves smoothly).
    */
@@ -340,7 +340,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.stars = null;
   }
 
-  /** The stars drawn as points of light into a picture of the scene's size, for the scene pass to read (D401). */
+  /** The stars drawn as points of light into a picture of the scene's size, for the scene pass to read (D444). */
   private drawStars(f: Frame, IW: number, IH: number): boolean {
     const st = this.stars, gl = this.gl;
     const pts = f.look.starPoints ?? 1;
@@ -579,7 +579,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1f(C.u('u_airScale'), q.air || 1);
     gl.uniform2f(C.u('u_airSize'), air?.w ?? 1, air?.h ?? 1);
     gl.uniform1f(C.u('u_keyH'), 4.0); gl.uniform1f(C.u('u_keyL'), 0.12); gl.uniform1f(C.u('u_keyMin'), 0.2);
-    // (D394) Sixteen pictures at most are read by one program: all a card must allow, and all Direct3D does. The air's
+    // (D437) Sixteen pictures at most are read by one program: all a card must allow, and all Direct3D does. The air's
     // two are the layers of one.
     const unitA = 2 + SLOTS.length, unitP = unitA + 1;
     this.blankAir ??= this.layers(1, 1, 2, gl.RGBA16F);

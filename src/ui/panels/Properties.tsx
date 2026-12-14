@@ -229,8 +229,8 @@ function MapPanel() {
           <button className="link pad-link" onClick={() => s.setPage('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio…</button>
         </>}
       </PropGroup>
-      {/* (D398) What this map is on another map, and the maps of its own places. */}
-      {/* (D408) A solar system of the user's own: what it holds. */}
+      {/* (D441) What this map is on another map, and the maps of its own places. */}
+      {/* (D451) A solar system of the user's own: what it holds. */}
       <OwnBodiesGroup />
       <MapLinkGroup />
       {/* The map's settings in place (D209), folded until opened; each also opens in its own window from the menus. */}
@@ -300,7 +300,7 @@ function EntityPanel({ id }: { id: string }) {
         </label>
       )}
       </PropGroup>
-      {/* (D398) A country's or a city's own maps: a new one, or one that exists linked to it. */}
+      {/* (D441) A country's or a city's own maps: a new one, or one that exists linked to it. */}
       <ThingMaps thing={{ entity: id }} />
       <PropGroup id="entity:notes" title="Notes and pictures">
       <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} /></label>

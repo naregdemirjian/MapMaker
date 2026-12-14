@@ -1,5 +1,5 @@
 // Writes Natural Earth's 50m land and lakes as polygons (each a list of rings: the outer one first, then its holes;
-// lon, lat) for the globe's water mask (pack.py, D401).
+// lon, lat) for the globe's water mask (pack.py, D444).
 //   node docs/research/globe/land-rings.ts <land.json>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

@@ -1,4 +1,4 @@
-// The globe's shaders within what every graphics card must allow (D394): a program may read 16 pictures at most
+// The globe's shaders within what every graphics card must allow (D437): a program may read 16 pictures at most
 // (WebGL2's least, and all Direct3D gives on Windows). One over, and the globe is not drawn at all there, while the
 // test machines, which draw in software through Vulkan, allow more and show nothing wrong.
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ function pictures(src: string): string[] {
   return names;
 }
 
-test('no program of the globe reads more than 16 pictures, the most Direct3D allows (D394)', () => {
+test('no program of the globe reads more than 16 pictures, the most Direct3D allows (D437)', () => {
   const programs: Record<string, string[]> = {
     trans: [FULLSCREEN_VS, TRANSMITTANCE_FS], ms: [FULLSCREEN_VS, MULTISCAT_FS], normals: [FULLSCREEN_VS, NORMALS_FS],
     air: [FULLSCREEN_VS, airShader()], comp: [FULLSCREEN_VS, compositeShader()], down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS],

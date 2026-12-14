@@ -1,4 +1,4 @@
-# The globe: concept pictures (D400)
+# The globe: concept pictures (D443)
 
 The pictures of `docs/GLOBE_PLAN.md`, and the concept renderer that drew them. The plan is not built: this folder is
 the evidence for it, not a part of the app.

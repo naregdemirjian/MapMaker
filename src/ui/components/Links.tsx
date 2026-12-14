@@ -1,4 +1,4 @@
-// Links between maps (D398; the plan D395): the window that makes one, what a map's and a thing's Properties say of
+// Links between maps (D441; the plan D438): the window that makes one, what a map's and a thing's Properties say of
 // them, and the crumb beside the map's name. One sentence everywhere: "this map is ⟨a thing⟩ on ⟨another map⟩".
 import { useMemo, useState } from 'react';
 import { useStore, store } from '../store.ts';
@@ -81,7 +81,7 @@ const mapWords = (m: MapSpaceRow): string => (mapSort(m) === 'flat' ? flatSizeTe
 
 /**
  * In the Properties of a country, a city or an area: its own maps; a new one; one that exists linked to it. Of a
- * planet, a moon, a star or a star system of a space map (D399): its maps, and one that exists linked to it (a planet
+ * planet, a moon, a star or a star system of a space map (D442): its maps, and one that exists linked to it (a planet
  * map, a solar system and a star map are made in the gallery, each with its own choices).
  */
 export function ThingMaps({ thing }: { thing: LinkThing }) {
@@ -89,7 +89,7 @@ export function ThingMaps({ thing }: { thing: LinkThing }) {
   const on = mapOfThing(thing), kind = kindOfThing(w, thing, on);
   if (!kind || !on) return null;
   const maps = mapsOfThing(w, thing, on.id), space = 'body' in thing;
-  // (D408) A planet or moon of a solar system of the user's own: its map can be made here, by the planet maker.
+  // (D451) A planet or moon of a solar system of the user's own: its map can be made here, by the planet maker.
   const ownSys = space ? ownSystemOn(on) : null, ownBody = ownSys && 'body' in thing ? ownSys.bodies.find((b) => b.id === thing.body) ?? null : null;
   if (ownBody?.kind === 'star') return null;
   const noMap = ownSys && ownBody ? mapProblem(ownSys, ownBody) : null;
@@ -124,7 +124,7 @@ export function LinkDialog() {
 
 /**
  * The things of a kind a map can be on the wider map: the project's cities or countries, that map's areas; a space
- * map's planets and moons, stars or star systems (D399; null while its stars are still being read).
+ * map's planets and moons, stars or star systems (D442; null while its stars are still being read).
  */
 function thingsOf(kind: LinkKind, on: MapSpaceRow, onLoad: () => void): Array<{ id: string; name: string }> | null {
   const w = store.world!;
@@ -149,7 +149,7 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
   const [kindAsked, setKind] = useState<LinkKind>(now?.link.kind ?? 'city');
   // (Null: nothing typed yet, the likeliest name stands there.)
   const [typed, setName] = useState<string | null>(nowThing?.name ?? null);
-  // (D408) On a solar system of the user's own: one that is there, or a new planet or moon added with the link.
+  // (D451) On a solar system of the user's own: one that is there, or a new planet or moon added with the link.
   const [whichAsked, setWhich] = useState<string | null>(null);
   const [newName, setNewName] = useState<string | null>(null);
   const [newOrbit, setNewOrbit] = useState<OrbitForm | null>(null);
@@ -242,7 +242,7 @@ function LinkFromMap({ spaceId, close }: { spaceId: string; close: () => void })
   );
 }
 
-/** What a link will do for the globes of the map and of those under it, said before it is made (D399, D407). */
+/** What a link will do for the globes of the map and of those under it, said before it is made (D442, D450). */
 function globeNote(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapSpaceRow | null): string {
   if (!on) return '';
   const to = globeReach(w, on), st = spaceSettingsOf(on);

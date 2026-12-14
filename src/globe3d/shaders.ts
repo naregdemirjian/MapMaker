@@ -1,4 +1,4 @@
-// The globe's shaders (D400, D401): a planet seen from space, drawn by the graphics card. Ported from the concept
+// The globe's shaders (D443, D444): a planet seen from space, drawn by the graphics card. Ported from the concept
 // renderer (docs/research/globe/concept/globe.js), then split for speed:
 //
 //   - the air's two tables, made once per look (after S. Hillaire, "A Scalable and Production Ready Sky and
@@ -203,19 +203,19 @@ uniform float u_hasDay, u_hasNight, u_hasClouds, u_hasNrm, u_hasOverlay, u_hasMo
 uniform vec3 u_airglow;          // the upper air's own faint light (green, about 95 km up)
 // A sharper picture of one place (its box: west, south, east, north in radians), by day or of the lights at night.
 uniform sampler2D u_detail; uniform vec4 u_detBox; uniform float u_hasDetail, u_detNight;
-// The map's picture of what is in view, sharper than its whole-world one (D402): its box (radians: west, south, east, north).
+// The map's picture of what is in view, sharper than its whole-world one (D445): its box (radians: west, south, east, north).
 uniform sampler2D u_ovDetail; uniform vec4 u_ovBox; uniform float u_hasOvDet;
 
 // The look.
 uniform float u_relief, u_glintRough, u_glint, u_lights, u_cloudGain, u_cloudH, u_cloudShadow, u_albedoGain, u_saturation;
 uniform vec3 u_lightTint;
-// (D404) An invented planet's sea and land coloured over (rgb: linear; a: how strongly; 0: as made).
+// (D447) An invented planet's sea and land coloured over (rgb: linear; a: how strongly; 0: as made).
 uniform vec4 u_oceanTint, u_landTint;
 uniform int u_ovMode; uniform float u_ovOpacity;
 uniform float u_starGain, u_coronaGain, u_fill, u_cloudCover;
 uniform mat3 u_celestial;
 uniform vec4 u_ring; uniform vec3 u_ringCol;   // inner, outer (planet radii), opacity, on
-uniform float u_ringTint;                        // (D404) the ring's picture coloured as u_ringCol (its light as its mean)
+uniform float u_ringTint;                        // (D447) the ring's picture coloured as u_ringCol (its light as its mean)
 // A made-up world's palette and shape.
 uniform float u_seed, u_sea, u_ice, u_moist, u_bands, u_glow;
 uniform vec3 u_c0, u_c1, u_c2, u_c3, u_c4, u_c5, u_c6;
@@ -291,7 +291,7 @@ vec3 planetEclipse(vec3 y) {
     float depth = clamp(1.0 - d / max(re - rs, 1e-6), 0.0, 1.0);
     red = vec3(1.0, 0.32, 0.09) * 6e-4 * (0.35 + 0.65 * (1.0 - depth * depth));
   }
-  // (D403) The eye adapts as the Moon falls ten thousand times dimmer in the shadow: the light it gets is shown on a
+  // (D446) The eye adapts as the Moon falls ten thousand times dimmer in the shadow: the light it gets is shown on a
   // squeezed scale (its fourth root; its colour kept), so the shadowed Moon is seen dark red, not black.
   vec3 light = vec3(vis) + red;
   float l = max(dot(light, vec3(0.2126, 0.7152, 0.0722)), 1e-7);
@@ -326,7 +326,7 @@ vec4 boxTex(sampler2D t, vec3 b, vec4 box, out float inside) {
 }
 
 vec3 saturate3(vec3 c, float s) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(vec3(0.0), mix(vec3(l), c, s)); }
-// (D404) A colour laid over the ground's, keeping its light and shade: snow and ice, the brightest, stay white.
+// (D447) A colour laid over the ground's, keeping its light and shade: snow and ice, the brightest, stay white.
 vec3 colourOver(vec3 c, vec4 t) {
   if (t.a <= 0.0) return c;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), lt = max(1e-4, dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)));
@@ -445,7 +445,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #endif
   }
   vec2 wGrad = vec2(dFdx(wRaw), dFdy(wRaw));
-  // The map laid over the ground (D402): its picture as drawn (sRGB bytes, their colours multiplied by how opaque
+  // The map laid over the ground (D445): its picture as drawn (sRGB bytes, their colours multiplied by how opaque
   // they are), made linear here. The coasts are drawn from where the water is, a pixel or so wide at any distance.
   if ((u_hasOverlay > 0.5 || u_hasOvDet > 0.5) && u_ovMode > 0) {
     vec4 ovS = u_hasOverlay > 0.5 ? sphereTex(u_overlay, uv) : vec4(0.0);
@@ -612,7 +612,7 @@ vec3 background(vec3 rd) {
       vec3 sx = normalize(cross(s, abs(s.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0))), sy = cross(s, sx);
       float phi = atan(dot(rd, sy), dot(rd, sx));
       float str = 0.35 + 0.65 * pow(abs(cos(phi - 0.4)), 3.0) + 0.4 * gnoise(vec3(cos(phi) * 7.0, sin(phi) * 7.0, ang * 0.4));
-      // (D403) As the eye sees it at totality: bright at the rim, its streamers out to two or three of the Sun's radii;
+      // (D446) As the eye sees it at totality: bright at the rim, its streamers out to two or three of the Sun's radii;
       // and the pink prominences, small flames just over the rim.
       float k = pow(ang, -3.2) * mix(1.0, max(str, 0.1), smoothstep(1.0, 1.8, ang));
       col += u_sunL * 4e-6 * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
@@ -727,10 +727,10 @@ vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
   float lit = sh.x > 0.0 ? 0.0 : 1.0;
   float back = pow(max(dot(rd, l), 0.0), 6.0);
   vec3 ringCol = u_hasRingTex > 0.5 ? texture(u_ringTex, vec2((rr - u_ring.x) / (u_ring.y - u_ring.x), 0.5)).rgb : u_ringCol;
-  // (D404) Saturn's picture of its rings, as another colour: its light and shade (0.124 its mean), the colour chosen.
+  // (D447) Saturn's picture of its rings, as another colour: its light and shade (0.124 its mean), the colour chosen.
   if (u_hasRingTex > 0.5 && u_ringTint > 0.5) ringCol = u_ringCol * dot(ringCol, vec3(0.2126, 0.7152, 0.0722)) / 0.124;
   float mu0 = abs(dot(l, u_pole)), muV = abs(den);
-  // (D404) Seen from the side the Sun does not light, the rings show only the light that comes through them: the
+  // (D447) Seen from the side the Sun does not light, the rings show only the light that comes through them: the
   // thin parts glow, the dense ones are dark, as in Cassini's pictures.
   float face = dot(l, u_pole) * den < 0.0 ? 1.0 : 0.8 * (1.0 - a);
   vec3 rc = ringCol * u_sunE * lit * face * (2.0 * mu0 / (mu0 + muV + 1e-3) + 1.5 * back) / PI;   // (Lommel-Seeliger: a layer of particles)
@@ -750,7 +750,7 @@ vec3 lightOf(Hit h, vec3 rd) {
     if (u_hasStarPts > 0.5) Lb += texelFetch(u_starPts, ivec2(gl_FragCoord.xy), 0).rgb * u_starGain;
   }
   // Rings (between the camera and whatever is behind them): here those seen through the air (at the limb); those in
-  // front of it are laid over the air after (D404: else the haze of the limb hid them where they cross the planet).
+  // front of it are laid over the air after (D447: else the haze of the limb hid them where they cross the planet).
   float tr; vec4 ring = ringAt(h, rd, l, tr);
   if (ring.a > 0.0 && !(inAir(h) && tr < h.ta.x)) Lb = mix(Lb, ring.rgb, ring.a);
   // Clouds over the ground (and over space, at the limb).
@@ -842,13 +842,13 @@ void main() {
     if (march) marchAir(h, rd, p, S, T);
   }
   vec3 col = S + T * Lb;
-  // (D404) Rings in front of the air, over it.
+  // (D447) Rings in front of the air, over it.
   if (inAir(h)) { float tr; vec4 ring = ringAt(h, rd, normalize(u_sP), tr); if (ring.a > 0.0 && tr < h.ta.x) col = mix(col, ring.rgb, ring.a); }
   o = vec4(col, 1.0);
 }`;
 }
 
-// ---------------------------------------------------------------- the stars as points (D401)
+// ---------------------------------------------------------------- the stars as points (D444)
 /**
  * Each star a point of light where it is on the screen (as rayOf places the rays), its light spread over a small round
  * spot whose sum is the star's: its light on the star map (the map's units, summed over the texels it was drawn over)

@@ -1,4 +1,4 @@
-// Where the Sun and the Moon are, and how the Earth is turned, at any moment (the globe, D400; from its concept).
+// Where the Sun and the Moon are, and how the Earth is turned, at any moment (the globe, D443; from its concept).
 // Low-precision but real astronomy, after J. Meeus, Astronomical Algorithms (2nd ed.): the Sun from chapter 25
 // (about 0.01°), the Moon from chapter 47 (its 60 + 60 main terms, about 10" in longitude), sidereal time from
 // chapter 12. The frame is the Earth's mean equator and equinox of date: x toward the equinox, z toward the

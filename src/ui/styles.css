@@ -47,7 +47,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .topbar .project-name { font-size: 12px; }
 .map-chooser { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
 .map-chooser select { height: 24px; padding: 1px 6px; max-width: 200px; }
-/* (D398) Links between maps: the crumb beside the map's name, and what Properties say of them. */
+/* (D441) Links between maps: the crumb beside the map's name, and what Properties say of them. */
 .map-crumb { height: 24px; padding: 0 8px; border: none; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .map-crumb b { color: var(--accent-text); font-weight: 600; }
 .map-crumb:hover:not(:disabled) { background: none; border: none; color: var(--text); text-decoration: underline; }
@@ -62,7 +62,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .link-own-size { display: flex; gap: 10px; }
 .link-own-size label { flex: 1; }
 .row.map-under .map-under-mark { color: var(--muted); }
-/* (D407) A map's row stays one line: its name whole, its note cut short where the list is narrow. */
+/* (D450) A map's row stays one line: its name whole, its note cut short where the list is narrow. */
 .row[data-depth] { flex-wrap: nowrap; white-space: nowrap; }
 .row[data-depth] > .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The timeline: its head, the tracks' heads, the tracks (D201). */
@@ -195,7 +195,7 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .studio-pages .studio-page.on, .studio-pages .studio-page.on:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--accent2); filter: none; }
 .workspace-buttons { display: inline-flex; gap: 3px; margin-left: 6px; }
 .workspace-buttons button.small { padding: 2px 7px; background: var(--panel2); border-color: var(--line); font-weight: 400; white-space: nowrap; }
-/* (D396) The View button, at the right end of the studios bar, and its few choices. */
+/* (D439) The View button, at the right end of the studios bar, and its few choices. */
 .view-box { position: relative; flex: none; margin-left: 8px; }
 .studio-bar button.view-button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 4px; border-color: var(--accent); background: rgba(20,115,230,0.16); white-space: nowrap; }
 .studio-bar button.view-button.on, .studio-bar button.view-button:hover { background: rgba(20,115,230,0.3); filter: none; }
@@ -985,7 +985,7 @@ p.small { font-size: 11.5px; }
 /* The solar system side by side (D192): moons chosen by planet. */
 .solar-row-moons { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0; }
 .solar-row-planet { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
-/* A galaxy's render (D391): its progress, and the panel that starts it. */
+/* A galaxy's render (D434): its progress, and the panel that starts it. */
 .galaxy-bar { position: absolute; top: 10px; left: 10px; z-index: 5; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 290px); min-width: 150px; }
 .galaxy-bar .seg button, .galaxy-render-button { background: rgba(20,20,20,0.78); white-space: nowrap; }
 .galaxy-bar .seg button.on { background: var(--accent); color: #fff; }
@@ -1055,7 +1055,7 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 /* The start page: room between its parts; every example shown (the card scrolls when the window is small). */
 
 /* The projects page (D372): plain grey tiles, as in DaVinci Resolve's project manager. */
-/* (D397) The projects as a popup: a window in the middle at the start, and over the open project. Where the window
+/* (D440) The projects as a popup: a window in the middle at the start, and over the open project. Where the window
    is no larger than the popup (the desktop app's at the start; a small screen) the popup fills it. */
 .pp-back { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #121212; }
 .pp-back::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 28px; -webkit-app-region: drag; }
@@ -1266,8 +1266,8 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .send-done { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); }
 .send-done code { word-break: break-all; }
 
-/* The Globe view (D401, D396): the globe fills its panel, black; its overlays let the pointer through but for buttons. */
-/* (D396) The Globe view: the globe in the map's place, its sheet beside it when asked for, its clock under it. */
+/* The Globe view (D444, D439): the globe fills its panel, black; its overlays let the pointer through but for buttons. */
+/* (D439) The Globe view: the globe in the map's place, its sheet beside it when asked for, its clock under it. */
 .globe-view { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .globe-main { flex: 1 1 0; min-height: 0; display: flex; }
 .globe-view > .globe-time { flex: none; border-top: 1px solid var(--line); background: var(--panel); }
@@ -1334,9 +1334,9 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .globe-verdict { margin-top: 8px; color: var(--text); line-height: 1.45; }
 .globe-card, .globe-credits { margin-top: 6px; line-height: 1.45; }
 
-/* A galaxy map's symbols, explained in its look (D391). */
+/* A galaxy map's symbols, explained in its look (D434). */
 .galaxy-legend { display: block; margin: 6px 0 4px; border: 1px solid var(--line); border-radius: 2px; }
-/* (D408) A solar system of the user's own: the orbit's numbers two abreast; the note while it holds nothing. */
+/* (D451) A solar system of the user's own: the orbit's numbers two abreast; the note while it holds nothing. */
 .own-orbit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
 .own-orbit .own-orbit-wide { grid-column: 1 / -1; }
 .own-orbit input[type="color"] { width: 100%; height: 28px; padding: 1px; }

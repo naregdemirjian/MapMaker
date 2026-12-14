@@ -1,4 +1,4 @@
-// Where the map's flat pictures for the globe lie (D402): pure, for the tests. A picture is equirectangular, of a box
+// Where the map's flat pictures for the globe lie (D445): pure, for the tests. A picture is equirectangular, of a box
 // of longitudes and latitudes (degrees: west, south, east, north; west may be below -180), at so many pixels a radian.
 const RAD = Math.PI / 180;
 

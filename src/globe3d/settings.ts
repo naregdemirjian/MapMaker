@@ -1,4 +1,4 @@
-// What the Globe studio sets and shows (D401), apart from the drawing itself: the app's own bundle reads this small
+// What the Globe studio sets and shows (D444), apart from the drawing itself: the app's own bundle reads this small
 // file, while the renderer is loaded only when the studio first opens (P11). No drawing, no data.
 
 /** What the Globe studio sets: the time, how the Earth looks, how it is drawn. */
@@ -12,19 +12,19 @@ export interface GlobeSettings {
   /** Exposure in stops from the photo's (0: as the concept's pictures). */
   exposure: number; glow: number; grain: number;
   quality: 'auto' | 'quick' | 'sharp';
-  /** How the project's map is laid on the globe (D402), how strongly, and whether its names are drawn over it. */
+  /** How the project's map is laid on the globe (D445), how strongly, and whether its names are drawn over it. */
   mapLook: MapLook; mapStrength: number; names: boolean;
-  /** (D404) The world shown: the Earth, another planet, or the project's invented planet. */
+  /** (D447) The world shown: the Earth, another planet, or the project's invented planet. */
   world: GlobeWorld;
   /**
-   * (D404) Your planet's look: its sea's and its land's colours and how strongly they are laid over its own (0: as
+   * (D447) Your planet's look: its sea's and its land's colours and how strongly they are laid over its own (0: as
    * made), the colour its air scatters (its sky's), and rings: from where to where (its radii), how dense, what colour.
    */
   seaColour: string; seaStrength: number; landColour: string; landStrength: number; skyColour: string;
   rings: boolean; ringInner: number; ringOuter: number; ringOpacity: number; ringColour: string;
 }
 
-/** (D404) The worlds the globe shows: the Earth, the other planets (as the Space maps' pictures show them), or one invented. */
+/** (D447) The worlds the globe shows: the Earth, the other planets (as the Space maps' pictures show them), or one invented. */
 export type GlobeWorld = 'earth' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'invented';
 /** (The worlds' names, and whether each has air: for the panels, which do not load the worlds themselves.) */
 export const GLOBE_WORLDS: Array<{ id: GlobeWorld; name: string; air: boolean }> = [
@@ -33,7 +33,7 @@ export const GLOBE_WORLDS: Array<{ id: GlobeWorld; name: string; air: boolean }>
   { id: 'uranus', name: 'Uranus', air: true }, { id: 'neptune', name: 'Neptune', air: true },
 ];
 
-/** The project's map on the globe (D402): none (the photograph), as drawn, or four looks made from it. */
+/** The project's map on the globe (D445): none (the photograph), as drawn, or four looks made from it. */
 export type MapLook = 'photo' | 'map' | 'atlas' | 'tint' | 'night' | 'glass';
 export const MAP_LOOKS: Array<{ id: MapLook; name: string; hint: string }> = [
   { id: 'photo', name: 'Photo', hint: 'The real Earth, as photographed from space, for the date and time' },
@@ -52,7 +52,7 @@ export const lampLit = (look: MapLook): boolean => look === 'map' || look === 'a
 /** Looks whose names are drawn pale with a dark edge (on a dark or photographed ground); the others as the map's. */
 export const paleNames = (look: MapLook): boolean => look === 'tint' || look === 'night' || look === 'glass';
 
-/** (D404) The colour of the Earth's clear air (its scattering, the bluest 1): any other sky is scattered as its colour says. */
+/** (D447) The colour of the Earth's clear air (its scattering, the bluest 1): any other sky is scattered as its colour says. */
 export const EARTH_SKY = '#74abff';
 export const DEFAULT_SETTINGS: GlobeSettings = {
   time: 0, speed: 0,
@@ -62,14 +62,14 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   stars: 1, moon: true,
   exposure: 0, glow: 1, grain: 1,
   quality: 'auto',
-  // (D396) The globe is a view of the map open: the map as drawn first (the photograph and the other looks beside it).
+  // (D439) The globe is a view of the map open: the map as drawn first (the photograph and the other looks beside it).
   mapLook: 'map', mapStrength: 1, names: true,
   world: 'earth',
   seaColour: '#1f6fa3', seaStrength: 0, landColour: '#a86a43', landStrength: 0, skyColour: EARTH_SKY,
   rings: false, ringInner: 1.4, ringOuter: 2.3, ringOpacity: 0.85, ringColour: '#c9b99b',
 };
 
-/** (D404) Your planet's look, kept and chosen again by name: these settings and no others. */
+/** (D447) Your planet's look, kept and chosen again by name: these settings and no others. */
 export const PLANET_LOOK_KEYS = ['seaColour', 'seaStrength', 'landColour', 'landStrength', 'skyColour', 'rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour',
   'air', 'airThickness', 'haze', 'relief', 'sunOnSea', 'stars', 'exposure', 'glow', 'grain'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
 export type PlanetLook = Pick<GlobeSettings, (typeof PLANET_LOOK_KEYS)[number]>;
@@ -146,7 +146,7 @@ export const PRESETS: Array<{ id: Preset; name: string; hint: string }> = [
 ];
 
 /**
- * (D404) The views offered on a world: the Earth's six; elsewhere those with something to see (no Moon, no city lights;
+ * (D447) The views offered on a world: the Earth's six; elsewhere those with something to see (no Moon, no city lights;
  * no sunrise without air to colour it: the bare Sun over a black rim).
  */
 export function presetsFor(world: GlobeWorld, name = GLOBE_WORLDS.find((w) => w.id === world)?.name ?? 'the planet', air = GLOBE_WORLDS.find((w) => w.id === world)?.air ?? true): Array<{ id: Preset; name: string; hint: string }> {

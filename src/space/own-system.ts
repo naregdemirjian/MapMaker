@@ -1,4 +1,4 @@
-// A solar system of the user's own (D408): it starts with nothing in it, and holds only the stars, planets and moons
+// A solar system of the user's own (D451): it starts with nothing in it, and holds only the stars, planets and moons
 // the user adds. Each goes round the middle of the system, a star or a planet on an orbit the user gives (Kepler's
 // laws give where it is on a date and how long it takes), and is drawn as the real solar system is (catalogue, orbits,
 // rings). Nothing here is made up for the user: a new body's settings are the Earth's orbit, the Moon's, or the Sun,

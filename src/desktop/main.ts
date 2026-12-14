@@ -17,7 +17,7 @@ const projectsDir = process.env.MAPMAKER_PROJECTS || join(app.getPath('documents
 const staticDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'ui');
 // A stable address keeps the interface's remembered views (they are stored per address).
 const PREFERRED_PORT = Number(process.env.MAPMAKER_PORT || 4317);
-/** (D397) The window at the start, with the projects alone in it: the popup's own size (the interface fills it). */
+/** (D440) The window at the start, with the projects alone in it: the popup's own size (the interface fills it). */
 const START_SIZE: [number, number] = [1180, 760];
 
 // The terrain, conditions and the globe are drawn with WebGL2. Where the graphics card cannot be used
@@ -47,7 +47,7 @@ if (!app.requestSingleInstanceLock()) {
   };
   // Downloaded terrain tiles (D101) are kept with the app's own data, not among the projects.
   // (And the satellite photographs' tiles, D138.)
-  // (D397) The window opens small, with the projects alone in it, and is made full once a project is open.
+  // (D440) The window opens small, with the projects alone in it, and is made full once a project is open.
   // (Once: a window the user then makes smaller stays as they left it when another project is opened.)
   let madeFull = false;
   const windowFull = () => {

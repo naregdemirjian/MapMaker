@@ -51,12 +51,12 @@ const panel = (id: string, name: string): Command => ({
 });
 const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.id, p.title));
 
-/** (D396) The views there are, as the View menu names them. */
+/** (D439) The views there are, as the View menu names them. */
 const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
 
 export const COMMANDS: Command[] = [
   // File
-  // (D397) The projects as a popup over the open project, which stays open until another is chosen.
+  // (D440) The projects as a popup over the open project, which stays open until another is chosen.
   { id: 'projects', name: 'Projects…', run: (s) => s.showProjects() },
   { id: 'close-project', name: 'Close project', run: (s) => s.closeProject() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
@@ -73,7 +73,7 @@ export const COMMANDS: Command[] = [
   { id: 'design', name: 'Design: the looks of what is chosen', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   { id: 'settings', name: 'Settings: speed of the working view…', run: dialog('settings') },
   // View
-  // (D396) The views of the map open: the same choices as the View button's, only those the map offers.
+  // (D439) The views of the map open: the same choices as the View button's, only those the map offers.
   ...VIEW_NAMES.map(([id, name]): Command => ({
     id: `view-${id}`, name, visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
     checked: (s) => s.viewNow() === id, run: (s) => s.chooseView(id),
@@ -86,7 +86,7 @@ export const COMMANDS: Command[] = [
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
   // Map
   { id: 'new-map', name: 'New map…', run: (s) => s.openGallery() },
-  // (D407, D408) The map open: the same as its right-click menu in the Maps list.
+  // (D450, D451) The map open: the same as its right-click menu in the Maps list.
   { id: 'rename-map', name: 'Rename this map…', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => void renameMapAsked(s.spaceId) },
   { id: 'copy-map', name: 'Make a copy of this map', enabled: (s) => world(s) && !!s.world!.get('map_space', s.spaceId), run: (s) => copyMapNow(s.spaceId) },
   { id: 'link-map', name: 'Link this map to another…', enabled: (s) => world(s) && s.world!.all('map_space').length > 1, run: (s) => s.askLink({ mode: 'map', spaceId: s.spaceId }) },

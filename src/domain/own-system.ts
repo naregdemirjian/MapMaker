@@ -1,4 +1,4 @@
-// A solar system of the user's own (D408): the commands that add a star, a planet or a moon to it, change one, and
+// A solar system of the user's own (D451): the commands that add a star, a planet or a moon to it, change one, and
 // remove one; a planet's own map made with it (a planet of the planet maker, with the star, the orbit and the size it
 // has in the system); a map of the project linked as a planet added there and then.
 import { World, type Tx } from '../world-model/world.ts';

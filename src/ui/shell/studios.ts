@@ -1,5 +1,5 @@
 // The studios (S1, D234), each its own software: Map Studio, History, Timeline, Looks, Presentation (two pages:
-// Shots and Export). (The globe is no studio, D396: it is a view of the map open, chosen with the View button and
+// Shots and Export). (The globe is no studio, D439: it is a view of the map open, chosen with the View button and
 // shown in the Map panel's place.) Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
 // computer, and the one saved with Save workspace, which Reset workspace returns to (else to the page's first).
 // Only data and pure functions here (the panels themselves are drawn by shell/panels.tsx).

@@ -1,4 +1,4 @@
-"""Packs the globe's pictures for the app (D401): writes data/globe/ from the concept's prepared pictures.
+"""Packs the globe's pictures for the app (D444): writes data/globe/ from the concept's prepared pictures.
 
     python3 docs/research/globe/pack.py <scratch folder>/prep <land.json> data/globe
 
@@ -23,7 +23,7 @@ What it writes (about 16 MB in all, against 75 MB as the concept kept them):
 The star map (NASA SVS Deep Star Maps 2020, linear light, 4096 x 2048) kept whole would take 20 MB even without loss.
 Split, it takes under 3: the glow is smooth (a smaller picture is enough), and each star is kept as one point, its
 light summed from the texels it was drawn over. The app draws the glow as a picture and each star as a point of
-light where it is, so that stars stay sharp points however close the camera looks (D401).
+light where it is, so that stars stay sharp points however close the camera looks (D444).
 """
 import io
 import json
@@ -114,12 +114,12 @@ save(Image.fromarray(enc(box(glow, 2)), 'RGB'), 'stars-glow-2k.webp', quality=95
 
 # The stars: each texel of a star climbs to its brightest neighbour until it can go no higher; the texels that reach
 # the same top (or the same flat top, where the picture is saturated) are one star. The climb reads the picture as it
-# is: less the glow, a saturated top is no longer flat and a bright star broke in two (D401). Its light is their light
+# is: less the glow, a saturated top is no longer flat and a bright star broke in two (D444). Its light is their light
 # above the glow, summed; its place their middle, weighted by that light (so that it can stand between texels).
 ex = np.maximum(rgb - gup, 0) * star[..., None]
 # Toward the poles a texel is narrow on the sky and a star is drawn across many in a row: there the climb reads each
 # row through a box as wide as a texel is high on the sky, and looks as far along the row for a brighter neighbour, or
-# the star breaks into a row of points (four times as many stars at 85 degrees as at the equator before, D401).
+# the star breaks into a row of points (four times as many stars at 85 degrees as at the equator before, D444).
 lum = rgb.sum(axis=2)
 dec_row = (0.5 - (np.arange(SH) + 0.5) / SH) * np.pi
 width = np.minimum(2 * np.round((1 / np.cos(dec_row) - 1) / 2).astype(np.int64) + 1, SW - 1)

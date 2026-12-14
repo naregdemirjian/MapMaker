@@ -1,4 +1,4 @@
-// The globe far out (D405): how much of each Space map shows with distance, the camera beyond the Moon, the path out to
+// The globe far out (D448): how much of each Space map shows with distance, the camera beyond the Moon, the path out to
 // the galaxy, and the maps drawn over the globe where things truly are in its camera's sky.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,7 +35,7 @@ test('the maps by distance: none near the world; the solar system, the nearby st
       assert.ok(w[k] >= 0 && w[k] <= 1);
       assert.ok(Math.abs(w[k] - last[k]) < 0.05, `${k} at 1e${L.toFixed(2)}`);
     }
-    // (Never a black sky: the globe's own stars, the nearby stars or the galaxy at half strength or more, D405.)
+    // (Never a black sky: the globe's own stars, the nearby stars or the galaxy at half strength or more, D448.)
     const sky = ownSky(10 ** L);
     assert.ok(Math.max(sky.points * sky.gain, w.stars, w.galaxy) >= 0.5, `the sky at 1e${L.toFixed(2)} km`);
     last = w;
@@ -115,7 +115,7 @@ test('out to the galaxy: the near part as before; far out, 60° over the galacti
   assert.ok(!outDone(p, 10) && outDone(p, 2 * Math.log10(OUT_KM / 25000) + 1));
 });
 
-test('(D399) the way out no further than the map’s links lead: it stops with the solar system whole and no star map showing, or among the nearby stars before the galaxy', () => {
+test('(D442) the way out no further than the map’s links lead: it stops with the solar system whole and no star map showing, or among the nearby stars before the galaxy', () => {
   const v = C.overPlace(10, 20, 25000, 0, -90, 50);
   for (const reach of ['solar', 'stars'] as const) {
     const top = REACH_KM[reach], p = startPath('out', v, T0, EARTH, top);

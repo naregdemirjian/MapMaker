@@ -1,6 +1,6 @@
 // The frame of the interface (D196, D234): the studios bar under the top bar (the five studios, Presentation's two
 // pages, the map viewed, search, undo, saving or resetting the page's layout of panels, and at its right end the
-// View button, D396), and the status bar.
+// View button, D439), and the status bar.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
@@ -45,7 +45,7 @@ export function StudioBar() {
 }
 
 /**
- * The View button (D395, D396): the ways the map open can be seen, and no more (a planet map's Map, Terrain and Globe).
+ * The View button (D438, D439): the ways the map open can be seen, and no more (a planet map's Map, Terrain and Globe).
  * It changes nothing of the map. At the right end of the bar, the same place in every studio.
  */
 function ViewButton() {

@@ -1,4 +1,4 @@
-// The project's invented planet on the globe (D404): its heights and its ground's colours as the map's satellite look
+// The project's invented planet on the globe (D447): its heights and its ground's colours as the map's satellite look
 // has them (a simulated planet's relief at about 5 km and its ground where made, its history's meanwhile; a generated
 // planet's heights and land cover), its sea coloured by its depth as the Earth's photograph has it (SEA_FROM_SPACE),
 // frozen sea white; and its size, day, year, tilt and air from its settings. In the app's own bundle: the globe's is

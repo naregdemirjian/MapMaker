@@ -30,7 +30,7 @@ function Viewer() {
   const s = useStore();
   const sp = s.world!.get('map_space', s.spaceId);
   if (!sp) return <div className="viewer-panel"><NoMap /></div>;
-  // (D396) The Globe view: the globe in the map's place, with its own options.
+  // (D439) The Globe view: the globe in the map's place, with its own options.
   if (s.globeShown()) return <div className="viewer-panel"><GlobePanel /></div>;
   // (Effects let go over the map go to the country there, D238; space maps take none.)
   // (In the Looks studio, the map is the stage, D249: over it, the thing designed, alone or on the map, far, middle, near.)

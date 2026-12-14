@@ -1,4 +1,4 @@
-// A whole map deleted or copied (D408). A map is more than its row: its parcels and borders, its layers and what is
+// A whole map deleted or copied (D451). A map is more than its row: its parcels and borders, its layers and what is
 // drawn on them, the changes of history made on it, a flat map's things and ground, its shots. Deleting takes all of
 // that and nothing else (countries, cities, events and the other maps stay; maps linked to it stand alone again);
 // copying makes all of it again under new numbers, so that the two maps go their own ways from then on. One undo step

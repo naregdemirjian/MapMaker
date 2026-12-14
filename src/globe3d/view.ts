@@ -1,4 +1,4 @@
-// The globe on the screen (D401): a canvas of its own in a box of the page, the camera moved by the pointer and the
+// The globe on the screen (D444): a canvas of its own in a box of the page, the camera moved by the pointer and the
 // keys, the time running, and frames drawn only when something changes (P5): quick while moving, sharp half a second
 // after it stops (P7), the picture a little smaller while the card falls behind (P6). Also the speed test (P12) and
 // pictures out. Knows nothing of the app: the Globe studio drives it (entry.ts, src/ui/components/Globe*.tsx).
@@ -15,11 +15,11 @@ import { DEFAULT_SETTINGS, PRESETS, EARTH_SKY, hexLinear, lampLit, mapPictureOf,
 
 export { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats, type SpeedRow, type Preset };
 
-/** The shader's way of laying the map over the ground, for each look (D402). */
+/** The shader's way of laying the map over the ground, for each look (D445). */
 const OV_MODE: Record<MapLook, number> = { photo: 0, atlas: 1, tint: 2, night: 3, glass: 4, map: 5 };
 
 /**
- * A lamp for the looks lit like a globe on a desk (D402): from over the viewer's left shoulder, 29° off the line of
+ * A lamp for the looks lit like a globe on a desk (D445): from over the viewer's left shoulder, 29° off the line of
  * sight (world axes). Further round (53° was tried), the edge of the light crosses the globe's face and the air there
  * glows red like a sunset.
  */
@@ -27,24 +27,24 @@ export const lampAt = (cam: Camera): Vec3 => A.add(A.add(A.scale(cam.right, -0.3
 
 const RAD = Math.PI / 180;
 
-/** (D404) A project's invented planet for the globe: its pictures (made by the app) and its numbers. */
+/** (D447) A project's invented planet for the globe: its pictures (made by the app) and its numbers. */
 export interface InventedPictures {
   key: string; spec: InventedSpec; colour: ImageData; water: ImageData;
   heights: { width: number; height: number; km: Float32Array };
 }
-/** (D404) The invented planet shown while its pictures are being made: the Earth's size, day and year, grey. */
-/** (D404) Rings given to the invented planet: Saturn's picture of its own, coloured as the look says. */
+/** (D447) The invented planet shown while its pictures are being made: the Earth's size, day and year, grey. */
+/** (D447) Rings given to the invented planet: Saturn's picture of its own, coloured as the look says. */
 const RING_PICTURE = worldOf('saturn').ring!.picture;
 const PENDING: World = inventedWorld({ name: 'Your planet', R: A.R_EARTH, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5 });
 
 /** A preset's view for a moment: placed against where the Sun is, so it is always well lit. */
 export function presetView(p: Preset, time: number, w: World = EARTH): C.View {
-  // (D404) On another world, placed by where its own Sun stands (the camera in the Earth's units: its sizes alike).
+  // (D447) On another world, placed by where its own Sun stands (the camera in the Earth's units: its sizes alike).
   const [sLon, sLat] = w.id === 'earth' ? subSolar(new Date(time)) : subSolarOn(w, A.moment(new Date(time)).jdTT);
   const wrap = (x: number) => ((x + 540) % 360) - 180;
   switch (p) {
     case 'photo': {
-      // (D404) A ringed world: far enough for the rings to be whole, from the side the Sun lights them.
+      // (D447) A ringed world: far enough for the rings to be whole, from the side the Sun lights them.
       if (w.ring) return C.overPlace(wrap(sLon + 50), (sLat < 0 ? -1 : 1) * Math.min(40, Math.abs(sLat) + 22), (2.6 * w.ring.outer - 1) * A.R_EARTH, 0, -90, 58);
       return C.overPlace(wrap(sLon + 62), Math.max(-35, Math.min(35, sLat + 18)), 2.6 * A.R_EARTH, 0, -90, 58);
     }
@@ -54,7 +54,7 @@ export function presetView(p: Preset, time: number, w: World = EARTH): C.View {
       const [lon, lat] = C.travel(sLon, sLat, 75, 84);
       return C.overPlace(lon, lat, 420, C.bearingTo(lon, lat, sLon, sLat) + 16, -10, 74);
     }
-    // (D404) Elsewhere from 2,500 km: closer, the pictures' pixels (10 km and more) show.
+    // (D447) Elsewhere from 2,500 km: closer, the pictures' pixels (10 km and more) show.
     case 'down': return C.overPlace(wrap(sLon + 35), Math.max(-50, Math.min(50, sLat + 10)), w.id === 'earth' ? 420 : 2500, 0, -90, 74);
     case 'night': return C.overPlace(wrap(sLon + 180 - 20), Math.max(-40, Math.min(40, -sLat + 25)), 9000, 0, -90, 58);
     case 'moon': return w.moon ? C.moonView(time) : presetView('photo', time, w);
@@ -68,7 +68,7 @@ interface MapSlot {
 }
 
 /**
- * (D405) A film: the path it follows from where it began, the clock's moment at its first frame and its speed (the
+ * (D448) A film: the path it follows from where it began, the clock's moment at its first frame and its speed (the
  * clock's seconds a second of film), its frames a second and size; `decade`, the seconds of film each ten-fold takes
  * on the way out.
  */
@@ -87,11 +87,11 @@ export interface GlobeViewOptions {
   onSpeedChange?: (speed: number) => void;
   /** Called if the graphics card lets go of the drawing (a driver reset): the studio makes the globe again. */
   onLost?: () => void;
-  /** Called after each frame drawn on the screen, with where places are on it (D402: the names drawn over it). */
+  /** Called after each frame drawn on the screen, with where places are on it (D445: the names drawn over it). */
   onFrame?: (at: C.Projector, W: number, H: number, far: FarCamera) => void;
-  /** (D405) The camera's path stopped (the camera moved by hand, or another world shown). */
+  /** (D448) The camera's path stopped (the camera moved by hand, or another world shown). */
   onPathChange?: (kind: PathKind) => void;
-  /** (D396, D399) How far out the camera may go (to the galaxy where nothing is said): past the Moon only where the map is linked on. */
+  /** (D439, D442) How far out the camera may go (to the galaxy where nothing is said): past the Moon only where the map is linked on. */
   reach?: Reach;
 }
 
@@ -122,22 +122,22 @@ export class GlobeView {
   private resizeObs: ResizeObserver;
   private statsTimer = 0;
   private viewTimer = 0;
-  /** Counts the camera's moves (D402): work begun at rest is given up if the camera has moved since. */
+  /** Counts the camera's moves (D445): work begun at rest is given up if the camera has moved since. */
   private moveCount = 0;
   private timeReported = 0;
   private busy = false;
   private attached = true;
   /**
-   * The map's pictures on the card (D402): what each shows, of what kind, where (the sharper one's box, degrees), and
+   * The map's pictures on the card (D445): what each shows, of what kind, where (the sharper one's box, degrees), and
    * the one being sent in its place.
    */
   private maps: Record<'base' | 'detail', MapSlot> = { base: { key: '', kind: '', box: null, pending: null }, detail: { key: '', kind: '', box: null, pending: null } };
-  /** (D404) The project's invented planet, once its pictures are on the card, and what they show. */
+  /** (D447) The project's invented planet, once its pictures are on the card, and what they show. */
   private invented: World | null = null;
   private inventedKey = '';
-  /** (D405) The camera's path, where it began and the seconds of the screen it has run. */
+  /** (D448) The camera's path, where it began and the seconds of the screen it has run. */
   private path: { start: PathStart; seconds: number } | null = null;
-  /** (D405) A film is being made: nothing else is drawn meanwhile. */
+  /** (D448) A film is being made: nothing else is drawn meanwhile. */
   private filming = false;
 
   constructor(host: HTMLElement, o: GlobeViewOptions = {}) {
@@ -146,7 +146,7 @@ export class GlobeView {
     this.settings = { ...DEFAULT_SETTINGS, time: Date.now(), ...o.settings };
     this.reach = o.reach ?? 'galaxy';
     this.view = o.view && C.sound(o.view) ? o.view : presetView('photo', this.settings.time, this.world());
-    // (D396) A view kept from far out, where the camera may no longer go: the whole world instead.
+    // (D439) A view kept from far out, where the camera may no longer go: the whole world instead.
     if (C.altitude(this.view) > this.topAlt() * 1.001) this.view = presetView('photo', this.settings.time, this.world());
     const canvas = document.createElement('canvas');
     canvas.className = 'globe-canvas';
@@ -157,7 +157,7 @@ export class GlobeView {
     host.appendChild(canvas);
     this.canvas = canvas;
     this.renderer = new GlobeRenderer(canvas);
-    // (Not when the globe itself let go of it, on being put away: D394, a globe that failed was made again without end.)
+    // (Not when the globe itself let go of it, on being put away: D437, a globe that failed was made again without end.)
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!this.disposed) this.o.onLost?.(); });
     this.listen();
     this.resizeObs = new ResizeObserver(() => this.invalidate());
@@ -204,7 +204,7 @@ export class GlobeView {
     if (s.world !== undefined && s.world !== was) this.stopPath();
     const t0 = this.settings.time;
     this.settings = { ...this.settings, ...s };
-    // (D405) A moment chosen: past the Moon the camera stays where it is among the stars.
+    // (D448) A moment chosen: past the Moon the camera stays where it is among the stars.
     if (s.time !== undefined && this.settings.world === was && !this.path && !this.anim) this.view = amongStars(this.view, this.world(), t0, this.settings.time);
     if (s.time !== undefined) this.timeReported = s.time;
     if (this.settings.world !== was || (this.settings.rings && !ringsWere)) void this.worldPictures();
@@ -212,7 +212,7 @@ export class GlobeView {
   }
 
   /**
-   * (D404) The world shown (the invented planet grey, as large as the Earth, while its pictures are being made; with
+   * (D447) The world shown (the invented planet grey, as large as the Earth, while its pictures are being made; with
    * the rings its look gives it).
    */
   world(): World {
@@ -223,7 +223,7 @@ export class GlobeView {
   }
 
   /**
-   * (D404) The project's invented planet: its colours and its relief (from its heights, with where water stands) put
+   * (D447) The project's invented planet: its colours and its relief (from its heights, with where water stands) put
    * on the card, its size, day, year, tilt and air taken; null lets them go.
    */
   setInvented(p: InventedPictures | null): void {
@@ -244,12 +244,12 @@ export class GlobeView {
     this.inventedKey = p.key;
     this.touch();
   }
-  /** (D404) What the invented planet's pictures on the card show ('' none). */
+  /** (D447) What the invented planet's pictures on the card show ('' none). */
   inventedShown(): string { return this.inventedKey; }
 
-  /** (D404) The camera for a view (on the world's own axes, in the Earth's units) at a moment: the world's axes and size. */
+  /** (D447) The camera for a view (on the world's own axes, in the Earth's units) at a moment: the world's axes and size. */
   /**
-   * (D405) Far out the globe's own sky gives way to the Space maps drawn over it (far.ts): its stars as points to the
+   * (D448) Far out the globe's own sky gives way to the Space maps drawn over it (far.ts): its stars as points to the
    * nearby stars drawn where they are (and back as those dwindle to a speck: a sky of stars until the galaxy comes
    * in), its sky as a whole to the galaxy's picture; beyond SKY_ONLY_KM it draws only the sky (the camera brought in
    * along its line, the Sun dark: the world, its Moon and its Sun are the maps').
@@ -259,7 +259,7 @@ export class GlobeView {
     return { cam: hidden ? { ...cam, eye: A.scale(cam.eye, SKY_ONLY_KM / d) } : cam, hidden, ...sky };
   }
 
-  /** (D405) Where the camera is among the stars (the world's axes, true km), for the Space maps drawn over the globe. */
+  /** (D448) Where the camera is among the stars (the world's axes, true km), for the Space maps drawn over the globe. */
   farCamera(view: C.View = this.view, time = this.settings.time): FarCamera {
     const date = new Date(time), w = this.world(), m = A.moment(date), cam = this.cameraFor(view, date, w), earth = w.id === 'earth';
     const moon = earth ? m.moon : null;
@@ -267,15 +267,15 @@ export class GlobeView {
     return { eye: cam.eye, right: cam.right, up: cam.up, fwd: cam.fwd, fov: cam.fov, world: w.id, R: w.R, sun: earth ? m.sun : w.sun(m.jdTT), moon, moonPole: pole, time };
   }
 
-  /** (D405) Whether the camera may go on out past the Moon to the galaxy: round the Earth and the planets, not the project's invented one. */
+  /** (D448) Whether the camera may go on out past the Moon to the galaxy: round the Earth and the planets, not the project's invented one. */
   goesFar(): boolean { return this.reach !== 'moon' && this.world().id !== 'invented'; }
   private reach: Reach = 'galaxy';
-  /** (D399) How far out the camera may go from this world, in true km from its ground (0: no further than its Moon). */
+  /** (D442) How far out the camera may go from this world, in true km from its ground (0: no further than its Moon). */
   private reachKm(): number { return this.reach !== 'moon' && this.goesFar() ? REACH_KM[this.reach] : 0; }
   /** …and as a height in the globe's own measure (the Earth's units of this world). */
   private topAlt(): number { const km = this.reachKm(); return km ? km / (this.world().R / A.R_EARTH) : C.MAX_ALT; }
   /**
-   * (D396, D399) How far out the camera may go: where it is further out than it may be, it comes back to the whole
+   * (D439, D442) How far out the camera may go: where it is further out than it may be, it comes back to the whole
    * world; a path out stops (it was timed for the way it had).
    */
   setReach(reach: Reach): void {
@@ -285,7 +285,7 @@ export class GlobeView {
     if (C.altitude(this.view) > this.topAlt() * 1.001) this.goToPreset('photo', true);
   }
 
-  /** (D405) Drawn again (the Space maps over it have what they waited for). */
+  /** (D448) Drawn again (the Space maps over it have what they waited for). */
   redraw(): void { this.touch(); }
 
   private cameraFor(view: C.View, date: Date, w: World): Camera {
@@ -297,7 +297,7 @@ export class GlobeView {
     return { eye: A.scale(toWorld(f, view.pos), k), fwd: toWorld(f, view.fwd), up: toWorld(f, view.up), right: toWorld(f, C.rightOf(view)), fov: view.fov };
   }
 
-  /** (D404) A planet's pictures, read the first time it is shown; drawn again once they are on the card. */
+  /** (D447) A planet's pictures, read the first time it is shown; drawn again once they are on the card. */
   private async worldPictures(): Promise<void> {
     const w = this.world();
     if (w.id === 'earth') return;
@@ -310,7 +310,7 @@ export class GlobeView {
   }
 
   /**
-   * (D405) The camera carried along a path from the view and the moment now ('still': where it is, as it is put).
+   * (D448) The camera carried along a path from the view and the moment now ('still': where it is, as it is put).
    * Moving the camera by hand, or going to a view, stops it.
    */
   setPath(kind: PathKind): void {
@@ -321,7 +321,7 @@ export class GlobeView {
     this.cameraMoves();
     this.touch();
   }
-  /** (D405) The path the camera is on ('still': none). */
+  /** (D448) The path the camera is on ('still': none). */
   get pathKind(): PathKind { return this.path?.start.kind ?? 'still'; }
   private stopPath(tell = true): void {
     if (!this.path) return;
@@ -339,7 +339,7 @@ export class GlobeView {
   goToPreset(p: Preset, now = false): void { this.goTo(presetView(p, this.settings.time, this.world()), now); }
 
   /**
-   * One of the map's pictures laid over the globe (D402): the whole world's ('base': longitude -180 to 180 across,
+   * One of the map's pictures laid over the globe (D445): the whole world's ('base': longitude -180 to 180 across,
    * north at the top) or a sharper one of what is in view ('detail', its box in degrees: west, south, east, north;
    * all the way round when 360 wide). Sent to the card a slice a frame; the picture before stays in use until this one
    * is all there. `key` says what it shows (the same key again sends nothing), `kind` what of the map it draws: a look
@@ -367,7 +367,7 @@ export class GlobeView {
   /** What a picture of the map on the card shows ('' none yet), and its kind. */
   mapShown(slot: 'base' | 'detail'): { key: string; kind: MapPicture | '' } { const m = this.maps[slot]; return { key: m.key, kind: m.kind }; }
 
-  /** What the globe shows of the Earth now (D402): for the map's sharper picture of it. */
+  /** What the globe shows of the Earth now (D445): for the map's sharper picture of it. */
   footprintNow(): C.Footprint | null { const [W, H] = this.size(); return C.footprint(this.view, W, H); }
 
   /** Where places are on the globe as drawn now, for drawing over it. */
@@ -393,14 +393,14 @@ export class GlobeView {
   private textures(): Frame['textures'] & Record<string, WebGLTexture> {
     const t = this.renderer.tex, w = this.world(), own = w.id === 'invented';
     if (w.id !== 'earth' && !own) {
-      // (D404) Another planet: its picture (grey until it is on the card) and its ring's.
+      // (D447) Another planet: its picture (grey until it is on the card) and its ring's.
       const own: Partial<Record<Slot, WebGLTexture>> = { u_stars: t.stars, u_sunTex: t.sun };
       if (t[`world:${w.id}`]) own.u_day = t[`world:${w.id}`];
       if (t[`ring:${w.id}`]) own.u_ringTex = t[`ring:${w.id}`];
       return own as Frame['textures'] & Record<string, WebGLTexture>;
     }
     const look = this.settings.mapLook, photo = look === 'photo' || look === 'tint' || look === 'night';
-    // (D404) The invented planet: its own colours and relief (none until made), no clouds, lights or Moon.
+    // (D447) The invented planet: its own colours and relief (none until made), no clouds, lights or Moon.
     const out: Partial<Record<Slot, WebGLTexture>> = own ? { u_stars: t.stars, u_sunTex: t.sun } : { u_day: t.day, u_nrm: t.nrm, u_stars: t.stars, u_sunTex: t.sun };
     if (own && t['world:invented'] && this.invented) { out.u_day = t['world:invented']; out.u_nrm = t['nrm:invented']; }
     if (own && w.ring && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
@@ -420,10 +420,10 @@ export class GlobeView {
     const date = new Date(time);
     const w = this.world(), earth = w.id === 'earth';
     if (!earth && w.id !== 'invented') return this.planetFrame(W, H, view, date, w);
-    // (D404) The Earth, or the project's invented planet drawn as the Earth is: its own size, axes, Sun and air.
+    // (D447) The Earth, or the project's invented planet drawn as the Earth is: its own size, axes, Sun and air.
     const far = this.far(this.cameraFor(view, date, w)), cam = far.cam;
     const wa = earth ? {} : w.air;
-    // (D404) The invented planet's look: the colour its air scatters, its sea's and land's colours, its rings.
+    // (D447) The invented planet's look: the colour its air scatters, its sea's and land's colours, its rings.
     const sky = !earth && s.skyColour !== EARTH_SKY ? hexLinear(s.skyColour) : null, top = sky ? Math.max(...sky, 1e-6) : 1;
     const airOf = (f: number) => (!wa ? null : makeAir(w.R, { ...wa, k: (wa.k ?? 1) * f * s.airThickness, dust: (wa.dust ?? 1) * f * s.haze, sky: sky ? [sky[0] / top, sky[1] / top, sky[2] / top] : undefined }));
     const atmosphere = !s.air ? null : earth && s.airThickness === 1 && s.haze === 1 ? EARTH_AIR : airOf(1);
@@ -433,7 +433,7 @@ export class GlobeView {
     const ovMode = textures.u_overlay || textures.u_ovDetail ? OV_MODE[look] : 0;
     const ovDetail = textures.u_ovDetail && this.maps.detail.box ? { box: this.maps.detail.box } : null;
     const ev = Math.pow(2, s.exposure);
-    // (D402) The looks lit by a lamp: the map as drawn and the atlas, a globe on a desk; glass, dark and glowing.
+    // (D445) The looks lit by a lamp: the map as drawn and the atlas, a globe on a desk; glass, dark and glowing.
     if (lampLit(look)) {
       const glass = look === 'glass';
       return makeFrame({
@@ -458,7 +458,7 @@ export class GlobeView {
   }
 
   /**
-   * (D404) Another planet's frame: the camera in the Earth's units made the planet's (the same views at the same
+   * (D447) Another planet's frame: the camera in the Earth's units made the planet's (the same views at the same
    * share of its size), on its own turning axes; its picture lit by its Sun, its air and ring as it has them.
    */
   private planetFrame(W: number, H: number, view: C.View, date: Date, w: World): Frame {
@@ -484,12 +484,12 @@ export class GlobeView {
     if (this.settings.speed) {
       const t0 = this.settings.time;
       this.settings = { ...this.settings, time: t0 + this.settings.speed * dt * 1000 };
-      // (D405) Past the Moon the camera stays where it is among the stars as the clock runs.
+      // (D448) Past the Moon the camera stays where it is among the stars as the clock runs.
       if (!this.path && !this.anim) this.view = amongStars(this.view, this.world(), t0, this.settings.time);
       changed = true;
       if (performance.now() - this.lastReportAt > 200) this.reportTime();
     }
-    // (D405) The camera on its path: by the clock, and by the seconds of the screen.
+    // (D448) The camera on its path: by the clock, and by the seconds of the screen.
     if (this.path) {
       this.path.seconds += dt;
       this.view = pathView(this.path.start, this.settings.time, this.path.seconds, this.world());
@@ -587,7 +587,7 @@ export class GlobeView {
       this.anim = null;
       this.stopPath();
       const steps = -e.deltaY / (e.deltaMode === 1 ? 3 : 100);
-      // (D405) Out past the Moon to the galaxy, round the Earth and the planets.
+      // (D448) Out past the Moon to the galaxy, round the Earth and the planets.
       this.view = C.zoom(this.view, Math.max(-4, Math.min(4, steps)), this.topAlt());
       this.viewMoved();
       this.touch();
@@ -634,7 +634,7 @@ export class GlobeView {
     this.viewTimer = window.setTimeout(() => this.o.onViewChange?.(this.view), 400);
   }
 
-  /** How many times the camera has moved (D402), and whether it is at rest: not held, gliding or flown by keys. */
+  /** How many times the camera has moved (D445), and whether it is at rest: not held, gliding or flown by keys. */
   get moves(): number { return this.moveCount; }
   get resting(): boolean { return !this.pointer && !this.anim && !this.keyMove(); }
 
@@ -721,7 +721,7 @@ export class GlobeView {
     return await new Promise<Blob>((res, rej) => off.toBlob((b) => (b ? res(b) : rej(new Error('The picture could not be made.'))), 'image/png'));
   }
 
-  // ---------------------------------------------------------------- films (D405)
+  // ---------------------------------------------------------------- films (D448)
   /**
    * A film begins: the path it follows starts from the view and the moment now (`time0`: its first frame's, for a film
    * round a moment), and nothing else is drawn until it ends. Null while the globe is busy or not yet loaded.

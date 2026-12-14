@@ -1,4 +1,4 @@
-// The project's invented planet's pictures for the globe (D404), the part that needs no store (and so is tested):
+// The project's invented planet's pictures for the globe (D447), the part that needs no store (and so is tested):
 // whether a map is of an invented planet, its size, day, year, tilt and air from its settings, and its sea painted in
 // by depth as the Earth's photograph has it (SEA_FROM_SPACE), frozen sea white.
 import { terrainSourceOf, simOf } from '../world-model/world-settings.ts';
@@ -43,10 +43,10 @@ export function rampAt(stops: Stop[], m: number): [number, number, number] {
 const ICE: [number, number, number] = [224, 233, 240];
 
 /**
- * (D404) The map's colours as the globe's photograph has them. A planet's land is coloured as the Earth's is in
+ * (D447) The map's colours as the globe's photograph has them. A planet's land is coloured as the Earth's is in
  * Sentinel-2 cloudless (D273), the photograph of the map's satellite look; the globe's light is set by NASA's Blue
  * Marble, darker and less blue (the land 0.55 times as bright, the sea a sixth). Fitted on the Earth's land below 62°
- * (scripts in D404), channel by channel in linear light: a·c^g (the bytes' error 12, 13, 29 → 10, 8, 11); snow and
+ * (scripts in D447), channel by channel in linear light: a·c^g (the bytes' error 12, 13, 29 → 10, 8, 11); snow and
  * ice, the brightest, as they are. The sea scaled as the two photographs' deep seas are (their colours alike).
  */
 export const LAND_FIT: ReadonlyArray<readonly [number, number]> = [[0.4079, 0.7812], [0.4019, 0.8039], [0.3975, 1.1092]];

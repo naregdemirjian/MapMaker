@@ -1,4 +1,4 @@
-// A solar system of the user's own (D408): the buttons on its map (Add star, Add planet, Add moon), the window that
+// A solar system of the user's own (D451): the buttons on its map (Add star, Add planet, Add moon), the window that
 // adds or changes one (its orbit: the usual, or the user's own), what a body's panel says and offers, the list of
 // what the system holds in the map's Properties, and the right-click menu on the map.
 import { useState } from 'react';

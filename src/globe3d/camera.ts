@@ -1,4 +1,4 @@
-// The globe's free camera (D401): kept on the Earth's own axes (it stays over the same land as time runs; the Sun
+// The globe's free camera (D444): kept on the Earth's own axes (it stays over the same land as time runs; the Sun
 // moves), so every view is a place, a height and a way of looking. Pure functions, no drawing.
 //
 //   - drag: the ground under the pointer follows it (at any height: from far, the whole globe turns like a ball);
@@ -95,7 +95,7 @@ export function rayThrough(v: View, W: number, H: number, x: number, y: number):
 }
 
 /**
- * Where places are on a picture of a view `W` by `H` (rayThrough's inverse, D402): for a place (degrees, km above the
+ * Where places are on a picture of a view `W` by `H` (rayThrough's inverse, D445): for a place (degrees, km above the
  * ground) its point (pixels from the top left) and how squarely the ground there faces the camera (1 straight on, 0
  * edge-on, below 0 turned away: on the far side of the sphere), or null when it is behind the camera. `on` says
  * whether a point of the picture shows the globe (rather than the sky).
@@ -119,7 +119,7 @@ export function projector(v: View, W: number, H: number): Projector {
   return at;
 }
 
-/** What a view shows of the Earth (D402): see `footprint`. */
+/** What a view shows of the Earth (D445): see `footprint`. */
 export interface Footprint {
   /** Degrees: west may be below -180 and east above 180 (longitudes run on round the camera's). */
   west: number; east: number; south: number; north: number;
@@ -130,7 +130,7 @@ export interface Footprint {
 }
 
 /**
- * What a view `W` by `H` shows of the Earth (D402), for drawing the map's sharper picture of it: the box of longitudes
+ * What a view `W` by `H` shows of the Earth (D445), for drawing the map's sharper picture of it: the box of longitudes
  * and latitudes in view, read where rays across the picture meet the ground (with all that faces the camera where the
  * rim is in view), and how many pixels a radian of the ground takes there at most. Null when the Earth is not in view.
  */
@@ -212,7 +212,7 @@ export function look(v: View, W: number, dx: number, dy: number): View {
 
 /**
  * Closer or further, by a share of the height (`steps` > 0 closer; a wheel notch is about 1). Moves along the line
- * from the Earth's centre, so the view's direction is kept. (D405) No further than `top` (km): beyond the Moon's
+ * from the Earth's centre, so the view's direction is kept. (D448) No further than `top` (km): beyond the Moon's
  * distance (MAX_ALT), out to the galaxy where the world allows, nearly twice as far a notch.
  */
 export function zoom(v: View, steps: number, top = MAX_ALT): View {
@@ -236,7 +236,7 @@ export function fly(v: View, move: Vec3, dt: number, fast = false): View {
   if (len(d) < 1e-9) return v;
   let pos = add(v.pos, scale(normalize(d), speed * dt));
   const r = len(pos);
-  // (No further out than the Moon's distance, or than it is when the wheel took it further, D405.)
+  // (No further out than the Moon's distance, or than it is when the wheel took it further, D448.)
   pos = scale(pos, Math.max(R_EARTH + MIN_ALT, Math.min(R_EARTH + Math.max(MAX_ALT, alt), r)) / r);
   // (The view turns with the ground under it, so that flying round the Earth keeps the horizon level.)
   const axis = cross(normalize(v.pos), normalize(pos)), s = len(axis);
@@ -251,7 +251,7 @@ export function between(a: View, b: View, t: number): View {
   const ha = altitude(a), hb = altitude(b);
   const arc = Math.acos(Math.max(-1, Math.min(1, dot(pa, pb))));
   // (A long way round climbs, so the globe is seen turning rather than the ground rushing by.)
-  // (No higher than the Moon's distance: from far out, D405, the height falls smoothly as it is.)
+  // (No higher than the Moon's distance: from far out, D448, the height falls smoothly as it is.)
   const lift = Math.min(1, arc / 1.2) * Math.min(MAX_ALT, Math.max(ha, hb, 4000)) * 0.8 * Math.sin(Math.PI * e);
   const h = Math.exp(Math.log(Math.max(ha, MIN_ALT)) * (1 - e) + Math.log(Math.max(hb, MIN_ALT)) * e) + lift;
   const slerp = (u: Vec3, w: Vec3) => {
@@ -278,7 +278,7 @@ export function sound(v: unknown): v is View {
     && len(o.pos) > R_EARTH && Math.abs(len(o.fwd) - 1) < 1e-3 && Math.abs(len(o.up) - 1) < 1e-3;
 }
 
-// ---------------------------------------------------------------- views of the Sun and the Moon (D403)
+// ---------------------------------------------------------------- views of the Sun and the Moon (D446)
 /** A position or direction on the sky's axes (equatorial, km) in the Earth's own axes, at sidereal time `g`. */
 export const onEarthAxes = (v: Vec3, g: number): Vec3 => { const c = Math.cos(g), s = Math.sin(g); return [c * v[0] + s * v[1], -s * v[0] + c * v[1], v[2]]; };
 
@@ -325,7 +325,7 @@ export function sunriseView(time: number): View {
   return sunriseOver(Math.atan2(s[1], s[0]) / RAD, Math.asin(s[2]) / RAD);
 }
 
-/** (D404) A sunrise over any world's rim, given where its Sun stands overhead (the camera in the Earth's units). */
+/** (D447) A sunrise over any world's rim, given where its Sun stands overhead (the camera in the Earth's units). */
 export function sunriseOver(sLon: number, sLat: number): View {
   const alt = 420, dip = Math.acos(R_EARTH / (R_EARTH + alt)) / RAD;
   // (West of the place under the Sun lies the morning: there the Sun is about to rise. It stands 0.6° over the rim.)

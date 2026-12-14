@@ -1,4 +1,4 @@
-// The Globe view's state (D401; a view of the map open since D396): its settings and camera, kept on this computer apart from any project; what the
+// The Globe view's state (D444; a view of the map open since D439): its settings and camera, kept on this computer apart from any project; what the
 // loading, the frame meter and the speed test show. Kept apart from the app's store, so that the meter's readings,
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
@@ -38,23 +38,23 @@ export interface GlobeUi {
   speed: { running: boolean; rows: SpeedRow[] };
   /** A picture being made. */
   saving: boolean;
-  /** (D402) The project's map on the globe: why it cannot go there (null: it can), whether it is being drawn, its date. */
+  /** (D445) The project's map on the globe: why it cannot go there (null: it can), whether it is being drawn, its date. */
   map: { problem: string | null; drawing: boolean; date: string };
-  /** (D403) The eclipse last gone to, and from where it is seen; null when none was found (said in `eclipseNone`). */
+  /** (D446) The eclipse last gone to, and from where it is seen; null when none was found (said in `eclipseNone`). */
   eclipse: (Eclipse & { from: 'space' | 'ground' }) | null;
   eclipseNone: string | null;
-  /** (D404) The project's invented planet: its name, whether it has air, why it cannot be shown, or what it waits for. */
+  /** (D447) The project's invented planet: its name, whether it has air, why it cannot be shown, or what it waits for. */
   invented: { name: string; air: boolean; problem: string | null; waiting: string | null };
-  /** (D404) Looks of the invented planet kept by name (on this computer, for any planet). */
+  /** (D447) Looks of the invented planet kept by name (on this computer, for any planet). */
   looks: KeptLook[];
-  /** (D405) The camera's path ('still': where it is put). Never kept: each visit starts still. */
+  /** (D448) The camera's path ('still': where it is put). Never kept: each visit starts still. */
   path: PathKind;
-  /** (D405) A film being made (frames done of all, when it began, in performance.now's ms), and what was last said of one. */
+  /** (D448) A film being made (frames done of all, when it began, in performance.now's ms), and what was last said of one. */
   film: { running: boolean; done: number; total: number; started: number; note: string | null; prep?: string | null };
   /**
-   * (D396) What the globe is a view of: a planet map's own world (the Earth, or its invented planet), or one of a
+   * (D439) What the globe is a view of: a planet map's own world (the Earth, or its invented planet), or one of a
    * solar-system map's planets (chosen in its look); null before any. And whether the camera may go on out past the
-   * Moon: only where the map is linked on (D395); a solar system's planet may, into its own system. `reach` (D399)
+   * Moon: only where the map is linked on (D438); a solar system's planet may, into its own system. `reach` (D442)
    * is how far: into the solar system, on to the stars, on to the galaxy, each along a link.
    */
   scope: 'earth' | 'invented' | 'solar' | null;
@@ -114,7 +114,7 @@ let api: Promise<GlobeApi> | null = null;
 let view: GlobeView | null = null;
 let host: HTMLElement | null = null;
 let starting = false;
-/** When the graphics card last let go of the globe's drawing (D394). */
+/** When the graphics card last let go of the globe's drawing (D437). */
 let losses: number[] = [];
 
 /** The globe's bundle, loaded once (dist/ui/globe3d.js beside the app's). */
@@ -142,14 +142,14 @@ export function showGlobe(box: HTMLElement): void {
 }
 
 /**
- * (D396) The globe is a view of the map open: a planet map's own world (the Earth, or its invented planet: no other
+ * (D439) The globe is a view of the map open: a planet map's own world (the Earth, or its invented planet: no other
  * can be chosen there), or the planet chosen of a solar-system map. Called when the view opens and when another map
  * is opened under it.
  */
 export function globeForMap(): void {
   const sp = store.world?.get('map_space', store.spaceId);
   const scope = globeScope(sp);
-  // (D395, D399: nothing beyond the planet unless the map is linked on, and then as far as its links lead; a solar
+  // (D438, D442: nothing beyond the planet unless the map is linked on, and then as far as its links lead; a solar
   // system's planet is in its system.)
   const reach: Reach = store.world ? globeReach(store.world, sp) : 'moon', far = reach !== 'moon';
   const changed = scope !== state.scope;
@@ -162,7 +162,7 @@ export function globeForMap(): void {
 }
 
 /**
- * (D396) The globe opens over the place the flat map was looking at, about as close (the same map, on a globe), in
+ * (D439) The globe opens over the place the flat map was looking at, about as close (the same map, on a globe), in
  * the looks a lamp lights. A look the Sun lights opens as it was left, on its day side: the place may be in the night.
  */
 let openOver: { lon: number; lat: number; zoom: number } | null = null;
@@ -209,7 +209,7 @@ async function start(): Promise<void> {
       onPathChange: (path) => set({ path }),
       onLost: () => {
         // (The graphics card let go of the drawing, as after a driver reset: the globe is made again. Not without end,
-        // D394: a card that lets go three times in a minute is said to, with a button to try again.)
+        // D437: a card that lets go three times in a minute is said to, with a button to try again.)
         const v = view;
         view = null;
         v?.dispose();
@@ -225,7 +225,7 @@ async function start(): Promise<void> {
     (window as unknown as { __globeMap?: typeof globeMapInfo }).__globeMap = globeMapInfo;
     (window as unknown as { __globeFilm?: typeof makeFilm }).__globeFilm = makeFilm;
     set({ settings: { ...state.settings, time: view.settings.time } });
-    // (D405) Far out, the Space maps are drawn over the globe, on a canvas of their own that lets the pointer through.
+    // (D448) Far out, the Space maps are drawn over the globe, on a canvas of their own that lets the pointer through.
     space ??= Object.assign(document.createElement('canvas'), { className: 'globe-space' });
     space.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
     space.dataset.testid = 'globe-space';
@@ -240,7 +240,7 @@ async function start(): Promise<void> {
     set({ ready: true, progress: null });
     void goOver();
     void refreshInvented().then(() => refreshMap());
-    // (D404) The invented planet's pictures follow the project: its relief and ground arrive while the studio is open.
+    // (D447) The invented planet's pictures follow the project: its relief and ground arrive while the studio is open.
     storeWatch ??= store.subscribe(() => {
       window.clearTimeout(storeTimer);
       storeTimer = window.setTimeout(() => { if (host && state.settings.world === 'invented') void refreshInvented().then((changed) => { if (changed) void refreshMap(); }); }, 400);
@@ -256,7 +256,7 @@ async function start(): Promise<void> {
 }
 
 /**
- * (D405) The camera carried along a path from where it is: round the world, along the station's orbit, over the Moon's
+ * (D448) The camera carried along a path from where it is: round the world, along the station's orbit, over the Moon's
  * shadow, or out to the galaxy ('still' stops it). A path the clock carries starts the clock if it is stopped (the
  * station at a minute a second, the shadow at ten).
  */
@@ -266,7 +266,7 @@ export function setGlobePath(kind: PathKind, clock = PATH_CLOCK[kind]): void {
   set({ path: view.pathKind });
   if (kind !== 'still' && clock && !state.settings.speed) setGlobe({ speed: clock });
 }
-/** (D405) The clock's speed a path starts when the clock is stopped (as paths.ts's PATH_SPEED; kept here, as the main bundle does not load the globe's). */
+/** (D448) The clock's speed a path starts when the clock is stopped (as paths.ts's PATH_SPEED; kept here, as the main bundle does not load the globe's). */
 const PATH_CLOCK: Record<PathKind, number> = { still: 0, orbit: 0, station: 60, shadow: 600, out: 0 };
 
 /** Tries again after a failure. */
@@ -284,7 +284,7 @@ export function setGlobe(patch: Partial<GlobeSettings>): void {
   view?.set(state.scope === 'solar' ? rest : patch);
   save();
   if (patch.world !== undefined && patch.world !== world) {
-    // (D404) Another world: seen whole, at once; the eclipse noted was the Earth's.
+    // (D447) Another world: seen whole, at once; the eclipse noted was the Earth's.
     view?.goToPreset('photo', true);
     set({ eclipse: null, eclipseNone: null });
     void refreshInvented().then(() => refreshMap());
@@ -293,7 +293,7 @@ export function setGlobe(patch: Partial<GlobeSettings>): void {
   else if (patch.speed !== undefined && speed > CLOCK_SEEN && Math.abs(patch.speed) <= CLOCK_SEEN) void refreshDetail(mapJob);
 }
 
-/** (D404) The invented planet's look now, kept by a name (one of the same name is replaced). */
+/** (D447) The invented planet's look now, kept by a name (one of the same name is replaced). */
 export function keepLook(name: string): void {
   const n = name.trim().slice(0, 40);
   if (!n) return;
@@ -301,23 +301,23 @@ export function keepLook(name: string): void {
   set({ looks });
   save();
 }
-/** (D404) A kept look shown again. */
+/** (D447) A kept look shown again. */
 export function showLook(name: string): void {
   const l = state.looks.find((x) => x.name === name);
   if (l) setGlobe({ ...l.look });
 }
-/** (D404) A kept look let go. */
+/** (D447) A kept look let go. */
 export function forgetLook(name: string): void {
   set({ looks: state.looks.filter((l) => l.name !== name) });
   save();
 }
 
-// ---------------------------------------------------------------- the project's map on the globe (D402)
+// ---------------------------------------------------------------- the project's map on the globe (D445)
 /** The map's flat pictures on the globe: the whole world's, and the sharper one of what was in view when it rested. */
 const flat: { base: FlatMap | null; detail: FlatMap | null } = { base: null, detail: null };
 /** The canvas the names are drawn on, over the globe. */
 let names: HTMLCanvasElement | null = null;
-/** (D405) The Space maps over the globe far out, and the watch on the galaxy's picture being made. */
+/** (D448) The Space maps over the globe far out, and the watch on the galaxy's picture being made. */
 let space: HTMLCanvasElement | null = null;
 let galaxyWatch: (() => void) | null = null;
 /** The newest drawing of the map asked for: an older one still under way gives way to it. */
@@ -327,10 +327,10 @@ const BASE_PER_RAD = 4096 / (2 * Math.PI);
 
 function setMap(patch: Partial<GlobeUi['map']>): void { set({ map: { ...state.map, ...patch } }); }
 
-/** (D404) Whether the world shown carries the project's map: the Earth, or the invented planet (the other planets have none). */
+/** (D447) Whether the world shown carries the project's map: the Earth, or the invented planet (the other planets have none). */
 const mapOnWorld = (): boolean => state.settings.world === 'earth' || state.settings.world === 'invented';
 
-// ---------------------------------------------------------------- the project's invented planet (D404)
+// ---------------------------------------------------------------- the project's invented planet (D447)
 let storeWatch: (() => void) | null = null;
 let storeTimer = 0;
 let inventedJob = 0;
@@ -479,7 +479,7 @@ function clearNames(): void {
   if (c) c.getContext('2d')?.clearRect(0, 0, c.width, c.height);
 }
 
-/** Draws the map's names upright over the globe (D402), where the places are: after each frame, and on pictures. */
+/** Draws the map's names upright over the globe (D445), where the places are: after each frame, and on pictures. */
 function drawNamesOn(ctx: CanvasRenderingContext2D, at: Projector, W: number, keepOut: Array<[number, number, number, number]> = []): number {
   const s = drawn();
   const kind = mapPictureOf(s.mapLook);
@@ -509,7 +509,7 @@ function hudBoxes(c: HTMLCanvasElement): Array<[number, number, number, number]>
 }
 
 let namesMs = 0;
-/** (D405) The Space maps over the globe for the camera (nothing near the world: the layer hidden). */
+/** (D448) The Space maps over the globe for the camera (nothing near the world: the layer hidden). */
 function drawSpace(far: FarCamera, W: number, H: number): void {
   const c = space;
   if (!c) return;
@@ -522,7 +522,7 @@ function drawSpace(far: FarCamera, W: number, H: number): void {
   c.dataset.on = on ? '1' : '0';
 }
 
-/** (D405) Past the Moon the world is too small for its places' names: the Space maps name what is out there. */
+/** (D448) Past the Moon the world is too small for its places' names: the Space maps name what is out there. */
 const tooFar = (far: FarCamera) => Math.hypot(far.eye[0], far.eye[1], far.eye[2]) > FAR_KM;
 
 function drawNames(at: Projector, W: number, H: number, far: FarCamera): void {
@@ -562,7 +562,7 @@ export function goToPreset(p: Preset): void {
   view?.goToPreset(p);
 }
 
-// ---------------------------------------------------------------- eclipses (D403)
+// ---------------------------------------------------------------- eclipses (D446)
 /**
  * Goes to the next eclipse of the Sun or of the Moon after the moment shown (the one before it, `dir` -1): the clock
  * stopped at its greatest moment, the camera gliding to see it from space.
@@ -642,7 +642,7 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
   }
 }
 
-// ---------------------------------------------------------------- films (D405)
+// ---------------------------------------------------------------- films (D448)
 /** What a film is: its camera's path, length (seconds), frames a second, the clock's speed in it, size, file and quality. */
 export interface FilmOptions { path: PathKind; seconds: number; fps: number; speed: number; size: [number, number]; format: VideoFormat; quality: VideoQuality }
 
@@ -653,7 +653,7 @@ const filmNote = (patch: Partial<GlobeUi['film']>) => set({ film: { ...state.fil
 const megabytes = (n: number) => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`;
 
 /**
- * (D405) A film from the camera and the moment shown: each frame drawn at full quality along its path, the clock run
+ * (D448) A film from the camera and the moment shown: each frame drawn at full quality along its path, the clock run
  * at its speed (over the Moon's shadow, the moment shown in the film's middle), the map's names on it as on the
  * globe, encoded by the computer's own video encoder (the shots' export's, D121) and saved as an MP4 or WebM file.
  * Where the format chosen cannot be made, the other is.
@@ -685,7 +685,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     const decade = o.path === 'out' ? (0.85 * o.seconds) / Math.max(0.5, Math.log10((state.reach === 'moon' ? REACH_KM.galaxy : REACH_KM[state.reach]) / alt0)) : undefined;
     // (Going out among the stars: the stars and the galaxy's picture in full detail first, the galaxy painted once on
     // this computer.)
-    // (D399: only what the camera may reach: no galaxy for a film that stops among the planets or the stars.)
+    // (D442: only what the camera may reach: no galaxy for a film that stops among the planets or the stars.)
     if ((o.path === 'out' || tooFar(far0)) && (state.reach === 'stars' || state.reach === 'galaxy')) {
       filmNote({ prep: state.reach === 'galaxy' ? 'Painting the galaxy in full detail first (once on this computer)…' : 'Reading the nearby stars first…' });
       await spaceReady(state.reach === 'galaxy');

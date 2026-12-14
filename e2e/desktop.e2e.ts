@@ -36,7 +36,7 @@ const launch = async (): Promise<{ app: ElectronApplication; page: Page }> => {
   return { app, page };
 };
 
-/** The app's window: its size, and whether it is maximised (D397). */
+/** The app's window: its size, and whether it is maximised (D440). */
 const windowNow = () => app.evaluate(({ BrowserWindow, screen }) => {
   const w = BrowserWindow.getAllWindows()[0], area = screen.getDisplayMatching(w.getBounds()).workAreaSize;
   return { size: w.getSize(), max: w.isMaximized(), area: [area.width, area.height] };
@@ -64,7 +64,7 @@ try {
     assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/$/, 'the interface is served by the app itself, on this computer only');
     const version = await page.evaluate(async () => (await (await fetch('/api/app')).json()).version);
     assert.match(version, /^\d+\.\d+\.\d+$/);
-    // (D397) The window at the start is the projects popup's own size, not the whole screen; the popup fills it.
+    // (D440) The window at the start is the projects popup's own size, not the whole screen; the popup fills it.
     const at = await windowNow();
     // (On a screen hardly larger than that window, as a Mac test machine's, it fills the screen and counts as maximised.)
     if (at.area[0] > 1300 && at.area[1] > 860) assert.equal(at.max, false, `not maximised at the start (${JSON.stringify(at)})`);
@@ -83,7 +83,7 @@ try {
     await page.getByTestId('studio-history').click();
     await page.getByTestId('map-canvas').waitFor();
     assert.ok(existsSync(join(PROJECTS, 'Desktop Test.mapmaker', 'project.db')));
-    // (D397) With a project open the window is full: maximised, or (where nothing maximises windows) the whole work area.
+    // (D440) With a project open the window is full: maximised, or (where nothing maximises windows) the whole work area.
     await page.waitForTimeout(1200);
     const full = await windowNow();
     assert.ok(full.max || (full.size[0] >= full.area[0] - 8 && full.size[1] >= full.area[1] - 8), `the window made full once a project is open (${JSON.stringify(full)})`);

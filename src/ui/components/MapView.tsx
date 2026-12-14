@@ -469,7 +469,7 @@ export function MapView() {
     const passes = new Set<PassName>(['background', 'land', 'fills']);
     // Terrain (D95), the sea level of the moment (D96) and generated planets (D97, whose land and sea
     // are their terrain's): Earth's heights loaded, a planet's made, on first use.
-    // (D396) While working, the View button decides: the Terrain view draws it (with the map's own look, or the first),
+    // (D439) While working, the View button decides: the Terrain view draws it (with the map's own look, or the first),
     // the Map view does not. A shot's preview follows what the map keeps for presentation and exports.
     // (In Presentation with no shot chosen, too: there the View button says what the shots show.)
     const asKept = !!shot || s.mode === 'present';
@@ -557,7 +557,7 @@ export function MapView() {
         const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
         if (shows && around) {
           // (D288) Closer in than the relief's cells: a close-up of the region in view at the level that fits it, made
-          // once the map rests (its relief meanwhile, or a coarser close-up that covers it). (D390) Drawn nested as the
+          // once the map rests (its relief meanwhile, or a coarser close-up that covers it). (D433) Drawn nested as the
           // Earth's terrain is (D357): what was sharp kept over what covers the view, the pictures made with each
           // close-up of more around it (a level or two coarser) under it, each new one fading in.
           const level = closeLevelFor(relief, mpp);
