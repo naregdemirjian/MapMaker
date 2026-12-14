@@ -1,4 +1,4 @@
-// Star lists from spreadsheets (DECISIONS D51): reading one in, for a new map or the open one, with a
+// Star lists from spreadsheets (DECISIONS D480): reading one in, for a new map or the open one, with a
 // preview of what each column was taken to mean; and saving a map's stars as a spreadsheet.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.ts';

@@ -4,7 +4,7 @@
 All eight stages (foundations, borders from stars, changing borders, the look, routes and places, depth, shots and export, more stars) are built.** Written 13 December 2026.
 
 This is the design and plan for the next version of star maps. The star maps that exist today are described in
-`DEVELOPMENT.md` and decisions D23 to D27 in `DECISIONS.md`. The mock-up pictures were made by the throwaway
+`DEVELOPMENT.md` and decisions D452 to D456 in `DECISIONS.md`. The mock-up pictures were made by the throwaway
 prototype in `star-maps-plan/prototype/`, which is not part of the product.
 
 ## Summary

@@ -1,4 +1,4 @@
-// Re-centring and turning a star map (DECISIONS D52): any star at the middle, and the map's plane laid
+// Re-centring and turning a star map (DECISIONS D481): any star at the middle, and the map's plane laid
 // as it started (the flat of the galaxy), through stars the user picks, or turned and tipped freely.
 // The dialog shows the result from above and edge-on before anything changes.
 import { useEffect, useMemo, useState } from 'react';

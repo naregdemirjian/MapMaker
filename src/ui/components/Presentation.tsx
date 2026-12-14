@@ -623,7 +623,7 @@ export function ShotTimeline() {
   const pct = (f: number) => `${(100 * f) / last}%`;
   const go = (frame: number, cueId?: string) => s.set({ shotFrame: frame, presentCamera: null, playing: false, ...(cueId ? { cueId } : {}) });
   const cues = shot.cues ?? [];
-  // Cues are for star maps (D48): a planet shot's timeline has no track for them.
+  // Cues are for star maps (D477): a planet shot's timeline has no track for them.
   const starMap = isStarMap(s.world?.get('map_space', shot.spaceId));
   // Each cue goes in the first lane where it overlaps no other, so no bar hides another.
   const lanes = { of: new Map<string, number>(), count: 0 };

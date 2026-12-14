@@ -156,13 +156,13 @@ left out of step with what the screen shows.
 
 Restoring a version or a backup is recorded as a new step, so it can be undone.
 
-### D23. Star maps are built before military movement and terrain, and only the nearby stars (decided by the user, 13 December 2026)
+### D452. Star maps are built before military movement and terrain, and only the nearby stars (decided by the user, 13 December 2026)
 
 The roadmap puts space maps in Stage 11, after Stages 7 and 8. The user asked to start on star maps now and to limit
 this work to the nearby-stars map: no solar-system maps, Milky Way or other galaxies yet, and no links between maps.
 A star map with territory needs none of the stages it was scheduled after; only travel between worlds does.
 
-### D24. A star map's plane is the kernel's sphere seen through the gnomonic projection
+### D453. A star map's plane is the kernel's sphere seen through the gnomonic projection
 
 The architecture calls for "a plane version of the same kernel". Instead of a second kernel, a star map uses the
 existing one unchanged: its plane is the tangent plane of the kernel's sphere at longitude 0, latitude 0, at 1,000
@@ -174,7 +174,7 @@ under 3° of that sphere, so distances and areas measured on the sphere match th
 Territory can be drawn out to about 360 light-years from the Sun. The map space has kind `plane`, unit `ly`, no radius
 and no body. Project files with a star map are format 3 so that older versions refuse them cleanly.
 
-### D25. Stars are reference data; the map looks down on the galactic plane
+### D454. Stars are reference data; the map looks down on the galactic plane
 
 Like the Earth basemap (D19), the star catalogue is reference data outside the parcel map: it never changes history,
 and each star map chooses whether to show it. Stars keep their true 3D positions (galactic coordinates) and are shown
@@ -182,14 +182,14 @@ where they lie over the galactic plane, seen from the north with the galactic ce
 centre. Height above or below the plane can be written after each name. Territories are drawn in the plane, as the
 architecture says: a deliberate 2D simplification, so two stars that look adjacent can be far apart in height.
 
-### D26. The HYG catalogue is CC BY-SA 4.0
+### D455. The HYG catalogue is CC BY-SA 4.0
 
 HYG v4.4 (978 stars within 50 light-years) is licensed Creative Commons Attribution-ShareAlike, not public domain. The
 credit line is in the Data sources dialog and is written into the manifest and compositing guide of every export that
 shows the catalogue. The film's end credits must carry it. The catalogue combines Hipparcos, Yale and Gliese: it has no
 brown dwarfs and misses many faint red dwarfs found since, so the real neighbourhood is fuller than the map.
 
-### D27. Depth on a flat star map: lanes that arc, stalks, and real neighbours (asked for by the user, 13 December 2026)
+### D456. Depth on a flat star map: lanes that arc, stalks, and real neighbours (asked for by the user, 13 December 2026)
 
 A flat star map hides depth: two stars that look adjacent can be tens of light-years apart. Three optional aids show it.
 
@@ -209,9 +209,9 @@ Lanes and featured stars are stored in the star map's settings, not in its histo
 Lanes that appear, change or close at a date (trade routes, front lines) belong with line layers in Stage 4/7.
 Lanes export as their own pass ("Star lanes"); stalks and rings are part of the "Stars" pass.
 
-### D28. A star map's stars are rows of the project (star maps overhaul, stage 1; 13 December 2026)
+### D457. A star map's stars are rows of the project (star maps overhaul, stage 1; 13 December 2026)
 
-D25 treated the star catalogue as reference data that a map only chose to show. The overhaul needs stars the user owns:
+D454 treated the star catalogue as reference data that a map only chose to show. The overhaul needs stars the user owns:
 renamed, ranked, hidden, moved, grouped, invented. So from file format 4 every star of a star map is a row of the
 project (`star`), with groups (`star_group`) and memberships (`star_group_member`); a map's stars are read into one
 cached scene (`starScene`) that the renderer, the export driver and the interface all draw from. Every change to a
@@ -221,7 +221,7 @@ star is a command with its own undo step. Consequences:
   as rows: positions to the catalogue's own precision, locked until the user unlocks them, each keeping the name it
   came with and its catalogue name. The catalogue file is no longer read to draw a map, only to make or upgrade one.
 - **Stars are not dated.** A star is the same on every date; who holds it is history, drawn in Territory mode.
-- **Groups replace "featured stars"** (D27): a star can be in several, and heights and stalks can be limited to one.
+- **Groups replace "featured stars"** (D456): a star can be in several, and heights and stalks can be limited to one.
 - **Lanes join stars by their ids**, not by catalogue numbers, so they work between invented stars.
 - **A map reaches 5 to 200 light-years** from its centre (50 by default) and cannot be made smaller than its furthest
   star. A map holds at most 20,000 stars.
@@ -231,10 +231,10 @@ star is a command with its own undo step. Consequences:
   the upgrade (steps before it can no longer be undone), because old steps describe settings that no longer exist;
   versions and backups from before the upgrade still restore, upgraded as they are read. If Map Maker's own catalogue
   file is missing, the project is refused untouched with a message to reinstall.
-- **Known limit.** Areas are measured on the kernel's sphere (D24): exact near the centre, about 1.5% low 100
+- **Known limit.** Areas are measured on the kernel's sphere (D453): exact near the centre, about 1.5% low 100
   light-years out and 6% low at 200. Distances between stars come from their own coordinates and are exact.
 
-### D29. Invented stars are the main case (decided by the user, 13 December 2026)
+### D458. Invented stars are the main case (decided by the user, 13 December 2026)
 
 The user's answer to the plan's first question: "There should be an option for real (as a template) but the main
 priority is fake. However the real one should be 100% accurate." So the New star map dialog offers a generated field
@@ -245,7 +245,7 @@ count, reach, thickness (flat to thick), clustering (even to clustered), the mix
 names, catalogue-style numbers, or names for the brighter stars only). Stage 8 becomes the real catalogue out to 100
 light-years, import of the user's own star lists, and re-centring.
 
-### D30. Star maps have their own workspace; planets keep theirs for now
+### D459. Star maps have their own workspace; planets keep theirs for now
 
 The plan's workspace is built for star maps only: four modes in the top bar (Stars, Territory, Style, Shots), a tool
 rail with one-letter keys, lists on the left, the tool's options above the map, a hint bar under it with the last
@@ -261,7 +261,7 @@ unchanged (stage 2 replaces them); Shots is the existing presentation mode. Deta
 - Hidden stars are off the finished map and out of every export; while editing they can be shown as ghosts so they
   can be found and brought back.
 
-### D31. New outlines follow the borders they run along (the refused-stroke fault)
+### D460. New outlines follow the borders they run along (the refused-stroke fault)
 
 A freehand stroke over existing borders was refused about one time in twelve by the D17 safety check. Cause: each
 point of the new outline snapped on its own to the nearest existing point, so along a finely drawn border the outline
@@ -273,7 +273,7 @@ lies on; and in a stroke that crosses itself, a loop too small to hold anything 
 whole stroke. D17's check itself is unchanged and still refuses a true figure of eight. `test/strokes.test.ts` paints
 hundreds of random strokes over existing borders on a planet and on a star map and checks each against the area drawn.
 
-### D32. Who holds a star is dated history; the border is never stored
+### D461. Who holds a star is dated history; the border is never stored
 
 Stage 2 of the star maps overhaul. A star map's territory now starts from facts about stars, kept as history like
 every other change:
@@ -295,7 +295,7 @@ every other change:
 - **Project file format 5.** Upgrade from 4 on opening, after a backup: the "neutral zone" kind of entity is added.
   Nothing else in a format 4 file changes, and its undo history is kept.
 
-### D33. How a border is generated from held stars
+### D462. How a border is generated from held stars
 
 The generator (`src/star-borders/generate.ts`) is a pure function working in the map's own space (light-years), so a
 border is identical at every zoom, on every computer and in every export. In outline: every held star spreads
@@ -318,18 +318,18 @@ is one grid of ownership with the outlines traced from it, so two neighbours alw
   (given to a power whatever stars lie in it). Handles, treaty lines and alliances can carry a from and an until
   date; the shape settings themselves apply on every date.
 - **Where the settings live.** With the layer, under `borders` in its style, changed only through commands (one
-  labelled undo step each) and kept within fixed limits. Who holds which star is not there: that is history (D32).
+  labelled undo step each) and kept within fixed limits. Who holds which star is not there: that is history (D461).
 - **Speed.** Measured in the development container: about 0.2 to 0.5 seconds to work out a map of 600 stars and 10
   powers after a change, 0.1 seconds for the coarser pass shown while a slider or handle is dragged, and nothing when
   only the date moves between two changes. Sized for hundreds of powers, tuned for three to ten.
 - **Known limits.** While borders from stars are on, a change to a hand-drawn area of a power appears at once: the
   animated change styles for star borders are stage 3. Strength only moves a border inside the overlap of two
   reaches. A border can round the very end of a treaty line. Areas on the map are read from the generated shapes on
-  the plane, so they do not carry D24's small error.
+  the plane, so they do not carry D453's small error.
 
-### D34. Territory mode on a star map is built round claiming
+### D463. Territory mode on a star map is built round claiming
 
-The Territory screen of a star map was rebuilt (planets keep theirs, as D30 says):
+The Territory screen of a star map was rebuilt (planets keep theirs, as D459 says):
 
 - **Tools**: Select (V), Claim stars (C), Border handle (H), Treaty line (T), Area brush (B), Precise area (P), Area
   points (E), Measure (R). Number keys 1 to 9 choose the power and, from a tool that gives nothing, take up the Claim
@@ -345,7 +345,7 @@ The Territory screen of a star map was rebuilt (planets keep theirs, as D30 says
 - **Exports are unchanged in structure**: generated fills go in the fills pass and border lines in the borders pass,
   names in labels, and the passes still stack to the full picture.
 
-### D35. Tools that write history make one event from a recipe (star maps overhaul, stage 3; 13 December 2026)
+### D464. Tools that write history make one event from a recipe (star maps overhaul, stage 3; 13 December 2026)
 
 Seven tools write border history on a star map: expansion wave, retreat, war front, cession across a treaty line,
 break-away (split), merger, and change of reach.
@@ -371,7 +371,7 @@ break-away (split), merger, and change of reach.
   that acts; only with none chosen does the tool take whoever holds the star or the ground that was clicked.
 - Project file format stays 5: the additions are optional fields that older projects simply do not have.
 
-### D36. How a border change is shown (star maps overhaul, stage 3)
+### D465. How a border change is shown (star maps overhaul, stage 3)
 
 - **A change arrives on its date.** It is shown over a stretch of time *before* its date and is complete exactly on
   it. So the date in the history is the date the map shows the new border, and a change made on the map's date is
@@ -389,7 +389,7 @@ break-away (split), merger, and change of reach.
 - An area drawn by hand on a star map is a moment the border changes too, and is shown the same way. (The older
   "advancing front" and "fade" settings of a hand-drawn change apply to planet maps.)
 
-### D37. Seeing change while working (star maps overhaul, stage 3)
+### D466. Seeing change while working (star maps overhaul, stage 3)
 
 - Beside a star map's timeline: **Play** (the date runs forward at a chosen number of years a second), **Ghost**
   (the border of a marked date as a broken outline), **Gains** (space won since the marked date striped green, space
@@ -402,7 +402,7 @@ break-away (split), merger, and change of reach.
   a cession starts from a treaty line's panel.
 
 
-### D38. The look of a star map: one list of settings, four levels (star maps overhaul, stage 4; 14 December 2026)
+### D467. The look of a star map: one list of settings, four levels (star maps overhaul, stage 4; 14 December 2026)
 
 - **One declared list.** Every setting of a star map's look is one entry in a single list (`src/star-look/fields.ts`:
   102 settings): its category, its plain label, its kind of control, its limits, and the levels it may be set at.
@@ -426,7 +426,7 @@ break-away (split), merger, and change of reach.
   the look alone decides how territory is drawn. A star map made before this stage is drawn with Deep Field.
   (Planet-map layers keep their settings and their screen.)
 
-### D39. Themes (star maps overhaul, stage 4)
+### D468. Themes (star maps overhaul, stage 4)
 
 - **Ten shipped themes**, each a complete set of all 102 settings: Deep Field (the default), Atlas, Holo Table, Old
   Chart, Command Display, Blueprint, Night Sky, Ember, Plain White and Bare. The plan named six and two plain ones to
@@ -451,7 +451,7 @@ break-away (split), merger, and change of reach.
   common kinds of colour blindness. A power can also be given a colour for this map only, leaving its own colour
   everywhere else.
 
-### D40. How the look is drawn (star maps overhaul, stage 4)
+### D469. How the look is drawn (star maps overhaul, stage 4)
 
 - **Background** (`star-backdrop.ts`): a colour running from centre to edge, soft clouds in two colours from a
   numbered pattern (the same number always gives the same clouds), fine dust, darkened corners, paper grain and scan
@@ -476,15 +476,15 @@ break-away (split), merger, and change of reach.
   of the user's own, saved presets and rules ("stars in group X use the ring") — copy and paste and the kind and
   group levels cover the same ground for now.
 
-### D41. Routes, places and regions belong to the project (star maps overhaul, stage 5; 14 December 2026)
+### D470. Routes, places and regions belong to the project (star maps overhaul, stage 5; 14 December 2026)
 
 - **Three new kinds of row, file format 6.** A route (`star_route`) has a name, a kind, a way of travelling, any
   number of stops (each a star or a point in open space), an opening and a closing date, a speed, an optional
   traveller with two dates, notes and a visible switch. A place (`star_place`) is a station, battle, fleet,
   anomaly, marker of the user's own symbol, free text or range ring, at a star or in open space, with dates for
   appearing and vanishing. A region (`star_region`) is a nebula, hazard, rift or other zone, drawn round points or
-  wrapped round chosen stars with a margin, with dates. Facts only: how each looks is kept in the look (D38).
-- **Lanes become routes.** The two-star lanes kept in a star map's settings since D27 are turned into routes of the
+  wrapped round chosen stars with a margin, with dates. Facts only: how each looks is kept in the look (D467).
+- **Lanes become routes.** The two-star lanes kept in a star map's settings since D456 are turned into routes of the
   kind "Lane" when a format 5 file is opened (backup first). The old "arcs" and "distances" switches become look
   values ("Arcs that show depth", "Written on it"). Because lanes move out of the settings, the undo history before
   the upgrade is closed, as at the format 4 upgrade; versions and backups still restore. Files with no lanes keep
@@ -496,7 +496,7 @@ break-away (split), merger, and change of reach.
   its own, rename and delete them (not while a route uses one). Only the Route tool's own "+ New kind" also makes the
   new kind the one the tool lays; making a kind in the Routes list leaves the tool alone.
 - **Dates.** A route, place or region exists from its opening date to its closing date; either may be empty. Waves
-  that travel "only along routes" (D35) use the routes open on the date the wave starts.
+  that travel "only along routes" (D464) use the routes open on the date the wave starts.
 - **Networks** are made in one step: every pair of chosen stars within a distance, each star to its nearest few, or
   the shortest web that joins them all (a minimum spanning tree). Pairs already joined by a route of the same kind
   are skipped. The dialog says
@@ -510,7 +510,7 @@ break-away (split), merger, and change of reach.
 - **The title and subtitle** of the title block are facts of the map (its settings), not of the look, so a theme
   change never loses them.
 
-### D42. The look of routes, places, regions and the map's furniture (star maps overhaul, stage 5)
+### D471. The look of routes, places, regions and the map's furniture (star maps overhaul, stage 5)
 
 - **Ten categories now**, as the plan had them: Routes, "Places and regions" and "Legend and titles" join the eight
   of stage 4. 176 settings in all.
@@ -533,7 +533,7 @@ break-away (split), merger, and change of reach.
   names, labels, legend, overlays, then the beauty pass. Regions sit under territory; places and the legend over
   the stars. The passes stack to exactly the full picture (checked by the star-map interface test).
 
-### D43. Working with routes, places and regions (star maps overhaul, stage 5)
+### D472. Working with routes, places and regions (star maps overhaul, stage 5)
 
 - **Stars mode tools**: Select (V), Add star (A), Move (M), Group brush (G), Route (L), Place (P), Text (T),
   Region (E), Measure (R). The Route tool lays a route star after star (or through empty places); double-click or
@@ -553,7 +553,7 @@ break-away (split), merger, and change of reach.
   (the panels reorder and remove stops, and Undo covers mistakes); a traveller that waits at stops; routes that
   follow the shortest path through a network by themselves.
 
-### D44. The tilt view: a map laid back, with no perspective (star maps overhaul, stage 6; 14 December 2026)
+### D473. The tilt view: a map laid back, with no perspective (star maps overhaul, stage 6; 14 December 2026)
 
 - **What it is.** A star map's camera has a fourth number beside position, zoom and turn: **tilt**, from 0 (seen
   from straight above, as before) to 75 degrees. A tilted map lies back like a table top; each star stands above or
@@ -588,7 +588,7 @@ break-away (split), merger, and change of reach.
   export, at any size, and every pass (stars, routes, borders and the rest) is drawn tilted the same way, so the
   passes still stack to exactly the full picture (checked by the star-map interface test).
 
-### D45. The map's layer, the slice for borders and the depth tint (star maps overhaul, stage 6)
+### D474. The map's layer, the slice for borders and the depth tint (star maps overhaul, stage 6)
 
 - **One layer, two uses.** A star map has a *layer*: the space within a chosen distance above and below a chosen
   height (by default 10 light-years either side of the map itself). It is a fact of the map, kept with its other
@@ -598,7 +598,7 @@ break-away (split), merger, and change of reach.
   - **Slice** ("Borders count only the stars in the layer"): borders are worked out from the held stars in the
     layer alone. Nothing about who holds what changes: every held star is still held, still counted for its power
     and still wears its owner's ring; a star outside the layer simply claims no space on this map. The footprint
-    (every held star counts, whatever its height) stays the default, as D33 had it.
+    (every held star counts, whatever its height) stays the default, as D462 had it.
 - **One height for both**, rather than a slab height and a slice height: what the map shows and what its borders
   count are then always the same piece of space, and one slider moves both.
 - **Why facts and not look.** The layer changes which stars are on the map and where the borders run, so it
@@ -612,7 +612,7 @@ break-away (split), merger, and change of reach.
 - **In the tilt view the layer is drawn**: when the slab or the slice is on, the outline of the map is drawn at the
   layer's top and at its bottom (broken), with two posts between, so the piece of space can be seen.
 
-### D46. Working with depth (star maps overhaul, stage 6)
+### D475. Working with depth (star maps overhaul, stage 6)
 
 - **Two buttons beside the zoom buttons**: "Tilt view" (lays the map back to the angle set in the look; pressed
   again, "Top view", lays it flat; a turn is kept until "Straighten") and "Side view". While the map is tilted or turned a small
@@ -635,7 +635,7 @@ break-away (split), merger, and change of reach.
 - Not in this stage, by decision: perspective; dragging the layer's edges on the map or in the strip (the sliders
   in Style > Depth do it); drawing areas in the tilt view.
 
-### D47. Shots that move: keys, glide, holds and quick moves (star maps overhaul, stage 7; 14 December 2026)
+### D476. Shots that move: keys, glide, holds and quick moves (star maps overhaul, stage 7; 14 December 2026)
 
 - **Any number of keys.** A shot's camera and its history each have keys: a frame and what it shows there (a view
   with its position, zoom, turn and tilt; a moment of history). Keys are added at the frame shown, moved by changing
@@ -658,7 +658,7 @@ break-away (split), merger, and change of reach.
 - **The timeline** shows a track of camera keys, a track of history keys (holds marked) and, for star maps, a track of cues, each
   cue in the first lane where it overlaps no other; a click on a key or a cue goes to its frame.
 
-### D48. Cues and a look for one shot (star maps overhaul, stage 7)
+### D477. Cues and a look for one shot (star maps overhaul, stage 7)
 
 - **Four kinds of cue**, each with a start, an end and a fade, laid on top of the map without changing it:
   - **Focus.** A spotlight on chosen powers (their territory, as drawn on that frame) and chosen stars (a lit circle
@@ -673,7 +673,7 @@ break-away (split), merger, and change of reach.
   - **Callout.** Text pointing at a star, a place or a point of the map, with a leader line that grows from what it
     points at before the text fades in; in a box or not, in a colour and size of its own, set off by a distance
     measured in pixels of a 1920-wide frame. Callouts have an export layer of their own.
-  Borders change in the style their own events set (D36), so a border reveal is an event, not a cue.
+  Borders change in the style their own events set (D465), so a border reveal is an event, not a cue.
 - **Why the focus stacks.** Dimming and greying are done the same way on each export layer, and both are linear in
   the layer's colour and its transparency, so the dimmed layers stacked give exactly the dimmed full picture
   (checked by the star-map interface test). A focus that turned everything outside a power into one grey sheet
@@ -681,12 +681,12 @@ break-away (split), merger, and change of reach.
 - **Tools.** Shots mode has three tools for clicks on the preview: Camera (as before), Focus (a click on a star or on
   a power's territory lights it in the chosen focus cue, or starts one) and Callout (a click on a star or on open
   map starts a callout pointing there).
-- **A look for one shot.** Beside its own theme (D39), a shot can change any setting of the look for itself; those
+- **A look for one shot.** Beside its own theme (D468), a shot can change any setting of the look for itself; those
   settings lie over the map's own look and over the shot's theme. Switches turn every kind of element on or off for
   the shot: colour of space, nebula, grid, regions, territory fill, border glow, border lines, routes, stalks, star
   glow, stars, places, star names, territory names, legend and callouts. The map itself is never changed.
 
-### D49. Export layers, mattes and poster stills (star maps overhaul, stage 7)
+### D478. Export layers, mattes and poster stills (star maps overhaul, stage 7)
 
 - **Seventeen layers for a star map**, bottom to top: background, nebula, grid, regions, territory fill, border
   glow, border lines, routes, stalks, star glow, stars, places, star names, territory names, legend and titles,
@@ -706,7 +706,7 @@ break-away (split), merger, and change of reach.
   with a credits file beside it. So a still is limited by disk space, not memory. Vector export for print is later,
   as planned.
 
-### D50. The real stars out to 100 light-years, round any star (star maps overhaul, stage 8; 14 December 2026)
+### D479. The real stars out to 100 light-years, round any star (star maps overhaul, stage 8; 14 December 2026)
 
 - **A second catalogue file**, `data/stars/hyg-100ly.json`: the 4,049 stars of the HYG database (version 4.4) within
   100 light-years of the Sun, converted by `scripts/fetch-hyg.mjs` exactly as the 50 light-year file was. The stars
@@ -720,12 +720,12 @@ break-away (split), merger, and change of reach.
 - **Each star map has a frame**: where its centre is in real space (light-years from the Sun) and which ways its
   right, up and height point. A new map's frame is the Sun with the galactic centre at the top, which is where every
   map before it was, so nothing changes for them. Through the frame, stars added from the catalogue later land
-  exactly where they belong even after the map is re-centred or turned (D52), and the compass and the grid's
+  exactly where they belong even after the map is re-centred or turned (D481), and the compass and the grid's
   "galactic centre" label point the right way on a turned map.
 - **Distances in space**: a map of the real stars takes the stars within its reach in space (not only on the flat
   map), as before.
 
-### D51. Star lists from spreadsheets, and a map's stars saved as one (star maps overhaul, stage 8)
+### D480. Star lists from spreadsheets, and a map's stars saved as one (star maps overhaul, stage 8)
 
 - **What is read**: a CSV file (commas, semicolons or tabs, quoted cells, any line ends, a byte-order mark), an Excel
   workbook (.xlsx, its first sheet; read inside the app, with no extra package), or cells copied from any
@@ -736,7 +736,7 @@ break-away (split), merger, and change of reach.
   headings is read as name, x, y and height. A role belongs to one column at a time.
 - **Four ways to give positions**: x and y on the map from its centre (with a height); galactic x, y, z from the Sun;
   right ascension, declination and distance (or parallax), as star catalogues give them; galactic longitude, latitude
-  and distance. The last three go through the map's frame (D50) with the same rotation the bundled catalogue was
+  and distance. The last three go through the map's frame (D479) with the same rotation the bundled catalogue was
   converted with, so a star typed in from a catalogue lands where the bundled one is (checked to 0.002 light-years
   for Sirius, Proxima, Vega and Altair). Light-years or parsecs. Angles as plain numbers or in parts ("14h 29m 43s",
   "14 29 43", "-62° 40′ 46″"); right ascension in parts is always hours, as plain numbers it is hours or degrees.
@@ -754,7 +754,7 @@ break-away (split), merger, and change of reach.
   visibility, groups, notes and system. A map saved and read back into a new map gives the same stars, groups and
   systems (checked by a test). It opens in Excel with its letters right.
 
-### D52. Re-centring and turning a map (star maps overhaul, stage 8)
+### D481. Re-centring and turning a map (star maps overhaul, stage 8)
 
 - **Any star at the centre**, from the map panel ("Centre and direction…"), the right-click menu ("Make this the
   centre of the map…") or Ctrl+K. The old menu item that only moved the view is now called "Centre the view here".
@@ -764,7 +764,7 @@ break-away (split), merger, and change of reach.
   towards or away from the viewer). A tilt of the plane is limited to 80 degrees, past which what is drawn on the
   map would be squashed flat.
 - **Stars keep their true distances**: each moves by one turn about the new centre, so heights change when the plane
-  is tilted and nothing else does. The map's frame (D50) records the change.
+  is tilted and nothing else does. The map's frame (D479) records the change.
 - **Everything with a place on the map moves with it**: routes' stops in open space, places (those at a star stay
   at it; text and fleets turn with the map), regions drawn by hand, border handles and treaty lines, areas drawn by
   hand in the parcel map, the arrows of war fronts and lines of cessions kept with their events, the way fronts

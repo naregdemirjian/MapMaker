@@ -13,117 +13,117 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   not merged).** The plan is `docs/STAR_MAPS_PLAN.md` (the same text as the user's document at
   https://claude.ai/artifact/LZn4wEEEXzyGDT4E2sbQZD); the user answered its seven questions and approved the build
   order, and the answers are recorded at the end of the plan. What stage 8 (more stars) delivered:
-  - **The real stars to 100 light-years, round any star (D50).** A second catalogue file of the 4,049 HYG stars
+  - **The real stars to 100 light-years, round any star (D479).** A second catalogue file of the 4,049 HYG stars
     within 100 light-years of the Sun (the 978 within 50 are exactly the earlier ones). A new real map asks for its
     centre (any named star) and reach (5 to 100). Each star map now has a frame (where its centre is in real space and
     which way it faces), so the real stars added later land in place on a re-centred or turned map and the compass
     follows the turn.
-  - **Star lists (D51).** "Import a star list…" reads CSV, Excel .xlsx or pasted cells; a preview table shows what
+  - **Star lists (D480).** "Import a star list…" reads CSV, Excel .xlsx or pasted cells; a preview table shows what
     each column was taken to hold, and any guess can be changed. Positions on the map, galactic, by right ascension
     and declination with distance or parallax, or by galactic angles; types, brightness, rank, visibility, groups,
     notes and systems. Rows that cannot be read are listed. A new map can start from a spreadsheet. "Save the star
     list" writes the map's stars as CSV that reads back unchanged.
-  - **Re-centring and turning (D52).** "Centre and direction…" (also on a star's right-click menu and in Ctrl+K)
+  - **Re-centring and turning (D481).** "Centre and direction…" (also on a star's right-click menu and in Ctrl+K)
     puts any star at the centre and lays the map flat along the galaxy, flat through selected stars, or turns and
     tips it freely, with a preview from above and edge-on. Distances never change; routes, places, regions, borders,
     drawn areas, war fronts and shot cameras move with the stars; stars beyond the edge grow the map or are deleted;
     one step of Undo.
   What stage 7 (shots and export) delivered:
-  - **Shots that move (D47).** Any number of camera and history keys; each moves on by Glide (one smooth curve
+  - **Shots that move (D476).** Any number of camera and history keys; each moves on by Glide (one smooth curve
     through all its keys that never overshoots), Ease in/out, Even or Hold; holds, speed in words, quick moves
     (push in, pull out, turn, lay back, stand up). Changing a shot's length keeps everything at its place in it.
     Shots made earlier play exactly as before.
-  - **Cues and a look for one shot (D48).** Focus (a spotlight on powers and stars: the rest fades and loses its
+  - **Cues and a look for one shot (D477).** Focus (a spotlight on powers and stars: the rest fades and loses its
     colour), routes that draw themselves on, names that arrive, callouts with a leader line; Focus and Callout tools
     on the preview; a cue track on the timeline. Any setting of the look changed for one shot, and switches for
     every kind of element. The map itself is never changed.
-  - **Export (D49).** Seventeen layers for a star map (nebula, grid, border glow, stalks, star glow and callouts are
+  - **Export (D478).** Seventeen layers for a star map (nebula, grid, border glow, stalks, star glow and callouts are
     new) that stack exactly to the beauty pass, focus included; one matte per power for grading a territory; poster
     stills (A3 to A0 at a print resolution, 4K to 16K) drawn in strips and written to disk as they are drawn.
   What stage 6 (depth) delivered:
-  - **The tilt view (D44).** A star map can be laid back like a table top, up to 75 degrees, and turned; each star
+  - **The tilt view (D473).** A star map can be laid back like a table top, up to 75 degrees, and turned; each star
     stands above or below its place on the map at its real height, on a stalk. No perspective, so distances stay
     true. Territory, grid and regions lie on the table with every style they have in the top view; stars, names,
     routes and places stand upright and are never squashed. Drawn the same on screen and in every export pass.
-  - **The map's layer, the slice and the tint (D45).** A layer of space round a chosen height: the stars outside
+  - **The map's layer, the slice and the tint (D474).** A layer of space round a chosen height: the stars outside
     it can be dimmed or left out (slab), and the borders can be made to count only the held stars in it (slice),
     with every star still held and ringed. A depth tint draws stars above the map larger and brighter and stars
     below smaller and dimmer. Stalks can be limited to major stars and capitals, capitals, named stars or a group.
     All of it off by default. 182 look settings now (six new, in Depth).
-  - **Working with depth (D46).** "Tilt view" and "Side view" buttons beside the zoom buttons, with Tilt and Turn
+  - **Working with depth (D475).** "Tilt view" and "Side view" buttons beside the zoom buttons, with Tilt and Turn
     sliders; middle-button drag turns and tilts. Selecting, claiming, routes, places and measuring work in the
     tilt view; drawing areas by hand stays in the top view. The side strip under the map shows every star in view
     from the side and is linked to the map both ways. A shot's start and end views carry tilt.
   What stage 5 (routes, places, regions) delivered:
-  - **Routes, places and regions in the project (D41).** Routes of any number of stops in six shipped kinds and the
+  - **Routes, places and regions in the project (D470).** Routes of any number of stops in six shipped kinds and the
     map's own, travelling stop to stop (arcing with depth), on a free path or by jumps; dates for opening and
     closing; a speed and travel time; a traveller moving between two dates. Networks in one step (within a distance,
     nearest few, shortest web). Places (station, battle, fleet, anomaly, marker with eight symbols, free text that can
     be turned and curved, range rings) at a star or in open space, with dates. Regions (nebula, hazard, rift, zone)
     drawn by hand or wrapped round stars. **Project file format 6**: the old two-star lanes become routes of the kind
     "Lane" on opening, after a backup.
-  - **Their look (D42).** Ten style categories (Routes, Places and regions, Legend and titles join), 176 settings; a
+  - **Their look (D471).** Ten style categories (Routes, Places and regions, Legend and titles join), 176 settings; a
     level for each kind of route; a look for one route, place or region. Title block, a legend that builds itself,
     scale bar, compass to the galactic centre, date stamp; sector names on the grid; the regions, routes, places and
     legend as export passes of their own.
-  - **Working with them (D43).** Route (L), Place (P), Text (T) and Region (E) tools; Routes and Places lists; panels
+  - **Working with them (D472).** Route (L), Place (P), Text (T) and Region (E) tools; Routes and Places lists; panels
     for a route, a place and a region; "Start a route here" and "Put a place here" from a star; "Join stars…" for
     networks; Ctrl+K finds them.
   What stage 4 (the look) delivered:
-  - **One list of settings, four levels (D38).** 102 settings in eight categories (Background, Grid and guides,
+  - **One list of settings, four levels (D467).** 102 settings in eight categories (Background, Grid and guides,
     Stars, Star names, Territory, Lanes, Depth, Motion), each settable for the whole map, for a kind of star (major,
     capital), for a group, for one star, or for one power. Every control shows where its value comes from and hands
     it back with a click; every change is one undo step. Copy and paste of a look between stars and between powers.
-  - **Themes (D39).** Ten shipped themes (Deep Field, Atlas, Holo Table, Old Chart, Command Display, Blueprint, Night
+  - **Themes (D468).** Ten shipped themes (Deep Field, Atlas, Holo Table, Old Chart, Command Display, Blueprint, Night
     Sky, Ember, Plain White, Bare) chosen from a gallery drawn from the user's own map; themes of one's own, theme
     files, a theme for one shot; six palettes for the powers and a warning when two colours look alike.
-  - **Drawing (D40).** Backgrounds with clouds, dust, darkened corners, paper grain and scan lines; three kinds of
+  - **Drawing (D469).** Backgrounds with clouds, dust, darkened corners, paper grain and scan lines; three kinds of
     grid; star glow, light spikes and eight symbols; territory fills, glows, patterns and six line styles; territory
     names that curve along their territory; five shipped typefaces. Screen and export draw the same.
   - Style mode is rebuilt round this (`src/ui/star/Style.tsx`). The old "Colour" and "Borders" sliders of a star-map
     layer are no longer read.
   What stage 3 (changing borders) delivered:
-  - **Tools that write history (D35).** Expansion wave, retreat, war front, cession across a treaty line, break-away,
+  - **Tools that write history (D464).** Expansion wave, retreat, war front, cession across a treaty line, break-away,
     merger and change of reach. Each shows its plan on the map and can be played before it is accepted; accepting
     writes one event; every star's date stays editable in that event, and the tool can be run again from it.
-  - **Borders that move (D36).** Between two dates the border is on its way: five styles (flow, bloom, front line,
+  - **Borders that move (D465).** Between two dates the border is on its way: five styles (flow, bloom, front line,
     fade, cut), set for the map and for any event, with a length and a pace. Screen and exports show the same.
-  - **Seeing change while working (D37).** Play on the timeline, the ghost of another date, gains and losses, a star
+  - **Seeing change while working (D466).** Play on the timeline, the ghost of another date, gains and losses, a star
     count graph, and a ribbon of who held the selected star.
   What stage 2 (borders from stars) delivered:
-  - **Who holds a star is history (D32).** Each star has a holder, an occupier, a rival claimant and a sphere it lies
+  - **Who holds a star is history (D461).** Each star has a holder, an occupier, a rival claimant and a sphere it lies
     in, each dated like any other change. Stars are given with the Claim tool (a click, a sweep, number keys for the
     power, Alt to release), from the right-click menu, or in a star's panel; either as how things stand (set up or
     correct) or as a change on the map's date, kept on the timeline as "Border changes, <date>".
-  - **Borders work themselves out (D33).** Every power's border is generated from the stars it holds, on every date,
+  - **Borders work themselves out (D462).** Every power's border is generated from the stars it holds, on every date,
     from five numbers (reach, roundness, bridging, strength, tidying) set for the map, for a power or for one star.
     All eight statuses are drawn: held, occupied, disputed, sphere of influence, neutral zone, alliance, sectors,
     known space. Borders are shaped by hand with handles, treaty lines and drawn areas. Nothing about a border's
     shape is stored: it is worked out from the claims and the settings each time.
-  - **Territory mode rebuilt round claiming (D34)**: eight tools, lists of powers, neutral zones, alliances, treaty
+  - **Territory mode rebuilt round claiming (D463)**: eight tools, lists of powers, neutral zones, alliances, treaty
     lines and handles, sliders that try on the map before they save, and an inspector for whatever is selected.
   - **Project file format 5** with automatic upgrade from 4 (backup first; the undo history is kept).
   What stage 1 (foundations) delivered:
-  - **Stars belong to the project (D28).** Each star of a star map is a row the user can rename (the name it came with
+  - **Stars belong to the project (D457).** Each star of a star map is a row the user can rename (the name it came with
     is kept and can be given back), rank (ordinary, major, capital), show, dim or hide, retype, move, lock, annotate
     and delete, one or many at a time, every change one undo step with a plain label. Stars sit in any number of
     user-made groups (a name, a colour, a ring on the map), which replace "featured stars".
-  - **Invented stars first, the real ones as a template (D29).** A new star map starts from a generated field (count,
+  - **Invented stars first, the real ones as a template (D458).** A new star map starts from a generated field (count,
     reach, flat to thick, even to clustered, kinds of star, naming; previewed and re-rolled before it is made), from
     nothing, or from the 978 real stars exactly as catalogued (locked in place until unlocked). Stars are added by hand
     with the Add star tool, or many at once (generated or real) into a map that exists.
-  - **The star-map workspace (D30).** Star maps have their own screen: mode tabs Stars, Territory, Style and Shots; a
+  - **The star-map workspace (D459).** Star maps have their own screen: mode tabs Stars, Territory, Style and Shots; a
     tool rail with one-letter keys; searchable, filterable lists; tool options above the map; a hint bar with the last
     change and Undo; inspectors for one star, many stars, a group and the map; Shift+drag box or lasso selection;
     a right-click menu; a Ctrl+K finder. Planet maps keep their earlier screen.
   - **Project file format 4** with automatic upgrade from 3 (backup first; the undo history is closed at the upgrade).
-  - **The refused-stroke fault is fixed (D31).**
+  - **The refused-stroke fault is fixed (D460).**
 - **Star maps as they stand.** History, shots and export work on a star map as on a planet, with regions, routes,
-  stars, places, star names and the legend as their own export passes; territory comes from held stars (stage 2) and can still be drawn by hand. Depth aids (D27): lanes that arc with depth
+  stars, places, star names and the legend as their own export passes; territory comes from held stars (stage 2) and can still be drawn by hand. Depth aids (D456): lanes that arc with depth
   and show the real distance, height stalks (for all stars or one group), and the real neighbours of a star. Only the
-  nearby-stars kind of map was asked for (D23): no solar system or galaxy maps. The plane reuses the sphere kernel
-  through the gnomonic projection (D24). A map reaches 5 to 200 light-years from its centre, and can be re-centred on
-  any star and turned (D52).
+  nearby-stars kind of map was asked for (D452): no solar system or galaxy maps. The plane reuses the sphere kernel
+  through the gnomonic projection (D453). A map reaches 5 to 200 light-years from its centre, and can be re-centred on
+  any star and turned (D481).
 
 - **Earth basemap done (second session, 16 November).** Natural Earth land, lakes and coastlines are drawn under the
   territories, with present-day borders as an optional drawing guide; a "Data sources and credits" dialog; exports carry
@@ -198,7 +198,7 @@ TypeScript runs directly under Node's type stripping: imports carry `.ts` extens
 | `src/domain/commands.ts` | Every user action | Each command returns its row diffs, which become one undo step. |
 | `src/desktop/` | Desktop app | Electron main process: hosts the data service in-process and opens the interface in its own window. |
 | `src/server/` | Local data service | SQLite project file (WAL, full sync, integrity check on open), journal for undo and redo, versions, rolling backups, format upgrades on opening (`db.ts`; `resources.ts` finds the bundled star catalogue the 3 to 4 upgrade needs), export writer, HTTP bound to this computer only. |
-| `src/render-engine/` | Drawing the map | Camera and projections (d3-geo), the map renderer (fills, borders, labels, transitions), the Earth basemap (`basemap.ts`: decoding, choice of detail, culling to the view), the stars of a star map (`stars.ts`: which stars are shown, star sizes and colours by type and rank, group rings, holder rings, lanes, names, distance rings), the generated borders of a star map (`star-borders.ts`: fills, stripes for occupied and disputed ground, glowing border lines, sphere, alliance and known-space lines, names, handles and treaty lines as editing aids), the background, grid and sector names of a star map (`star-backdrop.ts`), routes, travellers, places, free text, range rings, regions and the title block, legend, scale bar, compass and date stamp (`star-routes.ts`), the shipped typefaces (`fonts.ts`), stroke processing for the freehand brush. The `starPlane` projection in `camera.ts` is the flat star-map view; the same file holds the tilt (`tiltOf`, `standPoint`, `applyFloor`): what lies on a star map is drawn through one canvas transformation, what stands upright is placed point by point at its height (D44). Everything on a star map is drawn from its look (`src/star-look/`). |
+| `src/render-engine/` | Drawing the map | Camera and projections (d3-geo), the map renderer (fills, borders, labels, transitions), the Earth basemap (`basemap.ts`: decoding, choice of detail, culling to the view), the stars of a star map (`stars.ts`: which stars are shown, star sizes and colours by type and rank, group rings, holder rings, lanes, names, distance rings), the generated borders of a star map (`star-borders.ts`: fills, stripes for occupied and disputed ground, glowing border lines, sphere, alliance and known-space lines, names, handles and treaty lines as editing aids), the background, grid and sector names of a star map (`star-backdrop.ts`), routes, travellers, places, free text, range rings, regions and the title block, legend, scale bar, compass and date stamp (`star-routes.ts`), the shipped typefaces (`fonts.ts`), stroke processing for the freehand brush. The `starPlane` projection in `camera.ts` is the flat star-map view; the same file holds the tilt (`tiltOf`, `standPoint`, `applyFloor`): what lies on a star map is drawn through one canvas transformation, what stands upright is placed point by point at its height (D473). Everything on a star map is drawn from its look (`src/star-look/`). |
 | `data/` | Shipped map data | Natural Earth basemap files, the nearby-stars catalogue (`stars/hyg-100ly.json`, and `stars/hyg-50ly.json` for upgrading old project files) and `datasets.json` (source, version, licence, credit of every dataset); copied to `dist/ui/data/` by the build. |
 | `src/presentation/` | Shots and export | `sequence.ts`: shot settings (history and camera keys with Glide, Ease, Even and Hold; holds, quick moves, cues, a look for one shot, still sizes) and what a frame shows. `export-driver.ts`: the export layers, mattes and stills, rendered off screen at the exact output size (stills in strips). |
 | `src/export/` | Files on disk | PNG encoder, export folders, `manifest.json`, `COMPOSITING_GUIDE.txt` (with how to use mattes); `still.ts` writes a poster still to disk strip by strip with its print resolution and credits. |
@@ -222,7 +222,7 @@ The approved roadmap has 14 stages (0–13). Where each stands:
 | 4 Layers, entities, lore | Started | Unlimited custom layers (territory kind), alternative versions of events | Area, line and point layers; relationships; lifespans; cities; search; GeoJSON and CSV export |
 | 5 First shots and export | Mostly done | Shots, time remap with any number of keys, holds and Glide, multi-key camera, date and title overlays, PNG sequences with passes and transparency at any resolution up to 8K and every listed frame rate, preview, manifest, compositing guide, deterministic output | Styles, version-pinned shots, the Premiere checklist on the user's PC |
 | 6 Transitions | Started | Advancing front and fade; borders and labels follow the animation | Arrival-time fields, front keyframes, more styles, the approved per-event "out of sync" override |
-| 11 Space maps | Started early (D23); all eight overhaul stages built | Star maps of invented, hand-made, imported or real stars (HYG to 100 light-years, round any star), re-centred and turned at will; stars renamed, ranked, hidden, moved, grouped; lanes, heights, real neighbours; stars claimed with dated history; borders generated from held stars with all eight statuses, handles, treaty lines and drawn areas; the tools that write border history and the five change styles; the look in ten categories and its levels with ten themes; routes with kinds, dates, networks and travellers, places, free text, range rings, regions, title block, legend, scale bar and compass; the tilt view, the map's layer (slab and slice), depth tint and side strip; the star-map workspace; shots with keys, focus, timed reveals, callouts and a look of their own; seventeen export layers, mattes and poster stills; star lists from and to spreadsheets | Links from a star to its system; vector export for print. Solar system, exoplanets, Milky Way, galaxies (not asked for) |
+| 11 Space maps | Started early (D452); all eight overhaul stages built | Star maps of invented, hand-made, imported or real stars (HYG to 100 light-years, round any star), re-centred and turned at will; stars renamed, ranked, hidden, moved, grouped; lanes, heights, real neighbours; stars claimed with dated history; borders generated from held stars with all eight statuses, handles, treaty lines and drawn areas; the tools that write border history and the five change styles; the look in ten categories and its levels with ten themes; routes with kinds, dates, networks and travellers, places, free text, range rings, regions, title block, legend, scale bar and compass; the tilt view, the map's layer (slab and slice), depth tint and side strip; the star-map workspace; shots with keys, focus, timed reveals, callouts and a look of their own; seventeen export layers, mattes and poster stills; star lists from and to spreadsheets | Links from a star to its system; vector export for print. Solar system, exoplanets, Milky Way, galaxies (not asked for) |
 | 7–10, 12–13 | Not started | | Military and movement, terrain, environment, presentation polish, smart brushes, branches and calendars |
 
 ## Tests
@@ -318,7 +318,7 @@ Remaining bottlenecks:
 8. **New layers and alternative versions are named in the browser's own small prompt box**, which is plain but works.
 9. **View memory is per browser** and is lost if the app's port changes.
 10. **Areas on large star maps read slightly low far from the centre.** The area read-out is exact near the centre of
-    a star map and up to about 1.5% low at 100 light-years out, 6% at 200 (the plane sits on the kernel's sphere, D24).
+    a star map and up to about 1.5% low at 100 light-years out, 6% at 200 (the plane sits on the kernel's sphere, D453).
     Distances between stars are always exact: they come from the stars' own coordinates. The area of a territory
     generated from held stars is measured on the plane itself and does not have this error.
 11. **Star maps: what the overhaul does not do.** Real stars beyond 100 light-years from the Sun; older spreadsheet
@@ -328,7 +328,7 @@ Remaining bottlenecks:
     Planet maps have not been given the new workspace.
 12. **Star-map shortcuts wait for the pointer to leave a text box.** One-letter tool keys do nothing while the cursor is
     in a name or number box (so typing a name never changes tool); click the map or press Enter first.
-13. **Fine points of moving borders (D36).** During a Flow only the outline and fill of each territory slide; the
+13. **Fine points of moving borders (D465).** During a Flow only the outline and fill of each territory slide; the
     things drawn on top of them (occupied and disputed hatching, sector lines, neutral strips, spheres of influence,
     alliance outlines, the edge of known space, neutral zones drawn by hand) switch from old to new at the half-way
     point. A change that only alters a reach has no stars to bloom from or sweep across, so Bloom and Front line show
@@ -337,18 +337,18 @@ Remaining bottlenecks:
     moves the border with the map's (or its event's) change style instead. While the map's date sits in the stretch
     before a change, the map shows the border on its way, which can surprise when editing: step to the change's date
     (the arrows beside the date) to see it complete.
-15. **Fine points of the history tools (D35).** A wave "at a speed" measures from the furthest star the power already
+15. **Fine points of the history tools (D464).** A wave "at a speed" measures from the furthest star the power already
     holds nearer than the first star it takes. A war front's arrow takes every star whose place along the arrow lies
     between its tail and its head, however far to the side, unless a width is given. Running a tool again rewrites
     only its own event: later events that changed the same stars are left as they are, and History Health does not
     flag the overlap. The preview on the map shows a plan's stars and borders; the star count graph and the history
     ribbon show only what is written.
-14. **Fine points of generated borders (D33).** Strength only moves a border where two reaches overlap. A border
+14. **Fine points of generated borders (D462).** Strength only moves a border where two reaches overlap. A border
     can round the very end of a treaty line: extend the line past the place it should hold. The occupied or disputed
     part of a territory is the ground nearest the occupied or disputed stars, so among many close stars it is small
     and angular. On a window under about 1,350 pixels wide the Claim tool's settings run past the edge of their
     strip (scroll the strip sideways).
-16. **Fine points of the tilt view (D44–D46).** Territory names and free labels lie on the table with the map, so at
+16. **Fine points of the tilt view (D473–D475).** Territory names and free labels lie on the table with the map, so at
     a steep tilt they are squashed and hard to read (star names and place names stand upright and are not). The
     background's clouds turn with the map but are not laid back. Areas cannot be drawn by hand on a tilted map, and
     new stars and places are put on the map's own plane, whatever is under the pointer. The sliders of the map's
@@ -373,7 +373,7 @@ Remaining bottlenecks:
 | Background and grid passes reconstructed territory they never draw | Export speed | Skipped |
 | Kernel face changes did not advance its revision counter | Latent | Fixed (caches rely on it) |
 
-Found on 13 December and fixed in overhaul stage 1 (D31):
+Found on 13 December and fixed in overhaul stage 1 (D460):
 
 | Defect | Severity | Fix |
 | --- | --- | --- |
@@ -386,16 +386,16 @@ Found on 13 December and fixed in overhaul stage 1 (D31):
 | 15–16 Nov 2026 | Stage work from an empty folder: time system and kernel; world model, engine and commands; data service; interface; end-to-end fixes; documentation (0.1.0) | `2a564fc` → `0966b07` |
 | 16 Nov 2026 | Testing and refinement: scenario, geometry, world, recovery, camera and A/B tests; second interface test; benchmark; 11 defects fixed; performance work (0.2.0) | `6a3c64a` → `343d84c` |
 | 16 Nov 2026 (2nd) | Package installs work; Natural Earth basemap (land, lakes, coastlines, present-day borders guide), land export pass, data sources dialog and export credits; coastline clipping with land-aware labels; real React types (D4 reversed); desktop app, Windows installer and Windows test run (D2 reversed); Windows fix; event groups and the first file-format upgrade | `071deac` → latest |
-| 13 Dec 2026 | Nearby-stars maps (D23–D26): HYG catalogue conversion, plane maps on the sphere kernel, star drawing, names, heights, star details, star map options, star export passes and credits, file format 3, tests. Then depth aids (D27): lanes that arc with depth, stalks, featured stars, real neighbours | branch `claude/youthful-lovelace-81yw8i` |
+| 13 Dec 2026 | Nearby-stars maps (D452–D455): HYG catalogue conversion, plane maps on the sphere kernel, star drawing, names, heights, star details, star map options, star export passes and credits, file format 3, tests. Then depth aids (D456): lanes that arc with depth, stalks, featured stars, real neighbours | branch `claude/youthful-lovelace-81yw8i` |
 | 13 Dec 2026 (2nd) | Design and plan for the star maps overhaul: online references read, border generation tried on the real catalogue in a throwaway prototype, mock-up pictures, the plan document `docs/STAR_MAPS_PLAN.md`. No product code changed | branch `claude/youthful-lovelace-81yw8i` |
-| 13 Dec 2026 (3rd) | Star maps overhaul stage 1 (D28–D31): the refused-stroke fault fixed in the kernel; stars and groups as project rows with their commands; the star generator; file format 4 with upgrade; renderer and export drawing from the project's stars; the star-map workspace; tests | branch `claude/youthful-lovelace-81yw8i`, `0a66b99` → latest |
-| 13 Dec 2026 (5th) | Star maps overhaul stage 3 (D35–D37): dated reach and change moments in the engine; plans from recipes (wave, retreat, front, cession, split, merge, reach) with accept, re-run and per-star dates; borders in motion (flow by blended distance fields, bloom, front line, fade, cut) in the renderer and exports; plan preview and play; Wave and War front tools, tool panels, power and treaty-line entry points; timeline play, ghost, gains and losses, star count and history ribbon; tests | branch `claude/youthful-lovelace-81yw8i` |
-| 14 Dec 2026 (2nd) | Star maps overhaul stage 5 (D41–D43): routes, places and regions as project rows with file format 6 and the lanes moved into routes; their commands (networks, kinds of route, travellers, dates); the look of routes, places, regions and the map's furniture (three new categories, the kind-of-route level); drawing of routes, travellers, places, text, range rings, regions, sector names, title block, legend, scale bar, compass and date stamp, with four new export passes; the Route, Place, Text and Region tools, lists, panels, network dialog, right-click and Ctrl+K entries; tests | branch `claude/youthful-lovelace-81yw8i` |
-| 14 Dec 2026 (3rd) | Star maps overhaul stage 6 (D44–D46): tilt in the camera and the renderer split into what lies on the map and what stands upright; stalks, feet and the table in the tilt view; the map's layer (slab and slice) in the settings, the commands, the star filter and the border scene; depth tint and six new look settings; Tilt view and Side view buttons, the tilt panel, mouse turning, picking and selecting stars where they stand; the side strip; tilt in shots; `test/star-depth.test.ts` and a depth step in the star-map interface test | branch `claude/youthful-lovelace-81yw8i`, `e29302a` |
-| 14 Dec 2026 (4th) | Star maps overhaul stage 7 (D47–D49): shot keys with Glide, Ease, Even and Hold, holds, quick moves and rescaling; cues (focus, draw on, names, callouts) and a look for one shot over the map's own with switches; the renderer split into seventeen layers (nebula, grid, border glow, stalks, star glow, callouts new), the focus, routes drawing on, names fading in, callouts and mattes; mattes and poster stills in the export (stills drawn in strips and streamed to disk); the shot panel rebuilt in sections with Focus and Callout tools and timeline tracks; `test/star-shots.test.ts` and a shots step in the star-map interface test | branch `claude/youthful-lovelace-81yw8i` |
-| 14 Dec 2026 (5th) | Star maps overhaul stage 8 (D50–D52): the HYG catalogue converted to 100 light-years; real maps centred on any star; a frame for every star map (centre and orientation in real space) used by the catalogue, the compass and the grid; star lists read from CSV, Excel and pasted cells with a column preview, four ways of giving positions and groups by name, and saved as CSV; re-centring and turning a map with everything on it moving together; the Import, Centre and direction and Save dialogs and menu entries; `test/star-list.test.ts`, `test/star-reframe.test.ts` and a "More stars" step in the star-map interface test | branch `claude/youthful-lovelace-81yw8i` |
-| 14 Dec 2026 | Star maps overhaul stage 4 (D38–D40): the list of settings, levels, themes and theme files (`src/star-look/`); the renderer drawing everything on a star map from its look (background, grid, stars, names, territory, lanes, stalks, fronts), curved territory names, five shipped typefaces; the look commands; Style mode rebuilt (theme card and gallery, categories, item panels, copy and paste, palettes); a theme for a shot; tests | branch `claude/youthful-lovelace-81yw8i` |
-| 13 Dec 2026 (4th) | Star maps overhaul stage 2 (D32–D34): claims as dated history in the engine with their commands; file format 5; the border generator and the borders of a project at a moment; drawing of fills, stripes, glowing lines, spheres, alliances, known space and names; Territory mode rebuilt (Claim, Border handle and Treaty line tools, lists, sliders with live preview, panels, right-click menu); Style settings for territory; tests | branch `claude/youthful-lovelace-81yw8i` |
+| 13 Dec 2026 (3rd) | Star maps overhaul stage 1 (D457–D460): the refused-stroke fault fixed in the kernel; stars and groups as project rows with their commands; the star generator; file format 4 with upgrade; renderer and export drawing from the project's stars; the star-map workspace; tests | branch `claude/youthful-lovelace-81yw8i`, `0a66b99` → latest |
+| 13 Dec 2026 (5th) | Star maps overhaul stage 3 (D464–D466): dated reach and change moments in the engine; plans from recipes (wave, retreat, front, cession, split, merge, reach) with accept, re-run and per-star dates; borders in motion (flow by blended distance fields, bloom, front line, fade, cut) in the renderer and exports; plan preview and play; Wave and War front tools, tool panels, power and treaty-line entry points; timeline play, ghost, gains and losses, star count and history ribbon; tests | branch `claude/youthful-lovelace-81yw8i` |
+| 14 Dec 2026 (2nd) | Star maps overhaul stage 5 (D470–D472): routes, places and regions as project rows with file format 6 and the lanes moved into routes; their commands (networks, kinds of route, travellers, dates); the look of routes, places, regions and the map's furniture (three new categories, the kind-of-route level); drawing of routes, travellers, places, text, range rings, regions, sector names, title block, legend, scale bar, compass and date stamp, with four new export passes; the Route, Place, Text and Region tools, lists, panels, network dialog, right-click and Ctrl+K entries; tests | branch `claude/youthful-lovelace-81yw8i` |
+| 14 Dec 2026 (3rd) | Star maps overhaul stage 6 (D473–D475): tilt in the camera and the renderer split into what lies on the map and what stands upright; stalks, feet and the table in the tilt view; the map's layer (slab and slice) in the settings, the commands, the star filter and the border scene; depth tint and six new look settings; Tilt view and Side view buttons, the tilt panel, mouse turning, picking and selecting stars where they stand; the side strip; tilt in shots; `test/star-depth.test.ts` and a depth step in the star-map interface test | branch `claude/youthful-lovelace-81yw8i`, `e29302a` |
+| 14 Dec 2026 (4th) | Star maps overhaul stage 7 (D476–D478): shot keys with Glide, Ease, Even and Hold, holds, quick moves and rescaling; cues (focus, draw on, names, callouts) and a look for one shot over the map's own with switches; the renderer split into seventeen layers (nebula, grid, border glow, stalks, star glow, callouts new), the focus, routes drawing on, names fading in, callouts and mattes; mattes and poster stills in the export (stills drawn in strips and streamed to disk); the shot panel rebuilt in sections with Focus and Callout tools and timeline tracks; `test/star-shots.test.ts` and a shots step in the star-map interface test | branch `claude/youthful-lovelace-81yw8i` |
+| 14 Dec 2026 (5th) | Star maps overhaul stage 8 (D479–D481): the HYG catalogue converted to 100 light-years; real maps centred on any star; a frame for every star map (centre and orientation in real space) used by the catalogue, the compass and the grid; star lists read from CSV, Excel and pasted cells with a column preview, four ways of giving positions and groups by name, and saved as CSV; re-centring and turning a map with everything on it moving together; the Import, Centre and direction and Save dialogs and menu entries; `test/star-list.test.ts`, `test/star-reframe.test.ts` and a "More stars" step in the star-map interface test | branch `claude/youthful-lovelace-81yw8i` |
+| 14 Dec 2026 | Star maps overhaul stage 4 (D467–D469): the list of settings, levels, themes and theme files (`src/star-look/`); the renderer drawing everything on a star map from its look (background, grid, stars, names, territory, lanes, stalks, fronts), curved territory names, five shipped typefaces; the look commands; Style mode rebuilt (theme card and gallery, categories, item panels, copy and paste, palettes); a theme for a shot; tests | branch `claude/youthful-lovelace-81yw8i` |
+| 13 Dec 2026 (4th) | Star maps overhaul stage 2 (D461–D463): claims as dated history in the engine with their commands; file format 5; the border generator and the borders of a project at a moment; drawing of fills, stripes, glowing lines, spheres, alliances, known space and names; Territory mode rebuilt (Claim, Border handle and Treaty line tools, lists, sliders with live preview, panels, right-click menu); Style settings for territory; tests | branch `claude/youthful-lovelace-81yw8i` |
 
 ## Next priorities
 
