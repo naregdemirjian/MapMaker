@@ -94,6 +94,10 @@ class AppStore {
   shotFrame = 0;
   /** Unsaved camera adjustment in presentation mode (cleared when the frame changes). */
   presentCamera: Camera | null = null;
+  /** What a click on the shot preview does: frame the view (camera), light a star or power (focus), or point a callout at something. */
+  shotTool: 'camera' | 'focus' | 'callout' = 'camera';
+  /** The shot's cue being edited. */
+  cueId: string | null = null;
   playing = false;
   dialog: string | null = null;
   /** Event groups the timeline shows (null: every event). Remembered per project. */

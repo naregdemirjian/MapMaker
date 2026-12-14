@@ -125,19 +125,23 @@ export class StarBackdrop {
    * view's rotation already applied; `frame` is the canvas as it was before that (for what belongs to
    * the frame and never turns).
    */
-  draw(ctx: CanvasRenderingContext2D, view: View, look: Look, frame?: DOMMatrix): void {
+  draw(ctx: CanvasRenderingContext2D, view: View, look: Look, frame?: DOMMatrix, parts: { base: boolean; nebula: boolean } = { base: true, nebula: true }): void {
     const u = view.unit, cx = view.width / 2, cy = view.height / 2, reach = Math.hypot(view.width, view.height) / 2;
     const far = view.width + view.height;
     const middle = look.str('background.colour'), edge = look.str('background.edge');
     ctx.save();
-    if (middle === edge) ctx.fillStyle = middle;
-    else {
-      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach);
-      grad.addColorStop(0, middle);
-      grad.addColorStop(1, edge);
-      ctx.fillStyle = grad;
+    // The colour of space is one layer of an export; what lies over it (clouds, dust, grain, corners, scan lines) is the next.
+    if (parts.base) {
+      if (middle === edge) ctx.fillStyle = middle;
+      else {
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach);
+        grad.addColorStop(0, middle);
+        grad.addColorStop(1, edge);
+        ctx.fillStyle = grad;
+      }
+      ctx.fillRect(-far, -far, view.width + 2 * far, view.height + 2 * far);
     }
-    ctx.fillRect(-far, -far, view.width + 2 * far, view.height + 2 * far);
+    if (!parts.nebula) { ctx.restore(); return; }
 
     // Clouds belong to the map: they move, turn and grow with it.
     if (look.num('background.nebula') > 0) {

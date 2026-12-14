@@ -634,3 +634,74 @@ break-away (split), merger, and change of reach.
   the turn. Multi-key moves and the rest of the shot work are stage 7.
 - Not in this stage, by decision: perspective; dragging the layer's edges on the map or in the strip (the sliders
   in Style > Depth do it); drawing areas in the tilt view.
+
+### D47. Shots that move: keys, glide, holds and quick moves (star maps overhaul, stage 7; 14 December 2026)
+
+- **Any number of keys.** A shot's camera and its history each have keys: a frame and what it shows there (a view
+  with its position, zoom, turn and tilt; a moment of history). Keys are added at the frame shown, moved by changing
+  what they hold, and taken out; the first and the last always stay. A shot made before this stage has two keys of
+  each, as before, and plays exactly as before.
+- **How it moves from one key to the next**, chosen key by key: *Glide* (the default for every new key),
+  *Ease in/out*, *Even* and *Hold*. Glide runs one smooth curve through all its keys: it starts and ends at rest, carries its
+  speed through a middle key instead of stopping there, and never swings past a key (a monotone cubic, so a
+  camera that climbs from one key to the next never overshoots and comes back, and history never runs backwards).
+  Position, zoom, turn and tilt are each carried this way; a turn can go past a full circle. Next to an Even stretch
+  a glide meets it at its speed. Ease in/out stops at each key, as every shot did before. *Pacing*, above the keys,
+  sets every key's choice at once (it reads *Mixed* when they differ), as the one Pacing choice of earlier shots did.
+- **History at a speed you set.** Each history key's row says how fast history runs after it, in words ("2.5 years a
+  second", "standing still"). *Hold here for 1 s* puts in two keys showing the same moment; the stretch after it
+  plays faster to arrive on time. Speed ramps are a key's date moved, with glide smoothing the change of speed.
+- **Quick moves** set the end of the shot from its start in one click: push in, pull out (twice and half as close),
+  turn left, turn right (a quarter turn), and for star maps lay back (to 55 degrees) and stand up.
+- **A longer or shorter shot keeps its timing**: changing the length moves every key, cue and line of text with it,
+  so each stays at the same place in the shot.
+- **The timeline** shows a track of camera keys, a track of history keys (holds marked) and, for star maps, a track of cues, each
+  cue in the first lane where it overlaps no other; a click on a key or a cue goes to its frame.
+
+### D48. Cues and a look for one shot (star maps overhaul, stage 7)
+
+- **Four kinds of cue**, each with a start, an end and a fade, laid on top of the map without changing it:
+  - **Focus.** A spotlight on chosen powers (their territory, as drawn on that frame) and chosen stars (a lit circle
+    round each, with a smaller one round every star a lit power holds, and its stalk in the tilt view). Everything
+    else fades toward the colour of space and loses its colour, by two amounts, with a soft edge that lies outside
+    what is chosen: a territory is lit right to its border and the light fades beyond it. Several focus cues add up. It is applied after the names and before the legend and the callouts, which stay at full strength.
+  - **Draw routes on.** Before the cue a route is not there; between its start and end it draws itself along its
+    length with a glowing tip; after it the route stays. Its name, arrows and traveller wait until it is whole. A
+    cue with no route ticked draws every route; routes no cue names are drawn as usual.
+  - **Names arrive.** Every star name, chosen star names, or the territory names, faded in on cue. Names keep the
+    places they would have anyway, so nothing jumps as they arrive.
+  - **Callout.** Text pointing at a star, a place or a point of the map, with a leader line that grows from what it
+    points at before the text fades in; in a box or not, in a colour and size of its own, set off by a distance
+    measured in pixels of a 1920-wide frame. Callouts have an export layer of their own.
+  Borders change in the style their own events set (D36), so a border reveal is an event, not a cue.
+- **Why the focus stacks.** Dimming and greying are done the same way on each export layer, and both are linear in
+  the layer's colour and its transparency, so the dimmed layers stacked give exactly the dimmed full picture
+  (checked by the star-map interface test). A focus that turned everything outside a power into one grey sheet
+  would not have had that property.
+- **Tools.** Shots mode has three tools for clicks on the preview: Camera (as before), Focus (a click on a star or on
+  a power's territory lights it in the chosen focus cue, or starts one) and Callout (a click on a star or on open
+  map starts a callout pointing there).
+- **A look for one shot.** Beside its own theme (D39), a shot can change any setting of the look for itself; those
+  settings lie over the map's own look and over the shot's theme. Switches turn every kind of element on or off for
+  the shot: colour of space, nebula, grid, regions, territory fill, border glow, border lines, routes, stalks, star
+  glow, stars, places, star names, territory names, legend and callouts. The map itself is never changed.
+
+### D49. Export layers, mattes and poster stills (star maps overhaul, stage 7)
+
+- **Seventeen layers for a star map**, bottom to top: background, nebula, grid, regions, territory fill, border
+  glow, border lines, routes, stalks, star glow, stars, places, star names, territory names, legend and titles,
+  callouts, and the shot's text; then the beauty pass. Each part of the picture is drawn in exactly one layer, in the
+  same order as in the beauty pass, so the layers stack back to it with Premiere's Normal blend. The glows are layers
+  of their own so they can be set to Screen or Add. Planet maps keep their layers.
+- **The stalks layer** also holds the outlines of the map's layer in the tilt view, which before this stage were
+  drawn with the territory and could stack slightly wrong.
+- **Mattes**, ticked in the export panel: one picture sequence per power, white where it holds ground on each frame
+  and empty elsewhere, moving with the border's own change style. They are named `matte-` and the power's name, and
+  the compositing guide says how to use one in Premiere (Track Matte Key, matte alpha) and Resolve.
+- **Stills.** One picture of the frame shown at poster size: A3, A2, A1 or A0 at a print resolution from 72 to 1,200
+  pixels per inch, 4K, 8K or 16K, or the shot's own size; lying or standing; never more than 30,000 pixels a side.
+  The view is as wide as the shot's; a taller shape shows more above and below. It is drawn in strips of about four
+  million pixels, each with a margin so glows and names cross the joins cleanly, and written to disk strip by strip
+  as a PNG that records its print resolution, its colour space, the moment of history shown and the data credits,
+  with a credits file beside it. So a still is limited by disk space, not memory. Vector export for print is later,
+  as planned.

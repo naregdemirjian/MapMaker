@@ -63,6 +63,8 @@ const GAINED = '#4fd18b', LOST = '#ff6b6b';
 
 /** A spare buffer the size of the picture, cleared, with the picture's own transform (see MapRenderer.scratch). */
 export type Spare = (slot: number) => CanvasRenderingContext2D;
+/** Which part of the lines to draw: the light spilling outward from borders, the lines themselves, or both (glow first). */
+export type LinePart = 'all' | 'glow' | 'lines';
 
 /** Everything except the given shape (use with the even-odd rule). */
 function outsideOf(shape: Path2D): Path2D {
@@ -348,7 +350,7 @@ export class StarBorderPainter {
    * territory's edge in its own line style, sector lines, the edges of occupied and disputed ground,
    * spheres of influence, neutral zones, the outline round each alliance and the edge of known space.
    */
-  drawLines(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare): void {
+  drawLines(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart = 'all'): void {
     const c = this.paths(view, scene), u = view.unit;
     const neutral = look.str('territory.neutral'), sphere = look.num('territory.sphere');
     // Lines are drawn lighter than the colour they edge on a dark map, and darker on a light one.
@@ -356,6 +358,21 @@ export class StarBorderPainter {
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
+    // Light spilling outward, only into space nobody holds: neighbours' colours never run into each
+    // other. It lies under every line (and is a layer of an export of its own).
+    if (part !== 'lines') for (const p of scene.powers) {
+      const path = c.territory.get(p.id);
+      if (!path) continue;
+      const pl = look.power(p.id, p.color);
+      if (!(pl.outer > 0)) continue;
+      ctx.save();
+      ctx.clip(c.outside, 'evenodd');
+      const N = 6;
+      ctx.strokeStyle = rgba(toned(pl.colour, pl.lineTone * 0.5), 1 - Math.pow(1 - Math.min(0.98, pl.outer), 1 / N));
+      for (let i = 1; i <= N; i++) { ctx.lineWidth = 2 * pl.outerWidth * u * Math.pow(i / N, 1.6); ctx.stroke(path); }
+      ctx.restore();
+    }
+    if (part === 'glow') { ctx.restore(); return; }
     if (c.known) {
       ctx.strokeStyle = rgba(look.str('grid.textColour'), 0.55);
       ctx.lineWidth = 1.1 * u;
@@ -384,19 +401,6 @@ export class StarBorderPainter {
       ctx.stroke(c.zones[i]);
       ctx.setLineDash([]);
     });
-    // Light spilling outward, only into space nobody holds: neighbours' colours never run into each other.
-    for (const p of scene.powers) {
-      const path = c.territory.get(p.id);
-      if (!path) continue;
-      const pl = look.power(p.id, p.color);
-      if (!(pl.outer > 0)) continue;
-      ctx.save();
-      ctx.clip(c.outside, 'evenodd');
-      const N = 6;
-      ctx.strokeStyle = rgba(toned(pl.colour, pl.lineTone * 0.5), 1 - Math.pow(1 - Math.min(0.98, pl.outer), 1 / N));
-      for (let i = 1; i <= N; i++) { ctx.lineWidth = 2 * pl.outerWidth * u * Math.pow(i / N, 1.6); ctx.stroke(path); }
-      ctx.restore();
-    }
     let doubles = false;
     for (const p of scene.powers) {
       const path = c.territory.get(p.id);
@@ -547,20 +551,21 @@ export class StarBorderPainter {
   }
 
   /** The lines while a change is under way. */
-  drawLinesMoving(ctx: CanvasRenderingContext2D, view: View, motion: Motion, look: Look, colorOf: ColorOf, spare: Spare): void {
-    if (motion.between) return this.drawLines(ctx, view, motion.between, look, colorOf, spare);
+  drawLinesMoving(ctx: CanvasRenderingContext2D, view: View, motion: Motion, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart = 'all'): void {
+    if (motion.between) return this.drawLines(ctx, view, motion.between, look, colorOf, spare, part);
+    const which = part;
     const one = spare(1);
-    this.drawLines(one, view, motion.from, look, colorOf, spare);
+    this.drawLines(one, view, motion.from, look, colorOf, spare, part);
     if (motion.style === 'fade') {
       const other = spare(2);
-      this.drawLines(other, view, motion.to, look, colorOf, spare);
+      this.drawLines(other, view, motion.to, look, colorOf, spare, part);
       dissolve(one, other, motion.p);
     } else {
       const c = this.paths(view, motion.to), reached = this.reached(c.m, motion);
       one.save();
       one.clip(reached);
       wipe(one);
-      this.drawLines(one, view, motion.to, look, colorOf, spare);
+      this.drawLines(one, view, motion.to, look, colorOf, spare, part);
       one.restore();
       // The moving edge itself: the swelling border of a bloom, or the bright line of a front.
       const [a, b] = this.frontLine(c.m, motion);
@@ -576,21 +581,27 @@ export class StarBorderPainter {
           const edge = new Path2D();
           edge.moveTo(a[0], a[1]); edge.lineTo(b[0], b[1]);
           const bright = look.str('motion.frontColour') === 'one' ? look.str('motion.frontOne') : toned(color, 0.85 * lift);
-          if (glow > 0) {
+          if (glow > 0 && which !== 'lines') {
             one.strokeStyle = rgba(bright, 0.5 * glow);
             one.lineWidth = width * 3.8;
             one.stroke(edge);
           }
-          one.strokeStyle = bright;
-          one.lineWidth = width * 1.2;
-          one.stroke(edge);
+          if (which !== 'glow') {
+            one.strokeStyle = bright;
+            one.lineWidth = width * 1.2;
+            one.stroke(edge);
+          }
         } else {
-          one.strokeStyle = rgba(toned(color, 0.45 * lift), 0.25);
-          one.lineWidth = width * 2.5;
-          one.stroke(reached);
-          one.strokeStyle = toned(color, 0.45 * lift);
-          one.lineWidth = width;
-          one.stroke(reached);
+          if (which !== 'lines') {
+            one.strokeStyle = rgba(toned(color, 0.45 * lift), 0.25);
+            one.lineWidth = width * 2.5;
+            one.stroke(reached);
+          }
+          if (which !== 'glow') {
+            one.strokeStyle = toned(color, 0.45 * lift);
+            one.lineWidth = width;
+            one.stroke(reached);
+          }
         }
         one.restore();
       }
@@ -727,6 +738,39 @@ export class StarBorderPainter {
       this.lines.set(key, hit);
     }
     return hit;
+  }
+
+  /** One power's territory as a shape on the flat picture of the map (null where it holds none). */
+  territoryOf(view: View, scene: BorderScene, power: string): Path2D | null {
+    return this.paths(view, scene).territory.get(power) ?? null;
+  }
+
+  /**
+   * A matte: one power's territory, flat white on nothing, for grading that territory alone. While a
+   * change is under way it follows the change as the fills do (dissolving, or growing with the front).
+   */
+  drawMatte(lc: CanvasRenderingContext2D, view: View, scene: BorderScene | null, motion: Motion | null, power: string, spare: Spare): void {
+    const one = (g: CanvasRenderingContext2D, sc: BorderScene): void => {
+      const path = this.paths(view, sc).territory.get(power);
+      if (!path) return;
+      g.fillStyle = '#ffffff';
+      g.fill(path, 'evenodd');
+    };
+    if (!motion) { if (scene) one(lc, scene); return; }
+    if (motion.between) { one(lc, motion.between); return; }
+    one(lc, motion.from);
+    if (motion.style === 'fade') {
+      const other = spare(1);
+      one(other, motion.to);
+      dissolve(lc, other, motion.p);
+      return;
+    }
+    const c = this.paths(view, motion.to);
+    lc.save();
+    lc.clip(this.reached(c.m, motion));
+    wipe(lc);
+    one(lc, motion.to);
+    lc.restore();
   }
 
   /**

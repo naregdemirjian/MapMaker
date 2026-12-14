@@ -3,9 +3,9 @@
 // then exported and reopened.
 // Run after building: node --disable-warning=ExperimentalWarning e2e/star-map.e2e.ts
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Harness, blob, readPNG, pixel, compositeOver, type LL, type Pt } from './harness.ts';
+import { Harness, blob, readPNG, decodePNG, pixel, compositeOver, type LL, type Pt } from './harness.ts';
 import { planeToLonLat } from '../src/world-model/star-map.ts';
 import { laneShape } from '../src/render-engine/stars.ts';
 
@@ -1542,7 +1542,7 @@ try {
     const dir = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
     const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
     const frames = (pass: string) => readdirSync(join(dir, pass)).filter((f) => f.endsWith('.png')).sort().map((f) => join(dir, pass, f));
-    const order = ['background', 'regions', 'fills', 'borders', 'routes', 'stars', 'places', 'star-names', 'labels', 'legend', 'overlays'];
+    const order = ['background', 'nebula', 'grid', 'regions', 'fills', 'border-glow', 'borders', 'routes', 'stalks', 'star-glow', 'stars', 'places', 'star-names', 'labels', 'legend', 'callouts', 'overlays'];
     assert.deepEqual(m.passes.map((p: any) => p.name).sort(), [...order, 'beauty'].sort());
     assert.ok(JSON.stringify(m).includes('HYG'), 'the manifest credits the star catalogue');
     assert.match(readFileSync(join(dir, 'COMPOSITING_GUIDE.txt'), 'utf8'), /HYG/);
@@ -1618,6 +1618,197 @@ try {
       assert.ok(sum / count < 1 && bad / count < 0.01, `tilted shot, frame ${f}: stacked passes match the beauty pass (mean ${(sum / count).toFixed(3)}, ${bad} pixels off)`);
     }
     await h.screenshot('shot-ending-in-tilt-view');
+  });
+
+  await h.step('Shots mode: keys that glide, holds and quick moves; cues that light a power, draw routes on, bring names and callouts in; a look for one shot; mattes; a poster still', async () => {
+    const shotSettings = (i: number) => read<any>(`JSON.parse(s.world.all("sequence").sort((a, b) => a.created_seq - b.created_seq)[${i}].settings)`);
+    const sameMoment = (a: any, b: any) => a.day === b.day && a.ms === b.ms;
+    // History keys on the first shot (24 frames a second): two seconds long, then a hold at the frame shown.
+    await setNumber('shot-seconds', '2');
+    await until('JSON.parse(s.world.all("sequence")[0].settings).frames === 48');
+    await page.getByTestId('frame-slider').fill('10');
+    await until('s.shotFrame === 10');
+    await page.getByTestId('hold-time').click();
+    await until('JSON.parse(s.world.all("sequence")[0].settings).time.length === 4');
+    const held = await shotSettings(0);
+    assert.deepEqual(held.time.map((k: any) => k.frame), [0, 10, 34, 47], 'a hold of one second (24 frames) from frame 11');
+    assert.deepEqual(held.time[1].at, held.time[2].at, 'both keys of the hold show the same moment');
+    assert.ok(sameMoment(await h.hook('shotInstantAt', 10), await h.hook('shotInstantAt', 30)), 'history stands still through the hold');
+    assert.equal(await page.locator('[data-testid=track-history] .diamond').count(), 4);
+    assert.equal(await page.locator('[data-testid=track-history] .diamond.hold').count(), 1, 'the hold shows on the timeline');
+    await page.getByTestId('time-ease-2').selectOption('glide');
+    await until('JSON.parse(s.world.all("sequence")[0].settings).time[2].ease === "glide"');
+    // A quick move: push in ends the shot twice as close as it starts.
+    const z0 = held.camera[0].camera.zoom;
+    await page.getByTestId('move-pushIn').click();
+    await page.waitForFunction((z) => { const c = JSON.parse((window as any).__mapmaker.store.world.all('sequence')[0].settings).camera; return c.length === 2 && c[1].camera.zoom === z + 1; }, z0);
+    assert.equal(await page.locator('[data-testid=track-camera] .diamond').count(), 2);
+    await h.saved();
+
+    // A second shot, still in time and camera, so that only its cues change from frame to frame.
+    await page.getByTestId('new-shot').click();
+    await until('s.world.all("sequence").length === 2');
+    await page.getByTestId('shot-from').fill('2400'); await page.getByTestId('shot-from').press('Enter');
+    await page.getByTestId('shot-to').fill('2400'); await page.getByTestId('shot-to').press('Enter');
+    await setNumber('shot-seconds', '0.4');
+    await page.waitForFunction(() => { const all = (window as any).__mapmaker.store.world.all('sequence').sort((a: any, b: any) => a.created_seq - b.created_seq); const x = JSON.parse(all[1].settings); return x.frames === 10 && x.time[0].at.day === x.time[1].at.day; });
+    const union = await read<string>(`s.world.all("entity").find((e) => e.name === "${UNION}").id`);
+    const vg = await star('Vega');
+    // Focus: with the Focus tool, a click on open ground the Union holds lights the Union.
+    const inShot = async (ll: LL): Promise<Pt> => { const p = await h.hook<Pt | null>('shotLonLatToPage', ll[0], ll[1]); assert.ok(p, `${ll} is not in the shot`); return p; };
+    // Open ground well inside the Union's territory near the Sun, clear of every star a click could pick (9 pixels).
+    const sun = await star('Sun');
+    const o0 = await inShot(at(0, 0)), o1 = await inShot(at(10, 0));
+    const pxPerLy = Math.hypot(o1[0] - o0[0], o1[1] - o0[1]) / 10;
+    const shown = (await stars()).filter((o) => o.visibility === 0);
+    const clearLy = 14 / pxPerLy;
+    let spot: [number, number] | null = null;
+    const tried: string[] = [];
+    for (const r of [1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 8, 10]) for (let a = 0; a < 360 && !spot; a += 15) {
+      const p: [number, number] = [sun.x + r * Math.cos((a * Math.PI) / 180), sun.y + r * Math.sin((a * Math.PI) / 180)];
+      if (!shown.every((st) => Math.hypot(st.x - p[0], st.y - p[1]) >= clearLy)) continue;
+      const g = await ground(p[0], p[1], '2400');
+      if (tried.length < 16) tried.push(`(${p[0].toFixed(1)}, ${p[1].toFixed(1)}): ${g}`);
+      if (g !== UNION) continue;
+      let deep = true;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (await ground(p[0] + dx, p[1] + dy, '2400') !== UNION) deep = false;
+      if (deep && await onMap(await inShot(at(p[0], p[1])))) spot = p;
+    }
+    assert.ok(spot, `open ground held by the Union is on screen near the Sun (${pxPerLy.toFixed(1)} pixels a light-year; tried ${tried.join('; ')})`);
+    const sp = await inShot(at(spot[0], spot[1]));
+    await page.getByTestId('shot-tool-focus').click();
+    await page.mouse.click(sp[0], sp[1]);
+    await until(`JSON.parse(s.world.all("sequence").sort((a, b) => a.created_seq - b.created_seq)[1].settings).cues?.[0]?.powers?.[0] === "${union}"`);
+    assert.equal(await page.getByTestId(`focus-power-${UNION}`).isChecked(), true, 'the editor shows the Union lit');
+    await setNumber('cue-in', '0.2');
+    await setNumber('cue-fade', '0');
+    // Routes draw themselves on between frames 2 and 4; star names arrive at frame 2.
+    await page.getByTestId('add-draw').click();
+    await setNumber('cue-in', '0.04');
+    await setNumber('cue-out', '0.12');
+    await page.getByTestId('add-names').click();
+    await setNumber('cue-in', '0.04');
+    await setNumber('cue-fade', '0.04');
+    // A callout pointing at Vega, with the Callout tool.
+    await page.getByTestId('shot-tool-callout').click();
+    const vp = await inShot([vg.lon, vg.lat]);
+    await page.mouse.click(vp[0], vp[1]);
+    await page.getByTestId('callout-text').waitFor();
+    assert.equal(await page.getByTestId('callout-text').inputValue(), 'Vega', 'a callout clicked onto a star starts with its name');
+    await page.getByTestId('callout-text').fill('Vega\nheld by the Union');
+    await blur();
+    await setNumber('cue-in', '0.04');
+    await setNumber('cue-fade', '0.04');
+    await page.getByTestId('shot-tool-camera').click();
+    const cues = (await shotSettings(1)).cues;
+    assert.deepEqual(cues.map((c: any) => [c.kind, c.inFrame, c.outFrame, c.fade]), [['focus', 5, 9, 0], ['draw', 1, 3, 18], ['names', 1, 9, 1], ['callout', 1, 9, 1]]);
+    assert.deepEqual(cues[3].anchor, { kind: 'star', id: vg.id });
+    assert.equal(cues[3].text, 'Vega\nheld by the Union');
+    assert.equal(await page.locator('[data-testid=track-cues] .cue-bar').count(), 4, 'the four cues are on the timeline');
+    // The look for this shot: no legend, and a red middle to space, without touching the map.
+    const mapSettings = await read<string>('s.world.get("map_space", s.spaceId).settings');
+    await page.getByTestId('switch-legend').uncheck();
+    await page.getByTestId('shot-setting-cat').selectOption('background');
+    await page.getByTestId('shot-setting-field').selectOption('background.colour');
+    await page.getByTestId('shot-look-background.colour').fill('#6a1010');
+    await page.waitForFunction(() => { const all = (window as any).__mapmaker.store.world.all('sequence').sort((a: any, b: any) => a.created_seq - b.created_seq); const x = JSON.parse(all[1].settings); return x.hide?.includes('legend') && x.lookSet?.['background.colour'] === '#6a1010'; });
+    assert.equal(await read<string>('s.world.get("map_space", s.spaceId).settings'), mapSettings, 'the map itself is not changed');
+    await page.getByTestId('frame-slider').fill('9');
+    await until('s.shotFrame === 9');
+    await pointerAway();
+    await page.waitForTimeout(300);
+    await h.saved();
+    await h.screenshot('shot-with-cues');
+
+    // Export, with a matte for each power.
+    await page.getByTestId('shot-mattes').check();
+    await page.getByTestId('export-preview').click();
+    await page.getByTestId('export-result').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+    await page.getByTestId('export-result').waitFor({ timeout: 300000 });
+    const dir = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
+    const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+    const frames = (pass: string) => readdirSync(join(dir, pass)).filter((f) => f.endsWith('.png')).sort().map((f) => join(dir, pass, f));
+    const order = ['background', 'nebula', 'grid', 'regions', 'fills', 'border-glow', 'borders', 'routes', 'stalks', 'star-glow', 'stars', 'places', 'star-names', 'labels', 'legend', 'callouts', 'overlays'];
+    const names = m.passes.map((p: any) => p.name);
+    for (const n of [...order, 'beauty', 'matte-sol-union']) assert.ok(names.includes(n), `the export has a ${n} pass`);
+    assert.ok(!names.includes('matte-vegan-league'), 'no matte for the League, which holds no ground in 2400 (it only occupies)');
+    assert.equal(frames('beauty').length, 10);
+    assert.equal(m.passes.find((p: any) => p.name === 'matte-sol-union').blend, 'Track matte');
+    assert.match(readFileSync(join(dir, 'COMPOSITING_GUIDE.txt'), 'utf8'), /Track Matte Key/);
+    const lit = (pass: string, f: number) => { const img = readPNG(frames(pass)[f]); let n = 0; for (let i = 3; i < img.data.length; i += 4) if (img.data[i] > 40) n++; return n; };
+    assert.equal(lit('routes', 0), 0, 'frame 1: the route has not started drawing');
+    assert.ok(lit('routes', 9) > 5, 'frame 10: the route is drawn');
+    assert.ok(lit('routes', 2) < lit('routes', 9), 'frame 3: the route is part drawn');
+    assert.equal(lit('star-names', 0), 0, 'frame 1: no star names yet');
+    assert.ok(lit('star-names', 9) > 20, 'frame 10: the star names have arrived');
+    assert.equal(lit('callouts', 0), 0, 'frame 1: no callout yet');
+    assert.ok(lit('callouts', 9) > 20, 'frame 10: the callout is there');
+    assert.equal(lit('legend', 9), 0, 'the legend is switched off for this shot');
+    const W = readPNG(frames('beauty')[0]).width, H = readPNG(frames('beauty')[0]).height;
+    const middle = pixel(readPNG(frames('background')[0]), W / 2, H / 2);
+    assert.ok(middle[0] > middle[1] + 40 && middle[0] > middle[2] + 40, `the shot's own colour for space (${middle})`);
+    // The Union's matte is white where the Union holds ground and empty elsewhere.
+    const [ux, uy] = await page.evaluate(([lon, lat]) => (window as any).__mapmaker.exportPixel(lon, lat, 9, 0.25), at(spot[0], spot[1]));
+    const mu = readPNG(frames('matte-sol-union')[9]);
+    assert.deepEqual(pixel(mu, ux, uy), [255, 255, 255, 255], 'the Union matte is solid white on Union ground');
+    for (const [cx, cy] of [[2, 2], [W - 3, 2], [2, H - 3], [W - 3, H - 3]]) assert.equal(pixel(mu, cx, cy)[3], 0, 'and empty beyond the edge of the map');
+    let inside = 0, grey = 0;
+    for (let i = 0; i < W * H; i++) {
+      if (mu.data[i * 4 + 3] === 0) continue;
+      inside++;
+      if (mu.data[i * 4] !== 255 || mu.data[i * 4 + 1] !== 255 || mu.data[i * 4 + 2] !== 255) grey++;
+    }
+    assert.ok(inside > 200 && inside < W * H * 0.5, `the Union matte covers part of the frame (${inside} pixels)`);
+    assert.equal(grey, 0, 'a matte is white wherever it is not empty');
+    // The focus: from frame 6 everything but the Union fades and loses its colour; the Union stays as it was.
+    const b4 = readPNG(frames('beauty')[4]), b9 = readPNG(frames('beauty')[9]);
+    const space = [0x6a, 0x10, 0x10];
+    let inSum = 0, inN = 0, outSum = 0, outN = 0, far4 = 0, far9 = 0;
+    for (let i = 0; i < W * H; i++) {
+      let d = 0;
+      for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(b4.data[i * 4 + c] - b9.data[i * 4 + c]));
+      if (mu.data[i * 4 + 3] === 255) { inSum += d; inN++; }
+      else if (mu.data[i * 4 + 3] === 0) {
+        outSum += d; outN++;
+        far4 += Math.hypot(b4.data[i * 4] - space[0], b4.data[i * 4 + 1] - space[1], b4.data[i * 4 + 2] - space[2]);
+        far9 += Math.hypot(b9.data[i * 4] - space[0], b9.data[i * 4 + 1] - space[1], b9.data[i * 4 + 2] - space[2]);
+      }
+    }
+    const inMean = inSum / inN, outMean = outSum / outN;
+    assert.ok(inMean < 2 && outMean > 8 * inMean + 8, `the rest of the map changes and the Union does not (${inMean.toFixed(2)} inside, ${outMean.toFixed(2)} outside)`);
+    assert.ok(far9 < far4 * 0.6, `the rest fades toward the colour of space (${(far4 / outN).toFixed(0)} to ${(far9 / outN).toFixed(0)} away from it)`);
+    // Every layer, the new ones and the focus included, stacks back into the beauty pass. Seventeen layers, each
+    // rounded to whole levels (and dimmed layer by layer under a focus), leave nearly every pixel within a level.
+    for (const f of [0, 4, 9]) {
+      const beauty = readPNG(frames('beauty')[f]);
+      const comp = compositeOver(order.map((p) => readPNG(frames(p)[f])), W * H);
+      let sum = 0, off3 = 0, bad = 0;
+      for (let i = 0; i < W * H; i++) {
+        let d = 0;
+        for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(comp[i * 4 + c] - beauty.data[i * 4 + c]));
+        sum += d; if (d > 3) off3++; if (d > 12) bad++;
+      }
+      assert.ok(sum / (W * H) < 1.5 && off3 / (W * H) < 0.005 && bad / (W * H) < 0.001, `frame ${f + 1}: stacked layers match the beauty pass (mean ${(sum / (W * H)).toFixed(3)}, ${off3} pixels more than 3 levels off, ${bad} more than 12)`);
+    }
+
+    // A poster still of the frame shown: A3 at 150 pixels per inch, drawn in two strips.
+    await page.getByTestId('still-size').selectOption('a3');
+    await setNumber('still-dpi', '150');
+    assert.match(await text('still-pixels'), /2480 x 1754 pixels/);
+    await page.getByTestId('export-still').click();
+    await page.getByTestId('still-result').waitFor({ timeout: 300000 });
+    const file = ((await page.locator('[data-testid=still-result] .path').textContent()) ?? '').trim();
+    const buf = readFileSync(file);
+    const still = decodePNG(buf);
+    assert.deepEqual([still.width, still.height], [2480, 1754]);
+    const physAt = buf.indexOf('pHYs');
+    assert.equal(buf.readUInt32BE(physAt + 4), Math.round(150 / 0.0254), 'the still says how large it prints');
+    assert.match(readFileSync(file.replace(/\.png$/, '_credits.txt'), 'utf8'), /HYG/);
+    // No seam where the strips meet: the rows either side of the join differ no more than rows elsewhere.
+    const rowDiff = (y: number) => { let d = 0; for (let x = 0; x < still.width * 4; x++) d += Math.abs(still.data[y * still.width * 4 + x] - still.data[(y - 1) * still.width * 4 + x]); return d / (still.width * 4); };
+    const join1 = rowDiff(1612), usual = Math.max(...[1500, 1550, 1600, 1620, 1650, 1700].map(rowDiff));
+    assert.ok(join1 <= usual * 1.5 + 0.5, `no seam between the strips (${join1.toFixed(2)} at the join, up to ${usual.toFixed(2)} elsewhere)`);
+    copyFileSync(file, join(h.out, 'poster-still.png'));
   });
 
   await h.step('Close and reopen: both star maps are as they were left; Earth is untouched', async () => {

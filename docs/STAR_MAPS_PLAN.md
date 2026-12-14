@@ -480,7 +480,7 @@ You try the result on your own project before the next stage starts.
 | 4. The look (**built**) | The ten style categories and four levels. Six themes. Glows, curved names, shipped typefaces, theme files | Large |
 | 5. Routes, places, regions (**built**) | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
 | 6. Depth (**built**) | Tilt view, slab, depth tint, side strip, slice | Medium |
-| 7. Shots and export | Tilt and turn camera moves, focus, timed reveals, a look for each shot, new layers and mattes, stills | Medium |
+| 7. Shots and export (**built**) | Tilt and turn camera moves, focus, timed reveals, a look for each shot, new layers and mattes, stills | Medium |
 | 8. More stars | The real catalogue out to 100 light-years, kept exact. Spreadsheet import of your own star lists. Re-centring and re-orienting | Medium |
 
 Size is my estimate of each stage against the others, not a number of days.
@@ -693,3 +693,31 @@ Not in stage 6:
 - **The side strip** is for the screen only; it is never part of an export.
 - **Camera moves with more than a start and an end**, focus and timed reveals are stage 7.
 - **Planet maps** keep their earlier screen.
+
+### Stage 7 as built
+
+Built on 14 December 2026. Open a star map and go to **Shots** mode. The shot panel on the right is now in sections that fold away; the timeline at the bottom has a track for camera keys, one for history keys and one for cues. What you can try:
+
+- **Keys.** Under **History**, every key is a row with its date and how history moves on from it. **Add a key here** puts a key at the frame shown; change its date and history speeds up or slows down around it. **Hold here for 1 s** stops history for a second. Each row says how fast history runs ("2.5 years a second", "standing still"). Under **Camera**, **Use this view at the start**, **at the end** and **Add a key here** store the view shown, with its tilt and turn, so a camera move can have as many keys as you like.
+- **How it moves.** Each key has a choice: **Glide** (new keys start with it), **Ease in/out**, **Even** and **Hold**. Glide runs one smooth curve through all its keys: it sets off and arrives gently, keeps going through the keys in between instead of stopping at each, and never swings past a key. **Pacing**, above the history keys, sets them all at once.
+- **Quick moves**: Push in, Pull out, Turn left, Turn right, Lay back and Stand up, each in one click.
+- **Cues.** Four kinds, each with a start, an end and a fade, and each a bar on the timeline:
+  - **Focus**: pick the **Focus** tool and click a territory or a star on the preview. Everything else fades and loses its colour; what you chose stays lit right to its edge. How much the rest fades, how much colour it loses, the circle round lit stars and the softness of the edge are yours to set.
+  - **Draw routes on**: routes draw themselves on between the start and the end, with a glowing tip, and stay.
+  - **Names arrive**: star names (all, or the ones you choose) or the territory names fade in on cue.
+  - **Callout**: pick the **Callout** tool and click a star or the map. A line grows from it and the text appears in a box. Change the text, where it sits, its size and colour.
+- **Look for this shot.** A theme of its own, switches for every kind of element (colour of space, nebula, grid, regions, territory fill, border glow, border lines, routes, stalks, star glow, stars, places, star names, territory names, legend, callouts) and **Change a setting…** for any setting of the look, for this shot only. The map itself is never changed.
+- **Export for Premiere.** Seventeen layers for a star map now, from the background to the shot's text, and they still stack to the full picture, focus and all. Tick **One matte for each power** for a white matte of every power's territory, moving as its border moves, to grade one territory in Premiere or Resolve; the compositing guide says how.
+- **Still picture.** A3 to A0 at the print resolution you choose, 4K, 8K, 16K or the shot's size, lying or standing. It is drawn in strips and written straight to disk, so very large pictures work; the file records its print size and the data credits.
+
+Different from the plan as written:
+
+- **Four more layers than listed**: border glow and star glow as the plan asked, and in addition callouts and territory names have layers of their own.
+- **Callouts and the legend are never dimmed** by a focus: they sit above it.
+- **Speed ramps** are made with keys rather than a separate speed curve: a key's date sets the speed on either side, and Glide smooths the change.
+
+Not in stage 7:
+
+- **Vector export for print** (later, as planned).
+- **Mattes for regions or routes**: mattes are for powers only.
+- **Cues, focus, callouts and the new layers are for star maps.** Shots of planet maps keep their screen and their layers, and gain the keys, Glide, holds, quick moves (except Lay back and Stand up), mattes and stills, because those belong to every shot.

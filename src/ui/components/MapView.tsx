@@ -16,11 +16,12 @@ import { ClaimContextMenu, finishTreatyLine } from '../star/Territory.tsx';
 import { isPower } from '../../star-borders/settings.ts';
 import { insideRings, type Ring } from '../../star-borders/grid.ts';
 import { powersOf } from './Panels.tsx';
-import { DEFAULT_STYLE, type PassName } from '../../render-engine/map-renderer.ts';
+import { DEFAULT_STYLE, ALL_PASSES, type PassName } from '../../render-engine/map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
-import { cameraAt, timeAt, overlaysAt, drawOverlays, type ShotSettings } from '../../presentation/sequence.ts';
-import { shotTheme } from '../../presentation/export-driver.ts';
+import { cameraAt, timeAt, overlaysAt, drawOverlays, newCue, type ShotSettings, type FocusCue, type Cue } from '../../presentation/sequence.ts';
+import { shotPasses, shotFrame } from '../../presentation/export-driver.ts';
+import { saveShot, powerAt } from '../shot-edit.ts';
 import { mapLook, findTheme, themeLibrary } from '../../star-look/look.ts';
 import { luminance } from '../../star-look/colour.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
@@ -138,21 +139,25 @@ export function MapView() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.setTransform(dpr, 0, 0, dpr, frame.x * dpr, frame.y * dpr);
-    const layers = s.world.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && (shot ? (shot.layers.length ? shot.layers.includes(l.id) : l.visible) : l.visible)).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
-    const passes = new Set<PassName>(['background', 'regions', 'land', 'fills', 'borders', 'routes', 'stars', 'places', 'starNames', 'legend']);
     const basemap = basemapSourceOf(s.world.get('map_space', s.spaceId)) === 'natural-earth' ? s.basemap : null;
-    if (!shot || shot.graticule) passes.add('graticule');
-    if (!shot || shot.labels) passes.add('labels');
     try {
-      const picked = s.selection?.kind === 'handle' || s.selection?.kind === 'treaty' ? s.selection.id : null;
-      s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, {
-        passes, transparent: !!shot?.transparent, layerIds: layers, basemap, showHiddenStars: starsMode && s.showHiddenStars, referenceBorders: !shot && s.referenceBorders,
-        borderPreview: shot ? null : s.borderPreview, borderAids: territoryMode ? { selected: picked } : null,
-        borderPlan: shot ? null : s.planView,
-        borderGhost: !shot && s.compare.ghost ? s.compare.at : null,
-        borderCompare: !shot && s.compare.gains && s.compare.at ? { since: s.compare.at, power: s.selection?.kind === 'entity' && isPower(s.world.get('entity', s.selection.id)) ? s.selection.id : null } : null,
-        lookPreview: shot ? null : s.lookPreview, lookTheme: shot ? shotTheme(s.world, shot) : null,
-      });
+      if (shot) {
+        // A shot is drawn exactly as it is exported: its layers, look and cues for this frame.
+        const plan = shotFrame(s.world, shot, s.shotFrame, shotPasses(shot, ALL_PASSES, shot.transparent), shot.transparent, basemap);
+        s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, plan.opts);
+      } else {
+        const layers = s.world.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
+        const picked = s.selection?.kind === 'handle' || s.selection?.kind === 'treaty' ? s.selection.id : null;
+        s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, {
+          passes: new Set<PassName>(ALL_PASSES.filter((p) => p !== 'callouts')), transparent: false, layerIds: layers, basemap,
+          showHiddenStars: starsMode && s.showHiddenStars, referenceBorders: s.referenceBorders,
+          borderPreview: s.borderPreview, borderAids: territoryMode ? { selected: picked } : null,
+          borderPlan: s.planView,
+          borderGhost: s.compare.ghost ? s.compare.at : null,
+          borderCompare: s.compare.gains && s.compare.at ? { since: s.compare.at, power: s.selection?.kind === 'entity' && isPower(s.world.get('entity', s.selection.id)) ? s.selection.id : null } : null,
+          lookPreview: s.lookPreview,
+        });
+      }
     } catch (e) {
       console.error(e);
     }
@@ -545,6 +550,32 @@ export function MapView() {
     return at ? nearestStar(pickable, at[0], at[1], 9 * lightYearsPerPixel(view)) : null;
   }
 
+  /**
+   * A click on a shot's preview with the Focus tool lights the star or territory clicked (or puts it
+   * back in the dark) in the focus cue being edited, making one if needed; with the Callout tool it
+   * points a new callout at the star or place clicked.
+   */
+  function shotClick(p: Pt) {
+    if (!shot || !store.shotId || !s.world || !s.engine) return;
+    const star = starAt(p), at = planeAt(p);
+    const cues: Cue[] = [...(shot.cues ?? [])];
+    if (s.shotTool === 'callout') {
+      if (!star && !at) return;
+      const c = newCue('callout', shot, s.shotFrame, { text: star?.name ?? 'Callout', anchor: star ? { kind: 'star', id: star.id } : { kind: 'point', x: at![0], y: at![1], height: 0 } });
+      saveShot(store.shotId, { ...shot, cues: [...cues, c] });
+      store.set({ cueId: c.id });
+      return;
+    }
+    const power = star || !at ? null : powerAt(s.world, s.engine, shot, time, at[0], at[1]);
+    if (!star && !power) return;
+    let cue = cues.find((c): c is FocusCue => c.id === s.cueId && c.kind === 'focus');
+    if (!cue) { cue = newCue('focus', shot, s.shotFrame) as FocusCue; cues.push(cue); }
+    const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+    const next: FocusCue = star ? { ...cue, stars: flip(cue.stars, star.id) } : { ...cue, powers: flip(cue.powers, power!) };
+    saveShot(store.shotId, { ...shot, cues: cues.map((c) => (c.id === next.id ? next : c)) });
+    store.set({ cueId: next.id });
+  }
+
   /** The place, route or region drawn under a screen point (places first, then routes, then regions). */
   function thingAt(p: Pt): { kind: 'route' | 'place' | 'region'; id: string } | null {
     if (!starCfg) return null;
@@ -888,6 +919,7 @@ export function MapView() {
       store.set({ contextMenu: { x: d.startX + frame.x, y: d.startY + frame.y, starId: star?.id ?? null, at: planeAt([d.startX, d.startY]) } });
       return;
     }
+    if (d.kind === 'pan' && d.moved < 4 && presentation && e.button === 0 && shot && starCfg && s.shotTool !== 'camera') { shotClick([d.startX, d.startY]); return; }
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0) {
       if (starsMode) { starClick([d.startX, d.startY], d.add); return; }
       if (styleMode) { styleClick([d.startX, d.startY], d.add); return; }
@@ -1102,7 +1134,7 @@ export function MapView() {
 
   const starCursor = s.starTool === 'select' ? (hoverStar ? 'pointer' : 'grab') : s.starTool === 'add' ? (hoverStar ? 'pointer' : 'crosshair') : s.starTool === 'move' ? (hoverStar ? 'move' : 'grab')
     : s.starTool === 'group' ? (hoverStar ? 'cell' : 'grab') : s.starTool === 'text' ? 'text' : s.starTool === 'region' && s.newRegion.how === 'wrap' ? (hoverStar ? 'cell' : 'default') : 'crosshair';
-  const cursorStyle = presentation ? 'grab' : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default')
+  const cursorStyle = presentation ? (s.shotTool === 'camera' || !starCfg ? 'grab' : 'crosshair') : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default')
     : tool === 'claim' ? (hoverStar || s.claim.brush > 0 ? 'cell' : 'grab') : 'crosshair';
   return (
     <div className="map-wrap" ref={wrapRef}>

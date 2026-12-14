@@ -5,7 +5,7 @@ import { gregorian } from '../core-time/index.ts';
 import { lonLatToVec } from '../geo-kernel/vec.ts';
 import { makeView, screenToLonLat, lonLatToScreen } from '../render-engine/camera.ts';
 import { cameraAt, timeAt } from '../presentation/sequence.ts';
-import { currentShot } from './components/MapView.tsx';
+import { currentShot, frameRect } from './components/MapView.tsx';
 import { territoryAt } from '../star-borders/scene.ts';
 import { starScene } from '../world-model/stars.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
@@ -56,6 +56,15 @@ import { stripLayout } from './star/side-strip.ts';
     const r = c.getBoundingClientRect();
     const p = lonLatToScreen(makeView(store.camera, r.width, r.height), lon, lat);
     return p ? [p[0] + r.left, p[1] + r.top] : null;
+  },
+  /** Where a map position is on the page in the preview of the current shot (Shots mode), framed as the shot is. */
+  shotLonLatToPage(lon: number, lat: number) {
+    const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement | null;
+    const shot = currentShot();
+    if (!c || !shot) return null;
+    const r = c.getBoundingClientRect(), f = frameRect(shot, r.width, r.height);
+    const p = lonLatToScreen(makeView(store.presentCamera ?? cameraAt(shot, store.shotFrame), f.w, f.h), lon, lat);
+    return p ? [p[0] + f.x + r.left, p[1] + f.y + r.top] : null;
   },
   /** Where the star of that name is drawn on the page: its place on the map, or over or under it on a tilted map. */
   starToPage(starName: string) {

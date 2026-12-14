@@ -310,6 +310,8 @@ export interface ResolveOptions {
   theme?: Theme | null;
   /** Values that lie between the theme and the map's own changes (settings kept from before looks existed). */
   under?: LookValues | null;
+  /** Values laid over everything the map itself sets (a shot's own settings). Kinds, groups and single items still apply over them. */
+  over?: LookValues | null;
   library?: Theme[];
 }
 
@@ -334,7 +336,7 @@ export class Look {
     const swapped = !!opts.theme;
     this.swapped = swapped;
     this.theme = opts.theme ?? findTheme(look.theme, look, opts.library ?? []);
-    this.values = swapped ? { ...this.theme.values } : { ...this.theme.values, ...(opts.under ?? {}), ...look.set };
+    this.values = swapped ? { ...this.theme.values, ...(opts.over ?? {}) } : { ...this.theme.values, ...(opts.under ?? {}), ...look.set, ...(opts.over ?? {}) };
     this.kindValues = {
       major: { ...this.theme.kinds.major, ...(swapped ? {} : look.kinds.major) },
       capital: { ...this.theme.kinds.capital, ...(swapped ? {} : look.kinds.capital) },
@@ -467,7 +469,7 @@ const resolved = new WeakMap<MapLook, Map<string, Look>>();
 export function resolveLook(look: MapLook, opts: ResolveOptions = {}): Look {
   let m = resolved.get(look);
   if (!m) resolved.set(look, (m = new Map()));
-  const key = `${opts.theme ? `t:${opts.theme.id}:${opts.theme.builtin ? '' : JSON.stringify(opts.theme.values).length}` : ''}|${opts.under ? JSON.stringify(opts.under) : ''}`;
+  const key = `${opts.theme ? `t:${opts.theme.id}:${opts.theme.builtin ? '' : JSON.stringify(opts.theme.values).length}` : ''}|${opts.under ? JSON.stringify(opts.under) : ''}|${opts.over && Object.keys(opts.over).length ? JSON.stringify(opts.over) : ''}`;
   let hit = m.get(key);
   if (!hit || (opts.theme && hit.theme !== opts.theme)) { hit = new Look(look, opts); m.set(key, hit); }
   return hit;

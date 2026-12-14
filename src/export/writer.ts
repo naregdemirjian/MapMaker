@@ -84,6 +84,7 @@ export function finishJob(job: ExportJob): { manifest: string; guide: string } {
   };
   const manifestPath = join(job.dir, 'manifest.json');
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+  const mattes = s.passes.filter((p) => p.blend === 'Track matte'), stack = s.passes.filter((p) => p.blend !== 'Track matte');
   const lines = [
     `COMPOSITING GUIDE — ${s.shotName}`,
     '',
@@ -95,8 +96,15 @@ export function finishJob(job: ExportJob): { manifest: string; guide: string } {
     `  2. Right-click the clip > Modify > Interpret Footage: set the frame rate to ${s.fps} fps.`,
     '     Alpha: leave as straight (the default for PNG).',
     '  3. Stack the passes on video tracks in this order, bottom track first:',
-    ...s.passes.map((p, i) => `       V${i + 1}  ${p.label.padEnd(22)} blend mode: ${p.blend}${p.note ? `  (${p.note})` : ''}`),
+    ...stack.map((p, i) => `       V${i + 1}  ${p.label.padEnd(22)} blend mode: ${p.blend}${p.note ? `  (${p.note})` : ''}`),
     '',
+    ...(mattes.length ? [
+      'Mattes (not stacked): each is white where one power holds territory. To grade that territory alone,',
+      'put the matte on the track above the layer to grade, then on that layer choose Effects > Track Matte Key',
+      '(Matte: the matte\'s track, Composite using: Matte Alpha). In DaVinci Resolve, use it as an external matte.',
+      ...mattes.map((p) => `       ${p.label}`),
+      '',
+    ] : []),
     'The "beauty" pass, if present, is everything combined: use it to check your composite.',
     '',
     ...(s.credits?.length ? ['Map data (credit in your film where the licence asks for it):', ...s.credits.map((c) => `  ${c}`), ''] : []),

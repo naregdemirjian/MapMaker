@@ -12,6 +12,7 @@ import {
   PLACE_KINDS, REGION_KINDS, type Route, type Place, type Region, type RouteType, type StopPoint, type RouteScene,
 } from '../world-model/routes.ts';
 import type { Look, RouteLook } from '../star-look/look.ts';
+import { cueShare } from './star-shot.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { rgba, rgbOf, mix, luminance } from '../star-look/colour.ts';
 import { gregorian, type Instant } from '../core-time/index.ts';
@@ -59,6 +60,7 @@ function seedOf(id: string): number {
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   return (h >>> 0) % 100000;
 }
+export { screenOf as standingPoint };
 const smooth = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- routes
@@ -236,6 +238,8 @@ export interface RouteDrawing {
   routes: Route[]; byId: Map<string, Star>; shown: Set<string>; t: Instant; look: Look; types: RouteType[];
   /** Halo colour behind writing. */
   halo: string;
+  /** A shot drawing routes on: how much of each is drawn so far (see star-shot.ts). */
+  reveal?: Map<string, number> | null;
 }
 
 /**
@@ -257,6 +261,10 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, view: View, d: RouteDr
     if (points.length < 2) continue;
     const legs = legsOf(route, points, view, rl, d.shown);
     if (!legs.length) continue;
+    // A shot can draw a route on: nothing before its cue, then the line growing from its first stop.
+    const share = cueShare(d.reveal, route.id);
+    if (share !== null && share <= 0) continue;
+    const drawingOn = share !== null && share < 1;
     out.push({ id: route.id, pts: legs.flatMap((l) => l.pts) });
     const width = rl.width * u, colour = rl.colour;
     // How far the traveller has come, and how much of the line is drawn: all of it, or (as the line
@@ -282,6 +290,19 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, view: View, d: RouteDr
       });
     }
     if (rl.trail !== 'ahead') faint = [];
+    // Drawing on: as much of the line as has been drawn, by its length on screen; the rest not yet there.
+    let done = legs.length;
+    if (drawingOn) {
+      let want = share! * legs.reduce((a, l) => a + l.screen, 0);
+      strong = []; faint = []; done = 0;
+      for (const leg of legs) {
+        if (want <= 0) break;
+        if (want >= leg.screen) { strong.push(leg.pts); want -= leg.screen; done++; continue; }
+        const part = legUpTo(leg, want / Math.max(1e-9, leg.screen));
+        if (part.length > 1) strong.push(part);
+        want = 0;
+      }
+    }
     const line = (sets: P[][], alpha: number): void => {
       if (!sets.length || alpha <= 0) return;
       const jumpy = route.path === 'jump';
@@ -300,6 +321,21 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, view: View, d: RouteDr
     };
     line(strong, 1);
     line(faint, 0.28);
+    if (drawingOn) {
+      // The tip of the line being drawn, a little brighter, and the stops it has reached.
+      const last = strong[strong.length - 1], tip = last?.[last.length - 1];
+      ctx.save();
+      ctx.globalAlpha = rl.opacity;
+      ctx.fillStyle = colour;
+      if (rl.stops) for (const leg of legs.slice(0, done + 1)) { const e = leg.pts[0]; ctx.beginPath(); ctx.arc(e[0], e[1], Math.max(2 * u, width * 1.4), 0, Math.PI * 2); ctx.fill(); }
+      if (tip) {
+        ctx.shadowColor = rgba(colour, 0.9);
+        ctx.shadowBlur = 8 * u;
+        ctx.beginPath(); ctx.arc(tip[0], tip[1], Math.max(1.6 * u, width * 1.1), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      continue;
+    }
     if (!strong.length && !moving) continue;
     ctx.setLineDash([]);
     ctx.fillStyle = colour;

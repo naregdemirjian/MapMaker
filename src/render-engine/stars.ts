@@ -227,7 +227,10 @@ function drawSpikes(ctx: CanvasRenderingContext2D, x: number, y: number, r: numb
  * editing view) is a hollow ghost. Size, colour, glow, light spikes and the symbols that mark major
  * stars and capitals come from the look; each group that marks its stars adds a ring in the group's colour.
  */
-export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'> & Partial<SlabSettings>, look: Look, marks: StarMarks | null = null): void {
+/** The parts of the stars, drawn in this order: stalks under everything, then the glow and light spikes of every star, then the stars themselves. Each is a layer of an export of its own. */
+export type StarPart = 'all' | 'stalks' | 'glow' | 'body';
+
+export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'> & Partial<SlabSettings>, look: Look, marks: StarMarks | null = null, part: StarPart = 'all'): void {
   const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
   const placed = place(view, stars, scene, look);
   const faint = look.num('stars.faint'), glowAll = look.num('stars.glow'), glowSize = look.num('stars.glowSize');
@@ -243,7 +246,8 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
   const lean = Math.min(1, view.tilt / TILT_BLEND);
   const one = look.str('depth.stalks') === 'one' ? look.str('depth.stalkColour') : '';
   const alpha = look.num('depth.stalkOpacity'), w = Math.max(1, look.num('depth.stalkWidth') * u);
-  if (cfg.stalks && lean < 1) {
+  const doStalks = part === 'all' || part === 'stalks', doGlow = part === 'all' || part === 'glow', doBody = part === 'all' || part === 'body';
+  if (doStalks && cfg.stalks && lean < 1) {
     for (const { s, fx, fy, r, sl } of placed) {
       const len = s.height * pxPerLy;
       if (!plain(s) || !showsDepth(cfg, scene, s) || Math.abs(len) < r + 3 * u) continue;
@@ -255,7 +259,7 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
       ctx.beginPath(); ctx.moveTo(fx - 3.5 * u, fy - len); ctx.lineTo(fx + 3.5 * u, fy - len); ctx.stroke();
     }
   }
-  if (lean > 0) {
+  if (doStalks && lean > 0) {
     const rest = look.num('depth.restStalks'), feet = look.on('depth.feet');
     // A crowd of stalks is drawn finer and fainter, so that hundreds read as a fine hatching that
     // shows the shape of the whole field, not as a fence in front of it. Major stars and capitals
@@ -282,25 +286,16 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
       }
     }
   }
-  for (const { s, x, y, r, sl, tone } of placed) {
-    const colour = starColour(look, sl, s);
-    if (s.visibility === 2) {
-      ctx.strokeStyle = rgba(colour, 0.45);
-      ctx.lineWidth = Math.max(1, u);
-      ctx.setLineDash([2 * u, 2 * u]);
-      ctx.beginPath(); ctx.arc(x, y, Math.max(r, 3 * u), 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      continue;
-    }
-    // Dimmed by hand, beyond the edge of known space, or outside the map's layer: a small faint dot.
-    if (s.visibility === 1 || (marks?.known && !marks.known.has(s.id)) || outside(s)) {
-      ctx.fillStyle = rgba(colour, 0.45);
-      ctx.beginPath(); ctx.arc(x, y, Math.max(1, r * 0.6), 0, Math.PI * 2); ctx.fill();
-      continue;
-    }
-    // Faint stars fall back; major stars, capitals and stars given a look of their own never do.
+  // Faint stars fall back; major stars, capitals and stars given a look of their own never do.
+  const strengthOf = (s: Star, sl: StarLook, tone: { alpha: number }): number => {
     const bright = Math.max(0, Math.min(1, (4.6 - 0.28 * s.absMag - 1.1) / 3.2));
-    const strength = (s.rank > 0 || sl.symbol !== 'dot' ? 1 : faint + (1 - faint) * bright) * tone.alpha;
+    return (s.rank > 0 || sl.symbol !== 'dot' ? 1 : faint + (1 - faint) * bright) * tone.alpha;
+  };
+  const dimmed = (s: Star): boolean => s.visibility === 1 || !!(marks?.known && !marks.known.has(s.id)) || outside(s);
+  // The glow and light spikes of every star lie under every star, so that a bright star's glow never covers a neighbour.
+  if (doGlow) for (const { s, x, y, r, sl, tone } of placed) {
+    if (s.visibility === 2 || dimmed(s)) continue;
+    const colour = starColour(look, sl, s), strength = strengthOf(s, sl, tone);
     const glow = glowAll * sl.glow * tone.glow;
     if (glow > 0) {
       const reach = r * glowSize;
@@ -313,6 +308,24 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
     }
     const spiked = sl.spikes === 'on' || (sl.spikes === 'auto' && (spikes === 'all' || (spikes === 'ranked' && s.rank > 0) || (spikes === 'bright' && (s.absMag < 2.5 || s.rank === 2))));
     if (spiked) drawSpikes(ctx, x, y, r, spikeLength, colour, strength);
+  }
+  if (doBody) for (const { s, x, y, r, sl, tone } of placed) {
+    const colour = starColour(look, sl, s);
+    if (s.visibility === 2) {
+      ctx.strokeStyle = rgba(colour, 0.45);
+      ctx.lineWidth = Math.max(1, u);
+      ctx.setLineDash([2 * u, 2 * u]);
+      ctx.beginPath(); ctx.arc(x, y, Math.max(r, 3 * u), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      continue;
+    }
+    // Dimmed by hand, beyond the edge of known space, or outside the map's layer: a small faint dot.
+    if (dimmed(s)) {
+      ctx.fillStyle = rgba(colour, 0.45);
+      ctx.beginPath(); ctx.arc(x, y, Math.max(1, r * 0.6), 0, Math.PI * 2); ctx.fill();
+      continue;
+    }
+    const strength = strengthOf(s, sl, tone);
     let ring = r;
     if (sl.symbol !== 'dot') {
       ctx.save();
@@ -364,7 +377,14 @@ export interface NamePlace { id: string; box: Box }
  * star's other sides and otherwise left out; a name set to show always, or moved by hand, is written
  * where it was put whatever is there. Dimmed stars are not named. Returns where each name was written.
  */
-export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'> & Partial<SlabSettings>, look: Look, known: Set<string> | null = null, taken: Box[] = []): NamePlace[] {
+export interface NameOptions {
+  /** Only work out where the names go, without writing them (a shot's spotlight needs to know). */
+  measure?: boolean;
+  /** How strongly a star's name is written, as a shot brings names on (null: as usual). A name keeps its room while it is not there. */
+  alphaOf?: (id: string) => number | null;
+}
+
+export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'> & Partial<SlabSettings>, look: Look, known: Set<string> | null = null, taken: Box[] = [], opts: NameOptions = {}): NamePlace[] {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view) / u;
   const showNumbered = pxPerLy >= 24;
@@ -416,13 +436,16 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
       boxes.push(box);
       named.push(p);
       out.push({ id: p.s.id, box: [x, y - h / 2, x + w, y + h / 2] });
+      const shown = opts.measure ? 0 : opts.alphaOf?.(p.s.id) ?? 1;
+      if (shown <= 0) break;
+      ctx.globalAlpha = shown;
       if (haloWidth > 0) {
         ctx.lineWidth = Math.max(1.5, size * 0.37 * haloWidth);
         ctx.strokeStyle = halo;
         ctx.strokeText(text, x, y);
       }
       ctx.fillStyle = p.sl.nameColour || colourAll;
-      ctx.globalAlpha = o === 2 ? 0.75 : 1;
+      ctx.globalAlpha = (o === 2 ? 0.75 : 1) * shown;
       ctx.fillText(text, x, y);
       ctx.globalAlpha = 1;
       break;

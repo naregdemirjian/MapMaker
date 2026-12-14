@@ -11,11 +11,14 @@ import type { Engine, FaceState, Assignment } from '../temporal-engine/engine.ts
 import { parseJSON } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
 import { applyFloor, floorToScreen, type View } from './camera.ts';
+import { starPoint } from './stars.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import { BasemapPainter, landMaskOf, type Basemap, type LandMask } from './basemap.ts';
-import { drawStars, drawStarNames, shownStars, type StarMarks, type NamePlace } from './stars.ts';
-import { drawRoutes, drawPlaces, drawRanges, drawFurniture, RegionPainter, type DrawnRoute, type DrawnPlace, type DrawnRegion } from './star-routes.ts';
+import { drawStars, drawStarNames, shownStars, type StarMarks, type NamePlace, type Box } from './stars.ts';
+import { drawRoutes, drawPlaces, drawRanges, drawFurniture, RegionPainter, standingPoint, type DrawnRoute, type DrawnPlace, type DrawnRegion } from './star-routes.ts';
+import { drawCallouts } from './star-callouts.ts';
+import { cueShare, type ShotEffects, type FocusEffect } from './star-shot.ts';
 import { routeScene, routeTypesOf } from '../world-model/routes.ts';
 import { StarBackdrop, drawStarGrid, drawTable, drawLayerEdges } from './star-backdrop.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
@@ -26,10 +29,10 @@ import { NEW_POWER, type PlanView } from '../star-borders/plan.ts';
 import { isPower, isZone, type BorderSettings } from '../star-borders/settings.ts';
 import { StarBorderPainter, type BorderAids, type CurvedName, type BorderLabel } from './star-borders.ts';
 import { mapLook, resolveLook, themeLibrary, type MapLook, type Theme, type Look } from '../star-look/look.ts';
-import { toned, luminance } from '../star-look/colour.ts';
+import { toned, luminance, rgba } from '../star-look/colour.ts';
 import type { LookValues } from '../star-look/fields.ts';
 
-export type PassName = 'background' | 'graticule' | 'regions' | 'land' | 'fills' | 'borders' | 'routes' | 'stars' | 'places' | 'starNames' | 'labels' | 'legend';
+export type PassName = 'background' | 'nebula' | 'graticule' | 'regions' | 'land' | 'fills' | 'borderGlow' | 'borders' | 'routes' | 'stalks' | 'starGlow' | 'stars' | 'places' | 'starNames' | 'labels' | 'legend' | 'callouts';
 /**
  * Drawing order. The grid lies under the land, so stacked export passes match the full picture.
  * On star maps: regions (nebulae, rifts…) lie under the territories; routes, stars, places and star
@@ -40,8 +43,14 @@ export type PassName = 'background' | 'graticule' | 'regions' | 'land' | 'fills'
  * names written across it) is drawn as one flat picture, turned with the camera and, in the tilt
  * view, laid back like a table top. What stands in space (stars, their names, routes, places) is
  * placed point by point and always drawn upright, each star at its real height over the table.
+ *
+ * Every kind of element is a layer of its own, and the layers are drawn in this order whether they
+ * are drawn together or one at a time (as exported), so stacking the exported layers gives back the
+ * full picture: the colour of space, the nebula and grain over it, the grid, regions, territory fills,
+ * the light spilling outward from borders, the border lines, routes, the stalks of the stars, the
+ * glow of the stars, the stars, places, star names, territory names, the legend and callouts.
  */
-export const ALL_PASSES: PassName[] = ['background', 'graticule', 'regions', 'land', 'fills', 'borders', 'routes', 'stars', 'places', 'starNames', 'labels', 'legend'];
+export const ALL_PASSES: PassName[] = ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts'];
 
 export interface MapStyle {
   ocean: string;
@@ -94,6 +103,12 @@ export interface RenderOptions {
   lookTheme?: Theme | null;
   /** A look being tried on a star map (a slider being dragged, not yet saved), drawn instead of the stored one. */
   lookPreview?: MapLook | null;
+  /** Settings of the look changed for one shot, laid over the map's own. */
+  lookOver?: LookValues | null;
+  /** What a shot's cues ask of this frame of a star map: a spotlight, routes drawing on, names arriving, callouts. */
+  shot?: ShotEffects | null;
+  /** Draw only this power's territory, flat white on nothing: a matte for grading it alone. */
+  matte?: string | null;
 }
 
 export interface LabelInfo {
@@ -182,6 +197,8 @@ export class MapRenderer {
   }
 
   render(ctx: CanvasRenderingContext2D, view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions): void {
+    // A matte is the territory alone: nothing else is drawn, on nothing.
+    if (opts.matte) opts = { ...opts, passes: new Set<PassName>(['fills']), transparent: true, shot: null };
     const style = opts.style ?? DEFAULT_STYLE;
     const arr = world.arrangement(spaceId);
     const u = view.unit;
@@ -195,15 +212,18 @@ export class MapRenderer {
     // A star map is drawn with its look: its theme and everything changed on top of it (see star-look/).
     const stored = starCfg ? opts.lookPreview ?? mapLook(space) : null;
     const library = stored ? themeLibrary(world) : [];
-    const look = stored ? resolveLook(stored, { theme: opts.lookTheme, library }) : null;
+    const look = stored ? resolveLook(stored, { theme: opts.lookTheme, library, over: opts.lookOver }) : null;
+    const fx = starCfg ? opts.shot ?? null : null;
+    const focus = fx?.focus.length ? fx.focus : null;
     this.lastLook = look;
     if (starCfg && look) {
       // A star map has no edge: space fills the frame, and the grid is drawn round its centre.
       // Space itself turns with the camera but is never laid back: it is far behind the table.
-      if (opts.passes.has('background') && !opts.transparent) {
+      const base = opts.passes.has('background') && !opts.transparent, nebula = opts.passes.has('nebula');
+      if (base || nebula) {
         ctx.save();
         applyFloor(ctx, { ...view, tilt: 0, squash: 1 });
-        this.backdrop.draw(ctx, view, look, frame);
+        this.backdrop.draw(ctx, view, look, frame, { base, nebula });
         ctx.restore();
       }
       applyFloor(ctx, view);
@@ -236,11 +256,11 @@ export class MapRenderer {
     // Draw in the same order whether everything is drawn at once or pass by pass (as exported):
     // the fills of every layer, then the borders of every layer, then the labels. Stacking the
     // exported passes in Premiere then reproduces the full picture exactly, with several layers too.
-    const drawsLayers = opts.passes.has('fills') || opts.passes.has('borders') || opts.passes.has('labels');
+    const drawsLayers = opts.passes.has('fills') || opts.passes.has('borderGlow') || opts.passes.has('borders') || opts.passes.has('labels');
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean };
     const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; tg: ReturnType<MapRenderer['transitionGroups']>; clip: boolean; bs: BorderScene | null; bf: BorderFrame | null; look: Look | null }> = [];
     // The stars pass needs to know who holds what even when it is drawn on its own (as exported).
-    const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starNames') || !!opts.borderAids);
+    const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starNames') || !!opts.borderAids || !!focus);
     for (const layerId of drawsLayers || needsBorders ? opts.layerIds : []) {
       const layer = world.get('layer', layerId);
       if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition') continue;
@@ -272,6 +292,21 @@ export class MapRenderer {
       // layer's opacity: neighbouring parcels then never show seams, and fades mix correctly.
       // (A star map's worked-out territories arrive in the buffer as they will finally look, each at its own strength.)
       const lc = this.scratch(ctx);
+      if (opts.matte) {
+        // The matte: the power's worked-out territory on a star map, its parcels on a planet; white, at full strength.
+        const m = opts.matte;
+        if (bf) this.borderPainter.drawMatte(lc, view, bs, bf.motion ?? null, m, spare);
+        const faces: number[] = [];
+        for (const [face, st] of states) if ((tg.of.has(face) ? st.transition!.from : st.value) === m) faces.push(face);
+        if (faces.length) { lc.fillStyle = '#ffffff'; lc.fill(this.groupPath(view, arr, faces), 'evenodd'); }
+        for (const g of tg.groups.values()) this.drawTransition(lc, g, (v) => (v === m ? '#ffffff' : null));
+        if (clip) this.basemapPainter.maskToLand(lc, view, opts.basemap!);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(lc.canvas as CanvasImageSource, 0, 0);
+        ctx.restore();
+        continue;
+      }
       if (bf?.motion && ll) this.borderPainter.drawFillsMoving(lc, view, bf.motion, ll, colorOf, spare);
       else if (bs && ll) this.borderPainter.drawFills(lc, view, bs, ll, colorOf, spare);
       if (ll) lc.globalAlpha = Math.max(0.3, ll.num('territory.fill'));
@@ -305,13 +340,18 @@ export class MapRenderer {
       }
     }
 
+    // The light spilling outward from the borders of every layer, then the lines of every layer.
+    if (opts.passes.has('borderGlow')) for (const { bs, bf, look: ll } of prepared) {
+      if (bf?.motion && ll) this.borderPainter.drawLinesMoving(ctx, view, bf.motion, ll, colorOf, spare, 'glow');
+      else if (bs && ll) this.borderPainter.drawLines(ctx, view, bs, ll, colorOf, spare, 'glow');
+    }
     if (opts.passes.has('borders')) for (const { ls, states, tg, clip, bs, bf, look: ll } of prepared) {
       ctx.save();
       if (clip) ctx.clip(land());
       this.drawBorders(ctx, view, arr, states, tg, style, (ls.borderWidth ?? style.borderWidth) * u);
       ctx.restore();
-      if (bf?.motion && ll) this.borderPainter.drawLinesMoving(ctx, view, bf.motion, ll, colorOf, spare);
-      else if (bs && ll) this.borderPainter.drawLines(ctx, view, bs, ll, colorOf, spare);
+      if (bf?.motion && ll) this.borderPainter.drawLinesMoving(ctx, view, bf.motion, ll, colorOf, spare, 'lines');
+      else if (bs && ll) this.borderPainter.drawLines(ctx, view, bs, ll, colorOf, spare, 'lines');
     }
     // Editing aids that compare today with another date.
     if (starCfg && (opts.borderCompare || opts.borderGhost)) for (const { bs } of prepared) {
@@ -334,7 +374,11 @@ export class MapRenderer {
     };
 
     this.lastStarNames = [];
-    if (starCfg && look && scene && (scene.stars.length || things?.places.length) && (opts.passes.has('routes') || opts.passes.has('stars') || opts.passes.has('places') || opts.passes.has('starNames'))) {
+    // A spotlight keeps the names of what it lights: where they go is worked out even when they are not drawn here.
+    const measureNames = !!focus && !!starCfg?.names;
+    let nameBoxes: NamePlace[] = [];
+    const upright: PassName[] = ['routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames'];
+    if (starCfg && look && scene && (scene.stars.length || things?.places.length) && (upright.some((p) => opts.passes.has(p)) || measureNames)) {
       const stars = shownStars(scene, starCfg);
       const lift = luminance(look.str('background.colour')) > 0.35 ? -1 : 1;
       // Who holds each star (a ring in the holder's colour, a second broken ring for an occupier or
@@ -357,7 +401,7 @@ export class MapRenderer {
         const c = [floorToScreen(view, b[0], b[1]), floorToScreen(view, b[2], b[1]), floorToScreen(view, b[2], b[3]), floorToScreen(view, b[0], b[3])];
         return [Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[1]))];
       };
-      if (opts.passes.has('starNames') && starCfg.names) for (const { bf, look: ll } of prepared) {
+      if ((opts.passes.has('starNames') || measureNames) && starCfg.names) for (const { bf, look: ll } of prepared) {
         const ns = named(bf);
         if (!ns || !ll || !ns.settings.names) continue;
         const n = namesOf(ns, ll);
@@ -369,11 +413,20 @@ export class MapRenderer {
       // Everything here stands upright, straight on the frame, each thing at its own place on screen.
       ctx.save();
       ctx.setTransform(frame);
-      if (opts.passes.has('stars') && view.tilt && (starCfg.slab !== 'off' || starCfg.slice)) drawLayerEdges(ctx, view, starCfg, look);
-      if (opts.passes.has('routes') && things?.routes.length) this.lastRoutes = drawRoutes(ctx, view, { routes: things.routes, byId: scene.byId, shown: shownIds, t, look, types, halo: look.str('names.halo') });
-      if (opts.passes.has('stars')) drawStars(ctx, view, opts.showHiddenStars ? shownStars(scene, starCfg, true) : stars, scene, starCfg, look, marks);
+      if (opts.passes.has('routes') && things?.routes.length) this.lastRoutes = drawRoutes(ctx, view, { routes: things.routes, byId: scene.byId, shown: shownIds, t, look, types, halo: look.str('names.halo'), reveal: fx?.routes });
+      const drawn = opts.showHiddenStars ? shownStars(scene, starCfg, true) : stars;
+      if (opts.passes.has('stalks')) {
+        if (view.tilt && (starCfg.slab !== 'off' || starCfg.slice)) drawLayerEdges(ctx, view, starCfg, look);
+        drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'stalks');
+      }
+      if (opts.passes.has('starGlow')) drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'glow');
+      if (opts.passes.has('stars')) drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'body');
       if (opts.passes.has('places') && placing) { drawRanges(ctx, view, placing); this.lastPlaces = drawPlaces(ctx, view, placing); }
-      if (opts.passes.has('starNames') && starCfg.names) this.lastStarNames = drawStarNames(ctx, view, stars, scene, starCfg, look, marks.known, taken);
+      if ((opts.passes.has('starNames') || measureNames) && starCfg.names) {
+        const writes = opts.passes.has('starNames'), arriving = fx?.starNames ?? null;
+        nameBoxes = drawStarNames(ctx, view, stars, scene, starCfg, look, marks.known, taken, { measure: !writes, alphaOf: arriving ? (id) => cueShare(arriving, id) : undefined });
+        if (writes) this.lastStarNames = nameBoxes;
+      }
       ctx.restore();
     }
 
@@ -387,11 +440,57 @@ export class MapRenderer {
     }
 
     if (opts.passes.has('labels')) {
-      for (const c of curved) this.borderPainter.drawCurved(ctx, c);
-      this.drawLabels(ctx, labels, style, u, curved.flatMap((c) => c.boxes));
+      // A shot can bring the names of territories on: they keep their places while they are not there.
+      const arriving = fx?.territoryNames ?? null;
+      const shown = arriving === null ? 1 : arriving;
+      if (shown > 0) {
+        for (const c of curved) this.borderPainter.drawCurved(ctx, shown < 1 ? { ...c, opacity: c.opacity * shown } : c);
+        this.drawLabels(ctx, shown < 1 ? labels.map((l) => ({ ...l, opacity: (l.opacity ?? 1) * shown })) : labels, style, u, curved.flatMap((c) => c.boxes));
+      }
     }
     this.lastLabels = [...curved.map((c): LabelInfo => ({ text: c.text, x: c.x, y: c.y, size: c.size, color: c.colour, major: true })), ...labels];
     ctx.restore();
+
+    // A shot's spotlight: what is chosen stays as it is, the rest of the map fades toward the
+    // background and loses its colour. Worked out the same way for every layer, so that the layers
+    // of an export still stack to the full picture. The legend and callouts are never dimmed.
+    if (focus && look && scene && starCfg) {
+      const boxes = new Map<string, Box>(nameBoxes.map((n) => [n.id, n.box]));
+      const scenes = prepared.map(({ bf }) => named(bf)).filter((x): x is BorderScene => !!x);
+      this.applyFocus(ctx, frame, focus, look.str('background.colour'), u, (m, f) => {
+        // Every lit shape is grown by half the soft edge, so what is chosen is lit right to its edge and the
+        // light fades out beyond it.
+        const grow = Math.max(0, f.soft) * u / 2;
+        const lit = new Map<string, number>();
+        for (const id of f.stars) lit.set(id, f.radius * u);
+        for (const power of f.powers) {
+          m.save();
+          applyFloor(m, view);
+          m.lineWidth = 2 * grow; m.lineJoin = 'round';
+          for (const ns of scenes) {
+            const path = this.borderPainter.territoryOf(view, ns, power);
+            if (!path) continue;
+            m.fill(path, 'evenodd');
+            if (grow > 0) m.stroke(path);
+          }
+          m.restore();
+          // The power's own stars, which stand above its territory in the tilt view.
+          for (const ns of scenes) for (const [id, c] of ns.claims.stars) if (c.owner === power && !lit.has(id)) lit.set(id, Math.max(14 * u, f.radius * 0.4 * u));
+        }
+        for (const [id, r] of lit) {
+          const st = scene.byId.get(id);
+          const pt = st ? starPoint(view, st) : null;
+          if (!st || !pt) continue;
+          m.beginPath(); m.arc(pt[0], pt[1], r + grow, 0, Math.PI * 2); m.fill();
+          if (view.tilt) {
+            const foot = standingPoint(view, st.x, st.y, 0);
+            if (foot) { m.lineWidth = 8 * u + 2 * grow; m.lineCap = 'round'; m.beginPath(); m.moveTo(foot[0], foot[1]); m.lineTo(pt[0], pt[1]); m.stroke(); }
+          }
+          const b = boxes.get(id), e = 5 * u + grow;
+          if (b) m.fillRect(b[0] - e, b[1] - e, b[2] - b[0] + 2 * e, b[3] - b[1] + 2 * e);
+        }
+      });
+    }
 
     // The furniture of a star map sits in the frame itself, never turned with the map.
     if (starCfg && look && things && opts.passes.has('legend')) {
@@ -402,6 +501,62 @@ export class MapRenderer {
         types: routeTypesOf(starCfg.routeTypes), t, look, real: !!scene?.hasReal,
       });
     }
+    // Callouts, over everything on the map, pointing at what moves with the camera.
+    if (fx?.callouts.length && look && scene && opts.passes.has('callouts')) drawCallouts(ctx, view, fx.callouts, scene.byId, things?.places ?? [], look);
+  }
+
+  /**
+   * Dims everything drawn so far outside the spotlights of a shot. Each spotlight is a picture of how
+   * much to dim (its strength, less what it lights, softly edged); the pictures combine so that two
+   * spotlights crossing over light both. The dimmed picture is the drawing with its colour taken away
+   * and faded toward the background, mixed in only where the spotlight dims. Every step is a plain
+   * weighted sum of the picture, so dimming each exported layer and stacking them gives the same as
+   * dimming the full picture.
+   */
+  private applyFocus(ctx: CanvasRenderingContext2D, frame: DOMMatrix, focus: FocusEffect[], background: string, unit: number, shapes: (m: CanvasRenderingContext2D, f: FocusEffect) => void): void {
+    const w = ctx.canvas.width, h = ctx.canvas.height;
+    const px = Math.hypot(frame.a, frame.b) || 1;
+    const amount = this.scratch(ctx, 6);
+    amount.setTransform(1, 0, 0, 1, 0, 0);
+    let dim = 0, grey = 0;
+    for (const f of focus) {
+      const cue = this.scratch(ctx, 7);
+      cue.setTransform(1, 0, 0, 1, 0, 0);
+      cue.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, f.strength)).toFixed(4)})`;
+      cue.fillRect(0, 0, w, h);
+      cue.globalCompositeOperation = 'destination-out';
+      // A blur a quarter of the soft edge wide, over shapes grown by half of it: lit to the edge, dark beyond the soft edge.
+      if (f.soft > 0) cue.filter = `blur(${((f.soft * unit * px) / 4).toFixed(2)}px)`;
+      cue.setTransform(frame);
+      cue.fillStyle = '#000';
+      cue.strokeStyle = '#000';
+      shapes(cue, f);
+      cue.filter = 'none';
+      cue.setTransform(1, 0, 0, 1, 0, 0);
+      cue.globalCompositeOperation = 'source-over';
+      amount.drawImage(cue.canvas as CanvasImageSource, 0, 0);
+      dim = Math.max(dim, f.dim);
+      grey = Math.max(grey, f.grey);
+    }
+    const rest = this.scratch(ctx, 8);
+    rest.setTransform(1, 0, 0, 1, 0, 0);
+    if (grey > 0) rest.filter = `grayscale(${Math.min(1, grey).toFixed(4)})`;
+    rest.drawImage(ctx.canvas as CanvasImageSource, 0, 0);
+    rest.filter = 'none';
+    if (dim > 0) {
+      rest.globalCompositeOperation = 'source-atop';
+      rest.fillStyle = rgba(background, Math.min(1, dim));
+      rest.fillRect(0, 0, w, h);
+    }
+    rest.globalCompositeOperation = 'destination-in';
+    rest.drawImage(amount.canvas as CanvasImageSource, 0, 0);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(amount.canvas as CanvasImageSource, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(rest.canvas as CanvasImageSource, 0, 0);
+    ctx.restore();
   }
 
   /** The base of a planet's map: ocean, grid, and Earth's geography where the world shows it. */
@@ -504,6 +659,7 @@ export class MapRenderer {
     sc.setTransform(1, 0, 0, 1, 0, 0);
     sc.globalAlpha = 1;
     sc.globalCompositeOperation = 'source-over';
+    sc.filter = 'none';
     sc.clearRect(0, 0, w, h);
     sc.setTransform(ctx.getTransform());
     return sc;

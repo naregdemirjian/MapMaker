@@ -18,7 +18,8 @@ export function crc32(buf: Uint8Array, start = 0, end = buf.length, crc = 0xffff
   return c >>> 0;
 }
 
-function chunk(type: string, data: Uint8Array): Uint8Array {
+/** One chunk of a PNG file: its length, type, data and checksum. */
+export function pngChunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length);
   const dv = new DataView(out.buffer);
   dv.setUint32(0, data.length);
@@ -28,28 +29,40 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
   return out;
 }
 
-/** Encode straight-alpha RGBA pixels (row-major, top row first) as a PNG file. */
-export function encodePNG(width: number, height: number, rgba: Uint8Array, opts: { level?: number } = {}): Uint8Array {
-  if (rgba.length !== width * height * 4) throw new Error(`Expected ${width * height * 4} bytes of RGBA, got ${rgba.length}`);
+/** Rows of RGBA pixels as a PNG stores them before compression: each row led by its filter ("Sub", excellent for the flat colour areas of maps). */
+export function filterRows(width: number, rows: number, rgba: Uint8Array): Uint8Array {
   const stride = width * 4;
-  const raw = new Uint8Array((stride + 1) * height);
-  for (let y = 0; y < height; y++) {
+  const raw = new Uint8Array((stride + 1) * rows);
+  for (let y = 0; y < rows; y++) {
     const o = y * (stride + 1);
-    raw[o] = 1; // "Sub" filter: excellent for the flat colour areas of maps
+    raw[o] = 1;
     const row = y * stride;
     for (let x = 0; x < stride; x++) raw[o + 1 + x] = (rgba[row + x] - (x >= 4 ? rgba[row + x - 4] : 0)) & 0xff;
   }
+  return raw;
+}
+
+/** The header of an 8-bit RGBA picture. */
+export function pngHeader(width: number, height: number): Uint8Array {
   const ihdr = new Uint8Array(13);
   const dv = new DataView(ihdr.buffer);
   dv.setUint32(0, width);
   dv.setUint32(4, height);
   ihdr[8] = 8; // bit depth
   ihdr[9] = 6; // colour type RGBA
-  ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  return ihdr;
+}
+
+export const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+/** Encode straight-alpha RGBA pixels (row-major, top row first) as a PNG file. */
+export function encodePNG(width: number, height: number, rgba: Uint8Array, opts: { level?: number } = {}): Uint8Array {
+  if (rgba.length !== width * height * 4) throw new Error(`Expected ${width * height * 4} bytes of RGBA, got ${rgba.length}`);
+  const raw = filterRows(width, height, rgba);
+  const ihdr = pngHeader(width, height);
   const srgb = new Uint8Array([0]); // perceptual rendering intent: tag the image as sRGB
   const idat = deflateSync(raw, { level: opts.level ?? 6 });
-  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  const parts = [sig, chunk('IHDR', ihdr), chunk('sRGB', srgb), chunk('IDAT', idat), chunk('IEND', new Uint8Array(0))];
+  const parts = [PNG_SIGNATURE, pngChunk('IHDR', ihdr), pngChunk('sRGB', srgb), pngChunk('IDAT', idat), pngChunk('IEND', new Uint8Array(0))];
   const total = parts.reduce((s, p) => s + p.length, 0);
   const out = new Uint8Array(total);
   let off = 0;

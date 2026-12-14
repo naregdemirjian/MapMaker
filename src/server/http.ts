@@ -7,6 +7,7 @@ import { join, extname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { ProjectRegistry } from './projects.ts';
 import { startJob, writeFrame, finishJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
+import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
 import type { RowDiff } from '../world-model/schema.ts';
 
 export interface ServerOptions { projectsDir: string; staticDir: string; appVersion: string }
@@ -54,6 +55,7 @@ export function openInFileBrowser(path: string): void {
 export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry } {
   const registry = new ProjectRegistry(opts.projectsDir, join(opts.staticDir, 'data'));
   const jobs = new Map<string, ExportJob>();
+  const stills = new Map<string, StillJob>();
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     // Only this computer may talk to the service (guards against DNS-rebinding web pages).
@@ -139,6 +141,32 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         const out = finishJob(job);
         jobs.delete(`${id}/${job.id}`);
         return send(res, 200, { dir: job.dir, ...out, checksums: job.checksums });
+      }
+    }
+    if (action === 'stills') {
+      if (parts.length === 4 && method === 'POST') {
+        const settings = await json<StillSettings>(req);
+        const job = startStill(db.dir, { ...settings, appVersion: opts.appVersion, projectHead: db.journalState().head });
+        stills.set(`${id}/${job.id}`, job);
+        return send(res, 201, { stillId: job.id, file: job.file });
+      }
+      const job = stills.get(`${id}/${parts[4]}`);
+      if (!job) throw new HttpError(404, 'Unknown still');
+      if (parts[5] === 'rows' && method === 'POST') {
+        const y = Number(url.searchParams.get('y')), h = Number(url.searchParams.get('h')), w = Number(url.searchParams.get('w'));
+        const body = await readBody(req);
+        try {
+          return send(res, 200, await writeStillRows(job, y, h, w, new Uint8Array(body.buffer, body.byteOffset, body.byteLength)));
+        } catch (e) { abortStill(job); stills.delete(`${id}/${job.id}`); throw e; }
+      }
+      if (parts[5] === 'finish' && method === 'POST') {
+        stills.delete(`${id}/${job.id}`);
+        return send(res, 200, await finishStill(job));
+      }
+      if (parts[5] === 'cancel' && method === 'POST') {
+        abortStill(job);
+        stills.delete(`${id}/${job.id}`);
+        return send(res, 200, { ok: true });
       }
     }
     throw new HttpError(404, 'Unknown API');

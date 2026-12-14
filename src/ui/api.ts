@@ -47,5 +47,10 @@ export const Api = {
   startExport: (id: string, settings: unknown) => call<{ jobId: string; dir: string }>('POST', `${p(id)}/exports`, settings),
   sendFrame: (id: string, job: string, pass: string, frame: number, w: number, h: number, rgba: Uint8Array) =>
     call<{ file: string; sha256: string }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/frames?pass=${encodeURIComponent(pass)}&frame=${frame}&w=${w}&h=${h}`, undefined, rgba),
+  startStill: (id: string, settings: unknown) => call<{ stillId: string; file: string }>('POST', `${p(id)}/stills`, settings),
+  sendStillRows: (id: string, still: string, y: number, h: number, w: number, rgba: Uint8Array) =>
+    call<{ rows: number }>('POST', `${p(id)}/stills/${encodeURIComponent(still)}/rows?y=${y}&h=${h}&w=${w}`, undefined, rgba),
+  finishStill: (id: string, still: string) => call<{ file: string; bytes: number; width: number; height: number; dpi: number }>('POST', `${p(id)}/stills/${encodeURIComponent(still)}/finish`),
+  cancelStill: (id: string, still: string) => call<{ ok: boolean }>('POST', `${p(id)}/stills/${encodeURIComponent(still)}/cancel`),
   finishExport: (id: string, job: string) => call<{ dir: string; manifest: string; guide: string; checksums: Record<string, Record<number, string>> }>('POST', `${p(id)}/exports/${encodeURIComponent(job)}/finish`),
 };
