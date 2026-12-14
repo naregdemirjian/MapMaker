@@ -4,7 +4,7 @@
 import type { World } from '../world-model/world.ts';
 import type { Engine, ClaimState } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
-import { isStarMap, lonLatToPlane } from '../world-model/star-map.ts';
+import { isStarMap, lonLatToPlane, starMapSettings } from '../world-model/star-map.ts';
 import { starScene, type Star } from '../world-model/stars.ts';
 import { borderSettings, shapeOf, inForce, isPower, isZone, type BorderSettings, type Handle, type TreatyLine } from './settings.ts';
 import { generateBorders, grownRings, type BorderInput, type BorderResult, type GenArea, type GenPower, type GenStar, type Territory, type Strip, type Zone } from './generate.ts';
@@ -84,20 +84,24 @@ export function borderScene(world: World, engine: Engine, spaceId: string, layer
   const lines = b.lines.filter((l) => inForce(l, t));
   const alliances = b.alliances.filter((a) => inForce(a, t));
 
-  // Held stars.
+  // Held stars. With the map's slice on, borders are worked out from the held stars in the map's
+  // layer alone (see star-map.ts); the others stay held, and keep their rings, but claim no space.
+  const cfg = starMapSettings(space);
+  const slice = cfg?.slice ? [cfg.slabHeight, cfg.slabReach] : null;
   const stars: GenStar[] = [];
   const holders = new Map<string, number>();
   const sectorOf = (id: string): string | null => scene.groupsOf.get(id)?.find((g) => g.style.sector)?.id ?? null;
   for (const [id, c] of claims.stars) {
     const s = scene.byId.get(id);
     if (!s || !c.owner || !isPower(entities.get(c.owner))) continue;
+    holders.set(c.owner, (holders.get(c.owner) ?? 0) + 1);
+    if (slice && Math.abs(s.height - slice[0]) > slice[1] + 1e-9) continue;
     stars.push({
       id, x: s.x, y: s.y, power: c.owner, reach: starReach(b, s, c.owner, claims.reach), strength: b.stars[id]?.strength ?? 1,
       occupier: c.occupier && isPower(entities.get(c.occupier)) ? c.occupier : null,
       rival: c.rival && isPower(entities.get(c.rival)) ? c.rival : null,
       sector: sectorOf(id),
     });
-    holders.set(c.owner, (holders.get(c.owner) ?? 0) + 1);
   }
 
   // Areas drawn by hand: every parcel given to a power or marked as kept clear.
@@ -130,7 +134,7 @@ export function borderScene(world: World, engine: Engine, spaceId: string, layer
     layerId, arr.revision, areaKey, { ...input, areas: 0, pairs: Object.entries(b.pairs) }, names, alliances, b.known,
     [...claims.stars].filter(([, c]) => c.sphere).map(([id, c]) => [id, c.sphere]),
     scene.groups.filter((g) => g.style.sector).map((g) => [g.id, g.name, g.color]),
-    handles, lines, b.rings, b.names, b.rankReach, b.defaults,
+    handles, lines, b.rings, b.names, b.rankReach, b.defaults, slice,
   ]);
   let out = k.byContent.get(contentKey);
   if (!out) {
@@ -148,6 +152,7 @@ export function borderScene(world: World, engine: Engine, spaceId: string, layer
     for (const [id, c] of claims.stars) {
       const s = scene.byId.get(id);
       if (!s || !c.sphere || !isPower(entities.get(c.sphere)) || c.owner === c.sphere) continue;
+      if (slice && Math.abs(s.height - slice[0]) > slice[1] + 1e-9) continue;
       const l = sphereStars.get(c.sphere) ?? [];
       l.push({ x: s.x, y: s.y, r: starReach(b, s, c.sphere, claims.reach) });
       sphereStars.set(c.sphere, l);

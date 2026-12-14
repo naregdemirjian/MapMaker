@@ -112,6 +112,8 @@ class AppStore {
   selectShape: 'box' | 'lasso' = 'box';
   /** In Stars mode hidden stars are drawn as ghosts, so they can be found and brought back. */
   showHiddenStars = true;
+  /** Star maps: the narrow side-on view under the map, showing each star's height (screen only). */
+  sideStrip = false;
   /** The group the Group brush paints stars into. */
   brushGroupId: string | null = null;
   /** What the Add star tool makes. */

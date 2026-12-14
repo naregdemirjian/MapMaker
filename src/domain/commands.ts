@@ -13,7 +13,7 @@ import type { Vec3 } from '../geo-kernel/vec.ts';
 import { TooSmallError } from '../geo-kernel/arrangement.ts';
 import { worldSettings, type BasemapSource } from '../world-model/world-settings.ts';
 import {
-  DEFAULT_STAR_MAP, STAR_MAP_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, clampStarMapRadius, isStarMap, starMapSettings, type StarMapSettings,
+  DEFAULT_STAR_MAP, STAR_MAP_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, DEPTH_FOR, SLAB_MIN_REACH, SLAB_MAX_REACH, SLAB_MAX_HEIGHT, clampStarMapRadius, isStarMap, starMapSettings, type StarMapSettings,
 } from '../world-model/star-map.ts';
 import {
   decodeRoute, decodePlace, decodeRegion, dateText, networkPairs, pairOf, routeTypesOf, BUILTIN_ROUTE_TYPES, PLACE_KIND_IDS, REGION_KIND_IDS, PLACE_SYMBOLS,
@@ -177,7 +177,16 @@ export function setStarMapOptions(world: World, spaceId: string, patch: Partial<
     const reach = world.all('star').filter((s) => s.space_id === spaceId).reduce((m, s) => Math.max(m, Math.hypot(s.x, s.y)), 0);
     if (reach > next.radiusLy + 1e-6) throw new Error(`Some stars lie further out than that: the furthest is ${reach.toFixed(1)} light-years from the centre. Move or delete them first.`);
   }
-  if (next.depthFor !== undefined && next.depthFor !== 'all' && world.get('star_group', next.depthFor)?.space_id !== spaceId) throw new Error('That group no longer exists.');
+  if (next.depthFor !== undefined && !DEPTH_FOR.some(([id]) => id === next.depthFor) && world.get('star_group', next.depthFor)?.space_id !== spaceId) throw new Error('That group no longer exists.');
+  if (next.slab !== undefined && next.slab !== 'off' && next.slab !== 'hide' && next.slab !== 'faint') throw new Error('The layer can be off, hide the stars outside it, or dim them.');
+  if (next.slabHeight !== undefined) {
+    if (!Number.isFinite(next.slabHeight)) throw new Error('The height of the layer must be a number.');
+    next.slabHeight = Math.max(-SLAB_MAX_HEIGHT, Math.min(SLAB_MAX_HEIGHT, next.slabHeight));
+  }
+  if (next.slabReach !== undefined) {
+    if (!Number.isFinite(next.slabReach)) throw new Error('The thickness of the layer must be a number.');
+    next.slabReach = Math.max(SLAB_MIN_REACH, Math.min(SLAB_MAX_REACH, next.slabReach));
+  }
   return run(world, label ?? `Change how "${space.name}" shows its stars`, (tx) => writeStarSettings(tx, spaceId, next));
 }
 

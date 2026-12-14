@@ -64,13 +64,33 @@ export interface StarMapSettings {
   routeTypes: Array<{ id: string; name: string }>;
   /** A stalk from each star to its real height above or below the plane, at the map's own scale. */
   stalks: boolean;
-  /** Which stars get heights and stalks: 'all' of them, or only the stars of one group (its id). */
+  /**
+   * Which stars get heights and stalks: 'all' of them, 'ranked' (major stars and capitals),
+   * 'capitals', 'named' (stars with a name of their own), or only the stars of one group (its id).
+   */
   depthFor: string;
+  /**
+   * The map's layer: the slice of space within `slabReach` light-years above and below the height
+   * `slabHeight` (0 is the map itself). `slab` shows only the stars in it ('hide' leaves the others
+   * out, 'faint' dims them); `slice` makes the borders count only the stars in it.
+   */
+  slab: 'off' | 'hide' | 'faint';
+  slabHeight: number;
+  slabReach: number;
+  slice: boolean;
 }
+
+/** The choices of `depthFor` that are not a group. */
+export const DEPTH_FOR: Array<[string, string]> = [['all', 'All stars'], ['ranked', 'Major stars and capitals'], ['capitals', 'Capitals only'], ['named', 'Stars with a name of their own']];
+/** How thin and how thick the map's layer can be (its reach above and below, in light-years), and how far up or down it can sit. */
+export const SLAB_MIN_REACH = 0.5;
+export const SLAB_MAX_REACH = 200;
+export const SLAB_MAX_HEIGHT = 200;
 
 export const DEFAULT_STAR_MAP: StarMapSettings = {
   radiusLy: STAR_MAP_RADIUS_LY, grid: true, names: true, heights: false, faintest: null,
   title: '', subtitle: '', routeTypes: [], stalks: false, depthFor: 'all',
+  slab: 'off', slabHeight: 0, slabReach: 10, slice: false,
 };
 
 /** A lane's two stars in stored order (smaller id first). Lanes were kept this way until file format 6 made them routes. */
@@ -111,6 +131,7 @@ export function starMapSettings(space: Pick<MapSpaceRow, 'kind' | 'settings'> | 
   if (!space || !isStarMap(space)) return null;
   const s = worldSettings(space).stars ?? {};
   const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+  const num = (v: unknown, or: number, lo: number, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or);
   return {
     radiusLy: clampStarMapRadius(s.radiusLy),
     grid: s.grid !== false,
@@ -122,5 +143,9 @@ export function starMapSettings(space: Pick<MapSpaceRow, 'kind' | 'settings'> | 
     routeTypes: Array.isArray(s.routeTypes) ? s.routeTypes.filter((t): t is { id: string; name: string } => !!t && typeof t === 'object' && text((t as { id?: unknown }).id) && text((t as { name?: unknown }).name)).map((t) => ({ id: t.id, name: t.name })) : [],
     stalks: s.stalks === true,
     depthFor: text(s.depthFor) ? s.depthFor : 'all',
+    slab: s.slab === 'hide' || s.slab === 'faint' ? s.slab : 'off',
+    slabHeight: num(s.slabHeight, 0, -SLAB_MAX_HEIGHT, SLAB_MAX_HEIGHT),
+    slabReach: num(s.slabReach, 10, SLAB_MIN_REACH, SLAB_MAX_REACH),
+    slice: s.slice === true,
   };
 }

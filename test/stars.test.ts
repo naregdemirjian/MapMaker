@@ -171,9 +171,17 @@ test('groups gather stars under a name and a colour; deleting a star or a group 
   assert.throws(() => cmd.updateStarGroup(s.world, core, { name: 'rim' }), /already a group called/);
   // Heights and stalks can be limited to one group.
   cmd.setStarMapOptions(s.world, s.spaceId, { stalks: true, depthFor: core });
-  assert.ok(showsDepth(s.cfg(), s.scene(), vega) && !showsDepth(s.cfg(), s.scene(), sirius));
-  assert.ok(showsDepth({ depthFor: 'all' }, s.scene(), sirius));
-  assert.ok(showsDepth({ depthFor: 'sgrp_gone' }, s.scene(), sirius), 'a limit to a group that is gone limits nothing');
+  const star = (id: string) => s.scene().byId.get(id)!;
+  assert.ok(showsDepth(s.cfg(), s.scene(), star(vega)) && !showsDepth(s.cfg(), s.scene(), star(sirius)));
+  assert.ok(showsDepth({ depthFor: 'all' }, s.scene(), star(sirius)));
+  assert.ok(showsDepth({ depthFor: 'sgrp_gone' }, s.scene(), star(sirius)), 'a limit to a group that is gone limits nothing');
+  // ...or to major stars and capitals, capitals alone, or stars with a name of their own.
+  const some = { id: 'x', rank: 0, numbered: true }, major = { id: 'y', rank: 1, numbered: false }, capital = { id: 'z', rank: 2, numbered: false };
+  assert.deepEqual([some, major, capital].map((x) => showsDepth({ depthFor: 'ranked' }, s.scene(), x)), [false, true, true]);
+  assert.deepEqual([some, major, capital].map((x) => showsDepth({ depthFor: 'capitals' }, s.scene(), x)), [false, false, true]);
+  assert.deepEqual([some, major, capital].map((x) => showsDepth({ depthFor: 'named' }, s.scene(), x)), [false, true, true]);
+  for (const who of ['ranked', 'capitals', 'named']) { cmd.setStarMapOptions(s.world, s.spaceId, { depthFor: who }); assert.equal(s.cfg().depthFor, who); }
+  cmd.setStarMapOptions(s.world, s.spaceId, { depthFor: core });
   assert.throws(() => cmd.setStarMapOptions(s.world, s.spaceId, { depthFor: 'sgrp_gone' }), /group no longer exists/);
   // Deleting stars takes their lanes and their places in groups with them, and undo brings all of it back.
   cmd.toggleStarLane(s.world, s.spaceId, vega, sun);

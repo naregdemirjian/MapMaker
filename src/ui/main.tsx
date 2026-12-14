@@ -8,6 +8,9 @@ import { cameraAt, timeAt } from '../presentation/sequence.ts';
 import { currentShot } from './components/MapView.tsx';
 import { territoryAt } from '../star-borders/scene.ts';
 import { starScene } from '../world-model/stars.ts';
+import { starMapSettings } from '../world-model/star-map.ts';
+import { shownStars, starPoint } from '../render-engine/stars.ts';
+import { stripLayout } from './star/side-strip.ts';
 
 // A small read-only window into the live state, used by the automated interface tests.
 // It changes nothing; everything the tests do to the project goes through the interface itself.
@@ -54,6 +57,25 @@ import { starScene } from '../world-model/stars.ts';
     const p = lonLatToScreen(makeView(store.camera, r.width, r.height), lon, lat);
     return p ? [p[0] + r.left, p[1] + r.top] : null;
   },
+  /** Where the star of that name is drawn on the page: its place on the map, or over or under it on a tilted map. */
+  starToPage(starName: string) {
+    const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement | null;
+    const star = store.world ? starScene(store.world, store.spaceId).stars.find((x) => x.name === starName) : null;
+    if (!c || !star) return null;
+    const r = c.getBoundingClientRect();
+    const p = starPoint(makeView(store.camera, r.width, r.height), star);
+    return p ? [p[0] + r.left, p[1] + r.top] : null;
+  },
+  /** Where each star is drawn in the side strip under a star map, on the page (empty when the strip is not shown). */
+  sideStripDots() {
+    const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement | null;
+    const strip = document.querySelector('[data-testid=side-strip-canvas]') as HTMLCanvasElement | null;
+    const cfg = starMapSettings(store.world?.get('map_space', store.spaceId));
+    if (!c || !strip || !cfg || !store.world) return [];
+    const r = c.getBoundingClientRect(), sr = strip.getBoundingClientRect();
+    const stars = shownStars(starScene(store.world, store.spaceId), cfg, store.starMode === 'stars' && store.showHiddenStars);
+    return stripLayout(makeView(store.camera, r.width, r.height), sr.width, sr.height, stars, cfg).dots.map((d) => ({ name: d.s.name, x: d.x + sr.left, y: d.y + sr.top }));
+  },
   /** The historical instant shown by a frame of the current shot. */
   shotInstantAt(frame: number) {
     const shot = currentShot();
@@ -69,6 +91,15 @@ import { starScene } from '../world-model/stars.ts';
     if (!shot) return null;
     const w = Math.max(16, Math.round(shot.width * scale)), h = Math.max(16, Math.round(shot.height * scale));
     return lonLatToScreen(makeView(cameraAt(shot, frame), w, h), lon, lat);
+  },
+  /** Where the star of that name is drawn in an exported frame of the current shot, and the tilt of that frame. */
+  exportStarPixel(starName: string, frame: number, scale: number) {
+    const shot = currentShot();
+    const star = store.world ? starScene(store.world, store.spaceId).stars.find((x) => x.name === starName) : null;
+    if (!shot || !star) return null;
+    const w = Math.max(16, Math.round(shot.width * scale)), h = Math.max(16, Math.round(shot.height * scale));
+    const view = makeView(cameraAt(shot, frame), w, h), p = starPoint(view, star);
+    return p ? { x: p[0], y: p[1], tilt: view.tilt } : null;
   },
 };
 

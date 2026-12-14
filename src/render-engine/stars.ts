@@ -1,7 +1,7 @@
 // How the stars of a star map are drawn. The stars themselves are the project's own rows (see
 // world-model/stars.ts); like the Earth basemap, drawing them never changes the parcel map or history.
 import type { View } from './camera.ts';
-import { lightYearsPerPixel } from './camera.ts';
+import { lightYearsPerPixel, standPoint } from './camera.ts';
 import { laneArc, type StarMapSettings } from '../world-model/star-map.ts';
 import type { Star, StarClass, StarScene } from '../world-model/stars.ts';
 import type { Look, StarLook } from '../star-look/look.ts';
@@ -13,14 +13,47 @@ import { rgba } from '../star-look/colour.ts';
  * fainter than it (major stars and capitals are never filtered out by brightness).
  * `withHidden` adds the hidden ones back, for the editing view that shows them as ghosts.
  */
-export function shownStars(scene: StarScene, cfg: Pick<StarMapSettings, 'faintest'>, withHidden = false): Star[] {
-  const limit = cfg.faintest;
-  return scene.stars.filter((s) => (withHidden || s.visibility !== 2) && (limit === null || s.absMag <= limit || s.rank > 0));
+export function shownStars(scene: StarScene, cfg: Pick<StarMapSettings, 'faintest'> & Partial<SlabSettings>, withHidden = false): Star[] {
+  const limit = cfg.faintest, cut = cfg.slab === 'hide';
+  return scene.stars.filter((s) => (withHidden || s.visibility !== 2) && (limit === null || s.absMag <= limit || s.rank > 0) && (!cut || inSlab(cfg, s.height)));
 }
 
-/** Whether a star gets its height written and its stalk drawn, by the map's depth setting. */
-export function showsDepth(cfg: Pick<StarMapSettings, 'depthFor'>, scene: StarScene, starId: string): boolean {
-  return cfg.depthFor === 'all' || !scene.groupById.has(cfg.depthFor) || scene.groupById.get(cfg.depthFor)!.members.has(starId);
+type SlabSettings = Pick<StarMapSettings, 'slab' | 'slabHeight' | 'slabReach'>;
+
+/** Whether a height lies in the map's layer: within its reach of its height, above or below. */
+export function inSlab(cfg: Partial<Pick<StarMapSettings, 'slabHeight' | 'slabReach'>>, height: number): boolean {
+  return Math.abs(height - (cfg.slabHeight ?? 0)) <= (cfg.slabReach ?? Infinity) + 1e-9;
+}
+
+/**
+ * Whether a star gets its height written and its stalk drawn, by the map's depth setting: every
+ * star, major stars and capitals, capitals alone, stars with a name of their own, or one group.
+ */
+export function showsDepth(cfg: Pick<StarMapSettings, 'depthFor'>, scene: StarScene, s: Pick<Star, 'id' | 'rank' | 'numbered'>): boolean {
+  const who = cfg.depthFor;
+  if (who === 'ranked') return s.rank > 0;
+  if (who === 'capitals') return s.rank === 2;
+  if (who === 'named') return !s.numbered;
+  return who === 'all' || !scene.groupById.has(who) || scene.groupById.get(who)!.members.has(s.id);
+}
+
+/**
+ * Depth tint: how a star's height changes the way it is drawn. A star `reach` light-years or more
+ * above the map is drawn at its largest and brightest, one as far below at its smallest and dimmest,
+ * and one on the map itself as ever; `tint` (0 to 1) is how strong the whole effect is.
+ */
+export function depthTone(tint: number, reach: number, height: number): { scale: number; alpha: number; glow: number } {
+  if (!(tint > 0)) return { scale: 1, alpha: 1, glow: 1 };
+  const f = Math.max(-1, Math.min(1, height / Math.max(0.1, reach)));
+  return { scale: 1 + 0.3 * tint * f, alpha: f < 0 ? 1 + 0.65 * tint * f : 1, glow: f > 0 ? 1 + 1.2 * tint * f : 1 + 0.5 * tint * f };
+}
+
+/**
+ * How strongly the stalks of ordinary stars are drawn in the tilt view when `count` stars have one:
+ * full strength up to sixty, then fainter the more there are, never below a fifth.
+ */
+export function stalkCrowding(count: number): number {
+  return count <= 60 ? 1 : Math.max(0.2, Math.sqrt(60 / count));
 }
 
 export interface LaneShape {
@@ -45,6 +78,9 @@ export function laneShape(a: Pick<Star, 'x' | 'y' | 'height'>, b: Pick<Star, 'x'
   const h = arcs ? apex * pxPerLy : 0;
   return { cx: mx + nx * 2 * h, cy: my + ny * 2 * h, ax: mx + nx * h, ay: my + ny * h, nx, ny, distance };
 }
+
+/** Over this many degrees of tilt the top view's depth cues (bar-ended stalks, arcing routes) give way to the tilt view's own. */
+export const TILT_BLEND = 12;
 
 export const STAR_COLOURS: Record<StarClass, string> = {
   O: '#9bb0ff', B: '#aabfff', A: '#cfdaff', F: '#f8f7ff', G: '#fff1d6', K: '#ffd09a', M: '#ffa26b',
@@ -76,7 +112,8 @@ export function starColour(look: Look, sl: StarLook, s: Pick<Star, 'cls'>): stri
   return sl.colour || (look.str('stars.colours') === 'one' ? look.str('stars.colour') : STAR_COLOURS[s.cls] ?? STAR_COLOURS['?']);
 }
 
-interface Placed { s: Star; x: number; y: number; r: number; sl: StarLook }
+/** A star on screen: where it is drawn, and (`fx`, `fy`) its place on the map under or over it, the same point unless the map is tilted. */
+interface Placed { s: Star; x: number; y: number; fx: number; fy: number; r: number; sl: StarLook; tone: { scale: number; alpha: number; glow: number } }
 
 /**
  * What the territories add to the stars: a ring in the holder's colour round each held star (with a
@@ -88,16 +125,25 @@ export interface StarMarks {
   known: Set<string> | null;
 }
 
-/** Stars on screen (in the unrotated frame of the view), faintest first so bright stars end on top. */
+/** Where a star is drawn on screen: its place on the map, or over or under it on a tilted map. */
+export function starPoint(view: View, s: Pick<Star, 'lon' | 'lat' | 'height'>): [number, number] | null {
+  return standPoint(view, s.lon, s.lat, s.height);
+}
+
+/** Stars on screen, faintest first so bright stars end on top. */
 function place(view: View, stars: Star[], scene: StarScene, look: Look): Placed[] {
   const out: Placed[] = [];
   const reach = Math.hypot(view.width, view.height) / 2 + 40 * view.unit;
   const cx = view.width / 2, cy = view.height / 2;
+  const tint = look.num('depth.tint'), tintReach = look.num('depth.tintReach');
   for (const s of stars) {
-    const p = view.projection([s.lon, s.lat]);
-    if (!p || Math.hypot(p[0] - cx, p[1] - cy) > reach) continue;
-    const sl = starLookOf(look, scene, s);
-    out.push({ s, x: p[0], y: p[1], r: lookRadius(look, sl, s.absMag, view.camera.zoom, s.rank) * view.unit, sl });
+    const f = standPoint(view, s.lon, s.lat, 0);
+    if (!f) continue;
+    const x = f[0], y = f[1] - s.height * view.rise;
+    // Kept while either the star or its place on the map is in reach of the frame, so a stalk is never cut short.
+    if (Math.hypot(x - cx, y - cy) > reach && Math.hypot(f[0] - cx, f[1] - cy) > reach) continue;
+    const sl = starLookOf(look, scene, s), tone = depthTone(tint, tintReach, s.height);
+    out.push({ s, x, y, fx: f[0], fy: f[1], r: lookRadius(look, sl, s.absMag, view.camera.zoom, s.rank) * view.unit * tone.scale, sl, tone });
   }
   return out.sort((a, b) => a.s.rank - b.s.rank || b.s.absMag - a.s.absMag || (a.s.id < b.s.id ? -1 : 1));
 }
@@ -181,29 +227,62 @@ function drawSpikes(ctx: CanvasRenderingContext2D, x: number, y: number, r: numb
  * editing view) is a hollow ghost. Size, colour, glow, light spikes and the symbols that mark major
  * stars and capitals come from the look; each group that marks its stars adds a ring in the group's colour.
  */
-export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'>, look: Look, marks: StarMarks | null = null): void {
+export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'> & Partial<SlabSettings>, look: Look, marks: StarMarks | null = null): void {
   const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
   const placed = place(view, stars, scene, look);
   const faint = look.num('stars.faint'), glowAll = look.num('stars.glow'), glowSize = look.num('stars.glowSize');
   const spikes = look.str('stars.spikes'), spikeLength = look.num('stars.spikeLength'), mark = look.str('stars.markColour');
+  // Outside the map's layer (when it only fades what lies outside): drawn like a dimmed star.
+  const outside = (s: Star): boolean => cfg.slab === 'faint' && !inSlab(cfg, s.height);
+  const plain = (s: Star): boolean => s.visibility === 0 && !outside(s) && !(marks?.known && !marks.known.has(s.id));
   ctx.save();
-  // Stalks first, under every star: from the star's place on the plane to its real height at the
-  // map's own scale, up for above the plane and down (dashed) for below, ending in a small foot.
-  if (cfg.stalks) {
-    const one = look.str('depth.stalks') === 'one' ? look.str('depth.stalkColour') : '';
-    const alpha = look.num('depth.stalkOpacity'), w = Math.max(1, look.num('depth.stalkWidth') * u);
-    for (const { s, x, y, r, sl } of placed) {
+  // Stalks first, under every star. Seen from above: from the star's place on the map to its real
+  // height at the map's own scale, up for above the map and down (dashed) for below, ending in a
+  // small bar. On a tilted map the star itself stands at that height, and the stalk joins it to its
+  // place on the map. The first gives way to the second over the first few degrees of tilt.
+  const lean = Math.min(1, view.tilt / TILT_BLEND);
+  const one = look.str('depth.stalks') === 'one' ? look.str('depth.stalkColour') : '';
+  const alpha = look.num('depth.stalkOpacity'), w = Math.max(1, look.num('depth.stalkWidth') * u);
+  if (cfg.stalks && lean < 1) {
+    for (const { s, fx, fy, r, sl } of placed) {
       const len = s.height * pxPerLy;
-      if (s.visibility !== 0 || !showsDepth(cfg, scene, s.id) || Math.abs(len) < r + 3 * u || (marks?.known && !marks.known.has(s.id))) continue;
-      ctx.strokeStyle = rgba(one || starColour(look, sl, s), alpha);
+      if (!plain(s) || !showsDepth(cfg, scene, s) || Math.abs(len) < r + 3 * u) continue;
+      ctx.strokeStyle = rgba(one || starColour(look, sl, s), alpha * (1 - lean));
       ctx.lineWidth = w;
       ctx.setLineDash(len < 0 ? [3 * u, 3 * u] : []);
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - len); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - len); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.beginPath(); ctx.moveTo(x - 3.5 * u, y - len); ctx.lineTo(x + 3.5 * u, y - len); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(fx - 3.5 * u, fy - len); ctx.lineTo(fx + 3.5 * u, fy - len); ctx.stroke();
     }
   }
-  for (const { s, x, y, r, sl } of placed) {
+  if (lean > 0) {
+    const rest = look.num('depth.restStalks'), feet = look.on('depth.feet');
+    // A crowd of stalks is drawn finer and fainter, so that hundreds read as a fine hatching that
+    // shows the shape of the whole field, not as a fence in front of it. Major stars and capitals
+    // keep their full stalk, which makes them stand out of the crowd.
+    let count = 0;
+    for (const { s } of placed) if (plain(s) && showsDepth(cfg, scene, s)) count++;
+    const crowd = stalkCrowding(count);
+    for (const { s, x, y, fx, fy, sl } of placed) {
+      if (!plain(s) || Math.abs(y - fy) < 2 * u) continue;
+      const chosen = showsDepth(cfg, scene, s), thin = chosen && s.rank === 0 ? crowd : 1;
+      const a = alpha * lean * (chosen ? thin : rest);
+      if (a <= 0.004) continue;
+      const colour = one || starColour(look, sl, s);
+      ctx.strokeStyle = rgba(colour, a);
+      ctx.lineWidth = chosen ? Math.max(0.6 * u, w * (0.45 + 0.55 * thin)) : Math.max(0.6 * u, w * 0.7);
+      ctx.setLineDash(s.height < 0 ? [3 * u, 3 * u] : []);
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(x, y); ctx.stroke();
+      ctx.setLineDash([]);
+      if (feet && chosen) {
+        // Where it stands on the map: a small mark lying on the table.
+        const f = (1.6 + 1.4 * thin) * u;
+        ctx.fillStyle = rgba(colour, Math.min(1, a * 1.4));
+        ctx.beginPath(); ctx.ellipse(fx, fy, f, Math.max(0.7 * u, f * view.squash), 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  for (const { s, x, y, r, sl, tone } of placed) {
     const colour = starColour(look, sl, s);
     if (s.visibility === 2) {
       ctx.strokeStyle = rgba(colour, 0.45);
@@ -213,16 +292,16 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
       ctx.setLineDash([]);
       continue;
     }
-    // Dimmed by hand, or beyond the edge of known space: a small faint dot.
-    if (s.visibility === 1 || (marks?.known && !marks.known.has(s.id))) {
+    // Dimmed by hand, beyond the edge of known space, or outside the map's layer: a small faint dot.
+    if (s.visibility === 1 || (marks?.known && !marks.known.has(s.id)) || outside(s)) {
       ctx.fillStyle = rgba(colour, 0.45);
       ctx.beginPath(); ctx.arc(x, y, Math.max(1, r * 0.6), 0, Math.PI * 2); ctx.fill();
       continue;
     }
     // Faint stars fall back; major stars, capitals and stars given a look of their own never do.
     const bright = Math.max(0, Math.min(1, (4.6 - 0.28 * s.absMag - 1.1) / 3.2));
-    const strength = s.rank > 0 || sl.symbol !== 'dot' ? 1 : faint + (1 - faint) * bright;
-    const glow = glowAll * sl.glow;
+    const strength = (s.rank > 0 || sl.symbol !== 'dot' ? 1 : faint + (1 - faint) * bright) * tone.alpha;
+    const glow = glowAll * sl.glow * tone.glow;
     if (glow > 0) {
       const reach = r * glowSize;
       const grad = ctx.createRadialGradient(x, y, 0, x, y, reach);
@@ -285,7 +364,7 @@ export interface NamePlace { id: string; box: Box }
  * star's other sides and otherwise left out; a name set to show always, or moved by hand, is written
  * where it was put whatever is there. Dimmed stars are not named. Returns where each name was written.
  */
-export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'>, look: Look, known: Set<string> | null = null, taken: Box[] = []): NamePlace[] {
+export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'> & Partial<SlabSettings>, look: Look, known: Set<string> | null = null, taken: Box[] = []): NamePlace[] {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view) / u;
   const showNumbered = pxPerLy >= 24;
@@ -300,7 +379,7 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
     if (o === 2 && !showNumbered) return false;
     return which === 'all' || (which === 'named' ? o < 2 : o < 0);
   };
-  const list = place(view, stars.filter((s) => s.visibility === 0 && (!known || known.has(s.id))), scene, look).filter(wanted)
+  const list = place(view, stars.filter((s) => s.visibility === 0 && (!known || known.has(s.id)) && !(cfg.slab === 'faint' && !inSlab(cfg, s.height))), scene, look).filter(wanted)
     .sort((a, b) => Number(forced(b)) - Number(forced(a)) || order(a.s) - order(b.s) || a.s.absMag - b.s.absMag || (a.s.id < b.s.id ? -1 : 1));
   // Space already spoken for (the names of powers): star names are written beside it, never across it.
   const boxes: Box[] = [...taken];
@@ -326,7 +405,7 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
     const gapEm = spaced ? spacing * size : 0;
     if (spaced) ctx.letterSpacing = `${gapEm.toFixed(2)}px`;
     const name = upper ? p.s.name.toUpperCase() : p.s.name;
-    const text = cfg.heights && showsDepth(cfg, scene, p.s.id) ? `${name}  ${heightText(p.s.height)}` : name;
+    const text = cfg.heights && showsDepth(cfg, scene, p.s) ? `${name}  ${heightText(p.s.height)}` : name;
     const w = ctx.measureText(text).width - gapEm, gap = p.r + (p.sl.symbol !== 'dot' ? 8 : 4) * u, h = size * 1.15;
     const sides: Record<string, [number, number]> = { right: [p.x + gap, p.y], left: [p.x - gap - w, p.y], above: [p.x - w / 2, p.y - gap - h / 2], below: [p.x - w / 2, p.y + gap + h / 2] };
     const tries: Array<[number, number]> = p.sl.nameSide !== 'auto' && sides[p.sl.nameSide] ? [sides[p.sl.nameSide]] : [sides.right, sides.left, sides.above, sides.below];

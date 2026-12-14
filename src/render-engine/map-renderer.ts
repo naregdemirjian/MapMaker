@@ -10,14 +10,14 @@ import type { World } from '../world-model/world.ts';
 import type { Engine, FaceState, Assignment } from '../temporal-engine/engine.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
-import type { View } from './camera.ts';
+import { applyFloor, floorToScreen, type View } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import { BasemapPainter, landMaskOf, type Basemap, type LandMask } from './basemap.ts';
 import { drawStars, drawStarNames, shownStars, type StarMarks, type NamePlace } from './stars.ts';
 import { drawRoutes, drawPlaces, drawRanges, drawFurniture, RegionPainter, type DrawnRoute, type DrawnPlace, type DrawnRegion } from './star-routes.ts';
 import { routeScene, routeTypesOf } from '../world-model/routes.ts';
-import { StarBackdrop, drawStarGrid } from './star-backdrop.ts';
+import { StarBackdrop, drawStarGrid, drawTable, drawLayerEdges } from './star-backdrop.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
 import { starScene } from '../world-model/stars.ts';
 import { borderScene, type BorderScene } from '../star-borders/scene.ts';
@@ -35,6 +35,11 @@ export type PassName = 'background' | 'graticule' | 'regions' | 'land' | 'fills'
  * On star maps: regions (nebulae, rifts…) lie under the territories; routes, stars, places and star
  * names over them, so a claimed star stays visible; the title block, legend and the rest of the
  * furniture lie over everything, never turned with the frame.
+ *
+ * A star map is drawn in two ways at once. What lies on the map (grid, regions, territory and the
+ * names written across it) is drawn as one flat picture, turned with the camera and, in the tilt
+ * view, laid back like a table top. What stands in space (stars, their names, routes, places) is
+ * placed point by point and always drawn upright, each star at its real height over the table.
  */
 export const ALL_PASSES: PassName[] = ['background', 'graticule', 'regions', 'land', 'fills', 'borders', 'routes', 'stars', 'places', 'starNames', 'labels', 'legend'];
 
@@ -137,7 +142,7 @@ export class MapRenderer {
   private backdrop = new StarBackdrop();
   private regionPainter = new RegionPainter();
   lastLabels: LabelInfo[] = [];
-  /** Where routes, places and regions were last drawn (before the frame is turned), for picking them with the mouse. */
+  /** Where routes, places and regions were last drawn on screen, for picking them with the mouse. */
   lastRoutes: DrawnRoute[] = [];
   lastPlaces: DrawnPlace[] = [];
   lastRegions: DrawnRegion[] = [];
@@ -180,13 +185,10 @@ export class MapRenderer {
     const style = opts.style ?? DEFAULT_STYLE;
     const arr = world.arrangement(spaceId);
     const u = view.unit;
+    // The frame as it was handed over: what stands upright is drawn straight onto it.
+    const frame = ctx.getTransform();
     ctx.save();
     ctx.clearRect(0, 0, view.width, view.height);
-    if (view.rotation) {
-      ctx.translate(view.width / 2, view.height / 2);
-      ctx.rotate((view.rotation * Math.PI) / 180);
-      ctx.translate(-view.width / 2, -view.height / 2);
-    }
     const space = world.get('map_space', spaceId);
     const starCfg = starMapSettings(space);
     const scene = starCfg ? starScene(world, spaceId) : null;
@@ -197,9 +199,18 @@ export class MapRenderer {
     this.lastLook = look;
     if (starCfg && look) {
       // A star map has no edge: space fills the frame, and the grid is drawn round its centre.
-      if (opts.passes.has('background') && !opts.transparent) this.backdrop.draw(ctx, view, look);
+      // Space itself turns with the camera but is never laid back: it is far behind the table.
+      if (opts.passes.has('background') && !opts.transparent) {
+        ctx.save();
+        applyFloor(ctx, { ...view, tilt: 0, squash: 1 });
+        this.backdrop.draw(ctx, view, look, frame);
+        ctx.restore();
+      }
+      applyFloor(ctx, view);
+      if (opts.passes.has('background') && !opts.transparent && view.tilt) drawTable(ctx, view, starCfg.radiusLy, look);
       if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal);
     } else {
+      applyFloor(ctx, view);
       this.drawPlanetBase(ctx, view, opts, style);
     }
 
@@ -339,20 +350,31 @@ export class MapRenderer {
       }
       // Star names keep clear of the names written on territories, whether or not those are drawn in
       // this picture (so the star-names pass of an export matches the full picture exactly).
+      // (Those lie on the map, so the room they take is found on screen: turned and laid back with it.)
       const taken: Array<[number, number, number, number]> = [];
+      const onScreen = (b: [number, number, number, number]): [number, number, number, number] => {
+        if (!view.rotation && !view.tilt) return b;
+        const c = [floorToScreen(view, b[0], b[1]), floorToScreen(view, b[2], b[1]), floorToScreen(view, b[2], b[3]), floorToScreen(view, b[0], b[3])];
+        return [Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[1]))];
+      };
       if (opts.passes.has('starNames') && starCfg.names) for (const { bf, look: ll } of prepared) {
         const ns = named(bf);
         if (!ns || !ll || !ns.settings.names) continue;
         const n = namesOf(ns, ll);
-        for (const c of n.curved) taken.push(...c.boxes);
-        for (const l of n.flat) taken.push(this.labelBox(ctx, l, style).box);
+        for (const c of n.curved) taken.push(...c.boxes.map(onScreen));
+        for (const l of n.flat) taken.push(onScreen(this.labelBox(ctx, l, style).box));
       }
       const types = routeTypesOf(starCfg.routeTypes);
       const placing = things ? { places: things.places, byId: scene.byId, stars: scene.stars, shown: shownIds, t, look } : null;
+      // Everything here stands upright, straight on the frame, each thing at its own place on screen.
+      ctx.save();
+      ctx.setTransform(frame);
+      if (opts.passes.has('stars') && view.tilt && (starCfg.slab !== 'off' || starCfg.slice)) drawLayerEdges(ctx, view, starCfg, look);
       if (opts.passes.has('routes') && things?.routes.length) this.lastRoutes = drawRoutes(ctx, view, { routes: things.routes, byId: scene.byId, shown: shownIds, t, look, types, halo: look.str('names.halo') });
       if (opts.passes.has('stars')) drawStars(ctx, view, opts.showHiddenStars ? shownStars(scene, starCfg, true) : stars, scene, starCfg, look, marks);
       if (opts.passes.has('places') && placing) { drawRanges(ctx, view, placing); this.lastPlaces = drawPlaces(ctx, view, placing); }
       if (opts.passes.has('starNames') && starCfg.names) this.lastStarNames = drawStarNames(ctx, view, stars, scene, starCfg, look, marks.known, taken);
+      ctx.restore();
     }
 
     if (opts.borderAids) for (const { bs } of prepared) if (bs) this.borderPainter.drawAids(ctx, view, bs, opts.borderAids, colorOf);

@@ -438,7 +438,10 @@ try {
   await h.step('Routes of many stops and kinds, a traveller, a network; places, free text, regions; the legend', async () => {
     await page.getByTestId('home-view').click();
     await pointerAway();
-    const shown = (await stars()).filter((x) => x.visibility === 0 && Math.hypot(x.x, x.y) < 14);
+    // Stars near the middle of the map (the field is invented afresh each run: when few lie close in, the nearest ones are used).
+    const visible = (await stars()).filter((x) => x.visibility === 0);
+    const close = visible.filter((x) => Math.hypot(x.x, x.y) < 14);
+    const shown = close.length >= 4 ? close : [...visible].sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)).slice(0, 4);
     const [p, q, r] = [shown[1], shown[2], shown[3]];
     const pp = await h.toPage([p.lon, p.lat]), qq = await h.toPage([q.lon, q.lat]), rr = await h.toPage([r.lon, r.lat]);
     const gap = await openSpot((p.x + q.x) / 2, (p.y + q.y) / 2);
@@ -1297,6 +1300,198 @@ try {
     await h.saved();
   });
 
+  await h.step('Depth: the tilt view, pointing at a raised star, turning, the side strip, stalks, tint, the layer and a slice for borders', async () => {
+    const deg = Math.PI / 180;
+    const cam = () => read<{ rotation: number; tilt: number }>('({ rotation: s.camera.rotation, tilt: s.camera.tilt ?? 0 })');
+    const cfg = () => read<{ depthFor: string; slab?: string; slabHeight?: number; slabReach?: number; slice?: boolean }>('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars');
+    const starAt = (name: string) => h.hook<Pt>('starToPage', name);
+    await page.getByTestId('mode-stars').click();
+    await page.keyboard.press('Escape');
+    await page.getByTestId('home-view').click();
+    await pointerAway();
+    // Seen from above every star is drawn at its place on the map, and nothing about depth is switched on.
+    const vega = await star('Vega');
+    assert.ok(vega.height > 5, `Vega lies well above the map's plane (${vega.height.toFixed(1)} light-years)`);
+    const flat = await h.toPage([vega.lon, vega.lat]);
+    const seenFromAbove = await starAt('Vega');
+    assert.ok(Math.hypot(seenFromAbove[0] - flat[0], seenFromAbove[1] - flat[1]) < 0.01);
+    assert.equal(await page.getByTestId('tilt-slider').count(), 0, 'the top view shows no tilt sliders');
+    assert.equal(await page.getByTestId('side-strip').count(), 0, 'the side strip is off to begin with');
+    assert.equal(await text('tilt-toggle'), 'Tilt view');
+    const o0 = await h.toPage(at(0, 0)), e0 = await h.toPage(at(10, 0)), n0 = await h.toPage(at(0, 10));
+    const pxPerLy = (e0[0] - o0[0]) / 10;
+    assert.ok(Math.abs((o0[1] - n0[1]) / 10 - pxPerLy) < 0.01, 'seen from above the map has one scale in every direction');
+    const topPicture = await checksum();
+
+    // The tilt view: the map is laid back like a table top (no perspective), and each star stands at its real height.
+    await page.getByTestId('tilt-toggle').click();
+    await until('s.camera.tilt === 55');
+    await redrawn(topPicture, 'the map was laid back');
+    assert.equal(await text('tilt-toggle'), 'Top view');
+    const o = await h.toPage(at(0, 0)), e = await h.toPage(at(10, 0)), n = await h.toPage(at(0, 10));
+    assert.ok(Math.abs((e[0] - o[0]) / 10 - pxPerLy) < 0.01, 'left to right the scale is unchanged');
+    assert.ok(Math.abs((o[1] - n[1]) / 10 - pxPerLy * Math.cos(55 * deg)) < 0.01, 'up the map it is squashed by the tilt, evenly everywhere');
+    const foot = await h.toPage([vega.lon, vega.lat]);
+    const up = await starAt('Vega');
+    assert.ok(Math.abs(up[0] - foot[0]) < 0.01, 'a star stands straight over its place on the map');
+    assert.ok(Math.abs((foot[1] - up[1]) - vega.height * pxPerLy * Math.sin(55 * deg)) < 0.05, `Vega stands ${vega.height.toFixed(1)} light-years above the table, at the map's own scale`);
+    const sirius = await star('Dog Star');
+    const below = await starAt('Dog Star'), under = await h.toPage([sirius.lon, sirius.lat]);
+    assert.ok(sirius.height < 0 && below[1] > under[1], 'a star below the plane hangs under the table');
+    // The place on the map under a point of the screen is still found exactly.
+    const back = await h.toLL(foot);
+    assert.ok(Math.hypot(back[0] - vega.lon, back[1] - vega.lat) < 1e-6);
+    // A raised star is pointed at, and selected, where it is drawn.
+    await page.mouse.move(up[0], up[1]);
+    await page.getByTestId('star-tip').waitFor();
+    assert.match(await text('star-tip'), /Vega/);
+    await page.mouse.click(up[0], up[1]);
+    await until(`s.starIds.length === 1 && s.starIds[0] === "${vega.id}"`);
+    await pointerAway();
+    await h.screenshot('tilt-view');
+
+    // Dragging with the middle button turns the map (sideways) and lays it back or stands it up (up and down).
+    const { cx, cy } = await h.centre();
+    await page.mouse.move(cx + 200, cy + 100);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(cx + 120, cy + 130, { steps: 5 });
+    await page.mouse.up({ button: 'middle' });
+    const turned = await cam();
+    assert.ok(Math.abs(turned.rotation - 32) < 0.01 && Math.abs(turned.tilt - 43) < 0.01, `turned 32° and stood up to 43° (${turned.rotation}, ${turned.tilt})`);
+    const upTurned = await starAt('Vega'), footTurned = await h.toPage([vega.lon, vega.lat]);
+    assert.ok(Math.abs(upTurned[0] - footTurned[0]) < 0.01 && upTurned[1] < footTurned[1], 'however the map is turned, a star above it stands straight up');
+    await page.mouse.move(upTurned[0], upTurned[1]);
+    await page.getByTestId('star-tip').waitFor();
+    assert.match(await text('star-tip'), /Vega/);
+    await pointerAway();
+    await h.screenshot('tilt-turned');
+    await page.getByTestId('turn-reset').click();
+    await until('s.camera.rotation === 0');
+    await page.getByTestId('tilt-slider').fill('60');
+    await until('s.camera.tilt === 60');
+    // Areas are drawn by hand in the top view only.
+    await page.getByTestId('mode-territory').click();
+    await page.keyboard.press('b');
+    await until('s.tool === "lasso"');
+    const events = await read<number>('s.world.all("event").length');
+    await page.mouse.move(cx - 60, cy - 40);
+    await page.mouse.down();
+    await page.mouse.move(cx + 40, cy + 30, { steps: 4 });
+    await page.mouse.up();
+    await page.locator('.toast', { hasText: 'drawn by hand in the top view' }).last().waitFor();
+    assert.equal(await read<boolean>('s.pending === null'), true, 'nothing was drawn on the tilted map');
+    assert.equal(await read<number>('s.world.all("event").length'), events);
+    await page.keyboard.press('v');
+    await page.getByTestId('mode-stars').click();
+    await page.getByTestId('home-view').click();
+    await page.getByTestId('tilt-toggle').click();
+    await until('s.camera.tilt === 55');
+
+    // The side strip: the same stars from the side, under the map and linked to it.
+    const fullHeight = (await page.getByTestId('map-canvas').boundingBox())!.height;
+    await page.getByTestId('side-strip-toggle').click();
+    await page.getByTestId('side-strip').waitFor();
+    const mapBox = (await page.getByTestId('map-canvas').boundingBox())!, stripBox = (await page.getByTestId('side-strip').boundingBox())!;
+    assert.ok(Math.abs(fullHeight - mapBox.height - stripBox.height) < 1.5 && Math.abs(stripBox.y - (mapBox.y + mapBox.height)) < 1.5, 'the strip takes its room from the bottom of the map');
+    type Dot = { name: string; x: number; y: number };
+    const dots = () => h.hook<Dot[]>('sideStripDots');
+    const d0 = await dots();
+    assert.equal(d0.length, Number(await page.getByTestId('side-strip').getAttribute('data-stars')));
+    assert.ok(d0.length > 5, `the strip shows the stars in view (${d0.length})`);
+    const middle = stripBox.y + stripBox.height / 2;
+    const vegaNow = await starAt('Vega'), vegaDot = d0.find((d) => d.name === 'Vega')!;
+    assert.ok(vegaDot && Math.abs(vegaDot.x - vegaNow[0]) < 0.5 && vegaDot.y < middle - 3, 'Vega is straight below itself, above the line of the map');
+    const siriusDot = d0.find((d) => d.name === 'Dog Star')!;
+    assert.ok(siriusDot && siriusDot.y > middle, 'Sirius is below the line');
+    // Pointing at a star in the strip rings it on the map; a click selects it.
+    const alone = d0.filter((d) => d0.every((q) => q === d || Math.hypot(q.x - d.x, q.y - d.y) > 14)).sort((a, b) => a.y - b.y)[0];
+    assert.ok(alone, 'a star stands clear of the others in the strip');
+    await pointerAway();
+    const unringed = await checksum();
+    await page.mouse.move(alone.x, alone.y);
+    await redrawn(unringed, 'the star pointed at in the strip is ringed on the map');
+    await page.mouse.click(alone.x, alone.y);
+    const picked = await star(alone.name);
+    await until(`s.starIds.length === 1 && s.starIds[0] === "${picked.id}"`);
+    await h.screenshot('side-strip');
+
+    // Stalks for chosen stars only; depth tint.
+    await page.getByTestId('mode-style').click();
+    await page.getByTestId('style-cat-depth').click();
+    await pointerAway();
+    const everyStalk = await checksum();
+    await page.getByTestId('star-depth-for').selectOption('ranked');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.depthFor === "ranked"');
+    const fewStalks = await redrawn(everyStalk, 'stalks are drawn for major stars and capitals only');
+    assert.equal((await look())?.set?.['depth.tint'], undefined, 'depth tint is off until asked for');
+    await page.getByTestId('look-depth.tint').fill('0.8');
+    await blur();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.set?.["depth.tint"] === 0.8');
+    await redrawn(fewStalks, 'stars above the map are drawn brighter, stars below dimmer');
+    await h.screenshot('tilt-stalks-and-tint');
+
+    // The layer: a slice of space round a height, which can thin the map down to the stars in it.
+    const all = (await stars()).filter((x) => x.visibility !== 2);
+    assert.ok(((await cfg()).slab ?? 'off') === 'off' && !(await cfg()).slice, 'the layer and the slice are off until asked for');
+    await page.getByTestId('star-slab').selectOption('faint');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.slab === "faint"');
+    await setNumber('star-slab-reach', '4');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.slabReach === 4');
+    const inLayer = all.filter((x) => Math.abs(x.height) <= 4).length;
+    assert.ok(inLayer > 0 && inLayer < all.length);
+    assert.match(await text('star-slab-count'), new RegExp(`^${inLayer} of ${all.length} stars lie in the layer`));
+    assert.ok((await dots()).some((d) => d.name === 'Vega'), 'dimmed, a star outside the layer is still on the map');
+    await page.getByTestId('star-slab').selectOption('hide');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.slab === "hide"');
+    const d1 = await dots();
+    const heightOf = new Map(all.map((x) => [x.name, x.height]));
+    assert.ok(d1.length > 0 && d1.length < d0.length && d1.every((d) => Math.abs(heightOf.get(d.name)!) <= 4 + 1e-9), 'left out: only the stars of the layer are on the map');
+    assert.ok(!d1.some((d) => d.name === 'Vega'));
+    // The slider moves the layer up and down through space.
+    await page.getByTestId('star-slab-height-slider').press('ArrowRight');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.slabHeight === 0.5');
+    await setNumber('star-slab-height', '8');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.slabHeight === 8');
+    assert.ok((await dots()).some((d) => d.name === 'Vega'), 'moved up to Vega\'s height, the layer shows Vega');
+    await h.screenshot('layer');
+    await setNumber('star-slab-height', '0');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.slabHeight === 0');
+    await page.getByTestId('star-slab').selectOption('off');
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.slab === "off"');
+
+    // A slice for the borders: only held stars in the layer claim space. Every star stays held.
+    const held: Array<{ name: string; x: number; y: number; height: number; owner: string; ground: string | null | undefined }> = [];
+    for (const x of all) {
+      const c = await claim(x.name, '2400');
+      if (c?.owner) held.push({ name: x.name, x: x.x, y: x.y, height: x.height, owner: c.owner, ground: await ground(x.x, x.y, '2400') });
+    }
+    const outside = held.filter((x) => Math.abs(x.height) > 4 && x.ground === x.owner), inside = held.filter((x) => Math.abs(x.height) <= 4 && x.ground === x.owner);
+    assert.ok(outside.length > 0 && inside.length > 0, `some held stars lie in the layer and some outside it (${inside.length} in, ${outside.length} out)`);
+    await page.getByTestId('star-slice-toggle').check();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.slice === true');
+    let lost = 0;
+    for (const x of outside) {
+      if ((await ground(x.x, x.y, '2400')) !== x.owner) lost++;
+      assert.equal((await claim(x.name, '2400'))?.owner, x.owner, `${x.name} is still held`);
+    }
+    assert.ok(lost > 0, `held stars outside the layer no longer claim the space round them (${lost} of ${outside.length})`);
+    for (const x of inside) assert.equal(await ground(x.x, x.y, '2400'), x.owner, `${x.name}, in the layer, keeps its ground`);
+    await h.screenshot('slice');
+    await page.getByTestId('undo').click();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).stars.slice !== true');
+    for (const x of outside) assert.equal(await ground(x.x, x.y, '2400'), x.owner, 'undo gives the ground back');
+
+    // Back to the top view, with the strip put away: the map is as it was.
+    await page.getByTestId('look-depth.tint-reset').click();
+    await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.set?.["depth.tint"] === undefined');
+    await page.getByTestId('side-strip-toggle').click();
+    await page.getByTestId('side-strip').waitFor({ state: 'detached' });
+    await page.getByTestId('tilt-toggle').click();
+    await until('!s.camera.tilt');
+    assert.equal(await page.getByTestId('tilt-slider').count(), 0);
+    await h.saved();
+  });
+
   await h.step('Shots mode: a shot of the star map exports stars and names as their own passes', async () => {
     // A route, a station and a region on this map, so that their passes have something in them.
     await page.getByTestId('mode-stars').click();
@@ -1391,6 +1586,38 @@ try {
     await page.waitForTimeout(300);
     assert.ok(Math.abs((await meanLight()) - paper) < 1, 'and with the map\'s own look again');
     await h.saved();
+    // A shot can end in the tilt view: the camera lays the map back as the shot plays, and the export follows.
+    await page.getByTestId('shot-tilt').fill('50');
+    await until('s.presentCamera && s.presentCamera.tilt === 50');
+    await page.getByTestId('set-end-view').click();
+    await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"tilt":50'));
+    await h.saved();
+    await page.getByTestId('export-preview').click();
+    await page.getByTestId('export-result').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+    await page.getByTestId('export-result').waitFor({ timeout: 300000 });
+    const dir2 = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
+    const frames2 = (pass: string) => readdirSync(join(dir2, pass)).filter((f) => f.endsWith('.png')).sort().map((f) => join(dir2, pass, f));
+    const first = await h.hook<{ x: number; y: number; tilt: number }>('exportStarPixel', 'Vega', 0, 0.25), last = await h.hook<{ x: number; y: number; tilt: number }>('exportStarPixel', 'Vega', 5, 0.25);
+    assert.ok(first.tilt === 0 && Math.abs(last.tilt - 50) < 1e-9, 'the shot starts straight above and ends laid back 50°');
+    const [fx, fy] = await page.evaluate(([lon, lat]) => (window as any).__mapmaker.exportPixel(lon, lat, 5, 0.25), [vega.lon, vega.lat]);
+    assert.ok(Math.abs(last.x - fx) < 0.01 && fy - last.y > 3, 'in the last frame Vega stands over its place on the map');
+    const starsLast = readPNG(frames2('stars')[5]);
+    const lit = (img: ReturnType<typeof readPNG>, x: number, y: number) => Math.max(...[-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => pixel(img, Math.round(x) + dx, Math.round(y) + dy)[3])));
+    assert.ok(lit(starsLast, last.x, last.y) > 120, 'the stars pass of the last frame has Vega where it stands');
+    assert.ok(lit(readPNG(frames2('stars')[0]), first.x, first.y) > 120, 'and the first frame has it on the map');
+    for (const f of [0, 5]) {
+      const beauty = readPNG(frames2('beauty')[f]);
+      const count = beauty.width * beauty.height;
+      const comp = compositeOver(order.map((p) => readPNG(frames2(p)[f])), count);
+      let sum = 0, bad = 0;
+      for (let i = 0; i < count; i++) {
+        let d = 0;
+        for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(comp[i * 4 + c] - beauty.data[i * 4 + c]));
+        sum += d; if (d > 12) bad++;
+      }
+      assert.ok(sum / count < 1 && bad / count < 0.01, `tilted shot, frame ${f}: stacked passes match the beauty pass (mean ${(sum / count).toFixed(3)}, ${bad} pixels off)`);
+    }
+    await h.screenshot('shot-ending-in-tilt-view');
   });
 
   await h.step('Close and reopen: both star maps are as they were left; Earth is untouched', async () => {

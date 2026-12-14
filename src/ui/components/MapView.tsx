@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, type MeasureEnd } from '../store.ts';
 import {
-  makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, rotatePoint, DESIGN_WIDTH, type View, type Camera,
+  makeView, screenToLonLat, lonLatToScreen, standPoint, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, tiltOf, MAX_TILT, DESIGN_WIDTH, type View, type Camera,
 } from '../../render-engine/camera.ts';
-import { shownStars, laneShape, starRadius } from '../../render-engine/stars.ts';
+import { shownStars, laneShape, starRadius, starPoint, TILT_BLEND } from '../../render-engine/stars.ts';
+import { SideStrip } from '../star/SideStrip.tsx';
+import { STRIP_HEIGHT } from '../star/side-strip.ts';
 import { nearestStar, neighboursOf, starDistance, distanceFromCentreText, STAR_CLASS_NAMES, STAR_RANKS, type Star } from '../../world-model/stars.ts';
-import { isStarMap, starMapSettings, lonLatToPlane, planeToLonLat } from '../../world-model/star-map.ts';
+import { isStarMap, starMapSettings, lonLatToPlane, planeToLonLat, DEPTH_FOR } from '../../world-model/star-map.ts';
 import { STAR_TOOLS, filterStars, addStarAt, deleteSelectedStars, newGroup, finishRoute, placeAt, textAt, finishRegion, deleteSelectedThing } from '../star/tools.ts';
 import { TERRITORY_TOOLS, giveStars, unclaimed, previewBorders, holderAt, standingOf, waveClick, frontArrow } from '../star/territory.ts';
 import { NEW_POWER } from '../../star-borders/plan.ts';
@@ -31,6 +33,8 @@ import { scaleBarReach } from '../../render-engine/star-routes.ts';
 type Drag =
   | { kind: 'none' }
   | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number; button: number; add: boolean }
+  /** A star map being turned (sideways) and laid back or stood up (up and down). */
+  | { kind: 'orbit'; x: number; y: number }
   | { kind: 'lasso'; points: Pt[] }
   | { kind: 'vertex'; vid: number; x: number; y: number; moved: number }
   /** Stars mode, Select tool with Shift held: a box (two corners) or a freehand loop that selects the stars inside. */
@@ -84,7 +88,7 @@ export function MapView() {
   const [polygon, setPolygon] = useState<Pt[]>([]);
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [hoverVertex, setHoverVertex] = useState<number | null>(null);
-  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{ id: string; x: number; y: number; strip?: boolean } | null>(null);
   const [, force] = useState(0);
   const presentation = s.mode === 'present';
   const shot = presentation ? currentShot() : null;
@@ -106,17 +110,18 @@ export function MapView() {
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => {
-      const next = { w: Math.max(50, el.clientWidth), h: Math.max(50, el.clientHeight) };
-      setSize(next);
-      if (store.mode === 'world') store.setMapSize(next.w, next.h);
-    });
+    const ro = new ResizeObserver(() => setSize({ w: Math.max(50, el.clientWidth), h: Math.max(50, el.clientHeight) }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
+  // The side strip of a star map takes its room from the bottom of the map.
+  const stripOn = !!starCfg && !presentation && s.sideStrip;
+  const mapH = Math.max(50, size.h - (stripOn ? STRIP_HEIGHT : 0));
+  useEffect(() => { if (store.mode === 'world') store.setMapSize(size.w, mapH); }, [size.w, mapH]);
+
   // The region of the canvas where the map is drawn, and the camera used.
-  const frame = shot ? frameRect(shot, size.w, size.h) : { x: 0, y: 0, w: size.w, h: size.h };
+  const frame = shot ? frameRect(shot, size.w, mapH) : { x: 0, y: 0, w: size.w, h: mapH };
   const camera: Camera = shot ? (s.presentCamera ?? cameraAt(shot, s.shotFrame)) : s.camera;
   const view: View = makeView(camera, frame.w, frame.h);
   const time = shot ? timeAt(shot, s.shotFrame) : s.time;
@@ -125,9 +130,9 @@ export function MapView() {
     const c = canvasRef.current;
     if (!c || !s.world || !s.engine || !s.spaceId) return;
     const dpr = window.devicePixelRatio || 1;
-    if (c.width !== Math.round(size.w * dpr) || c.height !== Math.round(size.h * dpr)) {
+    if (c.width !== Math.round(size.w * dpr) || c.height !== Math.round(mapH * dpr)) {
       c.width = Math.round(size.w * dpr);
-      c.height = Math.round(size.h * dpr);
+      c.height = Math.round(mapH * dpr);
     }
     const ctx = c.getContext('2d')!;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -164,9 +169,10 @@ export function MapView() {
 
   /** One lane-like curve between two stars in the editing overlay, with its real distance. */
   function overlayLane(ctx: CanvasRenderingContext2D, v: View, a: Star, b: Star, colour: string, dashed: boolean, label = true) {
-    const p = lonLatToScreen(v, a.lon, a.lat), q = lonLatToScreen(v, b.lon, b.lat);
+    const p = starPoint(v, a), q = starPoint(v, b);
     if (!p || !q) return;
-    const sh = laneShape(a, b, p[0], p[1], q[0], q[1], 1 / lightYearsPerPixel(v), true);
+    // As on the map itself: arcs show depth from above, and flatten out as the map is laid back.
+    const sh = laneShape(a, b, p[0], p[1], q[0], q[1], (1 - Math.min(1, v.tilt / TILT_BLEND)) / lightYearsPerPixel(v), true);
     ctx.save();
     ctx.strokeStyle = colour; ctx.lineWidth = 1.2; ctx.setLineDash(dashed ? [5, 4] : []);
     ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(sh.cx, sh.cy, q[0], q[1]); ctx.stroke();
@@ -185,8 +191,8 @@ export function MapView() {
     return { x: m.x, y: m.y, star: null };
   }
 
-  function ring(ctx: CanvasRenderingContext2D, v: View, star: Pick<Star, 'lon' | 'lat' | 'absMag' | 'rank'>, colour: string, width: number, grow = 6, dash: number[] = []) {
-    const p = lonLatToScreen(v, star.lon, star.lat);
+  function ring(ctx: CanvasRenderingContext2D, v: View, star: Pick<Star, 'lon' | 'lat' | 'height' | 'absMag' | 'rank'>, colour: string, width: number, grow = 6, dash: number[] = []) {
+    const p = starPoint(v, star);
     if (!p) return;
     ctx.save();
     ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.setLineDash(dash);
@@ -221,7 +227,7 @@ export function MapView() {
         if (moving?.has(st.id) && d.kind === 'starMove') {
           // The star's new place while it is being dragged, with a line back to where it was.
           const [lon, lat] = planeToLonLat(st.x + d.dx, st.y + d.dy);
-          const from = lonLatToScreen(v, st.lon, st.lat), to = lonLatToScreen(v, lon, lat);
+          const from = starPoint(v, st), to = starPoint(v, { lon, lat, height: st.height });
           if (from && to) { ctx.save(); ctx.strokeStyle = 'rgba(255,209,102,0.6)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(to[0], to[1]); ctx.stroke(); ctx.restore(); }
           ring(ctx, v, { ...st, lon, lat }, '#ffd166', 2);
           if (to) { ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(to[0], to[1], 2.5, 0, Math.PI * 2); ctx.fill(); }
@@ -234,29 +240,30 @@ export function MapView() {
       if (d.kind === 'starSelect') selectionOutline(ctx, d);
       if (hoverStar && d.kind === 'none' && !s.starIds.includes(hoverStar.id)) ring(ctx, v, hoverStar, 'rgba(255,255,255,0.7)', 1.2);
     }
+    // A star pointed at in the side strip is ringed on the map, whatever the mode.
+    if (hoverStar && hover?.strip) ring(ctx, v, hoverStar, '#ffffff', 2, 9);
     // What is selected among routes, places and regions, outlined over the picture.
     if ((starsMode || styleMode) && s.selection && (s.selection.kind === 'route' || s.selection.kind === 'place' || s.selection.kind === 'region')) {
       const sel = s.selection;
-      const turn = (q: [number, number]): [number, number] => rotatePoint(q[0], q[1], v.width / 2, v.height / 2, v.rotation);
       ctx.save();
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
       if (sel.kind === 'route') {
         const r = s.renderer.lastRoutes.find((x) => x.id === sel.id);
-        if (r && r.pts.length > 1) { ctx.beginPath(); r.pts.map(turn).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); }
+        if (r && r.pts.length > 1) { ctx.beginPath(); r.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); }
       } else if (sel.kind === 'place') {
         const pl = s.renderer.lastPlaces.find((x) => x.id === sel.id);
-        if (pl) { const q = turn([pl.x, pl.y]); ctx.beginPath(); ctx.arc(q[0], q[1], pl.r + 6, 0, Math.PI * 2); ctx.stroke(); }
+        if (pl) { ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.r + 6, 0, Math.PI * 2); ctx.stroke(); }
       } else {
         const rg = s.renderer.lastRegions.find((x) => x.id === sel.id);
-        if (rg) { ctx.beginPath(); rg.ring.map(turn).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.stroke(); }
+        if (rg) { ctx.beginPath(); rg.ring.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.stroke(); }
       }
       ctx.restore();
     }
     // A route being laid: its stops so far, and the next stretch to the pointer.
     if (starsMode && s.starTool === 'route' && s.routeDraft.length) {
-      const pts = s.routeDraft.map((st) => ('star' in st ? scene.byId.get(st.star) : null) ?? ('x' in st ? { x: st.x, y: st.y } : null)).filter((q): q is { x: number; y: number } => !!q);
-      const next = hoverStar ? { x: hoverStar.x, y: hoverStar.y } : cursor ? (() => { const pl = planeAt(cursor); return pl ? { x: pl[0], y: pl[1] } : null; })() : null;
-      const scr = [...pts, ...(next ? [next] : [])].map((q) => lonLatToScreen(v, ...planeToLonLat(q.x, q.y))).filter((q): q is [number, number] => !!q);
+      const pts = s.routeDraft.map((st) => ('star' in st ? scene.byId.get(st.star) : null) ?? ('x' in st ? { x: st.x, y: st.y, height: 0 } : null)).filter((q): q is { x: number; y: number; height: number } => !!q);
+      const next = hoverStar ? { x: hoverStar.x, y: hoverStar.y, height: hoverStar.height } : cursor ? (() => { const pl = planeAt(cursor); return pl ? { x: pl[0], y: pl[1], height: 0 } : null; })() : null;
+      const scr = [...pts, ...(next ? [next] : [])].map((q) => standPoint(v, ...planeToLonLat(q.x, q.y), q.height)).filter((q): q is [number, number] => !!q);
       ctx.save();
       ctx.strokeStyle = '#8fd0ff'; ctx.fillStyle = '#8fd0ff'; ctx.lineWidth = 2;
       ctx.beginPath(); scr.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
@@ -289,9 +296,9 @@ export function MapView() {
       const a = measureEnd(s.measure[0]);
       const end = s.measure[1] ? measureEnd(s.measure[1]) : hoverStar ? { x: hoverStar.x, y: hoverStar.y, star: hoverStar } : cursor ? (() => { const pl = planeAt(cursor); return pl ? { x: pl[0], y: pl[1], star: null } : null; })() : null;
       if (a) {
-        const p = lonLatToScreen(v, ...planeToLonLat(a.x, a.y));
+        const p = standPoint(v, ...planeToLonLat(a.x, a.y), a.star?.height ?? 0);
         if (p) { ctx.fillStyle = '#9be7ff'; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, Math.PI * 2); ctx.fill(); }
-        const q = end ? lonLatToScreen(v, ...planeToLonLat(end.x, end.y)) : null;
+        const q = end ? standPoint(v, ...planeToLonLat(end.x, end.y), end.star?.height ?? 0) : null;
         if (p && q && end) {
           ctx.save();
           ctx.strokeStyle = '#9be7ff'; ctx.lineWidth = 1.6; ctx.setLineDash(s.measure[1] ? [] : [5, 4]);
@@ -408,7 +415,7 @@ export function MapView() {
       const colour = o.value === NEW_POWER ? plan.newPower?.color ?? '#ffffff' : o.value ? w.get('entity', o.value)?.color ?? '#ffffff' : '#ff8a8a';
       const done = compare(o.at, time) <= 0;
       ring(ctx, v, st, colour, done ? 2.4 : 1.6, 9, done && o.value ? [] : [3, 3]);
-      const p = numbered ? lonLatToScreen(v, st.lon, st.lat) : null;
+      const p = numbered ? starPoint(v, st) : null;
       if (p) {
         const label = String(i + 1);
         ctx.fillStyle = 'rgba(8,10,18,0.8)';
@@ -524,6 +531,16 @@ export function MapView() {
 
   /** The star under the pointer on a star map (its details are shown beside it). */
   function starAt(p: Pt): Star | null {
+    if (view.tilt) {
+      // On a tilted map each star is pointed at where it is drawn: over or under its place on the map.
+      let best: Star | null = null, bd = 10;
+      for (const st of pickable) {
+        const q = starPoint(view, st);
+        const d = q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : Infinity;
+        if (d < bd || (d === bd && best && st.rank > best.rank)) { bd = d; best = st; }
+      }
+      return best;
+    }
     const at = planeAt(p);
     return at ? nearestStar(pickable, at[0], at[1], 9 * lightYearsPerPixel(view)) : null;
   }
@@ -531,7 +548,7 @@ export function MapView() {
   /** The place, route or region drawn under a screen point (places first, then routes, then regions). */
   function thingAt(p: Pt): { kind: 'route' | 'place' | 'region'; id: string } | null {
     if (!starCfg) return null;
-    const [x, y] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+    const [x, y] = p;
     const r = s.renderer;
     const place = r.lastPlaces.filter((q) => Math.hypot(q.x - x, q.y - y) <= q.r + 4).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
     if (place) return { kind: 'place', id: place.id };
@@ -554,9 +571,14 @@ export function MapView() {
 
   /** The stars the Claim tool takes at a screen point: the one under the pointer, or all within its sweep. */
   function starsUnder(p: Pt): string[] {
+    const one = starAt(p);
+    if (view.tilt) {
+      // On a tilted map the sweep takes the stars drawn inside its circle on screen.
+      const swept = s.claim.brush > 0 ? pickable.filter((st) => { const q = starPoint(view, st); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= s.claim.brush; }).map((st) => st.id) : [];
+      return one && !swept.includes(one.id) ? [...swept, one.id] : swept;
+    }
     const at = planeAt(p);
     if (!at) return [];
-    const one = starAt(p);
     const reach = s.claim.brush * lightYearsPerPixel(view);
     const swept = reach > 0 ? pickable.filter((st) => Math.hypot(st.x - at[0], st.y - at[1]) <= reach).map((st) => st.id) : [];
     return one && !swept.includes(one.id) ? [...swept, one.id] : swept;
@@ -594,6 +616,8 @@ export function MapView() {
     const p = local(e);
     if (s.contextMenu) store.set({ contextMenu: null });
     const pan = (): Drag => ({ kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1], button: e.button, add: e.shiftKey || e.ctrlKey || e.metaKey });
+    // A star map is turned and laid back by dragging with the middle button, or with Alt and the right button.
+    if (starCfg && (e.button === 1 || (e.button === 2 && e.altKey))) { e.preventDefault(); drag.current = { kind: 'orbit', x: e.clientX, y: e.clientY }; return; }
     if (starsMode && e.button === 0) {
       const star = starAt(p);
       if (s.starTool === 'select' && e.shiftKey) { drag.current = { kind: 'starSelect', shape: s.selectShape, points: [p, p] }; return; }
@@ -636,6 +660,12 @@ export function MapView() {
       if (tool === 'claim' || tool === 'handle' || tool === 'treaty' || tool === 'measure' || tool === 'wave' || tool === 'front') { drag.current = pan(); return; }
     }
     const wantsPan = e.button === 1 || e.button === 2 || presentation || tool === 'select' || e.shiftKey;
+    // Areas are drawn by hand in the top view only: on a tilted map the pointer slides the map instead.
+    if (!presentation && e.button === 0 && view.tilt && (tool === 'vertex' || tool === 'lasso' || tool === 'polygon')) {
+      store.toast('Areas are drawn by hand in the top view. Press “Top view” beside the zoom buttons to lay the map flat again.');
+      drag.current = pan();
+      return;
+    }
     if (!presentation && e.button === 0 && tool === 'vertex') {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (ll) {
@@ -657,6 +687,14 @@ export function MapView() {
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
       const next = panCamera(camera, view, dx, dy);
+      if (shot) store.set({ presentCamera: next }); else store.setCamera(next);
+      return;
+    }
+    if (d.kind === 'orbit') {
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      d.x = e.clientX; d.y = e.clientY;
+      // Sideways turns the map (the near edge follows the pointer); upwards lays it back, downwards stands it up.
+      const next: Camera = { ...camera, rotation: ((camera.rotation - dx * 0.4 + 540) % 360) - 180, tilt: Math.max(0, Math.min(MAX_TILT, tiltOf(camera) - dy * 0.4)) };
       if (shot) store.set({ presentCamera: next }); else store.setCamera(next);
       return;
     }
@@ -865,7 +903,7 @@ export function MapView() {
       const small = d.shape === 'box' ? Math.hypot(b[0] - a[0], b[1] - a[1]) < 4 : d.points.length < 4;
       if (small) { if (starsMode) starClick(a, true); force((n) => n + 1); return; }
       const outline: Pt[] = d.shape === 'box' ? [a, [b[0], a[1]], b, [a[0], b[1]]] : d.points;
-      const ids = pickable.filter((st) => { const q = lonLatToScreen(view, st.lon, st.lat); return !!q && inside(outline, q); }).map((st) => st.id);
+      const ids = pickable.filter((st) => { const q = starPoint(view, st); return !!q && inside(outline, q); }).map((st) => st.id);
       const split = territoryMode && store.gen?.recipe.kind === 'split' ? store.gen.recipe : null;
       if (split) {
         const looped = new Set(ids);
@@ -966,6 +1004,8 @@ export function MapView() {
   function onWheel(e: WheelEvent) {
     e.preventDefault();
     const p = local(e);
+    // With Alt the wheel turns the map; with Alt and Shift it lays a star map back or stands it up.
+    if (e.altKey && e.shiftKey && starCfg && !presentation) { store.setCamera({ ...camera, tilt: Math.max(0, Math.min(MAX_TILT, tiltOf(camera) + (e.deltaY > 0 ? -3 : 3))) }); return; }
     if (e.altKey && !presentation) { store.setCamera({ ...camera, rotation: (camera.rotation + (e.deltaY > 0 ? 3 : -3)) % 360 }); return; }
     const next = zoomCameraAt(camera, frame.w, frame.h, p[0], p[1], -e.deltaY / 400);
     if (shot) store.set({ presentCamera: next }); else store.setCamera(next);
@@ -1050,7 +1090,7 @@ export function MapView() {
     }
     if (tool === 'polygon') { finishPolygon(); return; }
     if (territoryMode && tool === 'treaty') { finishTreatyLine(); return; }
-    if (tool === 'vertex' && s.world) {
+    if (tool === 'vertex' && s.world && !view.tilt) {
       const p = local(e);
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
@@ -1069,7 +1109,7 @@ export function MapView() {
       <canvas
         ref={canvasRef}
         className="map-canvas"
-        style={{ width: size.w, height: size.h, cursor: cursorStyle }}
+        style={{ width: size.w, height: mapH, cursor: cursorStyle }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -1078,9 +1118,21 @@ export function MapView() {
         onPointerLeave={() => setHover(null)}
         data-testid="map-canvas"
       />
-      {hover && hoverStar && drag.current.kind === 'none' && !s.contextMenu && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
+      {hover && hoverStar && !hover.strip && drag.current.kind === 'none' && !s.contextMenu && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
       {s.contextMenu && !presentation && (territoryMode ? <ClaimContextMenu /> : <StarContextMenu />)}
-      {!presentation && <MapHud view={view} />}
+      {!presentation && <MapHud view={view} raise={stripOn ? STRIP_HEIGHT : 0} />}
+      {stripOn && starCfg && (
+        <SideStrip
+          view={view} width={size.w} stars={pickable} cfg={starCfg} hoverId={hover?.id ?? null} selected={s.starIds}
+          onHover={(id) => { if ((id ?? null) !== (hover?.id ?? null) || (id && !hover?.strip)) setHover(id ? { id, x: 0, y: 0, strip: true } : null); }}
+          onPick={(id, add) => {
+            const st = scene.byId.get(id);
+            if (!st) return;
+            if (starsMode || styleMode) store.selectStars([id], add ? 'toggle' : 'replace');
+            else store.set({ selection: { kind: 'point', lon: st.lon, lat: st.lat } });
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -1111,7 +1163,7 @@ function StarCard({ star, x, y, width }: { star: Star; x: number; y: number; wid
   );
 }
 
-function MapHud({ view }: { view: View }) {
+function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const star = isStarMap(space);
@@ -1130,14 +1182,56 @@ function MapHud({ view }: { view: View }) {
   // ...and the zoom buttons stand above it when it sits in their corner.
   const lift = mapHasScale && lookOf('legend.scalePos') === 'bl'
     ? scaleBarReach(view.width / DESIGN_WIDTH, Number(lookOf('legend.size') ?? 1), Number(lookOf('legend.margin') ?? 24)) + 6 : 0;
+  // A star map can be laid back like a table top, so each star stands at its real height (the tilt view).
+  const tilt = star ? tiltOf(s.camera) : 0;
+  const cfg = starMapSettings(space);
+  const turn = Math.round(((s.camera.rotation % 360) + 540) % 360 - 180);
+  const tiltTo = Math.max(15, Math.min(MAX_TILT, Number(lk ? lookOf('depth.tiltAngle') : 55) || 55));
   return (
-    <div className="map-hud" style={lift ? { bottom: `${10 + lift}px` } : undefined}>
+    <div className="map-hud" style={lift || raise ? { bottom: `${10 + lift + raise}px` } : undefined}>
       <div className={`scalebar${paper ? ' on-paper' : ''}`} hidden={mapHasScale}><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
       <div className="hud-buttons">
         <button title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
         <button title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
         <button title={star ? 'The whole map' : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view">⌂</button>
       </div>
+      {star && (
+        <div className="hud-depth" data-testid="hud-depth">
+          <div className="row">
+            <button
+              className={tilt > 0 ? 'on' : ''} data-testid="tilt-toggle"
+              title={tilt > 0 ? 'Back to the top view: the map seen from straight above' : 'Tilt view: lay the map back like a table top, with each star standing at its real height above or below it. Drag with the middle button (or Alt and the right button) to turn and tilt.'}
+              onClick={() => s.setCamera({ ...s.camera, tilt: tilt > 0 ? 0 : tiltTo })}
+            >{tilt > 0 ? 'Top view' : 'Tilt view'}</button>
+            <button
+              className={s.sideStrip ? 'on' : ''} data-testid="side-strip-toggle"
+              title="Side view: a narrow strip under the map that shows the same stars from the side, so their heights can be read. Never part of an export."
+              onClick={() => s.set({ sideStrip: !s.sideStrip })}
+            >Side view</button>
+          </div>
+          {(tilt > 0 || turn !== 0) && (
+            <div className="sliders">
+              <label title="How far the map is laid back: 0 is straight above">Tilt
+                <input type="range" min={0} max={MAX_TILT} step={1} value={Math.round(tilt)} onChange={(e) => s.setCamera({ ...s.camera, tilt: Number(e.target.value) })} data-testid="tilt-slider" />
+                <span>{Math.round(tilt)}°</span>
+              </label>
+              <label title="Turn the map round its middle">Turn
+                <input type="range" min={-180} max={180} step={1} value={turn} onChange={(e) => s.setCamera({ ...s.camera, rotation: Number(e.target.value) })} data-testid="turn-slider" />
+                <span>{turn}°</span>
+              </label>
+              {turn !== 0 && <button title="Turn the map back so its top is at the top" onClick={() => s.setCamera({ ...s.camera, rotation: 0 })} data-testid="turn-reset">Straighten</button>}
+              {tilt > 0 && cfg && (
+                <label title="Which stars are joined to the map by a stalk. On a crowded map, stalks for the major stars and capitals alone read best. (Also in Style, under Depth.)">Stalks
+                  <select value={cfg.depthFor} onChange={(e) => s.execute((w) => cmd.setStarMapOptions(w, space!.id, { depthFor: e.target.value }, 'Change which stars have stalks'))} data-testid="tilt-stalks-for">
+                    {DEPTH_FOR.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                    {s.scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}”</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

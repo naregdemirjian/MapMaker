@@ -7,7 +7,7 @@ import { defaultShot, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, type ShotSetti
 import { passDefsFor, runExport } from '../../presentation/export-driver.ts';
 import { isStarMap } from '../../world-model/star-map.ts';
 import { themeList, themeLibrary } from '../../star-look/look.ts';
-import { PROJECTIONS, type ProjectionName } from '../../render-engine/camera.ts';
+import { PROJECTIONS, MAX_TILT, tiltOf, type ProjectionName } from '../../render-engine/camera.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { DateField, NumberField } from './Panels.tsx';
 import { currentShot } from './MapView.tsx';
@@ -141,6 +141,7 @@ export function ShotEditor() {
           {PROJECTIONS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></label>}
         <label>Rotation (degrees)<input type="number" value={Math.round(liveCamera.rotation)} onChange={(e) => s.set({ presentCamera: { ...liveCamera, rotation: Number(e.target.value) } })} /></label>
+        {starMap && <label title="Lay the star map back like a table top, with each star at its real height: 0 is straight above. Set a different tilt or rotation at the start and the end and the shot moves between them.">Tilt (degrees)<input type="number" min={0} max={MAX_TILT} value={Math.round(tiltOf(liveCamera))} onChange={(e) => s.set({ presentCamera: { ...liveCamera, tilt: Math.max(0, Math.min(MAX_TILT, Number(e.target.value) || 0)) } })} data-testid="shot-tilt" /></label>}
         <h4>Text</h4>
         <label className="check"><input type="checkbox" checked={!!dateOverlay} onChange={(e) => update({ overlays: e.target.checked ? [...shot.overlays, defaultShot(shot.spaceId, liveCamera, startT, endT, shot.fps, seconds).overlays[0]] : shot.overlays.filter((o) => o.kind !== 'date') })} /> Show the date</label>
         {dateOverlay && <label>Date detail<select value={dateOverlay.datePrecision} onChange={(e) => update({ overlays: shot.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: e.target.value as Precision } : o)) })}>

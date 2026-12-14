@@ -3,7 +3,8 @@
 // arithmetic on the look's own numbers, so the same map, view and look give the same picture on every
 // machine, in the preview and in every frame of an export.
 import type { View } from './camera.ts';
-import { lightYearsPerPixel } from './camera.ts';
+import { lightYearsPerPixel, applyFloor, floorToScreen, floorReach } from './camera.ts';
+import { TILT_BLEND } from './stars.ts';
 import { LY_PER_UNIT } from '../world-model/star-map.ts';
 import type { Look } from '../star-look/look.ts';
 import { rgbOf, rgba } from '../star-look/colour.ts';
@@ -119,8 +120,12 @@ export class StarBackdrop {
     return canvas;
   }
 
-  /** The background of a star map: space fills the frame, whatever the camera does. Drawn with the view's rotation already applied. */
-  draw(ctx: CanvasRenderingContext2D, view: View, look: Look): void {
+  /**
+   * The background of a star map: space fills the frame, whatever the camera does. Drawn with the
+   * view's rotation already applied; `frame` is the canvas as it was before that (for what belongs to
+   * the frame and never turns).
+   */
+  draw(ctx: CanvasRenderingContext2D, view: View, look: Look, frame?: DOMMatrix): void {
     const u = view.unit, cx = view.width / 2, cy = view.height / 2, reach = Math.hypot(view.width, view.height) / 2;
     const far = view.width + view.height;
     const middle = look.str('background.colour'), edge = look.str('background.edge');
@@ -162,7 +167,7 @@ export class StarBackdrop {
     }
 
     // What follows belongs to the frame, not to the map: it stays still when the camera turns.
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (frame) ctx.setTransform(frame); else ctx.setTransform(1, 0, 0, 1, 0, 0);
     const grain = look.num('background.grain');
     if (grain > 0) {
       ctx.globalAlpha = grain;
@@ -218,7 +223,8 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
   if (!o) return;
   const fixed = Number(look.str('grid.step'));
   const step = fixed > 0 ? fixed : GRID_STEPS.find((s) => s * pxPerLy >= 70 * u) ?? 50;
-  const cx = view.width / 2, cy = view.height / 2, half = Math.hypot(view.width, view.height) / 2;
+  // How far from the middle of the frame the map can show (further when it is laid back).
+  const cx = view.width / 2, cy = view.height / 2, half = floorReach(view);
   const d = Math.hypot(o[0] - cx, o[1] - cy);
   const kind = look.str('grid.kind'), wide = look.num('grid.width'), labels = look.on('grid.labels');
   const edge = radiusLy * pxPerLy;
@@ -348,6 +354,61 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
   if (galactic && look.on('grid.compass')) {
     ctx.textAlign = 'center';
     ctx.fillText('▲ galactic centre', o[0], o[1] - edge - 24 * u);
+  }
+  ctx.restore();
+}
+
+/**
+ * The table of the tilt view: the whole map as a faint disc, so the eye has a surface for the stars
+ * to stand over and hang under. It fades in over the first few degrees of tilt. Drawn as part of the
+ * flat picture (the canvas is set with applyFloor).
+ */
+export function drawTable(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look): void {
+  const strength = look.num('depth.floor') * Math.min(1, view.tilt / TILT_BLEND);
+  const o = view.projection([0, 0]);
+  if (!(strength > 0) || !o) return;
+  const r = radiusLy / lightYearsPerPixel(view), colour = look.str('grid.colour');
+  ctx.save();
+  const grad = ctx.createRadialGradient(o[0], o[1], 0, o[0], o[1], r);
+  grad.addColorStop(0, rgba(colour, 0.05 * strength));
+  grad.addColorStop(0.8, rgba(colour, 0.09 * strength));
+  grad.addColorStop(1, rgba(colour, 0.16 * strength));
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(o[0], o[1], r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = rgba(colour, 0.55 * strength);
+  ctx.lineWidth = 1.6 * view.unit;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * The top and bottom of the map's layer in the tilt view: two faint outlines of the map, one above
+ * the table and one below (broken), joined by four posts. Drawn straight on the frame.
+ */
+export function drawLayerEdges(ctx: CanvasRenderingContext2D, view: View, cfg: { radiusLy: number; slabHeight: number; slabReach: number }, look: Look): void {
+  const lean = Math.min(1, view.tilt / TILT_BLEND);
+  const o = view.projection([0, 0]);
+  if (!(lean > 0) || !o) return;
+  const u = view.unit, r = cfg.radiusLy / lightYearsPerPixel(view);
+  const colour = look.str('depth.stalkColour'), alpha = 0.5 * lean * Math.max(0.4, look.num('depth.stalkOpacity'));
+  const top = cfg.slabHeight + cfg.slabReach, bottom = cfg.slabHeight - cfg.slabReach;
+  ctx.save();
+  ctx.strokeStyle = rgba(colour, alpha);
+  ctx.lineWidth = 1.2 * u;
+  for (const h of [top, bottom]) {
+    ctx.save();
+    ctx.translate(0, -h * view.rise);
+    applyFloor(ctx, view);
+    ctx.beginPath(); ctx.arc(o[0], o[1], r, 0, Math.PI * 2);
+    ctx.restore();
+    ctx.setLineDash(h === bottom ? [6 * u, 5 * u] : []);
+    ctx.stroke();
+  }
+  // Posts at the left and right ends of the table, where they never cross it.
+  ctx.setLineDash([2 * u, 4 * u]);
+  const c = floorToScreen(view, o[0], o[1]);
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(c[0] + side * r, c[1] - top * view.rise); ctx.lineTo(c[0] + side * r, c[1] - bottom * view.rise); ctx.stroke();
   }
   ctx.restore();
 }

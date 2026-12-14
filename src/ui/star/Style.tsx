@@ -9,7 +9,7 @@ import { TextField } from './StarInspector.tsx';
 import { MapRenderer, type PassName } from '../../render-engine/map-renderer.ts';
 import { makeView } from '../../render-engine/camera.ts';
 import { shownStars } from '../../render-engine/stars.ts';
-import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
+import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, DEPTH_FOR, SLAB_MIN_REACH, SLAB_MAX_REACH, SLAB_MAX_HEIGHT, type StarMapSettings } from '../../world-model/star-map.ts';
 import type { Star } from '../../world-model/stars.ts';
 import { isPower } from '../../star-borders/settings.ts';
 import {
@@ -422,19 +422,48 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
       <label className="check" title="The map is flat: each star is shown where it lies over the map's plane. This writes how far above (↑) or below (↓) that plane it really is, in light-years.">
         <input type="checkbox" data-testid="star-heights-toggle" checked={cfg.heights} onChange={(e) => opt({ heights: e.target.checked })} /> Heights after the names
       </label>
-      <label className="check" title="A line from each star to its real height at the map's own scale: up for above the plane, down and dashed for below.">
+      <label className="check" title="Seen from above: a line from each star to its real height at the map's own scale, up for above the plane, down and dashed for below. (In the tilt view the chosen stars always stand on stalks.)">
         <input type="checkbox" data-testid="star-stalks-toggle" checked={cfg.stalks} onChange={(e) => opt({ stalks: e.target.checked })} /> Height stalks
       </label>
-      {(cfg.stalks || cfg.heights) && (
-        <label title="Limit heights and stalks to the stars of one group">Heights and stalks for<select data-testid="star-depth-for" value={cfg.depthFor} onChange={(e) => opt({ depthFor: e.target.value })}>
-          <option value="all">All stars</option>
-          {scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}” ({g.members.size})</option>)}
-        </select></label>
+      <label title="Which stars get a height after their name and a stalk. In the tilt view (the Tilt view button on the map) these are the stars joined to the map by a stalk.">Heights and stalks for<select data-testid="star-depth-for" value={cfg.depthFor} onChange={(e) => opt({ depthFor: e.target.value })}>
+        {DEPTH_FOR.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        {scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}” ({g.members.size})</option>)}
+      </select></label>
+      <h4>The map’s layer</h4>
+      <p className="muted small">A slice of space round a height you choose. It can thin the map down to the stars in it, and it can make the borders count only those stars.</p>
+      <label title="Show every star, or only the stars inside the layer: the others can be dimmed or left out altogether (their names and the routes to them go with them)">Stars outside the layer<select data-testid="star-slab" value={cfg.slab} onChange={(e) => opt({ slab: e.target.value as StarMapSettings['slab'] }, 'Change which stars the layer shows')}>
+        <option value="off">Shown as ever</option>
+        <option value="faint">Dimmed</option>
+        <option value="hide">Left out</option>
+      </select></label>
+      <label className="check" title="Borders are normally worked out from every held star, wherever it lies in depth (the footprint). With this on, only held stars inside the layer claim space. Every held star keeps its ring in its holder’s colour.">
+        <input type="checkbox" data-testid="star-slice-toggle" checked={cfg.slice} onChange={(e) => opt({ slice: e.target.checked }, e.target.checked ? 'Borders count only the stars in the layer' : 'Borders count every held star')} /> Borders count only the stars in the layer
+      </label>
+      {(cfg.slab !== 'off' || cfg.slice) && (
+        <>
+          <LayerSlider label="Height of the layer" hint="Where the middle of the layer lies: 0 is the map itself, above it is up, below it is down" value={cfg.slabHeight} min={-Math.max(10, cfg.radiusLy)} max={Math.max(10, cfg.radiusLy)} hardMin={-SLAB_MAX_HEIGHT} hardMax={SLAB_MAX_HEIGHT} step={0.5} onCommit={(n) => opt({ slabHeight: n }, 'Move the layer')} testId="star-slab-height" />
+          <LayerSlider label="It reaches above and below" hint="How far the layer reaches above and below its height, in light-years" value={cfg.slabReach} min={SLAB_MIN_REACH} max={Math.max(20, cfg.radiusLy)} hardMin={SLAB_MIN_REACH} hardMax={SLAB_MAX_REACH} step={0.5} onCommit={(n) => opt({ slabReach: n }, 'Change how thick the layer is')} testId="star-slab-reach" />
+          <p className="muted small" data-testid="star-slab-count">{scene.stars.filter((x) => x.visibility !== 2 && Math.abs(x.height - cfg.slabHeight) <= cfg.slabReach + 1e-9).length} of {scene.stars.filter((x) => x.visibility !== 2).length} stars lie in the layer. Turn on Side view on the map to see it from the side.</p>
+        </>
       )}
     </div>
   );
   if (cat === 'motion') return <p className="muted small">How each change of border plays (a fade, a sweeping front, a bloom) is chosen per change, in Territory mode. These settings are for the bright line of a sweeping front.</p>;
   return null;
+}
+
+/** A slider with its number beside it, for the layer's height and reach. The map follows when the slider is let go. */
+function LayerSlider({ label, hint, value, min, max, hardMin, hardMax, step, onCommit, testId }: { label: string; hint: string; value: number; min: number; max: number; hardMin: number; hardMax: number; step: number; onCommit: (n: number) => void; testId: string }) {
+  const [live, setLive] = useState<number | null>(null);
+  const save = () => { if (live !== null && live !== value) onCommit(live); setLive(null); };
+  return (
+    <label title={hint}>{label} (light-years)
+      <span className="row plain nowrap">
+        <input type="range" min={min} max={max} step={step} value={Math.max(min, Math.min(max, live ?? value))} onChange={(e) => setLive(Number(e.target.value))} onPointerUp={save} onKeyUp={save} onBlur={save} data-testid={`${testId}-slider`} />
+        <NumberField value={live ?? value} min={hardMin} max={hardMax} step={step} onCommit={onCommit} testId={testId} />
+      </span>
+    </label>
+  );
 }
 
 /** Colours for the powers: palettes to deal out, and a warning where two powers look alike. */

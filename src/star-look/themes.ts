@@ -63,6 +63,7 @@ const BASE: LookValues = {
   'legend.size': 1, 'legend.panelOpacity': 0.62, 'legend.margin': 24,
 
   'depth.stalks': 'star', 'depth.stalkColour': '#c9d6f5', 'depth.stalkOpacity': 0.8, 'depth.stalkWidth': 1.4,
+  'depth.feet': true, 'depth.restStalks': 0, 'depth.tint': 0, 'depth.tintReach': 25, 'depth.tiltAngle': 55, 'depth.floor': 0.5,
 
   'motion.frontColour': 'power', 'motion.frontOne': '#ffe9a6', 'motion.frontGlow': 0.6,
 };

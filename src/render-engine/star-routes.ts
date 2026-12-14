@@ -3,8 +3,8 @@
 // rest of the renderer nothing here is stored and nothing is random: cloud textures come from fixed
 // arithmetic on each region's id, so every machine, the preview and every frame of an export agree.
 import type { View } from './camera.ts';
-import { lightYearsPerPixel } from './camera.ts';
-import { laneShape } from './stars.ts';
+import { lightYearsPerPixel, standPoint, floorToScreen, floorReach } from './camera.ts';
+import { laneShape, TILT_BLEND } from './stars.ts';
 import { planeToLonLat } from '../world-model/star-map.ts';
 import type { Star } from '../world-model/stars.ts';
 import {
@@ -18,10 +18,16 @@ import { gregorian, type Instant } from '../core-time/index.ts';
 
 type P = [number, number];
 
-/** A place on the map (light-years) as a point of the picture (before the frame is turned). */
-function screenOf(view: View, x: number, y: number): P | null {
+/** A place on the map (light-years) as a point of the flat picture: for what lies on the map itself and is drawn through the floor (see camera.ts applyFloor). */
+function floorOf(view: View, x: number, y: number): P | null {
   const p = view.projection(planeToLonLat(x, y));
   return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null;
+}
+
+/** A place on the map (light-years), `height` above or below it, as a point on screen: for what stands upright. */
+function screenOf(view: View, x: number, y: number, height = 0): P | null {
+  const [lon, lat] = planeToLonLat(x, y);
+  return standPoint(view, lon, lat, height);
 }
 
 function dashes(kind: string, w: number): number[] {
@@ -68,7 +74,7 @@ interface Leg {
   jump: boolean;
 }
 
-/** A route as it was last drawn, for picking it with the mouse (points before the frame is turned). */
+/** A route as it was last drawn, for picking it with the mouse (points on screen). */
 export interface DrawnRoute { id: string; pts: P[] }
 
 function stepLengths(pts: P[]): { steps: number[]; screen: number } {
@@ -100,9 +106,11 @@ function smoothThrough(pts: P[], n = 14, closed = false): P[] {
 
 /** The stretches of a route on screen. Stretches to a star that is not shown are left out. */
 function legsOf(route: Route, points: StopPoint[], view: View, rl: RouteLook, shown: Set<string>): Leg[] {
-  const pxPerLy = 1 / lightYearsPerPixel(view);
+  // Arcs show depth on a map seen from above. On a tilted map the stops stand at their real heights
+  // and the line between them is the real one, so the arcs flatten out as the map is laid back.
+  const pxPerLy = (1 / lightYearsPerPixel(view)) * (1 - Math.min(1, view.tilt / TILT_BLEND));
   const seen = (p: StopPoint) => !p.star || shown.has(p.star.id);
-  const scr = points.map((p) => screenOf(view, p.x, p.y));
+  const scr = points.map((p) => screenOf(view, p.x, p.y, p.height));
   const dist = legDistances(points);
   const legs: Leg[] = [];
   if (route.path === 'free') {
@@ -474,7 +482,7 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
     if (p.kind !== 'range' || !p.visible || !openAt(p, d.t)) continue;
     const at = placePoint(p, d.byId);
     if (!at || (at.star && !d.shown.has(at.star.id))) continue;
-    const c = screenOf(view, at.x, at.y);
+    const c = screenOf(view, at.x, at.y, at.height);
     if (!c) continue;
     const pl = d.look.place(p.id, p.kind), r = p.radius * pxPerLy;
     ctx.save();
@@ -489,7 +497,7 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
       ctx.strokeStyle = rgba(pl.colour, 0.85);
       for (const s of withinRange(at.star, p.radius, d.stars, at.star.id)) {
         if (!d.shown.has(s.id)) continue;
-        const q = screenOf(view, s.x, s.y);
+        const q = screenOf(view, s.x, s.y, s.height);
         if (q) { ctx.beginPath(); ctx.arc(q[0], q[1], 7 * u, 0, Math.PI * 2); ctx.stroke(); }
       }
     }
@@ -518,7 +526,7 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
     if (!p.visible || !openAt(p, d.t) || p.kind === 'range') continue;
     const at = placePoint(p, d.byId);
     if (!at || (at.star && !d.shown.has(at.star.id))) continue;
-    const c = screenOf(view, at.x, at.y);
+    const c = screenOf(view, at.x, at.y, at.height);
     if (!c) continue;
     const pl = look.place(p.id, p.kind);
     if (p.kind === 'text') {
@@ -576,7 +584,7 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
 
 // ---------------------------------------------------------------- regions
 
-/** A region as it was last drawn, for picking it with the mouse. */
+/** A region as it was last drawn, for picking it with the mouse (its outline on screen). */
 export interface DrawnRegion { id: string; ring: P[] }
 
 export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look }
@@ -607,7 +615,10 @@ export class RegionPainter {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     const pad = soft + ragged * pxPerLy + 4;
-    x0 = Math.max(-view.width, x0 - pad); y0 = Math.max(-view.height, y0 - pad); x1 = Math.min(2 * view.width, x1 + pad); y1 = Math.min(2 * view.height, y1 + pad);
+    // Only what the frame can show, with room to spare (a turned or tilted map shows further out).
+    const cx = view.width / 2, cy = view.height / 2, far = floorReach(view);
+    const rx = Math.max(1.5 * view.width, far + pad), ry = Math.max(1.5 * view.height, far + pad);
+    x0 = Math.max(cx - rx, x0 - pad); y0 = Math.max(cy - ry, y0 - pad); x1 = Math.min(cx + rx, x1 + pad); y1 = Math.min(cy + ry, y1 + pad);
     const w = x1 - x0, h = y1 - y0;
     if (!(w > 1 && h > 1)) return null;
     const cols = Math.max(16, Math.min(260, Math.round(w / 3))), rows = Math.max(16, Math.min(260, Math.round((cols * h) / w)));
@@ -645,7 +656,10 @@ export class RegionPainter {
     return kept;
   }
 
-  /** Every region open at the moment: soft nebulae, striped hazards, dark rifts and tinted zones, with their names. */
+  /**
+   * Every region open at the moment: soft nebulae, striped hazards, dark rifts and tinted zones, with
+   * their names. Regions lie on the map: this draws the flat picture (the canvas is set with applyFloor).
+   */
   draw(ctx: CanvasRenderingContext2D, view: View, d: RegionDrawing): DrawnRegion[] {
     const out: DrawnRegion[] = [];
     const u = view.unit, look = d.look;
@@ -654,11 +668,11 @@ export class RegionPainter {
       if (!region.visible || !openAt(region, d.t)) continue;
       const outline = regionOutline(region, d.byId);
       if (outline.length < 3) continue;
-      let ring = outline.map(([x, y]) => screenOf(view, x, y)).filter((p): p is P => !!p);
+      let ring = outline.map(([x, y]) => floorOf(view, x, y)).filter((p): p is P => !!p);
       if (ring.length < 3) continue;
       // A region drawn by hand is smoothed into a natural curve; one wrapped round stars is round already.
       if (region.points) ring = smoothThrough(ring, 8, true);
-      out.push({ id: region.id, ring });
+      out.push({ id: region.id, ring: ring.map(([x, y]) => floorToScreen(view, x, y)) });
       const rl = look.region(region.id, region.kind);
       const key = `${view.key}|${region.id}|${JSON.stringify(outline)}|${rl.colour}|${rl.fill}|${rl.clouds}|${edge}|${region.kind}`;
       const body = this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key);
@@ -882,10 +896,9 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
   // ---- Compass: towards the galactic centre (the top of the map), turned with the camera
   if (look.on('legend.compass')) {
     const size = LEGEND_TEXT * u * scale, r = 22 * u * scale;
+    // The direction on screen of "up the map": it turns with the camera, and leans as the map is laid back.
     const o = screenOf(view, 0, 0), up = screenOf(view, 0, 10);
-    const turn = (view.rotation * Math.PI) / 180;
-    const a0 = o && up ? Math.atan2(up[1] - o[1], up[0] - o[0]) : -Math.PI / 2;
-    const a = a0 + turn;
+    const a = o && up ? Math.atan2(up[1] - o[1], up[0] - o[0]) : -Math.PI / 2;
     const word = f.real ? 'Galactic centre' : 'Coreward';
     ctx.font = `600 ${size.toFixed(1)}px ${font}`;
     const w = Math.max(r * 2, ctx.measureText(word).width) + pad * 2, h = r * 2 + size * 1.6 + pad * 1.6;

@@ -552,3 +552,85 @@ break-away (split), merger, and change of reach.
 - Not in this stage, by decision: dragging stops or region points with the mouse after the route or region is made
   (the panels reorder and remove stops, and Undo covers mistakes); a traveller that waits at stops; routes that
   follow the shortest path through a network by themselves.
+
+### D44. The tilt view: a map laid back, with no perspective (star maps overhaul, stage 6; 14 December 2026)
+
+- **What it is.** A star map's camera has a fourth number beside position, zoom and turn: **tilt**, from 0 (seen
+  from straight above, as before) to 75 degrees. A tilted map lies back like a table top; each star stands above or
+  below its place on the map by its real height, at the map's own scale. Planet maps never tilt.
+- **No perspective** (the plan's choice, and the reference essay's). Far things are the same size as near things:
+  a light-year across the screen is the same everywhere, a light-year up the map is shortened by the cosine of the
+  tilt everywhere, and a light-year of height is the sine of the tilt everywhere. Measured distances stay true.
+- **Two ways of drawing.** The renderer draws a star map as two kinds of thing. *What lies on the map* (grid, the
+  table, regions, territory fills and borders, territory names, labels) is drawn exactly as in the top view and
+  laid back by one transformation of the canvas, so every border style, glow and pattern works in the tilt view
+  without being written twice. *What stands upright* (stars, their names, stalks, routes, places, range rings) is
+  placed point by point at its height and drawn at its usual size, facing the viewer. Symbols and lettering are
+  never squashed.
+- **Names and symbols stay upright when the map is turned.** Before this stage a turned star map turned its star
+  names with it. Now a turn (with or without tilt) moves the stars and leaves their names level. With no turn and
+  no tilt nothing changes, and the pictures of earlier stages are the same pixel for pixel.
+- **The background is not laid back.** Clouds, dust and paper turn with the map but stay flat behind it, like a
+  backdrop; grain, darkened corners and scan lines belong to the frame.
+- **The table.** In the tilt view a faint disc with a rim shows the map's own extent, so the eye has a floor to
+  read heights against. Its strength is a setting of the look ("The table"); it is not drawn in the top view.
+- **From the top view to the tilt view without a jump.** The cues of the top view (stalks ending in a small bar,
+  routes that arc with depth) give way to the tilt view's own (stalks from the map up to the star, routes that run
+  straight between stars at their real heights) over the first 12 degrees of tilt.
+- **Stalks.** In the tilt view a stalk joins a star to its place on the map: solid above, broken below, with a
+  small mark on the map where it stands. Which stars have one is the map's "Heights and stalks for" setting, which
+  now offers all stars, major stars and capitals, capitals only, stars with a name of their own, or one group. The
+  stars not chosen can keep a fainter stalk (a setting of the look, off by default). **A crowd is drawn finer:**
+  past sixty stalks, those of ordinary stars are drawn thinner and fainter the more there are (never below a fifth
+  of their strength), so hundreds read as a hatching that shows the shape of the field; major stars and capitals
+  keep their full stalk.
+- **Export quality** (the user's answer to question 5). The tilt view is drawn by the same code on screen and in
+  export, at any size, and every pass (stars, routes, borders and the rest) is drawn tilted the same way, so the
+  passes still stack to exactly the full picture (checked by the star-map interface test).
+
+### D45. The map's layer, the slice for borders and the depth tint (star maps overhaul, stage 6)
+
+- **One layer, two uses.** A star map has a *layer*: the space within a chosen distance above and below a chosen
+  height (by default 10 light-years either side of the map itself). It is a fact of the map, kept with its other
+  settings, and is used two ways, each off by default:
+  - **Slab** ("Stars outside the layer"): shown as ever, dimmed, or left out. Leaving out applies to major stars
+    and capitals too, unlike the brightness limit: the layer is about where a star is, not which star it is.
+  - **Slice** ("Borders count only the stars in the layer"): borders are worked out from the held stars in the
+    layer alone. Nothing about who holds what changes: every held star is still held, still counted for its power
+    and still wears its owner's ring; a star outside the layer simply claims no space on this map. The footprint
+    (every held star counts, whatever its height) stays the default, as D33 had it.
+- **One height for both**, rather than a slab height and a slice height: what the map shows and what its borders
+  count are then always the same piece of space, and one slider moves both.
+- **Why facts and not look.** The layer changes which stars are on the map and where the borders run, so it
+  belongs with the map's facts (like the brightness limit), is undone like them, and a change of theme never moves
+  it. How strongly the tint and the table show is look.
+- **Depth tint** (look, off by default). Stars above the map are drawn larger and brighter, stars below smaller and
+  dimmer; a star on the map is as ever. Two settings: strength, and the height at which the whole effect is
+  reached (25 light-years by default). It works in the top view and in the tilt view.
+- **Six new settings of the look**, all in Depth (182 in all): mark where each stands, stalks of the other stars,
+  tint strength, tint reach, how far the Tilt button lays the map back (55 degrees by default), the table.
+- **In the tilt view the layer is drawn**: when the slab or the slice is on, the outline of the map is drawn at the
+  layer's top and at its bottom (broken), with two posts between, so the piece of space can be seen.
+
+### D46. Working with depth (star maps overhaul, stage 6)
+
+- **Two buttons beside the zoom buttons**: "Tilt view" (lays the map back to the angle set in the look; pressed
+  again, "Top view", lays it flat; a turn is kept until "Straighten") and "Side view". While the map is tilted or turned a small
+  panel holds a Tilt slider, a Turn slider, "Straighten" and the "Stalks" chooser, because the first thing a tilted
+  map of many stars needs is fewer stalks.
+- **By mouse**: dragging with the middle button, or with Alt and the right button, turns and tilts the map; Alt,
+  Shift and the wheel tilts it.
+- **Editing in the tilt view** (as planned): pointing, selecting, box and lasso selection, claiming, moving stars,
+  laying routes, placing places and measuring all work on the stars where they stand. A click picks the star whose
+  drawn position is nearest. **Drawing areas by hand stays in the top view**: the area brush, the precise shape
+  tool and border-point editing say so in a short message and leave a tilted map alone. New stars and places are
+  put on the map's own plane (height 0); a star's height is set in its panel.
+- **The side strip** ("Side view"). A narrow band under the map shows every star in view from the side: straight
+  below its place on the map, at its height, on a scale that ends at a round number of light-years. It is linked to
+  the map both ways: pointing at a star in either rings it in the other, and a click in the strip selects it. The
+  layer shows as a band. It is an aid for the screen only and is never exported.
+- **Shots.** A shot's start and end views carry tilt; a shot between a flat view and a tilted one lays the map back
+  steadily, and a turn with tilt reveals depth through motion. The shot panel has a "Tilt (degrees)" box beside
+  the turn. Multi-key moves and the rest of the shot work are stage 7.
+- Not in this stage, by decision: perspective; dragging the layer's edges on the map or in the strip (the sliders
+  in Style > Depth do it); drawing areas in the tilt view.

@@ -1,7 +1,7 @@
 # Map Maker — Star maps overhaul: design and plan
 
 **Status: approved by the user on 13 December 2026, with the answers recorded under "Your answers" at the end.
-Stages 1 (foundations), 2 (borders from stars) and 3 (changing borders) are built; stages 4 to 8 are not started.** Written 13 December 2026.
+Stages 1 to 6 (foundations, borders from stars, changing borders, the look, routes and places, depth) are built; stages 7 and 8 are not started.** Written 13 December 2026.
 
 This is the design and plan for the next version of star maps. The star maps that exist today are described in
 `DEVELOPMENT.md` and decisions D23 to D27 in `DECISIONS.md`. The mock-up pictures were made by the throwaway
@@ -18,7 +18,7 @@ The overhaul turns star maps from a hand-drawn layer into a purpose-built tool: 
 - **Depth** gains a tilt view where stars stand at their true height.
 - **Stars** become things you can add, rename, hide, group and generate.
 
-The border method was tried on the 978 real stars for this plan, and the pictures in this document come from that trial. The build is split into eight stages, borders first. The seven questions that closed the plan have been answered; the answers, and what they changed, close the document. Stages 1 and 2 are built.
+The border method was tried on the 978 real stars for this plan, and the pictures in this document come from that trial. The build is split into eight stages, borders first. The seven questions that closed the plan have been answered; the answers, and what they changed, close the document. Stages 1 to 6 are built; stages 7 and 8 are not started.
 
 ![Mock-up of a finished star map: five coloured territories with glowing borders on the real nearby stars](star-maps-plan/hero.jpg)
 
@@ -26,7 +26,7 @@ Mock-up from the trial: five invented powers on the real stars, in the Deep Fiel
 
 ## Where star maps stand today
 
-This section describes star maps as they were when the plan was written, before stage 1. Stage 1 has since dealt with the Stars, Drawing reliability and Workspace rows.
+This section describes star maps as they were when the plan was written, before stage 1. Stage 1 has since dealt with the Stars, Drawing reliability and Workspace rows. Stage 2 has since replaced hand-drawn borders with borders worked out from the stars each power holds. Stage 3 has since added the tools that change borders over time, and borders that move between dates. Stages 4, 5 and 6 have since added the look and its themes, routes, places and regions, and the tilt view with the other depth aids.
 
 Star maps work today as a first version: real stars, hand-drawn territory, dated changes and film export. The weak points are territory, looks and the workspace.
 
@@ -479,7 +479,7 @@ You try the result on your own project before the next stage starts.
 | 3. Changing borders (**built**) | Wave, front, split, merge, retreat, reach change. The five change styles. Ghost, gains and losses, history ribbon | Large |
 | 4. The look (**built**) | The ten style categories and four levels. Six themes. Glows, curved names, shipped typefaces, theme files | Large |
 | 5. Routes, places, regions (**built**) | Multi-stop routes with types and dates, networks, journeys. Places, regions, sector grids, legend and title block | Medium |
-| 6. Depth | Tilt view, slab, depth tint, side strip, slice | Medium |
+| 6. Depth (**built**) | Tilt view, slab, depth tint, side strip, slice | Medium |
 | 7. Shots and export | Tilt and turn camera moves, focus, timed reveals, a look for each shot, new layers and mattes, stills | Medium |
 | 8. More stars | The real catalogue out to 100 light-years, kept exact. Spreadsheet import of your own star lists. Re-centring and re-orienting | Medium |
 
@@ -655,4 +655,41 @@ Not in stage 5:
 - **Shortest paths.** Routes do not find the shortest path through a network by themselves.
 - **Crowded names.** Place names keep clear of each other, but not yet of star names or of the distances written on routes.
 - **Depth.** The tilt view and the other depth aids are stage 6.
+- **Planet maps** keep their earlier screen.
+
+### Stage 6 as built
+
+Built on 14 December 2026. Open a star map. Two new buttons sit beside the zoom buttons at the bottom left of the map: **Tilt view** and **Side view**. Every depth aid is off until you turn it on. What you can try:
+
+- **Tilt view.** Press the button and the map lies back like a table top. Each star stands above or below its place on the map at its real height, joined to it by a thin stalk: solid above the map, broken below, with a small mark where it stands. Territory, the grid and regions lie on the table; stars, their names, routes and places stand upright and keep their size. There is no perspective, so far things are as large as near things and distances stay true.
+- **Tilt and turn.** While the map is tilted a small panel shows a **Tilt** slider (up to 75 degrees), a **Turn** slider and **Straighten**. With the mouse: drag with the middle button (or hold Alt and drag with the right button) to turn and tilt together; Alt, Shift and the wheel tilts. **Top view** lays the map flat again.
+- **Fewer stalks.** The **Stalks** chooser in the same panel says which stars get one: all stars, major stars and capitals, capitals only, stars with a name of their own, or one of your groups. When very many stars have a stalk, the stalks of ordinary stars are drawn finer and fainter so they do not hide the map.
+- **Working in the tilt view.** Pointing at stars, selecting (one, a box, a lasso), claiming, moving, laying routes, putting down places and measuring all work on the stars where they stand. Drawing areas by hand stays in the top view; the tools say so if you try.
+- **Side view.** A narrow strip opens under the map and shows every star in view from the side: straight under its place on the map, at its height, with the scale in light-years at the left. Point at a star in the strip and it is ringed on the map, and the other way round; a click in the strip selects the star.
+- **Style > Depth** holds the rest:
+  - **Heights and stalks for**: the same chooser as in the tilt panel. It also decides which stars have their height written after their name and which have a stalk in the top view.
+  - **The map's layer**: a slice of space round a height you choose, with one slider for its height and one for how far it reaches above and below. A line underneath says how many stars lie in it.
+    - **Stars outside the layer** (the slab): shown as ever, dimmed, or left out.
+    - **Borders count only the stars in the layer** (the slice): the borders are worked out from the held stars in the layer alone. Nobody loses a star: every held star is still held, still counted and still ringed in its owner's colour.
+    - In the tilt view the top and the bottom of the layer are drawn as two outlines, so you can see the piece of space you have chosen; in the side view it shows as a band.
+  - **Stalks**: colour, strength, width, the mark where each star stands, and a fainter stalk for the stars not chosen.
+  - **Depth tint**: stars above the map are drawn larger and brighter, stars below smaller and dimmer. Strength, and the height at which the whole effect is reached.
+  - **Tilt view**: how far the Tilt view button lays the map back, and how strongly the table shows.
+- **Shots.** A shot's start and end views remember tilt and turn, and the shot panel has a **Tilt (degrees)** box. A shot from a flat view to a tilted one lays the map back steadily; add a turn and the depth shows through the motion. Every export pass is tilted the same way, and the passes still stack to exactly the full picture.
+
+Different from the plan as written:
+
+- **One layer for slab and slice.** The plan described a slab and a slice separately. They share one height and one thickness, so what the map shows and what its borders count are always the same piece of space.
+- **The side strip is under the map**, not beside it, so each star sits straight under its place on the map.
+- **Names stay level when the map is turned.** Star names and symbols no longer turn with a turned map; they stay upright and readable. A map that is neither turned nor tilted is drawn exactly as before.
+- **Crowded stalks fade.** The plan asked for stalks on chosen stars only. That choice is there; in addition a crowd of stalks is drawn finer, so "all stars" is still usable on a map of hundreds.
+
+Not in stage 6:
+
+- **Names on the table.** Territory names and free labels lie on the table with the map, so at a steep tilt they are squashed. Star and place names are not.
+- **The background** turns with the map but is not laid back.
+- **Drawing in the tilt view.** Areas are not drawn by hand on a tilted map, and new stars and places go on the map's own plane; a star's height is set in its panel.
+- **Layer sliders** redraw the map when let go, not while dragged.
+- **The side strip** is for the screen only; it is never part of an export.
+- **Camera moves with more than a start and an end**, focus and timed reveals are stage 7.
 - **Planet maps** keep their earlier screen.
