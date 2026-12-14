@@ -190,6 +190,276 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   wheel goes on out, the Space maps laid over the globe (the solar system, the nearby stars, the Milky Way, each faded
   into the next; the sky never black between), the camera still among the stars there as the clock runs. **The five
   steps are done.**
+  (D389) **City maps: the whole city** (a design, not built): the building tools in a column on the left (step C0
+  moves today's two bars; `BuildBar` in `src/ui/components/FlatBuild.tsx`); a fourth form of template, the layout of
+  a city's main roads (six, from 24 real cities measured); old-town templates (15 walled towns); Skyline, the side
+  view and the tilted map (two real centres of towers); detail in two depths (the structure kept, the close-up drawn
+  from the kind, "Make real"); guides and symmetry; steps C0 to C6, about twenty sessions.
+  (D390) **Step C0, the tools to the left**: on a flat map in Map Studio the Tools panel draws `BuildTools`
+  (`FlatBuild.tsx`: the column of tools, and `FlatToolOptions` beside it) in place of the strip, and is 280 pixels
+  wide meanwhile (`buildToolsLeft`, `BUILD_TOOLS_W`; `Dock.tsx` widens the panel without changing the kept
+  layout); `FlatTop` puts the look and Send to… in the studios' bar; with the Tools panel out of view `App.tsx`
+  shows the bars along the top as before (`BuildBar`, the options bar). Pictures: `docs/research/city-maps/c0/`.
+  (D391) **City size**: things made in great numbers are kept by the square kilometre (`flat_chunk`,
+  `src/domain/flat-chunks.ts`; ids `<square>#<n>`; `addThings(…, { packed: true })`), things drawn by hand stay
+  rows. Read a map's things with `thingsIn` (a box), `eachThing`, `thingCount`, `packedCounts` (`flat.ts`):
+  `thingsOf` gives the rows only. `FlatPainter.scene()` chooses near, far (kept pictures from `chunkFar`,
+  `drawFar`) or exact (exports). Measured at 2.38 million things: `test/flat-city.test.ts`, D391.
+  (D428) While a map is dragged the kept pictures slide and only the strips they lack are drawn (the renderer's paint
+  region): `drawnBoxes` gives the painter each strip's plan box, `eachBox` cuts the drawing at it, and `scene()` takes
+  far or near from the whole view. `test/flat-strips.test.ts`.
+  (D429) Ask a city's squares without unpacking them: `chunkAsk(row)` (columns: kind, layer, details, order) and
+  `eachShape(row, fn)`; `findThings` does. `chunkYears(row)`, `mapYears`, `yearBand`: pictures are kept within a
+  band of years (`viewKey`; each far picture by its own squares' years; `test/flat-year-bands.test.ts`). A small
+  picture of the working view sets the painter's `sketch` (far pictures in steps, wait for `lastCity.pending`).
+  (D430) The three files of a flat map (`flatGltf`, `flatOsm`, `flatLayers`) take a plan box last: only the part
+  (`eachThingIn`); Export data gives the view's (`viewBox`). Limits: `GLTF_MOST`, `OSM_MOST`, `GPKG_MOST`.
+  (D431) **The city tools' kept interface test: `e2e/city-maps.e2e.ts`** (20 seconds; in `check-all.sh`). Add a step
+  there with a new city tool. The speed trial at city size: `docs/research/city-maps/kit/big-city.cjs`.
+  (D392) **Kinds of your own**: `src/domain/flat-kinds.ts` holds the starter kinds (the lists that were in
+  `flat-things.ts`), the project's own (`flat_kind`; a row with a starter's id is that starter changed; `gone`,
+  `into_id`), `kindsOf(world)`, `useKinds(world)` and the commands (`addKind`, `changeKind`, `deleteKind`,
+  `joinKind`, `resetKind`). `roadClass(id)`, `coverOf`, `buildingClass`, `nameKind` read the kinds in use: call
+  `useKinds(world)` first where a world is worked on outside the painter and the store. The interface:
+  `src/ui/components/FlatKinds.tsx` (`KindChooser` in the tools' panel, `SaveAsKind` in a thing's settings).
+  (D393) **Heights, levels, years, packs**: a thing's `props.height`, `floors`, `lvl` (its level), `built`, `gone`;
+  a map's `levels`, `front`, `others` in its flat settings. The painter draws what `seen` says (the timeline's year,
+  hidden levels) level by level (`eachLevel`); `MapRenderer.render` sets `flatPainter.year`. The interface:
+  `FlatLevels.tsx` (levels in Layers, a thing's height, level and years), `FlatLibrary.tsx` (the library and packs).
+  (D394) **Layouts**: `src/domain/flat-layout.ts` holds the six layouts (`LAYOUTS` with their fields,
+  `layoutDefaults`, `layoutLines`: pure geometry cut to the outline, the water and steep ground; `layOut`: the
+  command; `myLayouts`, `saveLayout`: rows of `flat_kind` with the block `layout`). The tool: the step `layout`
+  (`MAKE_STEPS` in `flat.ts`), `store.flatLayout` (the outline and centre while tried), `layoutTried` and
+  `keepLayout` in `flat-tool.ts`, the panel `FlatLayout.tsx`. A new maker goes the same way.
+  (D395) **Pens and lock**: a line kind's `water` (`overWater(k)`: bridge, tunnel, none) and `meets`
+  (`meetsOf(k)`: join, over, under) in `flat-kinds.ts`; `drawRoads` draws under, joining, over in that order and
+  a tunnel from `dryRuns`. A thing's `props.locked`: `updateThing` refuses new points, `removeThings` leaves it;
+  a maker must skip locked things. The pen's keys (Alt, I) are in `flat-tool.ts` (`pickUp`).
+  (D396) **Many at once, and stamps**: `src/domain/flat-stamps.ts` (`thingsInBox`, `thingsByIds`,
+  `transformThings`: move, turn, scale in one step, packed things re-homed, so ids change and are returned;
+  `lockThings`, `copyThings`, `addMany`; `stampOf`, `stampThings`, `placeStamp`, `saveStamp`: rows of `flat_kind`
+  with the block `stamp`). `store.flatMany` holds the ids chosen together (`chooseFlat`, `flatManyThings` in
+  `flat-tool.ts`; the drags `pick` and `move-many`); the step `stamp`; the panels in `FlatStamps.tsx`. A pack's
+  `saved` carries the rows of the blocks `stamp` and `layout` (`SAVED_BLOCKS` in `flat-kinds.ts`).
+  (D397) **Repeat**: `src/domain/flat-repeat.ts` (`repeatPlacements`: pure, from a place, the numbers and a
+  seed; `repeatGround`: water and what is built, indexed by 64 m cells; `repeatOnMap`). The step `repeat`;
+  `store.flatRepeat` (what was chosen when the tool was taken, as a stamp and as places, and the place tried);
+  `enterRepeat`, `repeatTried`, `keepRepeat` in `flat-tool.ts`; the panel `FlatRepeat.tsx`.
+  (D398) **Connect**: `src/domain/flat-connect.ts` (`connectGround`: heights, water, buildings; `connectWay`:
+  pure, a grid of some 50,000 cells over `connectBox`, A* with costs for water by the kind, buildings, room
+  beside both and slope, then straightened; `connectOnMap`: one line). The step `connect`; `store.flatConnect`
+  (the places); `connectTried`, `keepConnect` in `flat-tool.ts`; the panel `FlatConnect.tsx`.
+  (D399) **Guides and symmetry**: `src/domain/flat-guides.ts` (pure: `snapToGuides`; `symmetryOf`, the parts as
+  `SymOp`s (mirrored or not, then turned), `expandSymmetry`, `siblingsOf`, `followed`). A map's settings hold
+  `guides`, `guidesShown`, `snap` and `symmetry` (`{ guide, run }`). `addThings` puts a thing in every part
+  (`{ symmetry: false }`: as given); `updateThing`, `removeThings` and `transformThings` carry the other parts,
+  found where they must lie by the mark `props.twin` (`<run>:<n>`) and `props.twinAt`. In `flat-tool.ts`:
+  `guided` (every pen's place), the drag `guide`, the guides and the other parts' pointers on the overlay. The
+  step `guides` (`HELP_STEPS`); the panel `FlatGuides.tsx` (`SymmetryNote` in every tool's panel).
+  (D400) **Fill** (step C3, first part): `src/domain/flat-fill.ts` (`Recipe`; `FILL_TEMPLATES`, each naming
+  its real `family` in `numbers.json`; `fillArea`: pure, in the area's own frame: a grid of streets fitted to
+  the outline's box, cut to the outline and where `streetFree` says no; the blocks; buildings along each
+  block's edges by the recipe's `stand`; `joinEnds`: a street's ends carried on to the road they stop short of;
+  `plainRing`; `fillOnMap`: one step through `addMany`). The step `fill`; `store.flatFill` (the outline, and
+  `inset` for a clicked block, whose outline lies at the roads' edges); `fillPick`, `fillTried`, `keepFill` in
+  `flat-tool.ts`; the panel `FlatFill.tsx`. **The templates' test**: `docs/research/city-maps/real/made.ts`
+  (what each makes, written as a real sample) and `made.py` (measured by `measure.fabric`, beside the real
+  range; exit 1 if any is outside): run both after any change to a template or to `fillArea`.
+  (D401) Six templates. `Recipe.bent` (the grid's inner crossings moved by lot: streets are lines through
+  them, blocks the four-sided cells cut to the outline, a side `inner` where it lies on a street made here)
+  and `Recipe.askew` (each on its lot: the house turned, set back until its foremost corner is on the front
+  line; wall to wall: one lean a block, the back corners moved along the street). Both optional in a recipe
+  (absent: 0). `joinEnds` carries on the ends of lines of any number of points.
+  (D402) Seven templates. The stand `free`: per block, sizes drawn until `Recipe.cover` per cent of its ground
+  is reached, the biggest placed first, up to 160 tries each (by lot inside the block; `joined`: against one
+  placed before; `onFront`: on a side's front line). `made.ts` fills a whole number of blocks each way.
+  (D403) Templates of the user's own: rows of `flat_kind` with the block `recipe` (`myRecipes`, `saveRecipe`,
+  `deleteRecipe`; `recipeFrom` makes one read from a file whole; `sameRecipe`; `templateOf`: the app's by its
+  id, the user's as `my:` and its id), carried by packs (`SAVED_BLOCKS`). `store.flatFillPeek`: the template
+  pointed at; `fillShown` gives the recipe on the map. `fillLast`, `changeLastFill`: the last fill, while the
+  tables' revisions are as it left them, undone with its area put back.
+  (D406) Eight templates. `Recipe.closes` (per cent; optional, absent: 0): in `fillArea` the long streets are
+  laid in runs; a stretch between two crossings is by lot left shut at one end (`endAt`: how far from the
+  crossing it stops, and the quad of the house across its end, added after the blocks' buildings where
+  `Recipe.ends` and the stand allow). The blocks' faces are found from the streets as laid, so two blocks
+  join round a shut end. A house on its lot much narrower than the recipe's width (under six tenths) is held
+  to a depth of two and a half times its width, before and after the turn off square.
+  (D407) Fills remembered: `fillOnMap` with `remember` marks each thing (`props.fill`, the fill's id) and
+  writes a record (`Filled`: name, template, outline, inset, recipe, seed) in one row of `flat_tile` whose
+  `space_id` is the map's id and `#fill` (`i`: its number among the map's fills). `fillsOf` (latest first),
+  `fillThings`, `fillAt` (the latest whose outline holds the point and that still has things), `fillGoes`,
+  `takeOutFill`, `changeFillOnMap` (out and in, one step). A thing loses the mark when it is changed by hand:
+  in `updateThing` (anything but locking; `ownProps`), in `transformed` (moves, copies), in `stampOf`.
+  `store.flatFillOld` (the fill offered), `store.flatFill.again` (the fill being changed: `fillTried` gives
+  `repeatGround` and `joinEnds` a `not`, so its things count as not there; the overlay lays a veil of the
+  look's paper over the area and draws what stays, `filled.stays`); `fillOld`, `changeOldFill`,
+  `takeOutOldFill`, `fillOldBlock`, `cancelFill` in `flat-tool.ts`.
+- **"Like there"** (D408, `src/domain/flat-like.ts`): `likePlace(lines, buildings, outline, base)` (pure) and
+  `likeThere(world, spaceId, outline, base, ok)`. The streets' parts in or near the outline (pieces of 25 m);
+  the two ways they run (the length-weighted bearing, period 90°); each way's lines gathered by their offset,
+  the usual step a block's side; bent from the turn of the parts off their way (the straighter way); dead ends
+  from line ends well inside that meet no other line. Each building against the nearer of its two streets (a
+  corner to the long streets): width, depth, turn, front; walls shared by a grid of neighbours; the stand from
+  the share of shared walls, of houses on the cross streets, the spread of the fronts and long buildings lying
+  both ways; gaps and open lots along each side of each street between the streets across. `fillLike` in
+  `flat-tool.ts`; `flatTool.fill.like`; the template id `like` in the panel.
+- **Sites** (D414, `src/domain/flat-site.ts`): `SiteRecipe` (ground, edge, paths, trees, pitches, buildings,
+  aisles, stalls: kinds and numbers), `SITE_TEMPLATES` (seven, their hints quoting the measurements),
+  `siteFrom` (cleaned), `PITCH_SIZES`, `siteIn(outline, recipe, seed)` → `SiteMade` (areas, lines, buildings
+  and what to tell: hectares, metres of path, pitches, share built, stalls): a frame along the outline's long
+  side; buildings from one corner, pitches from the other; stalls in double rows; aisles as many as the width
+  holds; a path round inside the edge, then a grid or winding paths until the metres asked; lines cut where
+  they would cross a building or a pitch; tree clumps off everything. `siteOnMap` (one step, `Site: <name>`).
+  The step `site` in `MAKE_STEPS`; `flatTool.site` (`template`, `r`, `seed`, `pick`); the store's `flatSite`
+  (`space`, `outline`, `on`: the area clicked, which keeps its ground); `sitePlace`, `siteTried` (kept per
+  settings), `sitePick`, `keepSite` in `flat-tool.ts`; the panel `FlatSite.tsx`. Three starter kinds of land
+  (`pitch`, `parking`, `cemetery`). The measurements: `docs/research/city-maps/real/sites.py`, `sites.json`.
+- **Looks of your own** (D413, `src/domain/flat-looks.ts`): a row of `flat_kind` of the block `look`
+  (`SAVED_BLOCKS`), props `{ base, colours }`: `myLooks`, `myLook`, `addLook`, `changeLook` (a part given as
+  null goes back), `deleteLook`, `makeLookFor` (made and set on a map in one step), `coloursFrom` (cleaned),
+  `LOOK_PARTS` (what the panel shows). A map's settings carry `own` (the look's id; `look` is then its base).
+  The painter: `paletteOf(world, f)` (the base's palette with the colours changed, kept per revision of
+  `flat_kind`; `base` set on it) and `lookKey(world, f)` in the keys of the kept ground and far pictures.
+  The panel `FlatLooks.tsx` (`FlatLookDialog`, the dialog `flat-look`, at the side; `LookChooser` in the top
+  bar).
+- **Names from lists** (D412, `src/domain/flat-names.ts`): a list is a row of `flat_kind` of the block `names`
+  (`SAVED_BLOCKS`, so packs carry it): `nameLists`, `saveNameList`, `deleteNameList`, `namesFromText` (one to a
+  line, each once). `nameThings(world, spaceId, ids, list, { lot, more, again, show, seed })` names many in one
+  step: the biggest first, `namesInUse` (counted once per change of the tables) kept out; `show` (a name kind)
+  adds a text inside each closed outline (`insideOf`). `namesFor`, `moreLike` (names of several words joined
+  anew; one word: a chain of letters). The panel `FlatNames.tsx` (`NamesFromList` in the step Names;
+  `ManyNames` in the panel for many chosen); `flatTool.names.list/lot/again/more/show/seed`. Opening Names
+  keeps the things chosen (every other step lets them go).
+- **Find** (D411, `src/domain/flat-find.ts`): `Question` (the rules), `questionFrom` (checked), `findThings(world,
+  spaceId, q)` (ids; one walk through `eachThing`, kept by the tables' revisions and the question; `near` by
+  an index of the near things' pieces in squares, and the rings of areas and lakes), `keptQuestions`,
+  `keepQuestion`, `dropQuestion` (rows of `flat_tile` with `space_id = <map>#find`). `changeThings(world, ids,
+  patch)` in `flat-stamps.ts`: a setting given to many or taken away (null), packed or not, the locked left,
+  the fill's mark dropped. The panel `FlatFind.tsx` (`FindOptions`; `ManyChange`, shown in the panel for many
+  chosen); `flatTool.find.q`; the step `find` in `HELP_STEPS`.
+- **A wall, gates, a square** (D410, `src/domain/flat-walled.ts`): a recipe's `wall` (a line kind), `gates`
+  (a number) or `gateAt` (each so far round the outline, 0 to 1: the user's clicks), `square`. `fillArea` hands
+  such a recipe to `walledFill(fill, outline, r, seed, o)`: the plain fill inside `insetRing(outline,
+  wallRoom(r))`, then the square (the block nearest the middle: its buildings out, an area), the wall (the
+  outline in pieces between the gates, `FillMade.walls`), a street through each gate to the nearest street
+  (`FillMade.gates`: where they stand). `toggleGate` (a click on the wall), `ringDistance`. `fillOnMap` puts
+  areas and walls on the map with the rest; `saveRecipe` leaves `gateAt` out. In `flat-tool.ts`: the click on
+  the wall (the Fill press), `noGates` (a new place), the overlay's wall and gates.
+- **Strip** (D409, `src/domain/flat-strip.ts`): `Band` (land, line, row, gap), `STRIP_TEMPLATES`,
+  `stripAlong(line, bands, side, seed, {keepBuilding})` (pure: the line smoothed and made dense, each band's
+  edges the line moved sideways, folds left out, evened over half the distance; a row's houses set along its
+  front line), `drySide`, `toShore(line, wet, reach)` (each point to the water's edge across the line, the
+  offsets evened), `stripOnMap` (one step). `store.flatStrip` (the line), `flatTool.strip` (template, bands,
+  side, seed, shore); `stripPlace`, `stripTried` (cached), `stripSideNow`, `stripMoved`, `keepStrip` in
+  `flat-tool.ts`; the panel `FlatStrip.tsx`.
+  **D415**: bands `piers` (land out at the other side of the line, one every so far; far ends kept apart) and
+  `stops` (platforms beside the line); `both` in `stripAlong`'s options and on a template (band 1 on the line
+  itself, the rest at both sides; `flatTool.strip.side` 2); `stripRoom(bands, both)` (the whole width); the
+  starter line kind `trees` (style dots); eight more templates from `docs/research/city-maps/real/strips.json`.
+- **The close-up** (D416, `src/domain/flat-close.ts`): a line kind's `pave`, `lanes`, `treesEvery`, `lampsEvery`
+  (`RoadClass`; 0 or absent: none; a stored row is merged over its starter, so "none" is 0). `closeUpOf(kind)`,
+  `laneLines`, `closePlaces`, `closeSpots` (pure). Drawn in `drawRoads` of `flat-draw.ts` when the map's
+  `FlatSettings.close` is above 0 (`CLOSE_VERSION`; new maps have it, kept maps 0) and a metre is more than
+  1.2 pixels (whole from 2.4): per group pavements, then trees and lamps, under the carriageways; lane lines
+  after each road's fill. Spots are cached by thing. Not when `only` is set (Send to…); a thing with
+  `props.close === false` has none (kept for Make real). The tick: `flat-close` in `FlatTop`; the fields in
+  `FlatKinds.tsx`. A tick box in focus lets Ctrl shortcuts through (`App.tsx`).
+  **D417** (version 2): a building kind's `roof` (`front`, `ridge`, `across`, `hip`, `flat`; `roofOf(outline,
+  roof)` gives the lit and the shaded slopes and the lines; ridges and hips for four corners only, the front
+  being the outline's first side, where Fill and Strip start a house) drawn at the end of `drawBuildings`; a
+  land kind's `hedge` and `edgeTrees` (`edgeSpots`) drawn in `drawLand` inside the area's clip. `nearOf(x,
+  version)`: a map whose `close` is 1 shows the streets' part only.
+  **Make real** (D418, `src/domain/flat-real.ts`): `canMakeReal(thing, version)`, `closeAsThings` (pure: trees and
+  lamps as symbols with `plan` `crown` or `post` and a true `size`; a street's pavement an area `yard`; an area's
+  hedge a line `hedge` along `insetRing`; level and years carried; spots on other roads left out by a grid of the
+  roads near), `makeReal` (one step: the chosen marked `real: true`, the things added as rows; at most
+  `REAL_MOST`). The painter draws no pavement, trees or lamps for a road marked `real`, no hedge or edge trees
+  for an area; `drawSymbols` and `symbolPx` draw a symbol with `plan` true to size. The button: `FlatReal.tsx`
+  (in the chosen thing's and the many things' panels). Domain code that needs the map's kinds calls `useKinds`.
+  **Skyline and heights seen** (D419, `src/domain/flat-skyline.ts`): `skylineOf(world, space, peaks, ask)` is pure
+  (the buildings within the peaks' reach; `skyAt` the most a peak allows at a place, by the table `FALL` of real
+  skylines; each building's place by footprint and by a lot drawn from where it stands, ranked, so exactly the share
+  asked stays; `SPREAD` shapes the heights under the highest) and returns those that rise and those that go back;
+  `skylineOnMap` writes them in one step (`height` in whole metres and `sky: 1`; packed buildings through
+  `changePacked`, the fill's mark kept). The tool: step `skyline`, `store.flatSkyline` (the peaks), drags `reach` and
+  `peak` in `flat-tool.ts`, `skylineTried` (kept by a key with the tables' revisions; not worked out while dragging),
+  `keepSkyline` (joined with `setFlat({ heights: true })`), the panel `FlatSkyline.tsx`. The view: map settings
+  `heights` and `hour`; the painter's `buildingFill` (`heightStep`, `heightColour`), also for the far pictures'
+  specks (their `sig` carries it); `drawShadows` at the start of `drawBuildings` (each shadow filled by itself on a
+  sheet of its own, laid on once; `shadowOf(hour)` gives the throw for a height of 1). Ticks `flat-heights`,
+  `flat-hour` in `FlatTop`.
+  **The side view** (D420, `src/domain/flat-side.ts`): `sideView(world, space, line, band, ok)` is pure (the ground
+  under the line every `step`; each building within the band as an item `a`, `b` along the line, `base`, `top`,
+  `depth`; roads and areas on a level with a height as decks, their sides cut to the band; listed far to near; at
+  most `SIDE_MOST`), `sideItemAt`. The strip: `FlatSide.tsx` in `MapView`'s `.map-wrap` (a canvas; one scale across
+  and up times `tall`; a click `chooseFlat`, a top dragged `updateThing` with `height` and no `sky`). The line:
+  `store.flatSide` (transient), drawn by the drag `side` in the Skyline step when `store.flatSideDraw`; shown on
+  the map by `drawFlatOverlay` with any tool.
+  **The map tilted** (D421): the map setting `tilt`; `TILT` (where a height of 1 is drawn from its foot, on the
+  plan) and `lightOf(hour)` in `flat-skyline.ts`; the painter's `drawRaised` at the end of `drawBuildings` (both the
+  near and the middle branch): buildings with a height, sorted far to near along `TILT`, each its walls whose
+  outward side faces the viewer (`wallColour`: darker the less it faces the light) and its roof; not in the far
+  pictures, not in Send to…. The tick: `flat-tilt` in `FlatTop`.
+  **Working in a year** (D422): `src/domain/flat-years.ts`: `builtIn` (new things get `built`), `goneFrom` (things get
+  `gone`; those built that year or later are removed; locked stay; twins go along), `stoodIn` (what a fill replaces).
+  The tick `flat-from-year` (`WorkYear` in `FlatTop`) sets `store.flatFromYear` (transient); `workYear()` in
+  `flat-tool.ts` is the painter's year when ticked. `onLevel` (every way the interface adds things) applies `builtIn`;
+  `deleteFlat` (the Delete key and buttons) uses `goneFrom`; `fillTried` counts what stood as not there and `keepFill`
+  joins `goneFrom` with `fillOnMap` in one step. `flatKey` no longer ignores keys while a tick box has the focus.
+  **Years** (D423): `src/domain/flat-spread.ts`: `yearAt` (the earliest date whose outline holds a place; between it
+  and the date before by the distances to the two edges), `spreadOf` (buildings by their middle, lines by their first
+  part, areas wholly inside by their last corner; hand years, locked things and things gone before stay; `by`: how
+  many stand by each date), `spreadOnMap` (sets `built` and the mark `spr: 1`; packed things by `changePacked`). The
+  step `years`: `store.flatYears` (the outlines), `flatTool.years`; in `flat-tool.ts` `yearsPlace`, `nextYear`,
+  `yearsTried` (cached by key), `keepYears`, and the overlay (`yearShapes`: the trial's shapes gathered once in plan
+  metres and laid on the view by a transform; boxes when far). The panel: `FlatYears.tsx`. A thing's Built box clears
+  `spr`.
+  **The sea by year** (D424): `FlatGround.seas` (optional, sorted `{year, sea}`; cleaned by `flatOf`, left out when
+  empty), `seaIn(g, year)`, `flatIn(f, year)` (the settings with that year's sea; the same object when it is the map's
+  own), `seaFrom` (a year's level set or taken away, through `setFlat`). `flatOf` stays the map as stored (`setFlat`
+  writes it back whole). The painter's `under`, `overShapes`, `overTop` take `flatIn(flatOf(sp), this.year)`. The year
+  shown is also kept by `useYear` (set by the renderer each frame and by `flatHere`), read by `seaNow` in
+  `waterIndex`, `layoutGround` and `sideView`. The panel: `SeaLevels` in `FlatBuild.tsx`.
+  **3D and OSM files** (D425): `src/domain/flat-3d.ts`: `flatGltf(world, spaceId, year)` (a `Mesh` for each kind's
+  name: `prism` for buildings and lines with a height, ribbons for lines, `sheet` with `earClip` for areas and water,
+  the ground thinned to 400 heights a side, the sea; one buffer as base64 in the file; glTF's y up, north -z);
+  `src/domain/flat-osm.ts`: `flatOsm` (nodes and ways at latitude 0, longitude 0; `COVER_TAGS`, `ROAD_TAGS`,
+  `roadTags`). Both in `DataExportDialog` (`Search.tsx`: `data-gltf`, `data-osm`), written through the server's
+  `data-export` (which now takes `.gltf` and `.osm`). The validator and the viewer used for the check are not in the
+  repository (`gltf-validator`, `three`, in a scratch folder).
+  **The ground by year** (D426): in `flat-ground.ts`. Rows of `flat_tile` under the map's name with `#ground@<year>`
+  (`datedOf`, kept by the table's revision): each a tile whole, as it stands from that year on. `heightsOf(world,
+  spaceId, year = yearShown())` lays the map's own tiles, then each year's up to the year asked; its key ends with the
+  years in force (`|y1900,2000`), and `Heights.year` is the year asked. `writeTiles(…, from)`: the keeping seen takes
+  the new tile as it is, the others to be changed move by the difference (`from` null on a map with years: all of
+  them; a year: that year's, made from the one before it if new, and the later ones). `groundYears`, `groundYearGone`,
+  `groundIn` (the key of the years in force), `hasGroundTiles`. `sculptGround` (`from` in its options), `applyRecipe`,
+  `heightsFromPicture` take the year; the app gives `workYear()`. `FlatPainter.viewKey` names the year's sea and
+  `groundIn`, so the kept layers are drawn again when either changes (it named only the things' years: the fault of
+  D424); `groundKept` holds the last three ground pictures. The panel: `GroundYears` in `FlatBuild.tsx`. `findThings`
+  keeps its answers by the heights' key when the question is of the ground.
+  **GeoPackage** (D427): `src/domain/flat-gpkg.ts`: `flatLayers(world, spaceId, year)` (a layer for each kind's name
+  with its columns; `Ground: Contours` from `contourLines` of the year's heights; `GPKG_MOST`); `src/server/gpkg.ts`:
+  `writeGeoPackage(file, layers)` with `node:sqlite` (application id `GPKG`, version 10300; `gpkg_spatial_ref_sys`
+  with the file's own metric system `GPKG_SRS` 100000, `gpkg_contents`, `gpkg_geometry_columns`, `gpkg_extensions`; a
+  table a layer, `fid` and `geom`; `gpkgBlob`: the header with the envelope, then little-endian WKB, a polygon's ring
+  closed and counter-clockwise; an R-tree a layer filled as the rows go in, the standard's six triggers made
+  afterwards, since they call functions only a GIS tool has; `tableName` keeps layer names safe and apart). The
+  server's `data-export` takes `gpkg: { name, layers }` beside the text files; `Api.exportData(…, gpkg)`; the box
+  `data-gpkg` in `DataExportDialog`. Checked with GDAL (`pyogrio`) and GDAL's `validate_gpkg.py`, in a scratch folder,
+  not in the repository.
+- **Divide** (D404, `src/domain/flat-divide.ts`): `lotsOf` (an outline in its own frame: a row along each long
+  side cut across by widths drawn by lot, rows across the short ends, the inside; every lot cut to the outline;
+  the lines between are the dividers' parts inside the outline), `cutRing` (a ring cut along a line where it
+  passes from side to side, each part cut by the rest of the line), `divideOnMap`, `cutOnMap` (each several
+  commands, their diffs joined into one step). The step `divide`; `store.flatDivide`; `dividePick`,
+  `divideTried`, `keepDivide`, `cutAlong` in `flat-tool.ts`; the panel `FlatDivide.tsx`.
+- **A number painted over the map** (D405, `src/domain/flat-paint.ts`): "how dense", a grid of bytes (0 to 100;
+  `PAINT_CELLS` along the longer side) in one row of `flat_tile` whose id and `space_id` are the map's id and
+  `#dense` (so `heightsOf` never reads it). `paintOf`, `denseAt` (between the cells' middles), `builtAt` (by
+  lot from the place and the try), `painted` (a stroke, pure: also the picture of the stroke in hand),
+  `paintDense`, `clearPaint`. Fill reads it in `fillTried`'s `keepBuilding`; the brush is a `stroke` drag in
+  the step `fill` (`flatTool.fill.paint`, `dense`, `brush`).
 - **The Planet Studio's overhaul** (docs/PLANET_STUDIO_PLAN.md, approved 28 November 2026: a foundation that reacts,
   then a full-detail map, in 14 steps). **Step 1, a planet always on screen** (D257): the Studio opens on the planet
   **seen from space** (the land lit by its relief, the sea by its depth), **made by itself** on opening and after any

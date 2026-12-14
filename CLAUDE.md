@@ -5,12 +5,13 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **The work is on the branch `claude/nifty-pascal-tkzcet`**: on 10 December the main line (`claude/blissful-ride-vlwibx`)
-  joined with the globe, the planets' close-ups and the galaxy. `main` is old. Base work on it, or start yours from it
-  and name it here.
+- **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December 2026): all the branches joined there.
+  The main line (`claude/blissful-ride-vlwibx`, to D431: city maps) with `claude/nifty-pascal-tkzcet` (the globe,
+  views and links, the Mac build, own solar systems: its D389 to D408 renumbered D432 to D451). `main` is old. Base
+  work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D409.**
+  trying a thing again. **The next number is D452.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -84,8 +85,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Disasters**: done (D361–D367); pictures: `docs/research/disasters/`.
 - **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386).
   The plan's "later" waits for the user.
-- **City maps** (design D387, D388, `docs/CITY_MAPS_PLAN.md`): not built; four choices await the user. Real cities
-  measured: `docs/research/city-maps/real/`.
+- **City maps** (design D387 to D389, `docs/CITY_MAPS_PLAN.md`): steps C0 to C6 done (D390–D427); since then
+  speed, part exports, its test `e2e/city-maps.e2e.ts` (D428–D431). Real cities: `docs/research/city-maps/real/`.
 - **The globe** (D443 to D448, `docs/GLOBE_PLAN.md`): done. 60 fps first. A program reads 16 pictures at most
   (D437: Direct3D; the build's `check: globe`, 4 minutes).
 - **Views and links (the user, 11 December; plan D438, built D439 to D442, `docs/VIEWS_AND_LINKS_PLAN.md`)**: a view is a way to see a

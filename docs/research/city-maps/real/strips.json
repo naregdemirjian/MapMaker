@@ -1,0 +1,4859 @@
+{
+ "streets": {
+  "paris-haussmann": {
+   "kind": "boulevard",
+   "length": 662,
+   "width": [
+    29.7,
+    29.8,
+    41.0
+   ],
+   "front": [
+    8,
+    14.0,
+    20
+   ],
+   "depth": [
+    21.5,
+    32.1,
+    60.4
+   ],
+   "built": 52.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 15.0,
+   "trees": {
+    "count": 122,
+    "per_100m": 18.4,
+    "apart": [
+     5.8,
+     9.0,
+     11.0
+    ],
+    "rows": 1.7,
+    "from_middle": [
+     7.6,
+     8.4,
+     9.1
+    ],
+    "from_middle_share": [
+     0.51,
+     0.57,
+     0.61
+    ]
+   }
+  },
+  "paris-saint-germain": {
+   "kind": "boulevard",
+   "length": 826,
+   "width": [
+    29.7,
+    31.5,
+    45.4
+   ],
+   "front": [
+    4,
+    12,
+    16
+   ],
+   "depth": [
+    17.1,
+    24.5,
+    31.9
+   ],
+   "built": 60.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 28.0,
+   "trees": {
+    "count": 237,
+    "per_100m": 28.7,
+    "apart": [
+     5.1,
+     6.7,
+     9.8
+    ],
+    "rows": 1.9,
+    "from_middle": [
+     8.5,
+     9.4,
+     10.1
+    ],
+    "from_middle_share": [
+     0.57,
+     0.63,
+     0.67
+    ]
+   }
+  },
+  "paris-champs-elysees": {
+   "kind": "boulevard",
+   "length": 634,
+   "width": [
+    70.0,
+    70.4,
+    70.8
+   ],
+   "front": [
+    6,
+    12,
+    18
+   ],
+   "depth": [
+    25.3,
+    33.7,
+    51.0
+   ],
+   "built": 43.0,
+   "roads_across": 2.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 66.0,
+   "trees": {
+    "count": 418,
+    "per_100m": 65.9,
+    "apart": [
+     7.1,
+     7.8,
+     8.4
+    ],
+    "rows": 5.1,
+    "from_middle": [
+     15.4,
+     16.7,
+     25.1
+    ],
+    "from_middle_share": [
+     0.44,
+     0.5,
+     0.71
+    ]
+   }
+  },
+  "paris-voltaire": {
+   "kind": "boulevard",
+   "length": 714,
+   "width": [
+    29.9,
+    34.4,
+    62.0
+   ],
+   "front": [
+    10,
+    14.0,
+    18
+   ],
+   "depth": [
+    16.8,
+    21.8,
+    28.2
+   ],
+   "built": 53.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 42.0,
+   "trees": {
+    "count": 173,
+    "per_100m": 24.2,
+    "apart": [
+     4.7,
+     5.5,
+     9.9
+    ],
+    "rows": 1.3,
+    "from_middle": [
+     8.2,
+     8.6,
+     9.2
+    ],
+    "from_middle_share": [
+     0.55,
+     0.57,
+     0.59
+    ]
+   }
+  },
+  "paris-sebastopol": {
+   "kind": "boulevard",
+   "length": 604,
+   "width": [
+    29.9,
+    30.1,
+    30.2
+   ],
+   "front": [
+    8,
+    13.0,
+    16
+   ],
+   "depth": [
+    15.9,
+    17.9,
+    26.0
+   ],
+   "built": 66.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 6.0,
+   "trees": {
+    "count": 181,
+    "per_100m": 30.0,
+    "apart": [
+     9.2,
+     9.6,
+     10.0
+    ],
+    "rows": 2.9,
+    "from_middle": [
+     7.5,
+     8.4,
+     8.9
+    ],
+    "from_middle_share": [
+     0.52,
+     0.56,
+     0.6
+    ]
+   }
+  },
+  "paris-grande-armee": {
+   "kind": "boulevard",
+   "length": 222,
+   "width": [
+    13.5,
+    66.7,
+    70.0
+   ],
+   "front": [
+    6,
+    12.0,
+    18
+   ],
+   "depth": [
+    14.1,
+    19.9,
+    31.7
+   ],
+   "built": 49.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 14.0,
+   "trees": {
+    "count": 143,
+    "per_100m": 64.4,
+    "apart": [
+     9.1,
+     9.7,
+     10.3
+    ],
+    "rows": 6.3,
+    "from_middle": [
+     15.6,
+     22.9,
+     25.8
+    ],
+    "from_middle_share": [
+     0.45,
+     0.64,
+     0.75
+    ]
+   }
+  },
+  "paris-richard-lenoir": {
+   "kind": "boulevard",
+   "length": 632,
+   "width": [
+    59.8,
+    61.2,
+    81.9
+   ],
+   "front": [
+    10,
+    16,
+    22
+   ],
+   "depth": [
+    16.1,
+    21.0,
+    32.7
+   ],
+   "built": 66.0,
+   "roads_across": 2,
+   "own_lines": 2,
+   "walk_in_middle": 42.0,
+   "trees": {
+    "count": 394,
+    "per_100m": 62.3,
+    "apart": [
+     6.5,
+     6.9,
+     8.8
+    ],
+    "rows": 4.3,
+    "from_middle": [
+     6.2,
+     8.1,
+     16.3
+    ],
+    "from_middle_share": [
+     0.19,
+     0.27,
+     0.45
+    ]
+   }
+  },
+  "vienna-opernring": {
+   "kind": "boulevard",
+   "length": 50,
+   "width": [
+    56.3,
+    56.6,
+    56.7
+   ],
+   "front": [
+    4,
+    8.0,
+    26
+   ],
+   "depth": [
+    28.5,
+    39.3,
+    47.1
+   ],
+   "built": 37.0,
+   "roads_across": 3,
+   "own_lines": 3,
+   "walk_in_middle": 0.0,
+   "trees": {
+    "count": 94,
+    "per_100m": 188.0,
+    "apart": [
+     5.3,
+     5.5,
+     5.7
+    ],
+    "rows": 10.4,
+    "from_middle": [
+     8.6,
+     9.8,
+     15.0
+    ],
+    "from_middle_share": [
+     0.31,
+     0.5,
+     0.53
+    ]
+   }
+  },
+  "berlin-linden": {
+   "kind": "boulevard",
+   "length": 306,
+   "width": [
+    60.2,
+    60.8,
+    61.4
+   ],
+   "front": [
+    16,
+    21.0,
+    30
+   ],
+   "depth": [
+    27.2,
+    56.0,
+    76.0
+   ],
+   "built": 49.0,
+   "roads_across": 2.0,
+   "own_lines": 2.0,
+   "walk_in_middle": 95.0,
+   "trees": {
+    "count": 155,
+    "per_100m": 50.7,
+    "apart": [
+     7.3,
+     7.7,
+     8.4
+    ],
+    "rows": 3.9,
+    "from_middle": [
+     7.8,
+     19.6,
+     23.9
+    ],
+    "from_middle_share": [
+     0.25,
+     0.55,
+     0.78
+    ]
+   }
+  },
+  "berlin-kudamm": {
+   "kind": "boulevard",
+   "length": 537,
+   "width": [
+    51.8,
+    52.7,
+    93.7
+   ],
+   "front": [
+    4,
+    14,
+    28
+   ],
+   "depth": [
+    35.2,
+    42.4,
+    51.1
+   ],
+   "built": 62.0,
+   "roads_across": 2.0,
+   "own_lines": 2.0,
+   "walk_in_middle": 3.0,
+   "trees": {
+    "count": 175,
+    "per_100m": 32.6,
+    "apart": [
+     7.5,
+     13.4,
+     14.8
+    ],
+    "rows": 4.4,
+    "from_middle": [
+     2.2,
+     13.6,
+     14.8
+    ],
+    "from_middle_share": [
+     0.08,
+     0.52,
+     0.55
+    ]
+   }
+  },
+  "berlin-karl-marx": {
+   "kind": "boulevard",
+   "length": 1136,
+   "width": [
+    75.4,
+    82.5,
+    92.3
+   ],
+   "front": [
+    6,
+    16,
+    80
+   ],
+   "depth": [
+    16.3,
+    31.6,
+    51.9
+   ],
+   "built": 77.0,
+   "roads_across": 2,
+   "own_lines": 2,
+   "walk_in_middle": 100.0,
+   "trees": {
+    "count": 216,
+    "per_100m": 19.0,
+    "apart": [
+     8.3,
+     9.1,
+     9.7
+    ],
+    "rows": 1.7,
+    "from_middle": [
+     23.7,
+     27.4,
+     28.8
+    ],
+    "from_middle_share": [
+     0.59,
+     0.67,
+     0.72
+    ]
+   }
+  },
+  "barcelona-gracia": {
+   "kind": "boulevard",
+   "length": 581,
+   "width": [
+    61.2,
+    61.8,
+    76.3
+   ],
+   "front": [
+    10,
+    16.0,
+    22
+   ],
+   "depth": [
+    29.3,
+    36.2,
+    52.7
+   ],
+   "built": 57.0,
+   "roads_across": 3,
+   "own_lines": 3,
+   "walk_in_middle": 17.0,
+   "trees": {
+    "count": 528,
+    "per_100m": 90.9,
+    "apart": [
+     6.5,
+     7.2,
+     7.9
+    ],
+    "rows": 6.5,
+    "from_middle": [
+     9.9,
+     18.6,
+     21.1
+    ],
+    "from_middle_share": [
+     0.32,
+     0.53,
+     0.68
+    ]
+   }
+  },
+  "barcelona-gran-via": {
+   "kind": "boulevard",
+   "length": 1057,
+   "width": [
+    49.9,
+    50.7,
+    56.9
+   ],
+   "front": [
+    10,
+    14,
+    20
+   ],
+   "depth": [
+    25.4,
+    32.1,
+    42.5
+   ],
+   "built": 64.0,
+   "roads_across": 5.0,
+   "own_lines": 3.0,
+   "walk_in_middle": 55.0,
+   "trees": {
+    "count": 543,
+    "per_100m": 51.4,
+    "apart": [
+     5.8,
+     7.2,
+     8.6
+    ],
+    "rows": 3.7,
+    "from_middle": [
+     8.6,
+     13.6,
+     16.1
+    ],
+    "from_middle_share": [
+     0.34,
+     0.46,
+     0.64
+    ]
+   }
+  },
+  "barcelona-diagonal": {
+   "kind": "boulevard",
+   "length": 539,
+   "width": [
+    49.3,
+    57.0,
+    78.2
+   ],
+   "front": [
+    6,
+    12.0,
+    22
+   ],
+   "depth": [
+    22.1,
+    30.1,
+    37.0
+   ],
+   "built": 53.0,
+   "roads_across": 4.0,
+   "own_lines": 3.0,
+   "walk_in_middle": 58.0,
+   "trees": {
+    "count": 476,
+    "per_100m": 88.3,
+    "apart": [
+     7.4,
+     8.4,
+     10.8
+    ],
+    "rows": 7.4,
+    "from_middle": [
+     8.5,
+     13.9,
+     19.8
+    ],
+    "from_middle_share": [
+     0.32,
+     0.48,
+     0.67
+    ]
+   }
+  },
+  "barcelona-rambla": {
+   "kind": "boulevard",
+   "length": 412,
+   "width": [
+    33.0,
+    35.7,
+    46.7
+   ],
+   "front": [
+    6,
+    12.0,
+    16
+   ],
+   "depth": [
+    15.7,
+    22.9,
+    39.3
+   ],
+   "built": 55.0,
+   "roads_across": 2.0,
+   "own_lines": 2.0,
+   "walk_in_middle": 80.0
+  },
+  "barcelona-rambla-cat": {
+   "kind": "boulevard",
+   "length": 646,
+   "width": [
+    29.5,
+    29.9,
+    30.4
+   ],
+   "front": [
+    12,
+    14.0,
+    18
+   ],
+   "depth": [
+    26.5,
+    33.2,
+    44.1
+   ],
+   "built": 66.0,
+   "roads_across": 4.0,
+   "own_lines": 4.0,
+   "walk_in_middle": 95.0,
+   "trees": {
+    "count": 314,
+    "per_100m": 48.6,
+    "apart": [
+     5.3,
+     5.7,
+     6.1
+    ],
+    "rows": 2.8,
+    "from_middle": [
+     5.0,
+     5.5,
+     5.9
+    ],
+    "from_middle_share": [
+     0.31,
+     0.35,
+     0.4
+    ]
+   }
+  },
+  "budapest-andrassy": {
+   "kind": "boulevard",
+   "length": 646,
+   "width": [
+    52.1,
+    72.0,
+    93.4
+   ],
+   "front": [
+    16,
+    22.0,
+    28
+   ],
+   "depth": [
+    21.5,
+    26.2,
+    33.7
+   ],
+   "built": 52.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 17.0
+  },
+  "madrid-castellana": {
+   "kind": "boulevard",
+   "length": 404,
+   "width": [
+    97.8,
+    117.2,
+    132.3
+   ],
+   "front": [
+    14,
+    24,
+    30
+   ],
+   "depth": [
+    34.5,
+    45.0,
+    58.4
+   ],
+   "built": 46.0,
+   "roads_across": 4.0,
+   "own_lines": 4.0,
+   "walk_in_middle": 74.0,
+   "trees": {
+    "count": 44,
+    "per_100m": 10.9,
+    "apart": [
+     44.0,
+     110.3,
+     267.3
+    ],
+    "rows": 12.0,
+    "from_middle": [
+     41.0,
+     47.3,
+     52.7
+    ],
+    "from_middle_share": [
+     0.59,
+     0.74,
+     0.9
+    ]
+   }
+  },
+  "lisbon-liberdade": {
+   "kind": "boulevard",
+   "length": 754,
+   "width": [
+    89.1,
+    89.1,
+    89.1
+   ],
+   "front": [
+    6,
+    16,
+    22
+   ],
+   "depth": [
+    18.6,
+    23.6,
+    35.4
+   ],
+   "built": 72.0,
+   "roads_across": 3,
+   "own_lines": 3,
+   "walk_in_middle": 9.0,
+   "trees": {
+    "count": 1016,
+    "per_100m": 134.7,
+    "apart": [
+     6.1,
+     6.9,
+     7.1
+    ],
+    "rows": 9.2,
+    "from_middle": [
+     15.0,
+     20.6,
+     28.9
+    ],
+    "from_middle_share": [
+     0.34,
+     0.46,
+     0.66
+    ]
+   }
+  },
+  "buenosaires-mayo": {
+   "kind": "boulevard",
+   "length": 424,
+   "width": [
+    29.5,
+    30.5,
+    33.9
+   ],
+   "front": [
+    14,
+    18,
+    24
+   ],
+   "depth": [
+    19.1,
+    24.4,
+    44.1
+   ],
+   "built": 48.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 5.0
+  },
+  "boston-commonwealth": {
+   "kind": "boulevard",
+   "length": 1230,
+   "width": [
+    71.5,
+    72.3,
+    72.6
+   ],
+   "front": [
+    8,
+    8.0,
+    10
+   ],
+   "depth": [
+    20.3,
+    22.4,
+    27.0
+   ],
+   "built": 80.0,
+   "roads_across": 2.0,
+   "own_lines": 2.0,
+   "walk_in_middle": 92.0,
+   "trees": {
+    "count": 546,
+    "per_100m": 44.4,
+    "apart": [
+     8.2,
+     8.9,
+     9.8
+    ],
+    "rows": 4.0,
+    "from_middle": [
+     6.1,
+     9.1,
+     13.5
+    ],
+    "from_middle_share": [
+     0.17,
+     0.26,
+     0.38
+    ]
+   }
+  },
+  "newyork-park": {
+   "kind": "boulevard",
+   "length": 2254,
+   "width": [
+    42.4,
+    42.7,
+    43.5
+   ],
+   "front": [
+    16,
+    26,
+    30
+   ],
+   "depth": [
+    24.9,
+    31.8,
+    42.6
+   ],
+   "built": 69.0,
+   "roads_across": 2,
+   "own_lines": 2,
+   "walk_in_middle": 0.0
+  },
+  "brooklyn-eastern": {
+   "kind": "boulevard",
+   "length": 1743,
+   "width": [
+    81.7,
+    82.2,
+    82.6
+   ],
+   "front": [
+    6,
+    6,
+    14
+   ],
+   "depth": [
+    17.6,
+    23.9,
+    27.2
+   ],
+   "built": 76.0,
+   "roads_across": 3,
+   "own_lines": 3,
+   "walk_in_middle": 31.0
+  },
+  "mexico-reforma": {
+   "kind": "boulevard",
+   "length": 659,
+   "width": [
+    102.6,
+    103.1,
+    108.9
+   ],
+   "front": [
+    6,
+    14,
+    24
+   ],
+   "depth": [
+    29.1,
+    42.8,
+    71.1
+   ],
+   "built": 52.0,
+   "roads_across": 4,
+   "own_lines": 4,
+   "walk_in_middle": 2.0,
+   "trees": {
+    "count": 81,
+    "per_100m": 12.3,
+    "apart": [
+     13.8,
+     71.5,
+     141.6
+    ],
+    "rows": 8.8,
+    "from_middle": [
+     22.9,
+     35.6,
+     45.2
+    ],
+    "from_middle_share": [
+     0.41,
+     0.62,
+     0.79
+    ]
+   }
+  },
+  "melbourne-st-kilda": {
+   "kind": "boulevard",
+   "length": 227,
+   "width": [
+    46.0,
+    62.2,
+    67.4
+   ],
+   "front": [
+    8,
+    16,
+    26
+   ],
+   "depth": [
+    23.4,
+    44.0,
+    53.5
+   ],
+   "built": 36.0,
+   "roads_across": 2,
+   "own_lines": 2,
+   "walk_in_middle": 45.0
+  },
+  "milan-sempione": {
+   "kind": "boulevard",
+   "length": 716,
+   "width": [
+    89.3,
+    90.0,
+    91.0
+   ],
+   "front": [
+    20,
+    26.0,
+    34
+   ],
+   "depth": [
+    17.4,
+    29.2,
+    41.9
+   ],
+   "built": 65.0,
+   "roads_across": 3.0,
+   "own_lines": 3.0,
+   "walk_in_middle": 100.0,
+   "trees": {
+    "count": 70,
+    "per_100m": 9.8,
+    "apart": [
+     11.7,
+     18.4,
+     52.5
+    ],
+    "rows": 1.8,
+    "from_middle": [
+     11.8,
+     16.9,
+     22.5
+    ],
+    "from_middle_share": [
+     0.39,
+     0.45,
+     0.56
+    ]
+   }
+  },
+  "london-oxford": {
+   "kind": "main",
+   "length": 458,
+   "width": [
+    21.9,
+    23.2,
+    25.4
+   ],
+   "front": [
+    10,
+    14,
+    20
+   ],
+   "depth": [
+    28.0,
+    40.9,
+    57.5
+   ],
+   "built": 70.0,
+   "roads_across": 2.0,
+   "own_lines": 2.0,
+   "walk_in_middle": 50.0,
+   "trees": {
+    "count": 28,
+    "per_100m": 6.1,
+    "apart": [
+     5.1,
+     6.2,
+     6.9
+    ],
+    "rows": 0.4,
+    "from_middle": [
+     5.4,
+     6.4,
+     7.5
+    ],
+    "from_middle_share": [
+     0.45,
+     0.49,
+     0.57
+    ]
+   }
+  },
+  "london-kensington": {
+   "kind": "main",
+   "length": 467,
+   "width": [
+    23.9,
+    26.0,
+    28.8
+   ],
+   "front": [
+    6,
+    6.0,
+    12
+   ],
+   "depth": [
+    21.1,
+    34.6,
+    41.6
+   ],
+   "built": 73.0,
+   "roads_across": 2.0,
+   "own_lines": 2.0,
+   "walk_in_middle": 2.0
+  },
+  "vienna-mariahilfer": {
+   "kind": "main",
+   "length": 564,
+   "width": [
+    26.0,
+    45.0,
+    61.8
+   ],
+   "front": [
+    4,
+    16,
+    20
+   ],
+   "depth": [
+    28.8,
+    50.8,
+    65.4
+   ],
+   "built": 56.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 62.0,
+   "trees": {
+    "count": 80,
+    "per_100m": 14.2,
+    "apart": [
+     9.7,
+     9.9,
+     10.5
+    ],
+    "rows": 1.4,
+    "from_middle": [
+     5.9,
+     6.9,
+     11.2
+    ],
+    "from_middle_share": [
+     0.27,
+     0.52,
+     0.62
+    ]
+   }
+  },
+  "vienna-kaerntner": {
+   "kind": "main",
+   "length": 260,
+   "width": [
+    18.4,
+    18.9,
+    43.9
+   ],
+   "front": [
+    10,
+    18.0,
+    24
+   ],
+   "depth": [
+    27.0,
+    32.7,
+    47.7
+   ],
+   "built": 51.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 76.0
+  },
+  "cologne-hohe": {
+   "kind": "main",
+   "length": 476,
+   "width": [
+    8.3,
+    8.7,
+    9.1
+   ],
+   "front": [
+    4,
+    8,
+    12
+   ],
+   "depth": [
+    13.5,
+    21.3,
+    38.7
+   ],
+   "built": 83.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 88.0
+  },
+  "cologne-schilder": {
+   "kind": "main",
+   "length": 384,
+   "width": [
+    15.7,
+    17.8,
+    18.2
+   ],
+   "front": [
+    6,
+    10,
+    16
+   ],
+   "depth": [
+    16.0,
+    23.4,
+    39.8
+   ],
+   "built": 85.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 97.0
+  },
+  "munich-kaufinger": {
+   "kind": "main",
+   "length": 204,
+   "width": [
+    18.2,
+    21.1,
+    21.7
+   ],
+   "front": [
+    10,
+    13.0,
+    26
+   ],
+   "depth": [
+    22.6,
+    36.0,
+    53.5
+   ],
+   "built": 82.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 100.0
+  },
+  "dublin-grafton": {
+   "kind": "main",
+   "length": 388,
+   "width": [
+    12.1,
+    13.5,
+    17.6
+   ],
+   "front": [
+    6,
+    6.0,
+    10
+   ],
+   "depth": [
+    13.1,
+    20.1,
+    31.7
+   ],
+   "built": 86.0,
+   "roads_across": 2.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 75.0
+  },
+  "amsterdam-kalver": {
+   "kind": "main",
+   "length": 556,
+   "width": [
+    7.3,
+    7.8,
+    8.3
+   ],
+   "front": [
+    4,
+    6,
+    10
+   ],
+   "depth": [
+    18.5,
+    26.6,
+    41.8
+   ],
+   "built": 90.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 98.0
+  },
+  "madrid-fuencarral": {
+   "kind": "main",
+   "length": 834,
+   "width": [
+    12.9,
+    23.2,
+    30.4
+   ],
+   "front": [
+    4,
+    8.0,
+    14
+   ],
+   "depth": [
+    21.2,
+    27.5,
+    30.2
+   ],
+   "built": 57.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 29.0,
+   "trees": {
+    "count": 133,
+    "per_100m": 15.9,
+    "apart": [
+     6.0,
+     6.6,
+     7.7
+    ],
+    "rows": 1.1,
+    "from_middle": [
+     2.7,
+     4.6,
+     6.8
+    ],
+    "from_middle_share": [
+     0.47,
+     0.58,
+     0.66
+    ]
+   }
+  },
+  "madrid-gran-via": {
+   "kind": "main",
+   "length": 480,
+   "width": [
+    56.7,
+    69.5,
+    86.8
+   ],
+   "front": [
+    10,
+    16,
+    26
+   ],
+   "depth": [
+    20.1,
+    31.7,
+    46.3
+   ],
+   "built": 58.0,
+   "roads_across": 2,
+   "own_lines": 1,
+   "walk_in_middle": 8.0,
+   "trees": {
+    "count": 94,
+    "per_100m": 19.6,
+    "apart": [
+     5.0,
+     5.3,
+     6.4
+    ],
+    "rows": 1.0,
+    "from_middle": [
+     10.1,
+     18.3,
+     27.3
+    ],
+    "from_middle_share": [
+     0.34,
+     0.5,
+     0.77
+    ]
+   }
+  },
+  "istanbul-istiklal": {
+   "kind": "main",
+   "length": 1327,
+   "width": [
+    12.4,
+    14.8,
+    15.9
+   ],
+   "front": [
+    6,
+    10.0,
+    14
+   ],
+   "depth": [
+    16.6,
+    25.6,
+    36.4
+   ],
+   "built": 81.0,
+   "roads_across": 2,
+   "own_lines": 2,
+   "walk_in_middle": 93.0
+  },
+  "melbourne-bourke": {
+   "kind": "main",
+   "length": 1356,
+   "width": [
+    13.3,
+    29.3,
+    30.9
+   ],
+   "front": [
+    4,
+    8,
+    16
+   ],
+   "depth": [
+    23.6,
+    40.7,
+    92.9
+   ],
+   "built": 63.0,
+   "roads_across": 2.0,
+   "own_lines": 2.0,
+   "walk_in_middle": 15.0,
+   "trees": {
+    "count": 124,
+    "per_100m": 9.1,
+    "apart": [
+     11.4,
+     13.6,
+     14.5
+    ],
+    "rows": 1.2,
+    "from_middle": [
+     7.9,
+     8.8,
+     9.4
+    ],
+    "from_middle_share": [
+     0.51,
+     0.57,
+     0.64
+    ]
+   }
+  },
+  "melbourne-chapel": {
+   "kind": "main",
+   "length": 760,
+   "width": [
+    17.2,
+    19.3,
+    22.0
+   ],
+   "front": [
+    4,
+    6,
+    8
+   ],
+   "depth": [
+    28.1,
+    36.4,
+    47.2
+   ],
+   "built": 63.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 0.0
+  },
+  "sydney-king": {
+   "kind": "main",
+   "length": 1090,
+   "width": [
+    18.6,
+    20.4,
+    21.4
+   ],
+   "front": [
+    6,
+    8.0,
+    12
+   ],
+   "depth": [
+    22.1,
+    27.5,
+    33.7
+   ],
+   "built": 73.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 3.0
+  },
+  "toronto-queen": {
+   "kind": "main",
+   "length": 1038,
+   "width": [
+    19.9,
+    20.8,
+    27.8
+   ],
+   "front": [
+    6,
+    8,
+    14
+   ],
+   "depth": [
+    24.1,
+    29.5,
+    35.6
+   ],
+   "built": 58.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 0.0
+  },
+  "galena-main": {
+   "kind": "main",
+   "length": 514,
+   "width": [
+    14.0,
+    15.0,
+    18.4
+   ],
+   "front": [
+    6,
+    8,
+    10
+   ],
+   "depth": [
+    21.0,
+    25.5,
+    35.6
+   ],
+   "built": 64.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 0.0
+  },
+  "annapolis-main": {
+   "kind": "main",
+   "length": 398,
+   "width": [
+    15.1,
+    17.8,
+    26.8
+   ],
+   "front": [
+    6,
+    8.0,
+    10
+   ],
+   "depth": [
+    14.3,
+    19.9,
+    26.7
+   ],
+   "built": 80.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 5.0
+  },
+  "parkcity-main": {
+   "kind": "main",
+   "length": 634,
+   "width": [
+    16.3,
+    18.3,
+    20.7
+   ],
+   "front": [
+    8,
+    10,
+    14
+   ],
+   "depth": [
+    19.9,
+    22.5,
+    31.8
+   ],
+   "built": 75.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 2.0
+  },
+  "madison-main": {
+   "kind": "main",
+   "length": 710,
+   "width": [
+    26.1,
+    27.8,
+    36.7
+   ],
+   "front": [
+    6,
+    10.0,
+    12
+   ],
+   "depth": [
+    20.8,
+    25.9,
+    32.4
+   ],
+   "built": 39.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 0.0
+  },
+  "guildford-high": {
+   "kind": "main",
+   "length": 536,
+   "width": [
+    14.0,
+    15.6,
+    17.8
+   ],
+   "front": [
+    6,
+    8,
+    12
+   ],
+   "depth": [
+    17.0,
+    22.3,
+    35.3
+   ],
+   "built": 71.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 0.0
+  },
+  "lewes-high": {
+   "kind": "main",
+   "length": 1166,
+   "width": [
+    10.4,
+    12.5,
+    14.7
+   ],
+   "front": [
+    6,
+    8.0,
+    12
+   ],
+   "depth": [
+    10.0,
+    13.5,
+    21.1
+   ],
+   "built": 76.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 5.0
+  },
+  "totnes-high": {
+   "kind": "main",
+   "length": 290,
+   "width": [
+    4.9,
+    6.5,
+    7.9
+   ],
+   "front": [
+    6,
+    6,
+    8
+   ],
+   "depth": [
+    11.7,
+    15.0,
+    22.7
+   ],
+   "built": 87.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 0.0
+  },
+  "marlborough-high": {
+   "kind": "main",
+   "length": 434,
+   "width": [
+    26.3,
+    29.7,
+    33.3
+   ],
+   "front": [
+    6,
+    8.0,
+    10
+   ],
+   "depth": [
+    13.9,
+    18.1,
+    23.9
+   ],
+   "built": 93.0,
+   "roads_across": 2,
+   "own_lines": 2,
+   "walk_in_middle": 3.0
+  },
+  "winchester-high": {
+   "kind": "main",
+   "length": 494,
+   "width": [
+    9.1,
+    11.2,
+    13.2
+   ],
+   "front": [
+    6,
+    8,
+    12
+   ],
+   "depth": [
+    13.1,
+    18.9,
+    32.2
+   ],
+   "built": 68.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 62.0
+  },
+  "edinburgh-high": {
+   "kind": "main",
+   "length": 328,
+   "width": [
+    18.2,
+    22.1,
+    24.0
+   ],
+   "front": [
+    8,
+    10.0,
+    16
+   ],
+   "depth": [
+    13.3,
+    14.4,
+    23.0
+   ],
+   "built": 75.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 32.0
+  },
+  "bordeaux-catherine": {
+   "kind": "main",
+   "length": 814,
+   "width": [
+    9.6,
+    9.7,
+    9.8
+   ],
+   "front": [
+    6,
+    6,
+    10
+   ],
+   "depth": [
+    14.1,
+    19.1,
+    27.7
+   ],
+   "built": 80.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 99.0
+  },
+  "strasbourg-grand-rue": {
+   "kind": "main",
+   "length": 332,
+   "width": [
+    8.8,
+    9.2,
+    10.7
+   ],
+   "front": [
+    6,
+    6.0,
+    12
+   ],
+   "depth": [
+    18.0,
+    23.6,
+    31.0
+   ],
+   "built": 73.0,
+   "roads_across": 1,
+   "own_lines": 1,
+   "walk_in_middle": 94.0
+  },
+  "freiburg-kajo": {
+   "kind": "main",
+   "length": 704,
+   "width": [
+    18.2,
+    21.1,
+    21.5
+   ],
+   "front": [
+    8,
+    10,
+    16
+   ],
+   "depth": [
+    19.1,
+    23.8,
+    33.3
+   ],
+   "built": 67.0,
+   "roads_across": 1.0,
+   "own_lines": 1.0,
+   "walk_in_middle": 56.0,
+   "trees": {
+    "count": 15,
+    "per_100m": 2.1,
+    "apart": [
+     12.7,
+     15.1,
+     15.9
+    ],
+    "rows": 0.3,
+    "from_middle": [
+     7.1,
+     7.7,
+     8.1
+    ],
+    "from_middle_share": [
+     0.63,
+     0.73,
+     0.75
+    ]
+   }
+  }
+ },
+ "banks": {
+  "paris-seine": {
+   "kind": "river",
+   "bank": 1795,
+   "measured": 1345,
+   "to_fronts": [
+    37.3,
+    43.6,
+    51.1
+   ],
+   "road_between": 98.0,
+   "to_road": [
+    20.4,
+    26.7,
+    38.0
+   ],
+   "walk_between": 98.0,
+   "to_walk": [
+    1.7,
+    3.2,
+    5.3
+   ],
+   "front": [
+    5,
+    15.0,
+    25
+   ],
+   "depth": [
+    32.0,
+    85.0,
+    325.0
+   ],
+   "long": [
+    17.0,
+    23.0,
+    32.0
+   ],
+   "trees": {
+    "per_100m": 28.3,
+    "from_water": [
+     12.5,
+     25.6,
+     54.8
+    ]
+   }
+  },
+  "london-embankment": {
+   "kind": "river",
+   "bank": 1695,
+   "measured": 1185,
+   "to_fronts": [
+    34.7,
+    50.0,
+    92.6
+   ],
+   "road_between": 66.0,
+   "to_road": [
+    18.5,
+    19.8,
+    28.4
+   ],
+   "walk_between": 96.0,
+   "to_walk": [
+    3.8,
+    5.6,
+    9.2
+   ],
+   "front": [
+    5,
+    5.0,
+    20
+   ],
+   "depth": [
+    24.0,
+    47.0,
+    93.0
+   ],
+   "long": [
+    23.0,
+    37.0,
+    70.0
+   ],
+   "trees": {
+    "per_100m": 34.7,
+    "from_water": [
+     12.7,
+     34.4,
+     71.3
+    ]
+   }
+  },
+  "budapest-danube": {
+   "kind": "river",
+   "bank": 1190,
+   "measured": 940,
+   "to_fronts": [
+    44.8,
+    52.8,
+    130.8
+   ],
+   "road_between": 96.0,
+   "to_road": [
+    8.8,
+    14.2,
+    16.0
+   ],
+   "walk_between": 96.0,
+   "to_walk": [
+    3.3,
+    5.5,
+    13.3
+   ],
+   "front": [
+    5,
+    10.0,
+    25
+   ],
+   "depth": [
+    18.0,
+    44.0,
+    55.0
+   ],
+   "long": [
+    24.0,
+    41.0,
+    74.0
+   ],
+   "trees": {
+    "per_100m": 6.6,
+    "from_water": [
+     32.5,
+     60.8,
+     80.8
+    ]
+   }
+  },
+  "prague-vltava": {
+   "kind": "river",
+   "bank": 4240,
+   "measured": 2445,
+   "to_fronts": [
+    8.4,
+    21.4,
+    40.0
+   ],
+   "road_between": 35.0,
+   "to_road": [
+    10.5,
+    14.0,
+    24.8
+   ],
+   "walk_between": 54.0,
+   "to_walk": [
+    2.0,
+    4.0,
+    7.1
+   ],
+   "front": [
+    5,
+    10,
+    20
+   ],
+   "depth": [
+    19.0,
+    31.0,
+    41.0
+   ],
+   "long": [
+    13.0,
+    21.0,
+    35.0
+   ],
+   "trees": {
+    "per_100m": 2.5,
+    "from_water": [
+     3.3,
+     10.7,
+     25.1
+    ]
+   }
+  },
+  "florence-arno": {
+   "kind": "river",
+   "bank": 1785,
+   "measured": 1685,
+   "to_fronts": [
+    9.4,
+    12.6,
+    21.1
+   ],
+   "road_between": 58.0,
+   "to_road": [
+    8.3,
+    12.0,
+    17.3
+   ],
+   "walk_between": 74.0,
+   "to_walk": [
+    1.8,
+    3.9,
+    12.3
+   ],
+   "front": [
+    5,
+    10,
+    25
+   ],
+   "depth": [
+    22.0,
+    31.0,
+    40.0
+   ],
+   "long": [
+    13.0,
+    21.0,
+    31.0
+   ]
+  },
+  "rome-tiber": {
+   "kind": "river",
+   "bank": 1535,
+   "measured": 1350,
+   "to_fronts": [
+    38.8,
+    49.4,
+    63.5
+   ],
+   "road_between": 87.0,
+   "to_road": [
+    23.7,
+    25.8,
+    27.8
+   ],
+   "walk_between": 100.0,
+   "to_walk": [
+    5.5,
+    7.4,
+    9.3
+   ],
+   "front": [
+    5,
+    15,
+    20
+   ],
+   "depth": [
+    20.0,
+    45.0,
+    90.0
+   ],
+   "long": [
+    15.0,
+    26.0,
+    41.0
+   ],
+   "trees": {
+    "per_100m": 5.8,
+    "from_water": [
+     11.0,
+     17.8,
+     34.2
+    ]
+   }
+  },
+  "lyon-rhone": {
+   "kind": "river",
+   "bank": 3655,
+   "measured": 1555,
+   "to_fronts": [
+    51.6,
+    57.2,
+    76.4
+   ],
+   "road_between": 99.0,
+   "to_road": [
+    12.9,
+    17.7,
+    60.3
+   ],
+   "walk_between": 100.0,
+   "to_walk": [
+    2.7,
+    3.4,
+    7.7
+   ],
+   "front": [
+    5,
+    5,
+    15
+   ],
+   "depth": [
+    23.0,
+    39.0,
+    120.0
+   ],
+   "long": [
+    16.0,
+    20.0,
+    28.0
+   ],
+   "trees": {
+    "per_100m": 25.9,
+    "from_water": [
+     21.4,
+     41.1,
+     52.2
+    ]
+   }
+  },
+  "frankfurt-main": {
+   "kind": "river",
+   "bank": 1770,
+   "measured": 1435,
+   "to_fronts": [
+    50.6,
+    68.1,
+    85.5
+   ],
+   "road_between": 98.0,
+   "to_road": [
+    30.8,
+    45.2,
+    49.6
+   ],
+   "walk_between": 99.0,
+   "to_walk": [
+    3.0,
+    3.6,
+    4.1
+   ],
+   "front": [
+    5,
+    10.0,
+    15
+   ],
+   "depth": [
+    13.0,
+    18.0,
+    29.0
+   ],
+   "long": [
+    13.0,
+    18.0,
+    23.0
+   ],
+   "trees": {
+    "per_100m": 7.8,
+    "from_water": [
+     12.1,
+     26.0,
+     68.6
+    ]
+   }
+  },
+  "cologne-rhine": {
+   "kind": "river",
+   "bank": 1645,
+   "measured": 1220,
+   "to_fronts": [
+    45.1,
+    60.4,
+    83.0
+   ],
+   "road_between": 71.0,
+   "to_road": [
+    19.4,
+    21.4,
+    31.5
+   ],
+   "walk_between": 100.0,
+   "to_walk": [
+    1.1,
+    2.3,
+    4.2
+   ],
+   "front": [
+    5,
+    10.0,
+    15
+   ],
+   "depth": [
+    14.0,
+    33.0,
+    68.0
+   ],
+   "long": [
+    8.0,
+    13.0,
+    23.0
+   ],
+   "trees": {
+    "per_100m": 19.1,
+    "from_water": [
+     24.5,
+     42.2,
+     72.3
+    ]
+   }
+  },
+  "vienna-donaukanal": {
+   "kind": "river",
+   "bank": 2040,
+   "measured": 1650,
+   "to_fronts": [
+    35.7,
+    53.3,
+    92.2
+   ],
+   "road_between": 85.0,
+   "to_road": [
+    22.6,
+    27.7,
+    33.1
+   ],
+   "walk_between": 98.0,
+   "to_walk": [
+    1.9,
+    3.1,
+    6.2
+   ],
+   "front": [
+    5,
+    10,
+    20
+   ],
+   "depth": [
+    18.0,
+    33.0,
+    59.0
+   ],
+   "long": [
+    15.0,
+    29.0,
+    37.0
+   ],
+   "trees": {
+    "per_100m": 21.5,
+    "from_water": [
+     37.4,
+     67.3,
+     93.6
+    ]
+   }
+  },
+  "seville-guadalquivir": {
+   "kind": "river",
+   "bank": 1770,
+   "measured": 1315,
+   "to_fronts": [
+    19.1,
+    23.3,
+    46.4
+   ],
+   "road_between": 63.0,
+   "to_road": [
+    14.5,
+    34.1,
+    63.2
+   ],
+   "walk_between": 94.0,
+   "to_walk": [
+    1.9,
+    8.3,
+    13.0
+   ],
+   "front": [
+    5,
+    10.0,
+    15
+   ],
+   "depth": [
+    19.0,
+    28.0,
+    43.0
+   ],
+   "long": [
+    10.0,
+    15.0,
+    21.0
+   ],
+   "trees": {
+    "per_100m": 2.8,
+    "from_water": [
+     89.0,
+     94.5,
+     99.9
+    ]
+   }
+  },
+  "bilbao-nervion": {
+   "kind": "river",
+   "bank": 725,
+   "measured": 505,
+   "to_fronts": [
+    23.4,
+    38.3,
+    104.0
+   ],
+   "road_between": 43.0,
+   "to_road": [
+    26.3,
+    83.0,
+    104.8
+   ],
+   "walk_between": 50.0,
+   "to_walk": [
+    2.7,
+    14.3,
+    28.2
+   ],
+   "front": [
+    5,
+    5.0,
+    15
+   ],
+   "depth": [
+    59.0,
+    147.0,
+    169.0
+   ],
+   "long": [
+    28.0,
+    44.0,
+    72.0
+   ],
+   "trees": {
+    "per_100m": 5.9,
+    "from_water": [
+     27.9,
+     91.5,
+     125.9
+    ]
+   }
+  },
+  "melbourne-yarra": {
+   "kind": "river",
+   "bank": 1990,
+   "measured": 1625,
+   "to_fronts": [
+    14.3,
+    34.2,
+    94.2
+   ],
+   "road_between": 26.0,
+   "to_road": [
+    22.5,
+    81.4,
+    111.9
+   ],
+   "walk_between": 84.0,
+   "to_walk": [
+    1.0,
+    1.7,
+    4.1
+   ],
+   "front": [
+    5,
+    10.0,
+    20
+   ],
+   "depth": [
+    19.0,
+    45.0,
+    63.0
+   ],
+   "long": [
+    27.0,
+    42.0,
+    63.0
+   ],
+   "trees": {
+    "per_100m": 9.9,
+    "from_water": [
+     12.7,
+     43.9,
+     83.1
+    ]
+   }
+  },
+  "chicago-river": {
+   "kind": "river",
+   "bank": 1785,
+   "measured": 1465,
+   "to_fronts": [
+    12.3,
+    48.6,
+    73.0
+   ],
+   "road_between": 57.0,
+   "to_road": [
+    22.6,
+    28.5,
+    40.1
+   ],
+   "walk_between": 94.0,
+   "to_walk": [
+    0.8,
+    1.3,
+    4.8
+   ],
+   "front": [
+    5,
+    10.0,
+    15
+   ],
+   "depth": [
+    31.0,
+    44.0,
+    67.0
+   ],
+   "long": [
+    8.0,
+    34.0,
+    53.0
+   ],
+   "trees": {
+    "per_100m": 7.3,
+    "from_water": [
+     5.1,
+     10.8,
+     31.6
+    ]
+   }
+  },
+  "porto-douro": {
+   "kind": "river",
+   "bank": 1805,
+   "measured": 1665,
+   "to_fronts": [
+    14.6,
+    31.5,
+    46.2
+   ],
+   "road_between": 47.0,
+   "to_road": [
+    26.3,
+    30.2,
+    38.7
+   ],
+   "walk_between": 83.0,
+   "to_walk": [
+    3.8,
+    8.1,
+    17.3
+   ],
+   "front": [
+    5,
+    5.0,
+    10
+   ],
+   "depth": [
+    13.0,
+    17.0,
+    28.0
+   ],
+   "long": [
+    8.0,
+    11.0,
+    17.0
+   ],
+   "trees": {
+    "per_100m": 2.5,
+    "from_water": [
+     9.4,
+     11.1,
+     38.7
+    ]
+   }
+  },
+  "ljubljana": {
+   "kind": "river",
+   "bank": 1670,
+   "measured": 1425,
+   "to_fronts": [
+    7.7,
+    12.4,
+    23.2
+   ],
+   "road_between": 5.0,
+   "to_road": [
+    22.3,
+    60.3,
+    105.6
+   ],
+   "walk_between": 83.0,
+   "to_walk": [
+    2.3,
+    5.3,
+    7.1
+   ],
+   "front": [
+    5,
+    10.0,
+    15
+   ],
+   "depth": [
+    13.0,
+    17.0,
+    25.0
+   ],
+   "long": [
+    12.0,
+    17.0,
+    23.0
+   ],
+   "trees": {
+    "per_100m": 10.9,
+    "from_water": [
+     5.9,
+     8.7,
+     20.9
+    ]
+   }
+  },
+  "petersburg-neva": {
+   "kind": "river",
+   "bank": 1030,
+   "measured": 465,
+   "to_fronts": [
+    42.6,
+    45.2,
+    57.9
+   ],
+   "road_between": 100.0,
+   "to_road": [
+    26.2,
+    28.0,
+    28.6
+   ],
+   "walk_between": 100.0,
+   "to_walk": [
+    2.8,
+    3.4,
+    3.6
+   ],
+   "front": [
+    5,
+    12.0,
+    45
+   ],
+   "depth": [
+    53.0,
+    55.0,
+    178.0
+   ],
+   "long": [
+    36.0,
+    45.0,
+    83.0
+   ],
+   "trees": {
+    "per_100m": 9.5,
+    "from_water": [
+     4.9,
+     56.3,
+     173.6
+    ]
+   }
+  },
+  "dublin-liffey": {
+   "kind": "river",
+   "bank": 1680,
+   "measured": 1635,
+   "to_fronts": [
+    16.4,
+    21.4,
+    25.4
+   ],
+   "road_between": 100.0,
+   "to_road": [
+    8.0,
+    9.0,
+    11.3
+   ],
+   "walk_between": 79.0,
+   "to_walk": [
+    1.1,
+    2.4,
+    3.5
+   ],
+   "front": [
+    5,
+    5.0,
+    10
+   ],
+   "depth": [
+    12.0,
+    16.0,
+    30.0
+   ],
+   "long": [
+    8.0,
+    11.0,
+    21.0
+   ],
+   "trees": {
+    "per_100m": 6.3,
+    "from_water": [
+     3.2,
+     6.2,
+     55.1
+    ]
+   }
+  },
+  "zurich-limmat": {
+   "kind": "river",
+   "bank": 1735,
+   "measured": 1565,
+   "to_fronts": [
+    11.7,
+    20.4,
+    31.7
+   ],
+   "road_between": 58.0,
+   "to_road": [
+    7.5,
+    10.2,
+    13.7
+   ],
+   "walk_between": 85.0,
+   "to_walk": [
+    0.8,
+    1.2,
+    3.5
+   ],
+   "front": [
+    5,
+    10,
+    15
+   ],
+   "depth": [
+    15.0,
+    22.0,
+    30.0
+   ],
+   "long": [
+    11.0,
+    14.0,
+    21.0
+   ],
+   "trees": {
+    "per_100m": 3.6,
+    "from_water": [
+     3.6,
+     5.2,
+     32.2
+    ]
+   }
+  },
+  "basel-rhine": {
+   "kind": "river",
+   "bank": 1945,
+   "measured": 1770,
+   "to_fronts": [
+    14.1,
+    21.4,
+    29.1
+   ],
+   "road_between": 62.0,
+   "to_road": [
+    12.7,
+    15.1,
+    16.6
+   ],
+   "walk_between": 81.0,
+   "to_walk": [
+    2.0,
+    6.0,
+    7.3
+   ],
+   "front": [
+    5,
+    5.0,
+    10
+   ],
+   "depth": [
+    16.0,
+    19.0,
+    27.0
+   ],
+   "long": [
+    7.0,
+    12.0,
+    20.0
+   ],
+   "trees": {
+    "per_100m": 8.0,
+    "from_water": [
+     9.6,
+     10.6,
+     23.9
+    ]
+   }
+  },
+  "newcastle-tyne": {
+   "kind": "river",
+   "bank": 2505,
+   "measured": 1565,
+   "to_fronts": [
+    10.9,
+    25.6,
+    61.0
+   ],
+   "road_between": 47.0,
+   "to_road": [
+    13.5,
+    31.3,
+    42.1
+   ],
+   "walk_between": 78.0,
+   "to_walk": [
+    2.4,
+    3.2,
+    4.2
+   ],
+   "front": [
+    5,
+    12.0,
+    20
+   ],
+   "depth": [
+    22.0,
+    32.0,
+    46.0
+   ],
+   "long": [
+    17.0,
+    29.0,
+    61.0
+   ]
+  },
+  "shanghai-bund": {
+   "kind": "river",
+   "bank": 1220,
+   "measured": 875,
+   "to_fronts": [
+    56.7,
+    77.3,
+    96.6
+   ],
+   "road_between": 66.0,
+   "to_road": [
+    38.6,
+    43.8,
+    53.0
+   ],
+   "walk_between": 87.0,
+   "to_walk": [
+    3.3,
+    6.6,
+    19.2
+   ],
+   "front": [
+    5,
+    15.0,
+    45
+   ],
+   "depth": [
+    41.0,
+    65.0,
+    101.0
+   ],
+   "long": [
+    25.0,
+    55.0,
+    104.0
+   ]
+  },
+  "antwerp-rijnkaai": {
+   "kind": "quay",
+   "bank": 4060,
+   "measured": 1985,
+   "to_fronts": [
+    24.4,
+    60.4,
+    104.6
+   ],
+   "road_between": 37.0,
+   "to_road": [
+    53.9,
+    61.0,
+    94.6
+   ],
+   "walk_between": 64.0,
+   "to_walk": [
+    3.7,
+    5.3,
+    26.0
+   ],
+   "front": [
+    5,
+    5.0,
+    15
+   ],
+   "depth": [
+    21.0,
+    34.0,
+    58.0
+   ],
+   "long": [
+    7.0,
+    14.0,
+    25.0
+   ]
+  },
+  "hamburg-speicherstadt": {
+   "kind": "quay",
+   "bank": 7205,
+   "measured": 4840,
+   "to_fronts": [
+    15.6,
+    24.5,
+    35.5
+   ],
+   "road_between": 44.0,
+   "to_road": [
+    10.6,
+    14.1,
+    28.4
+   ],
+   "walk_between": 42.0,
+   "to_walk": [
+    2.4,
+    3.1,
+    5.4
+   ],
+   "front": [
+    5,
+    10,
+    15
+   ],
+   "depth": [
+    19.0,
+    25.0,
+    30.0
+   ],
+   "long": [
+    17.0,
+    23.0,
+    33.0
+   ],
+   "trees": {
+    "per_100m": 8.1,
+    "from_water": [
+     10.7,
+     25.5,
+     46.0
+    ]
+   }
+  },
+  "hamburg-schuppen-50": {
+   "kind": "quay",
+   "bank": 1470,
+   "measured": 770,
+   "to_fronts": [
+    25.4,
+    33.2,
+    145.5
+   ],
+   "road_between": 1.0,
+   "to_road": [
+    105.1,
+    105.1,
+    105.2
+   ],
+   "walk_between": 7.0,
+   "to_walk": [
+    2.7,
+    2.8,
+    166.1
+   ],
+   "front": [
+    5,
+    15.0,
+    35
+   ],
+   "depth": [
+    31.0,
+    46.0,
+    50.0
+   ],
+   "long": [
+    12.0,
+    50.0,
+    108.0
+   ]
+  },
+  "liverpool-albert": {
+   "kind": "quay",
+   "bank": 4615,
+   "measured": 3325,
+   "to_fronts": [
+    4.1,
+    28.3,
+    55.7
+   ],
+   "road_between": 36.0,
+   "to_road": [
+    19.9,
+    26.1,
+    38.2
+   ],
+   "walk_between": 66.0,
+   "to_walk": [
+    2.9,
+    9.3,
+    20.2
+   ],
+   "front": [
+    5,
+    10.0,
+    20
+   ],
+   "depth": [
+    21.0,
+    36.0,
+    64.0
+   ],
+   "long": [
+    16.0,
+    29.0,
+    62.0
+   ],
+   "trees": {
+    "per_100m": 2.0,
+    "from_water": [
+     6.8,
+     9.3,
+     15.3
+    ]
+   }
+  },
+  "liverpool-stanley": {
+   "kind": "quay",
+   "bank": 4690,
+   "measured": 1720,
+   "to_fronts": [
+    6.9,
+    31.4,
+    128.6
+   ],
+   "road_between": 39.0,
+   "to_road": [
+    39.9,
+    70.8,
+    220.2
+   ],
+   "walk_between": 40.0,
+   "to_walk": [
+    5.1,
+    47.0,
+    210.2
+   ],
+   "front": [
+    5,
+    5.0,
+    10
+   ],
+   "depth": [
+    15.0,
+    31.0,
+    52.0
+   ],
+   "long": [
+    8.0,
+    16.0,
+    25.0
+   ]
+  },
+  "bristol-harbour": {
+   "kind": "quay",
+   "bank": 5185,
+   "measured": 4000,
+   "to_fronts": [
+    15.0,
+    27.2,
+    42.9
+   ],
+   "road_between": 47.0,
+   "to_road": [
+    13.9,
+    16.0,
+    20.1
+   ],
+   "walk_between": 74.0,
+   "to_walk": [
+    2.4,
+    7.2,
+    10.4
+   ],
+   "front": [
+    5,
+    5.0,
+    10
+   ],
+   "depth": [
+    11.0,
+    20.0,
+    42.0
+   ],
+   "long": [
+    6.0,
+    9.0,
+    20.0
+   ],
+   "trees": {
+    "per_100m": 3.2,
+    "from_water": [
+     5.7,
+     10.0,
+     29.9
+    ]
+   }
+  },
+  "buenosaires-madero": {
+   "kind": "quay",
+   "bank": 2020,
+   "measured": 1225,
+   "to_fronts": [
+    13.4,
+    15.6,
+    42.4
+   ],
+   "road_between": 18.0,
+   "to_road": [
+    40.0,
+    44.8,
+    54.8
+   ],
+   "walk_between": 92.0,
+   "to_walk": [
+    4.5,
+    6.0,
+    6.7
+   ],
+   "front": [
+    5,
+    10,
+    25
+   ],
+   "depth": [
+    16.0,
+    18.0,
+    28.0
+   ],
+   "long": [
+    23.0,
+    78.0,
+    102.0
+   ],
+   "trees": {
+    "per_100m": 7.3,
+    "from_water": [
+     10.8,
+     13.8,
+     39.3
+    ]
+   }
+  },
+  "rotterdam-rijnhaven": {
+   "kind": "quay",
+   "bank": 2885,
+   "measured": 1925,
+   "to_fronts": [
+    13.4,
+    22.7,
+    58.4
+   ],
+   "road_between": 20.0,
+   "to_road": [
+    16.6,
+    16.6,
+    68.6
+   ],
+   "walk_between": 76.0,
+   "to_walk": [
+    5.3,
+    6.0,
+    6.5
+   ],
+   "front": [
+    5,
+    10,
+    35
+   ],
+   "depth": [
+    31.0,
+    42.0,
+    52.0
+   ],
+   "long": [
+    16.0,
+    52.0,
+    96.0
+   ],
+   "trees": {
+    "per_100m": 12.2,
+    "from_water": [
+     7.3,
+     12.4,
+     46.2
+    ]
+   }
+  },
+  "bordeaux-bacalan": {
+   "kind": "quay",
+   "bank": 2665,
+   "measured": 1595,
+   "to_fronts": [
+    22.0,
+    36.1,
+    87.3
+   ],
+   "road_between": 52.0,
+   "to_road": [
+    14.6,
+    22.8,
+    72.9
+   ],
+   "walk_between": 88.0,
+   "to_walk": [
+    7.1,
+    13.3,
+    25.1
+   ],
+   "front": [
+    5,
+    5,
+    15
+   ],
+   "depth": [
+    30.0,
+    44.0,
+    67.0
+   ],
+   "long": [
+    14.0,
+    31.0,
+    59.0
+   ],
+   "trees": {
+    "per_100m": 1.1,
+    "from_water": [
+     27.9,
+     42.8,
+     142.2
+    ]
+   }
+  },
+  "gdansk-motlawa": {
+   "kind": "quay",
+   "bank": 3600,
+   "measured": 3045,
+   "to_fronts": [
+    9.9,
+    17.3,
+    32.2
+   ],
+   "road_between": 40.0,
+   "to_road": [
+    10.0,
+    11.9,
+    18.8
+   ],
+   "walk_between": 88.0,
+   "to_walk": [
+    2.1,
+    2.7,
+    5.8
+   ],
+   "front": [
+    5,
+    10.0,
+    20
+   ],
+   "depth": [
+    14.0,
+    30.0,
+    41.0
+   ],
+   "long": [
+    11.0,
+    20.0,
+    35.0
+   ],
+   "trees": {
+    "per_100m": 1.0,
+    "from_water": [
+     5.6,
+     48.4,
+     83.6
+    ]
+   }
+  },
+  "lubeck-trave": {
+   "kind": "quay",
+   "bank": 4025,
+   "measured": 2915,
+   "to_fronts": [
+    26.9,
+    53.4,
+    110.6
+   ],
+   "road_between": 66.0,
+   "to_road": [
+    17.5,
+    56.0,
+    87.5
+   ],
+   "walk_between": 88.0,
+   "to_walk": [
+    3.3,
+    8.4,
+    19.4
+   ],
+   "front": [
+    5,
+    10.0,
+    15
+   ],
+   "depth": [
+    16.0,
+    22.0,
+    52.0
+   ],
+   "long": [
+    11.0,
+    15.0,
+    21.0
+   ],
+   "trees": {
+    "per_100m": 5.9,
+    "from_water": [
+     27.7,
+     59.7,
+     86.0
+    ]
+   }
+  },
+  "bremen-europahafen": {
+   "kind": "quay",
+   "bank": 880,
+   "measured": 500,
+   "to_fronts": [
+    18.8,
+    23.1,
+    127.5
+   ],
+   "road_between": 10.0,
+   "to_road": [
+    105.1,
+    111.7,
+    111.9
+   ],
+   "walk_between": 44.0,
+   "to_walk": [
+    1.3,
+    1.5,
+    1.7
+   ],
+   "front": [
+    10,
+    15.0,
+    20
+   ],
+   "depth": [
+    37.0,
+    37.0,
+    54.0
+   ],
+   "long": [
+    20.0,
+    61.0,
+    95.0
+   ],
+   "trees": {
+    "per_100m": 5.4,
+    "from_water": [
+     118.1,
+     124.8,
+     144.2
+    ]
+   }
+  },
+  "duisburg-innenhafen": {
+   "kind": "quay",
+   "bank": 2885,
+   "measured": 2350,
+   "to_fronts": [
+    11.5,
+    17.6,
+    47.8
+   ],
+   "road_between": 13.0,
+   "to_road": [
+    58.4,
+    61.4,
+    89.9
+   ],
+   "walk_between": 84.0,
+   "to_walk": [
+    4.8,
+    5.4,
+    10.1
+   ],
+   "front": [
+    5,
+    10.0,
+    25
+   ],
+   "depth": [
+    22.0,
+    40.0,
+    91.0
+   ],
+   "long": [
+    20.0,
+    22.0,
+    54.0
+   ],
+   "trees": {
+    "per_100m": 6.0,
+    "from_water": [
+     2.8,
+     8.5,
+     20.7
+    ]
+   }
+  },
+  "dublin-custom-house": {
+   "kind": "quay",
+   "bank": 3425,
+   "measured": 2630,
+   "to_fronts": [
+    12.4,
+    25.9,
+    40.3
+   ],
+   "road_between": 54.0,
+   "to_road": [
+    14.5,
+    17.7,
+    20.6
+   ],
+   "walk_between": 69.0,
+   "to_walk": [
+    2.6,
+    3.7,
+    10.1
+   ],
+   "front": [
+    5,
+    10.0,
+    20
+   ],
+   "depth": [
+    14.0,
+    33.0,
+    63.0
+   ],
+   "long": [
+    12.0,
+    26.0,
+    52.0
+   ],
+   "trees": {
+    "per_100m": 9.8,
+    "from_water": [
+     7.1,
+     10.2,
+     14.7
+    ]
+   }
+  },
+  "montreal-old-port": {
+   "kind": "quay",
+   "bank": 4025,
+   "measured": 2835,
+   "to_fronts": [
+    6.9,
+    8.0,
+    61.2
+   ],
+   "road_between": 17.0,
+   "to_road": [
+    46.1,
+    81.4,
+    83.4
+   ],
+   "walk_between": 79.0,
+   "to_walk": [
+    2.8,
+    4.5,
+    5.5
+   ],
+   "front": [
+    5,
+    10.0,
+    30
+   ],
+   "depth": [
+    30.0,
+    31.0,
+    37.0
+   ],
+   "long": [
+    21.0,
+    29.0,
+    94.0
+   ],
+   "trees": {
+    "per_100m": 9.3,
+    "from_water": [
+     22.2,
+     62.8,
+     71.0
+    ]
+   }
+  },
+  "savannah-river-street": {
+   "kind": "quay",
+   "bank": 1850,
+   "measured": 1615,
+   "to_fronts": [
+    28.4,
+    38.5,
+    62.5
+   ],
+   "road_between": 45.0,
+   "to_road": [
+    25.9,
+    31.5,
+    34.2
+   ],
+   "walk_between": 75.0,
+   "to_walk": [
+    2.2,
+    3.3,
+    6.4
+   ],
+   "front": [
+    5,
+    10.0,
+    15
+   ],
+   "depth": [
+    19.0,
+    30.0,
+    122.0
+   ],
+   "long": [
+    10.0,
+    16.0,
+    31.0
+   ],
+   "trees": {
+    "per_100m": 1.9,
+    "from_water": [
+     9.5,
+     14.4,
+     18.9
+    ]
+   }
+  },
+  "amsterdam-handelskade": {
+   "kind": "quay",
+   "bank": 3600,
+   "measured": 2225,
+   "to_fronts": [
+    13.6,
+    17.1,
+    24.9
+   ],
+   "road_between": 64.0,
+   "to_road": [
+    4.4,
+    7.0,
+    11.1
+   ],
+   "walk_between": 71.0,
+   "to_walk": [
+    1.1,
+    2.8,
+    6.7
+   ],
+   "front": [
+    5,
+    5,
+    25
+   ],
+   "depth": [
+    23.0,
+    25.0,
+    39.0
+   ],
+   "long": [
+    5.0,
+    27.0,
+    40.0
+   ]
+  },
+  "ghent-graslei": {
+   "kind": "quay",
+   "bank": 2700,
+   "measured": 2575,
+   "to_fronts": [
+    2.0,
+    8.4,
+    16.3
+   ],
+   "road_between": 42.0,
+   "to_road": [
+    3.8,
+    7.8,
+    13.3
+   ],
+   "walk_between": 33.0,
+   "to_walk": [
+    0.8,
+    3.1,
+    14.1
+   ],
+   "front": [
+    5,
+    5,
+    10
+   ],
+   "depth": [
+    15.0,
+    23.0,
+    41.0
+   ],
+   "long": [
+    9.0,
+    12.0,
+    19.0
+   ],
+   "trees": {
+    "per_100m": 1.2,
+    "from_water": [
+     2.0,
+     5.8,
+     9.7
+    ]
+   }
+  },
+  "london-shad-thames": {
+   "kind": "quay",
+   "bank": 2845,
+   "measured": 1855,
+   "to_fronts": [
+    5.1,
+    14.8,
+    29.4
+   ],
+   "road_between": 5.0,
+   "to_road": [
+    5.4,
+    34.6,
+    58.6
+   ],
+   "walk_between": 49.0,
+   "to_walk": [
+    1.5,
+    4.1,
+    7.0
+   ],
+   "front": [
+    5,
+    10.0,
+    25
+   ],
+   "depth": [
+    23.0,
+    31.0,
+    54.0
+   ],
+   "long": [
+    20.0,
+    32.0,
+    52.0
+   ],
+   "trees": {
+    "per_100m": 5.4,
+    "from_water": [
+     21.1,
+     44.5,
+     73.6
+    ]
+   }
+  }
+ },
+ "marinas": {
+  "marina-del-rey": {
+   "piers": 1629,
+   "main": 200,
+   "main_len": [
+    59.0,
+    60.0,
+    63.0
+   ],
+   "main_wide": [
+    15.7,
+    19.7,
+    23.7
+   ],
+   "apart": [
+    32.0,
+    38.0,
+    48.0
+   ],
+   "fingers": 1244,
+   "finger_len": [
+    11.8,
+    14.3,
+    18.6
+   ],
+   "fingers_a_main": 6.2,
+   "finger_every": 21.9
+  },
+  "antibes-vauban": {
+   "piers": 30,
+   "main": 22,
+   "main_len": [
+    75.0,
+    87.0,
+    99.0
+   ],
+   "main_wide": null,
+   "apart": [
+    30.0,
+    34.0,
+    47.0
+   ],
+   "fingers": 4,
+   "finger_len": [
+    14.2,
+    16.4,
+    18.6
+   ],
+   "fingers_a_main": 0.2,
+   "finger_every": null
+  },
+  "brighton": {
+   "piers": 48,
+   "main": 26,
+   "main_len": [
+    107.0,
+    147.0,
+    153.0
+   ],
+   "main_wide": null,
+   "apart": [
+    30.0,
+    33.0,
+    37.0
+   ],
+   "fingers": 8,
+   "finger_len": [
+    10.9,
+    11.1,
+    11.3
+   ],
+   "fingers_a_main": 0.3,
+   "finger_every": null
+  },
+  "barcelona-olimpic": {
+   "piers": 12,
+   "main": 11,
+   "main_len": [
+    152.0,
+    153.0,
+    206.0
+   ],
+   "main_wide": [
+    2.6,
+    3.5,
+    4.4
+   ],
+   "apart": [
+    35.0,
+    43.0,
+    53.0
+   ],
+   "fingers": 1,
+   "finger_len": [
+    10.6,
+    10.6,
+    10.6
+   ],
+   "fingers_a_main": 0.1,
+   "finger_every": null
+  },
+  "la-rochelle-minimes": {
+   "piers": 120,
+   "main": 62,
+   "main_len": [
+    98.0,
+    133.0,
+    184.0
+   ],
+   "main_wide": null,
+   "apart": [
+    33.0,
+    38.0,
+    44.0
+   ],
+   "fingers": 24,
+   "finger_len": [
+    17.0,
+    20.3,
+    21.8
+   ],
+   "fingers_a_main": 0.4,
+   "finger_every": 760.1
+  },
+  "auckland-westhaven": {
+   "piers": 113,
+   "main": 63,
+   "main_len": [
+    92.0,
+    141.0,
+    180.0
+   ],
+   "main_wide": [
+    15.2,
+    26.3,
+    37.8
+   ],
+   "apart": [
+    40.0,
+    46.0,
+    57.0
+   ],
+   "fingers": 44,
+   "finger_len": [
+    5.3,
+    8.5,
+    14.2
+   ],
+   "fingers_a_main": 0.7,
+   "finger_every": 403.0
+  },
+  "vancouver-coal-harbour": {
+   "piers": 183,
+   "main": 27,
+   "main_len": [
+    55.0,
+    87.0,
+    127.0
+   ],
+   "main_wide": [
+    4.3,
+    11.7,
+    19.1
+   ],
+   "apart": [
+    59.0,
+    76.0,
+    142.0
+   ],
+   "fingers": 127,
+   "finger_len": [
+    13.4,
+    15.2,
+    17.5
+   ],
+   "fingers_a_main": 4.7,
+   "finger_every": 40.2
+  },
+  "sydney-rushcutters": {
+   "piers": 26,
+   "main": 6,
+   "main_len": [
+    50.0,
+    61.0,
+    182.0
+   ],
+   "main_wide": [
+    37.3,
+    48.2,
+    85.8
+   ],
+   "apart": [
+    147.0,
+    147.0,
+    147.0
+   ],
+   "fingers": 17,
+   "finger_len": [
+    7.9,
+    12.3,
+    18.8
+   ],
+   "fingers_a_main": 2.8,
+   "finger_every": null
+  },
+  "miami-dinner-key": {
+   "piers": 68,
+   "main": 31,
+   "main_len": [
+    56.0,
+    96.0,
+    157.0
+   ],
+   "main_wide": [
+    23.1,
+    32.5,
+    35.5
+   ],
+   "apart": [
+    28.0,
+    50.0,
+    65.0
+   ],
+   "fingers": 22,
+   "finger_len": [
+    9.3,
+    14.0,
+    18.9
+   ],
+   "fingers_a_main": 0.7,
+   "finger_every": 338.3
+  },
+  "san-diego-shelter": {
+   "piers": 221,
+   "main": 83,
+   "main_len": [
+    62.0,
+    91.0,
+    130.0
+   ],
+   "main_wide": [
+    7.9,
+    9.1,
+    10.3
+   ],
+   "apart": [
+    40.0,
+    47.0,
+    54.0
+   ],
+   "fingers": 87,
+   "finger_len": [
+    11.0,
+    14.0,
+    18.4
+   ],
+   "fingers_a_main": 1.0,
+   "finger_every": 193.2
+  },
+  "palma": {
+   "piers": 36,
+   "main": 25,
+   "main_len": [
+    74.0,
+    90.0,
+    124.0
+   ],
+   "main_wide": [
+    8.3,
+    29.5,
+    50.7
+   ],
+   "apart": [
+    51.0,
+    58.0,
+    73.0
+   ],
+   "fingers": 5,
+   "finger_len": [
+    13.0,
+    18.8,
+    20.0
+   ],
+   "fingers_a_main": 0.2,
+   "finger_every": null
+  },
+  "kiel-schilksee": {
+   "piers": 35,
+   "main": 19,
+   "main_len": [
+    84.0,
+    111.0,
+    163.0
+   ],
+   "main_wide": null,
+   "apart": [
+    39.0,
+    42.0,
+    46.0
+   ],
+   "fingers": 11,
+   "finger_len": [
+    12.3,
+    19.3,
+    23.3
+   ],
+   "fingers_a_main": 0.6,
+   "finger_every": null
+  },
+  "lymington": {
+   "piers": 71,
+   "main": 22,
+   "main_len": [
+    69.0,
+    124.0,
+    185.0
+   ],
+   "main_wide": null,
+   "apart": [
+    19.0,
+    37.0,
+    52.0
+   ],
+   "fingers": 18,
+   "finger_len": [
+    13.2,
+    17.4,
+    21.0
+   ],
+   "fingers_a_main": 0.8,
+   "finger_every": null
+  },
+  "split-aci": {
+   "piers": 17,
+   "main": 10,
+   "main_len": [
+    75.0,
+    91.0,
+    131.0
+   ],
+   "main_wide": null,
+   "apart": [
+    37.0,
+    40.0,
+    41.0
+   ],
+   "fingers": 4,
+   "finger_len": [
+    7.0,
+    7.8,
+    8.5
+   ],
+   "fingers_a_main": 0.4,
+   "finger_every": null
+  },
+  "monaco-hercule": {
+   "piers": 25,
+   "main": 12,
+   "main_len": [
+    61.0,
+    75.0,
+    89.0
+   ],
+   "main_wide": [
+    2.7,
+    4.6,
+    9.2
+   ],
+   "apart": [
+    35.0,
+    46.0,
+    48.0
+   ],
+   "fingers": 5,
+   "finger_len": [
+    9.0,
+    9.0,
+    12.0
+   ],
+   "fingers_a_main": 0.4,
+   "finger_every": null
+  }
+ },
+ "stops": {
+  "vienna": {
+   "tram": {
+    "stops": 151,
+    "to_nearest": [
+     185.0,
+     239.0,
+     321.0
+    ],
+    "platforms": 231,
+    "platform_len": [
+     37.0,
+     40.0,
+     53.0
+    ],
+    "platform_wide": [
+     2.0,
+     2.6,
+     3.2
+    ]
+   },
+   "metro": {
+    "stops": 34,
+    "to_nearest": [
+     477.0,
+     533.0,
+     659.0
+    ],
+    "platforms": 47,
+    "platform_len": [
+     107.0,
+     116.0,
+     119.0
+    ],
+    "platform_wide": [
+     4.8,
+     6.6,
+     11.5
+    ]
+   },
+   "train": {
+    "stops": 8,
+    "to_nearest": [
+     879.0,
+     1081.0,
+     2419.0
+    ],
+    "platforms": 5,
+    "platform_len": [
+     156.0,
+     160.0,
+     161.0
+    ],
+    "platform_wide": [
+     7.1,
+     10.3,
+     13.3
+    ]
+   }
+  },
+  "berlin": {
+   "tram": {
+    "stops": 53,
+    "to_nearest": [
+     190.0,
+     301.0,
+     385.0
+    ],
+    "platforms": 102,
+    "platform_len": [
+     42.0,
+     61.0,
+     62.0
+    ],
+    "platform_wide": [
+     1.8,
+     2.4,
+     3.2
+    ]
+   },
+   "metro": {
+    "stops": 42,
+    "to_nearest": [
+     426.0,
+     502.0,
+     593.0
+    ],
+    "platforms": 48,
+    "platform_len": [
+     110.0,
+     120.0,
+     127.0
+    ],
+    "platform_wide": [
+     6.2,
+     8.5,
+     10.8
+    ]
+   },
+   "train": {
+    "stops": 6,
+    "to_nearest": [
+     37.0,
+     1343.0,
+     1638.0
+    ],
+    "platforms": 2,
+    "platform_len": [
+     105.0,
+     105.0,
+     106.0
+    ],
+    "platform_wide": null
+   }
+  },
+  "melbourne": {
+   "tram": {
+    "stops": 159,
+    "to_nearest": [
+     95.0,
+     188.0,
+     248.0
+    ],
+    "platforms": 198,
+    "platform_len": [
+     32.0,
+     44.0,
+     62.0
+    ],
+    "platform_wide": [
+     2.4,
+     2.8,
+     3.4
+    ]
+   },
+   "metro": {
+    "stops": 0,
+    "to_nearest": null,
+    "platforms": 0,
+    "platform_len": null,
+    "platform_wide": null
+   },
+   "train": {
+    "stops": 3,
+    "to_nearest": null,
+    "platforms": 61,
+    "platform_len": [
+     160.0,
+     167.0,
+     183.0
+    ],
+    "platform_wide": [
+     4.7,
+     6.5,
+     9.2
+    ]
+   }
+  },
+  "zurich": {
+   "tram": {
+    "stops": 107,
+    "to_nearest": [
+     219.0,
+     265.0,
+     319.0
+    ],
+    "platforms": 258,
+    "platform_len": [
+     38.0,
+     44.0,
+     50.0
+    ],
+    "platform_wide": [
+     4.7,
+     6.6,
+     7.1
+    ]
+   },
+   "metro": {
+    "stops": 0,
+    "to_nearest": null,
+    "platforms": 0,
+    "platform_len": null,
+    "platform_wide": null
+   },
+   "train": {
+    "stops": 15,
+    "to_nearest": [
+     353.0,
+     454.0,
+     668.0
+    ],
+    "platforms": 26,
+    "platform_len": [
+     23.0,
+     103.0,
+     302.0
+    ],
+    "platform_wide": [
+     7.1,
+     9.5,
+     15.6
+    ]
+   }
+  },
+  "amsterdam": {
+   "tram": {
+    "stops": 100,
+    "to_nearest": [
+     153.0,
+     232.0,
+     290.0
+    ],
+    "platforms": 191,
+    "platform_len": [
+     31.0,
+     42.0,
+     61.0
+    ],
+    "platform_wide": [
+     2.5,
+     2.8,
+     3.0
+    ]
+   },
+   "metro": {
+    "stops": 7,
+    "to_nearest": [
+     676.0,
+     757.0,
+     757.0
+    ],
+    "platforms": 13,
+    "platform_len": [
+     125.0,
+     128.0,
+     137.0
+    ],
+    "platform_wide": [
+     6.3,
+     8.1,
+     13.1
+    ]
+   },
+   "train": {
+    "stops": 1,
+    "to_nearest": null,
+    "platforms": 18,
+    "platform_len": [
+     254.0,
+     275.0,
+     339.0
+    ],
+    "platform_wide": [
+     4.1,
+     7.2,
+     9.2
+    ]
+   }
+  },
+  "prague": {
+   "tram": {
+    "stops": 107,
+    "to_nearest": [
+     222.0,
+     277.0,
+     333.0
+    ],
+    "platforms": 222,
+    "platform_len": [
+     35.0,
+     54.0,
+     67.0
+    ],
+    "platform_wide": [
+     2.5,
+     3.1,
+     4.2
+    ]
+   },
+   "metro": {
+    "stops": 19,
+    "to_nearest": [
+     580.0,
+     681.0,
+     1014.0
+    ],
+    "platforms": 53,
+    "platform_len": [
+     75.0,
+     102.0,
+     105.0
+    ],
+    "platform_wide": [
+     10.0,
+     11.0,
+     17.6
+    ]
+   },
+   "train": {
+    "stops": 7,
+    "to_nearest": [
+     753.0,
+     753.0,
+     2163.0
+    ],
+    "platforms": 31,
+    "platform_len": [
+     194.0,
+     226.0,
+     237.0
+    ],
+    "platform_wide": [
+     6.3,
+     10.4,
+     11.9
+    ]
+   }
+  },
+  "toronto": {
+   "tram": {
+    "stops": 147,
+    "to_nearest": [
+     59.0,
+     171.0,
+     221.0
+    ],
+    "platforms": 99,
+    "platform_len": [
+     30.0,
+     33.0,
+     38.0
+    ],
+    "platform_wide": [
+     2.4,
+     2.5,
+     2.6
+    ]
+   },
+   "metro": {
+    "stops": 21,
+    "to_nearest": [
+     416.0,
+     472.0,
+     600.0
+    ],
+    "platforms": 37,
+    "platform_len": [
+     140.0,
+     140.0,
+     141.0
+    ],
+    "platform_wide": [
+     4.0,
+     4.4,
+     7.9
+    ]
+   },
+   "train": {
+    "stops": 1,
+    "to_nearest": null,
+    "platforms": 16,
+    "platform_len": [
+     331.0,
+     384.0,
+     420.0
+    ],
+    "platform_wide": [
+     15.9,
+     15.9,
+     15.9
+    ]
+   }
+  },
+  "budapest": {
+   "tram": {
+    "stops": 73,
+    "to_nearest": [
+     246.0,
+     328.0,
+     401.0
+    ],
+    "platforms": 127,
+    "platform_len": [
+     36.0,
+     46.0,
+     65.0
+    ],
+    "platform_wide": [
+     8.8,
+     11.4,
+     14.1
+    ]
+   },
+   "metro": {
+    "stops": 29,
+    "to_nearest": [
+     375.0,
+     473.0,
+     562.0
+    ],
+    "platforms": 11,
+    "platform_len": [
+     33.0,
+     113.0,
+     119.0
+    ],
+    "platform_wide": [
+     18.9,
+     18.9,
+     18.9
+    ]
+   },
+   "train": {
+    "stops": 3,
+    "to_nearest": null,
+    "platforms": 7,
+    "platform_len": [
+     289.0,
+     289.0,
+     318.0
+    ],
+    "platform_wide": [
+     7.8,
+     7.9,
+     12.9
+    ]
+   }
+  }
+ },
+ "summary": {
+  "boulevard": {
+   "width": {
+    "places": 26,
+    "q": [
+     35.7,
+     61.0,
+     72.3
+    ]
+   },
+   "front": {
+    "places": 26,
+    "q": [
+     12.0,
+     14.0,
+     16
+    ]
+   },
+   "depth": {
+    "places": 26,
+    "q": [
+     23.6,
+     30.9,
+     36.2
+    ]
+   },
+   "built": {
+    "places": 26,
+    "q": [
+     49.0,
+     56.0,
+     66.0
+    ]
+   },
+   "own_lines": {
+    "places": 26,
+    "q": [
+     1,
+     2.0,
+     3.0
+    ]
+   },
+   "walk_in_middle": {
+    "places": 26,
+    "q": [
+     9.0,
+     36.5,
+     74.0
+    ]
+   },
+   "trees_per_100m": {
+    "places": 20,
+    "q": [
+     24.2,
+     46.5,
+     64.4
+    ]
+   },
+   "trees_apart": {
+    "places": 20,
+    "q": [
+     6.9,
+     8.1,
+     9.6
+    ]
+   },
+   "trees_rows": {
+    "places": 20,
+    "q": [
+     2.8,
+     4.15,
+     6.5
+    ]
+   },
+   "trees_from_middle": {
+    "places": 20,
+    "q": [
+     9.1,
+     13.75,
+     19.6
+    ]
+   },
+   "trees_from_middle_share": {
+    "places": 20,
+    "q": [
+     0.46,
+     0.53,
+     0.57
+    ]
+   }
+  },
+  "main": {
+   "width": {
+    "places": 29,
+    "q": [
+     13.5,
+     18.9,
+     23.2
+    ]
+   },
+   "front": {
+    "places": 29,
+    "q": [
+     8,
+     8,
+     10.0
+    ]
+   },
+   "depth": {
+    "places": 29,
+    "q": [
+     20.1,
+     25.5,
+     31.7
+    ]
+   },
+   "built": {
+    "places": 29,
+    "q": [
+     63.0,
+     73.0,
+     81.0
+    ]
+   },
+   "own_lines": {
+    "places": 29,
+    "q": [
+     1,
+     1,
+     1.0
+    ]
+   },
+   "walk_in_middle": {
+    "places": 29,
+    "q": [
+     2.0,
+     29.0,
+     76.0
+    ]
+   },
+   "trees_per_100m": {
+    "places": 6,
+    "q": [
+     6.1,
+     11.65,
+     15.9
+    ]
+   },
+   "trees_apart": {
+    "places": 6,
+    "q": [
+     6.2,
+     8.25,
+     13.6
+    ]
+   },
+   "trees_rows": {
+    "places": 6,
+    "q": [
+     0.4,
+     1.05,
+     1.2
+    ]
+   },
+   "trees_from_middle": {
+    "places": 6,
+    "q": [
+     6.4,
+     7.3,
+     8.8
+    ]
+   },
+   "trees_from_middle_share": {
+    "places": 6,
+    "q": [
+     0.5,
+     0.54,
+     0.58
+    ]
+   }
+  },
+  "river": {
+   "to_fronts": {
+    "places": 22,
+    "q": [
+     21.4,
+     41.0,
+     52.8
+    ]
+   },
+   "road_between": {
+    "places": 22,
+    "q": [
+     47.0,
+     64.5,
+     96.0
+    ]
+   },
+   "to_road": {
+    "places": 22,
+    "q": [
+     15.1,
+     27.2,
+     34.1
+    ]
+   },
+   "walk_between": {
+    "places": 22,
+    "q": [
+     81.0,
+     90.5,
+     98.0
+    ]
+   },
+   "to_walk": {
+    "places": 22,
+    "q": [
+     3.1,
+     3.8,
+     6.0
+    ]
+   },
+   "front": {
+    "places": 22,
+    "q": [
+     5.0,
+     10.0,
+     10
+    ]
+   },
+   "depth": {
+    "places": 22,
+    "q": [
+     22.0,
+     33.0,
+     45.0
+    ]
+   },
+   "long": {
+    "places": 22,
+    "q": [
+     15.0,
+     22.0,
+     37.0
+    ]
+   },
+   "trees_per_100m": {
+    "places": 19,
+    "q": [
+     5.8,
+     7.8,
+     19.1
+    ]
+   },
+   "trees_from_water": {
+    "places": 19,
+    "q": [
+     10.7,
+     26.0,
+     56.3
+    ]
+   }
+  },
+  "quay": {
+   "to_fronts": {
+    "places": 19,
+    "q": [
+     17.1,
+     24.5,
+     33.2
+    ]
+   },
+   "road_between": {
+    "places": 19,
+    "q": [
+     17.0,
+     39.0,
+     47.0
+    ]
+   },
+   "to_road": {
+    "places": 19,
+    "q": [
+     16.0,
+     31.5,
+     61.4
+    ]
+   },
+   "walk_between": {
+    "places": 19,
+    "q": [
+     44.0,
+     71.0,
+     84.0
+    ]
+   },
+   "to_walk": {
+    "places": 19,
+    "q": [
+     3.1,
+     4.5,
+     7.2
+    ]
+   },
+   "front": {
+    "places": 19,
+    "q": [
+     5,
+     10,
+     10.0
+    ]
+   },
+   "depth": {
+    "places": 19,
+    "q": [
+     25.0,
+     31.0,
+     37.0
+    ]
+   },
+   "long": {
+    "places": 19,
+    "q": [
+     16.0,
+     26.0,
+     32.0
+    ]
+   },
+   "trees_per_100m": {
+    "places": 15,
+    "q": [
+     2.0,
+     5.4,
+     7.3
+    ]
+   },
+   "trees_from_water": {
+    "places": 15,
+    "q": [
+     10.2,
+     14.4,
+     44.5
+    ]
+   }
+  },
+  "marina": {
+   "main_len": {
+    "places": 15,
+    "q": [
+     87.0,
+     91.0,
+     124.0
+    ]
+   },
+   "main_wide": {
+    "places": 9,
+    "q": [
+     9.1,
+     19.7,
+     29.5
+    ]
+   },
+   "apart": {
+    "places": 15,
+    "q": [
+     38.0,
+     43.0,
+     47.0
+    ]
+   },
+   "finger_len": {
+    "places": 15,
+    "q": [
+     11.1,
+     14.0,
+     16.4
+    ]
+   },
+   "finger_every": {
+    "places": 6,
+    "q": [
+     40.2,
+     265.8,
+     403.0
+    ]
+   }
+  },
+  "tram": {
+   "to_nearest": {
+    "places": 8,
+    "q": [
+     232.0,
+     252.0,
+     277.0
+    ]
+   },
+   "platform_len": {
+    "places": 8,
+    "q": [
+     42.0,
+     44.0,
+     46.0
+    ]
+   },
+   "platform_wide": {
+    "places": 8,
+    "q": [
+     2.6,
+     2.8,
+     3.1
+    ]
+   }
+  },
+  "metro": {
+   "to_nearest": {
+    "places": 6,
+    "q": [
+     473.0,
+     518.0,
+     681.0
+    ]
+   },
+   "platform_len": {
+    "places": 6,
+    "q": [
+     113.0,
+     118.0,
+     128.0
+    ]
+   },
+   "platform_wide": {
+    "places": 6,
+    "q": [
+     6.6,
+     8.3,
+     11.0
+    ]
+   }
+  },
+  "train": {
+   "to_nearest": {
+    "places": 4,
+    "q": [
+     753.0,
+     917.0,
+     1081.0
+    ]
+   },
+   "platform_len": {
+    "places": 8,
+    "q": [
+     160.0,
+     196.0,
+     275.0
+    ]
+   },
+   "platform_wide": {
+    "places": 7,
+    "q": [
+     7.9,
+     9.5,
+     10.3
+    ]
+   }
+  }
+ }
+}

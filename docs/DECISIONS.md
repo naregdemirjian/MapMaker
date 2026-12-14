@@ -776,6 +776,1549 @@ pattern's (48 MB), the colours' spread (32), the rivers' corridor (16); the mode
 
 **Tests.** `test/planet-speed.test.ts` (each faster way against the slow way, bit for bit), `planet-ground`,
 `planet-colours`, `planet-relief-water`, `planet-relief-map`, `planet-pattern`.
+### D431. City maps: a kept interface test of the city tools; the long suite run (13 December 2026)
+
+**Why.** The kept interface tests held one step on flat maps and none on the city tools (D390 to D430 were each
+looked at with scratch scripts, which are not kept). A later change could break a city tool unseen.
+
+**What.**
+- **`e2e/city-maps.e2e.ts`** (11 steps, some 20 seconds): a city map made; a street and a building drawn by hand; a
+  layout tried and kept; a block filled, a strip along a road, a site; undo and redo; a skyline, the heights seen,
+  the map tilted; a building's year (not standing before, standing after; "Work in"); Find; the side view; the
+  three files for other software, of the whole and of the part in view, read back and counted; a city by the
+  square (60,000 buildings) from far, near in, and dragged (D428's band: the edge compared with the same view drawn
+  afresh). Nothing by fixed pixels: places from the plan's metres. It fails on the code before D428 and D430.
+- It is in `scripts/check-all.sh` and in the Windows build's steps.
+- **Found by it and mended**: on a narrow map the side view's "Within m" box was squeezed to nothing and showed no
+  number; now the sentence beside it gives way (`styles.css`).
+- `docs/research/city-maps/kit/big-city.cjs`: the speed trial at city size, kept so it can be run again.
+
+**Noted, not changed**: after a building is drawn with "Draw one", Properties still shows the thing chosen before.
+
+**Checked**: the new test three times and at another window size (1,500 × 900); the long suite on a snapshot of
+this commit (`sh scripts/check-all.sh`): all passed: `npm test` 1,040 pass, 0 fail; the interface tests 25 of 25,
+133 of 133, 16 of 16, the city's 11 of 11, the desktop app's 8 of 8. Pictures: `docs/research/city-maps/c7d/`.
+
+### D430. City maps: a great city goes to 3D tools and QGIS a part at a time (13 December 2026)
+
+**Why.** Found in D428's trial: of the city of 2.3 million buildings the OpenStreetMap file worked for 17 seconds
+and then failed with "Invalid string length" (the file would be 1.4 GB; a text cannot be that long); the GeoPackage
+and the 3D file stopped at their limits (600,000 things, 250,000 buildings) and said to hide layers, which does not
+help when the city is in one layer. So a great city could not be sent on at all. And no 3D tool takes two million
+buildings in one file.
+
+**What.**
+- **"Only the part of the map in view"**, a choice in Export data under the three files of a flat map (3D, .osm,
+  GeoPackage): the things that meet the view are written (a road that reaches into it whole), the 3D file's ground
+  and sea cut to the part, the GeoPackage's contours those that pass through it, the .osm file's bounds the part.
+  The files are named `…_part`; the window says how large the part is.
+- `eachThingIn(world, map, box, fn)` in `flat.ts`; `flatGltf`, `flatOsm`, `flatLayers` take the box last.
+- **The OpenStreetMap file has a limit too** (`OSM_MOST`, 500,000 things, some 300 MB) and says so in 2 seconds.
+  All three limits now say what to do: tick the choice (zoom in to the part first), or hide layers.
+
+**Looked into, nothing to mend**: the side view and Skyline, which "did nothing" in the first trial: the trial's own
+clicks were off the map. At city size the side view across 7 km comes in 0.25 s; a peak reaching 3 km (46,295
+buildings) in 0.16 s, kept in 1.4 s; a reach of 20 km says plainly that it is too wide (400,000 buildings).
+
+**Measured** (the same city; the view 8.0 by 6.8 km, 85,276 things): .osm 3.2 s (50 MB), GeoPackage 1.7 s (20 MB),
+3D 4.4 s (70 MB, 913,634 triangles); the app held up for 0.5 to 1.9 s of each.
+
+**Checked**: type check; `test/flat-3d.test.ts` (a part: the three files hold what meets it, the ground under it, a
+building as high as in the whole; a city by the square as the same things kept singly); `npm test` (1,040
+pass, 0 fail, with D431's long suite); build; the test browser: the three files of the part written and opened again (the GeoPackage's tables
+counted, the 3D file's extent, the .osm file's bounds); pictures in `docs/research/city-maps/c7c/`. Not checked:
+the files of a part in Blender or QGIS themselves (their form is the one checked in D425 and D427).
+
+### D429. City maps at city size: Find, the years and the project's small picture made lighter (13 December 2026)
+
+**Why.** The second step after D428's timing of the city of 2.3 million buildings: what a user waits for there.
+Each question of Find held the app up for 1.1 to 3.4 seconds (and it is asked again at every change of the window);
+every change of the year drew the whole view anew, though most years change nothing in it. **Found by looking at the
+timings**: 20 seconds after a project opens, every ten minutes after and at closing, the app stood still for 5 seconds:
+the project's small picture (D372) drew all 2.3 million buildings at once.
+
+**What.**
+- **Find reads a city's squares by columns** (`chunkAsk`, `eachShape` in `flat-chunks.ts`; `findThings`): kinds, layers
+  and the places of the details from the square's text, no thing unpacked; a question about details is answered once
+  for each different set of details in a square; sizes and middles of a square are kept once made. The same answers
+  in the same order.
+- **A picture is kept until a year in which something changes.** Each square says the years its things are built or
+  gone in (`ys` in its head; read from its details where an older square lacks it); `mapYears`, `yearBand`. The
+  painter's key holds the band of the year, not the year; each far picture is judged by its own squares' years.
+- **The project's small picture takes a city from far pictures** made a few at a time (`sketch` on the painter;
+  `drawThumbnail` draws again when they are there), a dozen across at most. Near in it is drawn as before.
+- Far pictures asked for and no longer wanted (the map zoomed near) are let go; the count still to come is true.
+
+**Measured** (2,317,775 buildings, 1,916 × 1,118, headless, no graphics card; before → after). Find, in the app:
+buildings 1,468 → 870 to 940 ms the first time; 20 m or more 1,205 → 183; built before 1900 1,176 → 175; the ground
+above 40 m 3,413 → 1,370 to 1,530 (another height after it 590). The year changed near in: 380 to 480 ms with the
+app held up for 115 to 127 ms → 300 ms, not held up; dragging in a year of the past, where houses turn to blocks,
+33 → 60 frames a second. The small picture: the app held up 5.0 to 5.8 s → 0.3 s at most.
+
+**Not done, knowingly** (each hours of work for a wait a user meets seldom): a stroke of the ground brush on a ground
+50 km wide holds the app up for half a second (the contours and the ground's picture are made whole again); a
+question "within so many metres of a road" takes 5 to 8 seconds at this size; the year changed from far redraws the
+far pictures that change (0.5 to 1.9 s, the app not held up).
+
+**Checked**: type check; `test/flat-find.test.ts` (a city by the square answers 42 questions as the same things kept
+singly do, hidden layers and a changed thing among them); `test/flat-year-bands.test.ts`; `test/flat-strips.test.ts`
+(the small picture: far pictures in steps, an export still every house); `npm test` (1,039 pass, 0 fail); build;
+the test browser: 63 of 63 pictures of years equal to the same year drawn afresh (283,299 buildings, heights seen);
+the big city timed again in every look, no slower anywhere; the small picture looked at
+(`docs/research/city-maps/c7b/`). A guess: that a graphics card changes none of this for the worse.
+
+### D428. City maps: a dragged map lost its buildings at the edge; dragging made lighter (13 December 2026)
+
+**Why.** The user asked for what else matters in the city maps, with testing and optimising. The city of 2.3 million
+buildings (D416's trial) was timed again with every feature of C6 on. **Found by looking**: after a flat map is
+dragged, a band along the edge it was dragged from stands without its roads and buildings, and stays so until the next
+zoom. In the app since D381.
+
+**Cause.** While a map is dragged, the picture kept of its roads and buildings slides, and the strip the view newly
+lacks is drawn with some 120 pixels of room ahead. The painter took the things for that strip from the view and 60
+pixels round it: the outer half of the room got none, and was then shown as right. And every thing in view was gone
+through for each strip, however narrow.
+
+**What.**
+- **A strip is drawn from its own things** (`drawnBoxes`, `eachBox` in `flat-draw.ts`; the renderer's paint region,
+  read through the canvas's own placing): the room ahead holds its roads, buildings, water and land, and only the
+  things that meet the strip are gone through. Two strips (a drag aslant) are each cut at their own edges.
+- **Far or near is said by the whole view**, so a strip is drawn as the rest was; far pictures asked for and not yet
+  made are kept by name and let go only when a whole view is drawn anew (a strip no longer drops them).
+
+**Measured** (2,317,775 buildings, 535,045 with heights, 1,916 × 1,118, headless, no graphics card; frames a second
+while dragged, before → after): heights seen, at the zoom step where houses turn from specks to blocks 45 → 54, one
+step nearer 54 → 60; the map tilted 24 → 50, 49 → 57 and 55 → 60; the plain map 59 to 61 as before. Not changed: a
+whole new picture after a zoom (heights 60 to 75 ms, tilted 100 to 140 ms at that step).
+
+**Checked**: type check; `test/flat-strips.test.ts` (2: a strip ahead holds its houses, those beyond 60 pixels too,
+none from elsewhere, a third of the view's or fewer; two strips; the kept picture standing elsewhere in its buffer; it
+fails on the code before); `npm test` (1,036 pass, 0 fail); build; the test browser: a town of 31,040 houses
+dragged and held (the band gone, `docs/research/city-maps/c7a/`); a town of 71,267 buildings with roads, a lake and a
+park dragged five ways in three looks at four zooms and compared with the same view drawn afresh: no more differing
+pixels than the code before, and none of its faults at the edges.
+
+**Also seen in the trial, for the next steps**: Find holds the app 1.1 to 3.4 s at each change of a question in that
+city; a brush stroke on its ground 0.7 s, its undo 1 s; the OpenStreetMap file fails ("Invalid string length") and the
+3D file and the GeoPackage stop at their limits; another year shown takes 0.6 to 1.7 s from far. Made in 13 s (D416:
+24), opened again in 6.6 s (9.9).
+
+### D427. City maps, step C6, ninth and last part: a flat map as a GeoPackage for QGIS (13 December 2026)
+
+**Why.** The plan: "glTF, OSM and GeoPackage under your kinds' names". The GeoPackage is the file QGIS opens as
+layers; it was the last piece of C6, and with it the city-maps plan (C0 to C6) is through.
+
+**What.**
+- **Export data** (the Maps list) offers a third file for a flat map, as it stands in the year of the date chosen,
+  only what is shown: **GeoPackage (.gpkg)**. One file, written beside the others in the project's exports.
+- **Each kind is a layer under its own name**, kinds of the user's own too: "Buildings: Hall", "Lines: Street",
+  "Areas: Park", "Water: Lakes", "Water: Rivers", "Names", "Symbols", and "Ground: Contours" (the contours of that
+  year's ground, each with its height). Each thing carries its numbers as columns: name, kind, height, floors, width,
+  its level and that level's height, the years built and gone, its layer on the map.
+- **In metres**, x east and y north of the map's middle. The file names a metric reference system of its own (a
+  transverse Mercator about latitude 0, longitude 0 with no scaling), so a GIS tool measures in metres; the invented
+  place lies nowhere on the Earth, as in the OSM file.
+- **With a spatial index** a layer (the standard's R-tree, with its triggers), so a large city draws fast in QGIS and
+  stays right when edited there.
+- **How**: the layers are made in the app; the file by the service (a GeoPackage is an SQLite database, which the
+  service already uses). No new dependency.
+
+**Checked**: type check; `test/flat-gpkg.test.ts` (3: the layers by kind and by year, kinds of the user's own, a
+bridge's level; the file read back as a database: the standard's tables, shapes, the index; names made safe); `npm
+test` (1,034 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): the city of 28,439 buildings with a
+skyline, a lake, a park, a wall, a river and names exported in 0.7 s (7 MB, 10 layers, 28,549 things, 118 contours).
+**The file was read with GDAL 3.12** (the library QGIS reads GeoPackages with): all 10 layers, every thing, the
+columns, the reference system in metres, a search by a box through the index; **GDAL's GeoPackage checker passes it**;
+a shape added with GDAL kept the index right. Pictures: `docs/research/city-maps/c6i/` (the third is drawn from what
+GDAL read back).
+
+**Not checked**: QGIS itself and ArcGIS (neither can be run here). **Not built**: more than 600,000 things in one file
+(it says so and stops: the whole is sent to the service in one piece); a look saved in the file (QGIS draws each layer
+in a colour of its own choosing); buildings with their heights as 3D shapes (the height is a column); pictures; maps
+on a globe (their GeoJSON stays).
+
+### D426. City maps, step C6, eighth part: the ground by year (12 December 2026)
+
+**Why.** The plan: "ground and sea by year". A harbour is dug, a hill levelled, land won from the sea: the user says
+when, and the map before that year keeps the old ground.
+
+**What.**
+- **Work in <year> ticked** (D422), what the Ground tools do holds from that year on: the brushes, "Make it" (it then
+  reads "Make it from 1900"), a height picture, the valley a new river cuts. Before that year the ground stays as it
+  was; the undo list says "Lower the ground from 1900".
+- **The Ground panel lists the years**: "Ground from 1900: 33 ha, up 25 m, down 60 m", each with × to take that year's
+  changes away (later years keep their own). Not working in a year, a stroke changes every year alike (as moving a
+  thing does, D422); the panel says so.
+- **The map follows the timeline**: colours, shading, contours, spot heights, the shore; with them the makers that
+  read the ground, the side view, Find's questions of height and slope, and the 3D file (D425).
+- **How it is kept**: a square of ground changed in a year is kept a second time, whole, under that year (rows beside
+  the map's own; the project's form is unchanged). The ground seen takes exactly the heights the brush gave; later
+  keepings of the square move by the difference. A map with no years reads and is written as before.
+
+**Faults found by looking, and mended.** (1) **A fault of D424**: the picture did not follow the year when nothing on
+the map had a year of its own (the sea by year showed only after another change; D424's pictures 2 and 3 were one
+picture). The kept picture now knows the sea's level and the ground's years in force; D424's pictures were taken
+again. (2) Contours of another year were kept under a key that began like the new one. (3) A year with another ground
+took 0.75 s to show each time: the last three pictures of the ground are kept (grounds up to 3 million cells), so
+going back and forth takes 0.06 s after the first time.
+
+**Checked**: type check; `test/flat-ground-years.test.ts` (3: a stroke in a year and its undo; years lying on each
+other, no year, a year taken away, the whole ground from a year; a map with no years as before); `npm test` (1,031
+pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): a coast town of 13,936 houses; in 1900 a harbour
+dug and a mole raised with the brushes, in 2000 land won from the sea and a hill flattened; seen in 1850, 1950, 2000;
+a stroke with no year; 1900 taken away (2000 kept its own) and undone; the whole ground made anew from 2100 and
+undone; the picture by year with nothing changed between (ground and sea); dragging 61 frames a second. Pictures:
+`docs/research/city-maps/c6h/`.
+
+**Not checked in the app** (tests only): a river's valley and a height picture in a year; the side view and the 3D
+file across a change of ground. **Seen and left**: houses and streets on ground dug away still stand (give them a year
+gone, D422); lakes and rivers drawn before do not follow a later ground; the first showing of another ground takes
+0.75 s on this map; the ground steps at its year. **Not built**: taking one year's change away in one place only;
+GeoPackage (the last piece of C6).
+
+### D425. City maps, step C6, seventh part: a flat map as a 3D file and as an OpenStreetMap file (12 December 2026)
+
+**Why.** The plan: "glTF, OSM and GeoPackage under your kinds' names": the city into Blender, Houdini, Unreal and
+Unity (glTF is the safe way in; Blender's Blosm and Houdini's Labs read OSM files).
+
+**What.**
+- **Export data** (the Maps list) offers two more files for a flat map, as it stands in the year of the date chosen,
+  only what is shown: **3D (glTF)** and **OpenStreetMap (.osm)**. They are written beside the others in the project's
+  exports.
+- **The 3D file**: every building raised from the ground to its height, on its level; lines as ribbons of their width
+  (a wall or any line with a height stands up); areas, lakes and rivers as sheets; the ground from its heights; the
+  sea of that year. Each kind is a mesh of its own under its name ("Buildings: Hall", "Lines: Street", "Areas: Park")
+  in its colour. Metres; one file, nothing beside it. A building of no known height is written 4 m high, and the
+  window says how many there are.
+- **The OpenStreetMap file**: buildings (height, floors, the year built and gone), lines (a road by its kind, a
+  railway, a wall, a hedge; its width; a bridge or a tunnel by its level), areas (a park, a wood, fields… for the
+  built-in kinds), water and names. Each carries its kind's name as `mapmaker:kind`. The map lies at latitude 0,
+  longitude 0, true to size.
+
+**Checked**: type check; `test/flat-3d.test.ts` (4: a ring cut into triangles; the 3D file read back: each kind a
+mesh, the heights, no face inside out, a year; on hilly ground and on a level; the OSM file read back: tags, closed
+buildings, true sizes); `npm test` (1,028 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0 errors): the city
+of 28,439 buildings with a skyline, a lake, a park and a wall exported in 6 s (3D: 34 MB, 571,270 triangles under 8
+names; OSM: 16 MB, 28,546 ways). **The 3D file passes the Khronos glTF validator** (0 errors, 0 warnings) and opens in
+three.js (pictures); the OSM file reads back as XML with every corner present, 5,940 × 3,360 m. Pictures:
+`docs/research/city-maps/c6g/`.
+
+**Not checked**: Blender, Houdini, Unreal and Unity themselves (none can be run here); how Blosm and Labs take the OSM
+file. **Not built**: GeoPackage (it needs the server's SQLite and a binary file: a part of its own; QGIS reads the
+GeoJSON meanwhile); roofs' shapes, symbols and pictures in 3D; areas laid over hills follow the ground only at their
+corners; more than 250,000 buildings in one 3D file (it says so and stops); kinds of the user's own count as plain
+`area`, or a road by its width, in the OSM file ("a kind says what it counts as" is not a setting yet).
+
+### D424. City maps, step C6, sixth part: the sea by year (12 December 2026)
+
+**Why.** The plan: "Ground and sea by year: land you raise or dig, and the sea's height, can each have a year (your
+numbers). The app redraws the shore and changes nothing else." The sea's half is built here: a flood, a rising sea, a
+drained bay through a story's years.
+
+**What.**
+- In the Ground panel, under the Sea box: **Sea from 1900 on…** adds the year the timeline shows to a list; each year
+  in the list has a level of yours (metres) and a × to take it away. From that year on the sea stands at that level,
+  until the next year in the list; before the first, at the map's own level (the Sea box).
+- **The map shows the shore of the year the timeline stands at**: the sea's colour, the coast line, the contours and
+  the spot heights. A line under the list says which level is shown.
+- With "Work in <year>" ticked (D422), the Sea box itself sets that year's level.
+- What works on the map takes the sea as it is seen: the makers keep off the water of the year shown, a river drawn
+  runs down to it, the side view draws it.
+- Nothing else changes: no thing is moved or erased (a house under the later sea still stands there); a map with no
+  years in the list is stored exactly as before.
+
+**Checked**: type check; `test/flat-sea-years.test.ts` (2: levels by year set, changed, undone, taken away, the map as
+stored before when the last is gone; the water the makers see and the side view's sea by the year shown); `npm test`
+(TESTS); build; the test browser at 1,916 × 1,118 (0 errors), a coast with a town of 13,936 houses: the sea at 8 m
+from 1900 and 20 m from 2000, seen in 1850, 1950, 2000; working in 2100 the Sea box typed to 35 m; that year taken
+away, two undos; the map's own level typed with the years kept; another year shown in 32 ms; dragged at 51 and 61
+frames a second. Pictures: `docs/research/city-maps/c6f/`.
+
+**Not built**: the ground's heights by year (land raised or dug with a year: it needs the ground kept in dated layers,
+a step of its own); the sea rising smoothly between two years (it steps at each year); lakes and rivers by the sea's
+year (as things they have years of their own, D393). **Not checked in the app**: a fill, a layout or a river made in a
+year with a higher sea (the test shows the water they are given). **Seen and fixed**: a year's number box too narrow
+for two digits.
+
+### D423. City maps, step C6, fifth part: years spread between outlines (12 December 2026)
+
+**Why.** The plan's maker **Years**: "outlines at dates, a brush, or a number: a year for everything inside, spread in
+between". A city of thousands of buildings gets its history from a few outlines, not thing by thing.
+
+**What.**
+- A maker **Years** at the left (under Skyline). Draw where the town's edge lay at a date of your own (click its
+  corners, Enter closes it); draw more for other dates. Each outline's date can be changed in the list, or the outline
+  taken away.
+- **Everything inside gets the year it was built**: inside the first outline, that outline's date; between two
+  outlines, a year between their dates by how far it lies from the one edge towards the other. One outline alone gives
+  everything inside one year. What lies outside all outlines is not touched.
+- Buildings go by their middle; a line is there from the date its first part is; an area wholly inside from the date
+  its last corner is (one that reaches outside is left alone). Water, names, symbols and pictures get no year. Ticks
+  say which of the three get years.
+- A year typed by hand, or given by working in a year (D422), is kept (a tick; on at first). Years the maker gave are
+  its own to change when it is used again. Locked things stay.
+- It is tried on the map first: every thing in the colour of its year, with the count standing by each date; Keep
+  (Enter) or Cancel (Esc); one undo. Then the timeline shows the town grow. Nothing is made, moved or erased.
+
+**Checked**: type check; `test/flat-spread.test.ts` (2: the years by place, nested outlines and two old villages; a
+town with a hand year, a locked house, a line, a park, a forest reaching outside, a packed house; one undo); `npm
+test` (TESTS); build; the test browser at 1,916 × 1,118 (0 errors), the city of 28,439 buildings and 104 roads:
+outlines of 1700, 1800, 1900 and 2000 (standing by 1700: 290 things, by 1800: 2,038, by 1900: 13,540, by 2000:
+28,543); a date changed; lines unticked; kept in 0.3 s; the map seen in 1700, 1750, 1800, 1850, 1900, 1950; a hand
+year kept when spread again (2,037 given, 1 kept); three undos; Esc. Dragged with all 28,543 tried: 53 frames a second
+(the whole city), 47 nearer. Pictures: `docs/research/city-maps/c6e/`.
+
+**Tried and not kept**: the trial's shapes built anew each frame (35 and 40 frames a second); gathered once as
+outlines for every distance (23 for the whole city): far off they are plain boxes now.
+**Not built**: a brush for years; years made uneven by lot (the edge of growth is a clean line); a line shown in part
+(a long road is one thing: it shows whole from the date its first part is); years gone (what was pulled down);
+outlines kept with the map to change later (draw them again); the outlines' corners dragged. **Not checked in the
+app**: areas (in the test only); a city of hundreds of thousands (the limit is 600,000 things inside, a guess).
+
+### D422. City maps, step C6, fourth part: working in a year (12 December 2026)
+
+**Why.** The plan: "working in a year": a map's history made by working at a year on the timeline, not by typing years
+into each thing's settings (the years a thing is built and gone are in since D393).
+
+**What.**
+- A tick **Work in 1850** at the top (it names the year the timeline shows). Unticked, all is as before.
+- Ticked, **what is drawn or made is built that year**: a street, a building, a stamp, a layout, a fill, a strip, a
+  site (every way of adding goes through one place). In the years before it is not on the map.
+- Ticked, **what is deleted is gone from that year on, not erased** (the Delete key, the Delete buttons, many at
+  once): go back on the timeline and it stands. A note says so. A thing made that very year, or later, is erased: it
+  never stood before.
+- Ticked, **a fill kept over standing buildings replaces them**: those inside its outline (and lines wholly inside)
+  are gone from that year, the new ones built that year, in one undo step. What is locked or on a fixed layer stays
+  and is built round, as before; so does what is built in a later year.
+- The map's keys work straight after a tick box at the top is ticked (they did nothing until the map was clicked).
+
+**Checked**: type check; `test/flat-years.test.ts` (2: built and gone by year, erased when made that year, locked
+things, one undo; what a fill replaces); `npm test` (1,020 pass, 0 fail); build; the test browser at 1,916 × 1,118 (0
+errors), a town of 508 houses and 15 streets: in 1850 a street and a hall drawn (built 1850), a block filled anew (12
+houses gone from 1850, 11 buildings built 1850; one undo takes both back, redo brings both); in 1900 a house and the
+hall deleted (gone from 1900), a building drawn and deleted (erased; undone), 53 things chosen in a box deleted
+(gone); the map seen in 1840, 1870 and 1950; unticked, a delete erases; ticked again, the Delete key works at once.
+Pictures: `docs/research/city-maps/c6d/`.
+
+**Not built**: the tick is not kept with the project (off at each start, so nothing happens unasked); a fill changed
+afterwards (D407) remakes its things without the year; moving or reshaping a thing in a year changes it in all years;
+the ground's heights and the sea's level have no years yet (the plan's "ground and sea by year"); years spread between
+outlines. **A choice of the app's**: the year is the timeline's, in the map's calendar. **Not checked in the app**: a
+stamp, a layout, a strip and a site made in a year (they go the same way as the street and the fill).
+
+### D421. City maps, step C6, third part: the map tilted (12 December 2026)
+
+**Why.** The plan's third way to see heights: "the map tilted" ("the buildings' drawing with a slanted camera (WebGL
+if needed)").
+
+**What.**
+- A tick **Tilted** at the top, beside Heights. Every building whose height is known stands up from the plan: its
+  walls that face the viewer, then its roof, drawn half as far up the picture as it is high and a little to the right,
+  so two walls of a building show; the far ones first, the near before them. The plan under it (streets, land, names)
+  stays as it is, true to scale: nothing is squeezed, so everything is still drawn, clicked and measured where it was.
+- Walls are the building's colour, darker the less they face the light: the sun's side at the hour chosen when heights
+  are shown, else the south-west. With Heights ticked the roofs keep the heights' colours and the shadows stay on the
+  ground; Tilted works without it too.
+- It is drawn on the same canvas as the map (no WebGL was needed): buildings a pixel and a half high or less stay
+  flat. A setting of the map, one undo step; nothing on the map is changed; kept maps are flat until ticked.
+- The top bar's buttons no longer break onto two lines when it is full.
+
+**Checked**: type check; `test/flat-skyline.test.ts` (the light: from the south at noon, the south-west with no hour);
+`npm test` (1,018 pass, 0 fail); build; the test browser at 1,916 × 1,118 (three runs, 0 errors), the city of D419
+with two peaks (4,154 buildings with a height): tilted and seen at five distances; at four in the afternoon; without
+the heights' colours; the film and old looks; flat again; undone. Dragged tilted: 59 frames a second (the whole city,
+where the far pictures show it flat), 53 and 54 at the next two steps (11 and 5 frames longer than 50 ms; one drawing
+28 and 25 ms), 58 and 60 near. Pictures: `docs/research/city-maps/c6c/`.
+
+**Tried and not kept**: heights drawn straight up the picture (only one wall of a square building shows: towers read
+as flat bars).
+**Choices of the app's**: half the height, 22° to the right; without the heights' colours a roof a little lighter than
+its walls. **Not built**: the direction and the steepness as numbers of the user's; a click on a standing building's
+wall or roof (a click still takes what is on the plan there); roofs' shapes on standing buildings; the tilt in the far
+pictures of a great city and in Send to…; the ground's hills (buildings stand as on a flat plan). **Seen and left**:
+the middle distances drag at 53 frames a second with some long frames; a tall building hides what stands behind it.
+
+### D420. City maps, step C6, second part: the side view (12 December 2026)
+
+**Why.** The plan: "the side view along a line you draw (drag a top and the building is that high; on many levels the
+same view is a cut through decks and tunnels)".
+
+**What.**
+- In the Skyline tool, **Side view along a line…**: press on the map where it begins, drag to where it ends. The line
+  stays on the map (A to B, and how far either side it takes in); a strip over the top of the map shows what stands
+  along it from the side: the ground under the line (the sea, if it dips below), every building within 60 m either
+  side (a number of the user's) from the ground where it stands to its top, the farther the paler, the near drawn over
+  the far.
+- In true proportion; heights can be drawn 2, 4 or 10 times taller for a long line. **Other side** looks from the
+  line's other side. With heights shown on the map, the buildings have the same colours here.
+- Pointing at a building says its name and height; a click chooses it (its settings at the right); **its top dragged
+  sets its height** (one step, undone like any; it counts as set by hand from then on). A building of no known height
+  is drawn 4 m high, faint, with a broken edge. A locked building's top does not move.
+- Roads and areas on a level above or below the ground are drawn as slabs at their level: a deck crossed end on, a
+  tunnel along the line under the ground. Buildings on a level stand on it.
+- The view follows the map: layers hidden and the year seen leave things out; it stays open with any tool until
+  closed. Nothing is kept of it in the project.
+- The heights of a skyline now fade out at the edge of a peak's reach (they stopped at a tenth of the peak, which
+  showed as a ring from far): in the test's city nine in ten under 159, 54 and 25 m at the three distances (real: 136,
+  50, 26).
+
+**Checked**: type check; `test/flat-side.test.ts` (1: what is within the band and what is not, the extent along the
+line, base and top, three metres a floor, no height, far to near and turned round, a deck end on and a tunnel 6 m
+down, what is at a place, a filter, a line of no length); `npm test` (1,018 pass, 0 fail); build; the test browser at
+1,916 × 1,118 (two runs, 0 errors), the city of D419 with one peak: a line of 3,200 m dragged across it (554
+buildings; 1,664 within 200 m); heights twice as tall; the other side; a line of 660 m (128 buildings); a building
+pointed at (31 m), clicked (chosen, its settings shown), its top dragged up 60 pixels (101 m; one step "Set the
+height: 101 m", no longer the skyline's), undone (31 m, the skyline's again); the film look; closed. Pictures:
+`docs/research/city-maps/c6b/`.
+
+**Not checked in the app**: decks and tunnels in the strip (the test covers what is worked out); a map with hills
+under the line. **Not built**: the strip's height changed by dragging; the line's ends dragged afterwards (draw
+another); roofs' shapes; more than 6,000 things in one view (the farthest are left out, and it says so). **Seen and
+left**: the heights at the left are the ground's (a building 220 m high on ground at 50 m tops at 270).
+
+### D419. City maps, step C6, first part: Skyline, and heights seen (12 December 2026)
+
+**Why.** The plan's C6 begins with heights: peaks the user places, three numbers of theirs, and the heights seen "by
+colour with shadows at an hour you pick".
+
+**What.**
+- **Skyline** (a tool under Make): a press on the map places a peak; dragged outwards it says how far the heights fall
+  away. Each peak has two numbers (how high, how far), can be dragged, its ring too, or taken away; as many peaks as
+  wanted.
+- Every building inside gets its height from the peaks (the most any of them allows there), its footprint and a draw
+  by lot, with the user's three numbers: how many stay as they are (50 in 100 at first), how much the larger rise
+  above the smaller (60), whether heights typed by hand are kept (they are). The largest building beside a peak stands
+  as high as the peak says.
+- How heights fall away is from the real skylines of D389. In the test's city, round a peak of 200 m, nine buildings
+  in ten stand under 159 m within 150 m (real: 136), under 54 m at 300 to 600 m (50), under 26 m at 1 to 2 km (26);
+  beside the tower 59 in 100 stay under 30 m (real: 56).
+- Tried on the map in each height's colour, with the count (inside, given a height, the tallest, half under, nine in
+  ten under); Keep (Enter), Try another, Cancel (Esc); one undo. No building is made or moved: each gets a height in
+  whole metres, marked as the skyline's, so a later skyline goes over an earlier one (a building that now stays goes
+  back to its kind's height) and a typed height is told from it.
+- **Heights** (a tick at the top, beside Close-up; put on when a skyline is kept, in the same step): buildings
+  coloured by height in ten steps (under 8 m as ever; through orange to dark on light paper, to pale on the dark
+  looks), at every distance; and their shadows at an hour chosen beside it (7 to 17; 13 at first). It changes nothing
+  on the map.
+
+**Checked**: type check; `test/flat-skyline.test.ts` (3: the fall, the colours, the shadow; 40,000 buildings against
+the real numbers, the same again changing nothing, one undo; typed heights kept or not, locked ones left, an earlier
+skyline taken back); `npm test` (1,017 pass, 0 fail); build; the test browser at 1,916 × 1,118 (three runs, the last
+with 0 errors), a city of 28,439 buildings: a peak pressed and dragged to 1,400 m, a second by a click (9,361 inside,
+4,311 given a height, the tallest 220 m, half under 18 m, nine in ten under 45 m); the numbers changed; the ring and
+the peak dragged; Esc; kept with Enter; three hours; heights hidden and shown; four looks; a second skyline over the
+first; undone and done again. Dragged with heights shown: 54 frames a second (the whole city), 56, 58, 60 nearer. In
+Node, 273,428 buildings inside one reach: tried in 0.5 s, kept in 0.6 s. Pictures: `docs/research/city-maps/c6a/`.
+
+**Guesses of the app's**: the sun (a spring day at 45° north); the starting numbers; the fall between the measured
+distances. **Not built**: a brush for heights (the plan names one); the side view and the tilted map (next); a legend
+of the colours; heights in Send to…. Shadows are not drawn in the far pictures of a great city (over 20,000 things in
+view at 5 m a pixel or more); they fall as on flat ground. A fill changed afterwards makes its buildings anew, without
+the skyline's heights. **Seen and left**: with heights shown, dragging at the middle distance ran at 56 frames a
+second (60 without; a drawing 20 ms against 4). (All shadows as one shape: 90 ms, not kept.)
+
+### D418. City maps, step C5, third part: Make real (12 December 2026)
+
+**Why.** The plan: "Make real turns the close-up of a street, a block or a district into ordinary things of
+the map, kept and yours: move a tree, take one out, give them years."
+
+**What.**
+- With a street, an area or many things chosen (Select; Shift and a box; Find's "Choose them"), the panel at
+  the right has **Make its close-up real** (Make their…). One step, undone like any.
+- Every tree and lamp becomes a thing of the map (a symbol **drawn in plan**: a crown or a post, as large as
+  it is on the ground, gone from far out); a street's pavement becomes a paved area under it (the kind Yards
+  and squares); an area's hedge becomes a line of the kind Hedge. Each carries the level and the years of what
+  it stood along. No tree or lamp is put on a road that crosses (the close-up hides those too).
+- The street or area is marked and from then on no longer follows its kind in these (change the kind's trees
+  afterwards and it stays as made); its lane lines stay drawn. A roof is no thing: roofs stay with the kind.
+- The close-up's hedge is now drawn as a Hedge line is (a row of dots), so that made real it looks the same.
+- A symbol's settings have **Drawn as**: its symbol, a tree's crown, a post; so the user's own trees can be
+  set one by one with the Symbols tool as well.
+- At most 20,000 new things at once (each is a row of the map); more is refused with the count, nothing
+  changed. Locked things are left as they are.
+
+**Checked**: type check; `test/flat-real.test.ts` (2: a street of 100 m with a road across gives 18 trees, 2 lamps, a
+pavement of the right width, the years carried, the mark, not twice, one undo; a park's hedge and 16 trees, the level
+carried; version 1 maps, locked things, too many, a map without the close-up refused); `npm test` (1,014 pass, 0
+fail); build; the test browser at 1,916 × 1,118 (three runs, 0 errors): one street made real (264 trees, 40 lamps, 1
+pavement), a tree clicked and dragged away, another deleted, all undone; four things chosen with a box and made real
+(642 trees, 80 lamps, 3 pavements, 1 hedge); the kind's trees changed afterwards, the map the same; dragged near at 60
+frames a second; the film look. Pictures: `docs/research/city-maps/c5c/`.
+
+**The speed with the close-up, at 2 million buildings** (the city of D391 again, 1,916 × 1,118, the close-up
+ticked): made in 15 s; dragged at 61 frames a second (the whole city), 50 and 55 at the two middle steps (7
+and 6 frames longer than 50 ms), 59 to 60 where the close-up comes in (one drawing takes 12 ms at most there;
+3 ms without roofs and pavements); opened again in 4.5 s; 0 errors. **C5 is done** (the map was drawn piece by
+piece since D391).
+
+**Not built**: Make real for a district of more than 20,000 trees at once (do it part by part); roofs and
+lane lines as things. **Seen and left**: a pavement made real loses its kerb line; zooming five steps with
+the wheel, the point under the mouse ended some 12 pixels off (not looked into; it may be the trial's own
+arithmetic).
+
+### D417. City maps, step C5, second part: the close-up of buildings and of land (12 December 2026)
+
+**Why.** The plan's close-up names roofs and hedges beside pavements and trees (D416 did the streets).
+
+**What.**
+- A kind of building has a **Roof** (Buildings → Draw one → Change this kind → Close-up): none, **a ridge
+  along its front**, a ridge along its length, a ridge across it, **hipped**, or **flat with an edge**. Close in,
+  the slopes turned to the north-west are drawn lighter and the others darker, over the building's own colour,
+  with the ridge and hip lines. Change it and every building of the kind follows.
+- "The front" is the first side of the outline: the makers (Fill, Strip) start every house at its street, so
+  a row of houses gets one ridge along the row, as real rows have. On a building drawn by hand it is the side
+  drawn first.
+- A ridge or a hipped roof is worked out for outlines of four corners only; other shapes show none (**not
+  built**: roofs of L-shapes and courtyards). A flat roof's edge is drawn inside any outline.
+- A kind of land has a **Hedge** (m wide, round its edge, inside) and **Trees every** (m, round its edge).
+- The starters: House a ridge along its front, Barn and Church a ridge along their length, Warehouse flat;
+  the others and all land none. These are guesses of what is usual; each is one click to change.
+- **The close-up has a version** (D416's is 1: streets; this is 2: roofs and land's edges too). A map
+  ticked under version 1 keeps showing streets only; ticked off and on it shows all. New maps show all.
+- Drawn only; the map holds what it held (1,410 things before and after every change of kind).
+
+**Checked**: type check; `test/flat-close.test.ts` (4: this part's test covers ridges along the front, the length and
+across, hips, a pyramid, no ridge on six corners, the flat roof's edge on an L-shape either way round, trees round an
+edge, the kinds' starters and changes); `npm test` (1,012 pass, 0 fail); build; the test browser at 1,916 × 1,118 (two
+runs, 0 errors): row houses, houses on lots, courtyard blocks, a park, two warehouses drawn by hand (one of six
+corners); every roof chosen in turn for the kind House; the park kind given a hedge of 1.5 m and trees every 10 m;
+dragged near at 61 frames a second, none long; the tick off and undone; the film and old looks. Pictures:
+`docs/research/city-maps/c5b/`.
+
+**Seen and left**: a courtyard block's corner houses show ridges that do not meet; the older makers
+(Buildings → Along a road, Fill a block) were not looked at for which side they start at.
+
+### D416. City maps, step C5, first part: the close-up of streets; the speed measured again (12 December 2026)
+
+**Why.** The plan's C5: "each kind's close-up", and the speed measured again at 2 million buildings. A city of
+a million houses cannot hold every pavement and tree as a thing; so the kind says what lies along its lines,
+and the map draws it only when one is near.
+
+**What.**
+- A kind of line has a **Close-up** (in its settings, Roads → Change this kind): **Pavement** (m, at either
+  side), **Lanes** (lines marked between them; the middle one solid from four lanes on), **Trees every** (m,
+  at both sides), **Lamps every** (m, one side and the other in turn). Empty or 0: none. Change the number
+  and every line of the kind follows; one's own kinds have them too.
+- It is drawn only, never kept as things: the map holds what it held (301 things before and after). It comes
+  in between 0.8 and 0.4 m a pixel, so far out nothing changes. Pavements join at corners; a road that
+  crosses covers the trees, lamps and lane lines in its way. Paving takes the look's colours (pale on a
+  light map, dark on the film look), the crowns the look's trees.
+- A tick **Close-up** at the top, beside Look (one step, undone like any). **New maps show it; a kept map
+  does not until it is ticked** (kept maps never change by themselves; the map keeps the close-up's version,
+  `CLOSE_VERSION` 1, so a later change to how it is drawn is a new version). Not drawn in Send to….
+- The starters: Main road pavement 4 m and 4 lanes, Road 3 m and 2 lanes, Street 2 m; no trees or lamps
+  (the user's to say). **The pavement widths are guesses**; the lanes are measured: 28 boulevards carry 2.9
+  lanes a mapped line (2.1 to 3.6), 23 main streets 2.0 (1.7 to 3.0), from D415's data.
+- **A fault mended on the way**: after a click on any tick box, Ctrl+Z did nothing (the box kept the
+  keyboard). Undo and the other Ctrl shortcuts now work there.
+
+**The speed measured again** (the city of D391 on today's build, at 1,916 × 1,118): 2,318,336 buildings and
+62,500 streets made in 24 s; dragged at 59 frames a second (the whole city), 47 and 52 at the two middle
+steps (9 and 13 frames longer than 50 ms), 59 to 60 nearer; opened again in 9.9 s with the trial's waits
+(D391: 5.7 s); the project 165 MB. Nothing has grown slower since C1. With the close-up, a small quarter
+near: 61 frames a second, none long.
+
+**Not built yet (C5's other parts)**: the close-up of buildings (roofs) and of land (hedges, rows); **Make
+real** (a street's close-up made into ordinary things; `close: false` on a thing is kept for it); the close-up
+in Send to…; the speed with close-ups in the 2-million city (the trial was a small quarter).
+
+**Checked**: type check; `test/flat-close.test.ts` (3: the kinds' close-ups, own and changed kinds; lane lines,
+places, spots; new and kept maps, the tick one step, nothing added); `npm test` (1,011 pass, 0 fail); build; the test
+browser at 1,916 × 1,118 (three runs, 0 errors): a boulevard, a main street, streets, a road, a path; far and near;
+the Street kind given trees, lamps and a wider pavement; the tick off and undone; three looks. Pictures:
+`docs/research/city-maps/c5a/`. Seen and left: a crown stays within the pavement (true crowns overhang); a dead end's
+pavement goes round its end.
+
+### D415. City maps, step C4, eighth part: the other strips (12 December 2026)
+
+**Why.** The plan's Strip maker lists a quay, a marina, a riverside walk, a boulevard, a main street and a line
+with stops, "measured first where they are not". With them C4 is through.
+
+**What.** Eight more starting strips in the **Strip** maker, and three things it could not do before.
+- **Both sides** (beside Dry side, Left, Right): for a road and what stands along it. Band 1 lies on the line
+  itself (a road along it, or land half at either side), the other bands at both sides of it. Along a road
+  that is there already, band 1 is made Empty.
+- A band **Piers**: land reaching out at the other side of the line (the water), each so long and wide, one
+  every so many metres; in a bay that closes, piers that would meet are left out.
+- A band **Stops**: a platform beside the line, so long and wide, one every so many metres.
+- A new starter kind of line, **Row of trees** (round crowns 6 m across, 8 m apart: the real spacing).
+- The strips: **Quay** (paved quay 24 m, warehouses 26 × 31 m, a road), **Marina** (piers 91 m long, 43 m
+  apart, a paved quay), **Riverside walk** (a walk at the water, trees, a road at 27 m, fronts at 41 m),
+  **Boulevard** (30 m from front to front: main road, a row of trees at either side, fronts 14 m long),
+  **Avenue with a middle walk** (60 m: a walk, four rows of trees, a road at either side), **Main street**
+  (19 m; fronts 8 m long, wall to wall), **Tram line with stops** (every 250 m, platforms 44 × 2.8 m),
+  **Metro line with stations** (every 520 m, platforms 118 × 8 m). Every band is the user's to change.
+
+**Measured first** (`real/strips.py`, `strips.json`; quarter to three-quarter marks of the places' middles).
+- 26 boulevards (Paris, Vienna, Berlin, Barcelona, Madrid, Boston, New York…): 36 to 72 m from front to front
+  (middle 61; nine of them near 30 m); trees 8.1 m apart (6.9 to 9.6) in 4 rows (2.8 to 6.5), at half the
+  way from the middle to the fronts; fronts 14 m long (12 to 16), buildings 31 m deep; a walk in the middle
+  in about a third. The tool is sound: Haussmann 29.8 m (true 30), Champs-Élysées 70.4 (70), Unter den Linden
+  60.8 (60), Park Avenue 42.7 (42.7).
+- 29 main streets (Oxford Street to Totnes and Galena): 18.9 m from front to front (13.5 to 23.2); fronts 8 m
+  long (8 to 10); buildings 25.5 m deep (20 to 32); trees in 6 of 29.
+- 22 city rivers: the first fronts 41 m from the water (21 to 53); a road between on two thirds of the bank,
+  27 m from the water (15 to 34); a walk at the water on nine tenths (3.8 m from it); front buildings 22 m
+  long (15 to 37), 33 m deep.
+- 19 old port quays: fronts 24.5 m from the water (17 to 33); front buildings 26 m long (16 to 32), 31 m deep
+  (25 to 37); a road between water and fronts on 39 %.
+- 15 marinas: main piers 91 m long (87 to 124), 43 m apart (38 to 47); side piers 14 m long.
+- Stops in 8 cities, to the nearest other stop: tram 252 m (232 to 277), metro 518 m (473 to 681), railway
+  917 m (4 cities). Platforms: tram 44 m × 2.8, metro 118 m × 8.3, railway 196 m × 9.5.
+- **Guesses, said so in the app**: the gaps between a quay's warehouses and the road behind them; a marina's
+  quay width and its piers' width (mapped in two marinas: 3.5 and 4.6 m); the trees of the riverside walk.
+  "To the nearest other stop" is shorter than along one line where lines cross.
+
+**Not built, knowingly.** A marina's berths (side piers) and what lies behind it; station buildings and
+symbols at stops (names are never invented); crossings where a strip meets a street (the strip's buildings
+keep off what is there; its roads cross); a strip that follows a road already drawn by clicking it.
+
+**Faults seen and mended.** Piers crossed each other in a bay.
+
+**Checked.** Type check; the strip tests (both sides, land or room first, piers at either side, in a bay,
+stops, every starter strip as wide as it says); `npm test` (1,008 pass, 0 fail; three older tests counted
+nine starter kinds of line: ten now); build. In the test browser at
+1,916 × 1,118 on a 4 × 2.4 km coast: quay, marina and riverside walk along the shore, a boulevard 3.4 km long
+(485 buildings), one side alone and back, a band changed, a main street, an avenue, a tram and a metro line,
+all kept; undo and redo; band 1 Empty; Esc; 0 errors. Pictures: `docs/research/city-maps/c4h/`.
+
+### D414. City maps, step C4, seventh part: the sites (12 December 2026)
+
+**Why.** The plan's C4 row: "the strip templates … and the sites": a park, a square, a sports ground, a school,
+a cemetery, a car park, a market: bounded places of a city that are neither a district nor a strip.
+
+**What.** A maker **Site** under Make (after Strip).
+- Choose one of seven starting points, then **draw its outline** on the map (Enter closes it), or **click a
+  place**: an area of land (it stays as it is and the rest is made on it) or the land closed in by streets.
+- It is tried on the map; nothing is there before **Keep** (Enter). **Try another**, **Cancel** (Esc). What is
+  kept is ordinary land, lines and buildings; one undo takes it all back.
+- Its parts, each with a tick and its numbers and kinds (yours too): the ground; a line round it (wall, hedge,
+  fence); paths (metres a hectare, a round inside the edge, straight in a grid or winding); trees in clumps
+  (share of the ground); pitches (how many at most, their size, with the sizes measured to choose from);
+  buildings (share built on, in how many); a car park's aisles (one every so many metres); stalls in double
+  rows. Change a number and it is "Your own site".
+- Three new starter kinds of land: sports pitch, car park, cemetery.
+
+**Measured first** (`real/sites.py`, `sites.json`: a 3 km square in each of Paris, London, Berlin, Vienna,
+Barcelona, New York, Buenos Aires, Melbourne; quarter to three-quarter marks).
+- 138 parks: 0.7 to 2.3 ha; paths 313 to 625 m a hectare (middle 435); parks over 4 ha 137 to 348 (258); built
+  on 0.3 %; 20 to 66 trees a hectare where single trees are mapped.
+- 12 cemeteries: 1 to 5 ha; paths 281 to 648 (441); one to four buildings of about 100 m².
+- 208 schools: 0.3 to 0.74 ha; built on 17.5 to 49 % (34); one to three buildings, the biggest about
+  1,045 m²; a third have a pitch (7 to 16 % of the ground).
+- 82 car parks: 0.18 to 0.35 ha; 51 with aisles mapped: 405 to 683 m a hectare (594: one every 16.8 m).
+- 77 squares at least 40 m wide: 0.17 to 0.4 ha, about 108 × 49 m; trees on half (middle 9 a hectare).
+- 13 marketplaces: 0.1 to 0.6 ha of open ground. Pitches: tennis 23.8 × 10.9 m (the true court 23.77 × 10.97:
+  the measuring is sound), basketball 23 × 13.4, small football 27.5 × 16, netball 30.3 × 15.2.
+- **Guesses, said so in the app**: a market's stalls (3 m, rows 4 m apart: stalls are not mapped); the share
+  under trees (worked out from tree counts); the sports ground's full football pitch (100 × 64 m, the game's
+  rules). Buenos Aires is thinly mapped.
+
+**Not built, knowingly.** Ponds (water is drawn under land, so a pond in a park would not show); playgrounds
+(2 % of a park); single trees; a site kept in the library or remembered as a fill is; paths joined to the
+streets outside; what already stands inside the outline is not kept off.
+
+**Faults seen and mended.** A narrow car park got one aisle (now as many as the width holds, spread evenly);
+a wall round a site had its corners cut round (it follows the outline now); a number box was cut off.
+**Seen, not mended**: Properties says "That is no longer on the map." after an undo takes the chosen thing.
+
+**Checked.** Type check; three new tests; `npm test` (1,007 pass, 0 fail); build. In the test browser at 1,916 × 1,118: a
+park tried (12 ha, 455 m of path a hectare), another, paths changed, nothing on the map before Keep, kept by
+Enter, undo and redo; all seven kept; an area clicked; a block between streets clicked; Esc; 0 errors.
+Pictures: `docs/research/city-maps/c4g/`.
+
+### D413. City maps, step C4, sixth part: looks of your own (12 December 2026)
+
+**Why.** The plan: "a look says how each kind is drawn and changes nothing on the map… change a colour once and
+the whole city follows; keep looks of your own", and looks are part of the library.
+
+**What.** Beside **Look** at the top: **Colours…**, a panel at the side with the map in view.
+- The app's five looks stay as they are. **Make a look of my own from…** copies the one the map shows under a
+  name of yours; the map is then drawn in it (one step, one undo).
+- **Its colours**, each shown on the map as it is picked: paper, land from low to high, height lines, frame,
+  around the map, how strong the shading is; sea shallow and deep, shore line, depth lines, rivers and lakes,
+  their banks; buildings, their edges, landmarks; road edges; names and symbols and the glow round them. Main
+  roads, other roads, tracks, railways, areas of land, their patterns, trees: each with a tick, off meaning
+  "each kind shows its own colour" (as in Topographic). **As it was** puts one part back. A colour that is
+  see-through stays as see-through as it was.
+- Its name can be changed; **Copy as a new look**; **Delete** (maps drawn in it show the look it was made
+  from). The Look chooser lists the app's looks and yours.
+- A look of yours is in the library (listed there) and goes out and in with a pack. Every map of the project
+  can use it and follows each change to it. Nothing on a map changes; kept maps are drawn as before until a
+  look of yours is chosen for them.
+- A kind that has a colour of its own keeps it in every look, as before.
+
+**Measured.** A night look made from Topographic on a 3 × 2 km town with ground: 27 parts changed, each shown
+within some 100 ms.
+
+**Not built, knowingly.** The city looks the plan names as starters (heights by colour, figure-ground, night):
+the last two can be made with colours now; heights by colour needs a rule, not a colour (with heights, C6).
+Widths, patterns and lettering by look (they are the kinds'). The number of land colours stays that of the
+look it was made from. A colour dragged in the picker makes an undo step at each move (as for kinds).
+
+**Faults seen and mended.** The name box showed the old name after a rename.
+
+**Checked.** Type check; three new tests (made for a map in one step and undone; colours changed, cleaned, put
+back; the app's looks untouched; kept pictures told; another map; a pack; deleted); `npm test` (1,004 pass, 0 fail); build.
+In the test browser at 1,916 × 1,118: made, 27 colours changed, a part back, undo, close in, an app's look
+and mine again, a copy changed and renamed, deleted and undone, the library's list, the project opened again;
+0 errors. Not tried: Send to… and a poster in a look of one's own (they draw through the same painter).
+Pictures: `docs/research/city-maps/c4f/`.
+
+### D412. City maps, step C4, fifth part: names from your lists (12 December 2026)
+
+**Why.** The plan's maker Names: "a list or samples of yours, and what to name → names from them, kept out of
+each other's way", and "name" among what is done to all that Find found. The app writes no names (D387): it
+hands yours out.
+
+**What.** In **Names**, below the name placed by a click: "Names from a list of yours".
+- **A list**: your names typed or pasted, one to a line (a name twice counts once). Kept under a name it is in
+  the library, listed there, and goes out and in with a pack. The panel counts how many of its names are not
+  yet on this map.
+- **Name what is chosen** (one step, one undo): each chosen thing without a name takes a name of the list that
+  no thing on the map carries; no name is given twice. The biggest thing takes the first name (the longest
+  street, the largest park), or the names go **by lot** (undo and name again: another draw). What has a name
+  keeps it unless "Also those with a name"; what is locked stays; texts on the map and pictures are no things
+  to name. A list too short leaves the rest without a name, and the panel says how many beforehand.
+- **More like these when the list runs out** (off at first): new names put together from the parts of yours
+  only. Names of several words are taken apart and joined anew ("Mill Lane", "Church Street" → "Mill Street");
+  the part that repeats is found by counting, at the end or at the front ("Rue…", "Avenue…"). Names of one
+  word give new words from their own runs of letters, of the samples' lengths.
+- **Write the names on the map**: each area, lake and building named gets its name as a text of the kind
+  chosen above, inside its outline. Roads and rivers carry their names along them as before.
+- The panel for many chosen things has "Name them from a list…": it opens Names with them still chosen (so:
+  Find, Choose them, Name them).
+
+**Measured.** A district of 21 streets: a list of 12 named the 12 longest, 9 left; with "more like these" all
+21, none twice (Lantern Lane, Cooper Street, Mill Quay… beside the twelve). Three parks by lot from a list of
+five, their names written on the map.
+
+**Not built, knowingly.** Names shown on the map before they are kept (it is one undo). A named area drawing
+its own name (kept maps would change: a text is placed instead, and does not follow a later change of the
+name). A street in several pieces takes a name for each piece. With symmetry on, the mirrored parts do not
+follow. A list is used as typed even when not kept.
+
+**Checked.** Type check; four new tests (lists kept, written over, in a pack and out; the biggest first, no
+name twice, names on the map skipped, rows and packed things, undo; the named, the locked and texts left; names
+written inside outlines; more like these from the given parts only); `npm test` (1,001 pass, 0 fail); build. In the test
+browser at 1,916 × 1,118: the runs above; the list kept and chosen again; undo and redo; the library's list of
+lists; 0 errors. Pictures: `docs/research/city-maps/c4e/`.
+
+### D411. City maps, step C4, fourth part: Find, and change together (12 December 2026)
+
+**Why.** The plan: "ask by rule and see the count and the places… then do one thing to all that was found… a
+question can be kept and stays up to date. The app asks no such question by itself." It replaces the "check
+the city" a city program would do on its own (D387): the user asks, the app counts.
+
+**What.** A helper **Find**, below Guides.
+- **Rules**, all of which must hold: the sort of thing; its kind; its size (a building's or area's ground, a
+  line's length); how high (its own height, its kind's, three metres a floor); built from a year, before a
+  year; the ground at its middle, how high and how steep (maps with ground); within so many metres of a sort
+  and kind (inside an area or lake counts as near it); inside the outlines chosen at that moment; made by
+  hand, by a fill, by one fill; locked or not; its name. What is on a hidden layer is not found.
+- **The count** follows as rules are typed. **Choose them** makes what was found the things chosen: their
+  outlines on the map, and at the right all that many chosen things can have done: move, turn, size, copy,
+  lock, delete, save as a stamp.
+- **Change them all** (new, for any many chosen): their kind (when all are of one sort), a height for the
+  buildings among them, a year built and gone; each one step, one undo. What is locked stays. Things of a fill
+  changed so count as changed by hand (D407).
+- **Kept questions**: a question kept under a name stays on its map, listed with its count as the map is
+  now (above 400,000 things: counted when clicked). A click asks it again; × lets it go.
+
+**Measured.** A district of 6,426 row houses on ground with a sea: "buildings within 60 m of the railway" 136;
+"within 100 m of another building" (5,974 of 5,997 things) answered in some 140 ms with the typing.
+
+**Not built, knowingly.** "Streets that end at the rail" (ends meeting a kind) and other rules about how
+things join. Rules joined by "or". A stamp placed on each thing found (Repeat's "on the things chosen" does
+it once they are chosen). Naming many at once. The places are shown by choosing them, not before.
+
+**Faults seen and mended.** In the panel for many chosen, two older number boxes ran under their buttons.
+
+**Checked.** Type check; three new tests (every rule but the ground's; changed together, the locked left, a
+fill's things let go; questions kept, written over, let go, checked when read); `npm test` (997 pass, 0 fail);
+build. In the test browser at 1,916 × 1,118: the rules above on a filled district, the ground's two among
+them; chosen, made halls 25 m high built in 1900 (three steps); two questions kept, one followed through a
+delete and its undo; inside a park chosen (452), deleted; kept after the project was opened again; 0 errors.
+Pictures: `docs/research/city-maps/c4d/`.
+
+### D410. City maps, step C4, third part: the old town inside a wall (12 December 2026)
+
+**Why.** The plan: "you draw the wall and click the gates; the app fills the inside", with numbers from the 15
+real walled towns measured for D389 (`real/oldtowns.json`). Any era with the same tools.
+
+**What.** In Fill, a ninth template, **Old town inside a wall**, and three things any recipe may have:
+- **A wall round it**: a line of the kind chosen (the wall kind at first; a hedge, a kind of the user's own)
+  where the outline runs; streets and buildings begin half a street and 1.5 m inside it.
+- **Gates**: a number (as many, each where a street ends at the wall, spread round it; Try another moves
+  them), or **a click on the wall** on the map: a gate there; a click on a gate closes it. A gate is a gap
+  (6.6 m with this template) and a street through it, from 12 m outside to the nearest street inside.
+- **A square in the middle**: the block nearest the middle left open, paved (yards and squares).
+- The template: blocks 63 × 101 m (the towns' middle 63 × 101), bent lanes with a lane inside the wall, 15 %
+  dead ends, fronts 11 m apart (11.4), buildings wall to wall round the blocks, 12 × 15.5 m, unequal 8 (7.7),
+  5 gates (5), a square. All shown in the panel, all the user's to change.
+- The wall, the gate streets and the square belong to the fill: remembered, changed and taken out with it.
+  Gates clicked belong to their place: a new place starts without them, a saved template does not keep them.
+
+**Measured.** A town of 52 hectares (the real ones' middle 53), three tries: 19.6 to 20.0 buildings a hectare
+(real: middle 16.9, half of them 8.9 to 24.5), built on 35 to 36 % (34 to 57 % in most; middle 40), the usual
+footprint 148 to 153 m² (middle 146), the square 4,400 to 7,000 m² (1,700 to 14,500; middle some 3,800).
+By the tool that measured the real places (`made.py`): 39.5 % built on, the big against the small 5.1 (real
+3.9 to 23.6), blocks 69 × 116 m (48 to 87 by 82 to 149), fronts 13 m apart (6 to 22); the other eight
+templates still 0 outside their ranges. Not compared: crossings and dead ends a km²; the towers of a wall.
+
+**Not built, knowingly.** Main streets from gate to gate (a gate's street stops at the first lane). Towers,
+a moat, a second wall. A square of a size asked for (it is one block). "Town wall with gates" as a strip of its
+own (a wall alone: untick Streets and Buildings). The plan's other sites (park, sports ground, cemetery, car
+park, market): not measured.
+
+**Faults seen and mended.** The earlier fill's count called wall lines streets.
+
+**Checked.** Type check; four new tests (a ring moved inwards; the town against the real numbers, the wall on
+the outline less its gates, a street through each gate, nothing built at the wall or on the square; gates by
+click; kept, remembered, taken out, a saved template without the clicks); `npm test` (994 pass, 0 fail); build.
+In the test browser at 1,916 × 1,118: a wall of twelve corners clicked, tried (880 buildings, 5 gates); a gate
+by a click, closed by a click; by number again, 8 gates; the square off and on; kept (916 things), Undo, Redo;
+offered again by a click inside, changed without its wall, undone; 0 errors. Pictures:
+`docs/research/city-maps/c4c/`.
+
+### D409. City maps, step C4, second part: strips along a shore (12 December 2026)
+
+**Why.** A seafront is bands side by side: sand, a walk, a road, the first row of houses. Drawing each along a
+bending shore by hand is slow; the plan gives it to a maker with templates from the measured seafronts (D388).
+
+**What.** A maker **Strip**, after Fill. The user clicks a line (a shore, a bank, a road); the bands lie beside
+it, the first next to it, tried on the map; Keep (Enter), Try another, Cancel (Esc); one Undo. What is made is
+ordinary things: areas, lines, buildings.
+- **A band** is land of a cover, a line of a kind (in the middle of its room), a row of buildings (width,
+  depth, gap, how unequal; fronts towards the line), or room left empty. Each has its kind chooser and its
+  widths; bands are added, taken out, moved nearer the line. Kinds of the user's own are offered like any.
+- **Four templates**, their numbers from the 14 seafronts in `real/numbers.json`: **Beach** (sand 95 m; the
+  twelve beaches' middle 98, 35 to 204); **Coast walk** (no sand; road at 25 m, fronts at 50; Havana 24 and 47,
+  Mumbai 29 and 58); **Beach and coast walk** (sand 90, road 22 m behind it, fronts 56; Nice, Rio, Brighton,
+  Tel Aviv: road 18 to 42, fronts 49 to 76; front row 330 m², theirs 334); **Beach and park** (sand 150, a
+  park with a path, road 86 m behind the sand, fronts 96; Santa Monica, Venice, Miami Beach, Bondi: road 64
+  to 121, fronts 71 to 128; front row 225 m², theirs 223). A changed template is called "your own strip".
+- **The side**: the drier one (probed at 15, 45 and 100 m), or left or right as the user says.
+- **Follow the shore** (on at first, a tick): where the line runs within 80 m of water it is moved onto the
+  water's edge, so the sand begins at the water however roughly the line was clicked. Elsewhere, as drawn.
+- Buildings keep off water and off what is on the map. Locked layers refuse Keep.
+
+**Faults seen and mended.** A line clicked every 300 m left slivers of bare ground between sand and sea, or
+sand in the sea: hence "follow the shore". The road and houses 250 m back copied every turn of the shore, with
+kinks at its bends: a band is now the smoother the further from the line (evened over half its distance).
+
+**Not built, knowingly.** The plan's other strips (quay, marina, river walk, boulevard, main street, town wall,
+a line with stops): not measured yet. Strips saved to the library. A strip is not remembered as a fill is.
+Bands do not stop at what is there (sand runs over a road). Houses are plain boxes of one kind.
+
+**Checked.** Type check; three new tests (widths, order and side on a straight line; a bent shore: nothing
+folds, no house on its neighbour or on the sand; the dry side, the shore followed, one undo); `npm test`
+(990 pass, 0 fail); build. In the test browser at 1,916 × 1,118, a 4 × 2.4 km map with a sea: a shore clicked
+30 m off either way, followed; the four templates tried (150, 0, 126 and 177 buildings on 3.7 km); a width
+changed, a band out, a row added, the other side, Try another; kept by Enter (182 things), one Undo, Redo; a
+second strip inland not moved to water; Esc; 0 errors. Pictures: `docs/research/city-maps/c4b/`.
+
+### D408. City maps, step C4, first part: "like there" (12 December 2026)
+
+**Why.** The plan calls it the heart of the design: point at a place you made by hand, the app measures it,
+and that is a recipe; so the app's filling follows your invention and not its own.
+
+**What.** In Fill, **Like a place on the map…**: the next place given (a block clicked, or an area drawn round
+it) is measured, not filled. Nothing is made; the recipe's numbers in the panel become that place's, each
+shown and the user's to change, to save as a template of their own, and to fill with anywhere.
+- **Measured**: the streets (ways only: no railway, wall or hedge): which two ways they run, how far apart
+  each way (a block's short and long side), their kind, how bent, how many end; the buildings: their kind (the
+  most common), width along their street and depth, how unequal (the biggest tenth against the smallest),
+  how far their fronts stand from the street, how far off square, the gap between them, how many lots are
+  open, whether they share walls, stand round the block or free, and how much ground is built on.
+- **What a place does not show stays as it was** and is said: no streets (buildings free, no streets made);
+  one street only (a block as big as the place).
+- **The numbers are those Fill needs to make the like**, where the two differ: wall to wall the mean width;
+  turned houses a wider house and the gap of those that stand square; free buildings the mean size.
+
+**Measured.** Each of the eight templates filled (1.2 × 0.9 km), measured back over another recipe: blocks
+within 8 %, fronts within 2 m, houses within 16 %, the stand the same (wall to wall: in rows or round the
+block), bent, dead ends, off square, open lots, gaps close; **filled like it, as many buildings (within 15 %)
+and as much ground built on (within 3 points)**. A village as if made by hand (seven wandering lanes, 297
+unequal cottages, some turned, some lots empty; 13.0 a hectare): measured 69 × 262 m blocks, cottages
+12.3 × 7.7 m, fronts 12.5 m apart, 12° off square; filled like it: 15.7 a hectare, the same to the eye close in.
+
+**Faults seen and mended.** Cross streets came out zigzag where the village's are straight (its long lanes
+wander): Fill bends both ways alike, so the straighter way counts; the long lanes' wander is lost. Long
+street parts were in or out of the place whole: now in pieces of 25 m.
+
+**Not built, knowingly.** One kind of building (the most common), not kinds in shares: a recipe has one.
+Heights (C6). The lanes' own wander; closes that curve. A place whose streets run every way is read as a grid
+of its two commonest ways. How odd an example it can follow is not known.
+
+**Checked.** Type check; `npm test` (987 pass, 0 fail; three new; run before the last mend, after which the
+type check and the three were run again); build. In the test browser at 1,916 × 1,118: the village measured by
+an area drawn round it and by one block clicked (nearly the same numbers); the map unchanged by measuring; an
+area filled like it, kept; a click on nothing says so; 0 errors. Pictures: `docs/research/city-maps/c4a/`.
+
+### D407. City maps, step C3, eighth part: a fill remembers how it was made (12 December 2026)
+
+**Why.** The plan: what a maker made "remembers how it was made, so it can be made again with one number
+changed", "round what is locked or drawn". Until now only the fill kept last could be taken back (D403).
+
+**What.**
+- **Every fill kept is remembered**: its area, its recipe, which try. With Fill open, a click inside an
+  earlier fill shows its outline and offers it: **Change it** (Enter), **Take it out**, **Not this** (Esc), or
+  **Fill only the block clicked** (that fill left as it is).
+- **Change it**: the area and the recipe are back in hand, as when it was first tried: change a number, Try
+  another, another template. **Nothing leaves the map before Keep**: the old fill lies under a veil of the
+  paper, the new is tried over it as if the old were not there. Keep: the old goes and the new comes, **one
+  step, one Undo**. Cancel: nothing changed.
+- **What you locked or changed by hand stays**, and the new fill is built round it: a thing of a fill that is
+  reshaped, moved, renamed, given another kind or layer is the user's own from then on; a copy or a stamp of
+  one is too. A locked thing stays where it is. What stays shows through the veil as it is.
+- **Take it out**: all the fill made and is still its own, off the map in one step.
+- Kept with the map (one small row a fill, beside the paint); the things carry the fill's mark in their
+  settings, which costs next to nothing where they are kept by the square kilometre. Maps made before have no
+  remembered fills; nothing of theirs changes.
+
+**Not built, knowingly.** A fill does not refit itself when a road beside it moves (the plan's switch, "off at
+first"): the user changes it. Divide, Layout and Repeat do not remember yet. A later fill laid inside an
+earlier one is found first where they overlap. Streets changed by hand stay, and new streets may cross them,
+as they cross any road drawn in the area.
+
+**Tried and not kept.** Taking the old fill off at "Change it" and putting it back by Undo on Cancel: two
+Undo steps for one change, and a district gone if the tool was left midway. Built first, replaced by the veil.
+
+**Checked.** Type check; `npm test` (984 pass, 0 fail; one new); build. In the test browser at 1,916 × 1,118: row houses and
+houses on lots kept in two blocks; one row house made a hall by hand, one locked; a click in the row houses:
+offered (11 streets, 1,583 buildings still as made); Change it: the map still the same; courtyards tried over
+it (438), kept: the hall and the locked house still there, the courtyards round them; one Undo: as before the
+change; Redo; change, Try another, Esc: nothing changed; only the block clicked; the lots taken out and
+brought back by Undo; the last fill taken back where it had changed an earlier one; the project opened
+again: still remembered; 0 errors. Pictures: `docs/research/city-maps/c3h/`.
+
+### D406. City maps, step C3, seventh part: streets that end; houses in closes (12 December 2026)
+
+**Why.** The eighth of the measured fabrics, "houses on lots, closes" (Santa Clarita, Auckland), needs streets
+that stop short: no recipe could make one.
+
+**What.**
+- **Dead ends**, a number in any recipe (per cent; at 0 a fill is the same to the last point as without
+  the number: a test). Each stretch of a street along the blocks' long sides, between two crossings, is
+  by that chance left shut at one end (which end by lot; never both, never a stretch shorter than three
+  times a front and a house's depth). The street stops a house's depth and more short of the cross street; **a house
+  stands across its end**, facing down it, set back so that it keeps off a bent cross street. The two blocks
+  beside a shut end join round it, so the cross street there has houses all along. Try another draws again.
+- **The eighth template, "Houses on lots, in closes"**: blocks 85 × 238 m, 30 dead ends in a hundred,
+  streets bent 15, houses 14 × 17.5 m on fronts 30 m apart, 12° off square, 11 lots in a hundred left open.
+  Beside the two real places (their range in brackets): 10.1 buildings a hectare (6.6 to 9.5), built on
+  24.6 % (22 to 26.6), the usual house 229 m² (219 to 257), big against small 3.1 (1.8 to 4.5), sharing a
+  wall 0 % (1.2 to 2.9), fronts 32.6 m apart (25 to 35), a block 89 × 252 m (85 × 238), square to the
+  street 81.9 % (68.7 to 79.7). All nine inside by the test's rule; all eight templates: 0 of 72 outside.
+- **A fault mended on the way**: on a very narrow lot a house on its lot could come out a sliver (7 × 33 m).
+  A house much narrower than the recipe's is now no deeper than two and a half times its width.
+
+**Tried and not kept.** 45 dead ends with streets bent 30: blocks merged to 164 × 264 m (outside). 30 with
+bent 30: 94 × 266 (just outside). The sliver limit for every house on a lot: the narrow lanes' ground built on
+fell to 34.6 % (real 38.7 to 40.3); kept for the narrow ones only.
+
+**Not built, knowingly.** Only the streets along the long sides end; a street that stops at the area's edge
+gets no house across; no turning circle, no curved close, no closes branching off closes. The real closes
+curve: these are straight streets that stop.
+
+**Checked.** Type check; `npm test` (983 pass, 0 fail; one new); build. The test beside the real places: 0 outside. In the test
+browser at 1,916 × 1,118: the template tried in a drawn area (20 streets, 818 buildings, 10.8 a hectare),
+"Dead ends" showing 30; row houses with 60 dead ends in a hundred: 22 streets against 11 with none, 1,585
+buildings both; kept; two undos took all back; 0 errors. Pictures: `docs/research/city-maps/c3g/`.
+
+### D405. City maps, step C3, sixth part: a number painted over the map, "how dense" (12 December 2026)
+
+**Why.** The plan: "numbers painted over the map": brush a number in broad strokes, and the recipes read it.
+
+**What.**
+- **Paint how dense**, in Fill's panel: a brush (its per cent, its radius). Drag over the map: there, only so
+  many lots in a hundred of those a recipe would build are built (100: all, as where nothing is painted; 0:
+  none, a place kept clear). The edge of a stroke is soft. The paint shows while Fill is open, darker where
+  less is built; a stroke shows as it will lie while the button is down. Clear the paint; each stroke one undo.
+- **Every fill made afterwards follows it**, any template, any recipe: which lots stay empty is drawn by lot,
+  the same for the same place and try (Try another draws again). What is on the map already stays as it is.
+- It is the map's own: a coarse grid over the whole map (96 cells along its longer side: 21 m on a 2 km map,
+  520 m on one of 50 km), kept with the map, not a thing, not in the library.
+
+**Not built, knowingly.** One painted number, not "any number of your own", and no "how high": heights come
+with the Skyline (C6); which other numbers a user wants painted is the user's to say. Streets do not follow
+the paint (a place painted 0 keeps its streets). Fill by fill, not live: paint over a kept fill changes nothing.
+
+**Checked.** Type check; `npm test` (982 pass, 0 fail; three new); build. In the test browser at 1,916 × 1,118:
+houses on lots in a block, unpainted 512; a stroke of 40 % down its west side and a spot of 0 %: 402, thin in
+the west, the spot empty; a third stroke (20 %) across the next block, row houses over it thinned along it;
+both kept (1,659 buildings); the paint cleared (the map the same), undo brought it back; 0 errors. The ground's
+heights are untouched by paint (a test). Pictures: `docs/research/city-maps/c3f/`.
+
+### D404. City maps, step C3, fifth part: Divide (12 December 2026)
+
+**Why.** The plan's maker Divide: "lots along its streets; or any area cut along lines you draw".
+
+**What.** A tool **Divide** among the makers, with two ways.
+- **Into lots.** Click a block closed in by roads or water, or an area of land. It is cut into lots along its
+  sides: so wide and so deep (at first 12 × 30 m, all round, the inside left whole; where a block is no deeper
+  than two lots the rows meet in its middle); **Back to back** (each row to the middle, however deep); **Short
+  ends too**; **Unequal** (the widths drawn by lot, Try another draws again); which way the rows run. Made:
+  **each lot an area** (of a cover of the user's; an area of the map that is divided gives its lots its own
+  cover and settings, and they take its place), **lines between the lots** (a hedge, a wall: a kind of the
+  user's), or both. Tried on the map as the numbers change; Keep, Try another, Cancel; one undo.
+- **Along a line.** Draw a line across: every area it passes right through, shown and not locked, falls into
+  parts along it, each with its cover and settings; the greatest part keeps the name. A bent line cuts along
+  its bends; a line that passes through twice cuts twice. One undo joins them again.
+- The lots together are the area (each lot is cut to the outline).
+
+**Checked.** Type check; `npm test` (979 pass, 0 fail; five new); build. In the test browser at 1,916 × 1,118:
+a block clicked (167 lots of 355 m² as the tool opens); 20 × 40 m with hedges (101 lots, 100 lines), kept; a
+second block back to back, walls only, the rows turned (36 lots, 35 lines), kept; a field of the map into 14
+unequal fields with hedges, of the field's own cover, the field itself gone; a bent line across a park and the
+wood under it (2 areas into 4, the park's name on its greater part); a line across nothing says so; four undos
+took all back; 0 errors. Pictures: `docs/research/city-maps/c3e/`.
+
+**Not done, known.** Lots follow the block's own frame (one direction), not each of its sides: a block far from
+a rectangle gets lots cut off askew at its slanted sides. Fill's buildings do not stand on Divide's lots (Fill
+lays its own). A lake or a river is not cut. The line cuts every area it crosses, also one lying under another
+(draw it shorter to spare that one). A cut between two parts of the same cover shows only by the cover's edge.
+
+### D403. City maps, step C3, fourth part: templates of your own; a template shown in place (12 December 2026)
+
+**Why.** The plan's "pick, choose, make it yours": keep a recipe as a template of your own, yours first in the
+list, each shown for the very place, a number changed after keeping.
+
+**What.**
+- **Save as my template…** keeps the recipe in the panel, with all its numbers and kinds, under a name of the
+  user's, in the project. Yours stand first in Fill's list, each with a × to delete it (what it filled stays);
+  the same name again writes it over. They are listed in the Library (Fill templates) and go with it in a pack.
+- **Pointing at a template** in the list, with an area chosen, shows on the map what it would make in that very
+  area, with its numbers (streets, buildings, a hectare, built on); the pointer away, the panel's recipe shows
+  again. A click chooses it and keeps the area.
+- **Take the last fill back and change it**: after Keep, while nothing on the map has changed since, one button
+  undoes that fill and puts its area back with the recipe: change a number or the template, then Keep again.
+
+**Not built, knowingly.**
+- "Best fit first": for fabrics no fact of a place was found that says one template fits it better than
+  another (the strips along a shore have such facts: C4). All are listed, yours first; pointing shows each.
+- What Fill made does not remember how it was made (as Repeat, D397): a mark on each of two million buildings
+  costs storage, and without marks a fill's buildings cannot be told from ones drawn. So only the last fill has
+  the button; an older one is deleted and filled again.
+- "Made again round what is locked or drawn" needs nothing new: Fill keeps off all that is on the map (D400).
+
+**Checked.** Type check; `npm test` (974 pass, 0 fail; one new); build. In the test browser at 1,916 × 1,118: a
+recipe of my own tried in a block (515 buildings), saved as "My village", first in the list; pointing at
+courtyards showed 447 buildings there, at slabs 51, the pointer away mine again; kept; taken back (8 things
+again, the area back), houses made wider (395), kept; my template in a second block (515, the step named "Fill
+with My village"); deleted from the list (the map the same), undo brought it back; the project shut and opened
+again: still there; 0 errors. Pictures: `docs/research/city-maps/c3d/`.
+
+### D402. City maps, step C3, third part: buildings free in open ground; slabs and towers (12 December 2026)
+
+**Why.** The plan's templates of buildings that stand free: slabs and towers, sheds, big stores.
+
+**What.**
+- **A fourth way to stand** in Fill: **free, in open ground**. Buildings are placed inside each block by lot,
+  along it or across it, the biggest first, until so much of its ground is built on (**Built on**, per cent) or
+  no more find room; none nearer a street's middle than half the fronts, none nearer another than the gap.
+- **Against another** (per cent): so many stand against another, on in line with it or square to it at its end.
+  **On the street front** (per cent): so many stand with their front on a street's front line.
+- **A seventh template**: slabs and towers in open ground. It passes its test beside five real places: 1.5 a
+  hectare (real 1.1 to 4.3), built on 16.0 % (12.4 to 22.4), usual footprint 684 m² (129 to 1,082), big
+  against small 14.8 (13 to 47), sharing a wall 23 % (1 to 63), square to the street 87 % (41 to 88). The
+  seven together: 0 of 63 values outside the real ranges.
+
+**Tried and not kept: sheds and yards, big stores and car parks, as templates** (two trials). Sheds (one real
+place): 5 of 9 values outside by a little (0.9 a hectare for 1.1; built on 28 % for 32; usual footprint 1,337
+m² for 1,632; big against small 65 for 88; fronts 43 m for 39). Big stores (two real places): 3 outside (0.9 a
+hectare for 0.7 to 0.8; built on 17 % for 25 to 33; big against small 14 for 12.3 to 12.7). The cause: real
+sheds and stores are a few giants among many small ones, and one number for "the big against the small"
+cannot say that; stores also want their car parks drawn. Both can be made with the free stand and the user's
+own numbers (tried in the app: sheds, 1.1 a hectare, built on 33 %).
+
+**Checked.** Type check; `npm test` (973 pass, 0 fail; one new); build. In the test browser at 1,916 × 1,118:
+slabs in a clicked block (51 buildings, built on 16 %); built on 25 % and 60 % against another in a second
+(53, 20 %: no more found room); sheds by own numbers in a third (32, 33 %); the numbers shown follow the way
+of standing; three undos took all back; 0 errors. Pictures: `docs/research/city-maps/c3c/`.
+
+**Not done, known.** Built on stops near 20 to 27 % where the gap is wide (placing by lot is no packer; the
+panel shows what was reached). Closes (streets that end) are not made. The rest of C3 as in D400.
+
+### D401. City maps, step C3, second part: three more templates; bent streets, off square (12 December 2026)
+
+**Why.** The plan's ten fabric templates: three more, and the two numbers they need, which are the user's to
+use in any recipe.
+
+**What.**
+- **Three more templates** in Fill: towers on a grid (big buildings wall to wall, very unequal); old centre
+  (small blocks between narrow bent streets, built up wall to wall, the lots askew); small houses on narrow
+  lanes (close together, each a little off its lane).
+- **Bent** (per cent): streets bent by lot, each crossing moved by up to so much of a third of its block; Try
+  another bends them another way. The blocks follow; a bent street's ends still join the roads round.
+- **Off square** (degrees): each on its lot, the house is turned off its street by lot; wall to wall, the side
+  walls of a block lean alike, as lots laid out askew of their streets.
+- Each on its lot: a bigger house now has a somewhat wider lot and is deeper; one that finds no room is tried
+  twice more, smaller. Wall to wall: none narrower than half the usual width.
+
+**The test beside the real places**: 0 of 54 values outside the real ranges, the six templates together.
+Towers: 9.6 a hectare (real 3.2 to 14.3), built on 53.5 % (37.2 to 55.5), big against small 10.1 (9.5 to 12.2).
+Old centre: 22.6 (15.7 to 26.9), 49.3 % (46.3 to 58.4), 7.9 (7.1 to 11.0), square to the street 79 % (68 to
+81). Lanes: 37.5 (36.6 to 43.1), 36.4 % (38.7 to 40.3), 4.4 (4.2 to 5.2), square to the street 72 % (39 to 87).
+The first three still pass (houses on lots now 18.1 a hectare, 27.6 %, 4.2).
+
+**Checked.** Type check; `npm test` (972 pass, 0 fail; one new, one rewritten for all templates); build. In
+the test browser at 1,916 × 1,118: a block clicked with each new template (262, 682, 1,303 buildings); row
+houses with streets bent 50 % round a lake and a great building; houses on lots off square 10°, bent 40 %, in
+a drawn area; all kept (4,782 buildings, 62 streets), five undos took all back; the first part's run again:
+the same flow, 0 errors. Pictures: `docs/research/city-maps/c3b/`.
+
+**Looked at, and said plainly.** The old centre is the roughest: it passes its numbers, but a real old centre
+has no grid under it, and this is a grid bent. A first look had it as long leaning bars with wide courts
+(numbers passed, the look was wrong): mended by deeper, narrower buildings and one lean a block. Towers read
+as long bars: real ones are cut into more lots.
+
+**Not done, known.** Four templates (closes; slabs and towers in open ground; sheds and yards; big stores
+and car parks): they need buildings standing free inside a block and streets that end. The rest of C3 as in
+D400.
+
+### D400. City maps, step C3, first part: Fill, with three templates (12 December 2026)
+
+**Why.** The plan's step C3. A recipe is numbers and choices among the user's own kinds; a template is a
+recipe that comes with the app, measured in real cities: a starting point, every number shown and changed (D388).
+
+**What.** A tool **Fill** (under Make).
+- **Where**: click inside a block closed in by roads or water (up to some 2 km across) or on an area of land;
+  or draw the area, click by click.
+- **Three templates**: row houses; houses on lots, on a grid; blocks round courtyards. A number changed makes
+  it "your own recipe": streets or not (kind, a block's short and long side, which way the long sides run, a
+  street round the edge); buildings or not (kind; in rows wall to wall, each on its lot, or round a court;
+  fronts apart; width, depth, gap; the big against the small; rows of so many; lots left open; short ends too).
+- **Tried on the map** as the numbers change, with what it comes to; **Try another** (other sizes, other lots
+  left open), **Keep** (Enter), Cancel (Esc). Kept: ordinary streets and buildings, one step, one undo;
+  thousands go into the squares (D391).
+- Streets stop at water and at buildings there already; buildings keep off water, lines and buildings. In a
+  clicked block the fronts stand back from the roads round it and the new streets end on those roads' middles.
+
+**The test beside the real places** (`real/made.ts`, `made.py`): each template fills a square of open land,
+measured by the tool that measured the real samples. 0 of 27 values outside the range of its real places (by
+a tenth; shares by three points). Row houses: 55.8 a hectare (real 30.9 to 60.6), built on 33.9 % (20.1 to
+49.3), usual footprint 59 m² (40 to 70), big against small 2.0 (1.7 to 2.0), sharing a wall 98 % (97.2 to
+99.2), fronts 13 m (12 to 15). Houses on lots: 17.4 (13.5 to 27.7), 25.7 % (23.6 to 30.4), 132 m² (75 to 144),
+3.8 (3.6 to 5.2), fronts 28 (24 to 34). Courtyards: 15.0 (9.1 to 28.1), 38.4 % (29.4 to 59.5), 242 m² (82 to
+484), 2.6 (2.1 to 8.0), 99.7 % (94.1 to 98.8), fronts 20 (13 to 58).
+
+**Checked.** Type check; `npm test` (971 pass, 0 fail; five new); build. In the test browser at 1,916 × 1,118,
+a map of 2 × 1.2 km with four blocks between roads, a lake and a great building: a block clicked with each
+template (1,585, 498, 444 buildings), a number changed, another try; rows round the lake and the building; an
+area drawn, a street round its edge, turned to 30°; all kept (4,792 buildings, 59 streets); five undos took all
+back, five redos brought the same; 0 errors. An ordinary map: 0 pixels differ. Faults found by looking and
+mended: a clicked block's outline collapsed; Keep lay below the panel's bottom; sliver houses; houses on lots
+too unequal in width; gaps at courtyard corners. Pictures: `docs/research/city-maps/c3a/`.
+
+**Not done, known.** Seven of the ten templates; the app offering what fits a place; Save as my template; made
+again round what is locked; numbers painted over the map; Divide (later parts of C3). All is straight and
+square (real places: 85 to 98 % square to the street). Streets do not bridge water. Roads crossing a drawn
+area are kept off, not built along. A square area has no "length": its blocks run north.
+
+### D399. City maps, step C2, sixth part: guides and symmetry; C2 done (12 December 2026)
+
+**Why.** The plan's helpers for "a place that never was": no template, but shapes no real city has made as
+quick as ones every city has. The shape is the user's; the app only keeps the pen on it and repeats the hand.
+
+**What.** A tool **Guides** (below Make).
+- **A guide** is a line (through two places, running on), a circle, a grid (any distance apart, turned any
+  way) or a number of ways round a centre: pressed and dragged on the map, its numbers changed in the list,
+  taken away with ×. Guides are drawn over the map in the app only: never part of it, never in a picture or an
+  export. They can be hidden.
+- **Pens land on them**: a place clicked within 8 pixels of a guide lands on it, first where two guides cross,
+  at a centre or at a line's point. So do the makers' places (Connect, Repeat, Stamp, Layout) and a point
+  dragged with Select. Alt held: free of them.
+- **Symmetry**: on a guide of ways (so many parts, "Mirrored too" for twice as many) or on a line (a mirror).
+  While it is on, what is drawn, placed or made in one part is put in the others too, with every tool; what is
+  changed, moved, turned or deleted in one part is so in the others; one undo each. The line being drawn shows
+  in the other parts as it is drawn. Every tool's panel says that symmetry is on, with **Make separate**:
+  from then on each part is its own. The parts are ordinary things from the first (a mark ties them, dead once
+  made separate), so layers, kinds, exports and kept maps know nothing of symmetry.
+
+**Checked.** Type check; `npm test` (966 pass, 0 fail; six new tests: landing on each guide; a map keeps its
+guides and a kept map has none; put in every part; changed, moved, deleted, a locked part stays; made separate;
+8,000 kept by the square kilometre); build. In the test browser at 1,916 × 1,118, a map of 4 × 3 km: five
+guides drawn, one changed, two taken away; a road clicked 6 pixels off landed on the crossing (0, 600) and on
+the circle, with Alt it did not; with symmetry of eight on, three roads drawn were 24, an area, a building and a
+symbol eight each, a symbol at the centre one; one building moved: all eight moved, undone by one undo; one
+deleted: all eight, undone; made separate: one moved alone; a mirror line: an area drawn appeared mirrored;
+guides hidden; 0 errors. An ordinary map: 0 pixels differ. Pictures: `docs/research/city-maps/c2f/`.
+
+**Not done, known.** A mirrored picture is turned, not flipped. Parts moved together by a box are left as
+moved (no longer tied) unless the move keeps the symmetry. Locking one part locks all. A layout made with
+symmetry on is made in every part too. Roads of different parts meeting at a way are not cut into each other.
+A dead mark stays in a thing's data (two small fields in a data export). Guides are not kept in a pack. Far
+out, houses are drawn as upright blocks (D381): a turned part shows turned only close in.
+
+**C2 is done** (D394 to D399), but Repeat "on everything found", which comes with Find (C4).
+
+### D398. City maps, step C2, fifth part: Connect (12 December 2026)
+
+**Why.** The plan's "Connect": the user says which places a road, a railway or a canal joins and of what kind;
+finding its way over the ground (round the hill, across the river at one place, past the houses) is the labour
+the app takes over. Where it goes stays the user's: the places, their order, the kind, and which way is kept.
+
+**What.** A tool **Connect** (under Make).
+- Click the places in their order (two or more; double click or Enter ends); a way through them is shown at once
+  and follows the pointer. A click on a line starts or ends on it, if the kind joins lines (Alt: just there).
+- The **kind** is any line kind (the user's own too) and its **width**. What the kind says about water decides
+  the water: a kind that bridges or tunnels goes round, or crosses where that is much shorter; a kind that runs
+  on over water (a ferry line) goes straight over.
+- **Shuns slopes** (per cent, where the map has ground): it goes round steeper ground where it can, the more the
+  steeper; 0: straight over the hills. **Keeps off buildings**, with a little room.
+- The panel says the length, the steepest slope on the way and the metres over water. **Another way** shows up
+  to four other ways (then the first again); **Keep** (Enter) lays it as one ordinary line of that kind, bridges
+  drawn by themselves as the kind says; **Cancel** (Esc); one undo.
+- How: the ground is read on a grid over the places (some 50,000 cells), the cheapest way from cell to cell is
+  found, then pulled straight where a straight piece costs no more, and bends too small for a road taken out.
+
+**Checked.** Type check; `npm test` (960 pass, 0 fail; four new tests: straight on open flat ground; water by the
+kind; round buildings; round a hill, and another way); build. In the test browser at 1,916 × 1,118, a hilly
+map of 12 × 8 km with a lake, a river and 24 houses: through three places 14.4 km with one bridge (straight
+over the hills 11.7 km; shunning 3 % 20.9 km); two other ways (16.1, 15.7 km), after five the first again; kept
+as one road that starts where clicked; a kind of the user's own that runs on over water crossed the lake
+(1.7 km over water); a street led past the houses; undo and redo; 0 errors. An ordinary map: 0 pixels differ. Pictures:
+`docs/research/city-maps/c2e/`.
+
+**Tried and mended.** The first way hugged the lake's shore and brushed a house (room beside water and buildings
+added); it turned to and fro every 8 m to climb more gently (bends smaller than a road can make are taken out).
+
+**Not done, known.** The slope is a liking, not a wall: on rough ground the steepest stretch is above what was
+asked (12 % for 6 % here), and the panel says so. Another way on open flat ground is only a line beside the
+first. The line does not cut itself into the lines it crosses, and whether it goes over or under them is its
+kind's place in the drawing order. It does not remember its places (it cannot be found again with one moved).
+
+### D397. City maps, step C2, fourth part: Repeat (12 December 2026)
+
+**Why.** The plan's third move ("draw it, save it, repeat it"): a thing or a stamp placed "as often and as varied
+as you say": trees along an avenue and in a park, houses along a street, lamps, stalls, towers round a square.
+What is repeated is the user's own; the app only does the placing.
+
+**What.** A tool **Repeat** (under Make).
+- **What**: the thing or things chosen with Select when the tool is taken ("What I chose"), and the project's
+  stamps. Several ticked: each placing draws one of them by lot.
+- **Where**: **along a line** (drawn, or one on the map clicked: a line or a river), fitted evenly to its length,
+  on it or to its side, on both sides, turned with it; **in an area** (drawn, or land, a lake or a building
+  clicked) in rows any distance apart and turned any way; **round a ring** (press at the centre, drag the
+  radius), turned to face out; **on what I chose** (a stamp on each of the things chosen).
+- **How varied**: Strays (each one off its place by lot), Turned by lot, Size by lot; **Keeps off water**; **Keeps
+  off what is built** (lines and buildings, by the room the thing needs).
+- As every maker: shown on the map as the numbers change, **Try another** (another draw by lot), **Keep** (Enter),
+  **Cancel** (Esc); nothing is on the map before Keep; one undo takes all back. What it placed is ordinary
+  things, on the level in front; more than 4,000 at once are kept by the square kilometre (D391).
+
+**Checked.** Type check; `npm test` (956 pass, 0 fail; four new tests: along a line, in an area and by lot,
+a ring and things chosen, kept off water and off what is built with 10,000 houses in one step); build. In the
+test browser at 1,916 × 1,118: a tree chosen and repeated along a road on the map on both sides (132), in a park
+on the map in rows (378), then strayed and off its street and houses (358; another draw 356); a house along a
+drawn line, turned with it; 24 houses round a lake, facing out; a stamp on each of 8 houses chosen by a box; undo
+and redo; 6,250 houses tried as dots and kept in 0.55 s; 0 errors. An ordinary map: 0 pixels differ. Pictures:
+`docs/research/city-maps/c2d/`.
+
+**Not done, known.** "On everything found" waits for Find (C4): "on what I chose" stands in. No shares between
+several stamps (each is as likely). Keeping off what is built looks at each one's middle and room, not its
+shape. What Repeat made does not remember how it was made (it cannot be made again with one number changed).
+A row of houses is not fitted to lots or to a street's side: that is Fill (C3). Seen from far out, single
+houses are drawn as upright blocks (D381), so a turned house shows turned only close in.
+
+### D396. City maps, step C2, third part: many things at once, and stamps (12 December 2026)
+
+**Why.** The plan's "Repeat" and "Draw" need a way to take many things in hand: move a quarter, copy it, lock it,
+and keep a group the user made (a square, a housing block, a junction) to place again. The user's own things
+become the tool; nothing is offered that the user did not make.
+
+**What.**
+- **Choosing many** (with Select): **Shift and a drag** draws a box, and everything it touches is chosen (shown,
+  in front, not on a locked layer); **Shift and a click** adds a thing or takes it out. A click without Shift, or
+  Esc, lets them go.
+- **Many in hand**: drag one and all move; at the right: **Turn by** (left, right, about their middle), **Size**
+  (per cent), **Copy** (the copies beside them, chosen, ready to drag), **Lock / Unlock**, **Delete** (also the
+  Delete key), **Save as a stamp**. Each is one step of undo. What is locked stays and stays chosen. Things kept
+  by the square kilometre (D391) go to the squares they now lie in.
+- **A stamp** is things as they lay together, kept in the project under a name (also from one thing's settings).
+  The tool **Stamp** (under Make) lists the stamps; the one held is shown at the pointer, and **each click
+  places it**: **Turned** (the R key turns it by 15°, Shift+R back), **Size**, **Joins the lines it meets** (an
+  end of one of its lines that stops close to a line on the map lands on it; Alt places it free). Placed, it is
+  ordinary things; one undo takes one stamp back.
+- Turned, a picture on the ground and a symbol that was itself turned turn with the rest; **a name and an upright
+  symbol stay upright**. Scaled, sizes in metres grow too (a symbol, letters, a line's width, a river).
+- **The library** lists the stamps and the saved layouts (D394), each with Delete, and **a pack carries them**
+  with the kinds into another project (one of the same name is brought up to date).
+
+**Checked.** Type check; `npm test` (952 pass, 0 fail; five new tests: the things a box touches; many moved,
+turned, scaled, locked with one undo; copies, and 5,000 packed houses moved from square to square and back; a
+stamp kept, placed turned and smaller, its line joined; a pack with a stamp and a layout into another project);
+build. In the test browser at 1,916 × 1,118, a quarter of 4 × 3 km: a box chose 29 things; Shift and a click took
+one out and put it back; a drag moved all by the 500 m, 400 m asked and one undo took them back; a copy moved,
+turned 30° and made 70 %; locked, Delete left them; a stamp saved, placed three times (one landed on a road 8 m
+away, one turned a quarter at half size); the library lists it; 6,000 packed houses chosen by one box in 0.24 s
+and moved together in 0.35 s; 0 errors. An ordinary map: 0 pixels differ on the map. Pictures: `docs/research/city-maps/c2c/`.
+
+**Not done, known.** No lasso (a box only) and no "all of this kind". Moving many does not carry the roads'
+joins beyond them (a road left behind stays where it was). A stamp does not carry kinds into another project
+by itself: the pack does. A stamp of several thousand things is shown at the pointer as its box only. Many
+chosen on one map stay named if another map is opened (the panel then says they are no longer there).
+
+### D395. City maps, step C2, second part: the pens and the lock (12 December 2026)
+
+**Why.** The plan's "By hand": the line pen joins what it meets as its kind says and makes the bridge or tunnel by
+itself; a key draws free of all help; a key picks up a kind; a building of any outline; a lock that every maker
+respects. The user's kinds decide, not the app.
+
+**What.**
+- **A kind of line says two things more** (in its settings): **Over water**: a bridge (as before), a tunnel, or
+  it runs on as it is; **Other lines**: joins them (as before), passes over, or passes under. A tunnel is drawn
+  as dashes under the water, the line itself on dry ground only. A kind that passes over is drawn after the
+  others with its own edges, so it cuts across them as a flyover does; one that passes under is drawn first. The
+  kinds that came with the app are as they were.
+- **The line pen** follows the kind: it lands on the lines it meets only if its kind joins; its box reads
+  "Tunnels under water" for a tunnelling kind. **Alt held: free of all help** (no landing on lines).
+- **The key I** picks up the kind of the thing under the mouse (a line with its width, land, a building, a name,
+  a symbol, water): its tool is taken with that kind.
+- **A building of any outline**: in "Draw one", click its corners (double-click finishes); dragging a rectangle
+  stays.
+- **Lock a thing** (its settings, "Locked"): it is chosen as any other but cannot be moved, reshaped or deleted,
+  by hand or by a maker (a layout laid "in place of the roads there" leaves it whole), until unlocked. Its name
+  and kind can still be set. A layer's lock is as before.
+
+**Checked.** Type check; `npm test` (947 pass, 0 fail; three new tests: the kinds' two settings and their way
+through a pack, the dry stretches and the stretch over water of a line across a lake, the lock by hand and under
+a maker); build. In the test browser at 1,916 × 1,118: a kind "Metro" (tunnel, passes under) and a kind "Flyover"
+(bridge, passes over) made and drawn across a lake and streets; a road's end clicked 4 m from a street lands on
+it, with Alt it stays where clicked; I over the metro takes the Roads tool with that kind and width; a building of
+five corners drawn; a locked road stays under a drag and under Delete; 0 errors. An ordinary map: 0 pixels differ
+on the map. Pictures: `docs/research/city-maps/c2b/`.
+
+**Not done, known.** Passing over and under is the order of drawing: a line passes over every line it crosses,
+not some. A tunnel shows under water only (not through a hill). Locking an area, or many things at once, comes
+with choosing many (next part). "Parts on top of each other" of a building are two buildings with their heights;
+heights are not drawn before C6. Far out (a whole city in view) kept squares draw their lines the plain way.
+
+### D394. City maps, step C2, first part: a layout of main roads for a whole city (12 December 2026)
+
+**Why.** A city of 50 km cannot be drawn road by road (D389). Its main roads come the way the rest does: outline,
+choose, make it yours. The user invents; the layout only saves the drawing (D387).
+
+**What.** A new group **Make** in the tools column, with **Layout**. Click round a part of the map (or "The whole
+map"); the layout chosen is shown in the outline at once and follows every number as it is typed. Six layouts,
+each with its small picture: Grid of main roads; Rings and spokes; Grown along old roads; Along the shore; Mesh of
+motorways; Sectors. Each has the plan's numbers (how far apart, how many, turned, bends, a bypass, a half ring, a
+green middle), and two kinds of line of the user's own choosing (main and wide; "+ New kind…" is there). A click
+or a drag on the map moves the centre; **Try another** draws again by lot; **Keep** (Enter) lays it; Cancel (Esc).
+- **Fitted to the ground**: roads stop at the outline, the sea and lakes, cross rivers (as bridges), and main
+  roads keep off ground steeper than a number (wide roads go anywhere).
+- **Ordinary things**: what is kept is lines (and, for Sectors, areas) like hand-drawn ones: Select bends, moves
+  and deletes them. One Undo takes a whole layout back. It lays no district, centre or name.
+- **Keeps what is there and joins to it**: a road's end that stops close to a road already there lands on it.
+  **Replace roads there** (off unless ticked) takes away the roads inside the outline first, cut at the outline:
+  so a part of a city gets another layout.
+- **Save as my layout…** keeps the layout with its numbers and kinds under a name, in the project.
+- The numbers start from the real cities measured (a main road every 1,600 m, sectors of 1,900 m, a wide road
+  every 5 km) for an outline of 16 km and more; in a smaller outline the distances are smaller in proportion.
+
+**Checked.** Type check; `npm test` (944 pass, 0 fail; six new tests: inside the outline, the same asking gives the
+same roads, the distances asked, not in sea or lake, rivers crossed, fewer main roads on steep ground, one undo,
+joined ends, a part replaced, layouts saved); build. In the test browser at 1,916 × 1,118 on a coast of 24 × 15 km:
+all six tried (17 to 34 roads, 157 to 305 km), the centre moved, numbers changed, kept (0.4 s), a part given
+Sectors in place of the roads there, two undos and a redo, a layout saved under a name, the tools along the top;
+0 errors. An ordinary map: 0 pixels differ on the map. Pictures: `docs/research/city-maps/c2a/`.
+
+**Not done, known.** Roads are not eased over the ground (they keep off steep ground, they do not wind round it).
+A ring or a spoke is moved by its numbers before Keep, by hand after. "Along the shore" follows every water in
+the outline, a short stream too. "The ways out of the city" of Grown are drawn by lot, not clicked. Saved layouts
+are not in packs yet. Whether the layouts read as their forms on rough ground was looked at on one coast only.
+The rest of C2 (pens that join, Connect, stamps, Repeat, guides) is to come.
+
+### D393. City maps, step C1, third part: any height, levels, years; the library and packs (12 December 2026)
+
+**Why.** The design (D387): nothing fixed by the app. A building may be 2 km high, a line may run under the
+ground or in the air, anything may have been built in one year and gone in another; and what the user saved
+should move from one project to the next.
+
+**What.**
+
+- **Height**: a building has a height and floors, a line and an area a height; on the thing or on its kind (the
+  thing's own wins). Any number, below the ground too; nothing checks it. Kept and sent out with the data; the map
+  does not draw it yet (the side view and the tilted map are step C6).
+- **Levels**: in Layers, **+ Level** makes a level of the user's own, with a name and how far it lies above or
+  below the ground. One level is **in front**: drawn in full, chosen with the pointer, and what is drawn goes on
+  it; the others are faint, hidden, or as the one in front. A kind may have a level of its own (a metro line under
+  ground whatever is in front). A level deleted: its things lie on the ground, none is touched.
+- **Years**: every thing has **Built** and **Gone** (years, both optional). The map shows what stands in the
+  timeline's year, in the map's calendar; a map with no years does not change with the timeline. A square of a
+  city notes whether it has years, so two million buildings are not read to find out.
+- **The library** (the Library button under the tools): the project's kinds in one place, "Mine only", deleted
+  kinds brought back; **Save as a pack…** writes the user's kinds and the app's as changed into one file, **Bring
+  in a pack…** adds them to another project (a kind it has already is brought up to date, not doubled; one undo).
+
+A thing's level is kept as `lvl` (a lake's `level` is its water's height). `FlatPainter` has `year`, `seen`,
+`inFront`, `eachLevel`; `flat.ts` has `addLevel`, `changeLevel`, `deleteLevel`, `standsIn`, `hasYears`;
+`flat-kinds.ts` has `levelOf`, `heightOf`, `packOf`, `packFrom`, `importPack`.
+
+**Checked.** In the test browser at 1,916 × 1,118: a height of 2,000 m and 400 floors typed; a level made, lines
+drawn on it (the ground faint behind), the ground in front again, the others hidden, a hidden line not chosen by a
+click; a building built 1900 and gone 1950 at the years 2000, 1920 and 1890; a pack saved and brought into a second
+project; 0 errors. An ordinary map before and after: not one pixel differs on the map. Tests:
+`test/flat-levels.test.ts` (3), packs in `test/flat-kinds.test.ts`. Pictures: `docs/research/city-maps/c1c/`.
+
+**Limits, and not yet.** A thing gone in the timeline's year cannot be chosen until the timeline is moved back
+(it stays chosen while it is being changed). Names show for the level in front only where the others are faint.
+Years are typed one thing at a time: brushed, spread and "working in a year" are step C6, as are ground and sea
+by year. The library holds kinds only: stamps, recipes, looks and lists of names come with their steps.
+
+### D392. City maps, step C1, second part: kinds of your own (12 December 2026)
+
+**Why.** The design's rule (D387): the user invents, the software builds. Until now a line could be one of nine
+kinds, land one of thirteen, a building one of twelve, a name one of seven, all fixed in the program.
+
+**What.** Those lists are now the **starter kinds**; a kind is a named set of settings, nothing more, kept in
+the project (table `flat_kind`, format 12; `src/domain/flat-kinds.ts`). In the tool's panel, under Kind:
+**+ New kind…** (a copy of the chosen kind under a name of yours) and **Change…**, which opens the kind's
+settings right there; the map follows each change at once, and each is one undo step.
+
+| Block | A kind holds |
+|---|---|
+| Lines | name; drawn as a band, dashes, railway, solid line or dots; width; colour; edges; drawn over; shown far out |
+| Land | name; colour; pattern and its colour; spacing; a line round it |
+| Buildings | name; a colour of its own or the look's; stands out |
+| Names | name; size; letters; bold, slanted, capitals, spread; the look's colour or its own |
+
+- **Save as a kind…** on a chosen thing: a new kind with that thing's settings (three actions: draw, set, save).
+- **One thing may differ**: its own settings win. A line now carries a width only when it differs from its kind's;
+  lines and names drawn before, which carried their kind's width or size, follow when the kind changes (those set
+  otherwise stay).
+- **Delete**: the kind leaves the list, its things stay as they are. **Join into…**: its things are the other
+  kind's. Neither rewrites a thing (a city has two million): a deleted kind is marked, a joined one points at the
+  other. A changed starter kind has **As it came**.
+- **Looks**: a colour the user chose is drawn in every look; a kind left with the app's colours is recoloured by
+  the looks as before.
+- `roadClass(id)` and its like look up the kinds in use, set by `useKinds(world)` (the painter, the store).
+
+**Checked.** In the test browser at 1,916 × 1,118: a kind made, changed (its line follows), a starter changed and
+set back, kinds of land, building and name, Save as a kind, Delete (the line stays), Join, two undos, another look,
+the project opened again (kinds kept); 0 errors. An ordinary map made before and after: not one pixel differs on
+the map. Tests: `test/flat-kinds.test.ts` (5). Pictures: `docs/research/city-maps/c1b/`.
+
+**Not yet.** Height and level, years (the next part); how a kind meets others, what the makers do with it, its
+close-up (C2, C3, C5); a kind's name as the layer's name in what is sent out; the map key names buildings as
+"Buildings" and "Landmarks", not by kind. Whether making a kind is short enough is the user's to say.
+
+### D391. City maps, step C1, first part: a city's size (12 December 2026)
+
+**Why.** The plan's first unknown: a flat map of 50 × 50 km with 2 million buildings, drawn smoothly. Measured
+first, a thing a row cannot do it: 200,000 buildings as rows take 162 MB of memory and 48 MB of project text, so
+2 million would take 1.6 GB and a text of 480 MB (the project is read as one text; the engine's limit is 512 MB).
+
+**What.** Things made in great numbers are kept **by the square kilometre** (table `flat_chunk`, format 11,
+`src/domain/flat-chunks.ts`): one row a square, its things packed (centimetres from the square's corner; layers and
+settings listed once) with a summary beside (how many, of which sorts, on which layers). Each is still a thing with
+its own id: chosen, changed, moved, deleted and undone alone, one square written each time. Things drawn by hand
+stay rows; a map without squares is read, kept and drawn exactly as before (pictures of an ordinary map before
+and after: equal pixel for pixel). `addThings(…, { packed: true })` is the door the makers of later steps use;
+nothing in the interface makes a city yet. Drawn three ways (`flat-draw.ts`): **near**, the squares in view join
+the rows through the same routines; **far** (a square under 200 pixels and over 20,000 things in view), kept
+pictures of 256 pixels for 1, 2, 4… squares a side, made in steps of 25 ms so the map never waits, a house a
+speck of its true area; **exact**, for Send to… and exports, always the things themselves, 40 squares at a time.
+Layers' counts, the tools' done marks, picking, houses along a street, snapping, the data export and Send to…
+read the squares too.
+
+**Measured** (the app in the test browser, no graphics card, 1,916 × 1,118; a test pattern of 2,318,336 buildings
+and 62,500 streets on 50 × 50 km, made through the door above in 29 s):
+
+| | |
+|---|---|
+| The project on disk | 165 MB |
+| Opened again: the map on screen; the whole city drawn | 3 s; 2.7 s more |
+| Memory | 300 to 450 MB |
+| Dragging, frames a second: whole city; three steps in; near | 57; 41 to 52; 53 to 61 (pass 30) |
+| One house: renamed and changed; deleted; undone | 4 ms; 3 ms; restored |
+| Send to… at 4,000 pixels, everything | 58 to 65 s |
+
+**Limits.** A wood's trees keep clear of hand-drawn streets and houses only; streets' names of packed streets
+show near in only; a thing moved across its square's edge stays in its square. Not measured: the user's computer;
+filling (C3); a city with many kinds and names. Tried and not kept: all houses far out as one path (2.5 s a
+drawing); far pictures made from the things themselves (7.4 s for the city; from the squares' summaries 2.7 s).
+Houses kept singly are blocks far out as before; only packed ones are specks. Tests: `test/flat-city.test.ts`
+(4); 929 pass. Pictures: `docs/research/city-maps/c1/`.
+
+### D390. City maps, step C0: the building tools to the left (12 December 2026)
+
+**Why.** The user's wish of 11 December ("the building tools are on the left side, not the top"), the first step of
+the city design (D389): the same tools, the same keys, nothing removed.
+
+**What.** In Map Studio, on a flat map, the Tools panel at the left holds a column of the tools (Select, then Build:
+Ground to Sheet), each with its picture and name and a dot where the map has something of it; beside the column the
+chosen tool's choices, one under another (what the second bar along the top held). The look and Send to… are in the
+studios' bar along the top. The two bars along the top are gone there.
+
+- The Tools panel is as wide as the tools need (280 pixels: the column 100, the choices 180) while they are in
+  it; the width kept in a workspace is not changed, so other maps and pages have their narrow strip as before, and
+  kept workspaces need no change. Wide, the panel shows its name and its menu (float, close).
+- With the Tools panel closed or behind another panel, the building tools and their choices are along the top as
+  before D390: they are never out of reach. Floating, the panel holds the column and the choices.
+- History, Looks, and every other kind of map: unchanged. Keys unchanged (B, V). The test names of the steps and
+  of their choices are the same (`build-<step>`, `flat-options`, `flat-look`, `flat-send`).
+- No law changed: maps kept in a project are as they were.
+
+**Measured** (the test browser, 1,916 × 1,118, the first arrangement of panels, a new 20 × 14 km map):
+
+| | before | after | Tools floating |
+|---|---|---|---|
+| The map's room | 1,280 × 812 | 1,044 × 880 | 1,328 × 880 |
+
+68 pixels taller, 236 narrower: **12 % less room for the map** in the first arrangement (the design guessed 25
+pixels of width; the choices beside the column cost the rest). With the Tools panel floating over the map, or the
+Maps panel dragged narrower, the map has more room than before. Told to the user; theirs to weigh.
+
+**Checked**: type check, 925 tests, the build; in the test browser every tool's choices looked at (no name cut,
+nothing beyond the panel), a river and a road drawn, the look changed and Send to… opened from the top, the edge of
+the panel dragged, Reset workspace, the panel closed and floating, History with the same map, an Earth map: no
+errors. Pictures: `docs/research/city-maps/c0/`. Not run: the long suites, a Windows build.
+
+**Not known.** How the column reads with the city steps' further tools (Make, Guides, Find: some 17 rows of 31
+pixels fit 880 of height).
+
+### D389. City maps: the whole city (tools on the left, layouts, any era, heights, close-up detail); a design
+
+**Why.** The user's fuller brief (11 December): "study how modern cities are built and the different layouts of
+them … make it so the building tools are on the left side, not the top … massive and hyper detailed … a lot of
+procedural generation, but it needs to be completely in the users control … from medieval designs to futuristic
+designs … a lot of elevation because of skyscrapers … just a side thing … anything else you reckon is important".
+
+**The design** (`docs/CITY_MAPS_PLAN.md`: new sections; pictures 1, 9, 14 to 20), all inside D387's rule.
+- **The tools on the left**: one column, each tool named (Build: the flat maps' nine; Make: Layout, Fill, Connect,
+  Repeat, Divide, Skyline; Guides, Find); the chosen tool's choices in the panel beside it. Today's two bars along
+  the top take about 70 of 1,118 pixels. Moving them is step C0; nothing in `src/` was touched now.
+- **Layout**, a fourth form of template: the main roads of a whole city or a part, inside the user's outline,
+  fitted to the ground. Six: grid, rings and spokes, grown along old roads, along the shore, mesh of motorways,
+  sectors. It lays no district, centre or name; handles, numbers, another layout on a part, Save as my layout.
+- **Any era**: three old-town templates (inside a wall; wall with gates; market square); guides and symmetry for
+  plans no real city has; no template for the future.
+- **Heights** (kept light): Skyline (peaks: how high, how far it falls away), the side view along a line, the
+  tilted map.
+- **Detail in two depths**: the structure (streets, lots, buildings) is kept when a fill is kept; the close-up
+  (pavements, trees, roofs) is a part of the kind, drawn near in by a versioned routine and kept nowhere; "Make
+  real" turns it into things. A table says who holds each part of the making.
+
+**Measured** (`docs/research/city-maps/real/`, OpenStreetMap; scripts and numbers kept, not the data).
+- 24 cities, 50 km squares: a clear grid in three (72 to 88 % of main roads in two directions; 23 % by chance);
+  whole ring roads in ten, 2.6 to 21 km out; a main road every 0.7 to 1.3 km where dense; 5 to 24 main roads
+  cross a circle 6 km out; motorways every 3 to 17 km; the first airport 3 to 38 km², 5 to 28 km out.
+- 15 walled towns: 2.4 to 220 hectares; a gate each 170 to 1,300 m of wall; streets 3 to 7 m at the narrow end;
+  blocks about 60 × 100 m; 34 to 57 % built on in most.
+- Manhattan below Central Park (21,482 buildings): half under 18 m, nine in ten under 50 m; the tallest tenth
+  holds 72 % of the volume; 600 m to 1 km from a 200 m tower nine in ten are under 38 m.
+- Checked on known sizes: the mile grid (1,600 to 1,640 m), runways within 1 %, Nördlingen's wall and gates, the
+  two tallest towers (541 and 527 m).
+
+**Not known**: whether a layout on rough ground keeps its form; the close-up's first numbers (pavements and trees
+are not measured) and its speed. **Not kept**: a test of unbroken road for every ring (it lost true rings; two
+false rings were left out by hand instead); "the biggest building" of old towns (blocks are mapped as one).
+
+**Steps**: C0 to C6, about twenty sessions (a guess). **For the user**: C0 first; big places (airport, port,
+station) stay hand-drawn unless asked. **Checked**: every picture looked at; the scripts compile; no app code.
 
 ### D388. City maps: templates of real city parts, picked for a place; real cities measured (a design)
 

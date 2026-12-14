@@ -1,7 +1,7 @@
 // The tool strip down the left edge and the options bar of the tool in hand (D198, D205); the options of each tool
 // (tidy stage, D213: moved here from Panels.tsx).
 import { useState, useEffect, useRef } from 'react';
-import { FlatToolOptions } from '../components/FlatBuild.tsx';
+import { FlatToolOptions, BuildTools, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { useStore, DEFAULT_STROKE, type Tool } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { SCULPT_TOOLS, tipped } from '../../terrain/sculpt.ts';
@@ -62,6 +62,8 @@ function PenControls() {
 export function ToolStrip() {
   const s = useStore();
   const page = s.pageNow();
+  // (D390) A flat map's building tools take the strip's place: a column of them, their choices beside it.
+  if (buildToolsLeft(s)) return <BuildTools />;
   const tools = toolsFor(s.world!, s.spaceId, page === 'map' ? 'map' : page === 'looks' ? 'looks' : 'history');
   // Stacked tools take one place, at the first of them (D205).
   const slots: Array<{ tools: ToolInfo[]; stack: string | null }> = [];

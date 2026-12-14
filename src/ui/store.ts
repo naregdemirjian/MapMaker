@@ -1,6 +1,7 @@
 // Interface state and the bridge between the interface, the in-memory world and the data service.
 // Commands run locally first (so the map updates immediately), then are saved in order; if saving
 // fails, the local change is reversed and the project reloaded from disk.
+import { useKinds } from '../domain/flat-kinds.ts';
 import { DEFAULT_FLAT_TOOL, type FlatToolState } from './flat-tool-state.ts';
 import { flatOf, flatFit, radiusOf } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
@@ -75,6 +76,8 @@ export type DialogName =
   | 'poster'
   | 'event-types'
   | 'flat-send'
+  | 'flat-library'
+  | 'flat-look'
   | 'getting-started'
   | 'give-regions'
   | 'zones'
@@ -614,6 +617,36 @@ export class AppStore {
   /** The Build tool of a flat map (D381): its step and each step's options; the points of what is being drawn (plan metres). */
   flatTool: FlatToolState = DEFAULT_FLAT_TOOL;
   flatDraft: number[] = [];
+  /** Many things of a flat map chosen at once (D396): Shift and a box, or Shift and a click, with Select. */
+  flatMany: string[] = [];
+  /** Connect (D398) on a flat map: the places the line is to pass, while its way is tried. */
+  flatConnect: { space: string; points: number[] } | null = null;
+  /** Fill (D400) on a flat map: the area being filled while it is tried; `inset`: its outline lies so far inside the middles of the streets round it (a block clicked). */
+  flatFill: { space: string; outline: number[]; inset: number; /** The remembered fill being changed (D407): its things count as not there. */ again?: string } | null = null;
+  /** Strip (D409): the line the bands are tried along. */
+  flatStrip: { space: string; line: number[] } | null = null;
+  /** The place a site is tried in (D414): its outline; `on`: an area of the map that was clicked (it stays as it is). */
+  flatSite: { space: string; outline: number[]; on?: string } | null = null;
+  /** The side view (D420): the line it looks along (x0, y0, x1, y1), how far either side counts (m), heights drawn so many times taller; `drawing`: the line is being dragged. */
+  flatSide: { space: string; line: number[]; band: number; tall: number; drawing?: boolean } | null = null;
+  /** Working in a year (D422): what is drawn on a flat map is built in the year the timeline shows; what is deleted is gone from it. */
+  flatFromYear = false;
+  /** The next drag on the map draws the side view's line. */
+  flatSideDraw = false;
+  /** Skyline (D419): the peaks being tried: where, how high, how far the heights fall away. */
+  flatSkyline: { space: string; peaks: Array<{ x: number; y: number; height: number; reach: number }> } | null = null;
+  /** Years (D423): the outlines being tried, each the town's edge at a date. */
+  flatYears: { space: string; outlines: Array<{ year: number; ring: number[] }> } | null = null;
+  /** Divide (D404): the block or area being cut into lots (`of`: the area of the map it is, if it is one). */
+  flatDivide: { space: string; outline: number[]; of: string | null } | null = null;
+  /** Fill: a remembered fill clicked on (D407), offered to be changed or taken out; `block`: the block or area the click would fill else. */
+  flatFillOld: { space: string; id: string; block: { outline: number[]; inset: number } | null } | null = null;
+  /** Fill: the template pointed at in the list, shown on the map in the area chosen (D403). */
+  flatFillPeek: string | null = null;
+  /** Repeat (D397) on a flat map: the things chosen when the tool was taken (as a stamp, and their places), and where it is being tried. */
+  flatRepeat: { space: string; own: import('../domain/flat-stamps.ts').Stamp | null; at: number[]; place: import('../domain/flat-repeat.ts').RepeatPlace | null } | null = null;
+  /** The Layout maker's place while a layout is tried (D394): the map it is on, the outline drawn and the centre. Null: none yet. */
+  flatLayout: { space: string; outline: number[]; centre: [number, number] } | null = null;
   /** A picture on a flat map being lined up (D386): the points clicked so far, a point on the picture and where it belongs, twice. */
   flatLineup: { id: string; pts: number[] } | null = null;
   /** Makes the river being drawn with the pen through its points (set by the map view). */
@@ -721,6 +754,7 @@ export class AppStore {
   subscribe = (cb: () => void) => { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; };
   /** Everything follows a change: the map at once and every panel. */
   notify() {
+    useKinds(this.world);
     // (A branch viewed that is no longer there, deleted or undone: the main timeline is shown instead.)
     if (this.world && this.branch !== MAIN_BRANCH && !this.world.get('branch', this.branch)) this.useBranch(MAIN_BRANCH);
     clearTimeout(this.catchUp);
@@ -1320,6 +1354,8 @@ export class AppStore {
       this.reliefStates.clear();
       this.groundStates.clear();
       setAssetBase(`/api/projects/${encodeURIComponent(id)}/assets/`, () => this.notify());
+      // (D391) A city's pictures from far are made a few at a time: the map is drawn again as they come.
+      this.renderer.flatPainter.onTiles = () => this.notify();
       this.projectDir = data.dir;
       this.journal = data.journal;
       const spaces = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order);

@@ -249,7 +249,7 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .dock-body { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; }
 .dock-panel-host { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; }
 .dock-panel-host > * { flex: 1 0 auto; }
-.dock-panel-host > .viewer-panel, .dock-panel-host > .timeline, .dock-panel-host > .list-panel, .dock-panel-host > .tool-strip { flex: 1 1 0; min-height: 0; }
+.dock-panel-host > .viewer-panel, .dock-panel-host > .timeline, .dock-panel-host > .list-panel, .dock-panel-host > .tool-strip, .dock-panel-host > .build-tools { flex: 1 1 0; min-height: 0; }
 .viewer-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 /* The Looks panel (D236), and the Design button in Properties' headings that brings it to the front. */
 .design-button { margin-left: auto; float: right; font-size: 12px; font-weight: 500; }
@@ -1228,6 +1228,83 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .build-bar .spacer { flex: 1; }
 .build-bar label.inline { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); margin-right: 6px; }
 .build-bar select { margin: 0; }
+/* (D390) A flat map's building tools at the left: the column of tools, and beside it the chosen tool's choices. */
+.build-tools { display: flex; min-width: 0; background: var(--panel); }
+.build-col { flex: none; width: 100px; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; padding: 6px 4px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--line); }
+.build-col .build-title { font-weight: 600; color: var(--muted); text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.06em; margin: 9px 0 3px 6px; }
+.build-col .build-step { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 5px; position: relative; border-color: transparent; background: none; color: var(--text); font-size: 12px; text-align: left; white-space: nowrap; }
+.build-col .build-step svg { flex: none; pointer-events: none; }
+.build-col .build-step .build-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.build-col .build-step:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
+.build-col .build-step.on, .build-col .build-step.on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.build-col .build-dot { position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 3px; background: var(--ok); }
+.build-col .build-step.on .build-dot { background: #fff; }
+.build-side { flex: 1 1 0; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
+.flat-options.side { display: flex; flex-flow: row wrap; align-items: center; gap: 7px 5px; padding: 9px 9px 12px; }
+.flat-options.side > * { flex: 1 1 100%; min-width: 0; box-sizing: border-box; }
+.flat-options.side > label.seed { flex: 1 1 0; }
+.flat-options.side > button.seed-again { flex: none; }
+.flat-options.side .flat-step-name { font-size: 13px; margin: 0 0 1px; }
+.flat-options.side .seg { display: flex; flex-wrap: wrap; }
+.flat-options.side .seg button { flex: 1 1 auto; border-radius: 0; margin: 0 -1px -1px 0; }
+.flat-options.side label.inline { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); white-space: nowrap; }
+.flat-options.side label.inline > select { flex: 1 1 0; min-width: 0; width: auto; margin: 0; }
+.flat-options.side label.inline > input:not([type=checkbox]):not([type=range]) { flex: 1 1 0; min-width: 0; width: auto; margin: 0 0 0 auto; display: block; }
+.flat-options.side label.inline > input[type=number] { flex: 0 0 76px; }
+.flat-options.side label.inline.site-num > input[type=number] { flex: 0 0 62px; }
+/* The side view (D420): a strip over the top of the map. */
+.flat-side { position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; flex-direction: column; background: var(--panel, #1e1e1e); border-bottom: 1px solid var(--line, #3a3a3a); box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+.flat-side-head { flex: 0 0 26px; display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.flat-side-head .grow { flex: 1 1 auto; }
+/* (D431) On a narrow map the sentence gives way, not the controls. */
+.flat-side-head .muted { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.flat-side-head label, .flat-side-head button, .flat-side-head b { flex: 0 0 auto; }
+.flat-side-head input[type=number] { width: 64px; min-width: 64px; }
+.flat-side canvas { display: block; touch-action: none; }
+/* Skyline (D419): a long label may take two lines beside its number. */
+.flat-options.side label.inline.sky-num { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.flat-options.side label.inline.sky-num > span { flex: 1 1 auto; min-width: 0; white-space: normal; }
+.flat-options.side label.inline.sky-num > input[type=number] { flex: 0 0 66px; min-width: 0; width: 66px; }
+.flat-options.side label.inline > input[type=range] { flex: 1 1 0; min-width: 0; }
+.flat-options.side label.check.inline { color: var(--text); }
+.flat-options.side > button, .flat-options.side > label.file-button { text-align: center; margin: 0; }
+.flat-options.side > .muted { font-size: 11.5px; line-height: 1.45; white-space: normal; }
+.flat-options.side .symbol-picker > button { width: 100%; text-align: left; }
+/* Your library (D393). */
+.build-col .build-library { margin-top: auto; }
+.flat-library .library-blocks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 10px 0 14px; max-height: 52vh; overflow: auto; }
+.flat-library .library-block h4 { margin: 0 0 5px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text2); }
+.flat-library .library-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; padding: 2px 0; }
+.flat-library .library-name, .flat-library .library-kind .muted { white-space: nowrap; }
+.flat-library .library-kind.gone .library-name { text-decoration: line-through; color: var(--muted); }
+/* Levels (D393), in the Layers panel; a thing's height, level and years in its settings. */
+.flat-levels { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
+.flat-level-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; }
+.flat-level-row .flat-layer-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flat-level-row label.inline { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--muted); }
+.flat-level-row input[type=number] { width: 50px; margin: 0; padding-left: 4px; padding-right: 2px; }
+.flat-levels > label.inline { display: flex; align-items: center; gap: 6px; margin: 6px 8px 2px; color: var(--muted); }
+.flat-levels > label.inline > select { flex: 1 1 0; min-width: 0; width: auto; margin: 0; }
+.flat-standing { margin-top: 6px; }
+/* Kinds of your own (D392): the kind chosen, made new and changed in the tool's panel. */
+.kind-chooser { display: flex; flex-direction: column; gap: 5px; }
+.kind-buttons { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.kind-buttons button.link { padding: 1px 0; }
+.kind-buttons button.link.on { font-weight: 600; }
+.kind-editor { display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 6px; margin: 2px 0 4px; border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: 3px; background: var(--panel2); }
+.kind-editor > label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); white-space: nowrap; font-size: 12px; }
+.kind-editor > label > input:not([type=checkbox]), .kind-editor > label > select { flex: 1 1 0; min-width: 0; width: auto; margin: 0 0 0 auto; }
+.kind-editor > label > input[type=number] { flex: 0 1 70px; min-width: 46px; }
+.kind-editor > label > input[type=color] { flex: 0 0 44px; height: 22px; padding: 0 2px; }
+.kind-editor > label.check { color: var(--text); white-space: normal; }
+.kind-editor > b.kind-group { font-size: 12px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.studio-bar .flat-top label.check.inline { color: var(--text); white-space: nowrap; }
+.kind-editor > p { margin: 2px 0 0; font-size: 11px; line-height: 1.4; white-space: normal; }
+.flat-options.side .symbol-picker .popover.symbol-grid { position: fixed; top: auto; left: auto; margin-top: 2px; }
+.studio-bar .flat-top { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
+.studio-bar .flat-top label.inline { color: var(--muted); margin: 0; }
+.studio-bar .flat-top select { margin: 0; width: auto; }
+.studio-bar .flat-top button, .studio-bar .flat-top label.inline { white-space: nowrap; flex: 0 0 auto; }
 .flat-options .flat-step-name { white-space: nowrap; margin-right: 4px; }
 .flat-options .seg { display: inline-flex; }
 .flat-options .seg button { border-radius: 0; margin: 0 -1px 0 0; }
@@ -1345,3 +1422,101 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .own-empty { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 4; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; max-width: 380px; padding: 16px 20px; background: rgba(20,20,20,0.82); border: 1px solid var(--line); border-radius: 4px; }
 .own-empty-buttons { display: flex; gap: 8px; margin-top: 4px; }
 .own-row { cursor: pointer; }
+/* The Layout maker's panel (D394): the six layouts, each with its small picture. */
+.layout-options { display: flex; flex-flow: row wrap; align-items: center; gap: 7px 5px; }
+.layout-options > * { flex: 1 1 100%; min-width: 0; box-sizing: border-box; }
+.layout-list { display: flex; flex-direction: column; gap: 2px; }
+.layout-item { display: flex; align-items: center; gap: 7px; height: auto; min-height: 32px; padding: 3px 5px; text-align: left; background: none; border-color: transparent; color: var(--text); }
+.layout-item:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
+.layout-item.on, .layout-item.on:hover:not(:disabled) { background: var(--panel2); border-color: var(--accent); }
+.layout-item svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; }
+.layout-item svg .w { stroke: #d9661a; stroke-width: 2.2; }
+.layout-item svg .s { stroke: #4a90d9; stroke-width: 2.4; }
+.layout-item svg .g { fill: #7daa60; stroke: none; }
+.layout-item b { font-weight: 500; font-size: 12px; line-height: 1.2; white-space: normal; min-width: 0; }
+.layout-mine { display: flex; align-items: center; justify-content: space-between; padding: 0 5px; }
+.fill-mine { padding: 0 3px 0 0; gap: 3px; }
+.fill-mine .layout-item { flex: 1 1 auto; min-width: 0; }
+.fill-old { display: flex; flex-direction: column; gap: 5px; padding: 6px; border: 1px solid #d9661a; border-radius: 4px; }
+.layout-buttons { display: flex; gap: 5px; }
+.layout-buttons button { flex: 1 1 auto; }
+.layout-options label.inline > input[type=number] { min-width: 62px; }
+/* Guides and symmetry (D399). */
+.guide-list { display: flex; flex-direction: column; gap: 6px; }
+.guide-row { border: 1px solid var(--border, #3a3a3a); border-radius: 5px; padding: 5px 6px; display: flex; flex-direction: column; gap: 5px; }
+.guide-row.on { border-color: #c2185b; }
+.guide-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
+.guide-head button { margin: 0; padding: 0 6px; line-height: 18px; }
+.guide-set { display: flex; flex-flow: row wrap; align-items: center; gap: 5px 8px; }
+.guide-set > * { flex: 1 1 100%; min-width: 0; }
+.guide-set button { margin: 0; }
+.sym-note { font-size: 11.5px; line-height: 1.45; white-space: normal; border-left: 3px solid #c2185b; padding: 2px 0 2px 7px; display: block; }
+.sym-note button { display: block; margin: 5px 0 0; }
+.build-dot.sym { background: #c2185b; }
+.build-title.build-gap { min-height: 6px; }
+/* Many chosen, and stamps (D396). */
+.many-row { display: flex; align-items: center; gap: 5px; margin: 5px 0; }
+.many-row label.inline { flex: none; display: flex; align-items: center; gap: 5px; margin: 0; white-space: nowrap; }
+.many-row label.inline > input[type=number] { flex: none; width: 66px; }
+.many-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 6px 0; }
+.many-buttons button, .flat-many > button { margin: 0; }
+.flat-many > button { margin-bottom: 6px; }
+.repeat-title { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.repeat-options .layout-item { justify-content: space-between; }
+.repeat-options .seg { display: flex; flex-wrap: wrap; gap: 3px; }
+.repeat-options .seg button { flex: 1 1 auto; }
+.stamp-line { display: flex; align-items: center; gap: 2px; }
+.stamp-line .layout-item { flex: 1 1 auto; justify-content: space-between; min-width: 0; }
+.stamp-line .layout-item b { overflow: hidden; text-overflow: ellipsis; }
+.build-bar .build-title-make { margin-left: 10px; }
+/* (Along the top, with the Tools panel closed: the same choices in a row.) */
+.flat-options:not(.side) .layout-options { gap: 6px 10px; }
+.flat-options:not(.side) .layout-options > * { flex: none; }
+.flat-options:not(.side) .layout-list { flex-direction: row; flex-wrap: wrap; }
+.flat-options:not(.side) .layout-item svg { display: none; }
+.flat-options:not(.side) .layout-item { min-height: 0; }
+.strip-bands { display: flex; flex-direction: column; gap: 6px; }
+.strip-band { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px; border: 1px solid var(--line, #3a3a3a); border-radius: 4px; }
+.strip-band-head { display: flex; align-items: baseline; gap: 6px; }
+.strip-band-head b { flex: 1 1 auto; font-weight: 600; }
+.strip-add { flex-wrap: wrap; }
+.strip-band-head .nowrap { white-space: nowrap; }
+.find-row { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+.find-row > input[type=number] { flex: 1 1 0; min-width: 0; width: auto; margin: 0; }
+.find-row > select { flex: 1 1 0; min-width: 0; width: auto; margin: 0; }
+.find-kept { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.find-kept-row { display: flex; align-items: baseline; gap: 6px; }
+.find-kept-row > button:first-child { flex: 1 1 auto; text-align: left; }
+.many-change { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.many-change .many-row { flex-wrap: wrap; }
+.many-change label.inline { margin: 0; }
+.names-list { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.names-list textarea { width: 100%; min-height: 96px; resize: vertical; font: inherit; line-height: 1.35; }
+.names-row { display: flex; align-items: center; gap: 5px; }
+.names-list > input { width: 100%; margin: 0; }
+.flat-options:not(.side) .names-list > * { flex: 1 1 100%; }
+.modal.flat-look { width: 340px; }
+.look-title { display: flex; align-items: center; gap: 8px; }
+.look-title > input { flex: 1 1 auto; min-width: 0; }
+.look-group { margin: 10px 0 0; }
+.look-group > h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.look-row { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+.look-row > .look-name { flex: 1 1 auto; min-width: 0; }
+.look-row > button { flex: none; white-space: nowrap; }
+.look-actions { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; }
+.look-row input[type=color] { width: 30px; height: 22px; padding: 0; flex: none; }
+.look-row input[type=range] { width: 110px; flex: none; }
+.look-many { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; max-width: 100px; }
+.look-many input[type=color] { width: 22px; }
+
+/* The Years maker (D423): the colours of the years tried, from the earliest to the latest. */
+.years-legend { display: flex; align-items: center; gap: 2px; font-size: 11px; color: var(--muted, #9aa3ad); }
+.years-legend i { flex: 1 1 0; height: 9px; min-width: 6px; }
+.years-legend span { padding: 0 4px; }
+/* The sea by year (D424): a year's level in the Ground panel. */
+.flat-options.side label.inline.sea-year { display: flex; align-items: center; gap: 5px; }
+.flat-options.side label.inline.sea-year > input[type=number] { flex: 1 1 60px; min-width: 56px; padding-left: 5px; padding-right: 3px; appearance: textfield; -moz-appearance: textfield; }
+.sea-year input::-webkit-outer-spin-button, .sea-year input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sea-year button { padding: 0 6px; }
+.ground-year { display: flex; align-items: center; gap: 5px; justify-content: space-between; font-size: 12px; }
+.ground-year button { padding: 0 6px; }

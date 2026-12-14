@@ -2,6 +2,8 @@ import { removeItems } from './story-state.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
 import { StatisticsDialog } from './components/StatisticsDialog.tsx';
 import { FlatSendDialog } from './components/FlatSend.tsx';
+import { FlatLibraryDialog } from './components/FlatLibrary.tsx';
+import { FlatLookDialog } from './components/FlatLooks.tsx';
 import { BranchesDialog } from './components/Branches.tsx';
 import { useEffect } from 'react';
 import { StudioBar, StatusBar } from './shell/Shell.tsx';
@@ -12,7 +14,7 @@ import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
 import { TopBar, Toasts } from './shell/Bars.tsx';
 import { ToolOptions } from './shell/Tools.tsx';
-import { BuildBar } from './components/FlatBuild.tsx';
+import { BuildBar, buildToolsLeft } from './components/FlatBuild.tsx';
 import { drawingNow } from './panels/DrawingLooks.tsx';
 import { QuickStart } from './panels/Properties.tsx';
 import { ShortcutsDialog } from './shell/MenuBar.tsx';
@@ -51,7 +53,9 @@ export function App() {
     s.loadApp().catch((e: Error) => s.toast(`Cannot reach the Map Maker service: ${e.message}`, 'error'));
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // A tick box just clicked keeps the keyboard, and has no use for Ctrl+Z itself: undo and the like still work there.
+      const tick = tag === 'INPUT' && (e.target as HTMLInputElement).type === 'checkbox' && (e.ctrlKey || e.metaKey);
+      if ((tag === 'INPUT' && !tick) || tag === 'TEXTAREA' || tag === 'SELECT') return;
       // (D440) The projects popup over the open project has the keys to itself: its Delete is a project's, not the
       // chosen country's behind it.
       if (store.dialog === 'projects') return;
@@ -103,13 +107,15 @@ export function App() {
 
   if (!s.world) return <><ProjectsPage /><AskDialog /><ContextMenu /><Toasts />{s.busy && <div className="busy">{s.busy}</div>}</>;
   const page = s.pageNow();
+  // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
+  const left = buildToolsLeft(s);
 
   return (
     <div className={`app mode-${s.mode} page-${page}`}>
       <TopBar />
       <StudioBar />
-      {page === 'map' && <BuildBar />}
-      {hasTools(page) && <ToolOptions />}
+      {page === 'map' && !left && <BuildBar />}
+      {hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
       <DockArea />
       <StatusBar />
       <HistoryPlayer />
@@ -127,6 +133,8 @@ export function App() {
       {s.dialog === 'calendar' && <CalendarDialog />}
       {s.dialog === 'statistics' && <StatisticsDialog />}
       {s.dialog === 'flat-send' && <FlatSendDialog />}
+      {s.dialog === 'flat-library' && <FlatLibraryDialog />}
+      {s.dialog === 'flat-look' && <FlatLookDialog />}
       {s.dialog === 'branches' && <BranchesDialog />}
       {s.dialog === 'sky-look' && <SkyLookDialog />}
       {s.dialog === 'solar-row' && <SolarRowDialog />}

@@ -7,7 +7,13 @@ import { mapGeoJSON, eventsCSV, entitiesCSV, relationsCSV, featuresCSV, isoDate 
 import { type Instant, compare, fromStore } from '../../core-time/index.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { DateField, fmt } from '../inputs.tsx';
-import { spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { spaceSettingsOf, calendarOfSpace } from '../../world-model/world-settings.ts';
+import { flatOf, radiusOf } from '../../domain/flat.ts';
+import { planXform, viewBox } from '../../render-engine/flat-draw.ts';
+import { shownMapView } from './MapView.tsx';
+import { flatGltf, UNKNOWN_HEIGHT } from '../../domain/flat-3d.ts';
+import { flatOsm } from '../../domain/flat-osm.ts';
+import { flatLayers } from '../../domain/flat-gpkg.ts';
 import { spaceScene } from '../../space/scene.ts';
 import { findStars, type Star } from '../../space/catalogue.ts';
 import { cameraToStar } from '../../space/space-view.ts';
@@ -152,15 +158,18 @@ export function SearchBox() {
   );
 }
 
+const fmtKm = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : `${Math.round(m)} m`);
+
 /** Export the map at a date as GeoJSON, and the record as CSV, into the project's exports folder. */
 export function DataExportDialog() {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const [t, setT] = useState<Instant>(s.time);
-  const [which, setWhich] = useState({ map: true, events: true, entities: true, relations: true, features: true });
+  const [which, setWhich] = useState({ map: true, events: true, entities: true, relations: true, features: true, gltf: false, osm: false, gpkg: false, part: false });
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ dir: string; files: string[] } | null>(null);
-  const space = w.get('map_space', s.spaceId);
+  const space = w.get('map_space', s.spaceId), flat = !!flatOf(space);
   const close = () => s.set({ dialog: null });
   const run = async () => {
     setBusy(true);
@@ -172,8 +181,35 @@ export function DataExportDialog() {
       if (which.entities) files.push({ name: 'countries_and_others.csv', text: entitiesCSV(w, e) });
       if (which.relations) files.push({ name: 'relationships.csv', text: relationsCSV(w, e) });
       if (which.features) files.push({ name: 'areas_lines_points.csv', text: featuresCSV(w, e) });
-      if (!files.length) { s.toast('Choose something to export.', 'error'); return; }
-      const r = await Api.exportData(s.projectId!, 'data', files);
+      // (A flat map, D425: as a 3D file and as an OpenStreetMap file, what stands in the date's year.)
+      let said = '';
+      let gpkg: { name: string; layers: unknown[] } | undefined;
+      if (flat && space && (which.gltf || which.osm || which.gpkg)) {
+        // (D430) Only the part of the map in view, if asked: a great city is too much for one file.
+        const shown = which.part ? shownMapView()?.view : null;
+        const part = shown ? viewBox(planXform(shown, radiusOf(space)), shown) : null;
+        const year = calendarOfSpace(space).toCivil(t).year, stem = `${safe(space.name)}_${year}${part ? '_part' : ''}`;
+        // (D427) A GeoPackage for QGIS: its layers are made here, the file by the service.
+        if (which.gpkg) {
+          const g = flatLayers(w, s.spaceId, year, part);
+          gpkg = { name: `${stem}.gpkg`, layers: g.layers };
+          said = `GeoPackage: ${g.layers.length} layer${g.layers.length === 1 ? '' : 's'} (${g.layers.slice(0, 6).map((l) => l.name).join(', ')}${g.layers.length > 6 ? '…' : ''}), ${g.things.toLocaleString('en')} thing${g.things === 1 ? '' : 's'}${g.contours ? `, ${g.contours.toLocaleString('en')} contour lines` : ''}.`;
+        }
+        if (which.gltf) {
+          const g = flatGltf(w, s.spaceId, year, part);
+          files.push({ name: `${stem}.gltf`, text: g.text });
+          said = `${said ? `${said} ` : ''}3D: ${g.buildings.toLocaleString('en')} building${g.buildings === 1 ? '' : 's'}, ${g.lines.toLocaleString('en')} line${g.lines === 1 ? '' : 's'}, ${g.triangles.toLocaleString('en')} triangles, under ${g.names.length} names.${g.unknown ? ` ${g.unknown.toLocaleString('en')} building${g.unknown === 1 ? ' has' : 's have'} no height: written ${UNKNOWN_HEIGHT} m high (Skyline gives heights).` : ''}`;
+        }
+        if (which.osm) {
+          const g = flatOsm(w, s.spaceId, year, part);
+          files.push({ name: `${stem}.osm`, text: g.text });
+          said = `${said ? `${said} ` : ''}OpenStreetMap: ${g.ways.toLocaleString('en')} thing${g.ways === 1 ? '' : 's'}.`;
+        }
+        if (part) said = `${said} Only the part in view: ${fmtKm(part[2] - part[0])} by ${fmtKm(part[3] - part[1])}.`;
+      }
+      setNote(said);
+      if (!files.length && !gpkg) { s.toast('Choose something to export.', 'error'); return; }
+      const r = await Api.exportData(s.projectId!, 'data', files, gpkg);
       setDone(r);
     } catch (err) {
       s.toast((err as Error).message, 'error');
@@ -196,7 +232,11 @@ export function DataExportDialog() {
         {box('entities', 'Countries, factions, characters and cities (CSV)', 'With their other names over time and notes')}
         {box('relations', 'Relationships (CSV)', 'One row for each period a relationship holds')}
         {box('features', 'Areas, lines and points over time (CSV)', 'One row for each dated shape or ending; the shapes themselves are in the GeoJSON')}
-        {done && <div className="ok-box" data-testid="data-export-result">Wrote {done.files.length} file{done.files.length === 1 ? '' : 's'}.<br /><span className="path">{done.dir}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', done.dir)}>Show folder</button></div>}
+        {flat && box('gltf', 'This flat map in 3D (glTF), as it stands in the date\'s year', 'For Blender, Houdini, Unreal and Unity: buildings raised to their heights on the ground and their levels, lines as wide as they are, areas, water, the ground and the sea; each kind a mesh under its own name, in metres')}
+        {flat && box('osm', 'This flat map as an OpenStreetMap file (.osm), as it stands in the date\'s year', 'For the city importers of 3D tools (Blender\'s Blosm, Houdini\'s Labs): buildings with their heights and floors, roads, areas, water and names, each with its kind\'s name; the map lies at latitude 0, longitude 0, true to size')}
+        {flat && box('gpkg', 'This flat map as a GeoPackage (.gpkg) for QGIS, as it stands in the date\'s year', 'One file that QGIS and other GIS tools open as layers: each kind a layer under its own name (Buildings: Hall, Lines: Street, Areas: Park…) with its things\' numbers as columns (height, floors, width, level, years built and gone); lakes, rivers, names, symbols and the ground\'s contours; in metres, with a spatial index')}
+        {flat && (which.gltf || which.osm || which.gpkg) && box('part', 'Only the part of the map in view', 'For a great city, which is too much for one file: zoom the map in to the part you need, then export; things that reach into the view are written whole')}
+        {done && <div className="ok-box" data-testid="data-export-result">Wrote {done.files.length} file{done.files.length === 1 ? '' : 's'}.{note && <><br /><span data-testid="data-export-note">{note}</span></>}<br /><span className="path">{done.dir}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', done.dir)}>Show folder</button></div>}
         <div className="modal-actions"><button onClick={close}>Close</button><button className="primary" disabled={busy} onClick={run} data-testid="data-export-run">{busy ? 'Exporting…' : 'Export'}</button></div>
         <p className="muted small-note">Dates are written as {isoDate(t)} (astronomical years: year 0 is 1 BCE). Shown on {fmt(t)}.{compare(t, s.time) ? '' : ''}</p>
       </div>

@@ -3,7 +3,7 @@
 import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
 import { useState, useEffect } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
-import { FlatMapProperties, FlatThingProperties } from '../components/FlatBuild.tsx';
+import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
 import { useStore, store, type DialogName } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
@@ -176,7 +176,7 @@ export function Inspector() {
   const sel = s.selection;
   return (
     <div className="properties-panel">
-      {!sel && <MapPanel />}
+      {!sel && !s.flatMany.length && <MapPanel />}
       {sel?.kind === 'entity' && <EntityPanel id={sel.id} />}
       {sel?.kind === 'event' && <EventPanel id={sel.id} />}
       {sel?.kind === 'point' && <PointPanel lon={sel.lon} lat={sel.lat} />}
@@ -187,6 +187,7 @@ export function Inspector() {
       {sel?.kind === 'star' && <StarPanel id={sel.id} />}
       {sel?.kind === 'river' && <RiverPanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
+      {s.flatMany.length > 0 && <div className="panel"><FlatManyPanel /></div>}
       {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}
     </div>
   );

@@ -275,7 +275,17 @@ export async function drawThumbnail(canvas: HTMLCanvasElement | OffscreenCanvas,
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   const renderer = new MapRenderer();
   renderer.quality = { ...EXPORT_QUALITY };
-  renderFrame(ctx, renderer, world, engine, shot, 0, PASS_DEFS.find((d) => d.name === 'all')!, width, height, basemap, terrain, null);
+  // (D429) A great city would hold the app up for seconds if all its buildings were drawn at once: its far pictures
+  // are made a few at a time instead, and the picture drawn again when they are there.
+  const flat = renderer.flatPainter;
+  flat.sketch = true;
+  const draw = () => renderFrame(ctx, renderer, world, engine, shot, 0, PASS_DEFS.find((d) => d.name === 'all')!, width, height, basemap, terrain, null);
+  draw();
+  for (let round = 0; round < 3 && flat.lastCity.pending; round++) {
+    const until = performance.now() + 20_000;
+    while (flat.lastCity.pending && performance.now() < until) await new Promise((done) => setTimeout(done, 40));
+    draw();
+  }
 }
 
 /** A small picture of a poster (`width` pixels across), drawn as the sheet will be, onto `canvas`. */

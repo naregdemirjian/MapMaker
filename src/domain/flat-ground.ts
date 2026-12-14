@@ -4,7 +4,7 @@
 // downhill, lakes that fill to a level.
 import { World, Tx } from '../world-model/world.ts';
 import type { FlatTileRow, RowDiff } from '../world-model/schema.ts';
-import { FLAT_TILE, flatOf, type FlatGround, type FlatSettings } from './flat.ts';
+import { FLAT_TILE, flatOf, yearShown, type FlatGround, type FlatSettings } from './flat.ts';
 
 /** The heights of a flat map: `cols` × `rows` cells of `cell` metres, row 0 along the top (north) edge. */
 export interface Heights {
@@ -15,6 +15,8 @@ export interface Heights {
   /** Changes whenever the heights do. */
   key: string;
   min: number; max: number;
+  /** The year these heights stand in (D426; null: the map's own ground, with no year's changes). */
+  year: number | null;
 }
 
 export function gridSize(f: FlatSettings, g: FlatGround): { cols: number; rows: number } {
@@ -38,57 +40,183 @@ function fromB64(s: string): Float32Array {
 }
 export const tileId = (spaceId: string, i: number, j: number) => `${spaceId}:${i}:${j}`;
 
+// The ground by year (D426): land raised or dug from a year on. A tile changed in a year is kept a second time,
+// whole, under that year (rows of the same table, their map named `<map>#ground@<year>`); the map shown in a year
+// takes each tile as it was last kept up to that year, or the map's own. A map with no such rows reads and is
+// written exactly as before.
+const DATED = '#ground@';
+const yearSpace = (spaceId: string, year: number) => `${spaceId}${DATED}${year}`;
+interface Dated { years: number[]; by: Map<number, Map<string, FlatTileRow>> }
+const datedCache = new WeakMap<World, { rev: number; by: Map<string, Dated> }>();
+function datedOf(world: World, spaceId: string): Dated | null {
+  const rev = world.tableRevision('flat_tile');
+  let c = datedCache.get(world);
+  if (!c || c.rev !== rev) {
+    c = { rev, by: new Map() };
+    for (const t of world.rows('flat_tile')) {
+      const at = t.space_id.lastIndexOf(DATED);
+      if (at < 0) continue;
+      const year = Number(t.space_id.slice(at + DATED.length)), id = t.space_id.slice(0, at);
+      if (!Number.isFinite(year)) continue;
+      let d = c.by.get(id);
+      if (!d) c.by.set(id, (d = { years: [], by: new Map() }));
+      let m = d.by.get(year);
+      if (!m) { d.by.set(year, (m = new Map())); d.years.push(year); }
+      m.set(`${t.i}:${t.j}`, t);
+    }
+    for (const d of c.by.values()) d.years.sort((a, b) => a - b);
+    datedCache.set(world, c);
+  }
+  return c.by.get(spaceId) ?? null;
+}
+/** The years whose changes of the ground are in force in a year (D426), as a key: what is drawn changes with it. */
+export function groundIn(world: World, spaceId: string, year: number | null): string {
+  const dated = datedOf(world, spaceId);
+  return dated && year !== null ? dated.years.filter((y) => y <= year).join(',') : '';
+}
+/** Has this map any ground of its own making (heights changed from the even ground, in any year)? */
+export function hasGroundTiles(world: World, spaceId: string): boolean {
+  return !!datedOf(world, spaceId) || world.rows('flat_tile').some((t) => t.space_id === spaceId);
+}
+function lay(h: Float32Array, cols: number, rows: number, t: FlatTileRow): void {
+  const d = fromB64(t.data);
+  for (let r = 0; r < FLAT_TILE; r++) {
+    const y = t.j * FLAT_TILE + r;
+    if (y >= rows) break;
+    for (let c = 0; c < FLAT_TILE; c++) {
+      const x = t.i * FLAT_TILE + c;
+      if (x >= cols) break;
+      h[y * cols + x] = d[r * FLAT_TILE + c];
+    }
+  }
+}
+
 const cache = new WeakMap<World, Map<string, Heights>>();
-/** A flat map's heights (null: it has no ground), assembled from its tiles; kept until they change. */
-export function heightsOf(world: World, spaceId: string): Heights | null {
+/**
+ * A flat map's heights (null: it has no ground), assembled from its tiles; kept until they change. In a year
+ * (by default the year the map is shown in) with what was raised or dug up to that year (D426).
+ */
+export function heightsOf(world: World, spaceId: string, year: number | null = yearShown()): Heights | null {
   const sp = world.get('map_space', spaceId), f = flatOf(sp);
   if (!f?.ground) return null;
   const g = f.ground, { cols, rows } = gridSize(f, g);
-  const key = `${spaceId}|${world.tableRevision('flat_tile')}|${cols}x${rows}|${g.cell}|${g.base}`;
+  const dated = datedOf(world, spaceId), upTo = dated && year !== null ? dated.years.filter((y) => y <= year) : [];
+  // (The key names the years in force, not the year asked: a year with no change of ground keeps the same heights.
+  // It ends with them whole, so that no key is the beginning of another: what is kept by it is told apart.)
+  const key = `${spaceId}|${world.tableRevision('flat_tile')}|${cols}x${rows}|${g.cell}|${g.base}|y${upTo.join(',')}`;
   let m = cache.get(world);
   if (!m) cache.set(world, (m = new Map()));
   const kept = m.get(spaceId);
-  if (kept && kept.key === key) return kept;
+  if (kept && kept.key === key) { kept.year = year; return kept; }
   const h = new Float32Array(cols * rows).fill(g.base);
-  for (const t of world.rows('flat_tile')) {
-    if (t.space_id !== spaceId) continue;
-    const d = fromB64(t.data);
-    for (let r = 0; r < FLAT_TILE; r++) {
-      const y = t.j * FLAT_TILE + r;
-      if (y >= rows) break;
-      for (let c = 0; c < FLAT_TILE; c++) {
-        const x = t.i * FLAT_TILE + c;
-        if (x >= cols) break;
-        h[y * cols + x] = d[r * FLAT_TILE + c];
-      }
-    }
-  }
-  const hs: Heights = { cols, rows, cell: g.cell, x0: -f.width / 2, y0: f.height / 2, h, key, min: 0, max: 0 };
+  for (const t of world.rows('flat_tile')) if (t.space_id === spaceId) lay(h, cols, rows, t);
+  for (const y of upTo) for (const t of dated!.by.get(y)!.values()) lay(h, cols, rows, t);
+  const hs: Heights = { cols, rows, cell: g.cell, x0: -f.width / 2, y0: f.height / 2, h, key, min: 0, max: 0, year };
   extent(hs);
   m.set(spaceId, hs);
   return hs;
 }
 function extent(hs: Heights) { let lo = Infinity, hi = -Infinity; for (const v of hs.h) { if (v < lo) lo = v; if (v > hi) hi = v; } hs.min = lo; hs.max = hi; }
 
+function cut(hs: { cols: number; rows: number }, h: Float32Array, i: number, j: number): Float32Array {
+  const d = new Float32Array(FLAT_TILE * FLAT_TILE);
+  for (let r = 0; r < FLAT_TILE; r++) {
+    const y = Math.min(hs.rows - 1, j * FLAT_TILE + r);
+    for (let c = 0; c < FLAT_TILE; c++) d[r * FLAT_TILE + c] = h[y * hs.cols + Math.min(hs.cols - 1, i * FLAT_TILE + c)];
+  }
+  return d;
+}
+function put(tx: Tx, space: string, i: number, j: number, d: Float32Array): void {
+  const id = tileId(space, i, j), row: FlatTileRow = { id, space_id: space, i, j, data: toB64(d) };
+  if (tx.world.get('flat_tile', id)) tx.update('flat_tile', row); else tx.insert('flat_tile', row);
+}
 /**
  * Write changed heights back as tiles: every tile holding a cell of `box` (cells [c0, r0, c1, r1], inclusive) is
- * saved from `h` (rows recorded in the transaction: one undo step).
+ * saved from `h` (rows recorded in the transaction: one undo step). `hs` are the heights the change was made on.
+ *
+ * With `from` a year, the change holds from that year on: the map's own ground and the years before keep theirs.
+ * With no year on a map whose ground changes by year, the same change is made in every year. Either way the
+ * heights seen (those of `hs`) become `h` exactly, and every other keeping of a tile moves by the difference.
  */
-export function writeTiles(tx: Tx, spaceId: string, hs: { cols: number; rows: number }, h: Float32Array, box: [number, number, number, number]): void {
-  const [c0, r0, c1, r1] = box;
+export function writeTiles(tx: Tx, spaceId: string, hs: Heights, h: Float32Array, box: [number, number, number, number], from: number | null = null): void {
+  const [c0, r0, c1, r1] = box, dated = datedOf(tx.world, spaceId);
+  if (from !== null) from = Math.round(from);
+  const base = flatOf(tx.world.get('map_space', spaceId))?.ground?.base ?? 0;
   for (let j = Math.floor(Math.max(0, r0) / FLAT_TILE); j <= Math.floor(Math.min(hs.rows - 1, r1) / FLAT_TILE); j++) {
     for (let i = Math.floor(Math.max(0, c0) / FLAT_TILE); i <= Math.floor(Math.min(hs.cols - 1, c1) / FLAT_TILE); i++) {
-      const d = new Float32Array(FLAT_TILE * FLAT_TILE);
-      for (let r = 0; r < FLAT_TILE; r++) {
-        const y = Math.min(hs.rows - 1, j * FLAT_TILE + r);
-        for (let c = 0; c < FLAT_TILE; c++) d[r * FLAT_TILE + c] = h[y * hs.cols + Math.min(hs.cols - 1, i * FLAT_TILE + c)];
-      }
-      const id = tileId(spaceId, i, j), row: FlatTileRow = { id, space_id: spaceId, i, j, data: toB64(d) };
-      if (tx.world.get('flat_tile', id)) tx.update('flat_tile', row); else tx.insert('flat_tile', row);
+      const now = cut(hs, h, i, j);
+      if (from === null && !dated) { put(tx, spaceId, i, j, now); continue; }
+      const was = cut(hs, hs.h, i, j);
+      if (now.every((v, q) => v === was[q])) continue;
+      const k = `${i}:${j}`, have = dated ? dated.years.filter((y) => dated.by.get(y)!.has(k)) : [];
+      // The keeping seen in `hs`: it takes the new heights as they are; the others move by as much.
+      let seen: number | null = null;
+      if (hs.year !== null) for (const y of have) if (y <= hs.year) seen = y;
+      const kept = (year: number | null): Float32Array => {
+        if (year !== null) return fromB64(dated!.by.get(year)!.get(k)!.data);
+        const row = tx.world.get('flat_tile', tileId(spaceId, i, j));
+        return row ? fromB64(row.data) : new Float32Array(FLAT_TILE * FLAT_TILE).fill(base);
+      };
+      const moved = (year: number | null): Float32Array => {
+        if (year === seen) return now;
+        const d = kept(year), o = new Float32Array(d.length);
+        for (let q = 0; q < d.length; q++) o[q] = d[q] + (now[q] - was[q]);
+        return o;
+      };
+      if (from === null) put(tx, spaceId, i, j, moved(null));
+      else if (!have.includes(from)) { let before: number | null = null; for (const y of have) if (y < from) before = y; put(tx, yearSpace(spaceId, from), i, j, moved(before)); }
+      for (const y of have) if (from === null || y >= from) put(tx, yearSpace(spaceId, y), i, j, moved(y));
     }
   }
 }
 
+/** The years from which a map's ground changes (D426), with how much each changed: its area, its most up and down. */
+export function groundYears(world: World, spaceId: string): Array<{ year: number; area: number; up: number; down: number }> {
+  const f = flatOf(world.get('map_space', spaceId)), dated = datedOf(world, spaceId);
+  if (!f?.ground || !dated) return [];
+  const { cols, rows } = gridSize(f, f.ground), out: Array<{ year: number; area: number; up: number; down: number }> = [];
+  for (const year of dated.years) {
+    let cells = 0, up = 0, down = 0;
+    for (const [k, row] of dated.by.get(year)!) {
+      const was = keptBefore(world, spaceId, dated, year, k, f.ground.base), now = fromB64(row.data);
+      for (let r = 0; r < FLAT_TILE && row.j * FLAT_TILE + r < rows; r++) for (let c = 0; c < FLAT_TILE && row.i * FLAT_TILE + c < cols; c++) {
+        const d = now[r * FLAT_TILE + c] - was[r * FLAT_TILE + c];
+        if (Math.abs(d) < 0.005) continue;
+        cells++; if (d > up) up = d; if (d < down) down = d;
+      }
+    }
+    out.push({ year, area: cells * f.ground.cell * f.ground.cell, up, down });
+  }
+  return out;
+}
+// A tile as it stood just before a year: its latest keeping before that year, or the map's own, or the even ground.
+function keptBefore(world: World, spaceId: string, dated: Dated, year: number, k: string, base: number): Float32Array {
+  let row: FlatTileRow | undefined;
+  for (const y of dated.years) if (y < year && dated.by.get(y)!.has(k)) row = dated.by.get(y)!.get(k);
+  if (!row) { const [i, j] = k.split(':').map(Number); row = world.get('flat_tile', tileId(spaceId, i, j)) ?? undefined; }
+  return row ? fromB64(row.data) : new Float32Array(FLAT_TILE * FLAT_TILE).fill(base);
+}
+/** Take a year's changes of the ground away: the years after keep their own changes, without this year's. */
+export function groundYearGone(world: World, spaceId: string, year: number) {
+  const f = flatOf(world.get('map_space', spaceId)), dated = datedOf(world, spaceId), tiles = dated?.by.get(year);
+  if (!f?.ground || !dated || !tiles) throw new Error(`The ground has no changes from ${year}.`);
+  const base = f.ground.base;
+  return run(world, `The ground's changes from ${year} taken away`, (tx) => {
+    for (const [k, row] of tiles) {
+      const was = keptBefore(tx.world, spaceId, dated, year, k, base), now = fromB64(row.data);
+      for (const y of dated.years) {
+        const later = y > year ? dated.by.get(y)!.get(k) : undefined;
+        if (!later) continue;
+        const d = fromB64(later.data), o = new Float32Array(d.length);
+        for (let q = 0; q < d.length; q++) o[q] = d[q] - (now[q] - was[q]);
+        tx.update('flat_tile', { ...later, data: toB64(o) });
+      }
+      tx.remove('flat_tile', row.id);
+    }
+  });
+}
+
+const fromText = (from: number | null | undefined) => (from === null || from === undefined ? '' : ` from ${Math.round(from)}`);
 function run<T>(world: World, label: string, fn: (tx: Tx) => T): { label: string; diffs: RowDiff[]; result: T } {
   const tx = new Tx(world);
   try { const result = fn(tx); return { label, diffs: tx.finish(), result }; } catch (e) { tx.rollback(); throw e; }
@@ -143,7 +271,7 @@ export function fbm(x: number, y: number, size: number, seed: number, octaves = 
 }
 
 /** A stroke of a ground brush along `points` (plan metres): radius and strength in metres. One undo step. */
-export function sculptGround(world: World, spaceId: string, o: { brush: GroundBrush; points: Array<[number, number]>; radius: number; strength: number; interval?: number; seed?: number }) {
+export function sculptGround(world: World, spaceId: string, o: { brush: GroundBrush; points: Array<[number, number]>; radius: number; strength: number; interval?: number; seed?: number; from?: number | null }) {
   const hs = heightsOf(world, spaceId);
   if (!hs) throw new Error('This map has no ground yet.');
   const h = new Float32Array(hs.h), n = hs.cols;
@@ -188,7 +316,7 @@ export function sculptGround(world: World, spaceId: string, o: { brush: GroundBr
       }
     }
   }
-  return run(world, `${o.brush[0].toUpperCase()}${o.brush.slice(1)} the ground`, (tx) => writeTiles(tx, spaceId, hs, h, [bx0, by0, bx1, by1]));
+  return run(world, `${o.brush[0].toUpperCase()}${o.brush.slice(1)} the ground${fromText(o.from)}`, (tx) => writeTiles(tx, spaceId, hs, h, [bx0, by0, bx1, by1], o.from ?? null));
 }
 
 /** Whole-map ground generators: hills, the sea along an edge, an island. */
@@ -232,19 +360,19 @@ export function recipeHeights(hs: Pick<Heights, 'cols' | 'rows' | 'cell'>, recip
   }
   return h;
 }
-export function applyRecipe(world: World, spaceId: string, recipe: GroundRecipe, seed: number, relief: number) {
+export function applyRecipe(world: World, spaceId: string, recipe: GroundRecipe, seed: number, relief: number, from: number | null = null) {
   const hs = heightsOf(world, spaceId), f = flatOf(world.get('map_space', spaceId));
   if (!hs || !f?.ground) throw new Error('This map has no ground yet.');
   const h = recipeHeights(hs, recipe, seed, relief, f.ground.base, f.ground.sea);
   const name = GROUND_RECIPES.find((x) => x.id === recipe)?.name ?? recipe;
-  return run(world, `Ground: ${name}`, (tx) => {
-    if (recipe === 'even') { for (const t of tx.world.all('flat_tile')) if (t.space_id === spaceId) tx.remove('flat_tile', t.id); return; }
-    writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1]);
+  return run(world, `Ground: ${name}${fromText(from)}`, (tx) => {
+    if (recipe === 'even' && from === null && !datedOf(tx.world, spaceId)) { for (const t of tx.world.all('flat_tile')) if (t.space_id === spaceId) tx.remove('flat_tile', t.id); return; }
+    writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from);
   });
 }
 
 /** Heights from a picture (grey levels, `grey` 0..1 row by row, `w` × `h`), from `low` to `high` metres. */
-export function heightsFromPicture(world: World, spaceId: string, grey: Float32Array, w: number, ht: number, low: number, high: number) {
+export function heightsFromPicture(world: World, spaceId: string, grey: Float32Array, w: number, ht: number, low: number, high: number, from: number | null = null) {
   const hs = heightsOf(world, spaceId);
   if (!hs) throw new Error('This map has no ground yet.');
   // One gentle pass of smoothing first: a picture's 256 grey levels would make steps of ground (D382).
@@ -266,7 +394,7 @@ export function heightsFromPicture(world: World, spaceId: string, grey: Float32A
     const g = (grey[y * w + x] * (1 - u) + grey[y * w + x + 1] * u) * (1 - v) + (grey[(y + 1) * w + x] * (1 - u) + grey[(y + 1) * w + x + 1] * u) * v;
     h[r * hs.cols + c] = low + (high - low) * g;
   }
-  return run(world, 'Ground from a height picture', (tx) => writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1]));
+  return run(world, `Ground from a height picture${fromText(from)}`, (tx) => writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from));
 }
 
 // ------------------------------------------------------------------------------------------------ contours

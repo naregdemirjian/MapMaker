@@ -10,6 +10,7 @@ import type { Engine } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
 import { flatOf, thingsOf, radiusOf, groupName, unitOf, sheetBox, lonLatOfPlan, type FlatGroup, type FlatSettings } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, type FlatOnly } from '../render-engine/flat-draw.ts';
+import { packedCounts } from '../domain/flat-chunks.ts';
 import { preloadImages, prepareVideos } from '../render-engine/assets.ts';
 import { MapRenderer, EXPORT_QUALITY, type PassName } from '../render-engine/map-renderer.ts';
 import { makeView, FLAT_EXTENT_DEG, type Camera, type View } from '../render-engine/camera.ts';
@@ -48,7 +49,9 @@ export function sendLayers(world: World, spaceId: string): SendLayer[] {
     out.push({ group: ground, name: 'Contours', blend: 'normal', hidden: !g.contours, only: { part: 'contours' }, picture: false });
     out.push({ group: ground, name: 'Heights', blend: 'normal', hidden: !g.contours && !g.spots, only: { part: 'heights' }, picture: false });
   }
-  const used = new Set(things.map((t) => t.layer));
+  // (The layers with something on them: the things kept singly, and a city's kept by the square kilometre, D391.)
+  const packed = packedCounts(world, spaceId);
+  const used = new Set([...things.map((t) => t.layer), ...Object.keys(packed.layers)]);
   const groupLayers = (grp: FlatGroup) => {
     // (The panel lists a group's layers top first; here they go bottom first.)
     for (const l of [...f.layers.filter((x) => x.group === grp)].reverse()) if (used.has(l.id)) out.push({ group: groupName(grp), name: l.name, blend: 'normal', hidden: !!l.hidden, only: { layer: l.id }, picture: grp === 'pictures' });

@@ -5,9 +5,15 @@
 // projection times the hidden sphere's radius, D44).
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
-import { flatOf, thingsOf, shownThing, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
-import { heightsOf, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
-import { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
+import { paintRegionNow } from './blocks.ts';
+import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
+import type { FlatChunkRow } from '../world-model/schema.ts';
+import { heightsOf, groundIn, contourLines, autoInterval, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
+import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
+import { myLook } from '../domain/flat-looks.ts';
+import { heightStep, shadowOf, lightOf as lightFrom, HEIGHT_STEPS, TILT } from '../domain/flat-skyline.ts';
+import { closeUpOf, laneLines, closePlaces, closeSpots, roofOf, roofOfKind, edgeSpots, insetRing, type CloseUp } from '../domain/flat-close.ts';
 import { symbolPaths } from './flat-symbols.ts';
 import { imageNow, videoNow, animationNow, isAnimation, mayAnimate, type MediaChannel } from './assets.ts';
 
@@ -16,6 +22,23 @@ export type FlatPass = 'flat-ground' | 'flat-water' | 'flat-land' | 'flat-pictur
 export const FLAT_PASSES: FlatPass[] = ['flat-ground', 'flat-water', 'flat-land', 'flat-pictures', 'flat-roads', 'flat-buildings', 'flat-symbols', 'flat-names', 'flat-sheet'];
 export const FLAT_UNDER: FlatPass[] = ['flat-ground', 'flat-water', 'flat-land', 'flat-pictures'];
 export const FLAT_OVER: FlatPass[] = ['flat-roads', 'flat-buildings', 'flat-symbols', 'flat-names', 'flat-sheet'];
+
+/** A square is drawn from far pictures when it is under this many pixels a side and the view holds more things than this. */
+const FAR_PX = 200, FAR_COUNT = 20_000;
+/** A kept picture of a city from far (D391): of `rows`, right while they and `sig` (the look, what is shown) are the same. */
+interface FarTile { sig: string; rev: number; rows: FlatChunkRow[]; years: number[]; band: number; canvas: HTMLCanvasElement | OffscreenCanvas | null; used: number }
+/** One thing of each sort the squares hold, for the legend (which lists what the map shows). */
+function sortsAsThings(world: World, spaceId: string, f: FlatSettings): Thing[] {
+  const out: Thing[] = [];
+  const counts = packedCounts(world, spaceId);
+  const hidden = (layer: string) => { const l = f.layers.find((q) => q.id === layer); return !l || !!l.hidden || f.hidden.includes(l.group); };
+  if (Object.keys(counts.layers).every(hidden)) return out;
+  for (const s of Object.keys(counts.sorts)) {
+    const [kind, sort] = s.split('/');
+    out.push({ id: '', layer: '', kind: kind as Thing['kind'], name: '', props: kind === 'area' ? { cover: sort } : { cls: sort }, geom: [], seq: 0 });
+  }
+  return out;
+}
 
 /** The colours of a look. */
 export interface FlatPalette {
@@ -27,6 +50,8 @@ export interface FlatPalette {
   /** Looks that recolour what is drawn on the map (unset: each kind's own colours). */
   mainRoad?: string; roadFill?: string; track?: string; rail?: string;
   coverFill?: string; coverInk?: string; treeFill?: string; treeLine?: string;
+  /** Set on a look of the user's own (D413): the app's look it was made from. */
+  base?: FlatLookId;
 }
 export const PALETTES: Record<FlatLookId, FlatPalette> = {
   plain: { desk: '#1b2430', paper: '#1f3b57', frame: '#7d8b99', ink: '#f2f4f6', halo: 'rgba(15,25,38,0.85)', land: ['#5a7a5a', '#6f8a5c', '#8a8f62', '#9a8a6c', '#a89a88'], sea: ['#2f5f86', '#1c4466'], contour: 'rgba(230,220,190,0.45)', depth: 'rgba(170,210,240,0.4)', coast: '#9cc8e6', water: '#3f7fb5', bank: '#8fc0e6', building: '#c9b8a6', buildingEdge: '#8a7a6a', landmark: '#e6d2b8', roadCasing: '#3a3a3a', tree: '#4f7f4a', treeEdge: '#2f5a2f', shade: 0.75 },
@@ -39,6 +64,24 @@ export const PALETTES: Record<FlatLookId, FlatPalette> = {
     mainRoad: '#d9a441', roadFill: '#77736b', track: '#8a8478', rail: '#c9c4b8', coverInk: 'rgba(200,200,170,0.28)', treeFill: '#2c4a33', treeLine: '#1a2e20' },
 };
 
+const ownPalettes = new WeakMap<World, { rev: number; by: Map<string, FlatPalette> }>();
+/** The colours a flat map is drawn in: its look's, or those of a look of the user's own (D413: the look it was made from, with the colours changed). */
+export function paletteOf(world: World | null | undefined, f: Pick<FlatSettings, 'look' | 'own'>): FlatPalette {
+  const mine = world && f.own ? myLook(world, f.own) : undefined;
+  if (!world || !mine) return PALETTES[f.look] ?? PALETTES.topographic;
+  const rev = world.tableRevision('flat_kind');
+  let c = ownPalettes.get(world);
+  if (!c || c.rev !== rev) ownPalettes.set(world, (c = { rev, by: new Map() }));
+  let p = c.by.get(mine.id);
+  if (!p) c.by.set(mine.id, (p = { ...PALETTES[mine.base], ...(mine.colours as Partial<FlatPalette>), base: mine.base }));
+  return p;
+}
+/** A map's look as a word, for the pictures kept between frames: another word, and they are drawn again. */
+export function lookKey(world: World | null | undefined, f: Pick<FlatSettings, 'look' | 'own'>): string {
+  const mine = world && f.own ? myLook(world, f.own) : undefined;
+  return mine ? `${mine.base}/${mine.id}/${hashText(JSON.stringify(mine.colours))}` : f.look;
+}
+
 /** Plan metres → view pixels: x' = e + a·x, y' = f − a·y. */
 export interface PlanXform { a: number; e: number; f: number; R: number }
 export function planXform(view: View, radiusM: number): PlanXform {
@@ -46,12 +89,46 @@ export function planXform(view: View, radiusM: number): PlanXform {
   return { a: s / radiusM, e: t[0], f: t[1], R: radiusM };
 }
 /** The plan box in view (plan metres), with a margin of `pad` pixels. */
-function viewBox(x: PlanXform, view: View, pad = 0): BBox {
+export function viewBox(x: PlanXform, view: View, pad = 0): BBox {
   const r = view.rotation ? Math.hypot(view.width, view.height) / 2 : 0;
   const cx = view.width / 2, cy = view.height / 2, hw = (r || view.width / 2) + pad, hh = (r || view.height / 2) + pad;
   return [(cx - hw - x.e) / x.a, (x.f - (cy + hh)) / x.a, (cx + hw - x.e) / x.a, (x.f - (cy - hh)) / x.a];
 }
 const meets = (a: BBox, b: BBox) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+
+/**
+ * What of the plan is being drawn: the view (one box, no corners), or, while only strips of a kept picture are drawn
+ * (the map dragged: the strips the view now lacks, with room ahead), each strip: its box in plan metres with `pad`
+ * pixels around, and its corners in view pixels to cut the drawing at (D428). Before, a strip was drawn from the
+ * things of the view: the things of the room ahead were missing, and every thing in view was gone through for it.
+ */
+function drawnBoxes(c: CanvasRenderingContext2D, x: PlanXform, view: View, pad: number): Array<{ vb: BBox; cut: number[] | null }> {
+  const region = paintRegionNow();
+  if (!region || !region.length || typeof c.getTransform !== 'function') return [{ vb: viewBox(x, view, pad), cut: null }];
+  const m = c.getTransform();
+  const det = m.a * m.d - m.b * m.c;
+  if (!det) return [{ vb: viewBox(x, view, pad), cut: null }];
+  return region.map(([rx, ry, rw, rh]) => {
+    const cut: number[] = [];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [X, Y] of [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]]) {
+      const px = (m.d * (X - m.e) - m.c * (Y - m.f)) / det, py = (m.a * (Y - m.f) - m.b * (X - m.e)) / det;
+      cut.push(px, py);
+      x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
+    }
+    return { vb: [(x0 - pad - x.e) / x.a, (x.f - (y1 + pad)) / x.a, (x1 + pad - x.e) / x.a, (x.f - (y0 - pad)) / x.a] as BBox, cut };
+  });
+}
+/** Draw each of the boxes of `drawnBoxes`, a strip cut at its own edges (so nothing is drawn twice where their margins cross). */
+function eachBox(c: CanvasRenderingContext2D, boxes: Array<{ vb: BBox; cut: number[] | null }>, fn: (vb: BBox) => void): void {
+  for (const { vb, cut } of boxes) {
+    if (!cut || boxes.length === 1) { fn(vb); continue; }
+    c.save();
+    c.beginPath(); c.moveTo(cut[0], cut[1]); for (let i = 2; i < cut.length; i += 2) c.lineTo(cut[i], cut[i + 1]); c.closePath(); c.clip();
+    fn(vb);
+    c.restore();
+  }
+}
 
 /** What the painter keeps between frames, per map. */
 interface GroundPicture { key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
@@ -59,7 +136,7 @@ interface GroundPicture { key: string; canvas: HTMLCanvasElement | OffscreenCanv
 /** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
 export function flatContentKey(world: World, spaceId: string): string {
   const sp = world.get('map_space', spaceId);
-  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
+  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('flat_kind')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
 }
 /** Whether a flat map has a video or an animation on the ground (its kept picture changes with the moment, D386). */
 export function flatMoves(world: World, spaceId: string): boolean {
@@ -90,16 +167,298 @@ function ghostOf(c: CanvasRenderingContext2D): CanvasRenderingContext2D {
 
 export class FlatPainter {
   private ground = new Map<string, GroundPicture>();
+  private groundKept = new Map<string, GroundPicture>();
   /** Set while sending to other software (D384): only this layer or part is drawn (hidden layers too). */
   only: FlatOnly | null = null;
   /** Whose videos are drawn: the working view's or an export's (each seeks its own, D386). */
   mediaChannel: MediaChannel = 'live';
+  /**
+   * Set for a small picture of the working view (D429): though drawn as an export is, a great city's squares come from
+   * far pictures made a few at a time (`lastCity.pending` says how many are still to come), so the app is not held up.
+   */
+  sketch = false;
   /** Whether a thing is drawn now. */
   private draws(t: Thing): boolean { return !this.only || (!!this.only.layer && t.layer === this.only.layer); }
   /** Whether a part of the map (not a layer's things) is drawn now. */
   private drawsPart(p: FlatPart): boolean { return !this.only || this.only.part === p; }
-  /** The things shown (and the layer drawn alone, though hidden). */
-  private shownOf(world: World, spaceId: string, f: FlatSettings): Thing[] { return thingsOf(world, spaceId).filter((t) => shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)); }
+  /** The things kept singly that are shown (and the layer drawn alone, though hidden). */
+  private shownOf(world: World, spaceId: string, f: FlatSettings): Thing[] { return thingsOf(world, spaceId).filter((t) => (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.seen(f, t)); }
+
+  // ---------------------------------------------------------------------------------------------- levels and years (D393)
+
+  /** The year the map is seen in (the timeline's; null: no year, everything stands). */
+  year: number | null = null;
+  /** How strongly things are drawn just now (those not on the level in front: faintly). */
+  private fade = 1;
+  /** The close-up's version the map being drawn shows (D416; 0: none). */
+  private close = 0;
+  /** Heights seen on the map being drawn (D419): buildings coloured by their height; how a shadow falls for a height of 1 (0, 0: none). */
+  private heights = false;
+  private sun: [number, number] = [0, 0];
+  /** The map tilted (D421), and where the light comes from for the walls. */
+  private tilt = false;
+  private light: [number, number] = [-0.6, -0.8];
+  private highs = new WeakMap<Thing, number>();
+  private highsRev = -1;
+  private shadowLayer: OffscreenCanvas | null = null;
+  /** How high a thing stands, m (0: not known), kept while the kinds are the same. */
+  private highOf(t: Thing): number {
+    let h = this.highs.get(t);
+    if (h === undefined) this.highs.set(t, (h = heightOf(t) ?? 0));
+    return h;
+  }
+  /** A building's colour: its own, its kind's or the look's; with heights seen, the colour of its height's step (the lowest as ever). */
+  private buildingFill(props: Record<string, unknown>, k: { colour?: string; landmark: boolean }, pal: FlatPalette, high: number): string {
+    const step = this.heights ? heightStep(high) : 0;
+    return step ? heightColour(pal, step) : String(props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
+  }
+  /**
+   * The shadows of the buildings (D419), under them: each footprint drawn out the way the sun throws it, all in one
+   * even shade (drawn apart and laid on once, so shadows that cross are no darker).
+   */
+  private drawShadows(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const [sx, sy] = this.sun;
+    if (!sx && !sy) return;
+    const shade = lightOf(pal.paper) ? 0.24 : 0.42, cv = c.canvas as { width?: number; height?: number } | undefined;
+    // (Each shadow is filled by itself on a sheet of its own, and the sheet laid on once: one path of them all took
+    // ten times as long, and laid on one by one they would darken each other.)
+    const sheet = typeof OffscreenCanvas !== 'undefined' && !!cv && cv.width! > 0 && cv.height! > 0 && typeof c.getTransform === 'function';
+    let g = c, any = false;
+    const begin = () => {
+      any = true;
+      if (!sheet) { c.save(); c.globalAlpha *= shade; c.fillStyle = '#000'; return; }
+      if (!this.shadowLayer || this.shadowLayer.width !== cv!.width || this.shadowLayer.height !== cv!.height) this.shadowLayer = new OffscreenCanvas(cv!.width!, cv!.height!);
+      g = this.shadowLayer.getContext('2d') as unknown as CanvasRenderingContext2D;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv!.width!, cv!.height!);
+      g.setTransform(c.getTransform()); g.fillStyle = '#000';
+    };
+    const X = (v: number) => x.e + v * x.a, Y = (v: number) => x.f - v * x.a;
+    for (const t of things) {
+      if (t.kind !== 'building') continue;
+      const h = this.highOf(t);
+      if (!(h > 0)) continue;
+      const dx = sx * h, dy = sy * h;
+      if (Math.hypot(dx, dy) * x.a < 1.5) continue;
+      const b = bboxOf(t);
+      if (!meets([Math.min(b[0], b[0] + dx), Math.min(b[1], b[1] + dy), Math.max(b[2], b[2] + dx), Math.max(b[3], b[3] + dy)], vb)) continue;
+      if (!any) begin();
+      const q = t.geom, m = q.length;
+      let area = 0;
+      for (let i = 0; i < m; i += 2) { const j = (i + 2) % m; area += q[i] * q[j + 1] - q[j] * q[i + 1]; }
+      // (Every piece turns the same way, so together they fill as one shape: the footprint where the roof's
+      // shadow falls, and each wall's between it and the wall.)
+      g.beginPath();
+      if (area >= 0) { g.moveTo(X(q[0] + dx), Y(q[1] + dy)); for (let i = 2; i < m; i += 2) g.lineTo(X(q[i] + dx), Y(q[i + 1] + dy)); }
+      else { g.moveTo(X(q[m - 2] + dx), Y(q[m - 1] + dy)); for (let i = m - 4; i >= 0; i -= 2) g.lineTo(X(q[i] + dx), Y(q[i + 1] + dy)); }
+      g.closePath();
+      for (let i = 0; i < m; i += 2) {
+        const j = (i + 2) % m, ax = q[i], ay = q[i + 1], bx = q[j], by = q[j + 1], turn = (bx - ax) * dy - (by - ay) * dx;
+        if (Math.abs(turn) < 1e-6) continue;
+        g.moveTo(X(ax), Y(ay));
+        if (turn > 0) { g.lineTo(X(bx), Y(by)); g.lineTo(X(bx + dx), Y(by + dy)); g.lineTo(X(ax + dx), Y(ay + dy)); }
+        else { g.lineTo(X(ax + dx), Y(ay + dy)); g.lineTo(X(bx + dx), Y(by + dy)); g.lineTo(X(bx), Y(by)); }
+        g.closePath();
+      }
+      g.fill();
+    }
+    if (!any) return;
+    if (!sheet) { c.restore(); return; }
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= shade; c.drawImage(this.shadowLayer!, 0, 0);
+    c.restore();
+  }
+  /** Whether a thing is on the map now: standing in the year seen, and not on a level that is hidden. */
+  seen(f: FlatSettings, t: { kind: string; props: Record<string, unknown> }): boolean {
+    return standsIn(t, this.year) && !(f.levels.length > 0 && f.others === 'hidden' && levelOf(f, t) !== f.front);
+  }
+  /** Whether a thing lies on the level in front (on a map without levels of its own: always). */
+  inFront(f: FlatSettings, t: { kind: string; props: Record<string, unknown> }): boolean { return !f.levels.length || f.others === 'full' || levelOf(f, t) === f.front; }
+  /**
+   * What of the timeline's date changes a map's picture: how many of the years in which something on it is built or
+   * gone have come (D429: between two such years nothing changes, and the pictures are kept), and its sea and ground.
+   */
+  viewKey(world: World, spaceId: string): string {
+    return `${hasYears(world, spaceId) ? yearBand(mapYears(world, spaceId), this.year) : ''}${this.stillKey(world, spaceId)}`;
+  }
+  /** The sea's level and the ground's changes in force in the year shown (D424, D426): a map with none says the same in every year. */
+  private stillKey(world: World, spaceId: string): string {
+    const g = flatOf(world.get('map_space', spaceId))?.ground;
+    return g ? `|${seaIn(g, this.year)}|${groundIn(world, spaceId, this.year)}` : '';
+  }
+  /** Draw lists of things level by level: the levels behind faintly first, the level in front over them. */
+  private eachLevel(c: CanvasRenderingContext2D, f: FlatSettings, lists: () => Iterable<readonly Thing[]>, fn: (things: readonly Thing[]) => void): void {
+    if (!f.levels.length || f.others !== 'faint') { for (const things of lists()) fn(things); return; }
+    for (const front of [false, true]) {
+      c.save();
+      this.fade = front ? 1 : 0.28; c.globalAlpha *= this.fade;
+      for (const things of lists()) { const part = things.filter((t) => (levelOf(f, t) === f.front) === front); if (part.length) fn(part); }
+      c.restore(); this.fade = 1;
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------- a city's numbers
+  //
+  // What is kept by the square kilometre (D391) is drawn in one of three ways. Near in (few squares in view): its
+  // things are drawn with the things kept singly, by the same routines, so they look the same. Far out: from kept
+  // pictures of 256 pixels, each of one square or of 2, 4, 8… squares a side, made once by those same routines and
+  // laid on the view (two million buildings are then some sixty pictures). For a picture made of the map (an export,
+  // a poster, a layer sent to other software): always the things themselves, a few squares at a time.
+
+  /** Called when far pictures have been made after a drawing that lacked them (the view is then drawn again). */
+  onTiles: (() => void) | null = null;
+  /** Changes whenever a far picture is made: kept pictures of the map drawn before are no longer right. */
+  tilesEpoch = 0;
+  /** How the last drawing took the squares' things: 'near', 'far', 'exact' ('' with none); how many far pictures it made. */
+  lastCity = { mode: '' as '' | 'near' | 'far' | 'exact', made: 0, pending: 0, makeMs: 0 };
+  private tiles = new Map<string, FarTile>();
+  private wanted = new Map<string, () => void>();
+  private tilesTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * What to draw of a map in a view: whether its squares are drawn from far pictures, and its things in lists to
+   * draw one after another (one list, but for a picture of a great part of a city: then some squares at a time, the
+   * things kept singly last).
+   */
+  private scene(world: World, spaceId: string, f: FlatSettings, x: PlanXform, vb: BBox, whole: BBox = vb): { far: boolean; lists: () => Iterable<Thing[]>; one: boolean } {
+    const rows = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
+    // (Far or near is said by the whole view, so a strip of it is drawn as the rest was.)
+    const inView = chunksIn(world, spaceId, whole), squares = whole === vb ? inView : chunksIn(world, spaceId, vb);
+    if (!inView.length && !squares.length) { this.lastCity.mode = ''; return { far: false, one: true, lists: () => [rows] }; }
+    const exact = !!this.only || (this.mediaChannel === 'export' && !this.sketch);
+    let n = 0;
+    for (const r of inView) n += headOf(r).n;
+    const far = !exact && CHUNK_M * x.a < FAR_PX && n > FAR_COUNT;
+    // (Near in, the far pictures asked for and not yet made are no longer wanted.)
+    if (!far && !exact && !paintRegionNow() && this.wanted.size) { this.wanted.clear(); this.lastCity.pending = 0; }
+    this.lastCity.mode = far ? 'far' : exact ? 'exact' : 'near';
+    if (far) return { far, one: true, lists: () => [rows] };
+    const shown = (t: Thing) => (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.draws(t) && this.seen(f, t);
+    if (squares.length <= 150) {
+      const all: Thing[] = [];
+      for (const r of squares) for (const t of chunkThings(r)) if (shown(t)) all.push(t);
+      for (const t of rows) all.push(t);
+      return { far, one: true, lists: () => [all] };
+    }
+    return { far, one: false, lists: function* () {
+      for (let k = 0; k < squares.length; k += 40) { const part: Thing[] = []; for (const r of squares.slice(k, k + 40)) for (const t of chunkThings(r)) if (shown(t)) part.push(t); yield part; }
+      yield rows;
+    } };
+  }
+
+  /**
+   * Lay the far pictures of a view: `group` 'under' (water and land) or 'over' (roads and buildings). A picture not
+   * made yet is made now if there is time left in this drawing (8 ms), else soon after: `onTiles` then says so.
+   */
+  private drawFar(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox, group: 'under' | 'over', passes: Set<string>): void {
+    // (A small picture takes smaller pictures than its size asks for, a dozen across at most: each is soon made.)
+    const fine = this.sketch ? Math.max(0, Math.ceil(Math.log2(Math.max(vb[2] - vb[0], vb[3] - vb[1]) / 12 / CHUNK_M))) : 8;
+    const level = Math.max(0, Math.min(8, fine, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
+    const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
+    // (The year is not in it: each picture says for itself whether the year shown changes it, by its own squares' years.)
+    const sig = `${world.tableRevision('flat_kind')}|${this.stillKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
+    const rev = world.tableRevision('flat_chunk');
+    // The pictures that hold something of this group in the view.
+    const need = new Map<string, [number, number]>();
+    for (const r of chunksIn(world, spaceId, vb)) {
+      const h = headOf(r);
+      if (!Object.keys(h.sorts).some((s) => sorts.includes(s.split('/')[0]))) continue;
+      for (let I = Math.floor(Math.max(h.box[0], vb[0]) / S); I <= Math.floor(Math.min(h.box[2], vb[2]) / S); I++) for (let J = Math.floor(Math.max(h.box[1], vb[1]) / S); J <= Math.floor(Math.min(h.box[3], vb[3]) / S); J++) need.set(`${I}:${J}`, [I, J]);
+    }
+    const t0 = performance.now();
+    const stamp = ++this.tileClock;
+    // (Pictures asked for before and not made yet are let go when the whole view is drawn anew, not for a strip of it.)
+    if (group === 'under' && !paintRegionNow()) { this.wanted.clear(); this.lastCity.made = 0; }
+    c.save();
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    for (const [key, [I, J]] of need) {
+      const id = `${spaceId}|${group}|${level}|${key}`, box: BBox = [I * S, J * S, (I + 1) * S, (J + 1) * S];
+      let tile = this.tiles.get(id);
+      const make = () => {
+        const m0 = performance.now();
+        const rows = chunksIn(world, spaceId, box);
+        const years = [...new Set(rows.flatMap((r) => chunkYears(r) as number[]))].sort((p, q) => p - q);
+        const made: FarTile = { sig, rev, rows, years, band: yearBand(years, this.year), canvas: this.farPicture(world, spaceId, f, pal, x.R, box, rows, group, passes), used: stamp };
+        this.tiles.set(id, made);
+        this.lastCity.made++;
+        this.lastCity.makeMs += performance.now() - m0;
+        return made;
+      };
+      // (A picture is right while its squares are the same rows and the look and what is shown are the same.)
+      let fresh = !!tile && tile.sig === sig && tile.band === yearBand(tile.years, this.year);
+      if (fresh && tile!.rev !== rev) { const rows = chunksIn(world, spaceId, box); fresh = rows.length === tile!.rows.length && rows.every((r, k) => r === tile!.rows[k]); if (fresh) tile!.rev = rev; }
+      if (!fresh) { if (performance.now() - t0 < 8) { tile = make(); this.wanted.delete(id); } else this.wanted.set(id, make); }
+      if (!tile) continue;
+      tile.used = stamp;
+      if (!tile.canvas) continue;
+      const px0 = Math.round(x.e + box[0] * x.a), px1 = Math.round(x.e + box[2] * x.a), py0 = Math.round(x.f - box[3] * x.a), py1 = Math.round(x.f - box[1] * x.a);
+      c.drawImage(tile.canvas as CanvasImageSource, px0, py0, px1 - px0, py1 - py0);
+    }
+    c.restore();
+    this.lastCity.pending = this.wanted.size;
+    // Pictures not made in time: made a few at a time between drawings, the view drawn again as they come.
+    if (this.wanted.size && !this.tilesTimer && typeof setTimeout === 'function') {
+      // (Some 25 ms of making at a time, so the pointer stays alive; the view is drawn again, which costs as much as
+      // a picture or two, four times a second and when all are made.)
+      let told = performance.now();
+      const step = () => {
+        this.tilesTimer = null;
+        const s0 = performance.now();
+        let any = false;
+        while (this.wanted.size && performance.now() - s0 < 25) { const [id, make] = this.wanted.entries().next().value!; this.wanted.delete(id); make(); any = true; }
+        if (any) this.tilesEpoch++;
+        this.lastCity.pending = this.wanted.size;
+        if (!this.wanted.size || performance.now() - told > 250) { told = performance.now(); this.onTiles?.(); }
+        if (this.wanted.size && !this.tilesTimer) this.tilesTimer = setTimeout(step, 0);
+      };
+      this.tilesTimer = setTimeout(step, 0);
+    }
+    // (The pictures longest unused go when there are many: 420 of 256 × 256 are 110 MB.)
+    if (this.tiles.size > 420) {
+      const old = [...this.tiles].sort((a, b) => a[1].used - b[1].used);
+      for (const [k] of old.slice(0, this.tiles.size - 360)) this.tiles.delete(k);
+    }
+  }
+  private tileClock = 0;
+
+  /** A far picture: the squares' things of a box of the plan, drawn by the map's own routines at 256 pixels. */
+  private farPicture(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, R: number, box: BBox, rows: FlatChunkRow[], group: 'under' | 'over', passes: Set<string>): HTMLCanvasElement | OffscreenCanvas | null {
+    if (!rows.length) return null;
+    const N = 256, a = N / (box[2] - box[0]);
+    const cv: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
+    const cc = cv.getContext('2d') as CanvasRenderingContext2D | null;
+    if (!cc) return null;
+    const x: PlanXform = { a, e: -box[0] * a, f: box[3] * a, R };
+    const pad = 4 / a, vb: BBox = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
+    let any = false;
+    const mpp = 1 / a, grow = mpp <= 6 ? Math.min(1.1, 1.6 / mpp + 0.35) : 0;
+    const hidden = new Map<string, boolean>();
+    const shows = (layer: string) => { let h = hidden.get(layer); if (h === undefined) { const l = f.layers.find((q) => q.id === layer); hidden.set(layer, (h = !l || !!l.hidden || f.hidden.includes(l.group))); } return !h; };
+    // (Each square from its far summary: the lines and areas as they are, the buildings as specks.)
+    // (The levels behind faintly first, the level in front over them: as near in, D393.)
+    const faint = f.levels.length > 0 && f.others === 'faint';
+    for (const front of faint ? [false, true] : [true]) {
+    cc.globalAlpha = faint && !front ? 0.28 : 1;
+    const mine = (t: { kind: string; props: Record<string, unknown> }) => this.seen(f, t) && (!faint || (levelOf(f, t) === f.front) === front);
+    for (const r of rows) {
+      const far = chunkFar(r), rest = far.rest.filter((t) => shows(t.layer) && mine(t));
+      if (rest.length) {
+        any = true;
+        if (group === 'under') { if (passes.has('flat-water')) this.drawWater(cc, rest, pal, x, vb); if (passes.has('flat-land')) this.drawLand(cc, world, spaceId, rest, pal, x, vb); }
+        else if (passes.has('flat-roads')) this.drawRoads(cc, world, spaceId, rest, pal, x, vb);
+      }
+    }
+    if (group === 'over' && passes.has('flat-buildings')) for (const r of rows) {
+      for (const s of chunkFar(r).specks) {
+        if (!shows(s.layer) || !mine({ kind: 'building', props: s.props })) continue;
+        any = true;
+        { const k = buildingClass(s.props.cls), step = f.heights && !this.only ? heightStep(heightOf({ kind: 'building', props: s.props })) : 0; cc.fillStyle = step ? heightColour(pal, step) : String(s.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building)); }
+        const at = s.at;
+        for (let k = 0; k < at.length; k += 4) { const w = at[k + 2] * a + 2 * grow, h = at[k + 3] * a + 2 * grow; cc.fillRect(x.e + at[k] * a - w / 2, x.f - at[k + 1] * a - h / 2, w, h); }
+      }
+    }
+    }
+    return any ? cv : null;
+  }
   /** The last names placed (for choosing them with the pointer). */
   lastNames: Array<{ id: string; box: [number, number, number, number] }> = [];
   /** How long the last drawings took, ms (for the speed check): under the districts, the shapes over them, the names. */
@@ -107,16 +466,19 @@ export class FlatPainter {
   shapesMs = 0;
   topMs = 0;
 
-  look(f: FlatSettings): FlatPalette { return PALETTES[f.look] ?? PALETTES.topographic; }
+  look(world: World, f: FlatSettings): FlatPalette { return paletteOf(world, f); }
 
   // ---------------------------------------------------------------------------------------------- under the districts
 
   /** The paper, the ground, water, land and pictures on the ground: under the districts' fills. */
   under(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>, background: boolean, seconds = 0): void {
-    const sp = world.get('map_space', spaceId), f = flatOf(sp);
+    useKinds(world);
+    const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 40);
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, 40), boxes = drawnBoxes(c, x, view, 40);
+    // (The ground is one picture and its lines: drawn for all that is being drawn, at once.)
+    const vb: BBox = boxes.reduce<BBox>((u, b) => [Math.min(u[0], b.vb[0]), Math.min(u[1], b.vb[1]), Math.max(u[2], b.vb[2]), Math.max(u[3], b.vb[3])], boxes[0].cut ? boxes[0].vb : whole);
     const W = f.width / 2, H = f.height / 2;
     c.save();
     if (passes.has('flat-ground')) {
@@ -133,10 +495,13 @@ export class FlatPainter {
     }
     // (Everything on the map is cut at its edge.)
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
-    const things = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
-    if (passes.has('flat-water')) this.drawWater(c, things, pal, x, vb);
-    if (passes.has('flat-land')) this.drawLand(c, world, spaceId, things, pal, x, vb);
-    if (passes.has('flat-pictures')) this.drawPictures(c, things, x, vb, 'ground', view, seconds);
+    eachBox(c, boxes, (vb) => {
+      const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb);
+      if (scene.far && (passes.has('flat-water') || passes.has('flat-land'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'under', passes);
+      if (passes.has('flat-water')) this.eachLevel(c, f, scene.lists, (things) => this.drawWater(c, things, pal, x, vb));
+      if (passes.has('flat-land')) this.eachLevel(c, f, scene.lists, (things) => this.drawLand(c, world, spaceId, things, pal, x, vb));
+      if (passes.has('flat-pictures')) this.drawPictures(c, this.shownOf(world, spaceId, f).filter((t) => this.draws(t)), x, vb, 'ground', view, seconds);
+    });
     c.restore();
     this.lastMs = performance.now() - t0;
   }
@@ -148,10 +513,15 @@ export class FlatPainter {
    */
   private groundPicture(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, hs: Heights, part: 'both' | 'colours' | 'shading' = 'both'): GroundPicture {
     const g = f.ground!;
-    const key = `${hs.key}|${f.look}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}`;
+    const key = `${hs.key}|${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}`;
     const slot = part === 'both' ? spaceId : `${spaceId}|${part}`;
     let gp = this.ground.get(slot);
     if (gp && gp.key === key) return gp;
+    // (The pictures before are kept, three of them: going back and forth between years of another ground, D426,
+    // or another sea, D424, shows each at once after its first time. Not for the largest grounds: their memory.)
+    const back = this.groundKept.get(key);
+    if (gp && hs.cols * hs.rows <= 3e6) { this.groundKept.set(gp.key, gp); while (this.groundKept.size > 3) this.groundKept.delete(this.groundKept.keys().next().value!); }
+    if (back) { this.groundKept.delete(key); this.ground.set(slot, back); return back; }
     // (Contours and tops depend on the heights alone: kept when only the colours change.)
     const same = gp && gp.key.startsWith(`${hs.key}|`);
     gp = { key, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
@@ -341,14 +711,14 @@ export class FlatPainter {
   private drawLand(c: CanvasRenderingContext2D, world: World, spaceId: string, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const areas = things.filter((t) => t.kind === 'area' && meets(bboxOf(t), vb));
     if (!areas.length) return;
-    const water = waterIndex(world, spaceId);
+    const water = waterIndex(world, spaceId), near = this.nearOf(x, 2);
     c.save();
     for (const t of areas) {
       const cov = coverOf(t.props.cover);
       const p = ringPath(t.geom, x);
-      c.fillStyle = pal.coverFill ?? (f2(pal) ? cov.film : null) ?? cov.fill;
+      c.fillStyle = (cov.own ? null : pal.coverFill ?? (f2(pal) ? cov.film : null)) ?? cov.fill;
       c.fill(p);
-      const ink = pal.coverInk ?? cov.mark;
+      const ink = (cov.own ? null : pal.coverInk) ?? cov.mark;
       c.save();
       c.clip(p);
       const spacing = Number(t.props.spacing ?? cov.spacing);
@@ -362,9 +732,9 @@ export class FlatPainter {
           c.stroke();
         }
       } else if (cov.pattern !== 'none') {
-        const pts = scatterInArea(world, spaceId, t, spacing, water);
         const r = spacing * 0.42 * x.a;
         if (r >= 0.6) {
+          const pts = scatterInArea(world, spaceId, t, spacing, water);
           c.beginPath();
           const sizes = r;
           for (let i = 0; i < pts.length; i += 3) {
@@ -377,13 +747,41 @@ export class FlatPainter {
             else if (cov.pattern === 'marsh') { const s = Math.max(2, sizes); c.moveTo(px - s, py); c.lineTo(px + s, py); c.moveTo(px - s * 0.5, py - s * 0.5); c.lineTo(px + s * 0.5, py - s * 0.5); }
             else if (cov.pattern === 'rocks') { const s = Math.max(1.5, sizes * 0.6); c.moveTo(px - s, py + s * 0.6); c.lineTo(px, py - s * 0.6); c.lineTo(px + s, py + s * 0.6); }
           }
-          if (cov.pattern === 'trees') { c.fillStyle = pal.treeFill ?? cov.tree ?? pal.tree; c.fill(); c.strokeStyle = pal.treeLine ?? cov.treeEdge ?? pal.treeEdge; c.lineWidth = r > 2 ? 0.8 : 0.5; c.stroke(); }
+          if (cov.pattern === 'trees') { c.fillStyle = (cov.own ? null : pal.treeFill) ?? cov.tree ?? pal.tree; c.fill(); c.strokeStyle = (cov.own ? null : pal.treeLine) ?? cov.treeEdge ?? pal.treeEdge; c.lineWidth = r > 2 ? 0.8 : 0.5; c.stroke(); }
           else if (cov.pattern === 'dots') { c.fillStyle = ink; c.fill(); }
           else { c.strokeStyle = ink; c.lineWidth = 0.8; c.stroke(); }
         }
       }
+      // The close-up (D417): a hedge round its edge and trees along it, inside the area.
+      const shows = near > 0 && t.props.close !== false && t.props.real !== true, hedge = shows ? Math.min(50, Number(cov.hedge) || 0) : 0, every = shows ? Math.min(1000, Number(cov.edgeTrees) || 0) : 0;
+      if (hedge > 0 || every > 0) {
+        c.globalAlpha *= near;
+        const green = (cov.own ? null : pal.treeLine) ?? pal.treeEdge;
+        // (Drawn as a line of the kind Hedge is, half its width inside the edge: made real, D418, it looks the same.)
+        if (hedge > 0) {
+          const key = `h${hedge}`;
+          let e = this.hedges.get(t);
+          if (!e || e.key !== key) this.hedges.set(t, (e = { key, ring: insetRing(t.geom, hedge / 2) }));
+          const w = hedge * x.a, hp = new Path2D();
+          for (let i = 0; i < e.ring.length; i += 2) { const px = x.e + e.ring[i] * x.a, py = x.f - e.ring[i + 1] * x.a; if (i) hp.lineTo(px, py); else hp.moveTo(px, py); }
+          c.strokeStyle = roadClass('hedge').fill; c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash([0.1, Math.max(2, w * 1.6)]); c.lineWidth = Math.max(1.6, w * 1.2); c.stroke(hp); c.setLineDash([]);
+        }
+        if (every > 0) {
+          const inset = hedge + 2.2, key = `${every}|${inset}`;
+          let e = this.edgeTrees.get(t);
+          if (!e || e.key !== key) this.edgeTrees.set(t, (e = { key, spots: edgeSpots(t.geom, every, inset) }));
+          const r = 2 * x.a;
+          c.beginPath();
+          for (let i = 0; i < e.spots.length; i += 2) {
+            const px = x.e + e.spots[i] * x.a, py = x.f - e.spots[i + 1] * x.a;
+            if (px < -r || py < -r || px > c.canvas.width + r || py > c.canvas.height + r) continue;
+            c.moveTo(px + r, py); c.arc(px, py, r, 0, Math.PI * 2);
+          }
+          c.fillStyle = (cov.own ? null : pal.treeFill) ?? pal.tree; c.fill(); c.strokeStyle = green; c.lineWidth = 0.8; c.stroke();
+        }
+      }
       c.restore();
-      if (cov.edge) { c.strokeStyle = pal.coverInk ?? cov.edge; c.lineWidth = cov.edgeWidth ?? 0.8; if (cov.dash) c.setLineDash(cov.dash); c.stroke(p); c.setLineDash([]); }
+      if (cov.edge) { c.strokeStyle = (cov.own ? null : pal.coverInk) ?? cov.edge; c.lineWidth = cov.edgeWidth ?? 0.8; if (cov.dash) c.setLineDash(cov.dash); c.stroke(p); c.setLineDash([]); }
     }
     c.restore();
   }
@@ -440,35 +838,54 @@ export class FlatPainter {
    * picture that slides while the map is dragged (D381: 30,000 buildings).
    */
   overShapes(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>): void {
-    const sp = world.get('map_space', spaceId), f = flatOf(sp);
+    useKinds(world);
+    const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
-    const things = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, 60), boxes = drawnBoxes(c, x, view, 60);
     const W = f.width / 2, H = f.height / 2;
+    this.close = this.only ? 0 : f.close;
+    this.heights = !this.only && f.heights;
+    this.sun = this.heights ? shadowOf(f.hour) : [0, 0];
+    this.tilt = !this.only && f.tilt;
+    this.light = lightFrom(this.heights ? f.hour : null);
+    { const rev = world.tableRevision('flat_kind'); if (rev !== this.highsRev) { this.highs = new WeakMap(); this.highsRev = rev; } }
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
-    if (passes.has('flat-roads')) this.drawRoads(c, world, spaceId, things, pal, x, vb);
-    if (passes.has('flat-buildings')) this.drawBuildings(c, things, pal, x, vb);
-    if (passes.has('flat-symbols')) this.drawSymbols(c, things, pal, x, vb);
+    eachBox(c, boxes, (vb) => {
+      const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb);
+      if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
+      if (passes.has('flat-roads')) this.eachLevel(c, f, scene.lists, (things) => this.drawRoads(c, world, spaceId, things, pal, x, vb));
+      if (passes.has('flat-buildings')) this.eachLevel(c, f, scene.lists, (things) => this.drawBuildings(c, things, pal, x, vb));
+      if (passes.has('flat-symbols')) { const syms = this.shownOf(world, spaceId, f).filter((t) => this.draws(t)); this.eachLevel(c, f, () => [syms], (things) => this.drawSymbols(c, things, pal, x, vb)); }
+    });
     c.restore();
     this.shapesMs = performance.now() - t0;
   }
 
   /** Names (placed apart from each other and the symbols), pictures on the screen, and the sheet or the map's edge. */
   overTop(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, passes: Set<string>, seconds = 0): void {
-    const sp = world.get('map_space', spaceId), f = flatOf(sp);
+    useKinds(world);
+    const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
-    // (All the things shown: names keep apart from symbols and names of other layers, and the legend lists them.)
-    const things = this.shownOf(world, spaceId, f);
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), vb = viewBox(x, view, 60);
+    // (All the things shown: names keep apart from symbols and names of other layers, and the legend lists them.
+    // Near in, the squares' things with them: a street of a city carries its name as any road does.)
+    let things: readonly Thing[] = this.shownOf(world, spaceId, f);
+    const squares = chunksIn(world, spaceId, vb);
+    if (squares.length && squares.length <= 150 && (this.only || (this.mediaChannel === 'export' && !this.sketch) || CHUNK_M * x.a >= FAR_PX || squares.reduce((n, r) => n + headOf(r).n, 0) <= FAR_COUNT)) {
+      const all: Thing[] = [];
+      for (const r of squares) for (const t of chunkThings(r)) if (t.name && (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.seen(f, t)) all.push(t);
+      things = [...all, ...things];
+    }
     const W = f.width / 2, H = f.height / 2;
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
-    if (passes.has('flat-names') && (!this.only || this.only.layer || this.only.part === 'along')) this.drawNames(c, view, world, spaceId, things, pal, x, vb);
+    // (Names of the level in front only, where the others are faint: a faint name is only in the way.)
+    if (passes.has('flat-names') && (!this.only || this.only.layer || this.only.part === 'along')) this.drawNames(c, view, world, spaceId, f.levels.length ? things.filter((t) => this.inFront(f, t)) : things, pal, x, vb);
     c.restore();
-    if (passes.has('flat-sheet') && f.sheet.on) { if (this.drawsPart('sheet')) this.drawSheet(c, view, world, spaceId, f, things, pal, x); }
+    if (passes.has('flat-sheet') && f.sheet.on) { if (this.drawsPart('sheet')) this.drawSheet(c, view, world, spaceId, f, chunksOf(world, spaceId).length ? [...things, ...sortsAsThings(world, spaceId, f)] : things, pal, x); }
     else if (passes.has('flat-ground') && f.look !== 'plain' && this.drawsPart('sheet')) {
       // The map's edge.
       c.save(); c.strokeStyle = pal.frame; c.lineWidth = 1.2; c.strokeRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.restore();
@@ -478,6 +895,21 @@ export class FlatPainter {
     this.topMs = performance.now() - t0;
   }
 
+  /** A line's trees and lamps, kept while the line and its kind's numbers stay as they are. */
+  private spots = new WeakMap<Thing, { key: string; spots: { trees: number[]; lamps: number[] } }>();
+  private spotsOf(t: Thing, width: number, cu: CloseUp): { trees: number[]; lamps: number[] } {
+    const key = `${width}|${cu.pave}|${cu.trees}|${cu.lamps}`;
+    let e = this.spots.get(t);
+    if (!e || e.key !== key) this.spots.set(t, (e = { key, spots: closeSpots(smoothRoad(t), width, cu) }));
+    return e.spots;
+  }
+  /** How much of the close-up shows (0 to 1): none on a map without it, or with a version before the part asked for
+   *  (1: streets, D416; 2: roofs and land's edges, D417); coming in from 1.2 to 2.4 pixels a metre. */
+  private nearOf(x: PlanXform, version: number): number {
+    return this.close >= version ? Math.max(0, Math.min(1, (x.a - 1.2) / 1.2)) : 0;
+  }
+  private edgeTrees = new WeakMap<Thing, { key: string; spots: number[] }>();
+  private hedges = new WeakMap<Thing, { key: string; ring: number[] }>();
   private drawRoads(c: CanvasRenderingContext2D, world: World, spaceId: string, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const roads = things.filter((t) => t.kind === 'road' && meets(bboxOf(t), vb));
     if (!roads.length) return;
@@ -489,24 +921,88 @@ export class FlatPainter {
     const paths = new Map<Thing, Path2D>();
     const widthPx = (t: Thing) => { const k = roadClass(t.props.cls); return Math.max(k.minPx, Number(t.props.width ?? k.width) * x.a); };
     // (A look of its own recolours the roads: their fills, casings, tracks and railways.)
-    const fillOf = (k: ReturnType<typeof roadClass>) => (k.id === 'main' ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
-    const casingOf = (k: ReturnType<typeof roadClass>) => (pal.mainRoad ? pal.roadCasing : k.casing ?? pal.roadCasing);
-    for (const t of ranked) paths.set(t, linePath(smoothRoad(t), x));
-    for (const t of ranked) {
+    const fillOf = (k: ReturnType<typeof roadClass>) => (k.own ? undefined : k.main ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
+    const casingOf = (k: ReturnType<typeof roadClass>) => (pal.mainRoad && !k.own ? pal.roadCasing : k.casing ?? pal.roadCasing);
+    // (A kind that tunnels under water, D395: its line is drawn on dry ground only, the tunnel as dashes.)
+    const tunnels = (t: Thing, k: ReturnType<typeof roadClass>) => t.props.bridges !== false && overWater(k) === 'tunnel';
+    const runsPath = (runs: number[][]) => { const p = new Path2D(); for (const r of runs) { p.moveTo(x.e + r[0] * x.a, x.f - r[1] * x.a); for (let i = 2; i < r.length; i += 2) p.lineTo(x.e + r[i] * x.a, x.f - r[i + 1] * x.a); } return p; };
+    for (const t of ranked) { const k = roadClass(t.props.cls); paths.set(t, tunnels(t, k) && bridgeSpans(t, water).length ? runsPath(dryRuns(t, water)) : linePath(smoothRoad(t), x)); }
+    // Kinds that pass under the lines they meet are drawn first, those that pass over last (D395): each group
+    // with its own edges, so that a line passing over cuts across the ones below as a flyover does.
+    const groups = ranked.some((t) => meetsOf(roadClass(t.props.cls)) !== 'join') ? (['under', 'join', 'over'] as const).map((m) => ranked.filter((t) => meetsOf(roadClass(t.props.cls)) === m)) : [ranked];
+    // The close-up (D416): what each kind says lies beside and on its lines, coming in as one comes near.
+    const near = this.nearOf(x, 1);
+    const closeOf = (t: Thing): CloseUp | null => (near > 0 && t.props.close !== false ? closeUpOf(roadClass(t.props.cls)) : null);
+    const metres = (t: Thing) => Number(t.props.width ?? roadClass(t.props.cls).width);
+    const paving = pavingOf(pal);
+    for (const group of groups) {
+    if (near > 0) {
+      // (A street made real, D418, has its pavement, trees and lamps as things of the map: only its lane lines are drawn.)
+      const ups = group.map((t) => [t, t.props.real === true ? null : closeOf(t)] as const).filter((e): e is readonly [Thing, CloseUp] => !!e[1]);
+      c.save(); c.globalAlpha *= near;
+      // Pavements: an edge, then the paving, under every carriageway of the group, so they join at corners.
+      for (const pass of [0, 1]) for (const [t, cu] of ups) {
+        if (!cu.pave) continue;
+        c.strokeStyle = pass ? paving.pave : paving.kerb; c.lineWidth = (metres(t) + 2 * cu.pave) * x.a + (pass ? 0 : 1.6);
+        c.stroke(paths.get(t)!);
+      }
+      // Trees and lamps: under the carriageways too, so a road that crosses covers those in its way.
+      const crowns = new Map<number, Path2D>(), posts = new Path2D();
+      let anyPost = false;
+      for (const [t, cu] of ups) {
+        if (!cu.trees && !cu.lamps) continue;
+        const sp = this.spotsOf(t, metres(t), cu), r = closePlaces(metres(t), cu).treeR * x.a;
+        let p = crowns.get(r);
+        for (let i = 0; i < sp.trees.length; i += 2) {
+          const px = sp.trees[i], py = sp.trees[i + 1];
+          if (px < vb[0] || px > vb[2] || py < vb[1] || py > vb[3]) continue;
+          if (!p) crowns.set(r, (p = new Path2D()));
+          const sx = x.e + px * x.a, sy = x.f - py * x.a;
+          p.moveTo(sx + r, sy); p.arc(sx, sy, r, 0, Math.PI * 2);
+        }
+        const lr = Math.max(1.3, 0.35 * x.a);
+        for (let i = 0; i < sp.lamps.length; i += 2) {
+          const px = sp.lamps[i], py = sp.lamps[i + 1];
+          if (px < vb[0] || px > vb[2] || py < vb[1] || py > vb[3]) continue;
+          const sx = x.e + px * x.a, sy = x.f - py * x.a;
+          posts.moveTo(sx + lr, sy); posts.arc(sx, sy, lr, 0, Math.PI * 2); anyPost = true;
+        }
+      }
+      for (const p of crowns.values()) { c.fillStyle = pal.treeFill ?? pal.tree; c.fill(p); c.strokeStyle = pal.treeLine ?? pal.treeEdge; c.lineWidth = 0.8; c.stroke(p); }
+      if (anyPost) { c.fillStyle = pal.ink; c.fill(posts); }
+      c.restore();
+    }
+    for (const t of group) {
       const k = roadClass(t.props.cls), w = widthPx(t);
       if (Number(t.props.width ?? k.width) * x.a < k.hideBelow) continue;
       if (k.style === 'road' && w >= 2.2) { c.strokeStyle = casingOf(k); c.lineWidth = w + Math.max(1, Math.min(3, w * 0.22)) * 2; c.stroke(paths.get(t)!); }
     }
-    for (const t of ranked) {
+    for (const t of group) {
       const k = roadClass(t.props.cls), w = widthPx(t), p = paths.get(t)!;
       if (Number(t.props.width ?? k.width) * x.a < k.hideBelow) continue;
-      if (k.style === 'road') { c.strokeStyle = w < 2.2 ? (k.id === 'main' ? fillOf(k) : casingOf(k)) : fillOf(k); c.lineWidth = w; c.stroke(p); }
+      if (k.style === 'road') { c.strokeStyle = w < 2.2 ? (k.main || k.own ? fillOf(k) : casingOf(k)) : fillOf(k); c.lineWidth = w; c.stroke(p); }
+      // Lane lines (the close-up): from the outermost pair inwards, each pair a wide stroke with the road's own
+      // colour over its middle; a road drawn later covers them where it crosses.
+      const cu = k.style === 'road' && w >= 6 ? closeOf(t) : null;
+      if (cu && cu.lanes >= 2) {
+        const fill = fillOf(k), mark = Math.max(0.8, 0.15 * x.a), dash = [3 * x.a, 6 * x.a];
+        c.save(); c.globalAlpha *= near; c.lineCap = 'butt';
+        for (const l of laneLines(metres(t), cu.lanes).filter((e) => e.off >= -1e-9).sort((a, b) => b.off - a.off)) {
+          c.strokeStyle = lightOf(fill) ? CLOSE.markDark : CLOSE.markLight; c.setLineDash(l.dashed ? dash : []);
+          c.lineWidth = 2 * l.off * x.a + mark; c.stroke(p);
+          if (l.off > 1e-9) { c.setLineDash([]); c.strokeStyle = fill; c.lineWidth = 2 * l.off * x.a - mark; c.stroke(p); }
+        }
+        c.restore();
+      }
       else if (k.style === 'dash') { c.strokeStyle = fillOf(k); c.lineWidth = Math.max(0.8, w * 0.5); c.setLineDash([Math.max(3, w * 2), Math.max(2, w * 1.4)]); c.stroke(p); c.setLineDash([]); }
       else if (k.style === 'rail') { c.strokeStyle = fillOf(k); c.lineWidth = Math.max(1.5, w); c.stroke(p); if (w >= 2.5) { c.strokeStyle = '#fff'; c.lineWidth = Math.max(0.8, w * 0.5); c.lineCap = 'butt'; c.setLineDash([w * 3, w * 3]); c.stroke(p); c.setLineDash([]); c.lineCap = 'round'; } }
       else if (k.style === 'wall') { c.strokeStyle = k.fill; c.lineWidth = Math.max(1.2, w); c.stroke(p); }
       else if (k.style === 'hedge') { c.strokeStyle = k.fill; c.lineWidth = Math.max(1, w); c.setLineDash([0.1, Math.max(2, w * 1.6)]); c.lineWidth = Math.max(1.6, w * 1.2); c.stroke(p); c.setLineDash([]); }
       // Bridges where the road crosses water: the deck over the water, its parapets, the ends turned out.
-      if (t.props.bridges !== false && k.style !== 'hedge' && k.style !== 'wall') {
+      if (tunnels(t, k)) {
+        const sp = runsPath(bridgeSpans(t, water));
+        c.save(); c.lineCap = 'butt'; c.globalAlpha = 0.75; c.strokeStyle = k.style === 'road' ? casingOf(k) : fillOf(k); c.lineWidth = Math.max(1, Math.min(w * 0.4, 4)); c.setLineDash([5, 4]); c.stroke(sp); c.restore();
+      } else if (t.props.bridges !== false && overWater(k) === 'bridge') {
         for (const span of bridgeSpans(t, water)) {
           const sp = new Path2D();
           sp.moveTo(x.e + span[0] * x.a, x.f - span[1] * x.a);
@@ -520,30 +1016,89 @@ export class FlatPainter {
         }
       }
     }
+    }
     c.restore();
   }
 
+  /**
+   * The map tilted (D421): each building of a known height drawn standing, over the plan: its walls that face
+   * the viewer from the ground up, then its roof, as far up the picture (and a little to the right) as `TILT`
+   * says for its height; the far ones first, so the near stand before them. The plan under it stays true to scale.
+   */
+  private drawRaised(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const [tx, ty] = TILT, tl = Math.hypot(tx, ty);
+    const list: Array<{ t: Thing; h: number; near: number }> = [];
+    for (const t of things) {
+      if (t.kind !== 'building') continue;
+      const h = this.highOf(t);
+      if (!(h > 0) || h * tl * x.a < 1.5) continue;
+      const b = bboxOf(t);
+      if (!meets([b[0], b[1], b[2] + h * tx, b[3] + h * ty], vb)) continue;
+      list.push({ t, h, near: b[0] * tx + b[1] * ty });
+    }
+    if (!list.length) return;
+    list.sort((p, q) => q.near - p.near);
+    const [lx, ly] = this.light, edge = x.a > 0.8;
+    c.save();
+    c.lineJoin = 'round'; c.lineWidth = 0.6; c.strokeStyle = pal.buildingEdge;
+    for (const { t, h } of list) {
+      const k = buildingClass(t.props.cls), fill = this.buildingFill(t.props, k, pal, h), g = t.geom, m = g.length, ux = h * tx * x.a, uy = h * ty * x.a;
+      let area = 0;
+      for (let i = 0; i < m; i += 2) { const j = (i + 2) % m; area += g[i] * g[j + 1] - g[j] * g[i + 1]; }
+      const turn = area >= 0 ? 1 : -1;
+      for (let i = 0; i < m; i += 2) {
+        const j = (i + 2) % m, ex = g[j] - g[i], ey = g[j + 1] - g[i + 1];
+        // (A wall is seen if its outward side faces the viewer: away from where the heights are drawn to.)
+        const nx = ey * turn, ny = -ex * turn;
+        if (!(nx * tx + ny * ty < 0)) continue;
+        const len = Math.hypot(nx, ny) || 1, lit = Math.max(0, (nx * lx + ny * ly) / len);
+        const x1 = x.e + g[i] * x.a, y1 = x.f - g[i + 1] * x.a, x2 = x.e + g[j] * x.a, y2 = x.f - g[j + 1] * x.a;
+        c.fillStyle = wallColour(fill, lit);
+        c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineTo(x2 + ux, y2 - uy); c.lineTo(x1 + ux, y1 - uy); c.closePath(); c.fill();
+        if (edge) c.stroke();
+      }
+      // (Without the heights' colours a roof is a little lighter than its building, to tell it from the walls.)
+      c.fillStyle = this.heights ? fill : roofColour(fill);
+      c.beginPath(); c.moveTo(x.e + g[0] * x.a + ux, x.f - g[1] * x.a - uy);
+      for (let i = 2; i < m; i += 2) c.lineTo(x.e + g[i] * x.a + ux, x.f - g[i + 1] * x.a - uy);
+      c.closePath(); c.fill();
+      if (edge) c.stroke();
+    }
+    c.restore();
+  }
   private drawBuildings(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const mpp = 1 / x.a;
+    if (this.heights) this.drawShadows(c, things, pal, x, vb);
     // Zoomed out (a house a few pixels across), houses merge into blocks as printed maps draw them: each one a
     // block a little larger than itself, drawn straight (one path of 30,000 overlapping shapes, stroked, took
     // seconds; D381).
     // (Sent to other software, D384: each house its own shape, to edit.)
+    // Far out (from 6 m a pixel), a house made in great numbers (kept by the square kilometre) is a speck of its
+    // true area, so a city reads as a grain, denser where it is built closer, and not as one flat patch (D391).
+    // Houses kept singly stay blocks at every distance, as kept maps drew them.
     if (mpp > 1.5 && !this.only) {
-      const grow = Math.min(1.1, 1.6 / mpp + 0.35);
+      const grow = Math.min(1.1, 1.6 / mpp + 0.35), far = mpp > 6;
       const byColour = new Map<string, number[]>();
       for (const t of things) {
         if (t.kind !== 'building') continue;
         const b = bboxOf(t);
         if (!meets(b, vb)) continue;
-        const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
+        const k = buildingClass(t.props.cls), fill = this.buildingFill(t.props, k, pal, this.heights ? this.highOf(t) : 0);
         let a = byColour.get(fill);
         if (!a) byColour.set(fill, (a = []));
-        a.push(x.e + b[0] * x.a - grow, x.f - b[3] * x.a - grow, (b[2] - b[0]) * x.a + 2 * grow, (b[3] - b[1]) * x.a + 2 * grow);
+        if (!far || !isPackedId(t.id)) { a.push(x.e + b[0] * x.a - grow, x.f - b[3] * x.a - grow, (b[2] - b[0]) * x.a + 2 * grow, (b[3] - b[1]) * x.a + 2 * grow); continue; }
+        const bw = b[2] - b[0], bh = b[3] - b[1], g = t.geom;
+        // (A house turned to its street fills less than its box: the speck is shrunk to its true area.)
+        let area = 0;
+        for (let i = 0, n = g.length; i < n; i += 2) { const j = (i + 2) % n; area += g[i] * g[j + 1] - g[j] * g[i + 1]; }
+        const s = bw > 0 && bh > 0 ? Math.sqrt(Math.min(1, Math.abs(area) / 2 / (bw * bh))) : 1;
+        const w = bw * s * x.a, h = bh * s * x.a;
+        a.push(x.e + ((b[0] + b[2]) / 2) * x.a - w / 2, x.f - ((b[1] + b[3]) / 2) * x.a - h / 2, w, h);
       }
       c.save();
       for (const [fill, a] of byColour) { c.fillStyle = fill; for (let i = 0; i < a.length; i += 4) c.fillRect(a[i], a[i + 1], a[i + 2], a[i + 3]); }
       c.restore();
+      if (this.tilt) this.drawRaised(c, things, pal, x, vb);
       return;
     }
     if (this.only) {
@@ -556,48 +1111,78 @@ export class FlatPainter {
         p.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a);
         for (let i = 2; i < g.length; i += 2) p.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a);
         p.closePath();
-        c.fillStyle = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
+        c.fillStyle = String(t.props.colour ?? k.colour ?? (k.landmark ? pal.landmark : pal.building));
         c.fill(p);
         if (mpp < 1.2) { c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.stroke(p); }
       }
       c.restore();
       return;
     }
-    const byColour = new Map<string, Path2D>();
-    const edges = new Path2D();
-    let any = false;
+    // (Some hundreds of houses to a path: one path of thousands of shapes takes many times longer to fill.)
+    const byColour = new Map<string, { p: Path2D; n: number }>();
+    c.save();
+    c.lineJoin = 'miter';
+    const edge = mpp < 1.2;
+    const flush = (fill: string, e: { p: Path2D; n: number }) => { c.fillStyle = fill; c.fill(e.p); if (edge) { c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.stroke(e.p); } };
+    // The close-up (D417): each kind's roof, its slopes lit from the north-west, over the buildings' own colours.
+    const near = this.nearOf(x, 2), light = new Path2D(), dark = new Path2D(), lines = new Path2D();
+    let roofs = 0;
+    const poly = (p: Path2D, q: number[]) => { p.moveTo(x.e + q[0] * x.a, x.f - q[1] * x.a); for (let i = 2; i < q.length; i += 2) p.lineTo(x.e + q[i] * x.a, x.f - q[i + 1] * x.a); p.closePath(); };
     for (const t of things) {
       if (t.kind !== 'building') continue;
       const b = bboxOf(t);
       if (!meets(b, vb)) continue;
-      const k = buildingClass(t.props.cls), fill = String(t.props.colour ?? (k.landmark ? pal.landmark : pal.building));
-      let p = byColour.get(fill);
-      if (!p) byColour.set(fill, (p = new Path2D()));
-      const g = t.geom;
+      const k = buildingClass(t.props.cls);
+      if (near > 0 && k.roof && t.props.close !== false) {
+        const kind = roofOfKind(k.roof), r = kind ? roofOf(t.geom, kind) : null;
+        if (r) {
+          roofs++;
+          for (const q of r.light) poly(light, q);
+          for (const q of r.dark) poly(dark, q);
+          for (let i = 0; i < r.lines.length; i += 4) { lines.moveTo(x.e + r.lines[i] * x.a, x.f - r.lines[i + 1] * x.a); lines.lineTo(x.e + r.lines[i + 2] * x.a, x.f - r.lines[i + 3] * x.a); }
+        }
+      }
+      const fill = this.buildingFill(t.props, k, pal, this.heights ? this.highOf(t) : 0);
+      let e = byColour.get(fill);
+      if (!e) byColour.set(fill, (e = { p: new Path2D(), n: 0 }));
+      const g = t.geom, p = e.p;
       p.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a);
       for (let i = 2; i < g.length; i += 2) p.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a);
       p.closePath();
-      if (mpp < 1.2) { edges.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a); for (let i = 2; i < g.length; i += 2) edges.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a); edges.closePath(); }
-      any = true;
+      if (++e.n >= 400) { flush(fill, e); byColour.set(fill, { p: new Path2D(), n: 0 }); }
     }
-    if (!any) return;
-    c.save();
-    c.lineJoin = 'miter';
-    for (const [fill, p] of byColour) c.fillStyle = fill, c.fill(p);
-    if (mpp < 1.2) { c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.stroke(edges); }
+    for (const [fill, e] of byColour) if (e.n) flush(fill, e);
+    if (roofs) {
+      c.globalAlpha *= near;
+      c.fillStyle = 'rgba(255,255,255,0.16)'; c.fill(light);
+      c.fillStyle = 'rgba(0,0,0,0.13)'; c.fill(dark);
+      c.strokeStyle = pal.buildingEdge; c.lineWidth = 0.7; c.lineCap = 'round'; c.stroke(lines);
+    }
     c.restore();
+    if (this.tilt) this.drawRaised(c, things, pal, x, vb);
   }
 
   private drawSymbols(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+    const crowns = new Path2D();
+    let anyCrown = false;
     c.save();
     for (const t of things) {
       if (t.kind !== 'symbol') continue;
       const [sx, sy] = t.geom;
       if (sx < vb[0] || sx > vb[2] || sy < vb[1] || sy > vb[3]) continue;
       const size = symbolPx(t, x);
+      // Drawn in plan (D418): a tree's crown or a post, true to size on the ground, gone when too small to see.
+      if (t.props.plan === 'crown' || t.props.plan === 'post') {
+        if (size < 1.6) continue;
+        const px = x.e + sx * x.a, py = x.f - sy * x.a, r = size / 2;
+        if (t.props.plan === 'post' || t.props.colour) { c.beginPath(); c.arc(px, py, t.props.plan === 'post' ? Math.max(1.3, r) : r, 0, Math.PI * 2); c.fillStyle = String(t.props.colour ?? pal.ink); c.fill(); }
+        else { crowns.moveTo(px + r, py); crowns.arc(px, py, r, 0, Math.PI * 2); anyCrown = true; }
+        continue;
+      }
       if (size < 5) continue;
       drawSymbol(c, String(t.props.sym ?? 'marker'), x.e + sx * x.a, x.f - sy * x.a, size, String(t.props.colour ?? pal.ink), pal.halo, Number(t.props.rot ?? 0), t.props.file ? String(t.props.file) : null);
     }
+    if (anyCrown) { c.fillStyle = pal.treeFill ?? pal.tree; c.fill(crowns); c.strokeStyle = pal.treeLine ?? pal.treeEdge; c.lineWidth = 0.8; c.stroke(crowns); }
     c.restore();
   }
 
@@ -611,7 +1196,7 @@ export class FlatPainter {
     const placed: Array<[number, number, number, number]> = [];
     const free = (b: [number, number, number, number]) => !placed.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
     // Symbols keep their room.
-    for (const t of things) if (t.kind === 'symbol') { const s = symbolPx(t, x); if (s >= 5) { const px = x.e + t.geom[0] * x.a, py = x.f - t.geom[1] * x.a; placed.push([px - s / 2, py - s / 2, px + s / 2, py + s / 2]); } }
+    for (const t of things) if (t.kind === 'symbol' && !t.props.plan) { const s = symbolPx(t, x); if (s >= 5) { const px = x.e + t.geom[0] * x.a, py = x.f - t.geom[1] * x.a; placed.push([px - s / 2, py - s / 2, px + s / 2, py + s / 2]); } }
     c.save();
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
@@ -631,7 +1216,7 @@ export class FlatPainter {
       const ax = x.e + t.geom[0] * x.a, ay = x.f - t.geom[1] * x.a;
       if (t.geom.length >= 4) {
         // Along a line (a river, a range, a road drawn as a name): letters follow it.
-        if (alongLine(c, text, t.geom, x, size, String(t.props.colour ?? (k.colour === 'water' ? pal.bank : pal.ink)), pal.halo, spacing, placed)) this.lastNames.push({ id: t.id, box: placed[placed.length - 1] });
+        if (alongLine(c, text, t.geom, x, size, String(t.props.colour ?? nameColour(k, pal, true)), pal.halo, spacing, placed)) this.lastNames.push({ id: t.id, box: placed[placed.length - 1] });
         continue;
       }
       // A point's name: where it was put, or beside it (right, left, above, below) where that is free.
@@ -643,7 +1228,7 @@ export class FlatPainter {
         if (!free(b)) continue;
         placed.push(b);
         this.lastNames.push({ id: t.id, box: b });
-        drawText(c, text, ax + dx, ay + dy, String(t.props.colour ?? (k.colour === 'water' ? pal.bank : k.colour === 'land' ? '#4d6b3a' : pal.ink)), pal.halo, spacing, size, Number(t.props.rot ?? 0));
+        drawText(c, text, ax + dx, ay + dy, String(t.props.colour ?? nameColour(k, pal)), pal.halo, spacing, size, Number(t.props.rot ?? 0));
         break;
       }
     }
@@ -742,10 +1327,60 @@ export class FlatPainter {
 
 // ------------------------------------------------------------------------------------------------ helpers
 
-const f2 = (pal: FlatPalette) => pal === PALETTES.film;
+const f2 = (pal: FlatPalette) => pal === PALETTES.film || pal.base === 'film';
 /** The sheet's paper: the look's, but light on the plain look (whose map paper is the sea's blue). */
 const sheetPaper = (pal: FlatPalette) => (pal.paper === '#1f3b57' ? '#f4f0e4' : pal.paper);
 
+/** The close-up's own colours (D416): lane lines on a light and on a dark road. */
+const CLOSE = { markDark: '#b3aea3', markLight: '#ffffff' };
+/** Paving and its kerb in a look's colours: its paper, a little and somewhat more towards its ink (pale grey on a light
+ *  map, dark grey on a dark one). */
+const pavings = new Map<string, { pave: string; kerb: string }>();
+function pavingOf(pal: FlatPalette): { pave: string; kerb: string } {
+  const paper = sheetPaper(pal), key = paper + pal.ink;
+  let p = pavings.get(key);
+  if (!p) { p = { pave: mixHex(paper, pal.ink, 0.11), kerb: mixHex(paper, pal.ink, 0.38) }; pavings.set(key, p); }
+  return p;
+}
+/** A wall's colour on the tilted map (D421): the building's, darker the less it faces the light. */
+const wallColours = new Map<string, string>();
+function wallColour(fill: string, lit: number): string {
+  const q = Math.round(lit * 6), key = `${fill}|${q}`;
+  let c = wallColours.get(key);
+  if (!c) { c = mixHex(fill, '#000000', 0.5 - 0.27 * (q / 6)); if (wallColours.size > 4000) wallColours.clear(); wallColours.set(key, c); }
+  return c;
+}
+const roofColours = new Map<string, string>();
+function roofColour(fill: string): string {
+  let c = roofColours.get(fill);
+  if (!c) { c = mixHex(fill, '#ffffff', 0.22); if (roofColours.size > 2000) roofColours.clear(); roofColours.set(fill, c); }
+  return c;
+}
+/** The colour of a step of height (D419): from the look's building colour through orange, to dark on light paper and to pale on dark. */
+const highColours = new Map<string, string>();
+export function heightColour(pal: FlatPalette, step: number): string {
+  const key = `${pal.building}|${pal.paper}|${step}`;
+  let c = highColours.get(key);
+  if (!c) {
+    const t = Math.min(1, step / HEIGHT_STEPS.length), [mid, end] = lightOf(pal.paper) ? ['#d9541e', '#3a1038'] : ['#e8843a', '#fff1b8'];
+    c = t <= 0.5 ? mixHex(pal.building, mid, Math.min(1, 0.25 + 1.5 * t)) : mixHex(mid, end, (t - 0.5) * 2);
+    highColours.set(key, c);
+  }
+  return c;
+}
+function mixHex(a: string, b: string, t: number): string {
+  const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return a;
+  const p = rgb(a), q = rgb(b);
+  return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+/** Whether a colour is light (a lane line on it is then drawn darker). Colours that are not #rgb or #rrggbb count as light. */
+function lightOf(colour: string): boolean {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour);
+  if (!m) return true;
+  const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1], n = parseInt(h, 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.8;
+}
 function ringPath(g: number[], x: PlanXform): Path2D {
   const p = new Path2D();
   if (g.length < 6) return p;
@@ -775,6 +1410,8 @@ function contourLinesAt(hs: Heights, level: number, stride: number): number[][] 
 export function symbolPx(t: Thing, x: PlanXform): number {
   // (Readable at every zoom: at least 13 px, at most 44, whatever its size on the ground.)
   const m = Number(t.props.size ?? 30) * x.a;
+  // (One drawn in plan, D418, a crown or a post, is as large as it is on the ground.)
+  if (t.props.plan === 'crown' || t.props.plan === 'post') return m;
   return Math.max(13, Math.min(44, m));
 }
 
@@ -908,6 +1545,30 @@ export function bridgeSpans(t: Thing, water: ReturnType<typeof waterIndex>): num
   bridgeCache.set(t, { key: water.key, spans: out });
   return out;
 }
+/** The parts of a road on dry ground, between its crossings of water (for a kind that tunnels under water, D395). */
+const dryCache = new WeakMap<Thing, { key: string; runs: number[][] }>();
+export function dryRuns(t: Thing, water: ReturnType<typeof waterIndex>): number[][] {
+  const kept = dryCache.get(t);
+  if (kept && kept.key === water.key) return kept.runs;
+  const g = smoothRoad(t), runs: number[][] = [], step = Math.max(1, water.step);
+  let cur: number[] | null = null, last: [number, number] | null = null;
+  for (let i = 0; i + 2 < g.length; i += 2) {
+    const ax = g[i], ay = g[i + 1], bx = g[i + 2], by = g[i + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+    for (let k = 0; k <= n; k++) {
+      if (k === 0 && i > 0) continue;
+      const px = ax + ((bx - ax) * k) / n, py = ay + ((by - ay) * k) / n;
+      // (Only the ends of a dry stretch and the road's own corners are kept: the line stays as it was drawn.)
+      if (isWaterAt(water, px, py)) { if (cur && last) cur.push(last[0], last[1]); cur = null; last = null; }
+      else if (!cur) { cur = [px, py]; runs.push(cur); last = null; }
+      else if (k === n) { cur.push(px, py); last = null; }
+      else last = [px, py];
+    }
+  }
+  if (cur && last) cur.push(last[0], last[1]);
+  const out = runs.filter((r) => r.length >= 4);
+  dryCache.set(t, { key: water.key, runs: out });
+  return out;
+}
 
 /** The legend's rows: one for each kind of thing the map shows. */
 function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: string; draw: (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, pal: FlatPalette) => void }> {
@@ -922,10 +1583,12 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
     else if (t.kind === 'lake') lakes = true;
     else if (t.kind === 'building') { if (buildingClass(t.props.cls).landmark) landmarks = true; else buildings = true; }
   }
-  for (const k of [...ROAD_CLASSES].reverse()) if (roads.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h, pal) => { c.save(); c.lineCap = 'butt'; c.strokeStyle = k.casing ?? pal.roadCasing; c.lineWidth = h * 0.8; c.beginPath(); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke(); if (k.style === 'road') { c.strokeStyle = k.fill; c.lineWidth = h * 0.5; c.stroke(); } if (k.style === 'dash') { c.strokeStyle = pal.paper; c.lineWidth = h * 0.85; c.setLineDash([2, 3]); c.stroke(); } c.restore(); } });
+  // (The app's kinds in their old order, then the user's own.)
+  const lines = [...kindsInUse().by.road.values()].filter((e) => !e.into);
+  for (const k of [...lines.filter((e) => e.starter).reverse(), ...lines.filter((e) => !e.starter)].map((e) => e.kind)) if (roads.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h, pal) => { c.save(); c.lineCap = 'butt'; c.strokeStyle = k.casing ?? pal.roadCasing; c.lineWidth = h * 0.8; c.beginPath(); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke(); if (k.style === 'road') { c.strokeStyle = k.fill; c.lineWidth = h * 0.5; c.stroke(); } if (k.style === 'dash') { c.strokeStyle = pal.paper; c.lineWidth = h * 0.85; c.setLineDash([2, 3]); c.stroke(); } c.restore(); } });
   if (buildings) out.push({ name: 'Buildings', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.building; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
   if (landmarks) out.push({ name: 'Landmarks', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.landmark; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
-  for (const k of COVERS) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } } });
+  for (const k of kindsInUse().all('area')) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } } });
   if (rivers) out.push({ name: 'River', draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.bank; c.lineWidth = h * 0.35; c.beginPath(); c.moveTo(x, y + h * 0.7); c.quadraticCurveTo(x + w / 2, y, x + w, y + h * 0.5); c.stroke(); } });
   if (lakes) out.push({ name: 'Lake', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.water; c.strokeStyle = pal.bank; c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); c.stroke(); } });
   if (f.ground?.contours) out.push({ name: `Contours${f.ground.interval ? ` every ${f.ground.interval} m` : ''}`, draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.contour; c.lineWidth = 0.8; for (const k of [0.25, 0.6, 0.95]) { c.beginPath(); c.moveTo(x, y + h * k); c.quadraticCurveTo(x + w / 2, y + h * (k - 0.3), x + w, y + h * k); c.stroke(); } } });
@@ -933,4 +1596,7 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
   return out.slice(0, 24);
 }
 import { symbolName } from './flat-symbols.ts';
-void ringArea; void pointInRing; void BUILDING_CLASSES; void NAME_KINDS;
+import { kindsInUse, useKinds, levelOf, heightOf, overWater, meetsOf, type NameKind } from '../domain/flat-kinds.ts';
+void ringArea; void pointInRing;
+/** The colour of a name of a kind: the look's ink, water or land colour, or the kind's own. */
+const nameColour = (k: NameKind, pal: FlatPalette, along = false): string => (k.colour === 'water' ? pal.bank : k.colour === 'land' ? (along ? pal.ink : '#4d6b3a') : k.colour.startsWith('#') ? k.colour : pal.ink);
