@@ -101,7 +101,10 @@ for both a windows and mac build. Mac build being the priority - only for the ne
 - **Mac**: Apple chips only (arm64); the Intel installer is no longer made.
 - **Faults the fold showed, mended**: the star map did not follow the wheel or a drag (the joined store tells only
   the views that follow it while the view moves; the star map's view now does); deleting a theme a shot used was
-  allowed (it looked for the old name `look`); the gallery's cards lost their layout over a star map's screen. The
+  allowed (it looked for the old name `look`); the gallery's cards lost their layout over a star map's screen; in a
+  window under about 1,320 pixels wide the View button was pushed off the right edge of the studios bar (found by the
+  Mac build's test machine, 1,024 wide: the globe could not be reached), so there Save and Reset workspace (also in
+  the Window menu) give way, and under 1,120 the studio tabs narrow. The
   star line's tests now expect the joined line's rules where the two differ: the file format's number (16), history
   at an even pace in a new shot (D190), the joined command for a layer's look (its words, borders 0 to 20 pixels),
   and an area drawn with "Correct this period" changing the map from the date drawn on (D32; the star line's

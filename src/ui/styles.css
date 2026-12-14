@@ -195,6 +195,10 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .studio-pages .studio-page.on, .studio-pages .studio-page.on:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--accent2); filter: none; }
 .workspace-buttons { display: inline-flex; gap: 3px; margin-left: 6px; }
 .workspace-buttons button.small { padding: 2px 7px; background: var(--panel2); border-color: var(--line); font-weight: 400; white-space: nowrap; }
+/* (D482) In a narrow window (a laptop's half screen) the View button stays in reach at the right end: Save and Reset
+   workspace, also in the Window menu, give way. */
+@media (max-width: 1320px) { .studio-bar .workspace-buttons { display: none; } }
+@media (max-width: 1120px) { .studios .studio-tab { padding: 0 9px; } .studio-bar .search { min-width: 70px; } }
 /* (D439) The View button, at the right end of the studios bar, and its few choices. */
 .view-box { position: relative; flex: none; margin-left: 8px; }
 .studio-bar button.view-button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 4px; border-color: var(--accent); background: rgba(20,115,230,0.16); white-space: nowrap; }
