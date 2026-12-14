@@ -230,7 +230,8 @@ The approved roadmap has 14 stages (0–13). Where each stands:
 All pass as of 14 December 2026 on Linux (218 unit and randomised tests, 17 + 10 + 20 + 5 interface steps). On
 Windows (GitHub Actions) the stage 1 commit `da803b2`, the stage 2 commit `48c64ea`, the stage 3 commit `6b5bc83`,
 stage 4 at commit `18067d6`, stage 5 at commit `996feb3` (run 49200310967), stage 6 at commit `e29302a` (run
-49206787018) and stage 7 at commit `78e64b1` (run 49220165385) each passed every step: type check, all
+49206787018), stage 7 at commit `78e64b1` (run 49220165385) and stage 8 at commit `17f84dc` (run 49227785958)
+each passed every step: type check, all
 unit tests, all four interface suites and the installer build. (While stage 7 was finished on Linux, one full run
 failed the check that the depth route passes through its highest point; the same check passed in every other run, before
 and after it, on Linux and on Windows, and nothing was changed for it.) (Stage 5's first commit, `aa9be2b`, was not run to the
