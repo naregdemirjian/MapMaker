@@ -1,0 +1,71 @@
+// The Galaxy Studio's words and limits (D385): what differs between two designs, named as a person would; how many
+// star systems a kept map must keep (until star systems ride the galaxy, the plan's step 3, a system is its number,
+// so fewer would take held ones off the map); and what Apply does to the realms, said before it is pressed.
+import type { GalaxySettings } from '../space/galaxy.ts';
+import { SYSTEM_ID_BASE } from '../space/galaxy.ts';
+
+const num = (n: number) => Math.round(n).toLocaleString('en-GB');
+
+/** The settings the studio sets, with their names and how a value is said. */
+export const GALAXY_FIELDS: Array<{ key: keyof GalaxySettings & string; name: string; say: (g: GalaxySettings) => string }> = [
+  { key: 'bar', name: 'Bar', say: (g) => (g.bar ? 'a bar' : 'none') },
+  { key: 'radiusLy', name: 'Size', say: (g) => `${num(g.radiusLy * 2)} light-years` },
+  { key: 'arms', name: 'Arms', say: (g) => String(g.arms) },
+  { key: 'pitch', name: 'Winding', say: (g) => `${Math.round(g.pitch)}°` },
+  { key: 'seed', name: 'Pattern number', say: (g) => String(g.seed) },
+  { key: 'systems', name: 'Star systems', say: (g) => num(g.systems) },
+];
+
+/** Each setting that differs from `a` to `b`, in words ("Winding: 14° → 24°"). */
+export function galaxyDifferences(a: GalaxySettings, b: GalaxySettings): string[] {
+  return GALAXY_FIELDS.filter((f) => a[f.key] !== b[f.key]).map((f) => `${f.name}: ${f.say(a)} → ${f.say(b)}`);
+}
+
+/** A step's name for the studio's undo: the differences, or "No change". */
+export const galaxyLabel = (a: GalaxySettings, b: GalaxySettings): string => galaxyDifferences(a, b).join('; ') || 'No change';
+
+/** What a kept galaxy map's star systems are to the project: the numbers ever held or joined by a lane. */
+export interface HeldSystems {
+  /** Star systems (of the galaxy's, ids from SYSTEM_ID_BASE) held at some time or touched by a lane. */
+  kept: number[];
+  /** Countries and factions that have held one at some time. */
+  holders: number;
+  /** The fewest star systems the map can have: one past the highest kept (0 when none is kept). */
+  least: number;
+}
+
+/** The star systems a kept map must keep, from who held each and the lanes (engine-like: its history compiled). */
+export function heldSystems(engine: { systemStars(s: string): number[]; systemSteps(s: string, star: number): Array<{ entity: string | null }>; laneStars(s: string): number[] }, spaceId: string): HeldSystems {
+  const kept = new Set<number>(), holders = new Set<string>();
+  for (const star of engine.systemStars(spaceId)) {
+    const by = engine.systemSteps(spaceId, star).map((x) => x.entity).filter((e): e is string => !!e);
+    if (!by.length) continue;
+    by.forEach((e) => holders.add(e));
+    if (star >= SYSTEM_ID_BASE) kept.add(star);
+  }
+  for (const star of engine.laneStars(spaceId)) if (star >= SYSTEM_ID_BASE) kept.add(star);
+  const list = [...kept].sort((x, y) => x - y);
+  return { kept: list, holders: holders.size, least: list.length ? list[list.length - 1] - SYSTEM_ID_BASE + 1 : 0 };
+}
+
+/** Why the star systems cannot go lower on this map (null when nothing holds them back). */
+export function leastWhy(held: HeldSystems, nameOf: (id: number) => string | undefined): string | null {
+  if (!held.least) return null;
+  const top = held.kept[held.kept.length - 1], name = nameOf(top);
+  return `At least ${num(held.least)} on this map: star system number ${num(held.least)}${name ? ` (${name})` : ''} is held or on a lane, and fewer would take it off the map. Later, when star systems follow the galaxy, fewer will leave out only systems nobody holds.`;
+}
+
+/**
+ * What Apply does, said before it: the realms and lanes, which stay where they are in the galaxy (moved out or in with
+ * its size), and how far the held systems move on average (`meanR`: their mean distance from the middle, light-years).
+ */
+export function applyLine(held: HeldSystems, from: GalaxySettings, to: GalaxySettings, meanR: number): string {
+  const diffs = galaxyDifferences(from, to);
+  if (!diffs.length) return 'Nothing to apply: the map already has this galaxy.';
+  const n = held.kept.length;
+  if (!n) return `Applies ${diffs.length === 1 ? 'one change' : `${diffs.length} changes`} as one step (Undo takes it back). No star system is held or on a lane yet.`;
+  const k = to.radiusLy / from.radiusLy;
+  const moved = Math.abs(k - 1) * meanR;
+  const where = Math.abs(k - 1) < 1e-9 ? 'they stay where they are' : `they move ${k > 1 ? 'out' : 'in'} with the galaxy's size, about ${num(Math.round(moved / 100) * 100)} light-years on average, and stay whole`;
+  return `${held.holders === 1 ? 'One holder holds' : `${num(held.holders)} holders hold`} ${n === 1 ? 'one star system' : `${num(n)} star systems`} (held at some time or on a lane): ${where}. One step: Undo takes it back.`;
+}

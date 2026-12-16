@@ -10,6 +10,7 @@ import { spaceCamera } from '../../space/space-view.ts';
 import { PlanetChooser, newSeed } from './Dialogs.tsx';
 import { VIEWER } from '../shell/dock.ts';
 import { GALAXY_BETA } from './GalaxyStudio.tsx';
+import { readDraft } from '../studio-drafts.ts';
 
 export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 'region' | 'city' | 'stars' | 'solar' | 'customsolar' | 'invented' | 'milkyway' | 'galaxy';
 /** A card of the gallery: a kind of map, or (`group`) a family of them whose cards open beneath it (D354). */
@@ -173,6 +174,7 @@ export function MapGallery() {
           {kind === 'galaxy' && <div className="galaxy-design" data-testid="new-map-galaxy-design">
             <button className="primary" onClick={() => s.set({ dialog: 'galaxy-studio', studioSpaceId: null, studioName: name.trim() })} data-testid="new-map-galaxy-studio">Design a galaxy…</button>
             <p className="muted">The Galaxy Studio: your galaxy seen in three dimensions while you set it, step by step.</p>
+            {readDraft('galaxy', 'new') && <p className="gallery-kept" data-testid="new-map-galaxy-kept">Your galaxy design from before is kept: the studio goes on where you left off.</p>}
             <h5>Make one now</h5>
           </div>}
           <div className="two">
@@ -197,7 +199,7 @@ export function MapGallery() {
           </div>
           <p className="muted" data-testid="new-map-invented-note">Stars round a home star, most of them red dwarfs as around the Sun, with names of their own (the faintest numbered). The same seed gives the same stars; held stars and lanes work as on the real map.</p>
         </>
-        : kind === 'sim' ? <p className="muted" data-testid="new-map-sim-note">The Planet Studio opens: choose a starting point (Earth-like, a supercontinent, a young volcanic world, a frozen or desert world, an ocean world, a tidally locked planet, a super-Earth, a hothouse…), change what you like step by step, see what follows (its year, gravity, sunlight, temperature, winds, interior) and why, simulate its history and explore it, then use it for a map whose land and sea follow its history through time.</p>
+        : kind === 'sim' ? <>{readDraft('planet', 'new') && <p className="gallery-kept" data-testid="new-map-sim-kept">Your planet design from before is kept: the studio goes on where you left off.</p>}<p className="muted" data-testid="new-map-sim-note">The Planet Studio opens: choose a starting point (Earth-like, a supercontinent, a young volcanic world, a frozen or desert world, an ocean world, a tidally locked planet, a super-Earth, a hothouse…), change what you like step by step, see what follows (its year, gravity, sunlight, temperature, winds, interior) and why, simulate its history and explore it, then use it for a map whose land and sea follow its history through time.</p></>
         : kind === 'paleo' ? <p className="muted" data-testid="new-map-paleo-note"><b>In beta.</b> The Earth's land and sea floor at 109 moments from 540 million years ago to today (the PALEOMAP PaleoDEMs of C. R. Scotese and N. Wright, 2018), changing steadily between them: Pangaea coming together and breaking up, oceans opening and closing, mountains rising; over the last 128,000 years the seas of the ice ages (land bridges where the sea was lower). Coasts are where the land meets the sea of each moment. Dates before 10,000 BCE are written as how long ago they were: type "250 Ma" or "21,000 years ago".</p>
         : kind === 'solar' || kind === 'customsolar' ? <p className="muted" data-testid="new-map-solar-note">The planets and Pluto on their orbits, where they are on any date from their orbital elements (JPL): they move as the date changes. Give them to countries and factions, join them with lanes, as on a star map.</p>
         : kind === 'stars' ? <p className="muted" data-testid="new-map-stars-note">982 stars from the HYG database: real positions, colours by type, names. Drag to turn the view, scroll to zoom, click a star to see what it is.</p>

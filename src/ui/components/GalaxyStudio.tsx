@@ -3,17 +3,23 @@
 // steps and their dials down the left, 340 px; the galaxy in the middle, drawn in three dimensions and sharpening while
 // it rests, turned by dragging and zoomed by the wheel, with the views above it; what it is down the right, 300 px),
 // opened from the New map page, from a galaxy map and from its properties, holding today's six settings. A step with
-// nothing built yet is hidden (the plan, section 2); the studio's undo, its work kept on closing, and Use and Apply come
-// in step 1b. While it is open the map behind it is not drawn (the graphics card draws one galaxy at a time).
+// nothing built yet is hidden (the plan, section 2). Step 1b (D385): its own undo and redo (Ctrl+Z, Ctrl+Y), the map's
+// keys kept out, Escape for the innermost thing, the work kept as a draft on closing (and the note after it), and Use
+// and Apply, never below a kept map's highest held star system. While it is open the map behind it is not drawn (the
+// graphics card draws one galaxy at a time).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
-import { galaxyModel, type GalaxySettings } from '../../space/galaxy.ts';
+import { galaxyModel, galaxyCatalogue, type GalaxySettings } from '../../space/galaxy.ts';
 import { galaxyVolume, DETAIL } from '../../space/galaxy-volume.ts';
 import { appearanceOf } from '../../space/galaxy-look.ts';
 import { makeSpaceView, orbitCamera, spaceCamera } from '../../space/space-view.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 import { newSeed } from './Dialogs.tsx';
+import { useStudioKeys } from '../studio-keys.ts';
+import { emptyUndo, record, undoStep, redoStep, type UndoState } from '../studio-undo.ts';
+import { galaxyDifferences, galaxyLabel, leastWhy, applyLine } from '../galaxy-studio-model.ts';
+import { readDraft, writeDraft, dropDraft, targetOf, galaxyCore, galaxyHeld, heldMeanRadius, applyGalaxy, type StudioDraft } from '../studio-drafts.ts';
 
 /** The badge's explanation, as on the New map page (D384). */
 export const GALAXY_BETA = 'In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.';
@@ -44,6 +50,9 @@ function viewCamera(v: ViewId, home: [number, number, number]): Camera {
   return c;
 }
 
+/** The step each setting is set at (undo shows the step of what it took back). */
+const STEP_OF: Record<string, StepId> = { bar: 'shape', size: 'shape', arms: 'arms', winding: 'arms', seed: 'arms', systems: 'map' };
+
 /** A new galaxy's settings: the New map page's (today's kind of galaxy). */
 const newGalaxy = (): GalaxySettings => ({ kind: 'invented', seed: newSeed(), systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true });
 
@@ -69,11 +78,31 @@ function Dial({ id, name, value, min, max, step = 1, at, from, left, right, line
 /** The studio. */
 export function GalaxyStudio() {
   const s = useStore();
-  const space = s.studioSpaceId ? s.world?.get('map_space', s.studioSpaceId) : null;
-  const kept = space ? spaceSettingsOf(space)?.galaxy ?? null : null;
-  const [g, setG] = useState<GalaxySettings>(() => (kept ? { ...kept } : newGalaxy()));
-  const [name, setName] = useState(() => space?.name ?? s.studioName ?? '');
-  const [step, setStep] = useState<StepId>('shape');
+  const spaceId = s.studioSpaceId;
+  const space = spaceId ? s.world?.get('map_space', spaceId) : null;
+  const keptNow = space ? spaceSettingsOf(space)?.galaxy ?? null : null;
+  const kept = keptNow ? galaxyCore(keptNow) : null;
+  const target = targetOf(spaceId);
+  const held = useMemo(() => galaxyHeld(spaceId), [spaceId, s.engine]);
+  // Where it begins (read once): the draft kept from before, else the map's galaxy, else a new one. On a kept map the
+  // arms, winding and pattern number are always the map's (fixed until step 3), and the star systems never below its
+  // highest held one.
+  const [start] = useState(() => {
+    const d = readDraft<GalaxySettings>('galaxy', target);
+    const fresh = kept ? { ...kept } : newGalaxy();
+    if (!d) return { g: fresh, base: fresh, name: space?.name ?? s.studioName ?? '', undo: emptyUndo<GalaxySettings>(), step: 'shape' as StepId, resumed: null as null | { count: number; meanwhile: string[] } };
+    let g = galaxyCore(d.work);
+    if (kept) g = { ...g, kind: kept.kind, arms: kept.arms, pitch: kept.pitch, seed: kept.seed, systems: Math.max(held.least, g.systems) };
+    const meanwhile = kept ? galaxyDifferences(galaxyCore(d.base), kept) : [];
+    const name = d.name || space?.name || s.studioName || '';
+    const count = galaxyDifferences(kept ?? galaxyCore(d.base), g).length + (kept && name.trim() && name.trim() !== space?.name ? 1 : 0);
+    return { g, base: kept ?? galaxyCore(d.base), name, undo: d.undo ?? emptyUndo<GalaxySettings>(), step: (STEPS.some((x) => x.id === d.step) ? d.step : 'shape') as StepId, resumed: { count, meanwhile } };
+  });
+  const [g, setG] = useState<GalaxySettings>(start.g);
+  const [undo, setUndo] = useState<UndoState<GalaxySettings>>(start.undo);
+  const [resumed, setResumed] = useState(start.resumed);
+  const [name, setName] = useState(start.name);
+  const [step, setStep] = useState<StepId>(start.step);
   const model = useMemo(() => galaxyModel(g), [g.kind, g.seed, g.arms, g.pitch, g.radiusLy, g.bar]);
   const [view, setView] = useState<ViewId | null>('tilted');
   const [camera, setCamera] = useState<Camera>(() => viewCamera('tilted', model.home));
@@ -82,9 +111,52 @@ export function GalaxyStudio() {
   // (On a kept map, until the star systems ride the galaxy (the plan's step 3), the arms, their winding and the pattern
   // number stay as they are: changing them would cut its realms apart.)
   const fixed = kept ? 'On a kept map these three stay as they are for now: changing them would cut its realms apart. They open up when star systems follow the galaxy (a later step).' : undefined;
-  const set = (patch: Partial<GalaxySettings>) => setG((o) => ({ ...o, ...patch }));
+  const least = kept ? held.least : 0;
+  const keptKey = kept ? JSON.stringify(kept) : '';
+  // (The held system's name as the map has it now; the held systems' mean distance from the middle, for Apply's line.)
+  const why = useMemo(() => (kept ? leastWhy(held, (id) => galaxyCatalogue(kept).byId.get(id)?.name) : null), [held, keptKey]);
+  const meanR = useMemo(() => (kept ? heldMeanRadius(kept, held) : 0), [held, keptKey]);
+  // What is not on the map yet: the settings that differ from the map's (or, for a new galaxy, from where it began), and the name.
+  const differs = galaxyDifferences(kept ?? start.base, g);
+  const renamed = !!kept && !!name.trim() && name.trim() !== space?.name;
+  const changes = differs.length + (renamed ? 1 : 0);
+  const unused = kept ? changes > 0 : differs.length > 0 || undo.undo.length > 0;
+
+  /** A change of the design by one control: a step of the studio's undo. */
+  const change = (key: string, patch: Partial<GalaxySettings>) => {
+    const next = { ...g, ...patch };
+    if (next.systems < least) next.systems = least;
+    setUndo((u) => record(u, key, g, next, galaxyLabel, Date.now()));
+    setG(next);
+  };
+  const takeBack = (r: { state: UndoState<GalaxySettings>; value: GalaxySettings; entry: { key: string } } | null) => {
+    if (!r) return;
+    setUndo(r.state);
+    setG(r.value);
+    const st = STEP_OF[r.entry.key];
+    if (st) setStep(st);
+  };
+  const doUndo = () => takeBack(undoStep(undo));
+  const doRedo = () => takeBack(redoStep(undo));
+  const lastStep = undo.undo[undo.undo.length - 1], nextStep = undo.redo[undo.redo.length - 1];
+
+  // The draft, written on every change (the plan: nothing is lost on ×); none while nothing is unused.
+  useEffect(() => {
+    if (!unused) { dropDraft('galaxy', target); return; }
+    const d: StudioDraft<GalaxySettings> = { v: 1, base: kept ?? start.base, work: g, name, undo, step, savedAt: Date.now() };
+    writeDraft('galaxy', target, d);
+  }, [g, name, undo, step, unused]);
+
   const choose = (v: ViewId) => { setView(v); setCamera(viewCamera(v, model.home)); };
-  const close = () => store.set({ dialog: null });
+  // × asks nothing and loses nothing: the work stays as a draft, and a note says so.
+  const close = () => store.set({ dialog: null, studioNote: unused ? { kind: 'galaxy', target } : null, studioNoteHidden: store.studioNoteHidden.filter((x) => x !== `galaxy:${target}`) });
+  const finish = () => { if (applyGalaxy(g, name, spaceId)) store.set({ dialog: null, studioNote: null }); };
+  /** Back to the map as it is (or a new galaxy): itself a step, so nothing is lost. */
+  const startAgain = () => { change('start', kept ? { ...kept } : newGalaxy()); if (kept) setName(space?.name ?? ''); setResumed(null); };
+  useStudioKeys({ undo: doUndo, redo: doRedo, escape: () => { if (whole) { setWhole(false); return true; } return false; } });
+  const finishLine = kept ? applyLine(held, kept, g, meanR) + (renamed && !differs.length ? ` Renamed "${name.trim()}".` : '')
+    : `Makes a new galaxy map${name.trim() ? `, "${name.trim()}"` : ''}, with ${num(g.systems)} star systems to give to countries and factions (one step: Undo takes it back).`;
+  const set = (key: string) => (patch: Partial<GalaxySettings>) => change(key, patch);
 
   return (
     <div className={`gs ${whole ? 'whole' : ''}`} role="dialog" aria-label="Galaxy Studio" data-testid="galaxy-studio">
@@ -92,8 +164,10 @@ export function GalaxyStudio() {
         <h2>Galaxy Studio</h2>
         <span className="beta" title={GALAXY_BETA} data-testid="gs-beta">Beta <span className="beta-q">?</span></span>
         <input className="gs-name" value={name} placeholder="Its name, e.g. The Far Spiral" onChange={(e) => setName(e.target.value)} data-testid="gs-name" aria-label="Name" />
+        <button className="gs-undo" onClick={doUndo} disabled={!lastStep} title={lastStep ? `Undo: ${lastStep.label} (Ctrl+Z)` : 'Nothing to undo in the studio (Ctrl+Z)'} data-testid="gs-undo">↶ Undo</button>
+        <button className="gs-undo" onClick={doRedo} disabled={!nextStep} title={nextStep ? `Redo: ${nextStep.label} (Ctrl+Y)` : 'Nothing to redo (Ctrl+Y)'} data-testid="gs-redo">↷ Redo</button>
         <span className="gs-head-gap" />
-        <button className="primary" disabled title="Comes in the next part of step 1: until then, Make one now on the New map page makes today's kind of galaxy" data-testid="gs-finish">{kept ? 'Apply to this map' : 'Use this galaxy for a new map'}</button>
+        <button className="primary" onClick={finish} disabled={kept ? changes === 0 : false} title={kept && changes === 0 ? 'The map already has this galaxy' : finishLine} data-testid="gs-finish">{kept ? 'Apply to this map' : 'Use this galaxy for a new map'}</button>
         <button className="close" onClick={close} aria-label="Close" title="Close the studio" data-testid="gs-close">×</button>
       </header>
 
@@ -101,37 +175,46 @@ export function GalaxyStudio() {
         <ol className="gs-steps">
           {STEPS.map((st, i) => <li key={st.id}><button className={step === st.id ? 'on' : ''} onClick={() => setStep(st.id)} data-testid={`gs-step-${st.id}`}><span className="gs-step-no">{i + 1}</span>{st.name}</button></li>)}
         </ol>
+        {resumed && <div className="gs-resumed" data-testid="gs-resumed">
+          <b>Where you left off</b> ({kept ? (resumed.count ? `${resumed.count === 1 ? 'one change' : `${resumed.count} changes`} not applied` : 'nothing left to apply') : 'not made into a map yet'})
+          {resumed.meanwhile.length > 0 && <div className="gs-meanwhile" data-testid="gs-meanwhile">The map changed meanwhile: {resumed.meanwhile.join('; ')}.</div>}
+          <div className="gs-resumed-do">
+            <button className="link" onClick={startAgain} data-testid="gs-start-again">{kept ? 'Start from the map as it is' : 'Start a new galaxy'}</button>
+            <button className="link" onClick={() => setResumed(null)} aria-label="Put this away" title="Put this away" data-testid="gs-resumed-hide">×</button>
+          </div>
+        </div>}
         <div className="gs-panel" data-testid={`gs-panel-${step}`}>
           {step === 'shape' && <>
             <h4>What shape is it?</h4>
             <div className="gs-dial" data-testid="gs-dial-bar">
               <div className="gs-dial-name"><b>Bar</b> · <span data-testid="gs-value-bar">{g.bar ? 'a bar across the middle' : 'none'}</span></div>
               <div className="gs-choice" role="radiogroup" aria-label="Bar">
-                <button className={!g.bar ? 'on' : ''} onClick={() => set({ bar: false })} data-testid="gs-bar-none">None</button>
-                <button className={g.bar ? 'on' : ''} onClick={() => set({ bar: true })} data-testid="gs-bar-bar">A bar</button>
+                <button className={!g.bar ? 'on' : ''} onClick={() => set('bar')({ bar: false })} data-testid="gs-bar-none">None</button>
+                <button className={g.bar ? 'on' : ''} onClick={() => set('bar')({ bar: true })} data-testid="gs-bar-bar">A bar</button>
               </div>
               <div className="gs-dial-line">Two galaxies in three have a bar, the Milky Way among them.</div>
             </div>
             <Dial id="size" name="Size" value={`${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`} min={0} max={1000} at={Math.round((Math.log(g.radiusLy / 1000) / Math.log(500)) * 1000)}
-              from={(p) => Math.round((1000 * Math.pow(500, p / 1000)) / 500) * 500 || 1000} left="dwarf" right="giant" line="The Milky Way is about 100,000 light-years across." onChange={(v) => set({ radiusLy: Math.max(1000, Math.min(500000, v)) })} />
+              from={(p) => Math.round((1000 * Math.pow(500, p / 1000)) / 500) * 500 || 1000} left="dwarf" right="giant" line="The Milky Way is about 100,000 light-years across." onChange={(v) => set('size')({ radiusLy: Math.max(1000, Math.min(500000, v)) })} />
           </>}
           {step === 'arms' && <>
             <h4>Its arms</h4>
             {fixed && <p className="gs-fixed" data-testid="gs-fixed">🔒 {fixed}</p>}
-            <Dial id="arms" name="Arms" value={String(g.arms)} min={1} max={8} at={g.arms} left="one" right="eight" locked={fixed} line="Most spirals have two to four." onChange={(v) => set({ arms: v })} />
-            <Dial id="winding" name="Winding" value={`${Math.round(g.pitch)}° · ${windingWord(g.pitch)}`} min={4} max={40} at={g.pitch} left="tight" right="open" locked={fixed} line="How far the arms open out as they go round." onChange={(v) => set({ pitch: v })} />
+            <Dial id="arms" name="Arms" value={String(g.arms)} min={1} max={8} at={g.arms} left="one" right="eight" locked={fixed} line="Most spirals have two to four." onChange={(v) => set('arms')({ arms: v })} />
+            <Dial id="winding" name="Winding" value={`${Math.round(g.pitch)}° · ${windingWord(g.pitch)}`} min={4} max={40} at={g.pitch} left="tight" right="open" locked={fixed} line="How far the arms open out as they go round." onChange={(v) => set('winding')({ pitch: v })} />
             <div className={`gs-dial ${fixed ? 'locked' : ''}`} data-testid="gs-dial-seed" title={fixed}>
               <div className="gs-dial-name"><b>Pattern number</b> · <span data-testid="gs-value-seed">{g.seed}</span>{fixed && <span className="gs-lock" aria-label="fixed">🔒</span>}</div>
               <div className="gs-seed">
-                <input type="number" min={1} value={g.seed} disabled={!!fixed} onChange={(e) => set({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="gs-control-seed" aria-label="Pattern number" />
-                <button disabled={!!fixed} onClick={() => set({ seed: newSeed() })} data-testid="gs-seed-another">Another</button>
+                <input type="number" min={1} value={g.seed} disabled={!!fixed} onChange={(e) => set('seed')({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="gs-control-seed" aria-label="Pattern number" />
+                <button disabled={!!fixed} onClick={() => set('seed-another')({ seed: newSeed() })} data-testid="gs-seed-another">Another</button>
               </div>
               <div className="gs-dial-line">Where each arm starts and how it wanders: the same number, the same galaxy.</div>
             </div>
           </>}
           {step === 'map' && <>
             <h4>On the map</h4>
-            <Dial id="systems" name="Star systems" value={num(g.systems)} min={0} max={5000} step={10} at={g.systems} left="none" right="5,000" line="Along the arms and in the disc, to give to countries and factions and join with lanes; each stands for a region of stars." onChange={(v) => set({ systems: v })} />
+            <Dial id="systems" name="Star systems" value={num(g.systems)} min={0} max={5000} step={10} at={g.systems} left="none" right="5,000" line="Along the arms and in the disc, to give to countries and factions and join with lanes; each stands for a region of stars." onChange={(v) => set('systems')({ systems: Math.max(least, v) })} />
+            {why && <p className="gs-fixed" data-testid="gs-least">🔒 {why}</p>}
           </>}
         </div>
       </nav>
@@ -163,6 +246,9 @@ export function GalaxyStudio() {
           <li>Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.</li>
           <li>More settings, starting points, kinds of galaxy and finished pictures come in later steps.</li>
         </ol>
+        <h4>{kept ? 'Apply to this map' : 'Use this galaxy'}</h4>
+        <p className="gs-finish-line" data-testid="gs-finish-line">{kept && changes === 0 ? 'The map already has this galaxy: change a setting to apply it.' : finishLine}</p>
+        <p className="muted gs-kept-line">Closing keeps your work: it waits here, and on the map, until you use it.</p>
       </aside>
     </div>
   );

@@ -681,6 +681,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   more (D141 and D146 withdrawn); close in the ground is the smooth surface through the heights with its exact
   slope, drawn as it is; relief fades where one cell of the heights fills the view; a generated planet's land cover
   changes by degrees with its warmth and moisture instead of in flat patches.
+- **The Galaxy Studio, step 1 finished, 16 December** (D385, step 1b): its own undo and redo (each change a step in
+  words, a dial dragged one step); while either studio is open no key reaches the map behind (Ctrl+Z in the Planet
+  Studio had removed a map; Delete removed chosen countries); Escape closes the innermost thing, never the studio;
+  both studios keep their work as a draft on ×, go on where they left off, and leave a note on the map (Apply now ·
+  Back to the studio); Use and Apply, one step each, never below a kept map's highest held star system, saying why.
 - **The Galaxy Studio begun, 16 December** (D384, step 1a): today's galaxies fingerprinted (8 in Node, 9 pictures by
   the graphics card) and their code moved unchanged to `src/space/legacy/` with frozen random numbers and names; all
   identical after. The studio's layout: full screen at the user's size, today's six settings in Shape, Arms and Map,

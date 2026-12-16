@@ -316,7 +316,7 @@ function checkGalaxy(g: GalaxyChoice | undefined): void {
  * A galaxy map made again from other settings (D116): other star systems, or for one's own another
  * shape. Systems keep their numbers, so what is held and the lanes stay with the same numbers.
  */
-export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice): CommandResult {
+export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice, name?: string): CommandResult {
   const space = world.get('map_space', spaceId);
   const o = space ? (worldSettings(space) as { space?: Record<string, unknown> }) : null;
   if (!space || space.kind !== 'space' || o?.space?.catalogue !== 'galaxy') throw new Error('Only a galaxy map can be made again.');
@@ -327,7 +327,9 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice): 
   if (before.appearance) next.appearance = before.appearance;
   const render = galaxyRenderOf(before.render);
   if (render && render.shape === galaxyShapeKey(next as unknown as GalaxyChoice)) next.render = before.render;
-  return run(world, 'Make the galaxy again', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, radiusLy: galaxy.kind === 'milkyway' ? 60000 : Math.round(galaxy.radiusLy * 1.2), galaxy: next } }) }));
+  // (Renamed in the same step when a name is given: the Galaxy Studio's Apply is one step, D385.)
+  const named = name?.trim() ? name.trim() : space.name;
+  return run(world, named !== space.name ? `Make the galaxy again, as "${named}"` : 'Make the galaxy again', (tx) => tx.update('map_space', { ...space, name: named, settings: JSON.stringify({ ...o, space: { ...o.space, radiusLy: galaxy.kind === 'milkyway' ? 60000 : Math.round(galaxy.radiusLy * 1.2), galaxy: next } }) }));
 }
 
 /** A galaxy map's settings as kept, or an error for any other map. */

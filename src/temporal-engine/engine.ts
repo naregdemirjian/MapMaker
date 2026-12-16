@@ -1000,6 +1000,14 @@ export class Engine {
     return [...(this.systems.get(spaceId)?.keys() ?? [])];
   }
 
+  /** Every star a lane of a space map has ever touched (D385: a kept galaxy keeps them). */
+  laneStars(spaceId: string): number[] {
+    this.ensure();
+    const out = new Set<number>();
+    for (const steps of this.lanes.get(spaceId)?.values() ?? []) for (const x of steps) { out.add(x.a); out.add(x.b); }
+    return [...out];
+  }
+
   /** The characters on a map with a track (placed at least once). */
   trackedCharacters(spaceId: string): string[] {
     this.ensure();

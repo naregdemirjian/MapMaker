@@ -6,8 +6,6 @@
 // whenever what the land is made from changes, and what the picture waits for said over it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
-import { VIEWER } from '../shell/dock.ts';
-import * as cmd from '../../domain/commands.ts';
 import { definitionFromPreset, newDefinition, definitionProblems, PRESETS, WORLD_KINDS, EARTH_WATER_KM, type PlanetDefinition, type PresetId, type GeoEventKind, type GeoEvent } from '../../planet/model/definition.ts';
 import { derive, type Derived, type WaterFate } from '../../planet/model/physics.ts';
 import { SIGMA } from '../../planet/model/units.ts';
@@ -17,7 +15,6 @@ import { foundationState, planetPipeline, simParams } from '../planet-engine.ts'
 import { colourLayer, seenFromSpace } from '../planet-colors.ts';
 import { drawFeatures, featuresInWords, type FeaturesData } from '../planet-features.ts';
 import { simOf } from '../../world-model/world-settings.ts';
-import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
 import type { LayerId as EngineLayer, ProductData } from '../../planet/pipeline/stages.ts';
 import { explain, cellAt, type Explanation } from '../../planet/explain.ts';
 import { meshAt } from '../../planet/mesh/icosphere.ts';
@@ -29,6 +26,9 @@ import { estimateEdit, measureEdits, type Estimate, type Figure, type HistoryDat
 import type { TectonicParams } from '../../planet/tectonics/state.ts';
 import { followCrust, distanceKm } from '../../planet/reconstruct.ts';
 import { LAYERS, PAST_FIELDS, WATER_MOST_KM } from '../../planet/pipeline/stages.ts';
+import { useStudioKeys } from '../studio-keys.ts';
+import { readDraft, writeDraft, dropDraft, targetOf, applyPlanet } from '../studio-drafts.ts';
+import { emptyUndo } from '../studio-undo.ts';
 
 type StepId = 'star' | 'planet' | 'interior' | 'air' | 'life' | 'history' | 'explore' | 'edit';
 const STEPS: Array<[StepId, string]> = [['star', '1 Star and orbit'], ['planet', '2 Planet'], ['interior', '3 Interior and plates'], ['air', '4 Air and water'], ['life', '5 Life and biomes'], ['history', '6 History'], ['explore', '7 Explore and use'], ['edit', '8 Edit']];
@@ -216,9 +216,27 @@ export function PlanetStudio() {
   const editingId = s.studioSpaceId;
   const editing = editingId ? simOf(s.world?.get('map_space', editingId)) : null;
   // (A new planet is of the second calculation, D258; a map's own planet stays of the calculation it was made with.)
-  const [def, setDef] = useState<PlanetDefinition>(() => editing ?? newDefinition('earthlike', newSeed()));
+  // Work kept on closing (D385): the draft kept from before, if any, goes on where it left off; `base` is the planet as
+  // the map has it (or as a new one began), what "not applied" is measured against.
+  const target = targetOf(editingId);
+  const [start] = useState(() => {
+    const d = readDraft<PlanetDefinition>('planet', target);
+    const fresh = editing ?? newDefinition('earthlike', newSeed());
+    if (!d) return { def: fresh, base: fresh, name: editing?.name ?? s.studioName ?? '', leftOff: null as null | { count: number; meanwhile: number } };
+    const base = editing ?? d.base;
+    return { def: d.work, base, name: d.name, leftOff: { count: settingsChanged(base, d.work).length, meanwhile: editing ? settingsChanged(d.base, editing).length : 0 } };
+  });
+  const [def, setDef] = useState<PlanetDefinition>(start.def);
+  const [base, setBase] = useState<PlanetDefinition>(start.base);
+  const [leftOff, setLeftOff] = useState(start.leftOff);
   const second = def.engine === 2;
-  const [name, setName] = useState(() => editing?.name ?? s.studioName ?? '');
+  const [name, setName] = useState(start.name);
+  const unused = JSON.stringify(def) !== JSON.stringify(base) || (!!editing && !!name.trim() && name.trim() !== editing.name);
+  // The draft, written on every change; none while nothing is unused.
+  useEffect(() => {
+    if (!unused) { dropDraft('planet', target); return; }
+    writeDraft('planet', target, { v: 1, base, work: def, name, undo: emptyUndo<PlanetDefinition>(), savedAt: Date.now() });
+  }, [def, name, base, unused]);
   const [step, setStep] = useState<StepId>('star');
   const [focus, setFocus] = useState('');
   const [more, setMore] = useState(false);
@@ -313,7 +331,9 @@ export function PlanetStudio() {
     for (const e of [...pending.added, ...pending.changed]) out.set(e.id, estimateEdit(e, data as unknown as HistoryData, facts));
     return out;
   }, [run, pending]);
-  const close = () => { abort.current?.abort(); s.set({ dialog: null, studioSpaceId: null }); };
+  // × asks nothing and loses nothing (D385): the work stays as a draft, and a note on the map says so.
+  const close = () => { abort.current?.abort(); s.set({ dialog: null, studioSpaceId: null, studioNote: unused ? { kind: 'planet', target } : null, studioNoteHidden: s.studioNoteHidden.filter((x) => x !== `planet:${target}`) }); };
+  const leave = () => { abort.current?.abort(); s.set({ dialog: null, studioSpaceId: null, studioNote: null }); };
   const patch = (f: (d: PlanetDefinition) => void) => setDef((d) => { const n = structuredClone(d); f(n); n.preset = 'custom'; return withWaterGuess(n); });
   const choosePreset = (id: PresetId) => { setDef(second ? newDefinition(id, def.seed) : definitionFromPreset(id, def.seed)); setFocus(`preset:${id}`); };
 
@@ -329,7 +349,11 @@ export function PlanetStudio() {
     // already keeps stay, D257: made again for other land, it does not take another climate unasked.)
     // (A history of the second calculation reads no climate, D258: nothing to keep.)
     const d0: PlanetDefinition = from.engine === 2 || from.history.climate ? from : { ...from, history: { ...from.history, climate: climateSnapshot(from) } };
-    if (JSON.stringify(d0) !== JSON.stringify(def)) setDef(d0);
+    if (JSON.stringify(d0) !== JSON.stringify(def)) {
+      setDef(d0);
+      // (The climate kept with the history is not a change of the person's: what is measured against follows it.)
+      if (JSON.stringify(def) === JSON.stringify(base)) setBase(d0);
+    }
     const params = simParams(d0), pipe = planetPipeline();
     making.current = pipe.keyOf('tectonics', d0, params);
     try {
@@ -659,22 +683,11 @@ export function PlanetStudio() {
     return () => clearInterval(id);
   }, [playing, run]);
 
-  const use = () => {
-    if (problems.length) { s.toast(problems[0], 'error'); return; }
-    const title = name.trim() || def.name || 'New planet';
-    if (editingId) {
-      if (s.execute((w) => cmd.setSimDefinition(w, editingId, { ...def, name: title })) !== null) close();
-      return;
-    }
-    const id = s.execute((w) => cmd.createSimPlanet(w, title, def));
-    if (!id) return;
-    s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null });
-    s.fitTimeline();
-    s.setTime(gregorian.fromCivil({ year: PRESENT_YEAR }));
-    // (The map made: in front, where the gallery it was chosen in was, D235.)
-    s.openPanel(VIEWER);
-    close();
-  };
+  // Use or Apply (D385: the same as the note's Apply now): the project changed, as one step, and the draft gone.
+  const use = () => { if (applyPlanet(def, name, editingId)) leave(); };
+  // Escape: the innermost thing the studio has open (the explanation's bubble), never the studio. Undo and redo of the
+  // map behind do nothing here (D385).
+  useStudioKeys({ escape: () => { if (card) { setCard(null); return true; } return false; } });
 
   // The settings the land is made from (D258): marked, since changing one makes the land again. (The sea's share is
   // one of them for planets of the first calculation; the amount of water of the second is not.)
@@ -712,6 +725,11 @@ export function PlanetStudio() {
             <button key={id} className={`small ${def.preset === id ? 'on' : ''}`} title={PRESETS[id].about} onClick={() => choosePreset(id)} data-testid={`studio-preset-${id}`}>{second ? PRESETS[id].kind ?? PRESETS[id].name : PRESETS[id].name}</button>
           ))}
         </div>
+        {leftOff && <div className="studio-resumed" data-testid="studio-resumed">
+          <span><b>Where you left off</b> ({editing ? (leftOff.count ? `${leftOff.count === 1 ? 'one change' : `${leftOff.count} changes`} not applied` : 'nothing left to apply') : 'not made into a map yet'}){leftOff.meanwhile > 0 ? ` · the map's planet changed meanwhile (${leftOff.meanwhile === 1 ? 'one setting' : `${leftOff.meanwhile} settings`})` : ''}</span>
+          <button className="link" onClick={() => { setDef(base); if (editing) setName(editing.name); setLeftOff(null); }} data-testid="studio-start-again">{editing ? 'Start from the map as it is' : 'Start a new planet'}</button>
+          <button className="link" onClick={() => setLeftOff(null)} aria-label="Put this away" data-testid="studio-resumed-hide">×</button>
+        </div>}
         <button className="close" onClick={close} aria-label="Close" data-testid="studio-close">×</button>
       </header>
       <nav className="studio-steps">

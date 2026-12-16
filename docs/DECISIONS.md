@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D385. The Galaxy Studio, step 1b: its own undo; the map's keys kept out of both studios; work kept on closing; Use and Apply
+
+**Why.** The plan (D383), step 1's second part, which ends step 1: the studio becomes something to work in. Two faults of
+today's app mended on the way (the plan's section 11): Ctrl+Z in the Planet Studio undid the project behind it (seen in
+the app: it removed a map made before), and Delete, Ctrl+E, Space and Alt+1 to Alt+5 reached the map behind either
+studio (Delete removed the chosen country without a question); × dropped the Planet Studio's work.
+
+**What.**
+- **Keys** (`studio-keys.ts`, both studios): while a studio is open no key reaches the map. The map's shortcuts listen on
+  the window; the guard listens on the document, which a key reaches after the studio's own controls and before the
+  window, and stops it there. Ctrl+Z and Ctrl+Y (Ctrl+Shift+Z) act on the studio, in a field on the field; Escape
+  closes the innermost thing (a menu, the Planet Studio's explanation, the Galaxy Studio's whole screen), never the studio.
+- **The Galaxy Studio's undo** (`studio-undo.ts`): each change a step named in words ("Winding: 14° → 24°"); a dial
+  dragged is one step; 200 kept; Undo and Redo in the header (the plan's History list comes in step 7b); undo shows
+  the step of what it took back. The Planet Studio has none yet: its keys just do nothing.
+- **Work kept** (`studio-drafts.ts`): each studio writes a draft on every change, one per map of each project and one
+  for a map not made yet, on this computer, outside the project's journal (the undo with it). × asks nothing and
+  loses nothing. Reopening says "Where you left off (3 changes not applied)" (with "Start from the map as it is", itself
+  a step) and what changed on the map meanwhile. The New map page says when a design is kept.
+- **The note after closing** (`StudioNote.tsx`): "Your galaxy changes are kept, not on the map yet · Apply now · Back
+  to the studio" (for a new one, "… not made into a map yet · Use it for a new map"); the same for planets. Shown on
+  closing and whenever that map is in view, until put away for the visit.
+- **Use and Apply**: one step of the project each (the map renamed in the same step: `setGalaxy` takes a name). On a
+  kept map the star systems never go below its highest held one or one on a lane (a system is its number until step 3),
+  saying why ("At least 342 on this map: star system number 342 (…) is held or on a lane…"). Before it, a line says
+  what follows ("One holder holds 2 star systems: they move out with the galaxy's size, about 6,000 light-years on
+  average, and stay whole"); off when nothing differs. Measured first: bar and size move no system within the galaxy
+  (600 of 600 in place, scaled), so realms stay whole.
+
+**Not done here.** "Render it now (about N minutes)" after Apply: estimates come with step 6d; meanwhile Apply says
+when the finished picture no longer fits the shape. History ▾, Before and snapshots: step 7b.
+
+**Checked:** type check; `npm test` (921 pass, three new: undo, keys, the studio's words and limits); the build; the
+click-through test (`GALAXY_STUDIO_ONLY=keys`: every key above in both studios, undo, Escape, ×, the note, Back to
+the studio, Apply now with Ctrl+Z and Ctrl+Y on the map after, Apply renamed, Use for a new galaxy, the Planet
+Studio's draft); pictures at 1,916 × 1,118 in `docs/research/galaxy-studio/step-1b/`.
+
 ### D384. The Galaxy Studio, step 1a: today's galaxies frozen and fingerprinted; the studio's layout; "Beta ?"
 
 **Why.** The plan (D383), step 1's first part: before the studio changes anything, prove today's galaxies never change

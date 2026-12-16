@@ -539,6 +539,12 @@ export class AppStore {
   /** The Planet Studio (D156): the simulated planet's map it edits (null: a new planet), and a name to start with. */
   studioSpaceId: string | null = null;
   studioName = '';
+  /**
+   * The note after a studio is closed with work not used (D385): which studio's draft, and for which map ('new': a map
+   * not made yet). Shown also on a map whose draft is kept, unless put away this visit (`studioNoteHidden`).
+   */
+  studioNote: { kind: 'galaxy' | 'planet'; target: string } | null = null;
+  studioNoteHidden: string[] = [];
   /** The event the last drawing went into, offered first for the next one (several border changes, one event). */
   lastPaintEvent: string | null = null;
   /** Event groups the timeline shows (null: every event). Remembered per project. */
@@ -1323,6 +1329,9 @@ export class AppStore {
     this.branch = MAIN_BRANCH;
     this.selection = null;
     this.mode = 'world';
+    // (A studio's draft stays kept with the project it was made in, D385; its note and the studio go.)
+    this.studioNote = null;
+    if (this.dialog === 'galaxy-studio' || this.dialog === 'planet-studio') this.dialog = null;
     void this.loadApp();
     this.notify();
   }
