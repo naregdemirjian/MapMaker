@@ -1089,6 +1089,6 @@ today's arms), 5 (grain), 5 and 13 (edge on) and 6 (exports).
 | Step | Status | Notes |
 |---|---|---|
 | 1a | Done, 16 December (D384) | today's galaxies fingerprinted and their code frozen in `src/space/legacy/` (identical after the move); the studio's layout with today's six settings, opened from the New map page, a custom galaxy map and its properties; "Beta ?" |
-| 1b | Done, 16 December (D385) | the studio's own undo; no key reaches the map behind either studio; Escape; work kept on × in both, with "Where you left off" and the note after closing; Use and Apply, never below a kept map's highest held star system. Step 1 ends: **the studio's layout waits for your eye** (pictures in `step-1b/`) |
+| 1b | Done, 16 December (D385) | the studio's own undo; no key reaches the map behind either studio; Escape; work kept on × in both, with "Where you left off" and the note after closing; Use and Apply, never below a kept map's highest held star system. Step 1 ends: **the studio's layout confirmed by you, 16 December** (pictures in `step-1b/`) |
 | 2a | Next | the picture while you drag; brightness without starting again |
 | 2–17 | Not started | each step gets its own row when it starts |

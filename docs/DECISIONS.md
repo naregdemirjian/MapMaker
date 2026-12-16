@@ -98,6 +98,8 @@ click-through test (`GALAXY_STUDIO_ONLY=keys`: every key above in both studios, 
 the studio, Apply now with Ctrl+Z and Ctrl+Y on the map after, Apply renamed, Use for a new galaxy, the Planet
 Studio's draft); pictures at 1,916 × 1,118 in `docs/research/galaxy-studio/step-1b/`.
 
+**The user's eye (16 December):** the studio's layout is right, as in those pictures; step 1 is closed.
+
 ### D384. The Galaxy Studio, step 1a: today's galaxies frozen and fingerprinted; the studio's layout; "Beta ?"
 
 **Why.** The plan (D383), step 1's first part: before the studio changes anything, prove today's galaxies never change
