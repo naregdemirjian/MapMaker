@@ -10,7 +10,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D384.**
+  trying a thing again. **The next number is D385.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -92,7 +92,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
   part, lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Galaxy maps (D380–D382)**: 3D, rendered as photographs, sharp close in, real edge on; an atlas look.
-  **The Galaxy Studio: planned, not built** (D383, `docs/research/galaxy-studio/PLAN.md`; the user's choices open).
+  **Galaxy Studio: plan D383 (`docs/research/galaxy-studio/PLAN.md`), step 1b next** (1a: D384; older galaxies
+  frozen in `src/space/legacy/`).
 
 ## The user
 

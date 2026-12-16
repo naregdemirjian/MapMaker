@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D384. The Galaxy Studio, step 1a: today's galaxies frozen and fingerprinted; the studio's layout; "Beta ?"
+
+**Why.** The plan (D383), step 1's first part: before the studio changes anything, prove today's galaxies never change
+and keep their code apart; then the studio's frame at the user's window size, for the user's eye at the end of step 1.
+
+**Frozen and fingerprinted.** First the record, on today's code: 8 galaxies (the Milky Way twice, Galactic Ages', five
+of one's own across every setting's range) hashed in Node through the shape, the catalogue (ids, names, places), the
+glow, the arms' names, what the graphics card is given (`volumeParams`, `armUniforms`, `starData`, `cloudData`) and a
+small flat picture (`test/galaxy-legacy.test.ts`, `test/fixtures/galaxy-fingerprints.json`); and 9 pictures drawn by
+the graphics card (3 galaxies from above, tilted and from the side, 240 × 150, `e2e/galaxy-studio.e2e.ts`, kept in
+`e2e/reference/galaxy-stills`; pass: on average within half a level in 255). Then the code moved unchanged to
+`src/space/legacy/galaxy-v1.ts`, with frozen copies of its random numbers and its name maker (`legacy/frozen.ts`;
+shared with other maps, a change there would have renamed kept star systems); `galaxy.ts` passes it on. **Measured
+after the move: every hash and all 9 pictures identical.** Looks still follow the app (decision 1), but a change
+shows in these fingerprints and they are renewed only with a decision entry (`GALAXY_FINGERPRINTS=write`).
+
+**The studio** (`GalaxyStudio.tsx`, dialog `galaxy-studio`): full screen, a header of 48 px (name, "Beta ?", the finish
+button, ×), the steps 340 px wide, what it is 300 px wide, the galaxy between (1,252 × 1,013 at 1,916 × 1,118) drawn
+in three dimensions by the map's own engine and sharpening at rest (94 s in the test browser without a graphics card),
+turned by dragging and zoomed by the wheel; above it five views and the whole screen (1,916 × 1,070, with Back). Steps
+with nothing built yet are hidden (the plan): Shape (bar, size), Arms (arms, winding, pattern number), Map (star
+systems): today's six settings. On a kept map arms, winding and pattern number are fixed, saying why (they would cut
+realms apart until step 3). What it is and About this from the settings. While it is open the map behind is not drawn.
+Without 3D graphics it says so and offers Make one now.
+
+**Opened from** the New map page (the Custom galaxy card has "Beta ?"; **Design a galaxy…** above today's six fields,
+whose button is now **Make one now**), a custom galaxy map (**Edit the galaxy…** beside Look…) and its properties. The
+Milky Way has none (its Make a galaxy like this one… is step 9).
+
+**Not yet (step 1b):** the finish button is shown but off; × loses the studio's work; its own undo; keys kept from the
+map behind. The badge's "?" broke onto a second line on the card: mended for every card.
+
+**Checked:** type check, `npm test` (918 pass), the build; the click-through test above (2 steps) and its
+pictures at 1,916 × 1,118 (`docs/research/galaxy-studio/step-1a/`); `e2e/workflows.e2e.ts` changed for the renamed button and badge, not run (a long suite).
+
 ### D383. The Galaxy Studio: a plan (not built; the user's choices open)
 
 **Why.** The user (16 December): not a custom galaxy made in one go with a new map, but a whole menu like the

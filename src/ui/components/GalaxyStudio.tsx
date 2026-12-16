@@ -1,0 +1,220 @@
+// The Galaxy Studio (D384; plan D383, docs/research/galaxy-studio/PLAN.md): a full-screen menu where a galaxy is
+// designed, as the Planet Studio is for planets. Step 1a: its layout at the user's window size (a header of 48 px; the
+// steps and their dials down the left, 340 px; the galaxy in the middle, drawn in three dimensions and sharpening while
+// it rests, turned by dragging and zoomed by the wheel, with the views above it; what it is down the right, 300 px),
+// opened from the New map page, from a galaxy map and from its properties, holding today's six settings. A step with
+// nothing built yet is hidden (the plan, section 2); the studio's undo, its work kept on closing, and Use and Apply come
+// in step 1b. While it is open the map behind it is not drawn (the graphics card draws one galaxy at a time).
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useStore, store } from '../store.ts';
+import { spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { galaxyModel, type GalaxySettings } from '../../space/galaxy.ts';
+import { galaxyVolume, DETAIL } from '../../space/galaxy-volume.ts';
+import { appearanceOf } from '../../space/galaxy-look.ts';
+import { makeSpaceView, orbitCamera, spaceCamera } from '../../space/space-view.ts';
+import type { Camera } from '../../render-engine/camera.ts';
+import { newSeed } from './Dialogs.tsx';
+
+/** The badge's explanation, as on the New map page (D384). */
+export const GALAXY_BETA = 'In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.';
+
+type StepId = 'shape' | 'arms' | 'map';
+/** The steps built so far, in the plan's order (Start, Stars and dust, Extras and Photograph come in later steps). */
+const STEPS: Array<{ id: StepId; name: string }> = [
+  { id: 'shape', name: 'Shape' },
+  { id: 'arms', name: 'Arms' },
+  { id: 'map', name: 'Map' },
+];
+type ViewId = 'above' | 'tilted' | 'side' | 'close' | 'whole';
+const VIEWS: Array<{ id: ViewId; name: string; tip: string }> = [
+  { id: 'above', name: 'From above', tip: 'Straight down on the galaxy' },
+  { id: 'tilted', name: 'Tilted', tip: 'Seen at a slant, as most galaxies are photographed' },
+  { id: 'side', name: 'From the side', tip: 'Edge on: the thin disc and the middle standing out of it' },
+  { id: 'close', name: 'Close in', tip: 'Close to the home system: the arms\' star clouds and dust' },
+  { id: 'whole', name: 'Whole system', tip: 'The whole galaxy with the dark around it' },
+];
+
+/** A view's camera for a galaxy (`home`: the home system, light-years). */
+function viewCamera(v: ViewId, home: [number, number, number]): Camera {
+  const c = spaceCamera();
+  if (v === 'above') return { ...c, lat: 89.9 };
+  if (v === 'side') return { ...c, lat: 0.5 };
+  if (v === 'close') return { ...c, lat: 35, zoom: 2.6, target: [home[0], home[1], home[2]] };
+  if (v === 'whole') return { ...c, zoom: -1 };
+  return c;
+}
+
+/** A new galaxy's settings: the New map page's (today's kind of galaxy). */
+const newGalaxy = (): GalaxySettings => ({ kind: 'invented', seed: newSeed(), systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true });
+
+const num = (n: number) => Math.round(n).toLocaleString('en-GB');
+const windingWord = (p: number) => (p < 10 ? 'tight' : p < 20 ? 'medium' : p < 30 ? 'open' : 'very open');
+const sizeWord = (r: number) => (r < 8000 ? 'dwarf' : r < 30000 ? 'small' : r < 70000 ? 'like the Milky Way' : r < 150000 ? 'large' : 'giant');
+
+/** One setting: its name and value, a track with a word at each end, and a line under it. */
+function Dial({ id, name, value, min, max, step = 1, at, from, left, right, line, locked, onChange }: {
+  id: string; name: string; value: string; min: number; max: number; step?: number; at: number; from?: (pos: number) => number;
+  left: string; right: string; line?: string; locked?: string; onChange: (v: number) => void;
+}) {
+  return (
+    <div className={`gs-dial ${locked ? 'locked' : ''}`} data-testid={`gs-dial-${id}`} title={locked}>
+      <div className="gs-dial-name"><b>{name}</b> · <span data-testid={`gs-value-${id}`}>{value}</span>{locked && <span className="gs-lock" aria-label="fixed">🔒</span>}</div>
+      <input type="range" min={min} max={max} step={step} value={at} disabled={!!locked} onChange={(e) => onChange(from ? from(Number(e.target.value)) : Number(e.target.value))} data-testid={`gs-control-${id}`} aria-label={name} />
+      <div className="gs-dial-ends"><span>{left}</span><span>{right}</span></div>
+      {line && <div className="gs-dial-line">{line}</div>}
+    </div>
+  );
+}
+
+/** The studio. */
+export function GalaxyStudio() {
+  const s = useStore();
+  const space = s.studioSpaceId ? s.world?.get('map_space', s.studioSpaceId) : null;
+  const kept = space ? spaceSettingsOf(space)?.galaxy ?? null : null;
+  const [g, setG] = useState<GalaxySettings>(() => (kept ? { ...kept } : newGalaxy()));
+  const [name, setName] = useState(() => space?.name ?? s.studioName ?? '');
+  const [step, setStep] = useState<StepId>('shape');
+  const model = useMemo(() => galaxyModel(g), [g.kind, g.seed, g.arms, g.pitch, g.radiusLy, g.bar]);
+  const [view, setView] = useState<ViewId | null>('tilted');
+  const [camera, setCamera] = useState<Camera>(() => viewCamera('tilted', model.home));
+  const [whole, setWhole] = useState(false);
+  const vol = galaxyVolume();
+  // (On a kept map, until the star systems ride the galaxy (the plan's step 3), the arms, their winding and the pattern
+  // number stay as they are: changing them would cut its realms apart.)
+  const fixed = kept ? 'On a kept map these three stay as they are for now: changing them would cut its realms apart. They open up when star systems follow the galaxy (a later step).' : undefined;
+  const set = (patch: Partial<GalaxySettings>) => setG((o) => ({ ...o, ...patch }));
+  const choose = (v: ViewId) => { setView(v); setCamera(viewCamera(v, model.home)); };
+  const close = () => store.set({ dialog: null });
+
+  return (
+    <div className={`gs ${whole ? 'whole' : ''}`} role="dialog" aria-label="Galaxy Studio" data-testid="galaxy-studio">
+      <header className="gs-head">
+        <h2>Galaxy Studio</h2>
+        <span className="beta" title={GALAXY_BETA} data-testid="gs-beta">Beta <span className="beta-q">?</span></span>
+        <input className="gs-name" value={name} placeholder="Its name, e.g. The Far Spiral" onChange={(e) => setName(e.target.value)} data-testid="gs-name" aria-label="Name" />
+        <span className="gs-head-gap" />
+        <button className="primary" disabled title="Comes in the next part of step 1: until then, Make one now on the New map page makes today's kind of galaxy" data-testid="gs-finish">{kept ? 'Apply to this map' : 'Use this galaxy for a new map'}</button>
+        <button className="close" onClick={close} aria-label="Close" title="Close the studio" data-testid="gs-close">×</button>
+      </header>
+
+      <nav className="gs-left" aria-label="Steps">
+        <ol className="gs-steps">
+          {STEPS.map((st, i) => <li key={st.id}><button className={step === st.id ? 'on' : ''} onClick={() => setStep(st.id)} data-testid={`gs-step-${st.id}`}><span className="gs-step-no">{i + 1}</span>{st.name}</button></li>)}
+        </ol>
+        <div className="gs-panel" data-testid={`gs-panel-${step}`}>
+          {step === 'shape' && <>
+            <h4>What shape is it?</h4>
+            <div className="gs-dial" data-testid="gs-dial-bar">
+              <div className="gs-dial-name"><b>Bar</b> · <span data-testid="gs-value-bar">{g.bar ? 'a bar across the middle' : 'none'}</span></div>
+              <div className="gs-choice" role="radiogroup" aria-label="Bar">
+                <button className={!g.bar ? 'on' : ''} onClick={() => set({ bar: false })} data-testid="gs-bar-none">None</button>
+                <button className={g.bar ? 'on' : ''} onClick={() => set({ bar: true })} data-testid="gs-bar-bar">A bar</button>
+              </div>
+              <div className="gs-dial-line">Two galaxies in three have a bar, the Milky Way among them.</div>
+            </div>
+            <Dial id="size" name="Size" value={`${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`} min={0} max={1000} at={Math.round((Math.log(g.radiusLy / 1000) / Math.log(500)) * 1000)}
+              from={(p) => Math.round((1000 * Math.pow(500, p / 1000)) / 500) * 500 || 1000} left="dwarf" right="giant" line="The Milky Way is about 100,000 light-years across." onChange={(v) => set({ radiusLy: Math.max(1000, Math.min(500000, v)) })} />
+          </>}
+          {step === 'arms' && <>
+            <h4>Its arms</h4>
+            {fixed && <p className="gs-fixed" data-testid="gs-fixed">🔒 {fixed}</p>}
+            <Dial id="arms" name="Arms" value={String(g.arms)} min={1} max={8} at={g.arms} left="one" right="eight" locked={fixed} line="Most spirals have two to four." onChange={(v) => set({ arms: v })} />
+            <Dial id="winding" name="Winding" value={`${Math.round(g.pitch)}° · ${windingWord(g.pitch)}`} min={4} max={40} at={g.pitch} left="tight" right="open" locked={fixed} line="How far the arms open out as they go round." onChange={(v) => set({ pitch: v })} />
+            <div className={`gs-dial ${fixed ? 'locked' : ''}`} data-testid="gs-dial-seed" title={fixed}>
+              <div className="gs-dial-name"><b>Pattern number</b> · <span data-testid="gs-value-seed">{g.seed}</span>{fixed && <span className="gs-lock" aria-label="fixed">🔒</span>}</div>
+              <div className="gs-seed">
+                <input type="number" min={1} value={g.seed} disabled={!!fixed} onChange={(e) => set({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="gs-control-seed" aria-label="Pattern number" />
+                <button disabled={!!fixed} onClick={() => set({ seed: newSeed() })} data-testid="gs-seed-another">Another</button>
+              </div>
+              <div className="gs-dial-line">Where each arm starts and how it wanders: the same number, the same galaxy.</div>
+            </div>
+          </>}
+          {step === 'map' && <>
+            <h4>On the map</h4>
+            <Dial id="systems" name="Star systems" value={num(g.systems)} min={0} max={5000} step={10} at={g.systems} left="none" right="5,000" line="Along the arms and in the disc, to give to countries and factions and join with lanes; each stands for a region of stars." onChange={(v) => set({ systems: v })} />
+          </>}
+        </div>
+      </nav>
+
+      <main className="gs-middle">
+        <div className="gs-viewbar" role="toolbar" aria-label="Views">
+          {VIEWS.map((v) => <button key={v.id} className={view === v.id ? 'on' : ''} title={v.tip} onClick={() => choose(v.id)} data-testid={`gs-view-${v.id}`}>{v.name}</button>)}
+          <span className="gs-sep" />
+          <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" title="The picture over the whole window (the header stays)">{whole ? '← Back' : '⛶ Whole screen'}</button>
+        </div>
+        {vol ? <Picture g={g} camera={camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} />
+          : <div className="gs-nogl" data-testid="gs-no-3d">
+            <p><b>This computer cannot draw galaxies in three dimensions here</b> (its graphics card, or the browser, does not offer it), so the studio cannot show your galaxy.</p>
+            <p>Make one now, on the New map page, makes today's kind of galaxy without it.</p>
+            <button className="primary" onClick={close} data-testid="gs-make-now">Make one now</button>
+          </div>}
+      </main>
+
+      <aside className="gs-right" data-testid="gs-right">
+        <h4>What it is</h4>
+        <p data-testid="gs-what"><b>Yours: {g.bar ? 'a barred spiral' : 'a spiral'}</b> · common<br />
+          <span className="muted">About {num(g.radiusLy * 2)} light-years across · {g.arms} {g.arms === 1 ? 'arm' : 'arms'} · {num(g.systems)} star systems on the map</span></p>
+        <h4>About this</h4>
+        <ol className="gs-about" data-testid="gs-about">
+          <li>A spiral with {g.arms} {g.arms === 1 ? 'arm' : 'arms'}, wound {windingWord(g.pitch)} ({Math.round(g.pitch)}°), {g.bar ? 'with a bar of old stars across the middle' : 'without a bar'}.</li>
+          <li>Its size: {sizeWord(g.radiusLy)}.</li>
+          <li>{num(g.systems)} star systems along the arms and in the disc, to give to countries and factions.</li>
+          {kept && <li>This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.</li>}
+          <li>Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.</li>
+          <li>More settings, starting points, kinds of galaxy and finished pictures come in later steps.</li>
+        </ol>
+      </aside>
+    </div>
+  );
+}
+
+/** The galaxy in three dimensions, sharpening while it rests: drag to turn, the wheel to zoom. */
+function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: Camera; onCamera: (c: Camera) => void; radius: number }) {
+  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [state, setState] = useState({ samples: 0, done: false, waiting: 0 });
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+  // Drawn a sample more each frame while the view rests, until it is as sharp as the map's.
+  useEffect(() => {
+    const c = canvas.current, vol = galaxyVolume();
+    if (!c || !vol || size.w < 2 || size.h < 2) return;
+    const dpr = window.devicePixelRatio || 1, W = Math.round(size.w * dpr), H = Math.round(size.h * dpr);
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const ctx = c.getContext('2d')!;
+    const v = makeSpaceView(camera, size.w, size.h, radius);
+    const look = appearanceOf(g.appearance), t0 = performance.now();
+    let raf = 0, live = true;
+    const frame = () => {
+      if (!live) return;
+      const r = vol.view(g, look, v, dpr, false);
+      if (r) {
+        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+        ctx.drawImage(r.canvas, 0, 0, W, H);
+      }
+      setState({ samples: r?.samples ?? 0, done: !!r?.done, waiting: performance.now() - t0 });
+      if (!r?.done) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => { live = false; cancelAnimationFrame(raf); };
+  }, [g, camera, size.w, size.h, radius]);
+  const max = DETAIL.work.samples;
+  return (
+    <div className="gs-picture" ref={box} data-testid="gs-picture">
+      <canvas ref={canvas} style={{ width: size.w, height: size.h, cursor: drag.current ? 'grabbing' : 'grab' }} data-testid="gs-canvas"
+        onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY }; (e.target as Element).setPointerCapture(e.pointerId); }}
+        onPointerMove={(e) => { const d = drag.current; if (!d) return; onCamera(orbitCamera(camera, e.clientX - d.x, e.clientY - d.y)); drag.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerUp={() => { drag.current = null; }}
+        onWheel={(e) => onCamera({ ...camera, zoom: Math.max(-3, Math.min(8, camera.zoom - Math.sign(e.deltaY) * 0.25)) })} />
+      {!state.done && state.waiting > 1000 && <div className="gs-progress" data-testid="gs-progress"><i style={{ width: `${Math.min(100, (state.samples / max) * 100)}%` }} /></div>}
+      <div className="gs-status" data-testid="gs-status" data-done={state.done ? '1' : '0'}>{state.done ? 'Sharp' : state.samples ? 'Sharpening…' : 'Drawing…'}</div>
+      <div className="gs-hint">Drag to turn · wheel to zoom</div>
+    </div>
+  );
+}

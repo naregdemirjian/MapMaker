@@ -66,6 +66,7 @@ export type DialogName =
   | 'prepare-heights'
   | 'poster'
   | 'event-types'
+  | 'galaxy-studio'
   | 'getting-started'
   | 'give-regions'
   | 'zones'

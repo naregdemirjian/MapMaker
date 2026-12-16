@@ -6,7 +6,7 @@ import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { isBaseEvent, MAIN_BRANCH, type EffectRow } from '../../world-model/schema.ts';
-import { basemapSourceOf, worldSettings, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, statisticsOf } from '../../world-model/world-settings.ts';
+import { basemapSourceOf, worldSettings, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, statisticsOf, spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { parseJSON, isUntracked, resolutionOf, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import type { World } from '../../world-model/world.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
@@ -56,6 +56,9 @@ function MapSetup() {
     <>
         {currentSpace && isSpaceMap(currentSpace) && (
           <button className="link pad-link" onClick={() => s.set({ dialog: 'sky-look' })} data-testid="open-sky-look" title="The stars' colours, shapes, glows and spikes, the sky, the lines and names, a flat chart, and how realms are drawn">How the stars look…</button>
+        )}
+        {currentSpace && spaceSettingsOf(currentSpace)?.galaxy?.kind === 'invented' && (
+          <button className="link pad-link" onClick={() => s.set({ dialog: 'galaxy-studio', studioSpaceId: currentSpace.id })} data-testid="open-galaxy-studio" title="Its shape, arms and star systems, in the Galaxy Studio">Edit the galaxy…</button>
         )}
         {currentSpace && simOf(currentSpace) && (
           <button className="link pad-link" onClick={() => s.set({ dialog: 'planet-studio', studioSpaceId: currentSpace.id })} data-testid="open-planet-studio" title="The planet's star, orbit, interior, air, water and history: change them and simulate its history again">Open in the Planet Studio…</button>

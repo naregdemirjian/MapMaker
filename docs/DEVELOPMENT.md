@@ -681,6 +681,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   more (D141 and D146 withdrawn); close in the ground is the smooth surface through the heights with its exact
   slope, drawn as it is; relief fades where one cell of the heights fills the view; a generated planet's land cover
   changes by degrees with its warmth and moisture instead of in flat patches.
+- **The Galaxy Studio begun, 16 December** (D384, step 1a): today's galaxies fingerprinted (8 in Node, 9 pictures by
+  the graphics card) and their code moved unchanged to `src/space/legacy/` with frozen random numbers and names; all
+  identical after. The studio's layout: full screen at the user's size, today's six settings in Shape, Arms and Map,
+  the galaxy in three dimensions in the middle with five views and a whole screen, what it is on the right; "Beta ?"
+  on the Custom galaxy card; opened by Design a galaxy… (the six fields stay under Make one now), Edit the galaxy…
+  on a custom galaxy map and in its properties. Use, Apply, its undo and work kept on closing: step 1b.
 - **The Galaxy Studio planned, 16 December** (D383): a full-screen studio like the Planet Studio, where a galaxy
   of one's own is designed in seven steps (Start, Shape, Arms, Stars and dust, Extras, Photograph, Map): 30
   starting points, Surprise me and variations, dials that show where real galaxies lie and go past them, extras as

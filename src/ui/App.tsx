@@ -26,6 +26,7 @@ import { SolarRowDialog } from './components/SolarRow.tsx';
 import { BorderShiftsDialog } from './components/BorderShifts.tsx';
 import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
+import { GalaxyStudio } from './components/GalaxyStudio.tsx';
 import { LabelStyleDialog } from './components/LabelStyles.tsx';
 import { AddCountriesDialog } from './components/AddCountries.tsx';
 import { AddCitiesDialog } from './components/Cities.tsx';
@@ -105,6 +106,7 @@ export function App() {
       <AskDialog />
       <ContextMenu />
       {s.dialog === 'planet-studio' && <PlanetStudio />}
+      {s.dialog === 'galaxy-studio' && <GalaxyStudio />}
       {s.dialog === 'new-event' && <NewEventDialog />}
       {s.dialog === 'new-layer' && <NewLayerDialog />}
       {s.dialog === 'data-export' && <DataExportDialog />}

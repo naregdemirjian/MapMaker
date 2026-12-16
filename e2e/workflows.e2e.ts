@@ -4978,7 +4978,8 @@ try {
     await page.getByTestId('new-map-galaxy').check();
     await page.getByTestId('new-map-galaxy-arms').fill('2');
     await page.getByTestId('new-map-galaxy-seed').fill('3');
-    await page.getByRole('button', { name: 'Create map' }).click();
+    // (Today's kind of galaxy, made at once: the Galaxy Studio is the other way, D384.)
+    await page.getByRole('button', { name: 'Make one now' }).click();
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => /A galaxy of your own · 600 star systems/.test(document.querySelector('[data-testid=space-note]')?.textContent ?? ''));
     await page.getByTestId('galaxy-again').click();
@@ -7111,7 +7112,7 @@ try {
     await page.getByTestId('new-map-newplanet').check();
     assert.deepEqual(await page.getByTestId('new-map-group-newplanet').locator('.map-card-name').allTextContents(), ['Blank map', 'Generated map', 'Historically and scientifically generated']);
     await page.getByTestId('new-map-galaxies').check();
-    assert.deepEqual(await page.getByTestId('new-map-group-galaxies').locator('.map-card-name').allTextContents(), ['The Milky Way', 'Custom galaxy']);
+    assert.deepEqual(await page.getByTestId('new-map-group-galaxies').locator('.map-card-name').allTextContents(), ['The Milky Way', 'Custom galaxyBeta ?']);
     assert.equal(await page.getByTestId('new-map-group-newplanet').count(), 0, 'one family open at a time');
     await page.getByTestId('new-map-starmap').check();
     assert.deepEqual(await page.getByTestId('new-map-group-starmap').locator('.map-card-name').allTextContents(), ['The stars around the Sun', 'Custom star map']);

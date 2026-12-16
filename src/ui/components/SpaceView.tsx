@@ -103,7 +103,8 @@ export function SpaceView() {
 
   useLayoutEffect(() => {
     const c = canvasRef.current;
-    if (!c || !s.world) return;
+    // (Paused while the Galaxy Studio is open over it: the graphics card draws one galaxy at a time, D384.)
+    if (!c || !s.world || s.dialog === 'galaxy-studio') return;
     const dpr = (window.devicePixelRatio || 1) * s.viewSettings.resolution;
     const W = Math.round(size.w * dpr), H = Math.round(size.h * dpr);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
@@ -312,6 +313,7 @@ export function SpaceView() {
           {scene.unit === 'au' && space && <button className={`small space-scale ${scene.row ? 'on' : ''}`} onClick={() => store.execute((w) => cmd.setSolarLayout(w, space.id, scene.row ? 'orbits' : 'side-by-side'))} data-testid="solar-layout" title={scene.row ? 'Back to the planets where they are, going round the Sun' : 'Side by side: the Sun and the planets in a row, their moons below them, who holds each over it (for the politics and the story rather than the orbits)'}>{scene.row ? 'Orbits' : 'Side by side'}</button>}
           {space && <div className="hud-buttons space-look-buttons">
             {!scene.row && (!galaxy || chart) && !picture && <button className={chart ? 'on' : ''} onClick={() => store.execute((w) => cmd.setSkyLook(w, space.id, { ...(look ?? DEFAULT_SKY), chart: !chart }, chart ? 'Stars in three dimensions' : 'Stars as a flat chart'))} data-testid="space-chart" title={chart ? 'Back to the stars in three dimensions' : 'A flat chart: the map seen straight down on the plane, like a map of the stars (drag to move it, right-drag to turn it)'}>Chart</button>}
+            {galaxy?.kind === 'invented' && <button onClick={() => store.set({ dialog: 'galaxy-studio', studioSpaceId: space.id })} data-testid="galaxy-edit" title="Open this galaxy in the Galaxy Studio">Edit the galaxy…</button>}
             <button onClick={() => store.set({ dialog: 'sky-look' })} data-testid="space-look" title={galaxy ? 'How the galaxy looks: its light, dust and gas as photographed; the map\'s lines, symbols and names; realms' : 'How the stars look: colours, shapes, glows, the sky, lines and names, realms'}>Look…</button>
           </div>}
           <div className="hud-buttons">

@@ -9,6 +9,7 @@ import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { spaceCamera } from '../../space/space-view.ts';
 import { PlanetChooser, newSeed } from './Dialogs.tsx';
 import { VIEWER } from '../shell/dock.ts';
+import { GALAXY_BETA } from './GalaxyStudio.tsx';
 
 export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 'region' | 'city' | 'stars' | 'solar' | 'customsolar' | 'invented' | 'milkyway' | 'galaxy';
 /** A card of the gallery: a kind of map, or (`group`) a family of them whose cards open beneath it (D354). */
@@ -30,7 +31,7 @@ export const GROUPS: Record<GroupId, { title: string; kinds: KindCard[] }> = {
   ] },
   galaxies: { title: 'Galaxies', kinds: [
     { id: 'milkyway', name: 'The Milky Way', blurb: 'The whole galaxy, its arms and best-known places, with star systems to hold', icon: 'galaxy' },
-    { id: 'galaxy', name: 'Custom galaxy', blurb: 'A galaxy of your own: spiral arms and star systems, made from a seed', icon: 'galaxy' },
+    { id: 'galaxy', name: 'Custom galaxy', blurb: 'A galaxy of your own: designed in the Galaxy Studio, or made at once from a few settings', icon: 'galaxy', beta: GALAXY_BETA },
   ] },
 };
 
@@ -169,6 +170,11 @@ export function MapGallery() {
         <h4>{ALL_KINDS.find((k) => k.id === kind)?.name}</h4>
         <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'flat' || kind === 'city' ? 'e.g. Old Town' : kind === 'region' ? 'e.g. The Lowlands' : kind === 'earth' ? 'Earth' : kind === 'stars' ? 'e.g. Nearby stars' : kind === 'solar' || kind === 'customsolar' ? 'e.g. The solar system' : kind === 'invented' ? 'e.g. The Veyran Reach' : kind === 'milkyway' ? 'e.g. The Milky Way' : kind === 'galaxy' ? 'e.g. The Far Spiral' : 'e.g. Aster Prime'} data-testid="new-map-name" /></label>
         {kind === 'milkyway' || kind === 'galaxy' ? <>
+          {kind === 'galaxy' && <div className="galaxy-design" data-testid="new-map-galaxy-design">
+            <button className="primary" onClick={() => s.set({ dialog: 'galaxy-studio', studioSpaceId: null, studioName: name.trim() })} data-testid="new-map-galaxy-studio">Design a galaxy…</button>
+            <p className="muted">The Galaxy Studio: your galaxy seen in three dimensions while you set it, step by step.</p>
+            <h5>Make one now</h5>
+          </div>}
           <div className="two">
             <label>Star systems<input type="number" min={0} max={5000} value={gal.systems} onChange={(e) => setGal({ ...gal, systems: Math.max(0, Math.min(5000, Number(e.target.value) || 0)) })} data-testid="new-map-galaxy-systems" /></label>
             {kind === 'galaxy' && <>
@@ -205,7 +211,7 @@ export function MapGallery() {
           {kind === 'planet' && <PlanetChooser value={planet} onChange={setPlanet} />}
         </>}
         <div className="map-gallery-actions">
-          <button className="primary" onClick={create} data-testid="new-map-create">{kind === 'sim' ? 'Open the Planet Studio' : 'Create map'}</button>
+          <button className={kind === 'galaxy' ? '' : 'primary'} onClick={create} data-testid="new-map-create">{kind === 'sim' ? 'Open the Planet Studio' : kind === 'galaxy' ? 'Make one now' : 'Create map'}</button>
         </div>
       </div>
     </div>
