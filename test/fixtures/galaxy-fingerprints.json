@@ -1,0 +1,90 @@
+{
+ "milky way": {
+  "model": "b629085a5cb06288c6e11b84",
+  "volumeParams": "bb512d38b6fff7a87e653134",
+  "armUniforms": "18d4996f89096fc3db2dcb6f",
+  "starData": "41364f2d7fe325b909d3a131",
+  "cloudData": "5bfca5a3f79e1955d7437aff",
+  "catalogue": "3f9203fea1860df92f171d2a",
+  "dust": "6fe1137b06138be364677741|a205805a756c5699962f9aad",
+  "armLabels": "b8f66881dd8962c776f3bbbd",
+  "flatPicture": "4648a13a613c6a2a7d68ecc4"
+ },
+ "milky way, seed 2, no systems": {
+  "model": "b629085a5cb06288c6e11b84",
+  "volumeParams": "bb512d38b6fff7a87e653134",
+  "armUniforms": "18d4996f89096fc3db2dcb6f",
+  "starData": "41364f2d7fe325b909d3a131",
+  "cloudData": "5bfca5a3f79e1955d7437aff",
+  "catalogue": "5a3f7295225c70f3e164c68e",
+  "dust": "6fe1137b06138be364677741|a205805a756c5699962f9aad",
+  "armLabels": "b8f66881dd8962c776f3bbbd",
+  "flatPicture": "4648a13a613c6a2a7d68ecc4"
+ },
+ "galactic ages": {
+  "model": "b629085a5cb06288c6e11b84",
+  "volumeParams": "bb512d38b6fff7a87e653134",
+  "armUniforms": "18d4996f89096fc3db2dcb6f",
+  "starData": "41364f2d7fe325b909d3a131",
+  "cloudData": "5bfca5a3f79e1955d7437aff",
+  "catalogue": "b6190cf07a0aeca8ea4049ca",
+  "dust": "6fe1137b06138be364677741|a205805a756c5699962f9aad",
+  "armLabels": "b8f66881dd8962c776f3bbbd",
+  "flatPicture": "4648a13a613c6a2a7d68ecc4"
+ },
+ "own, the New map page's default": {
+  "model": "fe423e52c7a16a1d6d34ea23",
+  "volumeParams": "4d5d085ce8034558e00782d7",
+  "armUniforms": "425ce2ca07f95c3c68745670",
+  "starData": "60db6f9bb7440719ae5d0ebe",
+  "cloudData": "90011ad38fd9992b25f25e07",
+  "catalogue": "2280c116784a8559a7d3ab93",
+  "dust": "1ca0c85d1c6ead96a0218341|a205805a756c5699962f9aad",
+  "armLabels": "90ba75291acf6b8845c43d12",
+  "flatPicture": "2d0442a972c016c74ec73690"
+ },
+ "own, two arms, no bar": {
+  "model": "33cae0b65901fa00c28e9cdf",
+  "volumeParams": "313b3f4849df29a8f3173d6b",
+  "armUniforms": "829d7f990066061783ff1e5d",
+  "starData": "c7d984ab31dcebce0384cc97",
+  "cloudData": "3cb11924c2c84b4f183ed1a0",
+  "catalogue": "fbf7b552df1f3167d1215b8e",
+  "dust": "d0ef22f315a40c0561bc77e8|a205805a756c5699962f9aad",
+  "armLabels": "e307efbd79b2486bffad5d53",
+  "flatPicture": "3bd3f3817146903870c7870d"
+ },
+ "own, one tight arm, small": {
+  "model": "b09b898c16d9e938ad2ed177",
+  "volumeParams": "3a90802b8ab2d9994560fc8e",
+  "armUniforms": "99de496326ea673477f691d2",
+  "starData": "a2fbeb0d13fa38abf74fecc5",
+  "cloudData": "73ef545bdaa0108b6ce61688",
+  "catalogue": "f5a296c4271bc76ec4ea0c6d",
+  "dust": "6bd2dabdc7f84b0a29a36f76|ff3af51a34865a07c7fab86d",
+  "armLabels": "95ba49409b3e90214eb10197",
+  "flatPicture": "d21a08c2b0e17a98cc75cd8f"
+ },
+ "own, eight open arms, giant": {
+  "model": "bf503a9f231b27fddf377b4d",
+  "volumeParams": "24e7d41c1f755f4a969068c5",
+  "armUniforms": "9be1e08bb3bc10a79f365001",
+  "starData": "a6bcb85cca7e165f470f005a",
+  "cloudData": "b6bbae1837a1d0e0d5ef6f8b",
+  "catalogue": "1207f82129ed092f9500f646",
+  "dust": "68c4f6d039c3570c7c27990d|c1b9fe05afb187f04fa7946b",
+  "armLabels": "200d9d8f543395466d9a7821",
+  "flatPicture": "c20dbfc4621c69cd30c0473a"
+ },
+ "own, three arms, odd values": {
+  "model": "4e70484ffbef402ed7011393",
+  "volumeParams": "d87a48588e3a35a08c0bc4f4",
+  "armUniforms": "941a42567c3e1ba985b8def6",
+  "starData": "0d812263c4c2807cc9457148",
+  "cloudData": "b8056030ea5f3ae54c107b36",
+  "catalogue": "d02e61c0a7e36e895113b93d",
+  "dust": "0d328dccb623cc77de60916b|a8c06ad2c1f73adf88eadc8f",
+  "armLabels": "5f14bb629e333f033654aa39",
+  "flatPicture": "db3cbb9bb7aa0be405f48787"
+ }
+}

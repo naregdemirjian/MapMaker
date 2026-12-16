@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
 import { galaxyVolume, setGalaxyVolume } from '../space/galaxy-volume.ts';
+import { galaxyModel, type GalaxySettings } from '../space/galaxy.ts';
+import { DEFAULT_APPEARANCE } from '../space/galaxy-look.ts';
+import { makeSpaceView } from '../space/space-view.ts';
+import type { Camera } from '../render-engine/camera.ts';
 import { galaxyRenderJob } from './galaxy-render-job.ts';
 import { lastMeter } from '../space/galaxy-content.ts';
 import { spaceSettingsOf as galaxySettingsOf } from '../world-model/world-settings.ts';
@@ -60,6 +64,20 @@ function shown(width: number, height: number) {
   // (The galaxy in three dimensions, D380: for the tests, drawing without it; how it stands; the render being made.)
   setGalaxyVolume,
   galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false } : null; },
+  /**
+   * A galaxy drawn at once by the graphics card (its `still`, as exports draw it) in a view, `w` by `h`, with the default
+   * look: its pixels (red, green, blue), for the fingerprints of today's galaxies (D384). Null where the card cannot.
+   */
+  galaxyStill(g: GalaxySettings, camera: Camera, w: number, h: number, samples = 24): number[] | null {
+    const v = galaxyVolume();
+    const c = v?.still(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1, false, samples);
+    if (!c) return null;
+    const o = new OffscreenCanvas(w, h), ctx = o.getContext('2d')!;
+    ctx.drawImage(c, 0, 0);
+    const px = ctx.getImageData(0, 0, w, h).data, rgb: number[] = new Array(w * h * 3);
+    for (let i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
+    return rgb;
+  },
   galaxyRenderJob() { const j = galaxyRenderJob(); return j ? { spaceId: j.spaceId, progress: j.progress, stage: j.stage, width: j.width, height: j.height } : null; },
   /** The picture the galaxy map shown draws now: how large, and whether it is the baked one. */
   galaxyPicture() {
