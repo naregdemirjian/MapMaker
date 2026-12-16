@@ -31,7 +31,8 @@ export function ShowDialog() {
   const w = s.world!;
   const space = w.get('map_space', s.spaceId);
   const close = () => s.set({ dialog: null });
-  // While the slider is dragged its value is kept here, and saved (one change to undo) on release.
+  // While the slider is dragged its place is kept here; each step takes effect at once, and the whole drag is saved as
+  // one step when it is let go (one change to undo, D483).
   const [drag, setDrag] = useState<number | null>(null);
   const min = drag !== null ? sliderToLake(drag) : minLakeKm2(space);
   const earth = !!space && space.kind !== 'plane' && basemapSourceOf(space) === 'natural-earth';
@@ -40,12 +41,12 @@ export function ShowDialog() {
   const planetLakes = (simLakes && s.reliefOf(sim)?.lakeShapes) || null;
   const counts = useMemo(() => (earth && s.basemap ? lakeCount(s.basemap, min) : planetLakes ? { shown: planetLakes.areaKm2.reduce((n, a) => n + (a >= min ? 1 : 0), 0), total: planetLakes.areaKm2.length } : null), [earth, s.basemap, planetLakes, min]);
   if (!space) return null;
-  const commit = () => {
-    if (drag === null) return;
-    const v = sliderToLake(drag);
-    setDrag(null);
+  const lakes = (d: number) => {
+    setDrag(d);
+    const v = sliderToLake(d);
     if (v !== minLakeKm2(space)) s.execute((wd) => cmd.setWorldShow(wd, space.id, { minLakeKm2: v }));
   };
+  const commit = () => setDrag(null);
   const set = (where: 'working' | 'export', key: keyof ShowSet, on: boolean) => s.execute((wd) => cmd.setWorldShow(wd, space.id, { [where]: { [key]: on } }));
   const look = terrainLook(space);
   const planet = terrainSourceOf(space) === 'planet';
@@ -73,7 +74,7 @@ export function ShowDialog() {
         <p className="muted">A shot's own choices (names, cities, characters, grid lines) still apply to it.</p>
         {(earth || simLakes) && (
           <label className="range-row">Smallest lake shown: <b data-testid="lake-min-text">{min > 0 ? `${min.toLocaleString()} km² and larger` : 'every lake'}</b>
-            <input type="range" min={0} max={100} step={1} value={drag ?? lakeToSlider(min)} onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="lake-min" />
+            <input type="range" min={0} max={100} step={1} value={drag ?? lakeToSlider(min)} onChange={(e) => lakes(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="lake-min" />
             <span className="muted">{counts ? `${counts.shown.toLocaleString()} of ${counts.total.toLocaleString()} lakes shown. ` : ''}{simLakes ? `${counts ? '' : 'This planet\'s lakes come with today\'s land in detail. '}Seen from afar, only lakes large enough to make out are drawn. ` : ''}For scale: Lake Geneva is about 580 km², Lake Titicaca 8,400 km², Lake Superior 82,000 km².</span>
           </label>
         )}
@@ -89,12 +90,13 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
   const s = useStore();
   const [drag, setDrag] = useState<number | null>(null);
   const change = (patch: Partial<TerrainLook> | null) => s.execute((wd) => cmd.setWorldTerrain(wd, spaceId, patch));
-  const commit = () => {
-    if (drag === null) return;
-    const v = sliderToStrength(drag);
-    setDrag(null);
+  // (Each step of the slider takes effect at once; the whole drag is saved as one step when it is let go, D483.)
+  const strength = (d: number) => {
+    setDrag(d);
+    const v = sliderToStrength(d);
     if (look && v !== look.strength) change({ strength: v });
   };
+  const commit = () => setDrag(null);
   const box = (key: 'colours' | 'relief' | 'overTerritories' | 'seaFloor' | 'detail' | 'photo' | 'climate' | 'rich', label: string, testid: string) => look && (
     <label className="check"><input type="checkbox" checked={!!look[key]} onChange={(e) => change({ [key]: e.target.checked })} data-testid={testid} /> {label}</label>
   );
@@ -112,7 +114,7 @@ function TerrainSection({ spaceId, look, earth, planet = false }: { spaceId: str
           {earth && box('rich', 'Richer relief: the large shapes bolder, softer shadows', 'terrain-rich')}
           {box('seaFloor', 'Relief of the sea floor', 'terrain-sea-floor')}
           <label className="range-row">Relief strength: <b data-testid="terrain-strength-text">{Math.round((drag !== null ? sliderToStrength(drag) : look.strength) * 100)}%</b>
-            <input type="range" min={strengthToSlider(STRENGTH_MIN)} max={strengthToSlider(STRENGTH_MAX)} step={1} value={drag ?? strengthToSlider(look.strength)} onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="terrain-strength" />
+            <input type="range" min={strengthToSlider(STRENGTH_MIN)} max={strengthToSlider(STRENGTH_MAX)} step={1} value={drag ?? strengthToSlider(look.strength)} onChange={(e) => strength(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="terrain-strength" />
           </label>
           <label className="range-row">Colours
             <select value={look.palette} onChange={(e) => change({ palette: e.target.value as TerrainPalette })} data-testid="terrain-palette">

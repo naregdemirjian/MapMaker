@@ -12,6 +12,7 @@ import { parseJSON, leafDescendants, type Resolution, type ClaimResolution, type
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { stepChange } from './StarTimeline.tsx';
 import { GroupChecks, eventVisible } from '../components/EventGroups.tsx';
+import { NumberField } from '../inputs.tsx';
 
 export const fmt = (t: Instant, precision: 'year' | 'day' | 'minute' = 'day') => gregorian.format(t, precision);
 
@@ -35,19 +36,12 @@ export function DateField({ value, onChange, placeholder, allowEmpty, testId }: 
   );
 }
 
-/** A number box that saves when you press Enter or leave it, not on every keystroke. */
-export function NumberField({ value, onCommit, min, max, step, testId, title }: { value: number; onCommit: (n: number) => void; min?: number; max?: number; step?: number; testId?: string; title?: string }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
-  const commit = () => {
-    const n = Number(text);
-    if (!text.trim() || !Number.isFinite(n)) { setText(String(value)); return; }
-    const c = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
-    if (c !== value) onCommit(c);
-    setText(String(c));
-  };
-  return <input type="number" value={text} min={min} max={max} step={step} title={title} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} data-testid={testId} />;
-}
+/**
+ * The app's number box (D483): typed numbers saved on Enter or on leaving it; a step of its arrows or the arrow keys, and
+ * a drag up or down in it, at once. (This screen had a copy of its own that saved only on Enter or on leaving it: a
+ * step waited for a click elsewhere, and a drag was never saved.)
+ */
+export { NumberField };
 
 export function TopBar() {
   const s = useStore();

@@ -201,6 +201,24 @@ export function invertDiffs(diffs: RowDiff[]): RowDiff[] {
 }
 
 /**
+ * Several commands' changes as one (D483: a number dragged, saved as one step): each row as it was before the first
+ * and as it is after the last, in the order the rows were first changed; a row back as it was is left out. Where a
+ * row was made or taken away along the way, the changes are kept as they came, one after another (their order then
+ * matters).
+ */
+export function composeDiffs(diffs: RowDiff[]): RowDiff[] {
+  if (diffs.some((d) => !d.before || !d.after)) return [...diffs];
+  const byRow = new Map<string, RowDiff>();
+  for (const d of diffs) {
+    const k = `${d.table}\u0000${rowKey(d.table, d.after!)}`;
+    const was = byRow.get(k);
+    if (was) was.after = d.after;
+    else byRow.set(k, { table: d.table, before: d.before, after: d.after });
+  }
+  return [...byRow.values()].filter((d) => JSON.stringify(d.before) !== JSON.stringify(d.after));
+}
+
+/**
  * The project file format. 1: first release. 2: event groups (tables event_group, event_group_member).
  * 3: entity.style (label looks and fills). 4: groups of countries (table entity_group, entity.group_id).
  * 5: areas, lines and points on feature layers (table feature; changes of kind 'shape').

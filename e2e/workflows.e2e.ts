@@ -10,6 +10,7 @@ import { tileXY, tileLonLat, TILE } from '../src/terrain/detail.ts';
 import { gregorian, calendarOf, daysFromCivil, CALENDAR_TEMPLATES } from '../src/core-time/index.ts';
 import { join } from 'node:path';
 import { Harness, ROOT, blob, readPNG, pixel, hexRGB, near, compositeOver, writeTerrainTiles, writePhotoTiles, type LL } from './harness.ts';
+import { scrubValue } from '../src/ui/number-scrub.ts';
 
 const h = new Harness('workflows', 4395);
 const P: Record<string, LL> = {};
@@ -9171,6 +9172,26 @@ try {
     assert.equal(await width.inputValue(), before, 'what was typed took the place of the number');
     await width.press('Enter');
     await h.saved();
+    // While it is being typed in, a drag up still moves the number; the whole drag is one step to undo (D483).
+    assert.ok(await width.evaluate((e) => e === document.activeElement), 'in the box');
+    await page.mouse.move(wb.x + 12, wb.y + wb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(wb.x + 12, wb.y + wb.height / 2 - 12, { steps: 4 });
+    await page.mouse.up();
+    await h.saved();
+    assert.equal(await width.inputValue(), String(scrubValue(Number(before), 3, { step: 0.25, min: 0 })), 'three steps up, in the box being typed in');
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await width.inputValue(), before, 'one undo takes the whole drag back');
+    // An arrow key held: a step for every repeat, the whole hold one step to undo (D483).
+    await width.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.down('ArrowUp');
+    await page.keyboard.up('ArrowUp');
+    await h.saved();
+    assert.equal(await width.inputValue(), String(scrubValue(Number(before), 4, { step: 0.25, min: 0 })), 'four steps up');
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await width.inputValue(), before, 'one undo takes the whole hold back');
     await h.screenshot('properties-layer');
     // The whole row chooses it (not only its name); a second click lets it go again.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));

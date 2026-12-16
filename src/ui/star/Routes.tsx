@@ -269,7 +269,9 @@ export function PlacePanel({ place }: { place: Place }) {
   const isText = place.kind === 'text';
   const kindName = PLACE_KINDS.find((k) => k[0] === place.kind)?.[1] ?? 'Place';
   const reach = place.kind === 'range' && star ? withinRange(star, place.radius, scene.stars.filter((x) => x.visibility !== 2), star.id).length : 0;
-  const saveBend = () => { if (bend !== null && bend !== place.bend) up({ bend }); setBend(null); };
+  // (Each step of the curve takes effect at once; the whole drag is saved as one step when it is let go, D483.)
+  const curve = (b: number) => { setBend(b); if (b !== place.bend) up({ bend: b }); };
+  const saveBend = () => setBend(null);
   return (
     <div className="panel" data-testid="place-panel">
       <h3><span className="icon">{PLACE_ICONS[place.kind]}</span> {placeTitle(place)}</h3>
@@ -296,7 +298,7 @@ export function PlacePanel({ place }: { place: Place }) {
       {isText && (
         <label className="slider" title="Bend the words along a curve, up or down">
           <span>Curve</span>
-          <input type="range" min={-1} max={1} step={0.05} value={bend ?? place.bend} onChange={(e) => setBend(Number(e.target.value))} onPointerUp={saveBend} onKeyUp={saveBend} onBlur={saveBend} data-testid="place-bend" />
+          <input type="range" min={-1} max={1} step={0.05} value={bend ?? place.bend} onChange={(e) => curve(Number(e.target.value))} onPointerUp={saveBend} onKeyUp={saveBend} onBlur={saveBend} data-testid="place-bend" />
           <span>{(bend ?? place.bend) === 0 ? 'Straight' : (bend ?? place.bend) > 0 ? 'Arched' : 'Sagging'}</span>
         </label>
       )}

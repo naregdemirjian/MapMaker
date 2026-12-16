@@ -48,7 +48,7 @@ import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { keyOf as contentKey } from '../planet/state/hash.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
-import { MAIN_BRANCH, isBaseEvent, invertDiffs, type MapSpaceRow, type EventRow } from '../world-model/schema.ts';
+import { MAIN_BRANCH, isBaseEvent, invertDiffs, composeDiffs, type MapSpaceRow, type EventRow, type RowDiff } from '../world-model/schema.ts';
 import { DEFAULT_PERIOD, type PeriodSpec } from '../domain/history-view.ts';
 import { setAssetBase } from '../render-engine/assets.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
@@ -71,6 +71,8 @@ import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
+/** A gesture with nothing changed for this long has what it changed saved (D483: see AppStore.beginGesture). */
+const GESTURE_IDLE_MS = 4000;
 export type Mode = 'world' | 'present';
 /** The windows that open over everything (tidy stage, D213): one name each, so a misspelt one is caught when built. */
 export type DialogName =
@@ -1818,6 +1820,7 @@ export class AppStore {
   thumbsAt = 0;
 
   closeProject() {
+    this.endGesture(true);
     try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
     this.projectId = null;
     setFoundationProject(null);
@@ -1865,32 +1868,80 @@ export class AppStore {
     this.validateSelection();
     this.notify();
     if (r.diffs.length) {
-      const projectId = this.projectId;
-      const world = this.world;
-      this.queue = this.queue.then(async () => {
-        // Once a save has failed, later changes were built on top of it: none of them are sent, and
-        // the project is reloaded from disk (the only trustworthy copy) as soon as that is possible.
-        if (this.halted || this.world !== world) return;
-        try {
-          const res = await Api.commit(projectId, r.label, r.diffs, this.journal.head);
-          this.journal = res.journal;
-        } catch (e) {
-          this.halted = true;
-          if (e instanceof ApiError && e.status === 409) {
-            this.toast(`"${r.label}" was not saved because the project changed on disk. The project has been reloaded.`, 'error');
-            await this.reloadFromDisk();
-          } else {
-            this.offline = `Your last change ("${r.label}") could not be saved: ${(e as Error).message}`;
-          }
-        }
-        this.notify();
-      });
+      const g = this.gesture;
+      if (g && g.world !== this.world) { clearTimeout(g.timer); this.gesture = null; }
+      if (this.gesture) {
+        // (Within a gesture, D483: shown now, saved with the rest of it when it ends.)
+        const held = this.gesture;
+        held.diffs.push(...r.diffs);
+        held.label = r.label;
+        clearTimeout(held.timer);
+        held.timer = setTimeout(() => this.saveGesture(), GESTURE_IDLE_MS);
+      } else this.save(r.label, r.diffs);
     }
     return r.result;
   }
 
-  /** Wait until every pending save has reached the disk. */
-  flush(): Promise<unknown> { return this.queue; }
+  /** Save one step of changes made locally (see execute). */
+  private save(label: string, diffs: RowDiff[]): void {
+    if (!this.projectId) return;
+    const projectId = this.projectId;
+    const world = this.world;
+    this.queue = this.queue.then(async () => {
+      // Once a save has failed, later changes were built on top of it: none of them are sent, and
+      // the project is reloaded from disk (the only trustworthy copy) as soon as that is possible.
+      if (this.halted || this.world !== world) return;
+      try {
+        const res = await Api.commit(projectId, label, diffs, this.journal.head);
+        this.journal = res.journal;
+      } catch (e) {
+        this.halted = true;
+        if (e instanceof ApiError && e.status === 409) {
+          this.toast(`"${label}" was not saved because the project changed on disk. The project has been reloaded.`, 'error');
+          await this.reloadFromDisk();
+        } else {
+          this.offline = `Your last change ("${label}") could not be saved: ${(e as Error).message}`;
+        }
+      }
+      this.notify();
+    });
+  }
+
+  /**
+   * A gesture (D483): a number box or a slider dragged, a box's arrows or an arrow key held on it. What it changes is
+   * shown at once as ever, and saved as one step when it ends: one undo, one write to the disk. `depth` counts the
+   * presses still held (number-scrub.ts begins and ends them); a gesture left with nothing changed for a few seconds
+   * has what it changed so far saved, so that nothing waits long unsaved.
+   */
+  private gesture: { depth: number; diffs: RowDiff[]; label: string; world: World; timer: ReturnType<typeof setTimeout> | undefined } | null = null;
+
+  beginGesture(): void {
+    if (this.gesture) { this.gesture.depth++; return; }
+    if (this.world) this.gesture = { depth: 1, diffs: [], label: '', world: this.world, timer: undefined };
+  }
+
+  /** The end of a press begun with beginGesture (`all`: of every press still held). */
+  endGesture(all = false): void {
+    const g = this.gesture;
+    if (!g) return;
+    if (!all && --g.depth > 0) return;
+    this.saveGesture();
+    this.gesture = null;
+  }
+
+  /** Save what the gesture under way has changed so far, as one step. */
+  private saveGesture(): void {
+    const g = this.gesture;
+    if (!g) return;
+    clearTimeout(g.timer);
+    g.timer = undefined;
+    const diffs = g.diffs.length && g.world === this.world ? composeDiffs(g.diffs) : [];
+    g.diffs = [];
+    if (diffs.length) this.save(g.label, diffs);
+  }
+
+  /** Wait until every pending save has reached the disk (what a gesture under way has changed so far among them, D483). */
+  flush(): Promise<unknown> { this.saveGesture(); return this.queue; }
 
   /** Replace the in-memory project with what is on disk, discarding anything that was not saved. */
   async reloadFromDisk(): Promise<boolean> {
@@ -1908,8 +1959,9 @@ export class AppStore {
     }
   }
 
-  undo() { this.historyStep('undo'); }
-  redo() { this.historyStep('redo'); }
+  // (A gesture under way is saved first: the step undone is the one it makes, D483.)
+  undo() { this.endGesture(true); this.historyStep('undo'); }
+  redo() { this.endGesture(true); this.historyStep('redo'); }
 
   /**
    * How many problems History Health has found, as last counted. Counting compares every change

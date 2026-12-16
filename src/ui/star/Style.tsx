@@ -452,14 +452,18 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
   return null;
 }
 
-/** A slider with its number beside it, for the layer's height and reach. The map follows when the slider is let go. */
+/**
+ * A slider with its number beside it, for the layer's height and reach. The map follows as the slider moves; the whole
+ * drag is saved as one step when it is let go (D483: a step of the borders costs some 40 ms with 300 stars, the slice on).
+ */
 function LayerSlider({ label, hint, value, min, max, hardMin, hardMax, step, onCommit, testId }: { label: string; hint: string; value: number; min: number; max: number; hardMin: number; hardMax: number; step: number; onCommit: (n: number) => void; testId: string }) {
   const [live, setLive] = useState<number | null>(null);
-  const save = () => { if (live !== null && live !== value) onCommit(live); setLive(null); };
+  const move = (n: number) => { setLive(n); if (n !== value) onCommit(n); };
+  const save = () => setLive(null);
   return (
     <label title={hint}>{label} (light-years)
       <span className="row plain nowrap">
-        <input type="range" min={min} max={max} step={step} value={Math.max(min, Math.min(max, live ?? value))} onChange={(e) => setLive(Number(e.target.value))} onPointerUp={save} onKeyUp={save} onBlur={save} data-testid={`${testId}-slider`} />
+        <input type="range" min={min} max={max} step={step} value={Math.max(min, Math.min(max, live ?? value))} onChange={(e) => move(Number(e.target.value))} onPointerUp={save} onKeyUp={save} onBlur={save} data-testid={`${testId}-slider`} />
         <NumberField value={live ?? value} min={hardMin} max={hardMax} step={step} onCommit={onCommit} testId={testId} />
       </span>
     </label>

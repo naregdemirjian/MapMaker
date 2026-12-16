@@ -52,12 +52,13 @@ export function CharacterIconSection({ id }: { id: string }) {
     } catch (err) { s.toast((err as Error).message, 'error'); }
     setBusy(false);
   };
-  const commitSize = () => {
-    if (sizeDrag === null || !icon) return;
-    const v = sizeDrag / 100;
-    setSizeDrag(null);
-    if (v !== (icon.size ?? 1)) save({ ...icon, size: v });
+  // (Each step of the size takes effect at once; the whole drag is saved as one step when it is let go, D483.)
+  const size = (d: number) => {
+    setSizeDrag(d);
+    const v = d / 100;
+    if (icon && v !== (icon.size ?? 1)) save({ ...icon, size: v });
   };
+  const commitSize = () => setSizeDrag(null);
   const what = def ? def.name : icon?.asset ? 'your picture' : 'a round marker';
   return (
     <div className="character-icon" data-testid="character-icon">
@@ -99,7 +100,7 @@ export function CharacterIconSection({ id }: { id: string }) {
         </select></label>
         <label className="range-row">Size: <b>{sizeDrag ?? Math.round((icon.size ?? 1) * 100)}%</b>
           <Keyed path={['style', 'icon', 'size']} value={icon.size ?? 1} label="Marker size" testId="icon-size">
-          <input type="range" min={50} max={300} step={10} value={sizeDrag ?? Math.round((icon.size ?? 1) * 100)} onChange={(ev) => setSizeDrag(Number(ev.target.value))}
+          <input type="range" min={50} max={300} step={10} value={sizeDrag ?? Math.round((icon.size ?? 1) * 100)} onChange={(ev) => size(Number(ev.target.value))}
             onPointerUp={commitSize} onKeyUp={commitSize} onBlur={commitSize} data-testid="icon-size" />
           </Keyed>
         </label>

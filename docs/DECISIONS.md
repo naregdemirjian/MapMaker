@@ -61,6 +61,43 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D483. Number boxes and sliders take effect as they move; a drag is one step to undo (16 December 2026)
+
+**Why.** The user: "When adjusting sliders or numbers for anything, it doesn't take effect until I click out of the
+box. Fix it so it automatically changes as soon as I press the up or down arrow (example: border thickness)"; a
+press anywhere in the box and a drag up or down to change it; and smooth while doing so.
+
+**Found, in the test browser.** The star maps' screen (D482) had its own copy of the number box, saving only on Enter
+or on leaving it: a step of its arrows waited for a click elsewhere, a drag there was never saved. A drag did nothing
+in a box the cursor was in (D228 left that box to the browser). Nine sliders changed the map only when let go. A
+held arrow key queued steps faster than a large map is drawn, so the number ran on after the key was let go.
+
+**What.**
+- **Every number box** is the app's (`inputs.tsx` `NumberField`; the star screen's copy gone): its arrows and the
+  arrow keys take effect at once (D228). Pressed and dragged up or down it changes **also while being typed in**
+  (sideways there still chooses text; a press without moving puts the cursor in). A held arrow key steps once per
+  repeat, as the box's own arrows would (`stepUp` on a copy of the box: its limits and grid), shown once a frame.
+- **Sliders that waited for let go now follow as they move**: the label looks (and the cities', the galaxy's and the
+  sky's, the same slider), the cities' share of a country's people, the smallest lake, the relief's strength, a
+  character's icon size, a star map's curve of words, a shot's own look settings, the star map's layer (height and
+  reach: a step costs some 40 ms with 300 stars and the slice on).
+- **One gesture, one step to undo** (`number-scrub.ts` tells the store `beginGesture`, `endGesture`): a drag, a box's
+  arrow held, an arrow key held, a slider dragged or stepped is shown at once and saved once, when let go, as one
+  change (`composeDiffs`: each row as before the first step and after the last; a row back where it began is left
+  out, so a drag up and back saves nothing). Undo, redo, closing the project and `flush` save a gesture under way
+  first; one left 4 seconds without a change is saved.
+- **Left as they were, knowingly**: the river's winding and tributaries (each change works the river out again,
+  seconds), the planet studio's sliders, and sliders that already show their effect as they move (the star map's
+  look, transitions, story design, the globe).
+
+**Measured** (the test machine draws in software). A drag of a layer's border width on the Mongols example at
+1,684 × 1,172: 135 ms a step (7 a second), all of it the territory picture drawn again; see D484.
+
+**Tests.** `number-scrub.test.ts` (when a press becomes a drag), `compose-diffs.test.ts` (4); the workflows' layer
+step: a drag in the box being typed in and an arrow key held, each one undo. In the test browser: one arrow, a held
+arrow (12 steps, one undo), drags typed in and not, up and back (nothing saved), the box's arrow held, the relief
+slider, a star's box (arrow, drag), the star map's layer slider (live, 16.7 ms frames).
+
 ### D482. The star maps folded into the joined line; the Mac build for Apple chips only (14 December 2026)
 
 **Why.** The user: "prepare the merge, also if there was anything from the flat maps sessions, fold it all and push

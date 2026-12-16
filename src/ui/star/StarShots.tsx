@@ -478,8 +478,10 @@ function ShotSetting({ field, value, onChange }: { field: LookField; value: Look
   let body: ReactNode;
   if (field.type === 'num') {
     const n = live ?? (typeof value === 'number' ? value : 0);
-    const save = () => { if (live !== null) { onChange(live); setLive(null); } };
-    body = <><input type="range" min={field.min} max={field.max} step={field.step} value={n} onChange={(e) => setLive(Number(e.target.value))} onPointerUp={save} onKeyUp={save} onBlur={save} data-testid={tid} /><span className="look-value">{showValue(field, n)}</span></>;
+    // (Each step takes effect at once; the whole drag is saved as one step when it is let go, D483.)
+    const step = (x: number) => { setLive(x); if (x !== value) onChange(x); };
+    const save = () => setLive(null);
+    body = <><input type="range" min={field.min} max={field.max} step={field.step} value={n} onChange={(e) => step(Number(e.target.value))} onPointerUp={save} onKeyUp={save} onBlur={save} data-testid={tid} /><span className="look-value">{showValue(field, n)}</span></>;
   } else if (field.type === 'bool') body = <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} data-testid={tid} />;
   else if (field.type === 'color') body = <><input type="color" value={String(value) || '#888888'} onChange={(e) => onChange(e.target.value)} data-testid={tid} /><span className="look-value">{String(value)}</span></>;
   else if (field.type === 'font') body = <select value={String(value)} onChange={(e) => onChange(e.target.value)} style={{ fontFamily: fontCss(value) }} data-testid={tid}>{FONTS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>;

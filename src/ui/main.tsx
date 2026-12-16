@@ -248,6 +248,7 @@ import { stripLayout } from './star/side-strip.ts';
   },
 };
 
-installNumberScrub();
+// (A number box or a slider dragged, or stepped with a key held, is saved as one step when let go, D483.)
+installNumberScrub(document, { begin: () => store.beginGesture(), end: () => store.endGesture() });
 watchThumbnails();
 createRoot(document.getElementById('root')!).render(<App />);

@@ -8,9 +8,10 @@ change it when the user changes a wish.
 - **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December 2026): every line folded there (D482):
   city maps (to D431), the globe, views and links, own solar systems (D432 to D451), star maps with borders (D452 to
   D481). A pull request to `main` waits for the user. Base work on it, or start yours from it and name it here.
+  **`claude/new-features`** (16 December): D483 on.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D483.**
+  trying a thing again. **The next number is D484.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
