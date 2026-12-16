@@ -1,0 +1,143 @@
+{
+ "title": "The Galaxy Studio: how it would be built",
+ "subtitle": "17 steps, each one something you can see and try · about 42 one-session parts (an estimate: 39–47 likely) · nothing is built yet",
+ "phases": [
+  {
+   "name": "1 · The studio, the speed, the star systems",
+   "colour": "#5ea3f0",
+   "steps": [
+    {
+     "n": 1,
+     "title": "The studio opens",
+     "see": "The full-screen studio, on today's galaxies. Closing loses nothing; Ctrl+Z and Delete no longer reach the map behind.",
+     "sessions": "2 sessions",
+     "gate": "You confirm the studio's layout"
+    },
+    {
+     "n": 2,
+     "title": "Fast on any computer",
+     "see": "Dials the picture follows at once; \"about N s here\" for every wait.",
+     "sessions": "2 sessions"
+    },
+    {
+     "n": 3,
+     "title": "Star systems stay",
+     "see": "Change the arms: the realms twist with them and stay whole.",
+     "sessions": "2 sessions"
+    }
+   ]
+  },
+  {
+   "name": "2 · The look and big pictures",
+   "colour": "#ffb347",
+   "steps": [
+    {
+     "n": 4,
+     "title": "The look, part 1",
+     "see": "An honest sheet beside Hubble photographs; then arms of star clouds and pink regions.",
+     "sessions": "2 sessions"
+    },
+    {
+     "n": 5,
+     "title": "The look, part 2",
+     "see": "Dust lanes, star colours, a camera's stars and grain; the new spiral beside M51, M101, NGC 1300.",
+     "sessions": "3 sessions",
+     "gate": "You confirm the look (the plan waits)"
+    },
+    {
+     "n": 6,
+     "title": "Big clean exports",
+     "see": "A sharp A2 poster, a zoomable picture, a 16-bit file; Stop and Resume.",
+     "sessions": "5 sessions"
+    }
+   ]
+  },
+  {
+   "name": "3 · Choosing",
+   "colour": "#7ed492",
+   "steps": [
+    {
+     "n": 7,
+     "title": "Dials, starts, Surprise me",
+     "see": "Bands, ticks and links; spiral starting points; Surprise me; six variations; snapshots.",
+     "sessions": "2 sessions",
+     "gate": "You confirm the variety"
+    }
+   ]
+  },
+  {
+   "name": "4 · More kinds of galaxy",
+   "colour": "#c39bff",
+   "steps": [
+    {
+     "n": 8,
+     "title": "Round and lens-shaped",
+     "see": "Smooth, lens-shaped, soft giant and Sombrero, beside their real twins.",
+     "sessions": "2 sessions"
+    },
+    {
+     "n": 9,
+     "title": "New way of drawing arms",
+     "see": "Fleecy, branching and square spirals; your older galaxies before and after.",
+     "sessions": "3 sessions",
+     "gate": "You confirm the new arms"
+    },
+    {
+     "n": 10,
+     "title": "Cameras",
+     "see": "One galaxy through each camera: ground telescope, amateur, old plate, atlas print, Webb-like.",
+     "sessions": "2 sessions"
+    },
+    {
+     "n": 11,
+     "title": "Rings",
+     "see": "Rings at the bar's ends; Hoag-like and Cartwheel-like galaxies.",
+     "sessions": "2 sessions"
+    },
+    {
+     "n": 12,
+     "title": "Ragged and starbursts",
+     "see": "Ragged dwarf, starburst, blue compact dwarf.",
+     "sessions": "2 sessions"
+    },
+    {
+     "n": 13,
+     "title": "From the side",
+     "see": "Warped and peanut-shaped edges; a ring across the poles.",
+     "sessions": "2 sessions"
+    },
+    {
+     "n": 14,
+     "title": "Around it; faint ones",
+     "see": "Shells, streams, jets and wind; faint dwarfs and ghostly giants; a quasar.",
+     "sessions": "3 sessions"
+    }
+   ]
+  },
+  {
+   "name": "5 · Beyond",
+   "colour": "#ff8fb1",
+   "steps": [
+    {
+     "n": 15,
+     "title": "Encounters (Beta)",
+     "see": "Colliding pairs, tails, mergers, a galaxy stripped by a cluster's gas.",
+     "sessions": "4 sessions"
+    },
+    {
+     "n": 16,
+     "title": "Your own touches",
+     "see": "Paint arms with knots and lanes; your own sketch as a starting point.",
+     "sessions": "2 sessions"
+    },
+    {
+     "n": 17,
+     "title": "Mix and films",
+     "see": "Two starting points mixed; handles on the picture; a film round the galaxy.",
+     "sessions": "2 sessions"
+    }
+   ]
+  }
+ ],
+ "total": "You see: the studio after about 2 sessions · dials that follow your finger after 4 · the new spiral look to judge after about 11 · posters after 16 · Surprise me after 18 · round galaxies after 20 · rings after 27 · encounters after 38 · everything after about 42. All session counts are estimates."
+}

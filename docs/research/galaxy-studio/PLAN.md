@@ -1,0 +1,1091 @@
+# The Galaxy Studio: design a galaxy of your own (plan, 16 December 2026)
+
+## Context
+
+You asked to "massively overhaul the custom galaxy thing" into "an entire menu like the map making menu where you
+design the galaxy", with "a lot of options" so the results are "limitless"; options "simple and not confusing or
+conflicting" that "work together a lot"; "very optimized", though big changes may "take a while to load"; and "the
+priority is the aesthetic/appearance / the end export quality". First: "plan it out".
+
+I read "the map making menu" as the Planet Studio, the full-screen menu where a planet is designed before its map is
+made. The answer is a **Galaxy Studio** like it, opened from the New map page: you design a galaxy step by step, see it
+as a photograph while you work, and save it as a map, poster, zoomable picture or film.
+
+Researchers, two judges, five critics and a fresh reader shaped it.
+
+**Nothing is built.** Numbers marked *measured* were measured in this planning: pictures and times on a test computer
+drawing without a graphics card (4 cores), star systems by a small program, never on a graphics card like yours. Every
+other number is an *estimate*, except in section 1, whose figures are measured unless marked.
+
+## At a glance
+
+**What you get.** A full-screen studio, opened from the New map page or any galaxy map. Your galaxy fills the middle,
+sharpening like a photograph while you rest. On the left, seven steps (Start, Shape, Arms, Stars and dust, Extras,
+Photograph, Map): Start shows pictures, Extras adds cards, the others have two to four dials; finer ones under More
+settings follow the big dials until you set them.
+
+**Your wishes:**
+
+1. **Looks and exports.** Arms of star clouds, dust lanes and pink regions, with a camera's stars and grain, judged
+   beside Hubble photographs and by your eye. Posters and zoomable pictures of any size, without seams; large ones take
+   hours without a graphics card.
+2. **Endless variety.** 30 starting points, Surprise me, six variations at a time, seven kinds of extras, painting,
+   every dial past nature.
+3. **Simple.** At most four decisions a screen; a pale band shows where real galaxies lie.
+4. **Together.** A bar starts the arms at its ends; a neighbour pulls out tails; what you set yourself stays.
+5. **Fast.** The picture follows your finger (13–48 ms a picture without a graphics card, *measured*); a new kind of
+   part takes seconds, once (0.4–1.0 s there, *measured*; your computer is timed at step 2).
+6. **A whole menu.** Closing never loses work; kept maps never change by themselves, except their look if you choose so
+   (decision 1); realms stay whole.
+
+**When you see it** (after this many sessions, *estimate*):
+
+| Sessions | You see |
+|---|---|
+| 2 | the studio |
+| 4 | dials that follow your finger |
+| about 11 | the new spiral look to judge |
+| 16 | posters |
+| 18 | Surprise me |
+| 20 | round and lens-shaped galaxies |
+| 27 | rings |
+| 38 | encounters (Beta ?) |
+| 42 | everything, kind by kind |
+
+**Pictures with this plan**: today's custom galaxies beside 19 real kinds; the quick picture beside the 3D; a fault seen
+in the app; four studio screens; the road map.
+
+**You decide** whether kept galaxies take later looks, the default camera, real photographs in the app, disk space to
+re-colour finished pictures in seconds, the order of kinds, Windows builds, two longer checks, and your drawing as a
+start; **by eye**: the studio's layout, the look (the plan waits for you), the variety, and the new way of drawing arms.
+
+## 1. Why today's custom galaxies fall short
+
+The pictures put today's custom galaxies beside 19 real kinds and four Hubble spirals at the same scale; figures are
+*measured* unless marked.
+
+**The look**
+
+- **Too smooth.** About a quarter of real spirals' fine detail (0.040, against 0.137 to 0.199 in M51, M101, NGC 1300 and
+  NGC 4414).
+- **Too few star clouds, all alike.** A third to an eighth as many bright knots in the same area (22 to 24, against 73
+  to 192), nearly all one size (the biggest 4 to 5 times a typical one, against 5 to 13).
+- **Too little dust.** Dust darkens about 6 % of the disc, against 21 to 31 %.
+- **Wrong colours.** Middles are too orange (blue over red 0.64 to 0.85, against 0.82 to 0.90). Outer discs are too
+  grey.
+- **Grain like a print, not a camera.** It grows with brightness, and the sky has almost none (about one level in 255;
+  read in the code).
+- **Edge on.** The lane has orange edges, a wide glow surrounds the middle, and the outer disc is flat (seen in the
+  app).
+
+**What you can make**
+
+- **Few choices.** Six settings when made (systems, 1 to 8 arms, winding, size, pattern number, bar on or off). Then
+  eight look sliders.
+- **Kinds out of reach.** No smooth or lens-shaped galaxies, no rings, encounters, faint galaxies, jets or tails.
+- **Arms behave oddly.** Reach depends on winding. With four arms, the fourth starts at 0.57 of the radius at 14° and
+  at 0.78 at 30°.
+- **Realms scatter.** If winding could change on a kept map (today it cannot), one degree more would move a typical star
+  system 27,900 light-years, and only 10 % of its five nearest neighbours would stay near it.
+
+**Exports and speed**
+
+- **Exports.** There are no posters or zoomable pictures of galaxy maps, and every file has ordinary colour depth
+  (8-bit), too little for printing and editing. Saving needs the whole picture in the graphics card's memory: 1.3 GB for
+  a picture 8,000 pixels wide (read in the code). Shots and films use the quick, rougher detail, and their brightness
+  jumps from frame to frame.
+- **Needless waits.** Brightness and glow throw the gathered light away, so the picture starts again (read in the
+  code).
+
+## 2. What you will see: the studio
+
+### Opening and closing
+
+- **From the New map page.** The Custom galaxy card shows "Beta ?" until you say the studio is done. **Design a
+  galaxy…** opens the studio on the start **Barred** (a plain barred spiral, like NGC 1300 and the Milky Way). The six
+  quick fields stay under **Make one now**, which makes today's kind of galaxy, also without a graphics card.
+- **From a galaxy map.** **Edit the galaxy…**, beside Look… and in the map's properties, opens the studio at Shape with
+  the realms drawn. The Milky Way stays as made: there the button is **Make a galaxy like this one…** (step 9).
+- **Without 3D graphics**, the studio says so plainly when it opens and offers **Make one now**.
+- **Closing.** Only × closes the studio, asking nothing and losing nothing: your work stays as a draft, a note on the
+  map says "Your galaxy changes are kept, not on the map yet · Apply now · Back to the studio", and reopening offers
+  "Where you left off (3 changes not applied)", naming what changed on the map meanwhile.
+- **Keys.** Escape closes the innermost thing (a menu, a bubble, the whole screen), never the studio. Undo, redo and
+  Delete act on the studio, never on the map behind. The Planet Studio gets the same guard, and keeps its draft too.
+- **Changing the project.** Only **Use this galaxy for a new map** or **Apply to this map** does that, as one undo step.
+  Before Apply a line says what follows ("12 realms hold 340 star systems: they move with the galaxy, about 4,900
+  light-years, and stay whole"); after it, "Render it now (about N minutes here)".
+
+### The screen at 1,916 × 1,118
+
+| Part | Where, how big | What it holds |
+|---|---|---|
+| Header | top, 48 px | "Galaxy Studio · Beta ?"; name; Undo, Redo, History; Starting points; **Save as a picture…**; a progress label during big pictures; the finish button; × |
+| Left column | 340 px wide | the seven steps (marked where you set values, a padlock where locked); Find a setting; the step's panel |
+| View bar | above the picture | From above · Tilted (default) · From the side · Close in · Whole system; Before ▾; whole screen; status words |
+| Picture | 1,252 × 916 | your galaxy (drag to turn, wheel to zoom); a thin progress bar for waits over a second; export frame, realms, outlines, handles; an inset showing the setting at its best view |
+| Strip | under the picture | Surprise me ▾; six variations with a word each; How different |
+| Right column | 300 px wide | **What it is** ("A real galaxy like yours (Hubble photograph)", exactly credited; kind, how common, size, stars, new suns a year); **About this**, up to six lines; **Snapshots** |
+
+The whole-screen view fills the window under the header (1,916 × 1,070 on your screen) and has a Back button; pictures
+are judged at 1,916 × 1,118.
+
+A first visit shows 24 controls besides the 30 starting pictures (every button and search field; the name and links
+apart). Nine more appear after the first change: Before, the six variations, How different and + Snapshot.
+
+### A dial
+
+Each first setting is a row 62 px tall:
+
+- the name and value ("Bar · strong");
+- a track with a picture and a word at each end;
+- a **pale band** where real galaxies of this kind lie;
+- a **tick** where the studio would put it;
+- a **hatched zone** past nature;
+- **tipping marks** ("from here the arms start at the bar's ends");
+- a grey line, "worked out from the kind" or "set by hand · worked out it would be medium ↺". The ↺ hands it back.
+
+**Set by hand**: other dials leave the value alone. **A padlock** (on the row under the pointer): Surprise me,
+variations, Shuffle and starting points leave it alone too.
+
+Below the dials: "More settings: 17 ▸", Shuffle this step, Lock this step, Back to worked out.
+
+### The seven steps
+
+1. **Start.** Starting points, four small pictures a row; hovering shows one big.
+2. **Shape.** Kind of galaxy (eight pictured stops named by look), Bar, The middle, Size. While Size moves the view
+   holds still, with a scale bar and the Milky Way's outline, and reframes when you let go.
+3. **Arms.** Arms, How many ("4 + 1 drawn"), Winding, Tidy or fleecy, with the arms numbered on the picture.
+4. **Stars and dust.** Age of the old stars, Star birth, Dust.
+5. **Extras.** Seven Add pictures: Ring; Neighbour galaxy · Beta ?; Swept by a cluster's gas · Beta ?; Leftovers and
+   streamers; Jets and wind; Little galaxies; Your own touches.
+   Each becomes a card with at most three first settings, worked out to suit the galaxy; only the card being edited
+   is open. Suggested cards are greyed with their reason ("Bars often have a ring at their ends · Add").
+6. **Photograph.** Camera (seven pictures of your galaxy: Hubble-like, Natural colour, Webb-like, Big ground telescope,
+   Amateur, Old plate, Atlas print), Brightness, Spikes.
+7. **Map.** Star systems and Home, with the realms drawn on a kept map.
+
+A step with nothing built yet is hidden (Extras until step 11).
+
+**On the picture**, a neighbour is placed from above, its light coming when you let go. A click asks "What is this?"
+("An inner ring: where the bar's pull gathers gas · Put home here · Close in here"). Painting and drawing are modes with
+Done; handles show only on their own step.
+
+### Photograph and saving
+
+**Save as a picture…** in the header opens a sheet:
+
+- sizes, each with time and disk ("Poster A2 · 9–20 hours without a graphics card · 0.1–0.2 GB"; *estimate* until your
+  computer is timed);
+- Quick, Good, Best or Until clean;
+- upright or wide;
+- PNG, TIFF, PDF poster or zoomable picture;
+- "For printing and editing (larger file)" for 16-bit;
+- sky or transparent;
+- the map's marks, once a map exists;
+- "Also give the map this photograph" (scaled to at most 12,000 px, the map's limit);
+- **Check the detail**: a full-detail square under a magnifier (2–4.5 minutes without a card, *estimate*).
+
+Past a working day it warns. The job has Stop, Resume and a progress label at the top, and goes on if the studio closes.
+Changing the camera never moves the galaxy: six cameras only re-colour the same picture, at once; Webb-like has to draw
+it again (seconds).
+
+### Starting points
+
+| Group | Starting points (the real galaxy each is like) | From step |
+|---|---|---|
+| Spirals | Like the Milky Way · Two bold arms (M51) · Many arms (M101) · Barred (NGC 1300) · Big middle (M81) · Thin, from the side (NGC 5907) · Fleecy (NGC 4414) · Sombrero (M104) | 7; Sombrero 8; Fleecy 9 |
+| Smooth | Smooth and round · Lens-shaped (NGC 5866) · Giant with a soft glow (twins chosen where a credited photograph exists) | 8 |
+| Rings | Ring round a smooth core (Hoag's Object) · Collision ring (the Cartwheel) · Ring across the poles (NGC 4650A) | 11; 13 |
+| Lively | Ragged dwarf (NGC 4449) · Starburst (M82) · Blue compact dwarf | 12 |
+| Faint | Faint dwarf (Fornax) · Faint and wide (NGC 1052-DF2) · Ghostly giant (Malin 1) | 14 |
+| Together · Beta ? | Colliding pair (NGC 6670) · Tails (the Mice) · Long tail (the Tadpole) · Merging (NGC 6240) · Stripped (ESO 137-001) | 15 |
+| Beyond nature | Square spiral · Ring in a ring with jets · Arms both ways · Emerald and violet · Three dancing (Beta ?) | 9, 11, 14, 15 |
+| Yours | Where you left off · My galaxies · this project's galaxies | 1; My galaxies and this project's galaxies 7 |
+
+A start appears once its step can draw it, and says when its photograph is not in natural colours (the Cartwheel:
+"infrared colours").
+
+A start gives what its picture shows in Shape, Arms, Stars and dust and the galaxy's own extras, keeping locked values;
+never the Photograph, Map, name, strokes, drawn lines or a view you turned. A line offers "Bring back your own changes:
+Dust, Bar, the shells". As in the Planet Studio, the picture you click is what you get: it replaces your own changes on
+purpose, though the story line's record calls this a fault there (D379); Bring back and undo restore them.
+
+### Surprise me and variations
+
+- **Surprise me** picks a family at equal chance. Within it, the kind and each big dial follow real galaxies' spread,
+  and parts come at nature's rates.
+  - It changes what a start changes and keeps what is locked, saying so ("keeps 2 locked").
+  - Its ▾ ("Beyond real galaxies too") opens the zones past nature.
+- **Six variations** each carry a word ("bolder arms"). How different runs from "a little" (a tenth of each range) to "a
+  lot" (four tenths, an extra added or removed).
+- **Shuffle this step** changes one step.
+- **A dial with nothing left to drive** says so: "Kind moves nothing now · let them follow".
+
+### Before, history, snapshots
+
+- **Before ▾** (hold it, or B) shows the picture before your last change, or "as opened", or on a kept map "As the map
+  is".
+- **History ▾** names every change ("Bar: medium → strong"); 200 are kept.
+- **+ Snapshot** keeps a moment of this visit.
+- Whenever the picture is not your current design (Before, a hovered start or variation), a label says so: "Before your
+  last change", "Preview".
+- **My galaxies** (Start › Yours) keeps designs for every project. A saved picture dropped on the studio reopens its
+  design.
+
+Turning the view is not a change.
+
+### Find a setting
+
+A search box under the steps knows plain, old and astronomers' words: "bulge" finds The middle, "lens" Bright plateau,
+"pitch angle" Winding, "fantasy" Beyond nature.
+
+### Explanations
+
+- **Tips.** Each dial has a one-line tip with a small real photograph ("Bar, strong: like NGC 1300").
+- **What it is** says how common your galaxy is, colours included: common; uncommon (about 1 in 20); rare (about 1 in
+  1,000); not seen in nature.
+- **About this** gives up to six lines, in order: what you moved; what moved with it; "Yours, unchanged: winding 25°";
+  an odd mix ("Smooth round galaxies have no arms: yours keeps them, not seen in nature"); a rule followed ("with a
+  ring, all arms start evenly round it"); where to look.
+
+### Going beyond real galaxies
+
+There is no switch: every sliding setting has nature's band and a longer track, at least the band's width again beyond
+each end where the engine can draw it (else its tip says why). Past nature, arms can be angular or wind both ways, a bar
+can stand in a smooth galaxy, each kind of light can be coloured, and a galaxy can be ghost-faint or 1,000 times
+brighter in its middle. Nothing is forbidden; an odd mix gets one line.
+
+### The mock-up screens
+
+Four pictures (1 Start, 2 Shape, 3 Extras, 4 Photograph) and the road map (17 steps, five phases, four checks by your
+eye) come with this plan. The galaxy in them is drawn as today; new parts are outlines, camera pictures rough
+recolourings, times *estimates*.
+
+## 3. Every setting
+
+**Speed words**: **at once**; **a moment**, under about 2 s (an empty Speed cell); **seconds, once**, a new kind of
+part, shown as "about N s here" from your computer's test; **render**, final pictures only (times in section 4).
+
+**First** shows in the step; **▸** marks More settings, with the setting's group (at most six a group). [ ] is past
+nature; its outer limits are an *estimate* until their step tests the engine. A range without [ ] is the whole track,
+nature's band inside it; settings with no natural range (angles, Star systems, the camera, Brightness) have no band.
+L numbers are the links below, and Step is the build step.
+
+**Steps 1–4**
+
+| Setting | What it does | Range | Moves with it | Speed | Where | Step |
+|---|---|---|---|---|---|---|
+| **Step 1 · Start** | | | | | | |
+| Starting points | 30 pictures in 7 groups, then Yours | a choice | Shape, Arms, Stars and dust, own extras, except locked | a moment; seconds once | First | 1 on |
+| Mix with… | blends in a second start | 0–100 % | unlocked values | | ▸ | 17 |
+| Open a design | a file or saved picture | a file | everything | | ▸ | 17 |
+| Start from my drawing… | lines become arms and rings, colours strokes | a picture | | seconds | ▸ | 16 |
+| **Step 2 · Shape** | | | | | | |
+| Kind of galaxy | the master: 8 stops, smooth and round to ragged | stage −5 to 10 | middle, disc, winding, arms, bar's build, age, star birth, dust, edge (L1–L11) | a moment; seconds once | First | 7, 8, 12 |
+| Bar | old stars in a bar, in smooth galaxies too | none ↔ strong | arms at its ends, lanes, boxy middle, rings (L12, L16, L24–L27) | | First | 1, 7 |
+| The middle | its share of the light | 0–100 % | where arms start | | First | 1, 7 |
+| Size | across | 2,000–1,000,000 ly [500–3,000,000] | thickness, lane, winding, clusters (L3, L13–L18) | | First | 1, 3 |
+| Roundness | the middle face on | E0–E7 [E9] | | at once | ▸ Middle | 8 |
+| Middle's light | soft ↔ peaked | Sérsic 0.5–8 [0.3–12] | | at once | ▸ Middle | 8 |
+| Boxy from the side | round ↔ peanut | 0–1 | L16 | | ▸ Middle | 13 |
+| Bright point | none, star cluster, active core, quasar | 0–1,000 × the galaxy | jets; not metered (L17, L41) | at once | ▸ Middle | 8, 14 |
+| Thickness | length over height | 40–3 [100–1.5] | heights of stars and systems | | ▸ Disc | 7 |
+| Thick disc | | 0–60 % [100 %] | L15 | | ▸ Disc | 13 |
+| Bent edges | the warp | 0–4° [20°] | L33 | | ▸ Disc | 13 |
+| Flare | thicker far out | 1–3 × [6 ×] | | | ▸ Disc | 13 |
+| Edge | fading ↔ sharp ↔ bright outskirts | a track | L8 | | ▸ Edge | 9 |
+| Where it ends | | 0.6–1.3 R [0.4–2 R] | | | ▸ Edge | 9 |
+| Faint outer disc | with lone knots | 1–10 R [20 R] | | | ▸ Edge | 14 |
+| Lopsided | | 0–0.5 [0.9] | L9 | | ▸ Edge | 12 |
+| Bar's length | | 0.05–0.8 R [1 R] | ring places (L7, L25) | | ▸ Bar | 7 |
+| Bar's angle | | 0–180° | | | ▸ Bar | 7 |
+| Bar's ends | smooth ↔ bright | 0–1 | L6 | | ▸ Bar | 8 |
+| Small inner bar | | 0–1 | | | ▸ Bar | 8 |
+| Bright plateau | a glow round the bar | 0–1 | L12 | | ▸ Bar | 8 |
+| **Step 3 · Arms** | | | | | | |
+| Arms | the pattern's strength | none ↔ bold | young light, lanes (L28, L30) | | First | 3 |
+| How many arms | drawn ones counted apart | 0–12 [24 from step 9] | branching (L24, L27) | | First | 1 (new maps only), 3, 9 |
+| Winding | tight ↔ open | 4–40° [1–70°] | spurs (L3, L29) | | First | 1 (new maps only), 3 |
+| Tidy or fleecy | two long arms ↔ many pieces | 0–1 | evenness, old light, knots (L27, L28) | | First | 9 |
+| Where they start | bar's ends, middle, a radius | 0.03–0.6 R | L24 | | ▸ Course | 3 |
+| How far they reach | in radius, never by winding | 0.4–1.4 R [2 R] | | | ▸ Course | 3 |
+| Opening outward | | ±15° [±30°] | L29 | | ▸ Course | 9 |
+| Turning | which way | 2 ways | | | ▸ Course | 3 |
+| Width | and widening | thin ↔ wide | L29 | | ▸ Look | 7 |
+| Even or uneven | | 0–1 | | | ▸ Look | 3 |
+| Branching | | 0–1 | | | ▸ Look | 9 |
+| Spurs and feathers | at about 50° | 0–1 | dust feathers | | ▸ Look | 5, 9 |
+| Arms in the old light | | 0–1 | L28 | | ▸ Look | 9 |
+| Arm shape | curved ↔ angular | 0–1 | | | ▸ Odd shapes | 9 |
+| Corners per turn | | 3–8 [12] | | | ▸ Odd shapes | 9 |
+| Some wind backwards | as in NGC 4622 | 0–½ | | | ▸ Odd shapes | 9 |
+| Each arm | strength, start, reach, width, winding, gaps, name; hide one (strength 0); from step 16, draw one | a list | | | ▸ Each arm | 9 |
+| **Step 4 · Stars and dust** | | | | | | |
+| Age of the old stars | their colour | blue ↔ gold | L5 | at once | First | 5 |
+| Star birth | young light and pink gas | × 0.001–30 [100] | young stars, gas, knots, the wind's mark (L4, L20, L22, L32) | | First | 4 |
+| Dust | dimming, reddening | 0–4 × [10 ×] | lanes, feathers (L20, L38) | at once | First | 1, 5 |
+| Old stars | | 0–4 × | | at once | ▸ Amounts | 5 |
+| Young stars | | 0–4 × | | at once | ▸ Amounts | 4 |
+| Glowing gas | | 0–4 × | | at once | ▸ Amounts | 4 |
+| How faint | bright ↔ ghostly | 21–24 [28] mag/arcsec² | stars, knots per area (L40); after the meter | | ▸ Amounts | 14 |
+| Single bright stars | | 0–4 × | | at once | ▸ Amounts | 2 |
+| Knots | smooth ↔ chains | 0–1 | | | ▸ Star birth | 4 |
+| Knots' size | clouds 300–6,000 ly | small ↔ giant | L21 | | ▸ Star birth | 4 |
+| Where stars are born | middle ↔ arms ↔ everywhere | a track | the wind (L22) | | ▸ Star birth | 4, 12 |
+| Dust's layout | lanes, web, patches, chaos, nuclear spiral | shares | L11 | | ▸ Dust | 5 |
+| Dust lanes | thin ↔ puffy | 0–1 | L14 | | ▸ Dust | 5 |
+| Bar's dust lanes | | 0–1 | L26 | | ▸ Dust | 5 |
+| Dust above the plane | | 0–1 | L23 | | ▸ Dust | 13 |
+| Colours | natural, or chosen per kind of light | swatches | | at once | ▸ Colour | 5 |
+| Faint glow round it | the halo | 0–4 × | L37 | | ▸ Around | 14 |
+| Its size | | 1–10 R [20 R] | | | ▸ Around | 14 |
+| Star clusters round it | | 0–20,000 | L18 | | ▸ Around | 14 |
+
+**Step 5 · Extras**
+
+| Card | First settings | More settings | Speed | Step |
+|---|---|---|---|---|
+| Ring | Where (from the bar, L25); Tilt (up to across the poles, L35); Its light | own star birth, own dust, width, clumps, oval, off centre, spokes, tilt's direction (8) | a moment; seconds once tilted | 11, 13 |
+| Neighbour galaxy · Beta ? | Which; What happened (passing, head-on, falling in, across the poles, merging: L42); Stage of the meeting (L44) | size, in front ↔ behind, tilt, tails 0.2–6 R, one or two, bridge, star birth in tails, bends this galaxy, stirs the arms, torn apart (10) | seconds once, then a moment | 15 |
+| Swept by a cluster's gas · Beta ? | Strength; Direction; How long | tails' length, star birth in tails, gas cut short (3) (L43) | seconds once | 15 |
+| Leftovers and streamers | What (shells, streams, streamers); How many (1–20); Their light | spread, sharpness, knots (3) (L36) | seconds once | 14, 15 |
+| Jets and wind | Jets (0–3 R); One side ↔ both; Wind (from star birth, L22) | jets' brightness, knots, lobes, tilt; wind's width (5) | seconds once | 14 |
+| Little galaxies | How many (0–30 [100]); Their size; Which kind (Magellanic Clouds, dwarfs, a mix: L19) | distance 1–10 R; in a plane ↔ everywhere (2) | seconds once | 14, 15 |
+| Your own touches | Brush or Draw; What it paints (stars, star birth, dust, clear dust, old light, tint; arm, ring, lane, tail); Brush size (10–20,000 ly) | strength, softness, guide picture, clear (4) | | 16 |
+
+**Steps 6–7**
+
+| Setting | What it does | Range | Moves with it | Speed | Where | Step |
+|---|---|---|---|---|---|---|
+| **Step 6 · Photograph** | | | | | | |
+| Camera | 7 pictures of this galaxy | a choice | spikes, glow, colour, grain, sky | at once; Webb-like seconds | First | 5, 10 |
+| Brightness | over the automatic exposure | × 0.1–8 | | at once | First | 1 |
+| Spikes | from the camera (Hubble 4, Webb 6 + 2) | 0–1 | | at once | First | 5 |
+| Bring out faint light | natural ↔ deep | 0–1 | L37 | at once | ▸ Light | 5 |
+| Bright middle | burnt ↔ every detail | 0–1 | | at once | ▸ Light | 8 |
+| Glow | | 0–4 × | | at once | ▸ Light | 1 |
+| Sky | | 0–1 | | at once | ▸ Light | 5 |
+| Colour strength | | 0–2 × | | at once | ▸ Colour of the picture | 5 |
+| Colour balance | | ±1 | | at once | ▸ Colour of the picture | 5 |
+| Stars in front | | 0–4 × | | at once | ▸ Camera | 5 |
+| Far galaxies | | 0–4 × | | at once | ▸ Camera | 10 |
+| Camera grain | | 0–2 × | | at once | ▸ Camera | 5 |
+| Sharpness | | 0–1 | | at once | ▸ Camera | 10 |
+| Turn the picture | | 0–360° | | at once | ▸ Camera | 5 |
+| **Step 7 · Map** | | | | | | |
+| Star systems | held, joined by lanes | 0–5,000 | | at once | First | 1 |
+| Home | click, or "Put home here" | a place | | at once | First | 3 |
+| Where they lie | arms ↔ everywhere | 0–1 | | at once | ▸ | 3 |
+| Clear of the middle | | 0–1 | | at once | ▸ | 3 |
+| Other star systems | warns if realms hold systems | a button | every system | at once | ▸ | 3 |
+| Other names | | a button | | at once | ▸ | 3 |
+| Random numbers | look, systems, names | numbers | | at once | ▸ | 1 (new maps only), 3 |
+| Places | click to add | any | | at once | ▸ | 17 |
+
+**Counts**
+
+- **17 first settings**: Start 1, Shape 4, Arms 4, Stars and dust 3, Photograph 3, Map 2.
+- **66 under More settings**: 3, 17, 13, 16, 11 and 6.
+- **The cards**: the seven add 21 first settings and 35 more.
+
+**The links**
+
+A link reads only values above it in this chain, and a test holds that:
+
+> company (neighbours, a cluster's gas) → structure (middle, disc, bar, arms, rings) → stars, gas and dust → around
+> it and your own touches → photograph
+
+- **Firm**: geometry.
+- **Trend**: a band on the slider.
+- **Chance**: a frequency, used only by Surprise me, the variations and suggested cards.
+
+Sources marked * are from memory and are read again before their step.
+
+| # | What moves what | The real ratio or range | Kind | Source |
+|---|---|---|---|---|
+| L1 | Kind → middle's share | E 1; S0 0.2–0.5; Sa 0.25; Sb 0.15; Sc 0.07; Sd 0.03; Im 0 | trend | Laurikainen 2007; Graham & Worley 2008 |
+| L2 | Kind → kind of middle | round, Sérsic n 2–4, to Sab; flat, n < 2, from Sbc | trend | Fisher & Drory 2008 |
+| L3 | Kind, Size → winding | Sa ≈ 5°, Sab ≈ 9°, Sb < 15°, Sc 10–30°; ±7° at one kind | trend | Kennicutt 1981; Yu & Ho 2019 |
+| L4 | Kind → gas, star birth | gas per blue light 0.04 (E, S0), 0.12 (Sa), 0.21 (Sb), 0.29 (Sc), 0.36 (Sd), 0.66 (Im) | trend | Roberts & Haynes 1994 |
+| L5 | Kind → colour | B−V 0.90, 0.78, 0.64, 0.55, 0.48, 0.42 along the same kinds | trend | Roberts & Haynes 1994 |
+| L6 | Kind → bar's build | early long, flat, bright ends; late short, clumpy | trend | Martinez-Valpuesta 2007 |
+| L7 | Kind → bar length | early 0.2–0.8 R; late 0.05–0.35 R | trend | Erwin 2005 |
+| L8 | Kind → edge | fading 50 %, plain 21 %, brighter outskirts 38 % (overlapping) | chance | Gutiérrez 2011 |
+| L9 | Lopsided, ragged → off-centre bar, one main arm | — | trend | de Vaucouleurs & Freeman 1972 |
+| L10 | Kind, Size → smooth galaxy's shape, peak | axis ratio 1 − n/10; Sérsic ≈ 1 dwarfs, ≈ 4 ordinary, 5–12 giants | trend | Kormendy 2009; Graham & Guzmán 2003 |
+| L11 | Smooth kinds → central dust disc | 40–50 % | chance | Tran 2001; Lauer 2005 |
+| L12 | Kind, Bar → bright plateau | 61 % of barred, 38 % of unbarred S0; ≈ 1.3 × bar | chance, firm | Laurikainen 2013 |
+| L13 | Size → thickness | length ≈ 8 ± 2.4 heights in large discs; dwarfs thick | trend | Kregel 2002 |
+| L14 | Size → edge-on lane | a thin dark lane only above ≈ 120 km/s | firm | Dalcanton 2004 |
+| L15 | Size → thick disc | ≈ 2 × the thin height, 1.25 × its length | trend | Yoachim & Dalcanton 2006 |
+| L16 | Bar, Size → boxy middle | 45 % of edge-on bulges; 79 % of bars in massive galaxies, 12 % in small; 0.42 × bar | chance, firm | Lütticke 2000; Erwin & Debattista 2017 |
+| L17 | Size → bright point | commonest at 10⁹–10⁹·⁵ Suns | chance | Neumayer 2020 |
+| L18 | Size, Kind → star clusters | per unit light 0.5 (Sc, Irr) to 5 (cluster E); ~150 in the Milky Way | trend | Harris 1991 |
+| L19 | Size → little galaxies | Milky-Way-like hosts: 81 % no Magellanic Cloud, 11 % one, 3.5 % two | chance | Liu 2011 |
+| L20 | Star birth → young light, gas, dust | one quantity drives all; dust 1.4 × the stars' radius | firm | Xilouris 1999 |
+| L21 | Star birth, Size → knots' size | giant regions 100 pc to a few hundred, in light-years | trend | research for this plan |
+| L22 | Star birth per area → wind | M82 ~10 × the Milky Way; threads 2–4 kpc up | firm | Shopbell & Bland-Hawthorn 1998 |
+| L23 | Star birth → dust above the plane | threads 0.5–2 kpc up | trend | Howk & Savage 1997 |
+| L24 | Bar → arms | start at its ends (with a ring, evenly round it); two inner arms in 82 % of clear spirals | firm, trend | Buta 2013; arXiv 2410.07676 |
+| L25 | Bar → rings | nuclear ≤ ¼ bar (20 % of discs); inner ≈ 1 × (35 %); outer ≈ 2.2 × (16 %) | firm, chance | Comerón 2010, 2014 |
+| L26 | Bar → dust lanes | straight, on its leading edges | firm | Athanassoula 1992* |
+| L27 | Bar, neighbour → two tidy arms | 79 % of barred field galaxies, 67 % of paired, 32 % of isolated | trend | Elmegreen & Elmegreen 1982 |
+| L28 | Tidy or fleecy → old light in arms | tidy arms in old stars; fleecy arms young light only | trend | Elmegreen 2011 |
+| L29 | Arms → shape | wider outward (86 %); spurs at ~50° (83 % of Sab–Sc) | trend | Savchenko 2020; La Vigne 2006 |
+| L30 | An arm's cross-section | dust inside; young stars and pink regions just outside | firm | research for this plan |
+| L31 | Neighbour → arms, bridge, tails | two clean arms; bridge toward it, tail away; tails to ~110 kpc | trend | Toomre & Toomre 1972; Hibbard 2001 |
+| L32 | Encounter → star birth | ~× 2 in close pairs, × 10 and more in mergers | trend | Ellison 2008*; Sanders & Mirabel 1996* |
+| L33 | Encounter → warp | S-warps in 40 % of late edge-ons, ~4° | trend | Reshetnikov & Combes 1998 |
+| L34 | Head-on → collision ring | ring of star birth, middle off centre, spokes | firm | arXiv 2006.14314 |
+| L35 | Across the poles → polar ring | ~0.5 % of S0s (~5 % corrected) | chance | Whitmore 1990 |
+| L36 | Falling in → shells | 22 % of luminous ellipticals | trend | Tal 2009 |
+| L37 | Bring out faint light → developing | halo ~1/150 of the middle: a deeper stretch | firm | Foster 2014; Lupton 2004 |
+| L38 | Dust → reddening | blue dimmed 1.34 ×, red 0.75 × as much as green | firm | Cardelli 1989 |
+| L39 | Surprise me → kinds | families equally; kind across the family; real spreads; field 80 % spirals, 10 % S0, 10 % E | chance | arXiv 2410.07676; Dressler 1980 |
+| L40 | How faint → stars, knots per area | ordinary discs ~21.7 mag/arcsec²; faint 23–24; faintest wide ones 24–28 | trend | Freeman 1970; van Dokkum 2015 |
+| L41 | Bright point → jets, exposure | active core ~ the galaxy's light; quasar 10–1,000 ×; jets one-sided near their axis | trend, firm | Bahcall 1997*; Blandford & Königl 1979* |
+| L42 | What happened → leftovers | each kind leaves its marks (L31–L36); merging tears the discs and starts a burst | firm | L31–L36 |
+| L43 | Cluster's gas → one-sided tails | tails behind with new stars; gas cut short facing the flow | trend | Sun 2007*; Poggianti 2017* |
+| L44 | Stage → tails, torn discs | tails grow a few hundred million years, then fade; lopsidedness measured on NGC 6240, the Antennae, NGC 6670 | trend | Toomre & Toomre 1972; measured before step 15 |
+
+## 4. How the galaxy is made
+
+### Parts
+
+A design is a list of parts, each with a number never reused and its own pattern. Values are stored as worked out,
+marked where set by hand or locked.
+
+| Part | In a photograph | How many | Carries star systems |
+|---|---|---|---|
+| The middle | round or flat old light; the bright point | 1 | yes, outside its heart |
+| Disc | thin and thick discs, edge, warp, flare, faint outer disc | 0–1 | yes |
+| Bar | old light, bright ends, straight lanes; plateau | 0–2 | yes |
+| Arm pattern | tidy, many-armed, fleecy or angular arms over a radius range | 0–1 | yes |
+| Young light, regions, dust | star clouds, pink regions, lanes, feathers, webs | layers | no |
+| Ring | nuclear, inner, outer, collision-like, polar | any | yes |
+| Company | neighbours (a list), a cluster's gas | any | neighbours, tails |
+| Around it | shells, streams, streamers, jets, wind, halo, clusters, little galaxies | any | no |
+| Your own touches | strokes; drawn arms, rings, lanes, tails | any | drawn arms, rings |
+| Photograph; Map | camera and developing; systems, home, names, places | 1 each | — |
+
+### Causes and links
+
+**Big dials set worked-out values.**
+
+- Links change only values not set by hand.
+- A worked-out value is the start's value, moved by each driving dial (in log space for sizes) and clamped: a barred
+  spiral moved toward open arms keeps its bar.
+- The engine reads stored values alone, so links can be retuned without touching kept galaxies.
+
+**One control owns each visible thing.**
+
+| Thing | Its one owner |
+|---|---|
+| a ring's place and tilt | the ring's card |
+| the bright point | Shape (the jets read it) |
+| colour | Colours, per kind of light (Age, Star birth and the camera only feed or develop it) |
+| the wind | its card |
+| the arm count | How many |
+
+**Arms with a bar.**
+
+- With three or more arms, two start at the bar's ends and the rest between them, at the same radius.
+- Arms removed by the count keep their edits, hidden.
+- A link never lowers the count where held systems lie.
+
+### Seeds and what is stored
+
+**Seeds and patterns.**
+
+- Three seeds: look, star systems, names.
+- Each part's pattern comes from the look seed and its number, so **New random details** changes only that part.
+- A neighbour is a design of its own, one level deep.
+- Strokes and drawn lines are kept in light-years in the galaxy's frame, in a project file named by its content.
+
+**What is stored.**
+
+- the design record (section 9; about 5–15 KB);
+- a face-on picture made at Use or Apply, for computers without 3D graphics;
+- the draft, as changes over its starting design.
+
+### The quick and the full picture
+
+1. **While a dial moves.**
+   - On a card: the 3D at low detail, about 0.6 million pixels, scaled up.
+   - In software, for settings in the plane: the flat quick picture, laying the face-on maps through the camera with the
+     middle and bar along each ray, in the 3D's colour, meter and display code: 13 ms at 960 × 560, 46 ms at
+     1,916 × 1,118, 48 ms tilted; the maps repaint at 512² in 0.16 s (all *measured*).
+   - For settings off the plane: a 3D draft (0.5–1 s), with outlines following the finger.
+2. **At rest.** The 3D develops up to 40 samples from 2,048² maps. The quick picture stays until the 3D is cleaner
+   (about 4–6 samples), then one cross-fade.
+3. **Check the detail.** 512 × 512 at full size and detail (2–4.5 min in software).
+
+Variations, hovers and snapshots use a small lane of their own (256² maps, about 50 ms each).
+
+The match is checked at four views, barred and elliptical included, at every step that adds a part: ring means within 3
+levels of 255, blue over red within 0.03.
+
+### Speed tiers and waits
+
+Each setting lists the tiers it touches; its speed word is the slowest one's.
+
+| Tier | Holds | Word | Wait |
+|---|---|---|---|
+| develop | brightness, faint light, bright middle, colour, glow, grain, sky, spikes, stars in front, sharpness, turn | at once (*estimate* until step 2 times it) | under 0.1 s; gathered light kept |
+| light | amounts, roundness, peak, bright point, colours, age, how faint | at once | quick picture 13–48 ms (*measured*); the 3D restarts |
+| height | thickness, thick disc, boxy middle, dust above the plane, halo | a moment | a 3D draft, 0.5–1 s without a graphics card |
+| maps | arms, bar, rings, plateau, dust patterns, knots, strokes, patterns | a moment | 0.16 s at 512² dragging; 1.46 s at 2,048² at rest (*measured*) |
+| content | stars as points, clusters, brightest stars | a moment | 5,000 systems in about 10 ms (*measured*) |
+| program | which kinds of part exist; the look | seconds, once | first draw about 1.0 s (map), 0.4 s (volume) (*measured*); Windows unknown |
+| off-plane | broad haze round shells, streams, tails | seconds, once | 1–3 s |
+| systems | count, places, seeds, home, held list, carriers' shape values | at once | about 10 ms (*measured*) |
+| render | size, quality, depth, format, marks, background | render | below |
+
+| Final picture, without a graphics card | Time |
+|---|---|
+| One 3D sample, 1,100 × 690, render detail | 5.0 s edge on, 9.5 s at 25°, 12.4 s face on (*measured*) |
+| Export frame 958 × 559, 32 samples | 87 s (*measured*) |
+| Export frame 1,916 × 1,118, full detail | about 5.5 min |
+| A2 poster, 300 dpi, Good | 9–20 h |
+| A0 poster, 300 dpi, Good | 35–80 h; on a card perhaps 10 min to 1½ h (a guess of 50–300 × faster) |
+| 6-second film, 1,916 × 1,118 | about 14 h as today's draft; 33–65 h at full detail |
+
+Nothing is promised until your computer is timed.
+
+### The look: texture at every scale
+
+**Light belongs to things.**
+
+- Young light is a hierarchy: complexes of 1,000–6,000 ly hold groups of 100–1,000 ly, which hold clusters of 10–100 ly.
+- It lies in chains just outside the arms' lanes; the largest pieces are a list, and about 30–50 % stays smooth.
+- Sizes are in light-years, never scaled with the galaxy as today.
+- Glowing regions follow a power law (about L⁻², from memory), 30–3,000 ly across, some as rings round a cavity, with
+  white-blue hearts.
+
+**Dust is placed by the young-light chains.**
+
+- Lanes on the arms' inner edges, feathers at about 50°, a web into the middle, dark clouds, bar lanes, nuclear
+  spirals.
+- Widths in light-years come from M51 and NGC 1300, with an edge-sharpness measure. The middle's swirl goes.
+- Not kept before: thin threads ("cracked mud", D381) and dust as thin as young stars (an orange line, D380). Placement,
+  widths and edges are new. Two trials.
+
+**Colours come from star populations**: old, middle-aged, young, newborn. Each carries light in camera bands from a
+table by age (blue to near-infrared, the pink hydrogen line, 1–5 µm for Webb-like), and dust dims each band.
+
+**Detail at every scale.**
+
+- Patterns reach down to the pixel, star classes go from 8 to 12, and close maps are made per tile.
+- The dust's second lookup is turned and scaled, so it never repeats.
+- Outskirts get lone knots and arms that break up.
+- Tails and streams are tubes along curves, with knots; shells are caps with sharp edges; jets and wind are cones; the
+  3D texture keeps only broad haze. Proved on 1:1 A2 crops beside NGC 474 (step 14) and the Tadpole (step 15).
+- A little galaxy wider than about 40 px on screen is drawn as a small galaxy of its kind, not a point (step 15).
+
+**One exposure per design**, metered face on from spread-out light only (not the bright point or single stars), serves
+every view, tile and frame, so elliptical middles do not burn and faint tails stay (a curve metered on mean light once
+burnt the edge-on view, D380). Two trials of light scattered by dust come only if lane edges stay orange, judged beside
+NGC 891 and NGC 4013. How faint acts after the meter, dimming the galaxy against the sky, the stars in front and the far
+galaxies, so a faint galaxy stays faint.
+
+### Cameras and developing
+
+**Developing** covers exposure with Brightness, black level, a soft stretch, roll-off, colour, glow, sharpening and
+dithering. It reproduces today's picture for older galaxies. A second store for the gas's light keeps colour changes
+instant (about 20 bytes a pixel).
+
+**The sky and camera pass** runs per tile in whole-picture coordinates, so there are no seams. It draws stars in front,
+one spread per camera (the core in the picture's own pixels, only halo and spikes scaling); spikes (Hubble 4, Webb 6 +
+2, ground 4 with fringes); the sky's level; noise in linear light before the stretch (photon noise from signal and sky
+plus a floor, correlated over 1–2 px for Hubble-like); and far galaxies with shapes, behind a transparency per colour.
+
+**Webb-like** gathers its light again from the band table (risk 14).
+
+### One final path
+
+One tile engine (prepare, meter, sample a tile) serves Render…, Save as a picture…, shots, the map's Export (every pass
+and SVG frame), posters, zoomable pictures and films.
+
+- **One exposure**, metered once. Films meter each camera key and ease between keys on a log scale.
+- **Full detail**: 4,096² maps and close maps per tile.
+- **Bands stream** to the writers (under about 256 MiB; structure in strips under 20 MiB). Nothing holds the whole
+  picture.
+- **Sizes**: Screen to 16K, A4–A0 and US papers at 150 or 300 dpi, custom to 400,000 px, zoomable to 10,000 million
+  pixels. A size past the view's detail is marked soft.
+- **Depth**: 8-bit dithered by default; 16-bit PNG and TIFF (BigTIFF past 4 GB); raw light as float TIFF. Map marks
+  are blended at the same depth. The design is kept in the PNG's text.
+- **Quality**: Quick 48, Good 128, Best 320, or Until clean. Until clean judges noise after the stretch per 16-px
+  block, with a common minimum and neighbours within 2×, so no tile edges show.
+- **Before**: three test tiles time the job; the disk is checked, with factors measured for 16-bit.
+- **During**: time left, the progress label, Stop and Resume through a journal of finished tiles.
+- **The map's own render** stays at most 12,000 px, because the map decodes it whole. Its raw light is kept (decision
+  4), and re-developing is a button. A render without raw light (older renders, or over 4,000 px) is marked "developed
+  differently: render again" when the developing changes.
+
+### Memory and the graphics card
+
+| State | What it holds | About |
+|---|---|---|
+| Studio at rest | layers at 2,048² (64 MiB), old light (16 MiB), scratch (< 20 MiB), the 3D at screen scaling (70 MiB at 1×, 160 MiB at 1.5×), close maps (≤ 4 × 43 MiB) | 200–450 MiB |
+| + off the plane; + each neighbour | haze and an occupancy grid; layers and points | + 20 MiB; + 64 MiB |
+| A final job | 4,096² maps (256 MiB), bands (≤ 256 MiB) | 500 MiB |
+| Job beside the studio | the job and the flat quick picture | 600–700 MiB |
+
+- **Fitting.** The computer test allocates the worst set and records what worked. A ladder then degrades by itself,
+  with one plain line: fewer close maps; 1,024² maps while dragging; a smaller picture; the flat picture.
+- **Windows.**
+  - Samples are cut into strips of at most about 100 ms, paced by sync objects, because Windows resets a card busy about
+    2 s.
+  - Emitter loops are bounded and culled per ray.
+  - Programs build in parallel where offered, and a worst-case program joins the computer test.
+- **Sharing.**
+  - The map's 3D view pauses while the studio is open.
+  - During a final job the 3D waits; the flat picture follows only if it costs under 10 % (measured at step 6).
+  - After a lost card the studio rebuilds and keeps the draft.
+  - One fine-filtering rule applies everywhere.
+- **Neighbours.** Each Together start shows its time and "slower"; close maps only for the nearest galaxy; neighbours'
+  points capped; a warning past three neighbours; a two-galaxy fixture in the computer test.
+
+## 5. How it fits the rest of the app
+
+### Opening, closing, keys
+
+As in section 2; the guard covers undo, redo, Delete, Ctrl+E, Ctrl+D, Space, "," and ".", and Alt+1 to Alt+5 (they
+switch the page behind the studio). The draft is written on every change.
+
+### Kept maps and versions
+
+- **Today's galaxies keep their shapes, star systems and names on today's code, byte for byte; their look follows
+  decision 1.** Fingerprints are taken first; then the code moves, unchanged, to a frozen place.
+- **Generators have versions** (shape, star systems, names), recorded at creation, never changed by an edit and frozen
+  once released; a new setting's default changes nothing, or a version is cut.
+
+**Looks (decision 1).**
+
+- **(a) Each galaxy keeps its look** until you press Bring up to date, which shows before and after. This needs 3–4
+  frozen copies of the look's program, and older galaxies keep today's faults until then.
+- **(b) Recommended: looks follow the app**, as planets' looks do and as the last three galaxy changes did.
+  - Shapes, star systems, names and kept renders stay frozen.
+  - Each look change is shown to you first.
+  - Fingerprints are renewed only with a decision entry.
+- **In both**, a look never changes with a dial move. An older galaxy in the studio keeps its look until you take the
+  new one ("Made with the older look · See the new look"), as its own undo step.
+
+### The Milky Way and Galactic Ages
+
+- **The Milky Way** stays as made: Reid's arms and 33 places. Under (b) it takes approved looks, shading only, shown to
+  you first.
+- **Make a galaxy like this one…** (step 9) uses a frozen copy of Reid's arms, keeping every system's number, name and
+  place.
+- **Galactic Ages** keeps its places, star systems and names, and its tests pass at every step; its look follows
+  decision 1.
+
+### Star systems ride the galaxy
+
+1. **A system is its number**, with its own random numbers, so a new count changes no other.
+2. **Carriers.** Systems ride the disc, the arms, the bar, the middle beyond its heart, rings, the plateau, tails and
+   neighbours, each picking one by rendezvous hashing on carrier numbers, weighted by the systems settings and the
+   parts' presence and extent, never by light or look.
+3. **Realms stay whole.**
+   - Held systems never switch to an added part.
+   - A removed carrier's held systems move, realm by realm, to the nearest remaining carrier.
+   - Apply's line comes from the result, with split realms drawn red; there should be none.
+   - Realms are drawn while a kept map is edited.
+   - Without it, a fifth arm breaks 8 of 12 realms (*measured*).
+4. **A system keeps its place in its carrier**: along, across and up. One degree more winding then moves the median
+   system 4,900 ly and keeps 92 % of its five nearest neighbours, against 27,900 ly and 10 % with today's placement
+   (*measured*).
+5. **Fading carriers** let systems slide to a smooth place (measured before step 8; the mark: 80 % of neighbours kept
+   from Sb to E0).
+6. **Generated pieces are never carriers.** New random details moves systems by one piece's spacing at most.
+7. **Only Other star systems moves everything**, and it warns first. Held and laned systems are always kept, and
+   numbers are never reused.
+8. **The arms' push is ported**, so studio galaxies' systems lie on the drawn arms.
+
+### Realms, lanes, names, undo
+
+- **Holders and lanes** are keyed by number and drawn at current places. Home is 0; places start at 1,000,000.
+- **System names** come from a frozen copy of today's syllables.
+- **Arm and ring names** come from the names seed and the part's number, and are kept when other parts change. A fleecy
+  pattern has one name; a smooth galaxy has none; renames are stored. Older galaxies keep today's arm names.
+- **The studio's undo** is kept with the draft.
+- **The project** sees Use or Apply as one step, with the shots' cameras scaled in it.
+- **Each Look… change** is one step, written as set by hand.
+- **Re-developing a render** is one step, and keeps the old file.
+
+### Look…, Render… and the map's buttons
+
+- **Look…** keeps its sliders. On studio galaxies they write the design ("Bulge and bar" reads "The middle").
+- **Without 3D graphics**, older galaxies are painted as today, and studio galaxies draw their stored face-on picture.
+  The old painter refuses studio designs.
+
+| Galaxy | Buttons on the map |
+|---|---|
+| Studio galaxy | Edit the galaxy… · New random details (systems stay) · Other star systems (warns) · Look… · Render… |
+| Older custom galaxy | Edit the galaxy… · Another galaxy (seed N+1) · Look… · Render… |
+| The Milky Way | Other star systems (seed N+1) · Look… · Render… · Make a galaxy like this one… |
+
+### Where every feature goes
+
+| Feature today | Afterwards |
+|---|---|
+| Milky Way card | unchanged, first |
+| Custom galaxy card (systems, 1–8 arms, winding, radius, seed, bar) | opens the studio; the six fields under "Make one now", making today's kind |
+| Another galaxy; Other star systems | unchanged on older galaxies and the Milky Way |
+| Look…: sliders, As at first, the out-of-date note, atlas marks, lines, colours, lettering, realms | kept; on studio galaxies the sliders write the design |
+| Render… (×1–×4, 48/128/320 samples, Stop, 3D view ↔ render) | final path, estimate, Resume, Until clean; ≤ 12,000 px |
+| The render seen flat; the 3D view with close maps | unchanged; paused while the studio is open |
+| Shots: PNG, TIFF, MP4, WebM | full detail, one exposure; kept shots export sharper and without flicker from step 6 (you are told once); "Draft (as today)" gives today's result |
+| Export passes (all eleven); SVG frames | the galaxy drawn once a frame for all |
+| Posters and zoomable pictures | switched on for galaxy maps |
+| "How the stars look…" in Properties | kept, plus "Edit the galaxy…" (on the Milky Way, "Make a galaxy like this one…") |
+| "How the stars are drawn…" and legend; star finder; the map's note | unchanged, checked in step 1 |
+| Holders, lanes, realms; star panel; maps list | unchanged; systems ride |
+| Arm names on the map and in exports | older galaxies as today; studio arms named per part |
+| Flat painter; Help's computer test | as above; the test gains a galaxy part |
+| Galactic Ages | places, systems and names unchanged, fingerprinted; look per decision 1 |
+| Transparent background; grain against banding | unchanged |
+
+## 6. Testing
+
+### Anchors and pass bands
+
+Every picture is resampled to a half-light radius of 220 px and passed through one JPEG (quality 85). Crops are
+recorded, and knots count from 3 px. The figures were *measured* by the planning's scripts (now in
+`docs/research/galaxy-studio/tools/`), run again here.
+
+| Measure | Real spirals, same scale (M51, M101, NGC 1300, NGC 4414) | Today's spirals | Use |
+|---|---|---|---|
+| Fine detail (light varying at 2 % of the half-light radius) | 0.137–0.199 | 0.040 | gates |
+| Star-forming knots per half-light radius squared | 73–192 | 22–24 | gates |
+| Largest knot over the median | 5.2–13.1 | 4.1–5.0 | gates |
+| Dark share (dust) | 0.214–0.314 | 0.055 | gates |
+| Middle's colour, blue over red | 0.82–0.90 | 0.64–0.85 | gates |
+| Spectrum slope | −2.40 to −2.60 (1,280 px) | −3.00 to −3.12 | informs until recomputed |
+| Outer colour; large-scale colour variety | 0.85–1.35; 0.15–0.23 | 0.97–1.13; 0.15–0.16 | informs (today passes) |
+
+**New measures (step 4a)**: small-scale colour variety; pink and blue knots; the slope of knot sizes; dust as darker,
+redder features along the arms; arm contrast; the outskirts at 1.6–2.6 half-light radii, point sources apart.
+
+**Per kind**:
+
+- **Smooth**: Sérsic index, ellipticity, contour shape, colour gradient, clipping, clusters.
+- **Rings**: ring over middle, width, clumps, gap.
+- **Edge on**: lane edges' colour, clumpiness, light above the plane; lane depth 0.87 against NGC 5907's 0.88.
+
+Each kind needs at least four credited twins at 1,280 px or more.
+
+**Controls.** Fractal noise and white grain must fail every gating measure (grey noise passed 6 of 7 old bands,
+*measured*); a measure they pass only informs.
+
+**The rule.** A start passes when each gating measure lies within its twins' range widened by a quarter, at default
+settings, **and** your eye agrees on the contact sheet.
+
+### Your eye and the blind sheet
+
+- **The blind sheet** comes at steps 4, 5, 9, 10, each kind's step and the end. It is unlabelled, at 1,916 × 1,118 with
+  1:1 crops, and mixes renders with photographs you have not seen. Its score informs your verdict and does not replace
+  it. Once a Windows build exists (decision 6), one of its pictures is made on your computer, to judge your graphics
+  card's smoothing too.
+- **The 1:1 kit** puts arm, inter-arm and middle crops beside Hubble's full M101 and M51 at the same light-years a
+  pixel, at steps 5, 6, 9, 10 and the end.
+- **The approved starts** are measured again at every step that changes the look.
+
+### Every setting moves the picture
+
+Each setting, moved from lowest to highest, must change the picture beyond a floor, at the Tilted view and at its own
+view. In-plane settings are checked on the quick picture (about 0.2 s each); 3D-only ones on 480 × 300 stills (11 s
+each, *measured*).
+
+### Variety: the chorus line
+
+Surprise me's pictures are compared as 256-px thumbnails, with one framing and camera, on:
+
+- outline (axis ratio, concentration, asymmetry);
+- structure (Gini, M20, 1–4-arm strength, fine detail, dark share);
+- colour.
+
+Each measure is scaled by the real kinds' spread, counting only the families built so far (at step 7, spirals). To pass:
+
+- the median distance is at least the real median;
+- no pair is closer than the real tenth percentile;
+- "a lot" variations differ by at least a quarter of the median;
+- after 1,000 random runs of dials, locks, set-by-hand values, Surprise me and variations, the six variations still pass
+  these marks (a unit test).
+
+Today's way gave 10.5 distinct pictures in 16 (*measured*).
+
+### Reach
+
+Moves are counted with every click from the first screen, for each kind in the pictures and a few beyond (*estimate*
+until scripted: 2 to 7, 4.2 on average for the first 19). Each kind passes within 7 moves of the default and 1 move of
+its own start, and each scripted kind must end inside its twin's band.
+
+### Speed, sameness and kept maps
+
+**Speed budgets in software**, timed before and after:
+
+- open to first picture ≤ 10 s;
+- quick picture ≤ 50 ms at 960 × 560 and ≤ 0.1 s at 1,916 × 1,118;
+- developing ≤ 0.1 s;
+- a shape change ≤ 2 s; a new kind of part ≤ 3 s;
+- a variation ≤ 0.1 s;
+- each draw ≤ 100 ms.
+
+Card budgets follow your computer test.
+
+**Sameness.** Three launches render identically; tiles must stay within 0.5 of 255 of the whole (0.27 today; both
+*measured*).
+
+**Kept maps.** Fingerprints (section 9) cover the Milky Way (600 and 3,000 systems) and three custom galaxies (4°; 14°
+with no bar; 8 arms), with still pictures at three views.
+
+### In the app
+
+Interface steps use the studio's ids and a hook for tiny renders (1–2 samples, 256 px). They cover opening from the New
+map page and a map; a start, a dial, undo, Before, a snapshot, Surprise me; Use, and Apply with realms; keys, Escape,
+the draft; exports read back (PNG, 16-bit PNG, a small zoomable picture); the Milky Way card, Make one now, the flat
+fallback, credits.
+
+Every screen is shot at 1,916 × 1,118. The budget test counts each step's first settings and open card (at most four)
+and the first visit's controls (at most 24, by section 2's rule).
+
+### Fast checks and the browser kit
+
+| What | When | Time |
+|---|---|---|
+| Type check, `npm test` (designs, keys, links, chain, marks, riding, round trips, budget, fingerprints, credits), build, a look on fixed views | every part | minutes |
+| The every-setting sweep | steps adding settings | minutes |
+| The look kit (measures, contact and blind sheets, regression) | steps changing the look | about 11 min |
+| The galaxy workflow step, alone | steps 1, 3, 6, 7, 9, 15, 17 | about 10 min |
+| Windows build | steps 2, 8, 15, if you agree | — |
+
+Long suites never run unless you ask; the look kit and the workflow step run only if you agree (decision 10), on a
+snapshot of the code.
+
+**Disk.** One draft per map. Raw light per map, removed with its render. Resume files deleted when done. About 6–8 MB of
+shipped pictures.
+
+## 7. Build steps
+
+Each step is something you can see and try, split into one-session parts. The riskiest come first: the studio's layout,
+speed on your card, realms that stay whole, then the look. The road map groups them in five phases: 1–3, the studio, the
+speed, the star systems; 4–6, the look and big pictures; 7, choosing; 8–14, more kinds; 15–17, beyond.
+
+| # | What is built | You see at its end | What is measured | Sessions |
+|---|---|---|---|---|
+| 1 | **The studio opens on today's galaxies.** 1a: a record proving today's galaxies never change; their code kept apart; the studio's layout, opened from the New map page, the map and its properties; "Beta ?". 1b: the studio's own undo; the map's keys kept out of both studios; Escape; work kept on closing, in both; Use, Apply (until step 3, never below a kept map's highest held star system, saying why); the note after closing | the studio with today's galaxy and today's six settings (arms, winding and pattern number for new maps only until step 3); your work survives closing; Delete no longer reaches the map | today's galaxies unchanged to the pixel; a click-through test with tiny pictures | 2 |
+| | **-> You confirm the studio's layout** (step 2 goes on meanwhile) | | | |
+| 2 | **Fast on any computer.** 2a: the picture while you drag (the 3D at low detail on a graphics card; without one, a flat quick picture); brightness changes without starting again. 2b: drawing in short slices so Windows never stops the graphics card; recovery if the card resets; the computer test | dials that follow your finger; "about N s here"; you run the test | the quick and the sharp picture agree from four views; each slice within its time | 2 |
+| 3 | **Its own record; star systems stay.** 3a: its own record and settings list; arm names; a face-on picture for computers without 3D (seen: arm names on a new galaxy; that picture with 3D off). 3b: realms kept whole; star names that never change; the Map step; arms from the bar's ends, reaching apart from winding; every arm showing; New random details | realms twist and stay whole; all 8 arms show; Apply names what moves | no held system cut off; 80 % of neighbours kept for 1° of winding; 500 random designs, past-nature ends included | 2 |
+| 4 | **The look, part 1.** 4a: the judging kit, which plain noise must fail, new measures. 4b: star clouds of every size in light-years; pink regions in chains | the honest gap sheet beside Hubble's; then arms as chains of star clouds | knots, sizes, fine detail against the real bands | 2 |
+| 5 | **The look, part 2, and the look check.** 5a: dust placed by the star clouds; colours from star ages. 5b: the camera's stars, sky and grain; one brightness setting for every view; dust lanes' edges. 5c: the blind sheet; older galaxies before and after | the new spiral beside M51, M101, NGC 1300, NGC 4414; a blind sheet | every measure that must pass; the dust lane seen edge on; plain noise fails | 3 |
+| | **-> You confirm the look** (the plan waits); decision 1 is asked here, with pictures | | | |
+| 6 | **Big clean exports.** 6a: one way to make every finished picture: renders, posters and zoomable pictures. 6b: shots, export layers and vector pictures through it; "Draft (as today)". 6c: deeper colour (16-bit) and the unprocessed light. 6d: Stop and Resume, estimates, the progress label, the Save sheet. 6e: Until clean, the map's photograph, the 1:1 check | a sharp A2 Milky Way poster at 1:1; a zoomable picture; a 16-bit file | pieces match the whole; files open again; estimates within 30 %; the studio and a big picture sharing the graphics card | 5 |
+| 7 | **Dials, links, starts, Surprise me, variations.** 7a: bands, ticks, tipping marks, "set by hand", locks; What it is, About this, Find. 7b: spiral starts, Surprise me, variations, snapshots, Before, History, My galaxies and this project's galaxies | Kind sweeping from big middle to loose arms, all together; a Surprise me sheet | every setting moves the picture; links; variety; at most four choices a screen | 2 |
+| | **-> You confirm the variety sheet** (step 8 goes on meanwhile) | | | |
+| 8 | **Round and lens-shaped.** 8a: smooth round shapes in 3D, their light from a table made once per peak; the drawing programs for each kind; Windows' rules for them (seen: a plain round galaxy in 3D, from above and from the side). 8b: smooth, lens-shaped, giant and Sombrero starts; systems sliding with the kind | four new starts beside their twins | bright middles without blotches (Sérsic 4 and 8, at 1, 8 and 40 samples); burnt-out pixels under 0.5 %; how long the drawing programs take to prepare (Windows build) | 2 |
+| 9 | **The new way of drawing arms.** 9a: the approved look, reproduced (seen: the step-5 spiral drawn the new way beside the approved one). 9b: fleecy, branching, 24 and angular arms; Each arm. 9c: older galaxies' new look; Make a galaxy like this one… | fleecy and square spirals; your older galaxies before and after | within one level in 255 of the approved look; star systems on the new arms | 3 |
+| | **-> You confirm the new way of drawing arms and your older galaxies' new look** | | | |
+| 10 | **Cameras.** 10a: ground, amateur, old plate, atlas print; far galaxies. 10b: Webb-like, or left out | one galaxy through each camera | spikes; noise against brightness; no seams | 2 |
+| 11 | **Rings.** 11a: nuclear, inner, outer; the Ring card; suggested cards. 11b: collision-like and Hoag-like rings | Hoag-like and Cartwheel-like galaxies | ring sizes against the bar; ring measures | 2 |
+| 12 | **Ragged galaxies and starbursts.** 12a: old light apart; off-centre bars. 12b: star birth in the middle or scattered | Ragged dwarf, Starburst, Blue compact dwarf | beside NGC 4449, M82, a blue compact dwarf | 2 |
+| 13 | **From the side.** 13a: warps, flares, thick discs, peanut-shaped middles. 13b: dust above the plane; polar rings; the glow round the middle | warped and peanut edges; a polar ring | beside NGC 891, NGC 4013, NGC 4650A | 2 |
+| 14 | **Around it, and faint galaxies.** 14a: halo, clusters, little galaxies, How faint, faint starts. 14b: sharp shells and streams; jets; wind. 14c: the bright point up to a quasar | faint outskirts; M82's wind; Fornax- and Malin-1-like galaxies; a quasar | the faint outskirts brought out; beside NGC 474, M87, Fornax, DF2 | 3 |
+| 15 | **Encounters, Beta ?** 15a: neighbours, What happened, Stage, placing. 15b: tails and bridges with knots; torn discs, with chaotic dust where the discs overlap. 15c: a cluster's gas. 15d: the Together starts, timed on your card | the Together starts beside NGC 6670, the Mice, the Tadpole, NGC 6240, ESO 137-001 | how lopsided they are; memory and time per start (Windows build) | 4 |
+| 16 | **Your own touches.** 16a: brushes, with Tint. 16b: drawn lines; your drawing as a start | painted arms with knots and lanes; your sketch as a galaxy | painted strokes stay on the galaxy when it changes; the same at every size | 2 |
+| 17 | **Mix, handles, places, pictures that reopen, films.** 17a: Mix with…, handles, places. 17b: films with smooth exposure | two starts mixed; a film round the galaxy | the beyond-nature galaxies reached in the counted clicks | 2 |
+
+### How each step is done
+
+**Every part:** a new session on the branch `claude/epic-hawking-sii9jx`; the fast checks and a look at fixed views,
+before and after; a decision entry (D383 is this plan; parts take D384 on) and `docs/DEVELOPMENT.md` brought up to date;
+commit and push with `[skip ci]`; fingerprints for anything a user could keep.
+
+**Only where section 6 says:** the look kit, the sweep, the workflow step and Windows builds.
+
+**Totals:** 17 steps in 42 one-session parts; about 42 sessions (*estimate*; 39–47 likely).
+
+## 8. Risks and what I am not sure of
+
+1. **Your graphics card is unmeasured.** *Proof:* the computer test on a Windows build at step 2. *Fallback:* software
+   is the floor; estimates say "not timed on this computer".
+2. **Windows program builds and its 2-second limit.** *Proof:* the worst-case program at step 2; families timed at
+   step 8. *Fallback:* smaller programs; more strips per sample.
+3. **Glitter, not stars.** Two trials so far gave grain of one size. *Proof:* the kit with its controls, and your eye at
+   steps 4 and 5. *Fallback:* two trials per question, then the second approach (decision 8).
+4. **Dust stays the largest gap**; earlier dust read as "cracked mud". *Proof:* the dark share, the edge measure and
+   your eye beside M51. *Fallback:* the learned statistics.
+5. **The camera's sky and noise may not read as a photograph.** *Proof:* the blind sheet at 1:1. *Fallback:* Natural
+   colour as default.
+6. **Sameness.** *Proof:* the chorus line from step 7. *Fallback:* widen the big dials' spreads, not the noise.
+7. **Realms on a sliding kind, fleecy patterns, strokes.** *Proof:* measured before steps 8, 9 and 16. *Fallback:*
+   held systems stay on the nearest carrier, and Apply warns.
+8. **The new way of drawing arms may miss the approved look.** *Proof:* within one level on the fixtures. *Fallback:*
+   the step-5 painter stays for spirals.
+9. **Exposure at extremes** (burnt elliptical middles, quasars, faint tails). *Proof:* steps 8, 14, 15. *Fallback:*
+   Bright middle and Bring out faint light, worked out per kind.
+10. **Memory on integrated cards.** *Proof:* the budget table and the worst-case allocation. *Fallback:* the degrade
+    ladder.
+11. **Slow posters in software.** *Proof:* three test tiles before each job. *Fallback:* the warning, Quick quality,
+    Resume.
+12. **Wrong or disliked links.** *Proof:* sources marked * are read before their step. *Fallback:* a disliked link is
+    removed, not hidden.
+13. **Off-plane parts and neighbours** break six of today's assumptions (the map's extent, ray bounds, the thin sheet,
+    close maps, the points' sampler, the exposure). *Proof:* they come last, as Beta ?. *Fallback:* fewer neighbours.
+14. **Webb-like may not convince.** *Proof:* beside Webb's M74. *Fallback:* left out of the first set.
+15. **Looks following the app** may change a look you liked. *Proof:* each change shown first. *Fallback:* option (a).
+16. **Time.** About 42 sessions (*estimate*). A step that grows is split, not thinned.
+
+## 9. Technical notes (for the build, not for reading)
+
+**Keys and dialogs**
+
+- `src/ui/App.tsx:49-85`: `commandForKey(e)` runs whatever dialog is open. Space plays the history; Delete calls
+  `deleteEntitiesAsked(ents, false)`.
+- `src/ui/commands.ts`: `:59` (posters off for space maps), `:66` (Ctrl+D), `:83` (Ctrl+E), `:89-90` ("," and "."),
+  `:93` (Alt+1…Alt+5 switch studios; `setStudio` leaves the dialog open).
+- `PlanetStudio.tsx`: the draft is lost on × at `:316`; presets replace at `:318`. `StoryDesign.tsx:186-187` does the
+  same, which D379 lists as a fault.
+- New: dialog `'galaxy-studio'` (`studioSpaceId`, `studioName`) and one `studioKeyGuard` for both studios.
+
+**The record**
+
+`space.galaxy` with `v: 2`; no `v` is today's galaxy, to the bit.
+
+```
+design: { gen: {look, shape, systems, names}, start, startValues, dials: {kind, bar, size, winding, …},
+  values: {'bar.length': 0.24, …}, hand: [...], locked: [...],
+  parts: [{id, type, pattern, strength, values, hand, locked, name?}], seeds: {look, systems, names},
+  touches: 'files/<hash>.bin', face: 'files/<hash>.png', photo: {camera, …, hand, locked},
+  map: {home: {carrier, along, across, up}, keep: [ids], places: [...]}, nextId }
+```
+
+- Undo copies whole rows (`src/world-model/schema.ts:112`). The six summary fields stay for older readers.
+  `designOf()` clamps and fills; `designProblems()` reports.
+- **Mend first:** `spaceSettingsOf` (`src/world-model/world-settings.ts:203-206`) and `setGalaxy`
+  (`src/domain/commands.ts:319-330`) rebuild the galaxy field by field and would drop `design`.
+- A converted older galaxy keeps `design.legacy`, with `gen.systems: 0` and `gen.names: 0` (a frozen sampler that
+  reports each system's arm and offsets).
+- The draft is `{base: <design hash>, changes, undo}`, outside the journal.
+
+**Versions and fingerprints**
+
+- Fingerprints are Node hashes of `volumeParams`, `armUniforms`, `starData`, `cloudData` and the catalogue, plus
+  `still()` pictures at three views (by hash, and within 0.5 of 255); then today's code moves to `src/space/legacy/`.
+- `gen.look` is recorded under either answer to decision 1.
+
+**The options table**
+
+`src/space/galaxy-options.ts` (`GALAXY_OPTIONS`) holds, per option: step, group, end words and pictures, band, `past`
+(or a reason), default, tier set, view, links, spread, First or More, and build step.
+
+- Panels, clamping, speed words, previews, Surprise me, keys and tests derive from it (as `src/ui/story-style.ts:97`).
+- It replaces four field lists: `galaxy.ts:263`, `galaxy-pictures.ts:65-67`, `galaxy-look.ts:37-39`,
+  `src/domain/commands.ts:309-313`.
+- A test checks `past` on every continuous option.
+
+**Keys and tiers**
+
+- `galaxyKeys()` is SHA-256 (`src/planet/state/hash.ts`), one key per tier.
+- A render's shape key hashes light, height, maps, content, program and off-plane. Older galaxies keep `milkyway` and
+  `own|seed|arms|pitch|radius|bar`.
+- `galaxy-volume.ts:659` keys samples on the whole look, though exposure and glow act in the display only (`:593-594`).
+  Mend in 2a.
+- A test checks that each option changes exactly its tier set's keys.
+- The march uses flat slabs (`galaxy-glsl.ts:503-508`); warped bounds come in step 13.
+
+**Riding and names**
+
+- Models: `docs/research/galaxy-studio/tools/ride.ts` and `move.ts`. Realm test: `tools/realms.mjs`.
+- `src/space/space-renderer.ts:561, 1029` skips missing ids silently.
+- `galaxy.ts:150, 175` read `arms[0]`. Arms are clamped ≥ 1 (`galaxy.ts:139`, `world-settings.ts:204`), so zero
+  arms is a trap, not a crash today.
+- `nameMaker` (`src/space/invented.ts:31`) is shared, so galaxies get a frozen copy.
+- The arm push (`galaxy-glsl.ts:136-146`) is ported to TypeScript with `Math.fround`.
+- `SpaceView.tsx:308`: "Another galaxy" rewrites `seed`.
+
+**The renderer**
+
+- `galaxy-glsl.ts`: `MAX_ARMS = 12` (`:52`); display (`:700-715`), grain at `:709-712`.
+- `galaxy-content.ts`: `METER` (`:172-195`); dust noise 64³ (`:111`).
+- `galaxy-volume.ts`: `still()` holds the whole frame (`:272-279`); one draw per sample (`:498-530`); metering per frame
+  (`:735`); display defaults (`:827`).
+- The test browser (*measured*): `EXT_color_buffer_float` and `EXT_float_blend`; no `KHR_parallel_shader_compile`; no
+  timer queries; 8 draw buffers; 64 KB uniform blocks; 3D textures to 2,048.
+- Inside loops, only `textureLod`, `textureGrad` and `texelFetch`. Arm pieces go into RGBA16F by additive or MAX
+  blending; 300 are timed in step 2.
+
+**Exports**
+
+- 8-bit writers: `src/export/png.ts:47`, `tiff.ts`, `poster-file.ts:139`; disk factor `poster-size.ts:21`.
+- `src/presentation/export-driver.ts`: `PASS_DEFS` (`:61-73`); `drawSpaceFrame` draws the volume for `all` and
+  `background` (`:410-460`).
+- `svg-frame.ts:184` waits on `galaxyFramesReady`. `src/ui/galaxy-render-job.ts:18` sets the 12,000 px limit.
+- New: `prepare`, `meter`, `sampleTile`.
+
+**Credits**
+
+`src/space/galaxy-credits.ts` lists object, archive id, URL, exact credit, licence (CC BY 4.0 or public domain only)
+and changes, with Help › Credits and a unit test.
+
+- NGC 3610 (NASA image library GSFC_20171208_Archive_e000504) and NGC 2768 (GSFC_20171208_Archive_e000500): check the
+  exact credit and licence.
+- NGC 5907 is NOIRLab's.
+- The Cartwheel twin becomes Webb's weic2211.
+
+**Tests that will change**
+
+- `test/galaxy-picture`, `galaxy-render`, `galaxy`, `space` and the export tests (v2 refused, tier keys, fingerprints,
+  `design` kept, 16-bit); `e2e/workflows.e2e.ts:4856`, whose Milky Way step must still pass.
+- New: `galaxy-design`, `-keys`, `-ride`, `-links`, `-options`, `-credits`, and the key guard.
+
+**The routine's files**
+
+- The plan is `docs/research/galaxy-studio/PLAN.md`, with `review-log.md` beside it (the folder's README names both);
+  D383 records it in under 40 lines.
+- `CLAUDE.md` is at 2,295 words (*measured*) and says "The Galaxy Studio: planned, not built (D383, …)"; when step 1
+  starts, that becomes "Galaxy Studio: plan D383 (`docs/research/galaxy-studio/PLAN.md`), step N next".
+
+**Struck**: the prototype's "6 ms build" measured nothing (its samplers were unset: `tools/harness.ts:206-233`, not
+`e2e/harness.ts`); its fixed exposure was 12 against the 3D's 13.5 (*measured*).
+
+## 10. Decisions for you
+
+| # | Question | Recommended | Why |
+|---|---|---|---|
+| 1 | When the galaxy look improves, should kept galaxies take it? | Yes: looks follow the app, each new look shown to you first, before and after; shapes, star systems, names and saved renders never change | One look to keep good, as for planets; the other way (each keeps its look until you press Bring up to date) costs more and keeps today's faults. Asked at the look check, with pictures |
+| 2 | The camera for new galaxies | Hubble-like, shown beside Natural colour at the look check | It matches the photographs you judge against |
+| 3 | Real photographs inside the app | Yes: about 25, each credited exactly, free licences only, with a credits page | You see your galaxy's real twin beside it |
+| 4 | Disk space so a finished picture can be re-coloured in seconds | Yes: keep the unprocessed light of each map's latest finished picture, up to 4,000 pixels wide (about 83 MB each, *estimate*) | A new camera on a finished picture then takes seconds, not hours |
+| 5 | Which kinds first after the spiral look | Round and lens-shaped; rings; ragged and starbursts; side views; faint galaxies; encounters last, "Beta ?" | Commonest and least strain first |
+| 6 | A Windows build after steps 2, 8 and 15, so the computer test runs on your computer | Yes | Every graphics card figure is a guess until then |
+| 7 | Your own drawing as a start | Yes: lines become arms and rings, colours strokes; nothing copied; photographs stay out | Your own design, made by the program |
+| 8 | If two tries at the look fall short | Learn patterns from the photographs' statistics, region by region, never their pixels, as for the planets' fine pattern; proved first on M51 | A second road to your first wish |
+| 9 | By eye | The studio's layout (step 1); the look (step 5, the plan waits); the variety sheet (step 7); the new way of drawing arms and older galaxies' new look (step 9) | Your eye outranks the numbers |
+| 10 | Two longer checks besides the fast ones: the look kit (about 11 minutes) where the look changes; the galaxy workflow step (about 10 minutes) at steps 1, 3, 6, 7, 9, 15, 17 | Yes, each on a snapshot of the code | Without them the look and the map's buttons go unjudged; your rule of 9 December allows fast checks only |
+
+## 11. Faults found on the way
+
+All are in today's app. Section 1's faults are mended in steps 2 (waits), 3 (arm reach and realms; older galaxies keep
+today's arms), 5 (grain), 5 and 13 (edge on) and 6 (exports).
+
+| Fault | Where | How found | Mended in |
+|---|---|---|---|
+| Undo, Delete, Ctrl+E, Space and Alt+1 to Alt+5 reach the map behind a full-window studio; Delete removes chosen countries with no question | both studios | Ctrl+Z seen in the app (it removed a map while the Planet Studio was open); the rest read in code | step 1 |
+| The Planet Studio loses unapplied work on × | Planet Studio | read in code | step 1 |
+| The whole picture is drawn in one go; on a slow graphics card Windows may stop it after 2 seconds | 3D view | read in code; not measured | step 2 |
+| Fine detail is smoothed differently on a graphics card than on the test computer | 3D view | read in code | step 2 |
+| Saving a galaxy's settings forgets anything new (a studio design would be lost) | galaxy maps | read in code | step 3 |
+| A held star system that no longer exists vanishes from the map without a word | galaxy maps | read in code | step 3 |
+| Star names share the invented maps' name maker; a change there would rename kept systems | star names | read in code | step 3 |
+| A galaxy with no arms would break the map (none can be made today) | galaxy model | read in code | step 3 |
+| The arms drawn on the map bend in a way the star systems do not follow | galaxy maps | read in code | step 3 (studio galaxies) |
+| The dust's pattern repeats every 4,200 ly at the Milky Way's size (*estimate* of how visible on posters) | dust | read in code | step 5, checked in step 6 |
+
+## 12. Progress
+
+| Step | Status | Notes |
+|---|---|---|
+| 1–17 | Not started | each step gets its own row when it starts |

@@ -1,0 +1,5 @@
+[{"name":"ext","what":"ext"},
+ {"name":"maps","what":"maps"},
+ {"name":"compile","what":"compile"},
+ {"name":"plan-960","what":"plan","W":960,"H":560,"map":1024,"exp":12},
+ {"name":"plan-1916","what":"plan","W":1916,"H":1118,"map":2048,"exp":12}]

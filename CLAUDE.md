@@ -10,7 +10,7 @@ the user never has to repeat them. Keep it short and true; change it when the us
   Base work on it, or start yours from it and name it here.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D383.**
+  trying a thing again. **The next number is D384.**
 - No pull requests unless the user asks.
 - **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
 
@@ -88,11 +88,11 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Map Studio: own maps as posters (D354, D360); the picture alone, any size, zoomable to 10,000 million pixels (D375).
 - **The Earth's terrain view matters most to the user** (D355 to D360). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Story line** (plan D377; `docs/research/storyline/`): step 1, the line (D378); step 2, its look in every part,
-  themes, pictures, notes, drawn lines, crowds gathered, saved as a picture (D379). Next: sections, who takes part,
-  lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
+- **Story line** (plan D377; `docs/research/storyline/`): steps 1 and 2 done (D378, D379). Next: sections, who takes
+  part, lines meeting, designs for publishing. **Little weight on alternative timelines** (the user, 9 December).
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Galaxy maps (D380–D382)**: 3D, rendered as photographs, sharp close in, real edge on; an atlas look.
+  **The Galaxy Studio: planned, not built** (D383, `docs/research/galaxy-studio/PLAN.md`; the user's choices open).
 
 ## The user
 

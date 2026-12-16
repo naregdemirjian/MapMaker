@@ -1,0 +1,6 @@
+[{"name":"compile2","what":"compile"},
+ {"name":"s960-tilt-40-n1","what":"sample","cam":{"lon":-30,"lat":55,"zoom":0.42,"rotation":0,"projection":"equirectangular"},"W":960,"H":560,"steps":40,"n":1},
+ {"name":"s960-tilt-40-n3","what":"sample","cam":{"lon":-30,"lat":55,"zoom":0.42,"rotation":0,"projection":"equirectangular"},"W":960,"H":560,"steps":40,"n":3},
+ {"name":"s960-tilt-20-n3","what":"sample","cam":{"lon":-30,"lat":55,"zoom":0.42,"rotation":0,"projection":"equirectangular"},"W":960,"H":560,"steps":20,"n":3},
+ {"name":"s480-tilt-40-n3","what":"sample","cam":{"lon":-30,"lat":55,"zoom":0.42,"rotation":0,"projection":"equirectangular"},"W":480,"H":280,"steps":40,"n":3},
+ {"name":"face-960-8","what":"sample","cam":{"lon":-30,"lat":90,"zoom":0.42,"rotation":0,"projection":"equirectangular"},"W":960,"H":560,"steps":40,"n":8,"png":true}]

@@ -681,6 +681,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   more (D141 and D146 withdrawn); close in the ground is the smooth surface through the heights with its exact
   slope, drawn as it is; relief fades where one cell of the heights fills the view; a generated planet's land cover
   changes by degrees with its warmth and moisture instead of in flat patches.
+- **The Galaxy Studio planned, 16 December** (D383): a full-screen studio like the Planet Studio, where a galaxy
+  of one's own is designed in seven steps (Start, Shape, Arms, Stars and dust, Extras, Photograph, Map): 30
+  starting points, Surprise me and variations, dials that show where real galaxies lie and go past them, extras as
+  cards, cameras, posters of any size. Not built: 17 steps in about 42 sessions, the look judged beside Hubble's
+  first. The plan, its review, mock-ups and a road map: `docs/research/galaxy-studio/`.
 - **The galaxy seen from the side, 16 December** (D382): edge on and nearly so, the galaxy was a slab with straight
   edges; now a disc tapering to its ends round its bulge, with a dark lane along it. The rays no longer stop short
   above the disc; the faint halo is a fiftieth of the disc's light (was over a third) and, with the bulge and thick

@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D383. The Galaxy Studio: a plan (not built; the user's choices open)
+
+**Why.** The user (16 December): not a custom galaxy made in one go with a new map, but a whole menu like the
+map-making one to design galaxies in: many options, endless variety, simple and working together, fast where it can
+be, the look and the exported picture first. Plan it all first; build nothing yet.
+
+**How the plan was made.** Seven readers (today's code, real galaxies, other builders); four designs, judged by two
+judges and combined; five critics (87 findings: 79 taken, 8 in part); one writer; a fresh reader (54 gaps, mended).
+All in `docs/research/galaxy-studio/`: the plan (`PLAN.md`), the review, four mock-up screens, a road map, real
+galaxies beside today's, the planning's scripts.
+
+**The idea.** A full-screen Galaxy Studio like the Planet Studio, from the New map page or any galaxy map. Seven
+steps (Start, Shape, Arms, Stars and dust, Extras, Photograph, Map) with 17 first settings; 66 finer ones follow
+them until set by hand, and seven kinds of extras add 56. Each dial shows where real galaxies lie (a pale band),
+where the studio would put it (a tick), and runs on past nature (hatched). 30 starting points in seven groups,
+Surprise me, six variations, snapshots, history; a real twin photograph and how common the galaxy is. The picture
+follows the finger and sharpens at rest; posters and zoomable pictures of any size, 16-bit. Star systems ride the
+galaxy and realms stay whole; × keeps a draft; kept maps keep their shapes, star systems and names.
+
+**Measured** (today's custom spiral against Hubble photographs of spirals): fine detail 0.040 (0.137 to 0.199);
+knots per square half-light radius 22 to 24 (73 to 192); dark share 0.055 (0.214 to 0.314). The fourth of four arms
+starts at 0.57 of the radius at 14° winding, 0.78 at 30°; if winding could change on a kept map (today it cannot),
+one degree more would move the median star system 27,900 light-years. The quick picture: 13 to 48 ms without a
+graphics card.
+
+**Steps.** 17, each something seen, in about 42 one-session parts (*estimate*, 39 to 47): the studio, speed, star
+systems that stay (1 to 3); the look beside Hubble's, where the plan waits for the user's eye (4, 5); big clean
+exports (6); dials and variety (7); then more kinds, cameras, encounters, own touches, films.
+
+**Faults found in today's app** (mended in steps 1 to 6): Ctrl+Z in the Planet Studio undoes the project behind it
+(seen in the app: a map made before was removed); Delete and other keys reach the map behind a studio, × drops the
+Planet Studio's work, Brightness and Glow throw away the gathered light, saving holds the whole frame on the card
+(1.3 GB at 8K), films' exposure pumps, shots use working detail, every file is 8-bit (read in the code or measured);
+eight more, read in the code (the plan's section 11).
+
+**Open, the user's**: whether kept galaxies take later looks (recommended: yes, as planets' colours, D341); the
+default camera (Hubble-like); real photographs in the app; disk to re-colour finished pictures fast; the order of
+kinds; Windows builds for timing; two longer checks (about 10 minutes each, on a snapshot); one's own drawing as a
+start. By eye: the studio's layout, the look, the variety, the new way of drawing arms.
+
 ### D382. The galaxy seen from the side: no straight edges, as thick as the Milky Way, a dark lane
 
 **Why.** The user (16 December, with a picture): tilted to the side, the galaxy is a slab with straight edges, not

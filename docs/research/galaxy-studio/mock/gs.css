@@ -1,0 +1,150 @@
+/* Mock-up only: the Galaxy Studio's new pieces, drawn over the app's own styles (src/ui/styles.css). */
+html, body { height: 100%; margin: 0; overflow: hidden; }
+.studio { position: fixed; inset: 0; }
+.studio-head { gap: 10px; padding: 6px 12px; min-height: 0; }
+.studio-head .name { width: 180px; }
+.studio-head .grow { flex: 1; }
+.studio-head .finish { display: flex; gap: 6px; align-items: center; }
+.gs-starts { display: flex; gap: 4px; align-items: flex-end; overflow: hidden; }
+.gs-start { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px; border: 1px solid transparent; border-radius: 3px; cursor: pointer; font-size: 10px; color: var(--muted); width: 62px; }
+.gs-start svg, .gs-start img { width: 56px; height: 42px; border-radius: 2px; display: block; }
+.gs-start.on { border-color: var(--accent); color: var(--text); background: var(--sel2); }
+.gs-start span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60px; }
+.studio-steps > button .n { display: inline-block; width: 18px; color: var(--muted); }
+.studio-steps > button.on .n { color: var(--on-accent); }
+.studio-steps > button .hand { float: right; font-size: 11px; color: var(--accent2); }
+.gs-section { margin-top: 10px; }
+.gs-section h4 { margin: 6px 0 6px; display: flex; align-items: center; gap: 6px; }
+.gs-section h4 .reset { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--accent-text); }
+.gs-dial { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 6px; align-items: center; margin: 6px 0 10px; }
+.gs-dial .label { font-size: 12.5px; color: var(--text); }
+.gs-dial .value { font-size: 12px; color: var(--muted); text-align: right; }
+.gs-dial .lock { font-size: 12px; color: var(--muted); cursor: pointer; }
+.gs-dial .lock.on { color: var(--accent2); }
+.gs-dial .track { grid-column: 1 / -1; display: grid; grid-template-columns: 30px 1fr 30px; gap: 6px; align-items: center; }
+.gs-dial .track svg { width: 30px; height: 22px; border-radius: 2px; }
+.gs-dial input[type=range] { width: 100%; }
+.gs-dial .ends { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted2); margin-top: -2px; }
+.gs-dial .note { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); }
+.gs-dial .note b { color: var(--accent2); font-weight: 600; }
+.gs-dial.hand .label::after { content: ' • by hand'; color: var(--accent2); font-size: 11px; }
+.gs-dial.dim { opacity: 0.45; }
+.gs-finer { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
+.gs-finer > .head { display: flex; justify-content: space-between; color: var(--accent-text); font-size: 12px; cursor: pointer; }
+.gs-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.gs-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0 10px; }
+.gs-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); font-size: 11px; color: var(--muted); cursor: pointer; }
+.gs-chip svg { width: 80px; height: 60px; border-radius: 2px; }
+.gs-chip.on { border-color: var(--accent); color: var(--text); background: var(--sel2); }
+.gs-cards { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.gs-card { border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); padding: 6px 8px; }
+.gs-card .top { display: flex; align-items: center; gap: 8px; }
+.gs-card .top svg { width: 44px; height: 33px; border-radius: 2px; }
+.gs-card .top b { font-weight: 600; font-size: 12.5px; }
+.gs-card .top .x { margin-left: auto; color: var(--muted); }
+.gs-add { display: flex; flex-wrap: wrap; gap: 4px; }
+.studio-main { padding: 8px 12px; gap: 6px; }
+.gs-viewbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.gs-viewbar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 6px; }
+.gs-viewbar .grow { flex: 1; }
+.gs-picture { position: relative; flex: 1; min-height: 0; background: #050508; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+.gs-picture img.main { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gs-picture svg.over { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gs-picture .tag { position: absolute; left: 10px; top: 8px; font-size: 12px; color: #cfd6e6; background: rgba(0,0,0,0.45); padding: 2px 7px; border-radius: 2px; }
+.gs-picture .tag2 { position: absolute; right: 10px; top: 8px; font-size: 12px; color: #cfd6e6; background: rgba(0,0,0,0.45); padding: 2px 7px; border-radius: 2px; }
+.gs-picture .hint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: #cfd6e6; background: rgba(0,0,0,0.45); padding: 2px 7px; border-radius: 2px; }
+.gs-variations { display: flex; gap: 6px; align-items: center; }
+.gs-variations .lbl { font-size: 12px; color: var(--muted); width: 92px; }
+.gs-variation { width: 128px; height: 80px; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; background: #050508; position: relative; }
+.gs-variation img { width: 100%; height: 100%; object-fit: cover; }
+.gs-variation.on { border-color: var(--accent); }
+.studio-side h3 { font-size: 13px; margin: 4px 0 6px; }
+.gs-what { font-size: 13px; line-height: 1.45; }
+.gs-what .kind { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+.gs-what .like { color: var(--muted); font-size: 12px; }
+.gs-why { margin: 8px 0 0; padding-left: 10px; border-left: 2px solid var(--line); font-size: 12px; line-height: 1.45; color: var(--muted); }
+.gs-why p { margin: 0 0 7px; }
+.gs-why b { color: var(--text); font-weight: 600; }
+.gs-why .arrow { color: var(--accent-text); }
+.gs-follow { font-size: 12px; line-height: 1.45; }
+.gs-follow li { margin: 0 0 5px; }
+.gs-readout { display: grid; grid-template-columns: 100px 1fr; gap: 3px 8px; font-size: 12px; margin-top: 8px; }
+.gs-readout span:nth-child(odd) { color: var(--muted); }
+.gs-real { margin-top: 10px; }
+.gs-real img { width: 100%; border-radius: 2px; border: 1px solid var(--line); }
+.gs-real .cap { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.gs-render { border: 1px solid var(--line); border-radius: 3px; padding: 8px; background: var(--panel2); margin-top: 8px; }
+.gs-render .est { font-size: 12px; color: var(--muted); margin: 4px 0; }
+.gs-badge { display: inline-block; font-size: 10.5px; padding: 0 5px; border-radius: 2px; background: #4a3b12; color: var(--accent2); margin-left: 4px; vertical-align: 1px; }
+.gs-mock { position: fixed; right: 8px; bottom: 8px; width: 284px; font-size: 11px; color: #ff9f6b; background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 2px; z-index: 99; }
+/* The dial's own track: the band where real galaxies of this kind lie, hatched zones past nature, the worked-out tick. */
+.gs-track { position: relative; height: 18px; }
+.gs-track::before { content: ''; position: absolute; left: 0; right: 0; top: 7px; height: 4px; background: #3a3f4a; border-radius: 2px; }
+.gs-track .band { position: absolute; top: 3px; height: 12px; background: rgba(210, 225, 255, 0.3); border-radius: 3px; }
+.gs-track .past { position: absolute; top: 5px; height: 8px; background: repeating-linear-gradient(135deg, rgba(255, 170, 80, 0.6) 0 3px, transparent 3px 6px); }
+.gs-track .fill { position: absolute; left: 0; top: 7px; height: 4px; background: var(--accent); border-radius: 2px; }
+.gs-track .tick { position: absolute; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: #b8c7e6; }
+.gs-track .thumb { position: absolute; top: 2px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.5); }
+.gs-dial .track { grid-template-columns: 30px 1fr 30px; }
+.gs-dial .grey { grid-column: 1 / -1; font-size: 10.5px; color: var(--muted2); margin-top: 1px; }
+.gs-stops { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin: 3px 0 1px; }
+.gs-stops span { display: block; border: 1px solid transparent; border-radius: 2px; }
+.gs-stops span.on { border-color: var(--accent); }
+.gs-stops svg { width: 100%; height: 26px; display: block; border-radius: 2px; }
+.gs-group { font-size: 11px; color: var(--muted); margin: 6px 0 2px; text-transform: uppercase; letter-spacing: 0.04em; }
+.gs-tiles { display: grid; grid-template-columns: repeat(3, 104px); gap: 4px; }
+.gs-tile { width: 104px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); font-size: 10.5px; color: var(--muted); cursor: pointer; }
+.gs-tile svg, .gs-tile img { width: 96px; height: 56px; border-radius: 2px; display: block; object-fit: cover; }
+.gs-tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 98px; }
+.gs-tile.on { border-color: var(--accent); color: var(--text); background: var(--sel2); }
+.gs-card.suggested { opacity: 0.55; border-style: dashed; }
+.gs-card .gs-badge { margin-left: 0; }
+/* The final plan's pieces (PLAN.md section 2). */
+.gs-dial { grid-template-columns: 1fr auto; }
+.gs-dial .label .val { color: var(--muted); font-size: 12px; }
+.gs-dial .lock { visibility: hidden; color: var(--muted); }
+.gs-dial.hover { background: rgba(255,255,255,0.045); border-radius: 3px; box-shadow: 0 0 0 4px rgba(255,255,255,0.045); }
+.gs-dial.hover .lock { visibility: visible; }
+.gs-track .tip { position: absolute; top: -4px; width: 0; height: 0; margin-left: -4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid #ffd166; }
+.gs-dial .tipnote { grid-column: 1 / -1; font-size: 10.5px; color: #ffd166; margin-top: 1px; }
+.gs-stops i { display: block; font-style: normal; font-size: 9px; line-height: 1.1; color: var(--muted); text-align: center; margin-top: 1px; }
+.gs-stops span.on i { color: var(--text); }
+.gs-stops svg { height: 24px; }
+.gs-tiles.sm { grid-template-columns: repeat(4, 76px); gap: 4px; }
+.gs-tile.sm { width: 76px; height: 64px; padding: 2px 1px 1px; font-size: 9.5px; }
+.gs-tile.sm svg, .gs-tile.sm img { width: 70px; height: 46px; }
+.gs-tile.sm span { max-width: 74px; }
+.gs-group { margin: 5px 0 2px; }
+.gs-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,0.08); }
+.gs-progress > div { height: 100%; background: var(--accent); }
+ol.gs-about { margin: 6px 0 0; padding-left: 20px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+ol.gs-about li { margin: 0 0 5px; }
+ol.gs-about b { color: var(--text); font-weight: 600; }
+ol.gs-about .arrow { color: var(--accent-text); }
+.gs-card.folded { padding: 4px 8px; }
+.gs-card.folded .top svg { width: 34px; height: 25px; }
+.gs-sheet { position: fixed; top: 44px; right: 300px; width: 470px; z-index: 60; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 10px 34px rgba(0,0,0,0.6); padding: 10px 12px; font-size: 12.5px; }
+.gs-sheet > b { font-size: 13.5px; }
+.gs-sizes { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; }
+.gs-sizes label { display: flex; gap: 6px; align-items: center; padding: 3px 5px; border: 1px solid transparent; border-radius: 3px; font-size: 12px; }
+.gs-sizes label.on { border-color: var(--accent); background: var(--sel2); }
+.gs-sizes label.warn { color: #ffb37a; }
+.gs-sheet .check { display: flex; gap: 6px; align-items: center; margin: 4px 0; font-size: 12px; }
+.gs-sheet .est { font-size: 11.5px; color: var(--muted); margin: 6px 0; }
+.gs-sheet .grow { flex: 1; }
+.studio-head button.on { border-color: var(--accent); }
+.studio-steps > button .hand svg { vertical-align: -2px; }
+/* Fitting all 30 starts in the column; two-line names. */
+.studio-steps > button { padding-top: 3px; padding-bottom: 3px; }
+.gs-tile.sm { height: 60px; justify-content: flex-start; }
+.gs-tile.sm svg, .gs-tile.sm img { width: 70px; height: 38px; flex: none; }
+.gs-tile.sm span { white-space: normal; text-align: center; line-height: 1.08; font-size: 9px; max-height: 20px; overflow: hidden; }
+.gs-tiles.cams .gs-tile.sm { height: 64px; }
+.gs-group { margin: 3px 0 1px; font-size: 10.5px; }
+.gs-badge { white-space: nowrap; }
+.gs-sizes label { margin: 0; }
+.gs-sheet .check { margin: 2px 0; }
+.gs-tile.sm { height: 63px; }
+.gs-dial.locked .lock { visibility: visible; color: var(--accent2); }
+.gs-dial.locked .lock svg rect { fill: currentColor; fill-opacity: 0.35; }
+.gs-progress { top: 0; bottom: auto; }
