@@ -93,7 +93,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Disasters (D361)**: done (D362–D367); pictures: `docs/research/disasters/`.
 - **Galaxy maps (D380–D382)**: 3D, rendered as photographs, sharp close in, real edge on.
   **Galaxy Studio: plan D383 (`docs/research/galaxy-studio/PLAN.md`); steps 1, 2a done (D384–D386; the layout
-  for the user's eye); 2b next.**
+  confirmed by the user); 2b next.**
 
 ## The user
 
