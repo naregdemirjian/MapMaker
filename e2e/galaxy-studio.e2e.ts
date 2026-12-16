@@ -5,13 +5,18 @@
 // GALAXY_FINGERPRINTS=write keeps new pictures (only with a decision entry saying why). Then the studio, clicked through
 // at the user's window size (1,916 × 1,118) with small pictures of each screen in e2e/output/galaxy-studio; then (D385,
 // GALAXY_STUDIO_ONLY=keys) its undo, the map's keys kept out of both studios, Escape, the work kept on closing and the
-// note after it, Use and Apply (never below a kept map's highest held star system).
+// note after it, Use and Apply (never below a kept map's highest held star system). Then (D386) GALAXY_STUDIO_ONLY=agree:
+// the quick picture against the 3D from four views (the plan's measure: ring means within 3 levels in 255, blue over red
+// within 0.03); GALAXY_STUDIO_ONLY=drag: a dial dragged (the quick picture follows, timed; the 3D takes over after), the
+// 3D at low detail as on a graphics card, and the map's Brightness changed without its light gathered again.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { Harness, ROOT, encodePng } from './harness.ts';
+import { makeSpaceView } from '../src/space/space-view.ts';
+import { galaxyModel, type GalaxySettings } from '../src/space/galaxy.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
 const h = new Harness('galaxy-studio', 4431);
@@ -307,6 +312,129 @@ async function main(): Promise<void> {
     await page.getByTestId('studio-close').click();
     await page.getByTestId('studio-note-hide').click();
     assert.equal(await page.getByTestId('studio-note').count(), 0);
+  });
+
+  if (!ONLY || ONLY === 'agree') await h.step('the quick picture and the 3D agree from four views: ring means within 3 levels in 255, blue over red within 0.03 (D386)', async () => {
+    // A barred spiral, the studio's four views (from above, tilted, from the side, close in), 626 × 506 (half the
+    // studio's picture), the 3D with 24 samples (a minute or so each without a graphics card).
+    const g = GALAXIES[1][1] as unknown as GalaxySettings, m = galaxyModel(g);
+    const AW = 626, AH = 506;
+    const views: Array<[string, Record<string, unknown>]> = [
+      ['above', { lon: -60, lat: 89.9, zoom: 0, rotation: 0, projection: 'equirectangular' }],
+      ['tilted', { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' }],
+      ['side', { lon: -60, lat: 0.5, zoom: 0, rotation: 0, projection: 'equirectangular' }],
+      ['close', { lon: -60, lat: 35, zoom: 2.6, rotation: 0, projection: 'equirectangular', target: m.home }],
+    ];
+    const rows: Uint8Array[] = [], lines: string[] = [];
+    for (const [name, cam] of views) {
+      const q = await h.hook<number[] | null>('galaxyQuick', g, cam, AW, AH);
+      const sharp = await h.hook<number[] | null>('galaxyStill', g, cam, AW, AH, 24);
+      assert.ok(q && sharp, 'both drawn');
+      // Rings round the galaxy's middle as the picture shows it (off the picture close in), a twentieth of its height wide.
+      const c = makeSpaceView(cam as never, AW, AH, m.radiusLy).project([0, 0, 0]) ?? [AW / 2, AH / 2, 1];
+      const step = Math.min(AW, AH) / 20, sums = new Map<number, [number, number, number]>();
+      let br: [number, number, number, number] = [0, 0, 0, 0];
+      for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+        const i = (y * AW + x) * 3, ring = Math.floor(Math.hypot(x + 0.5 - c[0], y + 0.5 - c[1]) / step);
+        const lq = 0.2126 * q![i] + 0.7152 * q![i + 1] + 0.0722 * q![i + 2], ls = 0.2126 * sharp![i] + 0.7152 * sharp![i + 1] + 0.0722 * sharp![i + 2];
+        const r = sums.get(ring) ?? [0, 0, 0];
+        r[0] += lq; r[1] += ls; r[2]++;
+        sums.set(ring, r);
+        if (ls > 8) br = [br[0] + q![i], br[1] + q![i + 2], br[2] + sharp![i], br[3] + sharp![i + 2]];
+      }
+      let worst = 0;
+      for (const [, r] of sums) if (r[2] >= 50) worst = Math.max(worst, Math.abs(r[0] - r[1]) / r[2]);
+      const bq = br[1] / br[0], bs = br[3] / br[2];
+      lines.push(`${name}: worst ring ${worst.toFixed(1)} levels, blue over red ${bq.toFixed(3)} against ${bs.toFixed(3)}`);
+      assert.ok(worst <= 3, `${name}: a ring ${worst.toFixed(1)} levels apart (at most 3)`);
+      assert.ok(Math.abs(bq - bs) <= 0.03, `${name}: blue over red ${bq.toFixed(3)} against ${bs.toFixed(3)} (within 0.03)`);
+      // (A sheet: the quick picture, then the 3D.)
+      const row = new Uint8Array(AH * (AW * 2 + 8) * 3).fill(40);
+      for (let y = 0; y < AH; y++) {
+        row.set(q!.slice(y * AW * 3, (y + 1) * AW * 3), y * (AW * 2 + 8) * 3);
+        row.set(sharp!.slice(y * AW * 3, (y + 1) * AW * 3), (y * (AW * 2 + 8) + AW + 8) * 3);
+      }
+      rows.push(row);
+    }
+    const sheet = new Uint8Array(rows.reduce((n, r) => n + r.length, 0));
+    rows.reduce((at, r) => { sheet.set(r, at); return at + r.length; }, 0);
+    writeFileSync(join(h.out, 'quick-against-3d.png'), encodePng(AW * 2 + 8, AH * rows.length, sheet));
+    console.log(lines.join('; '));
+  });
+
+  if (!ONLY || ONLY === 'drag') await h.step('a dial dragged: the quick picture follows, then the 3D takes over; the 3D at low detail as on a graphics card; the map\'s brightness keeps the light gathered (D386)', async () => {
+    page.setDefaultTimeout(600000);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Dragged');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').check();
+    await page.getByTestId('new-map-name').fill('The Veil of Aurin');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-step-arms').click();
+    await page.getByTestId('gs-control-seed').fill('7');
+    const status = () => page.getByTestId('gs-status');
+    await page.waitForFunction(() => /Sharpening/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? ''), undefined, { polling: 200 });
+    // The Winding dial dragged open in steps: each step answered by a new picture, timed until two frames are drawn.
+    const pixels = () => page.evaluate(() => { const c = document.querySelector('[data-testid=gs-canvas]') as HTMLCanvasElement; return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.reduce((a, v, i) => (i % 97 === 0 ? (a * 31 + v) >>> 0 : a), 7); });
+    const frames = () => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    const dial = (await page.getByTestId('gs-control-winding').boundingBox())!;
+    const at = Number(await page.getByTestId('gs-control-winding').inputValue());
+    let x = dial.x + 8 + ((dial.width - 16) * (at - 4)) / 36;
+    const y = dial.y + dial.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    const times: number[] = [];
+    let changed = 0, last = await pixels();
+    for (let i = 0; i < 12; i++) {
+      const t = Date.now();
+      x += 12;
+      await page.mouse.move(x, y);
+      await frames();
+      times.push(Date.now() - t);
+      const now = await pixels();
+      if (now !== last) changed++;
+      last = now;
+      if (i === 8) {
+        assert.equal(await status().textContent(), 'Quick picture');
+        await h.screenshot('drag-mid');
+      }
+    }
+    await page.mouse.up();
+    const sorted = [...times].sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)];
+    console.log(`  (each step answered in ${times.join(', ')} ms; the middle one ${median} ms, without a graphics card)`);
+    assert.ok(changed >= 10, `a new picture for each step (${changed} of 12)`);
+    assert.ok(median < 1000, `the picture follows the dial (the middle step ${median} ms)`);
+    // Let go: the quick picture at full size, then the 3D after one cross-fade.
+    await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0' && /Sharpening|Sharp/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? ''), undefined, { polling: 200 });
+    await h.screenshot('drag-3d-taken-over');
+    // The 3D at low detail, as on a graphics card: it follows too (slowly here, without one).
+    await page.evaluate(() => (window as any).__mapmaker.setDesignDraft('low'));
+    await page.getByTestId('gs-control-arms').fill('3');
+    await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '1', undefined, { polling: 100 });
+    await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0', undefined, { polling: 200 });
+    await h.screenshot('low-3d-taken-over');
+    await page.evaluate(() => (window as any).__mapmaker.setDesignDraft(null));
+    // The map: its Brightness changed while its 3D gathers light; the light gathered is kept.
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    await page.getByTestId('space-look').waitFor();
+    const drawn = () => page.evaluate(() => (window as any).__mapmaker.galaxyVolume()?.drawn as { samples: number } | null);
+    await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 8, undefined, { polling: 500 });
+    const before = (await drawn())!.samples;
+    await page.getByTestId('space-look').click();
+    await page.getByTestId('galaxy-look-dialog').waitFor();
+    await page.getByTestId('galaxy-look-exposure').focus();
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight');
+    await page.getByTestId('galaxy-look-close').click();
+    await page.waitForFunction((n) => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= n, before, { polling: 200 });
+    const after = (await drawn())!.samples;
+    console.log(`  (the map's 3D: ${before} samples before the brightness changed, ${after} after)`);
+    assert.ok(after >= before, 'the light gathered is kept');
+    await h.screenshot('map-brighter');
   });
 }
 

@@ -1090,5 +1090,6 @@ today's arms), 5 (grain), 5 and 13 (edge on) and 6 (exports).
 |---|---|---|
 | 1a | Done, 16 December (D384) | today's galaxies fingerprinted and their code frozen in `src/space/legacy/` (identical after the move); the studio's layout with today's six settings, opened from the New map page, a custom galaxy map and its properties; "Beta ?" |
 | 1b | Done, 16 December (D385) | the studio's own undo; no key reaches the map behind either studio; Escape; work kept on × in both, with "Where you left off" and the note after closing; Use and Apply, never below a kept map's highest held star system. Step 1 ends: **the studio's layout waits for your eye** (pictures in `step-1b/`) |
-| 2a | Next | the picture while you drag; brightness without starting again |
-| 2–17 | Not started | each step gets its own row when it starts |
+| 2a | Done, 16 December (D386) | the quick picture without a graphics card (the face-on maps' layers summed through their height behind the dust, the middle along each ray), the 3D at low detail on a card; one cross-fade to the 3D after 5 samples; brightness and glow keep the light gathered. Measured: quick and 3D within 1.4 levels in 255 from four views, colour within 0.005; a dragged dial answered in 0.11–0.15 s in the test browser. "342 star systems on the map" was the design not yet applied: worded so (pictures in `step-2a/`) |
+| 2b | Next | short slices; the card reset; the computer test (the first touch after rest still waits for the 3D's frame) |
+| 3–17 | Not started | each step gets its own row when it starts |

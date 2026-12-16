@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D386. The Galaxy Studio, step 2a: the picture while a dial or the view moves; brightness without starting again
+
+**Why.** The plan (D383), step 2's first part: dials that follow the finger on any computer. Measured first (test
+browser, no graphics card): a 3D sample at the studio's size (1,252 × 1,013) took 6.2 s, so a dragged dial showed the
+old galaxy for seconds; and Brightness and Glow threw the 3D's gathered light away (its samples keyed on the whole look).
+
+**What.**
+- **The quick picture** (`QUICK_FS`; without a graphics card): a ray crossing the plane at a slant reads the face-on maps
+  once where it crosses, sums each layer of the disc through its height at a few points of equal light (their sech²
+  profiles), each behind the dust in front of it (smooth steps), reads the dust at three heights along the ray's way
+  through it as the 3D sums it, and dims the thin sheet as the 3D's crossing step does (from most places that step
+  begins just above the plane, so the 3D dims the sheet 2 to 20 % more than the dust in front: simulated, then copied);
+  the bar and bulge at 16 points crowded at the plane, the core in closed form, the halo at 4. Near edge on, a short
+  march as the 3D's. Same metering and display as the 3D. Close in, the 3D's close maps and its smoothing of the layers.
+- **The studio's picture** (`design`): on a graphics card the 3D at low detail (0.6 million pixels) while moving; a new
+  shape from draft maps (256² for the quick picture, 22 ms; 512² on a card); the quick picture as large as fits about 40 ms (timed as it goes), drawn once per change and copied to the
+  screen only when new; moving lasts 0.3 s or 2.5 frames; at rest the full maps a strip a frame, then the 3D; the
+  draft stays until the 3D has 5 samples, then one cross-fade of 0.32 s. Status: Quick picture, Sharpening…, Sharp.
+- **Brightness and Glow** act on the picture alone in every 3D view (the map's Look… too): the light gathered is kept.
+- **Fault checked** (asked): "342 star systems on the map" beside a map of 600 was the studio's design not yet
+  applied; the words misled: now "342 star systems (the map has 600 until you apply)".
+
+**Measured** (the plan's test, `GALAXY_STUDIO_ONLY=agree`, a barred spiral at 626 × 506, the 3D with 24 samples): worst
+ring 0.5, 1.4, 0.4, 1.0 levels in 255 (from above, tilted, the side, close in; at most 3), blue over red within 0.005
+(at most 0.03). First try: tilted 1.4 and close in 3.9, the light 3 % too bright: the dust read at one point (little)
+and the sheet (most, see above). The Winding dial dragged (14 steps): before, the picture changed at 4 steps, each
+keeping the dial waiting 5 to 8 s; now at all 14, in 0.11 to 0.14 s each (1.15 s on the way: each step drew twice and
+copied the whole picture every frame). This container is about 4 times slower than the planning one (the plan's flat
+prototype: 98 to 167 ms here, 28 ms there); the quick picture at full size takes 0.26 to 0.60 s here. The map's
+Brightness: before, 38 samples fell to 4 and it was sharp again after 32 s; now kept, sharp after 1 s. Not kept: a
+lighter column with one map read (3 % too bright with dust).
+
+**Not done here.** The first touch after rest waits for the 3D's frame in progress (up to 1.5 s here): 2b's slices.
+Without a card the resting 3D has its fewest pixels from the start (before, after a few frames). The studio's own
+Brightness comes with its Photograph step; the map's Look… shows the change.
+
+**Checked:** type check; `npm test` (924 pass, three new); the build; in the test browser `GALAXY_STUDIO_ONLY=stills`
+(today's 9 pictures identical), `agree`, `drag` (the 3D at low detail too); pictures in `docs/research/galaxy-studio/step-2a/`.
+
 ### D385. The Galaxy Studio, step 1b: its own undo; the map's keys kept out of both studios; work kept on closing; Use and Apply
 
 **Why.** The plan (D383), step 1's second part, which ends step 1: the studio becomes something to work in. Two faults of

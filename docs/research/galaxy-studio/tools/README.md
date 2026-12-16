@@ -13,3 +13,4 @@ app's code by absolute paths (`/home/user/MapMaker/src/...`); run the TypeScript
 | `measlib.py` | The look's measures of a picture: fine structure at three scales, colour by region, red knots, dark detail |
 | `exp9.py` | The four Hubble spirals (M51, M101, NGC 1300, NGC 4414) measured at the judging scale; it needs their photographs (sources in `../README.md`) and its paths are the planning session's |
 | `harness.ts`, `engine/` | The engine prototype run in the test browser: the quick picture against the 3D, map and draw timings (`engine/run*.log`, `engine/measurements.log`). Bundle `harness.ts` into `engine/harness.js` (one file, for the browser), then in `engine/` run `node shoot.mjs jobs1.json`. Not `e2e/harness.ts` |
+| `sheet_sim.py` | The 3D's steps through the plane simulated for one ray (D386): why it dims the thin sheet of young stars more than the dust in front, which the quick picture copies |

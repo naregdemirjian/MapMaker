@@ -2,7 +2,7 @@ import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
-import { galaxyVolume, setGalaxyVolume } from '../space/galaxy-volume.ts';
+import { galaxyVolume, setGalaxyVolume, setDesignDraft } from '../space/galaxy-volume.ts';
 import { galaxyModel, type GalaxySettings } from '../space/galaxy.ts';
 import { DEFAULT_APPEARANCE } from '../space/galaxy-look.ts';
 import { makeSpaceView } from '../space/space-view.ts';
@@ -63,6 +63,8 @@ function shown(width: number, height: number) {
   setGalaxyGL, forgetBakedGalaxies,
   // (The galaxy in three dimensions, D380: for the tests, drawing without it; how it stands; the render being made.)
   setGalaxyVolume,
+  /** The Galaxy Studio's draft for the tests (D386): 'quick', 'low' (the 3D at low detail, as on a graphics card) or null (by the card). */
+  setDesignDraft,
   galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false } : null; },
   /**
    * A galaxy drawn at once by the graphics card (its `still`, as exports draw it) in a view, `w` by `h`, with the default
@@ -71,6 +73,17 @@ function shown(width: number, height: number) {
   galaxyStill(g: GalaxySettings, camera: Camera, w: number, h: number, samples = 24): number[] | null {
     const v = galaxyVolume();
     const c = v?.still(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1, false, samples);
+    if (!c) return null;
+    const o = new OffscreenCanvas(w, h), ctx = o.getContext('2d')!;
+    ctx.drawImage(c, 0, 0);
+    const px = ctx.getImageData(0, 0, w, h).data, rgb: number[] = new Array(w * h * 3);
+    for (let i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
+    return rgb;
+  },
+  /** The same view as `galaxyStill`, drawn as the Galaxy Studio's quick picture (D386): its pixels (red, green, blue). */
+  galaxyQuick(g: GalaxySettings, camera: Camera, w: number, h: number): number[] | null {
+    const v = galaxyVolume();
+    const c = v?.quick(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1);
     if (!c) return null;
     const o = new OffscreenCanvas(w, h), ctx = o.getContext('2d')!;
     ctx.drawImage(c, 0, 0);

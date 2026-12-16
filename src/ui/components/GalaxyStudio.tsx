@@ -11,14 +11,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { galaxyModel, galaxyCatalogue, type GalaxySettings } from '../../space/galaxy.ts';
-import { galaxyVolume, DETAIL } from '../../space/galaxy-volume.ts';
+import { galaxyVolume, designDraft, DETAIL } from '../../space/galaxy-volume.ts';
 import { appearanceOf } from '../../space/galaxy-look.ts';
 import { makeSpaceView, orbitCamera, spaceCamera } from '../../space/space-view.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 import { newSeed } from './Dialogs.tsx';
 import { useStudioKeys } from '../studio-keys.ts';
 import { emptyUndo, record, undoStep, redoStep, type UndoState } from '../studio-undo.ts';
-import { galaxyDifferences, galaxyLabel, leastWhy, applyLine } from '../galaxy-studio-model.ts';
+import { galaxyDifferences, galaxyLabel, leastWhy, applyLine, systemsLine } from '../galaxy-studio-model.ts';
 import { readDraft, writeDraft, dropDraft, targetOf, galaxyCore, galaxyHeld, heldMeanRadius, applyGalaxy, type StudioDraft } from '../studio-drafts.ts';
 
 /** The badge's explanation, as on the New map page (D384). */
@@ -236,7 +236,7 @@ export function GalaxyStudio() {
       <aside className="gs-right" data-testid="gs-right">
         <h4>What it is</h4>
         <p data-testid="gs-what"><b>Yours: {g.bar ? 'a barred spiral' : 'a spiral'}</b> · common<br />
-          <span className="muted">About {num(g.radiusLy * 2)} light-years across · {g.arms} {g.arms === 1 ? 'arm' : 'arms'} · {num(g.systems)} star systems on the map</span></p>
+          <span className="muted" data-testid="gs-what-line">About {num(g.radiusLy * 2)} light-years across · {g.arms} {g.arms === 1 ? 'arm' : 'arms'} · {systemsLine(g.systems, kept?.systems)}</span></p>
         <h4>About this</h4>
         <ol className="gs-about" data-testid="gs-about">
           <li>A spiral with {g.arms} {g.arms === 1 ? 'arm' : 'arms'}, wound {windingWord(g.pitch)} ({Math.round(g.pitch)}°), {g.bar ? 'with a bar of old stars across the middle' : 'without a bar'}.</li>
@@ -254,11 +254,15 @@ export function GalaxyStudio() {
   );
 }
 
-/** The galaxy in three dimensions, sharpening while it rests: drag to turn, the wheel to zoom. */
+/**
+ * The galaxy in three dimensions, sharpening while it rests: drag to turn, the wheel to zoom. While a dial or the view
+ * moves, and until the 3D is cleaner, a quick picture follows at once (D386): without a graphics card the quick picture
+ * drawn from the galaxy's maps, on a card the 3D at low detail; then one cross-fade to the 3D.
+ */
 function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: Camera; onCamera: (c: Camera) => void; radius: number }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [state, setState] = useState({ samples: 0, done: false, waiting: 0 });
+  const [state, setState] = useState({ samples: 0, done: false, waiting: 0, quick: false });
   const drag = useRef<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const el = box.current!;
@@ -267,7 +271,8 @@ function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: C
     setSize({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
-  // Drawn a sample more each frame while the view rests, until it is as sharp as the map's.
+  // A frame at a time: the quick picture at once, then the 3D a sample more each frame while the view rests, until it is
+  // as sharp as the map's.
   useEffect(() => {
     const c = canvas.current, vol = galaxyVolume();
     if (!c || !vol || size.w < 2 || size.h < 2) return;
@@ -276,21 +281,25 @@ function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: C
     const ctx = c.getContext('2d')!;
     const v = makeSpaceView(camera, size.w, size.h, radius);
     const look = appearanceOf(g.appearance), t0 = performance.now();
-    let raf = 0, live = true;
+    let raf = 0, live = true, first = true;
     const frame = () => {
       if (!live) return;
-      const r = vol.view(g, look, v, dpr, false);
-      if (r) {
+      const r = vol.design(g, look, v, dpr, performance.now(), { draft: designDraft(), again: first });
+      if (r) first = false;
+      // (Copied to the screen only when it holds a new picture: without a graphics card the copy itself takes a while.)
+      if (r?.fresh) {
         ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
         ctx.drawImage(r.canvas, 0, 0, W, H);
       }
-      setState({ samples: r?.samples ?? 0, done: !!r?.done, waiting: performance.now() - t0 });
+      setState({ samples: r?.samples ?? 0, done: !!r?.done, waiting: performance.now() - t0, quick: !!r && r.shown < 1 });
       if (!r?.done) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => { live = false; cancelAnimationFrame(raf); };
   }, [g, camera, size.w, size.h, radius]);
   const max = DETAIL.work.samples;
+  const word = state.done ? 'Sharp' : state.quick ? 'Quick picture' : state.samples ? 'Sharpening…' : 'Drawing…';
+  const tip = state.quick ? 'Drawn at once while things move; the full picture takes over when it is ready' : undefined;
   return (
     <div className="gs-picture" ref={box} data-testid="gs-picture">
       <canvas ref={canvas} style={{ width: size.w, height: size.h, cursor: drag.current ? 'grabbing' : 'grab' }} data-testid="gs-canvas"
@@ -298,8 +307,8 @@ function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: C
         onPointerMove={(e) => { const d = drag.current; if (!d) return; onCamera(orbitCamera(camera, e.clientX - d.x, e.clientY - d.y)); drag.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={() => { drag.current = null; }}
         onWheel={(e) => onCamera({ ...camera, zoom: Math.max(-3, Math.min(8, camera.zoom - Math.sign(e.deltaY) * 0.25)) })} />
-      {!state.done && state.waiting > 1000 && <div className="gs-progress" data-testid="gs-progress"><i style={{ width: `${Math.min(100, (state.samples / max) * 100)}%` }} /></div>}
-      <div className="gs-status" data-testid="gs-status" data-done={state.done ? '1' : '0'}>{state.done ? 'Sharp' : state.samples ? 'Sharpening…' : 'Drawing…'}</div>
+      {!state.done && !state.quick && state.waiting > 1000 && <div className="gs-progress" data-testid="gs-progress"><i style={{ width: `${Math.min(100, (state.samples / max) * 100)}%` }} /></div>}
+      <div className="gs-status" data-testid="gs-status" data-done={state.done ? '1' : '0'} data-quick={state.quick ? '1' : '0'} title={tip}>{word}</div>
       <div className="gs-hint">Drag to turn · wheel to zoom</div>
     </div>
   );

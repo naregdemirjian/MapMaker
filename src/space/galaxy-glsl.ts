@@ -341,6 +341,44 @@ float dustAt(vec3 p, float sigma, float detail) {
 }
 `;
 
+/** Far beyond the galaxy: a few faint stars and small distant galaxies, fixed to the sky (the volume's and the quick picture's). */
+const DEEP_SKY = /* glsl */ `
+vec3 deepSky(vec3 rd, float pix) {
+  vec3 a = abs(rd);
+  vec2 uv; float face;
+  if (a.x >= a.y && a.x >= a.z) { uv = rd.yz / a.x; face = rd.x > 0.0 ? 0.0 : 1.0; }
+  else if (a.y >= a.z) { uv = rd.xz / a.y; face = rd.y > 0.0 ? 2.0 : 3.0; }
+  else { uv = rd.xy / a.z; face = rd.z > 0.0 ? 4.0 : 5.0; }
+  const float N = 420.0;
+  vec2 g = (uv * 0.5 + 0.5) * N;
+  vec2 cell = floor(g);
+  vec3 sum = vec3(0.0);
+  float px = pix * N * 0.5;  // a pixel, in cells
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = cell + vec2(i, j);
+    uvec3 key = uvec3(uvec2(ivec2(c) + 4096), uint(face) + 17u);
+    float h = rand(key);
+    vec2 at = c + vec2(rand(key + 11u), rand(key + 23u));
+    vec2 d = g - at;
+    if (h < 0.022) {
+      // A distant galaxy: a small soft oval, yellowish, at any slant.
+      float ang = rand(key + 31u) * 6.2832, ax = 0.25 + 0.75 * rand(key + 41u), size = 0.12 + 0.32 * pow(rand(key + 53u), 3.0);
+      vec2 e = vec2(cos(ang) * d.x + sin(ang) * d.y, (-sin(ang) * d.x + cos(ang) * d.y) / ax);
+      float s2 = size * size + px * px * 0.36;
+      float b = 0.0016 * (0.3 + rand(key + 67u)) * size * size / s2;
+      sum += b * exp(-dot(e, e) / s2) * mix(vec3(1.0, 0.86, 0.66), vec3(0.8, 0.85, 1.0), rand(key + 79u) * 0.5);
+    } else if (h < 0.09) {
+      // A faint star.
+      float s2 = px * px * 0.36 + 0.0004;
+      float b = 0.0009 * pow(rand(key + 97u), 6.0) * 0.0004 / s2 * 3.0;
+      vec3 col = mix(vec3(1.0, 0.82, 0.62), vec3(0.75, 0.85, 1.0), rand(key + 101u));
+      sum += b * exp(-dot(d, d) / s2) * col;
+    }
+  }
+  return sum;
+}
+`;
+
 /**
  * The volume: for each pixel, its ray through the galaxy, its light added up as the dust in front dims it. Writes
  * the light (linear) and how much of the background shows through.
@@ -419,42 +457,7 @@ vec3 planeStars(vec3 P, vec3 rd, float foot, float rz) {
   }
   return sum * u_plane.w;
 }
-/** Far beyond the galaxy: a few faint stars and small distant galaxies, fixed to the sky. */
-vec3 deepSky(vec3 rd, float pix) {
-  vec3 a = abs(rd);
-  vec2 uv; float face;
-  if (a.x >= a.y && a.x >= a.z) { uv = rd.yz / a.x; face = rd.x > 0.0 ? 0.0 : 1.0; }
-  else if (a.y >= a.z) { uv = rd.xz / a.y; face = rd.y > 0.0 ? 2.0 : 3.0; }
-  else { uv = rd.xy / a.z; face = rd.z > 0.0 ? 4.0 : 5.0; }
-  const float N = 420.0;
-  vec2 g = (uv * 0.5 + 0.5) * N;
-  vec2 cell = floor(g);
-  vec3 sum = vec3(0.0);
-  float px = pix * N * 0.5;  // a pixel, in cells
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-    vec2 c = cell + vec2(i, j);
-    uvec3 key = uvec3(uvec2(ivec2(c) + 4096), uint(face) + 17u);
-    float h = rand(key);
-    vec2 at = c + vec2(rand(key + 11u), rand(key + 23u));
-    vec2 d = g - at;
-    if (h < 0.022) {
-      // A distant galaxy: a small soft oval, yellowish, at any slant.
-      float ang = rand(key + 31u) * 6.2832, ax = 0.25 + 0.75 * rand(key + 41u), size = 0.12 + 0.32 * pow(rand(key + 53u), 3.0);
-      vec2 e = vec2(cos(ang) * d.x + sin(ang) * d.y, (-sin(ang) * d.x + cos(ang) * d.y) / ax);
-      float s2 = size * size + px * px * 0.36;
-      float b = 0.0016 * (0.3 + rand(key + 67u)) * size * size / s2;
-      sum += b * exp(-dot(e, e) / s2) * mix(vec3(1.0, 0.86, 0.66), vec3(0.8, 0.85, 1.0), rand(key + 79u) * 0.5);
-    } else if (h < 0.09) {
-      // A faint star.
-      float s2 = px * px * 0.36 + 0.0004;
-      float b = 0.0009 * pow(rand(key + 97u), 6.0) * 0.0004 / s2 * 3.0;
-      vec3 col = mix(vec3(1.0, 0.82, 0.62), vec3(0.75, 0.85, 1.0), rand(key + 101u));
-      sum += b * exp(-dot(d, d) / s2) * col;
-    }
-  }
-  return sum;
-}
-void main() {
+${DEEP_SKY}void main() {
   vec2 s = vec2(gl_FragCoord.x - 0.5, u_tile.y - gl_FragCoord.y - 0.5) + u_offset + u_jitter;
   vec3 ro, rd;
   rayOf(s, ro, rd);
@@ -567,6 +570,252 @@ void main() {
   if (u_bg > 0.0 && max(T.r, max(T.g, T.b)) > 0.01 && u_ortho.x < 0.5) L += T * deepSky(rd, pix) * u_bg;
   o = vec4(L, (T.r + T.g + T.b) / 3.0);
 }`;
+
+/**
+ * The quick picture (D386; the Galaxy Studio's step 2a): the galaxy's light without the 3D's many steps along each ray,
+ * for a computer without a graphics card while a dial or the view moves, and until the 3D is cleaner. A ray crossing
+ * the plane at a slant: the face-on maps read once where it crosses; each layer of the disc (old stars thin and thick,
+ * young stars, glowing gas) summed through its height, a few points of it, as the dust in front of each point dims it
+ * (the layers' and the dust's profiles are known: their shares below a height are smooth steps); the thin sheet behind
+ * half the dust; the middle (bulge and bar) and the halo along the ray at a few points crowded where it passes nearest
+ * the middle; the bright core at once from its profile. A ray near edge on: a short march as the 3D's, without its single
+ * stars. Writes what the 3D writes (the light, and how much of the background shows through), so that the same
+ * metering and display make its picture.
+ */
+export const QUICK_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+${CAMERA}
+${GALAXY}
+uniform float u_Zmax, u_Rmax;
+uniform vec4 u_thick, u_disc, u_bulge, u_bar, u_barI;
+uniform vec3 u_cOld, u_cOldOut, u_cYoung, u_cHii, u_cBulge, u_cBar, u_cCore, u_cHalo;
+uniform vec4 u_gain;
+uniform float u_bg;
+uniform vec4 u_quick;       // the thick disc's light within the space the rays cross; the march's steps near edge on; the 3D's steps
+out vec4 o;
+${NOISE}
+${DEEP_SKY}
+float sm(float a, float b, float x) { return smoothstep(a, b, x); }
+/** The share of a sech² layer of height h below z (seen from the camera's side: beyond z). */
+float below(float z, float h) { return 1.0 / (1.0 + exp(-2.0 * z / h)); }
+/** Points of a sech² layer of equal shares of its light (in its heights, over its height): 6, 4 and 2 of them. */
+const float A6[6] = float[6](-1.1989476, -0.5493061, -0.1682361, 0.1682361, 0.5493061, 1.1989476);
+const float A4[4] = float[4](-0.9729551, -0.2554128, 0.2554128, 0.9729551);
+const float A2[2] = float[2](-0.5493061, 0.5493061);
+/** The old stars' light per area seen face on at a place (as the 3D's), before the layers. */
+float oldAt(vec2 xy) {
+  float r = length(xy), rho = r / u_R;
+  float sweep = u_bar.x > 0.0 ? 0.45 + 0.55 * sm(u_disc.y * 0.4, u_disc.y * 1.6, r) : 1.0;
+  return exp(-r / u_disc.x) * (1.0 - sm(0.84, 1.07, rho)) * sweep;
+}
+vec3 oldColour(vec2 xy) { return mix(u_cOld, u_cOldOut, sm(0.15, 0.6, length(xy) / u_R)); }
+/** The bulge's and the bar's light at a point (the bright core apart), as the 3D's. */
+vec3 middleAt(vec3 p) {
+  float fadeZ = 1.0 - sm(0.55, 1.0, abs(p.z) / u_Zmax);
+  vec2 b = vec2(p.x * u_bar.z + p.y * u_bar.w, -p.x * u_bar.w + p.y * u_bar.z);
+  float mb = length(vec3(b.x * 0.8, b.y * 1.15, p.z / u_bulge.y));
+  float bul = exp(-pow(mb / (u_bulge.x * 0.8), 0.9)) * u_bulge.z;
+  float barL = 0.0;
+  if (u_bar.x > 0.0) {
+    float mm = pow(pow(abs(b.x) / (u_bar.x * 0.78), 2.2) + pow(abs(b.y) / (u_bar.y * 0.95), 2.2), 1.0 / 2.2);
+    barL = exp(-mm * mm * 1.15) * exp(-(p.z * p.z) / (u_barI.y * u_barI.y)) * u_barI.x;
+  }
+  return (u_cBulge * bul + u_cBar * barL) * (u_gain.w * fadeZ);
+}
+vec3 haloAt(vec3 p) {
+  float fadeZ = 1.0 - sm(0.55, 1.0, abs(p.z) / u_Zmax);
+  return u_cHalo * (u_thick.z * exp(-length(vec3(p.xy, p.z * 1.6)) / u_thick.w) / (2.0 * u_thick.w)) * fadeZ;
+}
+/** The bright core's light along a whole ray passing b from the middle: its profile summed (b K1(b) in closed form). */
+vec3 coreAlong(float b) {
+  float c = u_bulge.w, beta = b / c, sum = 0.0;
+  for (int k = 0; k < 8; k++) { float s = 0.25 + 0.5 * float(k), w = sinh(s); sum += exp(-sqrt(beta * beta + w * w)) * cosh(s) * 0.5; }
+  return u_cCore * (u_barI.z * 2.0 * c * sum * u_gain.w);
+}
+/** The dust's depth in front of a point ζ beyond the plane (as seen), from the dust's two layers (dA thin, dB lifted). */
+vec3 dustBefore(float zeta, vec3 dA, vec3 dB) { return dA * below(zeta, u_h.w) + dB * below(zeta, u_h.w * 3.5); }
+/**
+ * How the 3D dims the thin sheet a slanted ray crosses (its rules, D380 to D382): by the dust in front of the step that
+ * crosses the plane, and by half that step's dust as found at a point in it. From most places that step begins just
+ * above the plane (the steps from where the ray enters fall so), and the sheet is dimmed a few per cent more than by
+ * the dust truly in front of it, up to a fifth in thick lanes; the quick picture dims it the same way, to look alike.
+ */
+vec3 sheetDim(vec3 ro, vec3 rd, float t0, float t1, float rz, vec3 dA, vec3 dB) {
+  float zd = u_h.x * 3.0, steps = u_quick.z;
+  float a = (-zd - ro.z) / rd.z, b = (zd - ro.z) / rd.z;
+  float inDisc = max(0.0, min(t1, max(a, b)) - max(t0, min(a, b)));
+  float dtMax = max(inDisc / (0.7 * steps), 12.0), dtOut = max(dtMax, (t1 - t0 - inDisc) / steps);
+  // (Heights along the ray, falling to the plane: where it enters, the steps above the disc, then those in it.)
+  float hE = (ro.z + rd.z * t0) * (rd.z < 0.0 ? 1.0 : -1.0);
+  float dOut = dtOut * rz, dIn = min(dtMax * rz, u_h.w * 0.7);
+  float h1 = hE > zd ? hE - ceil((hE - zd) / dOut) * dOut : hE, ha, d;
+  if (h1 < 0.0) { ha = h1 + dOut; d = dOut; } else { d = dIn; ha = h1 - floor(h1 / d) * d; }
+  vec3 f = vec3(0.0);
+  for (int k = 0; k < 4; k++) { float z = -ha + (float(k) + 0.5) * 0.25 * d; f += exp(-0.5 * d * (dA * sech2n(z, u_h.w) + dB * sech2n(z, u_h.w * 3.5))); }
+  return exp(-dustBefore(-ha, dA, dB)) * f * 0.25;
+}
+void main() {
+  vec2 s = vec2(gl_FragCoord.x - 0.5, u_tile.y - gl_FragCoord.y - 0.5) + u_offset + 0.5;
+  vec3 ro, rd;
+  rayOf(s, ro, rd);
+  float t0 = 0.0, t1 = 1.0e12;
+  if (abs(rd.z) > 1.0e-7) { float a = (-u_Zmax - ro.z) / rd.z, b = (u_Zmax - ro.z) / rd.z; t0 = max(t0, min(a, b)); t1 = min(t1, max(a, b)); }
+  else if (abs(ro.z) > u_Zmax) t1 = -1.0;
+  float A = dot(rd.xy, rd.xy), B = dot(ro.xy, rd.xy), C = dot(ro.xy, ro.xy) - u_Rmax * u_Rmax;
+  if (A > 1.0e-12) { float disc = B * B - A * C; if (disc < 0.0) t1 = -1.0; else { float q = sqrt(disc); t0 = max(t0, (-B - q) / A); t1 = min(t1, (-B + q) / A); } }
+  else if (C > 0.0) t1 = -1.0;
+  vec3 L = vec3(0.0), T = vec3(1.0);
+  float pix = u_ortho.x > 0.5 ? 0.0 : 1.0 / u_focal;
+  if (t1 > t0) {
+    float rz = max(abs(rd.z), 1.0e-5), hz = length(rd.xy);
+    float tc = abs(rd.z) > 1.0e-6 ? -ro.z / rd.z : -1.0;
+    bool meets = tc > t0 && tc < t1;
+    // (Where the ray passes nearest the middle.)
+    float tN = clamp(-dot(ro, rd), t0, t1);
+    float bN = length(ro + rd * tN);
+    // How much of the picture is the slanted way and how much the march (near edge on, where a ray crosses much of the disc).
+    float slanted = sm(0.15, 0.3, rz);
+    vec3 Lc = vec3(0.0), Tc = vec3(1.0), Lm = vec3(0.0), Tm = vec3(1.0);
+    if (slanted > 0.0) {
+      vec3 dA = vec3(0.0), dB = vec3(0.0);
+      if (meets) {
+        vec3 Pc = ro + rd * tc;
+        float footC = u_ortho.x > 0.5 ? 1.0 / u_ortho.w : max(tc, 0.0) * pix;
+        vec2 way = hz > 1.0e-6 ? rd.xy / hz : vec2(1.0, 0.0);
+        vec4 m = mapAlong(Pc.xy, way, footC / rz, footC);
+        float sheet = 0.7 * sm(0.1, 0.3, rz);
+        // (Close in and at a slant, the layers as smooth as their thickness shows them, as the 3D's: the sheet sharp.)
+        float near = min(hz / rz, 1.5) * sm(0.1, 0.3, rz) * (1.0 - sm(0.35, 1.0, footC / u_texel));
+        vec4 mL = near > 0.0 ? mapAt(Pc.xy, max(footC, 2.0 * u_h.w * near)) : m;
+        float grain = near > 0.0 ? mapAt(Pc.xy, max(footC, 2.0 * u_h.x * near)).a : m.a;
+        // The dust the ray crosses, summed as the 3D sums it along the ray's way through its layer: at three heights of
+        // equal shares of it, its clumps and (the part not in the sheet) its map where the ray is there; the part lifted
+        // above the plane where the ray crosses.
+        float sigma = mL.b * (1.0 - sheet) + m.b * sheet, dust = 0.0;
+        float apart = 0.8047190 * u_h.w / rz;
+        bool along = apart * hz > footC;
+        for (int k = -1; k <= 1; k++) {
+          vec3 Pk = Pc + rd * (float(k) * apart);
+          float sk = k != 0 && along ? mapAt(Pk.xy, max(footC, 2.0 * u_h.w * near)).b * (1.0 - sheet) + m.b * sheet : sigma;
+          float n = texture(u_noise, Pk / u_dust.z).r;
+          dust += sk * mix(1.0, max(0.0, 0.25 + 1.5 * n), u_dust.y) / 3.0;
+        }
+        float lifted = u_dust.w * sm(0.55, 0.85, texture(u_noise, Pc / (u_dust.z * 2.3) + 0.71).g);
+        dA = u_kappa * (u_dust.x * dust / rz);
+        dB = u_kappa * (u_dust.x * sigma * lifted / rz);
+        vec2 shift = rd.xy / rz;
+        // The old stars, thin and thick: each point at its own place along the ray.
+        vec3 oldL = vec3(0.0);
+        for (int k = 0; k < 6; k++) {
+          float z = A6[k] * u_h.x;
+          oldL += oldAt(Pc.xy + shift * z) * exp(-dustBefore(z, dA, dB)) * ((1.0 - u_thick.x) / 6.0);
+        }
+        for (int k = 0; k < 2; k++) {
+          float z = A2[k] * u_thick.y;
+          oldL += oldAt(Pc.xy + shift * z) * exp(-dustBefore(z, dA, dB)) * (u_thick.x * u_quick.x / 2.0);
+        }
+        Lc += oldColour(Pc.xy) * oldL * (grain * u_gain.z / rz);
+        // Young stars and glowing gas (layers nearly as thin: one set of points), and the thin sheet behind half the dust.
+        vec3 yL = vec3(0.0);
+        for (int k = 0; k < 4; k++) yL += exp(-dustBefore(A4[k] * (u_h.y + u_h.z) * 0.5, dA, dB)) * 0.25;
+        Lc += (u_cYoung * (mL.r * u_gain.x) + u_cHii * (mL.g * u_gain.y)) * yL * ((1.0 - sheet) / rz);
+        Lc += (u_cYoung * (m.r * u_gain.x) + u_cHii * (m.g * u_gain.y)) * (sheet / rz) * sheetDim(ro, rd, t0, t1, rz, dA, dB);
+        Tc = exp(-(dA + dB));
+      }
+      // The middle and the halo along the ray, each point behind the dust in front of it. The bulge and the bar are
+      // flat: points crowded where the ray crosses the plane (else where it passes nearest the middle).
+      float reach = max(u_bulge.x * 9.0, u_bar.x * 1.7);
+      if (bN < reach) {
+        float half_ = sqrt(reach * reach - bN * bN);
+        float tM = meets ? tc : tN, span = meets ? min(reach / rz, max(tc - t0, t1 - tc)) : half_;
+        float sH = sinh(4.0);
+        for (int k = 0; k < 16; k++) {
+          float v = -1.0 + (2.0 * float(k) + 1.0) / 16.0;
+          float t = tM + span * sinh(4.0 * v) / sH;
+          if (t < t0 || t > t1) continue;
+          float dt = span * 4.0 * cosh(4.0 * v) / sH * (2.0 / 16.0);
+          vec3 p = ro + rd * t;
+          Lc += middleAt(p) * exp(-dustBefore(meets ? (t - tc) * rz : -1.0e9, dA, dB)) * dt;
+        }
+      }
+      Lc += coreAlong(bN) * exp(-dustBefore(meets ? (tN - tc) * rz : -1.0e9, dA, dB));
+      for (int k = 0; k < 4; k++) {
+        float v = -1.0 + (2.0 * float(k) + 1.0) / 4.0;
+        float span = max(tN - t0, t1 - tN);
+        float t = tN + span * sinh(3.0 * v) / sinh(3.0);
+        if (t < t0 || t > t1) continue;
+        float dt = span * 3.0 * cosh(3.0 * v) / sinh(3.0) * (2.0 / 4.0);
+        Lc += haloAt(ro + rd * t) * exp(-dustBefore(meets ? (t - tc) * rz : -1.0e9, dA, dB)) * dt;
+      }
+    }
+    if (slanted < 1.0) {
+      // Near edge on: a short march through the galaxy, as the 3D's (without its single stars, the core at once).
+      int steps = int(u_quick.y);
+      float zd = u_h.x * 3.0, s0 = t0, s1 = t1;
+      if (abs(rd.z) > 1.0e-7) { float a = (-zd - ro.z) / rd.z, b = (zd - ro.z) / rd.z; s0 = max(t0, min(a, b)); s1 = min(t1, max(a, b)); }
+      float inDisc = max(0.0, s1 - s0);
+      float dtMax = max(inDisc / (0.7 * float(steps)), 12.0);
+      float dtOut = max(dtMax, (t1 - t0 - inDisc) / float(steps));
+      float sheet = meets ? 0.7 * sm(0.1, 0.3, rz) : 0.0;
+      float footC = u_ortho.x > 0.5 ? 1.0 / u_ortho.w : max(tc, 0.0) * pix;
+      vec3 Pc = ro + rd * tc;
+      vec2 way = hz > 1.0e-6 ? rd.xy / hz : vec2(1.0, 0.0);
+      vec4 mc = sheet > 0.0 ? mapAlong(Pc.xy, way, footC / rz, footC) : vec4(0.0);
+      bool crossed = !meets, passed = false;
+      float t = t0;
+      for (int i = 0; i < 256; i++) {
+        if (i >= steps * 2 || t >= t1) break;
+        vec3 p0 = ro + rd * t;
+        float dt = min(abs(p0.z) > zd ? dtOut : dtMax, (u_h.w * 0.7 + abs(p0.z) * 0.35) / rz);
+        dt = min(dt, max(0.3 * length(p0), 40.0));
+        dt = clamp(dt, 6.0, t1 - t + 1.0e-3);
+        float tm = t + dt * 0.5;
+        vec3 p = ro + rd * tm;
+        float foot = u_ortho.x > 0.5 ? 1.0 / u_ortho.w : tm * pix;
+        vec4 m = mapAt(p.xy, max(foot, dt * hz * 0.5));
+        float r = length(p.xy);
+        float fadeZ = 1.0 - sm(0.55, 1.0, abs(p.z) / u_Zmax);
+        float oldD = oldAt(p.xy) * m.a * ((1.0 - u_thick.x) * sech2n(p.z, u_h.x) + u_thick.x * sech2n(p.z, u_thick.y) * fadeZ);
+        vec3 e = oldColour(p.xy) * oldD * u_gain.z;
+        // (Above and below the disc no young stars, gas or dust to speak of: not looked up there.)
+        bool inDisc = abs(p.z) < zd;
+        if (inDisc) {
+          e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * u_gain.x * (1.0 - sheet));
+          e += u_cHii * (m.g * sech2n(p.z, u_h.z) * u_gain.y * (1.0 - sheet));
+        }
+        e += haloAt(p);
+        float pr = length(p);
+        if (pr < u_bulge.x * 9.0 || (u_bar.x > 0.0 && r < u_bar.x * 1.6)) e += middleAt(p);
+        float dd = inDisc ? dustAt(p, m.b * (1.0 - sheet) + mc.b * sheet, 0.0) : 0.0;
+        vec3 ext = u_kappa * dd, tau = ext * dt, Ts = exp(-tau);
+        vec3 w = vec3(tau.r > 1.0e-5 ? (1.0 - Ts.r) / ext.r : dt, tau.g > 1.0e-5 ? (1.0 - Ts.g) / ext.g : dt, tau.b > 1.0e-5 ? (1.0 - Ts.b) / ext.b : dt);
+        Lm += Tm * e * w;
+        if (!passed && tN < t + dt) { passed = true; Lm += Tm * sqrt(Ts) * coreAlong(bN); }
+        if (!crossed && tc < t + dt) {
+          crossed = true;
+          Lm += Tm * sqrt(Ts) * (u_cYoung * (mc.r * u_gain.x) + u_cHii * (mc.g * u_gain.y)) * (sheet / rz);
+        }
+        Tm *= Ts;
+        t += dt;
+        if (max(Tm.r, max(Tm.g, Tm.b)) < 0.002) break;
+      }
+      if (!passed) Lm += Tm * coreAlong(bN);
+    }
+    L = mix(Lm, Lc, slanted);
+    T = mix(Tm, Tc, slanted);
+  }
+  if (u_bg > 0.0 && max(T.r, max(T.g, T.b)) > 0.01 && u_ortho.x < 0.5) L += T * deepSky(rd, pix) * u_bg;
+  o = vec4(L, (T.r + T.g + T.b) / 3.0);
+}`;
+
+/** A picture laid over another, scaled to fit (its share as the blend's constant). */
+export const COPY_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D u_src;
+uniform vec2 u_size;        // the target's size (px)
+out vec4 o;
+void main() { o = texture(u_src, gl_FragCoord.xy / u_size); }`;
 
 /**
  * Single stars: points in space, each as bright as its light at the camera's distance spread over a pixel's patch

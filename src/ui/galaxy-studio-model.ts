@@ -21,6 +21,13 @@ export function galaxyDifferences(a: GalaxySettings, b: GalaxySettings): string[
   return GALAXY_FIELDS.filter((f) => a[f.key] !== b[f.key]).map((f) => `${f.name}: ${f.say(a)} → ${f.say(b)}`);
 }
 
+/**
+ * The star systems in What it is: the design's, which on a kept map is not the map's until applied (D386: "342 star
+ * systems on the map" stood beside a map still showing 600).
+ */
+export const systemsLine = (design: number, onMap?: number): string =>
+  onMap === undefined || design === onMap ? `${num(design)} star systems on the map` : `${num(design)} star systems (the map has ${num(onMap)} until you apply)`;
+
 /** A step's name for the studio's undo: the differences, or "No change". */
 export const galaxyLabel = (a: GalaxySettings, b: GalaxySettings): string => galaxyDifferences(a, b).join('; ') || 'No change';
 
