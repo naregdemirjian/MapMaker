@@ -210,3 +210,27 @@ test('close maps (D381): a finer map of the disc in view close in, none for the 
   const away = shotOf(makeSpaceView({ lon: -100, lat: -89, zoom: 8, rotation: 0, projection: 'equirectangular', target: [-26000, 0, 200000] }, 900, 560, 60000), 1);
   assert.equal(discFootprint(away, 0, 0, away.width, away.height, q.h[0] * 3, q.rMax), null);
 });
+
+test('seen from the side (D382): discs as thick as the Milky Way\'s, a faint halo, nothing cut off where the rays end; single stars as high as the discs', async () => {
+  const { volumeParams, starData } = await import('../src/space/galaxy-content.ts');
+  for (const g of [MW, OWN]) {
+    const m = galaxyModel(g), q = volumeParams(m), [hOld, hYoung, hGas, hDust] = q.h;
+    // A sech² layer of h falls by e every h / 2 far from the plane: the Milky Way's old thin disc every 900 light-years
+    // (300 parsecs measured), the thick disc's three times that; the dust thinner than the old stars, thicker than the
+    // young ones, so that a dark lane runs along the middle of the light.
+    if (g === MW) assert.ok(near(hOld / 2, 900, 1), `thin disc ${hOld / 2} ly`);
+    assert.ok(q.thick[1] / hOld > 2.8 && q.thick[1] / hOld < 3.6, 'thick disc three times as thick');
+    assert.ok(hGas < hYoung && hYoung < hDust && hDust < hOld * 0.5, 'gas, young stars, dust, old stars');
+    // The space the rays cross holds the thin disc and the bulge (what is left above is faded out, not cut off).
+    assert.ok(1 / Math.cosh(q.zMax / hOld) ** 2 < 1e-4 && q.zMax >= m.bulge * 4, `room above (${q.zMax} ly)`);
+    // The halo's light, all told, a few hundredths of the old disc's (38 % before, a grey box round the galaxy edge on).
+    const halo = 1.25 * q.thick[2] * (q.thick[3] / q.disc[0]) ** 2;
+    assert.ok(halo > 0.01 && halo < 0.05, `halo ${halo}`);
+    // Single stars of the disc and arms as high as the layers they shine in: between the young stars' and the old.
+    const s = starData(m, 3, 20000), zs: number[] = [];
+    for (let i = 0; i < 20000; i++) if (Math.hypot(s[i * 6], s[i * 6 + 1]) > m.bulge * 3) zs.push(Math.abs(s[i * 6 + 2]));
+    zs.sort((a, b) => a - b);
+    const mid = zs[zs.length >> 1], sechMid = Math.atanh(0.5);
+    assert.ok(mid > hYoung * sechMid && mid < hOld * sechMid, `stars' middle height ${mid} ly`);
+  }
+});

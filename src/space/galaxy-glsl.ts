@@ -193,7 +193,9 @@ void main() {
   float dA = streaks(sDust, cA, sA0, lr + 1.7, 4.2, 20.0, min(4, octA), true) * calm;
   float blot = cloudy(sDust, vec2(wx + 7000.0 * S, wy - 3000.0 * S), 2400.0, 5, true);
   float threads = pow(max(0.0, dR), 3.0) * 0.6 + pow(max(0.0, dA), 3.0) * 0.35 + pow(max(0.0, blot + 0.05), 4.0) * 0.4;
-  float dustEnv = sm(0.02, 0.1, rho) * (1.0 - sm(0.7, 1.12, rho));
+  // (The dust reaches as far out as the young stars, as in real galaxies: seen edge on, it darkens the plane to its ends
+  // instead of the young stars of the outer disc, before it, shining along it as a bright line: D382.)
+  float dustEnv = sm(0.02, 0.1, rho) * (1.0 - sm(0.88, 1.15, rho));
   float swirlN = streaks(sDust, cF, sF0, lr * 0.6 + 9.2, 2.2, 2.4, 3, true);
   float barLight = 0.0;
   if (u_bar.x > 0.0) {
@@ -473,6 +475,10 @@ void main() {
     if (abs(rd.z) > 1.0e-7) { float a = (-zd - ro.z) / rd.z, b = (zd - ro.z) / rd.z; s0 = max(t0, min(a, b)); s1 = min(t1, max(a, b)); }
     float inDisc = max(0.0, s1 - s0);
     float dtMax = max(inDisc / (0.7 * float(u_steps)), 12.0);
+    // (Above and below the disc, steps long enough to cross the rest of the ray in the steps there are: a ray passing
+    // just above the disc, seen near edge on, else ended after a few thousand light-years, and the light above the disc
+    // stopped at a hard straight edge: D382.)
+    float dtOut = max(dtMax, (t1 - t0 - inDisc) / float(u_steps));
     float rz = max(abs(rd.z), 1.0e-5), hz = length(rd.xy);
     float t = t0;
     vec3 cOld;
@@ -497,7 +503,7 @@ void main() {
     for (int i = 0; i < 4096; i++) {
       if (i >= u_steps * 2 || t >= t1) break;
       vec3 p0 = ro + rd * t;
-      float dt = min(dtMax, (u_h.w * 0.7 + abs(p0.z) * 0.35) / rz);
+      float dt = min(abs(p0.z) > zd ? dtOut : dtMax, (u_h.w * 0.7 + abs(p0.z) * 0.35) / rz);
       dt = min(dt, max(0.22 * length(p0), 40.0));
       dt = clamp(dt, 6.0, t1 - t + 1.0e-3);
       float tm = t + dt * xi;
@@ -515,14 +521,17 @@ void main() {
       float edge = 1.0 - sm(0.84, 1.07, rho);
       float sweep = u_bar.x > 0.0 ? 0.45 + 0.55 * sm(u_disc.y * 0.4, u_disc.y * 1.6, r) : 1.0;
       float discS = exp(-r / u_disc.x) * edge * sweep;
-      float oldD = discS * grain * ((1.0 - u_thick.x) * sech2n(p.z, u_h.x) + u_thick.x * sech2n(p.z, u_thick.y));
+      // (The thick disc, the halo and the bulge fade out before the top and bottom of the space the rays cross, else
+      // cut off there in a straight line: D382.)
+      float fadeZ = 1.0 - sm(0.55, 1.0, abs(p.z) / u_Zmax);
+      float oldD = discS * grain * ((1.0 - u_thick.x) * sech2n(p.z, u_h.x) + u_thick.x * sech2n(p.z, u_thick.y) * fadeZ);
       vec3 e = mix(u_cOld, u_cOldOut, sm(0.15, 0.6, rho)) * oldD * u_gain.z;
       // Young stars and glowing gas, in thin layers.
       e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * u_gain.x * (1.0 - sheet));
       e *= 1.0 - share;
       e += u_cHii * (m.g * sech2n(p.z, u_h.z) * u_gain.y * (1.0 - sheet));
-      // A faint wide glow round it all.
-      e += u_cHalo * (u_thick.z * exp(-length(vec3(p.xy, p.z * 1.6)) / u_thick.w) / (2.0 * u_thick.w));
+      // A faint halo of old stars round it all.
+      e += u_cHalo * (u_thick.z * exp(-length(vec3(p.xy, p.z * 1.6)) / u_thick.w) / (2.0 * u_thick.w)) * fadeZ;
       // The bulge, the bar and the bright middle.
       float pr = length(p);
       if (pr < u_bulge.x * 9.0 || (u_bar.x > 0.0 && r < u_bar.x * 1.6)) {
@@ -535,7 +544,7 @@ void main() {
           float mm = pow(pow(abs(b.x) / (u_bar.x * 0.78), 2.2) + pow(abs(b.y) / (u_bar.y * 0.95), 2.2), 1.0 / 2.2);
           barL = exp(-mm * mm * 1.15) * exp(-(p.z * p.z) / (u_barI.y * u_barI.y)) * u_barI.x;
         }
-        e += (u_cBulge * bul + u_cBar * barL + u_cCore * core) * u_gain.w;
+        e += (u_cBulge * bul + u_cBar * barL + u_cCore * core) * (u_gain.w * fadeZ);
       }
       // Dust in front dims what is behind it, the blue most.
       float dd = dustAt(p, m.b * (1.0 - sheet) + mc.b * sheet, u_detail);

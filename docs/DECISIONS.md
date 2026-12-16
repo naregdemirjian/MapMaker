@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D382. The galaxy seen from the side: no straight edges, as thick as the Milky Way, a dark lane
+
+**Why.** The user (16 December, with a picture): tilted to the side, the galaxy is a slab with straight edges, not
+a real galaxy.
+
+**What was wrong, and the mends** (found part by part in pictures of the side view):
+- **The rays stopped short above and below the disc.** A ray passing just above the disc took steps of 12
+  light-years and ended after a few thousand, so the light above the disc ended in a straight line at one height
+  all along. Outside the disc a ray now takes steps long enough to cross the rest of its way.
+- **The faint halo** held 38 % of the old disc's light (the Milky Way's: a few per cent) and was cut off at the top
+  and bottom of the space the rays cross: with the rays mended, a grey box round the galaxy. Now 2 %, smaller,
+  fading out before the top and bottom; the bulge and the thick disc likewise (a step in the light at 4 degrees).
+- **The discs were half as thick as the Milky Way's** (edge on, a razor-thin line). The old thin disc's light now
+  falls by e every 900 light-years up (the Milky Way's 300 parsecs), the thick disc's every 2,900; young stars, gas
+  and dust twice as thick as before too, and the single stars of the disc and arms (the map's star systems stay).
+- **The young stars of the outer disc lay beyond the dust** (it ended from 70 % of the radius out), so edge on they
+  shone along the middle as a bright line where real galaxies have a dark lane (D380 had seen it). The dust now
+  reaches as far out as the young stars, as real galaxies' does (seen in the far infrared): edge on, the plane is
+  darker than the light beside it along three quarters of its length (median 0.78 of it; with the thicker discs
+  alone 1.03, a bright line), its darkest row against the light on both sides 0.87 (the photo of NGC 5907: 0.88).
+
+**Checked.** Type check; `npm test` (917 pass, 1 new: the discs' thicknesses in order and as the Milky Way's, room
+above for the disc and bulge, the halo's share, single stars as high as the layers); build. Pictures in the test
+browser at fixed views before and after, beside NGC 5907 (NOIRLab): edge on close and far, at 4 degrees, at 25,
+from above, close in near the Sun at a slant and from above. From the side no straight edges: a disc tapering to
+its ends round a bulge, a lane along it. Edge on, the light across the disc falls from half its peak to a fifth
+over 1.5 times the height (the photo 1.8; before 1.2, straight edges); the ends as thick as the photo's disc, the
+middle 2.5 times (the bulge and bar; NGC 5907 has hardly a bulge). At 25 degrees and from above as before, the
+outer arms a little dustier; close in as before, the lanes a little softer at a slant. In the app (test browser):
+the working view from the side, likewise. Time the same (edge on 138 → 131 s, at 25 degrees 186 → 170).
+**Not tried.** A warp of the outer disc, as the Milky Way's: the map's star systems would have to move with it.
+**Known faults.** The lane's edges are bright orange (light reddened by the dust, at a high exposure) where a
+real one's are brown; edge on, the exposure (metered on the light) lifts a wide glow round the bulge; the outer
+disc is flat (the Milky Way's is warped).
+
 ### D381. The galaxy close in: close maps, a thin sheet in the plane, single stars, dark clouds
 
 **Why.** D380's known fault: close in, the galaxy was soft (its maps hold 70 light-years a texel while working, 35 in

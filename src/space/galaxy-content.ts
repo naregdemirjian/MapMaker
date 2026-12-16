@@ -56,7 +56,8 @@ export function starData(m: GalaxyModel, seed: number, count: number): Float32Ar
     const b = Math.pow(rnd(), 7) * 1.5 + 0.06, t = rnd();
     const warm = part === 0 ? 0.75 : part === 1 ? 0.18 : 0.4;
     const col = t < warm * 0.25 ? [1, 0.55, 0.38] : t < warm ? [1, 0.86, 0.62] : t < warm + 0.25 ? [1, 0.98, 0.95] : [0.72, 0.82, 1];
-    out.set([p[0], p[1], p[2], b * col[0] * share, b * col[1] * share, b * col[2] * share], i * 6);
+    // (In the disc and arms twice as high as the map's star systems lie: as thick as the volume's discs, D382.)
+    out.set([p[0], p[1], part === 0 ? p[2] : p[2] * 2, b * col[0] * share, b * col[1] * share, b * col[2] * share], i * 6);
   }
   return out;
 }
@@ -87,11 +88,12 @@ export interface VolumeParams {
 /** The numbers of a galaxy's parts in space, from its model and how it looks. */
 export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_APPEARANCE): VolumeParams {
   const R = m.radiusLy, S = R / 60000, E = pictureExtent(m);
-  // (Thicknesses as the Milky Way's: an old thin disc a thousand light-years thick, a thick one three times that, young
-  // stars and gas in a layer a third and a fifth as thick, the dust thinner still, so that seen edge on a dark lane
-  // runs along the middle of the light.)
+  // (Thicknesses as the Milky Way's: an old thin disc whose light falls by e every 900 light-years up from the plane,
+  // a thick one three times that, young stars and gas in layers a quarter and a fifth as thick, the dust in one less
+  // than half as thick, so that seen edge on a dark lane runs along the middle of the light. Each a sech² layer of
+  // twice that, D382: half as thick before, a razor-thin line edge on.)
   const th = m.thickness;
-  const h: [number, number, number, number] = [th * 0.9, th * 0.24, th * 0.2, th * 0.38];
+  const h: [number, number, number, number] = [th * 1.8, th * 0.48, th * 0.4, th * 0.76];
   const bulge = m.bulge, q = 0.58;
   // (Brightnesses per light-year chosen so that, seen face on, each part is as bright as the painted picture's.)
   const bulgeI = 1 / (2 * 1.05 * q * bulge * 0.8), coreR = bulge * 0.14, coreI = 1 / (2 * coreR);
@@ -99,9 +101,9 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
   const barH = bar ? Math.max(th * 1.1, bar.width * 0.38) : 1;
   const barAngle = bar ? Math.PI - bar.angle * RAD : 0;
   return {
-    E, R, S, zMax: Math.max(th * 4.5, bulge * 3.2), rMax: R * 1.18,
+    E, R, S, zMax: Math.max(th * 12, bulge * 4), rMax: R * 1.18,
     h,
-    thick: [0.14, th * 3, 0.16 * look.core, m.disc * 2.2],
+    thick: [0.14, th * 5.8, 0.03 * look.core, m.disc * 1.2],
     disc: [m.disc * 1.6, innerOf(m), 0, 0],
     bulge: [bulge, q, bulgeI * look.core, coreR],
     bar: bar ? [bar.half, bar.width, Math.cos(barAngle), Math.sin(barAngle)] : [0, 0, 1, 0],
