@@ -15,7 +15,7 @@ import type { Engine, FaceState, Assignment, CompiledTransition } from '../tempo
 import { globeGL, globeInView } from './globe-gl.ts';
 import { parseJSON, slerpLonLat } from '../temporal-engine/engine.ts';
 import { type Instant, compare, diffMs } from '../core-time/index.ts';
-import { isBaseEvent } from '../world-model/schema.ts';
+import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
@@ -607,6 +607,27 @@ class BoxGrid {
     }
     return false;
   }
+}
+
+/** What of a layer's style only its borders read (D484): a change to these leaves the countries' colours as they were. */
+const BORDERS_ONLY = ['borderWidth', 'borders', 'fronts', 'frontColor'] as const;
+
+/** A layer's style less what only its borders read (D484). */
+function styleLessBorders(style: string | null | undefined): string {
+  const s = parseJSON<Record<string, unknown>>(style ?? '', {});
+  for (const k of BORDERS_ONLY) delete s[k];
+  return JSON.stringify(s);
+}
+
+/**
+ * What in a world the countries' colours could be drawn from (D484): every table's changes and the parcel map's, and the
+ * layers less what only their borders read. Equal for two worlds that differ only in their layers' borders' looks.
+ */
+function fillsWorldKey(world: World, arr: Arrangement): string {
+  let s = `${world.serial}|${world.branch}|${world.historyRevision}|${arr.revision}`;
+  for (const t of TABLE_NAMES) if (t !== 'layer' && !TABLES[t].kernel) s += `|${world.tableRevision(t)}`;
+  for (const l of world.rows('layer')) s += `|${JSON.stringify({ ...l, style: styleLessBorders(l.style) })}`;
+  return s;
 }
 
 export class MapRenderer {
@@ -1550,6 +1571,57 @@ export class MapRenderer {
     c.setTransform(t);
   }
 
+  /**
+   * The countries' colours of the territory picture as last drawn twice alike (D484), before its borders: the part of a
+   * kept picture drawn (`box`, its pixels) and what they were drawn from and where (`at`). A drag of a layer's border
+   * width drew them afresh at every step (on the Mongols' map a third of each step); now the borders alone are.
+   */
+  private keptFills: { at: string; canvas: OffscreenCanvas; box: DeviceRect } | null = null;
+  /** What the territory picture's colours were drawn from and where, the last time they were drawn (see keptFills). */
+  private fillsLast: string | null = null;
+  /**
+   * Per layer's state (the last four), where its border along the coast is kept (D484): the frame and part of it the mask
+   * was last drawn for (`at`), and the mask itself (`kept`, the target's size) once it was drawn twice alike there (see
+   * coastLine).
+   */
+  private keptWhere = new Map<LayerSnap, { at: string; kept: OffscreenCanvas | null }>();
+
+  /** Keep what a kept picture holds where it is being drawn, its colours just drawn (see keptFills). */
+  private keepFills(c: CanvasRenderingContext2D, at: string): void {
+    const W = c.canvas.width, H = c.canvas.height;
+    let x0 = 0, y0 = 0, x1 = W, y1 = H;
+    if (this.region) {
+      x0 = Infinity; y0 = Infinity; x1 = -Infinity; y1 = -Infinity;
+      for (const [x, y, w, h] of this.region) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); }
+      x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1);
+    }
+    const w = x1 - x0, h = y1 - y0;
+    if (!(w > 0 && h > 0) || w * h > MapRenderer.KEEP_LIMIT || typeof OffscreenCanvas === 'undefined') { this.keptFills = null; return; }
+    let canvas = this.keptFills?.canvas;
+    if (!canvas || canvas.width < w || canvas.height < h) canvas = new OffscreenCanvas(w, h);
+    const k = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    k.setTransform(1, 0, 0, 1, 0, 0);
+    k.globalAlpha = 1;
+    k.globalCompositeOperation = 'copy';
+    k.drawImage(c.canvas as CanvasImageSource, x0, y0, w, h, 0, 0, w, h);
+    k.globalCompositeOperation = 'source-over';
+    this.keptFills = { at, canvas, box: [x0, y0, w, h] };
+  }
+
+  /** Lay the colours kept back on a kept picture being drawn again in the same place (see keptFills); false when not kept. */
+  private layFills(c: CanvasRenderingContext2D, at: string): boolean {
+    const kf = this.keptFills;
+    if (!kf || kf.at !== at) return false;
+    const [x, y, w, h] = kf.box;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    c.drawImage(kf.canvas as CanvasImageSource, 0, 0, w, h, x, y, w, h);
+    c.restore();
+    return true;
+  }
+
   private stamps = 0;
   /** The rectangles around the changes animating, for the view and the changes they were found for (null: too large, or not to be had). */
   private renewRects: { key: string; rects: DeviceRect[] | null } | null = null;
@@ -2388,7 +2460,7 @@ export class MapRenderer {
     const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
     this.lastFronts = [];
     const drawnLooks: Record<string, string[]> = {};
-    let landKey = '', layerSig = '', animated = false;
+    let landKey = '', layerSig = '', animated = false, fillsLand = '';
     for (const layerId of drawsLayers ? opts.layerIds : []) {
       const layer = world.get('layer', layerId);
       if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition') continue;
@@ -2413,6 +2485,7 @@ export class MapRenderer {
       for (const [from, toward] of wars) this.lastFronts.push({ layerId, from, toward });
       prepared.push({ ls, states, snap, tg, clip, wars });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
+      fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
       layerSig += `|${layerId}|${layer.style}|${clip ? 1 : 0}${wars.length ? `|w:${wars.map((w) => w.join('>')).join(',')}` : ''}`;
       if (tg.groups.size) animated = true;
       for (const owner of snap.byOwner.keys()) if (fillOf(owner)) anyMedia = true;
@@ -2477,7 +2550,11 @@ export class MapRenderer {
         if (rects) renew = { rects, moment };
       }
       const reliefKey = (tLook?.overTerritories && wantsFills ? `|r:${terrain!.key}|${JSON.stringify(tLook)}` : '') + (terrainLand && prepared.some((p) => p.clip) ? `|sea:${terrain!.key}|${seaLevel}` : '') + (reliefKeyNeedsDetail(tLook, wantsFills, terrainLand) ? `|d:${terrain?.detail?.key ?? ''}${terrain?.nest ? `|n:${terrain.nest.key}` : ''}` : '');
-      const key = animated && !renew && opts.transitions ? null : partKey(`${animated && !renew ? `${t.day}:${t.ms}|` : ''}${renew ? 'animated|' : ''}${lookSig}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${world.revision}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : planetLakes ? `|${lakeKey}` : ''}${landKey}${reliefKey}${anyMedia ? `|${assetEpoch()}|${this.mediaSeconds}|${this.mediaChannel}` : ''}${looksInHistory ? `|${t.day}:${t.ms}` : ''}`);
+      const keyOf = (rev: string | number, land: string) => `${animated && !renew ? `${t.day}:${t.ms}|` : ''}${renew ? 'animated|' : ''}${lookSig}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${rev}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : planetLakes ? `|${lakeKey}` : ''}${land}${reliefKey}${anyMedia ? `|${assetEpoch()}|${this.mediaSeconds}|${this.mediaChannel}` : ''}${looksInHistory ? `|${t.day}:${t.ms}` : ''}`;
+      const key = animated && !renew && opts.transitions ? null : partKey(keyOf(world.revision, landKey));
+      // (D484) What the countries' colours are drawn from: the picture's key with the world less the layers' borders'
+      // looks, at this moment and in this frame (see keptFills).
+      const fillsKey = key && wantsFills ? `${terrName}|${keyOf(fillsWorldKey(world, arr), fillsLand)}|${t.day}:${t.ms}|${opts.mediaSeconds ?? 0}|${frameKey}` : null;
       // The working view, after an edit or a step in time that changed few parcels: only where they lie is drawn again.
       // A change under way looks different at every moment, and different again once it is over: where
       // the picture before showed one, and where this one does, is drawn again along with the parcels
@@ -2543,9 +2620,13 @@ export class MapRenderer {
             return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : [0, 0, 0, 0];
           },
         });
+        // (D484) Drawn on a kept picture, where only the borders' looks changed since the same part of it was drawn last:
+        // the countries' colours as they were then are laid back (before the planet's edge is clipped: they are cut to it).
+        const fillsAt = fillsKey && c !== ctx ? `${fillsKey}|${c.canvas.width}x${c.canvas.height}|${cm.a},${cm.b},${cm.c},${cm.d},${cm.e},${cm.f}|${JSON.stringify(this.region)}|${this.periodic?.join(',') ?? ''}` : null;
+        const fillsBack = !!fillsAt && this.layFills(c, fillsAt);
         c.save();
         clipPlanet(c);
-        if (wantsFills) for (const { ls, snap, tg, clip } of prepared) {
+        if (wantsFills && !fillsBack) for (const { ls, snap, tg, clip } of prepared) {
           // Each layer is painted fully opaque in a scratch buffer and laid onto the map once at the
           // layer's opacity: neighbouring parcels then never show seams, and fades mix correctly.
           const lc = this.scratch(c);
@@ -2834,6 +2915,10 @@ export class MapRenderer {
             c.restore();
           }
         }
+        // (The same colours drawn again in the same place: kept for the next time, a drag of a border's width say.)
+        if (fillsAt && !fillsBack && fillsAt === this.fillsLast) this.keepFills(c, fillsAt);
+        else if (!fillsBack) this.keptFills = null;
+        this.fillsLast = fillsAt;
         // (The device box of an animated change: lines drawn apart around it are laid on only there.)
         const boxOf = (g: TransitionGroup, pad: number): Box2 => this.deviceBox(this.groupBox(view, arr, g, false), cm, pad, c.canvas.width, c.canvas.height);
         if (wantsBorders) for (const { ls, states, snap, tg, clip, wars } of prepared) {
@@ -5026,28 +5111,90 @@ export class MapRenderer {
    */
   private coastLine(c: CanvasRenderingContext2D, view: View, sheet: Sheet, sp: SheetParcels, arr: Arrangement, snap: LayerSnap, bp: BorderPaths, basemap: Basemap, look: LayerBorders | null, width: number, style: MapStyle, skip: ReadonlySet<string>, less: ((k: CanvasRenderingContext2D) => void) | null = null): void {
     if (this.scratchRoom(c) < (less ? 3 : 2)) return;
-    const line = this.scratch(c), where = this.scratch(c);
-    where.fillStyle = '#000'; where.strokeStyle = '#000'; where.lineJoin = 'round'; where.lineCap = 'round';
-    let any = false;
-    for (const [owner, set] of snap.byOwner) {
-      if (skip.has(owner)) continue;
-      const sh = this.setPath(sp, sheet, arr, set);
-      if (sh) { this.fill(where, sh); any = true; }
+    const line = this.scratch(c);
+    // Where the line is kept: the layer's land and the rim beside it along the coast. (D484) It does not change with the
+    // line's width or look: drawn twice alike in the same place, it is kept (keptWhere), and a drag of the border's width
+    // draws the line alone. On the Greater Armenia example it took a quarter of each step.
+    const m = c.getTransform(), W = c.canvas.width, H = c.canvas.height;
+    const whereAt = `${W}x${H}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${JSON.stringify(this.region)}|${[...skip].sort().join(',')}|${coastRim(view)}|${sheet.id}|${this.place.join(',')}`;
+    const seen = this.keptWhere.get(snap);
+    let whereImage: CanvasImageSource;
+    if (seen?.kept && seen.at === whereAt) whereImage = seen.kept;
+    else {
+      const where = this.scratch(c);
+      where.fillStyle = '#000'; where.strokeStyle = '#000'; where.lineJoin = 'round'; where.lineCap = 'round';
+      let any = false;
+      for (const [owner, set] of snap.byOwner) {
+        if (skip.has(owner)) continue;
+        const sh = this.setPath(sp, sheet, arr, set);
+        if (sh) { this.fill(where, sh); any = true; }
+      }
+      if (!any) return;
+      for (const [owner, p] of bp.openBy) if (!skip.has(owner)) this.strokeOnSheet(where, p, 2 * coastRim(view));
+      whereImage = where.canvas as CanvasImageSource;
+      if (seen?.at === whereAt && W * H <= MapRenderer.KEEP_LIMIT && typeof OffscreenCanvas !== 'undefined') {
+        const kept = seen.kept && seen.kept.width === W && seen.kept.height === H ? seen.kept : new OffscreenCanvas(W, H);
+        const k = kept.getContext('2d') as unknown as CanvasRenderingContext2D;
+        k.setTransform(1, 0, 0, 1, 0, 0);
+        k.globalAlpha = 1;
+        k.globalCompositeOperation = 'copy';
+        k.drawImage(where.canvas as CanvasImageSource, 0, 0, W, H, 0, 0, W, H);
+        k.globalCompositeOperation = 'source-over';
+        seen.kept = kept;
+      } else {
+        // (A few layers' at most: the oldest let go.)
+        this.keptWhere.delete(snap);
+        if (this.keptWhere.size >= 4) this.keptWhere.delete(this.keptWhere.keys().next().value!);
+        this.keptWhere.set(snap, { at: whereAt, kept: null });
+      }
     }
-    if (!any) return;
-    for (const [owner, p] of bp.openBy) if (!skip.has(owner)) this.strokeOnSheet(where, p, 2 * coastRim(view));
     const coast = this.basemapPainter.pathsFor(view, sheet, basemap).coastline;
     const cs = look && !plainBorder(look.coast) ? look.coast : null;
     line.strokeStyle = style.border; line.lineWidth = width; line.lineJoin = 'round'; line.lineCap = 'round';
-    if (cs) this.strokeBorder(line, coast, cs, width, style.border, this.frameUnit); else this.strokeOnSheet(line, coast, width);
-    line.save(); line.setTransform(1, 0, 0, 1, 0, 0); line.globalCompositeOperation = 'destination-in'; line.drawImage(where.canvas as CanvasImageSource, 0, 0); line.restore();
+    // (D484) Only what lies over the layer's land and the rim beside it is kept: the coastline is drawn there alone
+    // (a plain line; one in a style of its own may blur from beyond, and is drawn whole). On the Mongols' map the
+    // layer's land took a tenth of the view, and the line stroked over all of it took a quarter of a redraw.
+    const near = cs ? null : this.nearSets(c, sp, sheet, arr, [...snap.byOwner].filter(([o]) => !skip.has(o)).map(([, set]) => set), coastRim(view) + width / 2 + 2);
+    const region = this.region;
+    if (near) { line.save(); this.clipTo(line, near); setPaintRegion(near); }
+    try {
+      if (cs) this.strokeBorder(line, coast, cs, width, style.border, this.frameUnit); else this.strokeOnSheet(line, coast, width);
+    } finally { if (near) { line.restore(); setPaintRegion(region); } }
+    line.save(); line.setTransform(1, 0, 0, 1, 0, 0); if (near) this.clipTo(line, near); line.globalCompositeOperation = 'destination-in'; line.drawImage(whereImage, 0, 0); line.restore();
     // (Less a picture of where the line is not wanted: where the terrain decides the coast, D227.)
     if (less) {
       const k = this.scratch(c);
       less(k);
       line.save(); line.setTransform(1, 0, 0, 1, 0, 0); line.globalCompositeOperation = 'destination-out'; line.drawImage(k.canvas as CanvasImageSource, 0, 0); line.restore();
     }
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(line.canvas as CanvasImageSource, 0, 0); c.restore();
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); if (near) this.clipTo(c, near); c.drawImage(line.canvas as CanvasImageSource, 0, 0); c.restore();
+  }
+
+  /**
+   * The rectangles of a canvas that some sets of parcels lie in, grown by `pad` view pixels (and within the region
+   * being drawn), as a few rectangles taken together; null when that is not known (a set drawn as one path) or comes
+   * to most of what is drawn anyway (D484).
+   */
+  private nearSets(c: CanvasRenderingContext2D, sp: SheetParcels, sheet: Sheet, arr: Arrangement, sets: FaceSet[], pad: number): DeviceRect[] | null {
+    const m = c.getTransform(), [k, e, f] = this.place, W = c.canvas.width, H = c.canvas.height;
+    const list: number[][] = [];
+    for (const set of sets) {
+      const sh = this.setPath(sp, sheet, arr, set);
+      if (!sh) continue;
+      if (!(sh.path instanceof BlockPath)) return null;
+      for (const b of sh.path.boxes()) {
+        const d = this.deviceBox([k * b[0] + e, k * b[1] + f, k * (b[2] - b[0]), k * (b[3] - b[1])], m, pad, W, H);
+        if (d[2] > 0 && d[3] > 0) this.joinRect(list, [d[0], d[1], d[0] + d[2], d[1] + d[3]], 32);
+      }
+    }
+    const region = this.region ?? [[0, 0, W, H] as DeviceRect];
+    const out: DeviceRect[] = [];
+    for (const q of list) for (const r of region) {
+      const x0 = Math.max(q[0], r[0]), y0 = Math.max(q[1], r[1]), x1 = Math.min(q[2], r[0] + r[2]), y1 = Math.min(q[3], r[1] + r[3]);
+      if (x1 > x0 && y1 > y0) out.push([x0, y0, x1 - x0, y1 - y0]);
+    }
+    const area = (rs: DeviceRect[]) => rs.reduce((a, q) => a + q[2] * q[3], 0);
+    return area(out) <= 0.8 * area(region) ? out : null;
   }
 
   /**

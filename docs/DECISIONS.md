@@ -61,6 +61,45 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D484. A border's width dragged: the map drawn again about twice as fast (16 December 2026)
+
+**Why.** The user, with D483: "if you notice that the performance is actually dropping or moving the sliders up and
+down is actually slow and low framerate kinda, then optimize until it's smooth". A step of a layer's border width drew
+the whole territory picture again.
+
+**Measured, before** (the test machine draws in software; the border width dragged up 80 pixels and back, the map at
+1,684 × 1,172): the Mongols example 141 ms a step (7 a second), Greater Armenia 242. Of a redraw of the Mongols: the
+countries' colours 40 ms, the borders 29, the border along the coast 55 (the coastline stroked over the whole view,
+33, then cut to the layer's land).
+
+**What** (`map-renderer.ts`; each picture the same as before, pixel for pixel):
+- **The coast's border drawn only near the layer's land** (`coastLine`, `nearSets`, `BlockPath.boxes`): the coastline
+  is stroked, and its buffers laid, only in rectangles round each ring of the layer's countries, grown by the rim and
+  the line; what lay beyond was cut away anyway. A coast in a style of its own (a glow, a blur) is drawn whole, as
+  before; so is a frame whose rectangles come to 80 % of it.
+- **The countries' colours kept while only borders change** (`keptFills`, `keepFills`, `layFills`): colours drawn
+  twice alike in the same part of a kept picture are kept (before its borders); the next time they are laid back and
+  the borders alone are drawn. Alike: the picture's key with the world less the layers' borders' settings
+  (`fillsWorldKey`: each table's changes, the parcel map's, the layers' rows less `borderWidth`, `borders`, `fronts`,
+  `frontColor`), at the same moment, in the same frame and part. Let go as soon as anything else is drawn.
+- **Where the coast's border may show, kept** (`keptWhere`): the layer's land and the rim beside it along the coast,
+  which no border setting changes; kept once drawn twice alike, for the last four layers' states.
+
+**After**: the Mongols 54 ms a step (2.6 times as fast), Greater Armenia 132 (1.8 times). A layer's opacity dragged
+(its colours change, so they are drawn): the Mongols 140 → 97 ms.
+
+**Checked**: four examples (the Mongols, the end of empires, Orrun, Greater Armenia) photographed in six states each
+(opened, a width typed, zoomed in, during a drag, after it, moved): 24 of 24 the same as before, pixel for pixel.
+During a drag the colours and the coast's mask were laid back at 6 of 8 steps (the first two draw them). Unit tests.
+
+**Tried and not kept**: rectangles per country from its parcels' degrees (`boxOnScreen`: one copy of a repeating
+map only, unsafe there); one rectangle per country (109 ms a step; one per ring, 96).
+
+**Left**: the borders themselves, stroked again at each width (on the Mongols 29 ms, on Greater Armenia some 60:
+lines along every coast and border); the cuts of their buffers to the land could keep to the countries as the coast's
+line does (some 15 ms in software, little on a graphics card). **Not known**: the times on the user's computer (a
+graphics card draws lines and lays buffers faster than software).
+
 ### D483. Number boxes and sliders take effect as they move; a drag is one step to undo (16 December 2026)
 
 **Why.** The user: "When adjusting sliders or numbers for anything, it doesn't take effect until I click out of the

@@ -131,6 +131,19 @@ export class BlockPath {
   /** The number of points held. */
   get size(): number { this.end(false); return this.n; }
 
+  /** The box of each shape held (x0, y0, x1, y1, in the path's units): a ring, a line, each copy of one apart. */
+  boxes(): Array<[number, number, number, number]> {
+    this.end(false);
+    return this.subs.map(({ pts }) => {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < pts.length; i += 2) {
+        const x = pts[i], y = pts[i + 1];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      return [x0, y0, x1, y1];
+    });
+  }
+
   /** Everything as one path (for clipping to the shapes, and for views blocks cannot serve). */
   whole(): Path2D {
     this.end(false);
