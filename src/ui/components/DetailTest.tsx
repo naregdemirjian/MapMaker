@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { runDetailTest, say, type DetailTestResult } from '../detail-test.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { HelpNote } from './Help.tsx';
 
 export function DetailTestDialog() {
   const s = useStore();
@@ -36,11 +37,11 @@ export function DetailTestDialog() {
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && state !== 'running' && close()}>
       <div className="modal detail-test" role="dialog" aria-label="Test this computer for detailed planet maps" data-testid="detail-test-dialog">
         <div className="modal-head"><h2>Test this computer for detailed planet maps</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
-        <p className="muted">
+        <HelpNote id="detail-test"><p className="muted">
           This makes a test planet (the same on every computer), times the calculations the detailed map needs on this
           computer, using its background workers, and draws three of the planet's regions at four zooms so that you
           can judge how they look. It takes a few minutes. Nothing is kept: your projects are not touched.
-        </p>
+        </p></HelpNote>
         {state === 'ready' && <div className="modal-actions"><button className="primary" onClick={start} data-testid="detail-test-start">Start the test</button></div>}
         {state === 'running' && (
           <div data-testid="detail-test-running">

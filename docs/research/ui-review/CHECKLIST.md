@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**131 done, 0 not kept, 1886 to do** of 2017.
+**137 done, 0 not kept, 1880 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 1.3 | Keys go to the open window; after a click keys go back to the map | 43 | 42 |
 | 1.4 | One Undo: named steps, a drag one step, views out of Undo | 15 | 14 |
 | 1.5 | Messages: × and one button, red only for failures, the last twenty kept | 53 | 39 |
-| 1.6 | The small ? and first-day help that folds | 6 | 0 |
+| 1.6 | The small ? and first-day help that folds | 6 | 6 |
 | 1.7 | Room for the work: one key hides the panels; columns fold | 9 | 0 |
 | 1.8 | Long jobs in one place, with how far and Stop | 35 | 0 |
 | 1.9 | Interface size, contrast, focus outline | 16 | 0 |
@@ -243,12 +243,12 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 1.6. The small ? and first-day help that folds
 
-- [ ] `flatcity-2` P1 change: On a flat map, Getting started teaches countries, the Territory brush and events, none of which is on this pag…
-- [ ] `dialogs-14` P2 hide: Fold the long explanations away behind a small '?' by the title, or show them only the first few times; the no…
-- [ ] `present-12` P2 hide: Put the Shot panel's standing explanations (about twenty: framing, braces in texts, sound, transitions, layers…
-- [ ] `shell-42` P2 add: Add one setting that turns the panels' long help paragraphs into a one-line hint with a '?', and switches the …
-- [ ] `starmap-26` P2 add: Add one 'Show help texts' switch that brings every folded explanation back at once, on by default for a new ma…
-- [ ] `timeline-80` P2 hide: Each of these tabs opens with help text (four to six lines in Types, Branches, Statistics and Calendar; two no…
+- [x] `flatcity-2` P1 change: On a flat map, Getting started teaches countries, the Territory brush and events, none of which is on this pag… — One Help piece (? and HelpNote), one Show help texts switch; first-day help folds
+- [x] `dialogs-14` P2 hide: Fold the long explanations away behind a small '?' by the title, or show them only the first few times; the no… — One Help piece (? and HelpNote), one Show help texts switch; first-day help folds
+- [x] `present-12` P2 hide: Put the Shot panel's standing explanations (about twenty: framing, braces in texts, sound, transitions, layers… — One Help piece (? and HelpNote), one Show help texts switch; first-day help folds
+- [x] `shell-42` P2 add: Add one setting that turns the panels' long help paragraphs into a one-line hint with a '?', and switches the … — One Help piece (? and HelpNote), one Show help texts switch; first-day help folds
+- [x] `starmap-26` P2 add: Add one 'Show help texts' switch that brings every folded explanation back at once, on by default for a new ma… — One Help piece (? and HelpNote), one Show help texts switch; first-day help folds
+- [x] `timeline-80` P2 hide: Each of these tabs opens with help text (four to six lines in Types, Branches, Statistics and Calendar; two no… — One Help piece (? and HelpNote), one Show help texts switch; first-day help folds
 
 ## 1.7. Room for the work: one key hides the panels; columns fold
 

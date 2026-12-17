@@ -8,6 +8,7 @@ import { seaLevelPoints } from '../../world-model/world-settings.ts';
 import { seaLevelAt, SEA_LEVEL_MIN, SEA_LEVEL_MAX, type SeaLevelPoint } from '../../terrain/sea-level.ts';
 import { gregorian, type Instant } from '../../core-time/index.ts';
 import { DateField, NumberField } from '../inputs.tsx';
+import { HelpNote } from './Help.tsx';
 
 const at = (p: SeaLevelPoint): Instant => ({ day: p.day, ms: p.ms });
 /** "120 m below today's", "today's", "40 m above today's". */
@@ -35,12 +36,12 @@ export function SeaLevelDialog() {
   const iceAge = () => save(ICE_AGE.map(([text, m]) => { const t = gregorian.parse(text)!.instant; return { day: t.day, ms: t.ms, m }; }));
   return (
     <DialogFrame title={'Sea level over time'} testId="sea-level-dialog" onClose={close}>
-        <p className="muted">
+        <HelpNote id="sea-level"><p className="muted">
           The sea of "{space.name}" at the dates below, in metres above or below today's. Between them it rises or falls
           steadily; before the first and after the last it stays as it is there. At any other level than today's, the
           coasts are where Earth's terrain then meets the sea (heights about 10 km apart), and territory that ends at the
           coast ends there.
-        </p>
+        </p></HelpNote>
         <p data-testid="sea-level-now">On {calendarNow().format(s.time, 'day')}: <b>{seaLevelText(now)}</b></p>
         {points.length > 0 && (
           <table className="sea-level-table">

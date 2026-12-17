@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useStore } from '../store.ts';
 import * as types from '../../domain/event-types.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { HelpNote } from './Help.tsx';
 
 /** The colour of a type as a small square (nothing when the type has no colour of its own). */
 export function TypeDot({ typeId }: { typeId: string }) {
@@ -54,8 +55,8 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
   };
   return (
     <>
-      <p className="muted">A type is a template for its events: their colour on the timeline and in the lists, how the
-        territory drawn into them spreads, and how long a new one lasts (you can still change each event).</p>
+      <HelpNote id={compact ? 'types-panel' : 'types'} times={compact ? 1 : 3}><p className="muted">A type is a template for its events: their colour on the timeline and in the lists, how the
+        territory drawn into them spreads, and how long a new one lasts (you can still change each event).</p></HelpNote>
       <div className={`type-table ${compact ? 'compact' : ''}`}>
         {!compact && <div className="type-row head"><span>Colour</span><span>Name</span><span>Territory drawn into it spreads</span><span>A new one lasts</span><span>Events</span><span /></div>}
         {types.eventTypes(w).map((t) => {

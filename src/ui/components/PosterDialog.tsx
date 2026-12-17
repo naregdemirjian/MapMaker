@@ -14,6 +14,7 @@ import { sizeText } from './PrepareHeights.tsx';
 import { PAPERS, PRINT_DPI, PIXEL_SIZES, clampDpi, dpiForAcross, mostDpi, LEAST_DPI, sheetMm, posterPlan, drawPosterPreview, makePoster, requestPixels, widthFor, clampWidth, type PosterFormat, type PosterPlan, type PosterRequest } from '../../presentation/poster.ts';
 import { posterBytesGuess } from '../../export/poster-size.ts';
 import { estimatePreparing } from '../../terrain/prepared.ts';
+import { HelpNote } from './Help.tsx';
 
 const mmText = (mm: number) => `${Math.round(mm).toLocaleString()} mm`;
 const timeText = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
@@ -105,7 +106,7 @@ export function PosterDialog() {
 
   return (
     <DialogFrame title="Export a poster" testId="poster-dialog" onClose={close} wide>
-      <p className="muted">The map as you see it now, at the date shown: the picture alone, nothing added to it. All of what you see is in it; a sheet of another shape shows more around it. Drawn in pieces, so even the largest sizes work.</p>
+      <HelpNote id="poster"><p className="muted">The map as you see it now, at the date shown: the picture alone, nothing added to it. All of what you see is in it; a sheet of another shape shows more around it. Drawn in pieces, so even the largest sizes work.</p></HelpNote>
       <div className="poster-body" style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
         <div style={{ flex: 1, minWidth: 260 }}>
           <div className="range-row">Size

@@ -1,6 +1,8 @@
 import { useStore } from '../store.ts';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
+import { useHelp, setHelpTexts } from '../help.ts';
 import { PRESETS, presetOf, type PresetName, type ViewSettings } from '../view-settings.ts';
+import { HelpNote } from './Help.tsx';
 
 /** One setting: its name, a line saying what it trades, and its choices. */
 function Choice<T extends string | number>({ label, about, value, options, onChange, testId }: { label: string; about: string; value: T; options: Array<{ value: T; name: string }>; onChange: (v: T) => void; testId: string }) {
@@ -23,13 +25,14 @@ export function SettingsDialog() {
   const v = s.viewSettings;
   const set = (patch: Partial<ViewSettings>) => s.setViewSettings({ ...v, ...patch });
   const preset = presetOf(v);
+  const help = useHelp();
   return (
     <DialogFrame title={'Settings'} testId="settings-dialog" wide onClose={() => s.set({ dialog: null })}>
         <h4>Speed of the working view</h4>
-        <p className="muted">
+        <HelpNote id="settings-speed"><p className="muted">
           How the map is drawn on this computer while you work. These settings never change what you can make, and never
           change an export: every exported frame is drawn afresh at the finest quality, whatever is chosen here.
-        </p>
+        </p></HelpNote>
         <div className="preset-row">
           {(Object.keys(PRESETS) as PresetName[]).map((name) => (
             <button key={name} className={`preset ${preset === name ? 'on' : ''}`} onClick={() => set(PRESETS[name].settings)} data-testid={`preset-${name}`}>
@@ -55,6 +58,11 @@ export function SettingsDialog() {
           about="The most detailed coastlines take longer to draw when zoomed far in."
           options={[{ value: 'full', name: 'Most detailed' }, { value: 'medium', name: 'Medium at every zoom' }]} />
         <label className="check setting-check"><input type="checkbox" checked={v.showSpeed} onChange={(e) => set({ showSpeed: e.target.checked })} data-testid="setting-speed" /> Show how long the map takes to draw, and the frames a second the screen gets (in a corner of the map)</label>
+        {/* (D500, shell-42) The help texts: in full, or each one line with its ?, and the status line naming the tool only. */}
+        <h4>Help texts</h4>
+        <label className="check setting-check" title="Off: every long explanation of the panels and windows is one line with a ? (all of it on hover), and the status line names the tool in hand only. On again: every help is shown in full again, also those folded by hand.">
+          <input type="checkbox" checked={help.on} onChange={(e) => setHelpTexts(e.target.checked)} data-testid="setting-help-texts" /> Show help texts (first-day help and the panels' explanations in full; tool hints in the status line)
+        </label>
         <div className="modal-actions close-only"><button className="primary" onClick={() => s.set({ dialog: null })} data-testid="settings-close">Done</button></div>
     </DialogFrame>
   );

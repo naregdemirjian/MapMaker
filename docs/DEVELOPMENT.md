@@ -31,6 +31,11 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   red and kept until closed; at most one `action`; `o.stay`, `o.while` (a waiting step), `o.group`. A refusal said while
   a window is open is shown inside it. `KeptNote` is one of the messages. When saving stops: `store.unsaved`,
   `retrySaving()` (Try again), `reloadFromDisk()` names what was lost; `/api/app` says `desktop`.
+- **Help that steps aside (step 1.6, D500)**: `src/ui/help.ts` (the rules, kept on this computer: a note in full for
+  its first three sessions, first-day help one, then one line; a fold by hand kept; the switch) and
+  `src/ui/components/Help.tsx`: `<Help>words</Help>` (or `text=`) is the faint ? (hover, focus, or a click holds it);
+  `<HelpNote id="…" times={n}>…</HelpNote>` wraps a long explanation; `DialogFrame` takes `help` for a ? by the title.
+  Settings and Help › Show help texts (a star map: Ctrl+K) fold all, quiet the status line's hints, or bring all back.
 - **The interface reviewed for focus and creative flow (17 December 2026, D485).** `docs/research/ui-review/`: a PDF
   with pictures, and the same as text (`review.md`, `review.json`; the texts in `texts.md`, `texts.json`). 1,986
   points in 25 parts (405 faults), the 25 ideas that matter most, 12 rules for everywhere, and every text of six words

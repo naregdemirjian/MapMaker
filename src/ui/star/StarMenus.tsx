@@ -11,6 +11,7 @@ import * as cmd from '../../domain/commands.ts';
 import { routeScene, routeTypesOf, routeTypeName, routeTitle, PLACE_KINDS, REGION_KINDS } from '../../world-model/routes.ts';
 import { starMapSettings } from '../../world-model/star-map.ts';
 import { saveStarList } from './ImportStars.tsx';
+import { helpTextsOn, setHelpTexts } from '../help.ts';
 
 /** The menu opened by right-clicking the map: actions for the star under the pointer (or the whole selection it belongs to), or for the empty place. */
 export function StarContextMenu() {
@@ -130,6 +131,8 @@ function search(text: string): Found[] {
   command('when-change', 'Claims: record a change on the map\'s date', territory(() => s.set({ claimWhen: 'change' })), 'change on,conquest,annex');
   command('home', 'Show the whole map', () => s.goHome(), 'home,zoom out,fit');
   command('world', 'New world or star map…', () => s.set({ dialog: 'new-world' }), 'new map');
+  // (D500, starmap-26) The switch for every help text: on, all shown in full again; off, each folded to its small ?.
+  command('help-texts', helpTextsOn() ? 'Fold the help texts (each to its ?)' : 'Show help texts', () => { setHelpTexts(!helpTextsOn()); s.set({}); }, 'help,hints,explanations,tips');
   command('sources', 'Data sources and credits', () => s.set({ dialog: 'data-sources' }), 'credits,licence');
   for (const g of scene.groups) push({ key: g.id, kind: 'Group', title: g.name, detail: `${g.members.size} ${g.members.size === 1 ? 'star' : 'stars'}`, swatch: g.color, run: () => { s.setStarMode('stars'); s.set({ selection: { kind: 'starGroup', id: g.id }, starList: 'groups' }); } }, score(g.name) + 2);
   for (const e of powersOf(w)) push({ key: e.id, kind: 'Power', title: e.name, swatch: e.color, run: () => { s.setStarMode('territory'); s.set({ selection: { kind: 'entity', id: e.id }, paintValue: e.id }); } }, score(e.name) + 2);

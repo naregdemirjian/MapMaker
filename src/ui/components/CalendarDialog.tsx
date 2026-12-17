@@ -10,6 +10,7 @@ import * as cmd from '../../domain/commands.ts';
 import { calendarDefOf } from '../../world-model/world-settings.ts';
 import { gregorian, instant, calendarOf, calendarProblems, CALENDAR_TEMPLATES, type CalendarDef } from '../../core-time/index.ts';
 import { DateField, NumberField } from '../inputs.tsx';
+import { HelpNote } from './Help.tsx';
 
 const copy = (d: CalendarDef): CalendarDef => JSON.parse(JSON.stringify(d)) as CalendarDef;
 
@@ -47,7 +48,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
   return (
     <>
         <LeftOff draft={kept} text="Where you left off: your changes to the calendar from before, not used on the map yet." again="Discard them" testId="calendar-left-off" />
-        <p className="muted">Dates on this map are written, typed and chosen in its calendar: on the timeline, in every date field, in shots and exports. Nothing stored changes, only how the moments are written.</p>
+        <HelpNote id={onDone ? 'calendar' : 'calendar-panel'} times={onDone ? 3 : 1}><p className="muted">Dates on this map are written, typed and chosen in its calendar: on the timeline, in every date field, in shots and exports. Nothing stored changes, only how the moments are written.</p></HelpNote>
         <label>Start from
           <select value="" onChange={(e) => e.target.value && start(e.target.value)} data-testid="calendar-template">
             <option value="">Choose…</option>

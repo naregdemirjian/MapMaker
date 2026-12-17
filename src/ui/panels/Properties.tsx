@@ -39,6 +39,7 @@ import { DisasterPanel } from '../components/Disasters.tsx';
 import { disasterThings } from '../../domain/disaster-things.ts';
 import { coastBorderOf, overSeaOf, COAST_BORDERS, type CoastBorder } from '../../render-engine/border-look.ts';
 import { PropGroup } from '../shell/Group.tsx';
+import { HelpNote } from '../components/Help.tsx';
 import { DesignButton } from './Looks.tsx';
 import { InlineDialog } from '../shell/DialogFrame.tsx';
 import { ShowDialog } from '../components/ShowDialog.tsx';
@@ -245,17 +246,37 @@ function MapPanel() {
       {studio && !isSpaceMap(sp) && <InlineSettings id="map:calendar" title="Calendar" dialog="calendar"><CalendarDialog /></InlineSettings>}
       {!isSpaceMap(sp) && sp.kind !== 'plane' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
       <InlineSettings id="map:speed" title="Speed of the working view" dialog="settings"><SettingsDialog /></InlineSettings>
-      <PropGroup id="map:start" title="Getting started"><QuickStart /></PropGroup>
+      <PropGroup id="map:start" title="Getting started"><QuickStart folds /></PropGroup>
     </div>
   );
 }
 
-export function QuickStart() {
-  return (
+/**
+ * Getting started, fitted to the map and the page (D500, flatcity-2): a flat or city map in Map Studio is built with
+ * its building tools, so its first steps are those; the country steps are History's. In the Properties panel it is
+ * first-day help: in full on the first visit, then one line with its ? (`folds`); Help › Getting started shows it all.
+ */
+export function QuickStart({ folds = false }: { folds?: boolean }) {
+  const sp = store.world?.get('map_space', store.spaceId);
+  const flat = !!flatOf(sp) && store.pageNow() === 'map';
+  const steps = flat ? (
     <div className="panel">
       <h3>Getting started</h3>
       <ol className="steps">
-        <li>Create a country under <b>{store.world?.get('map_space', store.spaceId)?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'}</b> (+ New).</li>
+        <li><b>Ground</b>: the heights, hills and the coast.</li>
+        <li><b>Layout</b> for the main roads of a whole city, or <b>Roads</b> to draw them one by one.</li>
+        <li><b>Fill</b> a block between streets with streets and buildings, from a recipe.</li>
+        <li><b>Names</b> for places, districts, water and heights.</li>
+        <li><b>Sheet</b>: frame, title, legend, scale bar and north arrow.</li>
+        <li><b>Send to…</b> (along the top) for Photoshop, Illustrator, Inkscape or After Effects.</li>
+      </ol>
+      <p className="muted">The building tools are at the left, in any order. Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')}</p>
+    </div>
+  ) : (
+    <div className="panel">
+      <h3>Getting started</h3>
+      <ol className="steps">
+        <li>Create a country under <b>{sp?.kind === 'plane' ? 'Districts and owners' : 'Countries and factions'}</b> (+ New).</li>
         <li>Pick the <b>Territory brush</b>, choose who gets the land, and draw around an area.</li>
         <li>Say what the drawing means: a change from the current date, or a correction.</li>
         <li>Add an <b>event</b>, move the red playhead on the timeline, and draw again: history now changes at that date.</li>
@@ -264,6 +285,7 @@ export function QuickStart() {
       <p className="muted">Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')} Use <b>Versions</b> to keep named restore points.</p>
     </div>
   );
+  return folds ? <HelpNote id={flat ? 'start-flat' : 'start'} times={1} testId="quick-start">{steps}</HelpNote> : steps;
 }
 
 /** A country's land carrying on over the sea where drawn (D221), where its layer otherwise ends at the coast. */

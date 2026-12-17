@@ -10,6 +10,7 @@ import { fromStore, type Instant } from '../../core-time/index.ts';
 import { DateField } from '../inputs.tsx';
 import { calendarNow } from '../calendar-now.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { HelpNote } from './Help.tsx';
 
 const indent = (depth: number) => '   '.repeat(depth);
 
@@ -66,7 +67,7 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
   const own = (id: string) => w.all('event').filter((e) => e.branch_id === id && !isBaseEvent(e.id)).length;
   return (
     <>
-        <p className="muted">A branch is an alternative history. It splits off at a date: everything before then it shares with the timeline it comes from, live (fixing early history fixes both), and after it, it has events of its own. Countries, cities and characters are shared by every branch.</p>
+        <HelpNote id={onDone ? 'branches' : 'branches-panel'} times={onDone ? 3 : 1}><p className="muted">A branch is an alternative history. It splits off at a date: everything before then it shares with the timeline it comes from, live (fixing early history fixes both), and after it, it has events of its own. Countries, cities and characters are shared by every branch.</p></HelpNote>
         <div className="branch-list">
           {tree.map((b) => {
             const r = b.row;

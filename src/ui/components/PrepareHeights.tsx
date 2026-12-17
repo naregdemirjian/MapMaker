@@ -8,6 +8,7 @@ import { shownMapView } from './MapView.tsx';
 import { viewBounds } from '../../render-engine/camera.ts';
 import { SOFTEST } from '../../terrain/detail.ts';
 import { prepared, refreshPrepared, onPrepared, startPreparing, stopPreparing, estimatePreparing, type PrepareStatus, type ZoomEstimate } from '../../terrain/prepared.ts';
+import { HelpNote } from './Help.tsx';
 
 /** The most one area may take, and what is kept free on the disk besides. */
 const MOST_BYTES = 20e9, SPARE_BYTES = 1e9;
@@ -64,7 +65,7 @@ export function PrepareHeightsDialog() {
   const got = job && job.bytes > 0 ? `${sizeText(job.bytes)} downloaded` : 'nothing new downloaded';
   return (
     <DialogFrame title="Prepare the Earth's heights" testId="prepare-dialog" onClose={close}>
-      <p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They are kept on this computer (Terrain Tiles on AWS Open Data). You can go on working meanwhile, and close this window.</p>
+      <HelpNote id="prepare-heights"><p className="muted">Download the heights ahead, so the terrain is sharp at once and also works offline. They are kept on this computer (Terrain Tiles on AWS Open Data). You can go on working meanwhile, and close this window.</p></HelpNote>
       {running && job && (
         <section data-testid="prepare-running">
           <h3>{job.kind === 'world' ? 'Preparing the whole Earth' : 'Preparing the area'}</h3>

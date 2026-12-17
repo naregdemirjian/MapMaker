@@ -10,6 +10,7 @@ import { statisticsOf } from '../../world-model/world-settings.ts';
 import { fromJSONValue, toJSONValue } from '../../core-time/index.ts';
 import { STAT_EASES, STAT_FORMATS, formatStatistic, parseAmount, type Statistic } from '../../presentation/statistics.ts';
 import { DateField } from '../inputs.tsx';
+import { HelpNote } from './Help.tsx';
 
 function AmountField({ value, onCommit, testId }: { value: number; onCommit: (n: number) => void; testId?: string }) {
   const [text, setText] = useState<string | null>(null);
@@ -69,7 +70,7 @@ export function StatisticsBody({ onDone, onClose = { current: null } }: { onDone
   return (
     <>
         <LeftOff draft={kept} text="Where you left off: your changes to the statistics from before, not saved yet." again="Discard them" testId="statistics-left-off" />
-        <p className="muted">Numbers kept over time: an economy, an army, the dead of a war. Give each its values at dates; between them it is worked out. In a shot's text box or title, write its name in braces, such as {'{GDP}'}, and it counts as history plays.</p>
+        <HelpNote id={onDone ? 'statistics' : 'statistics-panel'} times={onDone ? 3 : 1}><p className="muted">Numbers kept over time: an economy, an army, the dead of a war. Give each its values at dates; between them it is worked out. In a shot's text box or title, write its name in braces, such as {'{GDP}'}, and it counts as history plays.</p></HelpNote>
         {draft.map((st, i) => (
           <div key={i} className="stat-editor" data-testid={`statistic-${i}`}>
             <div className="row">

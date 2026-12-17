@@ -706,8 +706,8 @@
    "size": "small",
    "where": "Timeline page › Groups, Types, Branches, Statistics and Calendar tabs",
    "text": "Each of these tabs opens with help text (four to six lines in Types, Branches, Statistics and Calendar; two notes in Groups). Show it on the first visit only, then behind a small ⓘ.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "One Help piece (? and HelpNote), one Show help texts switch; first-day help folds"
   },
   {
    "pid": "timeline-82",
@@ -7102,8 +7102,8 @@
    "size": "medium",
    "where": "Presentation › Shots page › Shot panel (explanations) and status bar",
    "text": "Put the Shot panel's standing explanations (about twenty: framing, braces in texts, sound, transitions, layers for a video editor) behind a small '?', and drop the sentences the status bar already says at the same time.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "One Help piece (? and HelpNote), one Show help texts switch; first-day help folds"
   },
   {
    "pid": "present-13",
@@ -8554,8 +8554,8 @@
    "size": "small",
    "where": "Star map › ☰ › Show help texts (new)",
    "text": "Add one 'Show help texts' switch that brings every folded explanation back at once, on by default for a new map.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "One Help piece (? and HelpNote), one Show help texts switch; first-day help folds"
   },
   {
    "pid": "starmap-27",
@@ -11230,8 +11230,8 @@
    "size": "small",
    "where": "Map Studio › Properties › Getting started (city, region, flat world)",
    "text": "On a flat map, Getting started teaches countries, the Territory brush and events, none of which is on this page, and says nothing of Ground, Layout, Fill or Names. Give flat maps their own first steps (Ground, Layout or Roads, Fill, Names, Sheet, Send to…) and fold it after the first visit; keep the country steps for History.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "One Help piece (? and HelpNote), one Show help texts switch; first-day help folds"
   },
   {
    "pid": "flatcity-3",
@@ -16942,8 +16942,8 @@
    "size": "medium",
    "where": "Settings › help texts (panels and status line)",
    "text": "Add one setting that turns the panels' long help paragraphs into a one-line hint with a '?', and switches the status line's tool hints off, for everyday use.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "One Help piece (? and HelpNote), one Show help texts switch; first-day help folds"
   },
   {
    "pid": "shell-46",
@@ -18814,8 +18814,8 @@
    "size": "medium",
    "where": "Windows with long explanations: Import borders from files, Export a poster, Settings, What is shown, Statistics, Event types, Branches, Versions and backups (the backups note), History Health, Prepare the Earth's heights, Sea level over time, Calendar, Label style (the cities paragraph), Test this computer, What does this drawing mean? (the Border points note)",
    "text": "Fold the long explanations away behind a small '?' by the title, or show them only the first few times; the note about the Border points tool, repeated after every stroke, is the worst case.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "One Help piece (? and HelpNote), one Show help texts switch; first-day help folds"
   },
   {
    "pid": "dialogs-15",

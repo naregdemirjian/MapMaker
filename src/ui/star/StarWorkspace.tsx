@@ -3,6 +3,8 @@
 // inspector on the right and time along the bottom. Planets keep their own, older screen.
 import { MessagesButton } from '../components/Messages.tsx';
 import { keyWords } from '../keys.ts';
+import { Help } from '../components/Help.tsx';
+import { useHelp } from '../help.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, NO_STAR_FILTER, type StarFilter } from '../store.ts';
 import { TopBar, NumberField } from './StarPanels.tsx';
@@ -156,9 +158,12 @@ function HintBar() {
   const hint = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.hint
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
     : 'Click a star, route, place, region or territory to style that one thing; click empty space for the map’s own settings. Drag to move the map, wheel to zoom.';
+  const quiet = !useHelp().on;
+  const name = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.name : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).name : 'Style';
   return (
     <div className="hintbar" data-testid="hintbar">
-      <span className="hint" data-testid="hint">{keyWords(hint)}</span>
+      {/* (D500) With help texts off, the tool's name and its hint behind a ?. */}
+      <span className="hint" data-testid="hint">{quiet ? <><b>{name}</b><Help label="What it does">{keyWords(hint)}</Help></> : keyWords(hint)}</span>
       {s.journal.undoLabel && <span className="last" data-testid="last-change">Last change: {s.journal.undoLabel} <button className="small" onClick={() => s.undo()} data-testid="hint-undo">Undo</button></span>}
       <MessagesButton />
     </div>

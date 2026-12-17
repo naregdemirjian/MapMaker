@@ -22,6 +22,7 @@ import { useEscapeCloses, useAnswerKeys } from '../keys.ts';
 import { keptKind } from '../drafts.ts';
 import { useForm, useField, useInstantField, LeftOff } from './Kept.tsx';
 import { plainFailure } from '../messages.ts';
+import { HelpNote } from './Help.tsx';
 
 /**
  * A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222).
@@ -199,7 +200,7 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
         <b>Correct this period ({fmt(s.time)} – {periodTo})</b>
         <div className="muted" data-testid="correct-explained">Changes the map from {fmt(s.time)} on, without making an event; earlier dates stay as they are. {lasts}</div>
       </div>
-      <div className="muted small-note">Correcting a border's shape for all time is done by dragging its points with the Border points tool.</div>
+      <HelpNote id="border-points-note" times={1}><div className="muted small-note">Correcting a border's shape for all time is done by dragging its points with the Border points tool.</div></HelpNote>
       <div className="modal-actions"><button onClick={close} data-testid="cancel-edit">Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-edit">Apply <span className="key">Enter</span> <span className="key">Space</span></button></div>
     </Modal>
   );
@@ -446,7 +447,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       <h4>Versions</h4>
       <div className="list">{versions.map((v) => <div key={v.id} className="row"><span>{v.label}</span>{!v.label.startsWith('Version of ') && <span className="muted"> · {new Date(v.created_at).toLocaleString()}</span>}<button className="small" onClick={() => restore(v)}>Restore</button></div>)}{!versions.length && !unread && <div className="muted">No named versions yet.</div>}{unread && <div className="muted" data-testid="versions-unread">The versions could not be read: {unread}</div>}</div>
       <h4>Automatic backups</h4>
-      <p className="muted">Taken automatically every hour while you work, and when the project is first opened after Map Maker starts (unless one was taken in the last five minutes). The newest 24 are kept, then one a day for 30 days and one a week for a year.</p>
+      <HelpNote id="backups"><p className="muted">Taken automatically every hour while you work, and when the project is first opened after Map Maker starts (unless one was taken in the last five minutes). The newest 24 are kept, then one a day for 30 days and one a week for a year.</p></HelpNote>
       <div className="list">{backups.map((b) => <div key={b.file} className="row"><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted"> · {(b.bytes / 1024).toFixed(0)} KB</span><button className="small" onClick={() => restoreBackup(b)}>Restore</button></div>)}{!backups.length && !unread && <div className="muted">No backups yet.</div>}{unread && <div className="muted">The backups could not be read: {unread}</div>}</div>
       <div className="modal-actions">
         <button onClick={backUp}>Back up now</button>
@@ -470,7 +471,7 @@ export function HealthDialog() {
   const kinds: Record<string, string> = { stale: 'Worked out from older history', simultaneous: 'Same place, same moment', overlap: 'Overlapping changes', broken: 'Broken reference' };
   return (
     <Modal title="History Health" onClose={close} wide>
-      <p className="muted">Problems in the history are listed here and never fixed silently. You decide what happens.</p>
+      <HelpNote id="health"><p className="muted">Problems in the history are listed here and never fixed silently. You decide what happens.</p></HelpNote>
       {conflicts.length === 0 && <div className="ok-box">No problems found. History is consistent.</div>}
       {conflicts.some((c) => c.kind === 'broken' && /no longer exists/.test(c.message)) && (
         <div className="conflict broken">
@@ -500,7 +501,7 @@ export function HealthDialog() {
       <h3>Upkeep</h3>
       <div className="conflict upkeep" data-testid="tidy-section">
         <div><b>Tidy unused borders</b>{(() => { const space = w.get('map_space', s.spaceId); return space ? <> · {space.name}</> : null; })()}</div>
-        <div className="muted">Every border ever drawn stays in the map's parcels, also when the change that drew it was deleted or drawn over. Those that no change tells apart on either side are taken away, so the map stays quick on long projects. History stays exactly as it is, in every branch and every version of an event; undo brings them back.</div>
+        <HelpNote id="health-parcels"><div className="muted">Every border ever drawn stays in the map's parcels, also when the change that drew it was deleted or drawn over. Those that no change tells apart on either side are taken away, so the map stays quick on long projects. History stays exactly as it is, in every branch and every version of an event; undo brings them back.</div></HelpNote>
         <div className="buttons"><button onClick={() => {
           const r = s.execute((wd) => cmd.tidyParcels(wd, s.spaceId));
           if (r) s.result(r.borders ? `Took away ${r.borders} unused border section${r.borders === 1 ? '' : 's'}: ${r.parcels} parcel${r.parcels === 1 ? '' : 's'} made whole again. History is unchanged.` : 'Nothing to tidy: every border is one some change tells apart.');

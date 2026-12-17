@@ -8,6 +8,7 @@ import { resolveLabelStyle, labelFont, labelText, LABEL_FONTS, DEFAULT_LABEL_STY
 import { groupStyle, labelWithGroup } from '../../domain/group-looks.ts';
 import { Keyed, KeyPart } from './Keyed.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { HelpNote } from './Help.tsx';
 
 /** A slider that takes effect as it is dragged; the whole drag is saved as one step when it is let go (one undo, D483). */
 export function Slider({ value, min, max, step, onCommit, format, testId, def }: { value: number; min: number; max: number; step: number; onCommit: (v: number) => void; format?: (v: number) => string; testId?: string; def?: number }) {
@@ -85,7 +86,7 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
         <Preview style={style} text={labelText('Kingdom of Varn', style)} />
         <LabelStyleEditor value={style} onChange={(patch) => s.execute((wd) => cmd.setGeneralLabelStyle(wd, patch))} idPrefix="general-label" />
         <h4>Cities</h4>
-        <p className="muted">As maps online draw them, unless changed here: a small dot (a ring round a dot for a country's capital) and the name beside it, larger and bolder for bigger and more important cities; zoomed out, only the most important show, more appearing as you close in. A city's importance comes from its people, or as rated in its panel; a city of your own not rated keeps its dot at every scale.</p>
+        <HelpNote id="label-cities"><p className="muted">As maps online draw them, unless changed here: a small dot (a ring round a dot for a country's capital) and the name beside it, larger and bolder for bigger and more important cities; zoomed out, only the most important show, more appearing as you close in. A city's importance comes from its people, or as rated in its panel; a city of your own not rated keeps its dot at every scale.</p></HelpNote>
         <CityStyleEditor />
         <h4>Sizes of cities and characters</h4>
         <p className="muted">Characters grow as you zoom in and shrink as you zoom out; names too small to read are left out. Their size overall:</p>

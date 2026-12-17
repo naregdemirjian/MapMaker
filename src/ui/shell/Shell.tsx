@@ -2,6 +2,8 @@
 // pages, the map viewed, search, undo, saving or resetting the page's layout of panels, and at its right end the
 // View button, D439), and the status bar.
 import { MessagesButton } from '../components/Messages.tsx';
+import { Help } from '../components/Help.tsx';
+import { useHelp } from '../help.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { useEscapeCloses, keyWords } from '../keys.ts';
@@ -110,15 +112,21 @@ export function StatusBar() {
   const problems = s.problemCount();
   const page = s.pageNow();
   const tool = TOOLS.find((t) => t.id === s.tool);
-  return (
-    <div className="status-bar" data-testid="status-bar">
-      <span className="status-hint" data-testid="status-hint">
-        {presents(page) ? 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.'
+  // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
+  const quiet = !useHelp().on;
+  const hint = (
+        presents(page) ? 'Drag and scroll the preview to frame the shot; drag the date, the title and the boxes on it to place them.'
           : s.globeShown() ? <><b>Globe view</b> · This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Map or Terrain (or take a tool in hand).</>
           : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' ? keyWords(' Drag an event to move it, its ends to retime it; drag over empty time to choose several (Ctrl+click adds one), then drag one to move them all or the ends of their span on the ruler to stretch them; drag the years or use the middle button to move along; Delete takes out what is chosen; every change is in the strip at the bottom; double-click empty time for a new event; "Draw in History" to draw its changes.') : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
-          : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null}
+          : tool ? <><b>{tool.name} ({tool.key})</b> · {keyWords(tool.hint)}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
+  // (The framing hint stays: present-12.)
+  const named = presents(page) ? null : s.globeShown() ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
+  return (
+    <div className="status-bar" data-testid="status-bar">
+      <span className="status-hint" data-testid="status-hint">
+        {quiet && named ? <>{named}<Help label="What it does">{hint}</Help></> : hint}
       </span>
       <MessagesButton />
       <button className={`small ${problems ? 'warn' : ''}`} onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">

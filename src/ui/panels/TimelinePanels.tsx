@@ -10,6 +10,7 @@ import { sortedGroups } from '../components/EventGroups.tsx';
 import { EventTypesBody } from '../components/EventTypes.tsx';
 import { BranchesBody } from '../components/Branches.tsx';
 import { StatisticsBody } from '../components/StatisticsDialog.tsx';
+import { HelpNote } from '../components/Help.tsx';
 
 /** The groups of events (D8, D201): which the timeline shows, their colours, names and order; a new one. */
 export function GroupsPanel() {
@@ -47,7 +48,7 @@ export function GroupsPanel() {
   return (
     <div className="panel groups-panel" data-testid="groups-panel">
       <div className="gp-head">
-        <span className="muted">Each group a track of the timeline</span>
+        <HelpNote id="timeline-groups-head" times={1}><span className="muted">Each group a track of the timeline</span></HelpNote>
         <span className="row-tools">
           <button className="small" onClick={() => s.set({ eventFilter: null })} disabled={!s.eventFilter} title="Every group shown">All</button>
           <button className="small" onClick={() => s.set({ eventFilter: [] })} title="No group shown">None</button>
@@ -84,7 +85,7 @@ export function GroupsPanel() {
         <input placeholder="New group: a war, a dynasty, a region" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="gp-new-name" />
         <button className="small" onClick={create} disabled={!newName.trim()} data-testid="gp-new-create">+ Group</button>
       </div>
-      <p className="muted small-text">A group hidden leaves the timeline and the lists; the map always shows the whole history.</p>
+      <HelpNote id="timeline-groups" times={1}><p className="muted small-text">A group hidden leaves the timeline and the lists; the map always shows the whole history.</p></HelpNote>
     </div>
   );
 }

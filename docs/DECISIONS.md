@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D500. The small ? and first-day help that folds (17 December 2026)
+
+**Why.** Step 1.6 of the interface plan (D486; 6 points). Help meant for the first day stayed on screen every day:
+Getting started at the foot of Properties (on a flat map teaching countries it has no tools for), paragraphs at the
+head of the Timeline's tabs, about twenty standing explanations in the Shot panel, a wall of words in fifteen windows,
+and the Border points note after every stroke. The texts stage (stage 3) needs one piece to put words behind.
+
+**What.**
+- **One piece** (`components/Help.tsx`, rules in `help.ts`): `<Help>` is a faint ? that shows its words on hover or
+  focus and holds them open on a click (touch, keyboard; Escape or a click elsewhere closes). The ? is drawn by the
+  style sheet, so a title or label it sits in reads as before. `<HelpNote id>` wraps a long explanation: in full for
+  its first three sessions (first-day help and the Timeline's tabs: the first only), with a faint ▴ that folds it;
+  then one line with its ?, and a click on the line shows it in full again. A fold or an opening by hand is kept.
+  `DialogFrame` takes `help` for a ? by a window's title. Kept on this computer, not in a project.
+- **One switch**, "Show help texts", in Settings, in Help and in a star map's Ctrl+K (it has no ☰ yet: stage 3g):
+  off, every note is one line with its ?, and the status line (a star map's hint bar too) names the tool only, its
+  hint behind a ?; on again, every help comes back in full, also those folded by hand.
+- **Getting started fitted to the map**: on a flat or city map in Map Studio its own steps (Ground, Layout or Roads,
+  Fill, Names, Sheet, Send to…); the country steps stay for History and the others. Help › Getting started shows it all.
+- **Where**: the Timeline's Groups (both notes), Types, Branches, Statistics, Calendar; the Shot panel (Sound, Camera,
+  Transitions, sizes, grade, a picture's fit, a text's braces behind a ?; three sentences the status line says
+  already dropped; the framing hint stays there); Import borders, Export a poster, Settings, What is shown, Prepare
+  the Earth's heights, Sea level, the label style's cities, Test this computer, the backups, History Health (two),
+  and the Border points note (first session only). No words rewritten: stage 5 does that.
+
+**Checked.** Type check, `npm test` (three new), build. A scratch script in the test browser at both sizes: a new
+city's Getting started has its own steps and is in full; folded by hand it is one line, the ? shows every step, the
+fold is kept; the switch off puts the status hint behind a ?, on again brings Getting started back. Pictures of every
+page of the Mongols and of a city before and after.
+
+**Not kept.** A count of visits by mount (a panel drawn twice would count twice): sessions are counted instead.
+
 ### D499. Messages: one piece, a × and one button, red only for failures, the last twenty kept (17 December 2026)
 
 **Why.** Step 1.5 of the interface plan (D486; 53 points). Notes came and went at the bottom right with no ×, could

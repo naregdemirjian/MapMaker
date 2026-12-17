@@ -11,6 +11,7 @@ import { terrainDrawable } from '../../render-engine/terrain-gl.ts';
 import { CitiesShownSection } from './Cities.tsx';
 import { exportTerrain } from '../map-views.ts';
 import { PALETTES, STRENGTH_MIN, STRENGTH_MAX, type TerrainLook, type TerrainPalette } from '../../terrain/look.ts';
+import { HelpNote } from './Help.tsx';
 
 // The relief strength slider: powers of two from a quarter to four times the usual.
 const strengthToSlider = (v: number) => Math.round(Math.log2(v) * 4);
@@ -56,7 +57,7 @@ export function ShowDialog() {
     && (it.key !== 'grain' || !!sim));
   return (
     <DialogFrame title={'What is shown'} testId="show-dialog" onClose={close}>
-        <p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p>
+        <HelpNote id="show"><p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p></HelpNote>
         <table className="show-table">
           <thead><tr><th /><th>While working</th><th>In presentation and exports</th></tr></thead>
           <tbody>

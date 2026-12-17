@@ -11,6 +11,7 @@ import { DateField, fmt } from '../inputs.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { keptKind, writeDraft } from '../drafts.ts';
 import { useForm, useField, LeftOff } from './Kept.tsx';
+import { HelpNote } from './Help.tsx';
 
 interface Chosen { name: string; file: ImportedFile; t: Instant | null }
 
@@ -155,7 +156,7 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
       <div className="modal wide" role="dialog" aria-label="Import borders from files" data-testid="import-borders">
         <div className="modal-head"><h2>Import borders from files</h2><button className="close" onClick={close} aria-label="Close" disabled={!!progress}>×</button></div>
         <LeftOff draft={form} />
-        <p className="muted">GeoJSON maps of borders (a FeatureCollection of polygons in longitude and latitude), one for each date: historical border datasets, or maps made in a GIS. Each map's countries get their land from its date; a country goes on from one map to the next by its name, and land a map does not show becomes nobody's at its date, so the maps play as the history between them.</p>
+        <HelpNote id="import-borders"><p className="muted">GeoJSON maps of borders (a FeatureCollection of polygons in longitude and latitude), one for each date: historical border datasets, or maps made in a GIS. Each map's countries get their land from its date; a country goes on from one map to the next by its name, and land a map does not show becomes nobody's at its date, so the maps play as the history between them.</p></HelpNote>
         <label className="file-button">Choose files…<input type="file" accept=".geojson,.json,application/geo+json,application/json" multiple onChange={(e) => { void read(e.target.files); e.target.value = ''; }} data-testid="import-borders-files" /></label>
         {error && <p className="error" data-testid="import-borders-error">{error}</p>}
         {files.length > 0 && <>
