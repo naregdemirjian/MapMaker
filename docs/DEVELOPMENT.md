@@ -9,6 +9,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **The plan to build the whole interface review (17 December 2026, D486, `docs/UI_REVIEW_PLAN.md`)**: six stages,
+  about 80 steps, a model and an effort for each; not started.
 - **The interface reviewed for focus and creative flow (17 December 2026, D485).** `docs/research/ui-review/`: a PDF
   with pictures, and the same as text (`review.md`, `review.json`; the texts in `texts.md`, `texts.json`). 1,986
   points in 25 parts (405 faults), the 25 ideas that matter most, 12 rules for everywhere, and every text of six words

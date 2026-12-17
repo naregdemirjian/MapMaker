@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D486. A plan to build every point of the interface review: six stages, a model and an effort for each (17 December 2026)
+
+**Why.** The user (17 December): "I want to implement everything… plan out the workflow… If it needs multiple stages…
+And alongside that the effort and model for each one. Do not start yet".
+
+**What** (`docs/UI_REVIEW_PLAN.md`; nothing in the app changed). Six stages, about 80 steps: 0 prepare (one work list,
+disagreeing points settled, a checklist, a photo script); 1 the ten shared parts that recur on every page (about 250
+points, the eight "across the whole app" parts); 2 the 56 worst faults left after stage 1; 3 screen by screen (about
+1,600 points and the 1,678 texts, in ten groups, the user's own complaint first); 4 the ten other large points; 5 one
+name for each thing, laptop size, the checklist closed. Every step: fast checks, photos before and after, an entry.
+Each stage ends with an independent check and a sheet of pictures for the user.
+
+**Models** (relative cost from the price list: Fable 5.2 about twice Opus 5.5, Sonnet 5.5 half, Haiku 5.5 a
+fortieth): Opus 5.5 for nearly everything (high for shared parts, faults and large points; medium for screen work);
+Fable 5.2, high, only for Undo, the keys and keeping work (they touch every page); Sonnet 5.5, medium, for the texts
+(the new words are given); Haiku not used.
+
+**Why this order.** Shared parts built once keep the screens alike and avoid 25 versions of the same thing; the order is
+by gain, so a pause at the month's usage limit leaves the most useful work done.
+
+**A guess, not checked**: the step counts and the usage. **For the user**: Fable or Opus extra-high for the three
+riskiest parts; each screen's own interface test at its stage's end; one step at a time or two side by side.
+
 ### D485. The interface reviewed for focus and creative flow: every workspace, menu and text (17 December 2026)
 
 **Why.** The user (16 December): the Timeline page's small map "has too much UI… It's meant to just almost act like a
