@@ -61,6 +61,33 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D501. Room for the work: one key shows the map alone; side columns fold (17 December 2026)
+
+Why: on a laptop the map was about 790 by 395 pixels between two columns; History's seven list tabs and the
+Timeline's five did not fit (cut names, arrows); the preview of a shot could not fill the window (review: shell-8,
+present-8, history-8, -9, -11, timeline-74, starmap-1, scale-24, comfort-23).
+
+What:
+- **`\` shows the map alone** (on every page the page's main work: the map, the timeline, the preview; on the star map
+  too), and brings the panels back; also Window › Show the map alone, and a button "Show the panels". Listed with the
+  keyboard shortcuts. Tab was not taken: it moves the keyboard's focus. `\` was free. Not kept between visits.
+- **A side column folds** to a thin strip with its names by a small ‹ › on its edge; a click on the strip opens it.
+  Kept with the panel layout. Opening a panel in it (menu, key) unfolds it. The star map's two columns fold the same.
+- **History's list column**: Countries, Places, Events, Areas (wider, 270). Layers, Maps and Effects: the group's ≡ menu
+  ("Open Layers") and the Window menu. **The Timeline**: Groups and Types; Branches by ⑂, Statistics and Calendar from
+  the Window menu, the Calendar also from a line in the date box's calendar. A layout kept unchanged from the old first
+  layout is replaced by the new one; one arranged by hand stays as it was.
+- The event table's and outline's group headings fold (shut at first, open while a filter is typed).
+- Larger hit areas for a tab's ×, the tab arrows and the fold signs, the tabs no wider.
+- A fault found: a shot stopped playing when its Shot timeline panel was closed. Shots now play from the app itself.
+
+Checked: type check; tests (1,299; new: folds kept and undone, the four tabs, old layouts replaced); build; the star
+map and vertical slice e2e files; a scratch script at both sizes (tabs fit at 1,440 × 900, folds kept after reload,
+the Window menu unfolds, `\` fills the window and hides the bars, a shot plays alone, the star map folds); pictures.
+
+Not done: columns starting folded on small windows (it would change the first layouts at laptop size; for stage 3b);
+narrowing the star map's columns by dragging (stage 3g). On keyboards where `\` needs AltGr the menu still works.
+
 ### D500. The small ? and first-day help that folds (17 December 2026)
 
 **Why.** Step 1.6 of the interface plan (D486; 6 points). Help meant for the first day stayed on screen every day:

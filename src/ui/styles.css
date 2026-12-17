@@ -259,7 +259,7 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .dock-tabs { flex: none; display: flex; align-items: stretch; height: 24px; background: var(--bg); border-bottom: 1px solid var(--line); overflow: hidden; }
 .dock-tab-strip { flex: 1; min-width: 0; display: flex; align-items: stretch; position: relative; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .dock-tab-strip::-webkit-scrollbar { display: none; }
-.dock-tab { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 9px; font-size: 12px; color: var(--muted); cursor: default; user-select: none; white-space: nowrap; border-right: 1px solid var(--line); }
+.dock-tab { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px; font-size: 12px; color: var(--muted); cursor: default; user-select: none; white-space: nowrap; border-right: 1px solid var(--line); }
 .dock-tab.on { padding-right: 3px; }
 .dock-tab:hover { color: var(--text); background: var(--panel2); }
 .dock-tab.on { color: var(--text); background: var(--panel); box-shadow: inset 0 2px 0 var(--accent); }
@@ -1701,3 +1701,29 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .help-line * { display: inline; margin: 0; padding: 0; font-size: inherit; font-weight: inherit; color: inherit; border: 0; background: none; }
 .help-line li + li::before, .help-line p + p::before { content: ' '; }
 .help-line h3, .help-line h4 { display: none; }
+
+/* (D501) Room for the work. A side column folds to a thin strip by the small button on its edge (the strip's click opens
+   it again); the map alone (\) keeps only the map's group, with a way back in its corner. */
+.dock-edge { position: relative; }
+.dock-edge.fixed { cursor: default; }
+.dock-edge.fixed:hover { background: var(--bg); opacity: 1; }
+.dock-fold { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 13px; height: 38px; padding: 0; z-index: 3; font-size: 12px; line-height: 1; color: var(--muted); background: var(--panel2); border-color: var(--line); opacity: 0.5; cursor: pointer; }
+.dock-fold::after { content: ''; position: absolute; inset: -6px -5px; }
+.dock-edge:hover .dock-fold, .dock-fold:hover, .dock-fold:focus-visible { opacity: 1; color: var(--text); }
+.dock-cell.folded > .dock-folded { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; border: none; border-radius: 0; background: var(--panel); color: var(--muted); overflow: hidden; }
+.dock-cell.folded > .dock-folded:hover { color: var(--text); background: var(--panel2); }
+.dock-folded-names { writing-mode: vertical-rl; font-size: 11px; white-space: nowrap; }
+.dock-area.bare .dock-tabs { display: none; }
+.dock-area.bare .dock-root > .dock-stack { flex: 1; }
+.bare-back { position: absolute; top: 8px; right: 10px; z-index: 20; opacity: 0.7; }
+.bare-back:hover { opacity: 1; }
+/* (D501, comfort-23) The smallest buttons easier to hit: a larger clickable area, not a wider tab. */
+.dock-tab-close { position: relative; }
+.dock-tab-close::after { content: ''; position: absolute; inset: -4px -3px; }
+.dock-tab-more::after { content: ''; position: absolute; inset: 0 -3px; }
+.twisty, .ol-twisty { position: relative; }
+.twisty::after, .ol-twisty::after { content: ''; position: absolute; inset: -4px -4px; }
+/* (D501, scale-24) A group's heading in the Table and the Outline folds its events with a click. */
+.ol-chapter, table.et .et-chapter { cursor: pointer; }
+.ol-chapter:hover, table.et .et-chapter:hover td { color: var(--text); background: var(--panel2); }
+.ol-chapter .twisty, table.et .et-chapter .twisty { margin-right: 4px; }

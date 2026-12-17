@@ -6,6 +6,7 @@
 // a list of events read from a CSV file (planned, nothing drawn yet) and the table written as one.
 import { Fragment, useState } from 'react';
 import { useStore, store } from '../store.ts';
+import { chapterKey } from './EventOutline.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { eventsHere } from '../events-here.ts';
 import { eventVisible, sortedGroups } from '../components/EventGroups.tsx';
@@ -41,7 +42,9 @@ export function EventTablePanel() {
   const chapters = [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Not in a group', color: '#4f7ca8' }]
     .map((c) => ({ ...c, rows: events.filter((e) => chapterOf(e) === c.id) }))
     .filter((c) => c.rows.length);
-  const ids = chapters.flatMap((c) => c.rows.map((e) => e.id));
+  // (D501, scale-24) A group's heading clicked folds its events (the same fold in the Outline); a filter shows all.
+  const shut = (id: string) => !find.trim() && s.collapsed.includes(chapterKey(id));
+  const ids = chapters.flatMap((c) => (shut(c.id) ? [] : c.rows.map((e) => e.id)));
   const chosen = new Set(s.chosen('event'));
   const date = (e: EventRow, end: boolean): Instant | null => (end ? (e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null) : fromStore(e.start_day, e.start_ms));
   const show = (t: Instant | null, e: EventRow) => (t ? cal.format(t, e.precision === 'year' ? 'year' : 'day') : '');
@@ -103,10 +106,10 @@ export function EventTablePanel() {
           <tbody>
             {chapters.map((c) => (
               <Fragment key={c.id || 'none'}>
-                <tr className="et-chapter" data-testid={`et-chapter-${c.name}`}>
-                  <td colSpan={9}><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {span(c.rows)} · {c.rows.length} event{c.rows.length === 1 ? '' : 's'}</span></td>
+                <tr className="et-chapter" data-testid={`et-chapter-${c.name}`} onClick={() => store.toggleCollapsed(chapterKey(c.id))} title={shut(c.id) ? 'Open: show its events' : 'Fold: hide its events'} aria-expanded={!shut(c.id)}>
+                  <td colSpan={9}><span className="twisty" aria-hidden="true">{shut(c.id) ? '▸' : '▾'}</span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {span(c.rows)} · {c.rows.length} event{c.rows.length === 1 ? '' : 's'}</span></td>
                 </tr>
-                {c.rows.map((e) => {
+                {!shut(c.id) && c.rows.map((e) => {
                   const f = facts.get(e.id);
                   const edit = (col: Cell['col']) => editing?.id === e.id && editing.col === col;
                   return (

@@ -643,7 +643,11 @@ function Group({ title, children, open = true, help }: { title: string; children
   );
 }
 
-export function ShotTimeline() {
+/**
+ * A shot playing (Space, or Play): its frames moved on, its sound heard. Always there, beside the panels (D501): with
+ * the shot's preview alone (\), or the Shot timeline panel closed, a shot still plays.
+ */
+export function ShotPlayer(): null {
   const s = useLive();
   const shot = currentShot();
   const raf = useRef(0);
@@ -674,6 +678,12 @@ export function ShotTimeline() {
     raf.current = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf.current); au?.pause(); };
   }, [s.playing, s.shotId]);
+  return null;
+}
+
+export function ShotTimeline() {
+  const s = useLive();
+  const shot = currentShot();
   if (!shot) return <div className="timeline shot-timeline"><ShotClips /><div className="muted pad">No shot selected.</div></div>;
   const t = timeAt(shot, s.shotFrame);
   // (input-30, D497) The wheel over the shot timeline steps through the chosen shot's frames (with Shift, a second at

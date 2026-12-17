@@ -162,3 +162,40 @@ test('put in order; the groups along the top; two layouts of the same shape', ()
   assert.ok(sameShape(p, page()));
   assert.ok(!sameShape(p, removePanel(p, 'timeline')));
 });
+
+// (D501) Room for the work: a side column folds to a thin strip, kept with the layout; a panel asked for unfolds it.
+import { foldNode, unfoldFor } from '../src/ui/shell/dock.ts';
+import { cleanDocks, defaultDock, homeDock } from '../src/ui/shell/studios.ts';
+
+test('a side column folds and opens again; the map\'s column never folds; a panel asked for opens its column', () => {
+  const l = page(), lists = idOf(l, 'countries'), props = idOf(l, 'properties');
+  const f = foldNode(l, props, true);
+  assert.equal(holderOf(f, 'properties')!.id, props);
+  assert.deepEqual(visiblePanels(f), ['tools', 'layers', 'viewer', 'timeline'], 'out of sight while folded');
+  assert.equal(panelsOf(f).includes('properties'), true, 'still open: nothing lost');
+  assert.deepEqual(visiblePanels(foldNode(f, props, false)), visiblePanels(l), 'opened again');
+  const viewerCol = (l.root as { children: DockNode[] }).children[2].id;
+  assert.equal(foldNode(l, viewerCol, true), l, 'the map is never folded away');
+  // Kept: a layout written and read again keeps its folds; tidied, a fold stays where it was.
+  const kept = cleanLayout(JSON.parse(JSON.stringify(foldNode(f, lists, true))), () => true, page());
+  assert.deepEqual(visiblePanels(kept), ['tools', 'viewer', 'timeline']);
+  assert.deepEqual(visiblePanels(unfoldFor(kept, 'events')), ['tools', 'layers', 'viewer', 'timeline'], 'a panel asked for: its column opens');
+  assert.deepEqual(visiblePanels(activate(kept, idOf(kept, 'events'), 'events')), ['tools', 'events', 'viewer', 'timeline'], 'brought to the front: open');
+});
+
+test('History shows four lists and the Timeline two tabs at first; the others open into the same group; an untouched old layout becomes the new', () => {
+  const first = defaultDock('history'), lists = holderOf(first, 'countries')!;
+  assert.deepEqual(lists.panels, ['countries', 'places', 'events', 'areas']);
+  assert.deepEqual(holderOf(defaultDock('timeline'), 'groups')!.panels, ['groups', 'types']);
+  for (const p of ['layers', 'maps', 'effects']) {
+    const opened = openPanel(first, p, homeDock('history'));
+    assert.equal(holderOf(opened, p)!.id, lists.id, `${p} joins the lists`);
+  }
+  const branches = openPanel(defaultDock('timeline'), 'branches', homeDock('timeline'));
+  assert.deepEqual(holderOf(branches, 'branches')!.panels, ['groups', 'types', 'branches']);
+  // A layout still as it was at first before: the new first one. One arranged by hand: as it is.
+  const old = { root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack(['viewer']), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] };
+  assert.deepEqual(holderOf(cleanDocks({ history: { live: old } }).history.live, 'countries')!.panels, ['countries', 'places', 'events', 'areas']);
+  const mine = removePanel(old, 'maps');
+  assert.equal(sameShape(cleanDocks({ history: { live: mine } }).history.live, mine), true);
+});

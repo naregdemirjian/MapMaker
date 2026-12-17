@@ -4,7 +4,7 @@
 import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
 import { STUDIOS, PAGES, PANELS, presents, panelOn } from './shell/studios.ts';
-import { holderOf, VIEWER } from './shell/dock.ts';
+import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
 import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
@@ -50,7 +50,8 @@ export function defaultCompareTime(s: AppStore) {
  */
 const panel = (id: string, name: string): Command => ({
   id: `panel-${id}`, name, visible: (s) => panelOn(id, s.pageNow()), checked: (s) => s.panelOpen(id),
-  run: (s) => { const h = holderOf(s.dockNow(), id); if (h && h.active === id) s.closePanel(id); else s.openPanel(id); },
+  // (D501: one in a folded column, out of sight, opens its column.)
+  run: (s) => { const h = holderOf(s.dockNow(), id); if (h && h.active === id && visiblePanels(s.dockNow()).includes(id)) s.closePanel(id); else s.openPanel(id); },
 });
 const PANEL_COMMANDS = PANELS.filter((p) => p.id !== VIEWER).map((p) => panel(p.id, p.title));
 
@@ -156,6 +157,8 @@ export const COMMANDS: Command[] = [
   ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => s.studioNow() === st.id, run: (s) => s.setStudio(st.id) })),
   ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: `Presentation: ${p.name}`, checked: (s) => s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
+  // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
+  { id: 'map-alone', name: 'Show the map alone', shortcut: '\\', checked: (s) => s.bare, run: (s) => s.toggleBare() },
   { id: 'save-workspace', name: 'Keep this panel layout', run: (s) => s.saveWorkspace() },
   { id: 'reset-workspace', name: 'Reset workspace', run: (s) => s.resetWorkspace() },
   { id: 'original-layout', name: 'Original layout', run: (s) => s.resetWorkspace(true) },
@@ -178,7 +181,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[] }> = [
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), ...FLAT_TICKS.map((t) => `flat-${t.id}`), '-', 'show', 'prepare-heights', 'compare', '-', 'guide-countries', 'guide-states'] },
   { id: 'map', name: 'Map', items: ['new-map', 'rename-map', 'copy-map', 'link-map', 'delete-map', '-', 'new-layer', '-', 'add-countries', 'add-cities', '-', 'label-style', 'statistics'] },
   { id: 'history', name: 'History', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'health'] },
-  { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
+  { id: 'window', name: 'Window', items: [...STUDIOS.map((st) => `studio-${st.id}`), '-', ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`), '-', ...PANEL_COMMANDS.map((c) => c.id), '-', 'map-alone', '-', 'save-workspace', 'reset-workspace', 'original-layout'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', 'detail-test'] },
 ];
 

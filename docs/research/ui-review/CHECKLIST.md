@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**137 done, 0 not kept, 1880 to do** of 2017.
+**146 done, 0 not kept, 1871 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 1.4 | One Undo: named steps, a drag one step, views out of Undo | 15 | 14 |
 | 1.5 | Messages: × and one button, red only for failures, the last twenty kept | 53 | 39 |
 | 1.6 | The small ? and first-day help that folds | 6 | 6 |
-| 1.7 | Room for the work: one key hides the panels; columns fold | 9 | 0 |
+| 1.7 | Room for the work: one key hides the panels; columns fold | 9 | 9 |
 | 1.8 | Long jobs in one place, with how far and Stop | 35 | 0 |
 | 1.9 | Interface size, contrast, focus outline | 16 | 0 |
 | 1.10 | One rule for hands: pinch, Space-drag, right-drag | 8 | 0 |
@@ -252,15 +252,15 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 
 ## 1.7. Room for the work: one key hides the panels; columns fold
 
-- [ ] `history-11` P1 hide: On a laptop the map is only about 790 × 395 pixels between the 250-pixel list column and the 310-pixel right c…
-- [ ] `history-8` P1 change: Only three of the seven tab names fit (Layers, Countries, Places); Areas, Events, Maps and Effects hide behind…
-- [ ] `history-9` P1 hide: Show only Countries, Places, Events and Areas in History's list column, in that order. Put Layers, Maps and Ef…
-- [ ] `present-8` P1 add: Add one key or button that shows the preview alone, filling the window, and plays it there; the same key bring…
-- [ ] `shell-8` P1 add: Add one key (as Tab does in drawing programs) that hides all side panels and bars except the page's main work,…
-- [ ] `starmap-1` P1 add: Let each side panel be folded away with a small button on its edge, or narrowed by dragging the edge, remember…
-- [ ] `timeline-74` P2 move: Five tabs (Groups, Types, Branches, Statistics, Calendar) do not fit under the small map: their names are cut …
-- [ ] `comfort-23` P3 change: Make the smallest buttons easier to hit by giving each a larger clickable area without making the tabs wider. …
-- [ ] `scale-24` P3 add: Let a click on a group's heading fold its events, so ten groups of 244 events fit on one screen.
+- [x] `history-11` P1 hide: On a laptop the map is only about 790 × 395 pixels between the 250-pixel list column and the 310-pixel right c… — Done in part (D501): each side column folds to a thin strip with one click, kept with the layout. Not done: starting them folded on small windows (would change first layouts at laptop size; left for 3b).
+- [x] `history-8` P1 change: Only three of the seven tab names fit (Layers, Countries, Places); Areas, Events, Maps and Effects hide behind… — Done (D501): \ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas.
+- [x] `history-9` P1 hide: Show only Countries, Places, Events and Areas in History's list column, in that order. Put Layers, Maps and Ef… — Done (D501): \ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas.
+- [x] `present-8` P1 add: Add one key or button that shows the preview alone, filling the window, and plays it there; the same key bring… — Done (D501): \ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas.
+- [x] `shell-8` P1 add: Add one key (as Tab does in drawing programs) that hides all side panels and bars except the page's main work,… — Done (D501): \ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas.
+- [x] `starmap-1` P1 add: Let each side panel be folded away with a small button on its edge, or narrowed by dragging the edge, remember… — Done in part (D501): both side columns fold with a button on their edge, kept between visits; \ hides both and the timeline. Not done: narrowing a column by dragging its edge (left for 3g).
+- [x] `timeline-74` P2 move: Five tabs (Groups, Types, Branches, Statistics, Calendar) do not fit under the small map: their names are cut … — Done (D501): \ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas.
+- [x] `comfort-23` P3 change: Make the smallest buttons easier to hit by giving each a larger clickable area without making the tabs wider. … — Done (D501): \ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas.
+- [x] `scale-24` P3 add: Let a click on a group's heading fold its events, so ten groups of 244 events fit on one screen. — Done (D501): \ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas.
 
 ## 1.8. Long jobs in one place, with how far and Stop
 

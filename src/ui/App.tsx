@@ -52,7 +52,8 @@ import { LinkDialog } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
-import { StarWorkspace, StarShotsScreen } from './star/StarWorkspace.tsx';
+import { ShotPlayer } from './components/Presentation.tsx';
+import { StarWorkspace, StarShotsScreen, starFoldClass } from './star/StarWorkspace.tsx';
 import { AddStarsDialog } from './star/StarDialogs.tsx';
 import { ImportStarsDialog } from './star/ImportStars.tsx';
 import { ReframeDialog } from './star/Reframe.tsx';
@@ -134,6 +135,8 @@ export function App() {
         if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
         // (Ctrl+A never turns the whole window's words blue; in the Stars mode it chooses every star, StarMapView.)
         if (mod && !e.altKey && e.key.toLowerCase() === 'a') e.preventDefault();
+        // (D501) The map alone, and back: the same key as on every other map.
+        if (!mod && !e.altKey && e.key === '\\') { e.preventDefault(); store.toggleBare(); }
         return;
       }
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
@@ -227,15 +230,17 @@ export function App() {
   // and Shots along the top; every other map has the studios.
   const star = s.onStarMap;
   return (
-    <div className={star ? (s.mode === 'world' ? `app star-screen star-ws star-${s.starMode}` : 'app star-screen mode-present') : `app mode-${s.mode} page-${page}`}>
+    <div className={`${star ? (s.mode === 'world' ? `app star-screen star-ws star-${s.starMode}` : 'app star-screen mode-present') : `app mode-${s.mode} page-${page}`}${s.bare ? ' bare' : ''}${star ? starFoldClass(s.starFold) : ''}`}>
       {star ? (s.mode === 'world' ? <StarWorkspace /> : <StarShotsScreen />) : <>
         <TopBar />
-        <StudioBar />
-        {page === 'map' && !left && <BuildBar />}
-        {hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
+        {/* (D501) The map alone: the menu bar stays, the studios' bar, the tools' bars and the status line go. */}
+        {!s.bare && <StudioBar />}
+        {!s.bare && page === 'map' && !left && <BuildBar />}
+        {!s.bare && hasTools(page) && (!left || s.recordEventId) && <ToolOptions />}
         <DockArea />
-        <StatusBar />
+        {!s.bare && <StatusBar />}
         <HistoryPlayer />
+        <ShotPlayer />
       </>}
       <EditPrompt />
       <AskDialog />

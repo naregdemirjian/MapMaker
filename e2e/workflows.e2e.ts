@@ -6968,7 +6968,8 @@ try {
       const l = (window as any).__mapmaker.store.dockNow();
       return r(l.root) + l.floats.map((f: any) => ` + {${f.panels.join(',')}}`).join('');
     });
-    const LISTS = '[layers,countries,places,areas,events,maps,effects]';
+    // (D501) The four lists of drawing history; Layers, Maps and Effects open into the same group from its ≡ menu.
+    const LISTS = '[countries,places,events,areas]';
     const FIRST = `(([tools] | ${LISTS} | [viewer] | ([properties] / [looks])) / [timebar])`;
     /** A tab carried by the pointer to a point (the drop mark shown on the way), let go there. */
     const carry = async (panel: string, to: { x: number; y: number }, ctrl = false) => {
@@ -7048,9 +7049,9 @@ try {
     assert.equal(await store('s.mode'), 'world');
     // Docking. A tab dropped on another group's tabs joins them, in front.
     const canvas0 = await box('[data-testid="map-canvas"]');
-    const lists = await box(`[data-testid="dock-stack-layers-countries-places-areas-events-maps-effects"] .dock-tabs`);
+    const lists = await box(`[data-testid="dock-stack-countries-places-events-areas"] .dock-tabs`);
     assert.equal(await carry('properties', { x: lists.x + lists.width - 30, y: lists.y + lists.height / 2 }), 1, 'the drop is marked on the way');
-    assert.equal(await sig(), `(([tools] | [layers,countries,places,areas,events,maps,effects,properties] | [viewer] | [looks]) / [timebar])`);
+    assert.equal(await sig(), `(([tools] | [countries,places,events,areas,properties] | [viewer] | [looks]) / [timebar])`);
     await page.locator('.properties-panel').waitFor();
     assert.equal(await page.getByTestId('dock-tab-properties').getAttribute('aria-selected'), 'true');
     // (Waited for, not read at once: the layout settles when the browser next lays it out.)
@@ -7735,7 +7736,9 @@ try {
     await page.getByTestId('types-panel').waitFor();
     assert.equal(await page.getByTestId('event-types-dialog').count(), 0);
     // A branch made from the date viewed: viewed at once; the main timeline viewed again.
-    await page.getByTestId('dock-tab-branches').click();
+    // (D501, timeline-74) Branches opens into the group from its ≡ menu (or the ⑂ button, the Window menu).
+    await page.getByTestId('dock-menu-types').click();
+    await page.getByTestId('dock-menu-open-branches').click();
     await page.getByTestId('branches-panel').getByTestId('new-branch-name').fill('What if');
     await page.getByTestId('branches-panel').getByTestId('new-branch-make').click();
     await h.saved();
@@ -7744,7 +7747,8 @@ try {
     await page.getByTestId('branches-panel').locator('[data-testid^="branch-view-"]').first().click();
     assert.notEqual(await store('s.branch'), bid);
     // A statistic of the map, saved.
-    await page.getByTestId('dock-tab-statistics').click();
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-panel-statistics').click();
     await page.getByTestId('statistics-panel').getByTestId('statistic-add').click();
     const n = await page.getByTestId('statistics-panel').locator('[data-testid^="statistic-name-"]').count();
     await page.getByTestId(`statistic-name-${n - 1}`).fill('Army');
@@ -8104,8 +8108,9 @@ try {
     await page.getByTestId('studio-timeline').click();
     await page.getByTestId('reset-workspace').click();
     await h.setDate('1 January 1100');
-    // A tab among the studio's own panels.
-    await page.getByTestId('dock-tab-calendar').click();
+    // A tab among the studio's own panels (D501: opened from a date box's calendar, its tab closed at first).
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-panel-calendar').click();
     const panel = page.getByTestId('calendar-panel');
     await panel.waitFor();
     assert.match(await panel.innerText(), /Calendar of “Earth”: Gregorian/);
@@ -9076,7 +9081,9 @@ try {
     assert.equal(await page.getByTestId('layer-row').count(), 0);
     await page.getByTestId('dock-tab-places').click();
     assert.deepEqual(await heads(), ['Characters', 'Cities and others']);
-    await page.getByTestId('dock-tab-layers').click();
+    // (D501) Layers is not among the four tabs at first: one click in the group's ≡ menu opens it there, in front.
+    await page.getByTestId('dock-menu-places').click();
+    await page.getByTestId('dock-menu-open-layers').click();
     assert.deepEqual(await heads(), ['Layers']);
     assert.ok(await page.getByTestId('layer-row').count() >= 1);
     assert.equal(await page.locator('[data-testid^="list-filter-"]').count(), 0, 'no filter where there is no list of names');

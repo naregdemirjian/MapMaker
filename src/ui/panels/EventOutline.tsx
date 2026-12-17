@@ -19,6 +19,8 @@ import { fromStore, MS_PER_DAY } from '../../core-time/index.ts';
 import type { EventRow } from '../../world-model/schema.ts';
 
 const fold = (id: string) => `ol:${id}`;
+/** (D501, scale-24) A chapter (a group's events) folded under its heading, in the Outline and the Table alike. */
+export const chapterKey = (groupId: string) => `chap:${groupId || 'none'}`;
 
 export function EventOutlinePanel() {
   const s = useStore();
@@ -50,7 +52,8 @@ export function EventOutlinePanel() {
   [key]);
   const folded = (id: string) => s.collapsed.includes(fold(id));
   const keep = find.trim() ? (id: string) => nameMatches(byId.get(id)?.name ?? '', find) : undefined;
-  const shown = chapters.map((c) => ({ ...c, rows: visibleRows(c.roots, folded, keep) }));
+  const shut = (id: string) => !keep && s.collapsed.includes(chapterKey(id));
+  const shown = chapters.map((c) => ({ ...c, rows: shut(c.id) ? [] : visibleRows(c.roots, folded, keep) }));
   const rows = shown.flatMap((c) => c.rows);
   const ids = rows.map((n) => n.id);
   const chosen = new Set(s.chosen('event'));
@@ -94,8 +97,8 @@ export function EventOutlinePanel() {
       <div className="ol-scroll">
         {shown.map((c) => (
           <Fragment key={c.id || 'none'}>
-            <div className="ol-chapter" data-testid={`ol-chapter-${c.name}`}>
-              <span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {c.count} event{c.count === 1 ? '' : 's'}</span>
+            <div className="ol-chapter" data-testid={`ol-chapter-${c.name}`} onClick={() => store.toggleCollapsed(chapterKey(c.id))} title={shut(c.id) ? 'Open: show its events' : 'Fold: hide its events'} aria-expanded={!shut(c.id)}>
+              <span className="twisty" aria-hidden="true">{shut(c.id) ? '▸' : '▾'}</span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {c.count} event{c.count === 1 ? '' : 's'}</span>
             </div>
             {c.rows.map((n) => {
               const e = byId.get(n.id)!;

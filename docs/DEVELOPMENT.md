@@ -36,6 +36,13 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `src/ui/components/Help.tsx`: `<Help>words</Help>` (or `text=`) is the faint ? (hover, focus, or a click holds it);
   `<HelpNote id="…" times={n}>…</HelpNote>` wraps a long explanation; `DialogFrame` takes `help` for a ? by the title.
   Settings and Help › Show help texts (a star map: Ctrl+K) fold all, quiet the status line's hints, or bring all back.
+- **Room for the work (step 1.7, D501)**: `\` (command `map-alone`, `store.bare`, not kept) shows the page's main
+  work alone and back (`DockArea` keeps one tree, the viewer's portal stays; the star map's own branch in `App.tsx`).
+  `dock.ts`: a stack or split beside the viewer in a row can be `folded` (`foldNode`, `store.foldColumn`), kept with the
+  layout; `activate`/`openPanel` unfold (`unfoldFor`). The star map's folds: `store.starFold`, `starFoldClass`. Shots play
+  from `ShotPlayer` in `App.tsx`, not from the Shot timeline panel. History starts with four list tabs, the Timeline
+  with two (`studios.ts`; an untouched old first layout is replaced, `BEFORE_D501`); the others in the group's ≡ menu
+  (`dock-menu-open-<panel>`). Table and outline chapters fold (`chapterKey`).
 - **The interface reviewed for focus and creative flow (17 December 2026, D485).** `docs/research/ui-review/`: a PDF
   with pictures, and the same as text (`review.md`, `review.json`; the texts in `texts.md`, `texts.json`). 1,986
   points in 25 parts (405 faults), the 25 ideas that matter most, 12 rules for everywhere, and every text of six words

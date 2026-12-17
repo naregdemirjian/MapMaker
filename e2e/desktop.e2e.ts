@@ -94,7 +94,9 @@ try {
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('entity-panel').waitFor();
     // Naming works in the desktop app (it has no browser prompt): a new layer.
-    await page.getByTestId('dock-tab-layers').click();
+    // (D501) Layers opens into the lists' group from its ≡ menu.
+    await page.getByTestId('dock-menu-countries').click();
+    await page.getByTestId('dock-menu-open-layers').click();
     await page.getByRole('button', { name: '+ Layer' }).click();
     await page.getByTestId('new-layer-name').fill('Religion');
     await page.getByTestId('new-layer-name').press('Enter');

@@ -658,8 +658,8 @@
    "size": "small",
    "where": "Timeline page › tabs under the Map panel",
    "text": "Five tabs (Groups, Types, Branches, Statistics, Calendar) do not fit under the small map: their names are cut ('‹ roups', 'Statistic ›') and arrows are needed to reach the ends. Open only Groups and Types here by default. Branches already opens from the ⑂ button; Statistics and Calendar open from the Window menu, and the Calendar also from a line in the date box's calendar.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done (D501): \\ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas."
   },
   {
    "pid": "timeline-75",
@@ -2602,8 +2602,8 @@
    "size": "small",
    "where": "History page › list column tabs (Layers, Countries, Places, Areas, Events, Maps, Effects)",
    "text": "Only three of the seven tab names fit (Layers, Countries, Places); Areas, Events, Maps and Effects hide behind tiny ‹ › arrows or show as cut words ('Effe', 'reas'). Show every tab that stays here at once: fewer tabs, short names or small icons.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done (D501): \\ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas."
   },
   {
    "pid": "history-9",
@@ -2614,8 +2614,8 @@
    "size": "small",
    "where": "History page › list column tabs",
    "text": "Show only Countries, Places, Events and Areas in History's list column, in that order. Put Layers, Maps and Effects in the group's ≡ menu, one click to bring any of them to the front.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done (D501): \\ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas."
   },
   {
    "pid": "history-11",
@@ -2626,8 +2626,8 @@
    "size": "medium",
    "where": "History page › whole window at laptop size (1,440 × 900)",
    "text": "On a laptop the map is only about 790 × 395 pixels between the 250-pixel list column and the 310-pixel right column. Let each side column fold to a thin edge with one click, and start them folded on small windows.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in part (D501): each side column folds to a thin strip with one click, kept with the layout. Not done: starting them folded on small windows (would change first layouts at laptop size; left for 3b)."
   },
   {
    "pid": "history-12",
@@ -7054,8 +7054,8 @@
    "size": "medium",
    "where": "Presentation › Shots page › Preview",
    "text": "Add one key or button that shows the preview alone, filling the window, and plays it there; the same key brings the panels back.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done (D501): \\ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas."
   },
   {
    "pid": "present-9",
@@ -8290,8 +8290,8 @@
    "size": "medium",
    "where": "Star map › whole screen (all four tabs)",
    "text": "Let each side panel be folded away with a small button on its edge, or narrowed by dragging the edge, remembered between visits; and give one key that hides both panels and the timeline to show the map alone, and brings them back.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done in part (D501): both side columns fold with a button on their edge, kept between visits; \\ hides both and the timeline. Not done: narrowing a column by dragging its edge (left for 3g)."
   },
   {
    "pid": "starmap-2",
@@ -16678,8 +16678,8 @@
    "size": "medium",
    "where": "Every page › one key for a clear screen",
    "text": "Add one key (as Tab does in drawing programs) that hides all side panels and bars except the page's main work, and brings them back when pressed again.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done (D501): \\ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas."
   },
   {
    "pid": "shell-9",
@@ -22546,8 +22546,8 @@
    "size": "small",
    "where": "Timeline page › Table and Outline › a group's heading",
    "text": "Let a click on a group's heading fold its events, so ten groups of 244 events fit on one screen.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done (D501): \\ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas."
   },
   {
    "pid": "scale-25",
@@ -24190,8 +24190,8 @@
    "size": "small",
    "where": "Panels › the × on a panel tab, the ‹ › beside the tabs, the fold signs in lists",
    "text": "Make the smallest buttons easier to hit by giving each a larger clickable area without making the tabs wider. Today the × on a panel tab is 16 by 16 pixels, the ‹ › arrows are 17 wide and the fold signs in lists 14 wide.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "Done (D501): \\ shows the map alone and back (Window menu, shortcuts list; star map too; shots play there); side columns fold to a thin strip, kept with the layout; History four list tabs, Layers/Maps/Effects in the ≡ menu; Timeline two tabs; table and outline chapters fold; larger hit areas."
   },
   {
    "pid": "comfort-24",

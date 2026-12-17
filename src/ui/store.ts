@@ -66,7 +66,7 @@ import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 import { type Page, type Studio, type Docks, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelInfo, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
-import { openPanel, removePanel, holderOf, type DockLayout, type PanelId } from './shell/dock.ts';
+import { openPanel, removePanel, holderOf, foldNode, unfoldFor, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
@@ -384,8 +384,17 @@ export class AppStore {
     if (!panelOn(id, page)) return;
     // (Where it lies at first, or where it goes in the page though not there at first: History's timeline, D244.)
     const first = this.docks[page].saved ?? defaultDock(page);
-    this.setDock(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(page)));
+    // (A panel asked for is never left in a folded column, D501.)
+    this.setDock(unfoldFor(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(page)), id));
   }
+  /** (D501) A side column of the page worked in folded to a thin strip, or opened again (kept with the layout). */
+  foldColumn(nodeId: string, folded: boolean) { this.setDock(foldNode(this.dockNow(), nodeId, folded)); }
+  /**
+   * (D501) The map alone: every panel and bar but the map (or the shot's preview, or a star map) out of sight, until the
+   * same key (\) or "Show the panels" brings them back. Only how the screen is shown: nothing of the layout changes.
+   */
+  bare = false;
+  toggleBare() { this.set({ bare: !this.bare }); }
   /** (D450) The map in front, where the gallery of new maps stood before it. */
   showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
   /** A panel closed (the viewer stays: it can be moved, not closed). */
@@ -925,6 +934,13 @@ export class AppStore {
   private coverLoading = false;
   // ---- star maps: the workspace's own state (never saved in the project)
   starMode: StarMode = 'stars';
+  /** (D501, starmap-1) A star map's side panels folded to thin strips, on this computer, for every star map. */
+  starFold: { left: boolean; right: boolean } = (() => { try { const v = JSON.parse(localStorage.getItem('mapmaker.starFold') ?? '{}'); return { left: v.left === true, right: v.right === true }; } catch { return { left: false, right: false }; } })();
+  setStarFold(side: 'left' | 'right', folded: boolean) {
+    const v = { ...this.starFold, [side]: folded };
+    try { localStorage.setItem('mapmaker.starFold', JSON.stringify(v)); } catch { /* storage may be unavailable */ }
+    this.set({ starFold: v });
+  }
   starTool: StarTool = 'select';
   starList: 'stars' | 'groups' | 'routes' | 'places' = 'stars';
   starFilter: StarFilter = NO_STAR_FILTER;

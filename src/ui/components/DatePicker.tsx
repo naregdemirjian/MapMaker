@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Instant, type Calendar, gregorian, stepDate } from '../../core-time/index.ts';
 import { useOverPanels } from '../over-panels.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { store } from '../store.ts';
 export { stepDate } from '../../core-time/index.ts';
 
 export function CalendarPopover({ value, onPick, onClose, testId, cal = gregorian }: { value: Instant; onPick: (t: Instant) => void; onClose: () => void; testId?: string; cal?: Calendar }) {
@@ -79,6 +80,8 @@ export function CalendarPopover({ value, onPick, onClose, testId, cal = gregoria
         ))}
       </div>
       <div className="muted date-popover-hint">Arrows: a day or a week · Page Up/Down: a month (Shift: a year) · Enter: this day{cal === gregorian ? '' : ` · the ${cal.name} calendar`}</div>
+      {/* (D501, timeline-74) The map's calendar, one click from any date box (its tab under the Timeline's map is closed at first). */}
+      {store.world && !store.onStarMap && <button className="link date-popover-cal" onClick={() => { onClose(); store.panelOrDialog('calendar', 'calendar'); }} data-testid="cal-open-calendar">The calendar of this map…</button>}
     </div>
   );
 }

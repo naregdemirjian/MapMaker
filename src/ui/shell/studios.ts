@@ -3,7 +3,7 @@
 // shown in the Map panel's place.) Each page has its own arrangement of docking panels (dock.ts): the one worked in, kept on this
 // computer, and the one saved with Save workspace, which Reset workspace returns to (else to the page's first).
 // Only data and pure functions here (the panels themselves are drawn by shell/panels.tsx).
-import { stack, split, cleanLayout, VIEWER, type DockLayout, type PanelId } from './dock.ts';
+import { stack, split, cleanLayout, sameShape, VIEWER, type DockLayout, type PanelId } from './dock.ts';
 
 export type Studio = 'map' | 'history' | 'timeline' | 'looks' | 'present';
 export type Page = 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'export';
@@ -80,7 +80,9 @@ export function defaultDock(page: Page): DockLayout {
       return { root: split('col', [historyTop(), stack(['timebar'], 84)]), floats: [] };
     case 'timeline':
       // (The timeline takes the room; a small map follows the date above the studio's own panels, D241.)
-      return { root: split('row', [split('col', [stack([VIEWER], 200), lists('groups', ['groups', 'types', 'branches', 'statistics', 'calendar'], 0)], 290), stack(['timeline', 'event-table', 'event-outline']), split('col', [stack(['properties']), stack(['looks', 'story-design'])], 320)]), floats: [] };
+      // (D501, timeline-74) Under the small map only Groups and Types, the two that fit and are used most here; Branches
+      // (the ⑂ button), Statistics and Calendar open into the same group from its ≡ menu and the Window menu.
+      return timelineDock(['groups', 'types']);
     case 'looks':
       // (As drawn, D248: the thing's parts at the left, before the lists; the stage; its Looks over the Effects panel.)
       return { root: split('row', [stack(['tools'], 44), lists('parts', ['parts', 'countries', 'layers', 'places', 'areas'], 250), stack([VIEWER]), split('col', [stack(['looks']), stack(['effects'], 300)], 380)]), floats: [] };
@@ -92,9 +94,18 @@ export function defaultDock(page: Page): DockLayout {
   }
 }
 
-/** History's panels over its time bar: the tools, the lists, the map, Properties over the Looks panel. */
-function historyTop() {
-  return split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]);
+function timelineDock(own: PanelId[]): DockLayout {
+  return { root: split('row', [split('col', [stack([VIEWER], 200), stack(own, 0, 'groups')], 290), stack(['timeline', 'event-table', 'event-outline']), split('col', [stack(['properties']), stack(['looks', 'story-design'])], 320)]), floats: [] };
+}
+
+/**
+ * History's panels over its time bar: the tools, the lists, the map, Properties over the Looks panel. (D501, history-8
+ * and 9) The lists show the four of drawing history, every name readable; Layers, Maps and Effects open into the same
+ * group from its ≡ menu (`all`: where they go) and the Window menu.
+ */
+function historyTop(all = false) {
+  const lists: PanelId[] = all ? ['countries', 'places', 'events', 'areas', 'layers', 'maps', 'effects'] : ['countries', 'places', 'events', 'areas'];
+  return split('row', [stack(['tools'], 44), stack(lists, 270, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]);
 }
 
 /**
@@ -102,9 +113,19 @@ function historyTop() {
  * History, the timeline under the map, over the time bar (D244). The page's first arrangement otherwise.
  */
 export function homeDock(page: Page): DockLayout {
-  if (page === 'history') return { root: split('col', [historyTop(), stack(['timeline'], 190), stack(['timebar'], 84)]), floats: [] };
+  if (page === 'history') return { root: split('col', [historyTop(true), stack(['timeline'], 190), stack(['timebar'], 84)]), floats: [] };
+  if (page === 'timeline') return timelineDock(['groups', 'types', 'branches', 'statistics', 'calendar']);
   return defaultDock(page);
 }
+
+/**
+ * The first layouts before D501, by page: a layout still as it was at first (never arranged by hand) becomes the new
+ * first one, so the fewer tabs reach those who never changed them. One arranged by hand is never changed.
+ */
+const BEFORE_D501: Partial<Record<Page, () => DockLayout>> = {
+  history: () => ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] }),
+  timeline: () => timelineDock(['groups', 'types', 'branches', 'statistics', 'calendar']),
+};
 
 /** A page's arrangement now, and the one saved for it (null: none saved; Reset returns to the first). */
 export interface PageDock { live: DockLayout; saved: DockLayout | null }
@@ -121,7 +142,8 @@ export function cleanDocks(raw: unknown): Docks {
     // (Every page holds its viewer: the map.)
     const required = [VIEWER];
     const saved = v.saved ? cleanLayout(v.saved, known, first, required) : null;
-    out[id] = { live: cleanLayout(v.live, known, saved ?? first, required), saved };
+    const live = cleanLayout(v.live, known, saved ?? first, required), before = BEFORE_D501[id]?.();
+    out[id] = { live: before && sameShape(live, before) && !live.floats.length ? first : live, saved };
   }
   return out;
 }

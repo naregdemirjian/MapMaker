@@ -38,13 +38,16 @@ export function StarWorkspace() {
     <>
       <TopBar />
       {s.starMode !== 'style' && <ToolRail />}
-      {s.starMode === 'stars' ? <StarLists /> : s.starMode === 'territory' ? <TerritoryLists /> : <StyleLists />}
+      {s.starFold.left ? <FoldStrip side="left" names="Lists" /> : s.starMode === 'stars' ? <StarLists /> : s.starMode === 'territory' ? <TerritoryLists /> : <StyleLists />}
       <main className="center">
         <ToolOptions />
         <MapView />
         <HintBar />
+        <BareBack />
       </main>
-      {s.starMode === 'stars' ? <StarInspector /> : s.starMode === 'territory' ? <TerritoryInspector /> : <StyleInspector />}
+      {s.starFold.right ? <FoldStrip side="right" names="Settings of what is chosen" /> : s.starMode === 'stars' ? <StarInspector /> : s.starMode === 'territory' ? <TerritoryInspector /> : <StyleInspector />}
+      <FoldEdge side="left" />
+      <FoldEdge side="right" />
       <footer className="bottom"><Timeline /></footer>
       {s.palette && <Palette />}
     </>
@@ -53,15 +56,44 @@ export function StarWorkspace() {
 
 /** (D482) A star map's Shots mode: its shots, the shot's preview and settings, and its timeline (as on the star line). */
 export function StarShotsScreen() {
+  const s = useStore();
   return (
     <>
       <TopBar />
-      <ShotsPanel />
-      <main className="center"><MapView /></main>
-      <ShotEditor />
+      {s.starFold.left ? <FoldStrip side="left" names="Shots" /> : <ShotsPanel />}
+      <main className="center"><MapView /><BareBack /></main>
+      {s.starFold.right ? <FoldStrip side="right" names="Shot" /> : <ShotEditor />}
+      <FoldEdge side="left" />
+      <FoldEdge side="right" />
       <footer className="bottom"><ShotTimeline /></footer>
     </>
   );
+}
+
+/** (D501) The star screen's classes for its folded side panels. */
+export const starFoldClass = (f: { left: boolean; right: boolean }): string => `${f.left ? ' fold-left' : ''}${f.right ? ' fold-right' : ''}`;
+
+/** (D501, starmap-1) The small button on a side panel's edge: it folds the panel to a thin strip. */
+function FoldEdge({ side }: { side: 'left' | 'right' }) {
+  const s = useStore();
+  if (s.starFold[side]) return null;
+  return <button className={`star-fold-edge ${side}`} onClick={() => s.setStarFold(side, true)} title="Fold this panel to a thin strip; a click on the strip opens it again" aria-label={`Fold the ${side} panel`} data-testid={`star-fold-${side}`}>{side === 'left' ? '‹' : '›'}</button>;
+}
+
+/** A side panel folded: a thin strip, opened again with a click. */
+function FoldStrip({ side, names }: { side: 'left' | 'right'; names: string }) {
+  const s = useStore();
+  return (
+    <button className={`${side} star-fold-strip`} onClick={() => s.setStarFold(side, false)} title={`Open again: ${names}`} aria-label={`Open ${names}`} data-testid={`star-folded-${side}`}>
+      <span aria-hidden="true">{side === 'left' ? '›' : '‹'}</span><span>{names}</span>
+    </button>
+  );
+}
+
+/** With the map alone (\), the way back. */
+function BareBack() {
+  const s = useStore();
+  return s.bare ? <button className="small bare-back" onClick={() => s.toggleBare()} title={keyWords('Show the panels again (\\)')} data-testid="bare-back">Show the panels</button> : null;
 }
 
 /** The tools of the current mode, one under another, each with its one-letter key. */

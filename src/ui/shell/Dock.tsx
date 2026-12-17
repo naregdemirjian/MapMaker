@@ -9,8 +9,9 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternal
 import { createPortal } from 'react-dom';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
-import { dockPanel, floatPanel, placeFloat, resizeAt, activate, topStacks, visiblePanels, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
-import { panelInfo, type Page } from './studios.ts';
+import { dockPanel, floatPanel, placeFloat, resizeAt, activate, topStacks, visiblePanels, holds, holderOf, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
+import { panelInfo, panelOn, homeDock, type Page } from './studios.ts';
+import { keyWords } from '../keys.ts';
 import { PanelContent, panelTitle } from './panels.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
 
@@ -127,6 +128,8 @@ function DropMark() {
 }
 
 // ---- sizes
+/** How wide a folded column's strip is. */
+const FOLDED_W = 22;
 const leastOf = (n: DockNode, along: 'w' | 'h'): number => {
   if (n.kind === 'stack') return Math.max(...n.panels.map((p) => (along === 'w' ? panelInfo(p)?.minW ?? MIN_W : panelInfo(p)?.minH ?? MIN_H)));
   const kids = n.children.map((c) => leastOf(c, along));
@@ -136,8 +139,9 @@ const leastOf = (n: DockNode, along: 'w' | 'h'): number => {
 /** The edge between two groups, dragged to resize them (shown as it goes, kept when let go). */
 function Edge({ node, index }: { node: DockSplit; index: number }) {
   const row = node.dir === 'row';
+  const a0 = node.children[index], b0 = node.children[index + 1];
   const press = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || a0.folded || b0.folded) return;
     const el = e.currentTarget, a = el.previousElementSibling as HTMLElement, b = el.nextElementSibling as HTMLElement;
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
     const measured: [number, number] = row ? [ra.width, rb.width] : [ra.height, rb.height];
@@ -161,7 +165,43 @@ function Edge({ node, index }: { node: DockSplit; index: number }) {
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
   };
-  return <div className={`dock-edge ${row ? 'across' : 'down'}`} onPointerDown={press} data-testid={`dock-edge-${node.id}-${index}`} title="Drag to resize" />;
+  // (D501) On the edge of a side column, a small button folds it to a thin strip: the column away from the map.
+  const fold = foldable(node, index);
+  const near = folded(node, index);
+  return (
+    <div className={`dock-edge ${row ? 'across' : 'down'} ${near ? 'fixed' : ''}`} onPointerDown={press} data-testid={`dock-edge-${node.id}-${index}`} title={near ? undefined : 'Drag to resize'}>
+      {fold && <button className={`dock-fold ${fold.side}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => store.foldColumn(fold.node.id, true)}
+        aria-label={`Fold ${namesIn(fold.node)}`} title={`Fold this column to a thin strip (${namesIn(fold.node)}); a click on the strip opens it again`} data-testid={`dock-fold-${fold.node.id}`}>{fold.side === 'left' ? '‹' : '›'}</button>}
+    </div>
+  );
+}
+
+/** The names on the tabs in a part of the layout. */
+const namesIn = (n: DockNode): string => (n.kind === 'stack' ? n.panels : n.children.flatMap((c) => (c.kind === 'stack' ? c.panels : []))).map((p) => panelTitle(p, store.pageNow())).join(', ');
+
+/**
+ * (D501) The column an edge of a row folds: the one on the side away from the map, when it has a width of its own (a side
+ * column, not the room that is left) and is wide enough to be worth it (not the narrow Tools strip).
+ */
+function foldable(node: DockSplit, index: number): { node: DockNode; side: 'left' | 'right' } | null {
+  if (node.dir !== 'row') return null;
+  const viewer = node.children.findIndex((c) => holds(c, VIEWER));
+  if (viewer < 0) return null;
+  const side = viewer > index ? 'left' : 'right', c = node.children[side === 'left' ? index : index + 1];
+  if (c.folded || c.size <= 0 || leastOf(c, 'w') < 100) return null;
+  return { node: c, side };
+}
+const folded = (node: DockSplit, index: number) => !!(node.children[index].folded || node.children[index + 1].folded);
+
+/** (D501) A folded column: a thin strip with its panels' names; a click opens it again. */
+function FoldedStrip({ node, side }: { node: DockNode; side: 'left' | 'right' }) {
+  const names = namesIn(node);
+  return (
+    <button className={`dock-folded ${side}`} onClick={() => store.foldColumn(node.id, false)} title={`Open again: ${names}`} aria-label={`Open ${names}`} data-testid={`dock-folded-${node.id}`}>
+      <span className="dock-folded-sign" aria-hidden="true">{side === 'left' ? '›' : '‹'}</span>
+      <span className="dock-folded-names">{names}</span>
+    </button>
+  );
 }
 
 function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<string> }) {
@@ -170,15 +210,20 @@ function NodeView({ node, page, top }: { node: DockNode; page: Page; top: Set<st
   const row = node.dir === 'row';
   // (D390) The Tools panel is as wide as a flat map's building tools need: the column, and the choices beside it.
   const least = (c: DockNode) => Math.max(leastOf(c, row ? 'w' : 'h'), row && wide && c.kind === 'stack' && c.active === 'tools' ? BUILD_TOOLS_W : 0);
+  const viewer = node.children.findIndex((c) => holds(c, VIEWER));
+  // (A folded column is a thin strip; one that has come to hold the map is never folded.)
+  const isFolded = (c: DockNode) => row && !!c.folded && !holds(c, VIEWER);
   return (
     <div className={`dock-split ${row ? 'dock-row' : 'dock-col'}`}>
       {node.children.map((c, i) => (
         <Fragment key={c.id}>
           {i > 0 && <Edge node={node} index={i - 1} />}
-          <div className="dock-cell" data-least={least(c)}
-            style={{ flex: c.size > 0 ? `0 0 ${Math.max(c.size, least(c))}px` : '1 1 0px', [row ? 'minWidth' : 'minHeight']: least(c) }}>
-            <NodeView node={c} page={page} top={top} />
-          </div>
+          {isFolded(c)
+            ? <div className="dock-cell folded" data-least={FOLDED_W} style={{ flex: `0 0 ${FOLDED_W}px`, minWidth: FOLDED_W }}><FoldedStrip node={c} side={viewer >= 0 && viewer < i ? 'right' : 'left'} /></div>
+            : <div className="dock-cell" data-least={least(c)}
+              style={{ flex: c.size > 0 ? `0 0 ${Math.max(c.size, least(c))}px` : '1 1 0px', [row ? 'minWidth' : 'minHeight']: least(c) }}>
+              <NodeView node={c} page={page} top={top} />
+            </div>}
         </Fragment>
       ))}
     </div>
@@ -221,9 +266,17 @@ function Tabs({ holder, page, onEmptyPress }: { holder: DockStack | DockFloat; p
   const slide = (dir: -1 | 1) => { const el = strip.current; if (el) el.scrollBy({ left: dir * Math.max(60, el.clientWidth * 0.7), behavior: 'smooth' }); };
   const menu = (e: React.MouseEvent) => {
     const p = holder.active;
+    // (D501, history-9, timeline-74) The panels whose place is this group but which are closed now (History's Layers,
+    // Maps and Effects; the Timeline's Branches, Statistics and Calendar): one click opens one here, in front.
+    const home = holderOf(homeDock(page), holder.panels.find((q) => holderOf(homeDock(page), q)) ?? '');
+    const more = (home?.panels ?? []).filter((q) => panelOn(q, page) && !holderOf(store.dockNow(), q));
     openMenu(e, [
       ...(holder.panels.length > 1 ? [
         ...holder.panels.map((q): MenuItem => ({ label: panelTitle(q, page), checked: q === p, run: () => store.setDock(activate(store.dockNow(), holder.id, q)), testId: `dock-menu-show-${q}` })),
+        'divider' as const,
+      ] : []),
+      ...(more.length ? [
+        ...more.map((q): MenuItem => ({ label: `Open ${panelTitle(q, page)}`, run: () => store.openPanel(q), testId: `dock-menu-open-${q}` })),
         'divider' as const,
       ] : []),
       { label: `Float ${panelTitle(p, page)}`, run: () => { const r = (e.target as HTMLElement).closest('[data-dock-holder]')!.getBoundingClientRect(), area = document.querySelector('.dock-area')!.getBoundingClientRect(); store.setDock(floatPanel(store.dockNow(), p, { x: Math.round(r.left - area.left + 30), y: Math.round(r.top - area.top + 30), w: Math.max(260, Math.min(420, r.width)), h: Math.max(200, Math.min(520, r.height)) })); }, testId: 'dock-menu-float' },
@@ -304,12 +357,17 @@ export function DockArea() {
   const s = useStore();
   const page = s.pageNow(), layout = s.dockNow();
   const top = topStacks(layout.root);
+  // (D501) The map alone: its group only, filling the area, the map in front; the rest is as it was, out of sight. (The
+  // panels' contents stay in the same place in the tree, so the map is not drawn again from nothing.)
+  const own = s.bare ? holderOf(layout, VIEWER) : null;
+  const alone: DockStack = { kind: 'stack', id: own?.id ?? 'alone', panels: [VIEWER], active: VIEWER, size: 0 };
   return (
-    <div className="dock-area" data-page={page} data-testid="dock-area">
-      <div className="dock-root"><NodeView node={layout.root} page={page} top={top} /></div>
-      {layout.floats.map((f) => <FloatView key={f.id} f={f} page={page} />)}
-      <DropMark />
-      {visiblePanels(layout).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
+    <div className={`dock-area ${s.bare ? 'bare' : ''}`} data-page={page} data-testid="dock-area">
+      <div className="dock-root">{s.bare ? <StackView s={alone} page={page} top={false} /> : <NodeView node={layout.root} page={page} top={top} />}</div>
+      {!s.bare && layout.floats.map((f) => <FloatView key={f.id} f={f} page={page} />)}
+      {!s.bare && <DropMark />}
+      {s.bare && <button className="small bare-back" onClick={() => s.toggleBare()} data-testid="bare-back" title={keyWords('Show the panels and bars again (\\)')}>Show the panels</button>}
+      {(s.bare ? [VIEWER] : visiblePanels(layout)).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
     </div>
   );
 }

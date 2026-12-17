@@ -8,8 +8,10 @@
 
 export type PanelId = string;
 export type Dir = 'row' | 'col';
-export interface DockStack { kind: 'stack'; id: string; panels: PanelId[]; active: PanelId; size: number }
-export interface DockSplit { kind: 'split'; id: string; dir: Dir; children: DockNode[]; size: number }
+// (D501) `folded`: a side column folded to a thin strip (its panels kept, shown again with one click; kept with the
+// workspace like every other part of the layout).
+export interface DockStack { kind: 'stack'; id: string; panels: PanelId[]; active: PanelId; size: number; folded?: boolean }
+export interface DockSplit { kind: 'split'; id: string; dir: Dir; children: DockNode[]; size: number; folded?: boolean }
 export type DockNode = DockStack | DockSplit;
 export interface DockFloat { id: string; panels: PanelId[]; active: PanelId; x: number; y: number; w: number; h: number }
 export interface DockLayout { root: DockNode; floats: DockFloat[] }
@@ -42,9 +44,46 @@ export function panelsOf(l: DockLayout): PanelId[] {
   return out;
 }
 
-/** The panels shown at this moment: the tab in front in each group and each floating window. */
+/** The groups not folded away (D501): those of a folded column are out of sight. */
+function* openStacks(n: DockNode): Generator<DockStack> {
+  if (n.folded) return;
+  if (n.kind === 'stack') yield n;
+  else for (const c of n.children) yield* openStacks(c);
+}
+
+/** The panels shown at this moment: the tab in front in each group not folded away, and each floating window. */
 export function visiblePanels(l: DockLayout): PanelId[] {
-  return [...[...stacks(l.root)].map((s) => s.active), ...l.floats.map((f) => f.active)];
+  return [...[...openStacks(l.root)].map((s) => s.active), ...l.floats.map((f) => f.active)];
+}
+
+/** Whether a node holds a panel. */
+export const holds = (n: DockNode, panel: PanelId): boolean => contains(n, panel);
+
+/**
+ * (D501) A side column folded to a thin strip, or opened again: a part of a row of the layout (a group or a column of
+ * groups) that does not hold the viewer. Anything else is left as it is.
+ */
+export function foldNode(l: DockLayout, id: string, folded: boolean): DockLayout {
+  let ok = false;
+  const visit = (n: DockNode): DockNode => {
+    if (n.kind !== 'split') return n;
+    const kids = n.children.map((c) => {
+      if (c.id === id && n.dir === 'row' && !contains(c, VIEWER)) { ok = true; return folded ? { ...c, folded: true } : (({ folded: _f, ...rest }) => rest as DockNode)(c); }
+      return visit(c);
+    });
+    return { ...n, children: kids };
+  };
+  const root = visit(l.root);
+  return ok ? { ...l, root } : l;
+}
+
+/** A panel's column opened again, if it was folded away (a panel asked for is never left out of sight). */
+export function unfoldFor(l: DockLayout, panel: PanelId): DockLayout {
+  const open = (n: DockNode): DockNode => {
+    const m: DockNode = n.folded && contains(n, panel) ? (({ folded: _f, ...rest }) => rest as DockNode)(n) : n;
+    return m.kind === 'split' ? { ...m, children: m.children.map(open) } : m;
+  };
+  return { ...l, root: open(l.root) };
 }
 
 /** Where a panel is: the group or the floating window holding it, if it is open. */
@@ -84,7 +123,7 @@ export function normalize(n: DockNode): DockNode | null {
     else kids.push(k);
   }
   if (!kids.length) return null;
-  if (kids.length === 1) return { ...kids[0], size: n.size };
+  if (kids.length === 1) return { ...kids[0], size: n.size, ...(n.folded ? { folded: true } : {}) };
   if (!kids.some((k) => k.size <= 0)) {
     const main = kids.findIndex((k) => contains(k, VIEWER));
     const i = main >= 0 ? main : kids.length - 1;
@@ -114,6 +153,7 @@ export function removePanel(l: DockLayout, panel: PanelId): DockLayout {
 
 /** A group's (or a floating window's) tab brought to the front. */
 export function activate(l: DockLayout, holderId: string, panel: PanelId): DockLayout {
+  l = unfoldFor(l, panel);
   return {
     root: mapNode(l.root, (n) => (n.kind === 'stack' && n.id === holderId && n.panels.includes(panel) ? { ...n, active: panel } : n)),
     floats: l.floats.map((f) => (f.id === holderId && f.panels.includes(panel) ? { ...f, active: panel } : f)),
@@ -279,10 +319,10 @@ export function cleanLayout(raw: unknown, known: (p: PanelId) => boolean, fallba
     const size = Math.max(0, Math.min(4000, Math.round(num(r.size, 0))));
     if (r.kind === 'stack') {
       const panels = panelsFrom(r.panels);
-      return panels.length ? { kind: 'stack', id: id(r.id, 's'), panels, active: panels.includes(r.active as string) ? (r.active as string) : panels[0], size } : null;
+      return panels.length ? { kind: 'stack', id: id(r.id, 's'), panels, active: panels.includes(r.active as string) ? (r.active as string) : panels[0], size, ...(r.folded === true ? { folded: true } : {}) } : null;
     }
     if (r.kind === 'split' && (r.dir === 'row' || r.dir === 'col') && Array.isArray(r.children)) {
-      return { kind: 'split', id: id(r.id, 'd'), dir: r.dir, children: r.children.map((c) => node(c, depth + 1)).filter((c): c is DockNode => !!c), size };
+      return { kind: 'split', id: id(r.id, 'd'), dir: r.dir, children: r.children.map((c) => node(c, depth + 1)).filter((c): c is DockNode => !!c), size, ...(r.folded === true ? { folded: true } : {}) };
     }
     return null;
   };
